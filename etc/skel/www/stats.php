@@ -350,12 +350,7 @@ echo pmssCustomerHtmlAttr($ip !== false ? trim($ip) : 'unknown');
         <div>WireGuard</div>
         <div><span class="status <?php echo $pmssStatsStatusModel['wgStatus']; ?>"><?php echo ucfirst($pmssStatsStatusModel['wgStatus']); ?></span></div>
 
-        <div>
-            <a href="<?php echo file_exists('openvpn-config.tgz') ? 'openvpn-config.tgz' : '#'; ?>"
-               style="color:inherit; text-decoration:none;">
-                OpenVPN
-            </a>
-        </div>
+        <div>OpenVPN</div>
         <div><span class="status <?php echo $pmssStatsStatusModel['ovpnStatus']; ?>"><?php echo ucfirst($pmssStatsStatusModel['ovpnStatus']); ?></span></div>
     </div>
 

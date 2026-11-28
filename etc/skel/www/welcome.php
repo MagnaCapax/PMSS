@@ -279,7 +279,7 @@ if (file_exists('openvpn-config.tgz')) {
                         <h6>OpenVPN ** Beta</h6>
                         <p>OpenVPN support has been added. You can download configuration below. Install OpenVPN from <a href="https://openvpn.net/download-open-vpn/" title="OpenVPN Packages">OpenVPN.net</a>.</p>
                         <p>You can open the tarball using WinRAR for example. Put the config files under OpenVPN config dir, e.g. <i>C:\Program Files\OpenVPN\config</i>. Login is the same as FTP/SFTP.</p>
-                        <p><a href="openvpn-config.tgz" title="OpenVPN Configuration">OpenVPN Config Files</a>.</p>
+                        <p><input type="button" value="Download OpenVPN config files" onClick="location.href='openvpn-config.tgz';" /></p>
 <?php
 }
 ?>
