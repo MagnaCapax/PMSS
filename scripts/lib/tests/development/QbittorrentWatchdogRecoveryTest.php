@@ -7,6 +7,32 @@ require_once __DIR__.'/../../user/qbittorrentWatchdog.php';
 /** Observe once per cron pass, and allow managed stopped repairs behind a refusal. */
 final class QbittorrentWatchdogRecoveryTest extends TemporaryHomeRootTestCase
 {
+    public function testMissingConfigurationLogsRestoreFailureAndNeverReachesLaunch(): void
+    {
+        foreach (['home', 'config', 'directory'] as $layout) {
+            $home = $this->pmssMakeTempDir('pmss-qbt-missing-').'/fixtur01';
+            $this->pmssEnsureDir($home.($layout === 'config' ? '/.config'
+                : ($layout === 'directory' ? '/.config/qBittorrent' : '')));
+            $logs = []; $notices = [];
+            $unreachable = static function (): void { throw new \RuntimeException('Failed restore reached launch preparation'); };
+            $ops = ['account' => static function ($user, $home) use (&$notices): bool {
+                return \pmssQbittorrentRestore($home, [
+                    'notice' => static function ($home, $message) use (&$notices): void { $notices[] = $message; },
+                ] + self::pmssMakeCallbacks(['stopped' => true]));
+            }, 'log' => static function ($user, $message, $event) use (&$logs): void { $logs[] = [$user, $message, $event]; },
+                'port' => $unreachable, 'auth' => $unreachable, 'throttle' => $unreachable,
+            ] + self::pmssMakeCallbacks(['running' => false, 'portResolve' => 24000]);
+            $this->assertTrue(\pmssQbittorrentWatchdogRunning('fixtur01', $home, $ops));
+            $this->assertSame([$layout === 'directory' ? 'qBittorrent.conf could not be read.'
+                : 'qBittorrent start refused: the configuration path is unavailable.'], $notices);
+            $this->assertSame([['fixtur01',
+                'qBittorrent start deferred for fixtur01: account configuration preparation failed; check ~/.config/qBittorrent and the panel notice.',
+                ['event' => 'qbittorrent_restore_failed', 'level' => 'WARN', 'user' => 'fixtur01'],
+            ]], $logs);
+            $this->assertFalse(file_exists($home.'/.config/qBittorrent/qBittorrent.conf'));
+        }
+    }
+
     public function testStoppedRefusalStillRunsPortAndAuthRepairBeforeRelease(): void
     {
         $events = [];
@@ -14,6 +40,7 @@ final class QbittorrentWatchdogRecoveryTest extends TemporaryHomeRootTestCase
             'account' => static function ($user, $home, $observe = false, $release = false) use (&$events): bool {
                 $events[] = $release ? 'release' : 'restore'; return true;
             },
+            'log' => static function (): void { throw new \RuntimeException('Successful restore logged a failure'); },
             'throttle' => static function ($user, $running): bool { return $running; },
         ]
             + self::pmssMakeCallbacks(['portResolve' => 45678, 'proxy' => true, 'running' => false])

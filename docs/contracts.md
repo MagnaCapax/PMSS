@@ -802,6 +802,12 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
     pipes and delay parent exit or lock release (#905). Start notices, user logs,
     command deadlines and timeout backoff remain active; launch output is discarded.
 - qBittorrent toggle and watchdog diagnostics
+  - A stopped account whose configuration preparation fails keeps launch blocked
+    and emits a warning each watchdog pass to the cron, per-user and optional JSON
+    logs. This includes absent `~/.config/qBittorrent` directories; diagnostics
+    point to that path and the panel notice without reading private notice bytes
+    as root. Configuration paths and files are not recreated by this fallback
+    (#1336).
   - Operator and customer version-probe profile cleanup attempts the final
     non-recursive `rmdir()` even when traversal or entry removal throws.
     The existing unreadable-directory exception handling and link policy stay

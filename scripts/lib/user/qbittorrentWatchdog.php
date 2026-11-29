@@ -34,7 +34,14 @@ function pmssQbittorrentWatchdogRunning(string $user, string $home, array $ops =
     // Account observation logs the refusal transition once, when it creates the marker.
     if ($running && !$account($user, $home, true)) return true;
     if (!$running) {
-        if (!$account($user, $home)) return true;
+        if (!$account($user, $home)) {
+            // The account subprocess's private notice is otherwise invisible to cron.
+            $log = $ops['log'] ?? 'pmssUserWatchdogLogTransition';
+            $log($user, 'qBittorrent start deferred for '.$user.': account configuration preparation failed; check ~/.config/qBittorrent and the panel notice.', [
+                'event' => 'qbittorrent_restore_failed', 'level' => 'WARN', 'user' => $user,
+            ]);
+            return true;
+        }
         if (!$port($user, $home, $assigned)) return true;
     }
     if ($auth($user, $home)) $running = false;
