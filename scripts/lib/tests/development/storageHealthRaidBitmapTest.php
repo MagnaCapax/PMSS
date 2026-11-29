@@ -3,6 +3,7 @@ namespace PMSS\Tests;
 
 require_once dirname(__DIR__, 2).'/storageHealth.php';
 require_once dirname(__DIR__, 2).'/storageHealth/reportTable.php';
+require_once dirname(__DIR__, 2).'/motd/health.php';
 
 /**
  * Bitmap acquisition, interpretation and findings stay on their existing boundaries:
@@ -32,19 +33,31 @@ final class StorageHealthRaidBitmapTest extends TestCase
     {
         $arguments = $this->pmssMakeTempFile('pmss-raid-bitmap-argv-');
         $mdstat = $this->pmssWriteFile($this->pmssMakeTempFile('pmss-raid-bitmap-mdstat-'), "md1 : active raid5 sda1[0] sdb1[1] [2/2] [UU]\n".
-            "md2 : active raid1 sdc1[0] sdd1[1] [2/2] [UU]\n");
+            "md2 : active raid1 sdc1[0] sdd1[1] [2/2] [UU]\nmd0 : active raid0 sde1[0] sdf1[1]\n");
         $stub = $this->pmssMakeExecutableStub('mdadm', "#!/bin/sh\nprintf '%s\\n' \"\$LC_ALL \$*\" >> ".escapeshellarg($arguments)."\n".
             "printf 'Raid Level : raid5\\nState : clean\\n'\n".
             "if [ \"\$2\" = /dev/md2 ]; then printf 'Intent Bitmap : Internal\\n'; fi\n", 'pmss-raid-bitmap-bin-');
         $this->pmssWithEnv(['PATH' => $stub], function () use ($mdstat): void {
             $entries = \pmssStorageHealthSnapshotRaid('fixture', $mdstat);
-            $this->assertSame(2, count($entries));
+            $this->assertSame(3, count($entries));
             $this->pmssAssertArraySubsetSame(['array' => 'md1', 'write_intent_bitmap' => false,
                 'flags' => ['no_write_intent_bitmap'], 'severity' => 'warn', 'ok' => false], $entries[0]);
             $this->assertStringContainsString('an unclean stop will force a full resync', $entries[0]['message']);
             $this->pmssAssertArraySubsetSame(['array' => 'md2', 'write_intent_bitmap' => true,
                 'flags' => [], 'severity' => 'ok', 'ok' => true], $entries[1]);
             $this->assertFalse(isset($entries[1]['message']));
+            $this->pmssAssertArraySubsetSame(['array' => 'md0', 'write_intent_bitmap' => null,
+                'flags' => [], 'severity' => 'ok', 'ok' => true], $entries[2]);
+            $this->assertFalse(isset($entries[2]['message']));
+            $this->assertSame(null, \pmssStorageHealthPerformanceStatus([$entries[2]]));
+            // OK stripes neither add a MOTD warning nor clear a previous warning row.
+            $log = $this->pmssMakeJsonLogPath('pmss-raid-bitmap-motd-', 'health.jsonl');
+            $this->pmssWithEnv(['PMSS_HEALTH_LOG_PATH' => $log], function () use ($log, $entries): void {
+                $this->pmssAppendFixtureLines($log, [$entries[2]]);
+                $this->assertSame('', \pmssMotdStorageWarnings());
+                $this->pmssAppendFixtureLines($log, [$entries[0], $entries[2]]);
+                $this->assertSame('RAID md1: no_write_intent_bitmap', \pmssMotdStorageWarnings());
+            });
         });
         $this->assertSame("C --detail /dev/md1\nC --detail /dev/md2\n", file_get_contents($arguments));
     }

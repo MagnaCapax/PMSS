@@ -40,6 +40,12 @@ function pmssStorageHealthSnapshotRaid(string $timestamp, string $mdstatPath = '
     }
     $entries = pmssStorageHealthRaidEntriesParse($mdstat, $timestamp);
     foreach ($entries as &$entry) {
+        // A stripe has no redundancy to resync and cannot carry a bitmap.
+        $bitmapApplicable = $entry['level'] !== 'raid0';
+        if (!$bitmapApplicable) {
+            $entry['write_intent_bitmap'] = null;
+            continue;
+        }
         $probe = pmssStorageHealthProbeCommand('raid', $entry['array'], 'mdadm --detail '.escapeshellarg('/dev/'.$entry['array']));
         // Shared capture owns the process-group deadline, kill-after and timeout event.
         $result = pmssCommandCapture('LC_ALL=C '.$probe['command'], 30);

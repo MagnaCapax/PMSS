@@ -4,7 +4,7 @@ Date: 2026-11-11
 Category: domain
 
 ## Status
-Accepted
+Proposed
 
 ## Context
 
@@ -21,10 +21,14 @@ without changing the shared array's configuration.
 
 ## Decision
 
-Use the existing storage probe lock and `pmssCommandCapture()` for each mdstat
-array, running `mdadm --detail` in the C locale with a 30-second deadline.
+Use the existing storage probe lock and `pmssCommandCapture()` for each redundant
+mdstat array, running `mdadm --detail` in the C locale with a 30-second deadline.
 The shared capture layer supplies process-group containment, kill-after
 escalation and structured timeout logging under ADR 0035.
+
+RAID0 has no redundancy to resync and cannot carry a bitmap, so it receives no
+detail probe or bitmap finding; `write_intent_bitmap` is `null` and its existing
+mdstat findings and status are preserved. Redundant levels retain the probe.
 
 Acquisition stays in `raid.php`, detail interpretation in `raidParse.php`, and
 the finding/status decision in `deviceMetrics.php` (ADRs 0173 and 0058).
@@ -58,6 +62,7 @@ stays on the testing machine.
 ## References
 
 - [mdadm detail output](https://github.com/md-raid-utilities/mdadm/blob/main/Detail.c)
+- [Kernel RAID consistency policies](https://docs.kernel.org/admin-guide/md.html)
 - [Storage findings](0058-storage-health-status-derived-from-findings.md)
 - [Parsing boundaries](0173-storage-device-parsing-boundaries.md)
 - [Process-group deadlines](0035-command-timeouts-must-signal-the-process-group.md)

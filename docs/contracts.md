@@ -1165,9 +1165,11 @@ iptables helpers:
   `SystemStatsHostPressureInputSafetyTest` covers this boundary without probes.
 
 - `pmssStorageHealthSnapshotRaid()` discovers arrays through mdstat, then runs a
-  read-only, C-locale `mdadm --detail` probe per array with the shared 30-second
+  read-only, C-locale `mdadm --detail` probe per redundant array with the shared 30-second
   process-group deadline and per-array probe lock. `write_intent_bitmap` is
-  `true` (present), `false` (absent), or `null` (probe failed or output incomplete).
+  `true` (present), `false` (absent), or `null` (not applicable to RAID0, probe
+  failed or output incomplete). RAID0 has no redundancy to resync: it receives
+  no detail probe or bitmap finding and retains its mdstat-derived status.
   Absence adds `no_write_intent_bitmap`; unknown adds `write_intent_bitmap_unknown`.
   Both warn with an explanatory `message` in JSONL and the operator table;
   existing degradation still fails. Bitmap warnings alone do not claim current
