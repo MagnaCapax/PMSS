@@ -51,8 +51,6 @@ class LighttpdProxyRouteCharacterizationTest extends TestCase
                 .'$HTTP["url"] =~ "^/user-fixtur01/transmission/" {'."\n".$strip.$server.$upgrade
                 .",\n      \"map-urlpath\" => (\n         \"/user-fixtur01/transmission/\"  => \"/transmission/\"\n       )".$end,
             'invidious' => "# PMSS-managed: Invidious reverse proxy.\n\n"
-                .'$HTTP["url"] =~ "^/public-fixtur01/invidious($|/)" {'."\n".$server.$forwarded.$upgrade
-                .",\n      \"map-urlpath\" => (\n         \"/public-fixtur01/invidious/\"  => \"/\",\n         \"/public-fixtur01/invidious\" => \"\"\n       )".$end
                 .'$HTTP["url"] =~ "^/user-fixtur01/apps/invidious($|/)" {'."\n".$server.$forwarded.$upgrade
                 .",\n      \"map-urlpath\" => (\n         \"/user-fixtur01/apps/invidious/\"  => \"/\",\n         \"/user-fixtur01/apps/invidious\" => \"\"\n       )".$end,
         ];

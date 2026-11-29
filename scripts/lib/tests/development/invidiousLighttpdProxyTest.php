@@ -8,10 +8,12 @@ class InvidiousLighttpdProxyTest extends TestCase
 {
     public function testFragmentMatchesCharacterization(): void
     {
-        $fragment = \pmssLighttpdManagedProxyFragment('invidious', 'alice', 4100);
+        $fragment = \pmssLighttpdManagedProxyFragment('invidious', 'fixtur01', 4100);
 
         $this->assertStringContainsString('"upgrade" => "enable"', $fragment);
-        $this->assertSame('7c404b5aec18739b2757634de7acb0ec597330acebfde002e76d4f9717e12f0b', hash('sha256', $fragment));
+        $this->assertSame(['^/user-fixtur01/apps/invidious($|/)'], \pmssLighttpdProxyFragmentUrlConditionPatterns($fragment));
+        $this->assertStringNotContainsString('auth.require = ()', $fragment);
+        $this->assertSame('abcc4f12582855db0f37678e30b85611456d8c987ab35a241bf837d45feb7d19', hash('sha256', $fragment));
     }
 
     public function testUserConfigApplyWiresOptionalPortFileAndManagedFragment(): void

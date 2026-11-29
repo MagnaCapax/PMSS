@@ -18,7 +18,6 @@ function pmssLighttpdManagedProxyFragment(string $proxyName, string $user, int $
         'qbittorrent' => ['qBittorrent', '/', [['^'.$base.'/', [$base.'/' => '/'], false, true, false, true, true]]],
         'transmission' => ['Transmission Docker', '/web/', [['^'.$base.'/', [$base.'/' => '/transmission/'], false, false, false, false, true]]],
         'invidious' => ['Invidious', null, [
-            ['^/public-'.$user.'/invidious($|/)', $pathMap('/public-'.$user.'/invidious'), false, true],
             ['^/user-'.$user.'/apps/invidious($|/)', $pathMap('/user-'.$user.'/apps/invidious'), false, true],
         ]],
     ];

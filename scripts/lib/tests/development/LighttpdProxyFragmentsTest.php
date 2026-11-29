@@ -47,7 +47,7 @@ class LighttpdProxyFragmentsTest extends TestCase
         $expectedHashes = [
             'rclone' => '6d265ad8b338c69f39057129c0cd1a9a7bca09b3270ccea555168ceca96104de',
             'qbittorrent' => 'f6d681882eed629e49ea8f704793b4ae59eaab61373cb103b38dc7052fe43234',
-            'invidious' => '168bb1b5e71c3ea4af59cf176a2181b00f425485dd504cb3ca088a8c73a178b4',
+            'invidious' => '38ecb03468e59534b2c847db5e7463c614a0e827f583f2e036f226e8d66ba41b',
             'deluge' => '485c54359bd2220fe74b10ff06e371d4e5aea69b53130eab71d845cb8968c822',
         ];
 

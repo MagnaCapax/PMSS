@@ -100,8 +100,8 @@ function pmssUserConfigLighttpdConfigureUser(
             pmssLighttpdWriteManagedProxyFragment($proxyName, $thisUser, $proxyPort, "{$customDir}/pmss-{$proxyName}.conf");
         }
 
-        // Optional Invidious proxy wiring: publish both public and private URLs
-        // only when the user or installer pins a local port explicitly.
+        // Retain the legacy private Invidious route only for an explicitly pinned port.
+        // Root-relative assets need root-path access; see docs/contracts.md.
         $invidiousPort = pmssReadRegularFileInt($homeDir.'/.invidiousPort');
         $invidiousConfPath = $customDir.'/pmss-invidious.conf';
         if (pmssNetworkPortInRange($invidiousPort, 1024)) {
