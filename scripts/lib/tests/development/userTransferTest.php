@@ -917,6 +917,44 @@ SNAP;
         $this->assertFalse(file_exists($outside.'/escaped'));
     }
 
+    /**
+     * Root-only local rehearsal: a mount with a userspace option (an x-* fstab option such as
+     * x-systemd.mount-timeout) has a /run/mount/utab entry. The receiver makes /run read-only
+     * before it reaches that mount, so its read-only remount must not need to rewrite utab.
+     */
+    public function testNamespacedReceiverRemountsMountWithUtabEntryAfterRunIsReadOnly(): void
+    {
+        if (!function_exists('posix_geteuid') || posix_geteuid() !== 0) {
+            throw new SkipTest('requires root for user-namespace ownership mapping');
+        }
+        $account = posix_getpwnam('nobody');
+        if (!is_array($account) || !is_executable('/usr/bin/unshare') || !is_executable('/usr/bin/setpriv')) {
+            throw new SkipTest('receiver prerequisites unavailable');
+        }
+        $root = $this->pmssMakeTempPath('pmss-userTransfer-utab-');
+        mkdir($root, 0755);
+        chmod($root, 0755);
+        $home = $root.'/home';
+        $held = $root.'/held';
+        mkdir($home, 0755);
+        mkdir($held, 0755);
+        chown($home, $account['uid']);
+        chgrp($home, $account['gid']);
+        exec('mount -t tmpfs -o x-pmss-receiver-test=1 tmpfs '.escapeshellarg($held).' 2>&1', $mountOutput, $mountRc);
+        if ($mountRc !== 0) {
+            throw new SkipTest('cannot mount a tmpfs with a userspace option: '.implode(' ', $mountOutput));
+        }
+        try {
+            $cfg = ['receiver' => ['uid' => $account['uid'], 'gid' => $account['gid'], 'home' => $home,
+                'uidMap' => "0 {$account['uid']} 1\n", 'gidMap' => "0 {$account['gid']} 1\n"]];
+            $output = [];
+            exec('bash -c '.escapeshellarg("set -e\n".\pmssUserTransferBuildReceiver($cfg, 'true')).' 2>&1', $output, $rc);
+            $this->assertSame(0, $rc, implode("\n", $output));
+        } finally {
+            exec('umount '.escapeshellarg($held).' 2>&1');
+        }
+    }
+
     public function testRewriteBencodedHomePathsHandlesRewriteNoopAndMalformedInput(): void
     {
         $oldPath = '/home/olduser/data/movie';

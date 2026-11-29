@@ -696,7 +696,9 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
     sender. Omitted, rsync runs unlimited and the configuration shape is
     unchanged. Invalid values are refused before network access (ADR 0225).
   - Receiver runs as the target account inside a user namespace and a private
-    mount view with filesystem paths outside the target home read-only. Source
+    mount view with filesystem paths outside the target home read-only; the
+    read-only remounts skip the host mount-table write (`mount -n`), so a mount
+    that carries a userspace option works. Source
     subordinate IDs map to the target allocation; unmappable ownership fails
     the transfer. Both
     rsync passes exclude `.billingId`, `.billingServiceId`, and

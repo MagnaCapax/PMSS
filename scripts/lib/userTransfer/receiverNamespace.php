@@ -142,6 +142,10 @@ function pmssUserTransferBuildReceiver(array $cfg, string $rsync): string
 
     // Mounts are private before any remount. A bind of this home remains writable
     // while every other writable mount is made read-only inside the child view.
+    // The remount uses -n: /run is itself made read-only earlier in the loop, and a mount that
+    // carries a userspace option (an x-systemd.* fstab option) has a /run/mount/utab entry, so
+    // without -n libmount fails to rewrite that entry after the kernel remount succeeded and mount
+    // returns non-zero. -n skips the mount-table write and keeps the host's utab untouched.
     $mount = 'home='.escapeshellarg($receiver['home'])."\n"
         .'[ "$(cat /proc/sys/fs/protected_symlinks)" = 1 ]' . "\n"
         .'[ "$(cat /proc/sys/fs/protected_hardlinks)" = 1 ]' . "\n"
@@ -151,7 +155,7 @@ function pmssUserTransferBuildReceiver(array $cfg, string $rsync): string
         .'[ -n "$mounts" ] || exit 1' . "\n"
         .'while IFS= read -r point; do' . "\n"
         .'  case "$point" in "$home"|"$home"/*|/proc|/proc/*|/sys|/sys/*|/var/lib/docker/*|/run/docker/*) continue ;; esac' . "\n"
-        .'  mount -o remount,bind,ro "$point" || exit 1' . "\n"
+        .'  mount -n -o remount,bind,ro "$point" || exit 1' . "\n"
         .'done <<< "$mounts"' . "\n"
         .$launch;
     return 'unshare -m bash -c '.escapeshellarg("set -e\n".$mount)."\n";
