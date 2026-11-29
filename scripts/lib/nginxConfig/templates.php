@@ -12,6 +12,10 @@ function pmssNginxUserSubdomainTemplates(): array
 {
     $suspendedLocations = "    location = /error-suspended.html {\n        root /var/www;\n    }\n    location ^~ /suspended_images/ {\n        root /var/www;\n    }\n    location / {\n        return 302 /error-suspended.html;\n    }";
     $publicProxyDefaults = <<<'NGINX'
+        # Keep the confinement prefix upstream; hide it only in HTML listing labels.
+        proxy_set_header Accept-Encoding "";
+        sub_filter 'Index of /public-##user##/' 'Index of /';
+        sub_filter_once off;
         proxy_hide_header WWW-Authenticate;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection "upgrade";

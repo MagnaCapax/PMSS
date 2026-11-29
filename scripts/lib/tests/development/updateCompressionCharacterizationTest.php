@@ -136,7 +136,7 @@ class UpdateCompressionCharacterizationTest extends TestCase
         require_once dirname(__DIR__, 3).'/lib/nginxConfig/templates.php';
         $templates = \pmssNginxUserSubdomainTemplates();
         $this->assertSame(['public', 'publicSuspended', 'publicMoved'], array_keys($templates));
-        $this->assertSame('d4462fdab1fe540418d45904e2704e5ebaebf9533562ef99413e7071105ddefd', hash('sha256', $templates['public']));
+        $this->assertSame('6e20c14f77230945c86831ecfedaebdab241c3eb1f4c74f351586b594e4f4e78', hash('sha256', $templates['public']));
         $this->assertSame('fbad0d59cc6f243a41b0aa7a142a8766f49c795a779c6a236f92675c9bfcc5e5', hash('sha256', $templates['publicSuspended']));
     }
 
