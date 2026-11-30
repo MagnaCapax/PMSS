@@ -19,9 +19,8 @@ function file_exists($path) { return in_array($GLOBALS['case'], ['refused', 'not
 function pmssQbittorrentFileSafe($path) { return true; }
 function pmssQbittorrentFrontendFileSafe($path) { return true; }
 function notice($home, $message) {
-    $GLOBALS['events'][] = 'notice';
     $GLOBALS['notices'][] = $message;
-    fault('notice');
+    observe('notice');
 }
 function pmssQbittorrentFrontendNotice($home, $message) { notice($home, $message); }
 function pmssQbittorrentFrontendStartRefused($home, $message) { notice($home, $message); return false; }

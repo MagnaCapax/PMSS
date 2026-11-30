@@ -15,8 +15,7 @@ function pmssCommandProcessGroupWrap($command, $timeout) { return $command; }
 function pmssProcessPipeDescriptorSpec() { return [0 => [], 1 => [], 2 => []]; }
 function proc_open($command, $descriptor, &$pipes, $cwd = null, $env = null) {
     observe('open');
-    foreach ($descriptor as $index => $unused) $pipes[$index] = pipeOpen($index, $index);
-    return processOpen($pipes, []);
+    return processOpen($pipes, array_keys($descriptor));
 }
 function get_resource_type($handle) { return 'process'; }
 function stream_set_blocking($stream, $mode) { return true; }

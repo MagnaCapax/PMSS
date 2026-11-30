@@ -13,8 +13,7 @@ class SupportSendmailCleanupSafetyTest extends TestCase
         $script .= <<<'PHP'
 class RuntimeException extends \RuntimeException {}
 function proc_open($command, $spec, &$pipes) {
-    $GLOBALS['launch'] = [$command, $spec];
-    observe('open');
+    launchRecord([$command, $spec]);
     if ($GLOBALS['case'] === 'open-false') return false;
     $pipes = [];
     foreach (['stdin', 'stdout', 'stderr'] as $index => $name) {

@@ -17,18 +17,14 @@ function proc_open($command, $descriptor, &$pipes) {
     return processOpen($pipes, [0, 1, 2]);
 }
 function fwrite($handle, $data) {
-    $GLOBALS['events'][] = 'write';
     $GLOBALS['input'] = [$GLOBALS['names'][(int) $handle], $data];
-    fault('write');
-    return $GLOBALS['case'] === 'write-false' ? false : strlen($data);
+    return observe('write', $GLOBALS['case'] === 'write-false' ? false : strlen($data));
 }
 function stream_get_contents($handle, $length) {
     $index = $GLOBALS['names'][(int) $handle];
-    $GLOBALS['events'][] = 'read-'.$index;
     $GLOBALS['reads'][] = [$index, $length];
-    fault('read-'.$index);
-    if ($GLOBALS['case'] === 'read-false') return false;
-    return $index === 1 ? ($GLOBALS['case'] === 'stderr' ? '' : " \tfixture output\n") : " fixture error\n";
+    return observe('read-'.$index, $GLOBALS['case'] === 'read-false' ? false
+        : ($index === 1 ? ($GLOBALS['case'] === 'stderr' ? '' : " \tfixture output\n") : " fixture error\n"));
 }
 function fclose($handle) {
     $stage = 'close-'.$GLOBALS['names'][(int) $handle];

@@ -18,11 +18,9 @@ function proc_open($command, $spec, &$pipes) {
     return processOpen($pipes, ['close-0', 'close-1']);
 }
 function fwrite($handle, $input) {
-    $GLOBALS['events'][] = 'write';
     $GLOBALS['input'] = $input;
-    fault('write');
-    return $GLOBALS['case'] === 'write-failed' ? false
-        : ($GLOBALS['case'] === 'write-short' ? strlen($input) - 1 : strlen($input));
+    return observe('write', $GLOBALS['case'] === 'write-failed' ? false
+        : ($GLOBALS['case'] === 'write-short' ? strlen($input) - 1 : strlen($input)));
 }
 function fclose($handle) { return release($GLOBALS['names'][(int) $handle], $handle, true); }
 function stream_get_contents($handle) {

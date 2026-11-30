@@ -11,32 +11,29 @@ class QbittorrentSwitchLockCleanupSafetyTest extends TestCase
     public function testSwitchAndRollbackFaultsAlwaysAttemptUnlockThenClose(): void
     {
         $script = \PMSS\Testing\ProcessFixture\source('QbittorrentSwitchCleanupFixture').<<<'PHP'
-function step($stage, $value = true) {
-    return observe($stage, $value);
-}
 function is_dir($path) { return true; }
 function is_link($path) { return false; }
 function readlink($path) { return false; }
 function function_exists($name) { return true; }
 function pmssConfigureTorrentClientLockOpen($dir, $client, $label) {
-    step('acquire');
+    observe('acquire');
     if ($GLOBALS['mode'] === 'busy') return [null, ['ok' => false, 'status' => 409]];
     return [$GLOBALS['handle'] = pipeOpen(0, 'lock'), null];
 }
-function pmssQbittorrentFrontendRefusalClear($home) { return step('clear', $GLOBALS['mode'] !== 'refused'); }
+function pmssQbittorrentFrontendRefusalClear($home) { return observe('clear', $GLOBALS['mode'] !== 'refused'); }
 function pmssConfigureFileRead($path, $limit) { return ''; }
 function pmssConfigureTorrentClientMajorDowngrade($old, $new) { return $GLOBALS['mode'] === 'downgrade'; }
 function pmssConfigureTorrentClientVersionLabel($version) { return $version; }
 function pmssConfigureTorrentClientBackupRefusal($snapshot) { return ['ok' => false, 'status' => 503, 'message' => 'Fixture backup failed.']; }
-function pmssConfigureFileWrite($path, $content) { return step('write-'.pathinfo($path, PATHINFO_EXTENSION)); }
-function touch($path) { return step('enable'); }
+function pmssConfigureFileWrite($path, $content) { return observe('write-'.pathinfo($path, PATHINFO_EXTENSION), true); }
+function touch($path) { return observe('enable', true); }
 function flock($handle, $operation) {
     if ($handle !== $GLOBALS['handle'] || $operation !== LOCK_UN) throw new \LogicException('Wrong lock');
-    return step('unlock', $GLOBALS['mode'] !== 'cleanup-false');
+    return observe('unlock', $GLOBALS['mode'] !== 'cleanup-false');
 }
 function fclose($handle) {
     \fclose($handle);
-    return step('close', $GLOBALS['mode'] !== 'cleanup-false');
+    return observe('close', $GLOBALS['mode'] !== 'cleanup-false');
 }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssConfigureTorrentClientSwitchApply', 'QbittorrentSwitchCleanupFixture');
@@ -72,7 +69,7 @@ foreach ($cases as [$mode, $stages, $trace, $status]) foreach (['RuntimeExceptio
             if (!is_resource($GLOBALS['handle'])) throw new \LogicException('Premature lock close');
             $value = $name === 'backup' ? ['ok' => $mode !== 'backup-false']
                 : !($mode === 'recovery' && $name === 'start' && $count === 1);
-            return step($name.($count > 1 ? '-rollback' : ''), $value);
+            return observe($name.($count > 1 ? '-rollback' : ''), $value);
         };
     }
     // Capture ownership before fixture teardown can hide a leaked stream.
