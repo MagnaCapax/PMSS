@@ -16,7 +16,7 @@ function pmssProcessPipeDescriptorSpec() { return [0 => [], 1 => [], 2 => []]; }
 function proc_open($command, $descriptor, &$pipes, $cwd = null, $env = null) {
     observe('open');
     foreach ($descriptor as $index => $unused) $pipes[$index] = pipeOpen($index, $index);
-    return $GLOBALS['process'] = \fopen('php://memory', 'w+');
+    return processOpen($pipes, []);
 }
 function get_resource_type($handle) { return 'process'; }
 function stream_set_blocking($stream, $mode) { return true; }
@@ -55,16 +55,14 @@ PHP;
         $script .= <<<'PHP'
 $rows = [];
 foreach (json_decode(getenv('PMSS_TEST_CAPTURE_CLEANUP'), true) as [$inherited, $seconds, $timeout, $phases, $type]) {
-    $GLOBALS['events'] = $GLOBALS['handles'] = $GLOBALS['names'] = $GLOBALS['faults'] = [];
-    $GLOBALS['process'] = null; $GLOBALS['cleanup'] = false; $GLOBALS['timeout'] = $timeout;
-    foreach ($phases as $phase) $GLOBALS['faults'][$phase] = new $type($phase.' failure');
-    $result = $caught = $expected = null;
-    try {
-        $result = pmssCommandProcessCapture('fixture-command', 'fixture-command', $seconds,
+    caseStart($phases, $type, ' failure');
+    $GLOBALS['cleanup'] = false; $GLOBALS['timeout'] = $timeout;
+    [$result, $caught, $live] = operationCapture(static function () use ($seconds, $inherited) {
+        return pmssCommandProcessCapture('fixture-command', 'fixture-command', $seconds,
             0, false, '', 1, false, '', null, null, $inherited);
-    } catch (\Throwable $error) { $caught = $error; }
+    });
+    $expected = null;
     foreach ($GLOBALS['events'] as $phase) $expected = $GLOBALS['faults'][$phase] ?? $expected;
-    $live = resourcesLive();
     $rows[] = [$result, $caught === $expected, $live, $GLOBALS['events']];
     // Observe leaks first, then release a regressed implementation's fake resources.
     resourcesClose();

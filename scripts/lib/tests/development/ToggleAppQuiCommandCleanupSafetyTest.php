@@ -16,10 +16,7 @@ function proc_open($command, $spec, &$pipes) {
     $GLOBALS['launch'] = [$command, $spec];
     fault('open');
     if ($GLOBALS['case'] === 'open-false') return false;
-    foreach ([0, 1, 2] as $slot) {
-        $pipes[$slot] = pipeOpen($slot, $slot);
-    }
-    return $GLOBALS['process'] = \fopen('php://memory', 'w+');
+    return processOpen($pipes, [0, 1, 2]);
 }
 function fwrite($handle, $bytes) {
     $GLOBALS['events'][] = 'write';
@@ -53,14 +50,12 @@ PHP;
 $rows = [];
 foreach (json_decode(getenv('PMSS_TEST_QUI_COMMAND_CLEANUP'), true) as [$case, $keys, $type]) {
     $GLOBALS['case'] = $case;
-    $GLOBALS['events'] = $GLOBALS['faults'] = $GLOBALS['handles'] = $GLOBALS['names'] = $GLOBALS['attempts'] = [];
-    $GLOBALS['process'] = $GLOBALS['lastFault'] = $GLOBALS['input'] = null;
-    foreach ($keys as $key) $GLOBALS['faults'][$key] = new $type($key);
-    $result = $caught = null;
-    try { $result = pmssToggleAppQuiAccountCommand('/fixture/qui binary', '/fixture/qui config',
-        'fixtur01', 'fixture-service-secret', 'create-user'); }
-    catch (\Throwable $error) { $caught = $error; }
-    $live = resourcesLive();
+    caseStart($keys, $type);
+    $GLOBALS['input'] = null;
+    [$result, $caught, $live] = operationCapture(static function () {
+        return pmssToggleAppQuiAccountCommand('/fixture/qui binary', '/fixture/qui config',
+            'fixtur01', 'fixture-service-secret', 'create-user');
+    });
     $rows[] = [$result, $caught === $GLOBALS['lastFault'], $live, $GLOBALS['events'],
         $GLOBALS['launch'], $GLOBALS['input']];
     // Observe leaks before releasing fake resources; no real process or signal is used.

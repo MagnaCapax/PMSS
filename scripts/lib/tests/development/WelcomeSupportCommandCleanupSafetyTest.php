@@ -16,10 +16,7 @@ function proc_open($command, $descriptor, &$pipes) {
     $GLOBALS['launch'] = [$command, $descriptor];
     fault('open');
     if ($GLOBALS['case'] === 'launch-false') return false;
-    foreach ([0, 1, 2] as $index) {
-        $pipes[$index] = pipeOpen($index, $index);
-    }
-    return $GLOBALS['process'] = \fopen('php://memory', 'w+');
+    return processOpen($pipes, [0, 1, 2]);
 }
 function fwrite($handle, $data) {
     $GLOBALS['events'][] = 'write';
@@ -59,13 +56,12 @@ PHP;
 $rows = [];
 foreach (json_decode(getenv('PMSS_TEST_WELCOME_COMMAND_CLEANUP'), true) as [$case, $keys, $type]) {
     $GLOBALS['case'] = $case;
-    $GLOBALS['events'] = $GLOBALS['faults'] = $GLOBALS['handles'] = $GLOBALS['names'] = $GLOBALS['reads'] = [];
-    $GLOBALS['process'] = $GLOBALS['lastFault'] = $GLOBALS['input'] = null;
-    foreach ($keys as $key) $GLOBALS['faults'][$key] = new $type($key);
-    $result = $caught = null;
-    try { $result = pmssWelcomeHomeSupportPikkumiesRun('/fixture/pikkumies', ['ask', 'two words'], "fixture request\n", 20); }
-    catch (\Throwable $error) { $caught = $error; }
-    $live = resourcesLive();
+    caseStart($keys, $type);
+    $GLOBALS['reads'] = [];
+    $GLOBALS['input'] = null;
+    [$result, $caught, $live] = operationCapture(static function () {
+        return pmssWelcomeHomeSupportPikkumiesRun('/fixture/pikkumies', ['ask', 'two words'], "fixture request\n", 20);
+    });
     $rows[] = [$result, $caught === $GLOBALS['lastFault'], $live, $GLOBALS['events'],
         $GLOBALS['launch'], $GLOBALS['input'], $GLOBALS['reads']];
     // Measure leaked resources before releasing anything left by a failing implementation.

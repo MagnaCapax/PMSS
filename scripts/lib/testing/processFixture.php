@@ -9,10 +9,27 @@ require_once __DIR__.'/filesystem.php';
 function source(string $namespace): string
 {
     $source = 'namespace '.$namespace.';';
-    foreach (['fault', 'observe', 'pipeOpen', 'release', 'resourcesLive', 'resourcesClose'] as $function) {
+    foreach (['caseStart', 'operationCapture', 'fault', 'observe', 'processOpen', 'pipeOpen', 'release', 'resourcesLive', 'resourcesClose'] as $function) {
         $source .= \pmssTestingFunctionExport(__NAMESPACE__.'\\'.$function, $namespace);
     }
     return $source;
+}
+
+/** Reset process observations and construct each case's original throwable objects. */
+function caseStart(array $keys, string $type, string $messageSuffix = ''): void
+{
+    $GLOBALS['events'] = $GLOBALS['faults'] = $GLOBALS['handles'] = $GLOBALS['names'] = $GLOBALS['attempts'] = [];
+    $GLOBALS['process'] = $GLOBALS['lastFault'] = null;
+    foreach ($keys as $key) $GLOBALS['faults'][$key] = new $type($key.$messageSuffix);
+}
+
+/** Capture a result or the actual throwable, observing leaks before caller-owned cleanup. */
+function operationCapture(callable $operation): array
+{
+    $result = $caught = null;
+    try { $result = $operation(); }
+    catch (\Throwable $error) { $caught = $error; }
+    return [$result, $caught, resourcesLive()];
 }
 
 /** Throw the configured object itself so later-fault identity remains observable. */
@@ -37,6 +54,13 @@ function pipeOpen($index, $name)
     $handle = $GLOBALS['handles'][$index] = \fopen('php://memory', 'w+');
     $GLOBALS['names'][(int) $handle] = $name;
     return $handle;
+}
+
+/** Acquire the caller's ordered pipe labels before the fake process handle. */
+function processOpen(&$pipes, array $names)
+{
+    foreach ($names as $index => $name) $pipes[$index] = pipeOpen($index, $name);
+    return $GLOBALS['process'] = \fopen('php://memory', 'w+');
 }
 
 /** Release with the shared before/after fault protocol, including repeated attempts. */

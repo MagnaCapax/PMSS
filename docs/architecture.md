@@ -490,6 +490,12 @@ absent or empty prior values, without local prepend or try/finally adapters.
 
 Development tests must avoid network/system changes; production tests and the CLI probe are intended for curated post-provision runs.
 
+Process cleanup fault fixtures share case-state initialization, ordered fake-process
+acquisition and operation capture through `scripts/lib/testing/processFixture.php`.
+Callers retain their fault matrices, throwable messages, exact traces and assertions;
+leak observation precedes explicit memory-stream cleanup. These helpers are used
+only by tests.
+
 ## Config Templates
 - `/etc/seedbox/config/template.*` (rc.local, systemd.conf, nginx, proftpd, etc.) are copied by service helpers.
 - `/etc/seedbox/config/template.sources.<suite>` defines apt sources for each distro.

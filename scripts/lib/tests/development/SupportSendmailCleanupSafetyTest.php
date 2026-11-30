@@ -53,17 +53,14 @@ PHP;
 $rows = [];
 foreach (json_decode(getenv('PMSS_TEST_SENDMAIL_CLEANUP'), true) as [$case, $phase, $type, $reapType]) {
     $GLOBALS['case'] = $case;
-    $GLOBALS['events'] = $GLOBALS['handles'] = $GLOBALS['names'] = $GLOBALS['faults'] = [];
-    $GLOBALS['process'] = $GLOBALS['launch'] = $GLOBALS['write'] = null;
+    caseStart($phase === '' ? [] : [$phase], $type, ' failure');
+    $GLOBALS['launch'] = $GLOBALS['write'] = null;
     $GLOBALS['checks'] = 0;
-    if ($phase !== '') $GLOBALS['faults'][$phase] = new $type($phase.' failure');
     if ($reapType !== '') $GLOBALS['faults']['reap'] = new $reapType('reap failure');
-    $caught = null;
-    try {
+    [, $caught, $live] = operationCapture(static function () {
         pmssSupportMailSendViaSendmail('/fixture/send mail',
             ['from' => 'sender@example.invalid', 'to' => 'support@example.invalid', 'data' => "message\n"]);
-    } catch (\Throwable $error) { $caught = $error; }
-    $live = resourcesLive();
+    });
     $expectedFault = $GLOBALS['faults']['reap'] ?? $GLOBALS['faults'][$phase] ?? null;
     $rows[] = [$caught === null ? null : $caught->getMessage(),
         $expectedFault === null || $caught === $expectedFault, $live,

@@ -15,10 +15,7 @@ function proc_open($command, $descriptor, &$pipes, $cwd, $env) {
     $GLOBALS['events'][] = 'open';
     $GLOBALS['launch'] = [$command, $descriptor, $cwd, $env];
     if ($GLOBALS['case'] === 'launch-failed') return false;
-    foreach ([0, 1] as $index) {
-        $pipes[$index] = pipeOpen($index, 'close-'.$index);
-    }
-    return $GLOBALS['process'] = \fopen('php://memory', 'w+');
+    return processOpen($pipes, ['close-0', 'close-1']);
 }
 function fclose($handle) {
     $phase = $GLOBALS['names'][(int) $handle];
@@ -43,13 +40,10 @@ PHP;
 $rows = [];
 foreach (json_decode(getenv('PMSS_TEST_AGENT_COMMAND_CLEANUP'), true) as [$case, $keys, $type]) {
     $GLOBALS['case'] = $case;
-    $GLOBALS['events'] = $GLOBALS['faults'] = $GLOBALS['handles'] = $GLOBALS['names'] = $GLOBALS['attempts'] = [];
-    $GLOBALS['process'] = $GLOBALS['lastFault'] = null;
-    foreach ($keys as $key) $GLOBALS['faults'][$key] = new $type($key);
-    $result = $caught = null;
-    try { $result = pmssAgentRun(['fixture-command', 'two words'], ['PMSS_FIXTURE' => 'yes']); }
-    catch (\Throwable $error) { $caught = $error; }
-    $live = resourcesLive();
+    caseStart($keys, $type);
+    [$result, $caught, $live] = operationCapture(static function () {
+        return pmssAgentRun(['fixture-command', 'two words'], ['PMSS_FIXTURE' => 'yes']);
+    });
     $rows[] = [$result, $caught === $GLOBALS['lastFault'], $live, $GLOBALS['events'], $GLOBALS['launch']];
     // Observe leaks before releasing the fixture's fake resources.
     resourcesClose();

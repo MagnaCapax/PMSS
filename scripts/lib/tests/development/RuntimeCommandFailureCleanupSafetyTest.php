@@ -48,15 +48,11 @@ $rows = [];
 foreach (json_decode(getenv('PMSS_TEST_COMMAND_FAILURE_CLEANUP'), true) as [$case, $phases, $type, $returnFalse]) {
     $GLOBALS['case'] = $case;
     $GLOBALS['returnFalse'] = $returnFalse;
-    $GLOBALS['events'] = $GLOBALS['faults'] = $GLOBALS['handles'] = $GLOBALS['names'] = [];
-    $GLOBALS['process'] = null;
-    foreach ($phases as $phase) $GLOBALS['faults'][$phase] = new $type($phase.' failure');
-    $result = $caught = null;
-    try {
-        $result = pmssCommandPipedCapture('fixture-command', 'fixture-command', 0,
+    caseStart($phases, $type, ' failure');
+    [$result, $caught, $live] = operationCapture(static function () {
+        return pmssCommandPipedCapture('fixture-command', 'fixture-command', 0,
             0, false, 'launch failure', 17);
-    } catch (\Throwable $error) { $caught = $error; }
-    $live = resourcesLive();
+    });
     // Cleanup faults supersede setup faults; within pipe cleanup, the first fault wins.
     $expected = null;
     if ($case === 'setup') {

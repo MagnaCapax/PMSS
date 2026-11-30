@@ -25,10 +25,7 @@ function proc_open($command, $descriptor, &$pipes, $cwd, $env) {
     $GLOBALS['launch'] = [$command, $descriptor, $cwd, $env];
     fault('open');
     if ($GLOBALS['case'] === 'launch-failed') return false;
-    foreach ([0, 1, 2] as $index) {
-        $pipes[$index] = pipeOpen($index, 'close-'.$index);
-    }
-    return $GLOBALS['process'] = \fopen('php://memory', 'w+');
+    return processOpen($pipes, ['close-0', 'close-1', 'close-2']);
 }
 function fclose($handle) {
     $phase = $GLOBALS['names'][(int) $handle];
@@ -64,13 +61,9 @@ PHP;
 $rows = [];
 foreach (json_decode(getenv('PMSS_TEST_HERMES_START_CLEANUP'), true) as [$case, $keys, $type]) {
     $GLOBALS['case'] = $case;
-    $GLOBALS['events'] = $GLOBALS['faults'] = $GLOBALS['handles'] = $GLOBALS['names'] = [];
-    $GLOBALS['attempts'] = $GLOBALS['writes'] = [];
-    $GLOBALS['process'] = $GLOBALS['lastFault'] = null;
-    foreach ($keys as $key) $GLOBALS['faults'][$key] = new $type($key);
-    $caught = null;
-    try { pmssHermesStart($paths); } catch (\Throwable $error) { $caught = $error; }
-    $live = resourcesLive();
+    caseStart($keys, $type);
+    $GLOBALS['writes'] = [];
+    [, $caught, $live] = operationCapture(static function () use ($paths) { pmssHermesStart($paths); });
     $rows[] = [$caught === null ? null : $caught->getMessage(),
         $GLOBALS['lastFault'] === null || $caught === $GLOBALS['lastFault'], $live,
         $GLOBALS['events'], $GLOBALS['writes'], $GLOBALS['launch']];
