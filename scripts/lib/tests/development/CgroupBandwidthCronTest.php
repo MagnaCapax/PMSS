@@ -80,10 +80,7 @@ PHP;
 
     public function testFailedWritesAndUnknownDevicesCountErrorsWithoutAudit(): void
     {
-        $failed = $this->cycle('failed');
-        $this->assertSame([], $failed[1]);
-        $this->assertSame([1, 0, 0, 2], $failed[2]);
-        $this->assertSame(1, $failed[3]);
+        $this->pmssAssertArraySubsetSame([1 => [], 2 => [1, 0, 0, 2], 3 => 1], $this->cycle('failed'));
         $this->assertSame([[['blkio.throttle.read_bps_device', '9:0 5000000']], [['read_bps', null, 5000000]],
             [1, 1, 0, 1], 1], $this->cycle('baddevice'));
     }

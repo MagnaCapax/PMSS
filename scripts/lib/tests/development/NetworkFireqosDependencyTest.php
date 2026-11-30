@@ -39,8 +39,7 @@ PHP;
             'PMSS_FIREQOS_LOG_PATH' => $root.'/fireqos.log',
         ]);
 
-        $this->assertFalse($result['result']);
-        $this->assertSame("interface eth0\nrate 1000\n", $result['config']);
-        $this->assertSame(['[WARN] fireqos binary not found; shaping policy rendered but NOT applied'], $result['logs']);
+        $this->pmssAssertArraySubsetSame(['result' => false, 'config' => "interface eth0\nrate 1000\n",
+            'logs' => ['[WARN] fireqos binary not found; shaping policy rendered but NOT applied']], $result);
     }
 }

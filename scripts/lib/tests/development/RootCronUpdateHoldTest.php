@@ -39,9 +39,8 @@ class RootCronUpdateHoldTest extends TestCase
                     foreach (array_keys($paths) as $hostPath) {
                         $this->assertStringNotContainsString($hostPath, $script);
                     }
-                    $result = $this->pmssExecArgvCommand(['bash', '-c', $script]);
-                    $this->assertSame(0, $result['rc']);
-                    $this->assertSame('', $result['output']);
+                    $this->pmssAssertArraySubsetSame(['rc' => 0, 'output' => ''],
+                        $this->pmssExecArgvCommand(['bash', '-c', $script]));
                     $restored = $hasTemplate && !$hasHold;
                     clearstatcache();
                     $this->assertSame($restored || $hasTarget, is_file($root.'/cron'));

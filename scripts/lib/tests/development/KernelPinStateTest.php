@@ -44,16 +44,13 @@ PHP;
                 'PMSS_KERNEL_PIN_ROOT_PATH' => $dir.'/root', 'PMSS_KERNEL_PIN_HOLD_PATH' => $dir.'/hold',
                 'PMSS_KERNEL_PIN_DKMS_PATH' => $dir.'/dkms',
             ]);
-        $this->assertSame(['name' => 'debian', 'version' => 12, 'codename' => 'bookworm'], $result[0]['distro']);
-        $this->assertSame('journal stall', $result[0]['hold']);
-        $this->assertSame(['wireguard', 'zfs'], $result[0]['dkms']);
-        $this->assertSame(false, $result[0]['bpfPlanner']);
-        $this->assertSame(PMSS_KERNEL_PIN_VERSION, $result[0]['version']);
-        $this->assertSame('install ok installed', $result[0]['status']);
-        $this->assertSame(null, $result[1]['hold']);
-        $this->assertSame([], $result[1]['dkms']);
-        $this->assertSame('', $result[2]['hold']);
-        $this->assertSame(null, $result[2]['dkms']);
+        $this->pmssAssertArraySubsetSame([
+            'distro' => ['name' => 'debian', 'version' => 12, 'codename' => 'bookworm'],
+            'hold' => 'journal stall', 'dkms' => ['wireguard', 'zfs'], 'bpfPlanner' => false,
+            'version' => PMSS_KERNEL_PIN_VERSION, 'status' => 'install ok installed',
+        ], $result[0]);
+        $this->pmssAssertArraySubsetSame(['hold' => null, 'dkms' => []], $result[1]);
+        $this->pmssAssertArraySubsetSame(['hold' => '', 'dkms' => null], $result[2]);
         $this->assertSame(['wireguard'], $result[3]['dkms']);
         $this->assertSame(array_merge(array_merge(...array_fill(0, 3, [$dir, $dir.'/root'])), [$dir, '/']), $result[4]);
         $this->assertSame(array_merge(...array_fill(0, 4, [

@@ -21,10 +21,8 @@ class FilebotInstallerPackageStateTest extends TestCase
     public function testPinnedVersionInstalledProbesNothingAndReinstallsNothing(): void
     {
         // The reported layout: pinned deb installed, /usr/bin/filebot a symlink the probe refuses.
-        $result = $this->fixture('install ok installed', '4.9.4');
-        $this->assertSame([], $result['probes']);
-        $this->assertSame([], $result['installs']);
-        $this->assertSame([], $result['logs']);
+        $this->pmssAssertArraySubsetSame(['probes' => [], 'installs' => [], 'logs' => []],
+            $this->fixture('install ok installed', '4.9.4'));
     }
 
     public function testOtherInstalledVersionUpgradesThroughTheDebWithoutTouchingTheBinaryPath(): void

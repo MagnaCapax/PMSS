@@ -96,11 +96,10 @@ PHP
                 .$library.'$GLOBALS["writeOk"] = '.var_export($writeOk, true).';'
                 .'\BootBpfFixture\pmssEnsureBootDefaults(static function ($message) {});'
                 .'echo json_encode([$GLOBALS["written"], $GLOBALS["activated"], $GLOBALS["reads"]]);');
-            $this->assertSame(['/etc/default/grub', [
+            $this->pmssAssertArraySubsetSame([0 => ['/etc/default/grub', [
                 'GRUB_CMDLINE_LINUX_DEFAULT="quiet systemd.unified_cgroup_hierarchy=0 lsm='.self::DEFAULTS.',bpf"',
-            ], 'grub'], $result[0]);
-            $this->assertSame($writeOk, $result[1]);
-            $this->assertSame(['/sys/kernel/security/lsm', '/boot/config-fixture-release'], $result[2]);
+            ], 'grub'], 1 => $writeOk,
+                2 => ['/sys/kernel/security/lsm', '/boot/config-fixture-release']], $result);
         }
     }
 

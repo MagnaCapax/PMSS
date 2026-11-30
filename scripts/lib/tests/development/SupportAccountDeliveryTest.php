@@ -83,12 +83,10 @@ class SupportAccountDeliveryTest extends TestCase
             'PMSS_SUPPORT_CONFIG_PATH' => $config, 'PMSS_CONFIG_DIR' => $root.'/absent-config',
             'PMSS_VERSION_FILE' => $root.'/absent-version',
         ];
-        $help = $this->pmssExecArgvCommand([$wrapper, '--help'], $environment);
-        $this->assertSame(0, $help['rc']);
-        $this->assertSame('Usage: support <message>', $help['output']);
-        $empty = $this->pmssExecArgvCommand([$wrapper], $environment);
-        $this->assertSame(1, $empty['rc']);
-        $this->assertSame('Usage: support <message>', $empty['output']);
+        $this->pmssAssertArraySubsetSame(['rc' => 0, 'output' => 'Usage: support <message>'],
+            $this->pmssExecArgvCommand([$wrapper, '--help'], $environment));
+        $this->pmssAssertArraySubsetSame(['rc' => 1, 'output' => 'Usage: support <message>'],
+            $this->pmssExecArgvCommand([$wrapper], $environment));
         [$result, $mail] = $this->submitViaSmtpStub($wrapper, $config, $environment, $root);
         $this->assertSame(0, $result['rc'], $result['output']);
         $this->assertStringContainsString("Ticket submitted! You'll receive a response via email.", $result['output']);
