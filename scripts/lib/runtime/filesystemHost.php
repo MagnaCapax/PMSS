@@ -18,10 +18,12 @@ function pmssProcMeminfoFieldsRead(string $path = '/proc/meminfo'): array
 
 function pmssProcMeminfoTotalMiBRead(string $path = '/proc/meminfo'): int { $fields = pmssProcMeminfoFieldsRead($path); return (int) round(($fields['MemTotal'] ?? 0) / 1024); }
 
-/** Keep corrupt hostname bytes on the existing read-failure fallback path. */
+/** Keep unusable paths and corrupt hostname bytes on the read-failure fallback path. */
 function pmssHostnameRead(string $default = '', string $path = '/etc/hostname'): string
 {
-    if (pmssFilesystemPathHasNulByte($path) || !is_string($hostname = @file_get_contents($path))) return $default;
+    // An empty path must not reach file_get_contents(), which can throw before returning failure.
+    if ($path === '' || pmssFilesystemPathHasNulByte($path)
+        || !is_string($hostname = @file_get_contents($path))) return $default;
     // Check raw bytes before trim() can conceal edge NULs in a host identity.
     return strpos($hostname, "\0") === false ? trim($hostname) : $default;
 }

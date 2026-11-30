@@ -226,6 +226,11 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   through unchanged; the caller's umask is restored on success, failed opens,
   exceptions and errors. Successful streams remain caller-owned.
 - `pmssReadRegularFileContentsVerified()` returns `null` for a `PHP_INT_MAX` byte limit, whose one-byte overread would overflow the stream length; valid bounded reads retain their content and metadata contract.
+- `pmssHostnameRead()` returns the caller's unmodified default for empty or
+  NUL-containing paths before file I/O, failed reads, and NUL-containing contents.
+  Ordinary contents retain trimming and caller-owned hostname validation.
+  `RuntimeHostnameInputSafetyTest` covers refused paths with intercepted reads
+  and valid content with private fixtures; execution stays on testing machines.
 - `pmssProcMeminfoFieldsRead()` omits counters above `PHP_INT_MAX` before casting;
   an invalid duplicate leaves any prior valid field intact. Representable values,
   leading zeroes, unitless counters, and valid duplicate ordering are unchanged.
