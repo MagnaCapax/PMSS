@@ -466,6 +466,14 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   `StorageHealthSnapshotNvmeTest` covers these boundaries
   and the successful payloads.
 
+- `pmssStorageHealthSpaceParse()` accepts `stat` counters only when each fits
+  a PHP integer and the usable-block sum and both byte products fit as well.
+  Unrepresentable samples return `null`; the snapshot retains its existing
+  `space_unreadable` warning and continues collecting later mounts. Representable
+  samples keep their formulas, rounding, field order and severity thresholds.
+  `StorageHealthSpaceArithmeticSafetyTest` covers these boundaries with pure
+  parsing and injected capture callbacks; execution stays on testing machines.
+
 - `pmssMediaStackWatchdogStatusWrite()` encodes before allocating a temporary
   file and publishes only a complete write. Encoding, write, mode, or rename
   failures leave the previous status untouched; unpublished files are removed

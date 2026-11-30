@@ -28,9 +28,19 @@ function pmssStorageHealthSpaceParse(string $output): ?array
     if (preg_match('/^(\d+) (\d+) (\d+) (\d+) (\d+) (\d+)\s*$/D', $output, $m) !== 1) {
         return null;
     }
-    [$blockSize, $blocks, $freeRoot, $avail, $inodes, $inodesFree] = array_map('intval', array_slice($m, 1));
-    $usable = ($blocks - $freeRoot) + $avail;
-    if ($blockSize <= 0 || $usable <= 0) {
+    // Saturated casts cannot establish filesystem capacity or inode headroom.
+    $counters = array_map('pmssUnsignedDecimalIntParse', array_slice($m, 1));
+    if (in_array(null, $counters, true)) {
+        return null;
+    }
+    [$blockSize, $blocks, $freeRoot, $avail, $inodes, $inodesFree] = $counters;
+    $used = $blocks - $freeRoot;
+    // Check before arithmetic can promote an integer count to an imprecise float.
+    if ($blockSize <= 0 || $used > PHP_INT_MAX - $avail) {
+        return null;
+    }
+    $usable = $used + $avail;
+    if ($usable <= 0 || max($usable, $avail) > intdiv(PHP_INT_MAX, $blockSize)) {
         return null;
     }
     return [
