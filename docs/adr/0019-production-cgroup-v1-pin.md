@@ -47,3 +47,25 @@ Concrete incident: on 2026-05-29, an autonomous issue (PMSS#597) was generated w
 - `docs/install.md` — install bootstrap including the GRUB pin.
 - PMSS commit `bc0e92e0` "fix: cgroup — apply bonus IO weights on v2 (Refs #597)" — the implementation that the doctrine gap allowed. Reverted by PMSS `4a48a86a`.
 - PMSS issue #597 — closed with explanation; premise fabricated by autonomous issue generation.
+
+## Update 2026-11-30: the pin is interim
+
+Operator on #1335, 2026-11-30: "Basicly the decision is to go for Cgroup V2 as
+soon as hidepid=2 (or equivalent works), it's always been the decision."
+
+The v1 pin is the current deployment state, not a permanent decision. The
+condition for leaving it is `hidepid=2` (or an equivalent) working under cgroup v2.
+Until that is shown on PMSS hosts, the Decision section above stays in force: every
+host stays pinned, and v2-only feature work waits.
+
+Corrections to the Context section:
+
+- The mechanism is not a namespace overlay. The per-user systemd manager read
+  `/proc/1/cgroup`, which `hidepid=2` hides (systemd/systemd#12955; ADR 0027).
+  systemd 248 and later read the manager's own cgroup subtree instead.
+- Rootless Docker on PMSS is configured with the `cgroupfs` driver (new accounts by
+  default, every Docker account on a v2 host). Docker turns that into driver `none` in
+  rootless mode, so it does not use runc's systemd cgroup path. An account without
+  that setting would use the systemd driver on a v2 host.
+- The pin has outside end dates: systemd 257 ignores it without
+  `SYSTEMD_CGROUP_ENABLE_LEGACY_FORCE=1`, and systemd 258 removed cgroup v1.

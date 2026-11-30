@@ -84,3 +84,23 @@ surfaces the lack of selected issues.
 
 - Commit `b402be8f` — sole `build-ready` gate introduced September 1, 2026.
 - [MagnaCapax/mcxVainamoinen#790](https://github.com/MagnaCapax/mcxVainamoinen/issues/790).
+
+## Rejected in part (2026-11-30)
+
+The second path (an unlabeled issue built after a separate-context intent check)
+and the Invariant are rejected by operator direction of 2026-11-30: no build before
+the issue is reviewed and approved, and the builder never picks an issue without
+the approval label.
+
+Why: the intent check read the title and body for malicious intent. It did not
+review whether the change is right, so it let the builder select issues nobody
+had reviewed. Issue #1335 was selected twice that way and produced no commit.
+
+In force now: only `build-ready`, set by the review verdict, makes an issue
+buildable, for the scan and for a targeted build. The build runner no longer sets
+`PMSS_INTENT_CHECK_CMD` and refuses a targeted issue without the label. The
+intent-check code in `development/agentic-issues.sh` stays inactive while that
+variable is unset, as before this ADR, until it is removed.
+
+What stays right in the Invariant: buildable supply is stated and measured after
+every change to build eligibility.
