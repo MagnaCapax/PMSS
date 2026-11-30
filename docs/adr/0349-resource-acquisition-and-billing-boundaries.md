@@ -1,0 +1,67 @@
+# ADR 0349: Separate resource acquisition responsibilities and unify IO baseline invalidation
+
+Date: 2026-11-30
+Category: architecture
+
+## Status
+
+Proposed
+
+## Context
+
+ADR 0161 established one cgroup-v1 acquisition traversal for billing and telemetry.
+Its source file also held counter parsing, home-device discovery and blkio source
+selection. The hierarchy facade held the v1 billing projection. These existing
+responsibilities can be isolated without introducing another collector or policy.
+
+The billing logger zeroed IO deltas separately for source/scope changes and
+integer-counter decreases. Both protect monthly IOPS enforcement from treating
+a cumulative counter as one interval. The interval-ceiling map independently
+enumerated the same four IO fields used by these reset paths.
+
+## Options Considered
+
+- Retain the mixed source library and independent reset paths.
+- Introduce collector objects or another acquisition implementation, increasing
+  concepts and requiring callers to migrate.
+- Move the existing responsibilities behind their existing includes and use one
+  ordered IO ceiling map and one baseline invalidation path (chosen).
+
+## Decision
+
+`resources/v1.php` keeps the source catalog and ordered acquisition traversal.
+`v1Counters.php` owns scalar and key/value parsing, `v1Devices.php` owns home-device
+discovery and key normalization, and `v1Blkio.php` owns blkio totals and BFQ-first
+selection. `v1Billing.php` owns the existing billing projection and is loaded by
+`counters.php`. No public helper is removed or renamed, and no parallel acquisition
+implementation remains.
+
+`log.php` derives IO ceilings from the existing ordered delta-field schema. One
+reset path handles source changes, scope changes and labelled integer-counter
+decreases. A reset still covers all four IO deltas and leaves CPU and the already
+persisted baseline intact. String baselines retain their existing generic delta
+semantics; only integer baselines trigger the decrease guard.
+
+## Consequences
+
+Counter thresholds, NUL rejection, duplicate-row policy, file-read order, device
+scope, BFQ/throttle fallback, mixed-family writes, payload order and legacy
+unlabelled behavior stay unchanged. Metrics retain partial IO; billing retains
+its atomic IO group. The systemd fallback and cgroup-v1 production pin remain.
+
+The source library becomes four focused files, with the billing projection
+separate from hierarchy dispatch. This adds include edges but no new policy,
+configuration or deployment migration. Two independent reset paths become one;
+the separately maintained IO ceiling-field enumeration disappears.
+
+`ResourceAcquisitionCharacterizationTest` locks private-file collector snapshots,
+custom selectors and both projections. `ResourceBaselineCharacterizationTest`
+locks typed previous values, source/scope changes, persisted state and legacy
+unlabelled counters. Existing reader and state tests remain unchanged. Tests run
+on the testing machine; devbox verification is changed-file PHP syntax checking.
+
+## References
+
+- [Shared v1 acquisition](0161-resource-cgroup-v1-acquisition.md)
+- [Counter/state separation](0078-resource-counter-and-state-boundaries.md)
+- [BFQ-first accounting and reseeding](0045-per-user-blkio-accounting-bfq-first-with-enforcement-reseed-guard.md)

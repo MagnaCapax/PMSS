@@ -376,7 +376,15 @@ Keep the canonical installer/update details under `docs/install.md` and
   The account UI facade retains publication and preflight; simplified, Hermes
   and chooser routes share server framing, headers, origin checks, proxy bodies,
   offline locations and protocol fragments; policy stays explicit (ADR 0185).
-- **scripts/lib/resources/log.php** – Resource-log entrypoint. `resources/counters.php` selects the hierarchy and projects billing counters; `resources/v1.php` owns the source traversal and parsers shared with performance telemetry (ADR 0161). `resources/counterState.php` owns locked delta persistence shared with traffic ingress (ADR 0078).
+- **scripts/lib/resources/log.php** – Resource-log entrypoint with one IO baseline
+  invalidation path, using the same ordered IO fields for interval ceilings and
+  group resets. `resources/counters.php` selects the hierarchy; `v1Billing.php`
+  projects billing counters. `resources/v1.php` retains the shared acquisition
+  traversal, loading scalar/stat parsers from `v1Counters.php`, home-device
+  discovery from `v1Devices.php`, and BFQ/throttle selection from `v1Blkio.php`.
+  Existing includes and public helpers remain available (ADRs 0161 and 0349).
+  `resources/counterState.php` retains locked delta persistence shared with
+  traffic ingress (ADR 0078).
 - **scripts/lib/traffic/report.php** – Stable traffic CLI facade. `reportModel.php` reads accepted rows and derives totals and summary counts before sorting; `reportDisplay.php` projects that model to JSON and terminal output without filesystem reads (ADR 0157).
   The shared monthly reader in `traffic/storage.php` requires array-valued raw
   windows before indexing persisted data. Malformed nested containers retain the

@@ -84,38 +84,21 @@ function pmssResourceLogUpdateState(string $statePath, array $counters): array
         if (array_key_exists($field, $counters)) { $state[$field] = (string) $counters[$field]; }
     }
 
-    $result = pmssCounterStateUpdate(
-        $statePath,
-        $state,
-        PMSS_RESOURCE_LOG_DELTA_FIELDS,
-        [
-            'io_read' => PMSS_RESOURCE_LOG_MAX_INTERVAL_IO_BYTES,
-            'io_write' => PMSS_RESOURCE_LOG_MAX_INTERVAL_IO_BYTES,
-            'io_read_ops' => PMSS_RESOURCE_LOG_MAX_INTERVAL_IO_OPS,
-            'io_write_ops' => PMSS_RESOURCE_LOG_MAX_INTERVAL_IO_OPS,
-        ]
-    );
+    // One ordered IO group supplies both interval ceilings and whole-group reseeding.
+    $ceilings = array_fill_keys(array_slice(PMSS_RESOURCE_LOG_DELTA_FIELDS, 0, 2), PMSS_RESOURCE_LOG_MAX_INTERVAL_IO_BYTES)
+        + array_fill_keys(array_slice(PMSS_RESOURCE_LOG_DELTA_FIELDS, 2, 2), PMSS_RESOURCE_LOG_MAX_INTERVAL_IO_OPS);
+    $result = pmssCounterStateUpdate($statePath, $state, PMSS_RESOURCE_LOG_DELTA_FIELDS, $ceilings);
 
-    // Phantom-delta guard (#707 §0): the io_* counters feed live monthly-IOPS enforcement
-    // (pmssReadUserMonthlyIopsUsage -> io_read_ops/io_write_ops raw.month). When the accounting
-    // SOURCE changes — throttle->bfq on this fix, or a cgroup-mode flip changing systemd<->v1 —
-    // the stored baseline belonged to a different counter, so the raw delta would be the full
-    // cumulative and inflate the month total, risking a spurious /home IOPS throttle. On a
-    // source or scope change, emit zero io_* deltas for this sample; the new baseline is stored,
-    // so subsequent intervals delta normally.
-    if (($result['previous_state']['io_source'] ?? null) !== ($state['io_source'] ?? null)
-        || ($result['previous_state']['io_scope'] ?? null) !== ($state['io_scope'] ?? null)) {
-        foreach (array_slice(PMSS_RESOURCE_LOG_DELTA_FIELDS, 0, 4) as $field) { $result['delta'][$field] = 0; }
-    }
-    // A same-source io_* counter below its stored baseline (a device left the summed set, or the slice
-    // restarted) has no knowable delta; counterState would book the whole cumulative value. Book 0 for all four.
-    if (isset($state['io_source'])) {
-        $ioFields = array_slice(PMSS_RESOURCE_LOG_DELTA_FIELDS, 0, 4);
-        foreach ($ioFields as $field) {
-            if (is_int($previous = $result['previous_state'][$field] ?? null) && $state[$field] < $previous) {
-                foreach ($ioFields as $zero) { $result['delta'][$zero] = 0; }
-                break;
-            }
+    // Source/scope changes or a labelled integer counter decrease invalidate the whole IO group.
+    // Booking a cumulative counter as one interval could spuriously enforce the monthly IOPS cap.
+    // Legacy string baselines retain generic deltas; CPU and the persisted baseline stay intact.
+    foreach (array_keys($ceilings) as $field) {
+        if (($result['previous_state']['io_source'] ?? null) !== ($state['io_source'] ?? null)
+            || ($result['previous_state']['io_scope'] ?? null) !== ($state['io_scope'] ?? null)
+            || (isset($state['io_source']) && is_int($previous = $result['previous_state'][$field] ?? null)
+                && $state[$field] < $previous)) {
+            $result['delta'] = array_replace($result['delta'], array_fill_keys(array_keys($ceilings), 0));
+            break;
         }
     }
 
