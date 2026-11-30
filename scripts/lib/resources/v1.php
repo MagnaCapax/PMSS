@@ -14,6 +14,8 @@ require_once __DIR__.'/v1Blkio.php';
  */
 function pmssResourceV1ReadMetrics(int $uid, ?string $cgroupRoot = null, ?array $wanted = null, ?array $ioDevices = null): array
 {
+    // Refuse malformed roots before suffixes can turn an empty root into host paths.
+    if ($cgroupRoot !== null && ($cgroupRoot === '' || pmssFilesystemPathHasNulByte($cgroupRoot))) return [];
     $root = rtrim($cgroupRoot ?? '/sys/fs/cgroup', '/');
     $slice = '/user.slice/user-'.$uid.'.slice/';
     // Scalar files and key/value files share a source traversal, not consumer-specific readers.

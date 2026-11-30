@@ -32,6 +32,8 @@ require_once dirname(__DIR__).'/systemStats/parse.php';
  */
 function pmssUserMetricsCollect(int $uid, ?string $cgroupRoot = null): array
 {
+    // Cover supplemental pressure reads as well as the shared v1 acquisition.
+    if ($cgroupRoot !== null && ($cgroupRoot === '' || pmssFilesystemPathHasNulByte($cgroupRoot))) return [];
     $metrics = pmssResourceV1ReadMetrics($uid, $cgroupRoot);
     // Telemetry records local memory fields and available IO, without billing's source marker.
     unset($metrics['mem_total_rss'], $metrics['mem_total_cache'], $metrics['io_source'], $metrics['io_scope']);

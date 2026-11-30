@@ -143,6 +143,11 @@ append logs to `/var/log/pmss/<script>.log`. Highlights include:
   storage-pressure notices.
 - `quotaSnapshot.php` – Append daily quota usage snapshots (machine-parseable; root-only log at `/var/log/pmss/quota-daily.log`). Failed `repquota` on a mount declared with journaled quotas emits `###PMSS_QUOTA_ALERT` and exits non-zero; cron captures the alert in `/var/log/pmss/quotaSnapshot.log`.
 - `resourceLog.php` – Capture per-user CPU, memory, and I/O samples every five minutes into the resource metering pipeline.
+  Shared cgroup-v1 acquisition and performance collection reject empty or NUL-containing
+  injected roots before any counter or pressure reads, retaining unavailable samples.
+  The null default, valid roots, source ordering and accounting projections stay unchanged.
+  `ResourceV1RootInputSafetyTest` checks these boundaries with intercepted readers;
+  execution stays on the testing machine, with changed-file PHP lint on the devbox.
 - `liveStatsLog.php` – One minute after the five-minute collectors, append node totals and each user's latest sample to the 24 h live-stats rings (`/var/lib/pmss/public/node-live.json`, `/var/lib/pmss/live/<user>.json`); see ADR 0126.
   The shared cgroup-v1 blkio reader rejects a Read or Write total that reaches
   the existing counter sentinel (`PHP_INT_MAX`) before addition can overflow.
