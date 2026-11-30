@@ -3,18 +3,15 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 class UserSliceMemswProcessCleanupSafetyTest extends TestCase
 {
     public function testReapFaultsRetainOwnershipCleanupAndThrowablePrecedence(): void
     {
-        $script = <<<'PHP'
-namespace MemswProcessCleanupFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('MemswProcessCleanupFixture');
+        $script .= <<<'PHP'
 // In-memory handles replace the pipe and child; no process or sysfs operation runs.
-function observe($stage) {
-    $GLOBALS['events'][] = $stage;
-    if (isset($GLOBALS['faults'][$stage])) throw $GLOBALS['faults'][$stage];
-}
 function function_exists($name) { return $name !== 'proc_terminate' || $GLOBALS['case'] !== 'unavailable'; }
 function proc_open($command, $descriptor, &$pipes) {
     observe('open');

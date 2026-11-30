@@ -2,19 +2,16 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Snapshot cleanup faults use memory streams and never create account files. */
 class SupportSnapshotCleanupSafetyTest extends TestCase
 {
     public function testIncompleteSnapshotRemovalSurvivesCloseFailures(): void
     {
-        $script = <<<'PHP'
-namespace SupportSnapshotCleanupFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('SupportSnapshotCleanupFixture');
+        $script .= <<<'PHP'
 class RuntimeException extends \RuntimeException {}
-function observe($phase) {
-    $GLOBALS['events'][] = $phase;
-    if (isset($GLOBALS['faults'][$phase])) throw $GLOBALS['faults'][$phase];
-}
 // Isolate account paths, modes and ownership from the host filesystem.
 function is_dir($path) { return true; }
 function pmssSupportLocalPathTargetIsSafe(...$args) { return true; }
