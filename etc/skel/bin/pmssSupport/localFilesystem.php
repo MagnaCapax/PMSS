@@ -66,7 +66,11 @@ function pmssSupportLocalRegularFileOpenVerified(string $path, ?array $pathStat 
         $verified = pmssSupportLocalLockFileHandleMatchesPath($handle, $path, $pathStat, $handleStat);
         return $verified ? $handle : false;
     } finally {
-        if (!$verified) fclose($handle);
+        if (!$verified) {
+            // Rejected acquisition must not expose metadata from an unverified inode, even if close throws.
+            $handleStat = null;
+            fclose($handle);
+        }
     }
 }
 

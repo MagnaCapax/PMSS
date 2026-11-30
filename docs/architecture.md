@@ -235,6 +235,12 @@ Keep the canonical installer/update details under `docs/install.md` and
   bounded owner/size checks and unbounded pseudo-file support stay unchanged.
   `RuntimeFileReadCompletionSafetyTest` covers closure faults with memory streams;
   execution stays on testing machines, with changed-file syntax checks on the devbox.
+- Verified regular-file acquisition and its customer-local support copy clear
+  opened-inode metadata before closing a rejected stream, including when inode
+  matching or closure throws. Successful acquisition still transfers the live
+  stream and its metadata unchanged. `VerifiedOpenMetadataSafetyTest` covers
+  refusal, exception/error precedence and ownership with memory streams;
+  execution stays on testing machines, with changed-file PHP lint on the devbox.
 - **scripts/lib/log.php** and **lighttpd/watchdogNginxLogReader.php** snapshot regular
   logs before non-blocking acquisition and verify the opened device/inode before
   reading. Failed snapshots, opens and inode checks retain their false/empty
