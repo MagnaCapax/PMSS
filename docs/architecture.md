@@ -383,6 +383,11 @@ Keep the canonical installer/update details under `docs/install.md` and
   traversal, loading scalar/stat parsers from `v1Counters.php`, home-device
   discovery from `v1Devices.php`, and BFQ/throttle selection from `v1Blkio.php`.
   Existing includes and public helpers remain available (ADRs 0161 and 0349).
+  Device-key normalization rejects NUL bytes before trimming sysfs observations.
+  A corrupt array or leaf key retains the unknown-topology `null` result and
+  all-device accounting fallback; valid whitespace, zeroes and scope stay intact.
+  `ResourceHomeDeviceScopeTest` covers raw keys and private topology fixtures;
+  execution stays on testing machines, with changed-file PHP lint on the devbox.
   `resources/counterState.php` retains locked delta persistence shared with
   traffic ingress (ADR 0078).
 - **scripts/lib/traffic/report.php** – Stable traffic CLI facade. `reportModel.php` reads accepted rows and derives totals and summary counts before sorting; `reportDisplay.php` projects that model to JSON and terminal output without filesystem reads (ADR 0157).

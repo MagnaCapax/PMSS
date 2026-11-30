@@ -28,6 +28,38 @@ class ResourceHomeDeviceScopeTest extends TestCase
         return \pmssResourceLogHomeDeviceKeys(self::pmssMakeCallbacks(['mountRunner' => $source])['mountRunner'], $class);
     }
 
+    /** scripts/lib/resources/v1Devices.php must validate raw bytes before normalization. */
+    public function testDeviceKeysRejectNulBeforeNormalization(): void
+    {
+        foreach (["\0008:0", "8:0\0", " \0008:0\t", "8:0\0 \r\n",
+            "8\0:0", "8:\0000", "\0000:0\0", "\0"] as $raw) {
+            $this->assertSame(null, \pmssResourceLogDeviceKey($raw), bin2hex($raw));
+        }
+        // Ordinary whitespace, leading zeroes, zero and integer boundaries stay valid.
+        foreach ([['8:0', '8:0'], [" \t008:016\r\n", '8:16'], ['0:0', '0:0'],
+            [PHP_INT_MAX.':0', PHP_INT_MAX.':0'], ['0:'.PHP_INT_MAX, '0:'.PHP_INT_MAX],
+            [PHP_INT_MAX.'0:0', null], ['0:'.PHP_INT_MAX.'0', null], ['', null]] as [$raw, $expected]) {
+            $this->assertSame($expected, \pmssResourceLogDeviceKey($raw));
+        }
+    }
+
+    public function testCorruptHomeDeviceReadingsKeepAllDeviceFallback(): void
+    {
+        $class = $this->mdTree();
+        $devices = dirname($class, 2).'/devices';
+        $expected = ['9:1' => true, '8:0' => true, '8:16' => true];
+        foreach (['md1' => '9:1', 'sda' => '8:0', 'sdb' => '8:16'] as $name => $key) {
+            // Corruption of the array or either leaf invalidates the entire scope.
+            foreach (["\0%s", "%s\0", " \0%s\t", "%s\0 \r\n", "%s\n\0"] as $pattern) {
+                $this->pmssWriteFile($devices.'/'.$name.'/dev', sprintf($pattern, $key));
+                $this->assertSame(null, $this->keys('/dev/md1', $class));
+                // A failed observation is not cached for an injected topology.
+                $this->pmssWriteFile($devices.'/'.$name.'/dev', $key."\n");
+                $this->assertSame($expected, $this->keys('/dev/md1', $class));
+            }
+        }
+    }
+
     public function testMdHomeKeepsArrayAndWholeMemberDisksOnly(): void
     {
         $class = $this->mdTree();

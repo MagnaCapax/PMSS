@@ -5,6 +5,8 @@ require_once dirname(__DIR__).'/cgroup/policy.php';
 /** Normalise a textual major:minor ("008:000") to its numeric form ("8:0"), or null when malformed. */
 function pmssResourceLogDeviceKey(string $device): ?string
 {
+    // Reject corrupt observations before trim() can turn them into valid device keys.
+    if (pmssFilesystemPathHasNulByte($device)) return null;
     if (preg_match('/\A([0-9]+):([0-9]+)\z/', trim($device), $m) !== 1) return null;
     $major = pmssUnsignedDecimalIntParse($m[1]); $minor = pmssUnsignedDecimalIntParse($m[2]);
     return $major === null || $minor === null ? null : $major.':'.$minor;
