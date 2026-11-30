@@ -2115,6 +2115,11 @@ function bootstrapMain(array $argv): void
         }
     }
 
+    // Reopen the tenant-readable part of /etc/seedbox now; stageSnapshot() closed it.
+    if (!$options['dry_run']) {
+        restorePermissionsBestEffort('snapshot staging');
+    }
+
     if ($options['dist_upgrade']) {
         maybeRunDistUpgrade($options['dist_upgrade'], true);
         logmsg('[INFO] Dist-upgrade complete; continuing with update-step2');
