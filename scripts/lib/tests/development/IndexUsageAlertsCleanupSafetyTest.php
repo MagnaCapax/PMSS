@@ -45,22 +45,19 @@ function fopen($path, $mode) {
 }
 function fwrite($handle, $bytes) {
     $GLOBALS['bytes'] = $bytes;
-    observe('write');
-    return $GLOBALS['written'];
+    return observe('write', $GLOBALS['written']);
 }
 function fclose($handle) {
     \fclose($handle);
-    observe('close');
-    return $GLOBALS['case'] !== 'close-false';
+    return observe('close', $GLOBALS['case'] !== 'close-false');
 }
 function chmod($path, $mode) {
     $GLOBALS['chmodArgs'] = [$path, $mode];
-    observe('chmod');
-    return $GLOBALS['case'] !== 'chmod-false';
+    return observe('chmod', $GLOBALS['case'] !== 'chmod-false');
 }
-function unlink($path) { observe('unlink'); return $GLOBALS['case'] !== 'unlink-false'; }
+function unlink($path) { return observe('unlink', $GLOBALS['case'] !== 'unlink-false'); }
 function clearstatcache($clear, $path) { observe('clear'); }
-function pmssUsageAlertsEnabled($path) { observe('enabled'); return $GLOBALS['case'] !== 'enabled-false'; }
+function pmssUsageAlertsEnabled($path) { return observe('enabled', $GLOBALS['case'] !== 'enabled-false'); }
 PHP;
         $script .= substr($source, $start, $end - $start);
         $script .= '$cases = '.var_export($cases, true).';';

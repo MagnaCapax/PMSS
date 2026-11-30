@@ -29,8 +29,7 @@ class RestartUserLockCleanupSafetyTest extends TestCase
         ];
         $script = \PMSS\Testing\ProcessFixture\source('RestartUserLockCleanupFixture').<<<'PHP'
 function pmssRuntimeLockPath($name) {
-    observe(strpos($name, 'pmss-userRestart-') === 0 ? 'path-restart' : 'path-recreate');
-    return '/fixture/locks/'.$name;
+    return observe(strpos($name, 'pmss-userRestart-') === 0 ? 'path-restart' : 'path-recreate', '/fixture/locks/'.$name);
 }
 function pmssLockFileAcquire($path, $nonBlocking, $mode, $parents, $closeOnBusy, &$busy) {
     $which = strpos($path, 'pmss-userRestart-') !== false ? 'restart' : 'recreate';
@@ -43,8 +42,7 @@ function pmssLockFileAcquire($path, $nonBlocking, $mode, $parents, $closeOnBusy,
 function fclose($handle) {
     $GLOBALS['closedOwned'] = $handle === ($GLOBALS['handles']['restart'] ?? null) && is_resource($handle);
     \fclose($handle);
-    observe('close');
-    return $GLOBALS['case'] !== 'close-false';
+    return observe('close', $GLOBALS['case'] !== 'close-false');
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/restart.php', 'RestartUserLockCleanupFixture');

@@ -52,17 +52,15 @@ function proc_close($process) {
     // Native proc_close also closes a remaining stdin pipe after a close fault.
     if (isset($GLOBALS['handles'][1]) && is_resource($GLOBALS['handles'][1])) \fclose($GLOBALS['handles'][1]);
     \fclose($process);
-    observe('reaped');
-    return $GLOBALS['case'] === 'child-false' ? 23 : 0;
+    return observe('reaped', $GLOBALS['case'] === 'child-false' ? 23 : 0);
 }
 function pmssProcessCloseExitCode($process, $status) { return proc_close($process); }
 function pmssCommandTimeoutClose($process, $command, $timeout, $started) {
     pmssCommandTimeoutTerminate($process);
     proc_close($process);
-    observe('timeout-log');
-    return 124;
+    return observe('timeout-log', 124);
 }
-function rewind($handle) { observe('rewind'); return true; }
+function rewind($handle) { return observe('rewind', true); }
 function fread($handle, $length) { return observe('read', ' diagnostic '); }
 function pmssLogControlCharactersReplace($value) { return $value; }
 PHP;

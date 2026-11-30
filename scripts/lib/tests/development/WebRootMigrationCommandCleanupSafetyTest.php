@@ -42,8 +42,7 @@ function proc_close($process) {
     observe('reap');
     if ($GLOBALS['counts']['reap'] === 2 && isset($GLOBALS['faults']['reap-retry'])) throw $GLOBALS['faults']['reap-retry'];
     \fclose($process);
-    observe('reaped');
-    return $GLOBALS['case'] === 'child-false' ? 23 : 0;
+    return observe('reaped', $GLOBALS['case'] === 'child-false' ? 23 : 0);
 }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssProcessTerminateAndClose', 'WebRootMigrationCommandCleanupFixture');

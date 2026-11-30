@@ -12,10 +12,9 @@ class ManagedFileReplacementCleanupSafetyTest extends TestCase
 use function PMSS\Testing\ProcessFixture\{caseStart, fault, operationCapture, pipeOpen, resourcesClose};
 // Distinct fault objects expose which operation won when several stages throw.
 function observe($phase, $result = true) {
-    \PMSS\Testing\ProcessFixture\observe($phase);
-    if (in_array($phase.'-false', explode('+', $GLOBALS['case']), true)) return false;
-    if ($GLOBALS['case'] === $phase.'-null') return null;
-    return $result;
+    return \PMSS\Testing\ProcessFixture\observe($phase,
+        in_array($phase.'-false', explode('+', $GLOBALS['case']), true) ? false
+            : ($GLOBALS['case'] === $phase.'-null' ? null : $result));
 }
 // Only memory streams are real; no filesystem path is opened, renamed or removed.
 function pmssManagedAccountHomePath($path) { return false; }

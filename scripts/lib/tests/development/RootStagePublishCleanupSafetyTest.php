@@ -38,8 +38,7 @@ function proc_close($process) {
     // A second reap failure must still allow the outer diagnostic cleanup.
     if ($GLOBALS['counts']['reap'] === 2 && isset($GLOBALS['faults']['reap-retry'])) throw $GLOBALS['faults']['reap-retry'];
     \fclose($process);
-    observe('reaped');
-    return $GLOBALS['case'] === 'child-false' ? 23 : 0;
+    return observe('reaped', $GLOBALS['case'] === 'child-false' ? 23 : 0);
 }
 function rewind($handle) { return observe('rewind', true); }
 function fread($handle, $length) { $GLOBALS['readLength'] = $length; return observe('read', ' diagnostic '); }
