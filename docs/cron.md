@@ -117,6 +117,10 @@ append logs to `/var/log/pmss/<script>.log`. Highlights include:
   count-only census and support response before the first host is enabled.
 - `checkRcloneInstances.php` – Maintain rclone mount processes.
 - `cpuStat.php` – Periodically record CPU usage statistics.
+- `processWatchdog.sh` – Applies the existing two-strike policy to long-running
+  ffmpeg and HandBrakeCLI tasks. Process rows and stale-state filenames must
+  carry a positive PID within the signed 32-bit range before any signal or
+  liveness check; zero and overflowing values cannot select process groups.
 - `diskIostat.php` – Collect disk I/O metrics for later analysis. The live
   snapshot stays under `/var/run/pmss/iostat`; append-only history is persisted
   under `/var/log/pmss/iostat-history*.log` for reboot-safe postmortems.

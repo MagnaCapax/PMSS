@@ -42,6 +42,15 @@ is_numeric() {
 	[[ "$1" =~ ^[0-9]+$ ]]
 }
 
+# kill treats zero/negative PIDs as groups; reject values outside signed pid_t
+# before either signaling or liveness checks. Bound digits before arithmetic.
+is_process_pid() {
+	local value="$1"
+	is_numeric "$value" || return 1
+	value="${value#"${value%%[!0]*}"}"
+	[[ -n "$value" && ${#value} -le 10 ]] && ((10#$value <= 2147483647))
+}
+
 list_processes() {
 	if [[ -n "$PROCESS_SOURCE" && -f "$PROCESS_SOURCE" ]]; then
 		cat "$PROCESS_SOURCE"
@@ -62,7 +71,7 @@ mkdir -p "$STATE_DIR" 2>/dev/null || exit 0
 now_epoch="$(date +%s)"
 
 while read -r pid etimes comm; do
-	if ! is_numeric "$pid" || ! is_numeric "$etimes"; then
+	if ! is_process_pid "$pid" || ! is_numeric "$etimes"; then
 		continue
 	fi
 	if [[ "$comm" != "ffmpeg" && "$comm" != "HandBrakeCLI" ]]; then
@@ -111,7 +120,7 @@ done < <(list_processes)
 for state_file in "$STATE_DIR"/*.state; do
 	[[ -e "$state_file" ]] || break
 	stale_pid="$(basename "$state_file" .state)"
-	if ! is_numeric "$stale_pid" || ! kill -0 "$stale_pid" 2>/dev/null; then
+	if ! is_process_pid "$stale_pid" || ! kill -0 "$stale_pid" 2>/dev/null; then
 		rm -f "$state_file"
 	fi
 done
