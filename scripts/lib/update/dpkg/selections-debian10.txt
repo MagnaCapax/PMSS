@@ -168,6 +168,7 @@ installation-report				install
 intel-media-va-driver:amd64			install
 intltool					install
 iotop						install
+iprange	install
 iproute2					install
 ipset						install
 iptables					install

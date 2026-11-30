@@ -38,6 +38,8 @@ from experimental to supported without widening scope during the capture work.
    baseline, which carries them (pinned by `dpkgBaselineSelectionTest.php`).
 5. Provision a second clean Debian 13 host, replay the captured baseline, and
    run `/scripts/util/systemTest.php` to confirm the baseline converges.
+   Confirm `command -v fireqos` returns a path on the freshly built host after
+   one `update.php` pass.
    Exercise OpenVPN end to end on it too, since the `openvpn` and `easy-rsa`
    versions can differ from Debian 12: fresh PKI init, `openvpn@openvpn` start,
    a username/password client connect, and the server-leaf renewal path.
@@ -53,6 +55,8 @@ are true:
   a real converged host.
 - Replay on a second clean Debian 13 host succeeds without manual package drift
   fixes.
+- `command -v fireqos` returns a path on a freshly built host after one
+  `update.php` pass.
 - The relevant docs and support matrix entries have been updated together.
 
 ## Baseline Capture Procedure

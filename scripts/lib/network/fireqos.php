@@ -122,6 +122,7 @@ function networkApplyFireqos(string $config): bool
     }
 
     if (pmssCommandPath('fireqos') === '') {
+        logMessage('[WARN] fireqos binary not found; shaping policy rendered but NOT applied');
         return false;
     }
     $output = [];

@@ -167,6 +167,7 @@ inotify-tools					install
 intel-microcode					install
 iotop						install
 ipmitool					install
+iprange	install
 iproute2					install
 iptables					install
 iputils-ping					install
