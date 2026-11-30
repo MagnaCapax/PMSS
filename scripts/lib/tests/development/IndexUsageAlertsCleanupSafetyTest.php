@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Memory-only preference-write faults in etc/skel/www/index.php. */
 class IndexUsageAlertsCleanupSafetyTest extends TestCase
@@ -33,19 +34,14 @@ class IndexUsageAlertsCleanupSafetyTest extends TestCase
             ['clear-throw', 8, ['clear'], null, 'open write close chmod clear'],
             ['enabled-throw', 8, ['enabled'], null, 'open write close chmod clear enabled'],
         ];
-        $script = <<<'PHP'
-namespace IndexUsageAlertsFixture;
-function observe($step) {
-    $GLOBALS['events'][] = $step;
-    if (in_array($step, $GLOBALS['faults'], true)) throw $GLOBALS['failures'][$step];
-}
+        $script = \PMSS\Testing\ProcessFixture\source('IndexUsageAlertsFixture').<<<'PHP'
 function is_link($path) { return false; }
 function file_exists($path) { return false; }
 function fopen($path, $mode) {
     observe('open');
     $GLOBALS['openArgs'] = [$path, $mode];
     if ($GLOBALS['case'] === 'open-false') return false;
-    return $GLOBALS['handle'] = \fopen('php://memory', 'w+');
+    return $GLOBALS['handle'] = pipeOpen(0, 'marker');
 }
 function fwrite($handle, $bytes) {
     $GLOBALS['bytes'] = $bytes;
@@ -70,19 +66,17 @@ PHP;
         $script .= '$cases = '.var_export($cases, true).';';
         $script .= <<<'PHP'
 $rows = [];
-foreach ($cases as [$case, $written, $faults]) {
+foreach ($cases as [$case, $written, $stages]) {
     foreach (['RuntimeException', 'Error'] as $kind) {
-        $GLOBALS['case'] = $case; $GLOBALS['written'] = $written; $GLOBALS['faults'] = $faults;
-        $GLOBALS['events'] = []; $GLOBALS['handle'] = null; $GLOBALS['failures'] = [];
+        caseStart($stages, $kind, ' fault');
+        $GLOBALS['case'] = $case; $GLOBALS['written'] = $written; $GLOBALS['handle'] = null;
         $GLOBALS['bytes'] = $GLOBALS['openArgs'] = $GLOBALS['chmodArgs'] = null;
-        foreach ($faults as $step) $GLOBALS['failures'][$step] = new $kind($step.' fault');
-        $result = $caught = null;
-        try { $result = pmssUsageAlertsPreferenceApply('enabled', '/fixture/.usageAlertsEnabled'); }
-        catch (\Throwable $error) { $caught = $error; }
-        $expectedFailure = $faults === [] ? null : $GLOBALS['failures'][end($faults)];
         // Detect leaks before fixture cleanup; no real marker or network is touched.
-        $live = is_resource($GLOBALS['handle']);
-        if ($live) \fclose($GLOBALS['handle']);
+        [$result, $caught, $live] = operationCapture(static function () {
+            return pmssUsageAlertsPreferenceApply('enabled', '/fixture/.usageAlertsEnabled');
+        });
+        $expectedFailure = $stages === [] ? null : $GLOBALS['faults'][end($stages)];
+        resourcesClose();
         $rows[] = [$case, $result, $caught === $expectedFailure, $live, $GLOBALS['events'],
             $GLOBALS['bytes'], $GLOBALS['openArgs'], $GLOBALS['chmodArgs']];
     }

@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Socket fault injection uses memory streams and never opens a real connection. */
 class RtorrentScgiTransportSafetyTest extends TestCase
@@ -56,13 +57,7 @@ PHP;
 
     public function testSocketLifetimePreservesReturnsArgumentsAndThrownObjects(): void
     {
-        $script = <<<'PHP'
-namespace ScgiTransportFixture;
-function observe($phase, $result) {
-    $GLOBALS['events'][] = $phase;
-    if ($GLOBALS['phase'] === $phase) throw $GLOBALS['failure'];
-    return $result;
-}
+        $script = \PMSS\Testing\ProcessFixture\source('ScgiTransportFixture').<<<'PHP'
 function file_exists($path) { return observe('exists', $GLOBALS['case'] !== 'missing'); }
 function filetype($path) { return observe('type', $GLOBALS['case'] === 'regular' ? 'file' : 'socket'); }
 function fsockopen($endpoint, $port, &$errno, &$errstr, $timeout) {
@@ -97,6 +92,7 @@ foreach (['empty-path', 'empty-request', 'invalid-timeout', 'missing', 'regular'
     $phase = in_array($case, ['timeout', 'write', 'eof', 'read', 'meta'], true) ? $case : null;
     foreach ($phase === null ? [null] : [new \RuntimeException($case), new \Error($case)] as $failure) {
         $GLOBALS['case'] = $case; $GLOBALS['events'] = []; $GLOBALS['args'] = [];
+        $GLOBALS['faults'] = $failure === null ? [] : [$phase => $failure];
         $GLOBALS['handle'] = null; $GLOBALS['reads'] = 0;
         $GLOBALS['chunks'] = $case === 'read-failure' ? [false]
             : ($case === 'partial-read-failure' ? ['first', false]

@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 3).'/cron/rtorrentPortReservationsReconcile.php';
 
 /** Exercise scripts/cron/rtorrentPortReservationsReconcile.php with in-memory probes. */
@@ -9,12 +10,7 @@ class RtorrentReservationPreflightSafetyTest extends TestCase
 {
     public function testPreflightReleasesDirectoryAndPreservesResultsAndExceptions(): void
     {
-        $script = <<<'PHP'
-namespace ReservationPreflightFixture;
-function observe($phase) {
-    $GLOBALS['events'][] = $phase;
-    if ($GLOBALS['fault'] === $phase) throw $GLOBALS['failure'];
-}
+        $script = \PMSS\Testing\ProcessFixture\source('ReservationPreflightFixture').<<<'PHP'
 function is_dir($path) { return $GLOBALS['case'] !== 'missing-home'; }
 function is_link($path) { return $GLOBALS['case'] === 'linked-home'; }
 function opendir($path) {
@@ -47,8 +43,8 @@ PHP;
 $rows = [];
 foreach (json_decode(getenv('PMSS_TEST_RESERVATION_PREFLIGHT'), true) as [$case, $fault, $type]) {
     $GLOBALS['case'] = $case;
-    $GLOBALS['fault'] = $fault;
     $GLOBALS['failure'] = $fault === '' ? null : new $type('fixture failure');
+    $GLOBALS['faults'] = $GLOBALS['failure'] === null ? [] : [$fault => $GLOBALS['failure']];
     $GLOBALS['handle'] = null;
     $GLOBALS['events'] = [];
     $result = $caught = null;

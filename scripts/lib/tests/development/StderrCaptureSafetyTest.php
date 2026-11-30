@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/runtime/commandProcess.php';
 
 /** Diagnostic faults must not retain private stderr descriptors or launch real children. */
@@ -9,13 +10,7 @@ class StderrCaptureSafetyTest extends TestCase
 {
     public function testBothCommandHelpersCloseCaptureOnDiagnosticFailures(): void
     {
-        $script = <<<'PHP'
-namespace StderrCaptureFixture;
-function observe($phase, $value) {
-    $GLOBALS['events'][] = $phase;
-    if ($GLOBALS['phase'] === $phase) throw $GLOBALS['failure'];
-    return $value;
-}
+        $script = \PMSS\Testing\ProcessFixture\source('StderrCaptureFixture').<<<'PHP'
 // Account validation stays hermetic, including on hosts without POSIX functions.
 function function_exists($name) { return in_array($name, ['posix_getpwnam', 'posix_geteuid'], true) || \function_exists($name); }
 function posix_getpwnam($name) { return ['uid' => 12345]; }
@@ -60,7 +55,7 @@ foreach (['account', 'publish'] as $helper) {
         'launch', 'rewind', 'read', 'sanitize'] as $case) {
         $phase = in_array($case, ['launch', 'rewind', 'read', 'sanitize'], true) ? $case : null;
         foreach ($phase === null ? [null] : [new \RuntimeException($case), new \Error($case)] as $failure) {
-            $GLOBALS['case'] = $case; $GLOBALS['phase'] = $phase; $GLOBALS['failure'] = $failure;
+            $GLOBALS['case'] = $case; $GLOBALS['faults'] = $failure === null ? [] : [$phase => $failure];
             $GLOBALS['events'] = []; $GLOBALS['readLength'] = null; $GLOBALS['capture'] = null;
             $caught = null; $ok = null; $reason = 'stale'; $timedOut = true;
             try {

@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/log.php';
 require_once dirname(__DIR__, 2).'/lighttpd/watchdogNginxLogReader.php';
 
@@ -18,13 +19,7 @@ class LogReaderAcquisitionSafetyTest extends TestCase
             'device' => $stat['dev'], 'inode' => $stat['ino'], 'offset' => 0, 'users' => [],
         ]));
         // Memory streams and namespaced metadata faults never open a FIFO or change the log.
-        $script = <<<'PHP'
-namespace LogReaderAcquisitionFixture;
-function observe($phase, $value) {
-    $GLOBALS['events'][] = $phase;
-    if ($GLOBALS['case'] === $phase.'-throw') throw $GLOBALS['failure'];
-    return $value;
-}
+        $script = \PMSS\Testing\ProcessFixture\source('LogReaderAcquisitionFixture').<<<'PHP'
 function lstat($path) {
     $stat = $GLOBALS['snapshot'] = \lstat($path);
     if ($GLOBALS['case'] === 'missing') $stat = false;
@@ -68,7 +63,8 @@ foreach (['json', 'nginx'] as $reader) {
         'open-false', 'stat-false', 'inode-changed', 'device-changed', 'fifo-substituted',
         'snapshot-throw', 'open-throw', 'stat-throw', 'read-throw'] as $case) {
         foreach (substr($case, -6) === '-throw' ? [new \RuntimeException($case), new \Error($case)] : [null] as $failure) {
-            $GLOBALS['case'] = $case; $GLOBALS['failure'] = $failure; $GLOBALS['handle'] = null;
+            $GLOBALS['case'] = $case; $GLOBALS['handle'] = null;
+            $GLOBALS['faults'] = $failure === null ? [] : [substr($case, 0, -6) => $failure];
             $GLOBALS['events'] = $GLOBALS['modes'] = $GLOBALS['published'] = $seen = [];
             $caught = null; $result = $reader === 'json' ? false : [];
             try {

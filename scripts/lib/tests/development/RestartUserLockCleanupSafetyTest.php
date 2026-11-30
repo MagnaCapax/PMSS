@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Memory-only acquisition faults for scripts/lib/user/restart.php. */
 class RestartUserLockCleanupSafetyTest extends TestCase
@@ -26,12 +27,7 @@ class RestartUserLockCleanupSafetyTest extends TestCase
             ['path-close', null, false, ['path-recreate', 'close'], 'prior', $first.' path-recreate close', 'not-returned'],
             ['acquire-close', null, false, ['acquire-recreate', 'close'], 'prior', $both.' close', 'not-returned'],
         ];
-        $script = <<<'PHP'
-namespace RestartUserLockCleanupFixture;
-function observe($step) {
-    $GLOBALS['events'][] = $step;
-    if (isset($GLOBALS['faults'][$step])) throw $GLOBALS['faults'][$step];
-}
+        $script = \PMSS\Testing\ProcessFixture\source('RestartUserLockCleanupFixture').<<<'PHP'
 function pmssRuntimeLockPath($name) {
     observe(strpos($name, 'pmss-userRestart-') === 0 ? 'path-restart' : 'path-recreate');
     return '/fixture/locks/'.$name;
@@ -58,9 +54,9 @@ $rows = [];
 foreach ($cases as [$case, $falseAt, $busy, $stages]) {
     foreach (['RuntimeException', 'Error'] as $kind) {
         $GLOBALS['case'] = $case; $GLOBALS['falseAt'] = $falseAt; $GLOBALS['busy'] = $busy;
-        $GLOBALS['events'] = $GLOBALS['arguments'] = $GLOBALS['handles'] = $GLOBALS['faults'] = [];
+        caseStart($stages, $kind, ' fault');
+        $GLOBALS['arguments'] = [];
         $GLOBALS['closedOwned'] = false;
-        foreach ($stages as $stage) $GLOBALS['faults'][$stage] = new $kind($stage.' fault');
         $reason = 'prior'; $result = 'not-returned'; $caught = null;
         try { $result = pmssRestartUserLocksAcquire('fixtur01', $reason); }
         catch (\Throwable $error) { $caught = $error; }
@@ -71,7 +67,7 @@ foreach ($cases as [$case, $falseAt, $busy, $stages]) {
             && $result === ['recreate' => $GLOBALS['handles']['recreate'], 'restart' => $GLOBALS['handles']['restart']];
         $rows[] = [$case, $reason, is_array($result) ? 'success' : $result, $caught === $expectedFailure,
             $live, $transferred, $GLOBALS['closedOwned'], $GLOBALS['events'], $GLOBALS['arguments']];
-        foreach ($GLOBALS['handles'] as $handle) if (is_resource($handle)) \fclose($handle);
+        resourcesClose();
     }
 }
 echo json_encode($rows);

@@ -3,18 +3,14 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 class LogReaderCompletionSafetyTest extends TestCase
 {
     public function testCompletionRequiresEofAndClosureWithoutChangingThrowablePrecedence(): void
     {
         // Intercept acquisition and I/O: never read a host log or invoke a system command.
-        $script = <<<'PHP'
-namespace LogReaderCompletionFixture;
-function observe($stage) {
-    $GLOBALS['events'][] = $stage;
-    if ($GLOBALS['stage'] === $stage) throw $GLOBALS['failure'];
-}
+        $script = \PMSS\Testing\ProcessFixture\source('LogReaderCompletionFixture').<<<'PHP'
 function pmssLogWritePathIsSafe($path) { return true; }
 function pmssRegularFilePathIsReadable($path) { return true; }
 function pmssRegularFileOpenVerified($path) {
@@ -45,7 +41,7 @@ foreach ([true, false, new \RuntimeException('close'), new \Error('close')] as $
     foreach (['valid', 'read-false', 'open-false', 'open', 'read', 'decode', 'handler', 'eof'] as $stage) {
         $throwing = in_array($stage, ['open', 'read', 'decode', 'handler', 'eof'], true);
         foreach ($throwing ? [new \RuntimeException($stage), new \Error($stage)] : [null] as $failure) {
-            $GLOBALS['stage'] = $stage; $GLOBALS['failure'] = $failure;
+            $GLOBALS['stage'] = $stage; $GLOBALS['faults'] = $failure === null ? [] : [$stage => $failure];
             $GLOBALS['closeResult'] = $closeResult; $GLOBALS['handle'] = null;
             $GLOBALS['events'] = $seen = [];
             $caught = null; $result = null;
@@ -65,7 +61,7 @@ foreach ([true, false, new \RuntimeException('close'), new \Error('close')] as $
     }
 }
 // Collecting wrappers still retain delivered rows even when closure returns false.
-$GLOBALS['stage'] = 'valid'; $GLOBALS['failure'] = null; $GLOBALS['closeResult'] = false;
+$GLOBALS['stage'] = 'valid'; $GLOBALS['faults'] = []; $GLOBALS['closeResult'] = false;
 $results[] = [pmssJsonLineFileRead('/fixture/events.jsonl'), pmssJsonLineFileLast('/fixture/events.jsonl')];
 echo json_encode($results);
 PHP;

@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/liveStats.php';
 
 /** Log-tail failures must not trigger full reads or leak their open stream. */
@@ -44,13 +45,7 @@ class LiveStatsLastLineSafetyTest extends TestCase
 
     public function testAcquisitionRefusesSubstitutedFilesBeforeReading(): void
     {
-        $script = <<<'PHP'
-namespace LiveStatsTailAcquisitionFixture;
-function observe($phase, $value) {
-    $GLOBALS['events'][] = $phase;
-    if ($GLOBALS['case'] === $phase.'-throw') throw $GLOBALS['failure'];
-    return $value;
-}
+        $script = \PMSS\Testing\ProcessFixture\source('LiveStatsTailAcquisitionFixture').<<<'PHP'
 function is_link($path) { return false; }
 function is_file($path) { return true; }
 function lstat($path) {
@@ -95,7 +90,7 @@ $cases = ['valid', 'hardlink', 'missing', 'not-regular', 'symlink', 'empty-metad
     'stat-failed', 'inode-changed', 'device-changed', 'fifo-substituted', 'lstat-throw', 'open-throw', 'stat-throw'];
 foreach ($cases as $case) {
     foreach (substr($case, -6) === '-throw' ? [new \RuntimeException($case), new \Error($case)] : [null] as $failure) {
-        $GLOBALS['case'] = $case; $GLOBALS['failure'] = $failure;
+        $GLOBALS['case'] = $case; $GLOBALS['faults'] = $failure === null ? [] : [substr($case, 0, -6) => $failure];
         $GLOBALS['events'] = $GLOBALS['modes'] = [];
         $GLOBALS['handle'] = null;
         $result = $caught = null;

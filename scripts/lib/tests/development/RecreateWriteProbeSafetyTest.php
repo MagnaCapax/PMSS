@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once __DIR__.'/../../user/recreateRestoreSafety.php';
 
 /** Fault coverage for scripts/lib/user/recreateRestoreSafety.php without real probe files. */
@@ -9,13 +10,7 @@ class RecreateWriteProbeSafetyTest extends TestCase
 {
     public function testProbeReleasesResourcesAndPreservesResults(): void
     {
-        $script = <<<'PHP'
-namespace RecreateProbeFixture;
-function observe($phase, $value) {
-    $GLOBALS['events'][] = $phase;
-    if ($GLOBALS['phase'] === $phase) throw $GLOBALS['failure'];
-    return $value;
-}
+        $script = \PMSS\Testing\ProcessFixture\source('RecreateProbeFixture').<<<'PHP'
 function is_dir($path) { return observe('directory', $GLOBALS['case'] !== 'missing'); }
 function is_link($path) { return observe('link', $GLOBALS['case'] === 'linked'); }
 function random_bytes($length) { return observe('random', str_repeat('a', $length)); }
@@ -52,7 +47,7 @@ $cases = ['success', 'missing', 'linked', 'open-failed', 'write-failed', 'write-
 foreach (array_merge($cases, ['open', 'write', 'flush', 'close', 'unlink']) as $case) {
     $phase = in_array($case, $cases, true) ? null : $case;
     foreach ($phase === null ? [null] : [new \RuntimeException($case), new \Error($case)] as $failure) {
-        $GLOBALS['case'] = $case; $GLOBALS['phase'] = $phase; $GLOBALS['failure'] = $failure;
+        $GLOBALS['case'] = $case; $GLOBALS['faults'] = $failure === null ? [] : [$phase => $failure];
         $GLOBALS['events'] = []; $GLOBALS['opens'] = []; $GLOBALS['payloads'] = []; $GLOBALS['unlinks'] = [];
         $GLOBALS['handle'] = null; $GLOBALS['exists'] = false;
         $caught = null; $oldUmask = umask(0022);

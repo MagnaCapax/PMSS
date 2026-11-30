@@ -2,18 +2,14 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Candidate lifetime faults without creating files or invoking rsyslog. */
 class RsyslogCandidateSafetyTest extends TestCase
 {
     public function testCandidateCleanupCoversPreparationAndPreservesOperationOrder(): void
     {
-        $script = <<<'PHP'
-namespace RsyslogCandidateFixture;
-function observe($stage) {
-    $GLOBALS['events'][] = $stage;
-    if ($GLOBALS['fault'] === $stage) throw $GLOBALS['failure'];
-}
+        $script = \PMSS\Testing\ProcessFixture\source('RsyslogCandidateFixture').<<<'PHP'
 function pmssResolvePathFromEnv(...$args) { return '/fixture/rsyslog.conf'; }
 function pmssReadRegularFileContents($path) { return "module(load=\"imklog\")\n"; }
 function pmssManagedPathIsSafe(...$args) { return true; }
@@ -43,8 +39,9 @@ PHP;
         $script .= <<<'PHP'
 $results = [];
 foreach (json_decode(getenv('PMSS_TEST_RSYSLOG_CANDIDATE'), true) as [$case, $fault, $type]) {
-    $GLOBALS['case'] = $case; $GLOBALS['fault'] = $fault;
+    $GLOBALS['case'] = $case;
     $GLOBALS['failure'] = $type === '' ? null : new $type('candidate boundary failure');
+    $GLOBALS['faults'] = $GLOBALS['failure'] === null ? [] : [$fault => $GLOBALS['failure']];
     $GLOBALS['events'] = $GLOBALS['writes'] = $GLOBALS['modes'] = $GLOBALS['removed'] = [];
     $GLOBALS['allocation'] = null;
     $caught = null; $validation = []; $messages = [];

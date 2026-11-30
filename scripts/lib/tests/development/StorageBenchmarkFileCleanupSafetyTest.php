@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/runtime.php';
 
 /** File-backed benchmark faults release reservations without running disk probes. */
@@ -9,12 +10,7 @@ class StorageBenchmarkFileCleanupSafetyTest extends TestCase
 {
     public function testFailuresCleanBeforePropagationAndShutdownRetainsItsRetry(): void
     {
-        $script = <<<'PHP'
-namespace BenchmarkFileCleanupFixture;
-function observe($stage) {
-    $GLOBALS['events'][] = $stage;
-    if ($GLOBALS['stage'] === $stage) throw $GLOBALS['failure'];
-}
+        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkFileCleanupFixture').<<<'PHP'
 function storageBenchmarkRequireCommandField($command, $label, $digits) { observe('free'); return 1000; }
 function random_bytes($length) { return str_repeat('a', $length); }
 function fopen($path, $mode) {
@@ -57,7 +53,7 @@ $rows = [];
 foreach (['free', 'reserve', 'register', 'lookup', 'preallocate', 'catalog', 'base', 'jobs', 'after-yield', null] as $stage) {
     foreach ([new \RuntimeException('benchmark fault'), new \Error('benchmark fault')] as $failure) {
         foreach (['owned', 'replacement', 'unlink-false'] as $kind) {
-            $GLOBALS['stage'] = $stage; $GLOBALS['failure'] = $failure;
+            $GLOBALS['faults'] = $stage === null ? [] : [$stage => $failure];
             $GLOBALS['replacement'] = $kind === 'replacement'; $GLOBALS['unlinkFails'] = $kind === 'unlink-false';
             $GLOBALS['events'] = []; $GLOBALS['present'] = false; $GLOBALS['shutdown'] = null;
             $result = $caught = null;
