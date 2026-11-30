@@ -40,8 +40,7 @@ class RootStageImmutableCleanupSafetyTest extends TestCase
         $script = 'namespace RootStageImmutableCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
 use function PMSS\Testing\ProcessFixture\{caseStart, operationCapture, pipeOpen, resourcesClose};
 function observe($phase, $result = true) {
-    \PMSS\Testing\ProcessFixture\observe($phase);
-    return in_array($phase.'-false', explode('+', $GLOBALS['case']), true) ? false : $result;
+    return \PMSS\Testing\ProcessFixture\observe($phase, in_array($phase.'-false', explode('+', $GLOBALS['case']), true) ? false : $result);
 }
 // All filesystem and process operations are intercepted; only memory streams are real.
 function pmssRootStageContext($path) { return ['/fixture', '/fixture/fixtur01', 'fixtur01']; }

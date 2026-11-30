@@ -44,8 +44,7 @@ function fclose($handle) {
     return $GLOBALS['case'] !== 'close-false';
 }
 function resolve($home, $client) {
-    observe('resolve');
-    return $GLOBALS['case'] === 'missing' ? null : '/fixture/qbittorrent-nox';
+    return observe('resolve', $GLOBALS['case'] === 'missing' ? null : '/fixture/qbittorrent-nox');
 }
 function pmssQbittorrentFrontendStart($home, $launch, $ops) {
     observe('start');
@@ -75,7 +74,7 @@ foreach (['operator', 'customer', 'resolver'] as $target) {
             $GLOBALS['opened'] = []; $GLOBALS['notices'] = [];
             $GLOBALS['handle'] = null; $GLOBALS['attempt'] = 0;
             $work = static function (): bool {
-                observe('work'); return $GLOBALS['case'] !== 'false';
+                return observe('work', $GLOBALS['case'] !== 'false');
             };
             [$result, $caught, $live] = operationCapture(static function () use ($target, $case, $work) {
                 if ($target === 'operator') return pmssQbittorrentConfigLocked('/fixture/home', $work, [

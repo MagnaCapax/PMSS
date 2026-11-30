@@ -18,16 +18,14 @@ function proc_open($command, $descriptor, &$pipes) {
     $pipes = [$GLOBALS['pipe'] = pipeOpen(0, 'stdin')];
     return processOpen($pipes, []);
 }
-function fwrite($handle, $input) { observe('write'); return strlen($input); }
+function fwrite($handle, $input) { return observe('write', strlen($input)); }
 function fclose($handle) {
     \fclose($handle);
-    observe('close');
-    return true;
+    return observe('close', true);
 }
 function proc_terminate($handle) {
     if ($handle !== $GLOBALS['process']) throw new \LogicException('Unowned child');
-    observe('terminate');
-    return $GLOBALS['case'] !== 'terminate-false';
+    return observe('terminate', $GLOBALS['case'] !== 'terminate-false');
 }
 function proc_close($handle) {
     if ($handle !== $GLOBALS['process']) throw new \LogicException('Unowned child');
@@ -36,8 +34,7 @@ function proc_close($handle) {
     if ($GLOBALS['case'] === 'already-reaped' || $stage === 'retry' || $GLOBALS['case'] === 'success') {
         \fclose($handle);
     }
-    observe($stage);
-    return 0;
+    return observe($stage, 0);
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandProcess.php', 'MemswProcessCleanupFixture');

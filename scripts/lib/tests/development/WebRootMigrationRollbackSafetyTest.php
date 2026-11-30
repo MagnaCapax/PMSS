@@ -12,11 +12,7 @@ class WebRootMigrationRollbackSafetyTest extends TestCase
         // Implementation: scripts/lib/update/users/webRootMigration.php.
         // Every filesystem and account mutation is intercepted; no real paths are touched.
         $script = 'namespace WebRootMigrationRollbackFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseStart, operationCapture};
-function observe($phase, $value = null) {
-    \PMSS\Testing\ProcessFixture\observe($phase);
-    return $value;
-}
+use function PMSS\Testing\ProcessFixture\{caseStart, observe, operationCapture};
 function pmssUserWebRootMigrationRelativeTarget(...$args) { return '../durable/state'; }
 function pmssUserWebRootMigrationParentSafe(...$args) { return true; }
 function is_link($path) { return false; }

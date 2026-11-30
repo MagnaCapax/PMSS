@@ -12,8 +12,7 @@ class WebRootReconcileFullCleanupSafetyTest extends TestCase
         $script = 'namespace WebRootFullCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
 use function PMSS\Testing\ProcessFixture\{caseStart, operationCapture};
 function observe($phase, $value = true) {
-    \PMSS\Testing\ProcessFixture\observe($phase);
-    return $GLOBALS['mode'] === $phase.'-false' ? false : $value;
+    return \PMSS\Testing\ProcessFixture\observe($phase, $GLOBALS['mode'] === $phase.'-false' ? false : $value);
 }
 // No host filesystem or account operation is executed by this fixture.
 function random_bytes($length) { observe('random'); return str_repeat("\xaa", $length); }
@@ -45,7 +44,7 @@ function pmssDirectoryEntriesRead($path) {
         : ($GLOBALS['mode'] === 'occupied' ? ['keep.php'] : []));
 }
 function pmssPathExistsOrLink($path) { return observe('exists', $GLOBALS['mode'] !== 'missing'); }
-function is_link($path) { observe('link'); return $GLOBALS['mode'] === 'linked'; }
+function is_link($path) { return observe('link', $GLOBALS['mode'] === 'linked'); }
 function pmssUserWebRootMigrationRenameAsAccount($user, $home, $source, $target) {
     checkStage($user, $home, $source);
     if ($target !== '/fixture/home/www') throw new \LogicException('Unexpected publication');

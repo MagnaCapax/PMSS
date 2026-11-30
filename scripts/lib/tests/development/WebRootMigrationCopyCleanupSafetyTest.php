@@ -10,11 +10,7 @@ class WebRootMigrationCopyCleanupSafetyTest extends TestCase
     public function testCopyFaultsCleanOnlyUnpublishedStagingAndPreserveOrdinaryOrdering(): void
     {
         $script = 'namespace WebRootMigrationCopyCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseStart, operationCapture};
-function observe($phase, $value = null) {
-    \PMSS\Testing\ProcessFixture\observe($phase);
-    return $value;
-}
+use function PMSS\Testing\ProcessFixture\{caseStart, observe, operationCapture};
 // Every filesystem/account operation is intercepted; paths are synthetic observations.
 function pmssPathExistsOrLink($path) { return $path === '/fixture/home/misfile'; }
 function pmssUserWebRootMigrationRelativeTarget(...$args) { return '../durable/state'; }

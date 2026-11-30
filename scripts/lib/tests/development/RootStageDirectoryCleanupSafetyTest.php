@@ -12,8 +12,7 @@ class RootStageDirectoryCleanupSafetyTest extends TestCase
         $script = 'namespace RootStageDirectoryCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
 use function PMSS\Testing\ProcessFixture\{caseStart, operationCapture, pipeOpen, resourcesClose};
 function observe($phase, $result = true) {
-    \PMSS\Testing\ProcessFixture\observe($phase);
-    return $GLOBALS['case'] === $phase.'-false' ? false : $result;
+    return \PMSS\Testing\ProcessFixture\observe($phase, $GLOBALS['case'] === $phase.'-false' ? false : $result);
 }
 // Intercept every filesystem/publication operation; only memory streams are real.
 function pmssRootStageContext($path) { return ['/fixture', '/fixture/fixtur01', 'fixtur01']; }
