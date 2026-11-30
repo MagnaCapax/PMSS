@@ -88,9 +88,8 @@ class MediaStackProwlarrPayloadTest extends TestCase
     private function payload(string $existing, string $schema, string $app = 'Radarr', ?string $key = null): array
     {
         $dir = $this->pmssMakeTempDir('pmss-prowlarr-payload-');
-        $this->pmssWriteRelativeFile($dir, 'existing', $existing);
-        $this->pmssWriteRelativeFile($dir, 'schema', $schema);
-        $this->pmssWriteRelativeFile($dir, 'curl', 'header = "X-Api-Key: '.($key ?? str_repeat('a', 32)).'"');
+        $this->pmssWriteFiles($dir, ['existing' => $existing, 'schema' => $schema,
+            'curl' => 'header = "X-Api-Key: '.($key ?? str_repeat('a', 32)).'"']);
         $output = $this->pmssRunShellHarness("#!/usr/bin/env bash\nset -euo pipefail\n"
             .$this->pmssReadRepoFile('etc/skel/bin/mediaStackProwlarr.sh')."\n"
             .'cd '.escapeshellarg($dir)."\n"

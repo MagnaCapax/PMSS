@@ -998,6 +998,8 @@ Repository discovery, bootstrap staging and ruTorrent fixtures batch related wri
 through the same helper, preserving publication order and exact payload bytes.
 Let checked writers create populated parent directories; retain explicit setup
 for empty directories and pass the original creation mode to the writer.
+Media-stack fixtures create empty temporary directories directly, without
+placeholder files, and batch adjacent payload writes through `pmssWriteFiles()`.
 Nginx, systemd, refresh-marker and resource-metric fixtures follow this rule;
 empty fixture trees call the temporary-directory allocator directly.
 Resource-counter trees and virtualenv executables call the checked writers directly;

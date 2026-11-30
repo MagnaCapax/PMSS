@@ -92,8 +92,8 @@ class MediaStackCloudplowDefaultsTest extends TestCase
     {
         // Include shell metacharacters in HOME to check that paths remain data.
         $home = $this->pmssMakeTempDir('pmss-cloudplow-defaults-')."/fixture space ' \$";
-        $this->pmssWriteRelativeFile($home, '.bin/cloudplow/cloudplow/cloudplow.py', 'fixture');
-        $this->pmssWriteRelativeFile($home, 'upstream.json', $json);
+        $this->pmssWriteFiles($home, ['.bin/cloudplow/cloudplow/cloudplow.py' => 'fixture',
+            'upstream.json' => $json]);
         if ($existing !== null) {
             $this->pmssWriteRelativeFile($home, '.config/cloudplow/config.json', $existing);
         }

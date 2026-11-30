@@ -57,8 +57,7 @@ class MediaStackRadarrInstallTest extends TestCase
         $home = $this->pmssMakeTempDir('pmss-radarr-install-').'/fixtur01';
         $app = $mode === 'other-app' ? 'sonarr' : 'radarr';
         $this->pmssWriteRelativeFile($home, '.config/'.$app.'/config.xml', '<Config/>');
-        $this->pmssWriteRelativeFile($home, 'tmp/.keep', '');
-        unlink($home.'/tmp/.keep');
+        $this->pmssEnsureDir($home.'/tmp');
         $this->pmssWriteRelativeFile($home, 'trace', '');
         if ($mode === 'existing') $this->pmssWriteRelativeFile($home, '.config/radarr/radarr.db', 'customer bytes');
         if ($mode === 'db-link') symlink($home.'/absent', $home.'/.config/radarr/radarr.db');

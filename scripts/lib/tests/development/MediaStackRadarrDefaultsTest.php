@@ -60,8 +60,7 @@ class MediaStackRadarrDefaultsTest extends TestCase
     private function seed(string $roots = '[]', string $mode = '', string $code = '201'): array
     {
         $home = $this->pmssMakeTempDir('pmss-radarr-defaults-').'/fixture home';
-        $this->pmssWriteRelativeFile($home, 'tmp/.keep', '');
-        unlink($home.'/tmp/.keep');
+        $this->pmssEnsureDir($home.'/tmp');
         $this->pmssWriteRelativeFile($home, 'curl', 'header = "X-Api-Key: '.str_repeat('a', 32).'"');
         if ($mode === 'mkdir-failure') $this->pmssWriteRelativeFile($home, 'data', 'occupied');
         $shell = "#!/usr/bin/env bash\nset -euo pipefail\nexport HOME=".escapeshellarg($home)

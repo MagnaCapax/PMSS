@@ -77,8 +77,7 @@ class MediaStackProwlarrSeedTest extends TestCase
                 .'</ApiKey><UrlBase>/public-fixtur01/'.$app.'</UrlBase><AuthenticationMethod>Forms</AuthenticationMethod>'
                 .'<AuthenticationRequired>Enabled</AuthenticationRequired></Config>');
         }
-        $this->pmssWriteRelativeFile($home, 'tmp/.keep', '');
-        unlink($home.'/tmp/.keep');
+        $this->pmssEnsureDir($home.'/tmp');
         if ($mode === 'radarr-missing') unlink($home.'/.config/radarr/config.xml');
         if ($mode === 'radarr-unprotected') file_put_contents($home.'/.config/radarr/config.xml', '<Config/>');
         $schema = [];
