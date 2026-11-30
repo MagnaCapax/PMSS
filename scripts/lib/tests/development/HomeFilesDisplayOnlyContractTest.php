@@ -26,6 +26,8 @@ class HomeFilesDisplayOnlyContractTest extends TestCase
     private const ALLOWED = [
         // Writers and repairers of display copies.
         'scripts/lib/quota/snapshotRefresh.php' => ['.quota'],
+        // Compares the display copy only to skip rewriting identical content.
+        'scripts/lib/quotaSnapshot.php' => ['.quota'],
         'scripts/lib/resources/processor.php' => ['.resourceData'],
         'scripts/lib/traffic/storage.php' => ['.trafficLimit', '.trafficData', '.trafficDataLocal', '.trafficDataIngress'],
         'scripts/lib/user/add/artifactVerification.php' => ['.quota'],
