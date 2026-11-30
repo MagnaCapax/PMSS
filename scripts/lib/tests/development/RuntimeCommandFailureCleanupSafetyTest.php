@@ -2,18 +2,15 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Pipe setup faults use memory streams; no command or signal reaches the host. */
 class RuntimeCommandFailureCleanupSafetyTest extends TestCase
 {
     public function testFailedPipeSetupAttemptsEveryCleanupStage(): void
     {
-        $script = <<<'PHP'
-namespace CommandFailureCleanupFixture;
-function observe($phase) {
-    $GLOBALS['events'][] = $phase;
-    if (isset($GLOBALS['faults'][$phase])) throw $GLOBALS['faults'][$phase];
-}
+        $script = \PMSS\Testing\ProcessFixture\source('CommandFailureCleanupFixture');
+        $script .= <<<'PHP'
 function pmssCommandProcessGroupWrap($command, $timeout) { return $command; }
 function proc_open($command, $descriptor, &$pipes, $cwd, $env) {
     observe('open');
@@ -21,9 +18,7 @@ function proc_open($command, $descriptor, &$pipes, $cwd, $env) {
     foreach ($descriptor as $index => $unused) {
         if ($GLOBALS['case'] === 'missing-'.$index) continue;
         if ($GLOBALS['case'] === 'invalid-'.$index) { $pipes[$index] = false; continue; }
-        $pipes[$index] = $handle = \fopen('php://memory', 'w+');
-        $GLOBALS['handles'][] = $handle;
-        $GLOBALS['names'][(int) $handle] = $index;
+        $pipes[$index] = pipeOpen($index, $index);
     }
     return $GLOBALS['process'] = \fopen('php://memory', 'w+');
 }
@@ -61,8 +56,7 @@ foreach (json_decode(getenv('PMSS_TEST_COMMAND_FAILURE_CLEANUP'), true) as [$cas
         $result = pmssCommandPipedCapture('fixture-command', 'fixture-command', 0,
             0, false, 'launch failure', 17);
     } catch (\Throwable $error) { $caught = $error; }
-    $live = is_resource($GLOBALS['process']);
-    foreach ($GLOBALS['handles'] as $handle) $live = $live || is_resource($handle);
+    $live = resourcesLive();
     // Cleanup faults supersede setup faults; within pipe cleanup, the first fault wins.
     $expected = null;
     if ($case === 'setup') {
@@ -77,8 +71,7 @@ foreach (json_decode(getenv('PMSS_TEST_COMMAND_FAILURE_CLEANUP'), true) as [$cas
     $expected = $GLOBALS['faults']['reap'] ?? $GLOBALS['faults']['terminate'] ?? $expected;
     $rows[] = [$result, $caught === $expected, $live, $GLOBALS['events']];
     // Release fake resources only after observing any regression's leaked handles.
-    foreach ($GLOBALS['handles'] as $handle) if (is_resource($handle)) \fclose($handle);
-    if (is_resource($GLOBALS['process'])) \fclose($GLOBALS['process']);
+    resourcesClose();
 }
 echo json_encode($rows);
 PHP;

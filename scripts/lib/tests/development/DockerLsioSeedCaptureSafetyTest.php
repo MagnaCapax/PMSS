@@ -2,28 +2,22 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 /** First-run capture faults use memory streams; no Docker command or signal runs. */
 class DockerLsioSeedCaptureSafetyTest extends TestCase
 {
     public function testCaptureContractsAndOwnedResourceCleanup(): void
     {
-        $script = <<<'PHP'
-namespace DockerLsioSeedCaptureFixture;
-function fault($stage) {
-    if (isset($GLOBALS['faults'][$stage])) {
-        $GLOBALS['lastFault'] = $GLOBALS['faults'][$stage];
-        throw $GLOBALS['lastFault'];
-    }
-}
+        $script = \PMSS\Testing\ProcessFixture\source('DockerLsioSeedCaptureFixture');
+        $script .= <<<'PHP'
 function pmssDockerInstallLsioShellCommand($command) { return implode(' ', array_map('escapeshellarg', $command)); }
 function proc_open($command, $spec, &$pipes) {
     $GLOBALS['events'][] = 'open';
     $GLOBALS['launch'] = [$command, $spec];
     if ($GLOBALS['case'] === 'launch-failed') return false;
     foreach ([0, 1] as $slot) {
-        $pipes[$slot] = $GLOBALS['handles'][$slot] = \fopen('php://memory', 'w+');
-        $GLOBALS['names'][(int) $pipes[$slot]] = 'close-'.$slot;
+        $pipes[$slot] = pipeOpen($slot, 'close-'.$slot);
     }
     return $GLOBALS['process'] = \fopen('php://memory', 'w+');
 }
@@ -36,29 +30,19 @@ function fwrite($handle, $input) {
 }
 function fclose($handle) {
     $stage = $GLOBALS['names'][(int) $handle];
-    $GLOBALS['events'][] = $stage;
-    $attempt = $GLOBALS['attempts'][$stage] = ($GLOBALS['attempts'][$stage] ?? 0) + 1;
-    fault($stage.'-'.$attempt.'-before');
-    \fclose($handle);
-    fault($stage.'-'.$attempt.'-after');
+    release($stage, $handle);
     return true;
 }
 function stream_get_contents($handle) {
-    $GLOBALS['events'][] = 'read';
-    fault('read');
+    observe('read');
     return $GLOBALS['case'] === 'read-failed' ? false : "fixture output\0\n";
 }
 function proc_terminate($process) {
-    $GLOBALS['events'][] = 'terminate';
-    fault('terminate');
+    observe('terminate');
     return $GLOBALS['case'] !== 'terminate-failed';
 }
 function proc_close($process) {
-    $GLOBALS['events'][] = 'reap';
-    $attempt = $GLOBALS['attempts']['reap'] = ($GLOBALS['attempts']['reap'] ?? 0) + 1;
-    fault('reap-'.$attempt.'-before');
-    \fclose($process);
-    fault('reap-'.$attempt.'-after');
+    release('reap', $process);
     return $GLOBALS['case'] === 'exit-failed' ? 7 : 0;
 }
 PHP;
@@ -74,13 +58,11 @@ foreach (json_decode(getenv('PMSS_TEST_LSIO_CAPTURE_CLEANUP'), true) as [$case, 
     try { $result = pmssDockerLsioSeedCapture(['docker', 'exec', 'fixture-app', 'two words'],
         $case === 'empty-input' ? '' : "fixture-input\n"); }
     catch (\Throwable $error) { $caught = $error; }
-    $live = is_resource($GLOBALS['process']);
-    foreach ($GLOBALS['handles'] as $handle) $live = $live || is_resource($handle);
+    $live = resourcesLive();
     $rows[] = [$result, $caught === $GLOBALS['lastFault'], $live, $GLOBALS['events'],
         $GLOBALS['launch'], $GLOBALS['input']];
     // Observe leaks before releasing the fake resources used by fault injection.
-    foreach ($GLOBALS['handles'] as $handle) if (is_resource($handle)) \fclose($handle);
-    if (is_resource($GLOBALS['process'])) \fclose($GLOBALS['process']);
+    resourcesClose();
 }
 echo json_encode($rows);
 PHP;

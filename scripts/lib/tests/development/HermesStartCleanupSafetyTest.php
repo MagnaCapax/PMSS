@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssHermesRuntime.php';
 
 /** PID capture in etc/skel/bin/pmssHermesRuntime.php never launches a real process here. */
@@ -9,15 +10,9 @@ class HermesStartCleanupSafetyTest extends TestCase
 {
     public function testLaunchFaultsAttemptAllPipeClosesAndReaping(): void
     {
-        $script = <<<'PHP'
-namespace HermesStartCleanupFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('HermesStartCleanupFixture');
+        $script .= <<<'PHP'
 class RuntimeException extends \RuntimeException {}
-function fault($key) {
-    if (isset($GLOBALS['faults'][$key])) {
-        $GLOBALS['lastFault'] = $GLOBALS['faults'][$key];
-        throw $GLOBALS['lastFault'];
-    }
-}
 function is_file($path) { return true; }
 function is_link($path) { return false; }
 function is_dir($path) { return true; }
@@ -31,32 +26,22 @@ function proc_open($command, $descriptor, &$pipes, $cwd, $env) {
     fault('open');
     if ($GLOBALS['case'] === 'launch-failed') return false;
     foreach ([0, 1, 2] as $index) {
-        $pipes[$index] = $GLOBALS['handles'][$index] = \fopen('php://memory', 'w+');
-        $GLOBALS['names'][(int) $pipes[$index]] = 'close-'.$index;
+        $pipes[$index] = pipeOpen($index, 'close-'.$index);
     }
     return $GLOBALS['process'] = \fopen('php://memory', 'w+');
 }
 function fclose($handle) {
     $phase = $GLOBALS['names'][(int) $handle];
-    $GLOBALS['events'][] = $phase;
-    $attempt = $GLOBALS['attempts'][$phase] = ($GLOBALS['attempts'][$phase] ?? 0) + 1;
-    fault($phase.'-'.$attempt.'-before');
-    \fclose($handle);
-    fault($phase.'-'.$attempt.'-after');
+    release($phase, $handle);
     return true;
 }
 function stream_get_contents($handle) {
-    $GLOBALS['events'][] = 'read';
-    fault('read');
+    observe('read');
     return $GLOBALS['case'] === 'read-failed' ? false
         : ($GLOBALS['case'] === 'invalid-pid' ? "0\n" : " 12345\n");
 }
 function proc_close($process) {
-    $GLOBALS['events'][] = 'reap';
-    $attempt = $GLOBALS['attempts']['reap'] = ($GLOBALS['attempts']['reap'] ?? 0) + 1;
-    fault('reap-'.$attempt.'-before');
-    \fclose($process);
-    fault('reap-'.$attempt.'-after');
+    release('reap', $process);
     return 7; // Launcher status remains ignored, as before.
 }
 function file_put_contents($path, $payload) {
@@ -65,8 +50,7 @@ function file_put_contents($path, $payload) {
     return strlen($payload);
 }
 function pmssHermesBackendReady($paths, $port) {
-    $GLOBALS['events'][] = 'ready';
-    fault('ready');
+    observe('ready');
     return true;
 }
 function pmssHermesRelayStart(...$args) { $GLOBALS['events'][] = 'relay'; return true; }
@@ -86,14 +70,12 @@ foreach (json_decode(getenv('PMSS_TEST_HERMES_START_CLEANUP'), true) as [$case, 
     foreach ($keys as $key) $GLOBALS['faults'][$key] = new $type($key);
     $caught = null;
     try { pmssHermesStart($paths); } catch (\Throwable $error) { $caught = $error; }
-    $live = is_resource($GLOBALS['process']);
-    foreach ($GLOBALS['handles'] as $handle) $live = $live || is_resource($handle);
+    $live = resourcesLive();
     $rows[] = [$caught === null ? null : $caught->getMessage(),
         $GLOBALS['lastFault'] === null || $caught === $GLOBALS['lastFault'], $live,
         $GLOBALS['events'], $GLOBALS['writes'], $GLOBALS['launch']];
     // Observe leaks before releasing fake resources from a failing implementation.
-    foreach ($GLOBALS['handles'] as $handle) if (is_resource($handle)) \fclose($handle);
-    if (is_resource($GLOBALS['process'])) \fclose($GLOBALS['process']);
+    resourcesClose();
 }
 echo json_encode($rows);
 PHP;

@@ -2,28 +2,22 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Exercise only command capture from etc/skel/www/welcome.php, without launching Pikkumies. */
 class WelcomeSupportCommandCleanupSafetyTest extends TestCase
 {
     public function testEveryOwnedCleanupStageIsAttemptedAfterIoFaults(): void
     {
-        $script = <<<'PHP'
-namespace WelcomeSupportCommandFixture;
-function fault($stage) {
-    if (isset($GLOBALS['faults'][$stage])) {
-        $GLOBALS['lastFault'] = $GLOBALS['faults'][$stage];
-        throw $GLOBALS['lastFault'];
-    }
-}
+        $script = \PMSS\Testing\ProcessFixture\source('WelcomeSupportCommandFixture');
+        $script .= <<<'PHP'
 function proc_open($command, $descriptor, &$pipes) {
     $GLOBALS['events'][] = 'open';
     $GLOBALS['launch'] = [$command, $descriptor];
     fault('open');
     if ($GLOBALS['case'] === 'launch-false') return false;
     foreach ([0, 1, 2] as $index) {
-        $pipes[$index] = $GLOBALS['handles'][$index] = \fopen('php://memory', 'w+');
-        $GLOBALS['names'][(int) $pipes[$index]] = $index;
+        $pipes[$index] = pipeOpen($index, $index);
     }
     return $GLOBALS['process'] = \fopen('php://memory', 'w+');
 }
@@ -71,13 +65,11 @@ foreach (json_decode(getenv('PMSS_TEST_WELCOME_COMMAND_CLEANUP'), true) as [$cas
     $result = $caught = null;
     try { $result = pmssWelcomeHomeSupportPikkumiesRun('/fixture/pikkumies', ['ask', 'two words'], "fixture request\n", 20); }
     catch (\Throwable $error) { $caught = $error; }
-    $live = is_resource($GLOBALS['process']);
-    foreach ($GLOBALS['handles'] as $handle) $live = $live || is_resource($handle);
+    $live = resourcesLive();
     $rows[] = [$result, $caught === $GLOBALS['lastFault'], $live, $GLOBALS['events'],
         $GLOBALS['launch'], $GLOBALS['input'], $GLOBALS['reads']];
     // Measure leaked resources before releasing anything left by a failing implementation.
-    foreach ($GLOBALS['handles'] as $handle) if (is_resource($handle)) \fclose($handle);
-    if (is_resource($GLOBALS['process'])) \fclose($GLOBALS['process']);
+    resourcesClose();
 }
 echo json_encode($rows);
 PHP;

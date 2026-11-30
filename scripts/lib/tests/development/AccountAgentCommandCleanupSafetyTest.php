@@ -2,55 +2,39 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Account command faults use memory streams; no child is launched or signalled. */
 class AccountAgentCommandCleanupSafetyTest extends TestCase
 {
     public function testCommandFaultsAttemptEveryOwnedCleanupStage(): void
     {
-        $script = <<<'PHP'
-namespace AccountAgentCommandCleanupFixture;
-function fault($key) {
-    if (isset($GLOBALS['faults'][$key])) {
-        $GLOBALS['lastFault'] = $GLOBALS['faults'][$key];
-        throw $GLOBALS['lastFault'];
-    }
-}
+        $script = \PMSS\Testing\ProcessFixture\source('AccountAgentCommandCleanupFixture');
+        $script .= <<<'PHP'
 function proc_open($command, $descriptor, &$pipes, $cwd, $env) {
     $GLOBALS['events'][] = 'open';
     $GLOBALS['launch'] = [$command, $descriptor, $cwd, $env];
     if ($GLOBALS['case'] === 'launch-failed') return false;
     foreach ([0, 1] as $index) {
-        $pipes[$index] = $GLOBALS['handles'][$index] = \fopen('php://memory', 'w+');
-        $GLOBALS['names'][(int) $pipes[$index]] = 'close-'.$index;
+        $pipes[$index] = pipeOpen($index, 'close-'.$index);
     }
     return $GLOBALS['process'] = \fopen('php://memory', 'w+');
 }
 function fclose($handle) {
     $phase = $GLOBALS['names'][(int) $handle];
-    $GLOBALS['events'][] = $phase;
-    $attempt = $GLOBALS['attempts'][$phase] = ($GLOBALS['attempts'][$phase] ?? 0) + 1;
-    fault($phase.'-'.$attempt.'-before');
-    \fclose($handle);
-    fault($phase.'-'.$attempt.'-after');
+    release($phase, $handle);
     return true;
 }
 function stream_get_contents($handle) {
-    $GLOBALS['events'][] = 'read';
-    fault('read');
+    observe('read');
     return $GLOBALS['case'] === 'read-failed' ? false : "fixture output\n";
 }
 function proc_terminate($process) {
-    $GLOBALS['events'][] = 'terminate';
-    fault('terminate');
+    observe('terminate');
     return $GLOBALS['case'] !== 'terminate-failed';
 }
 function proc_close($process) {
-    $GLOBALS['events'][] = 'reap';
-    $attempt = $GLOBALS['attempts']['reap'] = ($GLOBALS['attempts']['reap'] ?? 0) + 1;
-    fault('reap-'.$attempt.'-before');
-    \fclose($process);
-    fault('reap-'.$attempt.'-after');
+    release('reap', $process);
     return 7;
 }
 PHP;
@@ -65,12 +49,10 @@ foreach (json_decode(getenv('PMSS_TEST_AGENT_COMMAND_CLEANUP'), true) as [$case,
     $result = $caught = null;
     try { $result = pmssAgentRun(['fixture-command', 'two words'], ['PMSS_FIXTURE' => 'yes']); }
     catch (\Throwable $error) { $caught = $error; }
-    $live = is_resource($GLOBALS['process']);
-    foreach ($GLOBALS['handles'] as $handle) $live = $live || is_resource($handle);
+    $live = resourcesLive();
     $rows[] = [$result, $caught === $GLOBALS['lastFault'], $live, $GLOBALS['events'], $GLOBALS['launch']];
     // Observe leaks before releasing the fixture's fake resources.
-    foreach ($GLOBALS['handles'] as $handle) if (is_resource($handle)) \fclose($handle);
-    if (is_resource($GLOBALS['process'])) \fclose($GLOBALS['process']);
+    resourcesClose();
 }
 echo json_encode($rows);
 PHP;

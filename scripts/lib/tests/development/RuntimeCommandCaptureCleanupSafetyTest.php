@@ -2,23 +2,20 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Capture faults use memory streams; no child, signal, clock delay or host I/O. */
 class RuntimeCommandCaptureCleanupSafetyTest extends TestCase
 {
     public function testReadyChildIsReleasedAfterObservationAndFinalizationFaults(): void
     {
-        $script = <<<'PHP'
-namespace CommandCaptureCleanupFixture;
-function observe($phase) {
-    $GLOBALS['events'][] = $phase;
-    if (isset($GLOBALS['faults'][$phase])) throw $GLOBALS['faults'][$phase];
-}
+        $script = \PMSS\Testing\ProcessFixture\source('CommandCaptureCleanupFixture');
+        $script .= <<<'PHP'
 function pmssCommandProcessGroupWrap($command, $timeout) { return $command; }
 function pmssProcessPipeDescriptorSpec() { return [0 => [], 1 => [], 2 => []]; }
 function proc_open($command, $descriptor, &$pipes, $cwd = null, $env = null) {
     observe('open');
-    foreach ($descriptor as $index => $unused) $pipes[$index] = $GLOBALS['handles'][] = \fopen('php://memory', 'w+');
+    foreach ($descriptor as $index => $unused) $pipes[$index] = pipeOpen($index, $index);
     return $GLOBALS['process'] = \fopen('php://memory', 'w+');
 }
 function get_resource_type($handle) { return 'process'; }
@@ -58,7 +55,7 @@ PHP;
         $script .= <<<'PHP'
 $rows = [];
 foreach (json_decode(getenv('PMSS_TEST_CAPTURE_CLEANUP'), true) as [$inherited, $seconds, $timeout, $phases, $type]) {
-    $GLOBALS['events'] = $GLOBALS['handles'] = $GLOBALS['faults'] = [];
+    $GLOBALS['events'] = $GLOBALS['handles'] = $GLOBALS['names'] = $GLOBALS['faults'] = [];
     $GLOBALS['process'] = null; $GLOBALS['cleanup'] = false; $GLOBALS['timeout'] = $timeout;
     foreach ($phases as $phase) $GLOBALS['faults'][$phase] = new $type($phase.' failure');
     $result = $caught = $expected = null;
@@ -67,12 +64,10 @@ foreach (json_decode(getenv('PMSS_TEST_CAPTURE_CLEANUP'), true) as [$inherited, 
             0, false, '', 1, false, '', null, null, $inherited);
     } catch (\Throwable $error) { $caught = $error; }
     foreach ($GLOBALS['events'] as $phase) $expected = $GLOBALS['faults'][$phase] ?? $expected;
-    $live = is_resource($GLOBALS['process']);
-    foreach ($GLOBALS['handles'] as $handle) $live = $live || is_resource($handle);
+    $live = resourcesLive();
     $rows[] = [$result, $caught === $expected, $live, $GLOBALS['events']];
     // Observe leaks first, then release a regressed implementation's fake resources.
-    foreach ($GLOBALS['handles'] as $handle) if (is_resource($handle)) \fclose($handle);
-    if (is_resource($GLOBALS['process'])) \fclose($GLOBALS['process']);
+    resourcesClose();
 }
 echo json_encode($rows);
 PHP;

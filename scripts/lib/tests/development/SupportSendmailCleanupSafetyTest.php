@@ -2,19 +2,16 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Sendmail lifetime faults use memory streams without starting a mail process. */
 class SupportSendmailCleanupSafetyTest extends TestCase
 {
     public function testPipeValidationAndCloseFailuresStillReapTheProcess(): void
     {
-        $script = <<<'PHP'
-namespace SupportSendmailCleanupFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('SupportSendmailCleanupFixture');
+        $script .= <<<'PHP'
 class RuntimeException extends \RuntimeException {}
-function observe($phase) {
-    $GLOBALS['events'][] = $phase;
-    if (isset($GLOBALS['faults'][$phase])) throw $GLOBALS['faults'][$phase];
-}
 function proc_open($command, $spec, &$pipes) {
     $GLOBALS['launch'] = [$command, $spec];
     observe('open');
@@ -23,9 +20,7 @@ function proc_open($command, $spec, &$pipes) {
     foreach (['stdin', 'stdout', 'stderr'] as $index => $name) {
         if ($GLOBALS['case'] === 'missing-'.$index) continue;
         if ($GLOBALS['case'] === 'invalid-'.$index) { $pipes[$index] = false; continue; }
-        $pipes[$index] = $handle = \fopen('php://memory', 'w+');
-        $GLOBALS['handles'][] = $handle;
-        $GLOBALS['names'][(int) $handle] = $name;
+        $pipes[$index] = pipeOpen($index, $name);
     }
     return $GLOBALS['process'] = \fopen('php://memory', 'w+');
 }
@@ -68,15 +63,13 @@ foreach (json_decode(getenv('PMSS_TEST_SENDMAIL_CLEANUP'), true) as [$case, $pha
         pmssSupportMailSendViaSendmail('/fixture/send mail',
             ['from' => 'sender@example.invalid', 'to' => 'support@example.invalid', 'data' => "message\n"]);
     } catch (\Throwable $error) { $caught = $error; }
-    $live = is_resource($GLOBALS['process']);
-    foreach ($GLOBALS['handles'] as $handle) $live = $live || is_resource($handle);
+    $live = resourcesLive();
     $expectedFault = $GLOBALS['faults']['reap'] ?? $GLOBALS['faults'][$phase] ?? null;
     $rows[] = [$caught === null ? null : $caught->getMessage(),
         $expectedFault === null || $caught === $expectedFault, $live,
         $GLOBALS['events'], $GLOBALS['launch'], $GLOBALS['write']];
     // Clean a regressed implementation's fake resources after recording the leak.
-    foreach ($GLOBALS['handles'] as $handle) if (is_resource($handle)) \fclose($handle);
-    if (is_resource($GLOBALS['process'])) \fclose($GLOBALS['process']);
+    resourcesClose();
 }
 echo json_encode($rows);
 PHP;

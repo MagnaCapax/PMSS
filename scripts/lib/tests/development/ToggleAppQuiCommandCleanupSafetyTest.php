@@ -2,28 +2,22 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Memory-only CLI capture faults in etc/skel/www/toggleAppRuntime.php. */
 class ToggleAppQuiCommandCleanupSafetyTest extends TestCase
 {
     public function testCapturePreservesResultsAndCleansUpOwnedResourcesOnThrowables(): void
     {
-        $script = <<<'PHP'
-namespace ToggleQuiCommandFixture;
-function fault($stage) {
-    if (isset($GLOBALS['faults'][$stage])) {
-        $GLOBALS['lastFault'] = $GLOBALS['faults'][$stage];
-        throw $GLOBALS['lastFault'];
-    }
-}
+        $script = \PMSS\Testing\ProcessFixture\source('ToggleQuiCommandFixture');
+        $script .= <<<'PHP'
 function proc_open($command, $spec, &$pipes) {
     $GLOBALS['events'][] = 'open';
     $GLOBALS['launch'] = [$command, $spec];
     fault('open');
     if ($GLOBALS['case'] === 'open-false') return false;
     foreach ([0, 1, 2] as $slot) {
-        $pipes[$slot] = $GLOBALS['handles'][$slot] = \fopen('php://memory', 'w+');
-        $GLOBALS['slots'][(int) $pipes[$slot]] = $slot;
+        $pipes[$slot] = pipeOpen($slot, $slot);
     }
     return $GLOBALS['process'] = \fopen('php://memory', 'w+');
 }
@@ -35,32 +29,22 @@ function fwrite($handle, $bytes) {
     return $GLOBALS['case'] === 'write-short' ? 1 : strlen($bytes);
 }
 function stream_get_contents($handle) {
-    $slot = $GLOBALS['slots'][(int) $handle];
-    $GLOBALS['events'][] = 'read-'.$slot;
-    fault('read-'.$slot);
+    $slot = $GLOBALS['names'][(int) $handle];
+    observe('read-'.$slot);
     if ($GLOBALS['case'] === 'read-'.$slot.'-false') return false;
     return $slot === 1 ? "stdout\0\n" : "stderr\n";
 }
 function fclose($handle) {
-    $stage = 'close-'.$GLOBALS['slots'][(int) $handle];
-    $GLOBALS['events'][] = $stage;
-    $attempt = $GLOBALS['attempts'][$stage] = ($GLOBALS['attempts'][$stage] ?? 0) + 1;
-    fault($stage.'-'.$attempt.'-before');
-    \fclose($handle);
-    fault($stage.'-'.$attempt.'-after');
+    $stage = 'close-'.$GLOBALS['names'][(int) $handle];
+    release($stage, $handle);
     return $GLOBALS['case'] !== 'close-false';
 }
 function proc_terminate($process) {
-    $GLOBALS['events'][] = 'terminate';
-    fault('terminate');
+    observe('terminate');
     return $GLOBALS['case'] !== 'terminate-false';
 }
 function proc_close($process) {
-    $GLOBALS['events'][] = 'reap';
-    $attempt = $GLOBALS['attempts']['reap'] = ($GLOBALS['attempts']['reap'] ?? 0) + 1;
-    fault('reap-'.$attempt.'-before');
-    \fclose($process);
-    fault('reap-'.$attempt.'-after');
+    release('reap', $process);
     return $GLOBALS['case'] === 'exit-failed' ? 9 : 0;
 }
 PHP;
@@ -69,20 +53,18 @@ PHP;
 $rows = [];
 foreach (json_decode(getenv('PMSS_TEST_QUI_COMMAND_CLEANUP'), true) as [$case, $keys, $type]) {
     $GLOBALS['case'] = $case;
-    $GLOBALS['events'] = $GLOBALS['faults'] = $GLOBALS['handles'] = $GLOBALS['slots'] = $GLOBALS['attempts'] = [];
+    $GLOBALS['events'] = $GLOBALS['faults'] = $GLOBALS['handles'] = $GLOBALS['names'] = $GLOBALS['attempts'] = [];
     $GLOBALS['process'] = $GLOBALS['lastFault'] = $GLOBALS['input'] = null;
     foreach ($keys as $key) $GLOBALS['faults'][$key] = new $type($key);
     $result = $caught = null;
     try { $result = pmssToggleAppQuiAccountCommand('/fixture/qui binary', '/fixture/qui config',
         'fixtur01', 'fixture-service-secret', 'create-user'); }
     catch (\Throwable $error) { $caught = $error; }
-    $live = is_resource($GLOBALS['process']);
-    foreach ($GLOBALS['handles'] as $handle) $live = $live || is_resource($handle);
+    $live = resourcesLive();
     $rows[] = [$result, $caught === $GLOBALS['lastFault'], $live, $GLOBALS['events'],
         $GLOBALS['launch'], $GLOBALS['input']];
     // Observe leaks before releasing fake resources; no real process or signal is used.
-    foreach ($GLOBALS['handles'] as $handle) if (is_resource($handle)) \fclose($handle);
-    if (is_resource($GLOBALS['process'])) \fclose($GLOBALS['process']);
+    resourcesClose();
 }
 echo json_encode($rows);
 PHP;

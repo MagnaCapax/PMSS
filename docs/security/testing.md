@@ -44,6 +44,11 @@ Security for PMSS emphasizes defense-in-depth on a shared host.
 ## Hermeticity
 - Development tests MUST NOT mutate the real filesystem or network. Use temp dirs and environment overrides (e.g., `PMSS_OS_RELEASE_PATH`, `PMSS_APT_SOURCES_PATH`).
 
+Process cleanup fixtures export memory-stream primitives from
+`scripts/lib/testing/processFixture.php` into their interception namespaces.
+Callers retain launch/I/O shims, fault cases and expected traces; leak observation
+precedes native fixture cleanup. These fixtures run only on testing machines.
+
 ## Customer command cleanup consolidation prerequisite
 
 The duplicate account command cleanup remains blocked by the delivery prerequisite
