@@ -48,10 +48,7 @@ function fopen($path, $mode) {
     observe('open', null);
     $GLOBALS['modes'][] = $mode;
     if ($GLOBALS['case'] === 'open-failed') return false;
-    $handle = \fopen('php://memory', 'w+');
-    $GLOBALS['handles'][] = $handle;
-    \fwrite($handle, " 1.2.3\n"); \rewind($handle);
-    return $handle;
+    return $GLOBALS['handles'][] = pmssTestingMemoryStreamCreate(" 1.2.3\n");
 }
 function fstat($handle) {
     $stat = ['dev' => 1, 'ino' => 2, 'mode' => 0100644, 'size' => 7];
@@ -73,6 +70,7 @@ function fclose($handle) {
     return observe('close', $GLOBALS['case'] !== 'close-failed');
 }
 PHP;
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'PinnedVersionMarkerFixture');
         // Inline the existing opener so real inode checks run against injected metadata.
         foreach (['runtime/filesystem.php', 'runtime/filesystemStream.php', 'update/apps/remoteBinary.php'] as $file) {
             $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/'.$file, 'PinnedVersionMarkerFixture');
@@ -87,12 +85,9 @@ foreach ($cases as $case) {
     foreach (substr($case, -6) === '-throw' ? [new \RuntimeException($case), new \Error($case)] : [null] as $failure) {
         $GLOBALS['case'] = $case; $GLOBALS['failure'] = $failure;
         $GLOBALS['events'] = []; $GLOBALS['handles'] = []; $GLOBALS['modes'] = [];
-        $matches = null; $caught = null;
-        try { $matches = pmssPinnedRemoteVersionMatches('/fixture/binary', '/fixture/marker', $case === 'empty-read' ? '' : ($case === 'mismatch' ? '2.0' : '1.2.3')); }
-        catch (\Throwable $error) { $caught = $error; }
-        $live = array_filter($GLOBALS['handles'], 'is_resource');
-        foreach ($live as $handle) \fclose($handle); // Observe leaks before fixture cleanup.
-        $results[] = [$case, $matches, $caught === $failure, count($live), $GLOBALS['events'], $GLOBALS['modes']];
+        [$matches, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssPinnedRemoteVersionMatches',
+            $GLOBALS['handles'], ['/fixture/binary', '/fixture/marker', $case === 'empty-read' ? '' : ($case === 'mismatch' ? '2.0' : '1.2.3')]);
+        $results[] = [$case, $matches, $caught === $failure, $live, $GLOBALS['events'], $GLOBALS['modes']];
     }
 }
 echo json_encode($results);

@@ -34,7 +34,7 @@ function fopen($path, $mode) {
     observe('open-'.$role, null);
     $GLOBALS['opens'][] = [$path, $mode];
     return $GLOBALS['handles'][$role] = $GLOBALS['case'] === $role.'-unavailable'
-        ? false : \fopen('php://memory', 'w+');
+        ? false : pmssTestingMemoryStreamCreate();
 }
 function pmssLockFileHandleMatchesPath($handle, $path, $pathStat = null, &$handleStat = null) {
     $handleStat = ['dev' => 1, 'ino' => 2, 'mode' => 0100640];
@@ -64,6 +64,7 @@ function unlink($path) {
     return $GLOBALS['unlinkResult'];
 }
 PHP;
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'ManagedBackupFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/managedPath.php', 'ManagedBackupFixture');
         $script .= <<<'PHP'
 $results = [];
@@ -79,15 +80,10 @@ foreach (array_merge($cases, $phases) as $case) {
         $GLOBALS['unlinks'] = [];
         // Failed best-effort removal must also preserve the original throwable.
         $GLOBALS['unlinkResult'] = !($failure instanceof \Error);
-        $caught = null; $result = null; $logs = [];
-        try {
-            $result = pmssCreateManagedPathBackup('/fixture/managed.conf', 'fixture config',
-                static function ($line) use (&$logs) { $logs[] = $line; }, 'stamp');
-        } catch (\Throwable $error) { $caught = $error; }
-        $live = array_filter($GLOBALS['handles'], 'is_resource');
-        // Observe leaked descriptors before releasing them in the fixture.
-        foreach ($live as $handle) \fclose($handle);
-        $results[] = [$case, $result, $caught === $failure, count($live), $GLOBALS['events'], $logs,
+        $logs = [];
+        [$result, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssCreateManagedPathBackup',
+            $GLOBALS['handles'], ['/fixture/managed.conf', 'fixture config', static function ($line) use (&$logs) { $logs[] = $line; }, 'stamp']);
+        $results[] = [$case, $result, $caught === $failure, $live, $GLOBALS['events'], $logs,
             $GLOBALS['opens'], $GLOBALS['mode'], $GLOBALS['unlinks']];
     }
 }

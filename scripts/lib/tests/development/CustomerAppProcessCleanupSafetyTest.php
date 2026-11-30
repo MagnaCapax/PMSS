@@ -19,7 +19,7 @@ function realpath($path) {
 }
 function fopen($path, $mode) {
     $GLOBALS['events'][] = ['open', $path, $mode];
-    return $GLOBALS['case'] === 'open-false' ? false : ($GLOBALS['handle'] = \fopen('php://memory', 'w+'));
+    return $GLOBALS['case'] === 'open-false' ? false : ($GLOBALS['handles'][0] = pmssTestingMemoryStreamCreate());
 }
 function fgets($handle, $length) {
     $GLOBALS['events'][] = ['read', $length];
@@ -28,30 +28,25 @@ function fgets($handle, $length) {
         'empty' => '', 'short' => '#!', 'read-false' => false][$GLOBALS['case']] ?? '';
 }
 function fclose($handle) {
-    $GLOBALS['events'][] = ['close'];
-    \fclose($handle);
-    if (in_array($GLOBALS['case'], ['close-throw', 'read-close-throw'], true)) throw $GLOBALS['closeFailure'];
-    return true;
+    return pmssTestingMemoryStreamClose($handle, $GLOBALS['events'],
+        in_array($GLOBALS['case'], ['close-throw', 'read-close-throw'], true) ? $GLOBALS['closeFailure'] : null);
 }
 function glob($pattern, $flags) { $GLOBALS['events'][] = ['scan', $pattern, $flags]; return []; }
 PHP;
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'CustomerAppHeaderFixture');
         $script .= \pmssTestingFunctionExport('pmssCustomerNativePidsRead', 'CustomerAppHeaderFixture');
         $script .= <<<'PHP'
 $results = [];
 foreach (['native', 'script', 'env', 'empty', 'short', 'missing', 'open-false', 'read-false',
     'read-throw', 'close-throw', 'read-close-throw'] as $case) {
     foreach (strpos($case, 'throw') === false ? [null] : ['RuntimeException', 'Error'] as $kind) {
-        $GLOBALS['case'] = $case; $GLOBALS['events'] = []; $GLOBALS['handle'] = null;
+        $GLOBALS['case'] = $case; $GLOBALS['events'] = []; $GLOBALS['handles'] = [];
         $GLOBALS['failure'] = $kind === null ? null : new $kind('read fault');
         $GLOBALS['closeFailure'] = $kind === null ? null : new $kind('close fault');
-        $caught = $result = null;
-        try { $result = pmssCustomerNativePidsRead(['/fixture/app'], '/fixture/proc', 1001); }
-        catch (\Throwable $error) { $caught = $error; }
+        [$result, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssCustomerNativePidsRead', $GLOBALS['handles'], [['/fixture/app'], '/fixture/proc', 1001]);
         $expectedFailure = in_array($case, ['close-throw', 'read-close-throw'], true)
             ? $GLOBALS['closeFailure'] : $GLOBALS['failure'];
-        $live = is_resource($GLOBALS['handle']);
-        if ($live) \fclose($GLOBALS['handle']);
-        $results[] = [$case, $result, $caught === $expectedFailure, $live, $GLOBALS['events']];
+        $results[] = [$case, $result, $caught === $expectedFailure, (bool) $live, $GLOBALS['events']];
     }
 }
 echo json_encode($results);
@@ -85,7 +80,7 @@ function is_link($path) {
 function fopen($path, $mode) {
     $GLOBALS['events'][] = ['open', $path, $mode];
     if ($GLOBALS['case'] === 'open-throw') throw $GLOBALS['failure'];
-    return $GLOBALS['case'] === 'open-false' ? false : ($GLOBALS['handle'] = \fopen('php://memory', 'w+'));
+    return $GLOBALS['case'] === 'open-false' ? false : ($GLOBALS['handles'][0] = pmssTestingMemoryStreamCreate());
 }
 function flock($handle, $operation) {
     $GLOBALS['events'][] = [$operation === LOCK_UN ? 'unlock' : 'lock', $operation];
@@ -98,12 +93,11 @@ function flock($handle, $operation) {
     return $GLOBALS['case'] !== 'busy';
 }
 function fclose($handle) {
-    $GLOBALS['events'][] = ['close'];
-    \fclose($handle);
-    if (strpos($GLOBALS['case'], 'close-throw') !== false) throw $GLOBALS['closeFailure'];
-    return true;
+    return pmssTestingMemoryStreamClose($handle, $GLOBALS['events'],
+        strpos($GLOBALS['case'], 'close-throw') !== false ? $GLOBALS['closeFailure'] : null);
 }
 PHP;
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'CustomerAppLockFixture');
         $script .= \pmssTestingFunctionExport('pmssCustomerTorrentClientToggleStart', 'CustomerAppLockFixture');
         $script .= <<<'PHP'
 $results = [];
@@ -111,7 +105,7 @@ foreach (['system', 'selected', 'selected-false', 'no-directory', 'open-false', 
     'open-throw', 'lock-throw', 'launch-throw', 'selected-throw', 'unlock-throw', 'close-throw',
     'launch-unlock-throw', 'unlock-close-throw', 'launch-close-throw'] as $case) {
     foreach (strpos($case, 'throw') === false ? [null] : ['RuntimeException', 'Error'] as $kind) {
-        $GLOBALS['case'] = $case; $GLOBALS['events'] = []; $GLOBALS['handle'] = null;
+        $GLOBALS['case'] = $case; $GLOBALS['events'] = []; $GLOBALS['handles'] = [];
         $GLOBALS['failure'] = $kind === null ? null : new $kind('operation fault');
         $GLOBALS['unlockFailure'] = $kind === null ? null : new $kind('unlock fault');
         $GLOBALS['closeFailure'] = $kind === null ? null : new $kind('close fault');
@@ -124,14 +118,10 @@ foreach (['system', 'selected', 'selected-false', 'no-directory', 'open-false', 
             if ($GLOBALS['case'] === 'selected-throw') throw $GLOBALS['failure'];
             return $GLOBALS['case'] !== 'selected-false';
         };
-        $caught = $result = null;
-        try { $result = pmssCustomerTorrentClientToggleStart('deluge', $system, '/fixture', $selected); }
-        catch (\Throwable $error) { $caught = $error; }
+        [$result, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssCustomerTorrentClientToggleStart', $GLOBALS['handles'], ['deluge', $system, '/fixture', $selected]);
         $expectedFailure = strpos($case, 'close-throw') !== false ? $GLOBALS['closeFailure']
             : (strpos($case, 'unlock-throw') !== false ? $GLOBALS['unlockFailure'] : $GLOBALS['failure']);
-        $live = is_resource($GLOBALS['handle']);
-        if ($live) \fclose($GLOBALS['handle']);
-        $results[] = [$case, $result, $caught === $expectedFailure, $live, $GLOBALS['events']];
+        $results[] = [$case, $result, $caught === $expectedFailure, (bool) $live, $GLOBALS['events']];
     }
 }
 echo json_encode($results);

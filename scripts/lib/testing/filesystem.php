@@ -15,6 +15,38 @@ function pmssTestingFunctionExport(string $name, string $namespace, array $repla
         .str_replace(array_keys($replacements), array_values($replacements), $source), true).');';
 }
 
+/** Create an independent memory stream, optionally seeded and rewound for a reader. */
+function pmssTestingMemoryStreamCreate(string $content = '')
+{
+    $handle = \fopen('php://memory', 'w+');
+    if ($content !== '') {
+        \fwrite($handle, $content);
+        \rewind($handle);
+    }
+    return $handle;
+}
+
+/** Record and close a fixture stream before reporting the caller's selected cleanup fault. */
+function pmssTestingMemoryStreamClose($handle, array &$events, ?\Throwable $failure = null): bool
+{
+    $events[] = ['close'];
+    \fclose($handle);
+    if ($failure !== null) throw $failure;
+    return true;
+}
+
+/** Capture an operation and its actual throwable, counting leaks before native fixture cleanup. */
+function pmssTestingStreamOperationCapture(callable $operation, array &$handles, array $arguments = []): array
+{
+    $result = $caught = null;
+    try { $result = $operation(...$arguments); }
+    catch (\Throwable $error) { $caught = $error; }
+    // The registry may contain references populated by the operation, closed streams and false opens.
+    $live = \array_filter($handles, 'is_resource');
+    foreach ($live as $handle) \fclose($handle);
+    return [$result, $caught, \count($live)];
+}
+
 /** Ensure a fixture directory exists with the requested mode. */
 function pmssTestingEnsureDirectory(string $path, int $mode = 0700): bool
 {

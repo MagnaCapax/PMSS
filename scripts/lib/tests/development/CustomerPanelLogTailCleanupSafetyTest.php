@@ -23,7 +23,7 @@ function fopen($path, $mode) {
     $GLOBALS['events'][] = ['open', $path, $mode];
     if ($GLOBALS['case'] === 'open-throw') throw $GLOBALS['failure'];
     if ($GLOBALS['case'] === 'open-false') return false;
-    return $GLOBALS['handle'] = \fopen('php://memory', 'w+');
+    return $GLOBALS['handles'][0] = pmssTestingMemoryStreamCreate();
 }
 function fseek($handle, $offset, $whence) {
     $GLOBALS['events'][] = ['seek', $offset, $whence];
@@ -37,12 +37,11 @@ function stream_get_contents($handle, $length = -1) {
     return $GLOBALS['case'] === 'empty' ? '' : " \t<tail>&\nsecond\n";
 }
 function fclose($handle) {
-    $GLOBALS['events'][] = ['close'];
-    \fclose($handle);
-    if (in_array($GLOBALS['case'], ['close-throw', 'read-close-throw'], true)) throw $GLOBALS['closeFailure'];
-    return true;
+    return pmssTestingMemoryStreamClose($handle, $GLOBALS['events'],
+        in_array($GLOBALS['case'], ['close-throw', 'read-close-throw'], true) ? $GLOBALS['closeFailure'] : null);
 }
 PHP;
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'CustomerPanelLogTailFixture');
         foreach (['pmssMediaStackPanelLogTailRead', 'pmssAppsLogTailRead'] as $function) {
             $script .= \pmssTestingFunctionExport($function, 'CustomerPanelLogTailFixture');
         }
@@ -52,20 +51,14 @@ foreach (['panel', 'apps'] as $reader) {
     foreach (['valid', 'small', 'empty', 'missing', 'symlink', 'size-false', 'open-false', 'seek-false',
         'read-false', 'open-throw', 'seek-throw', 'read-throw', 'close-throw', 'read-close-throw'] as $case) {
         foreach (strpos($case, 'throw') === false ? [null] : ['RuntimeException', 'Error'] as $kind) {
-            $GLOBALS['case'] = $case; $GLOBALS['events'] = []; $GLOBALS['handle'] = null;
+            $GLOBALS['case'] = $case; $GLOBALS['events'] = []; $GLOBALS['handles'] = [];
             $GLOBALS['failure'] = $kind === null ? null : new $kind('I/O fault');
             $GLOBALS['closeFailure'] = $kind === null ? null : new $kind('close fault');
-            $caught = $result = null;
-            try {
-                $result = $reader === 'panel' ? pmssMediaStackPanelLogTailRead('/fixture')
-                    : pmssAppsLogTailRead('/fixture', 'jellyfin');
-            } catch (\Throwable $error) { $caught = $error; }
+            [$result, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\'.($reader === 'panel'
+                ? 'pmssMediaStackPanelLogTailRead' : 'pmssAppsLogTailRead'), $GLOBALS['handles'], $reader === 'panel' ? ['/fixture'] : ['/fixture', 'jellyfin']);
             $expectedFailure = in_array($case, ['close-throw', 'read-close-throw'], true)
                 ? $GLOBALS['closeFailure'] : $GLOBALS['failure'];
-            $live = is_resource($GLOBALS['handle']);
-            // Measure leaks before releasing a stream left by a failing implementation.
-            if ($live) \fclose($GLOBALS['handle']);
-            $results[] = [$reader, $case, $result, $caught === $expectedFailure, $live, $GLOBALS['events']];
+            $results[] = [$reader, $case, $result, $caught === $expectedFailure, (bool) $live, $GLOBALS['events']];
         }
     }
 }

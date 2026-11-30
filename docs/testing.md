@@ -78,6 +78,13 @@ an array from the callback when several results must be asserted together.
 Child-process fault-injection tests use `pmssInlinePhpLibraryInNamespace()` to
 load a library behind namespace-local shims, preserving its `__DIR__` includes.
 Define shims before loading; keep prerequisite imports and assertions in callers.
+Stream fault fixtures load `scripts/lib/testing/filesystem.php` in that namespace.
+Use `pmssTestingMemoryStreamCreate()` for optional seeded readers and
+`pmssTestingMemoryStreamClose()` for record/close/throw shims. Pass a stream registry
+by reference to `pmssTestingStreamOperationCapture()`; it measures leaks before
+cleanup and returns the result, actual throwable and original leak count.
+Keep fault selection, partial generator results, trace assertions and boolean/count
+projections at callers. Execute these fixtures only on testing machines.
 Atomic-publication fixtures share `pmssInlinePhpAtomicPublicationShims()` and
 parameterize only the existing temporary-file failure label.
 Complete-write interception uses `pmssInlinePhpFileWriteCompleteShim()` in each

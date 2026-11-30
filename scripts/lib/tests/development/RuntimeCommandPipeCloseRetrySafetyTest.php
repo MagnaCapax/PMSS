@@ -28,6 +28,7 @@ function fclose($handle) {
     return $mode !== 'closed-false';
 }
 PHP;
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'CommandPipeCloseRetryFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', 'CommandPipeCloseRetryFixture');
         $script .= <<<'PHP'
 $results = [];
@@ -36,26 +37,20 @@ foreach (json_decode(getenv('PMSS_TEST_PIPE_CLOSE_RETRY'), true) as [$mode, $slo
     $GLOBALS['handles'] = $GLOBALS['events'] = $GLOBALS['failures'] = [];
     $GLOBALS['attempts'] = [0, 0, 0];
     foreach (range(0, 2) as $slot) {
-        $GLOBALS['handles'][] = \fopen('php://memory', 'w+');
+        $GLOBALS['handles'][] = pmssTestingMemoryStreamCreate();
         // Retry failures have a different identity and family from the initial fault.
         $GLOBALS['failures'][$slot] = $errorFirst
             ? [new \Error('first fault'), new \RuntimeException('retry fault')]
             : [new \RuntimeException('first fault'), new \Error('retry fault')];
     }
-    $closed = \fopen('php://memory', 'w+');
+    $closed = pmssTestingMemoryStreamCreate();
     \fclose($closed);
     $context = stream_context_create();
-    $caught = $result = null;
-    try {
-        $result = pmssProcessPipesClose([null, $GLOBALS['handles'][0], $closed,
-            $GLOBALS['handles'][1], $context, false, $GLOBALS['handles'][2]]);
-    } catch (\Throwable $error) { $caught = $error; }
+    [$result, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssProcessPipesClose',
+        $GLOBALS['handles'], [[null, $GLOBALS['handles'][0], $closed, $GLOBALS['handles'][1], $context, false, $GLOBALS['handles'][2]]]);
     $expected = $slots === [] || in_array($mode, ['closed-false', 'live-false'], true)
         ? null : $GLOBALS['failures'][$slots[0]][$mode === 'false-then-throw' ? 1 : 0];
-    $live = array_filter($GLOBALS['handles'], 'is_resource');
-    $results[] = [$caught === $expected, count($live), $GLOBALS['events'], $result, is_resource($context)];
-    // Observe persistent failures before releasing the fixture's remaining handles.
-    foreach ($live as $handle) \fclose($handle);
+    $results[] = [$caught === $expected, $live, $GLOBALS['events'], $result, is_resource($context)];
 }
 echo json_encode($results);
 PHP;

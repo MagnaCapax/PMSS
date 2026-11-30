@@ -18,7 +18,7 @@ function fopen($path, $mode) {
     $GLOBALS['events'][] = ['open', basename($path), $mode];
     if ($GLOBALS['case'] === 'open-throw') throw $GLOBALS['failure'];
     if ($GLOBALS['case'] === 'open-false') return false;
-    return $GLOBALS['handle'] = \fopen('php://memory', 'w+');
+    return $GLOBALS['handles'][0] = pmssTestingMemoryStreamCreate();
 }
 function fgets($handle) {
     $GLOBALS['events'][] = ['read'];
@@ -26,12 +26,11 @@ function fgets($handle) {
     return $GLOBALS['case'] === 'read-false' ? false : "#!/usr/bin/env php\n";
 }
 function fclose($handle) {
-    $GLOBALS['events'][] = ['close'];
-    \fclose($handle);
-    if (in_array($GLOBALS['case'], ['close-throw', 'read-close-throw'], true)) throw $GLOBALS['closeFailure'];
-    return true;
+    return pmssTestingMemoryStreamClose($handle, $GLOBALS['events'],
+        in_array($GLOBALS['case'], ['close-throw', 'read-close-throw'], true) ? $GLOBALS['closeFailure'] : null);
 }
 PHP;
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'CustomerContextDiscoveryFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/customerContext/files.php', 'CustomerContextDiscoveryFixture');
         $script .= <<<'PHP'
 $discovery = new class {
@@ -40,18 +39,13 @@ $discovery = new class {
 $results = [];
 foreach (['valid', 'read-false', 'open-false', 'open-throw', 'read-throw', 'close-throw', 'read-close-throw'] as $case) {
     foreach (strpos($case, 'throw') !== false ? ['RuntimeException', 'Error'] : [null] as $kind) {
-        $GLOBALS['case'] = $case; $GLOBALS['events'] = []; $GLOBALS['handle'] = null;
+        $GLOBALS['case'] = $case; $GLOBALS['events'] = []; $GLOBALS['handles'] = [];
         $GLOBALS['failure'] = $kind === null ? null : new $kind('read/open fault');
         $GLOBALS['closeFailure'] = $kind === null ? null : new $kind('close fault');
-        $caught = null; $result = null;
-        try { $result = $discovery->discover(getenv('PMSS_TEST_DISCOVERY_ROOT')); }
-        catch (\Throwable $error) { $caught = $error; }
+        [$result, $caught, $live] = pmssTestingStreamOperationCapture([$discovery, 'discover'], $GLOBALS['handles'], [getenv('PMSS_TEST_DISCOVERY_ROOT')]);
         $expectedFailure = in_array($case, ['close-throw', 'read-close-throw'], true)
             ? $GLOBALS['closeFailure'] : $GLOBALS['failure'];
-        $live = is_resource($GLOBALS['handle']);
-        // Observe leaks before fixture cleanup, so a failing test still releases its memory stream.
-        if ($live) \fclose($GLOBALS['handle']);
-        $results[] = [$case, $result, $caught === $expectedFailure, $live, $GLOBALS['events']];
+        $results[] = [$case, $result, $caught === $expectedFailure, (bool) $live, $GLOBALS['events']];
     }
 }
 echo json_encode($results);

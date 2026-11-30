@@ -34,7 +34,7 @@ function fopen($path, $mode) {
     observe('open', null);
     $GLOBALS['modes'][] = $mode;
     if ($GLOBALS['rotation'] && $GLOBALS['case'] === 'open-failed') return false;
-    $handle = \fopen('php://memory', 'w+');
+    $handle = pmssTestingMemoryStreamCreate();
     $GLOBALS['handles'][] = $handle;
     $row = ['time' => $GLOBALS['rotation'] ? 1 : 2];
     $raw = '1999-01-01 00:00:00 || '.serialize($row)."\n";
@@ -66,6 +66,7 @@ function fclose($handle) {
     return observe('close', true);
 }
 PHP;
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'IoCeilingHistoryFixture');
         // Use the shared inode matcher itself, rather than a fixture acceptance stub.
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'IoCeilingHistoryFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemStream.php', 'IoCeilingHistoryFixture');
@@ -79,13 +80,11 @@ foreach ($cases as $case) {
     foreach (substr($case, -6) === '-throw' ? [new \RuntimeException($case), new \Error($case)] : [null] as $failure) {
         $GLOBALS['case'] = $case; $GLOBALS['failure'] = $failure;
         $GLOBALS['events'] = []; $GLOBALS['handles'] = []; $GLOBALS['modes'] = [];
-        $rows = []; $caught = null;
-        try {
+        $rows = [];
+        [, $caught, $live] = pmssTestingStreamOperationCapture(static function () use (&$rows) {
             foreach (pmssIoCeilingHistorySamples('/fixture/history') as $row) $rows[] = $row;
-        } catch (\Throwable $error) { $caught = $error; }
-        $live = array_filter($GLOBALS['handles'], 'is_resource');
-        foreach ($live as $handle) \fclose($handle); // Observe leaks before fixture cleanup.
-        $results[] = [$case, $rows, $caught === $failure, count($live), $GLOBALS['events'], $GLOBALS['modes']];
+        }, $GLOBALS['handles']);
+        $results[] = [$case, $rows, $caught === $failure, $live, $GLOBALS['events'], $GLOBALS['modes']];
     }
 }
 echo json_encode($results);
