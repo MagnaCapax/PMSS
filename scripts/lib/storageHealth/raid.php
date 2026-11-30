@@ -41,8 +41,7 @@ function pmssStorageHealthSnapshotRaid(string $timestamp, string $mdstatPath = '
     $entries = pmssStorageHealthRaidEntriesParse($mdstat, $timestamp);
     foreach ($entries as &$entry) {
         // A stripe has no redundancy to resync and cannot carry a bitmap.
-        $bitmapApplicable = $entry['level'] !== 'raid0';
-        if (!$bitmapApplicable) {
+        if ($entry['level'] === 'raid0') {
             $entry['write_intent_bitmap'] = null;
             continue;
         }

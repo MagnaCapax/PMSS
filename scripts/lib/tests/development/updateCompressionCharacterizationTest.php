@@ -210,7 +210,7 @@ class UpdateCompressionCharacterizationTest extends TestCase
             'return '.$symbol."((string) (\$result['stdout'] ?? ''));",
         ]);
         $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/util/storageHealthSnapshot.php', [
-            '$disks = pmssStorageHealthDiskInventoryRead();',
+            'foreach (pmssStorageHealthDiskInventoryRead() as $disk)',
         ], [
             "preg_split('/\\r?\\n/', trim((string) \$lsblkOut))" => 'snapshot should not keep a local lsblk parser',
             $symbol.'((string) shell_exec' => 'snapshot should check lsblk exit status before parsing inventory output',
@@ -246,7 +246,7 @@ class UpdateCompressionCharacterizationTest extends TestCase
             "require_once __DIR__.'/../lib/cli/optionParser.php';",
             '$parsed = pmssParseCliTokensOrHelp($argv, ',
             "pmssCliOptionPresent(\$parsed, 'quiet')",
-            "pmssCliOptionString(\$parsed, 'json', null, \$logPath)",
+            "pmssCliOptionString(\$parsed, 'json', null, '/var/log/pmss/storage-health.jsonl')",
         ], [
             'function '.$helperSymbol.'(' => 'storageHealthSnapshot.php should use the shared CLI parser without adding a local wrapper',
             "array_pad(explode('=', \$arg, 2), 2, null)",

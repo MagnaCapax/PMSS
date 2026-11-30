@@ -68,7 +68,6 @@ function pmssStorageHealthReportSyncUserNotice(string $noticePath, ?array $perfS
 
 function pmssStorageHealthReportMain(array $argv): int
 {
-    $jsonPath = '/var/log/pmss/storage-health.jsonl';
     $defaultNoticePath = getenv('PMSS_STORAGE_USER_NOTICE') ?: '/etc/seedbox/config/storagePerformanceNotice.json';
     $usage = "\nStorage health report\n".pmssCliHelpUsageOptions('storageHealth.php [--json <path>] [--raw] [--only-problems] [--device <kname|/dev/...>] [--user-notice[=<path>]]', [
         ['--json <path>', 'JSON Lines input (default /var/log/pmss/storage-health.jsonl).'],
@@ -81,7 +80,7 @@ function pmssStorageHealthReportMain(array $argv): int
 
     if (($parsed = pmssParseCliTokensOrHelp($argv, $usage)) === null) return 0;
 
-    $jsonPath = pmssCliOptionString($parsed, 'json', null, $jsonPath) ?? $jsonPath;
+    $jsonPath = pmssCliOptionString($parsed, 'json', null, '/var/log/pmss/storage-health.jsonl');
     if (!is_file($jsonPath)) {
         return pmssCliReturnWithStderr("No snapshot file found at {$jsonPath}\n");
     }

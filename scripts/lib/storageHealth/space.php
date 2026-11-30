@@ -68,26 +68,21 @@ function pmssStorageHealthSnapshotSpace(string $timestamp, array $mounts = ['/ho
     };
     $entries = [];
     foreach ($mounts as $mount) {
-        $entry = ['timestamp' => $timestamp, 'kind' => 'fs', 'device' => $mount, 'severity' => 'ok', 'flags' => [], 'metrics' => []];
+        $metrics = null;
         if ($mount === '/home' && $deviceId('/home') === $deviceId('/')) {
-            $entry['severity'] = 'warn';
-            $entry['flags'] = ['home_not_separate_mount'];
+            $flag = 'home_not_separate_mount';
         } else {
             // Shell quoting cannot make an option into an operand or accept NUL bytes.
             $result = is_string($mount) && $mount !== '' && $mount[0] !== '-' && strpos($mount, "\0") === false
                 ? $capture('stat -f -c '.escapeshellarg('%S %b %f %a %c %d').' '.escapeshellarg($mount), 15)
                 : ['rc' => 1];
             $metrics = (int) ($result['rc'] ?? 1) === 0 ? pmssStorageHealthSpaceParse((string) ($result['stdout'] ?? '')) : null;
-            if ($metrics === null) {
-                $entry['severity'] = 'warn';
-                $entry['flags'] = ['space_unreadable'];
-            } else {
-                $entry['metrics'] = $metrics;
-                $entry['severity'] = pmssStorageHealthSpaceSeverity($metrics);
-                $entry['flags'] = $entry['severity'] === 'ok' ? [] : ['low_free_space'];
-            }
+            $flag = $metrics === null ? 'space_unreadable' : 'low_free_space';
         }
-        $entries[] = $entry;
+        // Derive the record once, retaining field order for JSONL consumers.
+        $severity = $metrics === null ? 'warn' : pmssStorageHealthSpaceSeverity($metrics);
+        $entries[] = ['timestamp' => $timestamp, 'kind' => 'fs', 'device' => $mount,
+            'severity' => $severity, 'flags' => $severity === 'ok' ? [] : [$flag], 'metrics' => $metrics ?? []];
     }
     return $entries;
 }
