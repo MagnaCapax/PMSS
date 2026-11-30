@@ -72,6 +72,7 @@ function pmssAgentDiagnosticsSectionSpecs(string $user = ''): array
             'stats_log_tail' => ['type' => 'command', 'command' => 'tail -6 /var/log/pmss/system-stats.log 2>/dev/null', 'format' => 'lines'],
         ],
         'cgroup' => [
+            'docker_daemon_config' => ['type' => 'php', 'path' => 'util/dockerDaemonConfigCheck.php', 'format' => 'json'],
             // Read-only cgroup-hierarchy + per-user-isolation posture probe (cgroup-v2 viability canary, GH #648).
             'mode' => ['type' => 'command', 'command' => 'stat -fc %T /sys/fs/cgroup 2>/dev/null', 'format' => 'text', 'fallback' => 'unknown'],
             'hierarchy_cmdline' => ['type' => 'command', 'command' => "grep -o 'systemd.unified_cgroup_hierarchy=[01]' /proc/cmdline 2>/dev/null", 'format' => 'text', 'fallback' => 'unset'],

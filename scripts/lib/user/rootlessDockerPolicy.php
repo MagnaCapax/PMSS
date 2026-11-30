@@ -10,6 +10,34 @@
  */
 const PMSS_ROOTLESS_DOCKER_BRIDGE_MTU = 65520;
 
+/** Startup only fills the cgroup driver; maintenance owns storage and network policy. */
+const PMSS_ROOTLESS_DOCKER_START_POLICY = ['create_when_missing' => true];
+
+/** Decide whether bytes need rewriting, retaining the converge's refusal order and flags. */
+function pmssUserRootlessDockerConfigDecision(string $current, bool $hasConfigFile, array $policy, array &$result, array &$data): bool
+{
+    $data = [];
+    $decoded = null;
+    if ($hasConfigFile && trim($current) !== '') {
+        $decoded = pmssJsonDecodeAssoc($current);
+        if ($decoded === null && empty($policy['invalid_json_as_empty'])) {
+            $result['reason'] = 'invalid_json';
+            return false;
+        }
+        $data = $decoded ?? [];
+    }
+    if (!pmssUserRootlessDockerConfigPolicyApply($data, $hasConfigFile, $policy, $result)) return false;
+    // {} gains keys safely; check lossless encoding only when policy would write.
+    if ($decoded !== null && $decoded !== [] && !pmssUserRootlessDockerConfigRoundTrips($current, $decoded)) {
+        foreach (['removed_storage_driver', 'configured_storage_driver', 'disabled_containerd_snapshotter', 'configured_bridge_mtu'] as $key) {
+            $result[$key] = false;
+        }
+        $result['reason'] = 'lossy_json';
+        return false;
+    }
+    return true;
+}
+
 /**
  * Return true when the decoded array re-encodes to the same JSON value. json_decode(..., true)
  * cannot tell {} from [], and Docker refuses a map written back as a list ("log-opts": []).

@@ -50,7 +50,7 @@ final class agentDiagnosticsCliTest extends TestCase
             array_keys($payload['sections'])
         );
         $this->assertSame(
-            ['mode', 'hierarchy_cmdline', 'proc_hidepid', 'hidepid_functional', 'user_managers_active', 'user_managers_failed', 'user_io_stat_sample', 'user_cpu_pressure_sample'],
+            ['docker_daemon_config', 'mode', 'hierarchy_cmdline', 'proc_hidepid', 'hidepid_functional', 'user_managers_active', 'user_managers_failed', 'user_io_stat_sample', 'user_cpu_pressure_sample'],
             array_keys($payload['sections']['cgroup'])
         );
         $this->assertSame(
@@ -74,6 +74,7 @@ final class agentDiagnosticsCliTest extends TestCase
             'user_http_responsiveness' => ['raw' => '401 0.012s'],
         ], $payload['sections']);
         $this->assertSame('Fixtur01 Setting', $payload['sections']['user_settings']['label']);
+        $this->assertSame(['enumerated' => 2, 'findings' => []], $payload['sections']['cgroup']['docker_daemon_config']);
     }
 
     public function testInvalidUserReturnsFailure(): void
@@ -343,6 +344,7 @@ final class agentDiagnosticsCliTest extends TestCase
             'showTraffic.php' => "echo json_encode([['user' => 'fixtur01', 'monthMiB' => 1024]]), PHP_EOL;",
             'userSetting.php' => "echo json_encode(['label' => 'Fixtur01 Setting']), PHP_EOL;",
             'util/systemTest.php' => "echo json_encode(['summary' => ['ok' => 3]]), PHP_EOL;",
+            'util/dockerDaemonConfigCheck.php' => "echo json_encode(['enumerated' => 2, 'findings' => []]), PHP_EOL;",
             'util/checkUsers.php' => $brokenCheckUsers ? "fwrite(STDERR, 'boom'); exit(3);" : "echo json_encode(['consistent' => ['fixtur01']]), PHP_EOL;",
             'util/userResourcesList.php' => "echo json_encode([['user' => 'fixtur01', 'uid' => 1001]]), PHP_EOL;",
         ] as $path => $body) $this->pmssWriteExecutablePhpFile($root.'/scripts/'.$path, $body, 0777);

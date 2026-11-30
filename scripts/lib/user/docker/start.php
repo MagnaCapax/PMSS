@@ -13,9 +13,7 @@ function userDockerEnsureCgroupfsDaemonConfig(string $user, string $home, int $u
         return;
     }
 
-    $result = pmssUserRootlessDockerConfigConverge($user, $home, $uid, $gid, [
-        'create_when_missing' => true,
-    ]);
+    $result = pmssUserRootlessDockerConfigConverge($user, $home, $uid, $gid, PMSS_ROOTLESS_DOCKER_START_POLICY);
     if (!$result['ok']) {
         $messages = [
             'ensure_dir_failed' => '[WARN] userDocker: failed to ensure ~/.config/docker for cgroup v2 rootless Docker',

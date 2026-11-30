@@ -526,6 +526,34 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   - md write path: `storage.md_write_path` maps each `/sys/block/md<N>` (root override `PMSS_AGENT_DIAGNOSTICS_SYSFS_BLOCK_PATH`) to `stripe_cache_size`, `stripe_cache_active`, array `inflight` (`read`, `write`) and `members` (each `slaves/*` entry's `inflight`, `null` when absent); `null` also for an absent or malformed attribute (raid0/1/10 have no stripe cache), `{}` decoded as `[]` when no array exists. Plain sysfs reads of the md show handlers, which take only spinlocks, so a stalled array does not block them. One sample shows where writes queue; separating a stall from a busy array takes two samples seconds apart, taken by the consumer.
   - Scalar wrapping shares one projection: file reads preserve raw whitespace and ignore command formats/fallbacks; text commands trim stdout and use their fallback only when empty. Integer, line and JSON command formats return before wrapping.
 
+- `cgroup.docker_daemon_config` / `scripts/util/dockerDaemonConfigCheck.php`
+  - Root-only outside test mode; requires the home mount, enumerates with
+    `pmssManagedHomeUsersList()` (without constructing `users`), and filters with
+    `pmssUserDockerEnabled()`. No account file or directory is changed, and no
+    Docker store or `data-root` is inspected. Always emits JSON; an empty account
+    list emits its zero counts before exiting 1 (also counted in stderr for the
+    parent diagnostics error record), otherwise exits 0, including findings.
+  - Reports `hierarchy`, account counts (`enumerated`, `docker_enabled`, `checked`,
+    `unchecked`), `daemon_state_available`, and only accounts with `findings`:
+    `name`, fixed `codes`, `daemon_state`. No account-written values or parser text.
+  - Codes: `unchecked` (lookup/home/read unavailable, wrong file owner, hardlink or
+    file over 1 MiB), `config_dir_not_directory`, `config_dir_foreign_owner`,
+    `unsafe_config_file`, `invalid_json`, `lossy_json`, `exec_opts_not_cgroupfs`.
+    The shared `pmssUserRootlessDockerConfigDecision()` applies the start policy
+    before the lossless JSON check, preserving the converge's no-change exemption.
+    Effective `exec-opts` must be a JSON list of exact cgroupfs/systemd driver
+    entries ending in cgroupfs; unchanged files retain object/list distinctions.
+  - v1 daemon state is `not_applicable`; unknown hierarchy or failed process query
+    is `unknown`. v2 uses one bounded `ps -C dockerd -o uid=,etimes=` snapshot:
+    states are `running`/`not_running`. `running_without_config` and
+    `file_newer_than_daemon` (opened-file mtime > oldest UID daemon start + 2 s)
+    are notes, not proof: accounts control mtime. Exit 1 with empty ps output means
+    none running; other failed or malformed observations remain unknown.
+  - Limits: the file is judged as the start-path converge would leave it, so a
+    lone systemd entry reads clear on v1 although Docker rejects it until
+    maintenance appends cgroupfs. A clear account does not prove containers run:
+    other daemon keys are not validated.
+
 ---
 
 - pmssLogDir(): string → `PMSS_LOG_DIR` or `/var/log/pmss`.

@@ -89,27 +89,8 @@ function pmssUserRootlessDockerConfigConverge(string $user, string $home, int $u
         return $result;
     }
     $data = [];
-    $decoded = null;
-    if ($current !== false && trim((string) $current) !== '') {
-        $decoded = pmssJsonDecodeAssoc((string) $current);
-        if ($decoded === null && empty($policy['invalid_json_as_empty'])) {
-            $result['reason'] = 'invalid_json';
-            return $result;
-        }
-        $data = $decoded ?? [];
-    }
-
-    if (!pmssUserRootlessDockerConfigPolicyApply($data, $hasConfigFile, $policy, $result)) {
-        $result['ok'] = true;
-        return $result;
-    }
-    // An empty top-level decode ({}) is safe: the written file always gains keys.
-    if ($decoded !== null && $decoded !== [] && !pmssUserRootlessDockerConfigRoundTrips((string) $current, $decoded)) {
-        // Leave the account's file as it is rather than write one Docker would refuse to load.
-        foreach (['removed_storage_driver', 'configured_storage_driver', 'disabled_containerd_snapshotter', 'configured_bridge_mtu'] as $key) {
-            $result[$key] = false;
-        }
-        $result['reason'] = 'lossy_json';
+    if (!pmssUserRootlessDockerConfigDecision((string) $current, $hasConfigFile, $policy, $result, $data)) {
+        $result['ok'] = $result['reason'] === '';
         return $result;
     }
 
