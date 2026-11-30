@@ -44,7 +44,7 @@ final class QbittorrentWatchdogPortReconcileTest extends TestCase
                 if ($apply && $running) throw new \RuntimeException('Slow shutdown reached the stopped writer');
                 $events[] = $apply ? 'write' : 'compare'; return true;
             },
-            'stop' => static function () use (&$events): void { $events[] = 'term'; },
+            'stop' => self::pmssMakeCallbacks(['term' => null], $events)['term'],
         ] + self::pmssMakeCallbacks(['read' => 256, 'log' => null]);
         $this->assertTrue(\pmssQbittorrentThrottleWatchdog('fixtur01', $home, true, $ops));
         $this->assertSame(['compare', 'term', 'running'], $events);
@@ -78,7 +78,7 @@ final class QbittorrentWatchdogPortReconcileTest extends TestCase
         $events = [];
         $unreachable = static function (): void { throw new \RuntimeException('Refused restore reached a managed writer'); };
         $this->assertTrue(\pmssQbittorrentWatchdogRunning('t', '/fixture/t', [
-            'account' => static function () use (&$events): bool { $events[] = 'restore'; return false; },
+            'account' => self::pmssMakeCallbacks(['restore' => false], $events)['restore'],
             'port' => $unreachable, 'auth' => $unreachable, 'managed' => $unreachable,
         ] + self::pmssMakeCallbacks(['portResolve' => 45678, 'proxy' => true, 'running' => false])));
         $this->assertSame(['restore'], $events);

@@ -18,9 +18,8 @@ final class TorrentClientTermGraceBeforeKillTest extends TestCase
             \pmssTorrentClientNativeStopWithGrace('fixtur01', 'qbittorrent', array(
                 'stop' => static function (int $signal) use (&$signals): int { $signals[] = $signal; return 1; },
                 'remaining' => static function () use (&$polls): array { return count($polls) > 1 ? array_shift($polls) : $polls[0]; },
-                'pause' => static function (): void {},
                 'attempts' => 2,
-            ));
+            ) + self::pmssMakeCallbacks(['pause' => null]));
             $this->assertSame($case === 'exits' ? array(15) : array(15, 9), $signals, $case);
         }
     }
@@ -36,9 +35,7 @@ final class TorrentClientTermGraceBeforeKillTest extends TestCase
     {
         $names = array(11 => 'deluged', 12 => 'deluge-web');
         return array(
-            'account' => static function (string $user): array { return array('uid' => 1000); },
             'pids' => static function (string $user, string $name) use (&$alive): array { return array_keys($alive); },
-            'namespace' => static function (int $pid): string { return 'mnt:[host]'; },
             'read' => static function (string $path) use ($names) {
                 if (substr($path, -5) === '/comm') return $names[(int) basename(dirname($path))]."\n";
                 return substr($path, -7) === '/status' ? "Uid:\t1000 1000 1000 1000\n" : false;
@@ -49,9 +46,8 @@ final class TorrentClientTermGraceBeforeKillTest extends TestCase
                 if ($value === $diesOnSignal) unset($alive[$pid]);
                 return true;
             },
-            'pause' => static function (): void {},
             'attempts' => 2,
-        );
+        ) + self::pmssMakeCallbacks(['account' => array('uid' => 1000), 'namespace' => 'mnt:[host]', 'pause' => null]);
     }
 
     public function testDelugeWebStopTermsFirstKillsOnlyIfStillRunningAndNeverTouchesDeluged(): void

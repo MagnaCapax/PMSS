@@ -10,14 +10,13 @@ final class QbittorrentNativeStopWaitTest extends TestCase
     public function testStopWaitsForExitAfterBothGracefulAndForcedSignals(): void
     {
         foreach ([0, 1, 2, 29, 30, 31, 32, 79, 80, 81, 100] as $exitAfter) {
-            $pauses = 0; $signals = [];
+            $pauses = []; $signals = [];
             \pmssCustomerNativeStop([], [
                 'signal' => static function ($binaries, $signal) use (&$signals): int { $signals[] = $signal; return 1; },
-                'pids' => static function () use (&$pauses, $exitAfter): array { return $pauses < $exitAfter ? [101] : []; },
-                'pause' => static function () use (&$pauses): void { $pauses++; },
-            ]);
+                'pids' => static function () use (&$pauses, $exitAfter): array { return count($pauses) < $exitAfter ? [101] : []; },
+            ] + self::pmssMakeCallbacks(['pause' => null], $pauses));
             $this->assertSame($exitAfter < 30 ? [15] : [15, 9], $signals);
-            $this->assertSame(min($exitAfter, 80), $pauses);
+            $this->assertSame(min($exitAfter, 80), count($pauses));
         }
     }
 

@@ -118,7 +118,7 @@ final class QbittorrentPortCollisionTest extends TestCase
     {
         $events = [];
         $this->assertTrue(\pmssQbittorrentWatchdogRunning('fixtur01', '/fixture/fixtur01', [
-            'portCollision' => static function () use (&$events): bool { $events[] = 'collision'; return true; },
+            'portCollision' => self::pmssMakeCallbacks(['collision' => true], $events)['collision'],
             'port' => static function (): void { throw new \RuntimeException('Collision authorized a stopped write'); },
             'throttle' => static function ($user, $running): bool { return $running; },
         ] + self::pmssMakeCallbacks(['portResolve' => 45678, 'proxy' => true, 'running' => true, 'portRepairNeeded' => false,

@@ -24,7 +24,7 @@ final class TorrentClientsStoreTest extends TestCase
         $events = [];
         $results = \pmssTorrentClientsStoreConverge([$this->entry()], [
             'root' => $root,
-            'install' => static function () use (&$events): bool { $events[] = 'download'; return true; },
+            'install' => self::pmssMakeCallbacks(['download' => true], $events)['download'],
             'log' => $this->pmssMakeArrayLogger($events),
         ] + self::pmssMakeCallbacks(['free' => 3 * 1024 * 1024 * 1024 + 9, 'size' => 10]));
         $this->assertSame(['rtorrent/0.9.9' => 'skipped-space'], $results);
