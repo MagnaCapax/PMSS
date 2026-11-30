@@ -4,6 +4,12 @@ Security for PMSS emphasizes defense-in-depth on a shared host.
 
 ## Negative Tests
 - Invalid/edge inputs for parsers (spec parsing, config readers) must return safe defaults or explicit errors.
+- Resource metering's `pmssResourceLogManagedUserUids()` skips non-scalar list
+  entries before string conversion or UID lookup. `ResourceManagedUserInputSafetyTest`
+  covers arrays, objects, live/closed resources and continuation to valid entries
+  in `scripts/lib/resources/log.php`. Scalar conversions, username validation and
+  positive-integer UID filtering retain their contracts; execution stays on the
+  testing machine, with changed-file PHP syntax checks on the devbox.
 - File writes must fail safely (temp files, backups, atomic replace) and restore on error.
 - Regular-file readers share `pmssRegularFileOpenVerified()` in `runtime/filesystemStream.php`.
   It snapshots or accepts an existing regular inode, opens with `rbn`, checks device/inode

@@ -41,6 +41,8 @@ function pmssResourceLogManagedUserUids(array $additionalUsers = ['www-data'], ?
     $result = [];
 
     foreach ($listUsers($additionalUsers) as $user) {
+        // Malformed list entries must not warn or invoke object conversion before validation.
+        if ($user !== null && !is_scalar($user)) continue;
         $user = (string) $user;
         // The list and resolver are separate process boundaries; trust neither result.
         if (!pmssResourceUserIsValid($user)) continue;
