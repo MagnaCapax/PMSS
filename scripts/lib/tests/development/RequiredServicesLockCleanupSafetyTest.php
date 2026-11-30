@@ -18,7 +18,7 @@ function pmssLockFileAcquire($path, $nonBlocking, $mode, $parents, $closeOnBusy,
     observe('acquire');
     $busy = $GLOBALS['case'] === 'busy';
     if ($busy || $GLOBALS['case'] === 'unavailable') return false;
-    return $GLOBALS['handle'] = \fopen('php://memory', 'w+');
+    return $GLOBALS['handle'] = pipeOpen(0, 'lock');
 }
 function logMessage($message) { $GLOBALS['logs'][] = $message; }
 function getenv($key) { observe('read'); return $GLOBALS['prior']; }
@@ -55,19 +55,19 @@ foreach ($cases as $case => $stages) {
     foreach (['RuntimeException', 'Error'] as $kind) {
         foreach ([false, '', '7,9'] as $prior) {
             $GLOBALS['case'] = $case; $GLOBALS['prior'] = $prior;
-            $GLOBALS['events'] = $GLOBALS['restores'] = $GLOBALS['logs'] = $GLOBALS['arguments'] = [];
-            $GLOBALS['handle'] = null; $GLOBALS['releasedOwned'] = false; $GLOBALS['faults'] = [];
-            foreach ($stages as $stage) $GLOBALS['faults'][$stage] = new $kind($stage.' fault');
-            $caught = null; $result = 'not-returned';
-            try { $result = pmssRecoverRequiredSystemdServices('/fixture/update.lock'); }
-            catch (\Throwable $error) { $caught = $error; }
+            caseStart($stages, $kind, ' fault');
+            $GLOBALS['restores'] = $GLOBALS['logs'] = $GLOBALS['arguments'] = [];
+            $GLOBALS['handle'] = null; $GLOBALS['releasedOwned'] = false;
+            [$result, $caught, $live] = operationCapture(static function () {
+                return pmssRecoverRequiredSystemdServices('/fixture/update.lock');
+            });
+            if ($caught !== null) $result = 'not-returned';
             $failure = null;
             foreach ($GLOBALS['faults'] as $stage => $error) if ($caught === $error) $failure = $stage;
             // Record ownership before fixture cleanup can conceal a leaked handle.
-            $live = is_resource($GLOBALS['handle']);
             $rows[] = [$case, $kind, $prior, $stages, $result, $failure, $caught !== null,
                 $live, $GLOBALS['releasedOwned'], $GLOBALS['events'], $GLOBALS['restores'], $GLOBALS['logs'], $GLOBALS['arguments']];
-            if ($live) \fclose($GLOBALS['handle']);
+            resourcesClose();
         }
     }
 }

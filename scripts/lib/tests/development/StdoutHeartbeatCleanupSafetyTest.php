@@ -15,7 +15,7 @@ final class StdoutHeartbeatCleanupSafetyTest extends TestCase
 function getmypid() { return 1234; }
 function proc_open($command, $descriptor, &$pipes) {
     observe('open');
-    return $GLOBALS['process'] = \fopen('php://memory', 'w+');
+    return processOpen($pipes, []);
 }
 function get_resource_type($handle) { return 'process'; }
 function register_shutdown_function($callback) { observe('register'); }
@@ -37,21 +37,19 @@ PHP;
         $script .= <<<'PHP'
 $rows = [];
 foreach (json_decode(getenv('PMSS_TEST_HEARTBEAT_CLEANUP'), true) as [$phase, $type, $cleanupPhase, $cleanupType]) {
-    $GLOBALS['events'] = $GLOBALS['faults'] = $GLOBALS['cleared'] = [];
-    $GLOBALS['process'] = null;
+    caseStart($phase === '' ? [] : [$phase], $type, ' failure');
+    $GLOBALS['cleared'] = [];
     unset($GLOBALS['PMSS_STDOUT_HEARTBEAT_PROCESS']);
-    if ($phase !== '') $GLOBALS['faults'][$phase] = new $type($phase.' failure');
     if ($cleanupPhase !== '') $GLOBALS['faults'][$cleanupPhase] = new $cleanupType($cleanupPhase.' failure');
-    $pid = $again = $published = $caught = null;
-    try {
+    $pid = $again = $published = null;
+    [, $caught, $live] = operationCapture(static function () use (&$pid, &$again, &$published) {
         $pid = pmssStdoutHeartbeatStart();
         $published = isset($GLOBALS['PMSS_STDOUT_HEARTBEAT_PROCESS']);
         $again = pmssStdoutHeartbeatStart();
         pmssStdoutHeartbeatStop();
-    } catch (\Throwable $error) { $caught = $error; }
+    });
     // Cleanup must clear the global even when its last stage throws.
     $remaining = isset($GLOBALS['PMSS_STDOUT_HEARTBEAT_PROCESS']);
-    $live = is_resource($GLOBALS['process']);
     $events = $GLOBALS['events'];
     $repeatError = false;
     try { pmssStdoutHeartbeatStop(); } catch (\Throwable $error) { $repeatError = true; }
@@ -60,7 +58,7 @@ foreach (json_decode(getenv('PMSS_TEST_HEARTBEAT_CLEANUP'), true) as [$phase, $t
         $caught === $expected, $caught === null ? null : $caught->getMessage(),
         !$repeatError && $events === $GLOBALS['events']];
     // Release a regressed implementation's fake resource after recording the leak.
-    if (is_resource($GLOBALS['process'])) \fclose($GLOBALS['process']);
+    resourcesClose();
     unset($GLOBALS['PMSS_STDOUT_HEARTBEAT_PROCESS']);
 }
 echo json_encode($rows);

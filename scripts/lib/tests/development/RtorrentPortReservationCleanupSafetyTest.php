@@ -20,7 +20,7 @@ function fopen($path, $mode) {
     observe('open');
     $GLOBALS['open'] = [$path, $mode];
     if (in_array($GLOBALS['case'], ['open-failed', 'occupied'], true)) return false;
-    return $GLOBALS['handle'] = \fopen('php://memory', 'w+');
+    return $GLOBALS['handle'] = pipeOpen(0, 'reservation');
 }
 function pmssPathExistsOrLink($path) { observe('exists'); return $GLOBALS['case'] === 'occupied'; }
 function fclose($handle) {
@@ -43,19 +43,19 @@ PHP;
 $rows = [];
 foreach (json_decode(getenv('PMSS_TEST_PORT_RESERVATION_CLEANUP'), true) as [$case, $phase, $type, $cleanupType]) {
     $GLOBALS['case'] = $case;
-    $GLOBALS['events'] = $GLOBALS['removed'] = $GLOBALS['faults'] = [];
+    caseStart($phase === '' ? [] : [$phase], $type, ' failure');
+    $GLOBALS['removed'] = [];
     $GLOBALS['handle'] = $GLOBALS['open'] = null;
-    if ($phase !== '') $GLOBALS['faults'][$phase] = new $type($phase.' failure');
     if ($cleanupType !== '') $GLOBALS['faults']['unlink'] = new $cleanupType('unlink failure');
-    $result = $caught = null;
-    try { $result = pmssRtorrentPortReserve('/fixture/ports', 'scgi', 4000, 4000); }
-    catch (\Throwable $error) { $caught = $error; }
+    [$result, $caught, $live] = operationCapture(static function () {
+        return pmssRtorrentPortReserve('/fixture/ports', 'scgi', 4000, 4000);
+    });
     $expectedFault = $GLOBALS['faults']['unlink'] ?? $GLOBALS['faults'][$phase] ?? null;
     $rows[] = [$result, $caught === null ? null : $caught->getMessage(),
-        $expectedFault === null || $caught === $expectedFault, is_resource($GLOBALS['handle']),
+        $expectedFault === null || $caught === $expectedFault, $live,
         $GLOBALS['events'], $GLOBALS['open'], $GLOBALS['removed']];
     // Record any leak before releasing a regressed implementation's fake descriptor.
-    if (is_resource($GLOBALS['handle'])) \fclose($GLOBALS['handle']);
+    resourcesClose();
 }
 echo json_encode($rows);
 PHP;

@@ -15,8 +15,8 @@ class UserSliceMemswProcessCleanupSafetyTest extends TestCase
 function function_exists($name) { return $name !== 'proc_terminate' || $GLOBALS['case'] !== 'unavailable'; }
 function proc_open($command, $descriptor, &$pipes) {
     observe('open');
-    $pipes = [$GLOBALS['pipe'] = \fopen('php://memory', 'w+')];
-    return $GLOBALS['process'] = \fopen('php://memory', 'w+');
+    $pipes = [$GLOBALS['pipe'] = pipeOpen(0, 'stdin')];
+    return processOpen($pipes, []);
 }
 function fwrite($handle, $input) { observe('write'); return strlen($input); }
 function fclose($handle) {
@@ -51,19 +51,16 @@ $cases = ['success' => [], 'reap' => ['reap'], 'already-reaped' => ['reap'],
     'terminate-false' => ['reap'], 'unavailable' => ['reap']];
 foreach ([\RuntimeException::class, \Error::class] as $kind) {
     foreach ($cases as $case => $stages) {
-        $GLOBALS['case'] = $case; $GLOBALS['events'] = $GLOBALS['faults'] = [];
-        $GLOBALS['reaps'] = 0; $GLOBALS['pipe'] = $GLOBALS['process'] = null;
-        foreach ($stages as $stage) $GLOBALS['faults'][$stage] = new $kind($stage);
-        $result = $caught = null;
-        try { $result = pmssUserSliceMemswWrite('/fixture/memory limit', '-1'); }
-        catch (\Throwable $error) { $caught = $error; }
+        caseStart($stages, $kind);
+        $GLOBALS['case'] = $case; $GLOBALS['reaps'] = 0; $GLOBALS['pipe'] = null;
+        [$result, $caught] = operationCapture(static function () {
+            return pmssUserSliceMemswWrite('/fixture/memory limit', '-1');
+        });
         $expectedFault = $stages === [] ? null : $GLOBALS['faults'][end($stages)];
         $rows[] = [$case, $result, $caught === $expectedFault, $GLOBALS['events'],
             is_resource($GLOBALS['pipe']), is_resource($GLOBALS['process'])];
         // Inspect ownership first, then release any leaked fixture handles.
-        foreach (['pipe', 'process'] as $key) {
-            if (is_resource($GLOBALS[$key])) \fclose($GLOBALS[$key]);
-        }
+        resourcesClose();
     }
 }
 echo json_encode($rows);
