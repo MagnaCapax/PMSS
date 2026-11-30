@@ -10,14 +10,11 @@ class MediaStackCloudplowDefaultsTest extends TestCase
     {
         list($home, $output) = $this->bootstrap($this->upstreamConfig());
         $config = json_decode(file_get_contents($home.'/.config/cloudplow/config.json'));
-        $this->assertStringContainsString('rc:0', $output);
-        $this->assertStringContainsString('Cloudplow is idle', $output);
-        $this->assertSame($home.'/.config/rclone/rclone.conf', $config->core->rclone_config_path);
-        $this->assertSame('rclone', $config->core->rclone_binary_path);
-        $this->assertSame($home.'/data', $config->remotes->google->upload_folder);
-        foreach (['upload_remote', 'hidden_remote', 'sync_remote'] as $key) {
-            $this->assertSame('', $config->remotes->google->$key);
-        }
+        $this->assertStringContainsAllStrings(['rc:0', 'Cloudplow is idle'], $output);
+        $this->pmssAssertArraySubsetSame(['rclone_config_path' => $home.'/.config/rclone/rclone.conf',
+            'rclone_binary_path' => 'rclone'], (array) $config->core);
+        $this->pmssAssertArraySubsetSame(['upload_folder' => $home.'/data',
+            'upload_remote' => '', 'hidden_remote' => '', 'sync_remote' => ''], (array) $config->remotes->google);
         foreach (['uploader', 'hidden', 'syncer', 'notifications'] as $key) {
             $this->assertTrue(is_object($config->$key));
             $this->assertSame([], (array) $config->$key);

@@ -9,8 +9,8 @@ class MediaStackProwlarrSeedTest extends TestCase
     public function testInstallerSeedsAfterStartupAndDeliversHelper(): void
     {
         $source = $this->pmssReadRepoFile('etc/skel/install-media-stack.sh');
-        $this->assertStringContainsString('media_stack_verify_sessions'."\n\tif [[ -r \"\$HOME/bin/mediaStackProwlarr.sh\" ]]", $source);
-        $this->assertStringContainsString('[dry-run] would add missing Prowlarr', $source);
+        $this->assertStringContainsAllStrings(['media_stack_verify_sessions'."\n\tif [[ -r \"\$HOME/bin/mediaStackProwlarr.sh\" ]]",
+            '[dry-run] would add missing Prowlarr'], $source);
         $this->assertStringContainsString("'bin/mediaStackProwlarr.sh'",
             $this->pmssReadRepoFile('scripts/lib/update/users/filesystem.php'));
     }
@@ -33,8 +33,7 @@ class MediaStackProwlarrSeedTest extends TestCase
             [$home, $output] = $this->seed($mode);
             $this->assertFalse(file_exists($home.'/Radarr.json'));
             $this->assertTrue(file_exists($home.'/Sonarr.json'));
-            $this->assertStringContainsString('Radarr link skipped', $output);
-            $this->assertStringContainsString('rc:0', $output);
+            $this->assertStringContainsAllStrings(['Radarr link skipped', 'rc:0'], $output);
             $this->assertSame([], glob($home.'/tmp/*'));
         }
     }

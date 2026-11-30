@@ -30,8 +30,9 @@ class MediaStackRadarrInstallTest extends TestCase
     {
         foreach (['key-failure', 'auth-failure'] as $mode) {
             [$home, $output] = $this->seed($mode);
-            $this->assertStringNotContainsString('defaults', file_get_contents($home.'/trace'));
-            $this->assertStringContainsString('cleanup', file_get_contents($home.'/trace'));
+            $trace = file_get_contents($home.'/trace');
+            $this->assertStringNotContainsString('defaults', $trace);
+            $this->assertStringContainsString('cleanup', $trace);
             $this->assertStringContainsString('rc:1', $output);
         }
     }

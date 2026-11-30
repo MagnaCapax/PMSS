@@ -12,17 +12,15 @@ class MediaStackProwlarrPayloadTest extends TestCase
             [$rc, $payload] = $this->payload('[]', json_encode([$this->schema($app)]), $app);
             $this->assertSame(0, $rc);
             $data = json_decode($payload, true);
-            $this->assertSame($app, $data['name']);
-            $this->assertSame('fullSync', $data['syncLevel']);
-            $this->assertSame([], $data['tags']);
+            $this->pmssAssertArraySubsetSame(['name' => $app, 'syncLevel' => 'fullSync', 'tags' => []], $data);
             $this->assertFalse(isset($data['id']));
             $this->assertFalse(isset($data['presets']));
             $fields = array_column($data['fields'], 'value', 'name');
-            $this->assertSame('http://127.0.0.1:23001/public-fixtur01/'.strtolower($app), $fields['baseUrl']);
-            $this->assertSame('http://127.0.0.1:23003/public-fixtur01/prowlarr', $fields['prowlarrUrl']);
-            $this->assertSame(str_repeat('a', 32), $fields['apiKey']);
-            $this->assertSame([2000, 5000], $fields['syncCategories']);
-            $this->assertSame(true, $fields['schemaDefault']);
+            $this->pmssAssertArraySubsetSame([
+                'baseUrl' => 'http://127.0.0.1:23001/public-fixtur01/'.strtolower($app),
+                'prowlarrUrl' => 'http://127.0.0.1:23003/public-fixtur01/prowlarr',
+                'apiKey' => str_repeat('a', 32), 'syncCategories' => [2000, 5000], 'schemaDefault' => true,
+            ], $fields);
         }
     }
 
@@ -31,9 +29,7 @@ class MediaStackProwlarrPayloadTest extends TestCase
         foreach ([['implementation' => 'Radarr', 'name' => 'Customer films', 'syncLevel' => 'disabled'],
             ['implementation' => 'Sonarr', 'name' => 'radarr'],
             ['implementation' => 'radarr', 'name' => 'Custom', 'tags' => [42]]] as $entry) {
-            [$rc, $payload] = $this->payload(json_encode([$entry]), json_encode([$this->schema()]));
-            $this->assertSame(2, $rc);
-            $this->assertSame('', $payload);
+            $this->assertSame([2, ''], $this->payload(json_encode([$entry]), json_encode([$this->schema()])));
         }
     }
 
@@ -41,9 +37,7 @@ class MediaStackProwlarrPayloadTest extends TestCase
     {
         foreach (['', '{broken', '{}', 'null', '[null]', '[{"name":"Radarr"}]',
             '[{"implementation":[],"name":"Custom"}]'] as $existing) {
-            [$rc, $payload] = $this->payload($existing, json_encode([$this->schema()]));
-            $this->assertSame(1, $rc);
-            $this->assertSame('', $payload);
+            $this->assertSame([1, ''], $this->payload($existing, json_encode([$this->schema()])));
         }
     }
 
@@ -59,18 +53,14 @@ class MediaStackProwlarrPayloadTest extends TestCase
             json_encode([$schema, $schema]), json_encode([$missing]), json_encode([$duplicate]),
             json_encode([array_replace($schema, ['configContract' => 'OtherSettings'])]),
             json_encode([array_replace($schema, ['fields' => null])])] as $schemas) {
-            [$rc, $payload] = $this->payload('[]', $schemas);
-            $this->assertSame(1, $rc);
-            $this->assertSame('', $payload);
+            $this->assertSame([1, ''], $this->payload('[]', $schemas));
         }
     }
 
     public function testInvalidKeysNeverEnterPayloads(): void
     {
         foreach (['', str_repeat('a', 31), str_repeat('a', 33), str_repeat('z', 32), "bad\nkey"] as $key) {
-            [$rc, $payload] = $this->payload('[]', json_encode([$this->schema()]), 'Radarr', $key);
-            $this->assertSame(1, $rc);
-            $this->assertSame('', $payload);
+            $this->assertSame([1, ''], $this->payload('[]', json_encode([$this->schema()]), 'Radarr', $key));
         }
     }
 

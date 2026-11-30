@@ -33,8 +33,8 @@ class MediaStackNginxRedirectTest extends TestCase
         $block = $this->proxyBlock();
 
         foreach (self::PUBLIC_SESSION_COOKIE_APPS as $app) {
-            $this->assertFalse(
-                strpos($block, 'proxy_redirect ~^(https?://[^/]+)?/'.$app.'(/.*)?$') !== false,
+            $this->assertStringNotContainsString(
+                'proxy_redirect ~^(https?://[^/]+)?/'.$app.'(/.*)?$', $block,
                 'Nginx public block must stay app-agnostic for '.$app.' redirects'
             );
         }
@@ -45,8 +45,8 @@ class MediaStackNginxRedirectTest extends TestCase
         $block = $this->proxyBlock();
 
         foreach (self::PUBLIC_SESSION_COOKIE_APPS as $app) {
-            $this->assertTrue(
-                strpos($block, 'proxy_cookie_path /'.$app.' /public-##username/'.$app.';') !== false,
+            $this->assertStringContainsString(
+                'proxy_cookie_path /'.$app.' /public-##username/'.$app.';', $block,
                 'Nginx public block must restore cookie scope for '.$app
             );
         }
