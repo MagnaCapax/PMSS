@@ -39,6 +39,69 @@ final class HermesInstallerTest extends TestCase
         $this->assertFalse(\pmssHermesInstallStageAccepted('products', 1, 'dependency failed', true));
     }
 
+    public function testConfigFailureTextNamesTheKeyAndBoundsAndScrubsTheOutput(): void
+    {
+        $hex = hash('sha256', 'pmss-hermes-config-fixture');
+        $head = 'Could not set Hermes configuration key model.base_url (exit 7)';
+        // 512 bytes of eight-letter words: kept whole at 512, cut to the tail behind '...' at 513.
+        $exact = rtrim(str_repeat('abcdefg ', 64)).'h';
+        $this->assertSame(512, strlen($exact));
+        $cases = array(
+            // ANSI colour, NUL, CRLF and non-ASCII bytes collapse to one printable line.
+            array("\033[31merror\033[0m: bad\0value\r\nline\xC3\xA9 two", ': error: bad value line two'),
+            array('', ''),
+            array("  \n\t ", ''),
+            // A token-shaped run is redacted; a path and a 31-character word are kept; 32 characters are not.
+            array('see /home/a/.hermes/config.yaml '.$hex, ': see /home/a/.hermes/config.yaml [redacted]'),
+            array(str_repeat('w', 31).' '.str_repeat('w', 32), ': '.str_repeat('w', 31).' [redacted]'),
+            array($exact, ': '.$exact),
+            array($exact.'i', ': ...'.substr($exact.'i', -512)),
+        );
+        foreach ($cases as $case) {
+            $this->assertSame($head.$case[1], \pmssHermesConfigFailureText('model.base_url', 7, $case[0]));
+        }
+        // Cutting the raw text first would keep the token's last 30 characters (too short for the redaction to
+        // match); redacting before the cut removes the whole token.
+        $straddle = str_repeat('x ', 300).$hex.' '.str_repeat('y ', 241);
+        $cut = \pmssHermesConfigFailureText('model.base_url', 7, $straddle);
+        $this->assertStringContainsString('[redacted] y y', $cut);
+        $this->assertFalse(strpos($cut, substr($hex, 40, 12)) !== false);
+        $this->assertSame(strlen($head) + 2 + 3 + 512, strlen($cut));
+    }
+
+    public function testConfigSetFailureReachesTheLogWithKeyExitAndOutputOnly(): void
+    {
+        $hex = hash('sha256', 'pmss-hermes-config-stub');
+        $home = $this->pmssMakeTempDir('hermes-config-set-');
+        $paths = \pmssHermesPaths($home);
+        $argvFile = $home.'/argv.txt';
+        $stub = <<<'SH'
+#!/bin/sh
+printf '%s\n' "$@" > ARGV
+printf 'settings file has a formatting error at line 3\n%s\n' 'HEX'
+exit 1
+SH;
+        $this->pmssWriteFile($paths['exe'], str_replace(array('ARGV', 'HEX'), array(escapeshellarg($argvFile), $hex), $stub)."\n");
+        chmod($paths['exe'], 0755);
+        $message = null;
+        try {
+            \pmssHermesConfigSet($paths, 'model.base_url', 'https://models.example.test/v1');
+        } catch (\RuntimeException $error) {
+            $message = $error->getMessage();
+        }
+        $this->assertSame('Could not set Hermes configuration key model.base_url (exit 1): '
+            .'settings file has a formatting error at line 3 [redacted]', $message);
+        $this->assertSame("config\nset\nmodel.base_url\nhttps://models.example.test/v1\n", file_get_contents($argvFile));
+        // A passing command raises nothing; a missing launcher reports the shell's own exit code.
+        $this->pmssWriteFile($paths['exe'], "#!/bin/sh\nexit 0\n");
+        chmod($paths['exe'], 0755);
+        \pmssHermesConfigSet($paths, 'dashboard.public_url', 'https://node.example.test/user-alice/hermes/');
+        unlink($paths['exe']);
+        $this->assertThrowsRuntime(static function () use ($paths): void {
+            \pmssHermesConfigSet($paths, 'dashboard.public_url', 'https://node.example.test/user-alice/hermes/');
+        }, 'Could not set Hermes configuration key dashboard.public_url (exit 127)');
+    }
+
     public function testPinnedInstallerStagesBuildTheDashboardAndRestoreShellFiles(): void
     {
         $home = $this->pmssMakeTempDir('hermes-stages-');

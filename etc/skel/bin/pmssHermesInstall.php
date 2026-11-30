@@ -199,11 +199,28 @@ function pmssHermesDashboardPreloadPrefix(string $dist): void
         throw new RuntimeException('Could not prefix the Hermes dashboard asset loader');
     }
 }
+/**
+ * One line for the account-private install log when `hermes config set` fails: the key, the exit code and the
+ * bounded tail of the command's output. Callers never put a secret in argv, so the command has none to echo back;
+ * token-shaped runs (the hex dashboard secret, an API key) are redacted anyway, before the tail is cut so that
+ * the cut cannot leave half of one.
+ */
+function pmssHermesConfigFailureText(string $key, int $rc, string $output): string
+{
+    // ANSI sequences go first; then every non-printable byte, newline and run of spaces becomes one space.
+    $text = (string) preg_replace('/\x1b\[[0-9;?]*[ -\/]*[@-~]/', '', $output);
+    $text = trim((string) preg_replace('/[^\x21-\x7E]+/', ' ', $text));
+    $text = (string) preg_replace('/[A-Za-z0-9_-]{32,}/', '[redacted]', $text);
+    // Bounded to the last 512 bytes: a command's final lines carry its error.
+    if (strlen($text) > 512) $text = '...'.substr($text, -512);
+    return 'Could not set Hermes configuration key '.$key.' (exit '.$rc.')'.($text === '' ? '' : ': '.$text);
+}
+
 /** Configure the vanilla CLI through its supported config command. */
 function pmssHermesConfigSet(array $paths, string $key, string $value): void
 {
-    list($rc) = pmssAgentRun(array($paths['exe'], 'config', 'set', $key, $value));
-    if ($rc !== 0) throw new RuntimeException('Could not set Hermes dashboard configuration');
+    list($rc, $output) = pmssAgentRun(array($paths['exe'], 'config', 'set', $key, $value));
+    if ($rc !== 0) throw new RuntimeException(pmssHermesConfigFailureText($key, $rc, $output));
 }
 
 function pmssHermesInstall(array $paths, string $origin): void
