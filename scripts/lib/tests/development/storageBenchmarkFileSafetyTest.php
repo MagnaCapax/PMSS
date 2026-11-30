@@ -102,6 +102,7 @@ function fclose($handle) {
     return $GLOBALS['closeResult'];
 }
 PHP;
+        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'BenchmarkFileLifetimeFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark/file.php', 'BenchmarkFileLifetimeFixture');
         $script .= <<<'PHP'
 $results = [];
@@ -114,13 +115,8 @@ foreach ([true, false, new \RuntimeException('close failure'), new \Error('close
             $GLOBALS['failure'] = $failure;
             $GLOBALS['metadata'] = $metadata;
             $GLOBALS['closes'] = 0;
-            $caught = null;
-            $result = null;
-            try {
-                $result = storageBenchmarkFileReserve('/unused/reserved.dat');
-            } catch (\Throwable $error) {
-                $caught = $error;
-            }
+            [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\storageBenchmarkFileReserve',
+                ['/unused/reserved.dat']);
             $expectedFailure = $closeResult instanceof \Throwable ? $closeResult : $failure;
             $results[] = [$result, $caught === $expectedFailure, $GLOBALS['closes'], is_resource($GLOBALS['handle'])];
         }

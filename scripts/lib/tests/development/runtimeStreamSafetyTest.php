@@ -69,6 +69,7 @@ function fclose($handle) {
     return true;
 }
 PHP;
+        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'SnapshotCloseFixture');
         $script .= "require {$runtime};".$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/snapshot.php', 'SnapshotCloseFixture');
         $script .= <<<'PHP'
 [$closeType, $callbackType, $mask] = json_decode(getenv('PMSS_TEST_SNAPSHOT_CLOSE'), true);
@@ -76,12 +77,10 @@ $GLOBALS['closeFailure'] = $closeType === '' ? null : new $closeType('close fail
 $callbackFailure = $callbackType === '' ? null : new $callbackType('callback failure');
 $GLOBALS['closeCalls'] = 0;
 $originalMask = umask($mask);
-$result = null;
-$caught = null;
 $stream = null;
 try {
-    try {
-        $result = pmssRunSnapshotLogTask('snapshot-test.php', 'PMSS_TEST_SNAPSHOT_UNUSED',
+    [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssRunSnapshotLogTask',
+        ['snapshot-test.php', 'PMSS_TEST_SNAPSHOT_UNUSED',
             getenv('PMSS_TEST_SNAPSHOT_LOG'), static function ($handle) use (&$stream, $callbackFailure): int {
                 $stream = $handle;
                 pmssSnapshotWriteLine($handle, 'snapshot');
@@ -89,10 +88,7 @@ try {
                     throw $callbackFailure;
                 }
                 return 7;
-            });
-    } catch (\Throwable $error) {
-        $caught = $error;
-    }
+            }]);
     echo json_encode([$result, $caught === ($GLOBALS['closeFailure'] ?? $callbackFailure),
         umask(), $GLOBALS['closeCalls'], is_resource($stream),
         file_get_contents(getenv('PMSS_TEST_SNAPSHOT_LOG'))]);

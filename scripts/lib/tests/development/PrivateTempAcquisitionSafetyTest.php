@@ -59,7 +59,7 @@ function chmod($path, $mode) { $GLOBALS['modes']['chmod'] = $mode; return operat
 function pmssPrivateTempDirRealpath($path, $prefix) { return operation('directory-verify') ? $path : null; }
 function rmdir($path) { $GLOBALS['cleanup'][] = 'rmdir'; $GLOBALS['node'] = null; return true; }
 PHP;
-        foreach (['pmssPrivateTempPrefixIsSafe', 'pmssCreatePrivateTempFile', 'pmssCreatePrivateTempDir'] as $function) {
+        foreach (['pmssTestingOperationCapture', 'pmssPrivateTempPrefixIsSafe', 'pmssCreatePrivateTempFile', 'pmssCreatePrivateTempDir'] as $function) {
             $script .= \pmssTestingFunctionExport($function, 'PrivateTempAcquisitionFixture');
         }
         $script .= '$cases = '.var_export($cases, true).';';
@@ -72,11 +72,8 @@ foreach ($cases as $case) {
     $cleanupClass = $case['cleanupFault'] ?? null;
     $GLOBALS['cleanupFailure'] = $cleanupClass !== null ? new $cleanupClass('cleanup fault') : null;
     $GLOBALS['node'] = null; $GLOBALS['cleanup'] = $GLOBALS['modes'] = $GLOBALS['calls'] = [];
-    $result = $caught = null;
-    try {
-        $result = ($case['kind'] ?? 'file') === 'file'
-            ? pmssCreatePrivateTempFile('pmss-temp-') : pmssCreatePrivateTempDir('pmss-temp-');
-    } catch (\Throwable $error) { $caught = $error; }
+    [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.(($case['kind'] ?? 'file') === 'file'
+        ? 'pmssCreatePrivateTempFile' : 'pmssCreatePrivateTempDir'), ['pmss-temp-']);
     $rows[] = [$result, $GLOBALS['node'], $GLOBALS['cleanup'], $GLOBALS['modes'],
         $caught === null ? null : get_class($caught), $caught === ($GLOBALS['cleanupFailure'] ?? $GLOBALS['failure'])];
 }

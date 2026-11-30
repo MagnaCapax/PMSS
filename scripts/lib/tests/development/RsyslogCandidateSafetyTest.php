@@ -44,20 +44,18 @@ foreach (json_decode(getenv('PMSS_TEST_RSYSLOG_CANDIDATE'), true) as [$case, $fa
     $GLOBALS['faults'] = $GLOBALS['failure'] === null ? [] : [$fault => $GLOBALS['failure']];
     $GLOBALS['events'] = $GLOBALS['writes'] = $GLOBALS['modes'] = $GLOBALS['removed'] = [];
     $GLOBALS['allocation'] = null;
-    $caught = null; $validation = []; $messages = [];
-    try {
-        pmssApplyRsyslogKernelInputRateLimit(
-            static function ($message) use (&$messages): void {
-                $messages[] = $message;
-                observe('log');
-            },
-            static function ($description, $command) use (&$validation): int {
-                observe('validate');
-                $validation[] = [$description, $command];
-                return $GLOBALS['case'] === 'validate-false' ? 1 : 0;
-            }
-        );
-    } catch (\Throwable $error) { $caught = $error; }
+    $validation = []; $messages = [];
+    [, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssApplyRsyslogKernelInputRateLimit', [
+        static function ($message) use (&$messages): void {
+            $messages[] = $message;
+            observe('log');
+        },
+        static function ($description, $command) use (&$validation): int {
+            observe('validate');
+            $validation[] = [$description, $command];
+            return $GLOBALS['case'] === 'validate-false' ? 1 : 0;
+        }
+    ]);
     $results[] = [$caught === $GLOBALS['failure'], $GLOBALS['events'], $GLOBALS['removed'],
         $GLOBALS['allocation'], $GLOBALS['writes'], $GLOBALS['modes'], $validation, $messages];
 }

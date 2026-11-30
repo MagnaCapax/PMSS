@@ -81,6 +81,8 @@ Define shims before loading; keep prerequisite imports and assertions in callers
 Result/throwable fixtures export `pmssTestingOperationCapture()` from
 `scripts/lib/testing/filesystem.php`; it returns the result and original throwable
 without closing resources. Its optional argument array retains explicit references.
+Quota, port-scan, temporary-file, tail-reader and snapshot fixtures use that same
+capture path, retaining their reference outputs and caller-owned cleanup timing.
 Stream and process capture wrappers share this invocation path while keeping their
 own leak observations and cleanup boundaries.
 Stream fault fixtures load `scripts/lib/testing/filesystem.php` in that namespace.

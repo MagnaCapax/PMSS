@@ -50,10 +50,10 @@ foreach (array_merge($cases, ['open', 'write', 'flush', 'close', 'unlink']) as $
         $GLOBALS['case'] = $case; $GLOBALS['faults'] = $failure === null ? [] : [$phase => $failure];
         $GLOBALS['events'] = []; $GLOBALS['opens'] = []; $GLOBALS['payloads'] = []; $GLOBALS['unlinks'] = [];
         $GLOBALS['handle'] = null; $GLOBALS['exists'] = false;
-        $caught = null; $oldUmask = umask(0022);
+        $oldUmask = umask(0022);
         try {
-            try { pmssRecreateRequireWritableDirectories(['/fixture/first', '/fixture/second']); }
-            catch (\Throwable $error) { $caught = $error; }
+            [, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssRecreateRequireWritableDirectories',
+                [['/fixture/first', '/fixture/second']]);
             // Inspect cleanup before the fixture can conceal a leak or changed umask.
             $live = is_resource($GLOBALS['handle']);
             $results[] = [$case, $caught === $failure, $caught === null ? null : $caught->getMessage(),

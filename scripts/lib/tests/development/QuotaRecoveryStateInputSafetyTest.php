@@ -28,6 +28,7 @@ function pmssQuotaCommandRun(...$args) {
     return ['rc' => 0, 'output' => 'user quota on /home (/dev/fixture0) is off'];
 }
 PHP;
+        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'QuotaHeaderCompletionFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/recovery.php', 'QuotaHeaderCompletionFixture');
         $script .= <<<'PHP'
 $results = [];
@@ -39,9 +40,8 @@ foreach ([hex2bin('111fc0d900000000'), hex2bin('111fc0d901000000'),
                 $GLOBALS['header'] = $header; $GLOBALS['closed'] = $closed; $GLOBALS['closes'] = 0;
                 $GLOBALS['readFailure'] = in_array($fault, ['read', 'both'], true) ? new $kind('read') : null;
                 $GLOBALS['closeFailure'] = in_array($fault, ['close', 'both'], true) ? new $kind('close') : null;
-                $commands = $caught = null;
-                try { $commands = pmssQuotaFixCheckCommands(false, null, null, '/fixture/fstab', '/fixture/quota'); }
-                catch (\Throwable $error) { $caught = $error; }
+                [$commands, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssQuotaFixCheckCommands',
+                    [false, null, null, '/fixture/fstab', '/fixture/quota']);
                 $expectedFailure = $GLOBALS['closeFailure'] ?? $GLOBALS['readFailure'];
                 $results[] = [$commands, $caught === $expectedFailure, $GLOBALS['closes'], is_resource($GLOBALS['stream'])];
             }

@@ -37,6 +37,7 @@ function pmssPortManagerReadAssignedPort($path) {
     return ['a' => 24000, 'b' => 26000, 'c' => null][basename($path)];
 }
 PHP;
+        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'PortManagerScanCompletionFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/portManager/state.php', 'PortManagerScanCompletionFixture');
         $script .= <<<'PHP'
 $cases = [];
@@ -56,9 +57,8 @@ foreach ($cases as [$mode, $failAt, $class]) {
     $GLOBALS['mode'] = $mode; $GLOBALS['failAt'] = $failAt;
     $GLOBALS['events'] = []; $GLOBALS['observed'] = [];
     $GLOBALS['failure'] = $class === null ? null : new $class('fixture scan fault');
-    $ports = $caught = null;
-    try { $ports = pmssPortManagerUsedPorts('/fixture/managed/', '/fixture/legacy/', $GLOBALS['complete']); }
-    catch (\Throwable $error) { $caught = $error; }
+    [$ports, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssPortManagerUsedPorts',
+        ['/fixture/managed/', '/fixture/legacy/', &$GLOBALS['complete']]);
     $results[] = [$mode, $failAt, $class, $ports, $GLOBALS['complete'],
         $caught === $GLOBALS['failure'], $GLOBALS['events'], $GLOBALS['observed']];
 }

@@ -93,9 +93,7 @@ foreach ($cases as $case) {
         $GLOBALS['case'] = $case; $GLOBALS['faults'] = $failure === null ? [] : [substr($case, 0, -6) => $failure];
         $GLOBALS['events'] = $GLOBALS['modes'] = [];
         $GLOBALS['handle'] = null;
-        $result = $caught = null;
-        try { $result = pmssLiveStatsLastLine('/fixture/log'); }
-        catch (\Throwable $error) { $caught = $error; }
+        [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssLiveStatsLastLine', ['/fixture/log']);
         $live = is_resource($GLOBALS['handle']);
         if ($live) \fclose($GLOBALS['handle']); // Measure leaks before fixture cleanup.
         $results[] = [$case, $result, $caught === $failure, $live, $GLOBALS['events'], $GLOBALS['modes']];
@@ -196,6 +194,7 @@ function stream_get_contents($handle) { ++$GLOBALS['reads']; return failAt('read
 function fclose($handle) { ++$GLOBALS['closes']; return \fclose($handle); }
 PHP;
         $script .= "require {$runtime};".$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'LiveStatsTailFixture');
+        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'LiveStatsTailFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemStream.php', 'LiveStatsTailFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/liveStats.php', 'LiveStatsTailFixture');
         $script .= <<<'PHP'
@@ -203,9 +202,7 @@ $GLOBALS['operation'] = getenv('PMSS_TEST_LIVE_TAIL_OPERATION');
 $type = getenv('PMSS_TEST_LIVE_TAIL_THROWABLE');
 $GLOBALS['failure'] = $type === '' ? null : new $type('tail failure');
 $GLOBALS['seeks'] = $GLOBALS['reads'] = $GLOBALS['closes'] = 0;
-$result = $caught = null;
-try { $result = pmssLiveStatsLastLine('/unused/log'); }
-catch (\Throwable $error) { $caught = $error; }
+[$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssLiveStatsLastLine', ['/unused/log']);
 echo json_encode([$result, $caught === $GLOBALS['failure'], $GLOBALS['closes'],
     is_resource($GLOBALS['stream']), $GLOBALS['seeks'], $GLOBALS['reads']]);
 PHP;

@@ -71,6 +71,7 @@ function pmssQuotaCommandRun($command, $runner) {
     return ['rc' => 0, 'output' => $GLOBALS['type'].' quota on /home (/dev/fixture0) is off'];
 }
 PHP;
+        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'QuotaHeaderShortReadFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/recovery.php', 'QuotaHeaderShortReadFixture');
         $script .= <<<'PHP'
 $results = [];
@@ -81,9 +82,8 @@ foreach (json_decode(getenv('PMSS_TEST_QUOTA_SHORT_READ'), true) as [$type, $hea
         $GLOBALS[$stage.'Failure'] = $fault === null ? null
             : ($fault === 'error' ? new \Error($stage) : new \RuntimeException($stage));
     }
-    $commands = $caught = null;
-    try { $commands = pmssQuotaFixCheckCommands(false, null, null, '/fixture/fstab', '/fixture/quota'); }
-    catch (\Throwable $error) { $caught = $error; }
+    [$commands, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssQuotaFixCheckCommands',
+        [false, null, null, '/fixture/fstab', '/fixture/quota']);
     $short = $header !== null && strlen($header) < 16;
     $failure = $GLOBALS['closeFailure'] ?? ($short ? $GLOBALS['statFailure'] : null);
     $results[] = [$commands, $caught === $failure, is_resource($GLOBALS['stream']), $GLOBALS['events']];
