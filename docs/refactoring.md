@@ -883,6 +883,11 @@ callers retain file guards, schema checks, and missing/malformed-data fallbacks.
 
 ## Helper Extraction Rules
 
+Account-command, staged-file and web-root recovery fault fixtures import the
+existing `processFixture.php` case, capture and memory-stream primitives. Keep
+scenario selection, first-attempt fault policy, output records and assertions
+local; observe leaked handles before shared fixture cleanup closes them.
+
 Udev rule appliers share `pmssUdevRulesApply()` in the existing updater command
 library: reload failure stops activation; later action failures still allow settle.
 Callers retain selectors, warnings, managed-file gates and render-deny ACL read-back.

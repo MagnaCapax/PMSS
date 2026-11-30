@@ -11,11 +11,10 @@ class WebRootMigrationRollbackSafetyTest extends TestCase
     {
         // Implementation: scripts/lib/update/users/webRootMigration.php.
         // Every filesystem and account mutation is intercepted; no real paths are touched.
-        $script = <<<'PHP'
-namespace WebRootMigrationRollbackFixture;
+        $script = 'namespace WebRootMigrationRollbackFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\{caseStart, operationCapture};
 function observe($phase, $value = null) {
-    $GLOBALS['events'][] = $phase;
-    if (isset($GLOBALS['faults'][$phase])) throw $GLOBALS['faults'][$phase];
+    \PMSS\Testing\ProcessFixture\observe($phase);
     return $value;
 }
 function pmssUserWebRootMigrationRelativeTarget(...$args) { return '../durable/state'; }
@@ -60,14 +59,12 @@ PHP;
 $rows = [];
 foreach (json_decode(getenv('PMSS_TEST_WEBROOT_ROLLBACK'), true) as [$mode, $phases]) {
     foreach ([\RuntimeException::class, \Error::class] as $kind) {
-        $GLOBALS['events'] = $GLOBALS['faults'] = [];
+        caseStart($phases, $kind);
         $GLOBALS['mode'] = $mode; $GLOBALS['sourceChecks'] = 0;
         $GLOBALS['linked'] = $GLOBALS['restored'] = false;
-        foreach ($phases as $phase) $GLOBALS['faults'][$phase] = new $kind($phase);
-        $caught = null;
-        try {
+        [, $caught] = operationCapture(static function () {
             pmssUserMigrateWebRootPath('fixtur01', '/fixture/home', 'www/state', 'durable/state', static function () {});
-        } catch (\Throwable $error) { $caught = $error; }
+        });
         // Check object identity too: propagation must retain the original throwable.
         $phase = $caught === null ? null : $caught->getMessage();
         $rows[] = [$GLOBALS['events'], $GLOBALS['linked'], $GLOBALS['restored'], $phase,

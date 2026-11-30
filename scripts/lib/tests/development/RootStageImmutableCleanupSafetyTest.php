@@ -37,11 +37,10 @@ class RootStageImmutableCleanupSafetyTest extends TestCase
             'set-new' => [null, $success, 'stage=immutable-set rc=not-started'],
             'set-new+unlink' => [null, $success, 'stage=immutable-set rc=not-started'],
         ];
-        $script = <<<'PHP'
-namespace RootStageImmutableCleanupFixture;
+        $script = 'namespace RootStageImmutableCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\{caseStart, operationCapture, pipeOpen, resourcesClose};
 function observe($phase, $result = true) {
-    $GLOBALS['events'][] = $phase;
-    if (isset($GLOBALS['faults'][$phase])) throw $GLOBALS['faults'][$phase];
+    \PMSS\Testing\ProcessFixture\observe($phase);
     return in_array($phase.'-false', explode('+', $GLOBALS['case']), true) ? false : $result;
 }
 // All filesystem and process operations are intercepted; only memory streams are real.
@@ -58,7 +57,7 @@ function lstat($path) {
     return ['dev' => 7, 'mode' => 0040700, 'uid' => 0];
 }
 function mkdir($path, $mode) { return true; }
-function fopen($path, $mode) { return $GLOBALS['handle'] = \fopen('php://memory', 'w+'); }
+function fopen($path, $mode) { return pipeOpen(0, 'staging'); }
 function pmssStreamHandleIsOpen($handle) { return is_resource($handle); }
 function pmssStreamWriteAll($handle, $content) { return true; }
 function fflush($handle) { return true; }
@@ -89,19 +88,17 @@ $GLOBALS['new'] = ['dev' => 7, 'ino' => 19, 'mode' => 0100640, 'nlink' => 1];
 foreach ($cases as $case) {
     foreach ([\RuntimeException::class, \Error::class] as $kind) {
         $GLOBALS['case'] = $case;
-        $GLOBALS['events'] = $GLOBALS['faults'] = $GLOBALS['toggles'] = [];
-        $GLOBALS['handle'] = null;
-        foreach (explode('+', $case) as $phase) {
-            if (!in_array($phase, ['success', 'no-old', 'mutable'], true) && strpos($phase, '-false') === false)
-                $GLOBALS['faults'][$phase] = new $kind($phase);
-        }
-        $result = $caught = null; $failure = 'stale';
-        try { $result = pmssRootStageFileWrite('/fixture/fixtur01/target', 'fixture bytes', 'root', 0640,
-            !in_array('mutable', explode('+', $case), true), $failure); }
-        catch (\Throwable $error) { $caught = $error; }
+        caseStart(array_filter(explode('+', $case), static function ($phase): bool {
+            return !in_array($phase, ['success', 'no-old', 'mutable'], true) && strpos($phase, '-false') === false;
+        }), $kind);
+        $GLOBALS['toggles'] = []; $failure = 'stale';
+        [$result, $caught, $live] = operationCapture(static function () use ($case, &$failure) {
+            return pmssRootStageFileWrite('/fixture/fixtur01/target', 'fixture bytes', 'root', 0640,
+                !in_array('mutable', explode('+', $case), true), $failure);
+        });
         $rows[] = [$case, $result, $caught === ($GLOBALS['faults'] === [] ? null : end($GLOBALS['faults'])),
-            $GLOBALS['events'], $GLOBALS['toggles'], $failure, is_resource($GLOBALS['handle'])];
-        if (is_resource($GLOBALS['handle'])) \fclose($GLOBALS['handle']);
+            $GLOBALS['events'], $GLOBALS['toggles'], $failure, $live];
+        resourcesClose();
     }
 }
 echo json_encode($rows);

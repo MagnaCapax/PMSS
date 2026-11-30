@@ -8,12 +8,11 @@ class ManagedFileReplacementCleanupSafetyTest extends TestCase
 {
     public function testCloseFaultsStillAttemptStagingRemovalWithoutRemovingPublishedFiles(): void
     {
-        $script = <<<'PHP'
-namespace ManagedReplacementCleanupFixture;
+        $script = 'namespace ManagedReplacementCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\{caseStart, fault, operationCapture, pipeOpen, resourcesClose};
 // Distinct fault objects expose which operation won when several stages throw.
 function observe($phase, $result = true) {
-    $GLOBALS['events'][] = $phase;
-    if (isset($GLOBALS['faults'][$phase])) throw $GLOBALS['faults'][$phase];
+    \PMSS\Testing\ProcessFixture\observe($phase);
     if (in_array($phase.'-false', explode('+', $GLOBALS['case']), true)) return false;
     if ($GLOBALS['case'] === $phase.'-null') return null;
     return $result;
@@ -25,7 +24,7 @@ function pmssUserFilePathIsSafe($path) {
 }
 function pmssUserFileTempCreate($path, &$tmp) {
     $tmp = '/fixture/target.stage';
-    return observe('create') === null ? null : ($GLOBALS['handle'] = \fopen('php://memory', 'w+'));
+    return observe('create') === null ? null : pipeOpen(0, 'staging');
 }
 function pmssUserFileHandleWriteComplete($handle, $content) {
     $GLOBALS['content'] = $content;
@@ -44,9 +43,9 @@ function rename($source, $target) {
 function fclose($handle) {
     $GLOBALS['events'][] = 'close';
     // Exercise faults both before release and after the stream is already closed.
-    if (isset($GLOBALS['faults']['close-before'])) throw $GLOBALS['faults']['close-before'];
+    fault('close-before');
     \fclose($handle);
-    if (isset($GLOBALS['faults']['close'])) throw $GLOBALS['faults']['close'];
+    fault('close');
     return !in_array('close-false', explode('+', $GLOBALS['case']), true);
 }
 function unlink($path) { $GLOBALS['unlinks'][] = $path; return observe('unlink'); }
@@ -63,26 +62,24 @@ $rows = [];
 foreach ($cases as $case) {
     foreach ([\RuntimeException::class, \Error::class] as $kind) {
         $GLOBALS['case'] = $case;
-        $GLOBALS['events'] = $GLOBALS['faults'] = $GLOBALS['unlinks'] = [];
-        $GLOBALS['handle'] = $GLOBALS['content'] = $GLOBALS['verified'] = $GLOBALS['rename'] = null;
+        caseStart(array_filter(explode('+', $case), static function ($phase): bool {
+            return $phase !== 'success' && strpos($phase, '-false') === false && strpos($phase, '-null') === false;
+        }), $kind);
+        $GLOBALS['unlinks'] = [];
+        $GLOBALS['content'] = $GLOBALS['verified'] = $GLOBALS['rename'] = null;
         $GLOBALS['prepared'] = null;
         $GLOBALS['pathChecks'] = 0; $GLOBALS['published'] = false;
-        foreach (explode('+', $case) as $phase) {
-            if ($phase !== 'success' && strpos($phase, '-false') === false && strpos($phase, '-null') === false)
-                $GLOBALS['faults'][$phase] = new $kind($phase);
-        }
-        $result = $caught = null;
-        try {
-            $result = pmssReplaceUserFile('/fixture/target', "fixture\0bytes", static function ($path) {
+        [$result, $caught, $live] = operationCapture(static function () {
+            return pmssReplaceUserFile('/fixture/target', "fixture\0bytes", static function ($path) {
                 $GLOBALS['prepared'] = $path;
                 return observe('prepare');
             });
-        } catch (\Throwable $error) { $caught = $error; }
+        });
         $rows[] = [$case, $result, $caught === ($GLOBALS['faults'] === [] ? null : end($GLOBALS['faults'])),
-            is_resource($GLOBALS['handle']), $GLOBALS['published'], $GLOBALS['events'],
+            $live, $GLOBALS['published'], $GLOBALS['events'],
             $GLOBALS['unlinks'], $GLOBALS['content'], $GLOBALS['verified'], $GLOBALS['rename'], $GLOBALS['prepared']];
         // Bound fixture resources even when the injected close fails before closing.
-        if (is_resource($GLOBALS['handle'])) \fclose($GLOBALS['handle']);
+        resourcesClose();
     }
 }
 echo json_encode($rows);

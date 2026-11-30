@@ -9,12 +9,12 @@ class WebRootMigrationCommandCleanupSafetyTest extends TestCase
 {
     public function testFallbackReapsOwnedChildrenAfterFaultsAndRetainsItsGuards(): void
     {
-        $script = <<<'PHP'
-namespace WebRootMigrationCommandCleanupFixture;
+        $script = 'namespace WebRootMigrationCommandCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\{caseStart, fault, operationCapture, resourcesClose};
 function observe($phase, $value = null) {
     $GLOBALS['events'][] = $phase;
     $GLOBALS['counts'][$phase] = ($GLOBALS['counts'][$phase] ?? 0) + 1;
-    if (isset($GLOBALS['faults'][$phase]) && $GLOBALS['counts'][$phase] === 1) throw $GLOBALS['faults'][$phase];
+    if ($GLOBALS['counts'][$phase] === 1) fault($phase);
     return $value;
 }
 // These probes never consult real accounts, homes or processes.
@@ -57,22 +57,19 @@ $cases = array_merge($ordinary, ['account', 'launch', 'reap', 'reaped', 'reap+te
     'reap+terminate+reap-retry']);
 foreach ($cases as $case) {
     foreach ([\RuntimeException::class, \Error::class] as $kind) {
-        $GLOBALS['case'] = $case; $GLOBALS['events'] = $GLOBALS['counts'] = $GLOBALS['faults'] = [];
-        $GLOBALS['process'] = $GLOBALS['launch'] = null;
         // Distinct faults prove both cleanup ordering and throwable precedence.
-        foreach (explode('+', $case) as $phase) {
-            if (!in_array($case, $ordinary, true) && !in_array($phase, ['terminate-false', 'terminate-unavailable'], true))
-                $GLOBALS['faults'][$phase] = new $kind($phase);
-        }
-        $ok = $caught = null;
-        try {
-            $ok = pmssUserWebRootMigrationRun('fixtur01', '/fixture/home', ['/fixture/home/data'],
+        caseStart(in_array($case, $ordinary, true) ? [] : array_filter(explode('+', $case), static function ($phase): bool {
+            return !in_array($phase, ['terminate-false', 'terminate-unavailable'], true);
+        }), $kind);
+        $GLOBALS['case'] = $case; $GLOBALS['counts'] = []; $GLOBALS['launch'] = null;
+        [$ok, $caught, $live] = operationCapture(static function () use ($case) {
+            return pmssUserWebRootMigrationRun('fixtur01', '/fixture/home', ['/fixture/home/data'],
                 'fixture-command', $case === 'input-refused' ? 'fixture-input' : null);
-        } catch (\Throwable $error) { $caught = $error; }
+        });
         $results[] = [$case, $ok, $caught === ($GLOBALS['faults'] === [] ? null : end($GLOBALS['faults'])),
-            is_resource($GLOBALS['process']), $GLOBALS['events'], $GLOBALS['launch']];
+            $live, $GLOBALS['events'], $GLOBALS['launch']];
         // Inspect ownership before releasing any leaked fixture stream.
-        if (is_resource($GLOBALS['process'])) \fclose($GLOBALS['process']);
+        resourcesClose();
     }
 }
 echo json_encode($results);

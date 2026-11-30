@@ -9,11 +9,10 @@ class WebRootMigrationCopyCleanupSafetyTest extends TestCase
 {
     public function testCopyFaultsCleanOnlyUnpublishedStagingAndPreserveOrdinaryOrdering(): void
     {
-        $script = <<<'PHP'
-namespace WebRootMigrationCopyCleanupFixture;
+        $script = 'namespace WebRootMigrationCopyCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\{caseStart, operationCapture};
 function observe($phase, $value = null) {
-    $GLOBALS['events'][] = $phase;
-    if (isset($GLOBALS['faults'][$phase])) throw $GLOBALS['faults'][$phase];
+    \PMSS\Testing\ProcessFixture\observe($phase);
     return $value;
 }
 // Every filesystem/account operation is intercepted; paths are synthetic observations.
@@ -76,14 +75,13 @@ PHP;
 $rows = [];
 foreach (json_decode(getenv('PMSS_TEST_WEBROOT_COPY_CLEANUP'), true) as [$mode, $phases]) {
     foreach ([\RuntimeException::class, \Error::class] as $kind) {
-        $GLOBALS['mode'] = $mode; $GLOBALS['events'] = $GLOBALS['faults'] = [];
+        caseStart($phases, $kind);
+        $GLOBALS['mode'] = $mode;
         $GLOBALS['published'] = false; $GLOBALS['message'] = null;
-        foreach ($phases as $phase) $GLOBALS['faults'][$phase] = new $kind($phase);
-        $caught = null;
-        try {
+        [, $caught] = operationCapture(static function () {
             pmssUserMigrateWebRootBasenameCollapsePath('fixtur01', '/fixture/home',
                 'www/state', 'durable/state', 'misfile', static function () {});
-        } catch (\Throwable $error) { $caught = $error; }
+        });
         $rows[] = [$GLOBALS['events'], $GLOBALS['published'], $GLOBALS['message'],
             $caught === ($phases === [] ? null : end($GLOBALS['faults']))];
     }

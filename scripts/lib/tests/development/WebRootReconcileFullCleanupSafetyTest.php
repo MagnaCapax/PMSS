@@ -9,11 +9,10 @@ class WebRootReconcileFullCleanupSafetyTest extends TestCase
 {
     public function testFullRestoreRetainsOnlyPublishedStagesThroughFaults(): void
     {
-        $script = <<<'PHP'
-namespace WebRootFullCleanupFixture;
+        $script = 'namespace WebRootFullCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\{caseStart, operationCapture};
 function observe($phase, $value = true) {
-    $GLOBALS['events'][] = $phase;
-    if (isset($GLOBALS['faults'][$phase])) throw $GLOBALS['faults'][$phase];
+    \PMSS\Testing\ProcessFixture\observe($phase);
     return $GLOBALS['mode'] === $phase.'-false' ? false : $value;
 }
 // No host filesystem or account operation is executed by this fixture.
@@ -70,14 +69,14 @@ PHP;
 $rows = [];
 foreach (json_decode(getenv('PMSS_TEST_WEBROOT_FULL_CLEANUP'), true) as [$mode, $phases]) {
     foreach ([\RuntimeException::class, \Error::class] as $kind) {
-        $GLOBALS['mode'] = $mode; $GLOBALS['events'] = $GLOBALS['faults'] = [];
+        caseStart($phases, $kind);
+        $GLOBALS['mode'] = $mode;
         $GLOBALS['owned'] = $GLOBALS['published'] = false; $GLOBALS['message'] = null;
-        foreach ($phases as $phase) $GLOBALS['faults'][$phase] = new $kind($phase);
-        $stats = ['files_restored' => 0]; $caught = $result = null;
-        try {
-            $result = pmssUserWebRootReconcileFull('/fixture/home/www', '/fixture/skel/www',
+        $stats = ['files_restored' => 0];
+        [$result, $caught] = operationCapture(static function () use (&$stats) {
+            return pmssUserWebRootReconcileFull('/fixture/home/www', '/fixture/skel/www',
                 '/fixture/home', 'fixtur01', null, $stats);
-        } catch (\Throwable $error) { $caught = $error; }
+        });
         // Name-generation faults retain their existing logged false result.
         // Other faults must preserve the original object, including cleanup precedence.
         $expectedFault = $phases === [] || $phases === ['random'] ? null : end($GLOBALS['faults']);

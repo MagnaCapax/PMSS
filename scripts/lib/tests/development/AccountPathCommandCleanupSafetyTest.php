@@ -9,12 +9,12 @@ class AccountPathCommandCleanupSafetyTest extends TestCase
 {
     public function testCommandFaultsCloseStdinReapChildAndRetainDiagnostics(): void
     {
-        $script = <<<'PHP'
-namespace AccountCommandCleanupFixture;
+        $script = 'namespace AccountCommandCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\{caseStart, fault, operationCapture, pipeOpen, resourcesClose};
 function observe($phase, $value = null) {
     $GLOBALS['events'][] = $phase;
     $GLOBALS['counts'][$phase] = ($GLOBALS['counts'][$phase] ?? 0) + 1;
-    if (isset($GLOBALS['faults'][$phase]) && $GLOBALS['counts'][$phase] === 1) throw $GLOBALS['faults'][$phase];
+    if ($GLOBALS['counts'][$phase] === 1) fault($phase);
     return $value;
 }
 // Keep identity, path validation and every process operation inside the fixture.
@@ -27,13 +27,13 @@ function pmssPathTargetIsSafe(...$args) { return true; }
 function pmssPathSegmentsAreSafe(...$args) { return true; }
 function pmssPathWithinResolvedRoot(...$args) { return true; }
 function pmssCommandProcessGroupWrap($command, $timeout) { return $command; }
-function tmpfile() { return $GLOBALS['capture'] = \fopen('php://memory', 'w+'); }
+function tmpfile() { return pipeOpen(0, 'capture'); }
 function stream_get_meta_data($handle) { return ['uri' => '/fixture/stderr']; }
 function unlink($path) { return true; }
 function proc_open($command, $descriptor, &$pipes, $cwd) {
     observe('launch');
     if ($GLOBALS['case'] === 'launch-false') return false;
-    $pipes = [0 => $GLOBALS['stdin'] = \fopen('php://memory', 'w+')];
+    $pipes = [0 => pipeOpen(1, 'stdin')];
     return $GLOBALS['process'] = \fopen('php://memory', 'w+');
 }
 function microtime($asFloat) { return 100.0 + ($GLOBALS['case'] === 'timeout' || $GLOBALS['case'] === 'timeout-log' ? ++$GLOBALS['clock'] * 10 : 0); }
@@ -41,7 +41,7 @@ function stream_set_blocking($pipe, $blocking) { return observe('blocking', $GLO
 function stream_select(&$read, &$write, &$except, $seconds, $micros) { return observe('select', 1); }
 function fwrite($pipe, $bytes) { return observe('write', strlen($bytes)); }
 function fclose($handle) {
-    observe($handle === $GLOBALS['capture'] ? 'capture-close' : 'stdin-close');
+    observe($handle === ($GLOBALS['handles'][0] ?? null) ? 'capture-close' : 'stdin-close');
     return \fclose($handle);
 }
 function proc_get_status($process) { return observe('status', ['running' => in_array($GLOBALS['case'], ['timeout', 'timeout-log'], true)]); }
@@ -50,7 +50,7 @@ function pmssCommandTimeoutTerminate($process) { return observe('group-terminate
 function proc_close($process) {
     observe('reap');
     // Native proc_close also closes a remaining stdin pipe after a close fault.
-    if (is_resource($GLOBALS['stdin'])) \fclose($GLOBALS['stdin']);
+    if (isset($GLOBALS['handles'][1]) && is_resource($GLOBALS['handles'][1])) \fclose($GLOBALS['handles'][1]);
     \fclose($process);
     observe('reaped');
     return $GLOBALS['case'] === 'child-false' ? 23 : 0;
@@ -77,19 +77,18 @@ foreach ([0, 5] as $timeout) {
     foreach ($cases as $case) {
         if (($timeout === 0 && in_array($case, ['blocking-false', 'timeout', 'blocking', 'select', 'status', 'timeout-log', 'write+group-terminate'], true))
             || ($timeout > 0 && in_array($case, ['write+terminate', 'write+terminate-false'], true))) continue;
-        foreach ([new \RuntimeException($case), new \Error($case)] as $fault) {
-            $GLOBALS['case'] = $case; $GLOBALS['events'] = $GLOBALS['counts'] = $GLOBALS['faults'] = [];
-            $GLOBALS['capture'] = $GLOBALS['stdin'] = $GLOBALS['process'] = null;
-            $GLOBALS['clock'] = 0; $caught = null; $ok = null; $failure = 'stale'; $timedOut = true;
-            foreach (explode('+', $case) as $phase) if ($phase !== 'terminate-false')
-                $GLOBALS['faults'][$phase] = $fault instanceof \Error ? new \Error($phase) : new \RuntimeException($phase);
-            try { $ok = pmssAccountPathRun('fixtur01', '/fixture/home', ['/fixture/home/target'],
-                'fixture-command', in_array($case, ['timeout', 'timeout-log'], true) ? null : 'payload', $timeout, $timedOut, $failure); }
-            catch (\Throwable $error) { $caught = $error; }
-            $open = array_map('is_resource', [$GLOBALS['capture'], $GLOBALS['stdin'], $GLOBALS['process']]);
+        foreach ([\RuntimeException::class, \Error::class] as $kind) {
+            caseStart(array_filter(explode('+', $case), static function ($phase): bool { return $phase !== 'terminate-false'; }), $kind);
+            $GLOBALS['case'] = $case; $GLOBALS['counts'] = [];
+            $GLOBALS['clock'] = 0; $failure = 'stale'; $timedOut = true;
+            [$ok, $caught] = operationCapture(static function () use ($case, $timeout, &$timedOut, &$failure) {
+                return pmssAccountPathRun('fixtur01', '/fixture/home', ['/fixture/home/target'],
+                    'fixture-command', in_array($case, ['timeout', 'timeout-log'], true) ? null : 'payload', $timeout, $timedOut, $failure);
+            });
+            $open = array_map('is_resource', [$GLOBALS['handles'][0] ?? null, $GLOBALS['handles'][1] ?? null, $GLOBALS['process']]);
             $results[] = [$timeout, $case, $ok, $caught === end($GLOBALS['faults']), $open, $failure, $timedOut, $GLOBALS['events']];
             // Keep a failing implementation from leaking the fixture's memory streams.
-            foreach ([$GLOBALS['capture'], $GLOBALS['stdin'], $GLOBALS['process']] as $handle) if (is_resource($handle)) \fclose($handle);
+            resourcesClose();
         }
     }
 }

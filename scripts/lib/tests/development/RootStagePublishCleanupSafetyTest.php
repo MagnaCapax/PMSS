@@ -9,22 +9,22 @@ class RootStagePublishCleanupSafetyTest extends TestCase
 {
     public function testReapingFaultsAttemptOwnedChildCleanupBeforeStderrInspection(): void
     {
-        $script = <<<'PHP'
-namespace RootStagePublishCleanupFixture;
+        $script = 'namespace RootStagePublishCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\{caseStart, fault, operationCapture, pipeOpen, resourcesClose};
 function observe($phase, $value = null) {
     $GLOBALS['events'][] = $phase;
     $GLOBALS['counts'][$phase] = ($GLOBALS['counts'][$phase] ?? 0) + 1;
-    if (isset($GLOBALS['faults'][$phase]) && $GLOBALS['counts'][$phase] === 1) throw $GLOBALS['faults'][$phase];
+    if ($GLOBALS['counts'][$phase] === 1) fault($phase);
     return $value;
 }
 // All process operations are intercepted; only memory streams are acquired.
 function function_exists($name) { return $name !== 'proc_terminate' || $GLOBALS['case'] !== 'reap+terminate-unavailable'; }
-function tmpfile() { return $GLOBALS['capture'] = \fopen('php://memory', 'w+'); }
+function tmpfile() { return pipeOpen(0, 'capture'); }
 function stream_get_meta_data($handle) { return observe('metadata', ['uri' => '/fixture/stderr']); }
 function unlink($path) { return observe('unlink', $GLOBALS['case'] !== 'unlink-false'); }
 function proc_open($command, $descriptors, &$pipes) {
     observe('launch');
-    $GLOBALS['launch'] = [$command, $descriptors[0], $descriptors[1], $descriptors[2] === $GLOBALS['capture']];
+    $GLOBALS['launch'] = [$command, $descriptors[0], $descriptors[1], $descriptors[2] === $GLOBALS['handles'][0]];
     if ($GLOBALS['case'] === 'launch-false') return false;
     return $GLOBALS['process'] = \fopen('php://memory', 'w+');
 }
@@ -57,21 +57,20 @@ $cases = ['success', 'child-false', 'unlink-false', 'launch-false', 'metadata', 
     'reap+reap-retry', 'reap+reap-retry+capture-close'];
 foreach ($cases as $case) {
     foreach ([\RuntimeException::class, \Error::class] as $kind) {
-        $GLOBALS['case'] = $case; $GLOBALS['events'] = $GLOBALS['counts'] = $GLOBALS['faults'] = [];
-        $GLOBALS['capture'] = $GLOBALS['process'] = $GLOBALS['launch'] = $GLOBALS['readLength'] = null;
         // Distinct throwable objects expose which combined fault took precedence.
-        foreach (explode('+', $case) as $phase) {
-            if (!in_array($phase, ['success', 'child-false', 'unlink-false', 'launch-false', 'terminate-false', 'terminate-unavailable'], true))
-                $GLOBALS['faults'][$phase] = new $kind($phase);
-        }
-        $ok = null; $caught = null; $failure = 'stale';
-        try { $ok = pmssRootStagePublishRun('fixture-command', $failure); }
-        catch (\Throwable $error) { $caught = $error; }
+        caseStart(array_filter(explode('+', $case), static function ($phase): bool {
+            return !in_array($phase, ['success', 'child-false', 'unlink-false', 'launch-false', 'terminate-false', 'terminate-unavailable'], true);
+        }), $kind);
+        $GLOBALS['case'] = $case; $GLOBALS['counts'] = [];
+        $GLOBALS['launch'] = $GLOBALS['readLength'] = null; $failure = 'stale';
+        [$ok, $caught] = operationCapture(static function () use (&$failure) {
+            return pmssRootStagePublishRun('fixture-command', $failure);
+        });
         $results[] = [$case, $ok, $caught === ($GLOBALS['faults'] === [] ? null : end($GLOBALS['faults'])),
-            array_map('is_resource', [$GLOBALS['process'], $GLOBALS['capture']]), $failure,
+            array_map('is_resource', [$GLOBALS['process'], $GLOBALS['handles'][0] ?? null]), $failure,
             $GLOBALS['events'], $GLOBALS['launch'], $GLOBALS['readLength']];
         // Even a failing implementation must not retain the fixture's memory streams.
-        foreach ([$GLOBALS['process'], $GLOBALS['capture']] as $handle) if (is_resource($handle)) \fclose($handle);
+        resourcesClose();
     }
 }
 echo json_encode($results);
