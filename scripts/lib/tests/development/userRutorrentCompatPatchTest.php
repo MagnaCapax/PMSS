@@ -335,8 +335,8 @@ PHP;
 
     public function testRutorrentBackupOperationKeepsItsOriginalLine(): void
     {
-        $lines = explode("\n", $this->pmssReadRepoFile('scripts/lib/update/users/rutorrent.php'));
-        $this->assertStringContainsString("'Backing up existing ruTorrent'", $lines[185]);
+        $lines = explode("\n", $this->pmssReadRepoFile('scripts/lib/update/users/rutorrentUpgrade.php'));
+        $this->assertStringContainsString("'Backing up existing ruTorrent'", $lines[41]);
     }
 
     public function testObtainUsesVersionedDhtAndPortAliases(): void

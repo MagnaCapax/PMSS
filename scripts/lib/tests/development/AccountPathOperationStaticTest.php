@@ -16,11 +16,11 @@ final class AccountPathOperationStaticTest extends TestCase
         'scripts/lib/nginxConfig/userConfigsGenerate.php:170' => ['66d938ed265b0ac243e1b992e1820850e3e6fe1e', 'fixed config utility with quoted account'],
         'scripts/lib/update/systemPrep/isolationRecheck.php:90' => ['e8ba5bcb1602f5232780b34476916409e1cb0a89', 'the /home directory itself after an lstat real-directory check, no account path'],
         'scripts/lib/update/users/docker.php:83' => ['b1fd9ef63ccf528d30bc352bef2c0d326d4311b5', 'uid lookup with quoted account'],
-        'scripts/lib/update/users/rutorrent.php:60' => ['10019e1ef850eb7765ac7ee4a3ee662f3b5fa53f', 'account step wrapper for deprecated plugin'],
-        'scripts/lib/update/users/rutorrent.php:77' => ['d062608dbb673d40273b90bb95bc14763cd256b9', 'account step wrapper for retracker removal'],
-        'scripts/lib/update/users/rutorrent.php:81' => ['3dd0ae350c20d790277f9d0eabc1cc60d563392f', 'account step wrapper for torrents directory'],
-        'scripts/lib/update/users/rutorrent.php:86' => ['34745298797ba4c2173feeda1eb0bf7a2ba81e66', 'account step wrapper for RSS directory'],
-        'scripts/lib/update/users/rutorrent.php:186' => ['57a8c8d8fd485bc0e56b412d2401ba63a84d6f48', 'account step wrapper for tree move'],
+        'scripts/lib/update/users/rutorrentAssets.php:15' => ['10019e1ef850eb7765ac7ee4a3ee662f3b5fa53f', 'account step wrapper for deprecated plugin'],
+        'scripts/lib/update/users/rutorrentAssets.php:32' => ['d062608dbb673d40273b90bb95bc14763cd256b9', 'account step wrapper for retracker removal'],
+        'scripts/lib/update/users/rutorrentAssets.php:36' => ['3dd0ae350c20d790277f9d0eabc1cc60d563392f', 'account step wrapper for torrents directory'],
+        'scripts/lib/update/users/rutorrentAssets.php:41' => ['34745298797ba4c2173feeda1eb0bf7a2ba81e66', 'account step wrapper for RSS directory'],
+        'scripts/lib/update/users/rutorrentUpgrade.php:42' => ['57a8c8d8fd485bc0e56b412d2401ba63a84d6f48', 'account step wrapper for tree move'],
     ];
 
     public function testAccountPathOperationsUseManagedBoundaries(): void

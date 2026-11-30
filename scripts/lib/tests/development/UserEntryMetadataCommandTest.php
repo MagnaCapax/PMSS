@@ -44,7 +44,8 @@ final class UserEntryMetadataCommandTest extends TestCase
 
     public function testUpdaterCallSitesUseTheSharedCommands(): void
     {
-        $rutorrent = $this->pmssReadRepoFile('scripts/lib/update/users/rutorrent.php');
+        $rutorrent = $this->pmssReadRepoFile('scripts/lib/update/users/rutorrentAssets.php')
+            .$this->pmssReadRepoFile('scripts/lib/update/users/rutorrentUpgrade.php');
         $http = $this->pmssReadRepoFile('scripts/lib/update/users/http.php');
         $this->assertSame(0, substr_count($rutorrent, 'pmssUserEntryChownCommand('));
         $this->assertStringContainsString('pmssRutorrentAccountStep(', $rutorrent);

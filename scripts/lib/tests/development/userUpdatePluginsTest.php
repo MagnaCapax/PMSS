@@ -11,7 +11,7 @@ class UserUpdatePluginsTest extends TestCase
 {
     public function testDeprecatedPluginRemovalUsesAccountCommand(): void
     {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/update/users/rutorrent.php',
+        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/update/users/rutorrentAssets.php',
             ["pmssRutorrentAccountStep(\$user, \$home, 'Removing deprecated cpuload plugin'"], ["sprintf('rm -rf %s'"]);
     }
 

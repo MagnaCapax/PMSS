@@ -316,15 +316,22 @@ class UpdateCompressionCharacterizationTest extends TestCase
                 ],
             ],
             'scripts/lib/update/users/rutorrent.php' => [
+                'required' => ['rutorrentAccount.php', 'rutorrentAssets.php', 'rutorrentUpgrade.php', 'rutorrentCompatibility.php'],
+            ],
+            'scripts/lib/update/users/rutorrentUpgrade.php' => [
+                'required' => ['function pmssUserUpgradeRutorrent('],
+            ],
+            'scripts/lib/update/users/rutorrentCompatibility.php' => [
+                'required' => ['function pmssUserMaintainRutorrentPhpCompatibility('],
+            ],
+            'scripts/lib/update/users/rutorrentAssets.php' => [
                 'required' => [
-                    'function pmssUserUpgradeRutorrent(',
-                    'function pmssUserMaintainRutorrentPhpCompatibility(',
                     'function pmssUserUpdateThemes(',
                     'retrackers.dat',
                     'Creating ruTorrent RSS settings directory',
                 ],
                 'forbidden' => [
-                    'function pmssUserMaintain'.'Retracker(' => 'rutorrent.php should keep retracker cleanup inside pmssUserEnsurePlugins()',
+                    'function pmssUserMaintain'.'Retracker(' => 'rutorrentAssets.php should keep retracker cleanup inside pmssUserEnsurePlugins()',
                 ],
             ],
             'scripts/lib/update/osRelease.php' => [
@@ -474,7 +481,7 @@ class UpdateCompressionCharacterizationTest extends TestCase
 
     public function testUserDomainModulesDoNotCrossRequireEachOther(): void
     {
-        foreach (['context', 'http', 'filesystem', 'permissions', 'rutorrent', 'docker'] as $module) {
+        foreach (['context', 'http', 'filesystem', 'permissions', 'rutorrentAccount', 'rutorrentAssets', 'rutorrentUpgrade', 'rutorrentCompatibility', 'docker'] as $module) {
             $this->pmssAssertRepoFileNotContainsString(
                 'scripts/lib/update/users/'.$module.'.php',
                 "require_once __DIR__.'/",

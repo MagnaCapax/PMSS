@@ -980,6 +980,11 @@ Sub-handlers:
 - pmssUserUpgradeRutorrent(array $ctx): void → if user’s ruTorrent index.html SHA != skeleton (and no existing backup), backups to `oldRutorrent-3`, copies fresh from skel, restores config, and either re-links the ADR-0041 durable share store or copies an unmigrated real share directory forward. Preservation failures abort that user’s maintenance before it can be marked refreshed; successful runs regenerate config and normalize ownership/modes.
 - pmssUserMaintainRutorrentPhpCompatibility(array $ctx): void → applies idempotent compatibility patches to writable per-user ruTorrent PHP files. The throttle plugin's `MAX_SPEED` and previously zeroed pin calls converge to `327625*1024` bytes/s so named channels receive quota; its existing zero-rate guards preserve nonzero global rates. This restores the historical roughly 2.68 Gbit/s ceiling in each direction (ADR 0287).
 - pmssUserEnsurePlugins(array $ctx): void → removes deprecated `cpuload`, ensures `unpack` plugin exists and has proper perms, removes legacy `retrackers.dat`, and creates torrents/RSS settings dirs.
+  - The `users/rutorrent.php` include loads account execution/staging, asset repair,
+    tree upgrade and ordered compatibility edits from `rutorrentAccount.php`,
+    `rutorrentAssets.php`, `rutorrentUpgrade.php` and `rutorrentCompatibility.php`
+    (ADR 0351). Handler order, per-patch writes and upgrade failure boundaries stay
+    unchanged; the RPC compatibility catalog retains its separate byte snapshot.
 - pmssUserRefreshPermissions(array $ctx): void
   - Runs `userPermissions.php` with optional `ionice -c3` wrapper when available.
   - Applies per-user timeout via `PMSS_USER_PERMISSIONS_TIMEOUT` (default 900s) by temporarily setting `PMSS_COMMAND_TIMEOUT` for that command only.
