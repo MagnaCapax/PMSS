@@ -43,6 +43,8 @@ function pmssResourceLogReadBlkioReadWrite(string $path, ?array $devices = null)
  */
 function pmssResourceLogReadBlkioBytesWithSource(string $blkioSliceDir, string $bfqFile = 'blkio.bfq.io_service_bytes_recursive', string $throttleFile = 'blkio.throttle.io_service_bytes_recursive', ?array $devices = null): ?array
 {
+    // An unusable directory must not select counter files from the working directory.
+    if ($blkioSliceDir === '' || pmssFilesystemPathHasNulByte($blkioSliceDir)) return null;
     $bfq = pmssResourceLogReadBlkioReadWrite($blkioSliceDir.$bfqFile, $devices);
     if ($bfq !== null && ($bfq['read'] > 0 || $bfq['write'] > 0)) return $bfq + ['source' => 'bfq'];
     $throttle = pmssResourceLogReadBlkioReadWrite($blkioSliceDir.$throttleFile, $devices);

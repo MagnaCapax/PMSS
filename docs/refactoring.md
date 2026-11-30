@@ -1,5 +1,13 @@
 # Refactoring Guidelines
 
+Cgroup-v1 blkio source selection rejects empty or NUL-containing slice directories
+before composing either counter path. Unusable directories retain the unavailable
+`null` result instead of selecting working-directory files. Valid path concatenation,
+custom filenames, device scoping, BFQ precedence and throttle/zero fallback stay
+unchanged (ADRs 0161 and 0349). `ResourceBlkioDirectoryInputSafetyTest` intercepts
+counter reads to cover refusal and selection ordering without host I/O. Execution
+stays on testing machines; devbox checks changed-file PHP syntax only.
+
 Quota filesystem reports reject empty, NUL-containing and option-shaped selectors
 before caching or command capture. Header inspection rejects empty or NUL-containing
 paths before file I/O, so unusable paths cannot authorize fresh-file recovery.
