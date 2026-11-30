@@ -22,7 +22,7 @@ function proc_open($command, $spec, &$pipes) {
         if ($GLOBALS['case'] === 'invalid-'.$index) { $pipes[$index] = false; continue; }
         $pipes[$index] = pipeOpen($index, $name);
     }
-    return $GLOBALS['process'] = \fopen('php://memory', 'w+');
+    return processOpen($pipes, []);
 }
 function pmssSupportLocalStreamHandleIsOpen($handle) {
     $phase = 'validate-'.(++$GLOBALS['checks']);
@@ -33,7 +33,7 @@ function pmssSupportStreamWriteAll($stream, $bytes, $context) {
     $GLOBALS['write'] = [$bytes, $context];
     observe('write');
 }
-function stream_get_contents($stream) { observe('read'); return " diagnostic \n"; }
+function stream_get_contents($stream) { return observe('read', " diagnostic \n"); }
 function fclose($handle) {
     $name = $GLOBALS['names'][(int) $handle];
     \fclose($handle);
@@ -41,8 +41,7 @@ function fclose($handle) {
 }
 function proc_close($process) {
     \fclose($process);
-    observe('reap');
-    return $GLOBALS['case'] === 'exit' ? 9 : 0;
+    return observe('reap', $GLOBALS['case'] === 'exit' ? 9 : 0);
 }
 PHP;
         // Exercise the real pipe cleanup traversal alongside the transport.

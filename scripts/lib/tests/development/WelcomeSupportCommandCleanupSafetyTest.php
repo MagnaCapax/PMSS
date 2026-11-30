@@ -12,9 +12,7 @@ class WelcomeSupportCommandCleanupSafetyTest extends TestCase
         $script = \PMSS\Testing\ProcessFixture\source('WelcomeSupportCommandFixture');
         $script .= <<<'PHP'
 function proc_open($command, $descriptor, &$pipes) {
-    $GLOBALS['events'][] = 'open';
-    $GLOBALS['launch'] = [$command, $descriptor];
-    fault('open');
+    launchRecord([$command, $descriptor]);
     if ($GLOBALS['case'] === 'launch-false') return false;
     return processOpen($pipes, [0, 1, 2]);
 }
@@ -81,19 +79,20 @@ PHP;
             ['launch-false', [], '', ['open'], [-1, '']],
         ];
         // Both throwable families cover every I/O/cleanup boundary and later-fault precedence.
+        $faultCases = [
+            [['open'], ['open']],
+            [['write'], $writeFault],
+            [['close-0'], $writeFault],
+            [['read-1'], $readFault],
+            [['read-2'], $normal],
+            [['close-1'], $normal],
+            [['close-2'], $normal],
+            [['reap'], $normal],
+            [['write', 'close-0', 'close-1', 'close-2', 'reap'], $writeFault],
+            [['read-1', 'close-1'], $readFault],
+        ];
         foreach (['RuntimeException', 'Error'] as $type) {
-            foreach ([
-                [['open'], ['open']],
-                [['write'], $writeFault],
-                [['close-0'], $writeFault],
-                [['read-1'], $readFault],
-                [['read-2'], $normal],
-                [['close-1'], $normal],
-                [['close-2'], $normal],
-                [['reap'], $normal],
-                [['write', 'close-0', 'close-1', 'close-2', 'reap'], $writeFault],
-                [['read-1', 'close-1'], $readFault],
-            ] as [$keys, $events]) $cases[] = ['fault', $keys, $type, $events, null];
+            $cases = array_merge($cases, \PMSS\Testing\ProcessFixture\faultCases($faultCases, $type));
         }
         $rows = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_WELCOME_COMMAND_CLEANUP' => json_encode($cases)]);
         $this->assertSame(count($cases), count($rows));

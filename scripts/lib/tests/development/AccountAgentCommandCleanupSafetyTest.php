@@ -12,28 +12,16 @@ class AccountAgentCommandCleanupSafetyTest extends TestCase
         $script = \PMSS\Testing\ProcessFixture\source('AccountAgentCommandCleanupFixture');
         $script .= <<<'PHP'
 function proc_open($command, $descriptor, &$pipes, $cwd, $env) {
-    $GLOBALS['events'][] = 'open';
-    $GLOBALS['launch'] = [$command, $descriptor, $cwd, $env];
+    launchRecord([$command, $descriptor, $cwd, $env], false);
     if ($GLOBALS['case'] === 'launch-failed') return false;
     return processOpen($pipes, ['close-0', 'close-1']);
 }
-function fclose($handle) {
-    $phase = $GLOBALS['names'][(int) $handle];
-    release($phase, $handle);
-    return true;
-}
+function fclose($handle) { return release($GLOBALS['names'][(int) $handle], $handle, true); }
 function stream_get_contents($handle) {
-    observe('read');
-    return $GLOBALS['case'] === 'read-failed' ? false : "fixture output\n";
+    return observe('read', $GLOBALS['case'] === 'read-failed' ? false : "fixture output\n");
 }
-function proc_terminate($process) {
-    observe('terminate');
-    return $GLOBALS['case'] !== 'terminate-failed';
-}
-function proc_close($process) {
-    release('reap', $process);
-    return 7;
-}
+function proc_terminate($process) { return observe('terminate', $GLOBALS['case'] !== 'terminate-failed'); }
+function proc_close($process) { return release('reap', $process, 7); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssAccountAgent.php', 'AccountAgentCommandCleanupFixture');
         $script .= <<<'PHP'
@@ -71,7 +59,7 @@ PHP;
             [['close-0-1-before', 'close-0-2-after'], ['open', 'close-0', 'close-0', 'close-1', 'terminate', 'reap']],
         ];
         foreach (['RuntimeException', 'Error'] as $type) {
-            foreach ($faultCases as [$keys, $events]) $cases[] = ['fault', $keys, $type, $events, null];
+            $cases = array_merge($cases, \PMSS\Testing\ProcessFixture\faultCases($faultCases, $type));
             $cases[] = ['terminate-failed', ['read'], $type, $readFault, null];
         }
         $rows = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_AGENT_COMMAND_CLEANUP' => json_encode($cases)]);

@@ -13,8 +13,7 @@ class DockerLsioSeedCaptureSafetyTest extends TestCase
         $script .= <<<'PHP'
 function pmssDockerInstallLsioShellCommand($command) { return implode(' ', array_map('escapeshellarg', $command)); }
 function proc_open($command, $spec, &$pipes) {
-    $GLOBALS['events'][] = 'open';
-    $GLOBALS['launch'] = [$command, $spec];
+    launchRecord([$command, $spec], false);
     if ($GLOBALS['case'] === 'launch-failed') return false;
     return processOpen($pipes, ['close-0', 'close-1']);
 }
@@ -25,23 +24,12 @@ function fwrite($handle, $input) {
     return $GLOBALS['case'] === 'write-failed' ? false
         : ($GLOBALS['case'] === 'write-short' ? strlen($input) - 1 : strlen($input));
 }
-function fclose($handle) {
-    $stage = $GLOBALS['names'][(int) $handle];
-    release($stage, $handle);
-    return true;
-}
+function fclose($handle) { return release($GLOBALS['names'][(int) $handle], $handle, true); }
 function stream_get_contents($handle) {
-    observe('read');
-    return $GLOBALS['case'] === 'read-failed' ? false : "fixture output\0\n";
+    return observe('read', $GLOBALS['case'] === 'read-failed' ? false : "fixture output\0\n");
 }
-function proc_terminate($process) {
-    observe('terminate');
-    return $GLOBALS['case'] !== 'terminate-failed';
-}
-function proc_close($process) {
-    release('reap', $process);
-    return $GLOBALS['case'] === 'exit-failed' ? 7 : 0;
-}
+function proc_terminate($process) { return observe('terminate', $GLOBALS['case'] !== 'terminate-failed'); }
+function proc_close($process) { return release('reap', $process, $GLOBALS['case'] === 'exit-failed' ? 7 : 0); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/dockerLsioSeedHttp.php', 'DockerLsioSeedCaptureFixture');
         $script .= <<<'PHP'
@@ -86,7 +74,7 @@ PHP;
                 ['open', 'write', 'close-0', 'close-1', 'terminate', 'reap']],
         ];
         foreach (['RuntimeException', 'Error'] as $type) {
-            foreach ($faultCases as [$keys, $events]) $cases[] = ['fault', $keys, $type, $events, null];
+            $cases = array_merge($cases, \PMSS\Testing\ProcessFixture\faultCases($faultCases, $type));
             $cases[] = ['terminate-failed', ['read'], $type, $readFault, null];
         }
         $rows = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_LSIO_CAPTURE_CLEANUP' => json_encode($cases)]);

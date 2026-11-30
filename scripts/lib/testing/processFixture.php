@@ -9,7 +9,7 @@ require_once __DIR__.'/filesystem.php';
 function source(string $namespace): string
 {
     $source = 'namespace '.$namespace.';';
-    foreach (['caseStart', 'operationCapture', 'fault', 'observe', 'processOpen', 'pipeOpen', 'release', 'resourcesLive', 'resourcesClose'] as $function) {
+    foreach (['caseStart', 'operationCapture', 'fault', 'observe', 'launchRecord', 'processOpen', 'pipeOpen', 'release', 'resourcesLive', 'resourcesClose'] as $function) {
         $source .= \pmssTestingFunctionExport(__NAMESPACE__.'\\'.$function, $namespace);
     }
     return $source;
@@ -41,11 +41,28 @@ function fault($key)
     }
 }
 
-/** Record an operation before dispatching its configured fault. */
-function observe($phase): void
+/** Record an operation and dispatch its fault before returning the selected result. */
+function observe($phase, $result = null)
 {
     $GLOBALS['events'][] = $phase;
     fault($phase);
+    return $result;
+}
+
+/** Retain launch arguments before an optional acquisition fault, without opening anything. */
+function launchRecord(array $launch, bool $canFault = true): void
+{
+    $GLOBALS['events'][] = 'open';
+    $GLOBALS['launch'] = $launch;
+    if ($canFault) fault('open');
+}
+
+/** Expand unchanged traces for the selected throwable family; case order stays caller-owned. */
+function faultCases(array $traces, string $type): array
+{
+    $cases = [];
+    foreach ($traces as [$keys, $events]) $cases[] = ['fault', $keys, $type, $events, null];
+    return $cases;
 }
 
 /** Acquire and label a fake pipe; callers retain missing/invalid-pipe scenarios. */
@@ -63,14 +80,15 @@ function processOpen(&$pipes, array $names)
     return $GLOBALS['process'] = \fopen('php://memory', 'w+');
 }
 
-/** Release with the shared before/after fault protocol, including repeated attempts. */
-function release($phase, $handle): void
+/** Return the selected result only after release and its before/after fault protocol. */
+function release($phase, $handle, $result = null)
 {
     $GLOBALS['events'][] = $phase;
     $attempt = $GLOBALS['attempts'][$phase] = ($GLOBALS['attempts'][$phase] ?? 0) + 1;
     fault($phase.'-'.$attempt.'-before');
     \fclose($handle);
     fault($phase.'-'.$attempt.'-after');
+    return $result;
 }
 
 /** Observe every fake resource before fixture-only cleanup can hide a leak. */

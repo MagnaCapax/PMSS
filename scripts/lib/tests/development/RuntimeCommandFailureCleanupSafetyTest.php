@@ -20,24 +20,21 @@ function proc_open($command, $descriptor, &$pipes, $cwd, $env) {
         if ($GLOBALS['case'] === 'invalid-'.$index) { $pipes[$index] = false; continue; }
         $pipes[$index] = pipeOpen($index, $index);
     }
-    return $GLOBALS['process'] = \fopen('php://memory', 'w+');
+    return processOpen($pipes, []);
 }
 function stream_set_blocking($stream, $mode) {
     $index = $GLOBALS['names'][(int) $stream];
-    observe('blocking-'.$index);
-    return $GLOBALS['case'] !== 'blocking-'.$index;
+    return observe('blocking-'.$index, $GLOBALS['case'] !== 'blocking-'.$index);
 }
 function fclose($handle) {
     $index = $GLOBALS['names'][(int) $handle];
     \fclose($handle);
-    observe('close-'.$index);
-    return !$GLOBALS['returnFalse'];
+    return observe('close-'.$index, !$GLOBALS['returnFalse']);
 }
-function proc_terminate($process) { observe('terminate'); return !$GLOBALS['returnFalse']; }
+function proc_terminate($process) { return observe('terminate', !$GLOBALS['returnFalse']); }
 function proc_close($process) {
     \fclose($process);
-    observe('reap');
-    return -1;
+    return observe('reap', -1);
 }
 PHP;
         // Keep the real all-pipe cleanup traversal inside the process fixture.

@@ -21,35 +21,24 @@ function pmssHermesPublicUrl($home) { return 'https://panel.example.test/user-fi
 function pmssHermesRunningPid($paths) { return null; }
 function pmssHermesEnv($paths, $url) { return []; }
 function proc_open($command, $descriptor, &$pipes, $cwd, $env) {
-    $GLOBALS['events'][] = 'open';
-    $GLOBALS['launch'] = [$command, $descriptor, $cwd, $env];
-    fault('open');
+    launchRecord([$command, $descriptor, $cwd, $env]);
     if ($GLOBALS['case'] === 'launch-failed') return false;
     return processOpen($pipes, ['close-0', 'close-1', 'close-2']);
 }
-function fclose($handle) {
-    $phase = $GLOBALS['names'][(int) $handle];
-    release($phase, $handle);
-    return true;
-}
+function fclose($handle) { return release($GLOBALS['names'][(int) $handle], $handle, true); }
 function stream_get_contents($handle) {
-    observe('read');
-    return $GLOBALS['case'] === 'read-failed' ? false
-        : ($GLOBALS['case'] === 'invalid-pid' ? "0\n" : " 12345\n");
+    return observe('read', $GLOBALS['case'] === 'read-failed' ? false
+        : ($GLOBALS['case'] === 'invalid-pid' ? "0\n" : " 12345\n"));
 }
 function proc_close($process) {
-    release('reap', $process);
-    return 7; // Launcher status remains ignored, as before.
+    return release('reap', $process, 7); // Launcher status remains ignored, as before.
 }
 function file_put_contents($path, $payload) {
     $GLOBALS['writes'][] = [$path, $payload];
     $GLOBALS['events'][] = count($GLOBALS['writes']) === 1 ? 'write-pid' : 'write-port';
     return strlen($payload);
 }
-function pmssHermesBackendReady($paths, $port) {
-    observe('ready');
-    return true;
-}
+function pmssHermesBackendReady($paths, $port) { return observe('ready', true); }
 function pmssHermesRelayStart(...$args) { $GLOBALS['events'][] = 'relay'; return true; }
 PHP;
         foreach (['pmssHermesStartCommand', 'pmssHermesStart'] as $function) {

@@ -492,6 +492,8 @@ Development tests must avoid network/system changes; production tests and the CL
 
 Process cleanup fault fixtures share case-state initialization, ordered fake-process
 acquisition and operation capture through `scripts/lib/testing/processFixture.php`.
+Launch recording and paired exception/error case expansion use the same helper;
+observation and release return caller-selected results after their fault checks.
 Callers retain their fault matrices, throwable messages, exact traces and assertions;
 leak observation precedes explicit memory-stream cleanup. These helpers are used
 only by tests.

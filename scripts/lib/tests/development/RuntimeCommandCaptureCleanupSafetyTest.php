@@ -20,18 +20,16 @@ function proc_open($command, $descriptor, &$pipes, $cwd = null, $env = null) {
 }
 function get_resource_type($handle) { return 'process'; }
 function stream_set_blocking($stream, $mode) { return true; }
-function microtime($asFloat) { observe('clock'); return 10.0; }
+function microtime($asFloat) { return observe('clock', 10.0); }
 function pmssCommandOutputPipesDrain(...$unused) {
-    observe('drain');
-    return ['stdout' => 'out', 'stderr' => 'err', 'timed_out' => $GLOBALS['timeout']];
+    return observe('drain', ['stdout' => 'out', 'stderr' => 'err', 'timed_out' => $GLOBALS['timeout']]);
 }
 function pmssProcessPipesClose($pipes) {
     foreach ($pipes as $pipe) if (is_resource($pipe)) \fclose($pipe);
     observe('pipes-close');
 }
 function proc_get_status($process) {
-    observe('status');
-    return ['running' => isset($GLOBALS['faults']['sleep']), 'exitcode' => 7];
+    return observe('status', ['running' => isset($GLOBALS['faults']['sleep']), 'exitcode' => 7]);
 }
 function usleep($delay) { observe('sleep'); }
 function pmssCommandTimeoutTerminate($process) {
@@ -41,14 +39,12 @@ function pmssCommandTimeoutTerminate($process) {
 function proc_close($process) {
     if (!$GLOBALS['cleanup']) observe('exit-close');
     \fclose($process);
-    observe($GLOBALS['cleanup'] ? 'reap' : 'after-close');
-    return -1;
+    return observe($GLOBALS['cleanup'] ? 'reap' : 'after-close', -1);
 }
 function pmssCommandTimeoutClose($process, ...$unused) {
     observe('timeout-close');
     \fclose($process);
-    observe('timeout-log');
-    return 124;
+    return observe('timeout-log', 124);
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandProcess.php', 'CommandCaptureCleanupFixture');

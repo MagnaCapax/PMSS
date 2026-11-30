@@ -12,9 +12,7 @@ class ToggleAppQuiCommandCleanupSafetyTest extends TestCase
         $script = \PMSS\Testing\ProcessFixture\source('ToggleQuiCommandFixture');
         $script .= <<<'PHP'
 function proc_open($command, $spec, &$pipes) {
-    $GLOBALS['events'][] = 'open';
-    $GLOBALS['launch'] = [$command, $spec];
-    fault('open');
+    launchRecord([$command, $spec]);
     if ($GLOBALS['case'] === 'open-false') return false;
     return processOpen($pipes, [0, 1, 2]);
 }
@@ -31,19 +29,9 @@ function stream_get_contents($handle) {
     if ($GLOBALS['case'] === 'read-'.$slot.'-false') return false;
     return $slot === 1 ? "stdout\0\n" : "stderr\n";
 }
-function fclose($handle) {
-    $stage = 'close-'.$GLOBALS['names'][(int) $handle];
-    release($stage, $handle);
-    return $GLOBALS['case'] !== 'close-false';
-}
-function proc_terminate($process) {
-    observe('terminate');
-    return $GLOBALS['case'] !== 'terminate-false';
-}
-function proc_close($process) {
-    release('reap', $process);
-    return $GLOBALS['case'] === 'exit-failed' ? 9 : 0;
-}
+function fclose($handle) { return release('close-'.$GLOBALS['names'][(int) $handle], $handle, $GLOBALS['case'] !== 'close-false'); }
+function proc_terminate($process) { return observe('terminate', $GLOBALS['case'] !== 'terminate-false'); }
+function proc_close($process) { return release('reap', $process, $GLOBALS['case'] === 'exit-failed' ? 9 : 0); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/www/toggleAppRuntime.php', 'ToggleQuiCommandFixture');
         $script .= <<<'PHP'
@@ -94,7 +82,7 @@ PHP;
         ];
         // Exercise exceptions and errors before/after release, including later-fault precedence.
         foreach (['RuntimeException', 'Error'] as $type) {
-            foreach ($faultCases as [$keys, $events]) $cases[] = ['fault', $keys, $type, $events, null];
+            $cases = array_merge($cases, \PMSS\Testing\ProcessFixture\faultCases($faultCases, $type));
             $cases[] = ['terminate-false', ['read-2'], $type, $readFault, null];
         }
         $rows = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_QUI_COMMAND_CLEANUP' => json_encode($cases)]);
