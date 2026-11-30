@@ -34,8 +34,13 @@ function pmssDirectoryEntriesRead(string $path)
 // NUL bytes make PHP filesystem calls version-dependent; reject them at the
 // runtime boundary and keep callers on the existing fail-soft path.
 function pmssFilesystemPathHasNulByte(string $path): bool { return strpos($path, "\0") !== false; }
-/** A write succeeds only when every payload byte reaches the file. */
-function pmssFileWriteComplete(string $path, string $content, int $flags = 0, ?callable $writer = null): bool { return !pmssFilesystemPathHasNulByte($path) && ($writer ? $writer($path, $content) : @file_put_contents($path, $content, $flags)) === strlen($content); }
+/** A write requires a usable path and every payload byte reaching the file. */
+function pmssFileWriteComplete(string $path, string $content, int $flags = 0, ?callable $writer = null): bool
+{
+    // Reject empty paths before native I/O can throw or an injected writer can claim success.
+    if ($path === '' || pmssFilesystemPathHasNulByte($path)) return false;
+    return ($writer ? $writer($path, $content) : @file_put_contents($path, $content, $flags)) === strlen($content);
+}
 /** Treat a dangling symlink as an occupied path, unlike file_exists(). */
 function pmssPathExistsOrLink(string $path): bool { return file_exists($path) || is_link($path); }
 function pmssRegularFilePathIsReadable(string $path): bool { return $path !== '' && !pmssFilesystemPathHasNulByte($path) && is_file($path) && !is_link($path); }
