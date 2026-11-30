@@ -4,7 +4,8 @@
 /** Best-effort cancellation for a queued/interrupted check on skipped arrays. */
 function pmssMdadmCheckarrayRequestIdle(string $array, string $sysBlockRoot): bool
 {
-    if (!pmssMdadmCheckarrayArrayNameIsSafe($array) || pmssFilesystemPathHasNulByte($sysBlockRoot)) {
+    // Refuse an empty root before constructing a writable sync_action path beneath /.
+    if (!pmssMdadmCheckarrayArrayNameIsSafe($array) || $sysBlockRoot === '' || pmssFilesystemPathHasNulByte($sysBlockRoot)) {
         return false;
     }
 

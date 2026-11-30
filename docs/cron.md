@@ -164,8 +164,10 @@ append logs to `/var/log/pmss/<script>.log`. Highlights include:
   `/var/lib/pmss/mdadm-checkarray-last` after checkarray exits successfully.
   Checkarray command requests reject malformed array names and empty or
   NUL-containing executable names before launching. Invalid read paths retain
-  the existing unreadable-mdstat or unset-integer result; a NUL-containing sysfs
-  root uses mdstat state without attempting an idle write. Malformed state paths
+  the existing unreadable-mdstat or unset-integer result; an empty or NUL-containing
+  sysfs root uses mdstat state without sysfs reads or an idle write. Empty roots
+  cannot redirect those operations beneath `/`. `MdadmCheckarrayRootInputSafetyTest`
+  covers these boundaries with intercepted I/O on the testing machine. Malformed state paths
   log the existing persistence warning without changing a successful command's
   exit code. Valid names, sysfs precedence, command arguments and fallback policy
   remain unchanged.

@@ -11,7 +11,8 @@ function pmssMdadmCheckarrayArrayNameIsSafe(string $array): bool
 function pmssMdadmCheckarrayEntryDegradedState(array $entry, string $sysBlockRoot): ?bool
 {
     $array = (string) ($entry['array'] ?? '');
-    if (pmssMdadmCheckarrayArrayNameIsSafe($array) && !pmssFilesystemPathHasNulByte($sysBlockRoot)) {
+    // An empty root must not turn a sysfs observation into a read beneath /.
+    if (pmssMdadmCheckarrayArrayNameIsSafe($array) && $sysBlockRoot !== '' && !pmssFilesystemPathHasNulByte($sysBlockRoot)) {
         $raw = @file_get_contents(rtrim($sysBlockRoot, '/').'/'.$array.'/md/degraded');
         // Reject corrupt bytes before trim() can turn them into a healthy zero.
         if (is_string($raw) && !pmssFilesystemPathHasNulByte($raw) && ctype_digit(trim($raw))) {
