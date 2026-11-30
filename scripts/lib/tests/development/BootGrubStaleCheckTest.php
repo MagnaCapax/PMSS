@@ -22,9 +22,7 @@ class BootGrubStaleCheckTest extends TestCase
         }
         $this->pmssWriteFile($dir.'/stat', $stat ?? "cpu  1 2 3\nbtime ".strtotime(self::BOOT)."\nprocesses 9\n");
         $messages = [];
-        $result = \pmssBootGrubStaleCoreImgCheck(function ($message) use (&$messages) {
-            $messages[] = $message;
-        }, $paths, $dir.'/stat', $stampZone);
+        $result = \pmssBootGrubStaleCoreImgCheck($this->pmssMakeArrayLogger($messages), $paths, $dir.'/stat', $stampZone);
         date_default_timezone_set($zone);
         return [$result, $messages];
     }
@@ -77,9 +75,7 @@ class BootGrubStaleCheckTest extends TestCase
     public function testMissingInputsSkip(): void
     {
         $messages = [];
-        $log = function ($message) use (&$messages) {
-            $messages[] = $message;
-        };
+        $log = $this->pmssMakeArrayLogger($messages);
         $this->assertSame('skip', \pmssBootGrubStaleCoreImgCheck($log, [], '/nonexistent/pmss-stat'));
         $dir = $this->pmssMakeTempDir('pmss-grub-stale-');
         $this->pmssWriteFile($dir.'/stat', "cpu 1\nbtime notanumber\n");
@@ -96,9 +92,7 @@ class BootGrubStaleCheckTest extends TestCase
         $this->pmssWriteFile($dir.'/stat', "btime ".strtotime(self::BOOT)."\n");
         $this->pmssWriteFile($dir.'/big.log', str_repeat('x', PMSS_BOOT_GRUB_LOG_MAX_BYTES + 1));
         $messages = [];
-        $result = \pmssBootGrubStaleCoreImgCheck(function ($message) use (&$messages) {
-            $messages[] = $message;
-        }, [$dir.'/big.log', $dir.'/absent.log'], $dir.'/stat');
+        $result = \pmssBootGrubStaleCoreImgCheck($this->pmssMakeArrayLogger($messages), [$dir.'/big.log', $dir.'/absent.log'], $dir.'/stat');
         $this->assertSame('ok', $result);
         $this->assertSame(2, count($messages));
         $this->assertStringContainsString('1 dpkg log file(s) unreadable or too large; the result is partial', $messages[0]);

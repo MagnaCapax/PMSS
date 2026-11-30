@@ -74,12 +74,9 @@ class StorageHealthSpaceTest extends TestCase
     public function testHomeSharingTheRootDeviceIsNotReportedWithRootFigures(): void
     {
         $called = [];
-        $capture = static function (string $command, int $timeout) use (&$called): array {
-            $called[] = $command;
-            return ['rc' => 0, 'stdout' => self::STAT_OK, 'stderr' => ''];
-        };
+        $capture = self::pmssMakeCallbacks(['capture' => ['rc' => 0, 'stdout' => self::STAT_OK, 'stderr' => '']], $called)['capture'];
 
-        $entries = \pmssStorageHealthSnapshotSpace('2025-01-01T00:00:00+00:00', ['/home'], $capture, static function (string $path): int { return 7; });
+        $entries = \pmssStorageHealthSnapshotSpace('2025-01-01T00:00:00+00:00', ['/home'], $capture, self::pmssMakeCallbacks(['deviceId' => 7])['deviceId']);
 
         // A /home that failed to mount would otherwise be "monitored" through the root filesystem's numbers.
         $this->assertSame('warn', $entries[0]['severity']);
@@ -90,8 +87,8 @@ class StorageHealthSpaceTest extends TestCase
 
     public function testUnreadableFilesystemIsAWarningNotASilentGap(): void
     {
-        $failing = static function (string $command, int $timeout): array { return ['rc' => 1, 'stdout' => '', 'stderr' => 'stat: cannot read']; };
-        $entries = \pmssStorageHealthSnapshotSpace('2025-01-01T00:00:00+00:00', ['/'], $failing, static function (string $path): int { return 1; });
+        $failing = self::pmssMakeCallbacks(['capture' => ['rc' => 1, 'stdout' => '', 'stderr' => 'stat: cannot read']])['capture'];
+        $entries = \pmssStorageHealthSnapshotSpace('2025-01-01T00:00:00+00:00', ['/'], $failing, self::pmssMakeCallbacks(['deviceId' => 1])['deviceId']);
 
         $this->assertSame('warn', $entries[0]['severity']);
         $this->assertSame(['space_unreadable'], $entries[0]['flags']);

@@ -244,13 +244,11 @@ class BrowserConsoleArtifactsTest extends TestCase
             list($state, $signalResult, $expected, $signalCount) = $case;
             $signals = array();
             $actual = \pmssConsoleSpawnAllowed(12345, '/usr/bin/ttyd', '/fixture/console.sock', array(
-                'processes' => self::pmssMakeCallbacks(['processes' => $state])['processes'],
                 'signal' => static function ($pid) use (&$signals, $signalResult) {
                     $signals[] = $pid;
                     return $signalResult;
                 },
-                'pause' => static function () {},
-            ));
+            ) + self::pmssMakeCallbacks(['processes' => $state, 'pause' => null]));
             $this->assertSame($expected, $actual);
             $this->assertSame($signalCount, count($signals));
         }
@@ -267,8 +265,7 @@ class BrowserConsoleArtifactsTest extends TestCase
                     return ++$reads === 1 ? array(101 => true) : $changed;
                 },
                 'signal' => static function ($pid) use (&$signals) { $signals[] = $pid; return true; },
-                'pause' => static function () {},
-            ));
+            ) + self::pmssMakeCallbacks(['pause' => null]));
             $this->assertSame($changed === array(), $allowed);
             $this->assertSame(array(), $signals);
         }

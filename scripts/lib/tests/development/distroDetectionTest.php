@@ -242,7 +242,7 @@ class DistroDetectionTest extends TestCase
                 $this->pmssAssertMessagesContain($logs, 'Invalid repository codename, skipping template');
                 $this->assertSame(1, count($logs));
             }
-            $this->assertSame("deb https://mirror.invalid bookworm main\n", \pmssLoadRepoTemplate('bookworm', function (): void {}));
+            $this->assertSame("deb https://mirror.invalid bookworm main\n", \pmssLoadRepoTemplate('bookworm', self::pmssMakeCallbacks(['log' => null])['log']));
         });
     }
 

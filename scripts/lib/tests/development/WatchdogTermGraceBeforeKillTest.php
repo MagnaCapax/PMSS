@@ -17,8 +17,7 @@ final class WatchdogTermGraceBeforeKillTest extends TestCase
         \pmssUserWatchdogTerminateProcessesWithGrace('fixtur01', array('deluged', 'deluge-web'), array(
             'terminate' => static function ($user, $names, $signal) use (&$signals): void { $signals[] = array($signal, $names); },
             'running' => static function ($user, $name) use (&$alive): bool { return $alive[$name]-- > 0; },
-            'pause' => static function (): void {},
-        ));
+        ) + self::pmssMakeCallbacks(['pause' => null]));
         $this->assertSame(array(array(15, array('deluged', 'deluge-web'))), $signals);
     }
 
@@ -28,22 +27,19 @@ final class WatchdogTermGraceBeforeKillTest extends TestCase
         \pmssUserWatchdogTerminateProcessesWithGrace('fixtur01', array('deluged', 'deluge-web'), array(
             'terminate' => static function ($user, $names, $signal) use (&$signals): void { $signals[] = array($signal, $names); },
             'running' => static function ($user, $name): bool { return $name === 'deluged'; },
-            'pause' => static function (): void {},
             'attempts' => 3,
-        ));
+        ) + self::pmssMakeCallbacks(['pause' => null]));
         $this->assertSame(array(array(15, array('deluged', 'deluge-web')), array(9, array('deluged'))), $signals);
     }
 
     public function testGraceWaitIsBounded(): void
     {
-        $pauses = 0;
+        $pauses = [];
         \pmssUserWatchdogTerminateProcessesWithGrace('fixtur01', array('deluged'), array(
-            'terminate' => static function (): void {},
-            'running' => static function (): bool { return true; },
-            'pause' => static function () use (&$pauses): void { $pauses++; },
             'attempts' => 5,
-        ));
-        $this->assertSame(5, $pauses);
+        ) + self::pmssMakeCallbacks(['terminate' => null, 'running' => true])
+            + self::pmssMakeCallbacks(['pause' => null], $pauses));
+        $this->assertSame(5, count($pauses));
     }
 
     public function testDelugeWatchdogFallbackUsesTheGraceHelper(): void

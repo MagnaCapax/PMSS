@@ -1054,6 +1054,8 @@ App-profile observations and discarded rTorrent logs use the fixed-result
 callback factory, retaining argument-dependent and recording callbacks explicitly.
 Unobserved repository logs use the same no-op callbacks; single-use loggers go
 directly to their consumer. Log-only captures use `pmssArrayLoggerMessages()`.
+GRUB observations use the shared array logger; storage probes, console cleanup
+and watchdog grace fixtures share fixed-result callbacks and invocation recording.
 
 Torrent-client fixtures, hardware probes, watchdogs, account restart space,
 held-block observations and installer gates use `TestCase::pmssMakeCallbacks()`
