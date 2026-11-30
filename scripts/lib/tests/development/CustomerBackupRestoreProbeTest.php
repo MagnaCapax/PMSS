@@ -36,6 +36,7 @@ function closedir($handle) {
     \fclose($handle);
 }
 PHP;
+        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'RestoreProcessProbeFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/www/scriptsIncRestore.php', 'RestoreProcessProbeFixture');
         $script .= <<<'PHP'
 $results = [];
@@ -46,13 +47,8 @@ foreach ([new \RuntimeException('fixture failure'), new \Error('fixture failure'
         $GLOBALS['events'] = [];
         $GLOBALS['entries'] = $case === 'empty' ? ['.', '..', 'self'] : ['self', '123', '456'];
         $GLOBALS['handle'] = null;
-        $caught = null;
-        $result = null;
-        try {
-            $result = pmssCustomerBackupRestoreRtorrentProcRunning('/fixture/proc/');
-        } catch (\Throwable $error) {
-            $caught = $error;
-        }
+        [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssCustomerBackupRestoreRtorrentProcRunning',
+            ['/fixture/proc/']);
         $results[] = [$case, $result, $caught === $failure, is_resource($GLOBALS['handle']), $GLOBALS['events']];
     }
 }

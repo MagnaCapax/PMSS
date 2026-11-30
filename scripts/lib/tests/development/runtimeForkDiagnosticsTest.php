@@ -7,7 +7,8 @@ class RuntimeForkDiagnosticsTest extends TestCase
 {
     public function testProcessScanClosesDirectoryAndPreservesResults(): void
     {
-        $load = $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandDiagnostics.php', 'ForkScanFixture');
+        $load = \pmssTestingFunctionExport('pmssTestingOperationCapture', 'ForkScanFixture')
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandDiagnostics.php', 'ForkScanFixture');
         $results = $this->pmssRunInlinePhpJson(<<<'PHP'
 namespace ForkScanFixture;
 function opendir($path) { return $GLOBALS['scanOpen'] ? 'directory-handle' : false; }
@@ -30,12 +31,8 @@ foreach (['success', 'empty', 'open-failure', 'exception', 'error'] as $case) {
         : ($case === 'error' ? new \Error('scan failed') : null);
     $GLOBALS['scanClosed'] = [];
     $logs = [];
-    $caught = null;
-    try {
-        pmssDumpForkDiagnostics($case, static function ($line) use (&$logs) { $logs[] = $line; });
-    } catch (\Throwable $error) {
-        $caught = $error;
-    }
+    [, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssDumpForkDiagnostics',
+        [$case, static function ($line) use (&$logs) { $logs[] = $line; }]);
     $results[$case] = [
         'closed' => $GLOBALS['scanClosed'],
         'sameThrowable' => $caught === $GLOBALS['scanFailure'],

@@ -62,6 +62,7 @@ function __PREFIX__LockFileHandleMatchesPath($handle, $path, $entry, &$metadata)
 }
 PHP
         );
+        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'VerifiedOpenMetadataFixture');
         foreach (['RegularFileOpenVerified', 'StreamHandleIsOpen'] as $suffix) {
             $script .= \pmssTestingFunctionExport($prefix.$suffix, 'VerifiedOpenMetadataFixture');
         }
@@ -76,10 +77,8 @@ foreach (json_decode(getenv('PMSS_TEST_VERIFIED_OPEN_METADATA'), true) as [$matc
         $GLOBALS['matchFault'] = is_string($match) ? new $match('match failure') : null;
         $GLOBALS['cleanupFault'] = in_array($cleanup, ['RuntimeException', 'Error'], true)
             ? new $cleanup('cleanup failure') : null;
-        $result = $caught = null;
-        try {
-            $result = __OPENER__('/fixture/state', $supplied ? $GLOBALS['snapshot'] : null, $GLOBALS['metadata']);
-        } catch (\Throwable $error) { $caught = $error; }
+        [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\__OPENER__',
+            ['/fixture/state', $supplied ? $GLOBALS['snapshot'] : null, &$GLOBALS['metadata']]);
         $fault = $caught === null ? null : ($caught === $GLOBALS['cleanupFault'] ? 'cleanup' : 'match');
         $expectedFault = $fault === null ? null : $GLOBALS[$fault.'Fault'];
         $results[] = [is_resource($result) && $result === $GLOBALS['stream'], $result === false,

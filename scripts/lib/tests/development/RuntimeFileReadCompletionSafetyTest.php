@@ -35,6 +35,7 @@ function fclose($handle) {
     return $GLOBALS['closeResult'];
 }
 PHP;
+        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'RuntimeReadCompletionFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemRead.php', 'RuntimeReadCompletionFixture');
         $script .= <<<'PHP'
 $rows = [];
@@ -49,10 +50,8 @@ foreach ([false, true] as $bounded) {
                 $GLOBALS['closeResult'] = $closeResult;
                 $GLOBALS['events'] = [];
                 $metadata = ['stale' => true];
-                $caught = $value = null;
-                try {
-                    $value = pmssRegularFileRead('/fixture/record', null, $bounded ? 16 : null, $metadata);
-                } catch (\Throwable $failure) { $caught = $failure; }
+                [$value, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssRegularFileRead',
+                    ['/fixture/record', null, $bounded ? 16 : null, &$metadata]);
                 $expectedFailure = $closeResult instanceof \Throwable ? $closeResult
                     : ($readResult instanceof \Throwable ? $readResult : null);
                 $rows[] = [$value, $metadata, $caught === $expectedFailure,

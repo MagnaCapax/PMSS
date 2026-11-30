@@ -125,16 +125,12 @@ final class PortManagerNamespaceRootGuardTest extends TestCase
             foreach ([1, 3] as $failAt) {
                 $complete = true;
                 $calls = 0;
-                $caught = null;
                 $readPort = static function (string $path) use (&$calls, $failAt, $fault): ?int {
                     if (++$calls === $failAt) throw $fault;
                     return 24000;
                 };
-                try {
-                    \pmssPortManagerReservationPorts($root, '/*', false, $readPort, $complete);
-                } catch (\Throwable $error) {
-                    $caught = $error;
-                }
+                [, $caught] = \pmssTestingOperationCapture('pmssPortManagerReservationPorts',
+                    [$root, '/*', false, $readPort, &$complete]);
                 $this->assertSame($fault, $caught);
                 $this->assertSame($failAt, $calls);
                 $this->assertFalse($complete);
