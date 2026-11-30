@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/user/qbittorrentStoppedConfig.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/qbittorrentStoppedConfig.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/qbittorrentResolverLaunch.php';
@@ -11,11 +12,7 @@ class QbittorrentConfigLockCleanupSafetyTest extends TestCase
 {
     public function testCleanupPreservesReturnsOrderingAndThrowablePrecedence(): void
     {
-        $script = <<<'PHP'
-namespace QbittorrentLockFixture;
-function fault($stage) {
-    if (isset($GLOBALS['faults'][$stage])) throw $GLOBALS['faults'][$stage];
-}
+        $script = \PMSS\Testing\ProcessFixture\source('QbittorrentLockFixture').<<<'PHP'
 function is_dir($path) { return true; }
 function is_link($path) { return substr($path, -8) === '/default'; }
 function file_exists($path) { return in_array($GLOBALS['case'], ['refused', 'notice'], true); }
@@ -31,12 +28,11 @@ function pmssQbittorrentFrontendStartRefused($home, $message) { notice($home, $m
 function fopen($path, $mode) {
     $GLOBALS['events'][] = 'open';
     $GLOBALS['opened'] = [$path, $mode];
-    return $GLOBALS['case'] === 'open-false' ? false : ($GLOBALS['handle'] = \fopen('php://memory', 'w+'));
+    return $GLOBALS['case'] === 'open-false' ? false : ($GLOBALS['handle'] = pipeOpen(0, 'lock'));
 }
 function flock($handle, $operation) {
     $stage = $operation === LOCK_UN ? 'unlock' : 'lock';
-    $GLOBALS['events'][] = $stage;
-    fault($stage);
+    observe($stage);
     if ($stage === 'unlock') return $GLOBALS['case'] !== 'unlock-false';
     return $GLOBALS['case'] !== 'busy' && ($GLOBALS['case'] !== 'notice' || $GLOBALS['target'] === 'resolver')
         && ($GLOBALS['case'] !== 'retry' || ++$GLOBALS['attempt'] > 1);
@@ -48,13 +44,11 @@ function fclose($handle) {
     return $GLOBALS['case'] !== 'close-false';
 }
 function resolve($home, $client) {
-    $GLOBALS['events'][] = 'resolve';
-    fault('resolve');
+    observe('resolve');
     return $GLOBALS['case'] === 'missing' ? null : '/fixture/qbittorrent-nox';
 }
 function pmssQbittorrentFrontendStart($home, $launch, $ops) {
-    $GLOBALS['events'][] = 'start';
-    fault('start');
+    observe('start');
     return $launch();
 }
 PHP;
@@ -77,24 +71,22 @@ foreach (['operator', 'customer', 'resolver'] as $target) {
         if (in_array($case, ['refused', 'missing', 'resolve', 'start', 'held', 'held-work'], true) && $target !== 'resolver') continue;
         foreach (['RuntimeException', 'Error'] as $kind) {
             $GLOBALS['target'] = $target; $GLOBALS['case'] = $case;
-            $GLOBALS['events'] = []; $GLOBALS['opened'] = []; $GLOBALS['notices'] = [];
-            $GLOBALS['handle'] = null; $GLOBALS['faults'] = []; $GLOBALS['attempt'] = 0;
-            foreach ($stages as $stage) $GLOBALS['faults'][$stage] = new $kind($stage.' fault');
+            caseStart($stages, $kind, ' fault');
+            $GLOBALS['opened'] = []; $GLOBALS['notices'] = [];
+            $GLOBALS['handle'] = null; $GLOBALS['attempt'] = 0;
             $work = static function (): bool {
-                $GLOBALS['events'][] = 'work'; fault('work'); return $GLOBALS['case'] !== 'false';
+                observe('work'); return $GLOBALS['case'] !== 'false';
             };
-            $result = $caught = null;
-            try {
-                if ($target === 'operator') $result = pmssQbittorrentConfigLocked('/fixture/home', $work, [
+            [$result, $caught, $live] = operationCapture(static function () use ($target, $case, $work) {
+                if ($target === 'operator') return pmssQbittorrentConfigLocked('/fixture/home', $work, [
                     'notice' => __NAMESPACE__.'\notice', 'attempts' => $case === 'retry' ? 2 : 1,
                     'pause' => static function (): void { $GLOBALS['events'][] = 'pause'; },
                 ]);
-                elseif ($target === 'customer') $result = pmssQbittorrentFrontendConfigLocked('/fixture/home', $work);
-                else $result = pmssTorrentClientResolverLaunch('/fixture/home', 'qbittorrent', strpos($case, 'held') === 0,
+                if ($target === 'customer') return pmssQbittorrentFrontendConfigLocked('/fixture/home', $work);
+                return pmssTorrentClientResolverLaunch('/fixture/home', 'qbittorrent', strpos($case, 'held') === 0,
                     ['resolve' => __NAMESPACE__.'\resolve', 'launch' => $work]);
-            } catch (\Throwable $error) { $caught = $error; }
-            $live = is_resource($GLOBALS['handle']);
-            if ($live) \fclose($GLOBALS['handle']);
+            });
+            resourcesClose();
             $expectedFailure = $stages === [] ? null : end($GLOBALS['faults']);
             $results[] = [$target, $case, $result, $caught === $expectedFailure, $live,
                 $GLOBALS['events'], $GLOBALS['opened'], $GLOBALS['notices']];

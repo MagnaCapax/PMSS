@@ -48,6 +48,9 @@ Process cleanup fixtures export memory-stream primitives from
 `scripts/lib/testing/processFixture.php` into their interception namespaces.
 Callers retain launch/I/O shims, fault cases and expected traces; leak observation
 precedes native fixture cleanup. These fixtures run only on testing machines.
+Torrent-client operation-lock and WebUI marker fixtures use the same case,
+observation and stream primitives; their I/O shims, rollback cases, throwable
+identity checks and expected traces stay at the callers.
 
 ## Customer command cleanup consolidation prerequisite
 

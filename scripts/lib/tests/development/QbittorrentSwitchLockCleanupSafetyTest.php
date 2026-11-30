@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/configureTorrentClients.php';
 
 /** Memory-only lock lifetime coverage for etc/skel/www/configureTorrentClients.php. */
@@ -9,11 +10,9 @@ class QbittorrentSwitchLockCleanupSafetyTest extends TestCase
 {
     public function testSwitchAndRollbackFaultsAlwaysAttemptUnlockThenClose(): void
     {
-        $script = <<<'PHP'
-namespace QbittorrentSwitchCleanupFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('QbittorrentSwitchCleanupFixture').<<<'PHP'
 function step($stage, $value = true) {
-    $GLOBALS['events'][] = $stage;
-    if (isset($GLOBALS['faults'][$stage])) throw $GLOBALS['faults'][$stage];
+    observe($stage);
     return $value;
 }
 function is_dir($path) { return true; }
@@ -23,7 +22,7 @@ function function_exists($name) { return true; }
 function pmssConfigureTorrentClientLockOpen($dir, $client, $label) {
     step('acquire');
     if ($GLOBALS['mode'] === 'busy') return [null, ['ok' => false, 'status' => 409]];
-    return [$GLOBALS['handle'] = \fopen('php://memory', 'w+'), null];
+    return [$GLOBALS['handle'] = pipeOpen(0, 'lock'), null];
 }
 function pmssQbittorrentFrontendRefusalClear($home) { return step('clear', $GLOBALS['mode'] !== 'refused'); }
 function pmssConfigureFileRead($path, $limit) { return ''; }
@@ -65,8 +64,8 @@ foreach (['success' => $success, 'recovery' => $recovery] as $mode => $trace) {
 }
 $rows = [];
 foreach ($cases as [$mode, $stages, $trace, $status]) foreach (['RuntimeException', 'Error'] as $kind) {
-    $GLOBALS['mode'] = $mode; $GLOBALS['events'] = $GLOBALS['faults'] = []; $GLOBALS['handle'] = null;
-    foreach ($stages as $stage) $GLOBALS['faults'][$stage] = new $kind($stage.' fault');
+    caseStart($stages, $kind, ' fault');
+    $GLOBALS['mode'] = $mode; $GLOBALS['handle'] = null;
     $counts = []; $ops = ['versions' => ['5.1.0' => []]];
     foreach (['backup', 'stop', 'repoint', 'restore', 'start'] as $name) {
         $ops[$name] = static function () use ($name, &$counts, $mode) {
@@ -77,13 +76,12 @@ foreach ($cases as [$mode, $stages, $trace, $status]) foreach (['RuntimeExceptio
             return step($name.($count > 1 ? '-rollback' : ''), $value);
         };
     }
-    $result = $caught = null;
-    try { $result = pmssConfigureTorrentClientSwitchApply('/fixture/home', ['client' => 'qbittorrent', 'version' => '5.1.0'], $ops); }
-    catch (\Throwable $error) { $caught = $error; }
+    // Capture ownership before fixture teardown can hide a leaked stream.
+    [$result, $caught, $live] = operationCapture(static function () use ($ops) {
+        return pmssConfigureTorrentClientSwitchApply('/fixture/home', ['client' => 'qbittorrent', 'version' => '5.1.0'], $ops);
+    });
     $expectedError = $stages === [] ? null : $GLOBALS['faults'][end($stages)];
-    // Observe ownership before fixture teardown can hide a leaked stream.
-    $live = is_resource($GLOBALS['handle']);
-    if ($live) \fclose($GLOBALS['handle']);
+    resourcesClose();
     $rows[] = [[$status, true, false, $trace], [$result['status'] ?? null, $caught === $expectedError, $live, $GLOBALS['events']]];
 }
 echo json_encode($rows);

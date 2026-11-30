@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/configureTorrentClientsSwitch.php';
 
 /** Memory-only lock faults for etc/skel/www/configureTorrentClientsSwitch.php. */
@@ -9,13 +10,11 @@ class TorrentClientsOtherSwitchLockCleanupSafetyTest extends TestCase
 {
     public function testSwitchOwnsLockAcrossAcquisitionCallbacksAndRecoveryFaults(): void
     {
-        $script = <<<'PHP'
-namespace OtherSwitchCleanupFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('OtherSwitchCleanupFixture').<<<'PHP'
 function step($stage, $value = true) {
     $count = $GLOBALS['counts'][$stage] = ($GLOBALS['counts'][$stage] ?? 0) + 1;
     if ($count > 1) $stage .= '-rollback';
-    $GLOBALS['events'][] = $stage;
-    if (isset($GLOBALS['faults'][$stage])) throw $GLOBALS['faults'][$stage];
+    observe($stage);
     return $value;
 }
 function is_dir($path) { return true; }
@@ -26,12 +25,12 @@ function readlink($path) { return step('readlink', '/home/.pmss/clients/'.$GLOBA
 function function_exists($name) { return !$GLOBALS['legacy']; }
 function fopen($path, $mode) {
     step('open');
-    return $GLOBALS['handle'] = \fopen('php://memory', 'w+');
+    return $GLOBALS['handle'] = pipeOpen(0, 'lock');
 }
 function pmssConfigureTorrentClientLockOpen($dir, $client, $label) {
     step('acquire');
     if ($GLOBALS['mode'] === 'busy') return [null, ['ok' => false, 'status' => 409]];
-    return [$GLOBALS['handle'] = \fopen('php://memory', 'w+'), null];
+    return [$GLOBALS['handle'] = pipeOpen(0, 'lock'), null];
 }
 function pmssConfigureFileRead($path, $limit) { return step('read-'.pathinfo($path, PATHINFO_EXTENSION), '4.1.0'); }
 function pmssConfigureTorrentClientMajorDowngrade($old, $new) { return false; }
@@ -71,8 +70,8 @@ foreach (['deluge', 'transmission', 'rtorrent'] as $client) foreach ([false, tru
     }
     foreach ($cases as [$mode, $stages, $trace, $status]) foreach (['RuntimeException', 'Error'] as $kind) {
         $GLOBALS['client'] = $client; $GLOBALS['legacy'] = $legacy; $GLOBALS['mode'] = $mode;
-        $GLOBALS['events'] = $GLOBALS['faults'] = $GLOBALS['counts'] = []; $GLOBALS['handle'] = null;
-        foreach ($stages as $stage) $GLOBALS['faults'][$stage] = new $kind($stage.' fault');
+        caseStart($stages, $kind, ' fault');
+        $GLOBALS['counts'] = []; $GLOBALS['handle'] = null;
         $ops = ['versions' => ['4.2.0' => ['kind' => $client === 'deluge' ? 'venv' : 'static', 'rpcUnixSocket' => true]]];
         foreach (['resolve', 'backup', 'stop', 'repoint', 'start'] as $name) {
             $ops[$name] = static function () use ($name, $mode) {
@@ -82,13 +81,12 @@ foreach (['deluge', 'transmission', 'rtorrent'] as $client) foreach ([false, tru
                 return step($name, $value);
             };
         }
-        $result = $caught = null;
-        try { $result = pmssConfigureTorrentClientOtherSwitch('/fixture/home', ['client' => $client, 'version' => '4.2.0'], $ops); }
-        catch (\Throwable $error) { $caught = $error; }
+        // Capture ownership before teardown could hide a leaked descriptor.
+        [$result, $caught, $live] = operationCapture(static function () use ($client, $ops) {
+            return pmssConfigureTorrentClientOtherSwitch('/fixture/home', ['client' => $client, 'version' => '4.2.0'], $ops);
+        });
         $expectedError = $stages === [] ? null : $GLOBALS['faults'][end($stages)];
-        // Observe ownership before teardown could hide a leaked descriptor.
-        $live = is_resource($GLOBALS['handle']);
-        if ($live) \fclose($GLOBALS['handle']);
+        resourcesClose();
         $rows[] = [[$status, true, false, $trace], [$result['status'] ?? null, $caught === $expectedError, $live, $GLOBALS['events']]];
     }
 }
