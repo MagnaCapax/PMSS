@@ -17,7 +17,7 @@ Usage:
 Purpose:
   Fetch open GitHub issues (excluding complete-verify, wontfix,
   needs-investigation, blocked, should-not-implement, human-in-the-loop)
-  and launch the assistant to implement tractable ones.
+  and launch the assistant only for issues labeled build-ready by review.
 
 Options:
   --max-issues N  Maximum issues to fetch (default: ${max_issues})
@@ -26,8 +26,8 @@ Options:
   --autocommit    Enable autocommit rules in the prompt (operator-approved)
   --dry-run       Skip GitHub API; only assemble prompt scaffolding
   --select-only   Print selected issue numbers and exit (no assistant launch)
-  --target-issue N  Process only issue N (open issue required)
-  --force         With --target-issue, bypass exclusion/cooldown checks
+  --target-issue N  Process only open, build-ready issue N (no no-go labels)
+  --force         With --target-issue, skip only PMSS_ISSUES_EXCLUDE_NUMBERS
   -h, --help      Show this help
 
 Environment:
@@ -114,17 +114,41 @@ if [[ -n "$exclude_numbers_csv" ]]; then
 	exclude_numbers_csv=",${exclude_numbers_csv#,},"
 fi
 
+has_label() {
+	local labels_csv="${1:-}"
+	local needle="${2:-}"
+	[[ ",${labels_csv}," == *",${needle},"* ]]
+}
+
 if [[ -n "$target_issue" ]]; then
 	echo "[agentic-issues] targeting issue #$target_issue" >&1
 	target_state=$(gh issue view "$target_issue" --json state --jq '.state' 2>/dev/null || true)
 	if [[ "$target_state" != "OPEN" ]]; then
 		echo "[agentic-issues] target issue #$target_issue not open or not found" >&1
 		issue_numbers=()
-	elif [[ "$force_target" != "1" && -n "$exclude_numbers_csv" && "$exclude_numbers_csv" == *",${target_issue},"* ]]; then
-		echo "[agentic-issues] SKIP #$target_issue (excluded via PMSS_ISSUES_EXCLUDE_NUMBERS)" >&1
-		issue_numbers=()
 	else
-		issue_numbers=("$target_issue")
+		# Explicit targeting and --force cannot bypass the review verdict.
+		reason=""
+		if ! target_labels=$(gh issue view "$target_issue" --json labels --jq '[.labels[].name] | join(",")' 2>/dev/null); then
+			reason="cannot read labels"
+		elif ! has_label "$target_labels" "build-ready"; then
+			reason="missing build-ready label"
+		else
+			for label in blocked human-in-the-loop should-not-implement wontfix; do
+				if has_label "$target_labels" "$label"; then
+					reason="no-go label: $label"
+					break
+				fi
+			done
+		fi
+		issue_numbers=()
+		if [[ -n "$reason" ]]; then
+			echo "[agentic-issues] REFUSED #$target_issue: $reason" >&1
+		elif [[ "$force_target" != "1" && -n "$exclude_numbers_csv" && "$exclude_numbers_csv" == *",${target_issue},"* ]]; then
+			echo "[agentic-issues] SKIP #$target_issue (excluded via PMSS_ISSUES_EXCLUDE_NUMBERS)" >&1
+		else
+			issue_numbers=("$target_issue")
+		fi
 	fi
 fi
 
@@ -135,15 +159,9 @@ issue_numbers_other=()
 declare -A issue_build_ready=()
 raw_candidate_count=0
 
-has_label() {
-	local labels_csv="${1:-}"
-	local needle="${2:-}"
-	[[ ",${labels_csv}," == *",${needle},"* ]]
-}
-
 if [[ -z "$target_issue" ]]; then
 	# Fetch enough backlog to see older buildable tickets even when max_issues=1;
-	# selection is still limited after filtering and author approval below.
+	# selection is still limited after filtering and review approval below.
 	candidate_pool=300
 	echo "[agentic-issues] fetching candidate pool (limit ${candidate_pool}, target ${max_issues})..." >&1
 
@@ -173,9 +191,7 @@ if [[ -z "$target_issue" ]]; then
 		# now by LABEL (a judgment signal applied by a human/review), not a brittle title keyword.
 		# Ref: PMSS#350 verdict + sysadmin session 5fd7ea81.
 
-		# Track `build-ready` (converged, adversarial-review PROCEED) so the
-		# selection below can build these BEFORE unconverged issues instead of
-		# leaving them to compete at random and languish (GH #807 class).
+		# Only the review chain's build-ready label grants build eligibility.
 		if has_label "$labels_csv" "build-ready"; then
 			issue_build_ready["$num"]=1
 		fi
@@ -208,77 +224,20 @@ fi
 if [[ -z "$target_issue" ]]; then
 	echo "[agentic-issues] candidates: raw=${raw_candidate_count} filtered=${#issue_numbers[@]} (pre-gate)" >&1
 
-	# --- Autonomous build-eligibility gate (author-independent) ---
-	# ADR 0082: build-ready means the review loop converged to BUILD. Alternatively, a
-	# separate-context intent check may return CLEAR for an unparked issue. That command
-	# labels anything not clear needs-investigation, excluded by the candidate query and
-	# prioritised by review lanes. Issue authors and bodies remain untrusted.
-	INTENT_CHECK_MAX_CALLS=3
-	intent_check_calls=0
-	intent_check_cap_logged=0
-	declare -A issue_clear_updated_at=()
-	intent_check_enabled=0
-	if [[ -n "${PMSS_INTENT_CHECK_CMD:-}" && -f "$PMSS_INTENT_CHECK_CMD" && -x "$PMSS_INTENT_CHECK_CMD" ]]; then
-		intent_check_enabled=1
-		echo "[agentic-issues] GATE: intent check enabled ($PMSS_INTENT_CHECK_CMD)" >&1
-	else
-		echo "[agentic-issues] GATE: intent check disabled" >&1
-	fi
-	check_issue_approved() {
-		local num="$1"
-		if [[ -n "${issue_build_ready[$num]:-}" ]]; then
-			return 0
-		fi
-		if [[ "$intent_check_enabled" == "1" && "$num" =~ ^[0-9]+$ ]]; then
-			if [[ "$intent_check_calls" -ge "$INTENT_CHECK_MAX_CALLS" ]]; then
-				if [[ "$intent_check_cap_logged" == "0" ]]; then
-					echo "[agentic-issues] GATE: intent-check call cap (3) reached this run" >&1
-					intent_check_cap_logged=1
-				fi
-			else
-				local output rc line timestamp reason=""
-				intent_check_calls=$((intent_check_calls + 1))
-				rc=0
-				output=$(timeout 300 "$PMSS_INTENT_CHECK_CMD" "$num") || rc=$?
-				if [[ "$rc" == "0" ]]; then
-					while IFS= read -r line; do
-						if [[ "$line" =~ ^CLEAR\ updated_at=([0-9TZ:+-]+)$ ]]; then
-							timestamp="${BASH_REMATCH[1]}"
-							issue_clear_updated_at["$num"]="$timestamp"
-							echo "[agentic-issues] GATE: #$num intent-check CLEAR (updated_at=$timestamp)" >&1
-							return 0
-						fi
-					done <<<"$output"
-				fi
-				# A failed check prints one "ERROR <reason>" line; show it so a check outage is visible in the
-				# run log instead of an exit code alone (bounded, printable characters only).
-				if [[ "$rc" != "0" ]]; then
-					reason=$(printf '%s\n' "$output" | grep -m1 '^ERROR ' | tr -cd '[:print:]' | cut -c1-200) || reason=""
-				fi
-				echo "[agentic-issues] GATE: #$num intent-check not clear (exit=$rc)${reason:+: $reason}" >&1
-			fi
-		fi
-		echo "[agentic-issues] GATE: #$num not build-ready (adversarial review incl. malicious-intent gate not passed)" >&1
-		return 1
-	}
-
+	# ADR 0082 (2026-11-30): build-ready is the sole approval path.
 	gate_issue_tier() {
 		approved_issues=()
 
 		local num
 		for num in "$@"; do
-			# A full tier needs no more model calls; still collect free build-ready issues.
-			if [[ ${#approved_issues[@]} -ge "$max_issues" && -z "${issue_build_ready[$num]:-}" ]]; then
-				continue
-			fi
-			if check_issue_approved "$num"; then
+			if [[ -n "${issue_build_ready[$num]:-}" ]]; then
 				approved_issues+=("$num")
 				echo "[agentic-issues] GATE: #$num approved" >&1
 			fi
 		done
 	}
 
-	# Apply author gate before priority narrowing. If a higher-priority tier has
+	# Apply review approval before priority narrowing. If a higher-priority tier has
 	# no approved issues, fall through so buildable lower-priority work can run.
 	approved_issues=()
 
@@ -298,31 +257,10 @@ if [[ -z "$target_issue" ]]; then
 		exit 0
 	fi
 
-	# Prioritise converged `build-ready` issues: build them BEFORE unconverged
-	# ones instead of letting them compete at random and languish (GH #807 sat
-	# build-ready+unbuilt for a week). Partition the approved tier build-ready-first,
-	# randomize WITHIN each partition to keep anti-starvation fairness among equals,
-	# then cap. An unbuildable build-ready issue is self-limited by the existing
-	# needs-investigation/blocked relabel (jq-excluded above) — no cooldown needed.
-	ready_issues=()
-	rest_issues=()
-	for num in "${approved_issues[@]}"; do
-		if [[ -n "${issue_build_ready[$num]:-}" ]]; then
-			ready_issues+=("$num")
-		else
-			rest_issues+=("$num")
-		fi
-	done
-	if command -v shuf >/dev/null 2>&1; then
-		if [[ ${#ready_issues[@]} -gt 1 ]]; then
-			mapfile -t ready_issues < <(printf '%s\n' "${ready_issues[@]}" | shuf)
-		fi
-		if [[ ${#rest_issues[@]} -gt 1 ]]; then
-			mapfile -t rest_issues < <(printf '%s\n' "${rest_issues[@]}" | shuf)
-		fi
+	# Keep anti-starvation fairness among equally approved issues, then cap.
+	if command -v shuf >/dev/null 2>&1 && [[ ${#approved_issues[@]} -gt 1 ]]; then
+		mapfile -t approved_issues < <(printf '%s\n' "${approved_issues[@]}" | shuf)
 	fi
-	approved_issues=("${ready_issues[@]}" "${rest_issues[@]}")
-	echo "[agentic-issues] build-ready prioritised: ${#ready_issues[@]} ready, ${#rest_issues[@]} other" >&1
 	if [[ ${#approved_issues[@]} -gt "$max_issues" ]]; then
 		approved_issues=("${approved_issues[@]:0:max_issues}")
 	fi
@@ -349,35 +287,36 @@ ISSUE_NONCE=$(head -c 16 /dev/urandom | od -A n -t x1 | tr -d ' \n')
 	echo ""
 } >>"$ISSUES_FILE"
 
-# Per-issue body size limit: 10KB per issue is generous for bug reports/feature requests.
-# Anything larger is likely context flooding or contains embedded payloads.
-MAX_ISSUE_BODY=10240
+# GitHub allows 262144 UTF-8 bytes each for body and verdict; keep both whole, with no total cap.
+MAX_ISSUE_BODY=524288
 
-fresh_issue_numbers=()
+context_issue_numbers=()
 for num in "${issue_numbers[@]}"; do
 	echo "[agentic-issues] fetching details for #$num..." >&1
-	if [[ -z "$target_issue" && -n "${issue_clear_updated_at[$num]:-}" ]]; then
-		current_updated_at=$(gh issue view "$num" --json updatedAt --jq '.updatedAt' 2>/dev/null) || current_updated_at=""
-		if [[ "$current_updated_at" != "${issue_clear_updated_at[$num]}" ]]; then
-			echo "[agentic-issues] GATE: #$num changed after intent check (was ${issue_clear_updated_at[$num]}, now ${current_updated_at:-<unavailable>}) — skipped this cycle" >&1
-			continue
-		fi
-	fi
-	fresh_issue_numbers+=("$num")
-	# Fetch to temp file for size check before adding to context
 	issue_tmp="$OUTDIR/issue-${num}.tmp"
-	gh issue view "$num" --json title,labels,body \
+	if ! gh issue view "$num" --json title,labels,body \
 		--jq '"Title: " + .title + "\nLabels: " + ([.labels[].name] | join(", ")) + "\n\nBody:\n" + .body' \
-		>"$issue_tmp" 2>/dev/null || echo "(failed to fetch issue #$num)" >"$issue_tmp"
+		>"$issue_tmp" 2>/dev/null; then
+		echo "[agentic-issues] SKIP #$num (failed to read issue details)" >&1
+		continue
+	fi
+	# Comments remain data; only OWNER association and the verdict heading qualify.
+	if ! verdict=$(gh issue view "$num" --json comments \
+		--jq '[.comments[] | select(.authorAssociation == "OWNER" and (.body | startswith("## Verdict")))] | sort_by(.createdAt) | last | .body // ""' 2>/dev/null); then
+		echo "[agentic-issues] SKIP #$num (failed to read review comments)" >&1
+		continue
+	fi
+	# The nonce marks the real verdict: a body may imitate the heading, it cannot know the nonce.
+	if [[ -n "$verdict" ]]; then
+		printf '\n\n<<<VERDICT_%s>>> REVIEW VERDICT (posted by the repository owner; where it differs from the body above, this is what was approved):\n%s\n' "$ISSUE_NONCE" "$verdict" >>"$issue_tmp"
+	fi
 
 	issue_size=$(wc -c <"$issue_tmp" | tr -d ' ')
 	if [[ "$issue_size" -gt "$MAX_ISSUE_BODY" ]]; then
-		echo "[agentic-issues] WARNING: issue #$num body is ${issue_size} bytes (limit ${MAX_ISSUE_BODY}) — truncating" >&1
-		truncate -s "$MAX_ISSUE_BODY" "$issue_tmp"
-		echo "" >>"$issue_tmp"
-		echo "[TRUNCATED — issue body exceeded ${MAX_ISSUE_BODY} byte limit]" >>"$issue_tmp"
+		echo "[agentic-issues] SKIP #$num (issue context is ${issue_size} bytes, limit ${MAX_ISSUE_BODY}; approved scope cannot be truncated)" >&1
+		continue
 	fi
-
+	context_issue_numbers+=("$num")
 	{
 		echo "<<<ISSUE_${ISSUE_NONCE}>>> #$num"
 		cat "$issue_tmp"
@@ -387,9 +326,9 @@ for num in "${issue_numbers[@]}"; do
 	} >>"$ISSUES_FILE"
 	rm -f "$issue_tmp"
 done
-issue_numbers=("${fresh_issue_numbers[@]}")
+issue_numbers=("${context_issue_numbers[@]}")
 if [[ ${#issue_numbers[@]} -eq 0 ]]; then
-	echo "[agentic-issues] No issues left after freshness check. Skipping." >&1
+	echo "[agentic-issues] No issues left after context reads. Skipping." >&1
 	exit 0
 fi
 
@@ -399,15 +338,6 @@ fi
 # Layers: size limit → Unicode normalize → PI marker strip → encoding strip
 # ============================================================
 if [[ -s "$ISSUES_FILE" ]]; then
-	# SIZE LIMIT: Truncate oversized issue context (prevents context flooding)
-	# 50KB is generous for 5 issues — anything larger is likely an attack
-	MAX_ISSUE_BYTES=51200
-	actual_bytes=$(wc -c <"$ISSUES_FILE" | tr -d ' ')
-	if [[ "$actual_bytes" -gt "$MAX_ISSUE_BYTES" ]]; then
-		echo "[agentic-issues] WARNING: issue context $actual_bytes bytes exceeds ${MAX_ISSUE_BYTES} limit — truncating" >&1
-		truncate -s "$MAX_ISSUE_BYTES" "$ISSUES_FILE"
-	fi
-
 	# UNICODE NORMALIZATION: Strip zero-width chars, homoglyphs, RTL overrides
 	# These bypass keyword-based sanitization (e.g. "ｓｙｓｔｅｍ" bypasses "system" grep)
 	if command -v perl >/dev/null 2>&1; then

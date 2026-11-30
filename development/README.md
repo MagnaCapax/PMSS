@@ -20,6 +20,20 @@ These wrappers exist because assistants do not reliably auto-discover PMSS guard
   - CI triage session (same flow as the legacy codex wrapper).
   - Accepts `--agent` and uses the CI rails prompt.
 
+- `development/agentic-issues.sh`
+  - Builds only issues labeled `build-ready` by the review chain; no approved
+    issues means no build. `--max-issues` caps selection within the priority tier.
+  - `--target-issue N` requires an open issue, readable labels, `build-ready`, and
+    none of `blocked`, `human-in-the-loop`, `should-not-implement`, or `wontfix`.
+    A refusal logs `REFUSED #N: <reason>` and exits successfully without selecting.
+    `--force` bypasses only `PMSS_ISSUES_EXCLUDE_NUMBERS`.
+  - Includes the newest `OWNER` comment starting with `## Verdict` as the approved
+    scope, ahead of the body's Suggested Fix. Other comments are omitted; no
+    matching comment adds nothing. Failed comment reads skip the issue.
+  - Body and verdict share nonce separators and sanitisation as untrusted data.
+    Context exceeding 524288 bytes per issue is skipped, never truncated; there
+    is no total context cap. `--select-only` stops before context reads.
+
 - `development/codex-run.sh`
   - Shared runner used by the wrappers below.
   - Loads a prompt file (or `--prompt` override), renders a **uniform context header**, appends `.codex-prompt`,

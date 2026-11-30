@@ -99,8 +99,7 @@ had reviewed. Issue #1335 was selected twice that way and produced no commit.
 In force now: only `build-ready`, set by the review verdict, makes an issue
 buildable, for the scan and for a targeted build. The build runner no longer sets
 `PMSS_INTENT_CHECK_CMD` and refuses a targeted issue without the label. The
-intent-check code in `development/agentic-issues.sh` stays inactive while that
-variable is unset, as before this ADR, until it is removed.
+intent-check code in `development/agentic-issues.sh` was removed on 2026-11-30.
 
 What stays right in the Invariant: buildable supply is stated and measured after
 every change to build eligibility.
