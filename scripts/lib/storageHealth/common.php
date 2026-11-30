@@ -16,6 +16,8 @@ require_once __DIR__.'/deviceMetrics.php';
  */
 function pmssStorageHealthDiskInventoryFromLsblk(string $lsblkOut): array
 {
+    // Corrupt inventory cannot authorize device probes; trim() can hide edge NULs.
+    if (pmssFilesystemPathHasNulByte($lsblkOut)) return [];
     $disks = [];
     foreach (pmssConfigTextRows($lsblkOut, 3, []) as $parts) {
         $kname = (string) $parts[0];
