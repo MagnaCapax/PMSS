@@ -63,6 +63,7 @@ function is_file($path) { return observe('file'); }
 function is_link($path) { return observe('link', false); }
 function unlink($path) { $GLOBALS['removed'][] = $path; return observe('unlink'); }
 PHP;
+        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'CustomerBackupPartCleanupFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/www/scriptsIncBackup.php', 'CustomerBackupPartCleanupFixture');
         $script .= '$cases = '.var_export(array_keys($cases), true).';';
         $script .= <<<'PHP'
@@ -77,9 +78,9 @@ foreach ($cases as $case) {
             foreach (explode('+', $case) as $phase) {
                 if ($phase !== 'ok' && strpos($phase, '-false') === false) $GLOBALS['faults'][$phase] = new $kind($phase);
             }
-            $result = $caught = $size = null;
-            try { $result = pmssCustomerBackupArchiveWrite('fixture-command', '/fixture/archive', $scheduled, $size); }
-            catch (\Throwable $error) { $caught = $error; }
+            $size = null;
+            [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssCustomerBackupArchiveWrite',
+                ['fixture-command', '/fixture/archive', $scheduled, &$size]);
             $rows[] = [$case, $scheduled, $result, $caught === ($GLOBALS['faults'] === [] ? null : end($GLOBALS['faults'])),
                 $GLOBALS['events'], $GLOBALS['removed'], $GLOBALS['opened'], $size,
                 is_resource($GLOBALS['out']), is_resource($GLOBALS['pipe'])];

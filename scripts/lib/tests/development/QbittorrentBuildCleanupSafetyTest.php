@@ -64,6 +64,7 @@ function profileClean($profile) {
     operation('profile-clean');
 }
 PHP;
+        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'BuildProbeCleanupFixture');
         foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $probe) {
             $script .= \pmssTestingFunctionExport($probe, 'BuildProbeCleanupFixture', [$probe.'Clean' => 'profileClean']);
         }
@@ -82,15 +83,13 @@ foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $
             $GLOBALS['events'] = $GLOBALS['signals'] = []; $GLOBALS['cleaned'] = null;
             $GLOBALS['pipe'] = $GLOBALS['process'] = $GLOBALS['blocking'] = null;
             $GLOBALS['statusCalls'] = 0;
-            $caught = $result = null; $ticks = 0;
-            try {
-                $result = (__NAMESPACE__.'\\'.$probe)('/fixture/qbittorrent-nox', [
-                    'clock' => static function () use (&$ticks): float {
-                        return operation('clock', $ticks++ === 0 || $GLOBALS['case'] === 'pause' ? 0.0 : 3.0);
-                    },
-                    'pause' => static function (): void { operation('pause'); },
-                ]);
-            } catch (\Throwable $error) { $caught = $error; }
+            $ticks = 0;
+            [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.$probe, ['/fixture/qbittorrent-nox', [
+                'clock' => static function () use (&$ticks): float {
+                    return operation('clock', $ticks++ === 0 || $GLOBALS['case'] === 'pause' ? 0.0 : 3.0);
+                },
+                'pause' => static function (): void { operation('pause'); },
+            ]]);
             $rows[] = [$probe, $case, $result, $caught === $failure, $GLOBALS['events'],
                 $GLOBALS['signals'], $GLOBALS['cleaned'], $GLOBALS['launch'], $GLOBALS['blocking'],
                 is_resource($GLOBALS['pipe']), is_resource($GLOBALS['process'])];

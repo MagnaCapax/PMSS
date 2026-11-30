@@ -19,6 +19,7 @@ function pmssReadRegularFileContentsVerified($path, $owner, $max) {
     return $GLOBALS['contents'];
 }
 PHP;
+        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'IntegerSettingReadFixture');
         // Export by reflection so the same behavior lock runs against the original facade too.
         foreach (['pmssFilesystemPathHasNulByte', 'pmssIntegerSettingFileRead', 'pmssIntegerSettingFileReadOrNull', 'pmssIntegerSettingFileParse'] as $name) {
             if (function_exists($name)) $script .= \pmssTestingFunctionExport($name, 'IntegerSettingReadFixture');
@@ -35,11 +36,8 @@ foreach (json_decode(getenv('PMSS_TEST_SETTING_READ'), true) as [$nullable, $pre
         if ($GLOBALS['stage'] === 'parse') throw $GLOBALS['failure'];
         return $parsed;
     };
-    $result = $caught = null;
-    try {
-        $result = $nullable ? pmssIntegerSettingFileReadOrNull('/fixture/limit', $parser, $default)
-            : pmssIntegerSettingFileRead('/fixture/limit', $parser, $default);
-    } catch (\Throwable $error) { $caught = $error; }
+    [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.($nullable
+        ? 'pmssIntegerSettingFileReadOrNull' : 'pmssIntegerSettingFileRead'), ['/fixture/limit', $parser, $default]);
     $results[] = [$result, $caught === $GLOBALS['failure'], $GLOBALS['events']];
 }
 echo json_encode($results);

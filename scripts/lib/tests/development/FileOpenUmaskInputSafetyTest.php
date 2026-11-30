@@ -57,6 +57,7 @@ function fopen($path, $mode) {
     return $GLOBALS['stream'] = \fopen('php://memory', 'w+');
 }
 PHP;
+        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'FileOpenUmaskFixture');
         $script .= \pmssTestingFunctionExport('pmssFileOpenWithUmask', 'FileOpenUmaskFixture');
         $script .= <<<'PHP'
 $results = [];
@@ -66,10 +67,7 @@ foreach (json_decode(getenv('PMSS_TEST_FILE_OPEN_UMASK'), true) as [$path, $mode
     $GLOBALS['stream'] = null;
     $GLOBALS['outcome'] = $outcome;
     $GLOBALS['failure'] = $outcome === 'RuntimeException' || $outcome === 'Error' ? new $outcome('open failure') : null;
-    $result = $caught = null;
-    try {
-        $result = pmssFileOpenWithUmask($path, $mode, 0077);
-    } catch (\Throwable $error) { $caught = $error; }
+    [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssFileOpenWithUmask', [$path, $mode, 0077]);
     $live = is_resource($GLOBALS['stream']);
     $results[] = [is_resource($result) ? null : $result,
         $live && $result === $GLOBALS['stream'], $caught === $GLOBALS['failure'], $GLOBALS['mask'], $GLOBALS['events']];

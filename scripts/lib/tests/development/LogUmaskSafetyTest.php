@@ -51,6 +51,7 @@ function pmssFileWriteComplete($path, $bytes, $flags) {
 }
 function chmod($path, $mode) { observe('chmod', [$path, $mode]); return true; }
 PHP;
+        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'LogUmaskFixture');
         $script .= \pmssTestingFunctionExport('pmssFileOpenWithUmask', 'LogUmaskFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/log.php', 'LogUmaskFixture', ['log/text.php', 'log/json.php', 'log/append.php', 'log/jsonFiles.php']);
         $script .= <<<'PHP'
@@ -61,13 +62,11 @@ foreach (json_decode(getenv('PMSS_TEST_LOG_UMASK'), true) as [$kind, $mode, $ini
     $GLOBALS['exists'] = $kind === 'append';
     $GLOBALS['events'] = $GLOBALS['masks'] = [];
     $GLOBALS['stream'] = null;
-    $result = $caught = null;
     $previous = \umask($initial);
     try {
-        try {
-            $result = $kind === 'create' ? pmssLogSharedFileIsOwn('/fixture/events.log', $mode)
-                : pmssLogAppendTimestampedLine('/fixture/events.log', 'ready', 'ignored', '!', $mode);
-        } catch (\Throwable $error) { $caught = $error; }
+        [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.($kind === 'create'
+            ? 'pmssLogSharedFileIsOwn' : 'pmssLogAppendTimestampedLine'), $kind === 'create'
+            ? ['/fixture/events.log', $mode] : ['/fixture/events.log', 'ready', 'ignored', '!', $mode]);
         $results[] = [$result, \umask(), $GLOBALS['masks'], $GLOBALS['events'],
             !is_resource($GLOBALS['stream']), $caught === $GLOBALS['failure']];
     } finally { \umask($previous); }

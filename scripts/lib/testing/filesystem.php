@@ -35,12 +35,17 @@ function pmssTestingMemoryStreamClose($handle, array &$events, ?\Throwable $fail
     return true;
 }
 
+/** Capture a result and the actual throwable, leaving resource ownership with the caller. */
+function pmssTestingOperationCapture(callable $operation, array $arguments = []): array
+{
+    try { return [$operation(...$arguments), null]; }
+    catch (\Throwable $error) { return [null, $error]; }
+}
+
 /** Capture an operation and its actual throwable, counting leaks before native fixture cleanup. */
 function pmssTestingStreamOperationCapture(callable $operation, array &$handles, array $arguments = []): array
 {
-    $result = $caught = null;
-    try { $result = $operation(...$arguments); }
-    catch (\Throwable $error) { $caught = $error; }
+    [$result, $caught] = pmssTestingOperationCapture($operation, $arguments);
     // The registry may contain references populated by the operation, closed streams and false opens.
     $live = \array_filter($handles, 'is_resource');
     foreach ($live as $handle) \fclose($handle);

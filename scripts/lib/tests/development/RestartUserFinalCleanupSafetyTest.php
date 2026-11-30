@@ -58,6 +58,7 @@ function fwrite($stream, $message) {
     return strlen($message);
 }
 PHP;
+        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'RestartUserFinalCleanupFixture');
         $script .= 'function runCli() { $argc = 2; $argv = ["restartUser.php", "fixtur01"];'.$body.'}';
         $script .= <<<'PHP'
 $rows = [];
@@ -80,8 +81,7 @@ foreach ($cases as [$mode, $falseAt, $stages]) {
             $GLOBALS['ticks'] = 0; $GLOBALS['record'] = $GLOBALS['userLog'] = $GLOBALS['output'] = $GLOBALS['unset'] = null;
             $GLOBALS['bodyFault'] = new $kind('body');
             foreach ($stages as $stage) $GLOBALS['faults'][$stage] = new $kind($stage);
-            $result = $caught = null;
-            try { $result = runCli(); } catch (\Throwable $error) { $caught = $error; }
+            [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\runCli');
             $expectedFault = $stages === [] ? null : $GLOBALS['faults'][end($stages)];
             $rows[] = [$mode, $falseAt, $stages, $beforeClose, $kind, $result, $caught === $expectedFault,
                 $GLOBALS['events'], array_map('is_resource', $GLOBALS['handles']), $GLOBALS['auditLive'],

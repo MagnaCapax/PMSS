@@ -9,6 +9,7 @@ require_once __DIR__.'/filesystem.php';
 function source(string $namespace): string
 {
     $source = 'namespace '.$namespace.';';
+    $source .= \pmssTestingFunctionExport('pmssTestingOperationCapture', $namespace);
     foreach (['caseStart', 'operationCapture', 'fault', 'observe', 'launchRecord', 'processOpen', 'pipeOpen', 'release', 'resourcesLive', 'resourcesClose'] as $function) {
         $source .= \pmssTestingFunctionExport(__NAMESPACE__.'\\'.$function, $namespace);
     }
@@ -24,13 +25,7 @@ function caseStart(array $keys, string $type, string $messageSuffix = ''): void
 }
 
 /** Capture a result or the actual throwable, observing leaks before caller-owned cleanup. */
-function operationCapture(callable $operation): array
-{
-    $result = $caught = null;
-    try { $result = $operation(); }
-    catch (\Throwable $error) { $caught = $error; }
-    return [$result, $caught, resourcesLive()];
-}
+function operationCapture(callable $operation): array { return \array_merge(pmssTestingOperationCapture($operation), [resourcesLive()]); }
 
 /** Throw the configured object itself so later-fault identity remains observable. */
 function fault($key)

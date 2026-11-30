@@ -51,6 +51,7 @@ function pmssLockHandleRelease($handle) {
     if ($GLOBALS['releaseFault']) throw $GLOBALS['releaseFailure'];
 }
 PHP;
+        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'WebRootLockCleanupFixture');
         foreach (['pmssUserReconcileWebRoot', 'pmssUserWebRootReconcileLogSummary'] as $function) {
             $script .= \pmssTestingFunctionExport($function, 'WebRootLockCleanupFixture');
         }
@@ -74,9 +75,7 @@ foreach ($cases as $case => [$mode, $summaryFault, $releaseFault]) {
         $logger = static function ($message) use ($summaryFault) {
             if ($summaryFault && strpos($message, 'web_root_reconcile ') !== false) throw $GLOBALS['summaryFailure'];
         };
-        $result = $caught = null;
-        try { $result = pmssUserReconcileWebRoot([], $logger); }
-        catch (\Throwable $error) { $caught = $error; }
+        [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserReconcileWebRoot', [[], $logger]);
         $failure = null;
         foreach (['body', 'summary', 'release'] as $step) {
             if ($caught === $GLOBALS[$step.'Failure']) $failure = $step;

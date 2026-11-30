@@ -45,6 +45,7 @@ function unlink($path) {
     return $GLOBALS['case'] !== 'unlink-false';
 }
 PHP;
+        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'IndexWriteProbeFixture');
         $script .= substr($source, $start, $end - $start);
         $script .= <<<'PHP'
 $results = [];
@@ -60,9 +61,7 @@ foreach ($cases as $case) {
         $GLOBALS['ioFailure'] = new $kind('I/O fault');
         $GLOBALS['closeFailure'] = new $kind('close fault');
         $GLOBALS['unlinkFailure'] = new $kind('unlink fault');
-        $caught = $result = null;
-        try { $result = pmssGuiFramesDirectoryWritable('/fixture/'); }
-        catch (\Throwable $error) { $caught = $error; }
+        [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssGuiFramesDirectoryWritable', ['/fixture/']);
         $expectedFailure = null;
         foreach (['open' => 'ioFailure', 'write' => 'ioFailure', 'flush' => 'ioFailure',
             'close' => 'closeFailure', 'unlink' => 'unlinkFailure'] as $step => $failure) {

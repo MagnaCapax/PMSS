@@ -42,6 +42,7 @@ function unlink($path) {
     return true;
 }
 PHP;
+        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'LsioCatalogCleanupFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/dev/appsLsioCatalogBuild.php', 'LsioCatalogCleanupFixture');
         $script .= <<<'PHP'
 $results = [];
@@ -53,9 +54,7 @@ foreach (json_decode(getenv('PMSS_TEST_LSIO_CLEANUP'), true) as [$stage, $outcom
     $GLOBALS['cleanupFailure'] = $cleanup === 'exception' ? new \RuntimeException('cleanup failure')
         : ($cleanup === 'error' ? new \Error('cleanup failure') : null);
     $GLOBALS['events'] = []; $GLOBALS['temporaryExists'] = false; $GLOBALS['snapshot'] = 'previous';
-    $result = $caught = null;
-    try { $result = pmssLsioCatalogWrite('/fixture/catalog.php', $body); }
-    catch (\Throwable $error) { $caught = $error; }
+    [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssLsioCatalogWrite', ['/fixture/catalog.php', $body]);
     $results[] = [$result, $caught === ($GLOBALS['cleanupFailure'] ?? $GLOBALS['failure']),
         $caught === null ? null : $caught->getMessage(), $GLOBALS['temporaryExists'],
         $GLOBALS['snapshot'], $GLOBALS['events']];

@@ -32,6 +32,7 @@ function profileClean($profile) {
     if ($GLOBALS['cleanupFault'] !== null) throw $GLOBALS['cleanupFault'];
 }
 PHP;
+        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'BuildProbeEnvironmentFixture');
         $probes = ['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'];
         foreach ($probes as $probe) {
             $script .= \pmssTestingFunctionExport($probe, 'BuildProbeEnvironmentFixture', [$probe.'Clean' => 'profileClean']);
@@ -54,9 +55,7 @@ foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $
         $GLOBALS['events'] = [];
         $GLOBALS['mkdirOk'] = $mkdirOk; $GLOBALS['path'] = $path;
         $GLOBALS['environmentFault'] = $environmentFault; $GLOBALS['cleanupFault'] = $cleanupFault;
-        $caught = $result = null;
-        try { $result = (__NAMESPACE__.'\\'.$probe)('/fixture/qbittorrent-nox'); }
-        catch (\Throwable $error) { $caught = $error; }
+        [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.$probe, ['/fixture/qbittorrent-nox']);
         $rows[] = [$probe, $case, $mkdirOk, $path, $environmentFault !== null, $result,
             $caught === ($cleanupFault ?? $environmentFault), $GLOBALS['events']];
     }

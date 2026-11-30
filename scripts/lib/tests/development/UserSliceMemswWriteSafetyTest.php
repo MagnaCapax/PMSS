@@ -86,6 +86,7 @@ function proc_close($handle) {
     return $GLOBALS['case'] === 'exit-failure' ? 1 : ($GLOBALS['case'] === 'exit-unknown' ? -1 : 0);
 }
 PHP;
+        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'MemswWriteFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/userSliceMemsw.php', 'MemswWriteFixture');
         $script .= <<<'PHP'
 $cases = ['success' => [], 'short' => [], 'zero' => [], 'write-false' => [],
@@ -100,9 +101,7 @@ foreach (['RuntimeException', 'Error'] as $faultType) {
         $GLOBALS['case'] = $case; $GLOBALS['faults'] = []; $GLOBALS['events'] = [];
         $GLOBALS['pipe'] = null; $GLOBALS['process'] = null; $GLOBALS['input'] = null;
         foreach ($stages as $stage) $GLOBALS['faults'][$stage] = new $faultType($stage);
-        $result = null; $caught = null;
-        try { $result = pmssUserSliceMemswWrite('/fixture/memory limit', '-1'); }
-        catch (\Throwable $error) { $caught = $error; }
+        [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserSliceMemswWrite', ['/fixture/memory limit', '-1']);
         // The last failing cleanup stage owns throwable precedence.
         $expectedFault = $stages === [] ? null : $GLOBALS['faults'][end($stages)];
         $rows[] = [$case, $faultType, $result, $caught === $expectedFault,
