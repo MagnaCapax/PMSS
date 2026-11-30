@@ -97,11 +97,9 @@ foreach (['empty-path', 'empty-request', 'invalid-timeout', 'missing', 'regular'
         $GLOBALS['chunks'] = $case === 'read-failure' ? [false]
             : ($case === 'partial-read-failure' ? ['first', false]
             : ($case === 'empty-response' ? [] : [$case === 'empty-chunk' ? '' : 'first', "second\0"]));
-        $caught = null; $result = null;
-        try {
-            $result = rtorrentScgiSend($case === 'empty-path' ? '' : '/fixture/scgi.socket',
-                $case === 'empty-request' ? '' : "request\0bytes", $case === 'invalid-timeout' ? 0 : 7);
-        } catch (\Throwable $error) { $caught = $error; }
+        [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\rtorrentScgiSend',
+            [$case === 'empty-path' ? '' : '/fixture/scgi.socket',
+                $case === 'empty-request' ? '' : "request\0bytes", $case === 'invalid-timeout' ? 0 : 7]);
         $closed = !is_resource($GLOBALS['handle']);
         if (!$closed) \fclose($GLOBALS['handle']); // Observe a leak before fixture cleanup.
         $results[] = [$case, $result, $caught === $failure, $closed, $GLOBALS['events'], $GLOBALS['args']];

@@ -27,6 +27,7 @@ function fclose($handle) {
     return \fclose($handle);
 }
 PHP;
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'WatchdogLockFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/watchdogProcess.php', 'WatchdogLockFixture');
         $script .= <<<'PHP'
 $results = [];
@@ -37,9 +38,7 @@ foreach ($cases as $case => $failure) {
     $GLOBALS['case'] = $case; $GLOBALS['failure'] = $failure;
     $GLOBALS['events'] = []; $GLOBALS['arguments'] = []; $GLOBALS['exports'] = [];
     $GLOBALS['handle'] = null;
-    $result = null; $caught = null;
-    try { $result = pmssUserWatchdogLockAcquire('/fixture/watchdog.lock'); }
-    catch (\Throwable $error) { $caught = $error; }
+    [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserWatchdogLockAcquire', ['/fixture/watchdog.lock']);
     // Check ownership before fixture cleanup can hide a leak or premature close.
     $live = is_resource($GLOBALS['handle']);
     $results[] = [$case, $result === false, is_resource($result) && $result === $GLOBALS['handle'],

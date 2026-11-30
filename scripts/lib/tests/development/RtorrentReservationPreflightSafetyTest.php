@@ -47,10 +47,8 @@ foreach (json_decode(getenv('PMSS_TEST_RESERVATION_PREFLIGHT'), true) as [$case,
     $GLOBALS['faults'] = $GLOBALS['failure'] === null ? [] : [$fault => $GLOBALS['failure']];
     $GLOBALS['handle'] = null;
     $GLOBALS['events'] = [];
-    $result = $caught = null;
     ob_start();
-    try { $result = pmssRtorrentPortReservationsReconcileMain(); }
-    catch (\Throwable $error) { $caught = $error; }
+    [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssRtorrentPortReservationsReconcileMain');
     $rows[] = [$result, ob_get_clean(), $caught === $GLOBALS['failure'],
         is_resource($GLOBALS['handle']), $GLOBALS['events']];
     // Record a regressed implementation's leak before releasing its fake descriptor.

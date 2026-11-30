@@ -57,12 +57,12 @@ foreach (['account', 'publish'] as $helper) {
         foreach ($phase === null ? [null] : [new \RuntimeException($case), new \Error($case)] as $failure) {
             $GLOBALS['case'] = $case; $GLOBALS['faults'] = $failure === null ? [] : [$phase => $failure];
             $GLOBALS['events'] = []; $GLOBALS['readLength'] = null; $GLOBALS['capture'] = null;
-            $caught = null; $ok = null; $reason = 'stale'; $timedOut = true;
-            try {
-                $ok = $helper === 'publish' ? pmssRootStagePublishRun('fixture-command', $reason)
+            $reason = 'stale'; $timedOut = true;
+            [$ok, $caught] = pmssTestingOperationCapture(static function () use ($helper, &$reason, &$timedOut) {
+                return $helper === 'publish' ? pmssRootStagePublishRun('fixture-command', $reason)
                     : pmssAccountPathRun('fixtur01', '/fixture/home', ['/fixture/home/target'],
                         'fixture-command', null, 0, $timedOut, $reason);
-            } catch (\Throwable $error) { $caught = $error; }
+            });
             $open = is_resource($GLOBALS['capture']);
             if ($open) \fclose($GLOBALS['capture']);
             $results[] = [$helper, $case, $ok, $caught === $failure, $open, $reason,

@@ -29,6 +29,7 @@ function fclose($handle) {
     return !$GLOBALS['returnFalse'];
 }
 PHP;
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'CommandPipeCloseFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', 'CommandPipeCloseFixture');
         $script .= <<<'PHP'
 $results = [];
@@ -46,16 +47,12 @@ foreach ([[], [0], [1], [2], [0, 1], [1, 2], [2, 0, 1]] as $slots) {
             $closed = \fopen('php://memory', 'w+');
             \fclose($closed);
             $context = stream_context_create();
-            $caught = null; $result = null;
-            try {
-                // Invalid entries and aliases stay harmless even after a close throws.
-                $result = pmssProcessPipesClose([$handles[0], null, $closed, $context, $handles[1],
-                    false, [], new \stdClass(), $handles[2], $handles[0], $handles[1], $handles[2]]);
-            } catch (\Throwable $error) { $caught = $error; }
-            $live = array_filter($handles, 'is_resource');
-            foreach ($live as $handle) \fclose($handle); // Observe leaks before fixture cleanup.
+            // Invalid entries and aliases stay harmless; shared capture observes leaks before cleanup.
+            [$result, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssProcessPipesClose',
+                $handles, [[$handles[0], null, $closed, $context, $handles[1],
+                    false, [], new \stdClass(), $handles[2], $handles[0], $handles[1], $handles[2]]]);
             $expected = $slots === [] ? null : $GLOBALS['failures'][min($slots)];
-            $results[] = [$slots, $errorFirst, $returnFalse, $caught === $expected, count($live), $GLOBALS['events'], $result];
+            $results[] = [$slots, $errorFirst, $returnFalse, $caught === $expected, $live, $GLOBALS['events'], $result];
         }
     }
 }

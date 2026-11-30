@@ -44,13 +44,11 @@ foreach ([true, false, new \RuntimeException('close'), new \Error('close')] as $
             $GLOBALS['stage'] = $stage; $GLOBALS['faults'] = $failure === null ? [] : [$stage => $failure];
             $GLOBALS['closeResult'] = $closeResult; $GLOBALS['handle'] = null;
             $GLOBALS['events'] = $seen = [];
-            $caught = null; $result = null;
-            try {
-                $result = pmssJsonLineFileEach('/fixture/events.jsonl', static function ($row) use (&$seen) {
+            [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssJsonLineFileEach',
+                ['/fixture/events.jsonl', static function ($row) use (&$seen) {
                     observe('handler');
                     $seen[] = $row;
-                });
-            } catch (\Throwable $error) { $caught = $error; }
+                }]);
             $acquired = $stage !== 'open' && $stage !== 'open-false';
             $expectedFailure = $acquired && $closeResult instanceof \Throwable ? $closeResult : $failure;
             $results[] = [$result, $caught === $expectedFailure, is_resource($GLOBALS['handle']),

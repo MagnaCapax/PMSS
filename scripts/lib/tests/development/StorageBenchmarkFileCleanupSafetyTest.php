@@ -56,10 +56,8 @@ foreach (['free', 'reserve', 'register', 'lookup', 'preallocate', 'catalog', 'ba
             $GLOBALS['faults'] = $stage === null ? [] : [$stage => $failure];
             $GLOBALS['replacement'] = $kind === 'replacement'; $GLOBALS['unlinkFails'] = $kind === 'unlink-false';
             $GLOBALS['events'] = []; $GLOBALS['present'] = false; $GLOBALS['shutdown'] = null;
-            $result = $caught = null;
-            try {
-                $result = storageBenchmarkRunFileTests('/fixture', '/fixture/events.jsonl', 'stamp', 'label', 'id', '/dev/fixture', 'ext4', 500, 30);
-            } catch (\Throwable $error) { $caught = $error; }
+            [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\storageBenchmarkRunFileTests',
+                ['/fixture', '/fixture/events.jsonl', 'stamp', 'label', 'id', '/dev/fixture', 'ext4', 500, 30]);
             $beforeShutdown = [$GLOBALS['present'], $GLOBALS['events']];
             // A failed immediate unlink must remain retryable by the original callback.
             $GLOBALS['unlinkFails'] = false;

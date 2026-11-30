@@ -890,6 +890,9 @@ local; observe leaked handles before shared fixture cleanup closes them.
 Import the shared observer directly when a local wrapper only forwards its result.
 Case-dependent wrappers and operation shims reuse that return value, retaining
 their refusal policy and performing required resource mutations before observation.
+Benchmark, log, reservation, SCGI, stderr and watchdog fault fixtures reuse
+`pmssTestingOperationCapture()` for results and throwable identity. Pipe-close
+fixtures share `pmssTestingStreamOperationCapture()` for leak counts before cleanup.
 
 Udev rule appliers share `pmssUdevRulesApply()` in the existing updater command
 library: reload failure stops activation; later action failures still allow settle.
