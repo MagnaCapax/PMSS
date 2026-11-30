@@ -280,7 +280,8 @@ package upgrade recorded in the current or previous dpkg log is newer than the
 running boot. That reboot is the first to load the new GRUB modules with whatever
 MBR `core.img` the package's own `grub-install` left, and it can hang at the GRUB
 banner if that install failed. The step never runs `grub-install` or writes the MBR;
-it only logs a `[WARN]` line, and a failure of the step is soft. See
+it only logs a `[WARN]` line, and a failure of the step is soft. The dpkg stamps are local time and are read in
+the host's zone (`/etc/timezone`, else the `/etc/localtime` link), not PHP's UTC default. See
 [ADR 0340](adr/0340-grub-boot-safety-detects-and-warns-it-does-not-write-the-mbr.md).
 The log read is capped at 16 MiB plus one overflow-detection byte even if the file
 grows after its size check. Invalid log paths and NUL-containing log observations

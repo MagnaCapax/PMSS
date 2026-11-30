@@ -17,18 +17,28 @@ const PMSS_BOOT_GRUB_LOG_MAX_BYTES = 16777216;
  *
  * Only `upgrade` rows count: they are the ones whose maintainer script runs grub-install. A missing log is
  * normal (the rotated one may not exist). A log that exists but cannot be read, is too large or fails the pattern
- * engine contributes nothing and is counted in $unusable, so the caller can say the result is partial. Times are
- * read in PHP's default timezone, which matches dpkg's local-time stamps on hosts that keep the system and PHP
- * zones aligned (UTC on the fleet).
+ * engine contributes nothing and is counted in $unusable, so the caller can say the result is partial. dpkg stamps
+ * are the host's local time, so they are read in $timezone (PHP's default zone, UTC on the fleet, when it is null or
+ * not a valid zone name): reading them in UTC on a host that keeps another zone shifts every epoch by the offset.
  *
  * @param array<int,string> $logPaths dpkg log files, any order
  * @param int $unusable receives how many existing logs could not be used
+ * @param string|null $timezone zone the stamps were written in, e.g. Europe/Helsinki
  * @return array<int,int> epoch seconds, ascending
  */
-function pmssBootGrubUpgradeTimes(array $logPaths, &$unusable = 0): array
+function pmssBootGrubUpgradeTimes(array $logPaths, &$unusable = 0, ?string $timezone = null): array
 {
     $times = [];
     $unusable = 0;
+    $zone = null;
+    if ($timezone !== null && $timezone !== '' && strpos($timezone, "\0") === false) {
+        try {
+            $zone = new \DateTimeZone($timezone);
+        } catch (\Throwable $e) {
+            $zone = null; // Not a zone name: fall back to PHP's default zone below.
+        }
+    }
+    $zone = $zone ?: new \DateTimeZone(date_default_timezone_get());
     foreach ($logPaths as $path) {
         // Invalid selectors are unusable evidence, not filesystem arguments.
         if (!is_string($path) || $path === '' || strpos($path, "\0") !== false) {
@@ -53,14 +63,43 @@ function pmssBootGrubUpgradeTimes(array $logPaths, &$unusable = 0): array
             continue;
         }
         foreach ($rows[1] as $stamp) {
-            $epoch = strtotime($stamp);
-            if ($epoch !== false) {
-                $times[] = $epoch;
+            try {
+                $times[] = (new \DateTimeImmutable($stamp, $zone))->getTimestamp();
+            } catch (\Throwable $e) {
+                continue; // Impossible date such as month 13: not evidence.
             }
         }
     }
     sort($times);
     return $times;
+}
+
+/**
+ * Name of the host's local timezone, which dpkg uses for its log stamps; 'UTC' when it cannot be determined.
+ *
+ * Reads /etc/timezone first, else the zoneinfo name in the /etc/localtime symlink target, and accepts only a
+ * name DateTimeZone knows. No command is run and nothing is written. PHP's own default zone is not used: it is
+ * UTC on PMSS hosts whatever the system zone is.
+ *
+ * @param string $timezoneFile Debian timezone name file
+ * @param string $localtimeLink symlink to the zoneinfo file
+ */
+function pmssBootGrubHostTimezone(string $timezoneFile = '/etc/timezone', string $localtimeLink = '/etc/localtime'): string
+{
+    $name = is_file($timezoneFile) ? trim((string) @file_get_contents($timezoneFile)) : '';
+    if ($name === '') {
+        $target = @readlink($localtimeLink);
+        $name = (is_string($target) && preg_match('#/zoneinfo/(.+)$#', $target, $match) === 1) ? $match[1] : '';
+    }
+    if ($name === '' || strpos($name, "\0") !== false) {
+        return 'UTC';
+    }
+    try {
+        new \DateTimeZone($name);
+    } catch (\Throwable $e) {
+        return 'UTC';
+    }
+    return $name;
 }
 
 /**
@@ -90,8 +129,9 @@ function pmssBootGrubBootEpoch(string $procStat): ?int
  * @param callable|null $logger message sink, defaults to logMessage
  * @param array<int,string>|null $logPaths dpkg logs to scan, defaults to the current and previous log
  * @param string|null $procStat kernel statistics path, defaults to /proc/stat
+ * @param string|null $timezone zone of the dpkg stamps, defaults to the host's local zone (pmssBootGrubHostTimezone)
  */
-function pmssBootGrubStaleCoreImgCheck(?callable $logger = null, ?array $logPaths = null, ?string $procStat = null): string
+function pmssBootGrubStaleCoreImgCheck(?callable $logger = null, ?array $logPaths = null, ?string $procStat = null, ?string $timezone = null): string
 {
     $log = $logger ?: 'logMessage';
     $bootEpoch = pmssBootGrubBootEpoch($procStat ?? '/proc/stat');
@@ -100,7 +140,7 @@ function pmssBootGrubStaleCoreImgCheck(?callable $logger = null, ?array $logPath
         return 'skip';
     }
     $unusable = 0;
-    $times = pmssBootGrubUpgradeTimes($logPaths ?? ['/var/log/dpkg.log.1', '/var/log/dpkg.log'], $unusable);
+    $times = pmssBootGrubUpgradeTimes($logPaths ?? ['/var/log/dpkg.log.1', '/var/log/dpkg.log'], $unusable, $timezone ?? pmssBootGrubHostTimezone());
     if ($unusable > 0) {
         // Fail visibly, not open: a log that could not be read means a quiet result below is only partial.
         $log('[WARN] GRUB boot-safety check: '.$unusable.' dpkg log file(s) unreadable or too large; the result is partial');

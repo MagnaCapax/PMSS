@@ -9,8 +9,8 @@ class BootGrubStaleCheckTest extends TestCase
 {
     private const BOOT = '2026-06-21 00:00:00';
 
-    /** @return array{0:string,1:array<int,string>} fixture dir and the messages the check logs */
-    private function grubCheck(array $logs, ?string $stat = null): array
+    /** @return array{0:string,1:array<int,string>} fixture dir and the messages the check logs; the stamps are read in $stampZone, never the test host's own zone */
+    private function grubCheck(array $logs, ?string $stat = null, string $stampZone = 'UTC'): array
     {
         $zone = date_default_timezone_get();
         date_default_timezone_set("UTC");
@@ -24,7 +24,7 @@ class BootGrubStaleCheckTest extends TestCase
         $messages = [];
         $result = \pmssBootGrubStaleCoreImgCheck(function ($message) use (&$messages) {
             $messages[] = $message;
-        }, $paths, $dir.'/stat');
+        }, $paths, $dir.'/stat', $stampZone);
         date_default_timezone_set($zone);
         return [$result, $messages];
     }
@@ -129,6 +129,87 @@ class BootGrubStaleCheckTest extends TestCase
         $this->assertStringContainsString('[SKIP]', $noneMessages[0]);
         [$garbage] = $this->grubCheck(['dpkg.log' => "\0\xff\xfe upgrade grub-pc\n".str_repeat("not a dpkg row\n", 50)]);
         $this->assertSame('ok', $garbage);
+    }
+
+    /** A boot stat file carrying the given UTC boot time. */
+    private function bootStat(string $utcBoot): string
+    {
+        return "cpu  1 2 3\nbtime ".gmmktime((int) substr($utcBoot, 11, 2), (int) substr($utcBoot, 14, 2), (int) substr($utcBoot, 17, 2),
+            (int) substr($utcBoot, 5, 2), (int) substr($utcBoot, 8, 2), (int) substr($utcBoot, 0, 4))."\nprocesses 9\n";
+    }
+
+    /** The false warning seen live: dpkg stamp 08:52:28 local (06:52:28Z) predates the 07:38:19Z boot on a UTC+2 host. */
+    public function testUpgradeBeforeBootInHostZoneDoesNotWarn(): void
+    {
+        [$result, $messages] = $this->grubCheck(
+            ['dpkg.log' => "2026-11-17 08:52:28 upgrade grub-pc:amd64 2.06-13+deb12u1 2.06-13+deb12u2\n"],
+            $this->bootStat('2026-11-17 07:38:19'), 'Europe/Helsinki');
+        $this->assertSame('ok', $result);
+        $this->assertSame(1, count($messages));
+        $this->assertStringContainsString('[SKIP]', $messages[0]);
+    }
+
+    /** An upgrade that is truly after the boot still warns in the host zone, and names the true UTC time. */
+    public function testUpgradeAfterBootInHostZoneWarnsWithUtcTime(): void
+    {
+        [$result, $messages] = $this->grubCheck(
+            ['dpkg.log' => "2026-11-17 09:52:28 upgrade grub-pc:amd64 2.06-13+deb12u1 2.06-13+deb12u2\n"],
+            $this->bootStat('2026-11-17 07:38:19'), 'Europe/Helsinki');
+        $this->assertSame('warn', $result);
+        $this->assertStringContainsString('last 2026-11-17 07:52:28 UTC, boot 2026-11-17 07:38:19 UTC', $messages[0]);
+    }
+
+    /** Summer time (UTC+3) shifts by the zone's offset at that date, not a fixed two hours. */
+    public function testDaylightSavingOffsetFollowsTheStampDate(): void
+    {
+        [$result] = $this->grubCheck(['dpkg.log' => "2026-06-21 10:30:00 upgrade grub-pc:amd64 1 2\n"],
+            $this->bootStat('2026-06-21 07:45:00'), 'Europe/Helsinki');
+        $this->assertSame('ok', $result, '10:30 EEST is 07:30Z, before the 07:45Z boot');
+        [$result] = $this->grubCheck(['dpkg.log' => "2026-06-21 11:00:00 upgrade grub-pc:amd64 1 2\n"],
+            $this->bootStat('2026-06-21 07:45:00'), 'Europe/Helsinki');
+        $this->assertSame('warn', $result, '11:00 EEST is 08:00Z, after the 07:45Z boot');
+    }
+
+    /** The same stamp pair under UTC keeps the old reading: 08:52:28 is after the 07:38:19 boot and warns. */
+    public function testUtcZoneKeepsTheStampsAsUtc(): void
+    {
+        [$result, $messages] = $this->grubCheck(
+            ['dpkg.log' => "2026-11-17 08:52:28 upgrade grub-pc:amd64 2.06-13+deb12u1 2.06-13+deb12u2\n"],
+            $this->bootStat('2026-11-17 07:38:19'), 'UTC');
+        $this->assertSame('warn', $result);
+        $this->assertStringContainsString('last 2026-11-17 08:52:28 UTC, boot 2026-11-17 07:38:19 UTC', $messages[0]);
+    }
+
+    /** A bad zone name or an omitted zone reads the stamps in PHP's default zone, as before; nothing throws. */
+    public function testInvalidOrOmittedZoneFallsBackToPhpDefault(): void
+    {
+        $dir = $this->pmssMakeTempDir('pmss-grub-stale-');
+        $this->pmssWriteFile($dir.'/dpkg.log', "2026-06-21 06:00:00 upgrade grub-pc:amd64 1 2\n");
+        $expected = [strtotime('2026-06-21 06:00:00')];
+        foreach ([null, '', 'Not/AZone', "UTC\0", 'Europe/Helsinki/../x'] as $bad) {
+            $unusable = -1;
+            $this->assertSame($expected, \pmssBootGrubUpgradeTimes([$dir.'/dpkg.log'], $unusable, $bad));
+            $this->assertSame(0, $unusable);
+        }
+    }
+
+    /** The host zone is /etc/timezone first, else the /etc/localtime symlink target, else UTC; invalid names mean UTC. */
+    public function testHostTimezoneResolution(): void
+    {
+        $dir = $this->pmssMakeTempDir('pmss-grub-stale-');
+        $this->assertSame('UTC', \pmssBootGrubHostTimezone($dir.'/none', $dir.'/nolink'));
+        $this->pmssWriteFile($dir.'/timezone', "Europe/Helsinki\n");
+        $this->assertSame('Europe/Helsinki', \pmssBootGrubHostTimezone($dir.'/timezone', $dir.'/nolink'));
+        $this->assertTrue(symlink('/usr/share/zoneinfo/America/New_York', $dir.'/localtime'));
+        $this->assertSame('Europe/Helsinki', \pmssBootGrubHostTimezone($dir.'/timezone', $dir.'/localtime'), '/etc/timezone wins');
+        $this->pmssWriteFile($dir.'/empty', "  \n");
+        $this->assertSame('America/New_York', \pmssBootGrubHostTimezone($dir.'/empty', $dir.'/localtime'));
+        foreach (["Not/AZone\n", "Europe/Hel\0sinki\n", "\n"] as $i => $bad) {
+            $this->pmssWriteFile($dir.'/bad'.$i, $bad);
+            $this->assertSame('UTC', \pmssBootGrubHostTimezone($dir.'/bad'.$i, $dir.'/nolink'));
+        }
+        $this->assertTrue(symlink('/etc/not-a-zoneinfo-path', $dir.'/oddlink'));
+        $this->assertSame('UTC', \pmssBootGrubHostTimezone($dir.'/none', $dir.'/oddlink'));
     }
 
     /** The step runs after the boot-setting steps and before the /home permission step, in the same update batch. */
