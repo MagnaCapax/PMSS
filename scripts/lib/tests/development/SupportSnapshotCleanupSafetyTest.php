@@ -33,18 +33,16 @@ function pmssSupportStreamWriteAll($handle, $body, $context) {
     observe('write');
     \fwrite($handle, $body);
 }
-function fflush($handle) { observe('flush'); return $GLOBALS['case'] !== 'flush-false'; }
+function fflush($handle) { return observe('flush', $GLOBALS['case'] !== 'flush-false'); }
 function fclose($handle) {
     \fclose($handle);
-    observe('close');
-    return $GLOBALS['case'] !== 'close-false';
+    return observe('close', $GLOBALS['case'] !== 'close-false');
 }
 function unlink($path) {
     $GLOBALS['removed'][] = $path;
-    observe('unlink');
-    return $GLOBALS['case'] !== 'unlink-false';
+    return observe('unlink', $GLOBALS['case'] !== 'unlink-false');
 }
-function pmssSupportLocalRegularFilePathIsReadable($path) { observe('verify'); return true; }
+function pmssSupportLocalRegularFilePathIsReadable($path) { return observe('verify', true); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/diagnostics.php', 'SupportSnapshotCleanupFixture');
         $script .= <<<'PHP'

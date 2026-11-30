@@ -14,8 +14,7 @@ class TorrentClientsOtherSwitchLockCleanupSafetyTest extends TestCase
 function step($stage, $value = true) {
     $count = $GLOBALS['counts'][$stage] = ($GLOBALS['counts'][$stage] ?? 0) + 1;
     if ($count > 1) $stage .= '-rollback';
-    observe($stage);
-    return $value;
+    return observe($stage, $value);
 }
 function is_dir($path) { return true; }
 function is_link($path) { return basename($path) === 'default'; }

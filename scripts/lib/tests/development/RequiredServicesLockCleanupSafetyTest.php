@@ -12,7 +12,7 @@ class RequiredServicesLockCleanupSafetyTest extends TestCase
     {
         $script = \PMSS\Testing\ProcessFixture\source('RequiredServicesCleanupFixture');
         $script .= <<<'PHP'
-function pmssSystemdRuntimeAvailable() { observe('runtime'); return $GLOBALS['case'] !== 'no-runtime'; }
+function pmssSystemdRuntimeAvailable() { return observe('runtime', $GLOBALS['case'] !== 'no-runtime'); }
 function pmssLockFileAcquire($path, $nonBlocking, $mode, $parents, $closeOnBusy, &$busy) {
     $GLOBALS['arguments'] = [$path, $nonBlocking, $mode, $parents, $closeOnBusy];
     observe('acquire');
@@ -21,20 +21,18 @@ function pmssLockFileAcquire($path, $nonBlocking, $mode, $parents, $closeOnBusy,
     return $GLOBALS['handle'] = pipeOpen(0, 'lock');
 }
 function logMessage($message) { $GLOBALS['logs'][] = $message; }
-function getenv($key) { observe('read'); return $GLOBALS['prior']; }
+function getenv($key) { return observe('read', $GLOBALS['prior']); }
 function putenv($assignment) {
     $GLOBALS['restores'][] = [$assignment, is_resource($GLOBALS['handle'])];
-    observe('restore');
-    return $GLOBALS['case'] !== 'restore-false';
+    return observe('restore', $GLOBALS['case'] !== 'restore-false');
 }
 function pmssLockHandleExportChildCloseFds($handle) { observe('export'); }
 function shell_exec($command) {
-    observe('manager');
-    return $GLOBALS['case'] === 'shutdown' ? 'stopping' : 'running';
+    return observe('manager', $GLOBALS['case'] === 'shutdown' ? 'stopping' : 'running');
 }
-function pmssSystemdUnitState($action, $unit) { observe('state'); return $action === 'is-enabled' ? 'enabled' : 'inactive'; }
+function pmssSystemdUnitState($action, $unit) { return observe('state', $action === 'is-enabled' ? 'enabled' : 'inactive'); }
 function pmssNginxServiceCommand($action, $verify) { return 'fixture-nginx-start'; }
-function runStep($description, $command) { observe('step'); return 0; }
+function runStep($description, $command) { return observe('step', 0); }
 function pmssLockHandleRelease($handle) {
     $GLOBALS['releasedOwned'] = $handle === $GLOBALS['handle'] && is_resource($handle);
     \fclose($handle);

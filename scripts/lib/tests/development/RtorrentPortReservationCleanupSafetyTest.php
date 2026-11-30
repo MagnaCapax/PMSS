@@ -22,20 +22,17 @@ function fopen($path, $mode) {
     if (in_array($GLOBALS['case'], ['open-failed', 'occupied'], true)) return false;
     return $GLOBALS['handle'] = pipeOpen(0, 'reservation');
 }
-function pmssPathExistsOrLink($path) { observe('exists'); return $GLOBALS['case'] === 'occupied'; }
+function pmssPathExistsOrLink($path) { return observe('exists', $GLOBALS['case'] === 'occupied'); }
 function fclose($handle) {
     \fclose($handle);
-    observe('close');
-    return $GLOBALS['case'] !== 'close-false';
+    return observe('close', $GLOBALS['case'] !== 'close-false');
 }
 function pmssRegularFilePathIsReadable($path) {
-    observe('readable');
-    return $GLOBALS['case'] !== 'unreadable';
+    return observe('readable', $GLOBALS['case'] !== 'unreadable');
 }
 function unlink($path) {
     $GLOBALS['removed'][] = $path;
-    observe('unlink');
-    return $GLOBALS['case'] !== 'unlink-false';
+    return observe('unlink', $GLOBALS['case'] !== 'unlink-false');
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/portReservation.php', 'RtorrentPortReservationCleanupFixture');

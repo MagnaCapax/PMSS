@@ -19,17 +19,15 @@ function proc_open($command, $descriptor, &$pipes) {
 }
 function get_resource_type($handle) { return 'process'; }
 function register_shutdown_function($callback) { observe('register'); }
-function proc_get_status($process) { observe('status'); return ['pid' => 42, 'running' => true]; }
+function proc_get_status($process) { return observe('status', ['pid' => 42, 'running' => true]); }
 function proc_terminate($process) {
     $GLOBALS['cleared'][] = !isset($GLOBALS['PMSS_STDOUT_HEARTBEAT_PROCESS']);
-    observe('terminate');
-    return true;
+    return observe('terminate', true);
 }
 function proc_close($process) {
     $GLOBALS['cleared'][] = !isset($GLOBALS['PMSS_STDOUT_HEARTBEAT_PROCESS']);
     \fclose($process);
-    observe('close');
-    return 0;
+    return observe('close', 0);
 }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssProcessTerminateAndClose', 'HeartbeatCleanupFixture');

@@ -12,8 +12,7 @@ class QbittorrentSwitchLockCleanupSafetyTest extends TestCase
     {
         $script = \PMSS\Testing\ProcessFixture\source('QbittorrentSwitchCleanupFixture').<<<'PHP'
 function step($stage, $value = true) {
-    observe($stage);
-    return $value;
+    return observe($stage, $value);
 }
 function is_dir($path) { return true; }
 function is_link($path) { return false; }
