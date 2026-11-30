@@ -13,7 +13,8 @@ function pmssMdadmCheckarrayEntryDegradedState(array $entry, string $sysBlockRoo
     $array = (string) ($entry['array'] ?? '');
     if (pmssMdadmCheckarrayArrayNameIsSafe($array) && !pmssFilesystemPathHasNulByte($sysBlockRoot)) {
         $raw = @file_get_contents(rtrim($sysBlockRoot, '/').'/'.$array.'/md/degraded');
-        if (is_string($raw) && ctype_digit(trim($raw))) {
+        // Reject corrupt bytes before trim() can turn them into a healthy zero.
+        if (is_string($raw) && !pmssFilesystemPathHasNulByte($raw) && ctype_digit(trim($raw))) {
             return (int) trim($raw) > 0;
         }
     }
