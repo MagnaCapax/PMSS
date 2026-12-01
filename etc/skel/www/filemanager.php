@@ -789,8 +789,8 @@ if (isset($_POST['file'], $_POST['copy_to'], $_POST['finish']) && !FM_READONLY) 
     $move = isset($_POST['move']);
     // copy/move
     $errors = 0;
-    $files = $_POST['file'];
-    if (is_array($files) && count($files)) {
+    $files = fm_selected_names($errors);
+    if (count($files) || $errors) {
         foreach ($files as $f) {
             if ($f != '') {
                 // abs path from
@@ -956,8 +956,8 @@ if (isset($_POST['group'], $_POST['delete']) && !FM_READONLY) {
     }
 
     $errors = 0;
-    $files = $_POST['file'];
-    if (is_array($files) && count($files)) {
+    $files = fm_selected_names($errors);
+    if (count($files) || $errors) {
         foreach ($files as $f) {
             if ($f != '') {
                 $new_path = $path . '/' . $f;
@@ -996,8 +996,10 @@ if (isset($_POST['group']) && (isset($_POST['zip']) || isset($_POST['tar'])) && 
         fm_redirect(FM_SELF_URL . '?p=' . urlencode(FM_PATH));
     }
 
-    $files = $_POST['file'];
-    if (!empty($files)) {
+    $files = fm_selected_names($errors);
+    if ($errors) {
+        fm_set_msg('Archive not created', 'error');
+    } elseif (!empty($files)) {
         chdir($path);
 
         if (count($files) == 1) {
@@ -2548,6 +2550,28 @@ function fm_copy($f1, $f2, $upd)
         touch($f2, $time1);
     }
     return $ok;
+}
+
+/**
+ * Names of the current folder's entries that a form selected
+ *
+ * An entry of a folder is one plain name, so a value with a separator in it is counted and left out
+ * rather than rewritten: a rewritten value could be the name of another entry.
+ * @param int|null $rejected raised by one for every value that is not a plain name
+ * @return array
+ */
+function fm_selected_names(&$rejected)
+{
+    $rejected = (int) $rejected;
+    $names = array();
+    foreach (isset($_POST['file']) && is_array($_POST['file']) ? $_POST['file'] : array() as $name) {
+        if (is_string($name) && !in_array($name, array('', '.', '..'), true) && strpbrk($name, "/\0") === false) {
+            $names[] = $name;
+        } else {
+            $rejected++;
+        }
+    }
+    return $names;
 }
 
 /**
