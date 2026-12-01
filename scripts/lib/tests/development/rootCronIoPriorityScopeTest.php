@@ -60,6 +60,6 @@ class RootCronIoPriorityScopeTest extends TestCase
             $this->assertEquals(1, count($lines[$name] ?? []), "root.cron should keep one {$name} line");
             $this->assertStringContainsString("ps -o pid= -C {$name}|xargs -I'{1}' ", $lines[$name][0]);
         }
-        $this->assertStringContainsString("ps -o pid=,uid= -C bash | awk '\$2==0{print \$1}' |", $lines['bash'][0]);
+        $this->assertStringContainsString("ps -o pid=,ruid= -C bash | awk '\$2==0{print \$1}' |", $lines['bash'][0]);
     }
 }
