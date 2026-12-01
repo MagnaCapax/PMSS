@@ -10,6 +10,7 @@ class IoCeilingHistorySafetyTest extends TestCase
     {
         $script = 'namespace IoCeilingHistoryFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
 use function PMSS\Testing\ProcessFixture\caseFailures;
+use function pmssTestingMemoryStreamCreate, pmssTestingStreamOperationCapture;
 function observe($phase, $value) {
     if ($GLOBALS['rotation']) {
         $GLOBALS['events'][] = $phase;
@@ -62,7 +63,6 @@ function fclose($handle) {
     return observe('close', true);
 }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'IoCeilingHistoryFixture');
         // Use the shared inode matcher itself, rather than a fixture acceptance stub.
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'IoCeilingHistoryFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemStream.php', 'IoCeilingHistoryFixture');

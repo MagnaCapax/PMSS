@@ -13,8 +13,8 @@ class IndexWriteProbeCleanupSafetyTest extends TestCase
         $start = strpos($source, 'function pmssGuiFramesDirectoryWritable(');
         $end = strpos($source, '/** Apply the customer frame-source preference');
         $this->assertTrue($start !== false && $end !== false && $end > $start);
-        $script = <<<'PHP'
-namespace IndexWriteProbeFixture;
+        $script = 'namespace IndexWriteProbeFixture; require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingMemoryStreamCreate, pmssTestingStreamOperationCapture;
 function uniqid($prefix, $entropy) { return 'fixture'; }
 function fopen($path, $mode) {
     $GLOBALS['events'][] = ['open', $path, $mode];
@@ -45,7 +45,6 @@ function unlink($path) {
     return $GLOBALS['case'] !== 'unlink-false';
 }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'IndexWriteProbeFixture');
         $script .= substr($source, $start, $end - $start);
         $script .= <<<'PHP'
 $results = [];

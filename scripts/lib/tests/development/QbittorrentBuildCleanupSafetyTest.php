@@ -12,6 +12,7 @@ class QbittorrentBuildCleanupSafetyTest extends TestCase
     {
         $script = 'namespace BuildProbeCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
 use function PMSS\Testing\ProcessFixture\caseFailures;
+use function pmssTestingMemoryStreamCreate, pmssTestingOperationCapture, pmssTestingStreamLeaksClose;
 function operation($stage, $result = true) {
     $GLOBALS['events'][] = $stage;
     if ($GLOBALS['stage'] === $stage) throw $GLOBALS['failure'];
@@ -64,7 +65,6 @@ function profileClean($profile) {
     operation('profile-clean');
 }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'BuildProbeCleanupFixture');
         $script .= \pmssTestingFunctionExports(['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'],
             'BuildProbeCleanupFixture', ['pmssQbittorrentBuildProbeClean' => 'profileClean',
                 'pmssQbittorrentFrontendBuildProbeClean' => 'profileClean']);

@@ -8,8 +8,8 @@ class RtorrentReservationCloseSafetyTest extends TestCase
 {
     public function testRollbackRetriesLiveStreamsAndStillRemovesAfterRetryFaults(): void
     {
-        $script = <<<'PHP'
-namespace RtorrentReservationCloseFixture;
+        $script = 'namespace RtorrentReservationCloseFixture; require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingMemoryStreamCreate, pmssTestingStreamOperationCapture;
 function pmssPathTargetIsSafe($path, $absolute) { return true; }
 function pmssDirEnsureExists($path, $mode) { return true; }
 function rand($start, $end) { return $start; }
@@ -35,7 +35,6 @@ function unlink($path) {
     return $GLOBALS['unlinkResult'];
 }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'RtorrentReservationCloseFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/portReservation.php', 'RtorrentReservationCloseFixture');
         $script .= <<<'PHP'
 $rows = [];

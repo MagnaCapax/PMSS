@@ -11,7 +11,8 @@ class RuntimeFileReadCompletionSafetyTest extends TestCase
         // Intercept every path probe and acquisition; only private memory streams are opened.
         $script = "namespace RuntimeReadCompletionFixture;\nrequire_once ".
             var_export($this->pmssRepoPath('scripts/lib/runtime/filesystem.php'), true).";\n";
-        $script .= <<<'PHP'
+        $script .= 'require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingMemoryStreamCreate, pmssTestingStreamOperationCapture;
 function clearstatcache($clear, $path) {}
 function lstat($path) { return $GLOBALS['stat']; }
 function pmssRegularFileOpenVerified($path, $entry, &$opened) {
@@ -32,7 +33,6 @@ function fclose($handle) {
     return $GLOBALS['closeResult'];
 }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'RuntimeReadCompletionFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemRead.php', 'RuntimeReadCompletionFixture');
         $script .= <<<'PHP'
 $rows = [];

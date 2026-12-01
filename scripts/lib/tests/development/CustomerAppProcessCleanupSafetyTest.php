@@ -10,8 +10,8 @@ class CustomerAppProcessCleanupSafetyTest extends TestCase
     public function testNativeHeaderInspectionClosesBeforeScanningOrRethrowing(): void
     {
         // Export only the reader; memory streams and synthetic proc results avoid host observations.
-        $script = <<<'PHP'
-namespace CustomerAppHeaderFixture;
+        $script = 'namespace CustomerAppHeaderFixture; require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingMemoryStreamCreate, pmssTestingMemoryStreamClose, pmssTestingStreamOperationCapture;
 function readlink($path) { return 'fixture-mount'; }
 function realpath($path) {
     $GLOBALS['events'][] = ['resolve', $path];
@@ -33,7 +33,6 @@ function fclose($handle) {
 }
 function glob($pattern, $flags) { $GLOBALS['events'][] = ['scan', $pattern, $flags]; return []; }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'CustomerAppHeaderFixture');
         $script .= \pmssTestingFunctionExport('pmssCustomerNativePidsRead', 'CustomerAppHeaderFixture');
         $script .= <<<'PHP'
 $results = [];
@@ -71,8 +70,8 @@ PHP;
     public function testToggleLockClosesAfterAcquisitionLaunchAndUnlockFaults(): void
     {
         // Deluge uses the same lock lifetime without loading qBittorrent configuration helpers.
-        $script = <<<'PHP'
-namespace CustomerAppLockFixture;
+        $script = 'namespace CustomerAppLockFixture; require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingMemoryStreamCreate, pmssTestingMemoryStreamClose, pmssTestingStreamOperationCapture;
 function is_dir($path) { return $GLOBALS['case'] !== 'no-directory'; }
 function is_link($path) {
     return strpos($GLOBALS['case'], 'selected') === 0 && substr($path, -8) === '/default';
@@ -97,7 +96,6 @@ function fclose($handle) {
         strpos($GLOBALS['case'], 'close-throw') !== false ? $GLOBALS['closeFailure'] : null);
 }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'CustomerAppLockFixture');
         $script .= \pmssTestingFunctionExport('pmssCustomerTorrentClientToggleStart', 'CustomerAppLockFixture');
         $script .= <<<'PHP'
 $results = [];

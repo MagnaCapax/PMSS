@@ -38,8 +38,8 @@ class VerifiedOpenMetadataSafetyTest extends TestCase
     /** Intercept metadata and cleanup faults; all acquired streams are private memory handles. */
     private function observeAcquisition(string $prefix, array $cases): array
     {
-        $script = str_replace('__PREFIX__', $prefix, <<<'PHP'
-namespace VerifiedOpenMetadataFixture;
+        $script = 'namespace VerifiedOpenMetadataFixture; require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.str_replace('__PREFIX__', $prefix, <<<'PHP'
+use function pmssTestingMemoryStreamCreate, pmssTestingOperationCapture, pmssTestingStreamLeaksClose;
 function clearstatcache($clear, $path) { $GLOBALS['events'][] = 'cache'; }
 function lstat($path) { $GLOBALS['events'][] = 'lstat'; return $GLOBALS['snapshot']; }
 function fopen($path, $mode) {
@@ -62,7 +62,6 @@ function __PREFIX__LockFileHandleMatchesPath($handle, $path, $entry, &$metadata)
 }
 PHP
         );
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'VerifiedOpenMetadataFixture');
         $script .= \pmssTestingFunctionExports([$prefix.'RegularFileOpenVerified', $prefix.'StreamHandleIsOpen'],
             'VerifiedOpenMetadataFixture');
         $script .= str_replace('__OPENER__', $prefix.'RegularFileOpenVerified', <<<'PHP'

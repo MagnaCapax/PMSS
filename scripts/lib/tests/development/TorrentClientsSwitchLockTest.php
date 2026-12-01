@@ -31,8 +31,8 @@ final class TorrentClientsSwitchLockTest extends TestCase
     public function testAcquisitionFaultsCloseOnlyStreamsNotTransferredToTheCaller(): void
     {
         // In-memory handles keep fault coverage independent of accounts and live switch locks.
-        $script = <<<'PHP'
-namespace TorrentSwitchLockFixture;
+        $script = 'namespace TorrentSwitchLockFixture; require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingMemoryStreamCreate, pmssTestingOperationCapture, pmssTestingStreamLeaksClose;
 function is_dir($path) { return !in_array($GLOBALS['case'], ['created', 'mkdir-false'], true); }
 function mkdir($path, $mode, $recursive) {
     $GLOBALS['events'][] = ['mkdir', $path, $mode, $recursive];
@@ -62,7 +62,6 @@ function fclose($handle) {
     return $GLOBALS['case'] !== 'close-false';
 }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'TorrentSwitchLockFixture');
         $script .= \pmssTestingFunctionExports(['pmssConfigureTorrentClientLockOpen', 'pmssConfigureTorrentClientOutOfSpace'], 'TorrentSwitchLockFixture');
         $script .= <<<'PHP'
 $rows = [];

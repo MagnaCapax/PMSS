@@ -10,8 +10,8 @@ class WebRootReconcileLockCleanupSafetyTest extends TestCase
     public function testSummaryFaultsCannotSkipLockRelease(): void
     {
         // Export the real controller and formatter; all system boundaries are memory-only stubs.
-        $script = <<<'PHP'
-namespace WebRootLockCleanupFixture;
+        $script = 'namespace WebRootLockCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingMemoryStreamCreate, pmssTestingOperationCapture, pmssTestingStreamLeaksClose;
 function pmssUserContextIdentity($ctx) { return ['fixtur01', '/fixture/homes/fixtur01']; }
 function pmssResolvePathFromEnv($key, $default) { return $default; }
 function pmssRuntimeLockDir() { return '/fixture/locks'; }
@@ -51,7 +51,6 @@ function pmssLockHandleRelease($handle) {
     if ($GLOBALS['releaseFault']) throw $GLOBALS['releaseFailure'];
 }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'WebRootLockCleanupFixture');
         $script .= \pmssTestingFunctionExports(['pmssUserReconcileWebRoot', 'pmssUserWebRootReconcileLogSummary'], 'WebRootLockCleanupFixture');
         $script .= <<<'PHP'
 $results = [];
