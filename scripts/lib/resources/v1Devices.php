@@ -25,6 +25,8 @@ function pmssResourceLogDeviceKey(string $device): ?string
  */
 function pmssResourceLogHomeDeviceKeys(?callable $mountRunner = null, string $sysClassBlock = '/sys/class/block'): ?array
 {
+    // Refuse unusable topology roots before mount discovery or filesystem probes.
+    if ($sysClassBlock === '' || pmssFilesystemPathHasNulByte($sysClassBlock)) return null;
     static $cached = [];
     $useCache = $mountRunner === null && $sysClassBlock === '/sys/class/block';
     if ($useCache && array_key_exists('keys', $cached)) return $cached['keys'];

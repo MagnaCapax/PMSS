@@ -28,6 +28,11 @@ Keep the canonical installer/update details under `docs/install.md` and
    documented in [`docs/update.md`](./update.md#phase-2--scriptsutilupdate-step2php).
 
 ## Key Modules
+- **scripts/lib/resources/v1Devices.php** refuses empty or NUL-containing sysfs
+  roots before mount discovery or topology reads, retaining the unknown-topology
+  `null` fallback. Valid roots, device scope and default-root caching stay unchanged.
+  `ResourceHomeDeviceRootInputSafetyTest` intercepts probes to cover refusals,
+  path forwarding and cache isolation; execution stays on testing machines.
 - **scripts/lib/cgroup/userSliceMemsw.php** rejects empty, NUL-containing and
   option-shaped output paths and values other than unsigned decimal digits or
   `-1` before launching its bounded sysfs writer. Invalid requests return false
