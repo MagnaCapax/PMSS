@@ -29,13 +29,7 @@ class BootTuningStagesCharacterizationTest extends TestCase
     {
         $stubs = <<<'PHP'
 namespace PMSS\BootTuningStagesFixture;
-function record($event) {
-    $GLOBALS['events'][] = $event;
-    if (($GLOBALS['scenario']['throwAt'] ?? -1) === count($GLOBALS['events'])) {
-        $type = $GLOBALS['scenario']['throwType'];
-        throw new $type('fixture failure');
-    }
-}
+function record($event) { \PMSS\Testing\ProcessFixture\observe($event, null, count($GLOBALS['events']) + 1); }
 function pmssResolvePathFromEnv($key, $default) { return '/fixture/config'; }
 function is_file($path) { record(['exists', $path]); return ($GLOBALS['scenario']['missing'] ?? '') !== $path; }
 function file_get_contents($path) {
@@ -49,9 +43,11 @@ function pmssSystemdActionSkipReason($unit, $test, $dry) { record(['reason', $un
 function pmssSystemdActionSkip($reason, $label) { record(['skip', $reason, $label]); return $GLOBALS['scenario']['skip'] ?? false; }
 function runStep($label, $command) { record(['step', $label, $command]); return $GLOBALS['scenario']['rc'] ?? 0; }
 PHP;
-        $script = 'require '.var_export($this->pmssRepoPath('scripts/lib/testing/filesystem.php'), true).';eval('.var_export($stubs, true).');'
+        $script = 'require '.var_export($this->pmssRepoPath('scripts/lib/testing/processFixture.php'), true).';eval('.var_export($stubs, true).');'
             .\pmssTestingFunctionExport('pmssEnsureBootTuning', 'PMSS\\BootTuningStagesFixture')
             .'$GLOBALS["scenario"] = '.var_export($scenario, true).'; $GLOBALS["events"] = [];'
+            .'$GLOBALS["faults"] = []; if (isset($GLOBALS["scenario"]["throwAt"])) { $type = $GLOBALS["scenario"]["throwType"];'
+            .'$GLOBALS["faults"][$GLOBALS["scenario"]["throwAt"]] = new $type("fixture failure"); }'
             .'[, $error] = pmssTestingOperationSnapshot("PMSS\\\\BootTuningStagesFixture\\\\pmssEnsureBootTuning", ['
             .'static function ($message) { \\PMSS\\BootTuningStagesFixture\\record(["log", $message]); }, '
             .var_export($scenario['scriptTarget'] ?? null, true).', '.var_export($scenario['serviceTarget'] ?? null, true).']);'

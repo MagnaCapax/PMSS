@@ -8,12 +8,10 @@ class AiToolsAtomicWriteSafetyTest extends TestCase
 {
     public function testDestinationGuardsAndPublicationKeepTheirContracts(): void
     {
-        $script = <<<'PHP'
-namespace AiToolsAtomicWriteFixture;
+        $script = 'namespace AiToolsAtomicWriteFixture; require '
+            .var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
 function observe($stage, array $args = []) {
-    $GLOBALS['events'][] = [$stage, $args];
-    if ($GLOBALS['fault'] === $stage) throw $GLOBALS['failure'];
-    return $GLOBALS['case'] !== $stage.'-false';
+    return \PMSS\Testing\ProcessFixture\observe([$stage, $args], $GLOBALS['case'] !== $stage.'-false', $stage);
 }
 function tempnam($directory, $prefix) {
     if (!observe('allocate', [$directory, $prefix])) return false;
@@ -40,9 +38,9 @@ PHP;
         $script .= <<<'PHP'
 $results = [];
 foreach (json_decode(getenv('PMSS_TEST_AI_ATOMIC_WRITE'), true) as [$path, $case, $fault, $type]) {
-    $GLOBALS['case'] = $case; $GLOBALS['fault'] = $fault;
+    $GLOBALS['case'] = $case;
     $GLOBALS['failure'] = $type === '' ? null : new $type('publication fault');
-    $GLOBALS['events'] = []; $GLOBALS['temporary'] = null;
+    $GLOBALS['faults'] = [$fault => $GLOBALS['failure']]; $GLOBALS['events'] = []; $GLOBALS['temporary'] = null;
     [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssAiToolsCodexAtomicWrite', [$path, "payload\0bytes\n", 0750, 17, 23]);
     $results[] = [$result, $caught === $GLOBALS['failure'], $GLOBALS['events'], $GLOBALS['temporary']];
 }

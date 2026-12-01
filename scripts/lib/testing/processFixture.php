@@ -64,11 +64,11 @@ function fault($key)
     }
 }
 
-/** Record an operation and dispatch its fault before returning the selected result. */
-function observe($phase, $result = null)
+/** Record an event and dispatch its phase or explicit fault key before returning the selected result. */
+function observe($event, $result = null, $faultKey = null)
 {
-    $GLOBALS['events'][] = $phase;
-    fault($phase);
+    $GLOBALS['events'][] = $event;
+    fault($faultKey ?? $event);
     return $result;
 }
 

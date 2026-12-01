@@ -11,17 +11,13 @@ class NginxSetupFlowCharacterizationTest extends TestCase
     {
         $script = 'namespace NginxSetupFlowFixture; require_once '
             .var_export($this->pmssRepoPath('scripts/lib/nginxUserHosts.php'), true).';'
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/filesystem.php'), true).';'
-            .' $GLOBALS["options"] = '.var_export($options, true).';';
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/processFixture.php'), true).';'
+            .' $GLOBALS["options"] = '.var_export($options, true).'; $GLOBALS["faults"] = [];'
+            .'if (isset($GLOBALS["options"]["throw"])) { $class = $GLOBALS["options"]["throwClass"] ?? "RuntimeException";'
+            .'$GLOBALS["faults"][$GLOBALS["options"]["throw"]] = new $class("fixture fault"); }';
         $script .= <<<'PHP'
 $GLOBALS['events'] = $GLOBALS['warnings'] = [];
-function record(array $event) {
-    $GLOBALS['events'][] = $event;
-    if (($GLOBALS['options']['throw'] ?? null) === $event[0]) {
-        $class = $GLOBALS['options']['throwClass'] ?? '\RuntimeException';
-        throw new $class('fixture fault');
-    }
-}
+function record(array $event) { \PMSS\Testing\ProcessFixture\observe($event, null, $event[0]); }
 function file_get_contents($path) {
     record(['read', $path]);
     $name = basename($path);

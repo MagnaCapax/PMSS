@@ -39,12 +39,7 @@ final class AddUserFailedProvisionRecoveryTest extends TestCase
         $this->pmssWriteFile($path, $content);
         // Faults use memory streams; no provisioning, service or cleanup action runs.
         $script = 'namespace ProvisionLogSafetyFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\caseFailures;
-function observe($phase, $value) {
-    $GLOBALS['events'][] = $phase;
-    if ($GLOBALS['case'] === $phase.'-throw') throw $GLOBALS['failure'];
-    return $value;
-}
+use function PMSS\Testing\ProcessFixture\{caseFailures, observe};
 function lstat($path) {
     $stat = $GLOBALS['snapshot'] = \lstat($path);
     if ($GLOBALS['case'] === 'missing') $stat = false;

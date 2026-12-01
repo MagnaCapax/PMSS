@@ -8,17 +8,11 @@ class LsioCatalogCleanupSafetyTest extends TestCase
 {
     public function testUnpublishedFilesAreRemovedBeforeReturningOrPropagating(): void
     {
-        $script = <<<'PHP'
-namespace LsioCatalogCleanupFixture;
+        $script = 'namespace LsioCatalogCleanupFixture; require '
+            .var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
 function observe($stage, array $arguments) {
-    $GLOBALS['events'][] = array_merge([$stage], $arguments);
-    if ($stage === 'unlink') {
-        if ($GLOBALS['cleanupFailure'] !== null) throw $GLOBALS['cleanupFailure'];
-        return $GLOBALS['cleanup'] !== 'false';
-    }
-    if ($stage !== $GLOBALS['stage']) return true;
-    if ($GLOBALS['failure'] !== null) throw $GLOBALS['failure'];
-    return $GLOBALS['outcome'] !== 'false';
+    return \PMSS\Testing\ProcessFixture\observe(array_merge([$stage], $arguments), $stage === 'unlink'
+        ? $GLOBALS['cleanup'] !== 'false' : ($stage !== $GLOBALS['stage'] || $GLOBALS['outcome'] !== 'false'), $stage);
 }
 // Intercept every publication operation; only the source loader reads real files.
 function tempnam($directory, $prefix) {
@@ -53,6 +47,7 @@ foreach (json_decode(getenv('PMSS_TEST_LSIO_CLEANUP'), true) as [$stage, $outcom
         : ($outcome === 'error' ? new \Error('publication failure') : null);
     $GLOBALS['cleanupFailure'] = $cleanup === 'exception' ? new \RuntimeException('cleanup failure')
         : ($cleanup === 'error' ? new \Error('cleanup failure') : null);
+    $GLOBALS['faults'] = [$stage => $GLOBALS['failure'], 'unlink' => $GLOBALS['cleanupFailure']];
     $GLOBALS['events'] = []; $GLOBALS['temporaryExists'] = false; $GLOBALS['snapshot'] = 'previous';
     [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssLsioCatalogWrite', ['/fixture/catalog.php', $body]);
     $results[] = [$result, $caught === ($GLOBALS['cleanupFailure'] ?? $GLOBALS['failure']),

@@ -9,12 +9,9 @@ class UserPermissionsFlowCharacterizationTest extends TestCase
     /** Freeze phase order, independent owner/mode guards and ordinary failed repair results. */
     public function testRepairTraceAndEveryThrowableBoundary(): void
     {
-        $script = <<<'PHP'
-namespace PermissionFlowFixture;
-function record($row) {
-    $GLOBALS['calls'][] = $row;
-    if (count($GLOBALS['calls']) === $GLOBALS['throwAt']) throw $GLOBALS['failure'];
-}
+        $script = 'namespace PermissionFlowFixture; require '
+            .var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+function record($row) { \PMSS\Testing\ProcessFixture\observe($row, null, count($GLOBALS['events']) + 1); }
 function pmssUserPermissionsHomePrepare($user, $home, $ids) { record(['prepare', $user, $home, $ids]); }
 function pmssTrafficDataPaths($user) { return ['normal' => '/fixture/normal', 'local' => '/fixture/missing']; }
 function pmssUserPermissionsPolicy($user, $paths) {
@@ -51,18 +48,18 @@ PHP;
         $script .= <<<'PHP'
 $results = [];
 foreach ([false, true] as $ssh) {
-    $GLOBALS['calls'] = []; $GLOBALS['throwAt'] = 0;
+    $GLOBALS['events'] = $GLOBALS['faults'] = [];
     pmssUserPermissionsConverge('fixtur01', '/home/fixtur01', ['uid' => 1001, 'gid' => 1002]);
-    $trace = $GLOBALS['calls']; $faults = [];
+    $trace = $GLOBALS['events']; $observations = [];
     for ($position = 1; $position <= count($trace); $position++) {
         foreach ([new \RuntimeException('fixture fault'), new \Error('fixture fault')] as $failure) {
-            $GLOBALS['calls'] = []; $GLOBALS['throwAt'] = $position;
+            $GLOBALS['events'] = []; $GLOBALS['faults'] = [$position => $failure];
             [, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserPermissionsConverge',
                 ['fixtur01', '/home/fixtur01', ['uid' => 1001, 'gid' => 1002]]);
-            $faults[] = [$position, $caught === $failure, $GLOBALS['calls']];
+            $observations[] = [$position, $caught === $failure, $GLOBALS['events']];
         }
     }
-    $results[] = [$trace, $faults];
+    $results[] = [$trace, $observations];
 }
 echo json_encode($results);
 PHP;

@@ -10,15 +10,11 @@ class QbittorrentBuildProfileCleanupSafetyTest extends TestCase
 {
     public function testBothProfilesAttemptRootRemovalAfterTraversalAndEntryFaults(): void
     {
-        $script = <<<'PHP'
-namespace BuildProfileCleanupFixture;
+        $script = 'namespace BuildProfileCleanupFixture; require '
+            .var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
 class UnexpectedValueException extends \UnexpectedValueException {}
 class FilesystemIterator { const SKIP_DOTS = 4096; }
-function observe($stage, $result = true) {
-    $GLOBALS['events'][] = $stage;
-    if (isset($GLOBALS['faults'][$stage])) throw $GLOBALS['faults'][$stage];
-    return $GLOBALS['falseStage'] === $stage ? false : $result;
-}
+function observe($stage, $result = true) { return \PMSS\Testing\ProcessFixture\observe($stage, $GLOBALS['falseStage'] === $stage ? false : $result); }
 class RecursiveDirectoryIterator {
     public function __construct($path, $flags) {
         $GLOBALS['directory'] = [$path, $flags];

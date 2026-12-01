@@ -8,18 +8,14 @@ class UserPermissionsStreamSafetyTest extends TestCase
 {
     public function testOpenedMetadataRepairsCloseStreamsAcrossEveryInspectionBoundary(): void
     {
-        $script = <<<'PHP'
-namespace PermissionsStreamFixture;
+        $script = 'namespace PermissionsStreamFixture; require '
+            .var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
 // Only php://temp is opened; all filesystem observations and mutations are stubs.
 function pmssUserFileOpenVerified($path, $mode) {
-    $GLOBALS['calls'][] = ['open', $path, $mode];
+    $GLOBALS['events'][] = ['open', $path, $mode];
     return $GLOBALS['handle'] = $GLOBALS['case'] === 'missing' ? null : \fopen('php://temp', 'w+');
 }
-function inspect($phase, $result) {
-    $GLOBALS['calls'][] = [$phase];
-    if ($GLOBALS['phase'] === $phase) throw $GLOBALS['failure'];
-    return $result;
-}
+function inspect($phase, $result) { return \PMSS\Testing\ProcessFixture\observe([$phase], $result, $phase); }
 function pmssStreamHandleIsOpen($handle) { return is_resource($handle); }
 function fstat($handle) { return inspect('stat', ['uid' => $GLOBALS['case'] === 'owner' ? 8 : 7]); }
 function realpath($path) { return inspect('realpath', '/home/fixtur01'); }
@@ -30,9 +26,9 @@ function readlink($path) {
 }
 function chmod($path, $mode) { return inspect('chmod', $GLOBALS['case'] !== 'failed'); }
 function chgrp($path, $group) { return inspect('chgrp', $GLOBALS['case'] !== 'failed'); }
-function pmssUserLog($user, $message) { $GLOBALS['calls'][] = ['log']; }
-function pmssUserPermissionsFailed($command) { $GLOBALS['calls'][] = ['failed']; }
-function fclose($handle) { $GLOBALS['calls'][] = ['close']; return \fclose($handle); }
+function pmssUserLog($user, $message) { $GLOBALS['events'][] = ['log']; }
+function pmssUserPermissionsFailed($command) { $GLOBALS['events'][] = ['failed']; }
+function fclose($handle) { $GLOBALS['events'][] = ['close']; return \fclose($handle); }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'PermissionsStreamFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/permissionsApply.php', 'PermissionsStreamFixture');
@@ -48,18 +44,18 @@ foreach (['mode', 'group'] as $repair) {
     // Both exception families must retain identity and stop before subsequent operations.
     foreach (['stat', 'realpath', 'descriptor', 'readlink', $action] as $phase) {
         foreach ([new \RuntimeException($phase), new \Error($phase)] as $failure) {
-            $GLOBALS['case'] = 'success'; $GLOBALS['calls'] = [];
+            $GLOBALS['case'] = 'success'; $GLOBALS['events'] = []; $GLOBALS['faults'] = [$phase => $failure];
             [, $caught] = pmssTestingOperationCapture($run);
             $closed = !is_resource($GLOBALS['handle']);
             if (!$closed) \fclose($GLOBALS['handle']); // Clean a leak only after observing it.
-            $results[] = [$repair, $phase, $caught === $failure, $closed, $GLOBALS['calls']];
+            $results[] = [$repair, $phase, $caught === $failure, $closed, $GLOBALS['events']];
         }
     }
-    $GLOBALS['phase'] = null;
+    $GLOBALS['faults'] = [];
     foreach (['missing', 'invalid', 'owner', 'outside', 'failed', 'success'] as $case) {
-        $GLOBALS['case'] = $case; $GLOBALS['calls'] = [];
+        $GLOBALS['case'] = $case; $GLOBALS['events'] = [];
         $result = $run();
-        $results[] = [$repair, $case, $result, !is_resource($GLOBALS['handle']), $GLOBALS['calls']];
+        $results[] = [$repair, $case, $result, !is_resource($GLOBALS['handle']), $GLOBALS['events']];
     }
 }
 echo json_encode($results);

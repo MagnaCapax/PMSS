@@ -90,12 +90,9 @@ class UpdatePackagePhaseCharacterizationTest extends TestCase
     /** Namespace shims record effects; the real module supplies all phase ordering and policy. */
     private function phaseRun(array $options): array
     {
-        $script = <<<'PHP'
-namespace PackagePhaseFixture;
-function record(array $row) {
-    $GLOBALS['trace'][] = $row;
-    if (count($GLOBALS['trace']) - 1 === ($GLOBALS['options']['throwAt'] ?? -1)) throw $GLOBALS['failure'];
-}
+        $script = 'namespace PackagePhaseFixture; require '
+            .var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+function record(array $row) { \PMSS\Testing\ProcessFixture\observe($row, null, count($GLOBALS['events'])); }
 function aptCmd($args) { return 'APT '.$args; }
 function runStep($label, $command) { record(['run', $label, $command]); return 9; }
 function pmssRunProfiledCallable($label, $callback, $args = []) {
@@ -113,13 +110,14 @@ function pmssLogJson($payload) { record(['json', $payload]); }
 function putenv($assignment) { record(['env', $assignment]); return true; }
 PHP;
         $options += ['baseline' => [true], 'recover' => [true], 'after' => ['docker-ce' => '1'], 'version' => 12, 'message' => ''];
-        $script .= '$GLOBALS["options"] = '.var_export($options, true).'; $GLOBALS["trace"] = []; $GLOBALS["PMSS_PACKAGES_READY"] = false;';
+        $script .= '$GLOBALS["options"] = '.var_export($options, true).'; $GLOBALS["events"] = []; $GLOBALS["PMSS_PACKAGES_READY"] = false;';
         $script .= '$failureClass = $GLOBALS["options"]["throwClass"] ?? "RuntimeException"; $GLOBALS["failure"] = new $failureClass("phase fault");';
+        $script .= '$GLOBALS["faults"] = [($GLOBALS["options"]["throwAt"] ?? -1) => $GLOBALS["failure"]];';
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/packagePhase.php', 'PackagePhaseFixture');
         $script .= '$same = false; try { pmssUpdateStep2PackagePhase(["name" => "debian", "repoVersion" => $GLOBALS["options"]["version"],'
             .'"baselineVersion" => $GLOBALS["options"]["version"] > 0 ? $GLOBALS["options"]["version"] : null, "repoMessage" => $GLOBALS["options"]["message"]], ["docker-ce" => "1"]);'
             .'} catch (\\Throwable $caught) { if ($caught !== $GLOBALS["failure"]) throw $caught; $same = true; }'
-            .'echo json_encode(["trace" => $GLOBALS["trace"], "ready" => $GLOBALS["PMSS_PACKAGES_READY"], "sameFailure" => $same]);';
+            .'echo json_encode(["trace" => $GLOBALS["events"], "ready" => $GLOBALS["PMSS_PACKAGES_READY"], "sameFailure" => $same]);';
         return $this->pmssRunInlinePhpJson($script);
     }
 }
