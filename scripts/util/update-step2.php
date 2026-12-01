@@ -46,7 +46,7 @@ pmssRequireRelativeFiles(__DIR__.'/../lib', [
     'update/systemPrep.php', 'update/services/systemd.php', 'update/services/logging.php',
     'update/services/logrotate.php', 'update/services/mountHardening.php', 'update/userMaintenance.php',
     'update/networking.php', 'update/sessionHistoryPermissions.php', 'update/services/bootstrap.php', 'motd/Generator.php', 'certbotSetup.php',
-    'user/quotaFilesReapply.php',
+    'user/quotaFilesReapply.php', 'update/ioPriorityAccountDemote.php',
 ]);
 
 requireRoot();
@@ -524,6 +524,9 @@ runStep('Restoring direct BFQ weights after root cron restore', '/scripts/cron/c
 pmssWriteManagedPathFile('/var/run/pmss/updated', date('Y-m-d H:i:s'), 'update completion marker', 'logmsg');
 // #1017: Persist the staged version that reached phase-2 completion.
 pmssWriteCompletedVersionMarker('/etc/seedbox/config/version', '/etc/seedbox/config/version.completed', 'logmsg');
+
+// Account tasks that kept the realtime I/O class from the retired root.cron line go back to best-effort: one bounded pass per host, after root cron is restored and the completion markers are written (ADR 0352).
+pmssRunProfiledCallable('Returning account tasks to best-effort I/O', 'pmssIoPriorityAccountDemoteUpdateStep', [], PMSS_UPDATE_STEP_CLASS_SOFT_FAIL);
 
 // Surface log locations for operators to review after updates.
 try {
