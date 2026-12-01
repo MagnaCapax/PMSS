@@ -252,6 +252,14 @@ cleanup stay with the file-backed controller. Consult [ADR 0178](adr/0178-storag
 and [ADR 0189](adr/0189-storage-benchmark-probe-boundaries.md) before consolidating
 these boundaries further.
 
+Fio execution requires the job's `name`, `rw`, `iodepth`, `numjobs` and `direct`
+keys before allocating output or constructing a command. Missing keys return
+the existing `fio failed` result without probes or undefined-key warnings.
+Present values retain their validation and scalar conversions, including null;
+optional fields retain their defaults and omission rules.
+`StorageBenchmarkRequiredOptionsSafetyTest` covers missing-key combinations and
+complete-job compatibility with intercepted operations on the testing machine.
+
 The saved `--show-last` report currently omits file-backed metrics when their
 JSONL rows carry a printable, nonzero `device`; live file summaries still print
 them. An empty saved file table therefore does not prove that no file measurements

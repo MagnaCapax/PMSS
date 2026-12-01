@@ -5,6 +5,10 @@ function fioRun(string $file, int $size, int $runtime, array $job): array
 {
     // Reject malformed command arguments before quoting or allocating output.
     if ($file === '' || pmssFilesystemPathHasNulByte($file)) return ['ok' => false, 'error' => 'fio failed'];
+    // Missing mandatory options must not become implicit fio defaults after an undefined-key warning.
+    foreach (['name', 'rw', 'iodepth', 'numjobs', 'direct'] as $key) {
+        if (!array_key_exists($key, $job)) return ['ok' => false, 'error' => 'fio failed'];
+    }
     foreach (['name', 'rw', 'bs', 'bssplit'] as $key) {
         $value = $job[$key] ?? null;
         // Keep legacy string-convertible objects on their existing quoting/cleanup path.
