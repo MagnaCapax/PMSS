@@ -17,6 +17,8 @@ require_once dirname(__DIR__).'/userLifecycle.php';
 function pmssResourceBuildReport(string $statsDir, array $users): array
 {
     $report = ['rows' => [], 'missing' => [], 'totals' => pmssResourceReportTemplate()];
+    // An empty directory must not turn account names into absolute filesystem paths.
+    $statsDirIsUsable = $statsDir !== '' && !pmssFilesystemPathHasNulByte($statsDir);
 
     foreach ($users as $thisUser) {
         // Skip malformed list entries without interrupting valid neighbouring accounts.
@@ -25,7 +27,7 @@ function pmssResourceBuildReport(string $statsDir, array $users): array
             continue;
         }
 
-        if (($data = pmssReadSerializedArrayFile("{$statsDir}/{$thisUser}")) === null || ($row = pmssResourceStoredPayloadReportRow($data)) === null) {
+        if (!$statsDirIsUsable || ($data = pmssReadSerializedArrayFile("{$statsDir}/{$thisUser}")) === null || ($row = pmssResourceStoredPayloadReportRow($data)) === null) {
             $report['missing'][] = $thisUser;
             continue;
         }

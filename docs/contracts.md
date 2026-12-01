@@ -1336,6 +1336,10 @@ iptables helpers:
     path/command access. `pmssResourceBuildReport()` skips such list entries before
     reading stats, retaining valid neighbours. Scalar/null conversion, username
     policy, row keys and missing-account reporting are unchanged.
+  - `pmssResourceBuildReport()` treats empty or NUL-containing statistics
+    directories as unavailable before any file read. Valid accounts retain their
+    ordered missing entries, including duplicates; rows and totals stay empty/zero.
+    Valid directory bytes, account filtering and cached-row aggregation are unchanged.
   - Safety: validates username/resource path before shelling, clamps line count
     to `1..10080`, resolves `tail` through runtime command helpers, and returns
     `''` on invalid paths, missing commands, non-zero tail exit, or timeout.
