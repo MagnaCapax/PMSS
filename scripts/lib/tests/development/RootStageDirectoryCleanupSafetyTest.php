@@ -10,10 +10,8 @@ class RootStageDirectoryCleanupSafetyTest extends TestCase
     public function testDirectoryCleanupRunsAfterFileRemovalFailuresAndPreservesThrowables(): void
     {
         $script = 'namespace RootStageDirectoryCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseStart, operationCapture, pipeOpen, releaseThenObserve, resourcesClose};
-function observe($phase, $result = true) {
-    return \PMSS\Testing\ProcessFixture\observe($phase, $GLOBALS['case'] === $phase.'-false' ? false : $result);
-}
+use function PMSS\Testing\ProcessFixture\{caseStart, caseFaultKeys, operationCapture, pipeOpen, releaseThenObserve, resourcesClose};
+function observe($phase, $result = true) { return \PMSS\Testing\ProcessFixture\caseObserve($GLOBALS['case'], $phase, $result); }
 // Intercept every filesystem/publication operation; only memory streams are real.
 function pmssRootStageContext($path) { return ['/fixture', '/fixture/fixtur01', 'fixtur01']; }
 function function_exists($name) { return true; }
@@ -59,7 +57,7 @@ $cases = ['success', 'mkdir-false', 'inspect-false', 'open-false', 'write-false'
 foreach ($cases as $case) {
     foreach ([\RuntimeException::class, \Error::class] as $kind) {
         $GLOBALS['case'] = $case;
-        caseStart($case !== 'success' && strpos($case, '-false') === false ? explode('+', $case) : [], $kind);
+        caseStart(caseFaultKeys($case, ['success']), $kind);
         $GLOBALS['removed'] = $GLOBALS['directories'] = [];
         $GLOBALS['open'] = $GLOBALS['content'] = null;
         $failure = 'stale';

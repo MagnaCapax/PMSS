@@ -11,9 +11,7 @@ class WebRootReconcileFullCleanupSafetyTest extends TestCase
     {
         $script = 'namespace WebRootFullCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
 use function PMSS\Testing\ProcessFixture\caseStart;
-function observe($phase, $value = true) {
-    return \PMSS\Testing\ProcessFixture\observe($phase, $GLOBALS['mode'] === $phase.'-false' ? false : $value);
-}
+function observe($phase, $value = true) { return \PMSS\Testing\ProcessFixture\caseObserve($GLOBALS['mode'], $phase, $value); }
 // No host filesystem or account operation is executed by this fixture.
 function random_bytes($length) { observe('random'); return str_repeat("\xaa", $length); }
 function pmssPathAbsoluteStringIsSafe($path, $options) { return observe('path'); }

@@ -10,7 +10,7 @@ class WebRootMigrationCopyCleanupSafetyTest extends TestCase
     public function testCopyFaultsCleanOnlyUnpublishedStagingAndPreserveOrdinaryOrdering(): void
     {
         $script = 'namespace WebRootMigrationCopyCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseStart, observe};
+use function PMSS\Testing\ProcessFixture\{caseStart, caseObserve, observe};
 // Every filesystem/account operation is intercepted; paths are synthetic observations.
 function pmssPathExistsOrLink($path) { return $path === '/fixture/home/misfile'; }
 function pmssUserWebRootMigrationRelativeTarget(...$args) { return '../durable/state'; }
@@ -41,12 +41,12 @@ function checkStage($user, $home, $path) {
 function pmssUserWebRootMigrationCopyTree($user, $home, $source, $target) {
     checkStage($user, $home, $target);
     if ($source !== '/fixture/home/misfile') throw new \LogicException('Unexpected source');
-    return observe('copy', $GLOBALS['mode'] !== 'copy-false');
+    return caseObserve($GLOBALS['mode'], 'copy');
 }
 function pmssUserWebRootMigrationRemoveCopy($user, $home, $path) {
     checkStage($user, $home, $path);
     if ($GLOBALS['published']) throw new \LogicException('Published copy must be retained');
-    return observe('cleanup', $GLOBALS['mode'] !== 'cleanup-false');
+    return caseObserve($GLOBALS['mode'], 'cleanup');
 }
 function pmssUserWebRootMigrationDirectoryIsEmpty($target) {
     return observe('empty', $GLOBALS['mode'] !== 'not-empty');
@@ -54,12 +54,12 @@ function pmssUserWebRootMigrationDirectoryIsEmpty($target) {
 function pmssUserWebRootMigrationRun($user, $home, $paths, $command) {
     if ([$paths, $command] !== [['/fixture/home/durable/state'], "rmdir -- '/fixture/home/durable/state'"])
         throw new \LogicException('Unexpected destination removal');
-    return observe('rmdir', $GLOBALS['mode'] !== 'rmdir-false');
+    return caseObserve($GLOBALS['mode'], 'rmdir');
 }
 function pmssUserWebRootMigrationRenameAsAccount($user, $home, $source, $target) {
     checkStage($user, $home, $source);
     if ($target !== '/fixture/home/durable/state') throw new \LogicException('Unexpected publication');
-    return $GLOBALS['published'] = observe('rename', $GLOBALS['mode'] !== 'rename-false');
+    return $GLOBALS['published'] = caseObserve($GLOBALS['mode'], 'rename');
 }
 function pmssUserWebRootMigrationLog($user, $logger, $message) {
     $GLOBALS['message'] = $message;

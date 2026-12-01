@@ -10,7 +10,7 @@ class RootStagePublishCleanupSafetyTest extends TestCase
     public function testReapingFaultsAttemptOwnedChildCleanupBeforeStderrInspection(): void
     {
         $script = 'namespace RootStagePublishCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseStart, observeFirst, operationCapture, pipeOpen, processOpen, resourcesClose};
+use function PMSS\Testing\ProcessFixture\{caseStart, caseFaultKeys, observeFirst, operationCapture, pipeOpen, processOpen, resourcesClose};
 // All process operations are intercepted; only memory streams are acquired.
 function function_exists($name) { return $name !== 'proc_terminate' || $GLOBALS['case'] !== 'reap+terminate-unavailable'; }
 function tmpfile() { return pipeOpen(0, 'capture'); }
@@ -51,9 +51,7 @@ $cases = ['success', 'child-false', 'unlink-false', 'launch-false', 'metadata', 
 foreach ($cases as $case) {
     foreach ([\RuntimeException::class, \Error::class] as $kind) {
         // Distinct throwable objects expose which combined fault took precedence.
-        caseStart(array_filter(explode('+', $case), static function ($phase): bool {
-            return !in_array($phase, ['success', 'child-false', 'unlink-false', 'launch-false', 'terminate-false', 'terminate-unavailable'], true);
-        }), $kind);
+        caseStart(caseFaultKeys($case, ['success', 'terminate-unavailable']), $kind);
         $GLOBALS['case'] = $case; $GLOBALS['counts'] = [];
         $GLOBALS['launch'] = $GLOBALS['readLength'] = null; $failure = 'stale';
         [$ok, $caught] = operationCapture(__NAMESPACE__.'\\pmssRootStagePublishRun', ['fixture-command', &$failure]);

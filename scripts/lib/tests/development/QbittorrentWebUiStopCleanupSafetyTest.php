@@ -10,10 +10,7 @@ class QbittorrentWebUiStopCleanupSafetyTest extends TestCase
     public function testStopTransactionClosesThroughIoAndCallbackFaults(): void
     {
         $script = \PMSS\Testing\ProcessFixture\source('QbittorrentWebUiStopCleanupFixture').<<<'PHP'
-function step($phase, $value = true) {
-    observe($phase);
-    return $GLOBALS['case'] === $phase.'-false' ? false : $value;
-}
+function step($phase, $value = true) { return caseObserve($GLOBALS['case'], $phase, $value); }
 // Files, locks, process observations and signals are synthetic; only a memory stream is real.
 function is_dir($path) { return true; }
 function stat($path) { return ['uid' => 0, 'mode' => 0040700]; }
@@ -44,7 +41,7 @@ $cases = array_merge(array_keys($ordinary), ['mode', 'lock', 'stat', 'rewind', '
 $rows = [];
 foreach ($cases as $case) {
     foreach ([\RuntimeException::class, \Error::class] as $kind) {
-        caseStart(isset($ordinary[$case]) ? [] : explode('+', $case), $kind);
+        caseStart(caseFaultKeys($case, array_keys($ordinary)), $kind);
         $GLOBALS['case'] = $case;
         $GLOBALS['handle'] = $GLOBALS['opened'] = $GLOBALS['mode'] = null;
         $GLOBALS['payloads'] = [];

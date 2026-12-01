@@ -10,7 +10,7 @@ function source(string $namespace): string
 {
     $source = 'namespace '.$namespace.';';
     $source .= \pmssTestingFunctionExport('pmssTestingOperationCapture', $namespace);
-    foreach (['caseStart', 'operationCapture', 'fault', 'observe', 'observeFirst', 'launchRecord', 'processOpen', 'pipeOpen', 'release', 'releaseThenObserve', 'resourcesLive', 'resourcesClose'] as $function) {
+    foreach (['caseStart', 'caseFaultKeys', 'caseObserve', 'operationCapture', 'fault', 'observe', 'observeFirst', 'launchRecord', 'processOpen', 'pipeOpen', 'release', 'releaseThenObserve', 'resourcesLive', 'resourcesClose'] as $function) {
         $source .= \pmssTestingFunctionExport(__NAMESPACE__.'\\'.$function, $namespace);
     }
     return $source;
@@ -22,6 +22,22 @@ function caseStart(array $keys, string $type, string $messageSuffix = ''): void
     $GLOBALS['events'] = $GLOBALS['faults'] = $GLOBALS['handles'] = $GLOBALS['names'] = $GLOBALS['attempts'] = [];
     $GLOBALS['process'] = $GLOBALS['lastFault'] = null;
     foreach ($keys as $key) $GLOBALS['faults'][$key] = new $type($key.$messageSuffix);
+}
+
+/** Decode compound cases without treating ordinary outcomes or refusal markers as faults. */
+function caseFaultKeys(string $case, array $ordinary): array
+{
+    return array_filter(explode('+', $case), static function ($phase) use ($ordinary): bool {
+        return !in_array($phase, $ordinary, true) && strpos($phase, '-false') === false
+            && strpos($phase, '-null') === false;
+    });
+}
+
+/** Observe before injecting faults; compound false markers and exact null cases retain their policy. */
+function caseObserve(string $case, $phase, $result = true)
+{
+    return observe($phase, in_array($phase.'-false', explode('+', $case), true) ? false
+        : ($case === $phase.'-null' ? null : $result));
 }
 
 /** Forward arguments (including references), capturing faults and leaks before caller-owned cleanup. */

@@ -12,7 +12,7 @@ class WebRootMigrationRollbackSafetyTest extends TestCase
         // Implementation: scripts/lib/update/users/webRootMigration.php.
         // Every filesystem and account mutation is intercepted; no real paths are touched.
         $script = 'namespace WebRootMigrationRollbackFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseStart, observe};
+use function PMSS\Testing\ProcessFixture\{caseStart, caseObserve, observe};
 function pmssUserWebRootMigrationRelativeTarget(...$args) { return '../durable/state'; }
 function pmssUserWebRootMigrationParentSafe(...$args) { return true; }
 function is_link($path) { return false; }
@@ -39,14 +39,14 @@ function pmssUserWebRootMigrationRenameAsAccount($user, $home, $source, $target)
     if ([$source, $target] !== ['/fixture/home/durable/state', '/fixture/home/www/state']) {
         throw new \LogicException('Unexpected rollback paths');
     }
-    return $GLOBALS['restored'] = observe('rollback', $GLOBALS['mode'] !== 'rollback-false');
+    return $GLOBALS['restored'] = caseObserve($GLOBALS['mode'], 'rollback');
 }
 function pmssUserWebRootMigrationRun($user, $home, $paths, $command) {
     if ([$user, $home, $paths, $command] !== ['fixtur01', '/fixture/home', ['/fixture/home/www/state'],
         "ln -sT -- '../durable/state' '/fixture/home/www/state'"]) throw new \LogicException('Unexpected link');
     // A command may create the link before an observation throws; occupancy must prevent rollback.
     if ($GLOBALS['mode'] === 'link-created') $GLOBALS['linked'] = true;
-    return $GLOBALS['linked'] = observe('link', $GLOBALS['mode'] !== 'link-false');
+    return $GLOBALS['linked'] = caseObserve($GLOBALS['mode'], 'link');
 }
 function pmssUserWebRootMigrationLog(...$args) { observe('log'); }
 PHP;

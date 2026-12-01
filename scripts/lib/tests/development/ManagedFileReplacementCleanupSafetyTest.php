@@ -9,13 +9,9 @@ class ManagedFileReplacementCleanupSafetyTest extends TestCase
     public function testCloseFaultsStillAttemptStagingRemovalWithoutRemovingPublishedFiles(): void
     {
         $script = 'namespace ManagedReplacementCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseStart, fault, operationCapture, pipeOpen, resourcesClose};
+use function PMSS\Testing\ProcessFixture\{caseStart, caseFaultKeys, fault, operationCapture, pipeOpen, resourcesClose};
 // Distinct fault objects expose which operation won when several stages throw.
-function observe($phase, $result = true) {
-    return \PMSS\Testing\ProcessFixture\observe($phase,
-        in_array($phase.'-false', explode('+', $GLOBALS['case']), true) ? false
-            : ($GLOBALS['case'] === $phase.'-null' ? null : $result));
-}
+function observe($phase, $result = true) { return \PMSS\Testing\ProcessFixture\caseObserve($GLOBALS['case'], $phase, $result); }
 // Only memory streams are real; no filesystem path is opened, renamed or removed.
 function pmssManagedAccountHomePath($path) { return false; }
 function pmssUserFilePathIsSafe($path) {
@@ -61,9 +57,7 @@ $rows = [];
 foreach ($cases as $case) {
     foreach ([\RuntimeException::class, \Error::class] as $kind) {
         $GLOBALS['case'] = $case;
-        caseStart(array_filter(explode('+', $case), static function ($phase): bool {
-            return $phase !== 'success' && strpos($phase, '-false') === false && strpos($phase, '-null') === false;
-        }), $kind);
+        caseStart(caseFaultKeys($case, ['success']), $kind);
         $GLOBALS['unlinks'] = [];
         $GLOBALS['content'] = $GLOBALS['verified'] = $GLOBALS['rename'] = null;
         $GLOBALS['prepared'] = null;

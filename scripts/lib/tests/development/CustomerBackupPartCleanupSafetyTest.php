@@ -36,12 +36,9 @@ class CustomerBackupPartCleanupSafetyTest extends TestCase
             'link' => $verified,
         ];
         $script = 'namespace CustomerBackupPartCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\caseStart;
+use function PMSS\Testing\ProcessFixture\{caseStart, caseFaultKeys};
 function function_exists($name) { return false; }
-function observe($phase, $result = true) {
-    return \PMSS\Testing\ProcessFixture\observe($phase,
-        in_array($phase.'-false', explode('+', $GLOBALS['case']), true) ? false : $result);
-}
+function observe($phase, $result = true) { return \PMSS\Testing\ProcessFixture\caseObserve($GLOBALS['case'], $phase, $result); }
 // Only memory streams are real; no archive process or filesystem mutation is performed.
 function fopen($path, $mode) {
     $GLOBALS['opened'] = [$path, $mode];
@@ -71,9 +68,7 @@ foreach ($cases as $case) {
         if (!$scheduled && in_array($case, ['mode', 'exists', 'published-mode', 'stat', 'size', 'file', 'link'], true)) continue;
         foreach ([\RuntimeException::class, \Error::class] as $kind) {
             $GLOBALS['case'] = $case;
-            caseStart(array_filter(explode('+', $case), static function ($phase): bool {
-                return $phase !== 'ok' && strpos($phase, '-false') === false;
-            }), $kind);
+            caseStart(caseFaultKeys($case, ['ok']), $kind);
             $GLOBALS['removed'] = []; $GLOBALS['out'] = $GLOBALS['pipe'] = null;
             $size = null;
             [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssCustomerBackupArchiveWrite',

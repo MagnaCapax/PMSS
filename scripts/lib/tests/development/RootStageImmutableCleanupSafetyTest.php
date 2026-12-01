@@ -38,10 +38,8 @@ class RootStageImmutableCleanupSafetyTest extends TestCase
             'set-new+unlink' => [null, $success, 'stage=immutable-set rc=not-started'],
         ];
         $script = 'namespace RootStageImmutableCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseStart, operationCapture, pipeOpen, resourcesClose};
-function observe($phase, $result = true) {
-    return \PMSS\Testing\ProcessFixture\observe($phase, in_array($phase.'-false', explode('+', $GLOBALS['case']), true) ? false : $result);
-}
+use function PMSS\Testing\ProcessFixture\{caseStart, caseFaultKeys, operationCapture, pipeOpen, resourcesClose};
+function observe($phase, $result = true) { return \PMSS\Testing\ProcessFixture\caseObserve($GLOBALS['case'], $phase, $result); }
 // All filesystem and process operations are intercepted; only memory streams are real.
 function pmssRootStageContext($path) { return ['/fixture', '/fixture/fixtur01', 'fixtur01']; }
 function function_exists($name) { return true; }
@@ -87,9 +85,7 @@ $GLOBALS['new'] = ['dev' => 7, 'ino' => 19, 'mode' => 0100640, 'nlink' => 1];
 foreach ($cases as $case) {
     foreach ([\RuntimeException::class, \Error::class] as $kind) {
         $GLOBALS['case'] = $case;
-        caseStart(array_filter(explode('+', $case), static function ($phase): bool {
-            return !in_array($phase, ['success', 'no-old', 'mutable'], true) && strpos($phase, '-false') === false;
-        }), $kind);
+        caseStart(caseFaultKeys($case, ['success', 'no-old', 'mutable']), $kind);
         $GLOBALS['toggles'] = []; $failure = 'stale';
         [$result, $caught, $live] = operationCapture(__NAMESPACE__.'\\pmssRootStageFileWrite',
             ['/fixture/fixtur01/target', 'fixture bytes', 'root', 0640,
