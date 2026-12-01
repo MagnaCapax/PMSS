@@ -49,6 +49,14 @@ scope, BFQ/throttle fallback, mixed-family writes, payload order and legacy
 unlabelled behavior stay unchanged. Metrics retain partial IO; billing retains
 its atomic IO group. The systemd fallback and cgroup-v1 production pin remain.
 
+Both acquisition selectors and key/value field selectors preflight their complete
+lists before key conversion or counter reads. A non-string, non-integer entry
+returns the existing empty result without acquiring a partial sample or invoking
+object conversion. String/integer selectors, duplicates, unknown fields, empty
+lists and the null acquisition default retain their existing behavior.
+`ResourceFieldSelectionInputSafetyTest` intercepts acquisition operations and
+covers malformed entries and unchanged selection behavior without host reads.
+
 The source library becomes four focused files, with the billing projection
 separate from hierarchy dispatch. This adds include edges but no new policy,
 configuration or deployment migration. Two independent reset paths become one;

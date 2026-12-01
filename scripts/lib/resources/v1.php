@@ -16,6 +16,10 @@ function pmssResourceV1ReadMetrics(int $uid, ?string $cgroupRoot = null, ?array 
 {
     // Refuse malformed roots before suffixes can turn an empty root into host paths.
     if ($cgroupRoot !== null && ($cgroupRoot === '' || pmssFilesystemPathHasNulByte($cgroupRoot))) return [];
+    // Validate the entire selection before array_flip() or any counter acquisition.
+    foreach ($wanted ?? [] as $field) {
+        if (!is_string($field) && !is_int($field)) return [];
+    }
     $root = rtrim($cgroupRoot ?? '/sys/fs/cgroup', '/');
     $slice = '/user.slice/user-'.$uid.'.slice/';
     // Scalar files and key/value files share a source traversal, not consumer-specific readers.

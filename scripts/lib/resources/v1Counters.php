@@ -17,6 +17,10 @@ function pmssResourceLogReadSysfsCounter(string $path): ?int
 /** Read requested v1 key/value counters once, retaining the first valid row per field. */
 function pmssResourceLogReadMemoryStatFields(string $path, array $fields): array
 {
+    // Refuse malformed selectors before key conversion or reading a partial selection.
+    foreach ($fields as $field) {
+        if (!is_string($field) && !is_int($field)) return [];
+    }
     $wanted = array_fill_keys($fields, true); $values = [];
     foreach (pmssTextLines(pmssReadRegularFileContents($path) ?? '') as $line) {
         // Keep malformed rows from claiming a field ahead of a later valid duplicate.
