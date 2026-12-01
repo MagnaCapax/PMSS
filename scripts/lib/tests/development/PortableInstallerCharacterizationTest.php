@@ -103,9 +103,7 @@ function pmssRegularFileOpenVerified($path, $stat = null, &$opened = null) {
     if (is_link($path)) return false;
     $bytes = file_get_contents($path);
     $opened = ['mode' => 0100644, 'size' => strlen($bytes)];
-    $handle = fopen('php://memory', 'w+');
-    fwrite($handle, $bytes); rewind($handle);
-    return $handle;
+    return pmssTestingMemoryStreamCreate($bytes);
 }
 function logmsg($message) { $GLOBALS['result']['logs'][] = $message; }
 function pmssPathTargetIsSafe(...$arguments) {
@@ -127,6 +125,7 @@ function pmssPinnedRemoteArtifactTempFileUse($label, $url, $sha, $callback) {
     }
 }
 PHP;
+        $script .= \pmssTestingFunctionExport('pmssTestingMemoryStreamCreate', 'PortableInstallerFixture');
         $script .= '$GLOBALS["state"] = '.var_export($state + [
             'architecture' => 'x86_64', 'binary' => false, 'markerLink' => false, 'version' => '',
             'unsafe' => '', 'download' => true, 'dryRun' => false, 'rc' => 0, 'write' => true,

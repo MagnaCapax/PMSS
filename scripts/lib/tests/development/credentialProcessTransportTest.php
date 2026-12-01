@@ -67,17 +67,13 @@ class CredentialProcessTransportTest extends TestCase
         $source = $this->pmssReadRepoFile('scripts/changePw.php');
         $this->assertTrue(strpos($source, "\$token === '--password-stdin'") !== false);
         $this->assertTrue(strpos($source, 'pmssChangePwPasswordReadLine(STDIN)') !== false);
-        $stream = fopen('php://temp', 'w+');
-        fwrite($stream, "same-value\nsecond-line\n");
-        rewind($stream);
+        $stream = \pmssTestingMemoryStreamCreate("same-value\nsecond-line\n");
         $this->assertSame('same-value', \pmssChangePwPasswordReadLine($stream));
         fclose($stream);
-        $blank = fopen('php://temp', 'w+');
-        fwrite($blank, "\n");
-        rewind($blank);
+        $blank = \pmssTestingMemoryStreamCreate("\n");
         $this->assertSame('', \pmssChangePwPasswordReadLine($blank));
         fclose($blank);
-        $empty = fopen('php://temp', 'w+');
+        $empty = \pmssTestingMemoryStreamCreate();
         $this->assertSame(null, \pmssChangePwPasswordReadLine($empty));
         fclose($empty);
     }

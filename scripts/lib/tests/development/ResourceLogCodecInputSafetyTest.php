@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/resources/logCodec.php';
 
 class ResourceLogCodecInputSafetyTest extends TestCase
@@ -10,19 +11,9 @@ class ResourceLogCodecInputSafetyTest extends TestCase
     /** Containers must never warn, invoke conversion hooks or consume caller-owned streams. */
     public function testNonScalarInputsFailWithoutConversion(): void
     {
-        $stringable = new class {
-            public $calls = 0;
-            public function __toString(): string
-            {
-                ++$this->calls;
-                throw new \RuntimeException('Unexpected resource-record conversion');
-            }
-        };
-        $stream = fopen('php://memory', 'w+');
-        fwrite($stream, '2026-01-02 03:04:05 1 2 3 4 5');
-        rewind($stream);
-        $closed = fopen('php://memory', 'w+');
-        fclose($closed);
+        $stringable = \pmssTestingStringableValue('', new \RuntimeException('Unexpected resource-record conversion'));
+        $stream = \pmssTestingMemoryStreamCreate('2026-01-02 03:04:05 1 2 3 4 5');
+        $closed = \pmssTestingClosedMemoryStreamCreate();
         try {
             foreach ([[], ['2026-01-02 03:04:05 1 2 3 4 5'], new \stdClass(), $stringable, $stream, $closed] as $input) {
                 $this->pmssAssertNoPhpWarnings(function () use ($input): void {

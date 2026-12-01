@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/runtime/stdoutHeartbeat.php';
 
 final class StdoutHeartbeatTest extends TestCase
@@ -71,9 +72,8 @@ PHP;
     /** A corrupted global must not close or signal an unrelated resource. */
     public function testStopIgnoresInvalidAndNonProcessHandles(): void
     {
-        $stream = fopen('php://memory', 'w+');
-        $closed = fopen('php://memory', 'w+');
-        fclose($closed);
+        $stream = \pmssTestingMemoryStreamCreate();
+        $closed = \pmssTestingClosedMemoryStreamCreate();
         $context = stream_context_create();
         try {
             foreach ([null, false, 0, '', [], new \stdClass(), $closed, $context, $stream] as $handle) {

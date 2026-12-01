@@ -3,6 +3,9 @@
 
 require_once __DIR__.'/filesystem.php';
 
+/** Return a closed stream so malformed-resource fixtures share the same construction. */
+function pmssTestingClosedMemoryStreamCreate() { $stream = pmssTestingMemoryStreamCreate(); \fclose($stream); return $stream; }
+
 /** Count conversion attempts and return text or throw the caller's original fault. */
 function pmssTestingStringableValue(string $text, ?\Throwable $failure = null)
 {
@@ -29,8 +32,7 @@ function pmssTestingStringableValue(string $text, ?\Throwable $failure = null)
 /** Build named non-scalar text inputs; the caller owns closing the returned live stream. */
 function pmssTestingTextContainerValues(string $text, &$stream, string $message): array
 {
-    $closed = pmssTestingMemoryStreamCreate();
-    fclose($closed);
+    $closed = pmssTestingClosedMemoryStreamCreate();
     return [
         'empty' => [], 'list' => [$text], 'object' => new \stdClass(),
         // Plausible text and both throwable families detect accidental conversion hooks.

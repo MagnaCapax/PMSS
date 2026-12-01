@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/resources/log.php';
 
 class ResourceManagedUserInputSafetyTest extends TestCase
@@ -10,17 +11,9 @@ class ResourceManagedUserInputSafetyTest extends TestCase
     /** Malformed entries cannot interrupt valid neighbours or trigger object conversion. */
     public function testNonScalarEntriesNeverReachTheResolver(): void
     {
-        $stringable = new class {
-            public $calls = 0;
-            public function __toString(): string
-            {
-                ++$this->calls;
-                return 'fixtur03';
-            }
-        };
-        $stream = fopen('php://memory', 'w+');
-        $closed = fopen('php://memory', 'w+');
-        fclose($closed);
+        $stringable = \pmssTestingStringableValue('fixtur03');
+        $stream = \pmssTestingMemoryStreamCreate();
+        $closed = \pmssTestingClosedMemoryStreamCreate();
         try {
             foreach ([[], ['fixtur03'], new \stdClass(), $stringable, $stream, $closed] as $entry) {
                 $resolved = [];

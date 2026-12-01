@@ -98,6 +98,12 @@ When a fixture must inspect transferred handles first, call
 before native closure. Both capture and caller-owned cleanup share this primitive.
 Keep fault selection, partial generator results, trace assertions and boolean/count
 projections at callers. Execute these fixtures only on testing machines.
+
+Malformed-input fixtures use `pmssTestingStringableValue()` and
+`pmssTestingClosedMemoryStreamCreate()` from `scripts/lib/testing/inputFixture.php`;
+seeded readers reuse `pmssTestingMemoryStreamCreate()`. Keep conversion counts,
+stream positions, refusal assertions and live-stream cleanup at the callers.
+
 Atomic-publication fixtures share `pmssInlinePhpAtomicPublicationShims()` and
 parameterize only the existing temporary-file failure label.
 Complete-write interception uses `pmssInlinePhpFileWriteCompleteShim()` in each
