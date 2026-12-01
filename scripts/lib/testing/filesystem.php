@@ -15,11 +15,11 @@ function pmssTestingFunctionExport(string $name, string $namespace, array $repla
         .str_replace(array_keys($replacements), array_values($replacements), $source), true).');';
 }
 
-/** Concatenate ordered function exports, retaining caller-owned substitutions. */
-function pmssTestingFunctionExports(array $names, string $namespace, array $replacements = []): string
+/** Concatenate ordered function exports, retaining caller-owned substitutions and strict declarations. */
+function pmssTestingFunctionExports(array $names, string $namespace, array $replacements = [], bool $strict = false): string
 {
     $source = '';
-    foreach ($names as $name) $source .= pmssTestingFunctionExport($name, $namespace, $replacements);
+    foreach ($names as $name) $source .= pmssTestingFunctionExport($name, $namespace, $replacements, $strict);
     return $source;
 }
 

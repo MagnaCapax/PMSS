@@ -51,8 +51,7 @@ function pmssFileWriteComplete($path, $bytes, $flags) {
 }
 function chmod($path, $mode) { observe('chmod', [$path, $mode]); return true; }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'LogUmaskFixture');
-        $script .= \pmssTestingFunctionExport('pmssFileOpenWithUmask', 'LogUmaskFixture');
+        $script .= \pmssTestingFunctionExports(['pmssTestingOperationCapture', 'pmssFileOpenWithUmask'], 'LogUmaskFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/log.php', 'LogUmaskFixture', ['log/text.php', 'log/json.php', 'log/append.php', 'log/jsonFiles.php']);
         $script .= <<<'PHP'
 $results = [];

@@ -73,8 +73,7 @@ class BootDefaultsBpfLsmTest extends TestCase
     {
         // Export scripts/lib/update/systemPrep/bootDefaults.php; all host I/O is intercepted.
         $library = 'require_once '.var_export($this->pmssRepoPath('scripts/lib/update/systemPrep.php'), true).';'
-            .\pmssTestingFunctionExport('pmssEnsureBootDefaults', 'BootBpfFixture')
-            .\pmssTestingFunctionExport('pmssBootDefaultsEnsureBpfLsm', 'BootBpfFixture');
+            .\pmssTestingFunctionExports(['pmssEnsureBootDefaults', 'pmssBootDefaultsEnsureBpfLsm'], 'BootBpfFixture');
         foreach ([true, false] as $writeOk) {
             $result = $this->pmssRunInlinePhpJson(<<<'PHP'
 namespace BootBpfFixture;

@@ -293,8 +293,7 @@ PHP
 namespace AtomicJsonWriteFixture;
 PHP;
         $script .= $this->pmssInlinePhpAtomicPublicationShims('temp');
-        $script .= \pmssTestingFunctionExport('pmssFileOpenWithUmask', 'AtomicJsonWriteFixture');
-        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'AtomicJsonWriteFixture');
+        $script .= \pmssTestingFunctionExports(['pmssFileOpenWithUmask', 'pmssTestingOperationCapture'], 'AtomicJsonWriteFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/userFileWrite.php', 'AtomicJsonWriteFixture', \PMSS_USER_FILE_MODULES);
         $script .= <<<'PHP'
 $GLOBALS['mode'] = getenv('PMSS_TEST_STATUS_MODE');

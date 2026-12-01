@@ -111,10 +111,8 @@ function unlink($path) { return observe('unlink', $GLOBALS['case'] !== 'unlink-f
 function pmssHermesRelayPassword($path) { return 'fixture-service-secret'; }
 PHP;
         if ($operation !== 'claim') $script .= 'function pmssHermesRelayTokenClaim($directory, $token) { return true; }';
-        foreach (array_merge(['pmssHermesRelayConnect', 'pmssHermesRelayReady', 'pmssHermesRelayLoginCookies', 'pmssHermesRelayLogin'],
-            $operation === 'claim' ? ['pmssHermesRelayTokenClaim'] : []) as $function) {
-            $script .= \pmssTestingFunctionExport($function, 'HermesCleanupFixture');
-        }
+        $script .= \pmssTestingFunctionExports(array_merge(['pmssHermesRelayConnect', 'pmssHermesRelayReady',
+            'pmssHermesRelayLoginCookies', 'pmssHermesRelayLogin'], $operation === 'claim' ? ['pmssHermesRelayTokenClaim'] : []), 'HermesCleanupFixture');
         $script .= '$GLOBALS["operation"] = '.var_export($operation, true).';';
         $script .= <<<'PHP'
 [$GLOBALS['case'], $GLOBALS['phase'], $kind, $GLOBALS['closeFault']] = \json_decode(getenv('PMSS_TEST_RELAY'), true);

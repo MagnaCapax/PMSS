@@ -27,8 +27,7 @@ PHP;
         $result = $this->pmssRunInlinePhpJson($script
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/update/systemPrep/kernelPin.php'), true).';'
             .'function logmsg($message) {}'
-            .\pmssTestingFunctionExport('pmssDetectDistro', 'KernelPinStateFixture')
-            .\pmssTestingFunctionExport('pmssPinnedKernelState', 'KernelPinStateFixture')
+            .\pmssTestingFunctionExports(['pmssDetectDistro', 'pmssPinnedKernelState'], 'KernelPinStateFixture')
             .'$GLOBALS["queries"] = $GLOBALS["spaces"] = []; $first = pmssPinnedKernelState();'
             .'putenv("PMSS_KERNEL_PIN_HOLD_PATH=".getenv("PMSS_KERNEL_PIN_BOOT_PATH")."/missing");'
             .'putenv("PMSS_KERNEL_PIN_DKMS_PATH=".getenv("PMSS_KERNEL_PIN_BOOT_PATH")."/missing");'

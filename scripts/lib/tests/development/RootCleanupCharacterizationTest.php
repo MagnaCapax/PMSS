@@ -163,10 +163,9 @@ class RootCleanupCharacterizationTest extends TestCase
     {
         $script = 'namespace RootCleanupCharacterization; require '.var_export($this->pmssRepoPath('scripts/lib/tests/fixtures/rootCleanupCharacterization.php'), true).';';
         $script .= 'require '.var_export($this->pmssRepoPath('scripts/lib/cli/optionParser.php'), true).';';
-        foreach (get_defined_functions()['user'] as $name) {
-            if (strpos($name, 'pmsssaferootcleanup') !== 0) continue;
-            $script .= \pmssTestingFunctionExport($name, 'RootCleanupCharacterization');
-        }
+        $script .= \pmssTestingFunctionExports(array_filter(get_defined_functions()['user'], static function ($name): bool {
+            return strpos($name, 'pmsssaferootcleanup') === 0;
+        }), 'RootCleanupCharacterization');
         $script .= '$GLOBALS["cleanupOptions"] = '.var_export($options, true).';'
             .'$GLOBALS["cleanupTrace"] = []; $GLOBALS["cleanupApplying"] = false;'
             .'$GLOBALS["cleanupFiles"] = ["/var/log/syslog.1" => 20, "/var/log/atop/atop_20260101" => 30];'

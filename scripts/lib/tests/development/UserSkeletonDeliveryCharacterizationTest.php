@@ -116,10 +116,9 @@ PHP;
         // The patch scenario needs the implementation in place of its orchestration stub.
         if ($entry === 'pmssUserPatchWritableStrings') {
             $script = str_replace("function pmssUserPatchWritableStrings(\$path, \$patches) { \$GLOBALS['events'][] = ['patch', \$path, count(\$patches)]; }", '', $script);
-            $script .= \pmssTestingFunctionExport('pmssUserPatchWritableFile', 'UserSkeletonDeliveryFixture');
         }
-        $script .= \pmssTestingFunctionExport('pmssUserPanelHelperFiles', 'UserSkeletonDeliveryFixture');
-        $script .= \pmssTestingFunctionExport($entry, 'UserSkeletonDeliveryFixture');
+        $script .= \pmssTestingFunctionExports(array_merge($entry === 'pmssUserPatchWritableStrings'
+            ? ['pmssUserPatchWritableFile'] : [], ['pmssUserPanelHelperFiles', $entry]), 'UserSkeletonDeliveryFixture');
         return $this->pmssRunInlinePhpJson($script.$call.'echo json_encode(array_intersect_key($GLOBALS, array_flip(["files", "events", "content", "rc"])));');
     }
 }

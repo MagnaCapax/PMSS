@@ -316,13 +316,11 @@ PHP;
         $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/wireguard.php'), true).';';
         $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/cli/optionParser.php'), true).';';
         // Discover definitions by owning file so this same lock works before and after the split.
-        foreach (get_defined_functions()['user'] as $name) {
-            if (strpos(strtolower($name), 'pmsswireguard') !== 0) continue;
+        $script .= \pmssTestingFunctionExports(array_filter(get_defined_functions()['user'], static function ($name): bool {
+            if (strpos(strtolower($name), 'pmsswireguard') !== 0) return false;
             $file = (new \ReflectionFunction($name))->getFileName();
-            if (basename($file) === 'checkWireguard.php' || strpos($file, '/wireguard/watchdog') !== false) {
-                $script .= \pmssTestingFunctionExport($name, 'WireguardWatchdogFixture');
-            }
-        }
+            return basename($file) === 'checkWireguard.php' || strpos($file, '/wireguard/watchdog') !== false;
+        }), 'WireguardWatchdogFixture');
         return $this->pmssRunInlinePhpJson($script.$body);
     }
 }

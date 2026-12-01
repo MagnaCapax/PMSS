@@ -108,10 +108,9 @@ class AgentDiagnosticsCharacterizationTest extends TestCase
             .'function pmssCommandCapture(...$args) { $GLOBALS["trace"][] = array_merge(["command"], $args); return $GLOBALS["result"]; }'
             .'function pmssAgentDiagnosticsPhpScript(...$args) { $GLOBALS["trace"][] = array_merge(["php"], $args); return $GLOBALS["result"]; }'
             .'function file_get_contents($path) { $GLOBALS["trace"][] = ["file", $path]; return $GLOBALS["raw"]; }';
-        foreach (get_defined_functions()['user'] as $name) {
-            if (strpos(strtolower($name), 'pmssagentdiagnostics') !== 0 || strtolower($name) === 'pmssagentdiagnosticsphpscript') continue;
-            $script .= \pmssTestingFunctionExport($name, 'DiagnosticsCharacterization', [], true);
-        }
+        $script .= \pmssTestingFunctionExports(array_filter(get_defined_functions()['user'], static function ($name): bool {
+            return strpos(strtolower($name), 'pmssagentdiagnostics') === 0 && strtolower($name) !== 'pmssagentdiagnosticsphpscript';
+        }), 'DiagnosticsCharacterization', [], true);
         $script .= '$GLOBALS["trace"] = []; $GLOBALS["result"] = '.var_export($result, true).'; $GLOBALS["raw"] = '.var_export($raw, true).';';
         return $this->pmssRunInlinePhpJson($script.'echo json_encode(["value" => pmssAgentDiagnosticsSpecCollect('.var_export($spec, true).'), "trace" => $GLOBALS["trace"]]);');
     }

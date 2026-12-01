@@ -19,11 +19,10 @@ function pmssReadRegularFileContentsVerified($path, $owner, $max) {
     return $GLOBALS['contents'];
 }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'IntegerSettingReadFixture');
         // Export by reflection so the same behavior lock runs against the original facade too.
-        foreach (['pmssFilesystemPathHasNulByte', 'pmssIntegerSettingFileRead', 'pmssIntegerSettingFileReadOrNull', 'pmssIntegerSettingFileParse'] as $name) {
-            if (function_exists($name)) $script .= \pmssTestingFunctionExport($name, 'IntegerSettingReadFixture');
-        }
+        $script .= \pmssTestingFunctionExports(array_merge(['pmssTestingOperationCapture'], array_filter([
+            'pmssFilesystemPathHasNulByte', 'pmssIntegerSettingFileRead', 'pmssIntegerSettingFileReadOrNull', 'pmssIntegerSettingFileParse',
+        ], 'function_exists')), 'IntegerSettingReadFixture');
         $script .= <<<'PHP'
 $results = [];
 foreach (json_decode(getenv('PMSS_TEST_SETTING_READ'), true) as [$nullable, $present, $contents, $parsed, $default, $stage, $errorType]) {
