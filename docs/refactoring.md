@@ -1,5 +1,13 @@
 # Refactoring Guidelines
 
+SMART and NVMe snapshots reject option-shaped device paths before readability,
+command lookup, lock preparation or command capture. Refusals retain the SMART
+`device_unreadable` entry and NVMe `null` result. Ordinary absolute and relative
+paths, including `./-name`, preserve probe arguments, timeouts and payloads
+(ADR 0173). `StorageHealthProbeTargetSafetyTest` intercepts acquisition boundaries
+to cover refusals, forwarding and existing unavailable-device/command fallbacks.
+Execution stays on testing machines; devbox checks changed-file PHP syntax only.
+
 The shared ioping probe rejects option-shaped targets before executable lookup,
 quoting, lock preparation or command capture, retaining its unavailable `null`
 result. Valid absolute and relative paths, including `./-name`, keep their command

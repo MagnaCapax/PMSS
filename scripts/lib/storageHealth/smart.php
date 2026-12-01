@@ -16,7 +16,8 @@ require_once __DIR__.'/deviceParse.php';
 function pmssStorageHealthSnapshotSmart(array $disk, array $last, string $timestamp): array
 {
     $dev = (string) $disk['path'];
-    $failure = !is_readable($dev) ? ['device_unreadable', 'device unreadable']
+    // A readable relative filename can still become a smartctl option after shell quoting.
+    $failure = strpos($dev, '-') === 0 || !is_readable($dev) ? ['device_unreadable', 'device unreadable']
         : (pmssCommandPath('smartctl') === '' ? ['smartctl_missing', 'smartctl missing'] : null);
     if ($failure !== null) {
         return pmssStorageHealthEntryFinalize(pmssStorageHealthDeviceEntryBuild('smart', $disk, $timestamp, 1), [$failure[0]], $failure[1]);

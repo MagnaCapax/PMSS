@@ -24,7 +24,9 @@ function pmssStorageHealthSnapshotNvme(array $disk, array $last, string $timesta
     }
     $dev = (string) $disk['path'];
     // Corrupt paths use the unavailable result before shell quoting can throw.
-    if (pmssFilesystemPathHasNulByte($dev) || strpos($dev, 'nvme') === false || pmssCommandPath('nvme') === '') {
+    // Quoting cannot turn a leading dash into an operand; refuse it before command lookup.
+    if (strpos($dev, '-') === 0 || pmssFilesystemPathHasNulByte($dev)
+        || strpos($dev, 'nvme') === false || pmssCommandPath('nvme') === '') {
         return null;
     }
 
