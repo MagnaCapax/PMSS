@@ -27,17 +27,10 @@ function stream_get_contents($handle, $length) {
         : ($index === 1 ? ($GLOBALS['case'] === 'stderr' ? '' : " \tfixture output\n") : " fixture error\n"));
 }
 function fclose($handle) {
-    $stage = 'close-'.$GLOBALS['names'][(int) $handle];
-    $GLOBALS['events'][] = $stage;
-    \fclose($handle);
-    fault($stage);
-    return true;
+    return releaseThenObserve('close-'.$GLOBALS['names'][(int) $handle], $handle, true);
 }
 function proc_close($process) {
-    $GLOBALS['events'][] = 'reap';
-    \fclose($process);
-    fault('reap');
-    return $GLOBALS['case'] === 'zero-exit' ? 0 : 7;
+    return releaseThenObserve('reap', $process, $GLOBALS['case'] === 'zero-exit' ? 0 : 7);
 }
 PHP;
         // The page's top level performs requests; isolate its existing command function only.

@@ -10,7 +10,7 @@ class WebRootReconcileFullCleanupSafetyTest extends TestCase
     public function testFullRestoreRetainsOnlyPublishedStagesThroughFaults(): void
     {
         $script = 'namespace WebRootFullCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseStart, operationCapture};
+use function PMSS\Testing\ProcessFixture\caseStart;
 function observe($phase, $value = true) {
     return \PMSS\Testing\ProcessFixture\observe($phase, $GLOBALS['mode'] === $phase.'-false' ? false : $value);
 }
@@ -72,10 +72,8 @@ foreach (json_decode(getenv('PMSS_TEST_WEBROOT_FULL_CLEANUP'), true) as [$mode, 
         $GLOBALS['mode'] = $mode;
         $GLOBALS['owned'] = $GLOBALS['published'] = false; $GLOBALS['message'] = null;
         $stats = ['files_restored' => 0];
-        [$result, $caught] = operationCapture(static function () use (&$stats) {
-            return pmssUserWebRootReconcileFull('/fixture/home/www', '/fixture/skel/www',
-                '/fixture/home', 'fixtur01', null, $stats);
-        });
+        [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserWebRootReconcileFull',
+            ['/fixture/home/www', '/fixture/skel/www', '/fixture/home', 'fixtur01', null, &$stats]);
         // Name-generation faults retain their existing logged false result.
         // Other faults must preserve the original object, including cleanup precedence.
         $expectedFault = $phases === [] || $phases === ['random'] ? null : end($GLOBALS['faults']);

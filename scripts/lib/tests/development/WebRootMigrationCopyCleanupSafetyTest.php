@@ -10,7 +10,7 @@ class WebRootMigrationCopyCleanupSafetyTest extends TestCase
     public function testCopyFaultsCleanOnlyUnpublishedStagingAndPreserveOrdinaryOrdering(): void
     {
         $script = 'namespace WebRootMigrationCopyCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseStart, observe, operationCapture};
+use function PMSS\Testing\ProcessFixture\{caseStart, observe};
 // Every filesystem/account operation is intercepted; paths are synthetic observations.
 function pmssPathExistsOrLink($path) { return $path === '/fixture/home/misfile'; }
 function pmssUserWebRootMigrationRelativeTarget(...$args) { return '../durable/state'; }
@@ -74,10 +74,8 @@ foreach (json_decode(getenv('PMSS_TEST_WEBROOT_COPY_CLEANUP'), true) as [$mode, 
         caseStart($phases, $kind);
         $GLOBALS['mode'] = $mode;
         $GLOBALS['published'] = false; $GLOBALS['message'] = null;
-        [, $caught] = operationCapture(static function () {
-            pmssUserMigrateWebRootBasenameCollapsePath('fixtur01', '/fixture/home',
-                'www/state', 'durable/state', 'misfile', static function () {});
-        });
+        [, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserMigrateWebRootBasenameCollapsePath',
+            ['fixtur01', '/fixture/home', 'www/state', 'durable/state', 'misfile', static function () {}]);
         $rows[] = [$GLOBALS['events'], $GLOBALS['published'], $GLOBALS['message'],
             $caught === ($phases === [] ? null : end($GLOBALS['faults']))];
     }

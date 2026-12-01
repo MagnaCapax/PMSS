@@ -27,7 +27,7 @@ function pmssQbittorrentFrontendStartRefused($home, $message) { notice($home, $m
 function fopen($path, $mode) {
     $GLOBALS['events'][] = 'open';
     $GLOBALS['opened'] = [$path, $mode];
-    return $GLOBALS['case'] === 'open-false' ? false : ($GLOBALS['handle'] = pipeOpen(0, 'lock'));
+    return $GLOBALS['case'] === 'open-false' ? false : pipeOpen(0, 'lock');
 }
 function flock($handle, $operation) {
     $stage = $operation === LOCK_UN ? 'unlock' : 'lock';
@@ -37,10 +37,7 @@ function flock($handle, $operation) {
         && ($GLOBALS['case'] !== 'retry' || ++$GLOBALS['attempt'] > 1);
 }
 function fclose($handle) {
-    $GLOBALS['events'][] = 'close';
-    \fclose($handle);
-    fault('close');
-    return $GLOBALS['case'] !== 'close-false';
+    return releaseThenObserve('close', $handle, $GLOBALS['case'] !== 'close-false');
 }
 function resolve($home, $client) {
     return observe('resolve', $GLOBALS['case'] === 'missing' ? null : '/fixture/qbittorrent-nox');
@@ -71,7 +68,7 @@ foreach (['operator', 'customer', 'resolver'] as $target) {
             $GLOBALS['target'] = $target; $GLOBALS['case'] = $case;
             caseStart($stages, $kind, ' fault');
             $GLOBALS['opened'] = []; $GLOBALS['notices'] = [];
-            $GLOBALS['handle'] = null; $GLOBALS['attempt'] = 0;
+            $GLOBALS['attempt'] = 0;
             $work = static function (): bool {
                 return observe('work', $GLOBALS['case'] !== 'false');
             };

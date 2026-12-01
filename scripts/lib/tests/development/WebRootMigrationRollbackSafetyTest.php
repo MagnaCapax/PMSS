@@ -12,7 +12,7 @@ class WebRootMigrationRollbackSafetyTest extends TestCase
         // Implementation: scripts/lib/update/users/webRootMigration.php.
         // Every filesystem and account mutation is intercepted; no real paths are touched.
         $script = 'namespace WebRootMigrationRollbackFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseStart, observe, operationCapture};
+use function PMSS\Testing\ProcessFixture\{caseStart, observe};
 function pmssUserWebRootMigrationRelativeTarget(...$args) { return '../durable/state'; }
 function pmssUserWebRootMigrationParentSafe(...$args) { return true; }
 function is_link($path) { return false; }
@@ -58,9 +58,8 @@ foreach (json_decode(getenv('PMSS_TEST_WEBROOT_ROLLBACK'), true) as [$mode, $pha
         caseStart($phases, $kind);
         $GLOBALS['mode'] = $mode; $GLOBALS['sourceChecks'] = 0;
         $GLOBALS['linked'] = $GLOBALS['restored'] = false;
-        [, $caught] = operationCapture(static function () {
-            pmssUserMigrateWebRootPath('fixtur01', '/fixture/home', 'www/state', 'durable/state', static function () {});
-        });
+        [, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserMigrateWebRootPath',
+            ['fixtur01', '/fixture/home', 'www/state', 'durable/state', static function () {}]);
         // Check object identity too: propagation must retain the original throwable.
         $phase = $caught === null ? null : $caught->getMessage();
         $rows[] = [$GLOBALS['events'], $GLOBALS['linked'], $GLOBALS['restored'], $phase,

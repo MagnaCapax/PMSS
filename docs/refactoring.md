@@ -901,6 +901,10 @@ their refusal policy and performing required resource mutations before observati
 Benchmark, log, reservation, SCGI, stderr and watchdog fault fixtures reuse
 `pmssTestingOperationCapture()` for results and throwable identity. Pipe-close
 fixtures share `pmssTestingStreamOperationCapture()` for leak counts before cleanup.
+Descriptor-free web-root fixtures pass operations and arguments directly to
+`pmssTestingOperationCapture()`, retaining references for mutable statistics.
+Config-lock and support-command fixtures share `releaseThenObserve()` for
+post-release faults and selected return values, keeping their fault matrices local.
 
 Udev rule appliers share `pmssUdevRulesApply()` in the existing updater command
 library: reload failure stops activation; later action failures still allow settle.
