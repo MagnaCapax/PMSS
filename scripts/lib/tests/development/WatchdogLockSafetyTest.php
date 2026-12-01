@@ -8,8 +8,8 @@ class WatchdogLockSafetyTest extends TestCase
 {
     public function testLockOwnershipTransfersOnlyAfterDescriptorExport(): void
     {
-        $script = <<<'PHP'
-namespace WatchdogLockFixture;
+        $script = 'namespace WatchdogLockFixture; require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingMemoryStreamCreate, pmssTestingOperationCapture, pmssTestingStreamLeaksClose;
 function pmssLockFileAcquire($path, $nonBlocking) {
     $GLOBALS['events'][] = 'acquire';
     $GLOBALS['arguments'] = [$path, $nonBlocking];
@@ -27,7 +27,6 @@ function fclose($handle) {
     return \fclose($handle);
 }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'WatchdogLockFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/watchdogProcess.php', 'WatchdogLockFixture');
         $script .= <<<'PHP'
 $results = [];

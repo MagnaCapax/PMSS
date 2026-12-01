@@ -9,8 +9,8 @@ class RegularFileAcquisitionSafetyTest extends TestCase
     public function testInvalidPathsSkipAcquisitionAndValidPathsKeepTheirBytes(): void
     {
         // Only memory streams are opened; record the original path at each boundary.
-        $script = <<<'PHP'
-namespace RegularFileAcquisitionFixture;
+        $script = 'namespace RegularFileAcquisitionFixture; require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
 function clearstatcache($clear, $path) { $GLOBALS['events'][] = ['cache', $clear, $path]; }
 function lstat($path) {
     $GLOBALS['events'][] = ['lstat', $path];
@@ -26,7 +26,6 @@ function fstat($handle) {
 }
 PHP;
         // Exercise the real path predicate and inode matcher through the existing facade.
-        $script .= \pmssTestingFunctionExports(['pmssTestingMemoryStreamCreate', 'pmssTestingStreamLeaksClose'], 'RegularFileAcquisitionFixture');
         foreach (['filesystem.php', 'filesystemStream.php'] as $module) {
             $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/'.$module, 'RegularFileAcquisitionFixture');
         }

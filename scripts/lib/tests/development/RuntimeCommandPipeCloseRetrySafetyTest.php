@@ -8,8 +8,8 @@ class RuntimeCommandPipeCloseRetrySafetyTest extends TestCase
 {
     public function testLiveCloseFailuresRetryOnceAndRetainTheFirstThrowable(): void
     {
-        $script = <<<'PHP'
-namespace CommandPipeCloseRetryFixture;
+        $script = 'namespace CommandPipeCloseRetryFixture; require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingMemoryStreamCreate, pmssTestingStreamOperationCapture;
 function fclose($handle) {
     $slot = array_search($handle, $GLOBALS['handles'], true);
     $attempt = $GLOBALS['attempts'][$slot]++;
@@ -28,7 +28,6 @@ function fclose($handle) {
     return $mode !== 'closed-false';
 }
 PHP;
-        $script .= \pmssTestingFunctionExports(['pmssTestingMemoryStreamCreate', 'pmssTestingOperationCapture', 'pmssTestingStreamLeaksClose', 'pmssTestingStreamOperationCapture'], 'CommandPipeCloseRetryFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', 'CommandPipeCloseRetryFixture');
         $script .= <<<'PHP'
 $results = [];

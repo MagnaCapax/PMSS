@@ -43,8 +43,8 @@ class QuotaHeaderShortReadSafetyTest extends TestCase
             $cases[] = [$type, null, false, 'error', null, true, false];
         }
 
-        $script = <<<'PHP'
-namespace QuotaHeaderShortReadFixture;
+        $script = 'namespace QuotaHeaderShortReadFixture; require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingMemoryStreamCreate, pmssTestingStreamOperationCapture;
 // Only private memory streams are acquired; quota commands and live files are never used.
 function is_file($path) { return true; }
 function fopen($path, $mode) {
@@ -71,7 +71,6 @@ function pmssQuotaCommandRun($command, $runner) {
     return ['rc' => 0, 'output' => $GLOBALS['type'].' quota on /home (/dev/fixture0) is off'];
 }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'QuotaHeaderShortReadFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/recovery.php', 'QuotaHeaderShortReadFixture');
         $script .= <<<'PHP'
 $results = [];

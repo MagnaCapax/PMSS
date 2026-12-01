@@ -10,8 +10,8 @@ class QbittorrentBuildReadSafetyTest extends TestCase
 {
     public function testBothProbesRejectReadFailuresWithoutConfusingEmptyReadsWithErrors(): void
     {
-        $script = <<<'PHP'
-namespace BuildProbeReadFixture;
+        $script = 'namespace BuildProbeReadFixture; require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
 function event($stage, $result = true) { $GLOBALS['events'][] = $stage; return $result; }
 function sys_get_temp_dir() { return '/fixture'; }
 function random_bytes($length) { return str_repeat('x', $length); }
@@ -40,7 +40,6 @@ function fclose($pipe) { event('pipe-close'); return \fclose($pipe); }
 function proc_close($process) { event('reap'); \fclose($process); return 0; }
 function profileClean($profile) { event('profile-clean'); }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'BuildProbeReadFixture');
         $script .= \pmssTestingFunctionExports(['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'],
             'BuildProbeReadFixture', ['pmssQbittorrentBuildProbeClean' => 'profileClean',
                 'pmssQbittorrentFrontendBuildProbeClean' => 'profileClean']);

@@ -42,8 +42,8 @@ class FileOpenUmaskInputSafetyTest extends TestCase
     /** Isolate opener faults and process-mask observations with memory streams only. */
     private function observeOpens(array $cases): array
     {
-        $script = <<<'PHP'
-namespace FileOpenUmaskFixture;
+        $script = 'namespace FileOpenUmaskFixture; require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingMemoryStreamCreate, pmssTestingOperationCapture, pmssTestingStreamLeaksClose;
 function umask($mask) {
     $previous = $GLOBALS['mask'];
     $GLOBALS['events'][] = ['umask', $mask];
@@ -57,7 +57,7 @@ function fopen($path, $mode) {
     return $GLOBALS['stream'] = pmssTestingMemoryStreamCreate();
 }
 PHP;
-        $script .= \pmssTestingFunctionExports(['pmssTestingMemoryStreamCreate', 'pmssTestingOperationCapture', 'pmssTestingStreamLeaksClose', 'pmssFileOpenWithUmask'], 'FileOpenUmaskFixture');
+        $script .= \pmssTestingFunctionExport('pmssFileOpenWithUmask', 'FileOpenUmaskFixture');
         $script .= <<<'PHP'
 $results = [];
 foreach (json_decode(getenv('PMSS_TEST_FILE_OPEN_UMASK'), true) as [$path, $mode, $outcome]) {

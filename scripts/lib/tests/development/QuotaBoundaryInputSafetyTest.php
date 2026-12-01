@@ -57,8 +57,8 @@ PHP;
     public function testHeaderPathsAreCheckedBeforeFileOperationsAndKeepStreamOwnership(): void
     {
         // Exercise scripts/lib/quota/recovery.php without opening host paths.
-        $script = <<<'PHP'
-namespace QuotaHeaderPathInputFixture;
+        $script = 'namespace QuotaHeaderPathInputFixture; require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
 function is_file($path) { $GLOBALS['events'][] = ['is_file', $path]; return true; }
 function fopen($path, $mode) {
     $GLOBALS['events'][] = ['open', $path, $mode];
@@ -70,7 +70,6 @@ function fread($handle, $length) {
 }
 function fclose($handle) { $GLOBALS['events'][] = ['close']; return \fclose($handle); }
 PHP;
-        $script .= \pmssTestingFunctionExports(['pmssTestingMemoryStreamCreate', 'pmssTestingStreamLeaksClose'], 'QuotaHeaderPathInputFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/recovery.php',
             'QuotaHeaderPathInputFixture');
         $script .= <<<'PHP'

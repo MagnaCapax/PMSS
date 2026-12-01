@@ -10,8 +10,8 @@ class CustomerPanelLogTailCleanupSafetyTest extends TestCase
     public function testTailIoFaultsCloseStreamsAndPreserveResults(): void
     {
         // Export just the two readers; no customer files or processes are touched.
-        $script = <<<'PHP'
-namespace CustomerPanelLogTailFixture;
+        $script = 'namespace CustomerPanelLogTailFixture; require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingMemoryStreamCreate, pmssTestingMemoryStreamClose, pmssTestingStreamOperationCapture;
 function pmssCustomerHomePath($home, $relative) { return $home.'/'.$relative; }
 function pmssCustomerAppsMediaIdsRead() { return ['jellyfin']; }
 function is_file($path) { return $GLOBALS['case'] !== 'missing'; }
@@ -41,7 +41,6 @@ function fclose($handle) {
         in_array($GLOBALS['case'], ['close-throw', 'read-close-throw'], true) ? $GLOBALS['closeFailure'] : null);
 }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'CustomerPanelLogTailFixture');
         $script .= \pmssTestingFunctionExports(['pmssMediaStackPanelLogTailRead', 'pmssAppsLogTailRead'], 'CustomerPanelLogTailFixture');
         $script .= <<<'PHP'
 $results = [];

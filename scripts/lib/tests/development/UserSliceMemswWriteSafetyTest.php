@@ -21,8 +21,8 @@ class UserSliceMemswWriteSafetyTest extends TestCase
                 $cases[] = [$file, $value, true];
             }
         }
-        $script = <<<'PHP'
-namespace MemswWriteInputFixture;
+        $script = 'namespace MemswWriteInputFixture; require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingMemoryStreamCreate;
 // Intercept every process operation; accepted inputs use memory streams only.
 function proc_open($command, $descriptor, &$pipes) {
     $GLOBALS['events'][] = ['open', $command];
@@ -33,7 +33,6 @@ function fwrite($handle, $input) { $GLOBALS['events'][] = ['write', $input]; ret
 function fclose($handle) { $GLOBALS['events'][] = 'close'; return \fclose($handle); }
 function proc_close($handle) { $GLOBALS['events'][] = 'reap'; \fclose($handle); return 0; }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssTestingMemoryStreamCreate', 'MemswWriteInputFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/userSliceMemsw.php', 'MemswWriteInputFixture');
         $script .= '$cases = '.var_export($cases, true).';';
         $script .= <<<'PHP'
@@ -56,8 +55,8 @@ PHP;
 
     public function testWriteFailuresStillCloseStdinAndReapTheChild(): void
     {
-        $script = <<<'PHP'
-namespace MemswWriteFixture;
+        $script = 'namespace MemswWriteFixture; require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingMemoryStreamCreate, pmssTestingOperationCapture, pmssTestingStreamLeaksClose;
 // Memory streams stand in for both handles; no command or sysfs write runs.
 function proc_open($command, $descriptor, &$pipes) {
     $GLOBALS['events'][] = 'open';
@@ -87,7 +86,6 @@ function proc_close($handle) {
     return $GLOBALS['case'] === 'exit-failure' ? 1 : ($GLOBALS['case'] === 'exit-unknown' ? -1 : 0);
 }
 PHP;
-        $script .= \pmssTestingFunctionExports(['pmssTestingMemoryStreamCreate', 'pmssTestingOperationCapture', 'pmssTestingStreamLeaksClose'], 'MemswWriteFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/userSliceMemsw.php', 'MemswWriteFixture');
         $script .= <<<'PHP'
 $cases = ['success' => [], 'short' => [], 'zero' => [], 'write-false' => [],

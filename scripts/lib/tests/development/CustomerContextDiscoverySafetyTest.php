@@ -11,8 +11,8 @@ class CustomerContextDiscoverySafetyTest extends TestCase
     {
         $root = $this->pmssWriteFiles($this->pmssMakeTempDir('pmss-discovery-safety-'), ['command' => 'fixture']);
         // Only the iterator reads the fixture directory; injected I/O uses memory streams.
-        $script = <<<'PHP'
-namespace CustomerContextDiscoveryFixture;
+        $script = 'namespace CustomerContextDiscoveryFixture; require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingMemoryStreamCreate, pmssTestingMemoryStreamClose, pmssTestingStreamOperationCapture;
 class DirectoryIterator extends \DirectoryIterator {}
 function fopen($path, $mode) {
     $GLOBALS['events'][] = ['open', basename($path), $mode];
@@ -30,7 +30,6 @@ function fclose($handle) {
         in_array($GLOBALS['case'], ['close-throw', 'read-close-throw'], true) ? $GLOBALS['closeFailure'] : null);
 }
 PHP;
-        $script .= \pmssTestingFunctionExports(['pmssTestingMemoryStreamCreate', 'pmssTestingMemoryStreamClose', 'pmssTestingOperationCapture', 'pmssTestingStreamLeaksClose', 'pmssTestingStreamOperationCapture'], 'CustomerContextDiscoveryFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/customerContext/files.php', 'CustomerContextDiscoveryFixture');
         $script .= <<<'PHP'
 $discovery = new class {

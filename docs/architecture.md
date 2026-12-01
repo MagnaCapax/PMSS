@@ -521,6 +521,9 @@ observation and release return caller-selected results after their fault checks.
 Callers retain their fault matrices, throwable messages, exact traces and assertions;
 leak observation precedes explicit memory-stream cleanup. These helpers are used
 only by tests.
+Stream fixtures likewise require `scripts/lib/testing/filesystem.php` and import
+its global helpers directly; namespace-local exports are reserved for runtime
+functions that must resolve intercepted I/O shims.
 Single-call process observations pass the namespaced callable and its arguments
 directly to `operationCapture()`, including explicit references for output arguments.
 Keep callbacks that perform several operations or select different operations local.
