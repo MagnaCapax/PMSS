@@ -57,6 +57,13 @@ lists and the null acquisition default retain their existing behavior.
 `ResourceFieldSelectionInputSafetyTest` intercepts acquisition operations and
 covers malformed entries and unchanged selection behavior without host reads.
 
+Blkio source selection also preflights both custom counter filenames. Empty or
+NUL-containing names return the existing unavailable `null` result before either
+source is read, including when BFQ could otherwise short-circuit the fallback.
+Valid filename bytes, directory concatenation, device scope and source precedence
+stay unchanged. `ResourceBlkioDirectoryInputSafetyTest` covers refusals and valid
+custom names with intercepted counter reads on the testing machine.
+
 The source library becomes four focused files, with the billing projection
 separate from hierarchy dispatch. This adds include edges but no new policy,
 configuration or deployment migration. Two independent reset paths become one;

@@ -45,6 +45,10 @@ function pmssResourceLogReadBlkioBytesWithSource(string $blkioSliceDir, string $
 {
     // An unusable directory must not select counter files from the working directory.
     if ($blkioSliceDir === '' || pmssFilesystemPathHasNulByte($blkioSliceDir)) return null;
+    // Validate both source names before BFQ can hide a malformed fallback request.
+    foreach ([$bfqFile, $throttleFile] as $file) {
+        if ($file === '' || pmssFilesystemPathHasNulByte($file)) return null;
+    }
     $bfq = pmssResourceLogReadBlkioReadWrite($blkioSliceDir.$bfqFile, $devices);
     if ($bfq !== null && ($bfq['read'] > 0 || $bfq['write'] > 0)) return $bfq + ['source' => 'bfq'];
     $throttle = pmssResourceLogReadBlkioReadWrite($blkioSliceDir.$throttleFile, $devices);

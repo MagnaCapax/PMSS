@@ -55,6 +55,41 @@ class ResourceBlkioDirectoryInputSafetyTest extends TestCase
             'reads' => [null, ['read' => 1, 'write' => 2]]]]));
     }
 
+    public function testUnusableFilenamesRefuseBeforeEitherSourceIsRead(): void
+    {
+        $cases = [];
+        foreach (['', "\0", "\0counter", "cou\0nter", "counter\0", " \0 "] as $file) {
+            foreach ([[$file, 'second'], ['first', $file], [$file, $file]] as [$bfq, $throttle]) {
+                foreach ([null, ['8:0' => true], []] as $devices) {
+                    // Cover both an early BFQ success and a usable throttle fallback.
+                    foreach ([['read' => 99, 'write' => 88], null] as $first) {
+                        $cases[] = ['directory' => '/fixture/blkio/', 'bfq' => $bfq, 'throttle' => $throttle,
+                            'devices' => $devices, 'reads' => [$first, ['read' => 77, 'write' => 66]]];
+                    }
+                }
+            }
+        }
+        $this->assertSame(array_fill(0, count($cases), [null, []]), $this->observe($cases));
+    }
+
+    public function testValidCustomFilenamesRetainBytesAndSourcePrecedence(): void
+    {
+        $cases = $expected = [];
+        $values = ['read' => 2, 'write' => 3];
+        foreach ([['first', 'second'], ['0', ' '], ['nested/bytes', '../ops'],
+            ['/bytes', '/ops'], [" bytes\t", " ops\t"]] as [$bfq, $throttle]) {
+            foreach ([$values, null] as $first) {
+                $devices = ['8:0' => true];
+                $cases[] = ['directory' => '/fixture/blkio/', 'bfq' => $bfq, 'throttle' => $throttle,
+                    'devices' => $devices, 'reads' => [$first, $values]];
+                $events = [['/fixture/blkio/'.$bfq, $devices]];
+                if ($first === null) $events[] = ['/fixture/blkio/'.$throttle, $devices];
+                $expected[] = [$values + ['source' => $first === null ? 'throttle' : 'bfq'], $events];
+            }
+        }
+        $this->assertSame($expected, $this->observe($cases));
+    }
+
     /** Intercept scripts/lib/resources/v1Blkio.php reads; export the real selector and guard. */
     private function observe(array $cases): array
     {
@@ -75,7 +110,7 @@ foreach ($cases as $case) {
     $GLOBALS['case'] = $case;
     $GLOBALS['events'] = [];
     $value = !empty($case['defaults']) ? pmssResourceLogReadBlkioBytesWithSource($case['directory'])
-        : pmssResourceLogReadBlkioBytesWithSource($case['directory'], 'first', 'second', $case['devices'] ?? null);
+        : pmssResourceLogReadBlkioBytesWithSource($case['directory'], $case['bfq'] ?? 'first', $case['throttle'] ?? 'second', $case['devices'] ?? null);
     $rows[] = [$value, $GLOBALS['events']];
 }
 echo json_encode($rows);
