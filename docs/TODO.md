@@ -39,6 +39,13 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   retrieval allowlist and coordinate dependency ordering under
   [ADR 0022](adr/0022-guiv-delivered-customer-files-must-be-self-contained.md).
   The local skeleton manifest alone cannot verify that external prerequisite.
+  For the media-stack panel, `pmssUserMediaStackPanelDeliveryCheck()` in
+  `scripts/lib/update/users/panelCompatibility.php` checks only `mediaStack.php`
+  and `userMediaStackPanel.php`. A coordinated extraction must extend readback
+  to every required sibling, deliver dependencies before their facade, and
+  extend `UserMediaStackPanelDeliveryTest` to refuse missing, stale, linked and
+  malformed dependencies. Passing the current two-file check cannot establish
+  dependency closure for a decomposed panel.
   This also blocks splitting `scriptsIncActionJs.php`: [ADR 0099](adr/0099-scriptsinc-split-into-guiv-delivered-parts.md)
   requires new part names in both the external allowlist and sync list before
   loader dependencies change. `pmssUserPanelHelperFiles()` cannot prove either.
