@@ -30,7 +30,7 @@ function fclose($handle) {
         in_array($GLOBALS['case'], ['close-throw', 'read-close-throw'], true) ? $GLOBALS['closeFailure'] : null);
 }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'CustomerContextDiscoveryFixture');
+        $script .= \pmssTestingFunctionExports(['pmssTestingMemoryStreamCreate', 'pmssTestingMemoryStreamClose', 'pmssTestingOperationCapture', 'pmssTestingStreamLeaksClose', 'pmssTestingStreamOperationCapture'], 'CustomerContextDiscoveryFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/customerContext/files.php', 'CustomerContextDiscoveryFixture');
         $script .= <<<'PHP'
 $discovery = new class {

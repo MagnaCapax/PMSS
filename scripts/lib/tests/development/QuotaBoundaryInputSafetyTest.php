@@ -70,7 +70,7 @@ function fread($handle, $length) {
 }
 function fclose($handle) { $GLOBALS['events'][] = ['close']; return \fclose($handle); }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'QuotaHeaderPathInputFixture');
+        $script .= \pmssTestingFunctionExports(['pmssTestingMemoryStreamCreate', 'pmssTestingStreamLeaksClose'], 'QuotaHeaderPathInputFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/recovery.php',
             'QuotaHeaderPathInputFixture');
         $script .= <<<'PHP'

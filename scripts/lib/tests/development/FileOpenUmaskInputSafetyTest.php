@@ -57,8 +57,7 @@ function fopen($path, $mode) {
     return $GLOBALS['stream'] = pmssTestingMemoryStreamCreate();
 }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'FileOpenUmaskFixture');
-        $script .= \pmssTestingFunctionExport('pmssFileOpenWithUmask', 'FileOpenUmaskFixture');
+        $script .= \pmssTestingFunctionExports(['pmssTestingMemoryStreamCreate', 'pmssTestingOperationCapture', 'pmssTestingStreamLeaksClose', 'pmssFileOpenWithUmask'], 'FileOpenUmaskFixture');
         $script .= <<<'PHP'
 $results = [];
 foreach (json_decode(getenv('PMSS_TEST_FILE_OPEN_UMASK'), true) as [$path, $mode, $outcome]) {

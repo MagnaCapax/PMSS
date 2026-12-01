@@ -41,8 +41,7 @@ function pmssPathExistsOrLink($path) { return false; }
 function fclose($handle) { $GLOBALS['events'][] = 'close'; return \fclose($handle); }
 function unlink($path) { $GLOBALS['unlinks'][] = $path; return true; }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'ManagedHandleFixture');
-        $script .= \pmssTestingFunctionExport('pmssFileOpenWithUmask', 'ManagedHandleFixture');
+        $script .= \pmssTestingFunctionExports(['pmssTestingMemoryStreamCreate', 'pmssTestingOperationCapture', 'pmssTestingStreamLeaksClose', 'pmssFileOpenWithUmask'], 'ManagedHandleFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/userFileHandle.php', 'ManagedHandleFixture');
         $script .= <<<'PHP'
 $results = [];

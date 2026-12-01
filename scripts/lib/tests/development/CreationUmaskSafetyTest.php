@@ -61,8 +61,7 @@ function fflush($handle) { observe('flush'); return true; }
 function fclose($handle) { observe('close'); return \fclose($handle); }
 function pmssSupportLocalRegularFilePathIsReadable($path) { return true; }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'CreationUmaskFixture');
-        $script .= \pmssTestingFunctionExport('pmssSupportLocalFileOpenWithUmask', 'CreationUmaskFixture');
+        $script .= \pmssTestingFunctionExports(['pmssTestingMemoryStreamCreate', 'pmssTestingOperationCapture', 'pmssTestingStreamLeaksClose', 'pmssSupportLocalFileOpenWithUmask'], 'CreationUmaskFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/directories.php', 'CreationUmaskFixture', ['directoryManaged.php']);
         $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/diagnostics.php', 'CreationUmaskFixture');
         $script .= <<<'PHP'

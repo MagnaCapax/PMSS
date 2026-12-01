@@ -28,7 +28,7 @@ function fclose($handle) {
     return $mode !== 'closed-false';
 }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'CommandPipeCloseRetryFixture');
+        $script .= \pmssTestingFunctionExports(['pmssTestingMemoryStreamCreate', 'pmssTestingOperationCapture', 'pmssTestingStreamLeaksClose', 'pmssTestingStreamOperationCapture'], 'CommandPipeCloseRetryFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', 'CommandPipeCloseRetryFixture');
         $script .= <<<'PHP'
 $results = [];

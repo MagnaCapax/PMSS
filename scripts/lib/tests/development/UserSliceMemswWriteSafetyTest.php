@@ -33,7 +33,7 @@ function fwrite($handle, $input) { $GLOBALS['events'][] = ['write', $input]; ret
 function fclose($handle) { $GLOBALS['events'][] = 'close'; return \fclose($handle); }
 function proc_close($handle) { $GLOBALS['events'][] = 'reap'; \fclose($handle); return 0; }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'MemswWriteInputFixture');
+        $script .= \pmssTestingFunctionExport('pmssTestingMemoryStreamCreate', 'MemswWriteInputFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/userSliceMemsw.php', 'MemswWriteInputFixture');
         $script .= '$cases = '.var_export($cases, true).';';
         $script .= <<<'PHP'
@@ -87,7 +87,7 @@ function proc_close($handle) {
     return $GLOBALS['case'] === 'exit-failure' ? 1 : ($GLOBALS['case'] === 'exit-unknown' ? -1 : 0);
 }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'MemswWriteFixture');
+        $script .= \pmssTestingFunctionExports(['pmssTestingMemoryStreamCreate', 'pmssTestingOperationCapture', 'pmssTestingStreamLeaksClose'], 'MemswWriteFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/userSliceMemsw.php', 'MemswWriteFixture');
         $script .= <<<'PHP'
 $cases = ['success' => [], 'short' => [], 'zero' => [], 'write-false' => [],

@@ -26,7 +26,7 @@ function fstat($handle) {
 }
 PHP;
         // Exercise the real path predicate and inode matcher through the existing facade.
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'RegularFileAcquisitionFixture');
+        $script .= \pmssTestingFunctionExports(['pmssTestingMemoryStreamCreate', 'pmssTestingStreamLeaksClose'], 'RegularFileAcquisitionFixture');
         foreach (['filesystem.php', 'filesystemStream.php'] as $module) {
             $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/'.$module, 'RegularFileAcquisitionFixture');
         }
