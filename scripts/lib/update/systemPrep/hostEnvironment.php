@@ -102,7 +102,13 @@ function pmssEnsureCgroupsConfigured(?callable $logger = null): void
     $mode = pmssCgroupMode();
     if ($mode === 'v1') {
         if (pmssCgroupV1FstabMountEnsure('/etc/fstab', $log) === true) {
-            runStep('Mounting /sys/fs/cgroup (v1)', 'mount /sys/fs/cgroup');
+            // systemd mounts its v1 hierarchy (a tmpfs) here at boot; mounting again fails rc=32 "already mounted".
+            // update-step2 loads update/services/mountHardening.php, the /proc/mounts reader, before this step.
+            if (isset(pmssMountHardeningReadMounts('/proc/mounts')['/sys/fs/cgroup'])) {
+                $log('[SKIP] /sys/fs/cgroup is already mounted (the systemd cgroup v1 hierarchy); no live mount needed');
+            } else {
+                runStep('Mounting /sys/fs/cgroup (v1)', 'mount /sys/fs/cgroup');
+            }
         }
     } elseif ($mode === 'v2') {
         $log('[SKIP] cgroup v2 detected; no fstab mount or cgroup-bin needed');
