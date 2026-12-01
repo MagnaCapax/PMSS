@@ -91,6 +91,7 @@ function runCommand($command, $verbose, $logger) {
     return $GLOBALS['mode'] === 'commandFail' ? 7 : 0;
 }
 PHP;
+        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'IptablesWriteFixture');
         $script .= $this->pmssInlinePhpFileWriteCompleteShim();
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/network/iptables.php', 'IptablesWriteFixture');
         $script .= <<<'PHP'
@@ -100,19 +101,14 @@ $GLOBALS['throwable'] = $GLOBALS['mode'] === 'commandError'
 $GLOBALS['path'] = null;
 $GLOBALS['commands'] = $GLOBALS['logs'] = [];
 $GLOBALS['bytes'] = $GLOBALS['permissions'] = null;
-$result = $exception = null;
-$sameThrowable = false;
-try {
-    $result = getenv('PMSS_TEST_IPTABLES_TARGET') === 'output'
-        ? networkReplaceOutputRulesAtomically(['-A OUTPUT -d 127.0.0.0/8 -j ACCEPT',
-            '-A OUTPUT ! -d 10.0.0.0/8 -m owner --uid-owner 1001 -j MARK --set-mark 1001'])
-        : networkApplyIptablesAtomically(['-A OUTPUT -j ACCEPT'], ['-A POSTROUTING -j MASQUERADE']);
-} catch (\Throwable $caught) {
-    $exception = $caught->getMessage();
-    $sameThrowable = $caught === $GLOBALS['throwable'];
-}
+$output = getenv('PMSS_TEST_IPTABLES_TARGET') === 'output';
+[$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.($output
+    ? 'networkReplaceOutputRulesAtomically' : 'networkApplyIptablesAtomically'), $output
+    ? [['-A OUTPUT -d 127.0.0.0/8 -j ACCEPT', '-A OUTPUT ! -d 10.0.0.0/8 -m owner --uid-owner 1001 -j MARK --set-mark 1001']]
+    : [['-A OUTPUT -j ACCEPT'], ['-A POSTROUTING -j MASQUERADE']]);
 clearstatcache();
-echo json_encode(['result' => $result, 'exception' => $exception, 'sameThrowable' => $sameThrowable,
+echo json_encode(['result' => $result, 'exception' => $caught === null ? null : $caught->getMessage(),
+    'sameThrowable' => $caught === $GLOBALS['throwable'],
     'path' => $GLOBALS['path'], 'exists' => file_exists($GLOBALS['path']), 'logs' => $GLOBALS['logs'],
     'commands' => $GLOBALS['commands'], 'bytes' => $GLOBALS['bytes'], 'permissions' => $GLOBALS['permissions']]);
 // Keep the fixture hermetic even if a regression leaks its temporary file.

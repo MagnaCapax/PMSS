@@ -46,9 +46,8 @@ foreach (json_decode(getenv('PMSS_TEST_WELCOME_COMMAND_CLEANUP'), true) as [$cas
     caseStart($keys, $type);
     $GLOBALS['reads'] = [];
     $GLOBALS['input'] = null;
-    [$result, $caught, $live] = operationCapture(static function () {
-        return pmssWelcomeHomeSupportPikkumiesRun('/fixture/pikkumies', ['ask', 'two words'], "fixture request\n", 20);
-    });
+    [$result, $caught, $live] = operationCapture(__NAMESPACE__.'\\pmssWelcomeHomeSupportPikkumiesRun',
+        ['/fixture/pikkumies', ['ask', 'two words'], "fixture request\n", 20]);
     $rows[] = [$result, $caught === $GLOBALS['lastFault'], $live, $GLOBALS['events'],
         $GLOBALS['launch'], $GLOBALS['input'], $GLOBALS['reads']];
     // Measure leaked resources before releasing anything left by a failing implementation.

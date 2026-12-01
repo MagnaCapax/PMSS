@@ -905,6 +905,10 @@ Descriptor-free web-root fixtures pass operations and arguments directly to
 `pmssTestingOperationCapture()`, retaining references for mutable statistics.
 Config-lock and support-command fixtures share `releaseThenObserve()` for
 post-release faults and selected return values, keeping their fault matrices local.
+Restart-lock, dpkg and iptables staging fixtures also share result/throwable capture;
+retain output sentinels, reference arguments and diagnostic projection at each caller.
+WebUI marker readers select a callable and argument list before capture, without
+a dispatch callback. Fault matrices, ownership observations and assertions stay local.
 
 Udev rule appliers share `pmssUdevRulesApply()` in the existing updater command
 library: reload failure stops activation; later action failures still allow settle.

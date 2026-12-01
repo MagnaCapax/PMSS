@@ -54,15 +54,14 @@ foreach ($cases as [$case, $falseAt, $busy, $stages]) {
         caseStart($stages, $kind, ' fault');
         $GLOBALS['arguments'] = [];
         $GLOBALS['closedOwned'] = false;
-        $reason = 'prior'; $result = 'not-returned'; $caught = null;
-        try { $result = pmssRestartUserLocksAcquire('fixtur01', $reason); }
-        catch (\Throwable $error) { $caught = $error; }
+        $reason = 'prior';
+        [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssRestartUserLocksAcquire', ['fixtur01', &$reason]);
         $expectedFailure = $stages === [] ? null : $GLOBALS['faults'][end($stages)];
         // Record ownership before fixture teardown can hide leaked or prematurely closed streams.
         $live = array_map('is_resource', $GLOBALS['handles']);
         $transferred = is_array($result)
             && $result === ['recreate' => $GLOBALS['handles']['recreate'], 'restart' => $GLOBALS['handles']['restart']];
-        $rows[] = [$case, $reason, is_array($result) ? 'success' : $result, $caught === $expectedFailure,
+        $rows[] = [$case, $reason, $caught !== null ? 'not-returned' : (is_array($result) ? 'success' : $result), $caught === $expectedFailure,
             $live, $transferred, $GLOBALS['closedOwned'], $GLOBALS['events'], $GLOBALS['arguments']];
         resourcesClose();
     }

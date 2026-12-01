@@ -50,13 +50,13 @@ function pmssFileWriteComplete($path, $payload, $flags) {
 function unlink($path) { $GLOBALS['trace'][] = ['unlink', $path]; return true; }
 function logMessage($message) { $GLOBALS['trace'][] = ['log', $message]; }
 PHP;
+                $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'DpkgStagingFixture');
                 $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/dpkgBaseline.php', 'DpkgStagingFixture');
                 $script .= '$class = '.var_export($class, true).'; $GLOBALS["failure"] = new $class("staging fault");'
                     .'$GLOBALS["boundary"] = '.var_export($boundary, true).';'
                     .'$GLOBALS["trace"] = []; $lines = ["fixture-package\tinstall"];';
-                $script .= '$same = false; try { pmssWriteSanitisedDpkgSelectionsTempFile($lines); }'
-                    .'catch (\\Throwable $caught) { $same = $caught === $GLOBALS["failure"]; }'
-                    .'echo json_encode(["same" => $same, "trace" => $GLOBALS["trace"]]);';
+                $script .= '[, $caught] = pmssTestingOperationCapture(__NAMESPACE__."\\\\pmssWriteSanitisedDpkgSelectionsTempFile", [$lines]);'
+                    .'echo json_encode(["same" => $caught === $GLOBALS["failure"], "trace" => $GLOBALS["trace"]]);';
                 $expected = [['create', 'pmss-selections-']];
                 if ($boundary === 'write') {
                     $expected[] = ['write', '/fixture/staged', "fixture-package\tinstall".PHP_EOL, LOCK_EX];
