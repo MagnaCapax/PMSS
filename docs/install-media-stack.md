@@ -30,6 +30,15 @@ Jellyfin's [startup options](https://github.com/jellyfin/jellyfin/blob/v10.10.7/
 - The wrapper intentionally stops at first-install scope: once `~/.bin` or Jellyfin data already exist, reruns should happen over SSH so operators can review existing state and any Jellyfin data-loss prompt before proceeding.
 - The wrapper uses the same installer path: credentials are generated during install and are available in `~/.media-stack-credentials.txt`.
 
+Panel helper extraction requires coordinated delivery under
+[ADR 0022](adr/0022-guiv-delivered-customer-files-must-be-self-contained.md).
+Before splitting `www/userMediaStackPanel.php`, establish that each new helper
+is on the external retrieval allowlist and reaches accounts before its caller.
+The skeleton manifest alone cannot establish that ordering. The updater's
+`pmssUserMediaStackPanelDeliveryCheck()` currently verifies only `mediaStack.php`
+and `userMediaStackPanel.php`; a split must extend readback and delivery tests
+to every required sibling. The prerequisite is tracked in [docs/TODO.md](TODO.md).
+
 ## Jellyfin Media Library Path
 
 PMSS keeps `/home` non-listable for tenant privacy. Jellyfin can traverse to
