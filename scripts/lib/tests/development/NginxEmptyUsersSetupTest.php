@@ -36,7 +36,8 @@ PHP;
             $script
         );
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/nginxConfig/main.php', 'NginxEmptyUsersFixture');
-        $script .= '\ob_start(); $rc = pmssCreateNginxConfigMain('.var_export(array_merge(['createNginxConfig.php'], $arguments), true).'); \ob_end_clean();';
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/outputFixture.php', 'NginxEmptyUsersFixture');
+        $script .= '[$rc] = pmssTestingStdoutCapture(__NAMESPACE__."\\\\pmssCreateNginxConfigMain", ['.var_export(array_merge(['createNginxConfig.php'], $arguments), true).']);';
         $script .= 'echo json_encode(["rc" => $rc, "setupCalls" => $GLOBALS["setupCalls"], "configTestCalls" => $GLOBALS["configTestCalls"], "site" => \file_exists($GLOBALS["target"]) ? \file_get_contents($GLOBALS["target"]) : null]);';
         return $this->pmssRunInlinePhpJson($script);
     }

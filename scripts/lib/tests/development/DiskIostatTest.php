@@ -264,14 +264,13 @@ function pmssFileWriteComplete($path, $content, $flags = 0) {
 function copy($source, $destination) { $GLOBALS['copies']++; return true; }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/diskIostat.php', 'DiskIostatCaptureFixture', ['diskIostat/observe.php']);
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/outputFixture.php', 'DiskIostatCaptureFixture');
         $script .= <<<'PHP'
 $GLOBALS['captureResult'] = json_decode(getenv('PMSS_TEST_IOSTAT_CAPTURE'), true);
 $GLOBALS['captures'] = $GLOBALS['parsed'] = $GLOBALS['writes'] = [];
 $GLOBALS['copies'] = 0;
-ob_start();
-$rc = pmssDiskIostatMain();
-$output = ob_get_clean();
-echo json_encode([$rc, $output, $GLOBALS['captures'], $GLOBALS['parsed'], $GLOBALS['writes'], $GLOBALS['copies']]);
+echo json_encode(array_merge(pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssDiskIostatMain'),
+    [$GLOBALS['captures'], $GLOBALS['parsed'], $GLOBALS['writes'], $GLOBALS['copies']]));
 PHP;
         $raw = "Device r_await w_await\ngrp1 1 2\n";
         foreach ([1, 124, 127, 137, -1, null, 0] as $rc) {

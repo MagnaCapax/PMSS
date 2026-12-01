@@ -6,7 +6,7 @@ require_once __DIR__.'/../common/TestCase.php';
 final class UserResourcesListCharacterizationTest extends TestCase
 {
     /** Run the real listing with read-only observations replaced in a child namespace. */
-    private function listing(array $args, array $users = ['alice', 'missing'], int $uid = 0): array
+    private function listing(array $args, array $users = ['fixtur01', 'missing'], int $uid = 0): array
     {
         $script = <<<'PHP'
 namespace PMSS\ResourceListingFixture;
@@ -33,8 +33,8 @@ PHP;
                 $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/'.$module, 'PMSS\\ResourceListingFixture');
             }
         }
-        $script .= 'ob_start(); $rc = pmssUserResourcesListMain('.var_export(array_merge(['listing'], $args), true).');';
-        $script .= 'echo json_encode([$rc, ob_get_clean()]);';
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/outputFixture.php', 'PMSS\\ResourceListingFixture');
+        $script .= 'echo json_encode(pmssTestingStdoutCapture(__NAMESPACE__."\\\\pmssUserResourcesListMain", ['.var_export(array_merge(['listing'], $args), true).']));';
         return $this->pmssRunInlinePhpJson($script, [], '');
     }
 
@@ -42,7 +42,7 @@ PHP;
     {
         $brief = "%-10s %-5s %-8s %-8s %-6s %-6s %-6s %-6s %-6s %-7s %-7s";
         $headers = ['User', 'UID', 'MemHigh', 'MemMax', 'CPUWt', 'CPUQt', 'BlkWt', 'RdBW', 'WrBW', 'RdIOPS', 'WrIOPS'];
-        $values = ['alice', '1001', '-', '-', '-', '-', '-', '-', '-', '-', '-'];
+        $values = ['fixtur01', '1001', '-', '-', '-', '-', '-', '-', '-', '-', '-'];
         foreach ([false, true] as $full) {
             $format = $brief.($full ? " %-6s %-6s %-7s %-7s %-7s %-7s %-8s %-9s" : '')."\n";
             $expected = sprintf($format, ...array_merge($headers, $full ? ['DskQ', 'DskB', 'InoQ', 'InoB', 'NetLim', 'NetUsed', 'ProcMax', 'Suspended'] : []));
@@ -54,7 +54,7 @@ PHP;
 
     public function testJsonModesPreserveTypesOrderAndJsonlPrecedence(): void
     {
-        $entry = ['user' => 'alice', 'uid' => 1001, 'memory_high' => null, 'memory_max' => null, 'cpu_weight' => null,
+        $entry = ['user' => 'fixtur01', 'uid' => 1001, 'memory_high' => null, 'memory_max' => null, 'cpu_weight' => null,
             'cpu_quota_percent' => null, 'io_weight' => null, 'io_read_bandwidth' => null, 'io_write_bandwidth' => null,
             'io_read_iops' => null, 'io_write_iops' => null, 'disk_quota_gib' => 20, 'disk_burst_gib' => 0,
             'inode_quota' => 15000, 'inode_burst' => 18750, 'network_limit_gib' => 50, 'network_used_gib' => 12.5,

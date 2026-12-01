@@ -352,12 +352,11 @@ PHP;
         // Reuse the marker-write fixture to inject report failures without live cron paths.
         $script = 'namespace WatchdogReportWriteFixture;'.$this->pmssInlinePhpLimitedWriteShims().$this->pmssInlinePhpFileWriteCompleteShim();
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/watchdog.php', 'WatchdogReportWriteFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/outputFixture.php', 'WatchdogReportWriteFixture');
         $script .= <<<'PHP'
 [$path, $changes, $GLOBALS['limit']] = json_decode(getenv('PMSS_TEST_REPORT_WRITE'), true);
 $GLOBALS['requests'] = [];
-ob_start();
-$result = pmssCheckRtorrentPublishChangedConfigReport($changes, $path, false);
-$output = ob_get_clean();
+[$result, $output] = pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssCheckRtorrentPublishChangedConfigReport', [$changes, $path, false]);
 echo json_encode([$result, file_get_contents($path),
     strpos($output, 'WARN: failed to write changed config report: '.$path) !== false, $GLOBALS['requests']]);
 PHP;

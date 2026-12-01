@@ -15,9 +15,8 @@ $repoRoot = %s;
 $marker = %s;
 putenv('PMSS_TEST_MODE=1');
 require $repoRoot.'/scripts/lib/update/userMaintenance.php';
-ob_start();
-$rc = pmssRunAndLog("bad;name", 'boundary guard', 'printf ran > '.escapeshellarg($marker));
-$output = ob_get_clean();
+require $repoRoot.'/scripts/lib/testing/outputFixture.php';
+[$rc, $output] = pmssTestingStdoutCapture('pmssRunAndLog', ["bad;name", 'boundary guard', 'printf ran > '.escapeshellarg($marker)]);
 echo json_encode([
     'rc' => $rc,
     'marker_exists' => file_exists($marker),

@@ -527,6 +527,8 @@ functions that must resolve intercepted I/O shims.
 Single-call process observations pass the namespaced callable and its arguments
 directly to `operationCapture()`, including explicit references for output arguments.
 Keep callbacks that perform several operations or select different operations local.
+Callable stdout fixtures share `testing/outputFixture.php`'s `pmssTestingStdoutCapture()`;
+keep operation arguments, fault snapshots, output filtering and assertions at callers.
 
 ## Config Templates
 - `/etc/seedbox/config/template.*` (rc.local, systemd.conf, nginx, proftpd, etc.) are copied by service helpers.

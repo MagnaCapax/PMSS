@@ -215,10 +215,9 @@ PHP;
         foreach (['userMaintenance.php', 'users/maintenanceAccount.php'] as $module) {
             $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/'.$module, 'UserMaintenanceFlowFixture');
         }
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/outputFixture.php', 'UserMaintenanceFlowFixture');
         $script .= <<<'PHP'
-\ob_start();
-[$summary, $thrown] = \pmssTestingOperationSnapshot(__NAMESPACE__.'\\pmssUpdateAllUsers', ['index-sha']);
-$output = \ob_get_clean();
+[[$summary, $thrown], $output] = pmssTestingStdoutCapture('pmssTestingOperationSnapshot', [__NAMESPACE__.'\\pmssUpdateAllUsers', ['index-sha']]);
 echo json_encode(['summary' => $summary, 'events' => $GLOBALS['events'], 'json' => $GLOBALS['json'], 'output' => $output, 'thrown' => $thrown]);
 PHP;
         return $this->pmssRunInlinePhpJson($script);

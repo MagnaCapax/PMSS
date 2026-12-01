@@ -342,14 +342,13 @@ PHP;
         $command = 'printf launch-output; printf launch-error >&2; '.$this->pmssBuildInlinePhpCommand($daemon).' &';
         $script = 'namespace WatchdogDaemonFixture; function pmssUserLog($user, $message): void {}';
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/watchdog.php', 'WatchdogDaemonFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/outputFixture.php', 'WatchdogDaemonFixture');
         $script .= '$root = '.var_export($root, true).'; $command = '.var_export($command, true).';';
         $script .= <<<'PHP'
 $lock = pmssUserWatchdogLockAcquire($root.'/watchdog.lock');
-ob_start();
-$states = pmssUserWatchdogEnsureServices('fixtur01', [
+[$states, $output] = pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssUserWatchdogEnsureServices', ['fixtur01', [
     pmssUserWatchdogServiceSpec('demo', $command, 'start requested'),
-], ['demo' => false]);
-$output = ob_get_clean();
+], ['demo' => false]]);
 echo json_encode([is_resource($lock), $states, $output, pmssUserWatchdogBackoffActive('fixtur01', 'demo')]);
 // Deliberately retain the lock until this PHP process exits.
 PHP;
