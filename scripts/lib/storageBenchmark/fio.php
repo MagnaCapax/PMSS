@@ -6,7 +6,10 @@ function fioRun(string $file, int $size, int $runtime, array $job): array
     // Reject malformed command arguments before quoting or allocating output.
     if ($file === '' || pmssFilesystemPathHasNulByte($file)) return ['ok' => false, 'error' => 'fio failed'];
     foreach (['name', 'rw', 'bs', 'bssplit'] as $key) {
-        if (is_string($job[$key] ?? null) && pmssFilesystemPathHasNulByte($job[$key])) {
+        $value = $job[$key] ?? null;
+        // Keep legacy string-convertible objects on their existing quoting/cleanup path.
+        if ($value !== null && ((!is_scalar($value) && !(is_object($value) && method_exists($value, '__toString')))
+            || (is_string($value) && pmssFilesystemPathHasNulByte($value)))) {
             return ['ok' => false, 'error' => 'fio failed'];
         }
     }

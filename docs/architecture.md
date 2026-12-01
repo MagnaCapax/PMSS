@@ -430,6 +430,12 @@ Keep the canonical installer/update details under `docs/install.md` and
   `homeDeviceInspection.php` inspects the mounted device without
   running jobs. The mounted-device controller retains its fio-unavailable
   fallback, and `report.php` owns live and saved summaries (ADRs 0178, 0189).
+  Fio text options reject arrays, resources and objects without text conversion
+  before shell quoting or output allocation, using the existing `fio failed`
+  result. Scalar conversions, string-convertible objects and their exceptions,
+  optional-null defaults and valid command bytes remain unchanged.
+  `StorageBenchmarkTextInputSafetyTest` intercepts quoting and all probe I/O;
+  execution belongs on testing machines, with changed-file PHP lint on the devbox.
 
 ## Package Strategy
 - Per-release bootstrap baselines live under `scripts/lib/update/dpkg/`; the installer only ensures core tools. System-level apps are built via update-step2 modules, while per-account media-stack apps stay in the skeleton/user maintenance tooling.
