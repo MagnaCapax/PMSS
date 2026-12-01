@@ -43,7 +43,7 @@ class UserSkeletonDeliveryCharacterizationTest extends TestCase
     {
         $result = $this->trace('pmssCheckGuiMain', '$GLOBALS["rc"] = pmssCheckGuiMain([]);');
         $this->assertSame(0, $result['rc']);
-        $expected = ['toggleAppCatalog.php', 'index.php', 'scriptsInc.php', 'scriptsIncFormat.php', 'scriptsIncFiles.php',
+        $expected = ['toggleAppCatalog.php', 'index.php', 'scriptsInc.php', 'welcomeMessage.php', 'scriptsIncFormat.php', 'scriptsIncFiles.php',
             'scriptsIncFrontend.php', 'scriptsIncBonus.php', 'scriptsIncCgroup.php', 'scriptsIncBackup.php',
             'scriptsIncRestoreTar.php', 'scriptsIncRestore.php', 'scriptsIncAppProcess.php', 'scriptsIncAppsHtml.php',
             'scriptsIncAppsStatus.php', 'scriptsIncActionJs.php'];

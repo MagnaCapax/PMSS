@@ -177,6 +177,6 @@ class ScriptsIncSplitTest extends TestCase
     public function testWatchdogRestoresCatalogBeforeAllTwelveParts(): void
     {
         $this->pmssAssertRepoFileContainsString('scripts/cron/checkGui.php',
-            "array_merge(['toggleAppCatalog.php', 'index.php', 'scriptsInc.php'], pmssUserPanelHelperFiles())");
+            "array_merge(['toggleAppCatalog.php', 'index.php', 'scriptsInc.php', 'welcomeMessage.php'], pmssUserPanelHelperFiles())");
     }
 }
