@@ -156,6 +156,11 @@ append logs to `/var/log/pmss/<script>.log`. Highlights include:
   Raw-log numbers that overflow a float follow the existing parse-error path.
   Finite values, historical line formats, and stored-report error handling
   remain unchanged.
+  The shared decoder in `scripts/lib/resources/logCodec.php` also refuses
+  non-scalar inputs before conversion and NUL-containing records before trimming,
+  using its existing `false` parse-failure result. Ordinary whitespace, scalar
+  conversion and NUL-free ignored extensions retain their behavior. `ResourceLogCodecInputSafetyTest`
+  covers these boundaries without host I/O; execution stays on the testing machine.
 - `resourceSnapshot.php` – Append a daily root-only snapshot of resource usage for long-term review.
 - `trafficLimits.php` – Refresh per-user traffic throttling configuration (supports staged overage caps via `overageStages` and progressive post-cap reduction via `progressiveThrottleEnabled`, `progressiveThrottleFloorPercent`, and `progressiveThrottleGracePercent` in `/etc/seedbox/config/network`).
 - `iopsLimits.php` – Refresh per-user monthly IOPS budgets by comparing the last 7 days of `/home` operations in `resourceStats`, scaled to 30 days, against the runtime `iopsLimits/<user>` file. An account over budget gets the `iopsLimitEnforced/<user>` marker; it is released only when back within budget and the marker is at least 3 days old. On cgroup v1 `cgroupIopsLimitApply.php` then holds a `/home` read cap of `max(30, budget / 30 days)` IOPS on kernels where read caps are safe (`pmssDynamicIopsKernelReady()`); elsewhere the overage is logged without a cap. On release the writer clears that cap when no other cap replaces it, if the kernel still holds the value it recorded in `iopsBudgetCap/<user>`; `terminateUser` removes all three runtime files. On cgroup v2 the job caps `/home` read/write IOPS via `userConfigCgroup.php` (#1307, ADR 0325).
