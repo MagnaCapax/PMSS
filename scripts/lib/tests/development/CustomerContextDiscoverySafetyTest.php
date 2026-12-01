@@ -11,23 +11,24 @@ class CustomerContextDiscoverySafetyTest extends TestCase
     {
         $root = $this->pmssWriteFiles($this->pmssMakeTempDir('pmss-discovery-safety-'), ['command' => 'fixture']);
         // Only the iterator reads the fixture directory; injected I/O uses memory streams.
-        $script = 'namespace CustomerContextDiscoveryFixture; require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        $script = 'namespace CustomerContextDiscoveryFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingMemoryStreamClose, pmssTestingStreamOperationCapture;
+use function PMSS\Testing\ProcessFixture\caseKinds;
 class DirectoryIterator extends \DirectoryIterator {}
 function fopen($path, $mode) {
     $GLOBALS['events'][] = ['open', basename($path), $mode];
-    if ($GLOBALS['case'] === 'open-throw') throw $GLOBALS['failure'];
+    if ($GLOBALS['case'] === 'open-throw') throw $GLOBALS['faults']['read'];
     if ($GLOBALS['case'] === 'open-false') return false;
     return $GLOBALS['handles'][0] = pmssTestingMemoryStreamCreate();
 }
 function fgets($handle) {
     $GLOBALS['events'][] = ['read'];
-    if (in_array($GLOBALS['case'], ['read-throw', 'read-close-throw'], true)) throw $GLOBALS['failure'];
+    if (in_array($GLOBALS['case'], ['read-throw', 'read-close-throw'], true)) throw $GLOBALS['faults']['read'];
     return $GLOBALS['case'] === 'read-false' ? false : "#!/usr/bin/env php\n";
 }
 function fclose($handle) {
     return pmssTestingMemoryStreamClose($handle, $GLOBALS['events'],
-        in_array($GLOBALS['case'], ['close-throw', 'read-close-throw'], true) ? $GLOBALS['closeFailure'] : null);
+        in_array($GLOBALS['case'], ['close-throw', 'read-close-throw'], true) ? $GLOBALS['faults']['close'] : null);
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/customerContext/files.php', 'CustomerContextDiscoveryFixture');
@@ -37,13 +38,11 @@ $discovery = new class {
 };
 $results = [];
 foreach (['valid', 'read-false', 'open-false', 'open-throw', 'read-throw', 'close-throw', 'read-close-throw'] as $case) {
-    foreach (strpos($case, 'throw') !== false ? ['RuntimeException', 'Error'] : [null] as $kind) {
-        $GLOBALS['case'] = $case; $GLOBALS['events'] = []; $GLOBALS['handles'] = [];
-        $GLOBALS['failure'] = $kind === null ? null : new $kind('read/open fault');
-        $GLOBALS['closeFailure'] = $kind === null ? null : new $kind('close fault');
+    foreach (caseKinds(['read' => 'read/open fault', 'close' => 'close fault'], strpos($case, 'throw') !== false) as $kind) {
+        $GLOBALS['case'] = $case;
         [$result, $caught, $live] = pmssTestingStreamOperationCapture([$discovery, 'discover'], $GLOBALS['handles'], [getenv('PMSS_TEST_DISCOVERY_ROOT')]);
         $expectedFailure = in_array($case, ['close-throw', 'read-close-throw'], true)
-            ? $GLOBALS['closeFailure'] : $GLOBALS['failure'];
+            ? $GLOBALS['faults']['close'] : $GLOBALS['faults']['read'];
         $results[] = [$case, $result, $caught === $expectedFailure, (bool) $live, $GLOBALS['events']];
     }
 }

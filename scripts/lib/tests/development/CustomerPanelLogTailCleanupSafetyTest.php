@@ -10,8 +10,9 @@ class CustomerPanelLogTailCleanupSafetyTest extends TestCase
     public function testTailIoFaultsCloseStreamsAndPreserveResults(): void
     {
         // Export just the two readers; no customer files or processes are touched.
-        $script = 'namespace CustomerPanelLogTailFixture; require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        $script = 'namespace CustomerPanelLogTailFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingMemoryStreamClose, pmssTestingStreamOperationCapture;
+use function PMSS\Testing\ProcessFixture\caseKinds;
 function pmssCustomerHomePath($home, $relative) { return $home.'/'.$relative; }
 function pmssCustomerAppsMediaIdsRead() { return ['jellyfin']; }
 function is_file($path) { return $GLOBALS['case'] !== 'missing'; }
@@ -21,24 +22,24 @@ function filesize($path) {
 }
 function fopen($path, $mode) {
     $GLOBALS['events'][] = ['open', $path, $mode];
-    if ($GLOBALS['case'] === 'open-throw') throw $GLOBALS['failure'];
+    if ($GLOBALS['case'] === 'open-throw') throw $GLOBALS['faults']['read'];
     if ($GLOBALS['case'] === 'open-false') return false;
     return $GLOBALS['handles'][0] = pmssTestingMemoryStreamCreate();
 }
 function fseek($handle, $offset, $whence) {
     $GLOBALS['events'][] = ['seek', $offset, $whence];
-    if ($GLOBALS['case'] === 'seek-throw') throw $GLOBALS['failure'];
+    if ($GLOBALS['case'] === 'seek-throw') throw $GLOBALS['faults']['read'];
     return $GLOBALS['case'] === 'seek-false' ? -1 : 0;
 }
 function stream_get_contents($handle, $length = -1) {
     $GLOBALS['events'][] = ['read', $length];
-    if (in_array($GLOBALS['case'], ['read-throw', 'read-close-throw'], true)) throw $GLOBALS['failure'];
+    if (in_array($GLOBALS['case'], ['read-throw', 'read-close-throw'], true)) throw $GLOBALS['faults']['read'];
     if ($GLOBALS['case'] === 'read-false') return false;
     return $GLOBALS['case'] === 'empty' ? '' : " \t<tail>&\nsecond\n";
 }
 function fclose($handle) {
     return pmssTestingMemoryStreamClose($handle, $GLOBALS['events'],
-        in_array($GLOBALS['case'], ['close-throw', 'read-close-throw'], true) ? $GLOBALS['closeFailure'] : null);
+        in_array($GLOBALS['case'], ['close-throw', 'read-close-throw'], true) ? $GLOBALS['faults']['close'] : null);
 }
 PHP;
         $script .= \pmssTestingFunctionExports(['pmssMediaStackPanelLogTailRead', 'pmssAppsLogTailRead'], 'CustomerPanelLogTailFixture');
@@ -47,14 +48,12 @@ $results = [];
 foreach (['panel', 'apps'] as $reader) {
     foreach (['valid', 'small', 'empty', 'missing', 'symlink', 'size-false', 'open-false', 'seek-false',
         'read-false', 'open-throw', 'seek-throw', 'read-throw', 'close-throw', 'read-close-throw'] as $case) {
-        foreach (strpos($case, 'throw') === false ? [null] : ['RuntimeException', 'Error'] as $kind) {
-            $GLOBALS['case'] = $case; $GLOBALS['events'] = []; $GLOBALS['handles'] = [];
-            $GLOBALS['failure'] = $kind === null ? null : new $kind('I/O fault');
-            $GLOBALS['closeFailure'] = $kind === null ? null : new $kind('close fault');
+        foreach (caseKinds(['read' => 'I/O fault', 'close' => 'close fault'], strpos($case, 'throw') !== false) as $kind) {
+            $GLOBALS['case'] = $case;
             [$result, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\'.($reader === 'panel'
                 ? 'pmssMediaStackPanelLogTailRead' : 'pmssAppsLogTailRead'), $GLOBALS['handles'], $reader === 'panel' ? ['/fixture'] : ['/fixture', 'jellyfin']);
             $expectedFailure = in_array($case, ['close-throw', 'read-close-throw'], true)
-                ? $GLOBALS['closeFailure'] : $GLOBALS['failure'];
+                ? $GLOBALS['faults']['close'] : $GLOBALS['faults']['read'];
             $results[] = [$reader, $case, $result, $caught === $expectedFailure, (bool) $live, $GLOBALS['events']];
         }
     }

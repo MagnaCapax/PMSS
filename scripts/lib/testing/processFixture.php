@@ -12,18 +12,18 @@ function source(string $namespace, array $functions = ['caseStart', 'caseKinds',
         .'use function pmssTestingOperationCapture;use function '.__NAMESPACE__.'\\{'.implode(', ', $functions).'};';
 }
 
-/** Reset process observations and construct each case's original throwable objects. */
-function caseStart(array $keys, string $type, string $messageSuffix = ''): void
+/** Reset observations and build keyed faults from phase names or a key/message map; null disables faults. */
+function caseStart(array $keys, ?string $type, string $messageSuffix = ''): void
 {
     $GLOBALS['events'] = $GLOBALS['faults'] = $GLOBALS['handles'] = $GLOBALS['names'] = $GLOBALS['attempts'] = [];
     $GLOBALS['process'] = $GLOBALS['lastFault'] = null;
-    foreach ($keys as $key) $GLOBALS['faults'][$key] = new $type($key.$messageSuffix);
+    foreach ($keys as $key => $message) $GLOBALS['faults'][is_int($key) ? $message : $key] = $type === null ? null : new $type($message.$messageSuffix);
 }
 
-/** Reset the same keyed fault case for both throwable families, preserving their order and identity. */
-function caseKinds(array $keys): iterable
+/** Reset both throwable families in order, or one ordinary run, preserving caller-selected messages. */
+function caseKinds(array $keys, bool $throws = true): iterable
 {
-    foreach ([\RuntimeException::class, \Error::class] as $kind) {
+    foreach ($throws ? [\RuntimeException::class, \Error::class] : [null] as $kind) {
         caseStart($keys, $kind);
         yield $kind;
     }

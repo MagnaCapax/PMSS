@@ -13,35 +13,36 @@ class IndexWriteProbeCleanupSafetyTest extends TestCase
         $start = strpos($source, 'function pmssGuiFramesDirectoryWritable(');
         $end = strpos($source, '/** Apply the customer frame-source preference');
         $this->assertTrue($start !== false && $end !== false && $end > $start);
-        $script = 'namespace IndexWriteProbeFixture; require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        $script = 'namespace IndexWriteProbeFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamOperationCapture;
+use function PMSS\Testing\ProcessFixture\caseKinds;
 function uniqid($prefix, $entropy) { return 'fixture'; }
 function fopen($path, $mode) {
     $GLOBALS['events'][] = ['open', $path, $mode];
-    if (in_array('open', $GLOBALS['faults'], true)) throw $GLOBALS['ioFailure'];
+    if (in_array('open', $GLOBALS['phases'], true)) throw $GLOBALS['faults']['io'];
     if ($GLOBALS['case'] === 'open-false') return false;
     return $GLOBALS['handles'][] = pmssTestingMemoryStreamCreate();
 }
 function fwrite($handle, $payload) {
     $GLOBALS['events'][] = ['write', $payload];
-    if (in_array('write', $GLOBALS['faults'], true)) throw $GLOBALS['ioFailure'];
+    if (in_array('write', $GLOBALS['phases'], true)) throw $GLOBALS['faults']['io'];
     if ($GLOBALS['case'] === 'write-false') return false;
     return $GLOBALS['case'] === 'write-zero' ? 0 : 1;
 }
 function fflush($handle) {
     $GLOBALS['events'][] = ['flush'];
-    if (in_array('flush', $GLOBALS['faults'], true)) throw $GLOBALS['ioFailure'];
+    if (in_array('flush', $GLOBALS['phases'], true)) throw $GLOBALS['faults']['io'];
     return $GLOBALS['case'] !== 'flush-false';
 }
 function fclose($handle) {
     $GLOBALS['events'][] = ['close'];
     \fclose($handle);
-    if (in_array('close', $GLOBALS['faults'], true)) throw $GLOBALS['closeFailure'];
+    if (in_array('close', $GLOBALS['phases'], true)) throw $GLOBALS['faults']['close'];
     return $GLOBALS['case'] !== 'close-false';
 }
 function unlink($path) {
     $GLOBALS['events'][] = ['unlink', $path];
-    if (in_array('unlink', $GLOBALS['faults'], true)) throw $GLOBALS['unlinkFailure'];
+    if (in_array('unlink', $GLOBALS['phases'], true)) throw $GLOBALS['faults']['unlink'];
     return $GLOBALS['case'] !== 'unlink-false';
 }
 PHP;
@@ -52,19 +53,14 @@ $cases = ['valid', 'open-false', 'write-false', 'write-zero', 'flush-false', 'cl
     'unlink-false', 'open', 'write', 'flush', 'close', 'unlink', 'write-close',
     'flush-close', 'write-unlink', 'close-unlink', 'write-close-unlink'];
 foreach ($cases as $case) {
-    foreach (['RuntimeException', 'Error'] as $kind) {
-        $GLOBALS['case'] = $case; $GLOBALS['faults'] = explode('-', $case);
+    foreach (caseKinds(['io' => 'I/O fault', 'close' => 'close fault', 'unlink' => 'unlink fault']) as $kind) {
+        $GLOBALS['case'] = $case; $GLOBALS['phases'] = explode('-', $case);
         // Ordinary false-result cases do not inject exceptions.
-        if (strpos($case, '-false') !== false || $case === 'write-zero') $GLOBALS['faults'] = [];
-        $GLOBALS['events'] = $GLOBALS['handles'] = [];
-        $GLOBALS['ioFailure'] = new $kind('I/O fault');
-        $GLOBALS['closeFailure'] = new $kind('close fault');
-        $GLOBALS['unlinkFailure'] = new $kind('unlink fault');
+        if (strpos($case, '-false') !== false || $case === 'write-zero') $GLOBALS['phases'] = [];
         [$result, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssGuiFramesDirectoryWritable', $GLOBALS['handles'], ['/fixture/']);
         $expectedFailure = null;
-        foreach (['open' => 'ioFailure', 'write' => 'ioFailure', 'flush' => 'ioFailure',
-            'close' => 'closeFailure', 'unlink' => 'unlinkFailure'] as $step => $failure) {
-            if (in_array($step, $GLOBALS['faults'], true)) $expectedFailure = $GLOBALS[$failure];
+        foreach (['open' => 'io', 'write' => 'io', 'flush' => 'io', 'close' => 'close', 'unlink' => 'unlink'] as $step => $failure) {
+            if (in_array($step, $GLOBALS['phases'], true)) $expectedFailure = $GLOBALS['faults'][$failure];
         }
         $results[] = [$case, $result, $caught === $expectedFailure, (bool) $live, $GLOBALS['events']];
     }

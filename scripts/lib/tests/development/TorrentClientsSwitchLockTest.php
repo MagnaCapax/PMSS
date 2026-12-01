@@ -31,8 +31,9 @@ final class TorrentClientsSwitchLockTest extends TestCase
     public function testAcquisitionFaultsCloseOnlyStreamsNotTransferredToTheCaller(): void
     {
         // In-memory handles keep fault coverage independent of accounts and live switch locks.
-        $script = 'namespace TorrentSwitchLockFixture; require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        $script = 'namespace TorrentSwitchLockFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingOperationCapture, pmssTestingStreamLeaksClose;
+use function PMSS\Testing\ProcessFixture\caseKinds;
 function is_dir($path) { return !in_array($GLOBALS['case'], ['created', 'mkdir-false'], true); }
 function mkdir($path, $mode, $recursive) {
     $GLOBALS['events'][] = ['mkdir', $path, $mode, $recursive];
@@ -46,19 +47,19 @@ function error_get_last() {
 }
 function fopen($path, $mode) {
     $GLOBALS['events'][] = ['open', $path, $mode];
-    if ($GLOBALS['case'] === 'open-throw') throw $GLOBALS['failure'];
+    if ($GLOBALS['case'] === 'open-throw') throw $GLOBALS['faults']['acquisition'];
     return in_array($GLOBALS['case'], ['open-false', 'quota', 'space'], true)
         ? false : ($GLOBALS['handle'] = pmssTestingMemoryStreamCreate());
 }
 function flock($handle, $operation) {
     $GLOBALS['events'][] = ['lock', $operation];
-    if (in_array($GLOBALS['case'], ['lock-throw', 'lock-close-throw'], true)) throw $GLOBALS['failure'];
+    if (in_array($GLOBALS['case'], ['lock-throw', 'lock-close-throw'], true)) throw $GLOBALS['faults']['acquisition'];
     return in_array($GLOBALS['case'], ['ok', 'created'], true);
 }
 function fclose($handle) {
     $GLOBALS['events'][] = ['close'];
     \fclose($handle);
-    if (in_array($GLOBALS['case'], ['close-throw', 'lock-close-throw'], true)) throw $GLOBALS['closeFailure'];
+    if (in_array($GLOBALS['case'], ['close-throw', 'lock-close-throw'], true)) throw $GLOBALS['faults']['close'];
     return $GLOBALS['case'] !== 'close-false';
 }
 PHP;
@@ -67,14 +68,12 @@ PHP;
 $rows = [];
 foreach (['ok', 'created', 'mkdir-false', 'link', 'open-false', 'quota', 'space', 'busy', 'close-false',
     'open-throw', 'lock-throw', 'close-throw', 'lock-close-throw'] as $case) {
-    foreach (['RuntimeException', 'Error'] as $kind) {
-        $GLOBALS['case'] = $case; $GLOBALS['events'] = []; $GLOBALS['handle'] = null;
-        $GLOBALS['failure'] = new $kind('acquisition fault');
-        $GLOBALS['closeFailure'] = new $kind('close fault');
+    foreach (caseKinds(['acquisition' => 'acquisition fault', 'close' => 'close fault']) as $kind) {
+        $GLOBALS['case'] = $case; $GLOBALS['handle'] = null;
         [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssConfigureTorrentClientLockOpen',
             ['/fixture/locks', 'rtorrent', 'rTorrent']);
-        $expectedFailure = in_array($case, ['close-throw', 'lock-close-throw'], true) ? $GLOBALS['closeFailure']
-            : (strpos($case, 'throw') !== false ? $GLOBALS['failure'] : null);
+        $expectedFailure = in_array($case, ['close-throw', 'lock-close-throw'], true) ? $GLOBALS['faults']['close']
+            : (strpos($case, 'throw') !== false ? $GLOBALS['faults']['acquisition'] : null);
         $live = is_resource($GLOBALS['handle']);
         $transferred = is_array($result) && is_resource($result[0]) && $result[0] === $GLOBALS['handle'];
         pmssTestingStreamLeaksClose([$GLOBALS['handle']]);

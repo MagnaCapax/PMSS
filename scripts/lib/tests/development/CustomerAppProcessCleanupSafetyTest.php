@@ -10,8 +10,9 @@ class CustomerAppProcessCleanupSafetyTest extends TestCase
     public function testNativeHeaderInspectionClosesBeforeScanningOrRethrowing(): void
     {
         // Export only the reader; memory streams and synthetic proc results avoid host observations.
-        $script = 'namespace CustomerAppHeaderFixture; require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        $script = 'namespace CustomerAppHeaderFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingMemoryStreamClose, pmssTestingStreamOperationCapture;
+use function PMSS\Testing\ProcessFixture\caseKinds;
 function readlink($path) { return 'fixture-mount'; }
 function realpath($path) {
     $GLOBALS['events'][] = ['resolve', $path];
@@ -23,13 +24,13 @@ function fopen($path, $mode) {
 }
 function fgets($handle, $length) {
     $GLOBALS['events'][] = ['read', $length];
-    if (in_array($GLOBALS['case'], ['read-throw', 'read-close-throw'], true)) throw $GLOBALS['failure'];
+    if (in_array($GLOBALS['case'], ['read-throw', 'read-close-throw'], true)) throw $GLOBALS['faults']['read'];
     return ['native' => "ELF\0", 'script' => "#!/usr/bin/python3\n", 'env' => "#!/usr/bin/env python3\n",
         'empty' => '', 'short' => '#!', 'read-false' => false][$GLOBALS['case']] ?? '';
 }
 function fclose($handle) {
     return pmssTestingMemoryStreamClose($handle, $GLOBALS['events'],
-        in_array($GLOBALS['case'], ['close-throw', 'read-close-throw'], true) ? $GLOBALS['closeFailure'] : null);
+        in_array($GLOBALS['case'], ['close-throw', 'read-close-throw'], true) ? $GLOBALS['faults']['close'] : null);
 }
 function glob($pattern, $flags) { $GLOBALS['events'][] = ['scan', $pattern, $flags]; return []; }
 PHP;
@@ -38,13 +39,11 @@ PHP;
 $results = [];
 foreach (['native', 'script', 'env', 'empty', 'short', 'missing', 'open-false', 'read-false',
     'read-throw', 'close-throw', 'read-close-throw'] as $case) {
-    foreach (strpos($case, 'throw') === false ? [null] : ['RuntimeException', 'Error'] as $kind) {
-        $GLOBALS['case'] = $case; $GLOBALS['events'] = []; $GLOBALS['handles'] = [];
-        $GLOBALS['failure'] = $kind === null ? null : new $kind('read fault');
-        $GLOBALS['closeFailure'] = $kind === null ? null : new $kind('close fault');
+    foreach (caseKinds(['read' => 'read fault', 'close' => 'close fault'], strpos($case, 'throw') !== false) as $kind) {
+        $GLOBALS['case'] = $case;
         [$result, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssCustomerNativePidsRead', $GLOBALS['handles'], [['/fixture/app'], '/fixture/proc', 1001]);
         $expectedFailure = in_array($case, ['close-throw', 'read-close-throw'], true)
-            ? $GLOBALS['closeFailure'] : $GLOBALS['failure'];
+            ? $GLOBALS['faults']['close'] : $GLOBALS['faults']['read'];
         $results[] = [$case, $result, $caught === $expectedFailure, (bool) $live, $GLOBALS['events']];
     }
 }
@@ -70,30 +69,31 @@ PHP;
     public function testToggleLockClosesAfterAcquisitionLaunchAndUnlockFaults(): void
     {
         // Deluge uses the same lock lifetime without loading qBittorrent configuration helpers.
-        $script = 'namespace CustomerAppLockFixture; require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        $script = 'namespace CustomerAppLockFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingMemoryStreamClose, pmssTestingStreamOperationCapture;
+use function PMSS\Testing\ProcessFixture\caseKinds;
 function is_dir($path) { return $GLOBALS['case'] !== 'no-directory'; }
 function is_link($path) {
     return strpos($GLOBALS['case'], 'selected') === 0 && substr($path, -8) === '/default';
 }
 function fopen($path, $mode) {
     $GLOBALS['events'][] = ['open', $path, $mode];
-    if ($GLOBALS['case'] === 'open-throw') throw $GLOBALS['failure'];
+    if ($GLOBALS['case'] === 'open-throw') throw $GLOBALS['faults']['operation'];
     return $GLOBALS['case'] === 'open-false' ? false : ($GLOBALS['handles'][0] = pmssTestingMemoryStreamCreate());
 }
 function flock($handle, $operation) {
     $GLOBALS['events'][] = [$operation === LOCK_UN ? 'unlock' : 'lock', $operation];
     if ($operation === LOCK_UN) {
         if (strpos($GLOBALS['case'], 'unlock-throw') !== false || $GLOBALS['case'] === 'unlock-close-throw')
-            throw $GLOBALS['unlockFailure'];
+            throw $GLOBALS['faults']['unlock'];
         return $GLOBALS['case'] !== 'unlock-false';
     }
-    if ($GLOBALS['case'] === 'lock-throw') throw $GLOBALS['failure'];
+    if ($GLOBALS['case'] === 'lock-throw') throw $GLOBALS['faults']['operation'];
     return $GLOBALS['case'] !== 'busy';
 }
 function fclose($handle) {
     return pmssTestingMemoryStreamClose($handle, $GLOBALS['events'],
-        strpos($GLOBALS['case'], 'close-throw') !== false ? $GLOBALS['closeFailure'] : null);
+        strpos($GLOBALS['case'], 'close-throw') !== false ? $GLOBALS['faults']['close'] : null);
 }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssCustomerTorrentClientToggleStart', 'CustomerAppLockFixture');
@@ -102,23 +102,20 @@ $results = [];
 foreach (['system', 'selected', 'selected-false', 'no-directory', 'open-false', 'busy', 'unlock-false',
     'open-throw', 'lock-throw', 'launch-throw', 'selected-throw', 'unlock-throw', 'close-throw',
     'launch-unlock-throw', 'unlock-close-throw', 'launch-close-throw'] as $case) {
-    foreach (strpos($case, 'throw') === false ? [null] : ['RuntimeException', 'Error'] as $kind) {
-        $GLOBALS['case'] = $case; $GLOBALS['events'] = []; $GLOBALS['handles'] = [];
-        $GLOBALS['failure'] = $kind === null ? null : new $kind('operation fault');
-        $GLOBALS['unlockFailure'] = $kind === null ? null : new $kind('unlock fault');
-        $GLOBALS['closeFailure'] = $kind === null ? null : new $kind('close fault');
+    foreach (caseKinds(['operation' => 'operation fault', 'unlock' => 'unlock fault', 'close' => 'close fault'], strpos($case, 'throw') !== false) as $kind) {
+        $GLOBALS['case'] = $case;
         $system = static function (): void {
             $GLOBALS['events'][] = ['system'];
-            if (strpos($GLOBALS['case'], 'launch-') === 0) throw $GLOBALS['failure'];
+            if (strpos($GLOBALS['case'], 'launch-') === 0) throw $GLOBALS['faults']['operation'];
         };
         $selected = static function ($command): bool {
             $GLOBALS['events'][] = ['selected', $command];
-            if ($GLOBALS['case'] === 'selected-throw') throw $GLOBALS['failure'];
+            if ($GLOBALS['case'] === 'selected-throw') throw $GLOBALS['faults']['operation'];
             return $GLOBALS['case'] !== 'selected-false';
         };
         [$result, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssCustomerTorrentClientToggleStart', $GLOBALS['handles'], ['deluge', $system, '/fixture', $selected]);
-        $expectedFailure = strpos($case, 'close-throw') !== false ? $GLOBALS['closeFailure']
-            : (strpos($case, 'unlock-throw') !== false ? $GLOBALS['unlockFailure'] : $GLOBALS['failure']);
+        $expectedFailure = strpos($case, 'close-throw') !== false ? $GLOBALS['faults']['close']
+            : (strpos($case, 'unlock-throw') !== false ? $GLOBALS['faults']['unlock'] : $GLOBALS['faults']['operation']);
         $results[] = [$case, $result, $caught === $expectedFailure, (bool) $live, $GLOBALS['events']];
     }
 }

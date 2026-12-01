@@ -69,12 +69,12 @@ class HermesRelayCleanupSafetyTest extends TestCase
     /** Fixture-native operations expose only synthetic bytes and memory-stream lifetime. */
     private function fixture(string $operation): string
     {
-        $script = <<<'PHP'
-namespace HermesCleanupFixture;
+        $script = 'namespace HermesCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\caseStart;
 function observe($phase, $value) {
     $GLOBALS['events'][] = $phase;
-    if ($phase === 'close' && $GLOBALS['closeFault']) throw $GLOBALS['closeFailure'];
-    if ($GLOBALS['phase'] === $phase) throw $GLOBALS['failure'];
+    if ($phase === 'close' && $GLOBALS['closeFault']) throw $GLOBALS['faults']['close'];
+    if ($GLOBALS['phase'] === $phase) throw $GLOBALS['faults']['operation'];
     return $value;
 }
 function pmssHermesRelayListenerOwned($port, $owner = null) {
@@ -116,20 +116,16 @@ PHP;
         $script .= '$GLOBALS["operation"] = '.var_export($operation, true).';';
         $script .= <<<'PHP'
 [$GLOBALS['case'], $GLOBALS['phase'], $kind, $GLOBALS['closeFault']] = \json_decode(getenv('PMSS_TEST_RELAY'), true);
-$GLOBALS['events'] = $GLOBALS['writes'] = []; $GLOBALS['handle'] = null; $GLOBALS['owners'] = $GLOBALS['reads'] = 0;
-$GLOBALS['failure'] = $kind === '' ? null : new $kind('operation fault');
-$GLOBALS['closeFailure'] = $kind === '' ? null : new $kind('close fault');
+caseStart(['operation' => 'operation fault', 'close' => 'close fault'], $kind === '' ? null : $kind);
+$GLOBALS['writes'] = []; $GLOBALS['handle'] = null; $GLOBALS['owners'] = $GLOBALS['reads'] = 0;
 $GLOBALS['response'] = "HTTP/1.1 200 OK\r\nSet-Cookie: __Secure-hermes_session_at=fixture; Path=/user-fixtur01/hermes; Secure; HttpOnly\r\n\r\n";
-$result = $caught = null;
-try {
-    switch ($GLOBALS['operation']) {
-        case 'connect': $result = pmssHermesRelayConnect(24000); if (is_resource($result)) $result = 'stream'; break;
-        case 'ready': $result = pmssHermesRelayReady('/fixture/socket'); break;
-        case 'claim': $result = pmssHermesRelayTokenClaim('/fixture/tokens', str_repeat('a', 64)); break;
-        case 'login': $result = pmssHermesRelayLogin('fixture', '/fixture/.hermes/credentials', 'fixtur01', 24000); break;
-    }
-} catch (\Throwable $error) { $caught = $error; }
-$expected = $GLOBALS['closeFault'] && in_array('close', $GLOBALS['events'], true) ? $GLOBALS['closeFailure'] : $GLOBALS['failure'];
+$operations = ['connect' => ['pmssHermesRelayConnect', [24000]], 'ready' => ['pmssHermesRelayReady', ['/fixture/socket']],
+    'claim' => ['pmssHermesRelayTokenClaim', ['/fixture/tokens', str_repeat('a', 64)]],
+    'login' => ['pmssHermesRelayLogin', ['fixture', '/fixture/.hermes/credentials', 'fixtur01', 24000]]];
+[$function, $arguments] = $operations[$GLOBALS['operation']];
+[$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\'.$function, $arguments);
+if ($GLOBALS['operation'] === 'connect' && is_resource($result)) $result = 'stream';
+$expected = $GLOBALS['closeFault'] && in_array('close', $GLOBALS['events'], true) ? $GLOBALS['faults']['close'] : $GLOBALS['faults']['operation'];
 $live = is_resource($GLOBALS['handle']);
 if ($live) \fclose($GLOBALS['handle']); // Observe leaks or transferred ownership before fixture cleanup.
 echo \json_encode(['result' => $result, 'sameFailure' => $caught === $expected, 'live' => $live,

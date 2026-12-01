@@ -113,6 +113,9 @@ When a fixture must inspect transferred handles first, call
 before native closure. Both capture and caller-owned cleanup share this primitive.
 Keep fault selection, partial generator results, trace assertions and boolean/count
 projections at callers. Execute these fixtures only on testing machines.
+Process-fixture `caseStart()` accepts phase lists or keyed message maps, with a
+null kind for ordinary runs. `caseKinds()` shares that reset for ordered exceptions
+and errors, or one ordinary run; keep scenario selection and custom observations local.
 
 Malformed-input fixtures use `pmssTestingStringableValue()` and
 `pmssTestingClosedMemoryStreamCreate()` from `scripts/lib/testing/inputFixture.php`;
