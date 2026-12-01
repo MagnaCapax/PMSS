@@ -58,6 +58,8 @@ class resourceStatistics
      */
     public function getData($user, $timePeriod = PMSS_RESOURCE_LOG_TAIL_LINES_MAX)
     {
+        // Malformed account inputs must not warn or invoke object conversion before validation.
+        if ($user !== null && !is_scalar($user)) return '';
         $path = pmssResourceLogFilePath($this->resourceDir, (string) $user);
         if ($path === null) {
             return '';

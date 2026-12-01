@@ -19,6 +19,8 @@ function pmssResourceBuildReport(string $statsDir, array $users): array
     $report = ['rows' => [], 'missing' => [], 'totals' => pmssResourceReportTemplate()];
 
     foreach ($users as $thisUser) {
+        // Skip malformed list entries without interrupting valid neighbouring accounts.
+        if ($thisUser !== null && !is_scalar($thisUser)) continue;
         if (!pmssResourceUserIsValid((string) $thisUser)) {
             continue;
         }

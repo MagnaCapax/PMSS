@@ -1332,6 +1332,10 @@ iptables helpers:
 
 - resourceStatistics::getData($user, $timePeriod=10080): string
   - Inputs: managed username and requested resource-log tail line count.
+  - Account containers, objects and resources return `''` before conversion or
+    path/command access. `pmssResourceBuildReport()` skips such list entries before
+    reading stats, retaining valid neighbours. Scalar/null conversion, username
+    policy, row keys and missing-account reporting are unchanged.
   - Safety: validates username/resource path before shelling, clamps line count
     to `1..10080`, resolves `tail` through runtime command helpers, and returns
     `''` on invalid paths, missing commands, non-zero tail exit, or timeout.
