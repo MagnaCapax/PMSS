@@ -46,7 +46,7 @@ final class agentDiagnosticsCliTest extends TestCase
         ]))));
 
         $this->assertSame(
-            ['motd', 'storage', 'services', 'system', 'cgroup', 'io_sharing', 'system_test', 'users', 'resources', 'traffic', 'user_settings', 'user_processes', 'user_net_relay', 'user_metrics_latest', 'user_metrics_24h_ago', 'user_identity', 'user_quota', 'user_disk', 'user_http_responsiveness'],
+            ['motd', 'storage', 'services', 'quota_status', 'system', 'cgroup', 'io_sharing', 'system_test', 'users', 'resources', 'traffic', 'user_settings', 'user_processes', 'user_net_relay', 'user_metrics_latest', 'user_metrics_24h_ago', 'user_identity', 'user_quota', 'user_disk', 'user_http_responsiveness'],
             array_keys($payload['sections'])
         );
         $this->assertSame(
@@ -61,6 +61,10 @@ final class agentDiagnosticsCliTest extends TestCase
             'version' => 'git/main@2026-03-28', 'version_completed' => 'git/main@2026-03-28', 'user' => 'fixtur01',
         ], $payload);
         $this->assertSame("hello host\n", $payload['sections']['motd']['raw']);
+        $this->assertSame(
+            ['raw' => "group quota on /home (/dev/md0) is on\nuser quota on /home (/dev/md0) is on"],
+            $payload['sections']['quota_status']
+        );
         $this->assertSame(['fixtur01', 'fixtur02'], $payload['sections']['users']['list']);
         $this->assertSame(4, $payload['sections']['services']['rtorrent_count']);
         $this->pmssAssertArraySubsetSame([
@@ -264,6 +268,21 @@ final class agentDiagnosticsCliTest extends TestCase
         $this->assertSame(['raw' => 'uid=1001(fixtur01)'], $section);
     }
 
+    public function testQuotaStatusReportsEnforcementOffAndOnlyAsksForState(): void
+    {
+        $spec = \pmssAgentDiagnosticsSectionSpecs()['quota_status'];
+        // Print-state only: `quotaon -a` without `-p` would enable quotas, `quotaoff` would disable them.
+        $this->assertSame('quotaon -ap 2>&1', $spec['command']);
+        $binDir = $this->pmssWriteExecutableFiles($this->pmssMakeNamedTempDir('pmss-agent-quotaoff-'), [
+            'quotaon' => "#!/bin/sh\nprintf 'group quota on /home (/dev/md0) is off\\nuser quota on /home (/dev/md0) is off\\n'\n",
+        ]);
+        $section = null;
+        $this->pmssWithEnv(['PATH' => $binDir.':'.getenv('PATH')], function () use (&$section, $spec): void {
+            $section = \pmssAgentDiagnosticsSpecCollect($spec);
+        });
+        $this->assertSame(['raw' => "group quota on /home (/dev/md0) is off\nuser quota on /home (/dev/md0) is off"], $section);
+    }
+
     public function testSpecTimeoutBoundsInvalidAndLargeValues(): void
     {
         $default = (int) constant('PMSS_AGENT_DIAGNOSTICS_COMMAND_TIMEOUT_DEFAULT');
@@ -361,6 +380,7 @@ final class agentDiagnosticsCliTest extends TestCase
             'pgrep' => "#!/bin/sh\nif [ \"$4\" = 'slirp4netns' ]; then exit 1; fi\nif [ \"$1\" = '-cx' ]; then\n  if [ \"$2\" = 'rtorrent' ]; then printf '4\\n'; else printf '2\\n'; fi\n  exit 0\nfi\nprintf 'pid1 rtorrent\\n'\n",
             'id' => "#!/bin/sh\nif [ \"$1\" = '-u' ]; then printf '1001\\n'; else printf 'uid=1001(fixtur01) gid=1001(fixtur01) groups=1001(fixtur01)\\n'; fi\n",
             'quota' => "#!/bin/sh\nprintf 'Disk quotas for user fixtur01\\n'\n",
+            'quotaon' => "#!/bin/sh\nprintf 'group quota on /home (/dev/md0) is on\\nuser quota on /home (/dev/md0) is on\\n'\n",
             'du' => "#!/bin/sh\nprintf '12G /home/fixtur01\\n'\n",
             'tail' => "#!/bin/sh\nprintf '{\"ts\":1756200000,\"uid\":1001,\"mem_failcnt\":126389728,\"mem_current\":327155712,\"mem_peak\":327155712,\"mem_limit\":327155712,\"mem_oom_kill\":0}\\n'\n",
             'curl' => "#!/bin/sh\nprintf '401 0.012s'\n",

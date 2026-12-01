@@ -62,6 +62,9 @@ function pmssAgentDiagnosticsSectionSpecs(string $user = ''): array
             'rtorrent_count' => ['type' => 'command', 'command' => 'ps -eo comm= 2>/dev/null | grep -c ^rtorrent', 'format' => 'int'],
             'lighttpd_count' => ['type' => 'command', 'command' => 'pgrep -cx lighttpd 2>/dev/null', 'format' => 'int'],
         ],
+        // Kernel quota enforcement state per mounted device, verbatim. `-ap` prints state only (`-a` without `-p`
+        // would switch quotas on), 2>&1 keeps a missing binary or a refusal visible as text.
+        'quota_status' => ['type' => 'command', 'command' => 'quotaon -ap 2>&1', 'wrap' => 'raw'],
         'system' => [
             // Host-level saturation signals. These are plain command reads (NOT the php-script path), so they
             // survive even when the util sub-scripts fail the script-root guard — the single most important
