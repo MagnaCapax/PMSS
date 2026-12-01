@@ -252,6 +252,14 @@ cleanup stay with the file-backed controller. Consult [ADR 0178](adr/0178-storag
 and [ADR 0189](adr/0189-storage-benchmark-probe-boundaries.md) before consolidating
 these boundaries further.
 
+The shared fio executor also enforces the CLI's positive size and duration bounds
+before quoting, allocating output or launching a job. A nonpositive size or
+effective integer duration returns the existing `fio failed` result. Positive
+scalar conversions, optional-null duration fallback and positive job overrides
+retain their command bytes, metrics and cleanup. `StorageBenchmarkFioBoundsSafetyTest`
+covers these cases with intercepted operations on the testing machine; devbox
+verification remains changed-file PHP syntax checks only.
+
 Mounted-device discovery rejects targets beginning with `-` before launching
 `df`, using the existing unavailable-device result. Shell quoting alone cannot
 prevent these targets from becoming options. Ordinary relative and absolute
