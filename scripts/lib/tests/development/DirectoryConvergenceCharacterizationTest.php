@@ -43,9 +43,8 @@ function pmssAccountDirectoryEnsure(...$arguments) {
 PHP;
         $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'DirectoryConvergenceFixture');
         // The same public-API trace can characterize the unsplit implementation on the testing VM.
-        foreach (['pmssEnsureDir', 'pmssDirectoryManagedEnsure'] as $function) {
-            if (function_exists($function)) $script .= \pmssTestingFunctionExport($function, 'DirectoryConvergenceFixture');
-        }
+        $script .= \pmssTestingFunctionExports(array_filter(['pmssEnsureDir', 'pmssDirectoryManagedEnsure'],
+            'function_exists'), 'DirectoryConvergenceFixture');
         $script .= <<<'PHP'
 $GLOBALS['options'] = json_decode(getenv('PMSS_TEST_DIRECTORY_OPTIONS'), true);
 $GLOBALS['events'] = [];

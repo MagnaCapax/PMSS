@@ -44,12 +44,10 @@ function runStep($label, $command) {
     $GLOBALS['events'][] = [$label, $command]; return $GLOBALS['case'] === 'refresh-failed' ? 1 : 0;
 }
 PHP;
-        foreach (['pmssUserConfigPrepare', 'pmssUserConfigWelcomeOnlyPersist'] as $function) {
-            $script .= \pmssTestingFunctionExport($function, 'UserConfigPrepareFixture', [
-                'die(' => 'fixtureDie(', 'exit(0)' => 'fixtureExit(0)',
-                'InvalidArgumentException' => '\\InvalidArgumentException',
-            ]);
-        }
+        $script .= \pmssTestingFunctionExports(['pmssUserConfigPrepare', 'pmssUserConfigWelcomeOnlyPersist'], 'UserConfigPrepareFixture', [
+            'die(' => 'fixtureDie(', 'exit(0)' => 'fixtureExit(0)',
+            'InvalidArgumentException' => '\\InvalidArgumentException',
+        ]);
         $script .= <<<'PHP'
 $cases = ['full' => ['1024', '200'], 'named' => ['', '', '--io-weight=300'],
     'welcome' => ['', '', '--welcome-message=<p>Fixture</p>'],

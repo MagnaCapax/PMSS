@@ -47,12 +47,11 @@ function pmssQbittorrentFrontendStart($home, $launch, $ops) {
     return $launch();
 }
 PHP;
-        foreach (['pmssQbittorrentConfigLocked', 'pmssQbittorrentFrontendConfigLocked', 'pmssTorrentClientResolverLaunch'] as $name) {
-            // Dependencies are stubbed; retain each function's actual lock and launch control flow.
-            $script .= \pmssTestingFunctionExport($name, 'QbittorrentLockFixture', [
-                "require_once __DIR__.'/configureTorrentClients.php';" => '',
-            ]);
-        }
+        // Dependencies are stubbed; retain each function's actual lock and launch control flow.
+        $script .= \pmssTestingFunctionExports(['pmssQbittorrentConfigLocked', 'pmssQbittorrentFrontendConfigLocked',
+            'pmssTorrentClientResolverLaunch'], 'QbittorrentLockFixture', [
+            "require_once __DIR__.'/configureTorrentClients.php';" => '',
+        ]);
         $script .= <<<'PHP'
 $results = [];
 $cases = ['ok' => [], 'false' => [], 'open-false' => [], 'busy' => [], 'unlock-false' => [], 'close-false' => [],

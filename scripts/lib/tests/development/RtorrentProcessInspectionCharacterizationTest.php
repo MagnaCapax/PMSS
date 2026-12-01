@@ -20,11 +20,10 @@ function exec($command, &$output, &$rc) {
 PHP;
         $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';';
         // Reflection follows moves; the same fixture also characterizes the original monolith.
-        foreach (['rtorrentProcessPidParse', 'rtorrentProcessNormalizePids', 'rtorrentProcessStateFromPsLine',
+        $script .= \pmssTestingFunctionExports(array_filter(['rtorrentProcessPidParse', 'rtorrentProcessNormalizePids', 'rtorrentProcessStateFromPsLine',
             'rtorrentProcessStatesFromPsLines', 'rtorrentProcessExecutorPidsFromPsLines', 'rtorrentProcessPsOutput',
-            'rtorrentProcessExecutorPids', 'rtorrentProcessSnapshot', 'rtorrentProcessStatesForPids'] as $name) {
-            if (function_exists($name)) $script .= \pmssTestingFunctionExport($name, 'RtorrentInspectionFixture');
-        }
+            'rtorrentProcessExecutorPids', 'rtorrentProcessSnapshot', 'rtorrentProcessStatesForPids'],
+            'function_exists'), 'RtorrentInspectionFixture');
         $script .= <<<'PHP'
 $GLOBALS['case'] = json_decode(getenv('PMSS_TEST_PROCESS_PROBE'), true);
 $GLOBALS['commands'] = [];
