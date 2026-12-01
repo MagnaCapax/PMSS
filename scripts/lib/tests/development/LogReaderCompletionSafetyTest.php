@@ -16,10 +16,7 @@ function pmssRegularFilePathIsReadable($path) { return true; }
 function pmssRegularFileOpenVerified($path) {
     observe('open');
     if ($GLOBALS['stage'] === 'open-false') return false;
-    $handle = \fopen('php://memory', 'w+');
-    \fwrite($handle, "{\"event\":\"ready\"}\n");
-    \rewind($handle);
-    return $GLOBALS['handle'] = $handle;
+    return $GLOBALS['handle'] = pmssTestingMemoryStreamCreate("{\"event\":\"ready\"}\n");
 }
 function fgets($handle) {
     observe('read');
@@ -34,6 +31,8 @@ function fclose($handle) {
     return $GLOBALS['closeResult'];
 }
 PHP;
+        $script .= \pmssTestingFunctionExport('pmssTestingStreamLeaksClose', 'LogReaderCompletionFixture');
+        $script .= \pmssTestingFunctionExport('pmssTestingMemoryStreamCreate', 'LogReaderCompletionFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/log/jsonFiles.php', 'LogReaderCompletionFixture');
         $script .= <<<'PHP'
 $results = [];
@@ -51,10 +50,8 @@ foreach ([true, false, new \RuntimeException('close'), new \Error('close')] as $
                 }]);
             $acquired = $stage !== 'open' && $stage !== 'open-false';
             $expectedFailure = $acquired && $closeResult instanceof \Throwable ? $closeResult : $failure;
-            $results[] = [$result, $caught === $expectedFailure, is_resource($GLOBALS['handle']),
+            $results[] = [$result, $caught === $expectedFailure, (bool) pmssTestingStreamLeaksClose([$GLOBALS['handle']]),
                 $GLOBALS['events'], $seen];
-            // Observe a leak before closing any stream left by a regression.
-            if (is_resource($GLOBALS['handle'])) \fclose($GLOBALS['handle']);
         }
     }
 }

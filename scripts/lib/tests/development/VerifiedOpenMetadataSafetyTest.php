@@ -44,7 +44,7 @@ function clearstatcache($clear, $path) { $GLOBALS['events'][] = 'cache'; }
 function lstat($path) { $GLOBALS['events'][] = 'lstat'; return $GLOBALS['snapshot']; }
 function fopen($path, $mode) {
     $GLOBALS['events'][] = ['open', $path, $mode];
-    return $GLOBALS['stream'] = \fopen('php://memory', 'w+');
+    return $GLOBALS['stream'] = pmssTestingMemoryStreamCreate();
 }
 function fclose($handle) {
     $GLOBALS['events'][] = ['close', $GLOBALS['metadata']];
@@ -62,7 +62,7 @@ function __PREFIX__LockFileHandleMatchesPath($handle, $path, $entry, &$metadata)
 }
 PHP
         );
-        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'VerifiedOpenMetadataFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'VerifiedOpenMetadataFixture');
         foreach (['RegularFileOpenVerified', 'StreamHandleIsOpen'] as $suffix) {
             $script .= \pmssTestingFunctionExport($prefix.$suffix, 'VerifiedOpenMetadataFixture');
         }
@@ -83,8 +83,8 @@ foreach (json_decode(getenv('PMSS_TEST_VERIFIED_OPEN_METADATA'), true) as [$matc
         $expectedFault = $fault === null ? null : $GLOBALS[$fault.'Fault'];
         $results[] = [is_resource($result) && $result === $GLOBALS['stream'], $result === false,
             is_resource($GLOBALS['stream']), $GLOBALS['metadata'], $fault, $caught === $expectedFault, $GLOBALS['events']];
-        // A false close is simulated without closing; reclaim only handles acquired by this case.
-        if (is_resource($GLOBALS['stream'])) \fclose($GLOBALS['stream']);
+        // Successful transfers and simulated false closes remain live until after observation.
+        pmssTestingStreamLeaksClose([$GLOBALS['stream']]);
     }
 }
 echo json_encode($results);

@@ -20,7 +20,7 @@ function fopen($path, $mode) {
     $GLOBALS['events'][] = ['open', $path, $mode];
     if (in_array('open', $GLOBALS['faults'], true)) throw $GLOBALS['ioFailure'];
     if ($GLOBALS['case'] === 'open-false') return false;
-    return $GLOBALS['handle'] = \fopen('php://memory', 'w+');
+    return $GLOBALS['handle'] = pmssTestingMemoryStreamCreate();
 }
 function fwrite($handle, $payload) {
     $GLOBALS['events'][] = ['write', $payload];
@@ -45,7 +45,7 @@ function unlink($path) {
     return $GLOBALS['case'] !== 'unlink-false';
 }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'IndexWriteProbeFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'IndexWriteProbeFixture');
         $script .= substr($source, $start, $end - $start);
         $script .= <<<'PHP'
 $results = [];
@@ -67,9 +67,7 @@ foreach ($cases as $case) {
             'close' => 'closeFailure', 'unlink' => 'unlinkFailure'] as $step => $failure) {
             if (in_array($step, $GLOBALS['faults'], true)) $expectedFailure = $GLOBALS[$failure];
         }
-        $live = is_resource($GLOBALS['handle']);
-        // Observe leaked handles before fixture cleanup, including on a failing implementation.
-        if ($live) \fclose($GLOBALS['handle']);
+        $live = (bool) pmssTestingStreamLeaksClose([$GLOBALS['handle']]);
         $results[] = [$case, $result, $caught === $expectedFailure, $live, $GLOBALS['events']];
     }
 }

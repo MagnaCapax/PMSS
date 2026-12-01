@@ -54,13 +54,14 @@ function getmypid() { return 37; }
 function fopen($path, $mode) {
     observe('open', [$path, $mode]);
     if ($GLOBALS['fault'] === 'false') return false;
-    return $GLOBALS['handle'] = \fopen('php://memory', 'w+');
+    return $GLOBALS['handle'] = pmssTestingMemoryStreamCreate();
 }
 function pmssSupportStreamWriteAll($handle, $bytes, $label) { observe('write', [$bytes, $label]); }
 function fflush($handle) { observe('flush'); return true; }
 function fclose($handle) { observe('close'); return \fclose($handle); }
 function pmssSupportLocalRegularFilePathIsReadable($path) { return true; }
 PHP;
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'CreationUmaskFixture');
         $script .= \pmssTestingFunctionExport('pmssSupportLocalFileOpenWithUmask', 'CreationUmaskFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/directories.php', 'CreationUmaskFixture', ['directoryManaged.php']);
         $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/diagnostics.php', 'CreationUmaskFixture');
@@ -73,23 +74,22 @@ foreach (json_decode(getenv('PMSS_TEST_CREATION_UMASK'), true) as [$kind, $initi
     $GLOBALS['dirs'] = ['/' => true, '/fixture' => true, '/fixture/.support' => true];
     $GLOBALS['events'] = $GLOBALS['masks'] = [];
     $GLOBALS['handle'] = null;
-    $result = $caught = null;
     $previous = \umask($initial);
     try {
-        try {
-            $result = $kind === 'directory'
+        [$result, $caught] = pmssTestingOperationCapture(static function () use ($kind) {
+            return $kind === 'directory'
                 ? pmssEnsureDir('/fixture/new/leaf', 0700, null, null,
                     static function ($message) { observe('log', [$message]); }, 0751)
                 : pmssSupportSnapshotWrite(['home' => '/fixture', 'body' => 'snapshot bytes'],
                     ['snapshotDirectory' => '.support']);
-        } catch (\Throwable $error) { $caught = $error; }
+        });
         // Observe state before fixture cleanup can conceal a mask or stream leak.
         $results[] = [$result, \umask(), $GLOBALS['masks'], $GLOBALS['events'],
             $caught === $GLOBALS['failure'], $caught === null ? null : $caught->getMessage(),
             is_resource($GLOBALS['handle'])];
     } finally {
         \umask($previous);
-        if (is_resource($GLOBALS['handle'])) \fclose($GLOBALS['handle']);
+        pmssTestingStreamLeaksClose([$GLOBALS['handle']]);
     }
 }
 echo json_encode($results);

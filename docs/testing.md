@@ -90,6 +90,9 @@ Use `pmssTestingMemoryStreamCreate()` for optional seeded readers and
 `pmssTestingMemoryStreamClose()` for record/close/throw shims. Pass a stream registry
 by reference to `pmssTestingStreamOperationCapture()`; it measures leaks before
 cleanup and returns the result, actual throwable and original leak count.
+When a fixture must inspect transferred handles first, call
+`pmssTestingStreamLeaksClose()` after those observations; it returns the live count
+before native closure. Both capture and caller-owned cleanup share this primitive.
 Keep fault selection, partial generator results, trace assertions and boolean/count
 projections at callers. Execute these fixtures only on testing machines.
 Atomic-publication fixtures share `pmssInlinePhpAtomicPublicationShims()` and

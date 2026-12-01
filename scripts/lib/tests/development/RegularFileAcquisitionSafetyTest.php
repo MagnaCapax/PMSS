@@ -18,7 +18,7 @@ function lstat($path) {
 }
 function fopen($path, $mode) {
     $GLOBALS['events'][] = ['open', $path, $mode];
-    return $GLOBALS['handle'] = \fopen('php://memory', 'w+');
+    return $GLOBALS['handle'] = pmssTestingMemoryStreamCreate();
 }
 function fstat($handle) {
     $GLOBALS['events'][] = ['fstat'];
@@ -26,6 +26,7 @@ function fstat($handle) {
 }
 PHP;
         // Exercise the real path predicate and inode matcher through the existing facade.
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'RegularFileAcquisitionFixture');
         foreach (['filesystem.php', 'filesystemStream.php'] as $module) {
             $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/'.$module, 'RegularFileAcquisitionFixture');
         }
@@ -43,7 +44,7 @@ foreach (json_decode(getenv('PMSS_TEST_REGULAR_ACQUISITION'), true) as $path) {
             $results[] = [$result === false, $result === $GLOBALS['handle'],
                 is_resource($GLOBALS['handle']), $metadata, $GLOBALS['events']];
         } finally {
-            if (is_resource($GLOBALS['handle'])) \fclose($GLOBALS['handle']);
+            pmssTestingStreamLeaksClose([$GLOBALS['handle']]);
         }
     }
 }

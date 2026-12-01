@@ -17,10 +17,7 @@ function lstat($path) { return $GLOBALS['stat']; }
 function pmssRegularFileOpenVerified($path, $entry, &$opened) {
     $opened = $GLOBALS['stat'];
     $GLOBALS['events'][] = 'open';
-    $handle = \fopen('php://memory', 'w+');
-    \fwrite($handle, $GLOBALS['bytes']);
-    \rewind($handle);
-    return $GLOBALS['handle'] = $handle;
+    return $GLOBALS['handle'] = pmssTestingMemoryStreamCreate($GLOBALS['bytes']);
 }
 function stream_get_contents($handle, $length = -1) {
     $GLOBALS['events'][] = 'read';
@@ -35,7 +32,7 @@ function fclose($handle) {
     return $GLOBALS['closeResult'];
 }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'RuntimeReadCompletionFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'RuntimeReadCompletionFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemRead.php', 'RuntimeReadCompletionFixture');
         $script .= <<<'PHP'
 $rows = [];
@@ -55,9 +52,7 @@ foreach ([false, true] as $bounded) {
                 $expectedFailure = $closeResult instanceof \Throwable ? $closeResult
                     : ($readResult instanceof \Throwable ? $readResult : null);
                 $rows[] = [$value, $metadata, $caught === $expectedFailure,
-                    $GLOBALS['events'], is_resource($GLOBALS['handle'])];
-                // Record a leaked stream before releasing it if a regression left it open.
-                if (is_resource($GLOBALS['handle'])) \fclose($GLOBALS['handle']);
+                    $GLOBALS['events'], (bool) pmssTestingStreamLeaksClose([$GLOBALS['handle']])];
             }
         }
     }

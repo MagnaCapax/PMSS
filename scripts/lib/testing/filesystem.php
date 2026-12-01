@@ -46,10 +46,16 @@ function pmssTestingOperationCapture(callable $operation, array $arguments = [])
 function pmssTestingStreamOperationCapture(callable $operation, array &$handles, array $arguments = []): array
 {
     [$result, $caught] = pmssTestingOperationCapture($operation, $arguments);
+    return [$result, $caught, pmssTestingStreamLeaksClose($handles)];
+}
+
+/** Count live fixture streams before native cleanup, after caller-owned ownership observations. */
+function pmssTestingStreamLeaksClose(array $handles): int
+{
     // The registry may contain references populated by the operation, closed streams and false opens.
     $live = \array_filter($handles, 'is_resource');
     foreach ($live as $handle) \fclose($handle);
-    return [$result, $caught, \count($live)];
+    return \count($live);
 }
 
 /** Ensure a fixture directory exists with the requested mode. */

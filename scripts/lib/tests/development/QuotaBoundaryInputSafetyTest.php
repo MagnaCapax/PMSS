@@ -62,7 +62,7 @@ namespace QuotaHeaderPathInputFixture;
 function is_file($path) { $GLOBALS['events'][] = ['is_file', $path]; return true; }
 function fopen($path, $mode) {
     $GLOBALS['events'][] = ['open', $path, $mode];
-    return $GLOBALS['handle'] = \fopen('php://memory', 'w+');
+    return $GLOBALS['handle'] = pmssTestingMemoryStreamCreate();
 }
 function fread($handle, $length) {
     $GLOBALS['events'][] = ['read', $length];
@@ -70,6 +70,7 @@ function fread($handle, $length) {
 }
 function fclose($handle) { $GLOBALS['events'][] = ['close']; return \fclose($handle); }
 PHP;
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'QuotaHeaderPathInputFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/recovery.php',
             'QuotaHeaderPathInputFixture');
         $script .= <<<'PHP'
@@ -84,9 +85,7 @@ foreach (['user', 'group'] as $type) {
     foreach (['/fixture/aquota', 'relative/aquota', '/fixture/quota space', "/fixture/quota'quote", '0'] as $path) {
         $GLOBALS['events'] = [];
         $result = pmssQuotaFileHeaderInvalid($path, $type);
-        // Observe ownership before fixture cleanup could conceal a leaked stream.
-        $valid[] = [$result, $GLOBALS['events'], is_resource($GLOBALS['handle'])];
-        if (is_resource($GLOBALS['handle'])) \fclose($GLOBALS['handle']);
+        $valid[] = [$result, $GLOBALS['events'], (bool) pmssTestingStreamLeaksClose([$GLOBALS['handle']])];
     }
 }
 echo json_encode([$invalid, $valid]);

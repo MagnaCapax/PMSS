@@ -26,13 +26,14 @@ namespace MemswWriteInputFixture;
 // Intercept every process operation; accepted inputs use memory streams only.
 function proc_open($command, $descriptor, &$pipes) {
     $GLOBALS['events'][] = ['open', $command];
-    $pipes = [\fopen('php://memory', 'w+')];
-    return \fopen('php://memory', 'w+');
+    $pipes = [pmssTestingMemoryStreamCreate()];
+    return pmssTestingMemoryStreamCreate();
 }
 function fwrite($handle, $input) { $GLOBALS['events'][] = ['write', $input]; return strlen($input); }
 function fclose($handle) { $GLOBALS['events'][] = 'close'; return \fclose($handle); }
 function proc_close($handle) { $GLOBALS['events'][] = 'reap'; \fclose($handle); return 0; }
 PHP;
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'MemswWriteInputFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/userSliceMemsw.php', 'MemswWriteInputFixture');
         $script .= '$cases = '.var_export($cases, true).';';
         $script .= <<<'PHP'
@@ -63,8 +64,8 @@ function proc_open($command, $descriptor, &$pipes) {
     $GLOBALS['launch'] = [$command, $descriptor];
     if ($GLOBALS['case'] === 'launch-false') return false;
     if ($GLOBALS['case'] === 'launch-throw') throw $GLOBALS['faults']['launch'];
-    $pipes = [$GLOBALS['pipe'] = \fopen('php://memory', 'w+')];
-    return $GLOBALS['process'] = \fopen('php://memory', 'w+');
+    $pipes = [$GLOBALS['pipe'] = pmssTestingMemoryStreamCreate()];
+    return $GLOBALS['process'] = pmssTestingMemoryStreamCreate();
 }
 function fwrite($handle, $input) {
     $GLOBALS['events'][] = 'write';
@@ -86,7 +87,7 @@ function proc_close($handle) {
     return $GLOBALS['case'] === 'exit-failure' ? 1 : ($GLOBALS['case'] === 'exit-unknown' ? -1 : 0);
 }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'MemswWriteFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'MemswWriteFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/userSliceMemsw.php', 'MemswWriteFixture');
         $script .= <<<'PHP'
 $cases = ['success' => [], 'short' => [], 'zero' => [], 'write-false' => [],
@@ -107,9 +108,7 @@ foreach (['RuntimeException', 'Error'] as $faultType) {
         $rows[] = [$case, $faultType, $result, $caught === $expectedFault,
             $GLOBALS['events'], $GLOBALS['launch'], $GLOBALS['input'],
             is_resource($GLOBALS['pipe']), is_resource($GLOBALS['process'])];
-        foreach (['pipe', 'process'] as $key) {
-            if (is_resource($GLOBALS[$key])) \fclose($GLOBALS[$key]);
-        }
+        pmssTestingStreamLeaksClose([$GLOBALS['pipe'], $GLOBALS['process']]);
     }
 }
 echo json_encode($rows);

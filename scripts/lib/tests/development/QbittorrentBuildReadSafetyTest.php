@@ -18,8 +18,8 @@ function random_bytes($length) { return str_repeat('x', $length); }
 function mkdir($path, $mode) { return true; }
 function proc_open($command, $descriptors, &$pipes, $cwd, $env) {
     event('launch');
-    $pipes[1] = $GLOBALS['pipe'] = \fopen('php://memory', 'w+');
-    return $GLOBALS['process'] = \fopen('php://memory', 'w+');
+    $pipes[1] = $GLOBALS['pipe'] = pmssTestingMemoryStreamCreate();
+    return $GLOBALS['process'] = pmssTestingMemoryStreamCreate();
 }
 function proc_get_status($process) {
     $running = !$GLOBALS['exited'] && $GLOBALS['readIndex'] < count($GLOBALS['chunks']);
@@ -40,6 +40,7 @@ function fclose($pipe) { event('pipe-close'); return \fclose($pipe); }
 function proc_close($process) { event('reap'); \fclose($process); return 0; }
 function profileClean($profile) { event('profile-clean'); }
 PHP;
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'BuildProbeReadFixture');
         foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $probe) {
             $script .= \pmssTestingFunctionExport($probe, 'BuildProbeReadFixture', [$probe.'Clean' => 'profileClean']);
         }
@@ -77,9 +78,7 @@ foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $
                 is_resource($GLOBALS['pipe']), is_resource($GLOBALS['process'])];
         } finally {
             // A regression still releases the fixture's memory handles before exiting.
-            foreach (['pipe', 'process'] as $resource) {
-                if (is_resource($GLOBALS[$resource])) \fclose($GLOBALS[$resource]);
-            }
+            pmssTestingStreamLeaksClose([$GLOBALS['pipe'], $GLOBALS['process']]);
         }
     }
 }

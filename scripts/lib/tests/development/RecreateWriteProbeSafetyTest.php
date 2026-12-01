@@ -19,7 +19,7 @@ function fopen($path, $mode) {
     observe('open', null);
     if ($GLOBALS['case'] === 'open-failed') return false;
     $GLOBALS['exists'] = true;
-    return $GLOBALS['handle'] = \fopen('php://memory', 'w+');
+    return $GLOBALS['handle'] = pmssTestingMemoryStreamCreate();
 }
 function fwrite($handle, $payload) {
     $GLOBALS['payloads'][] = [$payload, umask()];
@@ -37,6 +37,8 @@ function unlink($path) {
     return $removed;
 }
 PHP;
+        $script .= \pmssTestingFunctionExport('pmssTestingStreamLeaksClose', 'RecreateProbeFixture');
+        $script .= \pmssTestingFunctionExport('pmssTestingMemoryStreamCreate', 'RecreateProbeFixture');
         $script .= \pmssTestingFunctionExport('pmssFileOpenWithUmask', 'RecreateProbeFixture');
         $script .= \pmssTestingFunctionExport('pmssRecreateRequireWritableDirectories', 'RecreateProbeFixture',
             ['Throwable' => '\\Throwable', 'RuntimeException' => '\\RuntimeException']);
@@ -54,12 +56,11 @@ foreach (array_merge($cases, ['open', 'write', 'flush', 'close', 'unlink']) as $
         try {
             [, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssRecreateRequireWritableDirectories',
                 [['/fixture/first', '/fixture/second']]);
-            // Inspect cleanup before the fixture can conceal a leak or changed umask.
-            $live = is_resource($GLOBALS['handle']);
+            // Count leaks before native cleanup; the process mask remains observable.
+            $live = (bool) pmssTestingStreamLeaksClose([$GLOBALS['handle']]);
             $results[] = [$case, $caught === $failure, $caught === null ? null : $caught->getMessage(),
                 $live, $GLOBALS['exists'], umask(), $GLOBALS['events'], $GLOBALS['opens'],
                 $GLOBALS['payloads'], $GLOBALS['unlinks']];
-            if ($live) \fclose($GLOBALS['handle']);
         } finally { umask($oldUmask); }
     }
 }

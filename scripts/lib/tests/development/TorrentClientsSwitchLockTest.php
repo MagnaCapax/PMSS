@@ -48,7 +48,7 @@ function fopen($path, $mode) {
     $GLOBALS['events'][] = ['open', $path, $mode];
     if ($GLOBALS['case'] === 'open-throw') throw $GLOBALS['failure'];
     return in_array($GLOBALS['case'], ['open-false', 'quota', 'space'], true)
-        ? false : ($GLOBALS['handle'] = \fopen('php://memory', 'w+'));
+        ? false : ($GLOBALS['handle'] = pmssTestingMemoryStreamCreate());
 }
 function flock($handle, $operation) {
     $GLOBALS['events'][] = ['lock', $operation];
@@ -62,6 +62,7 @@ function fclose($handle) {
     return $GLOBALS['case'] !== 'close-false';
 }
 PHP;
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'TorrentSwitchLockFixture');
         foreach (['pmssConfigureTorrentClientLockOpen', 'pmssConfigureTorrentClientOutOfSpace'] as $name) {
             $script .= \pmssTestingFunctionExport($name, 'TorrentSwitchLockFixture');
         }
@@ -73,14 +74,13 @@ foreach (['ok', 'created', 'mkdir-false', 'link', 'open-false', 'quota', 'space'
         $GLOBALS['case'] = $case; $GLOBALS['events'] = []; $GLOBALS['handle'] = null;
         $GLOBALS['failure'] = new $kind('acquisition fault');
         $GLOBALS['closeFailure'] = new $kind('close fault');
-        $result = $caught = null;
-        try { $result = pmssConfigureTorrentClientLockOpen('/fixture/locks', 'rtorrent', 'rTorrent'); }
-        catch (\Throwable $error) { $caught = $error; }
+        [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssConfigureTorrentClientLockOpen',
+            ['/fixture/locks', 'rtorrent', 'rTorrent']);
         $expectedFailure = in_array($case, ['close-throw', 'lock-close-throw'], true) ? $GLOBALS['closeFailure']
             : (strpos($case, 'throw') !== false ? $GLOBALS['failure'] : null);
         $live = is_resource($GLOBALS['handle']);
         $transferred = is_array($result) && is_resource($result[0]) && $result[0] === $GLOBALS['handle'];
-        if ($live) \fclose($GLOBALS['handle']);
+        pmssTestingStreamLeaksClose([$GLOBALS['handle']]);
         $rows[] = [$case, $caught === $expectedFailure, $live, $transferred,
             is_array($result) ? $result[1] : null, $GLOBALS['events']];
     }

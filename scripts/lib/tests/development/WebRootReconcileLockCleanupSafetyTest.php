@@ -29,7 +29,7 @@ function pmssLockFileAcquire($path, $nonBlocking) {
     $GLOBALS['arguments'] = [$path, $nonBlocking];
     if ($GLOBALS['mode'] === 'acquire') throw $GLOBALS['bodyFailure'];
     if ($GLOBALS['mode'] === 'busy') return false;
-    return $GLOBALS['handle'] = \fopen('php://memory', 'w+');
+    return $GLOBALS['handle'] = pmssTestingMemoryStreamCreate();
 }
 function pmssUserWebRootReconcileCopyEntry($source, $target, $home, $relative, &$stats, $user, $logger, $merge) {
     $GLOBALS['events'][] = 'copy';
@@ -51,7 +51,7 @@ function pmssLockHandleRelease($handle) {
     if ($GLOBALS['releaseFault']) throw $GLOBALS['releaseFailure'];
 }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'WebRootLockCleanupFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'WebRootLockCleanupFixture');
         foreach (['pmssUserReconcileWebRoot', 'pmssUserWebRootReconcileLogSummary'] as $function) {
             $script .= \pmssTestingFunctionExport($function, 'WebRootLockCleanupFixture');
         }
@@ -80,9 +80,7 @@ foreach ($cases as $case => [$mode, $summaryFault, $releaseFault]) {
         foreach (['body', 'summary', 'release'] as $step) {
             if ($caught === $GLOBALS[$step.'Failure']) $failure = $step;
         }
-        // Observe leaks before fixture cleanup so a failing implementation cannot hide them.
-        $live = is_resource($GLOBALS['handle']);
-        if ($live) \fclose($GLOBALS['handle']);
+        $live = (bool) pmssTestingStreamLeaksClose([$GLOBALS['handle']]);
         $results[] = [$case, $mode, $kind, $result, $failure, $live, $GLOBALS['events'],
             $GLOBALS['arguments'], $GLOBALS['summaries'], $GLOBALS['releasedOwnedHandle']];
     }

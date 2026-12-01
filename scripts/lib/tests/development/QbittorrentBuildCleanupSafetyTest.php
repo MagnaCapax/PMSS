@@ -23,8 +23,8 @@ function mkdir($path, $mode) { return true; }
 function proc_open($command, $descriptors, &$pipes, $cwd, $env) {
     $GLOBALS['launch'] = [$command, $descriptors, $cwd, $env];
     if (!operation('launch', $GLOBALS['case'] !== 'launch-false')) return false;
-    $pipes[1] = $GLOBALS['pipe'] = \fopen('php://memory', 'w+');
-    return $GLOBALS['process'] = \fopen('php://memory', 'w+');
+    $pipes[1] = $GLOBALS['pipe'] = pmssTestingMemoryStreamCreate();
+    return $GLOBALS['process'] = pmssTestingMemoryStreamCreate();
 }
 function stream_set_blocking($pipe, $blocking) {
     $GLOBALS['blocking'] = $blocking;
@@ -64,7 +64,7 @@ function profileClean($profile) {
     operation('profile-clean');
 }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'BuildProbeCleanupFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'BuildProbeCleanupFixture');
         foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $probe) {
             $script .= \pmssTestingFunctionExport($probe, 'BuildProbeCleanupFixture', [$probe.'Clean' => 'profileClean']);
         }
@@ -94,9 +94,7 @@ foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $
                 $GLOBALS['signals'], $GLOBALS['cleaned'], $GLOBALS['launch'], $GLOBALS['blocking'],
                 is_resource($GLOBALS['pipe']), is_resource($GLOBALS['process'])];
             // A throwing close stub leaves only its own memory resource for the fixture to release.
-            foreach (['pipe', 'process'] as $resource) {
-                if (is_resource($GLOBALS[$resource])) \fclose($GLOBALS[$resource]);
-            }
+            pmssTestingStreamLeaksClose([$GLOBALS['pipe'], $GLOBALS['process']]);
         }
     }
 }

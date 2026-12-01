@@ -35,12 +35,13 @@ function fopen($path, $mode) {
     $GLOBALS['events'][] = 'open';
     $GLOBALS['opens'][] = [$path, $mode, umask()];
     $GLOBALS['afterOpen'] = true;
-    return $GLOBALS['handle'] = $GLOBALS['case'] === 'open-failed' ? false : \fopen('php://memory', 'w+');
+    return $GLOBALS['handle'] = $GLOBALS['case'] === 'open-failed' ? false : pmssTestingMemoryStreamCreate();
 }
 function pmssPathExistsOrLink($path) { return false; }
 function fclose($handle) { $GLOBALS['events'][] = 'close'; return \fclose($handle); }
 function unlink($path) { $GLOBALS['unlinks'][] = $path; return true; }
 PHP;
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'ManagedHandleFixture');
         $script .= \pmssTestingFunctionExport('pmssFileOpenWithUmask', 'ManagedHandleFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/userFileHandle.php', 'ManagedHandleFixture');
         $script .= <<<'PHP'
@@ -56,16 +57,16 @@ try {
                 $GLOBALS['case'] = $case; $GLOBALS['phase'] = $phase; $GLOBALS['failure'] = $failure;
                 $GLOBALS['events'] = []; $GLOBALS['opens'] = []; $GLOBALS['unlinks'] = [];
                 $GLOBALS['afterOpen'] = false; $GLOBALS['handle'] = null;
-                $tmp = null; $result = null; $caught = null;
-                try {
-                    $result = $kind === 'existing' ? pmssUserFileOpenVerified('/fixture/state', 'rbn')
+                $tmp = null;
+                [$result, $caught] = pmssTestingOperationCapture(static function () use ($kind, &$tmp) {
+                    return $kind === 'existing' ? pmssUserFileOpenVerified('/fixture/state', 'rbn')
                         : pmssUserFileTempCreate('/fixture/state', $tmp);
-                } catch (\Throwable $error) { $caught = $error; }
+                });
                 // Observe leaks and transferred ownership before the fixture releases either.
                 $live = is_resource($GLOBALS['handle']);
                 $results[] = [$kind, $case, $caught === $failure, $live, $live && $result === $GLOBALS['handle'],
                     $tmp, umask(), $GLOBALS['events'], $GLOBALS['opens'], $GLOBALS['unlinks']];
-                if ($live) \fclose($GLOBALS['handle']);
+                pmssTestingStreamLeaksClose([$GLOBALS['handle']]);
             }
         }
     }
