@@ -50,10 +50,8 @@ $rows = [];
 foreach (json_decode(getenv('PMSS_TEST_CAPTURE_CLEANUP'), true) as [$inherited, $seconds, $timeout, $phases, $type]) {
     caseStart($phases, $type, ' failure');
     $GLOBALS['cleanup'] = false; $GLOBALS['timeout'] = $timeout;
-    [$result, $caught, $live] = operationCapture(static function () use ($seconds, $inherited) {
-        return pmssCommandProcessCapture('fixture-command', 'fixture-command', $seconds,
-            0, false, '', 1, false, '', null, null, $inherited);
-    });
+    [$result, $caught, $live] = operationCapture(__NAMESPACE__.'\\pmssCommandProcessCapture',
+        ['fixture-command', 'fixture-command', $seconds, 0, false, '', 1, false, '', null, null, $inherited]);
     $expected = null;
     foreach ($GLOBALS['events'] as $phase) $expected = $GLOBALS['faults'][$phase] ?? $expected;
     $rows[] = [$result, $caught === $expected, $live, $GLOBALS['events']];

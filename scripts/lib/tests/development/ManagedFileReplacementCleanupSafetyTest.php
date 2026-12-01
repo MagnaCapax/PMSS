@@ -68,12 +68,11 @@ foreach ($cases as $case) {
         $GLOBALS['content'] = $GLOBALS['verified'] = $GLOBALS['rename'] = null;
         $GLOBALS['prepared'] = null;
         $GLOBALS['pathChecks'] = 0; $GLOBALS['published'] = false;
-        [$result, $caught, $live] = operationCapture(static function () {
-            return pmssReplaceUserFile('/fixture/target', "fixture\0bytes", static function ($path) {
+        [$result, $caught, $live] = operationCapture(__NAMESPACE__.'\\pmssReplaceUserFile',
+            ['/fixture/target', "fixture\0bytes", static function ($path) {
                 $GLOBALS['prepared'] = $path;
                 return observe('prepare');
-            });
-        });
+            }]);
         $rows[] = [$case, $result, $caught === ($GLOBALS['faults'] === [] ? null : end($GLOBALS['faults'])),
             $live, $GLOBALS['published'], $GLOBALS['events'],
             $GLOBALS['unlinks'], $GLOBALS['content'], $GLOBALS['verified'], $GLOBALS['rename'], $GLOBALS['prepared']];

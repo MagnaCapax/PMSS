@@ -91,10 +91,9 @@ foreach ($cases as $case) {
             return !in_array($phase, ['success', 'no-old', 'mutable'], true) && strpos($phase, '-false') === false;
         }), $kind);
         $GLOBALS['toggles'] = []; $failure = 'stale';
-        [$result, $caught, $live] = operationCapture(static function () use ($case, &$failure) {
-            return pmssRootStageFileWrite('/fixture/fixtur01/target', 'fixture bytes', 'root', 0640,
-                !in_array('mutable', explode('+', $case), true), $failure);
-        });
+        [$result, $caught, $live] = operationCapture(__NAMESPACE__.'\\pmssRootStageFileWrite',
+            ['/fixture/fixtur01/target', 'fixture bytes', 'root', 0640,
+                !in_array('mutable', explode('+', $case), true), &$failure]);
         $rows[] = [$case, $result, $caught === ($GLOBALS['faults'] === [] ? null : end($GLOBALS['faults'])),
             $GLOBALS['events'], $GLOBALS['toggles'], $failure, $live];
         resourcesClose();

@@ -41,9 +41,8 @@ foreach (json_decode(getenv('PMSS_TEST_PORT_RESERVATION_CLEANUP'), true) as [$ca
     $GLOBALS['removed'] = [];
     $GLOBALS['handle'] = $GLOBALS['open'] = null;
     if ($cleanupType !== '') $GLOBALS['faults']['unlink'] = new $cleanupType('unlink failure');
-    [$result, $caught, $live] = operationCapture(static function () {
-        return pmssRtorrentPortReserve('/fixture/ports', 'scgi', 4000, 4000);
-    });
+    [$result, $caught, $live] = operationCapture(__NAMESPACE__.'\\pmssRtorrentPortReserve',
+        ['/fixture/ports', 'scgi', 4000, 4000]);
     $expectedFault = $GLOBALS['faults']['unlink'] ?? $GLOBALS['faults'][$phase] ?? null;
     $rows[] = [$result, $caught === null ? null : $caught->getMessage(),
         $expectedFault === null || $caught === $expectedFault, $live,

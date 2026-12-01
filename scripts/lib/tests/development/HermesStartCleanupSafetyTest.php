@@ -52,7 +52,7 @@ foreach (json_decode(getenv('PMSS_TEST_HERMES_START_CLEANUP'), true) as [$case, 
     $GLOBALS['case'] = $case;
     caseStart($keys, $type);
     $GLOBALS['writes'] = [];
-    [, $caught, $live] = operationCapture(static function () use ($paths) { pmssHermesStart($paths); });
+    [, $caught, $live] = operationCapture(__NAMESPACE__.'\\pmssHermesStart', [$paths]);
     $rows[] = [$caught === null ? null : $caught->getMessage(),
         $GLOBALS['lastFault'] === null || $caught === $GLOBALS['lastFault'], $live,
         $GLOBALS['events'], $GLOBALS['writes'], $GLOBALS['launch']];

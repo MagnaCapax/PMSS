@@ -51,10 +51,8 @@ foreach ($cases as $case) {
         $GLOBALS['previous'] = $case === 'deferred' ? "99999\n1\nprior\n" : "0\n0\nprior\n";
         $ops = ['stateDir' => '/fixture/state', 'now' => 100000,
             'signal' => static function ($pid) { return step('signal'); }];
-        [$result, $caught, $live] = operationCapture(static function () use ($case, $ops) {
-            return pmssQbittorrentWebUiAuthStop('fixtur01', $case === 'idle' ? [] : [123], true, $ops,
-                static function () { return step('config'); });
-        });
+        [$result, $caught, $live] = operationCapture(__NAMESPACE__.'\\pmssQbittorrentWebUiAuthStop',
+            ['fixtur01', $case === 'idle' ? [] : [123], true, $ops, static function () { return step('config'); }]);
         $rows[] = [$case, $result, $caught === ($GLOBALS['faults'] === [] ? null : end($GLOBALS['faults'])),
             $live, $GLOBALS['events'], $GLOBALS['payloads'], $GLOBALS['opened'], $GLOBALS['mode']];
         // A regression must not retain even the fixture's memory stream.

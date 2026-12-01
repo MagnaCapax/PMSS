@@ -24,8 +24,8 @@ function caseStart(array $keys, string $type, string $messageSuffix = ''): void
     foreach ($keys as $key) $GLOBALS['faults'][$key] = new $type($key.$messageSuffix);
 }
 
-/** Capture a result or the actual throwable, observing leaks before caller-owned cleanup. */
-function operationCapture(callable $operation): array { return \array_merge(pmssTestingOperationCapture($operation), [resourcesLive()]); }
+/** Forward arguments (including references), capturing faults and leaks before caller-owned cleanup. */
+function operationCapture(callable $operation, array $arguments = []): array { return \array_merge(pmssTestingOperationCapture($operation, $arguments), [resourcesLive()]); }
 
 /** Throw the configured object itself so later-fault identity remains observable. */
 function fault($key)

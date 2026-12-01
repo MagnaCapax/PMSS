@@ -70,9 +70,8 @@ foreach ($cases as [$mode, $stages, $trace, $status]) foreach (['RuntimeExceptio
         };
     }
     // Capture ownership before fixture teardown can hide a leaked stream.
-    [$result, $caught, $live] = operationCapture(static function () use ($ops) {
-        return pmssConfigureTorrentClientSwitchApply('/fixture/home', ['client' => 'qbittorrent', 'version' => '5.1.0'], $ops);
-    });
+    [$result, $caught, $live] = operationCapture(__NAMESPACE__.'\\pmssConfigureTorrentClientSwitchApply',
+        ['/fixture/home', ['client' => 'qbittorrent', 'version' => '5.1.0'], $ops]);
     $expectedError = $stages === [] ? null : $GLOBALS['faults'][end($stages)];
     resourcesClose();
     $rows[] = [[$status, true, false, $trace], [$result['status'] ?? null, $caught === $expectedError, $live, $GLOBALS['events']]];

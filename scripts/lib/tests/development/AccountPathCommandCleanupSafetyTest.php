@@ -73,10 +73,9 @@ foreach ([0, 5] as $timeout) {
             caseStart(array_filter(explode('+', $case), static function ($phase): bool { return $phase !== 'terminate-false'; }), $kind);
             $GLOBALS['case'] = $case; $GLOBALS['counts'] = [];
             $GLOBALS['clock'] = 0; $failure = 'stale'; $timedOut = true;
-            [$ok, $caught] = operationCapture(static function () use ($case, $timeout, &$timedOut, &$failure) {
-                return pmssAccountPathRun('fixtur01', '/fixture/home', ['/fixture/home/target'],
-                    'fixture-command', in_array($case, ['timeout', 'timeout-log'], true) ? null : 'payload', $timeout, $timedOut, $failure);
-            });
+            [$ok, $caught] = operationCapture(__NAMESPACE__.'\\pmssAccountPathRun',
+                ['fixtur01', '/fixture/home', ['/fixture/home/target'], 'fixture-command',
+                    in_array($case, ['timeout', 'timeout-log'], true) ? null : 'payload', $timeout, &$timedOut, &$failure]);
             $open = array_map('is_resource', [$GLOBALS['handles'][0] ?? null, $GLOBALS['handles'][1] ?? null, $GLOBALS['process']]);
             $results[] = [$timeout, $case, $ok, $caught === end($GLOBALS['faults']), $open, $failure, $timedOut, $GLOBALS['events']];
             // Keep a failing implementation from leaking the fixture's memory streams.

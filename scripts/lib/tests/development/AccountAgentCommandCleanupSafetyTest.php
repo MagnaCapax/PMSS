@@ -29,9 +29,8 @@ $rows = [];
 foreach (json_decode(getenv('PMSS_TEST_AGENT_COMMAND_CLEANUP'), true) as [$case, $keys, $type]) {
     $GLOBALS['case'] = $case;
     caseStart($keys, $type);
-    [$result, $caught, $live] = operationCapture(static function () {
-        return pmssAgentRun(['fixture-command', 'two words'], ['PMSS_FIXTURE' => 'yes']);
-    });
+    [$result, $caught, $live] = operationCapture(__NAMESPACE__.'\\pmssAgentRun',
+        [['fixture-command', 'two words'], ['PMSS_FIXTURE' => 'yes']]);
     $rows[] = [$result, $caught === $GLOBALS['lastFault'], $live, $GLOBALS['events'], $GLOBALS['launch']];
     // Observe leaks before releasing the fixture's fake resources.
     resourcesClose();

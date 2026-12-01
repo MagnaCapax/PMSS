@@ -510,6 +510,9 @@ observation and release return caller-selected results after their fault checks.
 Callers retain their fault matrices, throwable messages, exact traces and assertions;
 leak observation precedes explicit memory-stream cleanup. These helpers are used
 only by tests.
+Single-call process observations pass the namespaced callable and its arguments
+directly to `operationCapture()`, including explicit references for output arguments.
+Keep callbacks that perform several operations or select different operations local.
 
 ## Config Templates
 - `/etc/seedbox/config/template.*` (rc.local, systemd.conf, nginx, proftpd, etc.) are copied by service helpers.

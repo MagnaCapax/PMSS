@@ -56,9 +56,7 @@ foreach ($cases as $case) {
         }), $kind);
         $GLOBALS['case'] = $case; $GLOBALS['counts'] = [];
         $GLOBALS['launch'] = $GLOBALS['readLength'] = null; $failure = 'stale';
-        [$ok, $caught] = operationCapture(static function () use (&$failure) {
-            return pmssRootStagePublishRun('fixture-command', $failure);
-        });
+        [$ok, $caught] = operationCapture(__NAMESPACE__.'\\pmssRootStagePublishRun', ['fixture-command', &$failure]);
         $results[] = [$case, $ok, $caught === ($GLOBALS['faults'] === [] ? null : end($GLOBALS['faults'])),
             array_map('is_resource', [$GLOBALS['process'], $GLOBALS['handles'][0] ?? null]), $failure,
             $GLOBALS['events'], $GLOBALS['launch'], $GLOBALS['readLength']];

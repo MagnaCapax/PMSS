@@ -55,9 +55,7 @@ foreach ($cases as $case => $stages) {
             caseStart($stages, $kind, ' fault');
             $GLOBALS['restores'] = $GLOBALS['logs'] = $GLOBALS['arguments'] = [];
             $GLOBALS['handle'] = null; $GLOBALS['releasedOwned'] = false;
-            [$result, $caught, $live] = operationCapture(static function () {
-                return pmssRecoverRequiredSystemdServices('/fixture/update.lock');
-            });
+            [$result, $caught, $live] = operationCapture(__NAMESPACE__.'\\pmssRecoverRequiredSystemdServices', ['/fixture/update.lock']);
             if ($caught !== null) $result = 'not-returned';
             $failure = null;
             foreach ($GLOBALS['faults'] as $stage => $error) if ($caught === $error) $failure = $stage;

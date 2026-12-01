@@ -40,10 +40,8 @@ foreach (json_decode(getenv('PMSS_TEST_QUI_COMMAND_CLEANUP'), true) as [$case, $
     $GLOBALS['case'] = $case;
     caseStart($keys, $type);
     $GLOBALS['input'] = null;
-    [$result, $caught, $live] = operationCapture(static function () {
-        return pmssToggleAppQuiAccountCommand('/fixture/qui binary', '/fixture/qui config',
-            'fixtur01', 'fixture-service-secret', 'create-user');
-    });
+    [$result, $caught, $live] = operationCapture(__NAMESPACE__.'\\pmssToggleAppQuiAccountCommand',
+        ['/fixture/qui binary', '/fixture/qui config', 'fixtur01', 'fixture-service-secret', 'create-user']);
     $rows[] = [$result, $caught === $GLOBALS['lastFault'], $live, $GLOBALS['events'],
         $GLOBALS['launch'], $GLOBALS['input']];
     // Observe leaks before releasing fake resources; no real process or signal is used.

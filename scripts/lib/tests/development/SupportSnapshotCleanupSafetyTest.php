@@ -50,10 +50,8 @@ foreach (json_decode(getenv('PMSS_TEST_SUPPORT_SNAPSHOT_CLEANUP'), true) as [$ca
     if ($closeType !== '') $GLOBALS['faults']['close'] = new $closeType('close failure');
     $GLOBALS['removed'] = [];
     $GLOBALS['handle'] = $GLOBALS['open'] = $GLOBALS['write'] = null;
-    [$result, $caught, $live] = operationCapture(static function () {
-        return pmssSupportSnapshotWrite(['home' => '/fixture/fixtur01', 'body' => "snapshot bytes\n"],
-            ['snapshotDirectory' => '.support/requests']);
-    });
+    [$result, $caught, $live] = operationCapture(__NAMESPACE__.'\\pmssSupportSnapshotWrite',
+        [['home' => '/fixture/fixtur01', 'body' => "snapshot bytes\n"], ['snapshotDirectory' => '.support/requests']]);
     $expectedThrowable = $GLOBALS['faults']['close'] ?? $GLOBALS['faults'][$phase] ?? null;
     resourcesClose();
     $results[] = [$result, $caught === null ? null : $caught->getMessage(),

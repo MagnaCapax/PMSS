@@ -63,9 +63,8 @@ foreach ($cases as $case) {
         $GLOBALS['removed'] = $GLOBALS['directories'] = [];
         $GLOBALS['open'] = $GLOBALS['content'] = null;
         $failure = 'stale';
-        [$result, $caught, $live] = operationCapture(static function () use (&$failure) {
-            return pmssRootStageFileWrite('/fixture/fixtur01/target', 'fixture bytes', 'root', 0640, false, $failure);
-        });
+        [$result, $caught, $live] = operationCapture(__NAMESPACE__.'\\pmssRootStageFileWrite',
+            ['/fixture/fixtur01/target', 'fixture bytes', 'root', 0640, false, &$failure]);
         $rows[] = [$case, $result, $caught === ($GLOBALS['faults'] === [] ? null : end($GLOBALS['faults'])),
             $live, $failure, $GLOBALS['events'], $GLOBALS['removed'],
             $GLOBALS['directories'], $GLOBALS['directory'], $GLOBALS['open'], $GLOBALS['content']];

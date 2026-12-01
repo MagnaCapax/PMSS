@@ -47,9 +47,7 @@ foreach ([\RuntimeException::class, \Error::class] as $kind) {
     foreach ($cases as $case => $stages) {
         caseStart($stages, $kind);
         $GLOBALS['case'] = $case; $GLOBALS['reaps'] = 0; $GLOBALS['pipe'] = null;
-        [$result, $caught] = operationCapture(static function () {
-            return pmssUserSliceMemswWrite('/fixture/memory limit', '-1');
-        });
+        [$result, $caught] = operationCapture(__NAMESPACE__.'\\pmssUserSliceMemswWrite', ['/fixture/memory limit', '-1']);
         $expectedFault = $stages === [] ? null : $GLOBALS['faults'][end($stages)];
         $rows[] = [$case, $result, $caught === $expectedFault, $GLOBALS['events'],
             is_resource($GLOBALS['pipe']), is_resource($GLOBALS['process'])];
