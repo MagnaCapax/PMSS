@@ -215,14 +215,13 @@ PHP;
     // updated upstream without touching the locked tree.
     pmssUserPatchWritableStrings(
         $home.'/www/filemanager.php',
-        [
+        array_merge([
             ['legacy' => '        ob_flush();', 'patched' => '        @ob_flush();'],
             ['legacy' => 'https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.slim.min.js', 'patched' => 'https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.slim.min.js'],
             ['legacy' => 'https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js', 'patched' => 'https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js'],
             ['legacy' => 'https://cdn.datatables.net/1.10.21/js/jquery.dataTables.min.js', 'patched' => 'https://cdn.datatables.net/2.0.8/js/dataTables.min.js'],
-            ['legacy' => '        str_replace($range, "-", $range);', 'patched' => '        $range = str_replace("-", "", $range);'],
             ['legacy' => $legacyDownloadHeaderBlock, 'patched' => '    header("Content-Disposition: $contentDisposition;filename=\"$fileName\"");'],
-        ]
+        ], pmssUserFilemanagerDownloadRows())
     );
 
     $skelBase = pmssSkeletonBase();

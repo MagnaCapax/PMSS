@@ -28,6 +28,8 @@ class UserFilemanagerCompatPatchTest extends TestCase
 
     public function testApplySkeletonFilesPatchesCopiedFilemanager(): void
     {
+        // The original download lines, as they were before any row touched an account copy.
+        $original = str_replace('@ob_flush();', 'ob_flush();', \pmssUserFilemanagerDownloadRows()[1]['legacy']);
         $this->pmssWriteRelativeFile($this->skelDir, 'www/filemanager.php', <<<'PHP'
 before
         ob_flush();
@@ -37,24 +39,24 @@ before
     } else {
         header("Content-Disposition: $contentDisposition;filename=\"$fileName\"");
     }
-        str_replace($range, "-", $range);
 https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.slim.min.js
 https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js
 https://cdn.datatables.net/1.10.21/js/jquery.dataTables.min.js
 after
+
 PHP
-);
+.$original."\n");
 
         \pmssUserApplySkeletonFiles($this->pmssUserHomeContext($this->homeRoot, $this->user));
 
         $content = (string) file_get_contents($this->pmssUserHomePath($this->homeRoot, $this->user, 'www/filemanager.php'));
         $this->assertStringContainsAndOmitsStrings(
             ['        @ob_flush();', 'header("Content-Disposition: $contentDisposition;filename=\\"$fileName\\"");',
-                '        $range = str_replace("-", "", $range);',
+                \pmssUserFilemanagerDownloadRows()[0]['patched'],
                 'https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.slim.min.js',
                 'https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js',
                 'https://cdn.datatables.net/2.0.8/js/dataTables.min.js'],
-            ["\n        ob_flush();\n", 'strstr($_SERVER[\'HTTP_USER_AGENT\'], "MSIE")'], $content);
+            ["\n        ob_flush();\n", 'strstr($_SERVER[\'HTTP_USER_AGENT\'], "MSIE")', 'bytes $range$size2/$size'], $content);
     }
 
     public function testApplySkeletonFilesLeavesPatchedFilemanagerUntouched(): void
@@ -63,7 +65,7 @@ PHP
 before
         @ob_flush();
     header("Content-Disposition: $contentDisposition;filename=\"$fileName\"");
-        $range = str_replace("-", "", $range);
+        header("Content-Range: bytes $first-$last/$size");
 https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.slim.min.js
 https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js
 https://cdn.datatables.net/2.0.8/js/dataTables.min.js

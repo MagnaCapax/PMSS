@@ -12,7 +12,7 @@ class UserSkeletonDeliveryCharacterizationTest extends TestCase
         foreach ([
             'filesystemPaths.php' => ['pmssUserPathWithinHomeRoot', 'pmssUserDeletePathIfPresent',
                 'pmssUserRemoveLegacyOpenClawInstaller', 'pmssUserEnsureWebRootSymlinks'],
-            'filesystemPatch.php' => ['pmssUserPatchWritableFile', 'pmssUserPatchWritableStrings'],
+            'filesystemPatch.php' => ['pmssUserPatchWritableFile', 'pmssUserPatchWritableStrings', 'pmssUserFilemanagerDownloadRows'],
             'panelCompatibility.php' => ['pmssUserPanelIndexNeedsFrameDataCompatRefresh', 'pmssUserRefreshPanelIndexForFrameDataCompat'],
             'panelFiles.php' => ['pmssUserPanelHelperFiles'],
         ] as $module => $functions) {
@@ -35,7 +35,7 @@ class UserSkeletonDeliveryCharacterizationTest extends TestCase
             hash('sha256', implode("\n", $legacyFiles)."\n"));
         $this->assertSame(['traffic', 'panel', 'links', 'migration', 'cleanup', 'delete', 'delete', 'delete',
             'delete', 'patch', 'glob', 'counts', 'log'], array_column($result['events'], 0));
-        $this->assertSame(['/fixture/home/fixtur01/www/filemanager.php', 6], array_slice($result['events'][9], 1));
+        $this->assertSame(['/fixture/home/fixtur01/www/filemanager.php', 7], array_slice($result['events'][9], 1));
         $this->assertSame(['log', '[user:fixtur01] Root-stage skeleton delivery summary: 2 delivered, 1 failed'], end($result['events']));
     }
 
@@ -96,6 +96,7 @@ function updateUserFile($file, $user) { $GLOBALS['files'][] = $file; }
 function pmssUserRemoveLegacyOpenClawInstaller($user, $home) { $GLOBALS['events'][] = ['cleanup']; }
 function pmssUserDeletePathIfPresent($path) { $GLOBALS['events'][] = ['delete', $path]; }
 function pmssUserPatchWritableStrings($path, $patches) { $GLOBALS['events'][] = ['patch', $path, count($patches)]; }
+function pmssUserFilemanagerDownloadRows() { return [[], []]; }
 function pmssSkeletonBase() { return '/fixture/skel'; }
 function glob($pattern) { $GLOBALS['events'][] = ['glob', $pattern]; return []; }
 function pmssUpdateUserRootStageCounts($user) { $GLOBALS['events'][] = ['counts']; return [2, 1]; }

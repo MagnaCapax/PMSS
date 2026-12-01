@@ -346,10 +346,10 @@ PHP;
         $source = $this->pmssReadRepoFile('etc/skel/www/filemanager.php');
         $this->assertStringContainsAllStrings([
             'header("Content-Disposition: $contentDisposition;filename=\\"$fileName\\"");',
-            '        $range = str_replace("-", "", $range);',
+            '        header("Content-Range: bytes $first-$last/$size");',
             '        @ob_flush();',
         ], $source, 'Missing filemanager download fragment: ');
-        $this->assertStringContainsAndOmitsStrings([], ['strstr($_SERVER[\'HTTP_USER_AGENT\'], "MSIE")', "\n        ob_flush();\n"], $source);
+        $this->assertStringContainsAndOmitsStrings([], ['strstr($_SERVER[\'HTTP_USER_AGENT\'], "MSIE")', "\n        ob_flush();\n", 'bytes $range$size2/$size'], $source);
     }
 
     public function testSkeletonPreservesPerUserUrlBaseAfterMappedRootSelection(): void
