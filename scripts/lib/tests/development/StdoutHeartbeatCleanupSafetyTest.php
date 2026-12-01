@@ -2,7 +2,6 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/runtime/commandProcess.php';
 
 /** Heartbeat ownership faults use memory streams without spawning or signalling a child. */
@@ -10,8 +9,8 @@ final class StdoutHeartbeatCleanupSafetyTest extends TestCase
 {
     public function testStartupAndStopFaultsStillReleaseTheChild(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('HeartbeatCleanupFixture');
-        $script .= <<<'PHP'
+        $script = 'namespace HeartbeatCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\{caseStart, observe, operationCapture, processOpen, releaseThenObserve, resourcesClose};
 function getmypid() { return 1234; }
 function proc_open($command, $descriptor, &$pipes) {
     observe('open');

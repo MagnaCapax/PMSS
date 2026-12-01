@@ -2,15 +2,14 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Pipe setup faults use memory streams; no command or signal reaches the host. */
 class RuntimeCommandFailureCleanupSafetyTest extends TestCase
 {
     public function testFailedPipeSetupAttemptsEveryCleanupStage(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('CommandFailureCleanupFixture');
-        $script .= <<<'PHP'
+        $script = 'namespace CommandFailureCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\{caseStart, observe, operationCapture, pipeOpen, processOpen, releaseThenObserve, resourcesClose};
 function pmssCommandProcessGroupWrap($command, $timeout) { return $command; }
 function proc_open($command, $descriptor, &$pipes, $cwd, $env) {
     observe('open');

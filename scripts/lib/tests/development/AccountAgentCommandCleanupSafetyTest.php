@@ -9,8 +9,8 @@ class AccountAgentCommandCleanupSafetyTest extends TestCase
 {
     public function testCommandFaultsAttemptEveryOwnedCleanupStage(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('AccountAgentCommandCleanupFixture');
-        $script .= <<<'PHP'
+        $script = 'namespace AccountAgentCommandCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\{caseStart, launchRecord, observe, operationCapture, processOpen, release, resourcesClose};
 function proc_open($command, $descriptor, &$pipes, $cwd, $env) {
     launchRecord([$command, $descriptor, $cwd, $env], false);
     if ($GLOBALS['case'] === 'launch-failed') return false;

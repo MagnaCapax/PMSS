@@ -2,7 +2,6 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/update/services/systemd/recovery.php';
 
 /** Fault injection for scripts/lib/update/services/systemd/recovery.php; no host actions. */
@@ -10,8 +9,8 @@ class RequiredServicesLockCleanupSafetyTest extends TestCase
 {
     public function testEnvironmentFaultsCannotSkipOwnedLockRelease(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RequiredServicesCleanupFixture');
-        $script .= <<<'PHP'
+        $script = 'namespace RequiredServicesCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\{caseStart, observe, operationCapture, pipeOpen, releaseThenObserve, resourcesClose};
 function pmssSystemdRuntimeAvailable() { return observe('runtime', $GLOBALS['case'] !== 'no-runtime'); }
 function pmssLockFileAcquire($path, $nonBlocking, $mode, $parents, $closeOnBusy, &$busy) {
     $GLOBALS['arguments'] = [$path, $nonBlocking, $mode, $parents, $closeOnBusy];

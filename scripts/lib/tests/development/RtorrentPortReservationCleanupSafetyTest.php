@@ -2,15 +2,14 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Exercise scripts/lib/rtorrent/portReservation.php without allocating real ports or files. */
 class RtorrentPortReservationCleanupSafetyTest extends TestCase
 {
     public function testExclusiveReservationsRollBackAfterCloseAndReadabilityFaults(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RtorrentPortReservationCleanupFixture');
-        $script .= <<<'PHP'
+        $script = 'namespace RtorrentPortReservationCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\{caseStart, observe, operationCapture, pipeOpen, releaseThenObserve, resourcesClose};
 class RuntimeException extends \RuntimeException {}
 function pmssPathTargetIsSafe($path, $absolute) { return true; }
 function pmssDirEnsureExists($path, $mode) { return true; }

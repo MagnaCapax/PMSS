@@ -9,8 +9,8 @@ class DockerLsioSeedCaptureSafetyTest extends TestCase
 {
     public function testCaptureContractsAndOwnedResourceCleanup(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('DockerLsioSeedCaptureFixture');
-        $script .= <<<'PHP'
+        $script = 'namespace DockerLsioSeedCaptureFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\{caseStart, launchRecord, observe, operationCapture, processOpen, release, resourcesClose};
 function pmssDockerInstallLsioShellCommand($command) { return implode(' ', array_map('escapeshellarg', $command)); }
 function proc_open($command, $spec, &$pipes) {
     launchRecord([$command, $spec], false);
