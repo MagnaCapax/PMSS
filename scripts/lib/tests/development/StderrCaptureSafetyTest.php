@@ -44,6 +44,7 @@ function fclose($handle) {
     return \fclose($handle);
 }
 PHP;
+        $script .= \pmssTestingFunctionExport('pmssTestingStreamLeaksClose', 'StderrCaptureFixture');
         $script .= \pmssTestingFunctionExport('pmssProcessTerminateAndClose', 'StderrCaptureFixture');
         foreach (['accountPath.php', 'rootStagePublish.php'] as $module) {
             $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/'.$module, 'StderrCaptureFixture');
@@ -58,13 +59,11 @@ foreach (['account', 'publish'] as $helper) {
             $GLOBALS['case'] = $case; $GLOBALS['faults'] = $failure === null ? [] : [$phase => $failure];
             $GLOBALS['events'] = []; $GLOBALS['readLength'] = null; $GLOBALS['capture'] = null;
             $reason = 'stale'; $timedOut = true;
-            [$ok, $caught] = pmssTestingOperationCapture(static function () use ($helper, &$reason, &$timedOut) {
-                return $helper === 'publish' ? pmssRootStagePublishRun('fixture-command', $reason)
-                    : pmssAccountPathRun('fixtur01', '/fixture/home', ['/fixture/home/target'],
-                        'fixture-command', null, 0, $timedOut, $reason);
-            });
-            $open = is_resource($GLOBALS['capture']);
-            if ($open) \fclose($GLOBALS['capture']);
+            [$ok, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.($helper === 'publish'
+                ? 'pmssRootStagePublishRun' : 'pmssAccountPathRun'), $helper === 'publish'
+                ? ['fixture-command', &$reason] : ['fixtur01', '/fixture/home', ['/fixture/home/target'],
+                    'fixture-command', null, 0, &$timedOut, &$reason]);
+            $open = (bool) pmssTestingStreamLeaksClose([$GLOBALS['capture']]);
             $results[] = [$helper, $case, $ok, $caught === $failure, $open, $reason,
                 $GLOBALS['events'], $GLOBALS['readLength'], $helper === 'account' ? $timedOut : false];
         }

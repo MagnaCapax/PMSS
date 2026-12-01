@@ -34,10 +34,7 @@ function fopen($path, $mode) {
     $GLOBALS['modes'][] = $mode;
     observe('open', null);
     if ($GLOBALS['case'] === 'open-false') return false;
-    $handle = \fopen('php://memory', 'w+');
-    \fwrite($handle, "{\"event\":\"ready\"}\n");
-    \rewind($handle);
-    return $GLOBALS['handle'] = $handle;
+    return $GLOBALS['handle'] = pmssTestingMemoryStreamCreate("{\"event\":\"ready\"}\n");
 }
 function fstat($handle) {
     $stat = $GLOBALS['snapshot'];
@@ -51,6 +48,9 @@ function fgets($handle) { observe('read', null); return \fgets($handle); }
 function fclose($handle) { return releaseThenObserve('close', $handle, true); }
 function pmssAtomicJsonFileWrite($path, $payload, $mode) { $GLOBALS['published'][] = $payload; return true; }
 PHP;
+        foreach (['pmssTestingMemoryStreamCreate', 'pmssTestingStreamLeaksClose'] as $function) {
+            $script .= \pmssTestingFunctionExport($function, 'LogReaderAcquisitionFixture');
+        }
         // Use the real inode matcher, JSON decoder and nginx cursor logic in both paths.
         foreach (['runtime/filesystem.php', 'runtime/filesystemStream.php', 'log.php', 'log/text.php', 'log/json.php', 'log/append.php', 'log/jsonFiles.php', 'lighttpd/watchdogNginxLogReader.php'] as $library) {
             $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/'.$library, 'LogReaderAcquisitionFixture');
@@ -66,13 +66,12 @@ foreach (['json', 'nginx'] as $reader) {
             $GLOBALS['case'] = $case; $GLOBALS['handle'] = null;
             $GLOBALS['faults'] = $failure === null ? [] : [substr($case, 0, -6) => $failure];
             $GLOBALS['events'] = $GLOBALS['modes'] = $GLOBALS['published'] = $seen = [];
-            $caught = null; $result = $reader === 'json' ? false : [];
-            try {
-                $result = $reader === 'json' ? pmssJsonLineFileEach($path, static function ($row) use (&$seen) { $seen[] = $row; })
-                    : pmssLighttpdWatchdogNginxActionsRead($path, $statePath, [25000 => 'fixtur01']);
-            } catch (\Throwable $error) { $caught = $error; }
-            $live = is_resource($GLOBALS['handle']);
-            if ($live) \fclose($GLOBALS['handle']); // Observe a leak before fixture cleanup.
+            [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.($reader === 'json'
+                ? 'pmssJsonLineFileEach' : 'pmssLighttpdWatchdogNginxActionsRead'), $reader === 'json'
+                ? [$path, static function ($row) use (&$seen) { $seen[] = $row; }]
+                : [$path, $statePath, [25000 => 'fixtur01']]);
+            if ($caught !== null) $result = $reader === 'json' ? false : [];
+            $live = (bool) pmssTestingStreamLeaksClose([$GLOBALS['handle']]);
             $results[] = [$reader, $case, $result, $caught === $failure, $live,
                 $GLOBALS['events'], $GLOBALS['modes'], $seen, count($GLOBALS['published'])];
         }

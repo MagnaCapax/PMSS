@@ -58,10 +58,9 @@ try {
                 $GLOBALS['events'] = []; $GLOBALS['opens'] = []; $GLOBALS['unlinks'] = [];
                 $GLOBALS['afterOpen'] = false; $GLOBALS['handle'] = null;
                 $tmp = null;
-                [$result, $caught] = pmssTestingOperationCapture(static function () use ($kind, &$tmp) {
-                    return $kind === 'existing' ? pmssUserFileOpenVerified('/fixture/state', 'rbn')
-                        : pmssUserFileTempCreate('/fixture/state', $tmp);
-                });
+                [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.($kind === 'existing'
+                    ? 'pmssUserFileOpenVerified' : 'pmssUserFileTempCreate'),
+                    $kind === 'existing' ? ['/fixture/state', 'rbn'] : ['/fixture/state', &$tmp]);
                 // Observe leaks and transferred ownership before the fixture releases either.
                 $live = is_resource($GLOBALS['handle']);
                 $results[] = [$kind, $case, $caught === $failure, $live, $live && $result === $GLOBALS['handle'],

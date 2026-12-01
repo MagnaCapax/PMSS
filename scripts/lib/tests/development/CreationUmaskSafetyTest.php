@@ -76,13 +76,11 @@ foreach (json_decode(getenv('PMSS_TEST_CREATION_UMASK'), true) as [$kind, $initi
     $GLOBALS['handle'] = null;
     $previous = \umask($initial);
     try {
-        [$result, $caught] = pmssTestingOperationCapture(static function () use ($kind) {
-            return $kind === 'directory'
-                ? pmssEnsureDir('/fixture/new/leaf', 0700, null, null,
-                    static function ($message) { observe('log', [$message]); }, 0751)
-                : pmssSupportSnapshotWrite(['home' => '/fixture', 'body' => 'snapshot bytes'],
-                    ['snapshotDirectory' => '.support']);
-        });
+        [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.($kind === 'directory'
+            ? 'pmssEnsureDir' : 'pmssSupportSnapshotWrite'), $kind === 'directory'
+            ? ['/fixture/new/leaf', 0700, null, null,
+                static function ($message) { observe('log', [$message]); }, 0751]
+            : [['home' => '/fixture', 'body' => 'snapshot bytes'], ['snapshotDirectory' => '.support']]);
         // Observe state before fixture cleanup can conceal a mask or stream leak.
         $results[] = [$result, \umask(), $GLOBALS['masks'], $GLOBALS['events'],
             $caught === $GLOBALS['failure'], $caught === null ? null : $caught->getMessage(),

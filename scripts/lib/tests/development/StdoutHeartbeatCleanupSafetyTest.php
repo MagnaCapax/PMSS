@@ -48,8 +48,7 @@ foreach (json_decode(getenv('PMSS_TEST_HEARTBEAT_CLEANUP'), true) as [$phase, $t
     // Cleanup must clear the global even when its last stage throws.
     $remaining = isset($GLOBALS['PMSS_STDOUT_HEARTBEAT_PROCESS']);
     $events = $GLOBALS['events'];
-    $repeatError = false;
-    try { pmssStdoutHeartbeatStop(); } catch (\Throwable $error) { $repeatError = true; }
+    [, $repeatError] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssStdoutHeartbeatStop');
     $expected = $GLOBALS['faults'][$cleanupPhase] ?? $GLOBALS['faults'][$phase] ?? null;
     $rows[] = [$pid, $again, $published, $remaining, $live, $events, $GLOBALS['cleared'],
         $caught === $expected, $caught === null ? null : $caught->getMessage(),
