@@ -92,4 +92,26 @@ class ReadLimitStatusTest extends TestCase
         $this->assertTrue(\pmssCgroupDirectSlicePrivacyApply(1001, 1001, false, $root));
         $this->assertSame(0755, fileperms($slice) & 07777);
     }
+
+    public function testSlicePrivacyCycleCoversTheUnifiedHierarchyAndSkipsUnknownAccounts(): void
+    {
+        $root = $this->pmssMakeTempDir('pmss-slice-privacy-v2-', 0700);
+        $this->pmssWriteFiles($root, ['cg/user.slice/user-1001.slice/.keep' => '', 'users/fixtur01.json' => '{}',
+            'users/fixtur02.json' => 'not json', 'users/Bad Name.json' => '{}']);
+        $asked = [];
+        \pmssCgroupDirectSlicePrivacyCycle($root.'/users', true, function (string $user) use (&$asked) {
+            $asked[] = $user;
+            return $user === 'fixtur01' ? ['uid' => 1001, 'gid' => 1001] : false;
+        }, $root.'/cg');
+        // A config that does not parse still names an account whose slice must be private.
+        $this->assertSame(['fixtur01', 'fixtur02'], $asked);
+    }
+
+    public function testCronAppliesSlicePrivacyBeforeTheV1OnlyExit(): void
+    {
+        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/cron/cgroupIopsLimitApply.php', [
+            'if (!$CENSUS) pmssCgroupDirectSlicePrivacyCycle(PMSS_IOPS_USERS_DIR, $DRY_RUN);',
+            'pmssCgroupDirectRequireRuntime(',
+        ], 'missing slice privacy step: ', 'slice privacy must run before the v1-only exit: ');
+    }
 }

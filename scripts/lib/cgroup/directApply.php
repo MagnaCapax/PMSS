@@ -56,6 +56,21 @@ function pmssCgroupDirectUserConfigs(string $usersDir, int &$errors): iterable
     }
 }
 
+/** Keep every managed account's slice private to it (ADR 0232), on v1 and v2 hosts; a failure only warns. */
+function pmssCgroupDirectSlicePrivacyCycle(string $usersDir, bool $dryRun, ?callable $lookup = null, string $cgroupRoot = '/sys/fs/cgroup'): void
+{
+    $lookup = $lookup ?? (function_exists('posix_getpwnam') ? 'posix_getpwnam' : null);
+    if ($lookup === null) return;
+    foreach (glob(rtrim($usersDir, '/').'/*.json') ?: [] as $path) {
+        $user = basename($path, '.json');
+        if (!pmssValidateUsername($user)) continue;
+        $account = @$lookup($user);
+        if (is_array($account) && !pmssCgroupDirectSlicePrivacyApply((int) ($account['uid'] ?? 0), (int) ($account['gid'] ?? 0), $dryRun, $cgroupRoot)) {
+            syslog(LOG_WARNING, "slice privacy $user: modes not applied");
+        }
+    }
+}
+
 /** Yield counted user plans after shared config filtering and UID validation. */
 function pmssCgroupDirectPlannedUsers(string $usersDir, int &$total, int &$errors, callable $planner, ?callable $uidResolver = null): iterable
 {

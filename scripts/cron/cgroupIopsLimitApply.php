@@ -44,6 +44,9 @@ const PMSS_IOPS_USERS_DIR = '/etc/seedbox/config/users';
 $DRY_RUN = in_array('--dry-run', $argv ?? [], true);
 $CENSUS = in_array('--census', $argv ?? [], true);
 
+// Slice privacy (ADR 0232) covers every hierarchy, so it runs before the v1-only check below ends the cycle on v2.
+if (!$CENSUS) pmssCgroupDirectSlicePrivacyCycle(PMSS_IOPS_USERS_DIR, $DRY_RUN);
+
 pmssCgroupDirectRequireRuntime('INFO: /sys/fs/cgroup/blkio absent (cgroup-v2 host); not applicable here');
 
 $homeDevice = pmssCgroupPolicyMountSourceResolve('/home');
@@ -108,13 +111,6 @@ if ($dynamicEnforce) {
 if ($CENSUS) {
     fwrite(STDERR, "Census uses slice-local telemetry: child I/O may be missing; low P95 values do not prove rollout safety.\n");
     echo "user\tuid\tread_cap\twrite_cap\tread_p95_24h\tintervals\tblkio_children\n";
-}
-// Other accounts can neither list nor read an account's slice (ADR 0232); a failure only warns.
-if (!$CENSUS) foreach (array_keys($userConfigs) as $user) {
-    $pwd = function_exists('posix_getpwnam') ? @posix_getpwnam((string) $user) : false;
-    if (is_array($pwd) && !pmssCgroupDirectSlicePrivacyApply((int) ($pwd['uid'] ?? 0), (int) ($pwd['gid'] ?? 0), $DRY_RUN)) {
-        syslog(LOG_WARNING, "slice privacy $user: modes not applied");
-    }
 }
 foreach ($userConfigs as $user => $json) {
     $readIops  = pmssIopsParseSpec($json['IOReadIOPS']  ?? null);
