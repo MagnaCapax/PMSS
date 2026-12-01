@@ -69,18 +69,15 @@ function fclose($handle) {
     return \fclose($handle);
 }
 PHP;
+        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'CliPrefixFixture');
         $script .= "require {$runtime};".$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/cli.php', 'CliPrefixFixture');
         $script .= <<<'PHP'
 $GLOBALS['prefixCase'] = getenv('PMSS_TEST_CLI_PREFIX_CASE');
 $GLOBALS['prefixEvents'] = [];
 $GLOBALS['prefixFailure'] = $GLOBALS['prefixCase'] === 'exception' ? new \RuntimeException('prefix read failed')
     : ($GLOBALS['prefixCase'] === 'error' ? new \Error('prefix read failed') : null);
-$caught = null;
-try {
-    pmssRequireCliEntrypointScript(getenv('PMSS_TEST_CLI_PREFIX_ROOT'), 'target.php');
-} catch (\Throwable $error) {
-    $caught = $error;
-}
+[, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssRequireCliEntrypointScript',
+    [getenv('PMSS_TEST_CLI_PREFIX_ROOT'), 'target.php']);
 echo json_encode([$GLOBALS['prefixEvents'], is_resource($GLOBALS['prefixHandle']),
     $caught === $GLOBALS['prefixFailure']]);
 PHP;

@@ -77,6 +77,7 @@ function fclose($handle) {
     return \fclose($handle);
 }
 PHP;
+        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'ArpSocketFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/arpKeepalive.php', 'ArpSocketFixture');
         $script .= <<<'PHP'
 [$ip, $GLOBALS['openFails'], $GLOBALS['writeResult'], $failureType] = json_decode(getenv('PMSS_TEST_ARP_SOCKET'), true);
@@ -84,13 +85,7 @@ $GLOBALS['requests'] = $GLOBALS['payloads'] = [];
 $GLOBALS['closes'] = 0;
 $GLOBALS['socket'] = null;
 $GLOBALS['failure'] = $failureType === '' ? null : new $failureType('write failure');
-$result = null;
-$caught = null;
-try {
-    $result = pmssArpKeepaliveSend($ip);
-} catch (\Throwable $error) {
-    $caught = $error;
-}
+[$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssArpKeepaliveSend', [$ip]);
 echo json_encode([$result, $GLOBALS['requests'], $GLOBALS['payloads'], $GLOBALS['closes'],
     is_resource($GLOBALS['socket']), $caught === $GLOBALS['failure']]);
 PHP;

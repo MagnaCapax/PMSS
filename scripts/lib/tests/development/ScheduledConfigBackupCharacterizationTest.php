@@ -193,15 +193,11 @@ PHP;
                 ]));
         }
         foreach ([new \RuntimeException('fixture fault'), new \Error('fixture fault')] as $fault) {
-            $caught = null;
-            try {
-                \pmssScheduledConfigBackupRunUser('fixtur01', ['scheduledConfigBackup' => true], [
+            [, $caught] = \pmssTestingOperationCapture('pmssScheduledConfigBackupRunUser',
+                ['fixtur01', ['scheduledConfigBackup' => true], [
                     'homeRoot' => $this->homeRoot,
                     'runner' => static function () use ($fault): void { throw $fault; },
-                ]);
-            } catch (\Throwable $error) {
-                $caught = $error;
-            }
+                ]]);
             $this->assertSame($fault, $caught);
         }
     }

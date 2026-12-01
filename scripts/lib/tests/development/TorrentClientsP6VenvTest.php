@@ -125,12 +125,8 @@ final class TorrentClientsP6VenvTest extends TestCase
                     if ($cleanup === 'throw') throw $cleanupFailure;
                     return $cleanup !== 'false' && unlink($path);
                 };
-                $caught = null;
-                try {
-                    \pmssTorrentClientsDelugeVenvInstall($entry, $versionDir, ['install' => $install, 'unlink' => $unlink]);
-                } catch (\Throwable $error) {
-                    $caught = $error;
-                }
+                [, $caught] = \pmssTestingOperationCapture('pmssTorrentClientsDelugeVenvInstall',
+                    [$entry, $versionDir, ['install' => $install, 'unlink' => $unlink]]);
                 // A false cleanup result must not swallow the active installer fault.
                 $this->assertSame($cleanup === 'throw' ? $cleanupFailure : $failure, $caught);
                 $wasLink = $node === 'valid' || $node === 'dangling';

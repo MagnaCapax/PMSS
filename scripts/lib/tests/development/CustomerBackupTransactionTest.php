@@ -75,6 +75,7 @@ function gzopen($path, $mode) { return $GLOBALS['gzip'] = \fopen('php://temp', '
 function gzeof($handle) { failAt('eof'); return false; }
 function gzclose($handle) { $GLOBALS['events'][] = ['gzip-close']; return \fclose($handle); }
 PHP;
+        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'BackupTransactionFixture');
         foreach (['Backup', 'RestoreTar', 'Restore'] as $part) {
             $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/www/scriptsInc'.$part.'.php', 'BackupTransactionFixture');
         }
@@ -94,12 +95,8 @@ foreach ([new \RuntimeException('fixture failure'), new \Error('fixture failure'
             $GLOBALS['failure'] = $failure;
             $GLOBALS['events'] = [];
             $GLOBALS['pipe'] = null;
-            $caught = null;
-            try {
-                pmssCustomerBackupArchiveWrite('unused', '/fixture/archive', $scheduled);
-            } catch (\Throwable $error) {
-                $caught = $error;
-            }
+            [, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssCustomerBackupArchiveWrite',
+                ['unused', '/fixture/archive', $scheduled]);
             $events = array_column($GLOBALS['events'], 0);
             $results[] = [$caught === $failure, is_resource($GLOBALS['out']),
                 is_resource($GLOBALS['pipe']), count(array_keys($events, 'close', true)),
@@ -133,13 +130,8 @@ foreach ([new \RuntimeException('fixture failure'), new \Error('fixture failure'
         if ($stage === 'short') $GLOBALS['chunks'] = ['short'];
         if ($stage === 'size') $GLOBALS['chunks'] = [substr_replace($header, 'invalid-size', 124, 12)];
         if ($stage === 'truncated') $GLOBALS['chunks'] = [$header, ''];
-        $caught = null;
-        $result = null;
-        try {
-            $result = pmssCustomerBackupRestoreTarMemberTypesRead('/unused/archive');
-        } catch (\Throwable $error) {
-            $caught = $error;
-        }
+        [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssCustomerBackupRestoreTarMemberTypesRead',
+            ['/unused/archive']);
         $results[] = [$result, $caught === $failure, is_resource($GLOBALS['gzip']), $GLOBALS['events']];
     }
 }
