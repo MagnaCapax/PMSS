@@ -22,10 +22,7 @@ function pmssReadRegularFileContents($path) {
     if ($GLOBALS['case'] === 'unreadable-passwd') return null;
     return $GLOBALS['case'] === 'invalid-passwd' ? '' : "root:x:0:0::/:/bin/sh\n";
 }
-function closedir($handle) {
-    \fclose($handle);
-    observe('close');
-}
+function closedir($handle) { releaseThenObserve('close', $handle); }
 function pmssManagedHomeUsersList($includeSystem) { observe('users'); return ['fixtur01']; }
 function pmssRtorrentPortReservationsReconcile($users) {
     observe('reconcile');

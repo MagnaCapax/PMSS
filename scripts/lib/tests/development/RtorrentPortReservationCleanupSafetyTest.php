@@ -23,10 +23,7 @@ function fopen($path, $mode) {
     return $GLOBALS['handle'] = pipeOpen(0, 'reservation');
 }
 function pmssPathExistsOrLink($path) { return observe('exists', $GLOBALS['case'] === 'occupied'); }
-function fclose($handle) {
-    \fclose($handle);
-    return observe('close', $GLOBALS['case'] !== 'close-false');
-}
+function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS['case'] !== 'close-false'); }
 function pmssRegularFilePathIsReadable($path) {
     return observe('readable', $GLOBALS['case'] !== 'unreadable');
 }

@@ -19,10 +19,7 @@ function proc_open($command, $descriptor, &$pipes) {
     return processOpen($pipes, []);
 }
 function fwrite($handle, $input) { return observe('write', strlen($input)); }
-function fclose($handle) {
-    \fclose($handle);
-    return observe('close', true);
-}
+function fclose($handle) { return releaseThenObserve('close', $handle, true); }
 function proc_terminate($handle) {
     if ($handle !== $GLOBALS['process']) throw new \LogicException('Unowned child');
     return observe('terminate', $GLOBALS['case'] !== 'terminate-false');
@@ -32,7 +29,7 @@ function proc_close($handle) {
     $stage = ++$GLOBALS['reaps'] === 1 ? 'reap' : 'retry';
     // Model both a failure before reaping and a fault after the child is already gone.
     if ($GLOBALS['case'] === 'already-reaped' || $stage === 'retry' || $GLOBALS['case'] === 'success') {
-        \fclose($handle);
+        return releaseThenObserve($stage, $handle, 0);
     }
     return observe($stage, 0);
 }

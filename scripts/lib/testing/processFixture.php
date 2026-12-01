@@ -10,7 +10,7 @@ function source(string $namespace): string
 {
     $source = 'namespace '.$namespace.';';
     $source .= \pmssTestingFunctionExport('pmssTestingOperationCapture', $namespace);
-    foreach (['caseStart', 'operationCapture', 'fault', 'observe', 'launchRecord', 'processOpen', 'pipeOpen', 'release', 'resourcesLive', 'resourcesClose'] as $function) {
+    foreach (['caseStart', 'operationCapture', 'fault', 'observe', 'observeFirst', 'launchRecord', 'processOpen', 'pipeOpen', 'release', 'releaseThenObserve', 'resourcesLive', 'resourcesClose'] as $function) {
         $source .= \pmssTestingFunctionExport(__NAMESPACE__.'\\'.$function, $namespace);
     }
     return $source;
@@ -41,6 +41,15 @@ function observe($phase, $result = null)
 {
     $GLOBALS['events'][] = $phase;
     fault($phase);
+    return $result;
+}
+
+/** Record every attempt, injecting the selected fault only on its first observation. */
+function observeFirst($phase, $result = null)
+{
+    $GLOBALS['events'][] = $phase;
+    $GLOBALS['counts'][$phase] = ($GLOBALS['counts'][$phase] ?? 0) + 1;
+    if ($GLOBALS['counts'][$phase] === 1) fault($phase);
     return $result;
 }
 
@@ -84,6 +93,13 @@ function release($phase, $handle, $result = null)
     \fclose($handle);
     fault($phase.'-'.$attempt.'-after');
     return $result;
+}
+
+/** Close the fake resource before recording and injecting its cleanup fault. */
+function releaseThenObserve($phase, $handle, $result = null)
+{
+    \fclose($handle);
+    return observe($phase, $result);
 }
 
 /** Observe every fake resource before fixture-only cleanup can hide a leak. */

@@ -33,15 +33,8 @@ function pmssSupportStreamWriteAll($stream, $bytes, $context) {
     observe('write');
 }
 function stream_get_contents($stream) { return observe('read', " diagnostic \n"); }
-function fclose($handle) {
-    $name = $GLOBALS['names'][(int) $handle];
-    \fclose($handle);
-    observe('close '.$name);
-}
-function proc_close($process) {
-    \fclose($process);
-    return observe('reap', $GLOBALS['case'] === 'exit' ? 9 : 0);
-}
+function fclose($handle) { releaseThenObserve('close '.$GLOBALS['names'][(int) $handle], $handle); }
+function proc_close($process) { return releaseThenObserve('reap', $process, $GLOBALS['case'] === 'exit' ? 9 : 0); }
 PHP;
         // Exercise the real pipe cleanup traversal alongside the transport.
         $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/localProcess.php', 'SupportSendmailCleanupFixture');

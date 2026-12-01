@@ -26,8 +26,7 @@ function proc_terminate($process) {
 }
 function proc_close($process) {
     $GLOBALS['cleared'][] = !isset($GLOBALS['PMSS_STDOUT_HEARTBEAT_PROCESS']);
-    \fclose($process);
-    return observe('close', 0);
+    return releaseThenObserve('close', $process, 0);
 }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssProcessTerminateAndClose', 'HeartbeatCleanupFixture');

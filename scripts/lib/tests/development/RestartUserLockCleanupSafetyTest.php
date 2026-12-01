@@ -41,8 +41,7 @@ function pmssLockFileAcquire($path, $nonBlocking, $mode, $parents, $closeOnBusy,
 }
 function fclose($handle) {
     $GLOBALS['closedOwned'] = $handle === ($GLOBALS['handles']['restart'] ?? null) && is_resource($handle);
-    \fclose($handle);
-    return observe('close', $GLOBALS['case'] !== 'close-false');
+    return releaseThenObserve('close', $handle, $GLOBALS['case'] !== 'close-false');
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/restart.php', 'RestartUserLockCleanupFixture');

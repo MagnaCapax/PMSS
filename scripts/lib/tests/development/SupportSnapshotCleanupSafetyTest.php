@@ -34,10 +34,7 @@ function pmssSupportStreamWriteAll($handle, $body, $context) {
     \fwrite($handle, $body);
 }
 function fflush($handle) { return observe('flush', $GLOBALS['case'] !== 'flush-false'); }
-function fclose($handle) {
-    \fclose($handle);
-    return observe('close', $GLOBALS['case'] !== 'close-false');
-}
+function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS['case'] !== 'close-false'); }
 function unlink($path) {
     $GLOBALS['removed'][] = $path;
     return observe('unlink', $GLOBALS['case'] !== 'unlink-false');

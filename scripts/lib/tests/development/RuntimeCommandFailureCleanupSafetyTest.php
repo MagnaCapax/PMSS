@@ -26,16 +26,9 @@ function stream_set_blocking($stream, $mode) {
     $index = $GLOBALS['names'][(int) $stream];
     return observe('blocking-'.$index, $GLOBALS['case'] !== 'blocking-'.$index);
 }
-function fclose($handle) {
-    $index = $GLOBALS['names'][(int) $handle];
-    \fclose($handle);
-    return observe('close-'.$index, !$GLOBALS['returnFalse']);
-}
+function fclose($handle) { return releaseThenObserve('close-'.$GLOBALS['names'][(int) $handle], $handle, !$GLOBALS['returnFalse']); }
 function proc_terminate($process) { return observe('terminate', !$GLOBALS['returnFalse']); }
-function proc_close($process) {
-    \fclose($process);
-    return observe('reap', -1);
-}
+function proc_close($process) { return releaseThenObserve('reap', $process, -1); }
 PHP;
         // Keep the real all-pipe cleanup traversal inside the process fixture.
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', 'CommandFailureCleanupFixture');

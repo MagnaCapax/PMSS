@@ -37,13 +37,11 @@ function pmssCommandTimeoutTerminate($process) {
 }
 function proc_close($process) {
     if (!$GLOBALS['cleanup']) observe('exit-close');
-    \fclose($process);
-    return observe($GLOBALS['cleanup'] ? 'reap' : 'after-close', -1);
+    return releaseThenObserve($GLOBALS['cleanup'] ? 'reap' : 'after-close', $process, -1);
 }
 function pmssCommandTimeoutClose($process, ...$unused) {
     observe('timeout-close');
-    \fclose($process);
-    return observe('timeout-log', 124);
+    return releaseThenObserve('timeout-log', $process, 124);
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandProcess.php', 'CommandCaptureCleanupFixture');

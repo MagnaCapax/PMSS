@@ -35,8 +35,7 @@ function pmssNginxServiceCommand($action, $verify) { return 'fixture-nginx-start
 function runStep($description, $command) { return observe('step', 0); }
 function pmssLockHandleRelease($handle) {
     $GLOBALS['releasedOwned'] = $handle === $GLOBALS['handle'] && is_resource($handle);
-    \fclose($handle);
-    observe('release');
+    releaseThenObserve('release', $handle);
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/services/systemd/recovery.php', 'RequiredServicesCleanupFixture');

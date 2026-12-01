@@ -10,39 +10,33 @@ class WebRootMigrationCommandCleanupSafetyTest extends TestCase
     public function testFallbackReapsOwnedChildrenAfterFaultsAndRetainsItsGuards(): void
     {
         $script = 'namespace WebRootMigrationCommandCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseStart, fault, operationCapture, resourcesClose};
-function observe($phase, $value = null) {
-    $GLOBALS['events'][] = $phase;
-    $GLOBALS['counts'][$phase] = ($GLOBALS['counts'][$phase] ?? 0) + 1;
-    if ($GLOBALS['counts'][$phase] === 1) fault($phase);
-    return $value;
-}
+use function PMSS\Testing\ProcessFixture\{caseStart, observeFirst, operationCapture, processOpen, resourcesClose};
 // These probes never consult real accounts, homes or processes.
 function function_exists($name) { return $name !== 'proc_terminate' || $GLOBALS['case'] !== 'reap+terminate-unavailable'; }
 function posix_geteuid() { return $GLOBALS['case'] === 'root-refused' ? 0 : 2001; }
 function posix_getpwnam($user) { return ['uid' => posix_geteuid()]; }
 function pmssUserWebRootMigrationRootParentsSafe($home, $paths) { return false; }
-function pmssAccountPathRun($user, $home, $paths, $command, $input) { return observe('account', $GLOBALS['case'] === 'account-success'); }
+function pmssAccountPathRun($user, $home, $paths, $command, $input) { return observeFirst('account', $GLOBALS['case'] === 'account-success'); }
 function fileowner($home) { return $GLOBALS['case'] === 'owner-refused' ? 2002 : 2001; }
 function pmssPathTargetIsSafe($home, $directory) { return $GLOBALS['case'] !== 'home-refused'; }
 function pmssPathSegmentsAreSafe($path, $missing, $symlinks) { return $GLOBALS['case'] !== 'segments-refused'; }
 function pmssPathWithinResolvedRoot($path, $home) { return $GLOBALS['case'] !== 'containment-refused'; }
 function proc_open($command, $descriptors, &$pipes) {
-    observe('launch');
+    observeFirst('launch');
     $GLOBALS['launch'] = [$command, $descriptors];
     if ($GLOBALS['case'] === 'launch-false') return false;
-    return $GLOBALS['process'] = \fopen('php://memory', 'w+');
+    return processOpen($pipes, []);
 }
 function proc_terminate($process) {
     if ($process !== $GLOBALS['process']) throw new \LogicException('Unowned process');
-    return observe('terminate', $GLOBALS['case'] !== 'reap+terminate-false');
+    return observeFirst('terminate', $GLOBALS['case'] !== 'reap+terminate-false');
 }
 function proc_close($process) {
     if ($process !== $GLOBALS['process']) throw new \LogicException('Unowned process');
-    observe('reap');
+    observeFirst('reap');
     if ($GLOBALS['counts']['reap'] === 2 && isset($GLOBALS['faults']['reap-retry'])) throw $GLOBALS['faults']['reap-retry'];
     \fclose($process);
-    return observe('reaped', $GLOBALS['case'] === 'child-false' ? 23 : 0);
+    return observeFirst('reaped', $GLOBALS['case'] === 'child-false' ? 23 : 0);
 }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssProcessTerminateAndClose', 'WebRootMigrationCommandCleanupFixture');

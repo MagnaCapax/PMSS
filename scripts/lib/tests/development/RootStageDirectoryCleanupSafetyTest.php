@@ -10,7 +10,7 @@ class RootStageDirectoryCleanupSafetyTest extends TestCase
     public function testDirectoryCleanupRunsAfterFileRemovalFailuresAndPreservesThrowables(): void
     {
         $script = 'namespace RootStageDirectoryCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseStart, operationCapture, pipeOpen, resourcesClose};
+use function PMSS\Testing\ProcessFixture\{caseStart, operationCapture, pipeOpen, releaseThenObserve, resourcesClose};
 function observe($phase, $result = true) {
     return \PMSS\Testing\ProcessFixture\observe($phase, $GLOBALS['case'] === $phase.'-false' ? false : $result);
 }
@@ -35,7 +35,7 @@ function fopen($path, $mode) {
 function pmssStreamHandleIsOpen($handle) { return is_resource($handle); }
 function pmssStreamWriteAll($handle, $content) { $GLOBALS['content'] = $content; return observe('write'); }
 function fflush($handle) { return observe('flush'); }
-function fclose($handle) { \fclose($handle); return observe('close'); }
+function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS['case'] !== 'close-false'); }
 function chown($path, $owner) { return observe('owner'); }
 function chgrp($path, $group) { return observe('group'); }
 function chmod($path, $mode) { return observe('mode'); }

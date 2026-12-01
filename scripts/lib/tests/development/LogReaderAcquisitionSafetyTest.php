@@ -48,7 +48,7 @@ function fstat($handle) {
     return observe('stat', $stat);
 }
 function fgets($handle) { observe('read', null); return \fgets($handle); }
-function fclose($handle) { \fclose($handle); return observe('close', true); }
+function fclose($handle) { return releaseThenObserve('close', $handle, true); }
 function pmssAtomicJsonFileWrite($path, $payload, $mode) { $GLOBALS['published'][] = $payload; return true; }
 PHP;
         // Use the real inode matcher, JSON decoder and nginx cursor logic in both paths.

@@ -47,10 +47,7 @@ function fwrite($handle, $bytes) {
     $GLOBALS['bytes'] = $bytes;
     return observe('write', $GLOBALS['written']);
 }
-function fclose($handle) {
-    \fclose($handle);
-    return observe('close', $GLOBALS['case'] !== 'close-false');
-}
+function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS['case'] !== 'close-false'); }
 function chmod($path, $mode) {
     $GLOBALS['chmodArgs'] = [$path, $mode];
     return observe('chmod', $GLOBALS['case'] !== 'chmod-false');

@@ -10,13 +10,7 @@ class AccountPathCommandCleanupSafetyTest extends TestCase
     public function testCommandFaultsCloseStdinReapChildAndRetainDiagnostics(): void
     {
         $script = 'namespace AccountCommandCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseStart, fault, operationCapture, pipeOpen, resourcesClose};
-function observe($phase, $value = null) {
-    $GLOBALS['events'][] = $phase;
-    $GLOBALS['counts'][$phase] = ($GLOBALS['counts'][$phase] ?? 0) + 1;
-    if ($GLOBALS['counts'][$phase] === 1) fault($phase);
-    return $value;
-}
+use function PMSS\Testing\ProcessFixture\{caseStart, observeFirst, operationCapture, pipeOpen, processOpen, resourcesClose};
 // Keep identity, path validation and every process operation inside the fixture.
 function function_exists($name) { return true; }
 function posix_getpwnam($name) { return ['uid' => 12345]; }
@@ -31,37 +25,37 @@ function tmpfile() { return pipeOpen(0, 'capture'); }
 function stream_get_meta_data($handle) { return ['uri' => '/fixture/stderr']; }
 function unlink($path) { return true; }
 function proc_open($command, $descriptor, &$pipes, $cwd) {
-    observe('launch');
+    observeFirst('launch');
     if ($GLOBALS['case'] === 'launch-false') return false;
     $pipes = [0 => pipeOpen(1, 'stdin')];
-    return $GLOBALS['process'] = \fopen('php://memory', 'w+');
+    return processOpen($pipes, []);
 }
 function microtime($asFloat) { return 100.0 + ($GLOBALS['case'] === 'timeout' || $GLOBALS['case'] === 'timeout-log' ? ++$GLOBALS['clock'] * 10 : 0); }
-function stream_set_blocking($pipe, $blocking) { return observe('blocking', $GLOBALS['case'] !== 'blocking-false'); }
-function stream_select(&$read, &$write, &$except, $seconds, $micros) { return observe('select', 1); }
-function fwrite($pipe, $bytes) { return observe('write', strlen($bytes)); }
+function stream_set_blocking($pipe, $blocking) { return observeFirst('blocking', $GLOBALS['case'] !== 'blocking-false'); }
+function stream_select(&$read, &$write, &$except, $seconds, $micros) { return observeFirst('select', 1); }
+function fwrite($pipe, $bytes) { return observeFirst('write', strlen($bytes)); }
 function fclose($handle) {
-    observe($handle === ($GLOBALS['handles'][0] ?? null) ? 'capture-close' : 'stdin-close');
+    observeFirst($handle === ($GLOBALS['handles'][0] ?? null) ? 'capture-close' : 'stdin-close');
     return \fclose($handle);
 }
-function proc_get_status($process) { return observe('status', ['running' => in_array($GLOBALS['case'], ['timeout', 'timeout-log'], true)]); }
-function proc_terminate($process) { return observe('terminate', $GLOBALS['case'] !== 'write+terminate-false'); }
-function pmssCommandTimeoutTerminate($process) { return observe('group-terminate', 'SIGTERM'); }
+function proc_get_status($process) { return observeFirst('status', ['running' => in_array($GLOBALS['case'], ['timeout', 'timeout-log'], true)]); }
+function proc_terminate($process) { return observeFirst('terminate', $GLOBALS['case'] !== 'write+terminate-false'); }
+function pmssCommandTimeoutTerminate($process) { return observeFirst('group-terminate', 'SIGTERM'); }
 function proc_close($process) {
-    observe('reap');
+    observeFirst('reap');
     // Native proc_close also closes a remaining stdin pipe after a close fault.
     if (isset($GLOBALS['handles'][1]) && is_resource($GLOBALS['handles'][1])) \fclose($GLOBALS['handles'][1]);
     \fclose($process);
-    return observe('reaped', $GLOBALS['case'] === 'child-false' ? 23 : 0);
+    return observeFirst('reaped', $GLOBALS['case'] === 'child-false' ? 23 : 0);
 }
 function pmssProcessCloseExitCode($process, $status) { return proc_close($process); }
 function pmssCommandTimeoutClose($process, $command, $timeout, $started) {
     pmssCommandTimeoutTerminate($process);
     proc_close($process);
-    return observe('timeout-log', 124);
+    return observeFirst('timeout-log', 124);
 }
-function rewind($handle) { return observe('rewind', true); }
-function fread($handle, $length) { return observe('read', ' diagnostic '); }
+function rewind($handle) { return observeFirst('rewind', true); }
+function fread($handle, $length) { return observeFirst('read', ' diagnostic '); }
 function pmssLogControlCharactersReplace($value) { return $value; }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssProcessTerminateAndClose', 'AccountCommandCleanupFixture');

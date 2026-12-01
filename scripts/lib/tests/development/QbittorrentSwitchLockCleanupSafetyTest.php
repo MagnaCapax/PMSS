@@ -31,10 +31,7 @@ function flock($handle, $operation) {
     if ($handle !== $GLOBALS['handle'] || $operation !== LOCK_UN) throw new \LogicException('Wrong lock');
     return observe('unlock', $GLOBALS['mode'] !== 'cleanup-false');
 }
-function fclose($handle) {
-    \fclose($handle);
-    return observe('close', $GLOBALS['mode'] !== 'cleanup-false');
-}
+function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS['mode'] !== 'cleanup-false'); }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssConfigureTorrentClientSwitchApply', 'QbittorrentSwitchCleanupFixture');
         $script .= <<<'PHP'

@@ -10,40 +10,34 @@ class RootStagePublishCleanupSafetyTest extends TestCase
     public function testReapingFaultsAttemptOwnedChildCleanupBeforeStderrInspection(): void
     {
         $script = 'namespace RootStagePublishCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseStart, fault, operationCapture, pipeOpen, resourcesClose};
-function observe($phase, $value = null) {
-    $GLOBALS['events'][] = $phase;
-    $GLOBALS['counts'][$phase] = ($GLOBALS['counts'][$phase] ?? 0) + 1;
-    if ($GLOBALS['counts'][$phase] === 1) fault($phase);
-    return $value;
-}
+use function PMSS\Testing\ProcessFixture\{caseStart, observeFirst, operationCapture, pipeOpen, processOpen, resourcesClose};
 // All process operations are intercepted; only memory streams are acquired.
 function function_exists($name) { return $name !== 'proc_terminate' || $GLOBALS['case'] !== 'reap+terminate-unavailable'; }
 function tmpfile() { return pipeOpen(0, 'capture'); }
-function stream_get_meta_data($handle) { return observe('metadata', ['uri' => '/fixture/stderr']); }
-function unlink($path) { return observe('unlink', $GLOBALS['case'] !== 'unlink-false'); }
+function stream_get_meta_data($handle) { return observeFirst('metadata', ['uri' => '/fixture/stderr']); }
+function unlink($path) { return observeFirst('unlink', $GLOBALS['case'] !== 'unlink-false'); }
 function proc_open($command, $descriptors, &$pipes) {
-    observe('launch');
+    observeFirst('launch');
     $GLOBALS['launch'] = [$command, $descriptors[0], $descriptors[1], $descriptors[2] === $GLOBALS['handles'][0]];
     if ($GLOBALS['case'] === 'launch-false') return false;
-    return $GLOBALS['process'] = \fopen('php://memory', 'w+');
+    return processOpen($pipes, []);
 }
 function proc_terminate($process) {
     if ($process !== $GLOBALS['process']) throw new \LogicException('Unowned process');
-    return observe('terminate', $GLOBALS['case'] !== 'reap+terminate-false');
+    return observeFirst('terminate', $GLOBALS['case'] !== 'reap+terminate-false');
 }
 function proc_close($process) {
     if ($process !== $GLOBALS['process']) throw new \LogicException('Unowned process');
-    observe('reap');
+    observeFirst('reap');
     // A second reap failure must still allow the outer diagnostic cleanup.
     if ($GLOBALS['counts']['reap'] === 2 && isset($GLOBALS['faults']['reap-retry'])) throw $GLOBALS['faults']['reap-retry'];
     \fclose($process);
-    return observe('reaped', $GLOBALS['case'] === 'child-false' ? 23 : 0);
+    return observeFirst('reaped', $GLOBALS['case'] === 'child-false' ? 23 : 0);
 }
-function rewind($handle) { return observe('rewind', true); }
-function fread($handle, $length) { $GLOBALS['readLength'] = $length; return observe('read', ' diagnostic '); }
-function pmssLogControlCharactersReplace($value) { return observe('sanitize', $value); }
-function fclose($handle) { observe('capture-close'); return \fclose($handle); }
+function rewind($handle) { return observeFirst('rewind', true); }
+function fread($handle, $length) { $GLOBALS['readLength'] = $length; return observeFirst('read', ' diagnostic '); }
+function pmssLogControlCharactersReplace($value) { return observeFirst('sanitize', $value); }
+function fclose($handle) { observeFirst('capture-close'); return \fclose($handle); }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssProcessTerminateAndClose', 'RootStagePublishCleanupFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/rootStagePublish.php', 'RootStagePublishCleanupFixture');
