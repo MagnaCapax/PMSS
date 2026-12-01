@@ -289,11 +289,9 @@ PHP
     private function atomicJsonWriteFixture(string $mode): array
     {
         $root = $this->pmssMakeTempDir('atomic-json-write-');
-        $script = <<<'PHP'
-namespace AtomicJsonWriteFixture;
-PHP;
+        $script = 'namespace AtomicJsonWriteFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).'; use function pmssTestingOperationCapture;';
         $script .= $this->pmssInlinePhpAtomicPublicationShims('temp');
-        $script .= \pmssTestingFunctionExports(['pmssFileOpenWithUmask', 'pmssTestingOperationCapture'], 'AtomicJsonWriteFixture');
+        $script .= \pmssTestingFunctionExport('pmssFileOpenWithUmask', 'AtomicJsonWriteFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/userFileWrite.php', 'AtomicJsonWriteFixture', \PMSS_USER_FILE_MODULES);
         $script .= <<<'PHP'
 $GLOBALS['mode'] = getenv('PMSS_TEST_STATUS_MODE');

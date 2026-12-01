@@ -93,8 +93,8 @@ class PortableInstallerCharacterizationTest extends TestCase
     /** Inline real entrypoints with recording dependencies; nothing downloads or touches /opt. */
     private function fixture(string $app, array $state = []): array
     {
-        $script = <<<'PHP'
-namespace PortableInstallerFixture;
+        $script = 'namespace PortableInstallerFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingMemoryStreamCreate;
 function php_uname($mode) { return $GLOBALS['state']['architecture']; }
 function is_file($path) { return $GLOBALS['state']['binary']; }
 function is_link($path) { return $GLOBALS['state']['markerLink']; }
@@ -125,7 +125,6 @@ function pmssPinnedRemoteArtifactTempFileUse($label, $url, $sha, $callback) {
     }
 }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssTestingMemoryStreamCreate', 'PortableInstallerFixture');
         $script .= '$GLOBALS["state"] = '.var_export($state + [
             'architecture' => 'x86_64', 'binary' => false, 'markerLink' => false, 'version' => '',
             'unsafe' => '', 'download' => true, 'dryRun' => false, 'rc' => 0, 'write' => true,

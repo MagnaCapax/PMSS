@@ -61,8 +61,8 @@ class ArpKeepaliveTest extends TestCase
     public function testSocketBoundaryValidationAndCleanupWithoutNetworkAccess(): void
     {
         // Replace socket creation with a memory stream; record every request and close.
-        $script = <<<'PHP'
-namespace ArpSocketFixture;
+        $script = 'namespace ArpSocketFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingOperationCapture;
 function stream_socket_client($address, &$errno, &$errstr, $timeout) {
     $GLOBALS['requests'][] = [$address, $timeout];
     return $GLOBALS['openFails'] ? false : ($GLOBALS['socket'] = \fopen('php://memory', 'w+'));
@@ -77,7 +77,6 @@ function fclose($handle) {
     return \fclose($handle);
 }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'ArpSocketFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/arpKeepalive.php', 'ArpSocketFixture');
         $script .= <<<'PHP'
 [$ip, $GLOBALS['openFails'], $GLOBALS['writeResult'], $failureType] = json_decode(getenv('PMSS_TEST_ARP_SOCKET'), true);

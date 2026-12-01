@@ -9,8 +9,8 @@ class PrivateTempAcquisitionSafetyTest extends TestCase
 {
     private function observe(array $cases): array
     {
-        $script = <<<'PHP'
-namespace PrivateTempAcquisitionFixture;
+        $script = 'namespace PrivateTempAcquisitionFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingOperationCapture;
 function operation($name) {
     $GLOBALS['calls'][$name] = ($GLOBALS['calls'][$name] ?? 0) + 1;
     if ($name === 'unlink' && $GLOBALS['calls'][$name] === ($GLOBALS['case']['cleanupFaultAt'] ?? 2)
@@ -59,7 +59,7 @@ function chmod($path, $mode) { $GLOBALS['modes']['chmod'] = $mode; return operat
 function pmssPrivateTempDirRealpath($path, $prefix) { return operation('directory-verify') ? $path : null; }
 function rmdir($path) { $GLOBALS['cleanup'][] = 'rmdir'; $GLOBALS['node'] = null; return true; }
 PHP;
-        $script .= \pmssTestingFunctionExports(['pmssTestingOperationCapture', 'pmssPrivateTempPrefixIsSafe', 'pmssCreatePrivateTempFile', 'pmssCreatePrivateTempDir'], 'PrivateTempAcquisitionFixture');
+        $script .= \pmssTestingFunctionExports(['pmssPrivateTempPrefixIsSafe', 'pmssCreatePrivateTempFile', 'pmssCreatePrivateTempDir'], 'PrivateTempAcquisitionFixture');
         $script .= '$cases = '.var_export($cases, true).';';
         $script .= <<<'PHP'
 $rows = [];

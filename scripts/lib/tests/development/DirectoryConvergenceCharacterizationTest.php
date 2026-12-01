@@ -10,8 +10,8 @@ class DirectoryConvergenceCharacterizationTest extends TestCase
     /** Export the actual implementation beside memory-only filesystem and account probes. */
     private function runFixture(array $options): array
     {
-        $script = <<<'PHP'
-namespace DirectoryConvergenceFixture;
+        $script = 'namespace DirectoryConvergenceFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingOperationCapture;
 function function_exists($name) { return strpos($name, 'posix_') === 0 || \function_exists($name); }
 function posix_geteuid() { return $GLOBALS['options']['root'] ? 0 : 99; }
 function posix_getpwnam($name) { $GLOBALS['events'][] = ['user', $name]; return ['uid' => $GLOBALS['options']['wantedUid'] ?? 0, 'gid' => 41]; }
@@ -41,7 +41,6 @@ function pmssAccountDirectoryEnsure(...$arguments) {
     return false;
 }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'DirectoryConvergenceFixture');
         // The same public-API trace can characterize the unsplit implementation on the testing VM.
         $script .= \pmssTestingFunctionExports(array_filter(['pmssEnsureDir', 'pmssDirectoryManagedEnsure'],
             'function_exists'), 'DirectoryConvergenceFixture');

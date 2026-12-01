@@ -8,8 +8,8 @@ class SupportMailTransportCharacterizationTest extends TestCase
 {
     public function testSmtpWireBytesReplyBoundariesAndCleanup(): void
     {
-        $script = <<<'PHP'
-namespace SupportSmtpFixture;
+        $script = 'namespace SupportSmtpFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingOperationCapture;
 class RuntimeException extends \RuntimeException {}
 function stream_socket_client($address, &$errno, &$error, $timeout) {
     $GLOBALS['open'] = [$address, $timeout];
@@ -38,7 +38,6 @@ function fclose($stream) {
     if ($GLOBALS['case'] === 'close-throw') throw $GLOBALS['fault'];
 }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'SupportSmtpFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/envelope.php', 'SupportSmtpFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/smtp.php', 'SupportSmtpFixture');
         $script .= <<<'PHP'
@@ -98,8 +97,8 @@ PHP;
 
     public function testSendmailPipeOrderStatusesAndOriginalThrowables(): void
     {
-        $script = <<<'PHP'
-namespace SupportSendmailFixture;
+        $script = 'namespace SupportSendmailFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingOperationCapture;
 class RuntimeException extends \RuntimeException {}
 function pmssSupportLocalProcessPipeDescriptorSpec($mode) { return ['fixture', $mode]; }
 function pmssSupportLocalStreamHandleIsOpen($handle) { return is_resource($handle); }
@@ -126,7 +125,6 @@ function stream_get_contents($stream) {
     return $GLOBALS['case'] === 'read-false' ? false : " diagnostic \n";
 }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'SupportSendmailFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/envelope.php', 'SupportSendmailFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/sendmail.php', 'SupportSendmailFixture');
         $script .= <<<'PHP'

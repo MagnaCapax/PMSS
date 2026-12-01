@@ -9,8 +9,8 @@ class LogUmaskSafetyTest extends TestCase
 {
     public function testLogOperationsRestoreUmaskAndPreserveOutcomes(): void
     {
-        $script = <<<'PHP'
-namespace LogUmaskFixture;
+        $script = 'namespace LogUmaskFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingOperationCapture;
 function observe($stage, array $request = []) {
     $GLOBALS['events'][] = [$stage, \umask(), $request];
     if ($GLOBALS['stage'] === $stage && $GLOBALS['failure'] !== null) throw $GLOBALS['failure'];
@@ -51,7 +51,7 @@ function pmssFileWriteComplete($path, $bytes, $flags) {
 }
 function chmod($path, $mode) { observe('chmod', [$path, $mode]); return true; }
 PHP;
-        $script .= \pmssTestingFunctionExports(['pmssTestingOperationCapture', 'pmssFileOpenWithUmask'], 'LogUmaskFixture');
+        $script .= \pmssTestingFunctionExport('pmssFileOpenWithUmask', 'LogUmaskFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/log.php', 'LogUmaskFixture', ['log/text.php', 'log/json.php', 'log/append.php', 'log/jsonFiles.php']);
         $script .= <<<'PHP'
 $results = [];

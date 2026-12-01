@@ -27,8 +27,8 @@ class WebRootInstallCharacterizationTest extends TestCase
     public function testStreamedInstallRetainsCommandsBytesRefusalsAndFaults(): void
     {
         // Export the real installer; no account command or filesystem mutation runs here.
-        $script = <<<'PHP'
-namespace WebRootInstallFixture;
+        $script = 'namespace WebRootInstallFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingOperationCapture;
 function pmssReadRegularFileContents($path) {
     $GLOBALS['events'][] = ['read', $path];
     if ($GLOBALS['mode'] === 'read-throw') throw $GLOBALS['fault'];
@@ -40,7 +40,7 @@ function pmssUserWebRootMigrationRun($user, $home, $paths, $command, $content) {
     return $GLOBALS['mode'] !== 'refused';
 }
 PHP;
-        $script .= \pmssTestingFunctionExports(['pmssTestingOperationCapture', 'pmssUserWebRootReconcileInstallFile'], 'WebRootInstallFixture');
+        $script .= \pmssTestingFunctionExport('pmssUserWebRootReconcileInstallFile', 'WebRootInstallFixture');
         $script .= <<<'PHP'
 $results = [];
 foreach (['success', 'refused', 'missing', 'no-account', 'read-throw', 'run-throw'] as $mode) {

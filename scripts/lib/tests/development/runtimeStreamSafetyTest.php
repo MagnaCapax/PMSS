@@ -56,8 +56,8 @@ PHP;
     {
         // Isolate injected close failures and the process-wide umask from the runner.
         $runtime = var_export(dirname(__DIR__, 2).'/runtime.php', true);
-        $script = <<<'PHP'
-namespace SnapshotCloseFixture;
+        $script = 'namespace SnapshotCloseFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingOperationCapture;
 function posix_geteuid() { return 0; }
 function fclose($handle) {
     ++$GLOBALS['closeCalls'];
@@ -68,7 +68,6 @@ function fclose($handle) {
     return true;
 }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'SnapshotCloseFixture');
         $script .= "require {$runtime};".$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/snapshot.php', 'SnapshotCloseFixture');
         $script .= <<<'PHP'
 [$closeType, $callbackType, $mask] = json_decode(getenv('PMSS_TEST_SNAPSHOT_CLOSE'), true);

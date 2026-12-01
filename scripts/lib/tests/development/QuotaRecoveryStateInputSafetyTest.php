@@ -9,8 +9,8 @@ class QuotaRecoveryStateInputSafetyTest extends TestCase
     public function testHeaderCompletionGuardsFreshFileRecovery(): void
     {
         // Exercise scripts/lib/quota/recovery.php with memory streams and no quota commands.
-        $script = <<<'PHP'
-namespace QuotaHeaderCompletionFixture;
+        $script = 'namespace QuotaHeaderCompletionFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingOperationCapture;
 function is_file($path) { return true; }
 function fopen($path, $mode) { return $GLOBALS['stream'] = \fopen('php://temp', 'w+'); }
 function fread($handle, $length) {
@@ -28,7 +28,6 @@ function pmssQuotaCommandRun(...$args) {
     return ['rc' => 0, 'output' => 'user quota on /home (/dev/fixture0) is off'];
 }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'QuotaHeaderCompletionFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/recovery.php', 'QuotaHeaderCompletionFixture');
         $script .= <<<'PHP'
 $results = [];

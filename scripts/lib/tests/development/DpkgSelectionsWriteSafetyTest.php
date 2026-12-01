@@ -36,8 +36,8 @@ class DpkgSelectionsWriteSafetyTest extends TestCase
     {
         foreach (['RuntimeException', 'Error'] as $class) {
             foreach (['payload', 'write'] as $boundary) {
-                $script = <<<'PHP'
-namespace DpkgStagingFixture;
+                $script = 'namespace DpkgStagingFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingOperationCapture;
 function pmssCreatePrivateTempFile($prefix) { $GLOBALS['trace'][] = ['create', $prefix]; return '/fixture/staged'; }
 function implode($separator, $lines) {
     if ($GLOBALS['boundary'] === 'payload') throw $GLOBALS['failure'];
@@ -50,7 +50,6 @@ function pmssFileWriteComplete($path, $payload, $flags) {
 function unlink($path) { $GLOBALS['trace'][] = ['unlink', $path]; return true; }
 function logMessage($message) { $GLOBALS['trace'][] = ['log', $message]; }
 PHP;
-                $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'DpkgStagingFixture');
                 $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/dpkgBaseline.php', 'DpkgStagingFixture');
                 $script .= '$class = '.var_export($class, true).'; $GLOBALS["failure"] = new $class("staging fault");'
                     .'$GLOBALS["boundary"] = '.var_export($boundary, true).';'

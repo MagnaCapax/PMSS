@@ -64,8 +64,8 @@ class NetworkIptablesWriteSafetyTest extends TestCase
     private function applyFixture(string $mode, string $target = 'all'): array
     {
         // Namespace stubs isolate the system boundary; temporary files and cleanup are real.
-        $script = <<<'PHP'
-namespace IptablesWriteFixture;
+        $script = 'namespace IptablesWriteFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingOperationCapture;
 function pmssCreatePrivateTempFile($prefix) {
     return $GLOBALS['path'] = \pmssCreatePrivateTempFile($prefix);
 }
@@ -91,7 +91,6 @@ function runCommand($command, $verbose, $logger) {
     return $GLOBALS['mode'] === 'commandFail' ? 7 : 0;
 }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'IptablesWriteFixture');
         $script .= $this->pmssInlinePhpFileWriteCompleteShim();
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/network/iptables.php', 'IptablesWriteFixture');
         $script .= <<<'PHP'

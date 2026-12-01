@@ -73,8 +73,8 @@ class LighttpdAccessLogTest extends TestCase
     public function testTrimFileClosesHandleAndReportsIoFailures(): void
     {
         // Namespace shims expose stream failures without touching the runner's handles.
-        $script = <<<'PHP'
-namespace LighttpdAccessLogTrimFixture;
+        $script = 'namespace LighttpdAccessLogTrimFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingOperationCapture;
 function fault($stage) {
     if ($GLOBALS['stage'] === $stage && $GLOBALS['failure'] !== null) throw $GLOBALS['failure'];
 }
@@ -111,7 +111,6 @@ PHP;
             'scripts/lib/lighttpd/accessLog.php',
             'LighttpdAccessLogTrimFixture'
         );
-        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'LighttpdAccessLogTrimFixture');
         $script .= <<<'PHP'
 $path = getenv('PMSS_TEST_ACCESS_LOG_PATH');
 $results = [];

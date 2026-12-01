@@ -8,8 +8,8 @@ final class PortManagerScanCompletionSafetyTest extends TestCase
 {
     public function testCompletionRequiresBothNamespaceScansToFinish(): void
     {
-        $script = <<<'PHP'
-namespace PortManagerScanCompletionFixture;
+        $script = 'namespace PortManagerScanCompletionFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingOperationCapture;
 // Every host boundary is synthetic; no directory, reservation or socket is opened.
 function boundary($stage) {
     $GLOBALS['events'][] = $stage;
@@ -37,7 +37,6 @@ function pmssPortManagerReadAssignedPort($path) {
     return ['a' => 24000, 'b' => 26000, 'c' => null][basename($path)];
 }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'PortManagerScanCompletionFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/portManager/state.php', 'PortManagerScanCompletionFixture');
         $script .= <<<'PHP'
 $cases = [];

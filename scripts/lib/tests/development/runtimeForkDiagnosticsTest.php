@@ -7,10 +7,9 @@ class RuntimeForkDiagnosticsTest extends TestCase
 {
     public function testProcessScanClosesDirectoryAndPreservesResults(): void
     {
-        $load = \pmssTestingFunctionExport('pmssTestingOperationCapture', 'ForkScanFixture')
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandDiagnostics.php', 'ForkScanFixture');
-        $results = $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace ForkScanFixture;
+        $load = $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandDiagnostics.php', 'ForkScanFixture');
+        $results = $this->pmssRunInlinePhpJson('namespace ForkScanFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingOperationCapture;
 function opendir($path) { return $GLOBALS['scanOpen'] ? 'directory-handle' : false; }
 function readdir($handle) {
     if ($GLOBALS['scanEntries'] !== []) return array_shift($GLOBALS['scanEntries']);

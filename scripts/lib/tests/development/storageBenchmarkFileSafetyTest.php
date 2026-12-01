@@ -84,9 +84,9 @@ PHP;
     public function testReservationClosesItsStreamWhenMetadataInspectionThrows(): void
     {
         // Intercept native I/O in a child namespace; never allocate or run a benchmark.
-        $script = "namespace BenchmarkFileLifetimeFixture;\nrequire_once ".
-            var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).";\n";
-        $script .= <<<'PHP'
+        $script = 'namespace BenchmarkFileLifetimeFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'.<<<'PHP'
+use function pmssTestingOperationCapture;
 function fopen($path, $mode) {
     $GLOBALS['handle'] = \fopen('php://temp', 'w+');
     return $GLOBALS['handle'];
@@ -102,7 +102,6 @@ function fclose($handle) {
     return $GLOBALS['closeResult'];
 }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'BenchmarkFileLifetimeFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark/file.php', 'BenchmarkFileLifetimeFixture');
         $script .= <<<'PHP'
 $results = [];

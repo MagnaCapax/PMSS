@@ -53,8 +53,8 @@ final class CliWrapperCharacterizationTest extends TestCase
         $this->pmssWriteFile($root.'/target.php', '<?php $GLOBALS["prefixEvents"][] = "target";');
         $runtime = var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true);
         // Inject only the prefix I/O; resolution and target inclusion use real fixture files.
-        $script = <<<'PHP'
-namespace CliPrefixFixture;
+        $script = 'namespace CliPrefixFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingOperationCapture;
 function fopen($path, $mode) {
     $GLOBALS['prefixEvents'][] = ['open', basename($path), $mode];
     return $GLOBALS['prefixHandle'] = $GLOBALS['prefixCase'] === 'open-failure' ? false : \tmpfile();
@@ -69,7 +69,6 @@ function fclose($handle) {
     return \fclose($handle);
 }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'CliPrefixFixture');
         $script .= "require {$runtime};".$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/cli.php', 'CliPrefixFixture');
         $script .= <<<'PHP'
 $GLOBALS['prefixCase'] = getenv('PMSS_TEST_CLI_PREFIX_CASE');

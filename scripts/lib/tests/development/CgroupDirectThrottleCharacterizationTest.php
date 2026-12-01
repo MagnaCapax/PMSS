@@ -8,8 +8,9 @@ class CgroupDirectThrottleCharacterizationTest extends TestCase
 {
     private function observe(array $cases): array
     {
-        $script = <<<'PHP'
-namespace CgroupDirectThrottleFixture;
+        // Pure fixture helpers stay global; only runtime exports need the local I/O shims.
+        $script = 'namespace CgroupDirectThrottleFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingOperationSnapshot;
 function is_file($path) { $GLOBALS['events'][] = 'file'; return $GLOBALS['state']['exists'] ?? true; }
 function is_writable($path) { $GLOBALS['events'][] = 'writable'; return $GLOBALS['state']['writable'] ?? true; }
 function file_get_contents($path) {
@@ -23,7 +24,6 @@ function file_put_contents($path, $value) {
     return $GLOBALS['state']['writeResult'] ?? strlen($value);
 }
 PHP;
-        $script .= \pmssTestingFunctionExports(['pmssTestingOperationCapture', 'pmssTestingOperationSnapshot'], 'CgroupDirectThrottleFixture');
         $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/cgroup/policy.php'), true).';';
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directApply.php', 'CgroupDirectThrottleFixture');
         $script .= '$cases = '.var_export($cases, true).';';

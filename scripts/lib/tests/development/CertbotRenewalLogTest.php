@@ -97,8 +97,8 @@ class CertbotRenewalLogTest extends TestCase
     public function testWholeFileReadsStayBoundedWhenSizeFailsOrBecomesStale(): void
     {
         // Real fixture reads with only metadata and the read boundary intercepted.
-        $script = <<<'PHP'
-namespace CertbotBoundedReadFixture;
+        $script = 'namespace CertbotBoundedReadFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingOperationCapture;
 function filesize($path) {
     $GLOBALS['stats']++;
     return $GLOBALS['mode'] === 'stat-false' ? false : 1;
@@ -113,7 +113,6 @@ function file_get_contents($path, $includePath = false, $context = null, $offset
     return $length === null ? \file_get_contents($path) : \file_get_contents($path, false, null, $offset, $length);
 }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'CertbotBoundedReadFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/certbotRenewal.php', 'CertbotBoundedReadFixture');
         $script .= <<<'PHP'
 [$path, $GLOBALS['mode'], $budget] = json_decode(getenv('PMSS_TEST_CERTBOT_BOUND'), true);
@@ -148,8 +147,8 @@ PHP;
     public function testTailReadFailuresCloseStreamAndPreserveExceptions(): void
     {
         // Intercept only the failing boundaries; open, seek and close real temp files.
-        $script = <<<'PHP'
-namespace CertbotTailFixture;
+        $script = 'namespace CertbotTailFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingOperationCapture;
 function fseek($handle, $offset) {
     $GLOBALS['handle'] = $handle;
     if ($GLOBALS['mode'] === 'seek-false') return -1;
@@ -166,7 +165,6 @@ function stream_get_contents($handle, $length = -1) {
     return \stream_get_contents($handle, $length);
 }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'CertbotTailFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/certbotRenewal.php', 'CertbotTailFixture');
         $script .= <<<'PHP'
 [$GLOBALS['path'], $GLOBALS['mode']] = json_decode(getenv('PMSS_TEST_CERTBOT_TAIL'), true);

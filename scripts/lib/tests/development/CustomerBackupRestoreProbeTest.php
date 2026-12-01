@@ -8,8 +8,8 @@ class CustomerBackupRestoreProbeTest extends TestCase
 {
     public function testProcessScanClosesOnReturnsAndPreservesReadExceptions(): void
     {
-        $script = <<<'PHP'
-namespace RestoreProcessProbeFixture;
+        $script = 'namespace RestoreProcessProbeFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingOperationCapture;
 function function_exists($name) { return $name === 'posix_geteuid' && $GLOBALS['case'] !== 'no-posix'; }
 function posix_geteuid() { return 1000; }
 function failAt($stage) {
@@ -36,7 +36,6 @@ function closedir($handle) {
     \fclose($handle);
 }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'RestoreProcessProbeFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/www/scriptsIncRestore.php', 'RestoreProcessProbeFixture');
         $script .= <<<'PHP'
 $results = [];

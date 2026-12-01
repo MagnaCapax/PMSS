@@ -9,8 +9,8 @@ class IntegerSettingReadCharacterizationTest extends TestCase
 {
     public function testReadersRetainDefaultsParserInputsAndObservationOrder(): void
     {
-        $script = <<<'PHP'
-namespace IntegerSettingReadFixture;
+        $script = 'namespace IntegerSettingReadFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingOperationCapture;
 function clearstatcache($real, $path) { $GLOBALS['events'][] = ['clear', $real, $path]; }
 function lstat($path) { $GLOBALS['events'][] = ['stat', $path]; return $GLOBALS['present'] ? [] : false; }
 function pmssReadRegularFileContentsVerified($path, $owner, $max) {
@@ -20,9 +20,9 @@ function pmssReadRegularFileContentsVerified($path, $owner, $max) {
 }
 PHP;
         // Export by reflection so the same behavior lock runs against the original facade too.
-        $script .= \pmssTestingFunctionExports(array_merge(['pmssTestingOperationCapture'], array_filter([
+        $script .= \pmssTestingFunctionExports(array_filter([
             'pmssFilesystemPathHasNulByte', 'pmssIntegerSettingFileRead', 'pmssIntegerSettingFileReadOrNull', 'pmssIntegerSettingFileParse',
-        ], 'function_exists')), 'IntegerSettingReadFixture');
+        ], 'function_exists'), 'IntegerSettingReadFixture');
         $script .= <<<'PHP'
 $results = [];
 foreach (json_decode(getenv('PMSS_TEST_SETTING_READ'), true) as [$nullable, $present, $contents, $parsed, $default, $stage, $errorType]) {

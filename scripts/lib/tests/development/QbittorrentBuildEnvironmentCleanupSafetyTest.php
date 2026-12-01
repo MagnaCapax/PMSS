@@ -10,8 +10,8 @@ class QbittorrentBuildEnvironmentCleanupSafetyTest extends TestCase
 {
     public function testBothProbesOwnProfilesDuringEnvironmentSetup(): void
     {
-        $script = <<<'PHP'
-namespace BuildProbeEnvironmentFixture;
+        $script = 'namespace BuildProbeEnvironmentFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingOperationCapture;
 function sys_get_temp_dir() { return '/fixture'; }
 function random_bytes($length) { return str_repeat('x', $length); }
 function mkdir($path, $mode) {
@@ -32,7 +32,7 @@ function profileClean($profile) {
     if ($GLOBALS['cleanupFault'] !== null) throw $GLOBALS['cleanupFault'];
 }
 PHP;
-        $script .= \pmssTestingFunctionExports(['pmssTestingOperationCapture', 'pmssQbittorrentBuildProbe',
+        $script .= \pmssTestingFunctionExports(['pmssQbittorrentBuildProbe',
             'pmssQbittorrentFrontendBuildProbe'], 'BuildProbeEnvironmentFixture',
             ['pmssQbittorrentBuildProbeClean' => 'profileClean', 'pmssQbittorrentFrontendBuildProbeClean' => 'profileClean']);
         $script .= <<<'PHP'

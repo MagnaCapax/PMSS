@@ -8,8 +8,8 @@ class CustomerBackupTransactionTest extends TestCase
 {
     private function fixture(string $body): array
     {
-        $script = <<<'PHP'
-namespace BackupTransactionFixture;
+        $script = 'namespace BackupTransactionFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+use function pmssTestingOperationCapture;
 function failAt($stage) {
     if (($GLOBALS['failureStage'] ?? '') === $stage) throw $GLOBALS['failure'];
 }
@@ -75,7 +75,6 @@ function gzopen($path, $mode) { return $GLOBALS['gzip'] = \fopen('php://temp', '
 function gzeof($handle) { failAt('eof'); return false; }
 function gzclose($handle) { $GLOBALS['events'][] = ['gzip-close']; return \fclose($handle); }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'BackupTransactionFixture');
         foreach (['Backup', 'RestoreTar', 'Restore'] as $part) {
             $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/www/scriptsInc'.$part.'.php', 'BackupTransactionFixture');
         }
