@@ -56,9 +56,9 @@ function proc_open($command, $descriptors, &$pipes, $cwd, $env) {
 }
 function profileClean($path) { $GLOBALS['events'][] = ['clean', $path]; }
 PHP;
-        foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $probe) {
-            $script .= \pmssTestingFunctionExport($probe, 'BuildProbeInputFixture', [$probe.'Clean' => 'profileClean']);
-        }
+        $script .= \pmssTestingFunctionExports(['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'],
+            'BuildProbeInputFixture', ['pmssQbittorrentBuildProbeClean' => 'profileClean',
+                'pmssQbittorrentFrontendBuildProbeClean' => 'profileClean']);
         $script .= <<<'PHP'
 $rows = [];
 foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $probe) {

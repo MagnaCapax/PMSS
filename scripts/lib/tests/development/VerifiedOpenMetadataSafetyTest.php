@@ -63,9 +63,8 @@ function __PREFIX__LockFileHandleMatchesPath($handle, $path, $entry, &$metadata)
 PHP
         );
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'VerifiedOpenMetadataFixture');
-        foreach (['RegularFileOpenVerified', 'StreamHandleIsOpen'] as $suffix) {
-            $script .= \pmssTestingFunctionExport($prefix.$suffix, 'VerifiedOpenMetadataFixture');
-        }
+        $script .= \pmssTestingFunctionExports([$prefix.'RegularFileOpenVerified', $prefix.'StreamHandleIsOpen'],
+            'VerifiedOpenMetadataFixture');
         $script .= str_replace('__OPENER__', $prefix.'RegularFileOpenVerified', <<<'PHP'
 $results = [];
 $GLOBALS['snapshot'] = ['mode' => 0100644, 'dev' => 1, 'ino' => 2];

@@ -32,11 +32,9 @@ function profileClean($profile) {
     if ($GLOBALS['cleanupFault'] !== null) throw $GLOBALS['cleanupFault'];
 }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'BuildProbeEnvironmentFixture');
-        $probes = ['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'];
-        foreach ($probes as $probe) {
-            $script .= \pmssTestingFunctionExport($probe, 'BuildProbeEnvironmentFixture', [$probe.'Clean' => 'profileClean']);
-        }
+        $script .= \pmssTestingFunctionExports(['pmssTestingOperationCapture', 'pmssQbittorrentBuildProbe',
+            'pmssQbittorrentFrontendBuildProbe'], 'BuildProbeEnvironmentFixture',
+            ['pmssQbittorrentBuildProbeClean' => 'profileClean', 'pmssQbittorrentFrontendBuildProbeClean' => 'profileClean']);
         $script .= <<<'PHP'
 $rows = [];
 foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $probe) {

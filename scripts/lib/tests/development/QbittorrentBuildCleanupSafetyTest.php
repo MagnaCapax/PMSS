@@ -65,9 +65,9 @@ function profileClean($profile) {
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'BuildProbeCleanupFixture');
-        foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $probe) {
-            $script .= \pmssTestingFunctionExport($probe, 'BuildProbeCleanupFixture', [$probe.'Clean' => 'profileClean']);
-        }
+        $script .= \pmssTestingFunctionExports(['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'],
+            'BuildProbeCleanupFixture', ['pmssQbittorrentBuildProbeClean' => 'profileClean',
+                'pmssQbittorrentFrontendBuildProbeClean' => 'profileClean']);
         $script .= <<<'PHP'
 $rows = [];
 foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $probe) {

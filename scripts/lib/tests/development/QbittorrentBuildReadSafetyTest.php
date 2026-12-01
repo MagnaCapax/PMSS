@@ -41,9 +41,9 @@ function proc_close($process) { event('reap'); \fclose($process); return 0; }
 function profileClean($profile) { event('profile-clean'); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'BuildProbeReadFixture');
-        foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $probe) {
-            $script .= \pmssTestingFunctionExport($probe, 'BuildProbeReadFixture', [$probe.'Clean' => 'profileClean']);
-        }
+        $script .= \pmssTestingFunctionExports(['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'],
+            'BuildProbeReadFixture', ['pmssQbittorrentBuildProbeClean' => 'profileClean',
+                'pmssQbittorrentFrontendBuildProbeClean' => 'profileClean']);
         $script .= <<<'PHP'
 $rows = [];
 $version = "qBittorrent v5.3.0\n";
