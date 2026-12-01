@@ -1265,6 +1265,10 @@ iptables helpers:
   Telemetry retains local memory counters and available IO bytes even when ops
   are absent. Both choose ops from each direction's bytes accounting family; a valid zero
   hierarchical total takes precedence over a nonzero local value.
+- Cgroup-v1 blkio rows require representable unsigned major/minor device IDs in
+  both scoped and unscoped reads. Unrepresentable IDs use the existing row-omission
+  path, preserving valid neighbours, BFQ/throttle selection and billing's atomic
+  IO group. Leading zeroes and representable boundaries remain accepted.
 - Cgroup-v1 IO bytes and operations use the matching family's `_recursive`
   counters at the account slice, including nested systemd services. Billing
   records `io_scope=recursive` with the complete IO group and reseeds all four

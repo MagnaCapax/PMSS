@@ -45,10 +45,14 @@ class ResourceV1CounterInputSafetyTest extends TestCase
     {
         $path = $this->pmssMakeTempDir('pmss-v1-device-', 0700).'/blkio';
         foreach (['invalid', 'Total', '8', ':0', '8:', '8::0', '8:0:1', '-8:0',
-            '8:-1', '+8:0', '8:+1', '8.0:1', '8:1.0', '8e0:1', '8:0junk', '/dev/fixture0'] as $device) {
+            '8:-1', '+8:0', '8:+1', '8.0:1', '8:1.0', '8e0:1', '8:0junk', '/dev/fixture0',
+            PHP_INT_MAX.'0:0', '8:'.PHP_INT_MAX.'0', '000'.PHP_INT_MAX.'0:0',
+            '8:000'.PHP_INT_MAX.'0', str_repeat('9', 100).':1', '1:'.str_repeat('9', 100)] as $device) {
             $bad = $device.' Read 99'."\n".$device.' Write 88'."\n";
             $this->pmssWriteFile($path, $bad);
             $this->assertSame(null, \pmssResourceLogReadBlkioReadWrite($path), $device);
+            // An empty grouping key cannot admit a device whose normalization failed.
+            $this->assertSame(null, \pmssResourceLogReadBlkioReadWrite($path, ['' => true, '8:0' => true]), $device);
             // Neither order lets malformed devices add to otherwise valid totals.
             foreach ([$bad."8:0 Read 2\n8:1 Write 3\n", "8:0 Read 2\n8:1 Write 3\n".$bad] as $raw) {
                 $this->pmssWriteFile($path, $raw);
@@ -58,6 +62,11 @@ class ResourceV1CounterInputSafetyTest extends TestCase
         // Device fields stay textual: zeroes, multiple digits and row whitespace remain valid.
         $this->pmssWriteFile($path, " \t0:0 Read 0\r\n008:000 Read 2\n259:65535 Write 3\n");
         $this->assertSame(['read' => 2, 'write' => 3], \pmssResourceLogReadBlkioReadWrite($path));
+        // Preserve the existing device-key boundary, including leading zeroes.
+        $this->pmssWriteFile($path, '000'.PHP_INT_MAX.":0 Read 2\n0:000".PHP_INT_MAX." Write 3\n");
+        foreach ([null, [PHP_INT_MAX.':0' => true, '0:'.PHP_INT_MAX => true]] as $devices) {
+            $this->assertSame(['read' => 2, 'write' => 3], \pmssResourceLogReadBlkioReadWrite($path, $devices));
+        }
     }
 
     public function testOrdinaryRowsKeepWhitespaceZeroAndOverflowPolicies(): void
@@ -77,7 +86,8 @@ class ResourceV1CounterInputSafetyTest extends TestCase
     {
         $slice = 'user.slice/user-1000.slice/';
         foreach (["\0008:0 Read 9000\n8:0 Write 8000\0\n",
-            "invalid Read 9000\nTotal Write 8000\n", "8:-1 Read 9000\n8:0junk Write 8000\n"] as $bytes) {
+            "invalid Read 9000\nTotal Write 8000\n", "8:-1 Read 9000\n8:0junk Write 8000\n",
+            PHP_INT_MAX."0:0 Read 9000\n8:".PHP_INT_MAX."0 Write 8000\n"] as $bytes) {
             $root = $this->pmssWriteFiles($this->pmssMakeTempDir('pmss-v1-counter-', 0700), [
                 'blkio/'.$slice.'blkio.bfq.io_service_bytes_recursive' => $bytes,
                 'blkio/'.$slice.'blkio.bfq.io_serviced_recursive' => "8:0 Read 90\n8:0 Write 80\n",
@@ -98,7 +108,8 @@ class ResourceV1CounterInputSafetyTest extends TestCase
     {
         $slice = 'user.slice/user-1000.slice/';
         foreach (["\0008:0 Read 10\n8:0 Write 20\0\n",
-            "invalid Read 10\nTotal Write 20\n", "8:-1 Read 10\n8:0junk Write 20\n"] as $ops) {
+            "invalid Read 10\nTotal Write 20\n", "8:-1 Read 10\n8:0junk Write 20\n",
+            PHP_INT_MAX."0:0 Read 10\n8:".PHP_INT_MAX."0 Write 20\n"] as $ops) {
             $root = $this->pmssWriteFiles($this->pmssMakeTempDir('pmss-v1-counter-', 0700), [
                 'blkio/'.$slice.'blkio.bfq.io_service_bytes_recursive' => "8:0 Read 100\n8:0 Write 200\n",
                 'blkio/'.$slice.'blkio.bfq.io_serviced_recursive' => $ops,

@@ -15,7 +15,9 @@ function pmssResourceLogReadBlkioReadWrite(string $path, ?array $devices = null)
         // Require major:minor devices; reject NULs before trim() can hide corruption.
         if (pmssFilesystemPathHasNulByte($line)
             || preg_match('/^([0-9]+:[0-9]+)\s+(Read|Write)\s+([0-9]+)$/', trim($line), $m) !== 1) continue;
-        if ($devices !== null && !isset($devices[pmssResourceLogDeviceKey($m[1]) ?? ''])) continue;
+        // Unscoped totals need the same representable device IDs as scoped totals.
+        $device = pmssResourceLogDeviceKey($m[1]);
+        if ($device === null || ($devices !== null && !isset($devices[$device]))) continue;
         $value = pmssUnsignedDecimalIntParse($m[3]);
         if ($value === null || $value >= PMSS_RESOURCE_COUNTER_SENTINEL) continue;
         $direction = $m[2] === 'Read' ? 'read' : 'write';
