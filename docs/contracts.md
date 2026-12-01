@@ -2107,6 +2107,7 @@ Automation often invokes these utilities; below are expected inputs and effects.
 - Settings persist in the account's `.config/filemanager-settings.json`, outside skeleton sync. Missing or invalid settings fall back to the script defaults; writes replace the JSON atomically without rewriting PHP source.
 - Preview, Open, and DirectLink URLs retain the request script's directory (such as `/user-<username>/`) when tinyfilemanager has not selected a mapped multi-user root.
 - The fallback runs after mapped-root selection so enabling tinyfilemanager's multi-user mode cannot double the request prefix.
+- File and folder names, paths and link targets are encoded for the place they are printed in: `fm_enc()` for text and attributes, `fm_url_path()` or `urlencode()` for URLs, `fm_js()` for script strings, `fm_json()` for JSON replies. A name is shown and submitted unchanged.
 
 ## Customer Server Status – `etc/skel/www/welcome.php` and `stats.php`
 

@@ -411,7 +411,7 @@ if ($use_auth && isset($_SESSION[FM_SESSION_ID]['logged'])) {
 $root_path = rtrim($root_path, '\\/');
 $root_path = str_replace('\\', '/', $root_path);
 if (!@is_dir($root_path)) {
-    echo "<h1>Root path \"{$root_path}\" not found!</h1>";
+    echo "<h1>Root path \"" . fm_enc($root_path) . "\" not found!</h1>";
     exit;
 }
 
@@ -499,12 +499,13 @@ if (isset($_POST['ajax']) && !FM_READONLY) {
     if(isset($_POST['type']) && $_POST['type']==="search") {
         $dir = FM_ROOT_PATH;
         $response = scan(fm_clean_path($_POST['path']), $_POST['content']);
-        echo json_encode($response);
+        echo fm_json($response);
         exit();
     }
     
     // backup files
     if (isset($_POST['type']) && $_POST['type'] === "backup" && !empty($_POST['file'])) {
+        header('Content-Type: text/plain; charset=utf-8');
         $fileName = $_POST['file'];
         $fullPath = FM_ROOT_PATH . '/';
         if (!empty($_POST['path'])) {
@@ -593,7 +594,7 @@ if (isset($_POST['ajax']) && !FM_READONLY) {
         
         function event_callback ($message) {
             global $callback;
-            echo json_encode($message);
+            echo fm_json($message);
         }
 
         function get_file_path () {
@@ -675,7 +676,7 @@ if (isset($_POST['new']) && isset($_POST['type']) && !FM_READONLY) {
             }
         } else {
             if (fm_mkdir($path . '/' . $new, false) === true) {
-                fm_set_msg(sprintf(lng('Folder').' <b>%s</b> '.lng('Created'), $new));
+                fm_set_msg(sprintf(lng('Folder').' <b>%s</b> '.lng('Created'), fm_enc($new)));
             } elseif (fm_mkdir($path . '/' . $new, false) === $path . '/' . $new) {
                 fm_set_msg(sprintf('Folder <b>%s</b> already exists', fm_enc($new)), 'alert');
             } else {
@@ -1222,11 +1223,11 @@ if (isset($_GET['upload']) && !FM_READONLY) {
             </div>
             <div class="card-body">
                 <p class="card-text">
-                    <a href="?p=<?php echo FM_PATH ?>" class="float-right"><i class="fa fa-chevron-circle-left go-back"></i> <?php echo lng('Back')?></a>
+                    <a href="?p=<?php echo urlencode(FM_PATH) ?>" class="float-right"><i class="fa fa-chevron-circle-left go-back"></i> <?php echo lng('Back')?></a>
                     <?php echo lng('DestinationFolder') ?>: <?php echo fm_enc(fm_convert_win(FM_ROOT_PATH . '/' . FM_PATH)) ?>
                 </p>
 
-                <form action="<?php echo htmlspecialchars(FM_SELF_URL) . '?p=' . fm_enc(FM_PATH) ?>" method="post" class="dropzone card-tabs-container" id="fileUploader" enctype="multipart/form-data">
+                <form action="<?php echo htmlspecialchars(FM_SELF_URL) . '?p=' . urlencode(FM_PATH) ?>" method="post" class="dropzone card-tabs-container" id="fileUploader" enctype="multipart/form-data">
                     <input type="hidden" name="action_token" value="<?php echo fm_enc($_SESSION[FM_SESSION_ID]['action_token']) ?>">
                     <input type="hidden" name="p" value="<?php echo fm_enc(FM_PATH) ?>">
                     <input type="hidden" name="fullpath" id="fullpath" value="<?php echo fm_enc(FM_PATH) ?>">
@@ -1304,10 +1305,10 @@ if (isset($_POST['copy']) && !FM_READONLY) {
                         echo '<input type="hidden" name="file[]" value="' . fm_enc($cf) . '">' . PHP_EOL;
                     }
                     ?>
-                    <p class="break-word"><?php echo lng('Files') ?>: <b><?php echo implode('</b>, <b>', $copy_files) ?></b></p>
+                    <p class="break-word"><?php echo lng('Files') ?>: <b><?php echo implode('</b>, <b>', array_map('fm_enc', $copy_files)) ?></b></p>
                     <p class="break-word"><?php echo lng('SourceFolder') ?>: <?php echo fm_enc(fm_convert_win(FM_ROOT_PATH . '/' . FM_PATH)) ?><br>
                         <label for="inp_copy_to"><?php echo lng('DestinationFolder') ?>:</label>
-                        <?php echo FM_ROOT_PATH ?>/<input type="text" name="copy_to" id="inp_copy_to" value="<?php echo fm_enc(FM_PATH) ?>">
+                        <?php echo fm_enc(FM_ROOT_PATH) ?>/<input type="text" name="copy_to" id="inp_copy_to" value="<?php echo fm_enc(FM_PATH) ?>">
                     </p>
                     <p class="custom-checkbox custom-control"><input type="checkbox" name="move" value="1" id="js-move-files" class="custom-control-input"><label for="js-move-files" class="custom-control-label" style="vertical-align: sub"> <?php echo lng('Move') ?></label></p>
                     <p>
@@ -1357,7 +1358,7 @@ if (isset($_GET['copy']) && !isset($_GET['finish']) && !FM_READONLY) {
             foreach ($folders as $f) {
                 ?>
                 <li>
-                    <a href="?p=<?php echo urlencode(trim(FM_PATH . '/' . $f, '/')) ?>&amp;copy=<?php echo urlencode($copy) ?>"><i class="fa fa-folder-o"></i> <?php echo fm_convert_win($f) ?></a></li>
+                    <a href="?p=<?php echo urlencode(trim(FM_PATH . '/' . $f, '/')) ?>&amp;copy=<?php echo urlencode($copy) ?>"><i class="fa fa-folder-o"></i> <?php echo fm_enc(fm_convert_win($f)) ?></a></li>
                 <?php
             }
             ?>
@@ -1378,7 +1379,7 @@ if (isset($_GET['settings']) && !FM_READONLY) {
         <div class="card mb-2 <?php echo fm_get_theme(); ?>">
             <h6 class="card-header">
                 <i class="fa fa-cog"></i>  <?php echo lng('Settings') ?>
-                <a href="?p=<?php echo FM_PATH ?>" class="float-right"><i class="fa fa-window-close"></i> <?php echo lng('Cancel')?></a>
+                <a href="?p=<?php echo urlencode(FM_PATH) ?>" class="float-right"><i class="fa fa-window-close"></i> <?php echo lng('Cancel')?></a>
             </h6>
             <div class="card-body">
                 <form id="js-settings-form" action="" method="post" data-type="ajax" onsubmit="return save_settings(this)">
@@ -1493,7 +1494,7 @@ if (isset($_GET['help'])) {
         <div class="card mb-2 <?php echo fm_get_theme(); ?>">
             <h6 class="card-header">
                 <i class="fa fa-exclamation-circle"></i> <?php echo lng('Help') ?>
-                <a href="?p=<?php echo FM_PATH ?>" class="float-right"><i class="fa fa-window-close"></i> <?php echo lng('Cancel')?></a>
+                <a href="?p=<?php echo urlencode(FM_PATH) ?>" class="float-right"><i class="fa fa-window-close"></i> <?php echo lng('Cancel')?></a>
             </h6>
             <div class="card-body">
                 <div class="row">
@@ -1555,7 +1556,7 @@ if (isset($_GET['view'])) {
         fm_show_nav_path(FM_PATH); // current path
     }
 
-    $file_url = FM_ROOT_URL . fm_convert_win((FM_PATH != '' ? '/' . FM_PATH : '') . '/' . $file);
+    $file_url = FM_ROOT_URL . fm_url_path(fm_convert_win((FM_PATH != '' ? '/' . FM_PATH : '') . '/' . $file));
     $file_path = $path . '/' . $file;
 
     $ext = strtolower(pathinfo($file_path, PATHINFO_EXTENSION));
@@ -1606,7 +1607,7 @@ if (isset($_GET['view'])) {
                     File
                     size: <?php echo fm_get_filesize($filesize) ?><?php if ($filesize >= 1000): ?> (<?php echo sprintf('%s bytes', $filesize) ?>)<?php endif; ?>
                     <br>
-                    MIME-type: <?php echo $mime_type ?><br>
+                    MIME-type: <?php echo fm_enc($mime_type) ?><br>
                     <?php
                     // ZIP info
                     if (($is_zip || $is_gzip) && $filenames !== false) {
@@ -1672,9 +1673,9 @@ if (isset($_GET['view'])) {
             }
             if($is_onlineViewer) {
                 if($online_viewer == 'google') {
-                    echo '<iframe src="https://docs.google.com/viewer?embedded=true&hl=en&url=' . fm_enc($file_url) . '" frameborder="no" style="width:100%;min-height:460px"></iframe>';
+                    echo '<iframe src="https://docs.google.com/viewer?embedded=true&hl=en&url=' . rawurlencode($file_url) . '" frameborder="no" style="width:100%;min-height:460px"></iframe>';
                 } else if($online_viewer == 'microsoft') {
-                    echo '<iframe src="https://view.officeapps.live.com/op/embed.aspx?src=' . fm_enc($file_url) . '" frameborder="no" style="width:100%;min-height:460px"></iframe>';
+                    echo '<iframe src="https://view.officeapps.live.com/op/embed.aspx?src=' . rawurlencode($file_url) . '" frameborder="no" style="width:100%;min-height:460px"></iframe>';
                 }
             } elseif ($is_zip) {
                 // ZIP content
@@ -1684,7 +1685,7 @@ if (isset($_GET['view'])) {
                         if ($fn['folder']) {
                             echo '<b>' . fm_enc($fn['name']) . '</b><br>';
                         } else {
-                            echo $fn['name'] . ' (' . fm_get_filesize($fn['filesize']) . ')<br>';
+                            echo fm_enc($fn['name']) . ' (' . fm_get_filesize($fn['filesize']) . ')<br>';
                         }
                     }
                     echo '</code>';
@@ -1716,7 +1717,7 @@ if (isset($_GET['view'])) {
                     if (empty($ext) || in_array(strtolower($file), fm_get_text_names()) || preg_match('#\.min\.(css|js)$#i', $file)) {
                         $hljs_class = 'nohighlight';
                     }
-                    $content = '<pre class="with-hljs"><code class="' . $hljs_class . '">' . fm_enc($content) . '</code></pre>';
+                    $content = '<pre class="with-hljs"><code class="' . fm_enc($hljs_class) . '">' . fm_enc($content) . '</code></pre>';
                 } elseif (in_array($ext, array('php', 'php4', 'php5', 'phtml', 'phps'))) {
                     // php highlight
                     $content = highlight_string($content, true);
@@ -1748,7 +1749,7 @@ if (isset($_GET['edit'])) {
     fm_show_header(); // HEADER
     fm_show_nav_path(FM_PATH); // current path
 
-    $file_url = FM_ROOT_URL . fm_convert_win((FM_PATH != '' ? '/' . FM_PATH : '') . '/' . $file);
+    $file_url = FM_ROOT_URL . fm_url_path(fm_convert_win((FM_PATH != '' ? '/' . FM_PATH : '') . '/' . $file));
     $file_path = $path . '/' . $file;
 
     // normal editer
@@ -1844,7 +1845,7 @@ if (isset($_GET['chmod']) && !FM_READONLY && !FM_IS_WIN) {
     fm_show_header(); // HEADER
     fm_show_nav_path(FM_PATH); // current path
 
-    $file_url = FM_ROOT_URL . (FM_PATH != '' ? '/' . FM_PATH : '') . '/' . $file;
+    $file_url = FM_ROOT_URL . fm_url_path((FM_PATH != '' ? '/' . FM_PATH : '') . '/' . $file);
     $file_path = $path . '/' . $file;
 
     $mode = fileperms($path . '/' . $file);
@@ -1857,7 +1858,7 @@ if (isset($_GET['chmod']) && !FM_READONLY && !FM_IS_WIN) {
             </h6>
             <div class="card-body">
                 <p class="card-text">
-                    Full path: <?php echo $file_path ?><br>
+                    Full path: <?php echo fm_enc($file_path) ?><br>
                 </p>
                 <form action="" method="post">
                     <input type="hidden" name="action_token" value="<?php echo fm_enc($_SESSION[FM_SESSION_ID]['action_token']) ?>">
@@ -1990,7 +1991,7 @@ $tableTheme = (FM_THEME == "dark") ? "text-white bg-dark table-dark" : "bg-white
                         </td><?php endif; ?>
                     <td>
                         <div class="filename"><a href="?p=<?php echo urlencode(trim(FM_PATH . '/' . $f, '/')) ?>"><i class="<?php echo $img ?>"></i> <?php echo fm_convert_win(fm_enc($f)) ?>
-                            </a><?php echo($is_link ? ' &rarr; <i>' . readlink($path . '/' . $f) . '</i>' : '') ?></div>
+                            </a><?php echo($is_link ? ' &rarr; <i>' . fm_enc(readlink($path . '/' . $f)) . '</i>' : '') ?></div>
                     </td>
                     <td data-sort="a-<?php echo str_pad($filesize_raw, 18, "0", STR_PAD_LEFT);?>">
                         <?php echo $filesize; ?>
@@ -1999,14 +2000,14 @@ $tableTheme = (FM_THEME == "dark") ? "text-white bg-dark table-dark" : "bg-white
                     <?php if (!FM_IS_WIN && !$hide_Cols): ?>
                         <td><?php if (!FM_READONLY): ?><a title="Change Permissions" href="?p=<?php echo urlencode(FM_PATH) ?>&amp;chmod=<?php echo urlencode($f) ?>"><?php echo $perms ?></a><?php else: ?><?php echo $perms ?><?php endif; ?>
                         </td>
-                        <td><?php echo $owner['name'] . ':' . $group['name'] ?></td>
+                        <td><?php echo fm_enc($owner['name'] . ':' . $group['name']) ?></td>
                     <?php endif; ?>
                     <td class="inline-actions"><?php if (!FM_READONLY): ?>
                             <a title="<?php echo lng('Delete')?>" href="#" onclick="if (confirm('<?php echo lng('Delete').' '.lng('Folder').'?'; ?>\n \n ( <?php echo urlencode($f) ?> )')) fm_action_post('p=<?php echo urlencode(FM_PATH) ?>&amp;del=<?php echo urlencode($f) ?>');return false;"> <i class="fa fa-trash-o" aria-hidden="true"></i></a>
-                            <a title="<?php echo lng('Rename')?>" href="#" onclick="rename('<?php echo fm_enc(FM_PATH) ?>', '<?php echo fm_enc(addslashes($f)) ?>');return false;"><i class="fa fa-pencil-square-o" aria-hidden="true"></i></a>
+                            <a title="<?php echo lng('Rename')?>" href="#" onclick="rename(<?php echo fm_js(FM_PATH) ?>, <?php echo fm_js($f) ?>);return false;"><i class="fa fa-pencil-square-o" aria-hidden="true"></i></a>
                             <a title="<?php echo lng('CopyTo')?>..." href="?p=&amp;copy=<?php echo urlencode(trim(FM_PATH . '/' . $f, '/')) ?>"><i class="fa fa-files-o" aria-hidden="true"></i></a>
                         <?php endif; ?>
-                        <a title="<?php echo lng('DirectLink')?>" href="<?php echo fm_enc(FM_ROOT_URL . (FM_PATH != '' ? '/' . FM_PATH : '') . '/' . $f . '/') ?>" target="_blank"><i class="fa fa-link" aria-hidden="true"></i></a>
+                        <a title="<?php echo lng('DirectLink')?>" href="<?php echo fm_enc(FM_ROOT_URL . fm_url_path((FM_PATH != '' ? '/' . FM_PATH : '') . '/' . $f . '/')) ?>" target="_blank"><i class="fa fa-link" aria-hidden="true"></i></a>
                     </td>
                 </tr>
                 <?php
@@ -2044,14 +2045,14 @@ $tableTheme = (FM_THEME == "dark") ? "text-white bg-dark table-dark" : "bg-white
                         <div class="filename"> 
                         <?php
                            if (in_array(strtolower(pathinfo($f, PATHINFO_EXTENSION)), array('gif', 'jpg', 'jpeg', 'png', 'bmp', 'ico', 'svg'))): ?>
-                                <?php $imagePreview = fm_enc(FM_ROOT_URL . (FM_PATH != '' ? '/' . FM_PATH : '') . '/' . $f); ?>
-                                <a href="<?php echo $filelink ?>" data-preview-image="<?php echo $imagePreview ?>" title="<?php echo $f ?>">
+                                <?php $imagePreview = fm_enc(FM_ROOT_URL . fm_url_path((FM_PATH != '' ? '/' . FM_PATH : '') . '/' . $f)); ?>
+                                <a href="<?php echo $filelink ?>" data-preview-image="<?php echo $imagePreview ?>" title="<?php echo fm_enc($f) ?>">
                            <?php else: ?>
-                                <a href="<?php echo $filelink ?>" title="<?php echo $f ?>">
+                                <a href="<?php echo $filelink ?>" title="<?php echo fm_enc($f) ?>">
                             <?php endif; ?>
-                                    <i class="<?php echo $img ?>"></i> <?php echo fm_convert_win($f) ?>
+                                    <i class="<?php echo $img ?>"></i> <?php echo fm_enc(fm_convert_win($f)) ?>
                                 </a>
-                                <?php echo($is_link ? ' &rarr; <i>' . readlink($path . '/' . $f) . '</i>' : '') ?>
+                                <?php echo($is_link ? ' &rarr; <i>' . fm_enc(readlink($path . '/' . $f)) . '</i>' : '') ?>
                         </div>
                     </td>
                     <td data-sort=b-"<?php echo str_pad($filesize_raw, 18, "0", STR_PAD_LEFT); ?>"><span title="<?php printf('%s bytes', $filesize_raw) ?>">
@@ -2064,14 +2065,14 @@ $tableTheme = (FM_THEME == "dark") ? "text-white bg-dark table-dark" : "bg-white
                         <td><?php echo fm_enc($owner['name'] . ':' . $group['name']) ?></td>
                     <?php endif; ?>
                     <td class="inline-actions">
-                        <a title="<?php echo lng('Preview') ?>" href="<?php echo $filelink.'&quickView=1'; ?>" data-toggle="lightbox" data-gallery="tiny-gallery" data-title="<?php echo fm_convert_win($f) ?>" data-max-width="100%" data-width="100%"><i class="fa fa-eye"></i></a>
+                        <a title="<?php echo lng('Preview') ?>" href="<?php echo $filelink.'&quickView=1'; ?>" data-toggle="lightbox" data-gallery="tiny-gallery" data-title="<?php echo fm_enc(fm_enc(fm_convert_win($f))) /* the dialog inserts it as markup */ ?>" data-max-width="100%" data-width="100%"><i class="fa fa-eye"></i></a>
                         <?php if (!FM_READONLY): ?>
                             <a title="<?php echo lng('Delete') ?>" href="#" onclick="if (confirm('<?php echo lng('Delete').' '.lng('File').'?'; ?>\n \n ( <?php echo urlencode($f) ?> )')) fm_action_post('p=<?php echo urlencode(FM_PATH) ?>&amp;del=<?php echo urlencode($f) ?>');return false;"> <i class="fa fa-trash-o"></i></a>
-                            <a title="<?php echo lng('Rename') ?>" href="#" onclick="rename('<?php echo fm_enc(FM_PATH) ?>', '<?php echo fm_enc(addslashes($f)) ?>');return false;"><i class="fa fa-pencil-square-o"></i></a>
+                            <a title="<?php echo lng('Rename') ?>" href="#" onclick="rename(<?php echo fm_js(FM_PATH) ?>, <?php echo fm_js($f) ?>);return false;"><i class="fa fa-pencil-square-o"></i></a>
                             <a title="<?php echo lng('CopyTo') ?>..."
                                href="?p=<?php echo urlencode(FM_PATH) ?>&amp;copy=<?php echo urlencode(trim(FM_PATH . '/' . $f, '/')) ?>"><i class="fa fa-files-o"></i></a>
                         <?php endif; ?>
-                        <a title="<?php echo lng('DirectLink') ?>" href="<?php echo fm_enc(FM_ROOT_URL . (FM_PATH != '' ? '/' . FM_PATH : '') . '/' . $f) ?>" target="_blank"><i class="fa fa-link"></i></a>
+                        <a title="<?php echo lng('DirectLink') ?>" href="<?php echo fm_enc(FM_ROOT_URL . fm_url_path((FM_PATH != '' ? '/' . FM_PATH : '') . '/' . $f)) ?>" target="_blank"><i class="fa fa-link"></i></a>
                         <a title="<?php echo lng('Download') ?>" href="?p=<?php echo urlencode(FM_PATH) ?>&amp;dl=<?php echo urlencode($f) ?>"><i class="fa fa-download"></i></a>
                     </td>
                 </tr>
@@ -2835,7 +2836,39 @@ function fm_get_zif_info($path, $ext) {
  */
 function fm_enc($text)
 {
-    return htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
+    return htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+/**
+ * Encode a path for a URL, one segment at a time
+ * @param string $path
+ * @return string
+ */
+function fm_url_path($path)
+{
+    return implode('/', array_map('rawurlencode', explode('/', $path)));
+}
+
+/**
+ * Encode a value as JSON that is also safe inside HTML text, attributes and scripts
+ * @param mixed $value
+ * @param int $flags additional json_encode flags
+ * @return string
+ */
+function fm_json($value, $flags = 0)
+{
+    return json_encode($value, $flags | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE);
+}
+
+/**
+ * Encode text as a JavaScript string literal for a script or an event attribute
+ * @param string $text
+ * @param string $quote
+ * @return string
+ */
+function fm_js($text, $quote = "'")
+{
+    return $quote . substr(fm_json((string) $text, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 1, -1) . $quote;
 }
 
 /**
@@ -3244,7 +3277,8 @@ function fm_download_file($fileLocation, $fileName, $chunkSize  = 1024)
     header('Content-Type: $contentType');
 
     $contentDisposition = 'attachment';
-
+    // A quoted header value carries no control characters, and its quotes and backslashes are escaped.
+    $fileName = addcslashes(preg_replace('/[\x00-\x1f\x7f]/', '_', $fileName), '"\\');
 
     header("Content-Disposition: $contentDisposition;filename=\"$fileName\"");
 
@@ -3599,7 +3633,7 @@ function fm_show_nav_path($path)
 
             <?php
             $path = fm_clean_path($path);
-            $root_url = "<a href='?p='><i class='fa fa-home' aria-hidden='true' title='" . FM_ROOT_PATH . "'></i></a>";
+            $root_url = "<a href='?p='><i class='fa fa-home' aria-hidden='true' title='" . fm_enc(FM_ROOT_PATH) . "'></i></a>";
             $sep = '<i class="bread-crumb"> / </i>';
             if ($path != '') {
                 $exploded = explode('/', $path);
@@ -3627,7 +3661,7 @@ function fm_show_nav_path($path)
                             <div class="input-group-append btn-group">
                                 <span class="input-group-text dropdown-toggle" id="search-addon2" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"></span>
                                   <div class="dropdown-menu dropdown-menu-right">
-                                    <a class="dropdown-item" href="<?php echo $path2 = $path ? $path : '.'; ?>" id="js-search-modal" data-toggle="modal" data-target="#searchModal">Advanced Search</a>
+                                    <a class="dropdown-item" href="<?php echo fm_enc($path === '' ? '.' : (strpos($path, ':') === false ? $path : './' . $path)); ?>" id="js-search-modal" data-toggle="modal" data-target="#searchModal">Advanced Search</a>
                                   </div>
                             </div>
                         </div>
@@ -3943,7 +3977,7 @@ $isStickyNavBar = $sticky_navbar ? 'navbar-fixed' : 'navbar-normal';
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-outline-primary" data-dismiss="modal"><i class="fa fa-times-circle"></i> <?php echo lng('Cancel') ?></button>
-                    <button type="button" class="btn btn-success" onclick="newfolder('<?php echo fm_enc(FM_PATH) ?>');return false;"><i class="fa fa-check-circle"></i> <?php echo lng('CreateNow') ?></button>
+                    <button type="button" class="btn btn-success" onclick="newfolder(<?php echo fm_js(FM_PATH) ?>);return false;"><i class="fa fa-check-circle"></i> <?php echo lng('CreateNow') ?></button>
                 </div>
             </div>
         </div>
@@ -4066,7 +4100,9 @@ $isStickyNavBar = $sticky_navbar ? 'navbar-fixed' : 'navbar-normal';
         }, n.send(a), !1
     }
     // Toast message
-    function toast(txt) { var x = document.getElementById("snackbar");x.innerHTML=txt;x.className = "show";setTimeout(function(){ x.className = x.className.replace("show", ""); }, 3000); }
+    function toast(txt, color) { var x = document.getElementById("snackbar");x.textContent=txt;x.style.backgroundColor=color||"";x.className = "show";setTimeout(function(){ x.className = x.className.replace("show", ""); }, 3000); }
+    // Text as HTML
+    function fm_text(value) { return $('<i>').text(value).html(); }
     //Save file
     function edit_save(e, t) {
         var n = "ace" == t ? editor.getSession().getValue() : document.getElementById("normal-editor").value;
@@ -4083,7 +4119,7 @@ $isStickyNavBar = $sticky_navbar ? 'navbar-fixed' : 'navbar-normal';
                     //dataType: "json",
                     success: function(mes){toast("Saved Successfully"); window.onbeforeunload = function() {return}},
                     failure: function(mes) {toast("Error: try again");},
-                    error: function(mes) {toast(`<p style="background-color:red">${mes.responseText}</p>`);}
+                    error: function(mes) {toast(mes.responseText, "red");}
                 });
                 
             }
@@ -4130,8 +4166,8 @@ $isStickyNavBar = $sticky_navbar ? 'navbar-fixed' : 'navbar-normal';
                 if(data) {
                     data = JSON.parse(data);
                     if(data.done) {
-                        resultWrapper.append('<div class="alert alert-success row">Uploaded Successful: '+data.done.name+'</div>'); form.find("input[name=uploadurl]").val('');
-                    } else if(data['fail']) { resultWrapper.append('<div class="alert alert-danger row">Error: '+data.fail.message+'</div>'); }
+                        resultWrapper.append('<div class="alert alert-success row">Uploaded Successful: '+fm_text(data.done.name)+'</div>'); form.find("input[name=uploadurl]").val('');
+                    } else if(data['fail']) { resultWrapper.append('<div class="alert alert-danger row">Error: '+fm_text(data.fail.message)+'</div>'); }
                     form.find("input[name=uploadurl]").removeAttr("disabled");form.find("button").show();form.find(".lds-facebook").removeClass('show-me');
                 }
             },
@@ -4144,7 +4180,7 @@ $isStickyNavBar = $sticky_navbar ? 'navbar-fixed' : 'navbar-normal';
     function search_template(data) {
         var response = "";
         $.each(data, function (key, val) {
-            response += `<li><a href="?p=${val.path}&view=${val.name}">${val.path}/${val.name}</a></li>`;
+            response += `<li><a href="?p=${encodeURIComponent(val.path)}&amp;view=${encodeURIComponent(val.name)}">${fm_text(val.path + "/" + val.name)}</a></li>`;
         });
         return response;
     }
@@ -4212,7 +4248,7 @@ $isStickyNavBar = $sticky_navbar ? 'navbar-fixed' : 'navbar-normal';
     <script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.4.1/ace.js"></script>
     <script>
         var editor = ace.edit("editor");
-        editor.getSession().setMode( {path:"ace/mode/<?php echo $ext; ?>", inline:true} );
+        editor.getSession().setMode( {path:<?php echo fm_js("ace/mode/" . $ext, '"'); ?>, inline:true} );
         //editor.setTheme("ace/theme/twilight"); //Dark Theme
         function ace_commend (cmd) { editor.commands.exec(cmd, editor); }
         editor.commands.addCommands([{
