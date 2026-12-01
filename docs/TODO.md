@@ -16,6 +16,14 @@ Active work items are tracked in GitHub issues to avoid duplication between this
 
 ## Code Quality Audits
 
+- [ ] Before extracting the `cgroupIopsLimitApply.php` controller, establish its
+  characterization fixture dependency closure. `DynamicIopsEnforceFixture.php`
+  exports a fixed library list into an interception namespace before evaluating
+  the cron; an ordinary include of a new controller does not preserve those
+  intercepted operations. Coordinate the fixture update with the testing lane's
+  shared-helper scope rules. Preserve the set/clear distinctions in
+  [ADR 0249](adr/0249-direct-cgroup-enforcement-boundaries.md), and demonstrate
+  negative runtime LOC and concepts deltas for the complete replacement flow.
 - [ ] Resolve storage-benchmark result classification before unifying live and
   saved report flows. `storageBenchmarkRunFileTests()` in
   `scripts/lib/storageBenchmark/file.php` persists the mount device in `device`,
