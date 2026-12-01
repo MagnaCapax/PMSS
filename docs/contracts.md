@@ -1693,6 +1693,7 @@ Automation often invokes these utilities; below are expected inputs and effects.
 - scripts/startRtorrent <user>
   - Behavior: Starts the account's rTorrent under screen and requires the same observed PID to survive the existing 30-second stability window after up to 30 seconds for startup.
   - Custom-config recovery: Counts observed startup/survival failures toward the existing four-failure quarantine limit. Launch-command errors or timeouts, screen ownership/directory errors, failed legacy session cleanup, and attempts where no rTorrent PID is observed leave `.rtorrent.rc.custom` and its counter untouched. Diagnostics retain the launch error or report that no rTorrent process appeared (Refs #1130).
+  - Concurrency: a start that finds another startRtorrent for the same account holding its lock logs a skip and exits 0 (ADR 0086 follow-up); a lock that cannot be opened still exits 1. The launched screen, executor and rTorrent do not inherit the lock.
   - Observation limit: A process that exits between PID probes cannot establish a custom-config failure; this includes very fast config errors. A stable launch still clears the counter. Quarantine path, ownership and symlink guards are unchanged (ADR 0219).
 
 - scripts/util/rtorrentSessionReset.php USERNAME

@@ -13,6 +13,8 @@ final class RtorrentLaunchFailureTest extends TestCase
         $source = substr($source, strpos($source, '<?php') + 5);
         // Replace dependency loading with namespace-local stubs, retaining the actual control flow.
         $source = preg_replace('/^\h*require_once [^\n]+;\n/m', '', $source);
+        // Record every exit status; the shutdown function still prints the result.
+        $source = preg_replace('/\bexit\(/', 'fixtureExit(', $source);
         $script = <<<'PHP'
 namespace RtorrentLaunchFixture;
 // Account and filesystem operations never leave this in-memory fixture.
@@ -26,7 +28,14 @@ function file_exists($path) {
     return substr($path, -12) === '.rtorrent.rc';
 }
 function pmssRuntimeLockPath($path) { return $path; }
-function pmssLockFileAcquire(...$args) { return true; }
+// lock: free (default) | busy (held by another start) | unavailable (cannot open); closeOnBusy returns false when busy.
+function pmssLockFileAcquire($path, $nonBlocking = false, $mode = 'c', $createParentDir = false, $closeOnBusy = true, &$busy = null) {
+    $lock = $GLOBALS['case']['lock'] ?? 'free';
+    $busy = $lock === 'busy';
+    return $lock === 'free' ? true : false;
+}
+function pmssLockHandleExportChildCloseFds($handle) { $GLOBALS['result']['exported']++; }
+function fixtureExit($code) { $GLOBALS['result']['exit'] = $code; exit($code); }
 // Initial probes see no process; only a launch enables the supplied PID samples.
 function pmssUserWatchdogProcessPids(...$args) {
     return $GLOBALS['result']['launches'] ? (array_shift($GLOBALS['case']['polls']) ?? []) : [];
@@ -36,6 +45,7 @@ function pmssUserWatchdogBackoffActive(...$args) { return false; }
 function pmssBuildUserServiceShellCommand($user, $command, $login) { return $command; }
 function pmssUserWatchdogCommandRun(...$args) {
     $GLOBALS['result']['launches']++;
+    $GLOBALS['result']['exportedBeforeLaunch'] = $GLOBALS['result']['exported'] > 0;
     return $GLOBALS['case']['command'] + ['rc' => 0, 'timed_out' => false, 'stdout' => '', 'stderr' => ''];
 }
 function pmssUserWatchdogTimeoutSeconds($seconds) { return $seconds; }
@@ -62,7 +72,7 @@ function rtorrentCustomConfigQuarantine(...$args) {
 }
 // Marker bytes and config presence are observable without touching real accounts.
 $GLOBALS['case'] = json_decode(getenv('PMSS_TEST_RT_LAUNCH'), true);
-$GLOBALS['result'] = ['count' => $GLOBALS['case']['count'], 'custom' => true, 'quarantines' => 0, 'launches' => 0, 'messages' => []];
+$GLOBALS['result'] = ['count' => $GLOBALS['case']['count'], 'custom' => true, 'quarantines' => 0, 'launches' => 0, 'messages' => [], 'exit' => null, 'exported' => 0, 'exportedBeforeLaunch' => false];
 register_shutdown_function(function () { echo json_encode($GLOBALS['result']); });
 $argc = 2;
 $argv = ['startRtorrent', 'fixtur01'];
@@ -127,6 +137,30 @@ PHP;
     {
         $result = $this->observe(['count' => 3, 'polls' => [[1234], [1234]], 'stable' => true]);
         $this->pmssAssertArraySubsetSame(['count' => 0, 'custom' => true, 'quarantines' => 0], $result);
+    }
+
+    /** A start already holding the lock is a skip, not a failure: busy closes the handle and returns false. */
+    public function testBusyStartLockTakesTheSkipBranchAndExitsZero(): void
+    {
+        $result = $this->observe(['lock' => 'busy', 'count' => 3]);
+        $this->pmssAssertArraySubsetSame(['exit' => 0, 'launches' => 0, 'count' => 3, 'custom' => true], $result);
+        $this->pmssAssertMessagesContain($result['messages'], 'Another startRtorrent is already running');
+        foreach ($result['messages'] as $message) $this->assertStringNotContainsString('Failed to open lock file', $message);
+    }
+
+    /** A lock that cannot be opened at all keeps refusing, with exit 1. */
+    public function testUnavailableStartLockStillRefusesWithExitOne(): void
+    {
+        $result = $this->observe(['lock' => 'unavailable']);
+        $this->pmssAssertArraySubsetSame(['exit' => 1, 'launches' => 0], $result);
+        $this->pmssAssertMessagesContain($result['messages'], 'Failed to open lock file');
+    }
+
+    /** The lock means "a start is in flight": launched screen and rtorrent must not inherit its descriptor. */
+    public function testLaunchedServicesDoNotInheritTheStartLock(): void
+    {
+        $result = $this->observe(['polls' => [[1234], [1234]], 'stable' => true]);
+        $this->pmssAssertArraySubsetSame(['launches' => 1, 'exportedBeforeLaunch' => true, 'exit' => 0], $result);
     }
 
     /** Failed prelaunch cleanup leaves both the launcher and counter untouched. */

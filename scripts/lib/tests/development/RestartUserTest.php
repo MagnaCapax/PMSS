@@ -153,6 +153,114 @@ SH
         ], $this->pmssReadRepoFile('scripts/lib/user/restart.php'));
     }
 
+    /**
+     * Run the real restart.php functions in a child with its process and launcher boundaries stubbed.
+     * Every pmssRestartUser* function the stubs redefine keeps its real body under a "Real" suffix so the stubs win.
+     */
+    private function restartFixture(string $stubs, string $scenario, array $environment = []): array
+    {
+        $source = $this->pmssReadRepoFile('scripts/lib/user/restart.php');
+        $source = substr($source, strpos($source, '<?php') + 5);
+        $source = preg_replace('/^\h*require_once [^\n]+;\n/m', '', $source);
+        preg_match_all('/function (pmssRestartUser\w+)\(/', $stubs, $stubbed);
+        foreach ($stubbed[1] as $name) {
+            $source = str_replace('function '.$name.'(', 'function '.$name.'Real(', $source);
+        }
+        $code = 'namespace RestartUserFixture; '.$stubs.$source.$scenario;
+        $script = 'require '.var_export(dirname(__DIR__, 2).'/runtime.php', true).'; eval('.var_export($code, true).');';
+        return $this->pmssRunInlinePhpJson($script, $environment);
+    }
+
+    public function testRtorrentOptOutMarkerIsNotStartedAndNotRecordedAsFailed(): void
+    {
+        $stubs = <<<'PHP'
+function pmssRestartUserRootStart($launcher, $user) { $GLOBALS['launched'][] = $launcher; return true; }
+function pmssRestartUserRtorrentRunning(...$args) { return true; }
+function pmssRestartUserServiceRunning(...$args) { return true; }
+PHP;
+        $scenario = <<<'PHP'
+$GLOBALS['launched'] = [];
+$starts = pmssRestartUserServicesStart('alice', getenv('FIXTURE_HOME'), 1234);
+echo json_encode(['starts' => $starts, 'launched' => $GLOBALS['launched']]);
+PHP;
+        $plain = $this->pmssMakeTempDir('pmss-restart-optout-');
+        $marker = $this->pmssMakeTempDir('pmss-restart-optout-');
+        $this->pmssWriteFile($marker.'/.rtorrentDisable', "disabled\n");
+        $linked = $this->pmssMakeTempDir('pmss-restart-optout-');
+        $this->pmssCreateSymlinkOrSkip($plain.'/missing-target', $linked.'/.rtorrentDisable');
+        $expected = [
+            [$plain, ['started' => ['rtorrent', 'lighttpd'], 'failed' => [], 'skipped' => []], ['startRtorrent', 'startLighttpd']],
+            [$marker, ['started' => ['lighttpd'], 'failed' => [], 'skipped' => ['rtorrent']], ['startLighttpd']],
+            // The marker test is is_link first, as in checkRtorrent.php: a planted link still counts as the opt-out.
+            [$linked, ['started' => ['lighttpd'], 'failed' => [], 'skipped' => ['rtorrent']], ['startLighttpd']],
+        ];
+        foreach ($expected as [$home, $starts, $launched]) {
+            $result = $this->restartFixture($stubs, $scenario, ['FIXTURE_HOME' => $home]);
+            $this->assertSame(['starts' => $starts, 'launched' => $launched], $result, $home);
+        }
+    }
+
+    public function testRestartHoldsTheStartRtorrentLockAcrossTheStopAndFreesItBeforeItsOwnStart(): void
+    {
+        $stubs = <<<'PHP'
+function lockPath() { return pmssRuntimeLockPath('pmss-startRtorrent-alice.lock'); }
+function lockHeld() {
+    $busy = false;
+    $handle = pmssLockFileAcquire(lockPath(), true, 'c', false, true, $busy);
+    if ($handle === false) return $busy;
+    fclose($handle);
+    return false;
+}
+function fdCount() { $fds = getenv('PMSS_UPDATE_LOCK_FDS'); return $fds === false || $fds === '' ? 0 : count(explode(',', $fds)); }
+function function_exists($name) { return $name === 'posix_geteuid' ? true : \function_exists($name); }
+function posix_geteuid() { return 0; }
+function pmssUserAccountLookup($user) { return ['uid' => 1234]; }
+function pmssRestartUserHomeRefusal($user, $uid, $home) { return null; }
+function pmssRestartUserProcessesStop($user, $uid) {
+    $GLOBALS['events'][] = ['stop', 'lockHeld' => lockHeld(), 'fds' => fdCount()];
+    return ['term' => 1, 'kill' => 0, 'remaining' => 0];
+}
+function pmssRestartUserServicesStart($user, $home, $uid) {
+    $GLOBALS['events'][] = ['start', 'lockHeld' => lockHeld(), 'fds' => fdCount()];
+    return ['started' => ['rtorrent'], 'failed' => [], 'skipped' => []];
+}
+// An in-flight start finishes while restart waits for it: the first poll sleep releases the external holder.
+function usleep($microseconds) {
+    $GLOBALS['events'][] = ['wait'];
+    if ($GLOBALS['external'] !== null) { fclose($GLOBALS['external']); $GLOBALS['external'] = null; }
+}
+PHP;
+        $scenario = <<<'PHP'
+$GLOBALS['events'] = [];
+$GLOBALS['external'] = getenv('FIXTURE_INFLIGHT') === '1' ? pmssLockFileAcquire(lockPath(), true) : null;
+$record = [];
+$locks = null;
+[$message, $code] = pmssRestartUserRun(2, 'alice', $record, $locks);
+$captured = $GLOBALS['events'];
+$timedOut = null;
+if (getenv('FIXTURE_INFLIGHT') === '1') {
+    // A start that never finishes: the wait is bounded and gives up without a lock.
+    $holder = pmssLockFileAcquire(lockPath(), true);
+    $timedOut = pmssRestartUserRtorrentStartLockWait('alice', 0.05, 0.01) === null;
+}
+echo json_encode(['message' => $message, 'code' => $code, 'events' => $captured, 'record' => $record, 'timedOut' => $timedOut]);
+PHP;
+        foreach (['0', '1'] as $inflight) {
+            $lockDir = $this->pmssMakeTempDir('pmss-restart-locks-');
+            $result = $this->restartFixture($stubs, $scenario, ['PMSS_RUNTIME_LOCK_DIR' => $lockDir, 'FIXTURE_INFLIGHT' => $inflight]);
+            $this->assertSame(['restart completed', 0], [$result['message'], $result['code']], 'inflight='.$inflight);
+            // Stop runs with the start lock held and exported to the kill child (3 fds); the start runs with it freed (2 fds).
+            $expected = array_merge($inflight === '1' ? [['wait']] : [], [
+                ['stop', 'lockHeld' => true, 'fds' => 3],
+                ['start', 'lockHeld' => false, 'fds' => 2],
+            ]);
+            $this->assertSame($expected, $result['events'], 'inflight='.$inflight.' '.substr(json_encode($result), 0, 600));
+            $this->assertSame($inflight === '1' ? true : null, $result['timedOut'], 'inflight='.$inflight.' '.substr(json_encode($result), 0, 600));
+            $this->assertSame(['rtorrent'], $result['record']['started'] ?? null);
+            $this->assertSame([], $result['record']['skipped'] ?? null);
+        }
+    }
+
     public function testAuditLogRefusesSymlinkTarget(): void
     {
         $dir = $this->pmssMakeTempDir('pmss-restart-log-');

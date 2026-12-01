@@ -63,7 +63,7 @@ class HomeFilesDisplayOnlyContractTest extends TestCase
         'scripts/lib/user/delugeProvisioning.php' => ['.delugeWebPort'],
         'scripts/lib/user/qbittorrentPortCollision.php' => ['.qbittorrentPort'],
         'scripts/lib/user/qbittorrentPortRepair.php' => ['.qbittorrentPort'],
-        'scripts/lib/user/restart.php' => ['.media-stack-status.json'],
+        'scripts/lib/user/restart.php' => ['.media-stack-status.json', '.rtorrentDisable'],
         'scripts/lib/user/torrentPort.php' => ['.delugeWebPort', '.delugePort', '.qbittorrentPort'],
         'scripts/lib/user/transmissionSettings.php' => ['.transmissionDisable'],
         'scripts/lib/user/usageAlerts.php' => ['.media-stack-status.json', '.usageAlertsEnabled'],

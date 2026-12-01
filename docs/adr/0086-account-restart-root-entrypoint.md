@@ -71,3 +71,33 @@ recording boundaries, covering audit failures, both close failures, export fault
 combined faults and runs without acquired locks. Execution stays on the testing
 machine; devbox verification checks changed-file PHP syntax only. No service or
 provisioning dry run executes on the devbox.
+
+## Opt-out and in-flight start follow-up (2026-12-01)
+
+Three restart-path defects surfaced after a host reboot, where `restartUser.php` returned
+`restart failed: rtorrent` while the account's services were in fact fine.
+
+- **Opt-out.** An account carrying the `.rtorrentDisable` marker (the customer stopped rTorrent in the
+  panel) is not started and not recorded as failed. The marker test is the one `checkRtorrent.php`
+  uses (`is_link` first, then `is_file`; ADR 0213 Decision 4). The audit record gains `skipped`, which
+  lists `rtorrent` for such an account, so the row shows the skip was by opt-out.
+- **Busy start lock.** `startRtorrent` takes `pmss-startRtorrent-<user>.lock` with close-on-busy, which
+  returns false when the lock is busy, so its "already running; skipping" branch (exit 0) could never run
+  and a concurrent start exited 1 as a lock failure. A busy lock now takes the skip branch and exits 0;
+  a lock that cannot be opened at all still refuses with exit 1. The launcher also exports its lock
+  descriptor to the child-close list (as `startLighttpd` does), so the screen, executor and rTorrent it
+  launches do not keep the lock: it means "a start is in flight", not "rTorrent is alive".
+- **In-flight start.** Before signalling the account's processes, `restartUser` takes the same
+  `startRtorrent` lock, waiting up to 90 seconds for a running start to finish. It holds the lock across the
+  stop, exports its descriptor to the kill child, and releases it before its own `startRtorrent`. A wait
+  that runs out proceeds as before (the restart never blocks on it). This keeps the watchdog's start from
+  being killed and counted toward the four-failure quarantine of the customer's `.rtorrent.rc.custom`
+  (ADR 0219). A watchdog pass starting in the instant between the release and the restart's own start is
+  not excluded; the restart then sees a busy lock and its own start skips.
+
+Callers of `startRtorrent` read its exit status as: the watchdog (`rtorrentProcessStart`) logs it and the
+escalation path treats 0 as a completed start, `unsuspend.php` logs it, `appSwitch.php` schedules the start
+and ignores it, and `restartUser` requires 0 and then checks for a running rTorrent. Exit 0 on a busy lock
+matches the other skip exits of the launcher (rTorrent or executor already present, rTorrent never
+appeared). Tests: `RestartUserTest`, `RtorrentLaunchFailureTest`; the `restart.php` marker reference is in
+the `HomeFilesDisplayOnlyContractTest` allowlist. No credential, permission or exposure policy changes.

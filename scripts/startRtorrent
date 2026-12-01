@@ -116,14 +116,17 @@ if (!file_exists($userConfig)) {
 $lockPath = pmssRuntimeLockPath('pmss-startRtorrent-'.$user.'.lock');
 $lockBusy = false;
 $lockHandle = pmssLockFileAcquire($lockPath, true, 'c', false, true, $lockBusy);
+// A busy lock closes the handle and returns false with $lockBusy set, so test busy before the failure.
+if ($lockHandle === false && $lockBusy) {
+    logmsg("[INFO] Another startRtorrent is already running for {$user}; skipping");
+    exit(0);
+}
 if ($lockHandle === false) {
     logmsg("[WARN] Failed to open lock file {$lockPath}; refusing to start rTorrent");
     exit(1);
 }
-if ($lockBusy) {
-    logmsg("[INFO] Another startRtorrent is already running for {$user}; skipping");
-    exit(0);
-}
+// The screen, executor and rtorrent started below must not keep this lock: it means "a start is in flight".
+pmssLockHandleExportChildCloseFds($lockHandle);
 // If the executor script exists but is missing the lock guard, refresh it from
 // /etc/skel so watchdog-driven starts do not spawn duplicate rTorrent processes.
 $executor = $home.'/.rtorrentExecute.php';

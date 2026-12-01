@@ -41,11 +41,35 @@ function pmssRestartUserLocksAcquire(string $user, ?string &$reason): ?array
     return ['recreate' => $recreate, 'restart' => $restart];
 }
 
-/** Prevent detached child services from retaining either PHP lock descriptor. */
-function pmssRestartUserLocksPrepareChildren(array $locks): void
+/** Prevent detached child services from retaining either PHP lock descriptor, or an extra held lock. */
+function pmssRestartUserLocksPrepareChildren(array $locks, $extra = null): void
 {
     $fds = array_merge(pmssLockHandleFdList($locks['recreate']), pmssLockHandleFdList($locks['restart']));
+    if ($extra !== null) $fds = array_merge($fds, pmssLockHandleFdList($extra));
     putenv($fds === [] ? PMSS_UPDATE_LOCK_FDS_ENV : PMSS_UPDATE_LOCK_FDS_ENV.'='.implode(',', array_unique($fds)));
+}
+
+/**
+ * Take the account's startRtorrent lock, waiting a bounded time for a start already in flight.
+ *
+ * Stopping the account's processes while a startRtorrent runs kills its screen and rtorrent, which that
+ * start then counts toward quarantining the customer's .rtorrent.rc.custom. Returns the held lock, or null
+ * when the wait ran out or the lock is unavailable: the restart proceeds as it always did, never blocks on it.
+ *
+ * @return resource|null
+ */
+function pmssRestartUserRtorrentStartLockWait(string $user, float $waitSeconds = 90.0, float $pollSeconds = 0.25)
+{
+    $path = pmssRuntimeLockPath('pmss-startRtorrent-'.$user.'.lock');
+    $deadline = microtime(true) + $waitSeconds;
+    do {
+        $busy = false;
+        $handle = pmssLockFileAcquire($path, true, 'c', false, true, $busy);
+        if ($handle !== false) return $handle;
+        if (!$busy) return null;
+        usleep((int) round($pollSeconds * 1000000));
+    } while (microtime(true) < $deadline);
+    return null;
 }
 
 /** Run a fixed root-owned launcher; customer-writable scripts never run as root. */
@@ -86,12 +110,16 @@ function pmssRestartUserMediaStackCommandBuild(string $user, string $home): stri
         .pmssBuildCommand('/bin/sh', ['-c', $scoped]).' 2>/dev/null';
 }
 
-/** @return array{started:array<int,string>,failed:array<int,string>} */
+/** @return array{started:array<int,string>,failed:array<int,string>,skipped:array<int,string>} */
 function pmssRestartUserServicesStart(string $user, string $home, int $uid): array
 {
     $started = [];
     $failed = [];
-    if (pmssRestartUserRootStart('startRtorrent', $user) && pmssRestartUserRtorrentRunning($user)) $started[] = 'rtorrent';
+    $skipped = [];
+    // The same `.rtorrentDisable` opt-out test as checkRtorrent.php: stopped by the account stays stopped.
+    // is_link first: root must not follow a tenant-planted link.
+    if (is_link($home.'/.rtorrentDisable') || is_file($home.'/.rtorrentDisable')) $skipped[] = 'rtorrent';
+    elseif (pmssRestartUserRootStart('startRtorrent', $user) && pmssRestartUserRtorrentRunning($user)) $started[] = 'rtorrent';
     else $failed[] = 'rtorrent';
 
     if (is_file($home.'/.media-stack-status.json')) {
@@ -110,7 +138,7 @@ function pmssRestartUserServicesStart(string $user, string $home, int $uid): arr
 
     if (pmssRestartUserRootStart('startLighttpd', $user) && pmssRestartUserServiceRunning($uid, 'lighttpd')) $started[] = 'lighttpd';
     else $failed[] = 'lighttpd';
-    return ['started' => $started, 'failed' => $failed];
+    return ['started' => $started, 'failed' => $failed, 'skipped' => $skipped];
 }
 
 /** Run one validated restart; caller retains both locks until audit logging finishes. */
@@ -139,12 +167,23 @@ function pmssRestartUserRun(int $argc, ?string $user, array &$record, &$locks): 
     $reason = pmssRestartUserHomeRefusal($user, $uid, $home);
     if ($reason !== null) return [$reason, 1];
 
-    $stopped = pmssRestartUserProcessesStop($user, $uid);
+    // Hold the startRtorrent lock across the stop so no start is in flight to be killed; free it before our own start.
+    $startLock = pmssRestartUserRtorrentStartLockWait($user);
+    try {
+        if ($startLock !== null) pmssRestartUserLocksPrepareChildren($locks, $startLock);
+        $stopped = pmssRestartUserProcessesStop($user, $uid);
+    } finally {
+        if ($startLock !== null) {
+            pmssLockHandleRelease($startLock);
+            pmssRestartUserLocksPrepareChildren($locks);
+        }
+    }
     $record['signalled_term'] = $stopped['term'];
     $record['signalled_kill'] = $stopped['kill'];
     $starts = pmssRestartUserServicesStart($user, $home, $uid);
     $record['started'] = $starts['started'];
     $record['failed'] = $starts['failed'];
+    $record['skipped'] = $starts['skipped'];
     if ($stopped['remaining'] > 0) $record['failed'][] = 'stop';
     if ($record['failed'] !== []) {
         $record['outcome'] = 'failed';

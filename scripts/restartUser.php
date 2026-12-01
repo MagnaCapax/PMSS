@@ -12,7 +12,7 @@ $user = $argc === 2 ? pmssUsernameNormalizeIfValid((string) $argv[1]) : null;
 $record = [
     'ts' => date('c'), 'user' => $user ?? '', 'outcome' => 'refused',
     'signalled_term' => 0, 'signalled_kill' => 0,
-    'started' => [], 'failed' => [], 'duration_ms' => 0,
+    'started' => [], 'failed' => [], 'skipped' => [], 'duration_ms' => 0,
 ];
 $message = '';
 $exitCode = 1;
