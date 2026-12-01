@@ -2,7 +2,6 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/log.php';
 require_once dirname(__DIR__, 2).'/lighttpd/watchdogNginxLogReader.php';
 
@@ -19,7 +18,8 @@ class LogReaderAcquisitionSafetyTest extends TestCase
             'device' => $stat['dev'], 'inode' => $stat['ino'], 'offset' => 0, 'users' => [],
         ]));
         // Memory streams and namespaced metadata faults never open a FIFO or change the log.
-        $script = \PMSS\Testing\ProcessFixture\source('LogReaderAcquisitionFixture').<<<'PHP'
+        $script = 'namespace LogReaderAcquisitionFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\{observe, releaseThenObserve, caseFailures};
 function lstat($path) {
     $stat = $GLOBALS['snapshot'] = \lstat($path);
     if ($GLOBALS['case'] === 'missing') $stat = false;
@@ -34,7 +34,7 @@ function fopen($path, $mode) {
     $GLOBALS['modes'][] = $mode;
     observe('open', null);
     if ($GLOBALS['case'] === 'open-false') return false;
-    return $GLOBALS['handle'] = pmssTestingMemoryStreamCreate("{\"event\":\"ready\"}\n");
+    return $GLOBALS['handle'] = \pmssTestingMemoryStreamCreate("{\"event\":\"ready\"}\n");
 }
 function fstat($handle) {
     $stat = $GLOBALS['snapshot'];
@@ -48,7 +48,6 @@ function fgets($handle) { observe('read', null); return \fgets($handle); }
 function fclose($handle) { return releaseThenObserve('close', $handle, true); }
 function pmssAtomicJsonFileWrite($path, $payload, $mode) { $GLOBALS['published'][] = $payload; return true; }
 PHP;
-        $script .= \pmssTestingFunctionExports(['pmssTestingMemoryStreamCreate', 'pmssTestingStreamLeaksClose'], 'LogReaderAcquisitionFixture');
         // Use the real inode matcher, JSON decoder and nginx cursor logic in both paths.
         foreach (['runtime/filesystem.php', 'runtime/filesystemStream.php', 'log.php', 'log/text.php', 'log/json.php', 'log/append.php', 'log/jsonFiles.php', 'lighttpd/watchdogNginxLogReader.php'] as $library) {
             $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/'.$library, 'LogReaderAcquisitionFixture');
@@ -62,12 +61,12 @@ foreach (['json', 'nginx'] as $reader) {
         'snapshot-throw', 'open-throw', 'stat-throw', 'read-throw'] as $case) {
         foreach (caseFailures($case) as $failure) {
             $GLOBALS['handle'] = null; $GLOBALS['published'] = $seen = [];
-            [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.($reader === 'json'
+            [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\'.($reader === 'json'
                 ? 'pmssJsonLineFileEach' : 'pmssLighttpdWatchdogNginxActionsRead'), $reader === 'json'
                 ? [$path, static function ($row) use (&$seen) { $seen[] = $row; }]
                 : [$path, $statePath, [25000 => 'fixtur01']]);
             if ($caught !== null) $result = $reader === 'json' ? false : [];
-            $live = (bool) pmssTestingStreamLeaksClose([$GLOBALS['handle']]);
+            $live = (bool) \pmssTestingStreamLeaksClose([$GLOBALS['handle']]);
             $results[] = [$reader, $case, $result, $caught === $failure, $live,
                 $GLOBALS['events'], $GLOBALS['modes'], $seen, count($GLOBALS['published'])];
         }

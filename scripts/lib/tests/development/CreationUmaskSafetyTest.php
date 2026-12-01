@@ -10,8 +10,7 @@ class CreationUmaskSafetyTest extends TestCase
 {
     public function testCreationRestoresUmaskBeforeReturningLoggingOrPropagating(): void
     {
-        $script = <<<'PHP'
-namespace CreationUmaskFixture;
+        $script = 'namespace CreationUmaskFixture; require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 class RuntimeException extends \RuntimeException {}
 function function_exists($name) {
     if (in_array($name, ['pmssEnsureDir', 'pmssEnsureUserHomeDir'], true)) {
@@ -54,14 +53,14 @@ function getmypid() { return 37; }
 function fopen($path, $mode) {
     observe('open', [$path, $mode]);
     if ($GLOBALS['fault'] === 'false') return false;
-    return $GLOBALS['handle'] = pmssTestingMemoryStreamCreate();
+    return $GLOBALS['handle'] = \pmssTestingMemoryStreamCreate();
 }
 function pmssSupportStreamWriteAll($handle, $bytes, $label) { observe('write', [$bytes, $label]); }
 function fflush($handle) { observe('flush'); return true; }
 function fclose($handle) { observe('close'); return \fclose($handle); }
 function pmssSupportLocalRegularFilePathIsReadable($path) { return true; }
 PHP;
-        $script .= \pmssTestingFunctionExports(['pmssTestingMemoryStreamCreate', 'pmssTestingOperationCapture', 'pmssTestingStreamLeaksClose', 'pmssSupportLocalFileOpenWithUmask'], 'CreationUmaskFixture');
+        $script .= \pmssTestingFunctionExport('pmssSupportLocalFileOpenWithUmask', 'CreationUmaskFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/directories.php', 'CreationUmaskFixture', ['directoryManaged.php']);
         $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/diagnostics.php', 'CreationUmaskFixture');
         $script .= <<<'PHP'
@@ -75,7 +74,7 @@ foreach (json_decode(getenv('PMSS_TEST_CREATION_UMASK'), true) as [$kind, $initi
     $GLOBALS['handle'] = null;
     $previous = \umask($initial);
     try {
-        [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.($kind === 'directory'
+        [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\'.($kind === 'directory'
             ? 'pmssEnsureDir' : 'pmssSupportSnapshotWrite'), $kind === 'directory'
             ? ['/fixture/new/leaf', 0700, null, null,
                 static function ($message) { observe('log', [$message]); }, 0751]
@@ -86,7 +85,7 @@ foreach (json_decode(getenv('PMSS_TEST_CREATION_UMASK'), true) as [$kind, $initi
             is_resource($GLOBALS['handle'])];
     } finally {
         \umask($previous);
-        pmssTestingStreamLeaksClose([$GLOBALS['handle']]);
+        \pmssTestingStreamLeaksClose([$GLOBALS['handle']]);
     }
 }
 echo json_encode($results);

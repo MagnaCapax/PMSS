@@ -2,7 +2,6 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
 require_once __DIR__.'/../../user/recreateRestoreSafety.php';
 
 /** Fault coverage for scripts/lib/user/recreateRestoreSafety.php without real probe files. */
@@ -10,7 +9,8 @@ class RecreateWriteProbeSafetyTest extends TestCase
 {
     public function testProbeReleasesResourcesAndPreservesResults(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RecreateProbeFixture').<<<'PHP'
+        $script = 'namespace RecreateProbeFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\{observe, caseFailures};
 function is_dir($path) { return observe('directory', $GLOBALS['case'] !== 'missing'); }
 function is_link($path) { return observe('link', $GLOBALS['case'] === 'linked'); }
 function random_bytes($length) { return observe('random', str_repeat('a', $length)); }
@@ -19,7 +19,7 @@ function fopen($path, $mode) {
     observe('open', null);
     if ($GLOBALS['case'] === 'open-failed') return false;
     $GLOBALS['exists'] = true;
-    return $GLOBALS['handle'] = pmssTestingMemoryStreamCreate();
+    return $GLOBALS['handle'] = \pmssTestingMemoryStreamCreate();
 }
 function fwrite($handle, $payload) {
     $GLOBALS['payloads'][] = [$payload, umask()];
@@ -37,7 +37,7 @@ function unlink($path) {
     return $removed;
 }
 PHP;
-        $script .= \pmssTestingFunctionExports(['pmssTestingStreamLeaksClose', 'pmssTestingMemoryStreamCreate', 'pmssFileOpenWithUmask'], 'RecreateProbeFixture');
+        $script .= \pmssTestingFunctionExport('pmssFileOpenWithUmask', 'RecreateProbeFixture');
         $script .= \pmssTestingFunctionExport('pmssRecreateRequireWritableDirectories', 'RecreateProbeFixture',
             ['Throwable' => '\\Throwable', 'RuntimeException' => '\\RuntimeException']);
         $script .= <<<'PHP'
@@ -51,10 +51,10 @@ foreach (array_merge($cases, ['open', 'write', 'flush', 'close', 'unlink']) as $
         $GLOBALS['handle'] = null; $GLOBALS['exists'] = false;
         $oldUmask = umask(0022);
         try {
-            [, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssRecreateRequireWritableDirectories',
+            [, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssRecreateRequireWritableDirectories',
                 [['/fixture/first', '/fixture/second']]);
             // Count leaks before native cleanup; the process mask remains observable.
-            $live = (bool) pmssTestingStreamLeaksClose([$GLOBALS['handle']]);
+            $live = (bool) \pmssTestingStreamLeaksClose([$GLOBALS['handle']]);
             $results[] = [$case, $caught === $failure, $caught === null ? null : $caught->getMessage(),
                 $live, $GLOBALS['exists'], umask(), $GLOBALS['events'], $GLOBALS['opens'],
                 $GLOBALS['payloads'], $GLOBALS['unlinks']];

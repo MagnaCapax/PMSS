@@ -2,7 +2,6 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Socket fault injection uses memory streams and never opens a real connection. */
 class RtorrentScgiTransportSafetyTest extends TestCase
@@ -57,7 +56,8 @@ PHP;
 
     public function testSocketLifetimePreservesReturnsArgumentsAndThrownObjects(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('ScgiTransportFixture').<<<'PHP'
+        $script = 'namespace ScgiTransportFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\{observe, caseFailures};
 function file_exists($path) { return observe('exists', $GLOBALS['case'] !== 'missing'); }
 function filetype($path) { return observe('type', $GLOBALS['case'] === 'regular' ? 'file' : 'socket'); }
 function fsockopen($endpoint, $port, &$errno, &$errstr, $timeout) {
@@ -96,7 +96,7 @@ foreach (['empty-path', 'empty-request', 'invalid-timeout', 'missing', 'regular'
         $GLOBALS['chunks'] = $case === 'read-failure' ? [false]
             : ($case === 'partial-read-failure' ? ['first', false]
             : ($case === 'empty-response' ? [] : [$case === 'empty-chunk' ? '' : 'first', "second\0"]));
-        [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\rtorrentScgiSend',
+        [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\rtorrentScgiSend',
             [$case === 'empty-path' ? '' : '/fixture/scgi.socket',
                 $case === 'empty-request' ? '' : "request\0bytes", $case === 'invalid-timeout' ? 0 : 7]);
         $closed = !is_resource($GLOBALS['handle']);

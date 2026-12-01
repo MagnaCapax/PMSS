@@ -2,14 +2,14 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Stop transactions in scripts/lib/user/qbittorrentWebUiAuthState.php own their marker stream. */
 class QbittorrentWebUiStopCleanupSafetyTest extends TestCase
 {
     public function testStopTransactionClosesThroughIoAndCallbackFaults(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('QbittorrentWebUiStopCleanupFixture').<<<'PHP'
+        $script = 'namespace QbittorrentWebUiStopCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\{caseObserve, caseStart, caseFaultKeys, pipeOpen, operationCapture, resourcesClose};
 function step($phase, $value = true) { return caseObserve($GLOBALS['case'], $phase, $value); }
 // Files, locks, process observations and signals are synthetic; only a memory stream is real.
 function is_dir($path) { return true; }

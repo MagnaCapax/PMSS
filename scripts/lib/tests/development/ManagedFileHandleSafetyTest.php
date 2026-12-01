@@ -35,13 +35,13 @@ function fopen($path, $mode) {
     $GLOBALS['events'][] = 'open';
     $GLOBALS['opens'][] = [$path, $mode, umask()];
     $GLOBALS['afterOpen'] = true;
-    return $GLOBALS['handle'] = $GLOBALS['case'] === 'open-failed' ? false : pmssTestingMemoryStreamCreate();
+    return $GLOBALS['handle'] = $GLOBALS['case'] === 'open-failed' ? false : \pmssTestingMemoryStreamCreate();
 }
 function pmssPathExistsOrLink($path) { return false; }
 function fclose($handle) { $GLOBALS['events'][] = 'close'; return \fclose($handle); }
 function unlink($path) { $GLOBALS['unlinks'][] = $path; return true; }
 PHP;
-        $script .= \pmssTestingFunctionExports(['pmssTestingMemoryStreamCreate', 'pmssTestingOperationCapture', 'pmssTestingStreamLeaksClose', 'pmssFileOpenWithUmask'], 'ManagedHandleFixture');
+        $script .= \pmssTestingFunctionExport('pmssFileOpenWithUmask', 'ManagedHandleFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/userFileHandle.php', 'ManagedHandleFixture');
         $script .= <<<'PHP'
 $results = [];
@@ -56,14 +56,14 @@ try {
                 $GLOBALS['opens'] = []; $GLOBALS['unlinks'] = [];
                 $GLOBALS['afterOpen'] = false; $GLOBALS['handle'] = null;
                 $tmp = null;
-                [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.($kind === 'existing'
+                [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\'.($kind === 'existing'
                     ? 'pmssUserFileOpenVerified' : 'pmssUserFileTempCreate'),
                     $kind === 'existing' ? ['/fixture/state', 'rbn'] : ['/fixture/state', &$tmp]);
                 // Observe leaks and transferred ownership before the fixture releases either.
                 $live = is_resource($GLOBALS['handle']);
                 $results[] = [$kind, $case, $caught === $failure, $live, $live && $result === $GLOBALS['handle'],
                     $tmp, umask(), $GLOBALS['events'], $GLOBALS['opens'], $GLOBALS['unlinks']];
-                pmssTestingStreamLeaksClose([$GLOBALS['handle']]);
+                \pmssTestingStreamLeaksClose([$GLOBALS['handle']]);
             }
         }
     }

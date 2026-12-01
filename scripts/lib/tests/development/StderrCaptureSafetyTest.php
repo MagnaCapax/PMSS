@@ -2,7 +2,6 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/runtime/commandProcess.php';
 
 /** Diagnostic faults must not retain private stderr descriptors or launch real children. */
@@ -10,7 +9,8 @@ class StderrCaptureSafetyTest extends TestCase
 {
     public function testBothCommandHelpersCloseCaptureOnDiagnosticFailures(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('StderrCaptureFixture').<<<'PHP'
+        $script = 'namespace StderrCaptureFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\{observe, caseFailures};
 // Account validation stays hermetic, including on hosts without POSIX functions.
 function function_exists($name) { return in_array($name, ['posix_getpwnam', 'posix_geteuid'], true) || \function_exists($name); }
 function posix_getpwnam($name) { return ['uid' => 12345]; }
@@ -44,7 +44,7 @@ function fclose($handle) {
     return \fclose($handle);
 }
 PHP;
-        $script .= \pmssTestingFunctionExports(['pmssTestingStreamLeaksClose', 'pmssProcessTerminateAndClose'], 'StderrCaptureFixture');
+        $script .= \pmssTestingFunctionExport('pmssProcessTerminateAndClose', 'StderrCaptureFixture');
         foreach (['accountPath.php', 'rootStagePublish.php'] as $module) {
             $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/'.$module, 'StderrCaptureFixture');
         }
@@ -57,11 +57,11 @@ foreach (['account', 'publish'] as $helper) {
         foreach (caseFailures($case, $phase) as $failure) {
             $GLOBALS['readLength'] = null; $GLOBALS['capture'] = null;
             $reason = 'stale'; $timedOut = true;
-            [$ok, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.($helper === 'publish'
+            [$ok, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\'.($helper === 'publish'
                 ? 'pmssRootStagePublishRun' : 'pmssAccountPathRun'), $helper === 'publish'
                 ? ['fixture-command', &$reason] : ['fixtur01', '/fixture/home', ['/fixture/home/target'],
                     'fixture-command', null, 0, &$timedOut, &$reason]);
-            $open = (bool) pmssTestingStreamLeaksClose([$GLOBALS['capture']]);
+            $open = (bool) \pmssTestingStreamLeaksClose([$GLOBALS['capture']]);
             $results[] = [$helper, $case, $ok, $caught === $failure, $open, $reason,
                 $GLOBALS['events'], $GLOBALS['readLength'], $helper === 'account' ? $timedOut : false];
         }
