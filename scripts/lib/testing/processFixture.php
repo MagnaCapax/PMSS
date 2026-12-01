@@ -5,15 +5,11 @@ namespace PMSS\Testing\ProcessFixture;
 
 require_once __DIR__.'/filesystem.php';
 
-/** Export fixture primitives beside caller-owned process and I/O shims. */
-function source(string $namespace): string
+/** Import fixture primitives beside caller-owned shims, retaining optional local adapters. */
+function source(string $namespace, array $functions = ['caseStart', 'caseKinds', 'caseFailures', 'caseFaultKeys', 'caseObserve', 'operationCapture', 'fault', 'observe', 'observeFirst', 'launchRecord', 'processOpen', 'pipeOpen', 'release', 'releaseThenObserve', 'resourcesLive', 'resourcesClose']): string
 {
-    $source = 'namespace '.$namespace.';';
-    $source .= \pmssTestingFunctionExport('pmssTestingOperationCapture', $namespace);
-    foreach (['caseStart', 'caseFailures', 'caseFaultKeys', 'caseObserve', 'operationCapture', 'fault', 'observe', 'observeFirst', 'launchRecord', 'processOpen', 'pipeOpen', 'release', 'releaseThenObserve', 'resourcesLive', 'resourcesClose'] as $function) {
-        $source .= \pmssTestingFunctionExport(__NAMESPACE__.'\\'.$function, $namespace);
-    }
-    return $source;
+    return 'namespace '.$namespace.';require_once '.\var_export(__FILE__, true).';'
+        .'use function pmssTestingOperationCapture;use function '.__NAMESPACE__.'\\{'.implode(', ', $functions).'};';
 }
 
 /** Reset process observations and construct each case's original throwable objects. */
@@ -22,6 +18,15 @@ function caseStart(array $keys, string $type, string $messageSuffix = ''): void
     $GLOBALS['events'] = $GLOBALS['faults'] = $GLOBALS['handles'] = $GLOBALS['names'] = $GLOBALS['attempts'] = [];
     $GLOBALS['process'] = $GLOBALS['lastFault'] = null;
     foreach ($keys as $key) $GLOBALS['faults'][$key] = new $type($key.$messageSuffix);
+}
+
+/** Reset the same keyed fault case for both throwable families, preserving their order and identity. */
+function caseKinds(array $keys): iterable
+{
+    foreach ([\RuntimeException::class, \Error::class] as $kind) {
+        caseStart($keys, $kind);
+        yield $kind;
+    }
 }
 
 /** Reset observations and yield ordinary or paired fault runs, decoding -throw cases or an explicit phase. */
@@ -141,6 +146,5 @@ function resourcesLive(): bool
 /** Release remaining memory streams through native I/O, outside fault interception. */
 function resourcesClose(): void
 {
-    foreach ($GLOBALS['handles'] as $handle) if (is_resource($handle)) \fclose($handle);
-    if (is_resource($GLOBALS['process'])) \fclose($GLOBALS['process']);
+    foreach (\array_merge($GLOBALS['handles'], [$GLOBALS['process']]) as $handle) if (is_resource($handle)) \fclose($handle);
 }

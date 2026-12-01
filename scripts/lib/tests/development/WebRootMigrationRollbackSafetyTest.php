@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/update/users/webRoot.php';
 
 class WebRootMigrationRollbackSafetyTest extends TestCase
@@ -11,8 +12,7 @@ class WebRootMigrationRollbackSafetyTest extends TestCase
     {
         // Implementation: scripts/lib/update/users/webRootMigration.php.
         // Every filesystem and account mutation is intercepted; no real paths are touched.
-        $script = 'namespace WebRootMigrationRollbackFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseStart, caseObserve, observe};
+        $script = \PMSS\Testing\ProcessFixture\source('WebRootMigrationRollbackFixture').<<<'PHP'
 function pmssUserWebRootMigrationRelativeTarget(...$args) { return '../durable/state'; }
 function pmssUserWebRootMigrationParentSafe(...$args) { return true; }
 function is_link($path) { return false; }
@@ -54,8 +54,7 @@ PHP;
         $script .= <<<'PHP'
 $rows = [];
 foreach (json_decode(getenv('PMSS_TEST_WEBROOT_ROLLBACK'), true) as [$mode, $phases]) {
-    foreach ([\RuntimeException::class, \Error::class] as $kind) {
-        caseStart($phases, $kind);
+    foreach (caseKinds($phases) as $kind) {
         $GLOBALS['mode'] = $mode; $GLOBALS['sourceChecks'] = 0;
         $GLOBALS['linked'] = $GLOBALS['restored'] = false;
         [, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserMigrateWebRootPath',

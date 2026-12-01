@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/runtime/commandProcess.php';
 
 /** Account command faults must release acquired resources without launching children. */
@@ -9,8 +10,7 @@ class AccountPathCommandCleanupSafetyTest extends TestCase
 {
     public function testCommandFaultsCloseStdinReapChildAndRetainDiagnostics(): void
     {
-        $script = 'namespace AccountCommandCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseStart, observeFirst, operationCapture, pipeOpen, processOpen, resourcesClose};
+        $script = \PMSS\Testing\ProcessFixture\source('AccountCommandCleanupFixture').<<<'PHP'
 // Keep identity, path validation and every process operation inside the fixture.
 function function_exists($name) { return true; }
 function posix_getpwnam($name) { return ['uid' => 12345]; }
@@ -69,8 +69,7 @@ foreach ([0, 5] as $timeout) {
     foreach ($cases as $case) {
         if (($timeout === 0 && in_array($case, ['blocking-false', 'timeout', 'blocking', 'select', 'status', 'timeout-log', 'write+group-terminate'], true))
             || ($timeout > 0 && in_array($case, ['write+terminate', 'write+terminate-false'], true))) continue;
-        foreach ([\RuntimeException::class, \Error::class] as $kind) {
-            caseStart(array_filter(explode('+', $case), static function ($phase): bool { return $phase !== 'terminate-false'; }), $kind);
+        foreach (caseKinds(array_filter(explode('+', $case), static function ($phase): bool { return $phase !== 'terminate-false'; })) as $kind) {
             $GLOBALS['case'] = $case; $GLOBALS['counts'] = [];
             $GLOBALS['clock'] = 0; $failure = 'stale'; $timedOut = true;
             [$ok, $caught] = operationCapture(__NAMESPACE__.'\\pmssAccountPathRun',

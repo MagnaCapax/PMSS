@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/update/users/webRoot.php';
 
 /** Owned-child cleanup for scripts/lib/update/users/webRoot.php; testing machines only. */
@@ -9,8 +10,7 @@ class WebRootMigrationCommandCleanupSafetyTest extends TestCase
 {
     public function testFallbackReapsOwnedChildrenAfterFaultsAndRetainsItsGuards(): void
     {
-        $script = 'namespace WebRootMigrationCommandCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseStart, observeFirst, operationCapture, processOpen, resourcesClose};
+        $script = \PMSS\Testing\ProcessFixture\source('WebRootMigrationCommandCleanupFixture').<<<'PHP'
 // These probes never consult real accounts, homes or processes.
 function function_exists($name) { return $name !== 'proc_terminate' || $GLOBALS['case'] !== 'reap+terminate-unavailable'; }
 function posix_geteuid() { return $GLOBALS['case'] === 'root-refused' ? 0 : 2001; }
@@ -48,11 +48,10 @@ $cases = array_merge($ordinary, ['account', 'launch', 'reap', 'reaped', 'reap+te
     'reap+terminate-false', 'reap+terminate-unavailable', 'reap+reaped', 'reap+reap-retry',
     'reap+terminate+reap-retry']);
 foreach ($cases as $case) {
-    foreach ([\RuntimeException::class, \Error::class] as $kind) {
-        // Distinct faults prove both cleanup ordering and throwable precedence.
-        caseStart(in_array($case, $ordinary, true) ? [] : array_filter(explode('+', $case), static function ($phase): bool {
+    foreach (caseKinds(in_array($case, $ordinary, true) ? [] : array_filter(explode('+', $case), static function ($phase): bool {
             return !in_array($phase, ['terminate-false', 'terminate-unavailable'], true);
-        }), $kind);
+        })) as $kind) {
+        // Distinct faults prove both cleanup ordering and throwable precedence.
         $GLOBALS['case'] = $case; $GLOBALS['counts'] = []; $GLOBALS['launch'] = null;
         [$ok, $caught, $live] = operationCapture(__NAMESPACE__.'\\pmssUserWebRootMigrationRun',
             ['fixtur01', '/fixture/home', ['/fixture/home/data'], 'fixture-command', $case === 'input-refused' ? 'fixture-input' : null]);

@@ -2,14 +2,14 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Unpublished staging cleanup in scripts/lib/lighttpd/userFileReplace.php survives close faults. */
 class ManagedFileReplacementCleanupSafetyTest extends TestCase
 {
     public function testCloseFaultsStillAttemptStagingRemovalWithoutRemovingPublishedFiles(): void
     {
-        $script = 'namespace ManagedReplacementCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseStart, caseFaultKeys, fault, operationCapture, pipeOpen, resourcesClose};
+        $script = \PMSS\Testing\ProcessFixture\source('ManagedReplacementCleanupFixture', ['caseKinds', 'caseFaultKeys', 'fault', 'operationCapture', 'pipeOpen', 'resourcesClose']).<<<'PHP'
 // Distinct fault objects expose which operation won when several stages throw.
 function observe($phase, $result = true) { return \PMSS\Testing\ProcessFixture\caseObserve($GLOBALS['case'], $phase, $result); }
 // Only memory streams are real; no filesystem path is opened, renamed or removed.
@@ -55,9 +55,8 @@ $cases = ['success', 'create-null', 'write-false', 'opened-path-null', 'prepare-
     'write-false+close', 'write-false+unlink', 'write+close+unlink', 'write+close-before+unlink'];
 $rows = [];
 foreach ($cases as $case) {
-    foreach ([\RuntimeException::class, \Error::class] as $kind) {
+    foreach (caseKinds(caseFaultKeys($case, ['success'])) as $kind) {
         $GLOBALS['case'] = $case;
-        caseStart(caseFaultKeys($case, ['success']), $kind);
         $GLOBALS['unlinks'] = [];
         $GLOBALS['content'] = $GLOBALS['verified'] = $GLOBALS['rename'] = null;
         $GLOBALS['prepared'] = null;

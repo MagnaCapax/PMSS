@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Unpublished parts in etc/skel/www/scriptsIncBackup.php are cleaned after thrown I/O. */
 class CustomerBackupPartCleanupSafetyTest extends TestCase
@@ -35,8 +36,7 @@ class CustomerBackupPartCleanupSafetyTest extends TestCase
             'file' => array_slice($verified, 0, -1),
             'link' => $verified,
         ];
-        $script = 'namespace CustomerBackupPartCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseStart, caseFaultKeys};
+        $script = \PMSS\Testing\ProcessFixture\source('CustomerBackupPartCleanupFixture', ['caseKinds', 'caseFaultKeys']).<<<'PHP'
 function function_exists($name) { return false; }
 function observe($phase, $result = true) { return \PMSS\Testing\ProcessFixture\caseObserve($GLOBALS['case'], $phase, $result); }
 // Only memory streams are real; no archive process or filesystem mutation is performed.
@@ -66,9 +66,8 @@ $rows = [];
 foreach ($cases as $case) {
     foreach ([true, false] as $scheduled) {
         if (!$scheduled && in_array($case, ['mode', 'exists', 'published-mode', 'stat', 'size', 'file', 'link'], true)) continue;
-        foreach ([\RuntimeException::class, \Error::class] as $kind) {
+        foreach (caseKinds(caseFaultKeys($case, ['ok'])) as $kind) {
             $GLOBALS['case'] = $case;
-            caseStart(caseFaultKeys($case, ['ok']), $kind);
             $GLOBALS['removed'] = []; $GLOBALS['out'] = $GLOBALS['pipe'] = null;
             $size = null;
             [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssCustomerBackupArchiveWrite',

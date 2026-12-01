@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/update/users/webRootReconcile.php';
 
 /** Full-restore staging in scripts/lib/update/users/webRootReconcile.php; intercepted I/O only. */
@@ -9,8 +10,7 @@ class WebRootReconcileFullCleanupSafetyTest extends TestCase
 {
     public function testFullRestoreRetainsOnlyPublishedStagesThroughFaults(): void
     {
-        $script = 'namespace WebRootFullCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\caseStart;
+        $script = \PMSS\Testing\ProcessFixture\source('WebRootFullCleanupFixture', ['caseKinds']).<<<'PHP'
 function observe($phase, $value = true) { return \PMSS\Testing\ProcessFixture\caseObserve($GLOBALS['mode'], $phase, $value); }
 // No host filesystem or account operation is executed by this fixture.
 function random_bytes($length) { observe('random'); return str_repeat("\xaa", $length); }
@@ -65,8 +65,7 @@ PHP;
         $script .= <<<'PHP'
 $rows = [];
 foreach (json_decode(getenv('PMSS_TEST_WEBROOT_FULL_CLEANUP'), true) as [$mode, $phases]) {
-    foreach ([\RuntimeException::class, \Error::class] as $kind) {
-        caseStart($phases, $kind);
+    foreach (caseKinds($phases) as $kind) {
         $GLOBALS['mode'] = $mode;
         $GLOBALS['owned'] = $GLOBALS['published'] = false; $GLOBALS['message'] = null;
         $stats = ['files_restored' => 0];

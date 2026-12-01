@@ -516,11 +516,11 @@ Development tests must avoid network/system changes; production tests and the CL
 
 Process cleanup fault fixtures share case-state initialization, ordered fake-process
 acquisition and operation capture through `scripts/lib/testing/processFixture.php`.
-Launch recording and paired exception/error case expansion use the same helper;
-observation and release return caller-selected results after their fault checks.
+Namespace loading, launch recording and paired exception/error case resets use
+the same helper; observation and release return selected results after fault checks.
 Callers retain their fault matrices, throwable messages, exact traces and assertions;
 leak observation precedes explicit memory-stream cleanup. These helpers are used
-only by tests.
+only by tests. Shared primitives are imported; runtime functions retain local I/O shims.
 Stream fixtures likewise require `scripts/lib/testing/filesystem.php` and import
 its global helpers directly; namespace-local exports are reserved for runtime
 functions that must resolve intercepted I/O shims.

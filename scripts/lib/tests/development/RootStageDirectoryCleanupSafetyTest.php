@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/lighttpd/userFileWrite.php';
 
 /** Cleanup faults in scripts/lib/lighttpd/rootStage.php must still attempt directory removal. */
@@ -9,8 +10,7 @@ class RootStageDirectoryCleanupSafetyTest extends TestCase
 {
     public function testDirectoryCleanupRunsAfterFileRemovalFailuresAndPreservesThrowables(): void
     {
-        $script = 'namespace RootStageDirectoryCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseStart, caseFaultKeys, operationCapture, pipeOpen, releaseThenObserve, resourcesClose};
+        $script = \PMSS\Testing\ProcessFixture\source('RootStageDirectoryCleanupFixture', ['caseKinds', 'caseFaultKeys', 'operationCapture', 'pipeOpen', 'releaseThenObserve', 'resourcesClose']).<<<'PHP'
 function observe($phase, $result = true) { return \PMSS\Testing\ProcessFixture\caseObserve($GLOBALS['case'], $phase, $result); }
 // Intercept every filesystem/publication operation; only memory streams are real.
 function pmssRootStageContext($path) { return ['/fixture', '/fixture/fixtur01', 'fixtur01']; }
@@ -55,9 +55,8 @@ $cases = ['success', 'mkdir-false', 'inspect-false', 'open-false', 'write-false'
     'unlink', 'rmdir', 'write+unlink', 'close+unlink', 'publish+unlink',
     'unlink+rmdir', 'write+unlink+rmdir'];
 foreach ($cases as $case) {
-    foreach ([\RuntimeException::class, \Error::class] as $kind) {
+    foreach (caseKinds(caseFaultKeys($case, ['success'])) as $kind) {
         $GLOBALS['case'] = $case;
-        caseStart(caseFaultKeys($case, ['success']), $kind);
         $GLOBALS['removed'] = $GLOBALS['directories'] = [];
         $GLOBALS['open'] = $GLOBALS['content'] = null;
         $failure = 'stale';

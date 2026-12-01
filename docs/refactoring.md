@@ -909,6 +909,8 @@ Account-command, staged-file and web-root recovery fault fixtures import the
 existing `processFixture.php` case, capture and memory-stream primitives. Keep
 scenario selection, first-attempt fault policy, output records and assertions
 local; observe leaked handles before shared fixture cleanup closes them.
+Use `source()` for namespace/import setup and `caseKinds()` for keyed exception/error
+resets; select imports explicitly when a fixture retains local adapters.
 Import the shared observer directly when a local wrapper only forwards its result.
 Case-dependent wrappers and operation shims reuse that return value, retaining
 their refusal policy and performing required resource mutations before observation.

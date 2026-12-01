@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/update/users/webRoot.php';
 
 /** Staging ownership in scripts/lib/update/users/webRoot.php; no real copies or removals. */
@@ -9,8 +10,7 @@ class WebRootMigrationCopyCleanupSafetyTest extends TestCase
 {
     public function testCopyFaultsCleanOnlyUnpublishedStagingAndPreserveOrdinaryOrdering(): void
     {
-        $script = 'namespace WebRootMigrationCopyCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseStart, caseObserve, observe};
+        $script = \PMSS\Testing\ProcessFixture\source('WebRootMigrationCopyCleanupFixture').<<<'PHP'
 // Every filesystem/account operation is intercepted; paths are synthetic observations.
 function pmssPathExistsOrLink($path) { return $path === '/fixture/home/misfile'; }
 function pmssUserWebRootMigrationRelativeTarget(...$args) { return '../durable/state'; }
@@ -70,8 +70,7 @@ PHP;
         $script .= <<<'PHP'
 $rows = [];
 foreach (json_decode(getenv('PMSS_TEST_WEBROOT_COPY_CLEANUP'), true) as [$mode, $phases]) {
-    foreach ([\RuntimeException::class, \Error::class] as $kind) {
-        caseStart($phases, $kind);
+    foreach (caseKinds($phases) as $kind) {
         $GLOBALS['mode'] = $mode;
         $GLOBALS['published'] = false; $GLOBALS['message'] = null;
         [, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserMigrateWebRootBasenameCollapsePath',

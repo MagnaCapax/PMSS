@@ -2,14 +2,14 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Capture faults use memory streams; no child, signal, clock delay or host I/O. */
 class RuntimeCommandCaptureCleanupSafetyTest extends TestCase
 {
     public function testReadyChildIsReleasedAfterObservationAndFinalizationFaults(): void
     {
-        $script = 'namespace CommandCaptureCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseStart, observe, operationCapture, processOpen, releaseThenObserve, resourcesClose};
+        $script = \PMSS\Testing\ProcessFixture\source('CommandCaptureCleanupFixture').<<<'PHP'
 function pmssCommandProcessGroupWrap($command, $timeout) { return $command; }
 function pmssProcessPipeDescriptorSpec() { return [0 => [], 1 => [], 2 => []]; }
 function proc_open($command, $descriptor, &$pipes, $cwd = null, $env = null) {

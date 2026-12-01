@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/lighttpd/userFileWrite.php';
 
 /** Immutable restoration in scripts/lib/lighttpd/rootStage.php survives publication faults. */
@@ -37,8 +38,7 @@ class RootStageImmutableCleanupSafetyTest extends TestCase
             'set-new' => [null, $success, 'stage=immutable-set rc=not-started'],
             'set-new+unlink' => [null, $success, 'stage=immutable-set rc=not-started'],
         ];
-        $script = 'namespace RootStageImmutableCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseStart, caseFaultKeys, operationCapture, pipeOpen, resourcesClose};
+        $script = \PMSS\Testing\ProcessFixture\source('RootStageImmutableCleanupFixture', ['caseKinds', 'caseFaultKeys', 'operationCapture', 'pipeOpen', 'resourcesClose']).<<<'PHP'
 function observe($phase, $result = true) { return \PMSS\Testing\ProcessFixture\caseObserve($GLOBALS['case'], $phase, $result); }
 // All filesystem and process operations are intercepted; only memory streams are real.
 function pmssRootStageContext($path) { return ['/fixture', '/fixture/fixtur01', 'fixtur01']; }
@@ -83,9 +83,8 @@ $rows = [];
 $GLOBALS['old'] = ['dev' => 7, 'ino' => 11, 'mode' => 0100640, 'nlink' => 1];
 $GLOBALS['new'] = ['dev' => 7, 'ino' => 19, 'mode' => 0100640, 'nlink' => 1];
 foreach ($cases as $case) {
-    foreach ([\RuntimeException::class, \Error::class] as $kind) {
+    foreach (caseKinds(caseFaultKeys($case, ['success', 'no-old', 'mutable'])) as $kind) {
         $GLOBALS['case'] = $case;
-        caseStart(caseFaultKeys($case, ['success', 'no-old', 'mutable']), $kind);
         $GLOBALS['toggles'] = []; $failure = 'stale';
         [$result, $caught, $live] = operationCapture(__NAMESPACE__.'\\pmssRootStageFileWrite',
             ['/fixture/fixtur01/target', 'fixture bytes', 'root', 0640,
