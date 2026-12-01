@@ -61,15 +61,14 @@ PHP;
     {
         // Replace only the write boundary in an isolated child; use real temp files.
         $script = 'namespace LogAppendFixture;'.$this->pmssInlinePhpLimitedWriteShims().$this->pmssInlinePhpFileWriteCompleteShim();
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/outputFixture.php', 'LogAppendFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/log.php', 'LogAppendFixture', ['log/text.php', 'log/json.php', 'log/append.php', 'log/jsonFiles.php']);
         $script .= <<<'PHP'
 [$path, $kind, $GLOBALS['limit']] = json_decode(getenv('PMSS_TEST_LOG_APPEND'), true);
 $GLOBALS['requests'] = [];
 if ($kind === 'mirror') {
     $GLOBALS['fallback'] = $path.'.fallback';
-    ob_start();
-    pmssLogWriteMessage($path, $GLOBALS['fallback'], 'ready');
-    $output = ob_get_clean();
+    [, $output] = pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssLogWriteMessage', [$path, $GLOBALS['fallback'], 'ready']);
     echo json_encode([$output, file_get_contents($GLOBALS['fallback']), $GLOBALS['requests']]);
     return;
 }

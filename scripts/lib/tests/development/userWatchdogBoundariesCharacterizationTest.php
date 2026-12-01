@@ -68,16 +68,17 @@ function pmssUserLog($user, $message) { $GLOBALS['events'][] = ['log', $user, $m
 function pmssResolvePathFromEnv($key, $default) { return '/fixture-home'; }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/watchdog.php', 'UserWatchdogDispatchFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/outputFixture.php', 'UserWatchdogDispatchFixture');
         $script .= <<<'PHP'
 $results = [];
 foreach ([[], ['running' => true], ['backoff' => true], ['allowed' => false], ['record' => false], ['empty' => true], ['discover' => true]] as $case) {
     $GLOBALS['case'] = $case + ['running' => false, 'backoff' => false, 'allowed' => true, 'record' => true, 'empty' => false];
     $GLOBALS['events'] = [];
     $command = static function ($user) { $GLOBALS['events'][] = ['build', $user]; return $GLOBALS['case']['empty'] ? '' : 'start'; };
-    ob_start();
-    $states = pmssUserWatchdogEnsureServices('fixture', [[], pmssUserWatchdogServiceSpec('demo', $command, 'requested', 'Demo')],
-        !empty($case['discover']) ? [] : ['demo' => $GLOBALS['case']['running']]);
-    $results[] = [$states, ob_get_clean(), $GLOBALS['events']];
+    [$states, $output] = pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssUserWatchdogEnsureServices',
+        ['fixture', [[], pmssUserWatchdogServiceSpec('demo', $command, 'requested', 'Demo')],
+            !empty($case['discover']) ? [] : ['demo' => $GLOBALS['case']['running']]]);
+    $results[] = [$states, $output, $GLOBALS['events']];
 }
 echo json_encode($results);
 PHP;

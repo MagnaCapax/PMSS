@@ -54,14 +54,13 @@ PHP;
             $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/users/'.$module, 'LighttpdMarkerFixture');
         }
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/users/http.php', 'LighttpdMarkerFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/outputFixture.php', 'LighttpdMarkerFixture');
         $script .= <<<'PHP'
 $runs = [];
 foreach ([1, 1, 0] as $fixtur01Rc) {
     $GLOBALS['results'] = ['fixtur01' => $fixtur01Rc, 'fixtur02' => 0];
     $GLOBALS['attempted'] = $GLOBALS['PMSS_PROFILE'] = $GLOBALS['continued'] = $GLOBALS['logs'] = [];
-    \ob_start();
-    $summary = pmssUpdateAllUsers('index-sha');
-    \ob_end_clean();
+    [$summary] = pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssUpdateAllUsers', ['index-sha']);
     $steps = array_values(array_filter($GLOBALS['PMSS_PROFILE'], static function ($row) {
         return $row['description'] === 'Configuring lighttpd vhost';
     }));

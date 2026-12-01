@@ -64,14 +64,12 @@ putenv('PMSS_DRY_RUN=1');
 $results = [];
 foreach (['static', 'enabled-runtime', 'masked-runtime', '0', 'Enabled', ' masked '] as $state) {
     $GLOBALS['logs'] = $GLOBALS['PMSS_PROFILE'] = [];
-    ob_start();
-    pmssEnsureFstrimTimerForState($state, 'boundary');
-    ob_end_clean();
+    pmssTestingStdoutCapture('pmssEnsureFstrimTimerForState', [$state, 'boundary']);
     $results[] = [array_column($GLOBALS['PMSS_PROFILE'], 'command'), array_column($GLOBALS['PMSS_PROFILE'], 'description'), $GLOBALS['logs']];
 }
 echo json_encode($results);
 PHP;
-        $result = $this->pmssExecInlinePhp(sprintf($source, var_export(dirname(__DIR__, 2).'/update/services/systemd.php', true)));
+        $result = $this->pmssExecInlinePhp('require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.sprintf($source, var_export(dirname(__DIR__, 2).'/update/services/systemd.php', true)));
         $this->assertSame(0, $result['rc'], $result['output']);
         $rows = $this->pmssDecodeJsonArray($result['output'], $result['output']);
         $this->assertSame(6, count($rows));

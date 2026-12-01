@@ -21,14 +21,15 @@ function pmssUserConfigCgroupApplyFailureLog($user, $rc) { $GLOBALS['events'][] 
 function pmssLogStatus($status, $message) { $GLOBALS['events'][] = [$status, $message]; }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssUserConfigApplyCgroupAndDocker', 'UserConfigServicesFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/outputFixture.php', 'UserConfigServicesFixture');
         $script .= <<<'PHP'
 $rows = [];
 foreach ([[false, false, 0, null], [false, true, 0, 0], [true, false, 0, 'INFINITY'],
     [true, true, 7, 125], [false, false, 7, '']] as [$GLOBALS['docker'], $GLOBALS['linger'], $GLOBALS['rc'], $quota]) {
     $GLOBALS['events'] = []; $user = ['name' => 'fixtur01', 'memory' => 512];
     if ($quota !== null) $user['cpuQuotaPercent'] = $quota;
-    ob_start(); pmssUserConfigApplyCgroupAndDocker($user, null);
-    $rows[] = [ob_get_clean(), $GLOBALS['events']];
+    [, $output] = pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssUserConfigApplyCgroupAndDocker', [$user, null]);
+    $rows[] = [$output, $GLOBALS['events']];
 }
 echo json_encode($rows);
 PHP;

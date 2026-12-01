@@ -3,6 +3,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/user/quotaFilesReapply.php';
+require_once dirname(__DIR__, 2).'/testing/outputFixture.php';
 
 /** Re-applying a changed per-host file quota ratio to existing accounts (ADR 0342): file limits only, block limits stay live. */
 class QuotaFilesReapplyTest extends TestCase
@@ -43,14 +44,13 @@ class QuotaFilesReapplyTest extends TestCase
     private function reapply(array $users, array $live = [], array $failing = []): array
     {
         $applied = [];
-        ob_start();
-        $rc = \pmssQuotaFilesReapplyRun($users, static function (array $user) use (&$applied, $failing): bool {
+        [$rc, $output] = \pmssTestingStdoutCapture('pmssQuotaFilesReapplyRun', [$users, static function (array $user) use (&$applied, $failing): bool {
             $applied[] = $user['name'].':'.$user['quota'].':'.$user['blockSoftKiB'].':'.$user['blockHardKiB'];
             return !in_array($user['name'], $failing, true);
         }, static function (array $names) use ($live): array {
             return $live;
-        });
-        return [$rc, $applied, (string) ob_get_clean()];
+        }]);
+        return [$rc, $applied, $output];
     }
 
     /** The account's stored json, as a stale quota of 900 GiB (what userConfig.php last wrote). */
@@ -102,11 +102,9 @@ class QuotaFilesReapplyTest extends TestCase
         $this->storedQuota('fixtur01', 900);
         $this->ratioFile('2000');
         $this->pmssResetRuntimeProfile();
-        ob_start();
-        $rc = \pmssQuotaFilesReapplyRun(['fixtur01'], null, static function (array $names): array {
+        [$rc] = \pmssTestingStdoutCapture('pmssQuotaFilesReapplyRun', [['fixtur01'], null, static function (array $names): array {
             return ['fixtur01' => ['blockSoft' => 1048576000, 'blockHard' => 1310720000, 'files' => 100]];
-        });
-        ob_end_clean();
+        }]);
         $this->assertSame(0, $rc);
         // Block limits are the live 1000 GiB pair; the file limits are 2000 per live GiB, hard 1.25 times soft.
         $this->assertStringContainsString("setquota 'fixtur01' 1048576000 1310720000 2000000 2500000 -a", implode("\n", $this->pmssProfileCommands()));

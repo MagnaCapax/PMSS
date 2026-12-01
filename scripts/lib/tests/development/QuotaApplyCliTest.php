@@ -3,6 +3,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/user/quotaApplyCli.php';
+require_once dirname(__DIR__, 2).'/testing/outputFixture.php';
 
 /** userQuotaApply.php: kernel limits at the host file ratio, then quota and quotaBurst in the store (ADR 0342). */
 class QuotaApplyCliTest extends TestCase
@@ -51,10 +52,7 @@ class QuotaApplyCliTest extends TestCase
     /** Run the CLI body with the real apply (dry run, so setquota is only recorded). */
     private function runReal(array $args, ?callable $resolve): int
     {
-        ob_start();
-        $rc = \pmssUserQuotaApplyCli(array_merge(['userQuotaApply.php'], $args), $resolve, null, $this->store());
-        ob_end_clean();
-        return $rc;
+        return \pmssTestingStdoutCapture('pmssUserQuotaApplyCli', [array_merge(['userQuotaApply.php'], $args), $resolve, null, $this->store()])[0];
     }
 
     private function dryRunHome(): void

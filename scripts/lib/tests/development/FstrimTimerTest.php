@@ -16,9 +16,7 @@ $results = [];
 foreach (['enabled', 'disabled', 'masked', '', 'not-found', null] as $state) {
     $GLOBALS['trimLogs'] = [];
     $GLOBALS['PMSS_PROFILE'] = [];
-    ob_start();
-    pmssEnsureFstrimTimerForState($state, 'test');
-    ob_end_clean();
+    pmssTestingStdoutCapture('pmssEnsureFstrimTimerForState', [$state, 'test']);
     $results[$state === null ? 'null' : $state] = [
         'commands' => array_column($GLOBALS['PMSS_PROFILE'], 'command'),
         'descriptions' => array_column($GLOBALS['PMSS_PROFILE'], 'description'),
@@ -27,7 +25,7 @@ foreach (['enabled', 'disabled', 'masked', '', 'not-found', null] as $state) {
 }
 echo json_encode($results);
 PHP;
-        $source = sprintf($source, var_export(dirname(__DIR__, 2).'/update/services/systemd.php', true));
+        $source = 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.sprintf($source, var_export(dirname(__DIR__, 2).'/update/services/systemd.php', true));
         $result = $this->pmssExecInlinePhp($source, [], '2>&1');
         $this->assertSame(0, $result['rc']);
         $states = $this->pmssDecodeJsonArray($result['output'], $result['output']);
