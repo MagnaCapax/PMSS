@@ -1650,6 +1650,14 @@ failed replacement leaves the previous config intact and skips the restart.
 
 Automation often invokes these utilities; below are expected inputs and effects.
 
+- scripts/util/storageBenchmark.php
+  - RAID activity observation in `scripts/lib/storageBenchmark.php` rejects NUL-containing
+    `sync_action` values before trimming. Failed reads, unreadable files and malformed
+    observations retain the unavailable `null` fallback when no other array is busy.
+    Valid activity names, whitespace normalization, scan order and first-busy selection
+    stay unchanged. `StorageBenchmarkMdSyncValueSafetyTest` intercepts filesystem probes;
+    execution belongs on the testing machine, with changed-file PHP syntax checks locally.
+
 - scripts/util/configureLighttpd.php [<user>]
 - Behavior: Renders per-user lighttpd vhost/fastcgi config from templates. With a username, targets only that user; otherwise (no args) refreshes all.
   - FastCGI adaptive spawning: `max-load-per-proc` follows the rendered `PHP_FCGI_CHILDREN` worker count (shipped default 6). Lighttpd spawns another backend only when every backend has more in-flight requests than that count; `min-procs`, resource-derived `max-procs`, and idle retirement remain unchanged. Before fleet rollout, canary repeated dashboard opens and compare process counts and lighttpd error logs (Refs #1197).
