@@ -1,5 +1,13 @@
 # Refactoring Guidelines
 
+The shared ioping probe rejects option-shaped targets before executable lookup,
+quoting, lock preparation or command capture, retaining its unavailable `null`
+result. Valid absolute and relative paths, including `./-name`, keep their command
+bytes, optional keep flag, per-target lock and timeout policy (ADR 0274).
+`IopingTargetInputSafetyTest` intercepts acquisition operations and covers both
+latency wrappers, malformed targets and ordinary path forwarding. Execution stays
+on testing machines; devbox checks changed-file PHP syntax only.
+
 Cgroup-v1 blkio source selection rejects empty or NUL-containing slice directories
 before composing either counter path. Unusable directories retain the unavailable
 `null` result instead of selecting working-directory files. Valid path concatenation,

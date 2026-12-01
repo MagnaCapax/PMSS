@@ -15,8 +15,8 @@ const PMSS_IOPING_PROBE_WORK_TIME = '12';
  */
 function pmssIopingProbeOutput(?string $target, bool $keep = false): ?string
 {
-    // Keep malformed paths on the null-result path before shell quoting can throw.
-    if ($target !== null && pmssFilesystemPathHasNulByte($target)) return null;
+    // Quoting preserves a leading dash: refuse option-shaped targets before probe acquisition.
+    if ($target !== null && (pmssFilesystemPathHasNulByte($target) || strpos($target, '-') === 0)) return null;
     $bin = pmssCommandPath('ioping');
     if ($bin === '' || $target === null || trim($target) === '') return null;
     $argv = [$bin, '-c', (string) PMSS_IOPING_PROBE_COUNT, '-i', PMSS_IOPING_PROBE_INTERVAL, '-w', PMSS_IOPING_PROBE_WORK_TIME];
