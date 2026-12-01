@@ -9,6 +9,9 @@
 require_once __DIR__.'/../runtime.php';
 pmssRequireRelativeFiles(__DIR__, ['userFileWrite.php', '../user/shadow.php']);
 
+/** Largest per-user htpasswd file root reads; a bigger file is left unread and unchanged. */
+const PMSS_USER_HTPASSWD_MAX_BYTES = 65536;
+
 /**
  * Write a crypt()-compatible htpasswd entry for a managed user.
  *
@@ -32,14 +35,18 @@ function pmssUserHtpasswdHashWrite(string $htpasswdPath, string $username, strin
     }
 
     $lines = array();
-    if (is_file($htpasswdPath)) {
-        if (is_link($htpasswdPath)) {
+    clearstatcache(true, $htpasswdPath);
+    if (@lstat($htpasswdPath) !== false) {
+        // Read the opened inode: a single-link regular file within the size bound. A link,
+        // special file or oversize file is refused; an older owner is repaired by the writer below.
+        $existing = pmssReadRegularFileContentsVerified($htpasswdPath, null, PMSS_USER_HTPASSWD_MAX_BYTES);
+        if ($existing === null) {
             return false;
         }
-
-        $lines = @file($htpasswdPath, FILE_IGNORE_NEW_LINES);
-        if (!is_array($lines)) {
-            return false;
+        $lines = preg_split('/\r?\n/', $existing);
+        // A trailing newline leaves one empty tail element; the file() form never had it.
+        if (end($lines) === '') {
+            array_pop($lines);
         }
     }
 
