@@ -135,9 +135,9 @@ must repeat the Basic-only removal.
 
 Security consequences, stated plainly: Scryer's own login becomes the only gate
 for `/user-<user>/scryer/` from the internet. The trailing-slash redirect stays
-behind the panel gate. Unauthenticated requests reach `/health`, static UI
-assets and the GraphQL operations Scryer itself allows without a user (sign-in,
-first-run). Scryer answers an invalid Bearer token and any non-Bearer scheme
+behind the panel gate. Unauthenticated requests reach the router described in
+[Scryer Bearer route: exposure corrections](#scryer-bearer-route-exposure-corrections-2026-12-01-refs-1241).
+Scryer answers an invalid Bearer token and any non-Bearer scheme
 with 401 and never falls back to an anonymous actor
 ([middleware.rs](https://github.com/scryer-media/scryer/blob/scryer-v0.21.17/crates/scryer/src/middleware.rs)).
 Before this change every other account on the node could already reach the
@@ -153,14 +153,16 @@ configured, so the per-key bucket is shared per instance: guessing stays slow,
 but a stranger can hold the owner's sign-in in that bucket while guessing.
 Trusting forwarded addresses was not configured, because a client-supplied
 `X-Forwarded-For` would then let a guesser rotate the key. This lockout risk is
-accepted: a valid token keeps working. Scryer's
+accepted; its extent is corrected in
+[Scryer Bearer route: exposure corrections](#scryer-bearer-route-exposure-corrections-2026-12-01-refs-1241).
+Scryer's
 [security page](https://github.com/scryer-media/scryer/security) listed no
 advisories on 2026-11-08, and its security policy targets fixes at the latest
 published release, patching older ones only when warranted. The 0.21.17 pin is
 already behind upstream (0.21.24 and 0.22.x exist), and without the panel gate
 a stale pin is internet-facing, so keeping the pin current matters more than
 before. A pin bump must re-run the first-run journey through the panel address:
-from 0.21.22 a fresh instance asks for an in-app authentication choice (#1237),
+from 0.21.23 a fresh instance asks for an in-app authentication choice (#1237),
 and without the panel gate the first visitor must not be able to answer it with
 "no authentication". A comment at the pin in `scripts/lib/update/apps/scryer.php`
 points back here.
@@ -193,3 +195,75 @@ Neither row gets the flag: it would drop the panel gate on that route and leave
 the app's own login as the only barrier. Re-run this check on a pin bump of
 either app, and before any change here run a post-sign-in request at the panel
 address on the new pin.
+
+## Scryer Bearer route: exposure corrections (2026-12-01, Refs #1241)
+
+Status: Proposed.
+
+These corrections describe the pinned 0.21.17 release from upstream source;
+the rate-limit outcomes below were not run live. They amend the exposure
+record above without changing the proxy, app configuration or version pin.
+
+1. The whole web router is reachable without the panel gate
+   ([main.rs](https://github.com/scryer-media/scryer/blob/scryer-v0.21.17/crates/scryer/src/main.rs)):
+
+   - No login check: `/health`, `/health/ready`, web UI assets,
+     `/images/titles/{title_id}/{kind}/{variant}` and
+     `/images/media/{token}/{variant}`.
+   - App credential: `/graphql` and `/graphql/ws` use app authentication,
+     except operations Scryer allows without a user, such as sign-in and first
+     run. The Sonarr/Radarr-compatible API under `/compat/` uses an API key;
+     `/metrics` uses an API key and is mounted outside the HTTP rate limiter;
+     `/backups/{filename}/download` uses a ticket;
+     `/api/media-server-avatars/…` and `/api/indexer-search/artifacts` require
+     a full signed-in session.
+   - Own checks, not audited here: `/oauth/…`,
+     `/.well-known/oauth-authorization-server` and `/authless-client`.
+
+2. Each HTTP GraphQL operation is charged to an address key before
+   authentication. With no trusted proxy configured, all callers behind
+   lighttpd, and other accounts on loopback, share that key. Defaults per
+   60 seconds are sign-in 5, mutation 120, search 30 and other API 300;
+   environment settings can tune them, but PMSS sets none. A sustained
+   unauthenticated flood therefore gets signed-in HTTP GraphQL requests of
+   the same class refused. This is an availability exposure; other accounts
+   already had this reach over loopback. This is source-derived, not run live
+   ([middleware.rs](https://github.com/scryer-media/scryer/blob/scryer-v0.21.17/crates/scryer/src/middleware.rs),
+   [rate_limit.rs](https://github.com/scryer-media/scryer/blob/scryer-v0.21.17/crates/scryer/src/rate_limit.rs),
+   [rate_limit_proxy_policy.rs](https://github.com/scryer-media/scryer/blob/scryer-v0.21.17/crates/scryer-application/src/rate_limit_proxy_policy.rs)).
+
+3. A held sign-in bucket refuses a correct password. A second bucket counts
+   failed sign-ins per submitted name (20 per 300 seconds), independent of
+   address and checked before the password. PMSS sets that name to the account
+   name visible in the URL. The proxy cannot remove this lockout. These are
+   source-derived outcomes from the middleware and rate-limit sources above,
+   not a live lockout canary.
+
+4. No loopback address is trusted as a proxy. Trusting one lets any direct
+   local client, including other accounts, choose its own address key through
+   its supplied forwarded-address header. This scopes the forwarded-address
+   rationale above to local clients. The per-name failure bucket limits
+   password guessing either way.
+
+5. The first published release with the first-run authentication choice is
+   0.21.23 (new databases only; no 0.21.22 release is listed). A bump to it or
+   later depends on #1237. No upstream advisory was listed on 2026-11-30 on the
+   [security page](https://github.com/scryer-media/scryer/security). The
+   [0.23.0 release notes](https://github.com/scryer-media/scryer/releases/tag/scryer-v0.23.0)
+   (2026-11-22) carry a Security section with SQLite and plugin-runtime updates
+   past published vulnerabilities. An advisory or such a section is grounds
+   for that bump.
+
+6. `bearerAuthorization` belongs together with `stripAuthorization`. Alone,
+   the flag drops the panel gate and removes no header, so a cached panel
+   Basic credential reaches the app. With `forwardedProtoHeader` added, the
+   current scheme maps blank every `Authorization` header, the app's token
+   included (`scripts/lib/lighttpd/proxyRule.php`). Scryer is currently the
+   only Bearer catalog row; Copyparty and slskd retain the panel gate and
+   unconditional strip, and qui retains its existing forwarding behavior.
+
+7. For session-cookie panel accounts (ADR 0053), Bearer delegation is read
+   from `scripts/lib/lighttpd/panelSessionGate.lua`: any non-empty
+   `Authorization` delegates to lighttpd's authentication path, where the
+   Scryer route drops the panel gate. No browser journey on such an account
+   is recorded.
