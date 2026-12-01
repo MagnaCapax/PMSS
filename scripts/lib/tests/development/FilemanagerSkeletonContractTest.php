@@ -341,6 +341,14 @@ PHP;
         $this->assertStringContainsAndOmitsStrings([], ['https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/', 'https://cdn.datatables.net/1.10.21/js/jquery.dataTables.min.js'], $source);
     }
 
+    public function testPageNeitherFetchesNorEvaluatesRemoteConfiguration(): void
+    {
+        // Links to the project's pages stay; nothing on the page may request or run its configuration.
+        $this->assertStringContainsAndOmitsStrings(['https://tinyfilemanager.github.io" target="_blank"', 'id="js-ace-fullscreen"'],
+            ['config.json', 'getJSON', 'window.config', 'window.curi', 'window.name', 'new Function', 'latest_release_info', 'js-tpl-modal'],
+            $this->pmssReadRepoFile('etc/skel/www/filemanager.php'));
+    }
+
     public function testSkeletonKeepsDownloadHeaderAndRangeFixes(): void
     {
         $source = $this->pmssReadRepoFile('etc/skel/www/filemanager.php');

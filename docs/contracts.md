@@ -2110,6 +2110,7 @@ Automation often invokes these utilities; below are expected inputs and effects.
 - File and folder names, paths and link targets are encoded for the place they are printed in: `fm_enc()` for text and attributes, `fm_url_path()` or `urlencode()` for URLs, `fm_js()` for script strings, `fm_json()` for JSON replies. A name is shown and submitted unchanged.
 - Actions on several entries (copy, move, delete, archive) take plain names of the open folder. A submitted value with a separator in it is not acted on and the action reports an error.
 - A download answers one byte range with exactly the asked bytes (206), an unsatisfiable one with 416, and anything else with the whole file. Account copies are replaced by the skeleton sync; `pmssUserFilemanagerDownloadRows()` gives a regular copy that the sync left in place the same lines.
+- The page requests no configuration from the upstream project. The two controls that showed its content (Check Latest Version on the help page, the help button of the advanced editor) are not part of the PMSS copy.
 
 ## Customer Server Status – `etc/skel/www/welcome.php` and `stats.php`
 
