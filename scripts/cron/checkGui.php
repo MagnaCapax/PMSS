@@ -46,7 +46,7 @@ function pmssCheckGuiMain(array $argv): int
         pmssCheckGuiEnsureUserDirectory($homeDir.'/data', $thisUser, 'data', $log, $homeDir);
 
         // Restore the catalog before the split helpers that require it.
-        foreach (array_merge(['toggleAppCatalog.php', 'index.php', 'scriptsInc.php'], pmssUserPanelHelperFiles()) as $guiFile) {
+        foreach (array_merge(['toggleAppCatalog.php', 'index.php', 'scriptsInc.php', 'welcomeMessage.php'], pmssUserPanelHelperFiles()) as $guiFile) {
             pmssCheckGuiRestoreUserFile(
                 $wwwDir.'/'.$guiFile,
                 '/etc/skel/www/'.$guiFile,

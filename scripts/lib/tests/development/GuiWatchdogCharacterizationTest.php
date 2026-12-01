@@ -58,14 +58,14 @@ PHP;
     public function testQueueRetainsSkipsRepairOrderAndIgnoredFailures(): void
     {
         foreach ([
-            [[], ['reconcile', 'www', 'data', 'toggleAppCatalog.php', 'index.php', 'scriptsInc.php', 'fixtureHelper.php'], []],
+            [[], ['reconcile', 'www', 'data', 'toggleAppCatalog.php', 'index.php', 'scriptsInc.php', 'welcomeMessage.php', 'fixtureHelper.php'], []],
             [['invalid' => true], [], ['Skipping invalid managed-user entry while checking GUI files']],
             [['suspended' => true], [], []],
             [['missing' => true], [], ['Skipping fixtur01: home directory missing or unsafe at /fixture/home/fixtur01']],
             [['link' => true], [], ['Skipping fixtur01: home directory missing or unsafe at /fixture/home/fixtur01']],
             [['www' => false], ['reconcile', 'www'], []],
             [['data' => false, 'reconcile' => false, 'file' => false],
-                ['reconcile', 'www', 'data', 'toggleAppCatalog.php', 'index.php', 'scriptsInc.php', 'fixtureHelper.php'], []],
+                ['reconcile', 'www', 'data', 'toggleAppCatalog.php', 'index.php', 'scriptsInc.php', 'welcomeMessage.php', 'fixtureHelper.php'], []],
             [['throw' => true], ['reconcile', 'www', 'data', 'toggleAppCatalog.php'], []],
         ] as [$case, $events, $messages]) {
             $script = <<<'PHP'

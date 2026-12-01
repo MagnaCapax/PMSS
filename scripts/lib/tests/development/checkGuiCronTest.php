@@ -68,6 +68,7 @@ PHP;
                 'pmssCheckGuiRestoreUserFile',
                 'pmssCheckGuiWebRootReconcileIfSentinelMissing',
                 "'scriptsInc.php'",
+                "'welcomeMessage.php'",
                 'pmssUserPanelHelperFiles()',
                 'pmssCheckGuiManagedUserNameNormalize($thisUser)',
             ],
