@@ -12,11 +12,7 @@ class IoCeilingHistorySafetyTest extends TestCase
 use function PMSS\Testing\ProcessFixture\caseFailures;
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamOperationCapture;
 function observe($phase, $value) {
-    if ($GLOBALS['rotation']) {
-        $GLOBALS['events'][] = $phase;
-        if ($GLOBALS['case'] === $phase.'-throw') throw $GLOBALS['failure'];
-    }
-    return $value;
+    return $GLOBALS['rotation'] ? \PMSS\Testing\ProcessFixture\observe($phase, $value) : $value;
 }
 function pmssPathTargetIsSafe($path, $directory, $parent) {
     $GLOBALS['rotation'] = substr($path, -2) === '.1';

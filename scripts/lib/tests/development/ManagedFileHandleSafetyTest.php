@@ -11,11 +11,7 @@ class ManagedFileHandleSafetyTest extends TestCase
     {
         $script = 'namespace ManagedHandleFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
 use function PMSS\Testing\ProcessFixture\caseFailures;
-function inspect($phase, $value) {
-    $GLOBALS['events'][] = $phase;
-    if ($GLOBALS['phase'] === $phase) throw $GLOBALS['failure'];
-    return $value;
-}
+function inspect($phase, $value) { return \PMSS\Testing\ProcessFixture\observe($phase, $value); }
 function pmssUserFilePathIsSafe($path) { return true; }
 function pmssStreamHandleIsOpen($handle) { return is_resource($handle) && get_resource_type($handle) === 'stream'; }
 function lstat($path) {

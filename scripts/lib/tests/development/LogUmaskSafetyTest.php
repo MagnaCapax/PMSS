@@ -9,11 +9,10 @@ class LogUmaskSafetyTest extends TestCase
 {
     public function testLogOperationsRestoreUmaskAndPreserveOutcomes(): void
     {
-        $script = 'namespace LogUmaskFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        $script = 'namespace LogUmaskFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
 use function pmssTestingOperationCapture;
 function observe($stage, array $request = []) {
-    $GLOBALS['events'][] = [$stage, \umask(), $request];
-    if ($GLOBALS['stage'] === $stage && $GLOBALS['failure'] !== null) throw $GLOBALS['failure'];
+    return \PMSS\Testing\ProcessFixture\observe([$stage, \umask(), $request], null, $stage);
 }
 function umask($mask = null) {
     if ($mask === null) return \umask();
@@ -58,6 +57,7 @@ $results = [];
 foreach (json_decode(getenv('PMSS_TEST_LOG_UMASK'), true) as [$kind, $mode, $initial, $stage, $type]) {
     $GLOBALS['stage'] = $stage;
     $GLOBALS['failure'] = $type === '' ? null : new $type('boundary failure');
+    $GLOBALS['faults'] = [$stage => $GLOBALS['failure']];
     $GLOBALS['exists'] = $kind === 'append';
     $GLOBALS['events'] = $GLOBALS['masks'] = [];
     $GLOBALS['stream'] = null;

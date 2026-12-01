@@ -15,11 +15,9 @@ class LighttpdWatchdogNginxLogTest extends TestCase
         $state = json_encode(['device' => $stat['dev'], 'inode' => $stat['ino'], 'offset' => 0, 'users' => []]);
         $this->pmssWriteFile($statePath, $state);
         // Namespace interception keeps fault injection away from global runtime helpers.
-        $script = 'namespace NginxReadFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        $script = 'namespace NginxReadFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
 use function pmssTestingOperationCapture;
-function fault($stage) {
-    if ($GLOBALS['stage'] === $stage && $GLOBALS['failure'] !== null) throw $GLOBALS['failure'];
-}
+function fault($stage) { \PMSS\Testing\ProcessFixture\fault($stage); }
 function fopen($path, $mode) {
     return $GLOBALS['handle'] = $GLOBALS['stage'] === 'open-false' ? false : \fopen($path, $mode);
 }
@@ -55,6 +53,7 @@ foreach (['stat', 'path-stat', 'state', 'seek', 'read', 'parse', 'tell', 'open-f
         $GLOBALS['stage'] = $stage;
         $GLOBALS['failure'] = substr($stage, -6) === '-false' ? null
             : ($kind === 'exception' ? new \RuntimeException('read failed') : new \Error('read failed'));
+        $GLOBALS['faults'] = [$stage => $GLOBALS['failure']];
         $GLOBALS['closes'] = 0;
         $GLOBALS['handle'] = null;
         [$actions, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssLighttpdWatchdogNginxActionsRead',
