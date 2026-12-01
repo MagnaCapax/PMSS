@@ -34,9 +34,9 @@ class LighttpdSocketRetryCharacterizationTest extends TestCase
                     $options['reader'] = static function () use (&$seen, &$remaining): array {
                         $seen[] = ['reader'];
                         return ['rc' => 0, 'lines' => array_shift($remaining)
-                            ? ['u_str LISTEN 0 1024 /home/account/.lighttpd/php.socket-3 1 * 0'] : []];
+                            ? ['u_str LISTEN 0 1024 /home/fixtur01/.lighttpd/php.socket-3 1 * 0'] : []];
                     };
-                    $result = \pmssLighttpdWatchdogRestartVerify('/home/account', ['/expected'], $options);
+                    $result = \pmssLighttpdWatchdogRestartVerify('/home/fixtur01', ['/expected'], $options);
                     $expected = ['status' => $observations[$calls - 1] ? 'healthy' : 'restart_attempted_still_down',
                         'attempts' => $calls, 'expected' => 1, 'observed' => $observations[$calls - 1] ? 1 : 0];
                 }
@@ -59,7 +59,7 @@ class LighttpdSocketRetryCharacterizationTest extends TestCase
                 'errstr' => is_array($payload) ? '' : 'probe callback returned invalid result', 'attempts' => 1], $result);
         }
         foreach ([[[124, 0], 'restart_attempted_still_down'], [[0, 124], 'restart_attempted_unverified']] as [$statuses, $status]) {
-            $result = \pmssLighttpdWatchdogRestartVerify('/home/account', ['/expected'], ['attemptCount' => 2,
+            $result = \pmssLighttpdWatchdogRestartVerify('/home/fixtur01', ['/expected'], ['attemptCount' => 2,
                 'retryDelaySeconds' => 0, 'reader' => static function () use (&$statuses): array {
                     return ['rc' => array_shift($statuses), 'lines' => []];
                 }]);
@@ -81,11 +81,9 @@ class LighttpdSocketRetryCharacterizationTest extends TestCase
                         if ($stage === 'probe') throw $failure;
                         return $kind === 'connection' ? ['ok' => false] : ['rc' => 0, 'lines' => []];
                     };
-                    $caught = null;
-                    try {
-                        if ($kind === 'connection') \pmssLighttpdWatchdogSocketProbeWithRetry('/socket', $options);
-                        else \pmssLighttpdWatchdogRestartVerify('/home/account', ['/expected'], $options);
-                    } catch (\Throwable $error) { $caught = $error; }
+                    [, $caught] = \pmssTestingOperationCapture($kind === 'connection'
+                        ? 'pmssLighttpdWatchdogSocketProbeWithRetry' : 'pmssLighttpdWatchdogRestartVerify',
+                        $kind === 'connection' ? ['/socket', $options] : ['/home/fixtur01', ['/expected'], $options]);
                     $this->assertSame($failure, $caught);
                     $this->assertSame($stage === 'probe' ? ['probe'] : ['probe', 'sleep'], $calls);
                 }

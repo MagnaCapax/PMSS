@@ -113,6 +113,7 @@ function file_get_contents($path, $includePath = false, $context = null, $offset
     return $length === null ? \file_get_contents($path) : \file_get_contents($path, false, null, $offset, $length);
 }
 PHP;
+        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'CertbotBoundedReadFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/certbotRenewal.php', 'CertbotBoundedReadFixture');
         $script .= <<<'PHP'
 [$path, $GLOBALS['mode'], $budget] = json_decode(getenv('PMSS_TEST_CERTBOT_BOUND'), true);
@@ -120,13 +121,8 @@ $GLOBALS['stats'] = 0;
 $GLOBALS['reads'] = [];
 $GLOBALS['failure'] = $GLOBALS['mode'] === 'read-error'
     ? new \Error('read failed') : new \RuntimeException('read failed');
-$summary = null;
-$sameException = false;
-try {
-    $summary = pmssCertbotRenewalSummaryFromFile($path, $budget);
-} catch (\Throwable $error) {
-    $sameException = $error === $GLOBALS['failure'];
-}
+[$summary, $error] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssCertbotRenewalSummaryFromFile', [$path, $budget]);
+$sameException = $error === $GLOBALS['failure'];
 echo json_encode([$summary, $sameException, $GLOBALS['stats'], $GLOBALS['reads']]);
 PHP;
         $path = $this->pmssMakeTempFile('pmss-certbot-bound-');
@@ -170,18 +166,14 @@ function stream_get_contents($handle, $length = -1) {
     return \stream_get_contents($handle, $length);
 }
 PHP;
+        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'CertbotTailFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/certbotRenewal.php', 'CertbotTailFixture');
         $script .= <<<'PHP'
 [$GLOBALS['path'], $GLOBALS['mode']] = json_decode(getenv('PMSS_TEST_CERTBOT_TAIL'), true);
 $GLOBALS['failure'] = strpos($GLOBALS['mode'], 'error') !== false
     ? new \Error('injected failure') : new \RuntimeException('injected failure');
-$summary = null;
-$sameException = false;
-try {
-    $summary = pmssCertbotRenewalSummaryFromFile($GLOBALS['path'], 30);
-} catch (\Throwable $error) {
-    $sameException = $error === $GLOBALS['failure'];
-}
+[$summary, $error] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssCertbotRenewalSummaryFromFile', [$GLOBALS['path'], 30]);
+$sameException = $error === $GLOBALS['failure'];
 echo json_encode([$summary, $sameException, !is_resource($GLOBALS['handle']), $GLOBALS['length'] ?? null]);
 PHP;
         $path = $this->pmssMakeTempFile('pmss-certbot-tail-');

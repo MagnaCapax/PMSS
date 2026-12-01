@@ -58,6 +58,11 @@ Torrent-client operation-lock and WebUI marker fixtures use the same case,
 observation and stream primitives; their I/O shims, rollback cases, throwable
 identity checks and expected traces stay at the callers.
 
+Non-process fault fixtures reuse `pmssTestingOperationCapture()` from
+`scripts/lib/testing/filesystem.php` for result and original-throwable capture.
+Child fixtures export it into their interception namespace; argument references,
+event traces, error formatting and resource cleanup remain caller-owned.
+
 ## Customer command cleanup consolidation prerequisite
 
 The duplicate account command cleanup remains blocked by the delivery prerequisite

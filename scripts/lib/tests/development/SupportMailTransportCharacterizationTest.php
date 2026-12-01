@@ -38,6 +38,7 @@ function fclose($stream) {
     if ($GLOBALS['case'] === 'close-throw') throw $GLOBALS['fault'];
 }
 PHP;
+        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'SupportSmtpFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/envelope.php', 'SupportSmtpFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/smtp.php', 'SupportSmtpFixture');
         $script .= <<<'PHP'
@@ -58,12 +59,10 @@ foreach (['ok', 'forwarded', 'multiline', 'host', 'connect', 'invalid', 'greetin
     if ($case === 'forwarded') $GLOBALS['replies'][3] = "251 forwarding\r\n";
     if ($case === 'multiline') array_splice($GLOBALS['replies'], 1, 0, ["250-features\r\n"]);
     if ($case === 'eof' || $case === 'timeout') $GLOBALS['replies'] = [false];
-    $caught = null;
-    try {
-        pmssSupportMailSendViaSmtp($case === 'host' ? '' : 'relay.example.invalid', 2525, 7,
+    [, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssSupportMailSendViaSmtp',
+        [$case === 'host' ? '' : 'relay.example.invalid', 2525, 7,
             ['from' => $case === 'invalid' ? "bad\nsender" : 'sender@example.invalid',
-                'to' => 'support@example.invalid', 'data' => "Header: value\r\n\r\n.first\r\n..second\n.\r\nend"]);
-    } catch (\Throwable $error) { $caught = $error; }
+                'to' => 'support@example.invalid', 'data' => "Header: value\r\n\r\n.first\r\n..second\n.\r\nend"]]);
     $rows[$case] = [$caught === null ? null : $caught->getMessage(),
         $caught === null || $caught->getMessage() !== 'injected failure' || $caught === $GLOBALS['fault'],
         is_resource($GLOBALS['stream']), $GLOBALS['open'], $GLOBALS['timeout'],
@@ -127,6 +126,7 @@ function stream_get_contents($stream) {
     return $GLOBALS['case'] === 'read-false' ? false : " diagnostic \n";
 }
 PHP;
+        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'SupportSendmailFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/envelope.php', 'SupportSendmailFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/sendmail.php', 'SupportSendmailFixture');
         $script .= <<<'PHP'
@@ -136,10 +136,8 @@ foreach (['ok', 'open', 'exit', 'write', 'read', 'read-false'] as $case) {
     $GLOBALS['events'] = $GLOBALS['handles'] = [];
     $GLOBALS['process'] = null;
     $GLOBALS['fault'] = new \Error('injected failure');
-    $caught = null;
-    try { pmssSupportMailSendViaSendmail('/fixture/send mail',
-        ['from' => 'sender@example.invalid', 'to' => 'support@example.invalid', 'data' => "message\n"]); }
-    catch (\Throwable $error) { $caught = $error; }
+    [, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssSupportMailSendViaSendmail',
+        ['/fixture/send mail', ['from' => 'sender@example.invalid', 'to' => 'support@example.invalid', 'data' => "message\n"]]);
     $rows[$case] = [$caught === null ? null : $caught->getMessage(),
         $caught === null || $caught->getMessage() !== 'injected failure' || $caught === $GLOBALS['fault'],
         is_resource($GLOBALS['process']), $GLOBALS['command'], $GLOBALS['events']];

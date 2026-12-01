@@ -246,12 +246,9 @@ class AiToolsInstallerStagesCharacterizationTest extends TestCase
     {
         $error = new \RuntimeException('fixture failure');
         $this->resetFixture(['throwAt' => 'Installing Codex CLI binary', 'throwable' => $error]);
-        try {
-            AiToolsStagesFixture\pmssAiToolsCodexInstall(true, false, true, $this->logger());
-            $this->fail('Expected the original command exception');
-        } catch (\RuntimeException $caught) {
-            $this->assertSame($error, $caught);
-        }
+        [, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\AiToolsStagesFixture\\pmssAiToolsCodexInstall',
+            [true, false, true, $this->logger()]);
+        $this->assertSame($error, $caught, 'Expected the original command exception');
         $this->assertSame([['unlink', '/opt/pmss/ai-tools/codex/.pmss-fixture'],
             ['unlink', '/fixture/download/codex-x86_64-unknown-linux-musl']], $this->events('unlink'));
         $this->assertSame([['rmdir', '/fixture/download']], $this->events('rmdir'));
@@ -273,10 +270,8 @@ class AiToolsInstallerStagesCharacterizationTest extends TestCase
                     $this->resetFixture(['cleanupFaults' => $faults,
                         'throwAt' => $installFails ? 'Installing Codex CLI binary' : '',
                         'throwable' => new $type('install failure')]);
-                    $caught = null;
-                    try {
-                        AiToolsStagesFixture\pmssAiToolsCodexInstall(true, false, true, $this->logger());
-                    } catch (\Throwable $error) { $caught = $error; }
+                    [, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\AiToolsStagesFixture\\pmssAiToolsCodexInstall',
+                        [true, false, true, $this->logger()]);
                     // Later finally failures retain PHP's precedence, including combined faults.
                     $this->assertSame($faults[$cleanup[max($stages)][1]], $caught);
                     $this->assertSame($cleanup, array_slice($GLOBALS['pmssAiStages']['events'], -3));

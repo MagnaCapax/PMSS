@@ -41,6 +41,7 @@ function pmssAccountDirectoryEnsure(...$arguments) {
     return false;
 }
 PHP;
+        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'DirectoryConvergenceFixture');
         // The same public-API trace can characterize the unsplit implementation on the testing VM.
         foreach (['pmssEnsureDir', 'pmssDirectoryManagedEnsure'] as $function) {
             if (function_exists($function)) $script .= \pmssTestingFunctionExport($function, 'DirectoryConvergenceFixture');
@@ -49,12 +50,9 @@ PHP;
 $GLOBALS['options'] = json_decode(getenv('PMSS_TEST_DIRECTORY_OPTIONS'), true);
 $GLOBALS['events'] = [];
 $GLOBALS['failure'] = $GLOBALS['options']['throwGroup'] === 'error' ? new \Error('group fault') : new \RuntimeException('group fault');
-$caught = null;
-$result = null;
-try {
-    $result = pmssEnsureDir($GLOBALS['options']['path'] ?? '/fixture/leaf', 0755, 'fixtur01', 'fixtur02',
-        static function ($message) { $GLOBALS['events'][] = ['log', $message]; }, 0751);
-} catch (\Throwable $failure) { $caught = $failure; }
+[$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssEnsureDir',
+    [$GLOBALS['options']['path'] ?? '/fixture/leaf', 0755, 'fixtur01', 'fixtur02',
+        static function ($message) { $GLOBALS['events'][] = ['log', $message]; }, 0751]);
 echo json_encode([$result, $GLOBALS['events'], $caught !== null && $caught === $GLOBALS['failure']]);
 PHP;
         return $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_DIRECTORY_OPTIONS' => json_encode($options + [

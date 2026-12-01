@@ -95,9 +95,8 @@ final class TorrentClientsStoreInstallCharacterizationTest extends TestCase
             $GLOBALS['pmssStoreInstall']['throwable'] = $error;
             $entry = ['client' => 'rtorrent', 'version' => 'fixture', 'kind' => 'static',
                 'url' => ['https://example.invalid/first', 'https://example.invalid/second'], 'sha256' => str_repeat('a', 64)];
-            $caught = null;
-            try { TorrentStoreInstallFixture\pmssTorrentClientsStoreInstall($entry, '/fixture/binary'); }
-            catch (\Throwable $thrown) { $caught = $thrown; }
+            [, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\TorrentStoreInstallFixture\\pmssTorrentClientsStoreInstall',
+                [$entry, '/fixture/binary']);
             $this->assertSame($error, $caught);
             $this->assertSame([['download', 'rtorrent fixture', $entry['url'][0], $entry['sha256'], '/fixture/binary', true]],
                 $GLOBALS['pmssStoreInstall']['events']);

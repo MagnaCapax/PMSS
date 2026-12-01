@@ -40,6 +40,7 @@ function pmssUserWebRootMigrationRun($user, $home, $paths, $command, $content) {
     return $GLOBALS['mode'] !== 'refused';
 }
 PHP;
+        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'WebRootInstallFixture');
         $script .= \pmssTestingFunctionExport('pmssUserWebRootReconcileInstallFile', 'WebRootInstallFixture');
         $script .= <<<'PHP'
 $results = [];
@@ -49,12 +50,9 @@ foreach (['success', 'refused', 'missing', 'no-account', 'read-throw', 'run-thro
             $GLOBALS['mode'] = $mode; $GLOBALS['body'] = $body; $GLOBALS['events'] = [];
             $GLOBALS['fault'] = new $kind('fixture fault');
             $stats = ['files_restored' => 4, 'preserved_conflict' => 2];
-            $result = $caught = null;
-            try {
-                $result = pmssUserWebRootReconcileInstallFile('/fixture/skel/panel.php',
-                    "/fixture/home/www/panel's.php", 0640, $noReplace, $stats,
-                    $mode === 'no-account' ? null : 'fixtur01', '/fixture/home');
-            } catch (\Throwable $error) { $caught = $error; }
+            [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserWebRootReconcileInstallFile',
+                ['/fixture/skel/panel.php', "/fixture/home/www/panel's.php", 0640, $noReplace, &$stats,
+                    $mode === 'no-account' ? null : 'fixtur01', '/fixture/home']);
             // Base64 preserves arbitrary payload bytes through JSON without normalization.
             foreach ($GLOBALS['events'] as &$event) {
                 if ($event[0] === 'run') $event[5] = base64_encode($event[5]);

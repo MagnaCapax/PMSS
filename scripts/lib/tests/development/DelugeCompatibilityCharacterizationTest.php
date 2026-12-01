@@ -124,12 +124,8 @@ class DelugeCompatibilityCharacterizationTest extends DelugeAppTestCase
         foreach ($this->patches() as $patch => [$source]) {
             foreach ([new \RuntimeException('fixture log fault'), new \Error('fixture log fault')] as $fault) {
                 $path = $this->pmssWriteFile($this->tempDir.'/fault.py', $source);
-                $caught = null;
-                try {
-                    $patch($path, true, static function () use ($fault): void { throw $fault; });
-                } catch (\Throwable $exception) {
-                    $caught = $exception;
-                }
+                [, $caught] = \pmssTestingOperationCapture($patch,
+                    [$path, true, static function () use ($fault): void { throw $fault; }]);
                 $this->assertSame($fault, $caught);
                 $this->assertSame($source, file_get_contents($path));
             }
