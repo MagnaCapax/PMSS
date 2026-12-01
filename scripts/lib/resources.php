@@ -34,7 +34,12 @@ function pmssResourceLogFilePath(string $resourceDir, string $user): ?string
 }
 
 /** Keep resource tail calls bounded before they reach the shell. */
-function pmssResourceTailLineCount($timePeriod): int { return max(1, min((int) $timePeriod, PMSS_RESOURCE_LOG_TAIL_LINES_MAX)); }
+function pmssResourceTailLineCount($timePeriod): int
+{
+    // Containers and handles are not counts; avoid object warnings and resource-ID casts.
+    if (!is_scalar($timePeriod)) return 1;
+    return max(1, min((int) $timePeriod, PMSS_RESOURCE_LOG_TAIL_LINES_MAX));
+}
 
 /**
  * Read and persist per-user resource statistics for PMSS hosts.
