@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/TestCase.php';
+require_once dirname(__DIR__, 2).'/traffic.php';
 
 /**
  * Shared in-memory traffic statistics behaviour for processor tests.
