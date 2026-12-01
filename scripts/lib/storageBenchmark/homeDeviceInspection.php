@@ -12,9 +12,11 @@ function storageBenchmarkHomeDeviceResolve(
 ): array {
     $entry = ['device' => $mountDevice, 'rota' => null, 'size' => null, 'mode' => 'home-device'];
     // Refuse missing discovery targets and corrupt paths before any command or sysfs read.
+    // Quoting cannot stop df from interpreting a leading dash as an option.
     // An explicit mount device leaves targetDir unused, as before.
     if (pmssFilesystemPathHasNulByte($sysfsRoot)
-        || ($mountDevice === null && ($targetDir === '' || pmssFilesystemPathHasNulByte($targetDir)))) {
+        || ($mountDevice === null && ($targetDir === '' || $targetDir[0] === '-'
+            || pmssFilesystemPathHasNulByte($targetDir)))) {
         return $entry + ['ok' => false, 'error' => 'unsafe or unavailable mount device'];
     }
     $path = $mountDevice ?? storageBenchmarkCommandFieldRead(
