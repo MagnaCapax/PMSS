@@ -41,9 +41,7 @@ function file_put_contents($path, $payload) {
 function pmssHermesBackendReady($paths, $port) { return observe('ready', true); }
 function pmssHermesRelayStart(...$args) { $GLOBALS['events'][] = 'relay'; return true; }
 PHP;
-        foreach (['pmssHermesStartCommand', 'pmssHermesStart'] as $function) {
-            $script .= \pmssTestingFunctionExport($function, 'HermesStartCleanupFixture');
-        }
+        $script .= \pmssTestingFunctionExports(['pmssHermesStartCommand', 'pmssHermesStart'], 'HermesStartCleanupFixture');
         $paths = \pmssHermesPaths('/fixture/fixtur01');
         $script .= '$paths = '.var_export($paths, true).';';
         $script .= <<<'PHP'

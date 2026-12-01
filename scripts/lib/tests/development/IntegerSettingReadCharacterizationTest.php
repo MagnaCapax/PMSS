@@ -83,9 +83,7 @@ function lstat($path) { throw new \RuntimeException('unexpected metadata access'
 function pmssIntegerSettingFileParse($path, $parser) { throw new \RuntimeException('unexpected file read'); }
 PHP;
         // Use the runtime guard itself; every filesystem operation is a failing stub.
-        foreach (['pmssFilesystemPathHasNulByte', 'pmssIntegerSettingFileReadOrNull'] as $name) {
-            $script .= \pmssTestingFunctionExport($name, 'IntegerSettingPathFixture');
-        }
+        $script .= \pmssTestingFunctionExports(['pmssFilesystemPathHasNulByte', 'pmssIntegerSettingFileReadOrNull'], 'IntegerSettingPathFixture');
         $script .= <<<'PHP'
 $results = [];
 $parser = static function () { throw new \RuntimeException('unexpected parser call'); };

@@ -44,9 +44,7 @@ function storageBenchmarkFioJobsRun(...$arguments) {
     observe('after-yield');
 }
 PHP;
-        foreach (['pmssFilesystemPathHasNulByte', 'pmssFilesystemStatSameInode'] as $function) {
-            $script .= \pmssTestingFunctionExport($function, 'BenchmarkFileCleanupFixture');
-        }
+        $script .= \pmssTestingFunctionExports(['pmssFilesystemPathHasNulByte', 'pmssFilesystemStatSameInode'], 'BenchmarkFileCleanupFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark/file.php', 'BenchmarkFileCleanupFixture');
         $script .= <<<'PHP'
 $rows = [];

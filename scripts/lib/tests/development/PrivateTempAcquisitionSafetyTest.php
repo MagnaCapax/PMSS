@@ -59,9 +59,7 @@ function chmod($path, $mode) { $GLOBALS['modes']['chmod'] = $mode; return operat
 function pmssPrivateTempDirRealpath($path, $prefix) { return operation('directory-verify') ? $path : null; }
 function rmdir($path) { $GLOBALS['cleanup'][] = 'rmdir'; $GLOBALS['node'] = null; return true; }
 PHP;
-        foreach (['pmssTestingOperationCapture', 'pmssPrivateTempPrefixIsSafe', 'pmssCreatePrivateTempFile', 'pmssCreatePrivateTempDir'] as $function) {
-            $script .= \pmssTestingFunctionExport($function, 'PrivateTempAcquisitionFixture');
-        }
+        $script .= \pmssTestingFunctionExports(['pmssTestingOperationCapture', 'pmssPrivateTempPrefixIsSafe', 'pmssCreatePrivateTempFile', 'pmssCreatePrivateTempDir'], 'PrivateTempAcquisitionFixture');
         $script .= '$cases = '.var_export($cases, true).';';
         $script .= <<<'PHP'
 $rows = [];

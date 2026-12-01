@@ -35,10 +35,8 @@ function pmssDelugeConfigFileWrite($path, $content, $label) {
 function pmssIntegerSettingFileRemove($path) { $GLOBALS['events'][] = ['remove']; $GLOBALS['applied'] = 0; return true; }
 function pmssLogStatus($level, $message, $rc) { $GLOBALS['events'][] = ['log', $level]; }
 PHP;
-        foreach (['pmssDelugeApplyUploadThrottle', 'pmssDelugeUploadThrottleNeedsUpdate',
-            'pmssDelugeUploadThrottleRecordWrite', 'pmssDelugeUploadThrottleRecordPath'] as $name) {
-            $script .= \pmssTestingFunctionExport($name, 'DelugeThrottleFixture');
-        }
+        $script .= \pmssTestingFunctionExports(['pmssDelugeApplyUploadThrottle', 'pmssDelugeUploadThrottleNeedsUpdate',
+            'pmssDelugeUploadThrottleRecordWrite', 'pmssDelugeUploadThrottleRecordPath'], 'DelugeThrottleFixture');
         $script .= <<<'PHP'
 $results = [];
 foreach (json_decode(getenv('PMSS_TEST_DELUGE_THROTTLE'), true) as $GLOBALS['case']) {

@@ -48,10 +48,8 @@ function pmssReplaceAccountFile($user, $home, $path, $content, $mode, $legacy) {
     return $GLOBALS['published'] = true;
 }
 PHP;
-        foreach (['pmssReplaceUserFilePreservingMetadata', 'pmssUserFilePrepareMetadata',
-            'pmssUserFileOwnershipSet', 'pmssNetworkPortInRange', 'pmssNetworkPortFileWrite'] as $function) {
-            $script .= \pmssTestingFunctionExport($function, 'UserFileOwnershipFixture');
-        }
+        $script .= \pmssTestingFunctionExports(['pmssReplaceUserFilePreservingMetadata', 'pmssUserFilePrepareMetadata',
+            'pmssUserFileOwnershipSet', 'pmssNetworkPortInRange', 'pmssNetworkPortFileWrite'], 'UserFileOwnershipFixture');
         $script .= <<<'PHP'
 $rows = [];
 foreach (['fresh', 'existing', 'nonroot', 'parent-unreadable', 'occupied',

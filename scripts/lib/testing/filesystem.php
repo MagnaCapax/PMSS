@@ -15,6 +15,14 @@ function pmssTestingFunctionExport(string $name, string $namespace, array $repla
         .str_replace(array_keys($replacements), array_values($replacements), $source), true).');';
 }
 
+/** Concatenate ordered function exports, retaining caller-owned substitutions. */
+function pmssTestingFunctionExports(array $names, string $namespace, array $replacements = []): string
+{
+    $source = '';
+    foreach ($names as $name) $source .= pmssTestingFunctionExport($name, $namespace, $replacements);
+    return $source;
+}
+
 /** Create an independent memory stream, optionally seeded and rewound for a reader. */
 function pmssTestingMemoryStreamCreate(string $content = '')
 {

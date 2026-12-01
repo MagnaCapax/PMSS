@@ -75,9 +75,7 @@ class DistUpgradeAptResultTest extends TestCase
             .'function pmssEnvReadDigits($key) { return (($v = getenv($key)) !== false && ctype_digit($v)) ? (int) $v : null; }'
             .'function pmssDistUpgradeWaitForLocksOrLog($message) { return true; }'
             .'function runCommand($command, $verbose, $logger, $tty) { $GLOBALS["seen"] = (string) getenv("PMSS_COMMAND_TIMEOUT"); if ($class = $GLOBALS["throw"]) { throw new $class("x"); } return 0; }';
-        foreach (['pmssCommandWithTimeout', 'pmssDistUpgradeAptTimeoutSeconds', 'pmssDistUpgradeRunLockedCommand'] as $name) {
-            $script .= \pmssTestingFunctionExport($name, 'DistUpgradeAptDeadline', ["'runCommand'" => var_export('DistUpgradeAptDeadline\\runCommand', true)]);
-        }
+        $script .= \pmssTestingFunctionExports(['pmssCommandWithTimeout', 'pmssDistUpgradeAptTimeoutSeconds', 'pmssDistUpgradeRunLockedCommand'], 'DistUpgradeAptDeadline', ["'runCommand'" => var_export('DistUpgradeAptDeadline\\runCommand', true)]);
         $script .= 'try { $rc = pmssDistUpgradeRunLockedCommand("apt-get full-upgrade", "lock"); } catch (\Throwable $e) { $rc = get_class($e); }'
             .'$after = getenv("PMSS_COMMAND_TIMEOUT");'
             .'echo json_encode(["rc" => $rc, "seen" => $GLOBALS["seen"], "after" => $after === false ? "unset" : $after]);';
@@ -96,9 +94,7 @@ class DistUpgradeAptResultTest extends TestCase
             .'  $GLOBALS["commands"][] = $command;'
             .'  if (!empty($GLOBALS["rcs"][$command])) { return array_shift($GLOBALS["rcs"][$command]); }'
             .'  return 0; }';
-        foreach (['pmssExecuteUpgrade', 'pmssRunUpgradeWithRecovery'] as $name) {
-            $script .= \pmssTestingFunctionExport($name, 'DistUpgradeAptResult');
-        }
+        $script .= \pmssTestingFunctionExports(['pmssExecuteUpgrade', 'pmssRunUpgradeWithRecovery'], 'DistUpgradeAptResult');
         $script .= 'echo json_encode(["result" => pmssExecuteUpgrade(), "commands" => $GLOBALS["commands"], "logs" => $GLOBALS["logs"]]);';
         return $this->pmssRunInlinePhpJson($script);
     }

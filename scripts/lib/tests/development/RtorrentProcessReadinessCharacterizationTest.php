@@ -17,10 +17,8 @@ function file_get_contents($path) { $GLOBALS['events'][] = ['read', $path]; retu
 function crc32($user) { $GLOBALS['events'][] = ['hash', $user]; return $GLOBALS['case']['hash']; }
 PHP;
         $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';';
-        foreach (['rtorrentProcessPidParse', 'rtorrentProcessNormalizePids', 'rtorrentProcessWaitForStablePids',
-            'rtorrentProcessRecentReboot', 'rtorrentProcessStaggerDelay'] as $name) {
-            $script .= \pmssTestingFunctionExport($name, 'RtorrentReadinessFixture');
-        }
+        $script .= \pmssTestingFunctionExports(['rtorrentProcessPidParse', 'rtorrentProcessNormalizePids', 'rtorrentProcessWaitForStablePids',
+            'rtorrentProcessRecentReboot', 'rtorrentProcessStaggerDelay'], 'RtorrentReadinessFixture');
         $script .= <<<'PHP'
 $GLOBALS['case'] = json_decode(getenv('PMSS_TEST_PROCESS_READINESS'), true);
 $GLOBALS['events'] = [];

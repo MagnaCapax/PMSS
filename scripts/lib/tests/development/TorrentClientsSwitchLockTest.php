@@ -63,9 +63,7 @@ function fclose($handle) {
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'TorrentSwitchLockFixture');
-        foreach (['pmssConfigureTorrentClientLockOpen', 'pmssConfigureTorrentClientOutOfSpace'] as $name) {
-            $script .= \pmssTestingFunctionExport($name, 'TorrentSwitchLockFixture');
-        }
+        $script .= \pmssTestingFunctionExports(['pmssConfigureTorrentClientLockOpen', 'pmssConfigureTorrentClientOutOfSpace'], 'TorrentSwitchLockFixture');
         $script .= <<<'PHP'
 $rows = [];
 foreach (['ok', 'created', 'mkdir-false', 'link', 'open-false', 'quota', 'space', 'busy', 'close-false',

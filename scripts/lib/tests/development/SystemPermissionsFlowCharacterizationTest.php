@@ -180,10 +180,8 @@ PHP;
         $script .= '$GLOBALS["config"] = '.var_export($config, true).'; $GLOBALS["files"] = '.var_export($files, true).';'
             .'$GLOBALS["events"] = []; $GLOBALS["step"] = 0;'
             .'register_shutdown_function(static function () { echo json_encode($GLOBALS["events"]); });';
-        foreach (['pmssSkipSymlink', 'pmssPermissionTargetExists', 'pmssEnsureRootOwnership', 'pmssPermissionStepsRun',
-            'pmssSystemPermissionsTreesApply', 'pmssSystemPermissionsSecretsApply'] as $name) {
-            $script .= \pmssTestingFunctionExport($name, 'SystemPermissionsFixture');
-        }
+        $script .= \pmssTestingFunctionExports(['pmssSkipSymlink', 'pmssPermissionTargetExists', 'pmssEnsureRootOwnership', 'pmssPermissionStepsRun',
+            'pmssSystemPermissionsTreesApply', 'pmssSystemPermissionsSecretsApply'], 'SystemPermissionsFixture');
         // Execute the actual CLI wiring too, replacing only includes already exported above.
         $main = preg_replace('/\A#![^\n]*\n<\?php\s*|^require_once [^\n]*;\n/m', '', $this->pmssReadRepoFile('scripts/util/setupPermissions.php'));
         $script .= 'try { '.$main.' } catch (\\Throwable $error) {'

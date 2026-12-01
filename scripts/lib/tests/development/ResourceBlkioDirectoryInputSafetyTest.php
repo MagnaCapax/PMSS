@@ -67,9 +67,7 @@ function pmssResourceLogReadBlkioReadWrite($path, $devices) {
 }
 PHP;
         // Only counter acquisition is substituted; the actual selection logic is exercised.
-        foreach (['pmssFilesystemPathHasNulByte', 'pmssResourceLogReadBlkioBytesWithSource'] as $function) {
-            $script .= \pmssTestingFunctionExport($function, 'ResourceBlkioDirectoryInputFixture');
-        }
+        $script .= \pmssTestingFunctionExports(['pmssFilesystemPathHasNulByte', 'pmssResourceLogReadBlkioBytesWithSource'], 'ResourceBlkioDirectoryInputFixture');
         $script .= '$cases = '.var_export($cases, true).';';
         $script .= <<<'PHP'
 $rows = [];

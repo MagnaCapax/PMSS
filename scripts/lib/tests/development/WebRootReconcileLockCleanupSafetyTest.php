@@ -52,9 +52,7 @@ function pmssLockHandleRelease($handle) {
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'WebRootLockCleanupFixture');
-        foreach (['pmssUserReconcileWebRoot', 'pmssUserWebRootReconcileLogSummary'] as $function) {
-            $script .= \pmssTestingFunctionExport($function, 'WebRootLockCleanupFixture');
-        }
+        $script .= \pmssTestingFunctionExports(['pmssUserReconcileWebRoot', 'pmssUserWebRootReconcileLogSummary'], 'WebRootLockCleanupFixture');
         $script .= <<<'PHP'
 $results = [];
 $cases = ['success' => ['ok', false, false], 'unsafe' => ['unsafe', false, false],

@@ -72,9 +72,7 @@ class SystemdSlicesCharacterizationTest extends TestCase
                 $function = new \ReflectionFunction($name);
                 if (strpos(basename($function->getFileName()), 'systemdSlice') === 0) $functions[] = $name;
             }
-            foreach ($functions as $name) {
-                $script .= \pmssTestingFunctionExport($name, 'SystemdSlicesCharacterization');
-            }
+            $script .= \pmssTestingFunctionExports($functions, 'SystemdSlicesCharacterization');
             $script .= '$GLOBALS["sliceCase"] = '.var_export($options, true).'; $GLOBALS["sliceTrace"] = [];';
             $script .= 'pmssEnsureSystemdSlices(static function ($message) { record(["log", $message]); });';
             $trace = $this->pmssRunInlinePhpJson($script.'echo json_encode($GLOBALS["sliceTrace"]);');

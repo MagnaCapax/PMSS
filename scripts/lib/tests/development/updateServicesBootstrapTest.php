@@ -213,9 +213,7 @@ function pmssWarnUnexpectedQuotaFiles($mount, $logger) { $GLOBALS['trace'][] = [
 PHP;
         $script = 'require '.var_export($this->pmssRepoPath('scripts/lib/quota/mount.php'), true).';'
             .'eval('.var_export($stubs, true).');';
-        foreach (['pmssConfigureQuotaMount', 'pmssJournaledQuotaRemountBlocked'] as $function) {
-            $script .= \pmssTestingFunctionExport($function, 'PMSS\QuotaBootstrapFixture');
-        }
+        $script .= \pmssTestingFunctionExports(['pmssConfigureQuotaMount', 'pmssJournaledQuotaRemountBlocked'], 'PMSS\QuotaBootstrapFixture');
 
         foreach ([
             ['/home', 'defaults', 0, true],

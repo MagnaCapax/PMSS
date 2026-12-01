@@ -47,11 +47,8 @@ function is_dir($path) { return observe('type:'.basename($path), basename($path)
 function unlink($path) { $GLOBALS['removed'][] = $path; return observe('unlink:'.basename($path)); }
 function rmdir($path) { $GLOBALS['removed'][] = $path; return observe('rmdir:'.basename($path)); }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'BuildProfileCleanupFixture');
-        $cleaners = ['pmssQbittorrentBuildProbeClean', 'pmssQbittorrentFrontendBuildProbeClean'];
-        foreach ($cleaners as $cleaner) {
-            $script .= \pmssTestingFunctionExport($cleaner, 'BuildProfileCleanupFixture');
-        }
+        $script .= \pmssTestingFunctionExports(['pmssTestingOperationCapture',
+            'pmssQbittorrentBuildProbeClean', 'pmssQbittorrentFrontendBuildProbeClean'], 'BuildProfileCleanupFixture');
         $script .= <<<'PHP'
 $rows = [];
 $normal = ['directory-open', 'iterator-open', 'walk', 'path:link', 'link:link', 'unlink:link',

@@ -81,11 +81,9 @@ function pmssFileWriteComplete($path, $bytes) {
 }
 PHP;
         // Export the real helpers so only filesystem effects are substituted.
-        foreach (['pmssFilesystemPathHasNulByte', 'pmssUnsignedDecimalIntParse',
+        $script .= \pmssTestingFunctionExports(['pmssFilesystemPathHasNulByte', 'pmssUnsignedDecimalIntParse',
             'pmssStorageHealthRaidDetailDegradedState', 'pmssMdadmCheckarrayArrayNameIsSafe',
-            'pmssMdadmCheckarrayEntryDegradedState', 'pmssMdadmCheckarrayRequestIdle'] as $function) {
-            $script .= \pmssTestingFunctionExport($function, 'MdadmCheckarrayRootInputFixture');
-        }
+            'pmssMdadmCheckarrayEntryDegradedState', 'pmssMdadmCheckarrayRequestIdle'], 'MdadmCheckarrayRootInputFixture');
         $script .= '$cases = '.var_export($cases, true).';';
         $script .= <<<'PHP'
 $rows = [];

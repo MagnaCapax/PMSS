@@ -42,9 +42,7 @@ function fclose($handle) {
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'CustomerPanelLogTailFixture');
-        foreach (['pmssMediaStackPanelLogTailRead', 'pmssAppsLogTailRead'] as $function) {
-            $script .= \pmssTestingFunctionExport($function, 'CustomerPanelLogTailFixture');
-        }
+        $script .= \pmssTestingFunctionExports(['pmssMediaStackPanelLogTailRead', 'pmssAppsLogTailRead'], 'CustomerPanelLogTailFixture');
         $script .= <<<'PHP'
 $results = [];
 foreach (['panel', 'apps'] as $reader) {
