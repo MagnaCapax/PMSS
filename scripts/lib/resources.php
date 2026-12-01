@@ -29,6 +29,9 @@ function pmssResourceLogFilePath(string $resourceDir, string $user): ?string
         return null;
     }
 
+    // Refuse unusable directories before suffixes can turn an empty override into a root path.
+    if ($resourceDir === '' || pmssFilesystemPathHasNulByte($resourceDir)) return null;
+
     $path = rtrim($resourceDir, '/').'/'.$user;
     return pmssPathTargetIsSafe($path, false, true) ? $path : null;
 }

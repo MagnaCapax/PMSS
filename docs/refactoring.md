@@ -592,6 +592,14 @@ accepted users remain unchanged. `resourceReportSafetyTest` covers nested
 serialized objects, malformed containers and legacy conversions, including
 non-finite optional readings that retain the CLI's JSON-encoding failure.
 
+Resource-log path resolution rejects empty or NUL-containing directories before
+path checks or command lookup. Explicit empty overrides cannot become root-level
+account paths; unusable inputs retain the existing null-path/empty-data fallback.
+Valid directory normalization, username policy, path checks and tail command bytes
+stay unchanged. `ResourceLogDirectoryInputSafetyTest` intercepts path and command
+operations to cover refusals and forwarding without host I/O. Execution stays on
+testing machines; devbox verification checks changed-file PHP syntax only.
+
 Lighttpd watchdog inode diagnosis requires a successful `df -i` exit and a
 percentage from 0 through 100. Failed probes with partial rows and malformed
 percentages retain the unavailable-result fallback instead of selecting the
