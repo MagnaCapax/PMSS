@@ -34,6 +34,7 @@ function pmssLockHandleWritePayload($handle, $payload) {
     return \pmssLockHandleWritePayload($handle, $payload);
 }
 PHP
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'
             .$load.'$path = '.var_export($path, true).';'.<<<'PHP'
 $results = [];
 foreach (['read', 'decode', 'encode', 'write', 'success'] as $phase) {
@@ -41,12 +42,8 @@ foreach (['read', 'decode', 'encode', 'write', 'success'] as $phase) {
         \file_put_contents($path, '{"io_read":4}');
         $GLOBALS['counterPhase'] = $phase;
         $GLOBALS['counterFailure'] = $failure;
-        $caught = $result = null;
-        try {
-            $result = pmssCounterStateUpdate($path, ['io_read' => 9], ['io_read']);
-        } catch (\Throwable $error) {
-            $caught = $error;
-        }
+        [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssCounterStateUpdate',
+            [$path, ['io_read' => 9], ['io_read']]);
         // Inspect before fixture cleanup; retaining the handle exposes leaks.
         $closed = !is_resource($GLOBALS['counterHandle']);
         $probe = \pmssLockFileAcquire($path, true, 'c+');

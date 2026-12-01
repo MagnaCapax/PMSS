@@ -3,6 +3,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/portManager.php';
+require_once dirname(__DIR__, 2).'/testing/outputFixture.php';
 
 final class PortManagerSharedNamespaceTest extends TestCase
 {
@@ -39,7 +40,8 @@ PHP;
             $script .= '$status = null; $port = pmssPortManagerAssignServicePort("fixtur01", "rclone", 26000, $status);';
             $script .= 'echo json_encode(["port" => $port, "status" => $status, "file" => \file_get_contents($GLOBALS["assignment"])]);';
         } else {
-            $script .= '\ob_start(); $rc = pmssPortManagerMain(["portManager.php", "release", "fixtur01", "rclone"]); $output = \ob_get_clean();';
+            $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';';
+            $script .= '[$rc, $output] = pmssTestingStdoutCapture(__NAMESPACE__."\\\\pmssPortManagerMain", [["portManager.php", "release", "fixtur01", "rclone"]]);';
             $script .= 'echo json_encode(["rc" => $rc, "output" => $output, "present" => \file_exists($GLOBALS["assignment"])]);';
         }
         return $this->pmssRunInlinePhpJson($script, ['PMSS_PORT_MANAGER_DIR' => $portDir, 'PMSS_PORT_MANAGER_LEGACY_DIR' => $portDir.'/missing']);
@@ -152,9 +154,7 @@ PHP;
 
         $assigned = '';
         $port = \pmssPortManagerAssignServicePort('fixtur01', 'rclone', 25000, $assigned);
-        [$rc, $output] = $this->pmssCaptureStdout(static function (): int {
-            return \pmssPortManagerMain(['portManager.php', 'assign', 'fixtur01', 'rclone']);
-        });
+        [$rc, $output] = \pmssTestingStdoutCapture('pmssPortManagerMain', [['portManager.php', 'assign', 'fixtur01', 'rclone']]);
         $existing = '';
         $again = \pmssPortManagerAssignServicePort('fixtur01', 'rclone', null, $existing);
 

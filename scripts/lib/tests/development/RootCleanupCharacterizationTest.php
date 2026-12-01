@@ -162,6 +162,7 @@ class RootCleanupCharacterizationTest extends TestCase
     private function cleanupRun(array $args, array $options = []): array
     {
         $script = 'namespace RootCleanupCharacterization; require '.var_export($this->pmssRepoPath('scripts/lib/tests/fixtures/rootCleanupCharacterization.php'), true).';';
+        $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';';
         $script .= 'require '.var_export($this->pmssRepoPath('scripts/lib/cli/optionParser.php'), true).';';
         $script .= \pmssTestingFunctionExports(array_filter(get_defined_functions()['user'], static function ($name): bool {
             return strpos($name, 'pmsssaferootcleanup') === 0;
@@ -170,8 +171,8 @@ class RootCleanupCharacterizationTest extends TestCase
             .'$GLOBALS["cleanupTrace"] = []; $GLOBALS["cleanupApplying"] = false;'
             .'$GLOBALS["cleanupFiles"] = ["/var/log/syslog.1" => 20, "/var/log/atop/atop_20260101" => 30];'
             .'$GLOBALS["cleanupSizes"] = ["apt" => 1024, "journal" => 314572800];'
-            .'ob_start(); $rc = pmssSafeRootCleanupMain('.var_export(array_merge(['safeRootCleanup.php'], $args), true).');'
-            .'$output = ob_get_clean(); echo json_encode(["rc" => $rc, "output" => $output, "trace" => $GLOBALS["cleanupTrace"]]);';
+            .'[$rc, $output] = pmssTestingStdoutCapture(__NAMESPACE__."\\\\pmssSafeRootCleanupMain", ['.var_export(array_merge(['safeRootCleanup.php'], $args), true).']);'
+            .'echo json_encode(["rc" => $rc, "output" => $output, "trace" => $GLOBALS["cleanupTrace"]]);';
         return $this->pmssRunInlinePhpJson($script);
     }
 }

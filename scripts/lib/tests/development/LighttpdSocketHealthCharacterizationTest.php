@@ -48,8 +48,7 @@ class LighttpdSocketHealthCharacterizationTest extends TestCase
                 [false, $prefix."php-cgi socket probe failed for user: account; consecutive failures 1/3.\n".$deferred,
                     [$probe('/socket-0'), $snapshot, $record]]],
         ];
-        $script = <<<'PHP'
-namespace SocketHealthFixture;
+        $script = 'namespace SocketHealthFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function pmssLighttpdWatchdogSocketProbeWithRetry($path) {
     $GLOBALS['trace'][] = ['probe', $path];
     return array_shift($GLOBALS['probes']);
@@ -71,9 +70,9 @@ $results = [];
 foreach (json_decode(getenv('PMSS_TEST_SOCKET_CASES'), true) as $name => $case) {
     [$running, $paths, $GLOBALS['probes'], $GLOBALS['listeners'], $GLOBALS['failure']] = $case;
     $GLOBALS['trace'] = [];
-    ob_start();
-    $restart = pmssLighttpdWatchdogSocketRestartRequired('account', '/home/account', $paths, $running);
-    $results[$name] = [$restart, ob_get_clean(), $GLOBALS['trace']];
+    [$restart, $output] = pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssLighttpdWatchdogSocketRestartRequired',
+        ['account', '/home/account', $paths, $running]);
+    $results[$name] = [$restart, $output, $GLOBALS['trace']];
 }
 echo json_encode($results);
 PHP;
@@ -83,8 +82,8 @@ PHP;
 
     public function testProbeExceptionsStopWithoutRecordingOrClearingFailureState(): void
     {
-        $script = <<<'PHP'
-namespace SocketHealthExceptionFixture;
+        $script = 'namespace SocketHealthExceptionFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true)
+            .';require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 function pmssLighttpdWatchdogSocketProbeWithRetry($path) { throw $GLOBALS['failure']; }
 function pmssLighttpdWatchdogRecordSocketFailure($user) { throw new \LogicException('unexpected write'); }
 function pmssLighttpdWatchdogClearSocketFailure($user) { throw new \LogicException('unexpected clear'); }
@@ -94,9 +93,9 @@ PHP;
 $results = [];
 foreach ([new \RuntimeException('probe'), new \Error('probe')] as $failure) {
     $GLOBALS['failure'] = $failure;
-    ob_start();
-    try { pmssLighttpdWatchdogSocketRestartRequired('account', '/home/account', ['/socket-0'], true); }
-    catch (\Throwable $caught) { $results[] = [$caught === $failure, ob_get_clean()]; }
+    [[, $caught], $output] = pmssTestingStdoutCapture('pmssTestingOperationCapture',
+        [__NAMESPACE__.'\\pmssLighttpdWatchdogSocketRestartRequired', ['account', '/home/account', ['/socket-0'], true]]);
+    $results[] = [$caught === $failure, $output];
 }
 echo json_encode($results);
 PHP;

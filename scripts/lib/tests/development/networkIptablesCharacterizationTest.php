@@ -17,17 +17,16 @@ class NetworkIptablesCharacterizationTest extends TestCase
             [['-A INPUT -j ACCEPT'], [], ['token' => null], [], ['rejected non-string iptables replacement']],
             [[['bad']], [], [], [], ['rejected non-string iptables rule: array']],
         ] as [$filter, $nat, $replacements, $expected, $logs]) {
-            $script = <<<'PHP'
-namespace NetworkFallbackFixture;
+            $script = 'namespace NetworkFallbackFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function exec($command, &$output, &$rc) { $GLOBALS['commands'][] = $command; $output = []; $rc = 0; }
 function file_put_contents($path, $data, $flags) {
     $GLOBALS['logs'][] = substr($data, strpos($data, 'ERROR ') + 6, -1); return strlen($data);
 }
 PHP;
             $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/network/iptables.php', 'NetworkFallbackFixture', ['rules.php']);
-            $script .= '$GLOBALS["commands"] = $GLOBALS["logs"] = []; ob_start(); networkApplyIptablesFallback(';
-            $script .= var_export($filter, true).', '.var_export($nat, true).', '.var_export($replacements, true).');';
-            $script .= 'echo json_encode(["commands" => $GLOBALS["commands"], "stdout" => ob_get_clean(), "logs" => $GLOBALS["logs"]]);';
+            $script .= '$GLOBALS["commands"] = $GLOBALS["logs"] = []; [, $stdout] = pmssTestingStdoutCapture(__NAMESPACE__."\\\\networkApplyIptablesFallback", ';
+            $script .= var_export([$filter, $nat, $replacements], true).');';
+            $script .= 'echo json_encode(["commands" => $GLOBALS["commands"], "stdout" => $stdout, "logs" => $GLOBALS["logs"]]);';
             $commands = array_map(static function ($rule) { return '/sbin/iptables '.$rule; }, $expected);
             $stdout = implode('', array_map(static function ($command) { return 'Executing: '.$command."\n"; }, $commands));
             $this->assertSame(compact('commands', 'stdout', 'logs'), $this->pmssRunInlinePhpJson($script));

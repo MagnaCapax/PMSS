@@ -175,8 +175,7 @@ PHP;
     public function testFioTemporaryOutputCleanupPreservesResultsAndThrowables(): void
     {
         // Namespace shims inject failures without running fio or touching a device.
-        $script = <<<'PHP'
-namespace FioCleanupFixture;
+        $script = 'namespace FioCleanupFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 function pmssCreatePrivateTempFile($prefix) {
     if ($GLOBALS['case'] === 'allocate') return null;
     \file_put_contents($GLOBALS['path'], 'allocated');
@@ -204,11 +203,8 @@ if ($GLOBALS['case'] === 'quote') {
         public function __toString(): string { throw $GLOBALS['failure']; }
     };
 }
-try {
-    $result = fioRun('/unused', 4096, 1, $job);
-} catch (\Throwable $failure) {
-    $result = ['sameThrowable' => $failure === $GLOBALS['failure']];
-}
+[$result, $failure] = pmssTestingOperationCapture(__NAMESPACE__.'\\fioRun', ['/unused', 4096, 1, $job]);
+if ($failure !== null) $result = ['sameThrowable' => $failure === $GLOBALS['failure']];
 echo json_encode([$result, file_exists($GLOBALS['path']), $GLOBALS['ran']]);
 PHP;
         $raw = ['jobs' => [['read' => ['bw_bytes' => 1048576, 'iops' => 2]]]];

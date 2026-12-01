@@ -107,10 +107,11 @@ function pmssUserMediaStackPanelDeliveryCheck($ctx) { return \pmssUserMediaStack
 PHP;
         $script .= 'require '.var_export($this->pmssRepoPath('scripts/lib/update.php'), true).';'
             .'require '.var_export($this->pmssRepoPath('scripts/lib/update/users.php'), true).';'
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'
             .\pmssTestingFunctionExport('pmssUpdateUserEnvironment', 'MediaStackDeliveryFixture');
         $this->pmssWriteRelativeFile($this->home, 'www/userMediaStackPanel.php', '<?php // stale sibling');
-        $script .= '$GLOBALS["ctx"] = '.var_export($this->context(), true).'; ob_start();'
-            .'$reason = null; $ok = \MediaStackDeliveryFixture\pmssUpdateUserEnvironment("fixtur01", "", $reason); ob_end_clean();'
+        $script .= '$GLOBALS["ctx"] = '.var_export($this->context(), true).'; $reason = null;'
+            .'[$ok] = pmssTestingStdoutCapture(__NAMESPACE__."\\\\pmssUpdateUserEnvironment", ["fixtur01", "", &$reason]);'
             .'echo json_encode([$ok, $reason, $GLOBALS["handled"]]);';
         $this->assertSame([false, 'media-stack-panel-delivery-failed', true], $this->pmssRunInlinePhpJson($script));
     }

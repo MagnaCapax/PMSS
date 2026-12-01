@@ -76,8 +76,7 @@ class RuntimeTest extends TestCase
     public function testRegularReadOpenedInodeAndCleanupCharacterization(): void
     {
         // Only the child's filesystem calls are injected; the fixture stream is real.
-        $script = <<<'PHP'
-namespace RegularReadFixture;
+        $script = 'namespace RegularReadFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 function fopen($path, $mode) { return $GLOBALS['mode'] === 'open' ? false : \fopen($path, $mode); }
 function fstat($handle) {
     if ($GLOBALS['mode'] === 'stat') return false;
@@ -109,13 +108,10 @@ $GLOBALS['reads'] = $GLOBALS['closes'] = 0;
 $GLOBALS['failure'] = new \RuntimeException('read failure');
 $path = getenv('PMSS_TEST_REGULAR_PATH');
 $metadata = ['stale' => true];
-$caught = false;
-$value = null;
-try {
-    $value = $bounded ? pmssReadRegularFileContentsVerified($path, \fileowner($path), 4, $metadata)
-        : pmssReadRegularFileContents($path);
-} catch (\Throwable $error) { $caught = $error === $GLOBALS['failure']; }
-echo json_encode([$value, $GLOBALS['reads'], $GLOBALS['closes'], $caught,
+[$value, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.($bounded
+    ? 'pmssReadRegularFileContentsVerified' : 'pmssReadRegularFileContents'),
+    $bounded ? [$path, \fileowner($path), 4, &$metadata] : [$path]);
+echo json_encode([$value, $GLOBALS['reads'], $GLOBALS['closes'], $caught === $GLOBALS['failure'],
     $bounded ? ($metadata === null ? null : $metadata === \stat($path)) : 'unused']);
 PHP;
         $path = $this->pmssWriteFile($this->pmssMakeTempFile('pmss-opened-read-contract-'), 'kept');

@@ -68,7 +68,7 @@ class DistUpgradeAptResultTest extends TestCase
     /** Exercise scripts/lib/runtime/commandEnvironment.php through the locked wrapper with a recording runner. */
     private function runLockedCommand(?string $aptTimeout, ?string $callerTimeout, ?string $throw): array
     {
-        $script = 'namespace DistUpgradeAptDeadline;'
+        $script = 'namespace DistUpgradeAptDeadline; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'
             .($aptTimeout === null ? 'putenv("PMSS_DIST_UPGRADE_APT_TIMEOUT");' : 'putenv("PMSS_DIST_UPGRADE_APT_TIMEOUT='.$aptTimeout.'");')
             .($callerTimeout === null ? 'putenv("PMSS_COMMAND_TIMEOUT");' : 'putenv("PMSS_COMMAND_TIMEOUT='.$callerTimeout.'");')
             .'$GLOBALS["seen"] = null; $GLOBALS["throw"] = '.var_export($throw, true).';'
@@ -76,9 +76,9 @@ class DistUpgradeAptResultTest extends TestCase
             .'function pmssDistUpgradeWaitForLocksOrLog($message) { return true; }'
             .'function runCommand($command, $verbose, $logger, $tty) { $GLOBALS["seen"] = (string) getenv("PMSS_COMMAND_TIMEOUT"); if ($class = $GLOBALS["throw"]) { throw new $class("x"); } return 0; }';
         $script .= \pmssTestingFunctionExports(['pmssCommandWithTimeout', 'pmssDistUpgradeAptTimeoutSeconds', 'pmssDistUpgradeRunLockedCommand'], 'DistUpgradeAptDeadline', ["'runCommand'" => var_export('DistUpgradeAptDeadline\\runCommand', true)]);
-        $script .= 'try { $rc = pmssDistUpgradeRunLockedCommand("apt-get full-upgrade", "lock"); } catch (\Throwable $e) { $rc = get_class($e); }'
+        $script .= '[$rc, $error] = pmssTestingOperationCapture(__NAMESPACE__."\\\\pmssDistUpgradeRunLockedCommand", ["apt-get full-upgrade", "lock"]);'
             .'$after = getenv("PMSS_COMMAND_TIMEOUT");'
-            .'echo json_encode(["rc" => $rc, "seen" => $GLOBALS["seen"], "after" => $after === false ? "unset" : $after]);';
+            .'echo json_encode(["rc" => $error === null ? $rc : get_class($error), "seen" => $GLOBALS["seen"], "after" => $after === false ? "unset" : $after]);';
         return $this->pmssRunInlinePhpJson($script);
     }
 

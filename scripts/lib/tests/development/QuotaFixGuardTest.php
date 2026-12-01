@@ -284,8 +284,7 @@ class QuotaFixGuardTest extends TestCase
     public function testQuotaHeaderReadClosesStreamsAndPreservesThrowables(): void
     {
         // Isolate native read faults; no quota file or quota command is touched.
-        $script = <<<'PHP'
-namespace QuotaHeaderStreamFixture;
+        $script = 'namespace QuotaHeaderStreamFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 function is_file($path) { return $GLOBALS['fault'] !== 'missing'; }
 function fopen($path, $mode) {
     $GLOBALS['events'][] = ['open', $mode];
@@ -311,9 +310,8 @@ foreach (json_decode(getenv('PMSS_TEST_QUOTA_HEADER_CASES'), true) as [$type, $h
         : ($fault === 'error' ? new \Error('read failure') : null);
     $GLOBALS['stream'] = null;
     $GLOBALS['events'] = [];
-    $result = $caught = null;
-    try { $result = pmssQuotaFileHeaderInvalid('/fixture/aquota.'.$type, $type); }
-    catch (\Throwable $error) { $caught = $error; }
+    [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssQuotaFileHeaderInvalid',
+        ['/fixture/aquota.'.$type, $type]);
     $results[] = [$result, $caught !== null && $caught === $GLOBALS['failure'],
         is_resource($GLOBALS['stream']), $GLOBALS['events']];
 }
