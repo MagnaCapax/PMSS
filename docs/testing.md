@@ -4,6 +4,14 @@ PMSS splits tests into two tiers:
 - Development: `php scripts/lib/tests/development/Runner.php` — hermetic, fast, no network/system mutation.
 - Production: `php scripts/lib/tests/production/Runner.php` — read-only probes on live hosts after provisioning.
 
+Storage benchmark read-only boundaries reject negative dd counts/offsets and empty
+implicit mount targets before command launch, using their existing failure results.
+`StorageBenchmarkDdRangeSafetyTest` intercepts execution to cover negative extremes,
+stale command output, zero counts and valid command bytes.
+`StorageBenchmarkHomeDeviceInputSafetyTest` verifies empty discovery refusal while
+retaining explicit-device handling of unused targets. These fixtures execute only
+on testing machines; devbox verification uses changed-file PHP syntax checks.
+
 ## Local Testing Scripts
 Utility scripts under `scripts/testing/` orchestrate common checks:
 - `test-php.sh` — PHP syntax lint, customer-tree checks, panel render harness, and development suite.

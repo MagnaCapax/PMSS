@@ -11,10 +11,10 @@ function storageBenchmarkHomeDeviceResolve(
     ?callable $sizeRead = null
 ): array {
     $entry = ['device' => $mountDevice, 'rota' => null, 'size' => null, 'mode' => 'home-device'];
-    // Refuse corrupt paths before shell quoting or sysfs reads can throw.
+    // Refuse missing discovery targets and corrupt paths before any command or sysfs read.
     // An explicit mount device leaves targetDir unused, as before.
     if (pmssFilesystemPathHasNulByte($sysfsRoot)
-        || ($mountDevice === null && pmssFilesystemPathHasNulByte($targetDir))) {
+        || ($mountDevice === null && ($targetDir === '' || pmssFilesystemPathHasNulByte($targetDir)))) {
         return $entry + ['ok' => false, 'error' => 'unsafe or unavailable mount device'];
     }
     $path = $mountDevice ?? storageBenchmarkCommandFieldRead(

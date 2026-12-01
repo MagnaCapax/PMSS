@@ -90,4 +90,17 @@ PHP;
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
+
+    public function testEmptyDiscoveryTargetCannotLaunchDf(): void
+    {
+        $script = $this->fixtureScript().<<<'PHP'
+$GLOBALS['events'] = [];
+$result = storageBenchmarkHomeDeviceResolve('', null, '/fixture/sys',
+    $deviceCheck, $canonicalPath, $sizeRead);
+echo json_encode([$result, $GLOBALS['events']]);
+PHP;
+        $this->assertSame([['device' => null, 'rota' => null, 'size' => null,
+            'mode' => 'home-device', 'ok' => false, 'error' => 'unsafe or unavailable mount device'], []],
+            $this->pmssRunInlinePhpJson($script));
+    }
 }
