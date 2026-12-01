@@ -11,16 +11,10 @@ class ResourceTailInputSafetyTest extends TestCase
     {
         $script = $this->fixture();
         $script .= <<<'PHP'
-$stringable = new class {
-    public $calls = 0;
-    public function __toString(): string { ++$this->calls; return '42'; }
-};
-$throwing = new class {
-    public function __toString(): string { throw new \RuntimeException('Unexpected conversion'); }
-};
-$stream = fopen('php://memory', 'w+');
-$closed = fopen('php://memory', 'w+');
-fclose($closed);
+$stringable = pmssTestingStringableValue('42');
+$throwing = pmssTestingStringableValue('', new \RuntimeException('Unexpected conversion'));
+$stream = pmssTestingMemoryStreamCreate();
+$closed = pmssTestingClosedMemoryStreamCreate();
 $rows = [];
 try {
     foreach ([[], [42], new \stdClass(), $stringable, $throwing, $stream, $closed,
@@ -77,8 +71,7 @@ PHP;
     /** Intercept scripts/lib/resources.php path checks and command execution, with no host reads. */
     private function fixture(): string
     {
-        $script = <<<'PHP'
-namespace ResourceTailInputFixture;
+        $script = 'namespace ResourceTailInputFixture; require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function pmssPathTargetIsSafe($path, $allowMissing, $regular) { return true; }
 function pmssCommandPath($command) { return '/fixture/'.$command; }
 function pmssCommandCapture($command, $timeout) {

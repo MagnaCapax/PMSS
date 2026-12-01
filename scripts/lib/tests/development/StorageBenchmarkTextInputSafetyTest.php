@@ -65,10 +65,9 @@ foreach (['name', 'rw', 'bs', 'bssplit'] as $key) {
     foreach ([new \RuntimeException('quoting fault'), new \Error('quoting fault')] as $failure) {
         $GLOBALS['failure'] = $failure;
         $GLOBALS['events'] = [];
-        $same = false;
-        try { fioRun('/fixture/data', 4096, 1, array_replace($job, [$key => $value])); }
-        catch (\Throwable $caught) { $same = $caught === $failure; }
-        $rows[] = [$same, $GLOBALS['events']];
+        [, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\fioRun',
+            ['/fixture/data', 4096, 1, array_replace($job, [$key => $value])]);
+        $rows[] = [$caught === $failure, $GLOBALS['events']];
     }
 }
 echo json_encode($rows);

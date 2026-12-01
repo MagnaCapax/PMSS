@@ -8,8 +8,8 @@ class RuntimeCommandPipeCloseRetrySafetyTest extends TestCase
 {
     public function testLiveCloseFailuresRetryOnceAndRetainTheFirstThrowable(): void
     {
-        $script = 'namespace CommandPipeCloseRetryFixture; require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
-use function pmssTestingMemoryStreamCreate, pmssTestingStreamOperationCapture;
+        $script = 'namespace CommandPipeCloseRetryFixture; require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
+use function pmssTestingMemoryStreamCreate, pmssTestingClosedMemoryStreamCreate, pmssTestingStreamOperationCapture;
 function fclose($handle) {
     $slot = array_search($handle, $GLOBALS['handles'], true);
     $attempt = $GLOBALS['attempts'][$slot]++;
@@ -42,8 +42,7 @@ foreach (json_decode(getenv('PMSS_TEST_PIPE_CLOSE_RETRY'), true) as [$mode, $slo
             ? [new \Error('first fault'), new \RuntimeException('retry fault')]
             : [new \RuntimeException('first fault'), new \Error('retry fault')];
     }
-    $closed = pmssTestingMemoryStreamCreate();
-    \fclose($closed);
+    $closed = pmssTestingClosedMemoryStreamCreate();
     $context = stream_context_create();
     [$result, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssProcessPipesClose',
         $GLOBALS['handles'], [[null, $GLOBALS['handles'][0], $closed, $GLOBALS['handles'][1], $context, false, $GLOBALS['handles'][2]]]);

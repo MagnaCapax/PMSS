@@ -15,7 +15,7 @@ function is_dir($path) { return $GLOBALS['case'] !== 'missing-home'; }
 function is_link($path) { return $GLOBALS['case'] === 'linked-home'; }
 function opendir($path) {
     observe('open');
-    return $GLOBALS['case'] === 'open-failed' ? false : ($GLOBALS['handle'] = \fopen('php://memory', 'w+'));
+    return $GLOBALS['case'] === 'open-failed' ? false : ($GLOBALS['handle'] = \pmssTestingMemoryStreamCreate());
 }
 function pmssReadRegularFileContents($path) {
     observe('read');
@@ -46,10 +46,9 @@ foreach (json_decode(getenv('PMSS_TEST_RESERVATION_PREFLIGHT'), true) as [$case,
     $GLOBALS['events'] = [];
     ob_start();
     [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssRtorrentPortReservationsReconcileMain');
-    $rows[] = [$result, ob_get_clean(), $caught === $GLOBALS['failure'],
-        is_resource($GLOBALS['handle']), $GLOBALS['events']];
     // Record a regressed implementation's leak before releasing its fake descriptor.
-    if (is_resource($GLOBALS['handle'])) \fclose($GLOBALS['handle']);
+    $rows[] = [$result, ob_get_clean(), $caught === $GLOBALS['failure'],
+        (bool) \pmssTestingStreamLeaksClose([$GLOBALS['handle']]), $GLOBALS['events']];
 }
 echo json_encode($rows);
 PHP;

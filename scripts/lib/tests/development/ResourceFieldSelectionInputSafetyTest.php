@@ -11,12 +11,9 @@ class ResourceFieldSelectionInputSafetyTest extends TestCase
     {
         $script = $this->fixture();
         $script .= <<<'PHP'
-$stream = fopen('php://memory', 'w+');
-$closed = fopen('php://memory', 'w+');
-fclose($closed);
-$object = new class {
-    public function __toString() { throw new \RuntimeException('Unexpected selector conversion'); }
-};
+$stream = pmssTestingMemoryStreamCreate();
+$closed = pmssTestingClosedMemoryStreamCreate();
+$object = pmssTestingStringableValue('', new \RuntimeException('Unexpected selector conversion'));
 $rows = [];
 try {
     foreach ([null, false, true, 1.5, [], ['rss'], new \stdClass(), $object, $stream, $closed] as $invalid) {
@@ -83,8 +80,7 @@ PHP;
     /** Export scripts/lib/resources/v1.php and scripts/lib/resources/v1Counters.php behind I/O stubs. */
     private function fixture(): string
     {
-        $script = <<<'PHP'
-namespace ResourceFieldSelectionInputFixture;
+        $script = 'namespace ResourceFieldSelectionInputFixture; require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 set_error_handler(static function ($severity, $message) { throw new \RuntimeException($message); });
 function pmssReadRegularFileContents($path) {
     $GLOBALS['calls'][] = ['read', $path];
