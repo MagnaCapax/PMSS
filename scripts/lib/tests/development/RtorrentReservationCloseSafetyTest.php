@@ -16,7 +16,7 @@ function rand($start, $end) { return $start; }
 function is_link($path) { return false; }
 function fopen($path, $mode) {
     $GLOBALS['events'][] = ['open', $path, $mode];
-    return $GLOBALS['handle'] = \fopen('php://memory', 'w+');
+    return $GLOBALS['handles'][] = pmssTestingMemoryStreamCreate();
 }
 function fclose($handle) {
     $attempt = ++$GLOBALS['closes'];
@@ -35,7 +35,7 @@ function unlink($path) {
     return $GLOBALS['unlinkResult'];
 }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'RtorrentReservationCloseFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'RtorrentReservationCloseFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/portReservation.php', 'RtorrentReservationCloseFixture');
         $script .= <<<'PHP'
 $rows = [];
@@ -45,12 +45,11 @@ foreach (json_decode(getenv('PMSS_TEST_RESERVATION_CLOSE'), true) as [$firstStag
     $GLOBALS['retryFault'] = $retryType === '' ? null : new $retryType('retry close');
     $GLOBALS['unlinkFault'] = in_array($unlinkType, ['RuntimeException', 'Error'], true) ? new $unlinkType('unlink') : null;
     $GLOBALS['unlinkResult'] = $unlinkType !== 'false';
-    $GLOBALS['events'] = []; $GLOBALS['closes'] = 0; $GLOBALS['handle'] = null;
-    [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssRtorrentPortReserve', ['/fixture/ports', 'scgi', 4000, 4000]);
+    $GLOBALS['events'] = $GLOBALS['handles'] = []; $GLOBALS['closes'] = 0;
+    // Capture counts live streams before releasing any leak left by repeated close faults.
+    [$result, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssRtorrentPortReserve', $GLOBALS['handles'], ['/fixture/ports', 'scgi', 4000, 4000]);
     $expected = $GLOBALS['unlinkFault'] ?? ($firstStage === 'before' ? $GLOBALS['retryFault'] : null) ?? $GLOBALS['firstFault'];
-    $rows[] = [$result, $caught === $expected, is_resource($GLOBALS['handle']), $GLOBALS['events']];
-    // A repeated pre-close failure remains best-effort; release the fixture's stream after observing it.
-    if (is_resource($GLOBALS['handle'])) \fclose($GLOBALS['handle']);
+    $rows[] = [$result, $caught === $expected, (bool) $live, $GLOBALS['events']];
 }
 echo json_encode($rows);
 PHP;

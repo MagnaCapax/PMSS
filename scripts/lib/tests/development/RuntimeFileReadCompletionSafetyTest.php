@@ -17,7 +17,7 @@ function lstat($path) { return $GLOBALS['stat']; }
 function pmssRegularFileOpenVerified($path, $entry, &$opened) {
     $opened = $GLOBALS['stat'];
     $GLOBALS['events'][] = 'open';
-    return $GLOBALS['handle'] = pmssTestingMemoryStreamCreate($GLOBALS['bytes']);
+    return $GLOBALS['handles'][] = pmssTestingMemoryStreamCreate($GLOBALS['bytes']);
 }
 function stream_get_contents($handle, $length = -1) {
     $GLOBALS['events'][] = 'read';
@@ -45,14 +45,14 @@ foreach ([false, true] as $bounded) {
                     'uid' => 17, 'size' => strlen($bytes)];
                 $GLOBALS['readResult'] = $readResult;
                 $GLOBALS['closeResult'] = $closeResult;
-                $GLOBALS['events'] = [];
+                $GLOBALS['events'] = $GLOBALS['handles'] = [];
                 $metadata = ['stale' => true];
-                [$value, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssRegularFileRead',
-                    ['/fixture/record', null, $bounded ? 16 : null, &$metadata]);
+                [$value, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssRegularFileRead',
+                    $GLOBALS['handles'], ['/fixture/record', null, $bounded ? 16 : null, &$metadata]);
                 $expectedFailure = $closeResult instanceof \Throwable ? $closeResult
                     : ($readResult instanceof \Throwable ? $readResult : null);
                 $rows[] = [$value, $metadata, $caught === $expectedFailure,
-                    $GLOBALS['events'], (bool) pmssTestingStreamLeaksClose([$GLOBALS['handle']])];
+                    $GLOBALS['events'], (bool) $live];
             }
         }
     }

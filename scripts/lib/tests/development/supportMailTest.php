@@ -60,7 +60,7 @@ class SupportMailTest extends TestCase
 
     public function testStreamWriteAllWritesFullPayload(): void
     {
-        $stream = fopen('php://temp', 'w+');
+        $stream = \pmssTestingMemoryStreamCreate();
         \pmssSupportStreamWriteAll($stream, 'hello world', 'test payload');
         rewind($stream);
 
@@ -70,7 +70,7 @@ class SupportMailTest extends TestCase
 
     public function testStreamWriteAllAllowsEmptyPayload(): void
     {
-        $stream = fopen('php://temp', 'w+');
+        $stream = \pmssTestingMemoryStreamCreate();
         \pmssSupportStreamWriteAll($stream, '', 'empty payload');
         rewind($stream);
 
@@ -80,7 +80,7 @@ class SupportMailTest extends TestCase
 
     public function testStreamWriteAllRejectsInvalidHandlesWithExistingError(): void
     {
-        $stream = fopen('php://temp', 'w+');
+        $stream = \pmssTestingMemoryStreamCreate();
         fclose($stream);
         $context = stream_context_create();
         foreach ([null, false, 0, '', [], new \stdClass(), $stream, $context] as $handle) {
@@ -96,9 +96,7 @@ class SupportMailTest extends TestCase
 
     public function testSmtpExpectAcceptsMultilineReplies(): void
     {
-        $stream = fopen('php://temp', 'w+');
-        fwrite($stream, "250-first line\r\n250 second line\r\n");
-        rewind($stream);
+        $stream = \pmssTestingMemoryStreamCreate("250-first line\r\n250 second line\r\n");
 
         \pmssSupportSmtpExpect($stream, [250]);
 
@@ -107,9 +105,7 @@ class SupportMailTest extends TestCase
 
     public function testSmtpExpectAcceptsReplyAtLineLimit(): void
     {
-        $stream = fopen('php://temp', 'w+');
-        fwrite($stream, str_repeat("250-more\r\n", 999)."250 done\r\n");
-        rewind($stream);
+        $stream = \pmssTestingMemoryStreamCreate(str_repeat("250-more\r\n", 999)."250 done\r\n");
 
         \pmssSupportSmtpExpect($stream, [250]);
 
@@ -118,9 +114,7 @@ class SupportMailTest extends TestCase
 
     public function testSmtpExpectRejectsUnboundedContinuation(): void
     {
-        $stream = fopen('php://temp', 'w+');
-        fwrite($stream, str_repeat("250-more\r\n", 1001));
-        rewind($stream);
+        $stream = \pmssTestingMemoryStreamCreate(str_repeat("250-more\r\n", 1001));
 
         $this->assertThrowsRuntime(static function () use ($stream): void {
             \pmssSupportSmtpExpect($stream, [250]);
@@ -130,9 +124,7 @@ class SupportMailTest extends TestCase
 
     public function testSmtpExpectRejectsUnexpectedCode(): void
     {
-        $stream = fopen('php://temp', 'w+');
-        fwrite($stream, "550 rejected\r\n");
-        rewind($stream);
+        $stream = \pmssTestingMemoryStreamCreate("550 rejected\r\n");
 
         $this->assertThrowsRuntime(static function () use ($stream): void {
             \pmssSupportSmtpExpect($stream, [250]);

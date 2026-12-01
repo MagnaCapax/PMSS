@@ -34,15 +34,11 @@ function fopen($path, $mode) {
     observe('open', null);
     $GLOBALS['modes'][] = $mode;
     if ($GLOBALS['rotation'] && $GLOBALS['case'] === 'open-failed') return false;
-    $handle = pmssTestingMemoryStreamCreate();
-    $GLOBALS['handles'][] = $handle;
     $row = ['time' => $GLOBALS['rotation'] ? 1 : 2];
     $raw = '1999-01-01 00:00:00 || '.serialize($row)."\n";
     if ($GLOBALS['rotation'] && $GLOBALS['case'] === 'partial') $raw = substr($raw, 0, -1);
     if ($GLOBALS['rotation'] && $GLOBALS['case'] === 'empty') $raw = '';
-    \fwrite($handle, $raw);
-    \rewind($handle);
-    return $handle;
+    return $GLOBALS['handles'][] = pmssTestingMemoryStreamCreate($raw);
 }
 function fstat($handle) {
     $stat = \fstat($handle);

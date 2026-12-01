@@ -15,7 +15,7 @@ function pmssLockFileAcquire($path, $nonBlocking) {
     $GLOBALS['arguments'] = [$path, $nonBlocking];
     if (strpos($GLOBALS['case'], 'acquire-') === 0) throw $GLOBALS['failure'];
     if ($GLOBALS['case'] === 'busy') return false;
-    return $GLOBALS['handle'] = \fopen('php://memory', 'w+');
+    return $GLOBALS['handle'] = pmssTestingMemoryStreamCreate();
 }
 function pmssLockHandleExportChildCloseFds($handle) {
     $GLOBALS['events'][] = 'export';
@@ -43,7 +43,7 @@ foreach ($cases as $case => $failure) {
     $live = is_resource($GLOBALS['handle']);
     $results[] = [$case, $result === false, is_resource($result) && $result === $GLOBALS['handle'],
         $live, $caught === $failure, $GLOBALS['events'], $GLOBALS['arguments'], $GLOBALS['exports']];
-    if ($live) \fclose($GLOBALS['handle']);
+    pmssTestingStreamLeaksClose([$GLOBALS['handle']]);
 }
 echo json_encode($results);
 PHP;

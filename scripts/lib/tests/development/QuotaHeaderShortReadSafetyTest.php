@@ -49,7 +49,7 @@ namespace QuotaHeaderShortReadFixture;
 function is_file($path) { return true; }
 function fopen($path, $mode) {
     $GLOBALS['events'][] = ['open', $path, $mode];
-    return $GLOBALS['stream'] = \fopen('php://temp', 'w+');
+    return $GLOBALS['stream'] = $GLOBALS['handles'][] = pmssTestingMemoryStreamCreate();
 }
 function fread($handle, $length) {
     $GLOBALS['events'][] = ['read', $handle === $GLOBALS['stream'], $length];
@@ -71,22 +71,22 @@ function pmssQuotaCommandRun($command, $runner) {
     return ['rc' => 0, 'output' => $GLOBALS['type'].' quota on /home (/dev/fixture0) is off'];
 }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'QuotaHeaderShortReadFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'QuotaHeaderShortReadFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/recovery.php', 'QuotaHeaderShortReadFixture');
         $script .= <<<'PHP'
 $results = [];
 foreach (json_decode(getenv('PMSS_TEST_QUOTA_SHORT_READ'), true) as [$type, $header, $stat, $statFault, $closeFault, $closed]) {
     $GLOBALS['type'] = $type; $GLOBALS['header'] = $header; $GLOBALS['stat'] = $stat;
-    $GLOBALS['closed'] = $closed; $GLOBALS['events'] = [];
+    $GLOBALS['closed'] = $closed; $GLOBALS['events'] = $GLOBALS['handles'] = [];
     foreach (['stat' => $statFault, 'close' => $closeFault] as $stage => $fault) {
         $GLOBALS[$stage.'Failure'] = $fault === null ? null
             : ($fault === 'error' ? new \Error($stage) : new \RuntimeException($stage));
     }
-    [$commands, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssQuotaFixCheckCommands',
-        [false, null, null, '/fixture/fstab', '/fixture/quota']);
+    [$commands, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssQuotaFixCheckCommands',
+        $GLOBALS['handles'], [false, null, null, '/fixture/fstab', '/fixture/quota']);
     $short = $header !== null && strlen($header) < 16;
     $failure = $GLOBALS['closeFailure'] ?? ($short ? $GLOBALS['statFailure'] : null);
-    $results[] = [$commands, $caught === $failure, is_resource($GLOBALS['stream']), $GLOBALS['events']];
+    $results[] = [$commands, $caught === $failure, (bool) $live, $GLOBALS['events']];
 }
 echo json_encode($results);
 PHP;

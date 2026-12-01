@@ -2,7 +2,6 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/liveStats.php';
 
 /** Log-tail failures must not trigger full reads or leak their open stream. */
@@ -45,7 +44,8 @@ class LiveStatsLastLineSafetyTest extends TestCase
 
     public function testAcquisitionRefusesSubstitutedFilesBeforeReading(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('LiveStatsTailAcquisitionFixture').<<<'PHP'
+        $script = 'namespace LiveStatsTailAcquisitionFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\observe;
 function is_link($path) { return false; }
 function is_file($path) { return true; }
 function lstat($path) {
@@ -61,10 +61,7 @@ function fopen($path, $mode) {
     $GLOBALS['modes'][] = $mode;
     observe('open', null);
     if ($GLOBALS['case'] === 'open-failed') return false;
-    $handle = \fopen('php://memory', 'w+');
-    \fwrite($handle, "latest\n");
-    \rewind($handle);
-    return $GLOBALS['handle'] = $handle;
+    return $GLOBALS['handles'][] = \pmssTestingMemoryStreamCreate("latest\n");
 }
 function fstat($handle) {
     $stat = \fstat($handle);
@@ -92,11 +89,9 @@ foreach ($cases as $case) {
     foreach (substr($case, -6) === '-throw' ? [new \RuntimeException($case), new \Error($case)] : [null] as $failure) {
         $GLOBALS['case'] = $case; $GLOBALS['faults'] = $failure === null ? [] : [substr($case, 0, -6) => $failure];
         $GLOBALS['events'] = $GLOBALS['modes'] = [];
-        $GLOBALS['handle'] = null;
-        [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssLiveStatsLastLine', ['/fixture/log']);
-        $live = is_resource($GLOBALS['handle']);
-        if ($live) \fclose($GLOBALS['handle']); // Measure leaks before fixture cleanup.
-        $results[] = [$case, $result, $caught === $failure, $live, $GLOBALS['events'], $GLOBALS['modes']];
+        $GLOBALS['handles'] = [];
+        [$result, $caught, $live] = \pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssLiveStatsLastLine', $GLOBALS['handles'], ['/fixture/log']);
+        $results[] = [$case, $result, $caught === $failure, (bool) $live, $GLOBALS['events'], $GLOBALS['modes']];
     }
 }
 echo json_encode($results);

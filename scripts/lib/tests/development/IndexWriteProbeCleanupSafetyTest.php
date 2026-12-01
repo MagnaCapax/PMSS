@@ -20,7 +20,7 @@ function fopen($path, $mode) {
     $GLOBALS['events'][] = ['open', $path, $mode];
     if (in_array('open', $GLOBALS['faults'], true)) throw $GLOBALS['ioFailure'];
     if ($GLOBALS['case'] === 'open-false') return false;
-    return $GLOBALS['handle'] = pmssTestingMemoryStreamCreate();
+    return $GLOBALS['handles'][] = pmssTestingMemoryStreamCreate();
 }
 function fwrite($handle, $payload) {
     $GLOBALS['events'][] = ['write', $payload];
@@ -57,18 +57,17 @@ foreach ($cases as $case) {
         $GLOBALS['case'] = $case; $GLOBALS['faults'] = explode('-', $case);
         // Ordinary false-result cases do not inject exceptions.
         if (strpos($case, '-false') !== false || $case === 'write-zero') $GLOBALS['faults'] = [];
-        $GLOBALS['events'] = []; $GLOBALS['handle'] = null;
+        $GLOBALS['events'] = $GLOBALS['handles'] = [];
         $GLOBALS['ioFailure'] = new $kind('I/O fault');
         $GLOBALS['closeFailure'] = new $kind('close fault');
         $GLOBALS['unlinkFailure'] = new $kind('unlink fault');
-        [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssGuiFramesDirectoryWritable', ['/fixture/']);
+        [$result, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssGuiFramesDirectoryWritable', $GLOBALS['handles'], ['/fixture/']);
         $expectedFailure = null;
         foreach (['open' => 'ioFailure', 'write' => 'ioFailure', 'flush' => 'ioFailure',
             'close' => 'closeFailure', 'unlink' => 'unlinkFailure'] as $step => $failure) {
             if (in_array($step, $GLOBALS['faults'], true)) $expectedFailure = $GLOBALS[$failure];
         }
-        $live = (bool) pmssTestingStreamLeaksClose([$GLOBALS['handle']]);
-        $results[] = [$case, $result, $caught === $expectedFailure, $live, $GLOBALS['events']];
+        $results[] = [$case, $result, $caught === $expectedFailure, (bool) $live, $GLOBALS['events']];
     }
 }
 echo json_encode($results);
