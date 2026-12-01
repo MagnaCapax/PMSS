@@ -48,9 +48,7 @@ function fgets($handle) { observe('read', null); return \fgets($handle); }
 function fclose($handle) { return releaseThenObserve('close', $handle, true); }
 function pmssAtomicJsonFileWrite($path, $payload, $mode) { $GLOBALS['published'][] = $payload; return true; }
 PHP;
-        foreach (['pmssTestingMemoryStreamCreate', 'pmssTestingStreamLeaksClose'] as $function) {
-            $script .= \pmssTestingFunctionExport($function, 'LogReaderAcquisitionFixture');
-        }
+        $script .= \pmssTestingFunctionExports(['pmssTestingMemoryStreamCreate', 'pmssTestingStreamLeaksClose'], 'LogReaderAcquisitionFixture');
         // Use the real inode matcher, JSON decoder and nginx cursor logic in both paths.
         foreach (['runtime/filesystem.php', 'runtime/filesystemStream.php', 'log.php', 'log/text.php', 'log/json.php', 'log/append.php', 'log/jsonFiles.php', 'lighttpd/watchdogNginxLogReader.php'] as $library) {
             $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/'.$library, 'LogReaderAcquisitionFixture');

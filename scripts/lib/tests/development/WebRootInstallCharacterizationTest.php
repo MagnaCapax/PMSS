@@ -40,8 +40,7 @@ function pmssUserWebRootMigrationRun($user, $home, $paths, $command, $content) {
     return $GLOBALS['mode'] !== 'refused';
 }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'WebRootInstallFixture');
-        $script .= \pmssTestingFunctionExport('pmssUserWebRootReconcileInstallFile', 'WebRootInstallFixture');
+        $script .= \pmssTestingFunctionExports(['pmssTestingOperationCapture', 'pmssUserWebRootReconcileInstallFile'], 'WebRootInstallFixture');
         $script .= <<<'PHP'
 $results = [];
 foreach (['success', 'refused', 'missing', 'no-account', 'read-throw', 'run-throw'] as $mode) {

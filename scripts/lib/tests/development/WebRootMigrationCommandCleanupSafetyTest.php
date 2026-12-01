@@ -39,8 +39,7 @@ function proc_close($process) {
     return observeFirst('reaped', $GLOBALS['case'] === 'child-false' ? 23 : 0);
 }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssProcessTerminateAndClose', 'WebRootMigrationCommandCleanupFixture');
-        $script .= \pmssTestingFunctionExport('pmssUserWebRootMigrationRun', 'WebRootMigrationCommandCleanupFixture');
+        $script .= \pmssTestingFunctionExports(['pmssProcessTerminateAndClose', 'pmssUserWebRootMigrationRun'], 'WebRootMigrationCommandCleanupFixture');
         $script .= <<<'PHP'
 $results = [];
 $ordinary = ['success', 'child-false', 'launch-false', 'account-success', 'root-refused',

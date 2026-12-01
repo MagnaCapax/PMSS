@@ -31,8 +31,7 @@ function fclose($handle) {
     return $GLOBALS['closeResult'];
 }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssTestingStreamLeaksClose', 'LogReaderCompletionFixture');
-        $script .= \pmssTestingFunctionExport('pmssTestingMemoryStreamCreate', 'LogReaderCompletionFixture');
+        $script .= \pmssTestingFunctionExports(['pmssTestingStreamLeaksClose', 'pmssTestingMemoryStreamCreate'], 'LogReaderCompletionFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/log/jsonFiles.php', 'LogReaderCompletionFixture');
         $script .= <<<'PHP'
 $results = [];
