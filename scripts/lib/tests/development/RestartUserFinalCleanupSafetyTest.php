@@ -14,14 +14,12 @@ class RestartUserFinalCleanupSafetyTest extends TestCase
         $this->assertTrue($start !== false && $end !== false && $end > $start);
         // Keep the real CLI body, replacing only its terminal exit with a return for observation.
         $body = substr($source, $start, $end - $start).'return $exitCode;';
-        $script = <<<'PHP'
-namespace RestartUserFinalCleanupFixture;
+        $script = 'namespace RestartUserFinalCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\{caseStart, resourcesClose};
 use Throwable;
 const PMSS_UPDATE_LOCK_FDS_ENV = 'PMSS_TEST_RESTART_FDS';
 function observe($step) {
-    $GLOBALS['events'][] = $step;
-    if (isset($GLOBALS['faults'][$step])) throw $GLOBALS['faults'][$step];
-    return $GLOBALS['falseAt'] !== $step;
+    return \PMSS\Testing\ProcessFixture\observe($step, $GLOBALS['falseAt'] !== $step);
 }
 function microtime($asFloat) { return ++$GLOBALS['ticks'] * 0.125; }
 function date($format) { return '2026-11-16T00:00:00+00:00'; }
@@ -58,7 +56,6 @@ function fwrite($stream, $message) {
     return strlen($message);
 }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'RestartUserFinalCleanupFixture');
         $script .= 'function runCli() { $argc = 2; $argv = ["restartUser.php", "fixtur01"];'.$body.'}';
         $script .= <<<'PHP'
 $rows = [];
@@ -77,17 +74,16 @@ foreach ($cases as [$mode, $falseAt, $stages]) {
     foreach (['RuntimeException', 'Error'] as $kind) {
         foreach ([false, true] as $beforeClose) {
             $GLOBALS['mode'] = $mode; $GLOBALS['falseAt'] = $falseAt; $GLOBALS['beforeClose'] = $beforeClose;
-            $GLOBALS['events'] = $GLOBALS['handles'] = $GLOBALS['faults'] = [];
+            caseStart($stages, $kind);
             $GLOBALS['ticks'] = 0; $GLOBALS['record'] = $GLOBALS['userLog'] = $GLOBALS['output'] = $GLOBALS['unset'] = null;
             $GLOBALS['bodyFault'] = new $kind('body');
-            foreach ($stages as $stage) $GLOBALS['faults'][$stage] = new $kind($stage);
             [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\runCli');
             $expectedFault = $stages === [] ? null : $GLOBALS['faults'][end($stages)];
             $rows[] = [$mode, $falseAt, $stages, $beforeClose, $kind, $result, $caught === $expectedFault,
                 $GLOBALS['events'], array_map('is_resource', $GLOBALS['handles']), $GLOBALS['auditLive'],
                 $GLOBALS['record'], $GLOBALS['userLog'], $GLOBALS['output'], $GLOBALS['unset'], $GLOBALS['arguments']];
             // Observe leaks before fixture teardown, without retaining memory streams between cases.
-            foreach ($GLOBALS['handles'] as $handle) if (is_resource($handle)) \fclose($handle);
+            resourcesClose();
         }
     }
 }

@@ -28,13 +28,8 @@ class PinnedVersionMarkerSafetyTest extends TestCase
 
     public function testReadFailuresAndThrowablesNeverCertifyMarkersOrLeakStreams(): void
     {
-        $script = <<<'PHP'
-namespace PinnedVersionMarkerFixture;
-function observe($phase, $value) {
-    $GLOBALS['events'][] = $phase;
-    if ($GLOBALS['case'] === $phase.'-throw') throw $GLOBALS['failure'];
-    return $value;
-}
+        $script = 'namespace PinnedVersionMarkerFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\{observe, releaseThenObserve};
 function is_file($path) { return observe('binary', $GLOBALS['case'] !== 'binary-missing'); }
 function lstat($path) {
     $stat = ['dev' => 1, 'ino' => 2, 'mode' => 0100644, 'size' => 7];
@@ -66,11 +61,9 @@ function stream_get_contents($handle) {
     return \stream_get_contents($handle).($GLOBALS['case'] === 'long-read' ? ' ' : '');
 }
 function fclose($handle) {
-    \fclose($handle);
-    return observe('close', $GLOBALS['case'] !== 'close-failed');
+    return releaseThenObserve('close', $handle, $GLOBALS['case'] !== 'close-failed');
 }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'PinnedVersionMarkerFixture');
         // Inline the existing opener so real inode checks run against injected metadata.
         foreach (['runtime/filesystem.php', 'runtime/filesystemStream.php', 'update/apps/remoteBinary.php'] as $file) {
             $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/'.$file, 'PinnedVersionMarkerFixture');
@@ -83,7 +76,8 @@ $cases = ['valid', 'mismatch', 'binary-missing', 'missing', 'fifo', 'device', 's
 foreach (['binary', 'stat', 'open', 'opened-stat', 'read', 'close'] as $phase) $cases[] = $phase.'-throw';
 foreach ($cases as $case) {
     foreach (substr($case, -6) === '-throw' ? [new \RuntimeException($case), new \Error($case)] : [null] as $failure) {
-        $GLOBALS['case'] = $case; $GLOBALS['failure'] = $failure;
+        $GLOBALS['case'] = $case;
+        $GLOBALS['faults'] = $failure === null ? [] : [substr($case, 0, -6) => $failure];
         $GLOBALS['events'] = []; $GLOBALS['handles'] = []; $GLOBALS['modes'] = [];
         [$matches, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssPinnedRemoteVersionMatches',
             $GLOBALS['handles'], ['/fixture/binary', '/fixture/marker', $case === 'empty-read' ? '' : ($case === 'mismatch' ? '2.0' : '1.2.3')]);

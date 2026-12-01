@@ -8,13 +8,8 @@ class ManagedPathBackupSafetyTest extends TestCase
 {
     public function testBackupClosesStreamsAndPreservesOutcomes(): void
     {
-        $script = <<<'PHP'
-namespace ManagedBackupFixture;
-function observe($phase, $value) {
-    $GLOBALS['events'][] = $phase;
-    if ($GLOBALS['phase'] === $phase) throw $GLOBALS['failure'];
-    return $value;
-}
+        $script = 'namespace ManagedBackupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\{observe, releaseThenObserve};
 // Keep path validation hermetic while exercising the real backup controller.
 function is_dir($path) { return true; }
 function is_link($path) { return false; }
@@ -51,8 +46,7 @@ function stream_copy_to_stream($source, $target) {
 }
 function fclose($handle) {
     $role = $handle === ($GLOBALS['handles']['target'] ?? null) ? 'target' : 'source';
-    \fclose($handle);
-    return observe('close-'.$role, $GLOBALS['case'] !== 'close-failed');
+    return releaseThenObserve('close-'.$role, $handle, $GLOBALS['case'] !== 'close-failed');
 }
 function chmod($path, $mode) {
     $GLOBALS['mode'] = $mode;
@@ -64,7 +58,6 @@ function unlink($path) {
     return $GLOBALS['unlinkResult'];
 }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'ManagedBackupFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/managedPath.php', 'ManagedBackupFixture');
         $script .= <<<'PHP'
 $results = [];
@@ -75,7 +68,8 @@ $phases = ['entry-stat', 'open-source', 'match', 'open-target', 'stat', 'copy', 
 foreach (array_merge($cases, $phases) as $case) {
     $phase = in_array($case, $phases, true) ? $case : null;
     foreach ($phase === null ? [null] : [new \RuntimeException($case), new \Error($case)] as $failure) {
-        $GLOBALS['case'] = $case; $GLOBALS['phase'] = $phase;
+        $GLOBALS['case'] = $case;
+        $GLOBALS['faults'] = $failure === null ? [] : [$phase => $failure];
         $GLOBALS['events'] = []; $GLOBALS['handles'] = []; $GLOBALS['opens'] = []; $GLOBALS['mode'] = null;
         $GLOBALS['unlinks'] = [];
         // Failed best-effort removal must also preserve the original throwable.

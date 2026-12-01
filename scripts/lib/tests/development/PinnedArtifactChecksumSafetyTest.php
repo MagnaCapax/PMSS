@@ -24,13 +24,8 @@ class PinnedArtifactChecksumSafetyTest extends TestCase
 
     public function testAcquisitionFailuresAndThrowablesCloseEveryOpenedStream(): void
     {
-        $script = <<<'PHP'
-namespace PinnedArtifactChecksumFixture;
-function observe($phase, $value) {
-    $GLOBALS['events'][] = $phase;
-    if ($GLOBALS['case'] === $phase.'-throw') throw $GLOBALS['failure'];
-    return $value;
-}
+        $script = 'namespace PinnedArtifactChecksumFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\{observe, releaseThenObserve};
 function stat($path) {
     $stat = ['dev' => 1, 'ino' => 2, 'mode' => 0100644, 'size' => 7];
     if ($GLOBALS['case'] === 'missing') $stat = false;
@@ -59,12 +54,8 @@ function hash_update_stream($hash, $handle) {
     return \hash_update_stream($hash, $handle, $GLOBALS['case'] === 'short-read' ? 3 : -1)
         + ($GLOBALS['case'] === 'long-read' ? 1 : 0);
 }
-function fclose($handle) {
-    \fclose($handle);
-    return observe('close', true);
-}
+function fclose($handle) { return releaseThenObserve('close', $handle, true); }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'PinnedArtifactChecksumFixture');
         // Exercise the shared inode matcher with injected fstat failures.
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'PinnedArtifactChecksumFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemStream.php', 'PinnedArtifactChecksumFixture');
@@ -76,7 +67,8 @@ $cases = ['valid', 'missing', 'fifo', 'device', 'open-failed', 'stat-failed',
 foreach (['stat', 'open', 'opened-stat', 'read', 'close'] as $phase) $cases[] = $phase.'-throw';
 foreach ($cases as $case) {
     foreach (substr($case, -6) === '-throw' ? [new \RuntimeException($case), new \Error($case)] : [null] as $failure) {
-        $GLOBALS['case'] = $case; $GLOBALS['failure'] = $failure;
+        $GLOBALS['case'] = $case;
+        $GLOBALS['faults'] = $failure === null ? [] : [substr($case, 0, -6) => $failure];
         $GLOBALS['events'] = []; $GLOBALS['handles'] = []; $GLOBALS['modes'] = [];
         [$checksum, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssPinnedRemoteChecksum', $GLOBALS['handles'], ['/fixture/artifact']);
         $results[] = [$case, $checksum, $caught === $failure, $live, $GLOBALS['events'], $GLOBALS['modes']];

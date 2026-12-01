@@ -35,13 +35,12 @@ class CustomerBackupPartCleanupSafetyTest extends TestCase
             'file' => array_slice($verified, 0, -1),
             'link' => $verified,
         ];
-        $script = <<<'PHP'
-namespace CustomerBackupPartCleanupFixture;
+        $script = 'namespace CustomerBackupPartCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\caseStart;
 function function_exists($name) { return false; }
 function observe($phase, $result = true) {
-    $GLOBALS['events'][] = $phase;
-    if (isset($GLOBALS['faults'][$phase])) throw $GLOBALS['faults'][$phase];
-    return in_array($phase.'-false', explode('+', $GLOBALS['case']), true) ? false : $result;
+    return \PMSS\Testing\ProcessFixture\observe($phase,
+        in_array($phase.'-false', explode('+', $GLOBALS['case']), true) ? false : $result);
 }
 // Only memory streams are real; no archive process or filesystem mutation is performed.
 function fopen($path, $mode) {
@@ -63,7 +62,6 @@ function is_file($path) { return observe('file'); }
 function is_link($path) { return observe('link', false); }
 function unlink($path) { $GLOBALS['removed'][] = $path; return observe('unlink'); }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'CustomerBackupPartCleanupFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/www/scriptsIncBackup.php', 'CustomerBackupPartCleanupFixture');
         $script .= '$cases = '.var_export(array_keys($cases), true).';';
         $script .= <<<'PHP'
@@ -73,11 +71,10 @@ foreach ($cases as $case) {
         if (!$scheduled && in_array($case, ['mode', 'exists', 'published-mode', 'stat', 'size', 'file', 'link'], true)) continue;
         foreach ([\RuntimeException::class, \Error::class] as $kind) {
             $GLOBALS['case'] = $case;
-            $GLOBALS['events'] = $GLOBALS['faults'] = $GLOBALS['removed'] = [];
-            $GLOBALS['out'] = $GLOBALS['pipe'] = null;
-            foreach (explode('+', $case) as $phase) {
-                if ($phase !== 'ok' && strpos($phase, '-false') === false) $GLOBALS['faults'][$phase] = new $kind($phase);
-            }
+            caseStart(array_filter(explode('+', $case), static function ($phase): bool {
+                return $phase !== 'ok' && strpos($phase, '-false') === false;
+            }), $kind);
+            $GLOBALS['removed'] = []; $GLOBALS['out'] = $GLOBALS['pipe'] = null;
             $size = null;
             [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssCustomerBackupArchiveWrite',
                 ['fixture-command', '/fixture/archive', $scheduled, &$size]);
