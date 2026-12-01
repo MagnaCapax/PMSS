@@ -46,7 +46,9 @@ function pmssEnsureDockerDependencies(string $user): void
     $home = $uinfo['dir'];
     $configFile = $home.'/.config/docker/daemon.json';
     $hasConfigFile = is_file($configFile);
-    $config = !$hasConfigFile || is_link($configFile) ? null : pmssJsonDecodeAssoc((string) @file_get_contents($configFile));
+    // Same verified read as the converge: a single-link regular file, size bounded.
+    $raw = $hasConfigFile ? pmssReadRegularFileContentsVerified($configFile, null, PMSS_ROOTLESS_DOCKER_CONFIG_MAX_BYTES) : null;
+    $config = $raw === null ? null : pmssJsonDecodeAssoc($raw);
     $dataRoot = pmssUserRootlessDockerDataRoot($home, $config ?? []);
     $storeExists = $dataRoot === '' || pmssUserRootlessDockerStoreExists($dataRoot);
     if ($storeExists) {

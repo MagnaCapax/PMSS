@@ -30,8 +30,8 @@ final class RootlessDockerMaintenanceCharacterizationTest extends TestCase
 namespace RootlessDockerConfigCharacterization;
 function pmssEnsureUserHomeDir(...$args) { $GLOBALS['effects'][] = ['directory', $args[2], $args[3], $args[5]]; return true; }
 function pmssLockFilePathIsSafe($path) { return $GLOBALS['case']['safe'] ?? true; }
-function is_file($path) { return $GLOBALS['case']['exists']; }
-function file_get_contents($path) { $GLOBALS['effects'][] = ['read', $path]; return $GLOBALS['case']['raw']; }
+function lstat($path) { return $GLOBALS['case']['exists'] ? ['mode' => 0100600] : false; }
+function pmssReadRegularFileContentsVerified($path, $uid, $max) { $GLOBALS['effects'][] = ['read', $path, $uid, $max]; return $GLOBALS['case']['raw'] === false ? null : $GLOBALS['case']['raw']; }
 function posix_geteuid() { return 0; }
 function posix_getpwuid($uid) { return ['gid' => 1235]; }
 function pmssAccountHomeIdentity($path) { return ['/srv/pmss-fixture', 'fixtur01', 1234]; }
@@ -90,7 +90,7 @@ PHP;
                 'reason' => '', 'path' => $path,
             ], $case[3]);
             $effects = [['directory', '.config/docker', 0700, 0700]];
-            if ($case[0] && ($case[5]['safe'] ?? true)) $effects[] = ['read', $path];
+            if ($case[0] && ($case[5]['safe'] ?? true)) $effects[] = ['read', $path, null, 1048576];
             if ($case[4] !== null) {
                 $effects[] = ['write', ['fixtur01', '/srv/pmss-fixture', $path,
                     json_encode($case[4], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES), 0600, true]];

@@ -257,9 +257,9 @@ PHP;
         // Inject a read failure independently of the runner's privileges.
         $script = <<<'PHP'
 namespace RootlessDockerConfigReadFixture;
-function file_get_contents($path) {
-    if ($path === getenv('PMSS_TEST_DOCKER_CONFIG_PATH')) return false;
-    return \file_get_contents($path);
+function pmssReadRegularFileContentsVerified($path, ...$args) {
+    if ($path === getenv('PMSS_TEST_DOCKER_CONFIG_PATH')) return null;
+    return \pmssReadRegularFileContentsVerified($path, ...$args);
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/rootlessDockerConfig.php', 'RootlessDockerConfigReadFixture');

@@ -10,6 +10,9 @@
  */
 const PMSS_ROOTLESS_DOCKER_BRIDGE_MTU = 65520;
 
+/** Largest daemon.json read into root memory; a bigger file is left unread and unchanged. */
+const PMSS_ROOTLESS_DOCKER_CONFIG_MAX_BYTES = 1048576;
+
 /** Startup only fills the cgroup driver; maintenance owns storage and network policy. */
 const PMSS_ROOTLESS_DOCKER_START_POLICY = ['create_when_missing' => true];
 

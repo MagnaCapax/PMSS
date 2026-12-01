@@ -81,10 +81,13 @@ function pmssUserRootlessDockerConfigConverge(string $user, string $home, int $u
         return $result;
     }
 
-    $hasConfigFile = is_file($configFile);
-    $current = $hasConfigFile ? @file_get_contents($configFile) : false;
+    // Read the opened inode: a single-link regular file. No owner is required, so a file left with
+    // an older owner is still read and then repaired by the account writer (ADR 0142).
+    clearstatcache(true, $configFile);
+    $hasConfigFile = @lstat($configFile) !== false;
+    $current = $hasConfigFile ? pmssReadRegularFileContentsVerified($configFile, null, PMSS_ROOTLESS_DOCKER_CONFIG_MAX_BYTES) : null;
     // A failed read is not an empty config: replacing it would discard user settings.
-    if ($hasConfigFile && $current === false) {
+    if ($hasConfigFile && $current === null) {
         $result['reason'] = 'read_failed';
         return $result;
     }
