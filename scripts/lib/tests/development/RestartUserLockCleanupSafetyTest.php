@@ -2,7 +2,6 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Memory-only acquisition faults for scripts/lib/user/restart.php. */
 class RestartUserLockCleanupSafetyTest extends TestCase
@@ -27,7 +26,8 @@ class RestartUserLockCleanupSafetyTest extends TestCase
             ['path-close', null, false, ['path-recreate', 'close'], 'prior', $first.' path-recreate close', 'not-returned'],
             ['acquire-close', null, false, ['acquire-recreate', 'close'], 'prior', $both.' close', 'not-returned'],
         ];
-        $script = \PMSS\Testing\ProcessFixture\source('RestartUserLockCleanupFixture').<<<'PHP'
+        $script = 'namespace RestartUserLockCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\{caseStart, observe, releaseThenObserve, resourcesClose};
 function pmssRuntimeLockPath($name) {
     return observe(strpos($name, 'pmss-userRestart-') === 0 ? 'path-restart' : 'path-recreate', '/fixture/locks/'.$name);
 }

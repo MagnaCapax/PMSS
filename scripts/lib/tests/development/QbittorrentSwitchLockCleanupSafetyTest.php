@@ -2,7 +2,6 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/configureTorrentClients.php';
 
 /** Memory-only lock lifetime coverage for etc/skel/www/configureTorrentClients.php. */
@@ -10,7 +9,8 @@ class QbittorrentSwitchLockCleanupSafetyTest extends TestCase
 {
     public function testSwitchAndRollbackFaultsAlwaysAttemptUnlockThenClose(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('QbittorrentSwitchCleanupFixture').<<<'PHP'
+        $script = 'namespace QbittorrentSwitchCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\{caseStart, observe, operationCapture, pipeOpen, releaseThenObserve, resourcesClose};
 function is_dir($path) { return true; }
 function is_link($path) { return false; }
 function readlink($path) { return false; }

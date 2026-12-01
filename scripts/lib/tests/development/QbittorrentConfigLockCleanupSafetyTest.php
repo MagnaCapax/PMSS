@@ -2,7 +2,6 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/user/qbittorrentStoppedConfig.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/qbittorrentStoppedConfig.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/qbittorrentResolverLaunch.php';
@@ -12,7 +11,8 @@ class QbittorrentConfigLockCleanupSafetyTest extends TestCase
 {
     public function testCleanupPreservesReturnsOrderingAndThrowablePrecedence(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('QbittorrentLockFixture').<<<'PHP'
+        $script = 'namespace QbittorrentLockFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\{caseStart, observe, operationCapture, pipeOpen, releaseThenObserve, resourcesClose};
 function is_dir($path) { return true; }
 function is_link($path) { return substr($path, -8) === '/default'; }
 function file_exists($path) { return in_array($GLOBALS['case'], ['refused', 'notice'], true); }

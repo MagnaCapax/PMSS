@@ -2,7 +2,6 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 3).'/cron/rtorrentPortReservationsReconcile.php';
 
 /** Exercise scripts/cron/rtorrentPortReservationsReconcile.php with in-memory probes. */
@@ -10,7 +9,8 @@ class RtorrentReservationPreflightSafetyTest extends TestCase
 {
     public function testPreflightReleasesDirectoryAndPreservesResultsAndExceptions(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('ReservationPreflightFixture').<<<'PHP'
+        $script = 'namespace ReservationPreflightFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\{observe, releaseThenObserve};
 function is_dir($path) { return $GLOBALS['case'] !== 'missing-home'; }
 function is_link($path) { return $GLOBALS['case'] === 'linked-home'; }
 function opendir($path) {

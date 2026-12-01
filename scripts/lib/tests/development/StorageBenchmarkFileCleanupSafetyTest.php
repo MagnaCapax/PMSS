@@ -2,7 +2,6 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/runtime.php';
 
 /** File-backed benchmark faults release reservations without running disk probes. */
@@ -10,7 +9,8 @@ class StorageBenchmarkFileCleanupSafetyTest extends TestCase
 {
     public function testFailuresCleanBeforePropagationAndShutdownRetainsItsRetry(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkFileCleanupFixture').<<<'PHP'
+        $script = 'namespace BenchmarkFileCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\observe;
 function storageBenchmarkRequireCommandField($command, $label, $digits) { observe('free'); return 1000; }
 function random_bytes($length) { return str_repeat('a', $length); }
 function fopen($path, $mode) {

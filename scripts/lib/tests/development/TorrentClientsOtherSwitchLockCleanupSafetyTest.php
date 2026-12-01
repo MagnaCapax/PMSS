@@ -2,7 +2,6 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/configureTorrentClientsSwitch.php';
 
 /** Memory-only lock faults for etc/skel/www/configureTorrentClientsSwitch.php. */
@@ -10,7 +9,8 @@ class TorrentClientsOtherSwitchLockCleanupSafetyTest extends TestCase
 {
     public function testSwitchOwnsLockAcrossAcquisitionCallbacksAndRecoveryFaults(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('OtherSwitchCleanupFixture').<<<'PHP'
+        $script = 'namespace OtherSwitchCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\{caseStart, observe, operationCapture, pipeOpen, resourcesClose};
 function step($stage, $value = true) {
     $count = $GLOBALS['counts'][$stage] = ($GLOBALS['counts'][$stage] ?? 0) + 1;
     if ($count > 1) $stage .= '-rollback';

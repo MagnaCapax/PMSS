@@ -9,8 +9,8 @@ class WelcomeSupportCommandCleanupSafetyTest extends TestCase
 {
     public function testEveryOwnedCleanupStageIsAttemptedAfterIoFaults(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('WelcomeSupportCommandFixture');
-        $script .= <<<'PHP'
+        $script = 'namespace WelcomeSupportCommandFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\{caseStart, launchRecord, observe, operationCapture, processOpen, releaseThenObserve, resourcesClose};
 function proc_open($command, $descriptor, &$pipes) {
     launchRecord([$command, $descriptor]);
     if ($GLOBALS['case'] === 'launch-false') return false;

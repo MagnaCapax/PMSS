@@ -3,14 +3,14 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
 
 class LogReaderCompletionSafetyTest extends TestCase
 {
     public function testCompletionRequiresEofAndClosureWithoutChangingThrowablePrecedence(): void
     {
         // Intercept acquisition and I/O: never read a host log or invoke a system command.
-        $script = \PMSS\Testing\ProcessFixture\source('LogReaderCompletionFixture').<<<'PHP'
+        $script = 'namespace LogReaderCompletionFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\observe;
 function pmssLogWritePathIsSafe($path) { return true; }
 function pmssRegularFilePathIsReadable($path) { return true; }
 function pmssRegularFileOpenVerified($path) {
@@ -31,7 +31,6 @@ function fclose($handle) {
     return $GLOBALS['closeResult'];
 }
 PHP;
-        $script .= \pmssTestingFunctionExports(['pmssTestingStreamLeaksClose', 'pmssTestingMemoryStreamCreate'], 'LogReaderCompletionFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/log/jsonFiles.php', 'LogReaderCompletionFixture');
         $script .= <<<'PHP'
 $results = [];
