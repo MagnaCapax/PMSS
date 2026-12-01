@@ -9,8 +9,8 @@ class ManagedFileHandleSafetyTest extends TestCase
 {
     public function testVerificationFailuresCloseStreamsBeforeOwnershipTransfers(): void
     {
-        $script = <<<'PHP'
-namespace ManagedHandleFixture;
+        $script = 'namespace ManagedHandleFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\caseFailures;
 function inspect($phase, $value) {
     $GLOBALS['events'][] = $phase;
     if ($GLOBALS['phase'] === $phase) throw $GLOBALS['failure'];
@@ -52,9 +52,8 @@ try {
         $cases = ['success', 'open-failed', 'entry-regular-failed', 'mismatch', 'opened-regular-failed'];
         foreach (array_merge($cases, $phases) as $case) {
             $phase = in_array($case, $phases, true) ? $case : null;
-            foreach ($phase === null ? [null] : [new \RuntimeException($case), new \Error($case)] as $failure) {
-                $GLOBALS['case'] = $case; $GLOBALS['phase'] = $phase; $GLOBALS['failure'] = $failure;
-                $GLOBALS['events'] = []; $GLOBALS['opens'] = []; $GLOBALS['unlinks'] = [];
+            foreach (caseFailures($case, $phase) as $failure) {
+                $GLOBALS['opens'] = []; $GLOBALS['unlinks'] = [];
                 $GLOBALS['afterOpen'] = false; $GLOBALS['handle'] = null;
                 $tmp = null;
                 [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.($kind === 'existing'

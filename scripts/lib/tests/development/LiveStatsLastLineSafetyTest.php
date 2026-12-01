@@ -45,7 +45,7 @@ class LiveStatsLastLineSafetyTest extends TestCase
     public function testAcquisitionRefusesSubstitutedFilesBeforeReading(): void
     {
         $script = 'namespace LiveStatsTailAcquisitionFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\observe;
+use function PMSS\Testing\ProcessFixture\{caseFailures, observe};
 function is_link($path) { return false; }
 function is_file($path) { return true; }
 function lstat($path) {
@@ -86,10 +86,7 @@ $results = [];
 $cases = ['valid', 'hardlink', 'missing', 'not-regular', 'symlink', 'empty-metadata', 'open-failed',
     'stat-failed', 'inode-changed', 'device-changed', 'fifo-substituted', 'lstat-throw', 'open-throw', 'stat-throw'];
 foreach ($cases as $case) {
-    foreach (substr($case, -6) === '-throw' ? [new \RuntimeException($case), new \Error($case)] : [null] as $failure) {
-        $GLOBALS['case'] = $case; $GLOBALS['faults'] = $failure === null ? [] : [substr($case, 0, -6) => $failure];
-        $GLOBALS['events'] = $GLOBALS['modes'] = [];
-        $GLOBALS['handles'] = [];
+    foreach (caseFailures($case) as $failure) {
         [$result, $caught, $live] = \pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssLiveStatsLastLine', $GLOBALS['handles'], ['/fixture/log']);
         $results[] = [$case, $result, $caught === $failure, (bool) $live, $GLOBALS['events'], $GLOBALS['modes']];
     }

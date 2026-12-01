@@ -10,7 +10,7 @@ function source(string $namespace): string
 {
     $source = 'namespace '.$namespace.';';
     $source .= \pmssTestingFunctionExport('pmssTestingOperationCapture', $namespace);
-    foreach (['caseStart', 'caseFaultKeys', 'caseObserve', 'operationCapture', 'fault', 'observe', 'observeFirst', 'launchRecord', 'processOpen', 'pipeOpen', 'release', 'releaseThenObserve', 'resourcesLive', 'resourcesClose'] as $function) {
+    foreach (['caseStart', 'caseFailures', 'caseFaultKeys', 'caseObserve', 'operationCapture', 'fault', 'observe', 'observeFirst', 'launchRecord', 'processOpen', 'pipeOpen', 'release', 'releaseThenObserve', 'resourcesLive', 'resourcesClose'] as $function) {
         $source .= \pmssTestingFunctionExport(__NAMESPACE__.'\\'.$function, $namespace);
     }
     return $source;
@@ -22,6 +22,18 @@ function caseStart(array $keys, string $type, string $messageSuffix = ''): void
     $GLOBALS['events'] = $GLOBALS['faults'] = $GLOBALS['handles'] = $GLOBALS['names'] = $GLOBALS['attempts'] = [];
     $GLOBALS['process'] = $GLOBALS['lastFault'] = null;
     foreach ($keys as $key) $GLOBALS['faults'][$key] = new $type($key.$messageSuffix);
+}
+
+/** Reset observations and yield ordinary or paired fault runs, decoding -throw cases or an explicit phase. */
+function caseFailures(string $case, ?string $phase = null): iterable
+{
+    if ($phase === null && \substr($case, -6) === '-throw') $phase = \substr($case, 0, -6);
+    foreach ($phase === null ? [null] : [new \RuntimeException($case), new \Error($case)] as $failure) {
+        $GLOBALS['case'] = $case; $GLOBALS['phase'] = $phase; $GLOBALS['failure'] = $failure;
+        $GLOBALS['faults'] = $failure === null ? [] : [$phase => $failure];
+        $GLOBALS['events'] = $GLOBALS['handles'] = $GLOBALS['modes'] = [];
+        yield $failure;
+    }
 }
 
 /** Decode compound cases without treating ordinary outcomes or refusal markers as faults. */

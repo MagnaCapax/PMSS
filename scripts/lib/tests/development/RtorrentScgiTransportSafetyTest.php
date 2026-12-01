@@ -90,9 +90,8 @@ foreach (['empty-path', 'empty-request', 'invalid-timeout', 'missing', 'regular'
     'timeout', 'write', 'eof', 'read', 'meta'] as $case) {
     // Exercise both Throwable families at every operation after socket acquisition.
     $phase = in_array($case, ['timeout', 'write', 'eof', 'read', 'meta'], true) ? $case : null;
-    foreach ($phase === null ? [null] : [new \RuntimeException($case), new \Error($case)] as $failure) {
-        $GLOBALS['case'] = $case; $GLOBALS['events'] = []; $GLOBALS['args'] = [];
-        $GLOBALS['faults'] = $failure === null ? [] : [$phase => $failure];
+    foreach (caseFailures($case, $phase) as $failure) {
+        $GLOBALS['args'] = [];
         $GLOBALS['handle'] = null; $GLOBALS['reads'] = 0;
         $GLOBALS['chunks'] = $case === 'read-failure' ? [false]
             : ($case === 'partial-read-failure' ? ['first', false]

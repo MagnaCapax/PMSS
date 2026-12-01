@@ -54,9 +54,8 @@ foreach (['account', 'publish'] as $helper) {
     foreach (['success', 'child-failed', 'unavailable', 'unlink-failed', 'launch-failed', 'rewind-failed', 'read-failed',
         'launch', 'rewind', 'read', 'sanitize'] as $case) {
         $phase = in_array($case, ['launch', 'rewind', 'read', 'sanitize'], true) ? $case : null;
-        foreach ($phase === null ? [null] : [new \RuntimeException($case), new \Error($case)] as $failure) {
-            $GLOBALS['case'] = $case; $GLOBALS['faults'] = $failure === null ? [] : [$phase => $failure];
-            $GLOBALS['events'] = []; $GLOBALS['readLength'] = null; $GLOBALS['capture'] = null;
+        foreach (caseFailures($case, $phase) as $failure) {
+            $GLOBALS['readLength'] = null; $GLOBALS['capture'] = null;
             $reason = 'stale'; $timedOut = true;
             [$ok, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.($helper === 'publish'
                 ? 'pmssRootStagePublishRun' : 'pmssAccountPathRun'), $helper === 'publish'

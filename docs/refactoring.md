@@ -911,6 +911,10 @@ WebUI marker readers select a callable and argument list before capture, without
 a dispatch callback. Fault matrices, ownership observations and assertions stay local.
 Characterization fixtures share `pmssTestingOperationSnapshot()` for result and
 exception class/message records; identity-sensitive fixtures retain the raw capture API.
+Single-fault stream fixtures iterate `ProcessFixture\caseFailures()` for ordinary
+runs or paired exceptions/errors. It decodes trailing `-throw` cases or accepts
+an explicit phase, resets common observations and preserves throwable identity.
+Scenario-specific state, phase selection for unsuffixed cases and assertions stay local.
 
 Udev rule appliers share `pmssUdevRulesApply()` in the existing updater command
 library: reload failure stops activation; later action failures still allow settle.

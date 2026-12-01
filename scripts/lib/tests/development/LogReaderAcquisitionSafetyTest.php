@@ -60,10 +60,8 @@ foreach (['json', 'nginx'] as $reader) {
     foreach (['valid', 'hardlink', 'missing', 'fifo', 'directory', 'symlink', 'empty-metadata',
         'open-false', 'stat-false', 'inode-changed', 'device-changed', 'fifo-substituted',
         'snapshot-throw', 'open-throw', 'stat-throw', 'read-throw'] as $case) {
-        foreach (substr($case, -6) === '-throw' ? [new \RuntimeException($case), new \Error($case)] : [null] as $failure) {
-            $GLOBALS['case'] = $case; $GLOBALS['handle'] = null;
-            $GLOBALS['faults'] = $failure === null ? [] : [substr($case, 0, -6) => $failure];
-            $GLOBALS['events'] = $GLOBALS['modes'] = $GLOBALS['published'] = $seen = [];
+        foreach (caseFailures($case) as $failure) {
+            $GLOBALS['handle'] = null; $GLOBALS['published'] = $seen = [];
             [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.($reader === 'json'
                 ? 'pmssJsonLineFileEach' : 'pmssLighttpdWatchdogNginxActionsRead'), $reader === 'json'
                 ? [$path, static function ($row) use (&$seen) { $seen[] = $row; }]

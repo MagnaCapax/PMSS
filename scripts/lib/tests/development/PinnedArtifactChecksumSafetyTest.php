@@ -25,7 +25,7 @@ class PinnedArtifactChecksumSafetyTest extends TestCase
     public function testAcquisitionFailuresAndThrowablesCloseEveryOpenedStream(): void
     {
         $script = 'namespace PinnedArtifactChecksumFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{observe, releaseThenObserve};
+use function PMSS\Testing\ProcessFixture\{caseFailures, observe, releaseThenObserve};
 function stat($path) {
     $stat = ['dev' => 1, 'ino' => 2, 'mode' => 0100644, 'size' => 7];
     if ($GLOBALS['case'] === 'missing') $stat = false;
@@ -66,10 +66,7 @@ $cases = ['valid', 'missing', 'fifo', 'device', 'open-failed', 'stat-failed',
     'inode-changed', 'device-changed', 'fifo-substituted', 'read-failed', 'short-read', 'long-read'];
 foreach (['stat', 'open', 'opened-stat', 'read', 'close'] as $phase) $cases[] = $phase.'-throw';
 foreach ($cases as $case) {
-    foreach (substr($case, -6) === '-throw' ? [new \RuntimeException($case), new \Error($case)] : [null] as $failure) {
-        $GLOBALS['case'] = $case;
-        $GLOBALS['faults'] = $failure === null ? [] : [substr($case, 0, -6) => $failure];
-        $GLOBALS['events'] = []; $GLOBALS['handles'] = []; $GLOBALS['modes'] = [];
+    foreach (caseFailures($case) as $failure) {
         [$checksum, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssPinnedRemoteChecksum', $GLOBALS['handles'], ['/fixture/artifact']);
         $results[] = [$case, $checksum, $caught === $failure, $live, $GLOBALS['events'], $GLOBALS['modes']];
     }

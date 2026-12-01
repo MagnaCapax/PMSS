@@ -9,7 +9,7 @@ class ManagedPathBackupSafetyTest extends TestCase
     public function testBackupClosesStreamsAndPreservesOutcomes(): void
     {
         $script = 'namespace ManagedBackupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{observe, releaseThenObserve};
+use function PMSS\Testing\ProcessFixture\{caseFailures, observe, releaseThenObserve};
 // Keep path validation hermetic while exercising the real backup controller.
 function is_dir($path) { return true; }
 function is_link($path) { return false; }
@@ -67,10 +67,8 @@ $cases = ['success', 'source-unavailable', 'mismatch', 'target-unavailable', 'st
 $phases = ['entry-stat', 'open-source', 'match', 'open-target', 'stat', 'copy', 'close-target', 'close-source', 'chmod'];
 foreach (array_merge($cases, $phases) as $case) {
     $phase = in_array($case, $phases, true) ? $case : null;
-    foreach ($phase === null ? [null] : [new \RuntimeException($case), new \Error($case)] as $failure) {
-        $GLOBALS['case'] = $case;
-        $GLOBALS['faults'] = $failure === null ? [] : [$phase => $failure];
-        $GLOBALS['events'] = []; $GLOBALS['handles'] = []; $GLOBALS['opens'] = []; $GLOBALS['mode'] = null;
+    foreach (caseFailures($case, $phase) as $failure) {
+        $GLOBALS['opens'] = []; $GLOBALS['mode'] = null;
         $GLOBALS['unlinks'] = [];
         // Failed best-effort removal must also preserve the original throwable.
         $GLOBALS['unlinkResult'] = !($failure instanceof \Error);

@@ -10,8 +10,8 @@ class QbittorrentBuildCleanupSafetyTest extends TestCase
 {
     public function testBothProbesAttemptEveryCleanupAfterExceptionsAndErrors(): void
     {
-        $script = <<<'PHP'
-namespace BuildProbeCleanupFixture;
+        $script = 'namespace BuildProbeCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\caseFailures;
 function operation($stage, $result = true) {
     $GLOBALS['events'][] = $stage;
     if ($GLOBALS['stage'] === $stage) throw $GLOBALS['failure'];
@@ -78,9 +78,9 @@ foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $
         $stage = in_array($case, ['launch', 'initial-status', 'blocking', 'clock', 'pause', 'poll-status',
             'read', 'group-signal', 'terminate', 'pipe-close', 'reap', 'profile-clean'], true)
             ? $case : null;
-        foreach ($stage === null ? [null] : [new \RuntimeException($case), new \Error($case)] as $failure) {
-            $GLOBALS['case'] = $case; $GLOBALS['stage'] = $stage; $GLOBALS['failure'] = $failure;
-            $GLOBALS['events'] = $GLOBALS['signals'] = []; $GLOBALS['cleaned'] = null;
+        foreach (caseFailures($case, $stage) as $failure) {
+            $GLOBALS['stage'] = $stage;
+            $GLOBALS['signals'] = []; $GLOBALS['cleaned'] = null;
             $GLOBALS['pipe'] = $GLOBALS['process'] = $GLOBALS['blocking'] = null;
             $GLOBALS['statusCalls'] = 0;
             $ticks = 0;

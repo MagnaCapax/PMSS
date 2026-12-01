@@ -38,8 +38,8 @@ final class AddUserFailedProvisionRecoveryTest extends TestCase
         $content = implode("\n", $lines)."\n";
         $this->pmssWriteFile($path, $content);
         // Faults use memory streams; no provisioning, service or cleanup action runs.
-        $script = <<<'PHP'
-namespace ProvisionLogSafetyFixture;
+        $script = 'namespace ProvisionLogSafetyFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\caseFailures;
 function observe($phase, $value) {
     $GLOBALS['events'][] = $phase;
     if ($GLOBALS['case'] === $phase.'-throw') throw $GLOBALS['failure'];
@@ -91,9 +91,8 @@ $results = [];
 foreach (['valid', 'empty', 'no-newline', 'missing', 'empty-metadata', 'fifo', 'directory', 'symlink',
     'open-false', 'stat-false', 'inode-changed', 'device-changed', 'read-false', 'read-partial', 'eof-false',
     'snapshot-throw', 'open-throw', 'stat-throw', 'read-throw', 'eof-throw'] as $case) {
-    foreach (substr($case, -6) === '-throw' ? [new \RuntimeException($case), new \Error($case)] : [null] as $failure) {
-        $GLOBALS['case'] = $case; $GLOBALS['failure'] = $failure; $GLOBALS['handle'] = null;
-        $GLOBALS['events'] = $GLOBALS['modes'] = []; $GLOBALS['reads'] = 0;
+    foreach (caseFailures($case) as $failure) {
+        $GLOBALS['handle'] = null; $GLOBALS['reads'] = 0;
         [$summary, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssAddUserLatestProvisionSummary', ['fixtur01']);
         $live = is_resource($GLOBALS['handle']);
         if ($live) \fclose($GLOBALS['handle']); // Observe leaks before fixture cleanup.

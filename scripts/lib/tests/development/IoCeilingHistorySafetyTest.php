@@ -8,8 +8,8 @@ class IoCeilingHistorySafetyTest extends TestCase
 {
     public function testHistoryValidatesOpenedInodesAndClosesEveryAcquiredStream(): void
     {
-        $script = <<<'PHP'
-namespace IoCeilingHistoryFixture;
+        $script = 'namespace IoCeilingHistoryFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\caseFailures;
 function observe($phase, $value) {
     if ($GLOBALS['rotation']) {
         $GLOBALS['events'][] = $phase;
@@ -73,9 +73,7 @@ $cases = ['valid', 'hardlink', 'unsafe', 'missing', 'not-regular', 'open-failed'
     'inode-changed', 'device-changed', 'fifo-substituted', 'seek-failed', 'read-failed', 'empty', 'partial'];
 foreach (['lstat', 'open', 'stat', 'seek', 'read', 'close'] as $phase) $cases[] = $phase.'-throw';
 foreach ($cases as $case) {
-    foreach (substr($case, -6) === '-throw' ? [new \RuntimeException($case), new \Error($case)] : [null] as $failure) {
-        $GLOBALS['case'] = $case; $GLOBALS['failure'] = $failure;
-        $GLOBALS['events'] = []; $GLOBALS['handles'] = []; $GLOBALS['modes'] = [];
+    foreach (caseFailures($case) as $failure) {
         $rows = [];
         [, $caught, $live] = pmssTestingStreamOperationCapture(static function () use (&$rows) {
             foreach (pmssIoCeilingHistorySamples('/fixture/history') as $row) $rows[] = $row;

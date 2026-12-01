@@ -29,7 +29,7 @@ class PinnedVersionMarkerSafetyTest extends TestCase
     public function testReadFailuresAndThrowablesNeverCertifyMarkersOrLeakStreams(): void
     {
         $script = 'namespace PinnedVersionMarkerFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{observe, releaseThenObserve};
+use function PMSS\Testing\ProcessFixture\{caseFailures, observe, releaseThenObserve};
 function is_file($path) { return observe('binary', $GLOBALS['case'] !== 'binary-missing'); }
 function lstat($path) {
     $stat = ['dev' => 1, 'ino' => 2, 'mode' => 0100644, 'size' => 7];
@@ -75,10 +75,7 @@ $cases = ['valid', 'mismatch', 'binary-missing', 'missing', 'fifo', 'device', 's
     'read-failed', 'empty-read', 'short-read', 'long-read', 'close-failed'];
 foreach (['binary', 'stat', 'open', 'opened-stat', 'read', 'close'] as $phase) $cases[] = $phase.'-throw';
 foreach ($cases as $case) {
-    foreach (substr($case, -6) === '-throw' ? [new \RuntimeException($case), new \Error($case)] : [null] as $failure) {
-        $GLOBALS['case'] = $case;
-        $GLOBALS['faults'] = $failure === null ? [] : [substr($case, 0, -6) => $failure];
-        $GLOBALS['events'] = []; $GLOBALS['handles'] = []; $GLOBALS['modes'] = [];
+    foreach (caseFailures($case) as $failure) {
         [$matches, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssPinnedRemoteVersionMatches',
             $GLOBALS['handles'], ['/fixture/binary', '/fixture/marker', $case === 'empty-read' ? '' : ($case === 'mismatch' ? '2.0' : '1.2.3')]);
         $results[] = [$case, $matches, $caught === $failure, $live, $GLOBALS['events'], $GLOBALS['modes']];

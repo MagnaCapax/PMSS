@@ -46,9 +46,8 @@ $cases = ['success', 'missing', 'linked', 'open-failed', 'write-failed', 'write-
     'flush-failed', 'close-failed', 'unlink-failed'];
 foreach (array_merge($cases, ['open', 'write', 'flush', 'close', 'unlink']) as $case) {
     $phase = in_array($case, $cases, true) ? null : $case;
-    foreach ($phase === null ? [null] : [new \RuntimeException($case), new \Error($case)] as $failure) {
-        $GLOBALS['case'] = $case; $GLOBALS['faults'] = $failure === null ? [] : [$phase => $failure];
-        $GLOBALS['events'] = []; $GLOBALS['opens'] = []; $GLOBALS['payloads'] = []; $GLOBALS['unlinks'] = [];
+    foreach (caseFailures($case, $phase) as $failure) {
+        $GLOBALS['opens'] = []; $GLOBALS['payloads'] = []; $GLOBALS['unlinks'] = [];
         $GLOBALS['handle'] = null; $GLOBALS['exists'] = false;
         $oldUmask = umask(0022);
         try {
