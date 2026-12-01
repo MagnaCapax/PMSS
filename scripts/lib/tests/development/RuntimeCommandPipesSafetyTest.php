@@ -30,7 +30,7 @@ function fclose($handle) {
     return !$GLOBALS['returnFalse'];
 }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/filesystem.php', 'CommandPipeCloseFixture');
+        $script .= 'require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';';
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', 'CommandPipeCloseFixture');
         $script .= <<<'PHP'
 $results = [];
@@ -49,7 +49,7 @@ foreach ([[], [0], [1], [2], [0, 1], [1, 2], [2, 0, 1]] as $slots) {
             \fclose($closed);
             $context = stream_context_create();
             // Invalid entries and aliases stay harmless; shared capture observes leaks before cleanup.
-            [$result, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssProcessPipesClose',
+            [$result, $caught, $live] = \pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssProcessPipesClose',
                 $handles, [[$handles[0], null, $closed, $context, $handles[1],
                     false, [], new \stdClass(), $handles[2], $handles[0], $handles[1], $handles[2]]]);
             $expected = $slots === [] ? null : $GLOBALS['failures'][min($slots)];

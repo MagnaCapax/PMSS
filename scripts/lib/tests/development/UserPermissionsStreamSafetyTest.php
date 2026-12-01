@@ -30,7 +30,6 @@ function pmssUserLog($user, $message) { $GLOBALS['events'][] = ['log']; }
 function pmssUserPermissionsFailed($command) { $GLOBALS['events'][] = ['failed']; }
 function fclose($handle) { $GLOBALS['events'][] = ['close']; return \fclose($handle); }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'PermissionsStreamFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/permissionsApply.php', 'PermissionsStreamFixture');
         $script .= <<<'PHP'
 $results = [];
@@ -45,7 +44,7 @@ foreach (['mode', 'group'] as $repair) {
     foreach (['stat', 'realpath', 'descriptor', 'readlink', $action] as $phase) {
         foreach ([new \RuntimeException($phase), new \Error($phase)] as $failure) {
             $GLOBALS['case'] = 'success'; $GLOBALS['events'] = []; $GLOBALS['faults'] = [$phase => $failure];
-            [, $caught] = pmssTestingOperationCapture($run);
+            [, $caught] = \pmssTestingOperationCapture($run);
             $closed = !is_resource($GLOBALS['handle']);
             if (!$closed) \fclose($GLOBALS['handle']); // Clean a leak only after observing it.
             $results[] = [$repair, $phase, $caught === $failure, $closed, $GLOBALS['events']];

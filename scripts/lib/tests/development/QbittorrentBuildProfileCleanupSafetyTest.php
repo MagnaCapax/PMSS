@@ -43,8 +43,7 @@ function is_dir($path) { return observe('type:'.basename($path), basename($path)
 function unlink($path) { $GLOBALS['removed'][] = $path; return observe('unlink:'.basename($path)); }
 function rmdir($path) { $GLOBALS['removed'][] = $path; return observe('rmdir:'.basename($path)); }
 PHP;
-        $script .= \pmssTestingFunctionExports(['pmssTestingOperationCapture',
-            'pmssQbittorrentBuildProbeClean', 'pmssQbittorrentFrontendBuildProbeClean'], 'BuildProfileCleanupFixture');
+        $script .= \pmssTestingFunctionExports(['pmssQbittorrentBuildProbeClean', 'pmssQbittorrentFrontendBuildProbeClean'], 'BuildProfileCleanupFixture');
         $script .= <<<'PHP'
 $rows = [];
 $normal = ['directory-open', 'iterator-open', 'walk', 'path:link', 'link:link', 'unlink:link',
@@ -75,7 +74,7 @@ foreach (['pmssQbittorrentBuildProbeClean', 'pmssQbittorrentFrontendBuildProbeCl
         if ($mode === 'combined') {
             $expectedFault = $GLOBALS['faults']['rmdir:profile'] = new \Error('root cleanup fault');
         }
-        [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.$cleaner, ['/fixture/profile']);
+        [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\'.$cleaner, ['/fixture/profile']);
         $rows[] = [$cleaner, $mode, $stage, $caught === $expectedFault, $result,
             $GLOBALS['events'], $GLOBALS['removed'], $GLOBALS['directory'], $GLOBALS['order']];
     }

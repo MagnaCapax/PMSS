@@ -80,7 +80,6 @@ PHP;
         foreach (['runtime/filesystem.php', 'runtime/filesystemStream.php', 'user/add/orphanCleanup.php'] as $library) {
             $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/'.$library, 'ProvisionLogSafetyFixture');
         }
-        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'ProvisionLogSafetyFixture');
         $script .= <<<'PHP'
 $results = [];
 foreach (['valid', 'empty', 'no-newline', 'missing', 'empty-metadata', 'fifo', 'directory', 'symlink',
@@ -88,7 +87,7 @@ foreach (['valid', 'empty', 'no-newline', 'missing', 'empty-metadata', 'fifo', '
     'snapshot-throw', 'open-throw', 'stat-throw', 'read-throw', 'eof-throw'] as $case) {
     foreach (caseFailures($case) as $failure) {
         $GLOBALS['handle'] = null; $GLOBALS['reads'] = 0;
-        [$summary, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssAddUserLatestProvisionSummary', ['fixtur01']);
+        [$summary, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssAddUserLatestProvisionSummary', ['fixtur01']);
         $live = is_resource($GLOBALS['handle']);
         if ($live) \fclose($GLOBALS['handle']); // Observe leaks before fixture cleanup.
         $results[] = [$case, $summary, $caught === $failure, $live, $GLOBALS['events'], $GLOBALS['modes']];

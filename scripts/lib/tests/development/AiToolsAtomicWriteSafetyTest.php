@@ -33,7 +33,6 @@ function rename($from, $to) {
 function is_file($path) { observe('inspect', [$path]); return $GLOBALS['temporary'] === $path; }
 function unlink($path) { observe('remove', [$path]); $GLOBALS['temporary'] = null; return true; }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'AiToolsAtomicWriteFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apps/aiToolsCodex.php', 'AiToolsAtomicWriteFixture');
         $script .= <<<'PHP'
 $results = [];
@@ -41,7 +40,7 @@ foreach (json_decode(getenv('PMSS_TEST_AI_ATOMIC_WRITE'), true) as [$path, $case
     $GLOBALS['case'] = $case;
     $GLOBALS['failure'] = $type === '' ? null : new $type('publication fault');
     $GLOBALS['faults'] = [$fault => $GLOBALS['failure']]; $GLOBALS['events'] = []; $GLOBALS['temporary'] = null;
-    [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssAiToolsCodexAtomicWrite', [$path, "payload\0bytes\n", 0750, 17, 23]);
+    [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssAiToolsCodexAtomicWrite', [$path, "payload\0bytes\n", 0750, 17, 23]);
     $results[] = [$result, $caught === $GLOBALS['failure'], $GLOBALS['events'], $GLOBALS['temporary']];
 }
 echo json_encode($results);

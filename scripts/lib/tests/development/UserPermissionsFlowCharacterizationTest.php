@@ -43,7 +43,6 @@ function pmssUserPermissionsModeApply($user, $home, $uid, $path, $mode, $recursi
 }
 function file_exists($path) { record(['exists', $path]); return $GLOBALS['ssh']; }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'PermissionFlowFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/permissions.php', 'PermissionFlowFixture');
         $script .= <<<'PHP'
 $results = [];
@@ -54,7 +53,7 @@ foreach ([false, true] as $ssh) {
     for ($position = 1; $position <= count($trace); $position++) {
         foreach ([new \RuntimeException('fixture fault'), new \Error('fixture fault')] as $failure) {
             $GLOBALS['events'] = []; $GLOBALS['faults'] = [$position => $failure];
-            [, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserPermissionsConverge',
+            [, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserPermissionsConverge',
                 ['fixtur01', '/home/fixtur01', ['uid' => 1001, 'gid' => 1002]]);
             $observations[] = [$position, $caught === $failure, $GLOBALS['events']];
         }

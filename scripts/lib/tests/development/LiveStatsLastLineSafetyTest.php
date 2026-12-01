@@ -186,7 +186,7 @@ function stream_get_contents($handle) { ++$GLOBALS['reads']; return failAt('read
 function fclose($handle) { ++$GLOBALS['closes']; return \fclose($handle); }
 PHP;
         $script .= "require {$runtime};".$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'LiveStatsTailFixture');
-        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'LiveStatsTailFixture');
+        $script .= 'require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';';
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemStream.php', 'LiveStatsTailFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/liveStats.php', 'LiveStatsTailFixture');
         $script .= <<<'PHP'
@@ -194,7 +194,7 @@ $GLOBALS['operation'] = getenv('PMSS_TEST_LIVE_TAIL_OPERATION');
 $type = getenv('PMSS_TEST_LIVE_TAIL_THROWABLE');
 $GLOBALS['failure'] = $type === '' ? null : new $type('tail failure');
 $GLOBALS['seeks'] = $GLOBALS['reads'] = $GLOBALS['closes'] = 0;
-[$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssLiveStatsLastLine', ['/unused/log']);
+[$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssLiveStatsLastLine', ['/unused/log']);
 echo json_encode([$result, $caught === $GLOBALS['failure'], $GLOBALS['closes'],
     is_resource($GLOBALS['stream']), $GLOBALS['seeks'], $GLOBALS['reads']]);
 PHP;

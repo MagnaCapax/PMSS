@@ -86,7 +86,7 @@ an array from the callback when several results must be asserted together.
 Child-process fault-injection tests use `pmssInlinePhpLibraryInNamespace()` to
 load a library behind namespace-local shims, preserving its `__DIR__` includes.
 Define shims before loading; keep prerequisite imports and assertions in callers.
-Result/throwable fixtures export `pmssTestingOperationCapture()` from
+Result/throwable fixtures call the global `pmssTestingOperationCapture()` from
 `scripts/lib/testing/filesystem.php`; it returns the result and original throwable
 without closing resources. Its optional argument array retains explicit references.
 Select single-operation callables and arguments directly; keep callbacks for multi-operation observations.
@@ -99,7 +99,8 @@ Lock lifecycle, log readers, provisioning evidence, atomic publication and bench
 job fixtures also share capture; keep fallback results and failure assertions local.
 Stream and process capture wrappers share this invocation path while keeping their
 own leak observations and cleanup boundaries.
-Stream fault fixtures load `scripts/lib/testing/filesystem.php` in that namespace.
+Stream fault fixtures require `scripts/lib/testing/filesystem.php` directly;
+`processFixture.php` already loads it. Export runtime functions only for I/O interception.
 Use `pmssTestingMemoryStreamCreate()` for optional seeded readers and
 `pmssTestingMemoryStreamClose()` for record/close/throw shims. Pass a stream registry
 by reference to `pmssTestingStreamOperationCapture()`; it measures leaks before
