@@ -294,6 +294,7 @@ namespace AtomicJsonWriteFixture;
 PHP;
         $script .= $this->pmssInlinePhpAtomicPublicationShims('temp');
         $script .= \pmssTestingFunctionExport('pmssFileOpenWithUmask', 'AtomicJsonWriteFixture');
+        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'AtomicJsonWriteFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/userFileWrite.php', 'AtomicJsonWriteFixture', \PMSS_USER_FILE_MODULES);
         $script .= <<<'PHP'
 $GLOBALS['mode'] = getenv('PMSS_TEST_STATUS_MODE');
@@ -303,14 +304,9 @@ $GLOBALS['throwable'] = $GLOBALS['mode'] === 'writeError'
 $path = getenv('PMSS_TEST_STATUS_ROOT').'/status.json';
 \file_put_contents($path, 'previous snapshot');
 $status = ['state' => $GLOBALS['mode'] === 'encoding' ? "\xff" : 'healthy'];
-$result = $exception = null;
-$sameThrowable = false;
-try {
-    $result = pmssAtomicJsonFileWrite($path, $status, 0644);
-} catch (\Throwable $caught) {
-    $exception = $caught->getMessage();
-    $sameThrowable = $caught === $GLOBALS['throwable'];
-}
+[$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssAtomicJsonFileWrite', [$path, $status, 0644]);
+$exception = $caught === null ? null : $caught->getMessage();
+$sameThrowable = $caught === $GLOBALS['throwable'];
 clearstatcache();
 echo json_encode(['result' => $result, 'exception' => $exception, 'sameThrowable' => $sameThrowable,
     'bytes' => \file_get_contents($path), 'permissions' => fileperms($path) & 0777,

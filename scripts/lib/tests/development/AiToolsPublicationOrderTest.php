@@ -30,10 +30,11 @@ class AiToolsPublicationOrderTest extends TestCase
         $state = ['events' => [], 'fail' => $fail, 'throw' => $throw, 'exception' => new \RuntimeException('publication fixture')];
         $GLOBALS['pmssAiToolsPublicationFixture'] = &$state;
         try {
-            \PMSS\Tests\AiToolsPublicationFixture\pmssAiToolsFilesPublish($files, $namespace.'\\logmsg');
-        } catch (\Throwable $error) {
-            $this->assertSame($state['exception'], $error);
-            $state['events'][] = ['throw'];
+            [, $error] = \pmssTestingOperationCapture($namespace.'\\pmssAiToolsFilesPublish', [$files, $namespace.'\\logmsg']);
+            if ($error !== null) {
+                $this->assertSame($state['exception'], $error);
+                $state['events'][] = ['throw'];
+            }
         } finally {
             unset($GLOBALS['pmssAiToolsPublicationFixture']);
         }

@@ -84,6 +84,8 @@ without closing resources. Its optional argument array retains explicit referenc
 Select single-operation callables and arguments directly; keep callbacks for multi-operation observations.
 Quota, port-scan, temporary-file, tail-reader and snapshot fixtures use that same
 capture path, retaining their reference outputs and caller-owned cleanup timing.
+Lock lifecycle, log readers, provisioning evidence, atomic publication and benchmark
+job fixtures also share capture; keep fallback results and failure assertions local.
 Stream and process capture wrappers share this invocation path while keeping their
 own leak observations and cleanup boundaries.
 Stream fault fixtures load `scripts/lib/testing/filesystem.php` in that namespace.

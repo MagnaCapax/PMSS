@@ -111,6 +111,7 @@ PHP;
             'scripts/lib/lighttpd/accessLog.php',
             'LighttpdAccessLogTrimFixture'
         );
+        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'LighttpdAccessLogTrimFixture');
         $script .= <<<'PHP'
 $path = getenv('PMSS_TEST_ACCESS_LOG_PATH');
 $results = [];
@@ -125,13 +126,7 @@ foreach (['open-false', 'lock-false', 'identity-false', 'truncate-false', 'flush
             : null;
         $GLOBALS['closeCalls'] = 0;
         $GLOBALS['handle'] = null;
-        $caught = null;
-        $result = null;
-        try {
-            $result = pmssLighttpdAccessLogTrimFile($path, 64);
-        } catch (\Throwable $error) {
-            $caught = $error;
-        }
+        [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssLighttpdAccessLogTrimFile', [$path, 64]);
         $results[$stage.'-'.$kind] = [
             $result,
             $GLOBALS['failure'] !== null && $caught === $GLOBALS['failure'],

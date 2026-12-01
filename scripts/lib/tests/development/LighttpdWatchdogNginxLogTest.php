@@ -44,6 +44,7 @@ function fclose($handle) { $GLOBALS['closes']++; return \fclose($handle); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemStream.php', 'NginxReadFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/watchdogNginxLogReader.php', 'NginxReadFixture');
+        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'NginxReadFixture');
         $script .= <<<'PHP'
 [$logPath, $statePath] = json_decode(getenv('PMSS_TEST_NGINX_READ'), true);
 $original = file_get_contents($statePath);
@@ -57,13 +58,9 @@ foreach (['stat', 'path-stat', 'state', 'seek', 'read', 'parse', 'tell', 'open-f
             : ($kind === 'exception' ? new \RuntimeException('read failed') : new \Error('read failed'));
         $GLOBALS['closes'] = 0;
         $GLOBALS['handle'] = null;
-        $caught = null;
-        $actions = [];
-        try {
-            $actions = pmssLighttpdWatchdogNginxActionsRead($logPath, $statePath, [25000 => 'fixtur01']);
-        } catch (\Throwable $error) {
-            $caught = $error;
-        }
+        [$actions, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssLighttpdWatchdogNginxActionsRead',
+            [$logPath, $statePath, [25000 => 'fixtur01']]);
+        if ($caught !== null) $actions = [];
         $results[$stage.'-'.$kind] = [
             $caught === $GLOBALS['failure'], !is_resource($GLOBALS['handle']),
             $GLOBALS['closes'], $actions, file_get_contents($statePath) === $original,

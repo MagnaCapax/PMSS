@@ -38,12 +38,11 @@ class RuntimeLockSafetyTest extends TestCase
                         LockLifecycleStream::$failure = $phase;
                         LockLifecycleStream::$throwable = $expected;
                         $handle = false;
-                        $caught = null;
                         try {
-                            $handle = \pmssLockFileAcquire('pmsslocklifecycle://lock', true, 'c', false, $closeOnBusy);
-                            \pmssLockHandleRelease($handle);
-                        } catch (\Throwable $error) {
-                            $caught = $error;
+                            [, $caught] = \pmssTestingOperationCapture(static function () use (&$handle, $closeOnBusy): void {
+                                $handle = \pmssLockFileAcquire('pmsslocklifecycle://lock', true, 'c', false, $closeOnBusy);
+                                \pmssLockHandleRelease($handle);
+                            });
                         } finally {
                             // Check before fixture cleanup so leaked handles cannot pass.
                             $closed = LockLifecycleStream::$last->closed;

@@ -230,9 +230,7 @@ PHP;
             new \RuntimeException('last'), new \Error('last')] as $failure) {
             $reader = null;
             $seen = [];
-            $caught = null;
-            try {
-                $this->assertTrue(\pmssJsonLineFileEach($path, static function (array $entry) use (
+            [$result, $caught] = \pmssTestingOperationCapture('pmssJsonLineFileEach', [$path, static function (array $entry) use (
                     $path, $failure, &$reader, &$seen
                 ): void {
                     // Retain the actual reader to verify explicit close, not GC cleanup.
@@ -245,11 +243,9 @@ PHP;
                     if ($failure !== null && $entry['event'] === $failure->getMessage()) {
                         throw $failure;
                     }
-                }));
-            } catch (\Throwable $error) {
-                $caught = $error;
-            }
+                }]);
             try {
+                if ($caught === null) $this->assertTrue($result);
                 $this->assertSame($failure, $caught);
                 $this->assertSame($failure !== null && $failure->getMessage() === 'first'
                     ? ['first'] : ['first', 'last'], $seen);

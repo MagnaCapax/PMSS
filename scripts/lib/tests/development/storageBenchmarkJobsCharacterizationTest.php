@@ -72,12 +72,9 @@ class StorageBenchmarkJobsCharacterizationTest extends TestCase
             $log = $this->pmssMakeTempDir('pmss-benchmark-throw-').'/run.jsonl';
             $calls = 0;
             $runner = static function () use (&$calls, $failure): array { ++$calls; throw $failure; };
-            try {
-                \storageBenchmarkHomeDeviceRunTests($log, [], ['device' => '/dev/example', 'size' => 4096], 0, 19, true, $runner);
-                $this->assertTrue(false, 'runner throwable was swallowed');
-            } catch (\Throwable $caught) {
-                $this->assertSame($failure, $caught);
-            }
+            [, $caught] = \pmssTestingOperationCapture('storageBenchmarkHomeDeviceRunTests',
+                [$log, [], ['device' => '/dev/example', 'size' => 4096], 0, 19, true, $runner]);
+            $this->assertSame($failure, $caught);
             $this->assertSame(1, $calls);
             $this->assertFalse(file_exists($log));
         }
