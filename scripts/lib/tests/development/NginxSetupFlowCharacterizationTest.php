@@ -11,6 +11,7 @@ class NginxSetupFlowCharacterizationTest extends TestCase
     {
         $script = 'namespace NginxSetupFlowFixture; require_once '
             .var_export($this->pmssRepoPath('scripts/lib/nginxUserHosts.php'), true).';'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/filesystem.php'), true).';'
             .' $GLOBALS["options"] = '.var_export($options, true).';';
         $script .= <<<'PHP'
 $GLOBALS['events'] = $GLOBALS['warnings'] = [];
@@ -75,8 +76,7 @@ PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/nginxConfig/setup.php', 'NginxSetupFlowFixture', [
             'setupFilesystem.php', 'setupTls.php', 'setupDefaultSite.php', 'setupAccountUi.php',
         ]);
-        $script .= 'try { $context = pmssCreateNginxConfigSetup(); $fault = null; }'
-            .' catch (\Throwable $e) { $context = null; $fault = [get_class($e), $e->getMessage()]; }'
+        $script .= '[$context, $fault] = \\pmssTestingOperationSnapshot(__NAMESPACE__."\\\\pmssCreateNginxConfigSetup");'
             .' echo json_encode([$context, $GLOBALS["events"], $GLOBALS["warnings"], $fault]);';
         return $this->pmssRunInlinePhpJson($script);
     }

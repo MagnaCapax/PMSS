@@ -50,6 +50,13 @@ function pmssTestingOperationCapture(callable $operation, array $arguments = [])
     catch (\Throwable $error) { return [null, $error]; }
 }
 
+/** Project captured faults into JSON-safe class/message records for characterization fixtures. */
+function pmssTestingOperationSnapshot(callable $operation, array $arguments = []): array
+{
+    [$result, $error] = pmssTestingOperationCapture($operation, $arguments);
+    return [$result, $error === null ? null : [get_class($error), $error->getMessage()]];
+}
+
 /** Capture an operation and its actual throwable, counting leaks before native fixture cleanup. */
 function pmssTestingStreamOperationCapture(callable $operation, array &$handles, array $arguments = []): array
 {

@@ -17,30 +17,26 @@ function file_get_contents($path) { $GLOBALS['events'][] = ['read', $path]; retu
 function crc32($user) { $GLOBALS['events'][] = ['hash', $user]; return $GLOBALS['case']['hash']; }
 PHP;
         $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';';
+        $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/filesystem.php'), true).';';
         $script .= \pmssTestingFunctionExports(['rtorrentProcessPidParse', 'rtorrentProcessNormalizePids', 'rtorrentProcessWaitForStablePids',
             'rtorrentProcessRecentReboot', 'rtorrentProcessStaggerDelay'], 'RtorrentReadinessFixture');
         $script .= <<<'PHP'
 $GLOBALS['case'] = json_decode(getenv('PMSS_TEST_PROCESS_READINESS'), true);
 $GLOBALS['events'] = [];
 $GLOBALS['now'] = 100.0;
-$case = $GLOBALS['case'];
-try {
+[$result, $error] = \pmssTestingOperationSnapshot(static function (array $case) {
     if ($case['action'] === 'stable') {
-        $result = rtorrentProcessWaitForStablePids(static function () {
+        return rtorrentProcessWaitForStablePids(static function () {
             $pids = array_shift($GLOBALS['case']['samples']);
             $GLOBALS['events'][] = ['pids', $pids];
             if ($pids === 'throw') throw new \RuntimeException('provider failure');
             return $pids;
         }, $case['startup'], $case['stability'], $case['poll']);
-    } elseif ($case['action'] === 'reboot') {
-        $result = rtorrentProcessRecentReboot($case['threshold']);
-    } else {
-        $result = rtorrentProcessStaggerDelay('fixtur01', $case['max']);
     }
-} catch (\Throwable $error) {
-    $result = [get_class($error), $error->getMessage()];
-}
-echo json_encode([$result, $GLOBALS['events']]);
+    if ($case['action'] === 'reboot') return rtorrentProcessRecentReboot($case['threshold']);
+    return rtorrentProcessStaggerDelay('fixtur01', $case['max']);
+}, [$GLOBALS['case']]);
+echo json_encode([$error ?? $result, $GLOBALS['events']]);
 PHP;
         return $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_PROCESS_READINESS' => json_encode($case)]);
     }

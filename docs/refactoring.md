@@ -909,6 +909,8 @@ Restart-lock, dpkg and iptables staging fixtures also share result/throwable cap
 retain output sentinels, reference arguments and diagnostic projection at each caller.
 WebUI marker readers select a callable and argument list before capture, without
 a dispatch callback. Fault matrices, ownership observations and assertions stay local.
+Characterization fixtures share `pmssTestingOperationSnapshot()` for result and
+exception class/message records; identity-sensitive fixtures retain the raw capture API.
 
 Udev rule appliers share `pmssUdevRulesApply()` in the existing updater command
 library: reload failure stops activation; later action failures still allow settle.

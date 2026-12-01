@@ -23,7 +23,7 @@ function file_put_contents($path, $value) {
     return $GLOBALS['state']['writeResult'] ?? strlen($value);
 }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssTestingOperationCapture', 'CgroupDirectThrottleFixture');
+        $script .= \pmssTestingFunctionExports(['pmssTestingOperationCapture', 'pmssTestingOperationSnapshot'], 'CgroupDirectThrottleFixture');
         $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/cgroup/policy.php'), true).';';
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directApply.php', 'CgroupDirectThrottleFixture');
         $script .= '$cases = '.var_export($cases, true).';';
@@ -33,11 +33,10 @@ foreach ($cases as $case) {
     $GLOBALS['state'] = $case; $GLOBALS['events'] = [];
     $path = $case['path'] ?? '/sys/fs/cgroup/blkio/user.slice/user-1001.slice/blkio.throttle.read_iops_device';
     $device = $case['device'] ?? '8:0'; $dry = $case['dry'] ?? false;
-    [$result, $error] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.(($case['clear'] ?? false)
+    [$result, $error] = pmssTestingOperationSnapshot(__NAMESPACE__.'\\'.(($case['clear'] ?? false)
         ? 'pmssIopsClearThrottle' : 'pmssIopsWriteThrottle'), ($case['clear'] ?? false)
         ? [$path, $device, $dry] : [$path, $device, $case['iops'] ?? 200, $dry]);
-    if ($error !== null) $result = [get_class($error), $error->getMessage()];
-    $observed[] = [$result, $GLOBALS['events']];
+    $observed[] = [$error ?? $result, $GLOBALS['events']];
 }
 echo json_encode($observed);
 PHP;

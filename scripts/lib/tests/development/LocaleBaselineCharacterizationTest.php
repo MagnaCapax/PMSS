@@ -31,15 +31,15 @@ PHP;
             '/etc/default/locale' => self::DEFAULTS, '/etc/timezone' => "Europe/Helsinki\n"];
         $scenario += ['available' => ['en_US.utf8']];
         $script = 'require '.var_export($this->pmssRepoPath('scripts/lib/runtime/config.php'), true).';'
+            .'require '.var_export($this->pmssRepoPath('scripts/lib/testing/filesystem.php'), true).';'
             .'eval('.var_export($stubs, true).');'
             .\pmssTestingFunctionExport('pmssEnsureLocaleBaseline', 'PMSS\\LocaleBaselineFixture', [
                 "require_once dirname(__DIR__).'/../motd/Generator.php';" => '',
                 "require_once dirname(__DIR__, 3).'/motd/Generator.php';" => '',
                 '\\Motd::motdGenerate();' => 'motdGenerate();',
             ])
-            .'$GLOBALS["scenario"] = '.var_export($scenario, true).'; $GLOBALS["events"] = []; $error = null;'
-            .'try { \\PMSS\\LocaleBaselineFixture\\pmssEnsureLocaleBaseline(); }'
-            .'catch (\\Throwable $caught) { $error = [get_class($caught), $caught->getMessage()]; }'
+            .'$GLOBALS["scenario"] = '.var_export($scenario, true).'; $GLOBALS["events"] = [];'
+            .'[, $error] = pmssTestingOperationSnapshot("PMSS\\\\LocaleBaselineFixture\\\\pmssEnsureLocaleBaseline");'
             .'echo json_encode([$GLOBALS["events"], $error]);';
         $run = $this->pmssExecInlinePhpWithTempStderr($script);
         $this->assertSame(0, $run['result']['rc'], $this->pmssReadFileOrEmpty($run['stderrPath']));

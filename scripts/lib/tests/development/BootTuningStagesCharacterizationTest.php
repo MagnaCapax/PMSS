@@ -49,13 +49,12 @@ function pmssSystemdActionSkipReason($unit, $test, $dry) { record(['reason', $un
 function pmssSystemdActionSkip($reason, $label) { record(['skip', $reason, $label]); return $GLOBALS['scenario']['skip'] ?? false; }
 function runStep($label, $command) { record(['step', $label, $command]); return $GLOBALS['scenario']['rc'] ?? 0; }
 PHP;
-        $script = 'eval('.var_export($stubs, true).');'
+        $script = 'require '.var_export($this->pmssRepoPath('scripts/lib/testing/filesystem.php'), true).';eval('.var_export($stubs, true).');'
             .\pmssTestingFunctionExport('pmssEnsureBootTuning', 'PMSS\\BootTuningStagesFixture')
-            .'$GLOBALS["scenario"] = '.var_export($scenario, true).'; $GLOBALS["events"] = []; $error = null;'
-            .'try { \\PMSS\\BootTuningStagesFixture\\pmssEnsureBootTuning('
+            .'$GLOBALS["scenario"] = '.var_export($scenario, true).'; $GLOBALS["events"] = [];'
+            .'[, $error] = pmssTestingOperationSnapshot("PMSS\\\\BootTuningStagesFixture\\\\pmssEnsureBootTuning", ['
             .'static function ($message) { \\PMSS\\BootTuningStagesFixture\\record(["log", $message]); }, '
-            .var_export($scenario['scriptTarget'] ?? null, true).', '.var_export($scenario['serviceTarget'] ?? null, true).');'
-            .'} catch (\\Throwable $caught) { $error = [get_class($caught), $caught->getMessage()]; }'
+            .var_export($scenario['scriptTarget'] ?? null, true).', '.var_export($scenario['serviceTarget'] ?? null, true).']);'
             .'echo json_encode([$GLOBALS["events"], $error]);';
         $run = $this->pmssExecInlinePhpWithTempStderr($script);
         $this->assertSame(0, $run['result']['rc'], $this->pmssReadFileOrEmpty($run['stderrPath']));

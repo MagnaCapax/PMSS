@@ -54,13 +54,12 @@ function pmssUserLog($user, $message) { record(['userlog', $user, $message]); }
 PHP;
         $scenario += ['report' => ['rc' => 0, 'lines' => self::LINES, 'timed_out' => false]];
         $script = 'require '.var_export($this->pmssRepoPath('scripts/lib/quota/snapshotRefresh.php'), true).';'
+            .'require '.var_export($this->pmssRepoPath('scripts/lib/testing/filesystem.php'), true).';'
             .'eval('.var_export($stubs.$source, true).');'
             .'$GLOBALS["scenario"] = '.var_export($scenario, true).'; $GLOBALS["trace"] = [];'
             .'$log = static function ($message) { \PMSS\QuotaSnapshotFixture\record(["log", $message]); };'
             .'$refresh = static function ($user) use ($log) { return \PMSS\QuotaSnapshotFixture\pmssQuotaSnapshotRefreshUser($user, $log); };'
-            .'$result = null; $error = null; try { $result = '
-            .($sweep ? 'pmssQuotaSweepRun(["fixtur01", "fixtur02", "fixtur03"], $refresh, $log)' : '$refresh("fixtur01")')
-            .'; } catch (\Throwable $caught) { $error = [get_class($caught), $caught->getMessage()]; }'
+            .'[$result, $error] = pmssTestingOperationSnapshot('.($sweep ? '"pmssQuotaSweepRun", [["fixtur01", "fixtur02", "fixtur03"], $refresh, $log]' : '$refresh, ["fixtur01"]').');'
             .'echo json_encode([$result, $GLOBALS["trace"], $error]);';
         $run = $this->pmssExecInlinePhpWithTempStderr($script);
         $this->assertSame(0, $run['result']['rc'], (string) @file_get_contents($run['stderrPath']));
