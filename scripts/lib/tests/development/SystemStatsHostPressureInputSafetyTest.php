@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/runtime.php';
 require_once dirname(__DIR__, 2).'/systemStats/hostPressure.php';
 
@@ -10,22 +11,13 @@ class SystemStatsHostPressureInputSafetyTest extends TestCase
 {
     public function testMalformedContainersCannotWarnThrowOrSupplyMetrics(): void
     {
-        $stream = fopen('php://memory', 'r+');
-        $closedStream = fopen('php://memory', 'r+');
-        fclose($closedStream);
         // Conversion hooks must never run, even if they offer plausible metric text.
-        $stringable = new class {
-            public function __toString(): string { return '1/2/3/4/5/6.5/7/8'; }
-        };
-        $throwing = new class {
-            public function __toString(): string { throw new \RuntimeException('Unexpected metric conversion'); }
-        };
-        $incomplete = unserialize('O:8:"stdClass":0:{}', ['allowed_classes' => false]);
+        $values = \pmssTestingTextContainerValues('1/2/3/4/5/6.5/7/8', $stream, 'Unexpected metric conversion');
+        unset($values['error']);
 
         try {
-            $this->pmssAssertNoPhpWarnings(function () use ($stringable, $throwing, $incomplete, $stream, $closedStream): void {
-                foreach ([[], ['1/2/3/4/5/6.5/7/8'], new \stdClass(), $stringable, $throwing,
-                    $incomplete, $stream, $closedStream] as $value) {
+            $this->pmssAssertNoPhpWarnings(function () use ($values): void {
+                foreach ($values as $value) {
                     // One unavailable source must not discard the valid sibling or reorder fields.
                     $this->assertSame([
                         'timestamp' => 42, 'psi_io_full_avg300' => null, 'ioping_home_ms' => 123.4,

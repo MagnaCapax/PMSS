@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/log.php';
 
 /** Behavior locks for scripts/lib/log.php and its log/ responsibility modules. */
@@ -9,9 +10,7 @@ class LogBoundariesCharacterizationTest extends TestCase
 {
     public function testScalarRepresentationsShareConversionWithoutChangingFallbacks(): void
     {
-        $object = new class {
-            public function __toString(): string { return " \tready\0\n now "; }
-        };
+        $object = \pmssTestingStringableValue(" \tready\0\n now ");
         foreach ([
             [null, 'fallback'], [false, 'false'], [true, 'true'], [0, '0'],
             [12, '12'], [1.25, '1.25'], ['', 'fallback'], ["\0\t\r\n", 'fallback'],

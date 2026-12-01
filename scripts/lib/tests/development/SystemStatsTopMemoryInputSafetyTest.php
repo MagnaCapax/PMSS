@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/systemStats/observe.php';
 
 /** Input-boundary coverage for scripts/lib/systemStats/parse.php without host probes. */
@@ -9,22 +10,13 @@ class SystemStatsTopMemoryInputSafetyTest extends TestCase
 {
     public function testMalformedRowsCannotWarnThrowOrSupplyMetrics(): void
     {
-        $stream = fopen('php://memory', 'r+');
-        $closedStream = fopen('php://memory', 'r+');
-        fclose($closedStream);
         // Even plausible rows from conversion hooks are outside the probe contract.
-        $stringable = new class {
-            public function __toString(): string { return 'fixture03 123'; }
-        };
-        $throwing = new class {
-            public function __toString(): string { throw new \RuntimeException('Unexpected row conversion'); }
-        };
-        $incomplete = unserialize('O:8:"stdClass":0:{}', ['allowed_classes' => false]);
+        $values = array_merge([null], \pmssTestingTextContainerValues('fixture03 123', $stream, 'Unexpected row conversion'));
+        unset($values['error']);
 
         try {
-            $this->pmssAssertNoPhpWarnings(function () use ($stringable, $throwing, $incomplete, $stream, $closedStream): void {
-                foreach ([null, [], ['fixture03 123'], new \stdClass(), $stringable, $throwing,
-                    $incomplete, $stream, $closedStream] as $value) {
+            $this->pmssAssertNoPhpWarnings(function () use ($values): void {
+                foreach ($values as $value) {
                     $this->assertSame('na', \pmssSystemStatsTopMemoryFromPsRows([$value]));
                     // Invalid entries cannot discard, reorder or replace valid siblings.
                     $rows = ['fixture01 0', $value, 'fixture02 1024'];

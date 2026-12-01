@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/systemdSliceProperties.php';
 
 class SystemdSlicePropertiesCharacterizationTest extends TestCase
@@ -351,12 +352,7 @@ PHP;
 
     public function testPropertyProjectionsRejectMalformedValuesBeforeConversion(): void
     {
-        $stringable = new class {
-            public function __toString(): string
-            {
-                throw new \RuntimeException('Malformed properties must not be converted');
-            }
-        };
+        $stringable = \pmssTestingStringableValue('', new \RuntimeException('Malformed properties must not be converted'));
         $resource = fopen('php://memory', 'r+');
         try {
             foreach ([[], ['12'], ['value' => '12'], [['12']], new \stdClass(), $stringable, $resource] as $value) {

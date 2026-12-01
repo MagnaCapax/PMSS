@@ -2556,6 +2556,11 @@ Reflected characterization fixtures share `pmssTestingFunctionExport()` in
 `scripts/lib/testing/filesystem.php`, loaded by `TestCase.php`; fixtures need no
 second include. Selection, substitutions and strict mode stay with callers.
 
+- Text-input fixtures share conversion-counting objects and named malformed
+  containers through `scripts/lib/testing/inputFixture.php`. Callers retain their
+  case selection, null/scalar checks, expected refusals and live-stream cleanup;
+  throwing objects retain the supplied throwable family and message. Successful
+  log conversions use the same object factory.
 - Exception type and message-fragment checks use `TestCase::assertThrows()` or
   `assertThrowsRuntime()`, including account CLI, moved-state, torrent config and
   installer refusals. Keep exact-message, throwable-identity and mixed

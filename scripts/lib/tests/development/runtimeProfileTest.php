@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 
 // Provide a stub logger before loading the profile helpers.
 if (!function_exists('logmsg')) {
@@ -95,12 +96,7 @@ class RuntimeProfileTest extends TestCase
             'PMSS_PROFILE_OUTPUT' => $tmpProfile,
         ]);
 
-        $stringableCommand = new class {
-            public function __toString(): string
-            {
-                return "cmd\ntext";
-            }
-        };
+        $stringableCommand = \pmssTestingStringableValue("cmd\ntext");
         $GLOBALS['PMSS_PROFILE'] = [
             [
                 'description' => "valid\nstep",

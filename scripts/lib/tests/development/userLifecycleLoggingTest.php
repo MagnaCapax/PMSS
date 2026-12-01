@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/userLifecycle.php';
 
 class userLifecycleLoggingTest extends TestCase
@@ -43,12 +44,7 @@ PHP;
 
     public function testFormatTextFieldNormalizesSupportedInputShapes(): void
     {
-        $stringable = new class {
-            public function __toString(): string
-            {
-                return "hello\nworld";
-            }
-        };
+        $stringable = \pmssTestingStringableValue("hello\nworld");
 
         foreach (array(
             array('plain text', 'plain text'),

@@ -3,36 +3,28 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/cgroup/cliInput.php';
 
 final class CgroupCliInputSafetyTest extends TestCase
 {
     public function testContainersUseExistingRefusalsWithoutWarningsOrConversionHooks(): void
     {
-        $stream = fopen('php://memory', 'r+');
-        $closedStream = fopen('php://memory', 'r+');
-        fclose($closedStream);
-        $stringable = new class {
-            public $calls = 0;
-            public function __toString(): string { $this->calls++; return '50'; }
-        };
-        $throwing = new class {
-            public function __toString(): string { throw new \Error('Unexpected option conversion'); }
-        };
-        $incomplete = unserialize('O:8:"stdClass":0:{}', ['allowed_classes' => false]);
+        $values = \pmssTestingTextContainerValues('50', $stream, 'Unexpected option conversion');
+        unset($values['exception']);
+        $values['map'] = ['value' => '50'];
 
         try {
-            $this->pmssAssertNoPhpWarnings(function () use ($stream, $closedStream, $stringable, $throwing, $incomplete): void {
+            $this->pmssAssertNoPhpWarnings(function () use ($values): void {
                 foreach (array_merge(\PMSS\Cgroup\PMSS_CGROUP_INTEGER_OPTIONS, ['cpu-quota-percent']) as $key) {
                     $expected = 'Invalid --'.$key.' value: expected integer'
                         .($key === 'cpu-quota-percent' ? ' or infinity' : '');
-                    foreach ([[], ['50'], ['value' => '50'], new \stdClass(), $stringable,
-                        $throwing, $incomplete, $stream, $closedStream] as $value) {
+                    foreach ($values as $value) {
                         $this->assertSame($expected, \PMSS\Cgroup\pmssCgroupCliValidateFlagOptions([$key => $value], '', ''));
                     }
                 }
             });
-            $this->assertSame(0, $stringable->calls);
+            $this->assertSame(0, $values['stringable']->calls);
         } finally {
             fclose($stream);
         }

@@ -9,34 +9,20 @@ class StorageHealthNvmePathSafetyTest extends TestCase
 {
     public function testMalformedPathValuesReturnUnavailableBeforeCommandLookup(): void
     {
-        $script = <<<'PHP'
-namespace NvmePathValueFixture;
+        $script = 'namespace NvmePathValueFixture; require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function pmssCommandPath($command) { throw new \RuntimeException('Unexpected command lookup'); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/nvme.php',
             'NvmePathValueFixture');
         $script .= <<<'PHP'
-$stream = fopen('php://memory', 'r+');
-$closedStream = fopen('php://memory', 'r+');
-fclose($closedStream);
 // Objects are outside the inventory contract, even when they could supply a path.
-$stringable = new class {
-    public function __toString(): string { return '/dev/nvme0n1'; }
-};
-$exception = new class {
-    public function __toString(): string { throw new \RuntimeException('Unexpected path conversion'); }
-};
-$error = new class {
-    public function __toString(): string { throw new \Error('Unexpected path conversion'); }
-};
-$incomplete = unserialize('O:8:"stdClass":0:{}', ['allowed_classes' => false]);
+$values = array_merge([null], \pmssTestingTextContainerValues('/dev/nvme0n1', $stream, 'Unexpected path conversion'));
 $results = [];
 set_error_handler(static function ($severity, $message, $file, $line): void {
     throw new \ErrorException($message, 0, $severity, $file, $line);
 });
 try {
-    foreach ([null, [], ['/dev/nvme0n1'], new \stdClass(), $stringable, $exception,
-        $error, $incomplete, $stream, $closedStream] as $value) {
+    foreach ($values as $value) {
         foreach (['path', 'kname', 'model', 'serial', 'rota', 'size'] as $field) {
             // Optional nulls remain valid; only the required path refuses null.
             if ($field !== 'path' && $value === null) continue;
