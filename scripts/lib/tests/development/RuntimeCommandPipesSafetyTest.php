@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once dirname(__DIR__, 2).'/runtime/commandPipes.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 
 class RuntimeCommandPipesSafetyTest extends TestCase
 {
@@ -69,13 +70,11 @@ PHP;
     public function testInvalidChannelsLeaveTheOtherStreamUnreadAndOpen(): void
     {
         $valid = tmpfile();
-        $closed = tmpfile();
-        fclose($closed);
-        $context = stream_context_create();
+        $invalidHandles = \pmssTestingInvalidStreamValues($context, [null, false, 0, 'pipe']);
         fwrite($valid, 'retained output');
         rewind($valid);
         try {
-            foreach ([null, false, 0, 'pipe', [], new \stdClass(), $closed, $context] as $invalid) {
+            foreach ($invalidHandles as $invalid) {
                 foreach ([1, 2] as $index) {
                     foreach (['', 'stream_select failed'] as $diagnostic) {
                         $pipes = [1 => $valid, 2 => $valid];

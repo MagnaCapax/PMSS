@@ -6,6 +6,13 @@ require_once __DIR__.'/filesystem.php';
 /** Return a closed stream so malformed-resource fixtures share the same construction. */
 function pmssTestingClosedMemoryStreamCreate() { $stream = pmssTestingMemoryStreamCreate(); \fclose($stream); return $stream; }
 
+/** Build invalid stream inputs; retain the live context for caller-owned non-consumption checks. */
+function pmssTestingInvalidStreamValues(&$context, array $scalars = [null, false, 0, '']): array
+{
+    return array_merge($scalars, [[], new \stdClass(), pmssTestingClosedMemoryStreamCreate(),
+        $context = stream_context_create()]);
+}
+
 /** Count conversion attempts and return text or throw the caller's original fault. */
 function pmssTestingStringableValue(string $text, ?\Throwable $failure = null)
 {

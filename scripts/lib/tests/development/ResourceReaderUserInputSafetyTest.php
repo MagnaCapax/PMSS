@@ -11,16 +11,10 @@ class ResourceReaderUserInputSafetyTest extends TestCase
     {
         $script = $this->readerFixture();
         $script .= <<<'PHP'
-$stringable = new class {
-    public $calls = 0;
-    public function __toString(): string { ++$this->calls; return 'fixtur01'; }
-};
-$throwing = new class {
-    public function __toString(): string { throw new \RuntimeException('Unexpected conversion'); }
-};
-$stream = fopen('php://memory', 'w+');
-$closed = fopen('php://memory', 'w+');
-fclose($closed);
+$stringable = pmssTestingStringableValue('fixtur01');
+$throwing = pmssTestingStringableValue('', new \RuntimeException('Unexpected conversion'));
+$stream = pmssTestingMemoryStreamCreate();
+$closed = pmssTestingClosedMemoryStreamCreate();
 $rows = [];
 try {
     foreach ([[], ['fixtur01'], new \stdClass(), $stringable, $throwing, $stream, $closed,
@@ -90,8 +84,7 @@ PHP;
     /** Intercept all data probes in scripts/lib/resources.php and resources/show.php. */
     private function readerFixture(): string
     {
-        $script = <<<'PHP'
-namespace ResourceReaderUserInputFixture;
+        $script = 'namespace ResourceReaderUserInputFixture; require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function pmssPathTargetIsSafe($path, $allowMissing, $regular) {
     $GLOBALS['events'][] = ['safe', $path, $allowMissing, $regular];
     return true;

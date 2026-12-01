@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssSupport/mail.php';
 
 class SupportMailTest extends TestCase
@@ -80,10 +81,7 @@ class SupportMailTest extends TestCase
 
     public function testStreamWriteAllRejectsInvalidHandlesWithExistingError(): void
     {
-        $stream = \pmssTestingMemoryStreamCreate();
-        fclose($stream);
-        $context = stream_context_create();
-        foreach ([null, false, 0, '', [], new \stdClass(), $stream, $context] as $handle) {
+        foreach (\pmssTestingInvalidStreamValues($context) as $handle) {
             $this->pmssAssertNoPhpWarnings(function () use ($handle): void {
                 $this->assertThrowsRuntime(static function () use ($handle): void {
                     \pmssSupportStreamWriteAll($handle, 'payload', 'test stream');

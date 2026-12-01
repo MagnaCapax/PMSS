@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once __DIR__.'/../common/CounterStateStream.php';
 require_once dirname(__DIR__, 2).'/resources/log.php';
 require_once dirname(__DIR__, 2).'/traffic/ingress.php';
@@ -30,9 +31,7 @@ class CounterStateCharacterizationTest extends TestCase
 
     public function testPayloadWriterRejectsInvalidAndClosedHandles(): void
     {
-        $closed = fopen('php://memory', 'w+');
-        fclose($closed);
-        foreach ([false, null, 0, '', [], new \stdClass(), stream_context_create(), $closed] as $handle) {
+        foreach (\pmssTestingInvalidStreamValues($context, [false, null, 0, '']) as $handle) {
             $this->pmssAssertNoPhpWarnings(function () use ($handle): void {
                 $this->assertFalse(\pmssCounterStateWritePayload($handle, '{}'));
             });

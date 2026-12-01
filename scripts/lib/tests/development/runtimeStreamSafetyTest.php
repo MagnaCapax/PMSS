@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/runtime/system.php';
 require_once dirname(__DIR__, 2).'/runtime/commandProcess.php';
 require_once dirname(__DIR__, 2).'/runtime.php';
@@ -10,13 +11,11 @@ class RuntimeStreamSafetyTest extends TestCase
 {
     public function testStreamWriterRejectsInvalidHandlesWithoutConsumingResources(): void
     {
-        $closed = fopen('php://memory', 'w+');
-        fclose($closed);
-        $context = stream_context_create();
+        $invalid = \pmssTestingInvalidStreamValues($context);
         $process = proc_open('exit 7', [], $pipes);
         $this->assertTrue(is_resource($process));
         try {
-            foreach ([null, false, 0, '', [], new \stdClass(), $closed, $context, $process] as $handle) {
+            foreach (array_merge($invalid, [$process]) as $handle) {
                 $this->pmssAssertNoPhpWarnings(function () use ($handle): void {
                     $this->assertFalse(\pmssStreamWriteAll($handle, 'payload'));
                     // Empty buffers have always succeeded without inspecting the handle.
@@ -202,13 +201,11 @@ PHP;
 
     public function testSnapshotWritersIgnoreInvalidAndClosedHandles(): void
     {
-        $closed = fopen('php://memory', 'w+');
-        fclose($closed);
-        $context = stream_context_create();
+        $invalid = \pmssTestingInvalidStreamValues($context);
         $process = proc_open('exit 7', [], $pipes);
         $this->assertTrue(is_resource($process));
         try {
-            foreach ([null, false, 0, '', [], new \stdClass(), $closed, $context, $process] as $handle) {
+            foreach (array_merge($invalid, [$process]) as $handle) {
                 $this->pmssAssertNoPhpWarnings(function () use ($handle): void {
                     $this->assertSame(null, \pmssSnapshotWriteLine($handle, 'payload'));
                     $this->assertSame(null, \pmssSnapshotWriteWarn($handle, 'timestamp', 'warning'));
@@ -290,13 +287,11 @@ PHP;
 
     public function testProcessCloseRejectsOtherHandlesWithoutConsumingThem(): void
     {
-        $stream = fopen('php://memory', 'w+');
-        $closed = fopen('php://memory', 'w+');
-        fclose($closed);
-        $context = stream_context_create();
+        $stream = \pmssTestingMemoryStreamCreate();
+        $invalidHandles = \pmssTestingInvalidStreamValues($context);
         fwrite($stream, 'sentinel');
         try {
-            foreach ([null, false, 0, '', [], new \stdClass(), $closed, $stream, $context] as $invalid) {
+            foreach (array_merge($invalidHandles, [$stream]) as $invalid) {
                 foreach ([null, false, 'status', [], ['exitcode' => -1], ['exitcode' => '7'], ['exitcode' => true]] as $status) {
                     $this->pmssAssertNoPhpWarnings(function () use ($invalid, $status): void {
                         $this->assertSame(-1, \pmssProcessCloseExitCode($invalid, $status));

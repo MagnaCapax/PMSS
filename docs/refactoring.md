@@ -891,6 +891,12 @@ callers retain file guards, schema checks, and missing/malformed-data fallbacks.
 
 ## Helper Extraction Rules
 
+Invalid stream fixtures share `pmssTestingInvalidStreamValues()` in
+`testing/inputFixture.php` for scalar, container, closed-stream and live-context
+inputs. Callers retain scalar variations, additional live streams/processes and
+non-consumption assertions. Resource-reader and fio fixtures reuse that module's
+counted conversion objects and memory-stream builders; fault scenarios stay local.
+
 Account-command, staged-file and web-root recovery fault fixtures import the
 existing `processFixture.php` case, capture and memory-stream primitives. Keep
 scenario selection, first-attempt fault policy, output records and assertions

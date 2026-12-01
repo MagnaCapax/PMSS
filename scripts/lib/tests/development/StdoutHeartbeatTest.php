@@ -73,10 +73,9 @@ PHP;
     public function testStopIgnoresInvalidAndNonProcessHandles(): void
     {
         $stream = \pmssTestingMemoryStreamCreate();
-        $closed = \pmssTestingClosedMemoryStreamCreate();
-        $context = stream_context_create();
+        $invalid = \pmssTestingInvalidStreamValues($context);
         try {
-            foreach ([null, false, 0, '', [], new \stdClass(), $closed, $context, $stream] as $handle) {
+            foreach (array_merge($invalid, [$stream]) as $handle) {
                 $GLOBALS['PMSS_STDOUT_HEARTBEAT_PROCESS'] = $handle;
                 $this->pmssAssertNoPhpWarnings(static function (): void {
                     \pmssStdoutHeartbeatStop();

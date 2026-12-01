@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once dirname(__DIR__, 2).'/runtime.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once __DIR__.'/../common/CounterStateStream.php';
 require_once __DIR__.'/../common/LockLifecycleStream.php';
 
@@ -217,12 +218,10 @@ class RuntimeLockSafetyTest extends TestCase
     {
         $path = $this->pmssMakeTempFile('pmss-runtime-lock-');
         $this->pmssWriteFile($path, 'unchanged');
-        $closed = fopen($path, 'r');
-        fclose($closed);
-        $context = stream_context_create();
+        $invalid = \pmssTestingInvalidStreamValues($context, [null, false, true, 0, 'handle']);
 
         // A stream context is a live resource, but none of the file APIs accept it.
-        foreach ([null, false, true, 0, 'handle', [], new \stdClass(), $closed, $context] as $handle) {
+        foreach ($invalid as $handle) {
             $this->pmssAssertNoPhpWarnings(function () use ($handle, $path): void {
                 $this->assertFalse(\pmssLockFileHandleMatchesPath($handle, $path));
                 $this->assertSame([], \pmssLockHandleFdList($handle, dirname($path)));

@@ -9,9 +9,8 @@ class StorageBenchmarkTextInputSafetyTest extends TestCase
     public function testContainersCannotReachQuotingAllocationOrExecution(): void
     {
         $script = $this->fixture().<<<'PHP'
-$stream = fopen('php://memory', 'r+');
-$closed = fopen('php://memory', 'r+');
-fclose($closed);
+$stream = pmssTestingMemoryStreamCreate();
+$closed = pmssTestingClosedMemoryStreamCreate();
 set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
 $rows = [];
 try {
@@ -38,7 +37,7 @@ PHP;
         $values = ['fixture', '', "a'b", " spaced \t", 0, 12, 1.5, false, true];
         $script = $this->fixture().'$values = '.var_export($values, true).';'.<<<'PHP'
 $rows = [];
-$values[] = new class { public function __toString(): string { return 'fixture'; } };
+$values[] = pmssTestingStringableValue('fixture');
 foreach (['name', 'rw', 'bs', 'bssplit'] as $key) {
     foreach ($values as $value) {
         $GLOBALS['events'] = [];
@@ -61,7 +60,7 @@ PHP;
     {
         $script = $this->fixture().<<<'PHP'
 $rows = [];
-$value = new class { public function __toString(): string { return 'fixture'; } };
+$value = pmssTestingStringableValue('fixture');
 foreach (['name', 'rw', 'bs', 'bssplit'] as $key) {
     foreach ([new \RuntimeException('quoting fault'), new \Error('quoting fault')] as $failure) {
         $GLOBALS['failure'] = $failure;
@@ -113,8 +112,7 @@ PHP;
     /** Intercept scripts/lib/storageBenchmark/fio.php boundaries; no file or process is acquired. */
     private function fixture(): string
     {
-        $script = <<<'PHP'
-namespace BenchmarkTextInputFixture;
+        $script = 'namespace BenchmarkTextInputFixture; require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function escapeshellarg($value) {
     $GLOBALS['events'][] = 'quote';
     // Inject at the quoting boundary: PHP 7.3 cannot throw from __toString() itself.
