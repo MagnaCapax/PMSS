@@ -84,7 +84,9 @@ function pmssStorageHealthSnapshotSpace(string $timestamp, array $mounts = ['/ho
             $result = is_string($mount) && $mount !== '' && $mount[0] !== '-' && strpos($mount, "\0") === false
                 ? $capture('stat -f -c '.escapeshellarg('%S %b %f %a %c %d').' '.escapeshellarg($mount), 15)
                 : ['rc' => 1];
-            $metrics = (int) ($result['rc'] ?? 1) === 0 ? pmssStorageHealthSpaceParse((string) ($result['stdout'] ?? '')) : null;
+            // Only the capture contract's integer success and text can certify space.
+            $metrics = is_array($result) && ($result['rc'] ?? null) === 0 && is_string($result['stdout'] ?? null)
+                ? pmssStorageHealthSpaceParse($result['stdout']) : null;
             $flag = $metrics === null ? 'space_unreadable' : 'low_free_space';
         }
         // Derive the record once, retaining field order for JSONL consumers.

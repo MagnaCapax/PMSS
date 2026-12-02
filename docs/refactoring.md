@@ -391,6 +391,14 @@ Valid selectors retain command bytes, timeout, mount-device checks and metrics.
 `StorageHealthSpaceInputSafetyTest` covers these boundaries with injected callbacks;
 execution stays on testing machines, with changed-file PHP syntax checks on the devbox.
 
+Free-space capture results require an array with integer zero status and string
+stdout before parsing. Malformed results retain the `space_unreadable` record
+without scalar casts or object conversion hooks, and later mounts remain eligible.
+The documented command-capture result shape, valid metrics, command bytes and
+timeouts stay unchanged. `StorageHealthSpaceResultSafetyTest` covers result shapes,
+failure statuses and continued collection using injected callbacks; execution
+stays on testing machines, with changed-file PHP syntax checks on the devbox.
+
 qBittorrent throttle predicates read the selected build's value directly, and
 successful stopped convergence clears its own deferred notice. These operations
 have no separate single-caller adapters. The operator's trimmed integer reader
