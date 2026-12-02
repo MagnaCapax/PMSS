@@ -256,9 +256,8 @@ PHP;
         $script .= '$GLOBALS["options"] = '.var_export($options + ['entry' => 'baseline', 'install' => [124, 0],
             'release' => 2, 'busy' => 0, 'budget' => 7, 'lock' => '/var/lib/dpkg/lock', 'fuser' => true,
             'baseline' => '/fixture/selections', 'stage' => '/fixture/staged', 'lines' => ['alpha install']], true).';';
-        foreach (['dpkgLocks.php', 'dpkgRecovery.php', 'dpkgBaselineApply.php', 'environment.php'] as $module) {
-            $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/'.$module, 'DpkgRecoveryFixture');
-        }
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/dpkgLocks.php',
+            'DpkgRecoveryFixture', ['dpkgRecovery.php', 'dpkgBaselineApply.php', 'environment.php']);
         $script .= '$GLOBALS["clock"] = 0; $GLOBALS["busy"] = $GLOBALS["options"]["busy"];'
             .'$GLOBALS["trace"] = $GLOBALS["actions"] = $GLOBALS["logs"] = $GLOBALS["json"] = $GLOBALS["sleeps"] = []; $GLOBALS["cleaned"] = false;';
         $script .= '$failureClass = $GLOBALS["options"]["throwClass"] ?? "RuntimeException";'

@@ -26,9 +26,8 @@ function fstat($handle) {
 }
 PHP;
         // Exercise the real path predicate and inode matcher through the existing facade.
-        foreach (['filesystem.php', 'filesystemStream.php'] as $module) {
-            $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/'.$module, 'RegularFileAcquisitionFixture');
-        }
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php',
+            'RegularFileAcquisitionFixture', ['filesystemStream.php']);
         $script .= <<<'PHP'
 $results = [];
 $GLOBALS['snapshot'] = ['mode' => 0100644, 'dev' => 1, 'ino' => 2];

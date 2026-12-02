@@ -45,9 +45,8 @@ function pmssUserConfigNormaliseToggleValue($user, $key) {
     throw new \RuntimeException('success boundary');
 }
 PHP;
-        foreach (['failureRollback.php', 'systemUserCreate.php'] as $module) {
-            $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/add/'.$module, 'AddUserSystemUserRollbackFixture');
-        }
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/add/failureRollback.php',
+            'AddUserSystemUserRollbackFixture', ['systemUserCreate.php']);
         $script .= <<<'PHP'
 $results = [];
 foreach (json_decode(getenv('PMSS_TEST_USERADD_ROLLBACK'), true) as [$rc, $account, $home]) {

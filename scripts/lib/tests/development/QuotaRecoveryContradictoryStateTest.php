@@ -48,9 +48,8 @@ function is_file($path) {
     return false;
 }
 PHP;
-        foreach (['commands.php', 'recovery.php'] as $module) {
-            $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/'.$module, 'QuotaContradictoryStateFixture');
-        }
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/commands.php',
+            'QuotaContradictoryStateFixture', ['recovery.php']);
         $script .= <<<'PHP'
 $results = [];
 foreach (json_decode(getenv('PMSS_TEST_QUOTA_CONTRADICTIONS'), true) as [$quotaOffOk, $types, $rc, $stdout, $stderr]) {

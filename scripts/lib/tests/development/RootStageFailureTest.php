@@ -136,9 +136,8 @@ PHP;
             $script .= '$GLOBALS['.var_export($key, true).'] = '.var_export($value, true).';';
         }
         $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/lighttpd/userFileWrite.php'), true).';';
-        foreach (['rootStage.php', 'rootStagePublish.php', 'userFilePath.php', 'userFileMetadata.php', 'userFileSerialized.php'] as $module) {
-            $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/'.$module, 'RootStageFailureFixture');
-        }
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/rootStage.php',
+            'RootStageFailureFixture', ['rootStagePublish.php', 'userFilePath.php', 'userFileMetadata.php', 'userFileSerialized.php']);
         $script .= 'ini_set("error_log", '.var_export($root.'/errors.log', true).');';
         $script .= <<<'PHP'
 $failure = 'stale'; $callbacks = [];

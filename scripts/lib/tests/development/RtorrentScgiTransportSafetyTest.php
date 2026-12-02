@@ -26,9 +26,8 @@ function exec($command, &$output, &$rc) {
 }
 PHP;
         $script .= "require {$runtime};";
-        foreach (['transport.php', 'queue.php'] as $module) {
-            $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/scgi/'.$module, 'ScgiPathInputFixture');
-        }
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/scgi/transport.php',
+            'ScgiPathInputFixture', ['queue.php']);
         $paths = ['', "\0", "\0/fixture/scgi.socket", "/fixture/scgi\0.socket", "/fixture/scgi.socket\0",
             '/fixture/scgi.socket', 'relative.socket', '/fixture/slot name.socket', "/fixture/scgi.socket\n"];
         $script .= <<<'PHP'

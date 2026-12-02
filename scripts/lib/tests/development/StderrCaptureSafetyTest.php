@@ -45,9 +45,8 @@ function fclose($handle) {
 }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssProcessTerminateAndClose', 'StderrCaptureFixture');
-        foreach (['accountPath.php', 'rootStagePublish.php'] as $module) {
-            $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/'.$module, 'StderrCaptureFixture');
-        }
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/accountPath.php',
+            'StderrCaptureFixture', ['rootStagePublish.php']);
         $script .= <<<'PHP'
 $results = [];
 foreach (['account', 'publish'] as $helper) {
