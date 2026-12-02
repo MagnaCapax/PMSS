@@ -92,7 +92,10 @@ PHP;
             'mismatch' => ['', ['entry-stat', 'open-source', 'match', 'close-source'], [$openWarning]],
             'target-unavailable' => ['', ['entry-stat', 'open-source', 'match', 'open-target', 'close-source'], [$writeWarning]],
         ];
-        foreach (['stat-failed', 'copy-failed', 'short-copy', 'close-failed', 'mode-failed'] as $case) {
+        // Failed metadata closes both streams and removes the destination without reading source bytes.
+        $cases['stat-failed'] = ['', ['entry-stat', 'open-source', 'match', 'open-target', 'stat',
+            'close-target', 'close-source', 'unlink'], [$writeWarning]];
+        foreach (['copy-failed', 'short-copy', 'close-failed', 'mode-failed'] as $case) {
             $cases[$case] = ['', array_merge(array_slice($trace, 0, $case === 'mode-failed' ? 9 : 8), ['unlink']), [$writeWarning]];
         }
         foreach (['entry-missing', 'entry-fifo', 'entry-symlink', 'entry-directory'] as $case) {

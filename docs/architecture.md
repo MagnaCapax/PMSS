@@ -36,6 +36,9 @@ Keep the canonical installer/update details under `docs/install.md` and
   backup attempts share one retirement path for ordinary failures and throwables.
   Public helpers, diagnostics, metadata, collision retries and cleanup order stay
   covered by characterization and fault fixtures; tests run on testing machines.
+  Backup copies require native integer size and mode fields from the opened source,
+  with a nonnegative size. Failed or malformed metadata reads skip copying and
+  permission changes, close both streams and attempt removal of the unpublished destination.
 - **scripts/lib/resources/v1Devices.php** refuses empty or NUL-containing sysfs
   roots before mount discovery or topology reads, retaining the unknown-topology
   `null` fallback. Valid roots, device scope and default-root caching stay unchanged.

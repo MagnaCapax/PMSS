@@ -48,7 +48,10 @@ function pmssCreateManagedPathBackup(string $path, string $label, callable $logg
                     if (is_resource($target)) {
                         try {
                             $sourceStat = @fstat($source);
-                            $copied = @stream_copy_to_stream($source, $target);
+                            // Unusable metadata cannot authorize copying or later permission changes.
+                            $copied = is_array($sourceStat) && is_int($sourceStat['size'] ?? null)
+                                && $sourceStat['size'] >= 0 && is_int($sourceStat['mode'] ?? null)
+                                ? @stream_copy_to_stream($source, $target) : false;
                         } finally {
                             // The destination closes before the source, including failed copies.
                             $targetClosed = @fclose($target);
@@ -73,7 +76,7 @@ function pmssCreateManagedPathBackup(string $path, string $label, callable $logg
             }
 
             // A short copy or failed close must not be published as a usable backup.
-            if (is_array($sourceStat) && isset($sourceStat['size'], $sourceStat['mode']) && $copied === $sourceStat['size'] && $targetClosed && $sourceClosed
+            if ($copied !== false && $copied === $sourceStat['size'] && $targetClosed && $sourceClosed
                 && @chmod($backup, $sourceStat['mode'] & 0777)) {
                 // Transfer the completed copy out of this attempt's cleanup ownership.
                 $target = false;
