@@ -37,9 +37,10 @@ class StorageBenchmarkFileSafetyTest extends TestCase
     {
         // All filesystem operations are intercepted; only memory streams are opened.
         $script = "namespace BenchmarkFileSnapshotFixture;\nrequire_once ".
-            var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).";\n";
+            var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).";\n"
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';';
         $script .= <<<'PHP'
-function fopen($path, $mode) { return $GLOBALS['handle'] = \fopen('php://memory', 'w+'); }
+function fopen($path, $mode) { return $GLOBALS['handle'] = \pmssTestingMemoryStreamCreate(); }
 function fstat($handle) { return $GLOBALS['snapshot']; }
 function fclose($handle) { ++$GLOBALS['closes']; return \fclose($handle); }
 function clearstatcache($clear, $path) {}
@@ -87,10 +88,7 @@ PHP;
         $script = 'namespace BenchmarkFileLifetimeFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'.<<<'PHP'
 use function pmssTestingOperationCapture;
-function fopen($path, $mode) {
-    $GLOBALS['handle'] = \fopen('php://temp', 'w+');
-    return $GLOBALS['handle'];
-}
+function fopen($path, $mode) { return $GLOBALS['handle'] = \pmssTestingMemoryStreamCreate(); }
 function fstat($handle) {
     if ($GLOBALS['failure'] !== null) throw $GLOBALS['failure'];
     return $GLOBALS['metadata'];

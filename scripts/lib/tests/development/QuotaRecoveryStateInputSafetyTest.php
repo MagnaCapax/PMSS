@@ -12,7 +12,7 @@ class QuotaRecoveryStateInputSafetyTest extends TestCase
         $script = 'namespace QuotaHeaderCompletionFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 use function pmssTestingOperationCapture;
 function is_file($path) { return true; }
-function fopen($path, $mode) { return $GLOBALS['stream'] = \fopen('php://temp', 'w+'); }
+function fopen($path, $mode) { return $GLOBALS['stream'] = \pmssTestingMemoryStreamCreate(); }
 function fread($handle, $length) {
     if ($GLOBALS['readFailure'] !== null) throw $GLOBALS['readFailure'];
     return $GLOBALS['header'];

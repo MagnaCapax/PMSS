@@ -33,14 +33,14 @@ function is_file($path) { return substr($path, -12) === '.rtorrent.rc' || !empty
 function filesize($path) { return $GLOBALS['case'] === 'verify' ? 0 : 42; }
 function fopen($path, $mode) {
     $GLOBALS['events'][] = ['open', $path, $mode];
-    return $GLOBALS['case'] === 'open' ? false : ($GLOBALS['out'] = \fopen('php://temp', 'w+'));
+    return $GLOBALS['case'] === 'open' ? false : ($GLOBALS['out'] = \pmssTestingMemoryStreamCreate());
 }
 function chmod($path, $mode) { $GLOBALS['events'][] = ['mode', $path, $mode]; failAt('mode'); return true; }
 function popen($command, $mode) {
     $GLOBALS['events'][] = ['pipe', $command, $mode];
     failAt('pipe');
     $GLOBALS['published'] = true;
-    return $GLOBALS['case'] === 'pipe' ? false : ($GLOBALS['pipe'] = \fopen('php://temp', 'w+'));
+    return $GLOBALS['case'] === 'pipe' ? false : ($GLOBALS['pipe'] = \pmssTestingMemoryStreamCreate());
 }
 function stream_copy_to_stream($in, $out) {
     $GLOBALS['events'][] = ['copy'];
@@ -48,9 +48,8 @@ function stream_copy_to_stream($in, $out) {
     return $GLOBALS['case'] === 'copy' ? false : ($GLOBALS['case'] === 'empty' ? 0 : 42);
 }
 function fclose($handle) {
-    $GLOBALS['events'][] = ['close'];
-    \fclose($handle);
-    failAt('close');
+    \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'],
+        ($GLOBALS['failureStage'] ?? '') === 'close' ? $GLOBALS['failure'] : null);
     return $GLOBALS['case'] !== 'close';
 }
 function pclose($handle) {
@@ -71,7 +70,7 @@ function gzread($handle, $size) {
     $GLOBALS['payload'] = substr($GLOBALS['payload'], strlen($chunk));
     return $chunk;
 }
-function gzopen($path, $mode) { return $GLOBALS['gzip'] = \fopen('php://temp', 'w+'); }
+function gzopen($path, $mode) { return $GLOBALS['gzip'] = \pmssTestingMemoryStreamCreate(); }
 function gzeof($handle) { failAt('eof'); return false; }
 function gzclose($handle) { $GLOBALS['events'][] = ['gzip-close']; return \fclose($handle); }
 PHP;

@@ -14,7 +14,7 @@ class RuntimeException extends \RuntimeException {}
 function stream_socket_client($address, &$errno, &$error, $timeout) {
     $GLOBALS['open'] = [$address, $timeout];
     $error = 'fixture failure';
-    return $GLOBALS['case'] === 'connect' ? false : ($GLOBALS['stream'] = \fopen('php://memory', 'w+'));
+    return $GLOBALS['case'] === 'connect' ? false : ($GLOBALS['stream'] = \pmssTestingMemoryStreamCreate());
 }
 function pmssSupportLocalStreamHandleIsOpen($stream) { return is_resource($stream); }
 function stream_set_timeout($stream, $timeout) { $GLOBALS['timeout'] = $timeout; }
@@ -107,10 +107,10 @@ function proc_open($command, $spec, &$pipes) {
     if ($GLOBALS['case'] === 'open') return false;
     $pipes = [];
     foreach (['stdin', 'stdout', 'stderr'] as $name) {
-        $pipes[] = $handle = \fopen('php://memory', 'w+');
+        $pipes[] = $handle = \pmssTestingMemoryStreamCreate();
         $GLOBALS['handles'][(int) $handle] = $name;
     }
-    return $GLOBALS['process'] = \fopen('php://memory', 'w+');
+    return $GLOBALS['process'] = \pmssTestingMemoryStreamCreate();
 }
 function fclose($handle) { $GLOBALS['events'][] = 'close '.$GLOBALS['handles'][(int) $handle]; \fclose($handle); }
 function pmssSupportLocalProcessPipesClose($pipes) { foreach ($pipes as $pipe) if (is_resource($pipe)) fclose($pipe); }

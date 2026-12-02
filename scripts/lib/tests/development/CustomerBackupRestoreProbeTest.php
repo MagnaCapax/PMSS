@@ -17,7 +17,7 @@ function failAt($stage) {
 }
 function opendir($path) {
     $GLOBALS['events'][] = ['open', $path];
-    return $GLOBALS['case'] === 'open' ? false : ($GLOBALS['handle'] = \fopen('php://temp', 'w+'));
+    return $GLOBALS['case'] === 'open' ? false : ($GLOBALS['handle'] = \pmssTestingMemoryStreamCreate());
 }
 function readdir($handle) {
     failAt('enumerate');
@@ -32,8 +32,7 @@ function pmssCustomerFileRead($path, $safe) {
     return $GLOBALS['case'] === 'other-command' ? "bash\n" : "rtorrent\n";
 }
 function closedir($handle) {
-    $GLOBALS['events'][] = ['close'];
-    \fclose($handle);
+    \pmssTestingMemoryStreamClose($handle, $GLOBALS['events']);
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/www/scriptsIncRestore.php', 'RestoreProcessProbeFixture');

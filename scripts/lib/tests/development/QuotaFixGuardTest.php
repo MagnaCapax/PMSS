@@ -288,7 +288,7 @@ class QuotaFixGuardTest extends TestCase
 function is_file($path) { return $GLOBALS['fault'] !== 'missing'; }
 function fopen($path, $mode) {
     $GLOBALS['events'][] = ['open', $mode];
-    return $GLOBALS['fault'] === 'open-false' ? false : ($GLOBALS['stream'] = \fopen('php://temp', 'w+'));
+    return $GLOBALS['fault'] === 'open-false' ? false : ($GLOBALS['stream'] = \pmssTestingMemoryStreamCreate());
 }
 function fread($handle, $length) {
     $GLOBALS['events'][] = ['read', $length];
@@ -296,8 +296,7 @@ function fread($handle, $length) {
     return $GLOBALS['fault'] === 'read-false' ? false : hex2bin($GLOBALS['header']);
 }
 function fclose($handle) {
-    $GLOBALS['events'][] = ['close'];
-    return \fclose($handle);
+    return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events']);
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/recovery.php', 'QuotaHeaderStreamFixture');
