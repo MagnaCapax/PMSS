@@ -71,8 +71,7 @@ class UserSliceMemswUsageInputSafetyTest extends TestCase
         $source = $this->pmssReadRepoFile('scripts/cron/cgroupUserSliceMemswApply.php');
         $start = strpos($source, '$DRY_RUN =');
         $this->assertTrue($start !== false);
-        $script = <<<'PHP'
-namespace MemswUsageInputFixture;
+        $script = 'namespace MemswUsageInputFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 // No host account, systemd, sysfs or process operations may escape this fixture.
 function posix_geteuid() { return 0; }
 function is_file($path) { return true; }
@@ -90,11 +89,7 @@ function pmssCliReturnWithStderr($message, $code) {
     throw new \LogicException('Unexpected preflight refusal');
 }
 $GLOBALS['events'] = [];
-ob_start();
-register_shutdown_function(static function () {
-    $output = ob_get_clean();
-    echo json_encode([$GLOBALS['events'], $output]);
-});
+\pmssTestingStdoutShutdownCapture(static function ($output) { return json_encode([$GLOBALS['events'], $output]); });
 $argv = getenv('PMSS_TEST_MEMSW_DRY_RUN') === '1' ? ['--dry-run'] : [];
 PHP;
         $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/cgroup/userSliceMemsw.php'), true).';';

@@ -8,8 +8,7 @@ class CgroupApplyAuditCronTest extends TestCase
 {
     private function cycle(string $cron, string $mode, array $args = []): array
     {
-        $script = <<<'PHP'
-namespace CgroupAuditCronFixture;
+        $script = 'namespace CgroupAuditCronFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function pmssCgroupDirectRequireRuntime($message) {}
 function pmssCgroupPolicyLoad() { return ['cgroup' => ['dynamicIops' => ['mode' => 'off']]]; }
 function pmssCgroupPolicyMountBfqActive($mount) { return true; }
@@ -55,11 +54,7 @@ function closelog() {}
 $GLOBALS['mode'] = getenv('PMSS_TEST_AUDIT_MODE');
 $GLOBALS['writes'] = $GLOBALS['audits'] = []; $GLOBALS['summary'] = null;
 $argv = json_decode(getenv('PMSS_TEST_AUDIT_ARGS'), true);
-ob_start();
-register_shutdown_function(static function () {
-    ob_end_clean();
-    echo json_encode([$GLOBALS['audits'], $GLOBALS['writes'], $GLOBALS['summary']]);
-});
+\pmssTestingStdoutShutdownCapture(static function () { return json_encode([$GLOBALS['audits'], $GLOBALS['writes'], $GLOBALS['summary']]); });
 PHP;
         // The real writer lives in the library; run it in this namespace so its I/O stays in the fixture.
         $library = $this->pmssReadRepoFile('scripts/lib/cgroup/directApply.php');

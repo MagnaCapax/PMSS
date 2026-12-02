@@ -8,3 +8,10 @@ function pmssTestingStdoutCapture(callable $operation, array $arguments = []): a
     try { return [$operation(...$arguments), (string) \ob_get_contents()]; }
     finally { \ob_end_clean(); }
 }
+
+/** Capture stdout through child exit; release the buffer before rendering the caller's report. */
+function pmssTestingStdoutShutdownCapture(callable $report): void
+{
+    \ob_start();
+    \register_shutdown_function(static function () use ($report): void { echo $report(\ob_get_clean()); });
+}

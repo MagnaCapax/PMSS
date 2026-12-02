@@ -64,8 +64,7 @@ RULES;
             [['interface' => 'bad!'], '', '', null, "Error: Unsafe configured network interface\n", ['setupNetwork: unsafe configured interface name'], ['normalize:bad!']],
             [[], '', '', null, "Error: Could not determine primary interface\n", [], ['primary']],
         ] as [$config, $primary, $routes, $result, $stdout, $logs, $calls]) {
-            $script = <<<'PHP'
-namespace NetworkSetupFixture;
+            $script = 'namespace NetworkSetupFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function detectPrimaryInterface() { $GLOBALS['calls'][] = 'primary'; return $GLOBALS['input']['primary']; }
 function pmssNetworkInterfaceNameNormalize($name) {
     $GLOBALS['calls'][] = 'normalize:'.$name;
@@ -84,10 +83,9 @@ PHP;
             $script .= <<<'PHP'
 $GLOBALS['calls'] = $GLOBALS['logs'] = [];
 $GLOBALS['result'] = null;
-ob_start();
 // A shutdown capture also freezes the legacy die(message) success exit and stdout.
-register_shutdown_function(static function () {
-    echo json_encode(['result' => $GLOBALS['result'], 'stdout' => ob_get_clean(), 'logs' => $GLOBALS['logs'], 'calls' => $GLOBALS['calls']]);
+\pmssTestingStdoutShutdownCapture(static function ($output) {
+    return json_encode(['result' => $GLOBALS['result'], 'stdout' => $output, 'logs' => $GLOBALS['logs'], 'calls' => $GLOBALS['calls']]);
 });
 $GLOBALS['result'] = networkSetupUplinkRead($GLOBALS['input']['config']);
 PHP;

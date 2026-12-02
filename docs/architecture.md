@@ -537,6 +537,8 @@ directly to `operationCapture()`, including explicit references for output argum
 Keep callbacks that perform several operations or select different operations local.
 Callable stdout fixtures share `testing/outputFixture.php`'s `pmssTestingStdoutCapture()`;
 keep operation arguments, fault snapshots, output filtering and assertions at callers.
+Fixtures that exit use `pmssTestingStdoutShutdownCapture()` from the same module;
+it releases the output buffer at shutdown before rendering the caller's report.
 Memory-stream fixtures reuse `testing/filesystem.php`'s constructor, seeded-content
 and leak-cleanup helpers; closed-stream inputs use `testing/inputFixture.php`.
 

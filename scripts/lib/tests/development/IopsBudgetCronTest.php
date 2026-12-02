@@ -15,8 +15,7 @@ final class IopsBudgetCronTest extends TestCase
     {
         $options += ['mode' => 'enforce', 'ready' => true, 'normal' => 2000, 'budget' => 10000000,
             'kernel' => [self::READ_PATH => '8:0 2000'], 'files' => [self::MARKER => '1700000000']];
-        $script = <<<'PHP'
-namespace IopsBudgetCronFixture;
+        $script = 'namespace IopsBudgetCronFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function openlog(...$args) {}
 function syslog(...$args) {}
 function closelog() {}
@@ -68,8 +67,7 @@ PHP;
         $script .= <<<'PHP'
 $GLOBALS['state'] = ['kernel' => $GLOBALS['options']['kernel'], 'files' => $GLOBALS['options']['files'],
     'writes' => [], 'audits' => [], 'notices' => []];
-ob_start();
-register_shutdown_function(static function () { ob_end_clean(); echo json_encode($GLOBALS['state']); });
+\pmssTestingStdoutShutdownCapture(static function () { return json_encode($GLOBALS['state']); });
 PHP;
         $source = $this->pmssReadRepoFile('scripts/cron/cgroupIopsLimitApply.php');
         $source = substr($source, strpos($source, '<?php') + 5);

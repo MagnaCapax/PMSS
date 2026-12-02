@@ -76,7 +76,7 @@ class FilemanagerSkeletonContractTest extends TestCase
             $this->pmssWriteFile($home.'/victim', 'keep');
             $method = $case === 'GET' ? 'GET' : 'POST';
             $token = $case === 'POST-valid' ? str_repeat('a', 64) : 'invalid';
-            $script = <<<'PHP'
+            $script = 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 define('FM_EMBED', true);
 $_SERVER = ['USER' => %s, 'HTTP_HOST' => 'localhost', 'PHP_SELF' => '/filemanager.php',
     'SCRIPT_NAME' => '/filemanager.php', 'REQUEST_URI' => '/filemanager.php?p=', 'REQUEST_METHOD' => %s];
@@ -84,8 +84,7 @@ $_SESSION = ['filemanager' => ['action_token' => str_repeat('a', 64)]];
 $_GET = ['p' => '']; $_POST = []; $_FILES = $_REQUEST = [];
 if (%s === 'GET') $_GET['del'] = 'victim';
 else $_POST = ['del' => 'victim', 'action_token' => %s];
-ob_start();
-register_shutdown_function(function () { ob_end_clean(); echo json_encode([http_response_code(), file_exists(%s)]); });
+pmssTestingStdoutShutdownCapture(static function () { return json_encode([http_response_code(), file_exists(%s)]); });
 require %s;
 PHP;
             $run = $this->pmssExecInlinePhp(sprintf(
@@ -130,7 +129,7 @@ PHP;
             'readonly-pwdhash' => ['ajax' => '1', 'type' => 'pwdhash', 'inputPassword2' => ''],
             'readonly-search' => ['ajax' => '1', 'type' => 'search', 'path' => '', 'content' => 'no-match'],
         ];
-        $script = <<<'PHP'
+        $script = 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 define('FM_EMBED', true);
 $_SERVER = ['USER' => %s, 'HTTP_HOST' => 'localhost', 'PHP_SELF' => '/filemanager.php',
     'SCRIPT_NAME' => '/filemanager.php', 'REQUEST_URI' => '/filemanager.php?p=', 'REQUEST_METHOD' => 'POST'];
@@ -154,8 +153,7 @@ if ($GLOBALS['fmTestInput'] !== '') {
     stream_wrapper_unregister('php');
     stream_wrapper_register('php', 'FM_TestInput');
 }
-ob_start();
-register_shutdown_function(function () { ob_end_clean(); echo json_encode([http_response_code(), file_get_contents(%s)]); });
+pmssTestingStdoutShutdownCapture(static function () { return json_encode([http_response_code(), file_get_contents(%s)]); });
 require %s;
 PHP;
         foreach ($actions as $name => $post) {
@@ -183,15 +181,14 @@ PHP;
     {
         $home = $this->pmssMakeTempDir('pmss-filemanager-valid-');
         $source = $this->pmssRepoPath('etc/skel/www/filemanager.php');
-        $script = <<<'PHP'
+        $script = 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 define('FM_EMBED', true);
 $_SERVER = ['USER' => %s, 'HTTP_HOST' => 'localhost', 'PHP_SELF' => '/filemanager.php',
     'SCRIPT_NAME' => '/filemanager.php', 'REQUEST_URI' => '/filemanager.php?p=', 'REQUEST_METHOD' => 'POST'];
 $_SESSION = ['filemanager' => ['action_token' => str_repeat('a', 64)]];
 $_GET = ['p' => '', 'edit' => 'renamed']; $_POST = %s; $_POST['action_token'] = str_repeat('a', 64);
 $_FILES = $_REQUEST = [];
-ob_start();
-register_shutdown_function(function () { ob_end_clean(); });
+pmssTestingStdoutShutdownCapture(static function () { return ''; });
 require %s;
 PHP;
         foreach ([

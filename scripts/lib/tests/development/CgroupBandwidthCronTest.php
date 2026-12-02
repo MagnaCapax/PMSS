@@ -8,8 +8,7 @@ class CgroupBandwidthCronTest extends TestCase
 {
     private function cycle(string $mode, array $args = []): array
     {
-        $script = <<<'PHP'
-namespace CgroupBandwidthCronFixture;
+        $script = 'namespace CgroupBandwidthCronFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function pmssCgroupDirectRequireRuntime($message) {}
 function pmssCgroupPolicyLoad() { return ['cgroup' => ['bandwidthEnforce' => $GLOBALS['mode'] !== 'off']]; }
 function pmssCgroupPolicyMountSourceResolve($mount) { return '/dev/fixture'; }
@@ -47,11 +46,7 @@ PHP;
         $script .= '$GLOBALS["mode"] = '.var_export($mode, true).'; $argv = '.var_export($args, true).';';
         $script .= <<<'PHP'
 $GLOBALS['writes'] = $GLOBALS['audits'] = []; $GLOBALS['summary'] = null;
-ob_start();
-register_shutdown_function(static function () {
-    ob_end_clean();
-    echo json_encode([$GLOBALS['writes'], $GLOBALS['audits'], $GLOBALS['summary']]);
-});
+\pmssTestingStdoutShutdownCapture(static function () { return json_encode([$GLOBALS['writes'], $GLOBALS['audits'], $GLOBALS['summary']]); });
 PHP;
         $source = $this->pmssReadRepoFile('scripts/cron/cgroupIopsLimitApply.php');
         $source = substr($source, strpos($source, '<?php') + 5);
