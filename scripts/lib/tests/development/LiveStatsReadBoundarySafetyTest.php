@@ -1,0 +1,106 @@
+<?php
+/** Verify live-statistics read boundaries without probing host files. */
+namespace PMSS\Tests;
+
+require_once __DIR__.'/../common/TestCase.php';
+
+class LiveStatsReadBoundarySafetyTest extends TestCase
+{
+    public function testMalformedPathsStopBeforeFilesystemAccess(): void
+    {
+        $script = <<<'PHP'
+namespace LiveStatsReadPathFixture;
+function is_link($path) { throw new \RuntimeException('unexpected link probe'); }
+function is_file($path) { throw new \RuntimeException('unexpected file probe'); }
+PHP;
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/liveStats.php', 'LiveStatsReadPathFixture');
+        $script .= <<<'PHP'
+$results = [];
+foreach (['', "\0", "\0/fixture/log", "/fixture/log\0", "/fixture/\0log"] as $path) {
+    $results[] = [pmssLiveStatsLastLine($path), pmssLiveStatsRingRead($path)];
+}
+echo json_encode($results);
+PHP;
+        $this->assertSame(array_fill(0, 5, [null, []]), $this->pmssRunInlinePhpJson($script));
+    }
+
+    public function testUnusableSizesCloseWithoutSeekingOrReading(): void
+    {
+        $script = $this->tailFixture().<<<'PHP'
+$results = [];
+foreach ([false, null, -1, PHP_INT_MIN, 0.0, 7.5, '7', true, [], new \stdClass(), INF, NAN] as $size) {
+    $GLOBALS['size'] = $size;
+    $GLOBALS['events'] = [];
+    $result = pmssLiveStatsLastLine('/fixture/log');
+    $results[] = [$result, $GLOBALS['events'], is_resource($GLOBALS['stream'])];
+}
+echo json_encode($results);
+PHP;
+        $this->assertSame(array_fill(0, 12, [null, ['size', 'close'], false]), $this->pmssRunInlinePhpJson($script));
+    }
+
+    public function testValidSizesPreserveOffsetsReadBudgetAndResult(): void
+    {
+        $script = $this->tailFixture().<<<'PHP'
+$results = [];
+foreach ([0, 7, 1024, 1025, 2048, PHP_INT_MAX] as $size) {
+    $GLOBALS['size'] = $size;
+    $GLOBALS['events'] = [];
+    $result = pmssLiveStatsLastLine('relative.log');
+    $results[] = [$result, $GLOBALS['events'], is_resource($GLOBALS['stream'])];
+}
+echo json_encode($results);
+PHP;
+        $expected = [];
+        foreach ([0, 7, 1024, 1025, 2048, PHP_INT_MAX] as $size) {
+            $expected[] = ['latest', ['size', ['seek', max(0, $size - 1024)], ['read', 1024], 'close'], false];
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+    }
+
+    public function testRingPathsAndUnavailablePayloadsKeepTheirResults(): void
+    {
+        $script = <<<'PHP'
+namespace LiveStatsRingReadFixture;
+function is_link($path) { $GLOBALS['events'][] = ['link', $path]; return $GLOBALS['case'] === 'link'; }
+function is_file($path) { $GLOBALS['events'][] = ['file', $path]; return $GLOBALS['case'] !== 'missing'; }
+function file_get_contents($path) { $GLOBALS['events'][] = ['read', $path]; return $GLOBALS['payload']; }
+PHP;
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/liveStats.php', 'LiveStatsRingReadFixture');
+        $script .= <<<'PHP'
+$results = [];
+foreach (['/fixture/ring.json', 'relative.json', './-ring.json'] as $path) {
+    foreach (['valid' => '{"samples":[{"t":1}]}', 'empty' => '{"samples":[]}', 'invalid' => '{',
+        'shape' => '{"samples":1}', 'failed' => false, 'link' => '', 'missing' => ''] as $case => $payload) {
+        $GLOBALS['case'] = $case; $GLOBALS['payload'] = $payload; $GLOBALS['events'] = [];
+        $results[] = [$case, $path, pmssLiveStatsRingRead($path), $GLOBALS['events']];
+    }
+}
+echo json_encode($results);
+PHP;
+        $results = $this->pmssRunInlinePhpJson($script);
+        $this->assertSame(21, count($results));
+        foreach ($results as [$case, $path, $samples, $events]) {
+            $expected = [['link', $path]];
+            if ($case !== 'link') $expected[] = ['file', $path];
+            if (!in_array($case, ['link', 'missing'], true)) $expected[] = ['read', $path];
+            $this->assertSame([$case === 'valid' ? [['t' => 1]] : [], $expected], [$samples, $events]);
+        }
+    }
+
+    /** Replace acquisition and observations; only a private memory stream is opened. */
+    private function tailFixture(): string
+    {
+        $script = <<<'PHP'
+namespace LiveStatsReadSizeFixture;
+function is_link($path) { return false; }
+function is_file($path) { return true; }
+function pmssRegularFileOpenVerified($path) { return $GLOBALS['stream'] = \fopen('php://temp', 'w+'); }
+function filesize($path) { $GLOBALS['events'][] = 'size'; return $GLOBALS['size']; }
+function fseek($handle, $offset) { $GLOBALS['events'][] = ['seek', $offset]; return 0; }
+function stream_get_contents($handle, $length) { $GLOBALS['events'][] = ['read', $length]; return "old\nlatest\npartial"; }
+function fclose($handle) { $GLOBALS['events'][] = 'close'; return \fclose($handle); }
+PHP;
+        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/liveStats.php', 'LiveStatsReadSizeFixture');
+    }
+}

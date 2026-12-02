@@ -70,12 +70,12 @@ function pmssLiveStatsNodeSample(array $prev, array $cur, int $now): ?array
 /** Last line of a regular, non-symlink file (reads only the tail). */
 function pmssLiveStatsLastLine(string $path): ?string
 {
-    if (pmssFilesystemPathHasNulByte($path) || is_link($path) || !is_file($path)) return null;
+    if ($path === '' || pmssFilesystemPathHasNulByte($path) || is_link($path) || !is_file($path)) return null;
     if (($h = pmssRegularFileOpenVerified($path)) === false) return null;
     try {
-        // Failed positioning must not fall back to reading the entire log.
+        // Only a nonnegative integer size can authorize positioning in the log.
         $size = @filesize($path);
-        if ($size === false || fseek($h, max(0, $size - 1024)) !== 0) return null;
+        if (!is_int($size) || $size < 0 || fseek($h, max(0, $size - 1024)) !== 0) return null;
         // Keep the tail bounded even if the log grows after the size check.
         $tail = stream_get_contents($h, 1024);
         if ($tail === false) return null;
@@ -115,6 +115,8 @@ function pmssLiveStatsUserSample(string $user, int $now, string $logRoot = '/var
 /** Samples of a ring file; unreadable or malformed input yields []. */
 function pmssLiveStatsRingRead(string $path): array
 {
+    // Refuse malformed paths before filesystem calls can warn or throw.
+    if ($path === '' || pmssFilesystemPathHasNulByte($path)) return [];
     $d = is_link($path) || !is_file($path) ? null : pmssJsonDecodeAssoc((string) @file_get_contents($path));
     return is_array($d['samples'] ?? null) ? $d['samples'] : [];
 }

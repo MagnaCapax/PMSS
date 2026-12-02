@@ -1263,6 +1263,13 @@ iptables helpers:
   oversized traffic-log counters return zero. Valid counters retain their field
   order, integer types, guest-tick exclusion, freshness and duplicate-line rules.
   `LiveStatsCounterSafetyTest` covers overflow and accepted boundaries without I/O.
+- Live-statistics tail and ring readers reject empty or NUL-containing paths
+  before filesystem access, retaining their `null` and `[]` unavailable results.
+  Tail reads require a nonnegative native integer file size before seeking;
+  unusable metadata skips seeking and reading while still closing the stream.
+  Valid offsets, the 1024-byte cap, partial-line handling and ring payloads stay
+  unchanged. `LiveStatsReadBoundarySafetyTest` covers these boundaries with
+  intercepted I/O and memory streams; execution belongs on the testing machine.
 - `pmssStatsCollect()` checks that persisted `memory` metrics are arrays before
   reading `current`. Malformed containers, including serialized object placeholders,
   use the existing cgroup/null fallback; valid numeric conversions, payload fields
