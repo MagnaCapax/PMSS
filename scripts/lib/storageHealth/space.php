@@ -29,10 +29,8 @@ function pmssStorageHealthSpaceParse(string $output): ?array
         return null;
     }
     // Saturated casts cannot establish filesystem capacity or inode headroom.
-    $counters = array_map('pmssUnsignedDecimalIntParse', array_slice($m, 1));
-    if (in_array(null, $counters, true)) {
-        return null;
-    }
+    $counters = pmssUnsignedDecimalIntFieldsParse(array_slice($m, 1));
+    if ($counters === null) return null;
     [$blockSize, $blocks, $freeRoot, $avail, $inodes, $inodesFree] = $counters;
     $used = $blocks - $freeRoot;
     // Check before arithmetic can promote an integer count to an imprecise float.

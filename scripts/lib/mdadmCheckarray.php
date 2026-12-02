@@ -31,8 +31,7 @@ function pmssMdadmCheckarrayReadInteger(string $path): ?int
     if ($path === '' || pmssFilesystemPathHasNulByte($path)) return null;
     $value = @file_get_contents($path);
     // NUL-padded settings and timestamps must retain the malformed-value fallback.
-    return is_string($value) && !pmssFilesystemPathHasNulByte($value)
-        ? pmssUnsignedDecimalIntParse(trim($value)) : null;
+    return is_string($value) ? pmssUnsignedDecimalIntParse($value, true) : null;
 }
 
 /** The host minimum applies only when both the setting and last start are valid. */

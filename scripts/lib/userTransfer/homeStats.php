@@ -87,9 +87,7 @@ function pmssUserTransferParseHomeStats(string $output): ?array
     }
 
     // Reject unrepresentable command counters before PHP can saturate the cast.
-    $bytes = pmssUnsignedDecimalIntParse($matches[1]);
-    $files = pmssUnsignedDecimalIntParse($matches[2]);
-    return $bytes === null || $files === null ? null : ['bytes' => $bytes, 'files' => $files];
+    return pmssUnsignedDecimalIntFieldsParse(['bytes' => $matches[1], 'files' => $matches[2]]);
 }
 
 /**

@@ -85,19 +85,9 @@ function pmssFilesystemStatLineParse(string $line): ?array
         return null;
     }
 
-    $values = [];
-    foreach (array_slice($parts, 0, 3) as $value) {
-        // The shared parser rejects overflow while retaining leading zeroes.
-        $parsed = pmssUnsignedDecimalIntParse($value);
-        if ($parsed === null || $parsed <= 0) return null;
-        $values[] = $parsed;
-    }
-
-    return [
-        'block_size' => $values[0],
-        'blocks'     => $values[1],
-        'inodes'     => $values[2],
-    ];
+    // Decode together, retaining the positive-counter policy and ordered field names.
+    $values = pmssUnsignedDecimalIntFieldsParse(array_combine(['block_size', 'blocks', 'inodes'], array_slice($parts, 0, 3)));
+    return $values !== null && min($values) > 0 ? $values : null;
 }
 
 /** Return bytes-per-inode for a parsed filesystem stat row. */

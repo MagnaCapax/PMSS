@@ -8,8 +8,8 @@ function pmssResourceLogDeviceKey(string $device): ?string
     // Reject corrupt observations before trim() can turn them into valid device keys.
     if (pmssFilesystemPathHasNulByte($device)) return null;
     if (preg_match('/\A([0-9]+):([0-9]+)\z/', trim($device), $m) !== 1) return null;
-    $major = pmssUnsignedDecimalIntParse($m[1]); $minor = pmssUnsignedDecimalIntParse($m[2]);
-    return $major === null || $minor === null ? null : $major.':'.$minor;
+    $parts = pmssUnsignedDecimalIntFieldsParse([$m[1], $m[2]]);
+    return $parts === null ? null : implode(':', $parts);
 }
 
 /**

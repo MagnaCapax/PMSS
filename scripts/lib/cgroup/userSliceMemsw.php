@@ -34,9 +34,7 @@ function pmssUserSliceMemswTarget(string $systemdValue): ?int
 /** Parse a sysfs byte limit exactly, retaining zero as the caller's unreadable-limit fallback. */
 function pmssUserSliceMemswLimitParse(string $raw): int
 {
-    // Do not let trim() erase corruption or a cast certify only a numeric prefix.
-    if (strpos($raw, "\0") !== false) return 0;
-    return pmssUnsignedDecimalIntParse(trim($raw)) ?? 0;
+    return pmssUnsignedDecimalIntParse($raw, true) ?? 0;
 }
 
 /**

@@ -41,11 +41,9 @@ function pmssLiveStatsNodeCountersParse(string $stat, string $meminfo, string $n
         $total += $ticks;
     }
     if (!preg_match('/^\s*'.preg_quote($iface, '/').':\s*(\d+)(?:\s+\d+){7}\s+(\d+)/m', $netDev, $n)) return null;
-    $memoryTotal = pmssUnsignedDecimalIntParse($mt[1]);
-    $memoryAvailable = pmssUnsignedDecimalIntParse($ma[1]);
-    $rx = pmssUnsignedDecimalIntParse($n[1]);
-    $tx = pmssUnsignedDecimalIntParse($n[2]);
-    if ($memoryTotal === null || $memoryAvailable === null || $rx === null || $tx === null) return null;
+    $counters = pmssUnsignedDecimalIntFieldsParse([$mt[1], $ma[1], $n[1], $n[2]]);
+    if ($counters === null) return null;
+    [$memoryTotal, $memoryAvailable, $rx, $tx] = $counters;
     // Keep KiB-to-byte arithmetic representable as integers as well.
     if ($memoryTotal > intdiv(PHP_INT_MAX, 1024) || $memoryAvailable > intdiv(PHP_INT_MAX, 1024)) return null;
     return ['busy' => $total - $j[3] - $j[4], 'total' => $total, 'mem_total' => $memoryTotal * 1024,

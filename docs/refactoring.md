@@ -1347,6 +1347,9 @@ Unsigned decimal values that must fit a PHP integer use
 `pmssUnsignedDecimalIntParse()` from the runtime value module. It rejects raw
 whitespace, signs, non-digits, and overflow before casting, while accepting zero
 and leading zeroes. Callers retain their own defaults, minimums, and error text.
+Its opt-in whitespace normalization rejects NULs before trimming; scalar readers share that path.
+`pmssUnsignedDecimalIntFieldsParse()` decodes string fields atomically while preserving their keys.
+Storage, device, transfer and live-stat parsers retain their own shape and arithmetic checks.
 `pmssEnvReadDigits()` keeps its documented saturating cast contract.
 The sysctl profile's sysfs NIC speed read uses this bounded parser; malformed or
 oversized samples retain its 1000 Mbps fallback, while explicit environment

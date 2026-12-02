@@ -16,15 +16,27 @@ function pmssFiniteNonNegativeFloat($value): ?float
     return $number !== null && $number >= 0 ? $number : null;
 }
 
-/** Parse an untrimmed unsigned decimal only when PHP can represent it exactly. */
-function pmssUnsignedDecimalIntParse(string $raw): ?int
+/** Parse an exact unsigned decimal; optional whitespace normalization never erases NUL corruption. */
+function pmssUnsignedDecimalIntParse(string $raw, bool $trimWhitespace = false): ?int
 {
+    if ($trimWhitespace && strpos($raw, "\0") !== false) return null;
+    if ($trimWhitespace) $raw = trim($raw);
     if (!ctype_digit($raw)) return null;
     $digits = ltrim($raw, '0');
     $limit = (string) PHP_INT_MAX;
     if (strlen($digits) > strlen($limit)
         || (strlen($digits) === strlen($limit) && strcmp($digits, $limit) > 0)) return null;
     return (int) $raw;
+}
+
+/** Decode string fields together, preserving keys; any malformed or overflowing field rejects the record. */
+function pmssUnsignedDecimalIntFieldsParse(array $raw): ?array
+{
+    $values = [];
+    foreach ($raw as $key => $value) {
+        if (!is_string($value) || ($values[$key] = pmssUnsignedDecimalIntParse($value)) === null) return null;
+    }
+    return $values;
 }
 
 function pmssParseSizeToBytes(string $value, bool $wholeNumberOnly = false, bool $allowBareBinarySuffix = false): ?float

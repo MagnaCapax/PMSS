@@ -42,10 +42,8 @@ function pmssUserWatchdogProcessPids(string $username, string $processPattern, a
 
     $pids = array();
     foreach ($matches as $rawPid) {
-        // Reject corruption before trim() can turn it into a usable process target.
-        $rawPid = (string) $rawPid;
-        if (strpos($rawPid, "\0") !== false) continue;
-        $pid = pmssUnsignedDecimalIntParse(trim($rawPid));
+        // Shared normalization rejects corruption before it can become a process target.
+        $pid = pmssUnsignedDecimalIntParse((string) $rawPid, true);
         if ($pid !== null && $pid > 0) $pids[$pid] = $pid;
     }
     return array_values($pids);

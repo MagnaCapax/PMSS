@@ -11,10 +11,8 @@ require_once dirname(__DIR__).'/runtime/environment.php';
  */
 function rtorrentProcessPidParse($pid): ?int
 {
-    if ((!is_int($pid) && !is_string($pid)) || (is_string($pid) && strpos($pid, "\0") !== false)) {
-        return null;
-    }
-    $value = pmssUnsignedDecimalIntParse(trim((string) $pid));
+    if (!is_int($pid) && !is_string($pid)) return null;
+    $value = pmssUnsignedDecimalIntParse((string) $pid, true);
     return $value !== null && $value > 0 ? $value : null;
 }
 

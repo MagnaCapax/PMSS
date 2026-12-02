@@ -33,6 +33,13 @@ class RuntimeEnvValueTest extends TestCase
         foreach (['', ' ', ' 12', '12 ', '-1', '+1', '1.0', '1e3', "1\0", "1\n", PHP_INT_MAX.'0', '000'.PHP_INT_MAX.'0'] as $raw) {
             $this->assertSame(null, \pmssUnsignedDecimalIntParse($raw));
         }
+        // scripts/lib/runtime/values.php keeps normalization opt-in and multi-field results atomic.
+        foreach ([[" \t0012\r\n", 12], ['0', 0], ['000', 0], [' '.PHP_INT_MAX.' ', PHP_INT_MAX], ['', null], [' ', null], ['-1', null], ['+1', null], ['1.0', null], ['1e3', null], ["\0".'12', null], ["12\0", null], ["1\0".'2', null], [PHP_INT_MAX.'0', null]] as [$raw, $expected]) {
+            $this->assertSame($expected, \pmssUnsignedDecimalIntParse($raw, true));
+        }
+        foreach ([[[], []], [['0', '0012'], [0, 12]], [['bytes' => '000', 'files' => (string) PHP_INT_MAX], ['bytes' => 0, 'files' => PHP_INT_MAX]], [[7 => '12'], [7 => 12]], [['12', PHP_INT_MAX.'0'], null], [['12', ' 1'], null], [["1\0", '12'], null], [['12', ''], null], [[null], null], [[1], null], [[[]], null], [[new \stdClass()], null]] as [$raw, $expected]) {
+            $this->assertSame($expected, \pmssUnsignedDecimalIntFieldsParse($raw));
+        }
     }
 
     public function testDigitOverridesPreserveRawValidationAndIntegerCast(): void
