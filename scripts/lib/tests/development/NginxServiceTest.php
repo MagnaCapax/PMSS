@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/nginxService.php';
 
 /** Exercise managed nginx commands with a private systemctl stub, never host services. */
@@ -63,12 +64,8 @@ class NginxServiceTest extends TestCase
     public function testUnknownActionsAreRejected(): void
     {
         foreach (['', 'stop', 'restart; true', "reload\nstart"] as $action) {
-            try {
-                \pmssNginxServiceCommand($action, true);
-                $this->fail('Unsupported nginx action accepted');
-            } catch (\InvalidArgumentException $error) {
-                $this->assertSame('Unsupported nginx service action', $error->getMessage());
-            }
+            $this->assertSame('Unsupported nginx service action',
+                \pmssTestingOperationMessageCapture('pmssNginxServiceCommand', [$action, true], \InvalidArgumentException::class)[1]);
         }
     }
 

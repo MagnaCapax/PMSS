@@ -10,8 +10,8 @@ class UserTransferGpuPolicyTest extends TestCase
     public function testNormalTransfersRepairDeniesBeforeServicesAndRecoverySkipsSetup(): void
     {
         // Export only the controller; every filesystem, command and service boundary is intercepted.
-        $script = <<<'PHP'
-namespace TransferGpuFixture;
+        $script = 'namespace TransferGpuFixture; require_once '
+            .var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function pmssUserTransferRewriteRtorrentSessionPaths(...$args) {}
 function pmssUserTransferPreserveQbittorrentCategories(...$args) {}
 function pmssTrafficLimitHomeArtifactReconcile(...$args) {}
@@ -38,14 +38,10 @@ foreach ([
 ] as [$remote, $options, $throw]) {
     $GLOBALS['events'] = [];
     $GLOBALS['throw'] = $throw;
-    $error = null;
-    try {
-        pmssUserTransferPostSetup($options + ['localUser' => 'fixtur01', 'remoteUser' => $remote],
+    [, $error] = \pmssTestingOperationMessageCapture(__NAMESPACE__.'\\pmssUserTransferPostSetup',
+        [$options + ['localUser' => 'fixtur01', 'remoteUser' => $remote],
             '/fixture/home', array_fill_keys(['expect', 'qbittorrentProbeScript', 'qbittorrentConfig',
-                'qbittorrentCategories', 'remoteSizeScript'], '/fixture/scratch'));
-    } catch (\RuntimeException $exception) {
-        $error = $exception->getMessage();
-    }
+                'qbittorrentCategories', 'remoteSizeScript'], '/fixture/scratch')], \RuntimeException::class);
     $results[] = [$GLOBALS['events'], $error];
 }
 echo json_encode($results);

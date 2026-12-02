@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/user/nameState.php';
 
 class UserNameStateInventoryTest extends TestCase
@@ -10,12 +11,8 @@ class UserNameStateInventoryTest extends TestCase
     public function testInventoryRejectsUnsafeNames(): void
     {
         foreach (array('', '../fixtur01', 'fixtur01/child', "fixtur01\0", '-fixtur01') as $name) {
-            try {
-                \pmssUserNameStateInventory($name);
-                $this->fail('Unsafe inventory name accepted');
-            } catch (\InvalidArgumentException $error) {
-                $this->assertSame('Refusing unsafe username state inventory', $error->getMessage());
-            }
+            $this->assertSame('Refusing unsafe username state inventory',
+                \pmssTestingOperationMessageCapture('pmssUserNameStateInventory', [$name], \InvalidArgumentException::class)[1]);
         }
     }
 
@@ -62,10 +59,11 @@ PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/termination/completion.php', 'NameStateFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/add/preflight.php', 'NameStateFixture');
         $script .= '$root = '.var_export($root, true).';';
+        $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';';
         $script .= <<<'PHP'
 $out = []; $live = false; $messages = [];
-try { pmssAddUserEnsurePreflightState(new users(), ['name' => 'fixtur01'], $root.'/absent'); }
-catch (\RuntimeException $error) { $out[] = [$error->getMessage(), $messages]; }
+[, $error] = \pmssTestingOperationMessageCapture(__NAMESPACE__.'\\pmssAddUserEnsurePreflightState', [new users(), ['name' => 'fixtur01'], $root.'/absent'], \RuntimeException::class);
+if ($error !== null) $out[] = [$error, $messages];
 $live = true;
 $out[] = pmssTerminateUserClearIopsBudgetState('fixtur01', false, $root);
 $out[] = file_exists($root.'/fixtureBucket/fixtur01');

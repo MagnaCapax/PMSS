@@ -60,7 +60,8 @@ class StorageBenchmarkTargetInputSafetyTest extends TestCase
     /** Export scripts/lib/storageBenchmark/cli.php validation into intercepted filesystem operations. */
     private function observe(array $cases): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkTargetInputFixture', ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkTargetInputFixture', ['observe']);
+        $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function storageBenchmarkFail($message) { throw new \RuntimeException($message); }
 function pmssPathSegmentsAreSafe(...$arguments) {
     return observe(array_merge(['segments'], $arguments), $GLOBALS['case'][2] ?? true, 'segments');
@@ -81,9 +82,8 @@ set_error_handler(static function ($severity, $message) { throw new \ErrorExcept
 foreach ($cases as $case) {
     $GLOBALS['case'] = $case;
     $GLOBALS['events'] = [];
-    $result = $error = null;
-    try { $result = storageBenchmarkRequireTargetDir($case[0], $case[1]); }
-    catch (\RuntimeException $failure) { $error = $failure->getMessage(); }
+    [$result, $error] = \pmssTestingOperationMessageCapture(__NAMESPACE__.'\\storageBenchmarkRequireTargetDir',
+        [$case[0], $case[1]], \RuntimeException::class);
     $rows[] = [$result, $error, $GLOBALS['events']];
 }
 restore_error_handler();

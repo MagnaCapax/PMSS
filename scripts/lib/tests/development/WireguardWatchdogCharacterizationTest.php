@@ -160,9 +160,8 @@ foreach (['strip', 'empty', 'temp', 'false', 'short', 'mode', 'sync', 'throw'] a
         'write' => $mode === 'false' ? false : ($mode === 'short' ? 1 : 8), 'chmod' => $mode !== 'mode',
         'responses' => [['rc' => $mode === 'strip' ? 9 : 0, 'stdout' => $mode === 'empty' ? " \n" : 'stripped'],
             $mode === 'throw' ? new \RuntimeException('fixture failure') : ['rc' => 4]]]);
-    try { $result = pmssWireguardSyncconfFromConfig(); }
-    catch (\RuntimeException $error) { $result = $error->getMessage(); }
-    $rows[] = [$result, $GLOBALS['fixture']['calls']];
+    [$result, $error] = \pmssTestingOperationMessageCapture(__NAMESPACE__.'\\pmssWireguardSyncconfFromConfig', [], \RuntimeException::class);
+    $rows[] = [$error ?? $result, $GLOBALS['fixture']['calls']];
 }
 echo json_encode($rows);
 PHP
@@ -270,7 +269,7 @@ PHP
     private function observe(string $body): array
     {
         $script = 'namespace WireguardWatchdogFixture; require_once '
-            .var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+            .var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function resetFixture(array $overrides = []) {
     $GLOBALS['fixture'] = $overrides + ['calls' => [], 'active' => true,
         'users' => ['status' => 'ok', 'users' => ['fixtur01']], 'keys' => ['status' => 'ok', 'keys' => []],

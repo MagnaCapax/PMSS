@@ -1,6 +1,16 @@
 <?php
 /** Capture stdout and results in isolated PHP fixtures. @license GPL-3.0-only */
 
+require_once __DIR__.'/filesystem.php';
+
+/** Capture result/message pairs, rethrowing faults outside the caller's original catch boundary. */
+function pmssTestingOperationMessageCapture(callable $operation, array $arguments = [], string $caughtClass = \Throwable::class): array
+{
+    [$result, $error] = \pmssTestingOperationCapture($operation, $arguments);
+    if ($error !== null && !($error instanceof $caughtClass)) throw $error;
+    return [$result, $error === null ? null : $error->getMessage()];
+}
+
 /** Return [result, output], releasing the buffer while preserving thrown objects. */
 function pmssTestingStdoutCapture(callable $operation, array $arguments = []): array
 {

@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/user/delugeManagedConfig.php';
 
 /** Locks the legacy dual-JSON format and mutation boundaries before decomposition. */
@@ -68,12 +69,8 @@ final class DelugeConfigCharacterizationTest extends TestCase
         $this->assertFalse(\pmssDelugeConfigMutate('fixtur01', $mutator, $path));
         $this->assertSame([], $calls);
         $this->pmssWriteFile($path, '{}{}');
-        try {
-            \pmssDelugeConfigMutate('fixtur01', static function () { throw new \RuntimeException('mutation rejected'); }, $path);
-            $this->assertTrue(false, 'Mutator exception must propagate');
-        } catch (\RuntimeException $exception) {
-            $this->assertSame('mutation rejected', $exception->getMessage());
-        }
+        $this->assertSame('mutation rejected', \pmssTestingOperationMessageCapture('pmssDelugeConfigMutate',
+            ['fixtur01', static function () { throw new \RuntimeException('mutation rejected'); }, $path], \RuntimeException::class)[1]);
         $this->assertSame('{}{}', file_get_contents($path));
     }
 

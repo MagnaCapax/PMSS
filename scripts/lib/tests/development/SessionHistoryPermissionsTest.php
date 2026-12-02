@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/update/sessionHistoryPermissions.php';
 
 class SessionHistoryPermissionsTest extends TestCase
@@ -85,12 +86,8 @@ class SessionHistoryPermissionsTest extends TestCase
         mkdir(dirname($link), 0755, true);
         $this->pmssCreateSymlinkOrSkip($outside, $link);
 
-        try {
-            \pmssSessionHistoryPermissionsHarden($root);
-            $this->assertTrue(false, 'expected symlink rejection');
-        } catch (\RuntimeException $exception) {
-            $this->assertSame('Cannot harden permissions: /var/log/wtmp', $exception->getMessage());
-        }
+        $this->assertSame('Cannot harden permissions: /var/log/wtmp',
+            \pmssTestingOperationMessageCapture('pmssSessionHistoryPermissionsHarden', [$root], \RuntimeException::class)[1]);
         clearstatcache(true, $outside);
         $this->assertSame(0644, fileperms($outside) & 07777);
     }
@@ -102,12 +99,8 @@ class SessionHistoryPermissionsTest extends TestCase
         mkdir($target, 0755, true);
         chmod($target, 0755);
 
-        try {
-            \pmssSessionHistoryPermissionsHarden($root);
-            $this->assertTrue(false, 'expected directory rejection');
-        } catch (\RuntimeException $exception) {
-            $this->assertSame('Cannot harden permissions: /var/log/wtmp', $exception->getMessage());
-        }
+        $this->assertSame('Cannot harden permissions: /var/log/wtmp',
+            \pmssTestingOperationMessageCapture('pmssSessionHistoryPermissionsHarden', [$root], \RuntimeException::class)[1]);
         clearstatcache(true, $target);
         $this->assertSame(0755, fileperms($target) & 07777);
     }

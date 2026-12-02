@@ -8,8 +8,8 @@ class UserDockerStopScanNoProcessesTest extends TestCase
 {
     public function testEmptyPsResultIsCleanAndErrorsStillFail(): void
     {
-        $script = <<<'PHP'
-namespace DockerStopScanFixture;
+        $script = 'namespace DockerStopScanFixture; require_once '
+            .var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function pmssUserLog($user, $message) { $GLOBALS['logs'][] = $message; }
 function pmssCliExitWithStderr($message, $code) { throw new \RuntimeException(trim($message)); }
 function exec($command, &$lines = null, &$rc = null) {
@@ -32,11 +32,9 @@ foreach ($cases as $name => [$rc, $lines]) {
     $GLOBALS['psRc'] = $rc;
     $GLOBALS['psLines'] = $lines;
     $GLOBALS['commands'] = $GLOBALS['logs'] = [];
-    try {
-        $results[$name] = ['ok', userDockerStopScan('fixtur01', 1001)];
-    } catch (\RuntimeException $e) {
-        $results[$name] = ['fail', $e->getMessage()];
-    }
+    [$result, $error] = \pmssTestingOperationMessageCapture(__NAMESPACE__.'\\userDockerStopScan',
+        ['fixtur01', 1001], \RuntimeException::class);
+    $results[$name] = $error === null ? ['ok', $result] : ['fail', $error];
 }
 echo json_encode($results);
 PHP;

@@ -8,8 +8,8 @@ class ManagedPathRefreshCharacterizationTest extends TestCase
 {
     public function testRefreshAndInstallOutcomeMatrix(): void
     {
-        $script = <<<'PHP'
-namespace ManagedRefreshFixture;
+        $script = 'namespace ManagedRefreshFixture; require_once '
+            .var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 function record($event, $result) {
     $GLOBALS['events'][] = $event;
     if (($GLOBALS['fault'] ?? '') === $event[0]) throw $GLOBALS['error'];
@@ -43,16 +43,12 @@ foreach (['missing', 'changed', 'identical', 'empty', 'mkdir-failed', 'unsafe-di
     if ($case === 'quiet') $current = ['successMessage' => ''];
     if ($case === 'empty') $GLOBALS['existing'] = $bytes = '';
     $logger = static function ($line) { record(['log', $line], null); };
-    $ready = true; $value = null; $caught = null;
-    try {
-        if (strpos($case, 'install') === 0) {
-            $current = $case === 'install-override' ? ['successMessage' => 'custom', 'mode' => 0600] : [];
-            $value = pmssInstallManagedPathFile('/fixture/config', $bytes, 'fixture', $logger, $current, $ready);
-        } else {
-            $value = pmssRefreshManagedPathFile('/fixture/config', $bytes, 'fixture', $logger, $current, $ready);
-        }
-    } catch (\Throwable $error) { $caught = $error === $GLOBALS['error']; }
-    $rows[$case] = [$value, $ready, $caught, $GLOBALS['events']];
+    $ready = true;
+    $install = strpos($case, 'install') === 0;
+    if ($install) $current = $case === 'install-override' ? ['successMessage' => 'custom', 'mode' => 0600] : [];
+    [$value, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\'.($install ? 'pmssInstallManagedPathFile' : 'pmssRefreshManagedPathFile'),
+        ['/fixture/config', $bytes, 'fixture', $logger, $current, &$ready]);
+    $rows[$case] = [$value, $ready, $caught === null ? null : $caught === $GLOBALS['error'], $GLOBALS['events']];
     $bytes = "value\0\n";
 }
 echo json_encode($rows);

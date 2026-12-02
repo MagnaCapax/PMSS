@@ -18,8 +18,8 @@ class AddUserSystemUserRollbackTest extends TestCase
         }
 
         // Intercept every command and account/home probe; no live account is touched.
-        $script = <<<'PHP'
-namespace AddUserSystemUserRollbackFixture;
+        $script = 'namespace AddUserSystemUserRollbackFixture; require_once '
+            .var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function runProvisionStep($description, $command) {
     $GLOBALS['steps'][] = [$description, $command];
     return $GLOBALS['rc'];
@@ -58,12 +58,9 @@ foreach (json_decode(getenv('PMSS_TEST_USERADD_ROLLBACK'), true) as [$rc, $accou
     $GLOBALS['fatal'] = null;
     $GLOBALS['armedAtFatal'] = false;
     pmssAddUserFailureRollbackStateWrite([]);
-    try {
-        pmssAddUserSystemUserCreate(['name' => 'fixtur01'], '/home/fixtur01');
-        throw new \LogicException('creation did not reach a boundary');
-    } catch (\RuntimeException $error) {
-        $boundary = $error->getMessage();
-    }
+    [, $boundary] = \pmssTestingOperationMessageCapture(__NAMESPACE__.'\\pmssAddUserSystemUserCreate',
+        [['name' => 'fixtur01'], '/home/fixtur01'], \RuntimeException::class);
+    if ($boundary === null) throw new \LogicException('creation did not reach a boundary');
     $state = pmssAddUserFailureRollbackStateRead();
     $results[] = [$boundary, $GLOBALS['fatal'], $GLOBALS['armedAtFatal'],
         !empty($state['systemUserCreated']),

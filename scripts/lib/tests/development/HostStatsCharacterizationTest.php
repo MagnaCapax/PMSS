@@ -97,17 +97,14 @@ PHP;
         $script .= <<<'PHP'
 [$mode, $GLOBALS['writeOk']] = json_decode(getenv('PMSS_TEST_HOST_RUNNER'), true);
 $GLOBALS['events'] = [];
-[$result, $output] = \pmssTestingStdoutCapture(static function () use ($mode) {
-    try {
-        return pmssDiskIostatMain(static function ($command) use ($mode) {
-            $GLOBALS['events'][] = ['run', $command];
-            if ($mode === 'exception') throw new RuntimeException('runner failed');
-            if ($mode === 'error') throw new \Error('runner error');
-            return $mode === 'empty' ? '' : 'fixture-raw';
-        });
-    } catch (\Error $error) { return $error->getMessage(); }
-});
-echo json_encode([$result, $output, $GLOBALS['events']]);
+[$observed, $output] = \pmssTestingStdoutCapture('pmssTestingOperationMessageCapture',
+    [__NAMESPACE__.'\\pmssDiskIostatMain', [static function ($command) use ($mode) {
+        $GLOBALS['events'][] = ['run', $command];
+        if ($mode === 'exception') throw new RuntimeException('runner failed');
+        if ($mode === 'error') throw new \Error('runner error');
+        return $mode === 'empty' ? '' : 'fixture-raw';
+    }], \Error::class]);
+echo json_encode([$observed[1] ?? $observed[0], $output, $GLOBALS['events']]);
 PHP;
         $initial = ['discover', 'sample', 'command', ['run', 'fixture-iostat']];
         $parsed = array_merge($initial, [['parse', 'fixture-raw', 1]]);

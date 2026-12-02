@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/update/sessionHistoryPermissions.php';
 
 class ProcessArchiveDirPermissionsTest extends TestCase
@@ -75,12 +76,8 @@ class ProcessArchiveDirPermissionsTest extends TestCase
         chmod($outside, 0755);
         $this->pmssWriteSymlinks($root, ['var/log/atop' => $outside]);
 
-        try {
-            \pmssProcessArchiveDirHarden($root);
-            $this->assertTrue(false, 'expected symlink rejection');
-        } catch (\RuntimeException $exception) {
-            $this->assertSame('Cannot harden permissions: /var/log/atop', $exception->getMessage());
-        }
+        $this->assertSame('Cannot harden permissions: /var/log/atop',
+            \pmssTestingOperationMessageCapture('pmssProcessArchiveDirHarden', [$root], \RuntimeException::class)[1]);
         clearstatcache(true, $outside);
         $this->assertSame(0755, fileperms($outside) & 07777);
     }
@@ -91,12 +88,8 @@ class ProcessArchiveDirPermissionsTest extends TestCase
         $target = $this->pmssWriteFile($root.'/var/log/atop', 'fixture');
         chmod($target, 0644);
 
-        try {
-            \pmssProcessArchiveDirHarden($root);
-            $this->assertTrue(false, 'expected non-directory rejection');
-        } catch (\RuntimeException $exception) {
-            $this->assertSame('Cannot harden permissions: /var/log/atop', $exception->getMessage());
-        }
+        $this->assertSame('Cannot harden permissions: /var/log/atop',
+            \pmssTestingOperationMessageCapture('pmssProcessArchiveDirHarden', [$root], \RuntimeException::class)[1]);
         clearstatcache(true, $target);
         $this->assertSame(0644, fileperms($target) & 07777);
     }

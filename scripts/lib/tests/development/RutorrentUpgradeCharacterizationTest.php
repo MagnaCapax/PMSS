@@ -71,10 +71,9 @@ PHP;
         $script .= 'eval('.var_export('namespace RutorrentUpgradeFixture; use \\RuntimeException;'.substr($source, $start, $end - $start), true).');';
         $script .= '$GLOBALS["state"] = '.var_export($state, true).'; $GLOBALS["steps"] = [];';
         $script .= <<<'PHP'
-[$error, $output] = \pmssTestingStdoutCapture(static function () {
-    try { pmssUserUpgradeRutorrent(['user' => 'fixtur01', 'home' => '/fixture/home/fixtur01', 'rutorrent_index_sha' => $GLOBALS['state']['expected']]); }
-    catch (\RuntimeException $exception) { return $exception->getMessage(); }
-});
+[[, $error], $output] = \pmssTestingStdoutCapture('pmssTestingOperationMessageCapture',
+    [__NAMESPACE__.'\\pmssUserUpgradeRutorrent', [['user' => 'fixtur01', 'home' => '/fixture/home/fixtur01',
+        'rutorrent_index_sha' => $GLOBALS['state']['expected']]], \RuntimeException::class]);
 echo json_encode([$GLOBALS['steps'], $error, $output]);
 PHP;
         return $this->pmssRunInlinePhpJson($script);

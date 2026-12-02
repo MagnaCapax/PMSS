@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/update/services/logging.php';
 
 class RsyslogRateLimitTest extends TestCase
@@ -94,7 +95,7 @@ class RsyslogRateLimitTest extends TestCase
         $original = self::STOCK_CONFIG;
         $this->pmssWriteFile($target, $original);
 
-        try {
+        [, $error] = \pmssTestingOperationMessageCapture(function () use ($target): void {
             $this->pmssWithEnv([
                 'PMSS_RSYSLOG_CONFIG_PATH' => $target,
                 'PMSS_TEST_MODE' => '1',
@@ -106,10 +107,8 @@ class RsyslogRateLimitTest extends TestCase
                     }
                 );
             });
-            $this->assertTrue(false, 'validation exception was swallowed');
-        } catch (\RuntimeException $exception) {
-            $this->assertEquals('validation unavailable', $exception->getMessage());
-        }
+        }, [], \RuntimeException::class);
+        $this->assertEquals('validation unavailable', $error);
 
         $this->assertEquals($original, file_get_contents($target));
         $this->assertEquals([], glob($root.'/.pmss-rsyslog-*') ?: []);

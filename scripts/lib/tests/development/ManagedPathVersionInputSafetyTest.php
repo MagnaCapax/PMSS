@@ -9,8 +9,8 @@ class ManagedPathVersionInputSafetyTest extends TestCase
     /** Keep every read and publication in memory, retaining the real marker controller. */
     private function fixture(): string
     {
-        return <<<'PHP'
-namespace ManagedVersionInputFixture;
+        return 'namespace ManagedVersionInputFixture; require_once '
+            .var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 function file_get_contents($path) {
     $GLOBALS['events'][] = ['read', $path];
     if ($GLOBALS['readFailure'] !== null) throw $GLOBALS['readFailure'];
@@ -29,10 +29,8 @@ function collect($path, $contents, $writeResult = true, $readFailure = null, $wr
     $GLOBALS['writeResult'] = $writeResult;
     $logs = [];
     $logger = static function ($line) use (&$logs) { $logs[] = $line; };
-    $result = null;
-    $caught = null;
-    try { $result = pmssWriteCompletedVersionMarker($path, '/fixture/version.completed', $logger); }
-    catch (\Throwable $failure) { $caught = $failure; }
+    [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssWriteCompletedVersionMarker',
+        [$path, '/fixture/version.completed', $logger]);
     $events = $GLOBALS['events'];
     // Closures cannot be serialized; assert exact callback forwarding before projecting it.
     foreach ($events as &$event) {

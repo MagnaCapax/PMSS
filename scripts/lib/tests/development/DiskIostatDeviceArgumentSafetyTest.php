@@ -7,10 +7,28 @@ require_once dirname(__DIR__, 2).'/diskIostat.php';
 
 class DiskIostatDeviceArgumentSafetyTest extends TestCase
 {
+    public function testFixtureCaptureKeepsResultsReferencesAndExceptionClasses(): void
+    {
+        require_once dirname(__DIR__, 2).'/testing/outputFixture.php';
+        foreach ([null, false, 0, '', [], "binary\0"] as $value) {
+            $this->assertSame([$value, null], \pmssTestingOperationMessageCapture(self::pmssMakeCallbacks(['value' => $value])['value']));
+        }
+        $value = 0;
+        $this->assertSame([1, null], \pmssTestingOperationMessageCapture(static function (&$value) { return ++$value; }, [&$value]));
+        $this->assertSame(1, $value);
+        foreach ([new \RuntimeException('fixture'), new \Error('fixture')] as $error) {
+            $operation = static function () use ($error) { throw $error; };
+            $this->assertSame([null, 'fixture'], \pmssTestingOperationMessageCapture($operation));
+            $this->assertSame([null, 'fixture'], \pmssTestingOperationMessageCapture($operation, [], get_class($error)));
+            [, $caught] = \pmssTestingOperationCapture('pmssTestingOperationMessageCapture', [$operation, [], \InvalidArgumentException::class]);
+            $this->assertSame($error, $caught);
+        }
+    }
+
     public function testOptionShapedDevicesFailBeforeBinaryLookupOrQuoting(): void
     {
-        $script = <<<'PHP'
-namespace DiskIostatDeviceArgumentFixture;
+        $script = 'namespace DiskIostatDeviceArgumentFixture; require_once '
+            .var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 class RuntimeException extends \RuntimeException {}
 function pmssCommandPath($name) { $GLOBALS['events'][] = ['lookup', $name]; return '/fixture/iostat'; }
 function escapeshellarg($value) { $GLOBALS['events'][] = ['quote', $value]; return \escapeshellarg($value); }
@@ -23,12 +41,9 @@ foreach (['-', '--', '--help', '-V', '-x', '-123', '-disk.name', '--disk_name'] 
         // A valid prefix must not cause any command preparation before the bad entry is checked.
         foreach ([[$device], ['sda', $device], [$device, 'sda']] as $devices) {
             $GLOBALS['events'] = [];
-            try {
-                $result = pmssDiskIostatBuildCommand($devices, $binary);
-            } catch (\RuntimeException $error) {
-                $result = $error->getMessage();
-            }
-            $results[] = [pmssDiskIostatDeviceNameIsSafe($device), $result, $GLOBALS['events']];
+            [$result, $error] = \pmssTestingOperationMessageCapture(__NAMESPACE__.'\\pmssDiskIostatBuildCommand',
+                [$devices, $binary], \RuntimeException::class);
+            $results[] = [pmssDiskIostatDeviceNameIsSafe($device), $error ?? $result, $GLOBALS['events']];
         }
     }
 }

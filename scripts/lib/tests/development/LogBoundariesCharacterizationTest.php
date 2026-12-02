@@ -75,15 +75,12 @@ class LogBoundariesCharacterizationTest extends TestCase
         $this->assertSame(['id' => 2], \pmssJsonLineFileLast($path));
         $failure = new \RuntimeException('handler failure');
         $seen = [];
-        try {
-            \pmssJsonLineFileEach($path, static function (array $entry) use (&$seen, $failure): void {
+        [, $caught] = \pmssTestingOperationCapture('pmssJsonLineFileEach',
+            [$path, static function (array $entry) use (&$seen, $failure): void {
                 $seen[] = $entry;
                 throw $failure;
-            });
-            $this->fail('handler failure must propagate');
-        } catch (\RuntimeException $caught) {
-            $this->assertSame($failure, $caught);
-        }
+            }]);
+        $this->assertSame($failure, $caught);
         $this->assertSame([['id' => 1]], $seen);
         // A subsequent traversal must still return every accepted record.
         $this->assertSame([['id' => 1], [], ['id' => 2]], \pmssJsonLineFileRead($path));

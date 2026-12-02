@@ -56,8 +56,8 @@ PHP;
 
     public function testLimitsRemainFailSoftAndDoNotWriteAfterPreparationFailure(): void
     {
-        $script = <<<'PHP'
-namespace UserConfigLimitsFixture;
+        $script = 'namespace UserConfigLimitsFixture; require_once '
+            .var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function fwrite($handle, $message) { $GLOBALS['stderr'] .= $message; return strlen($message); }
 function pmssAddUserBonusQuotaPersist($user, $home) { $GLOBALS['events'][] = 'bonus'; return $GLOBALS['case'] !== 'bonus'; }
 function userApplyTrafficLimit($user) { $GLOBALS['events'][] = 'traffic'; }
@@ -79,10 +79,10 @@ PHP;
         $script .= <<<'PHP'
 $rows = [];
 foreach (['absent', 'null', 'zero', 'bonus', 'targets', 'directory', 'persist', 'throw'] as $GLOBALS['case']) {
-    $GLOBALS['events'] = []; $GLOBALS['stderr'] = ''; $error = null; $user = ['name' => 'fixtur01'];
+    $GLOBALS['events'] = []; $GLOBALS['stderr'] = ''; $user = ['name' => 'fixtur01'];
     if ($GLOBALS['case'] !== 'absent') $user['iopsLimit'] = $GLOBALS['case'] === 'null' ? null : 0;
-    try { pmssUserConfigLimitsApply($user, '/fixture/home/fixtur01'); }
-    catch (\RuntimeException $fault) { $error = $fault->getMessage(); }
+    [, $error] = \pmssTestingOperationMessageCapture(__NAMESPACE__.'\\pmssUserConfigLimitsApply',
+        [$user, '/fixture/home/fixtur01'], \RuntimeException::class);
     $rows[$GLOBALS['case']] = [$GLOBALS['events'], $GLOBALS['stderr'], $error];
 }
 echo json_encode($rows);
