@@ -1,8 +1,9 @@
 # Refactoring Guidelines
 
-SMART and NVMe snapshots reject option-shaped device paths before readability,
-command lookup, lock preparation or command capture. Refusals retain the SMART
-`device_unreadable` entry and NVMe `null` result. Ordinary absolute and relative
+SMART and NVMe snapshots reject empty, NUL-containing and option-shaped device
+paths before readability, command lookup, lock preparation or command capture.
+Refusals retain the SMART `device_unreadable` entry and NVMe `null` result.
+Ordinary absolute and relative
 paths, including `./-name`, preserve probe arguments, timeouts and payloads
 (ADR 0173). `StorageHealthProbeTargetSafetyTest` intercepts acquisition boundaries
 to cover refusals, forwarding and existing unavailable-device/command fallbacks.
