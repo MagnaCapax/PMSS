@@ -105,8 +105,8 @@ function pmssUserWatchdogProcessStartTime(string $username, string $processName,
  */
 function pmssUserWatchdogProcStartTime(string $procRoot, string $pid): ?int
 {
-    // Reject malformed paths and non-process identifiers before touching the filesystem.
-    if (strpos($procRoot, "\0") !== false || (pmssUnsignedDecimalIntParse($pid) ?? 0) < 1) return null;
+    // Decode the requested PID once, rejecting malformed paths and identifiers before filesystem I/O.
+    if (strpos($procRoot, "\0") !== false || ($requestedPid = pmssUnsignedDecimalIntParse($pid) ?? 0) < 1) return null;
     $bootRaw = (string) @file_get_contents($procRoot.'/stat');
     // Corruption anywhere in either observation cannot certify a kernel start time.
     $boot = strpos($bootRaw, "\0") === false && preg_match('/^btime[ \t]+(\d+)$/m', $bootRaw, $m) === 1
@@ -114,7 +114,7 @@ function pmssUserWatchdogProcStartTime(string $procRoot, string $pid): ?int
     $stat = (string) @file_get_contents($procRoot.'/'.$pid.'/stat');
     // Require the requested PID and a parenthesised command before trusting the field offsets.
     $close = strpos($stat, "\0") === false && preg_match('/\A([0-9]+) \(/', $stat, $m) === 1
-        && pmssUnsignedDecimalIntParse($m[1]) === pmssUnsignedDecimalIntParse($pid)
+        && pmssUnsignedDecimalIntParse($m[1]) === $requestedPid
         ? strrpos($stat, ')') : false;
     // Field 3 must follow ") "; fields after the command put field 22 at index 19.
     $fields = $close === false || substr($stat, $close, 2) !== ') ' ? array() : pmssConfigLineColumns(substr($stat, $close + 1), 0, []);

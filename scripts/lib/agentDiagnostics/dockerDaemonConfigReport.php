@@ -13,10 +13,9 @@ function pmssDockerDaemonConfigStarts(?array $processResult, int $now): ?array
     if ($rc !== 0) return null;
     $starts = [];
     foreach (pmssConfigTextLines($output, []) as $line) {
-        if (preg_match('/^([0-9]+)\s+([0-9]+)$/D', $line, $match) !== 1) return null;
-        $uid = pmssUnsignedDecimalIntParse($match[1]);
-        $age = pmssUnsignedDecimalIntParse($match[2]);
-        if ($uid === null || $age === null) return null;
+        if (preg_match('/^([0-9]+)\s+([0-9]+)$/D', $line, $match) !== 1
+            || ($values = pmssUnsignedDecimalIntFieldsParse([$match[1], $match[2]])) === null) return null;
+        [$uid, $age] = $values;
         $start = $now - $age;
         $starts[$uid] = isset($starts[$uid]) ? min($starts[$uid], $start) : $start;
     }

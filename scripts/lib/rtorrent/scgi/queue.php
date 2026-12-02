@@ -26,16 +26,8 @@ function rtorrentScgiSocketQueueSnapshotFromLines(array $lines, string $socketPa
             continue;
         }
 
-        $recvQ = pmssUnsignedDecimalIntParse($columns[2]);
-        $sendQ = pmssUnsignedDecimalIntParse($columns[3]);
-        if ($recvQ === null || $sendQ === null) {
-            continue;
-        }
-
-        return [
-            'recvQ' => $recvQ,
-            'sendQ' => $sendQ,
-        ];
+        $snapshot = pmssUnsignedDecimalIntFieldsParse(['recvQ' => $columns[2], 'sendQ' => $columns[3]]);
+        if ($snapshot !== null) return $snapshot;
     }
 
     return null;

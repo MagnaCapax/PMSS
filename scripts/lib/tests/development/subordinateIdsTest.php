@@ -21,28 +21,30 @@ class SubordinateIdsTest extends TestCase
 
     public function testMatchesUsernameAndNumericPrimaryId(): void
     {
-        $this->fixture('uid', "alice:100000:65536\n1001:200000:4096\nbob:300000:1024\n");
-        $this->assertSame([[100000, 65536], [200000, 4096]], \pmssSubordinateIdRanges('alice', 1001, 'uid'));
+        $this->fixture('uid', "fixtur01:100000:65536\n1001:200000:4096\nfixtur02:300000:1024\n");
+        $this->assertSame([[100000, 65536], [200000, 4096]], \pmssSubordinateIdRanges('fixtur01', 1001, 'uid'));
     }
 
     public function testMultipleRangesAndSeparateGroupFile(): void
     {
-        $this->fixture('gid', "alice:100000:100\nalice:200000:200\n");
-        $this->fixture('uid', "alice:300000:300\n");
-        $this->assertSame([[100000, 100], [200000, 200]], \pmssSubordinateIdRanges('alice', 1001, 'gid'));
-        $this->assertSame([[300000, 300]], \pmssSubordinateIdRanges('alice', 1001, 'uid'));
+        $this->fixture('gid', "fixtur01:100000:100\nfixtur01:200000:200\n");
+        $this->fixture('uid', "fixtur01:300000:300\n");
+        $this->assertSame([[100000, 100], [200000, 200]], \pmssSubordinateIdRanges('fixtur01', 1001, 'gid'));
+        $this->assertSame([[300000, 300]], \pmssSubordinateIdRanges('fixtur01', 1001, 'uid'));
     }
 
     public function testRejectsInvalidRanges(): void
     {
-        $this->fixture('uid', "alice:99999:1\nalice:100000:0\nalice:abc:10\nalice:100000:2x\nalice:999999999999999999999999:1\nalice:100000:999999999999999999999999\nalice:100000:1\n");
-        $this->assertSame([[100000, 1]], \pmssSubordinateIdRanges('alice', 1001, 'uid'));
+        $this->fixture('uid', "fixtur01:99999:1\nfixtur01:100000:0\nfixtur01:abc:10\nfixtur01:100000:2x\nfixtur01:999999999999999999999999:1\nfixtur01:100000:999999999999999999999999\nfixtur01:100000:1\n"
+            ."fixtur01:100000:-1\nfixtur01:100000:1.5\nfixtur01:100000:1\0\nfixtur01:100000: 1\n"
+            .'fixtur01:'.PHP_INT_MAX.":1\nfixtur01:".(PHP_INT_MAX - 1).":2\nfixtur01:".(PHP_INT_MAX - 1).":1\n");
+        $this->assertSame([[100000, 1], [PHP_INT_MAX - 1, 1]], \pmssSubordinateIdRanges('fixtur01', 1001, 'uid'));
     }
 
     public function testMissingFileReturnsNoRanges(): void
     {
         putenv('PMSS_SUBUID_PATH='.sys_get_temp_dir().'/pmss-subordinate-missing-'.bin2hex(random_bytes(6)));
-        $this->assertSame([], \pmssSubordinateIdRanges('alice', 1001, 'uid'));
+        $this->assertSame([], \pmssSubordinateIdRanges('fixtur01', 1001, 'uid'));
     }
 
     public function testEmptyRangePredicateKeepsLegacyTest(): void

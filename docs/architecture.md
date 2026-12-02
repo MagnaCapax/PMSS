@@ -28,6 +28,10 @@ Keep the canonical installer/update details under `docs/install.md` and
    documented in [`docs/update.md`](./update.md#phase-2--scriptsutilupdate-step2php).
 
 ## Key Modules
+- **scripts/lib/runtime/values.php** shares exact unsigned-decimal record decoding
+  across daemon ages, journal counters, SCGI queues and subordinate ID ranges.
+  Callers retain bounds, field order and failure policy; watchdog proc reads reuse
+  the validated requested PID when checking the process-stat header.
 - **scripts/lib/update/managedPath.php** retains the updater's managed-file include
   and completion marker. `managedPathWrite.php` owns validation, publication and
   removal; `managedPathRefresh.php` owns convergence and installation diagnostics;

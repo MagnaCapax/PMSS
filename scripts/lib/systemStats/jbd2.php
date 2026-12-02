@@ -24,18 +24,17 @@ function pmssSystemStatsJbd2FromRaw(?string $raw): string
 
     $lines = pmssTextLines($raw);
     if (preg_match('/\A([0-9]+) transactions \(([0-9]+) requested\), each up to [0-9]+ blocks\z/', $lines[0], $head) !== 1
-        || ($transactions = pmssUnsignedDecimalIntParse($head[1])) === null
-        || ($requested = pmssUnsignedDecimalIntParse($head[2])) === null) return 'na';
+        || ($counters = pmssUnsignedDecimalIntFieldsParse([$head[1], $head[2]])) === null) return 'na';
 
     $found = [];
     foreach (array_slice($lines, 1) as $line) {
         if (preg_match('/\A[ \t]*([0-9]+)(ms|us) (.+?)[ \t]*\z/', $line, $row) === 1 && !isset($found[$row[3]])) $found[$row[3]] = [$row[2], $row[1]];
     }
 
-    $values = [(string) $transactions, (string) $requested];
+    $values = array_map('strval', $counters);
     foreach (PMSS_SYSTEM_STATS_JBD2_AVERAGES as $label => $unit) {
         // The kernel prints no averages for zero transactions; stale rows would be meaningless then.
-        $number = $transactions > 0 && ($found[$label][0] ?? '') === $unit ? pmssUnsignedDecimalIntParse($found[$label][1]) : null;
+        $number = $counters[0] > 0 && ($found[$label][0] ?? '') === $unit ? pmssUnsignedDecimalIntParse($found[$label][1]) : null;
         $values[] = $number === null ? 'na' : (string) $number;
     }
     return implode('/', $values);
