@@ -365,6 +365,13 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   unchanged. `RuntimeCommandFailureCleanupSafetyTest` injects cleanup faults
   with memory streams and process stubs on the testing machine.
 
+- Command output draining treats a failed `fread()` like a failed `stream_select()`:
+  it stops polling, retains captured bytes, appends the caller's optional stream
+  diagnostic once and leaves `timed_out` false. Empty reads still allow polling;
+  successful capture, tail limits and mirroring retain their behavior. The caller
+  retains ownership of both streams. `RuntimeCommandPipeReadSafetyTest` intercepts
+  reads and readiness with memory streams; execution stays on the testing machine.
+
 - Ready command capture also releases pipes and reaps its child when collection,
   polling or finalization throws. A still-open child uses the existing bounded
   child/group termination helper before reaping; a process already closed before

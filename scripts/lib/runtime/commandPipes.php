@@ -33,6 +33,7 @@ function pmssCommandOutputPipesDrain(array $pipes, int $timeoutSec, float $start
 {
     $output = ['stdout' => '', 'stderr' => ''];
     $timedOut = false;
+    $streamFailed = false;
 
     // Validate both channels before consuming either; invalid handles must not
     // turn a partial launch/cleanup failure into a PHP stream-operation fatal.
@@ -52,15 +53,15 @@ function pmssCommandOutputPipesDrain(array $pipes, int $timeoutSec, float $start
         $write = $except = [];
         $ready = stream_select($read, $write, $except, 0, 200000);
         if ($ready === false) {
-            if ($streamSelectError !== '') {
-                $output['stderr'] .= ($output['stderr'] !== '' ? "\n" : '').$streamSelectError;
-            }
+            $streamFailed = true;
             break;
         }
 
         foreach ($read as $stream) {
             $chunk = fread($stream, 8192);
-            if ($chunk === false || $chunk === '') {
+            // A failed read is terminal like a failed select; an empty read may be transient.
+            if ($chunk === false) { $streamFailed = true; break 2; }
+            if ($chunk === '') {
                 continue;
             }
 
@@ -87,5 +88,8 @@ function pmssCommandOutputPipesDrain(array $pipes, int $timeoutSec, float $start
         }
     }
 
+    if ($streamFailed && $streamSelectError !== '') {
+        $output['stderr'] .= ($output['stderr'] !== '' ? "\n" : '').$streamSelectError;
+    }
     return $output + ['timed_out' => $timedOut];
 }
