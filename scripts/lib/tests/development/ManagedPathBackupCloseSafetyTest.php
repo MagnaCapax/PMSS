@@ -1,0 +1,91 @@
+<?php
+/** Verify both backup stream close results before publication or managed-file replacement. */
+namespace PMSS\Tests;
+
+require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
+
+class ManagedPathBackupCloseSafetyTest extends TestCase
+{
+    public function testCloseFailuresCannotAuthorizeBackupOrReplacement(): void
+    {
+        $script = \PMSS\Testing\ProcessFixture\source('ManagedBackupCloseFixture', ['releaseThenObserve']).<<<'PHP'
+// Acquisition and copying are isolated; only real memory streams are opened.
+function pmssManagedPathIsSafe($path, $label, $logger) { return true; }
+function clearstatcache($all, $path) {}
+function pmssRegularFilePathIsReadable($path) { return true; }
+function pmssPathExistsOrLink($path) { return false; }
+function file_exists($path) { return true; }
+function lstat($path) { return ['dev' => 1, 'ino' => 2, 'mode' => 0100640]; }
+function pmssLockFileHandleMatchesPath($handle, $path, $entry, &$opened) {
+    $opened = lstat($path);
+    return true;
+}
+function pmssFilesystemStatSameInode($entry, $opened) { return true; }
+function fopen($path, $mode) {
+    return $GLOBALS['handles'][$mode === 'rbn' ? 'source' : 'target'] = pmssTestingMemoryStreamCreate();
+}
+function fstat($handle) { return ['size' => $GLOBALS['size'], 'mode' => 0100640]; }
+function stream_copy_to_stream($source, $target) {
+    $GLOBALS['events'][] = 'copy';
+    return $GLOBALS['size'];
+}
+function fclose($handle) {
+    $role = $handle === $GLOBALS['handles']['target'] ? 'target' : 'source';
+    return releaseThenObserve('close-'.$role, $handle, $GLOBALS[$role.'Closed']);
+}
+function chmod($path, $mode) { $GLOBALS['events'][] = ['chmod', $mode]; return true; }
+function unlink($path) { $GLOBALS['events'][] = ['unlink', $path]; return true; }
+function date($format) { return 'stamp'; }
+function pmssWriteManagedPathFile($path, $contents, $label, $logger, $owner, $group, $mode, $failure) {
+    $GLOBALS['events'][] = ['write', $path, $contents, $mode];
+    return true;
+}
+PHP;
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/managedPathBackup.php', 'ManagedBackupCloseFixture');
+        $script .= <<<'PHP'
+$rows = [];
+foreach (['backup', 'write'] as $operation) {
+    foreach ([0, 7, 4096] as $size) {
+        foreach ([true, false] as $sourceClosed) {
+            foreach ([true, false] as $targetClosed) {
+                $GLOBALS['size'] = $size;
+                $GLOBALS['sourceClosed'] = $sourceClosed; $GLOBALS['targetClosed'] = $targetClosed;
+                $GLOBALS['handles'] = []; $GLOBALS['events'] = []; $logs = [];
+                $logger = static function ($line) use (&$logs) { $logs[] = $line; };
+                $arguments = $operation === 'backup'
+                    ? ['/fixture/managed.conf', 'fixture config', $logger, 'stamp']
+                    : ['/fixture/managed.conf', ['after'], 'fixture config', $logger];
+                [$result, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\'.($operation === 'backup'
+                    ? 'pmssCreateManagedPathBackup' : 'pmssWriteManagedPathFileWithBackup'), $GLOBALS['handles'], $arguments);
+                $rows[] = [$operation, $size, $sourceClosed, $targetClosed, $result, $caught === null,
+                    $live, $GLOBALS['events'], $logs];
+            }
+        }
+    }
+}
+echo json_encode($rows);
+PHP;
+        $rows = $this->pmssRunInlinePhpJson($script);
+        $backup = '/fixture/managed.conf.pmss-backup-stamp';
+        $index = 0;
+        foreach (['backup', 'write'] as $operation) {
+            foreach ([0, 7, 4096] as $size) {
+                foreach ([true, false] as $sourceClosed) {
+                    foreach ([true, false] as $targetClosed) {
+                        $success = $sourceClosed && $targetClosed;
+                        $events = ['copy', 'close-target', 'close-source', $success ? ['chmod', 0640] : ['unlink', $backup]];
+                        $logs = $success ? [] : ['[WARN] Unable to create fixture config backup at '.$backup];
+                        if ($operation === 'write') {
+                            if ($success) $events[] = ['write', '/fixture/managed.conf', 'after'.PHP_EOL, 0644];
+                            else $logs[] = '[WARN] Failed writing updated /fixture/managed.conf';
+                        }
+                        $this->assertSame([$operation, $size, $sourceClosed, $targetClosed,
+                            $operation === 'write' ? $success : ($success ? $backup : ''), true, 0, $events, $logs], $rows[$index++]);
+                    }
+                }
+            }
+        }
+        $this->assertSame($index, count($rows));
+    }
+}

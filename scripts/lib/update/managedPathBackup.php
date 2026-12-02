@@ -57,7 +57,7 @@ function pmssCreateManagedPathBackup(string $path, string $label, callable $logg
                 }
             } finally {
                 // Metadata/open/copy throwables must not retain the acquired source.
-                @fclose($source);
+                $sourceClosed = @fclose($source);
             }
             if (!$sourceMatches) {
                 $logger('[WARN] Unable to open '.$label.' for backup at '.$path);
@@ -72,8 +72,8 @@ function pmssCreateManagedPathBackup(string $path, string $label, callable $logg
                 return '';
             }
 
-            // A short copy must not be published as a usable backup.
-            if (is_array($sourceStat) && isset($sourceStat['size'], $sourceStat['mode']) && $copied === $sourceStat['size'] && $targetClosed
+            // A short copy or failed close must not be published as a usable backup.
+            if (is_array($sourceStat) && isset($sourceStat['size'], $sourceStat['mode']) && $copied === $sourceStat['size'] && $targetClosed && $sourceClosed
                 && @chmod($backup, $sourceStat['mode'] & 0777)) {
                 // Transfer the completed copy out of this attempt's cleanup ownership.
                 $target = false;

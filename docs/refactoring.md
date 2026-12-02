@@ -563,6 +563,11 @@ also closes if destination close throws. Normal destination-before-source close
 order, collision retries, short-copy refusal, modes, return values and warnings
 remain unchanged. `ManagedPathBackupSafetyTest` injects exceptions and errors
 without opening managed files; execution stays on the testing machine.
+Both close results must succeed before mode application and publication. A false
+source close uses the existing failed-backup cleanup and warning, preventing the
+backup-before-write caller from replacing its original configuration.
+`ManagedPathBackupCloseSafetyTest` covers independent close failures and success
+for empty and nonempty copies through both entry points using memory streams.
 Backup acquisition also pins a regular-file snapshot before opening the source
 non-blocking. Missing metadata, non-regular entries and substituted device/inode
 values use the existing open-failure warning before any destination is created.
