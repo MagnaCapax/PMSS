@@ -699,8 +699,9 @@ BASH
             'servarr_config_xml_tag_converge "$config_file" AuthenticationMethod Forms',
             'servarr_config_xml_tag_converge "$config_file" AuthenticationRequired Enabled',
             'MEDIA_STACK_APP_START_WAIT=600',
-            'servarr_api_key_curl_config_wait "$config_file" "$curl_config" "$MEDIA_STACK_APP_START_WAIT" "$session" "$seed_log" "$seed_log_offset"',
-            'media_stack_wait_http_ok "$base_url" "$MEDIA_STACK_APP_START_WAIT" "$session" "$curl_config" "$seed_log" "$seed_log_offset"',
+            'MEDIA_STACK_APP_START_CEILING=3600',
+            'servarr_api_key_curl_config_wait "$config_file" "$curl_config" "$MEDIA_STACK_APP_START_WAIT" "$session" "$seed_log" "$seed_log_offset" "$deadline"',
+            'media_stack_wait_http_ok "$base_url" "$MEDIA_STACK_APP_START_WAIT" "$session" "$curl_config" "$seed_log" "$seed_log_offset" "$deadline"',
             'curl -fsS --max-time 90 --config "$curl_config" "$base_url" -o "$response_json"',
             'media_stack_http_code "${base_url}/1" --config "$curl_config" -X PUT -H \'Content-Type: application/json\' --data-binary "@${payload_json}" --max-time 90',
             'unauthenticated API returned HTTP ${unauth_code}',
@@ -930,6 +931,7 @@ BASH
             'export EXPECTED_HEADER='.escapeshellarg('header = "X-Api-Key: '.$apiKey.'"'),
             'DOTNET_ROOT_PATH=/opt/dotnet',
             'MEDIA_STACK_APP_START_WAIT=600',
+            'MEDIA_STACK_APP_START_CEILING=3600',
             'MEDIA_STACK_AUTH_USERNAME=pmss',
             'PMSS_MEDIA_STACK_SEED_PRIVATE=1',
             'servarr_config_auth_configured() { return 1; }',
@@ -1094,6 +1096,7 @@ BASH
             $script = "#!/usr/bin/env bash\nset -euo pipefail\n"
                 .'HOME='.escapeshellarg($home)."\nPMSS_MEDIA_STACK_SEED_PRIVATE=1\nMEDIA_STACK_AUTH_USERNAME=expected\n"
                 .'log_ok() { echo ok; }; log_err() { echo "$*"; }' ."\n"
+                .'media_stack_credentials_app_write() { :; }' ."\n"
                 .'autobrr_user_count() { if [[ ! -f "$HOME/counted" ]]; then touch "$HOME/counted"; echo 0; else echo '.escapeshellarg($count).'; fi; }' ."\n"
                 .$this->pmssExtractShellFunction($this->script, 'autobrr_auth_seed')."\n"
                 .'autobrr_auth_seed "$HOME/config" secret 7474 || echo refused' ."\n";
@@ -1157,6 +1160,7 @@ BASH
                 .'log_info() { :; }; log_ok() { echo ok; }; log_err() { echo "$*"; }' ."\n"
                 .'media_stack_session_kill_owned() { :; }; tmux() { :; }' ."\n"
                 .'media_stack_wait_http_ok() { return 0; }; jellyfin_startup_base_url() { echo "$1"; }' ."\n"
+                .'media_stack_credentials_app_write() { :; }' ."\n"
                 .'jellyfin_auth_payload_write() { printf "{}" >"$1"; }; media_stack_json_escape() { printf \'"%s"\' "$1"; }' ."\n"
                 .<<<'SH'
 curl() {

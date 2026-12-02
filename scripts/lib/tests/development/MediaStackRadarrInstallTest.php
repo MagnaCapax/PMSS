@@ -77,7 +77,7 @@ BASH
             .' TMPDIR='.escapeshellarg($home.'/tmp')."\nMODE=".escapeshellarg($mode)."\n"
             .$this->pmssExtractShellFunction($source, 'servarr_auth_seed')."\n";
         $shell .= <<<'BASH'
-PMSS_MEDIA_STACK_SEED_PRIVATE=1 MEDIA_STACK_APP_START_WAIT=1 DOTNET_ROOT_PATH=/fixture/dotnet MEDIA_STACK_AUTH_USERNAME=fixtur01
+PMSS_MEDIA_STACK_SEED_PRIVATE=1 MEDIA_STACK_APP_START_WAIT=1 MEDIA_STACK_APP_START_CEILING=3600 DOTNET_ROOT_PATH=/fixture/dotnet MEDIA_STACK_AUTH_USERNAME=fixtur01
 servarr_config_auth_configured() { [[ "$MODE" == protected ]]; }
 media_stack_credentials_value() { echo fixture-service-password; }
 media_stack_app_key() { echo RADARR; }
@@ -89,8 +89,8 @@ tmux() {
     local db="$HOME/.config/$app/$app.db"
     [[ -e "$db" || -L "$db" ]] || printf 'initialized' >"$db"
 }
-servarr_api_key_curl_config_wait() { [[ "$MODE" != key-failure ]]; }
-media_stack_wait_http_ok() { :; }
+servarr_api_key_curl_config_wait() { printf '%s' "$7" >"$HOME/deadline"; [[ "$MODE" != key-failure ]]; }
+media_stack_wait_http_ok() { [[ "$7" == "$(cat "$HOME/deadline")" ]]; }
 curl() { printf '{}' >"${@: -1}"; }
 servarr_auth_payload_write() { printf '{}' >"$2"; }
 media_stack_credentials_app_write() { :; }

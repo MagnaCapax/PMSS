@@ -101,6 +101,7 @@ MEDIA_STACK_MIN_MEMORY_BYTES=$((MEDIA_STACK_MIN_MEMORY_MIB * 1024 * 1024))
 MEDIA_STACK_UNLIMITED_MEMORY_BYTES=$((1024 * 1024 * 1024 * 1024 * 1024))
 # First starts on busy disks can take minutes; session-aware waits stop when the app exits.
 MEDIA_STACK_APP_START_WAIT=600
+MEDIA_STACK_APP_START_CEILING=3600
 MEDIA_STACK_BASE_SESSIONS=(sonarr radarr prowlarr sabnzbd cloudplow autobrr)
 MEDIA_STACK_STOP_SESSIONS=(sabnzbd radarr prowlarr sonarr cloudplow autobrr)
 MEDIA_STACK_CREDENTIALS_FILE="$HOME/.media-stack-credentials.txt"
@@ -1920,8 +1921,9 @@ media_stack_require_auth_seed_tools() {
 # session has exited, the app process died (e.g. OOM) so we fail fast instead of
 # polling the whole budget. Optional $curl_config supplies owner-only request
 # headers without exposing credentials in process arguments. Returns: 0 ready,
-# 1 timeout, 2 process exited or reported a fatal startup error. Optional
-# $seed_log and $seed_log_offset watch only bytes appended by this seed run.
+# 1 no progress, 2 process exited or reported a fatal startup error, 3 ceiling reached.
+# Optional $seed_log and $seed_log_offset watch only this seed run's appended bytes;
+# log growth resets the check count, bounded by an optional seventh-argument deadline.
 servarr_seed_log_fatal() {
 	local seed_log="$1" seed_log_offset="$2"
 	if [[ -f "$seed_log" ]] && grep -q 'Non-recoverable failure' < <(tail -c +"$((seed_log_offset + 1))" "$seed_log"); then
@@ -1933,12 +1935,21 @@ servarr_seed_log_fatal() {
 
 media_stack_wait_http_ok() {
 	local url="$1" attempts="${2:-45}" session="${3:-}" curl_config="${4:-}" seed_log="${5:-}" seed_log_offset="${6:-0}" attempt
+	local deadline="${7:-}" last_size="$seed_log_offset" size
 	local -a curl_options=()
 	[[ -n "$curl_config" ]] && curl_options=(--config "$curl_config")
 
 	for ((attempt = 1; attempt <= attempts; attempt++)); do
 		if [[ -n "$seed_log" ]] && servarr_seed_log_fatal "$seed_log" "$seed_log_offset"; then
 			return 2
+		fi
+		if [[ -n "$seed_log" ]]; then
+			[[ -n "$deadline" && $SECONDS -ge $deadline ]] && return 3
+			size=$(stat -c %s "$seed_log" 2>/dev/null) || size=$last_size
+			if ((size > last_size)); then
+				attempt=0
+				last_size=$size
+			fi
 		fi
 		if curl -fsS --max-time 2 "${curl_options[@]}" "$url" >/dev/null 2>&1; then
 			return 0
@@ -1990,6 +2001,9 @@ media_stack_credentials_file_write() {
 			printf 'JELLYFIN_URL = https://%s/public-%s/jellyfin/web/\n' "$HOSTNAME" "$USERNAME"
 			printf 'JELLYFIN_USERNAME = %s\n' "$MEDIA_STACK_AUTH_USERNAME"
 			printf 'JELLYFIN_PASSWORD = %s\n' "$JELLYFIN_PASSWORD"
+		elif [[ -f "$MEDIA_STACK_CREDENTIALS_FILE" && ! -L "$MEDIA_STACK_CREDENTIALS_FILE" ]]; then
+			# A run that skips Jellyfin must retain a previously saved login.
+			awk '/^JELLYFIN_/' "$MEDIA_STACK_CREDENTIALS_FILE"
 		fi
 	} >"$tmp_file"
 	chmod 600 "$tmp_file"
@@ -2028,10 +2042,19 @@ servarr_api_key_curl_config_write() {
 
 servarr_api_key_curl_config_wait() {
 	local config_file="$1" curl_config="$2" attempts="${3:-180}" session="${4:-}" seed_log="${5:-}" seed_log_offset="${6:-0}" attempt
+	local deadline="${7:-}" last_size="$seed_log_offset" size
 
 	for ((attempt = 1; attempt <= attempts; attempt++)); do
 		if [[ -n "$seed_log" ]] && servarr_seed_log_fatal "$seed_log" "$seed_log_offset"; then
 			return 2
+		fi
+		if [[ -n "$seed_log" ]]; then
+			[[ -n "$deadline" && $SECONDS -ge $deadline ]] && return 3
+			size=$(stat -c %s "$seed_log" 2>/dev/null) || size=$last_size
+			if ((size > last_size)); then
+				attempt=0
+				last_size=$size
+			fi
 		fi
 		if servarr_api_key_curl_config_write "$config_file" "$curl_config"; then
 			return 0
@@ -2172,28 +2195,34 @@ servarr_auth_seed() {
 		return 1
 	}
 
-	log_info "Waiting up to ${MEDIA_STACK_APP_START_WAIT}s for ${install_name} first start and API key"
-	servarr_api_key_curl_config_wait "$config_file" "$curl_config" "$MEDIA_STACK_APP_START_WAIT" "$session" "$seed_log" "$seed_log_offset"
+	# Both waits share one ceiling so API-key creation cannot double the budget.
+	local deadline=$((SECONDS + MEDIA_STACK_APP_START_CEILING))
+	log_info "Waiting for ${install_name} API key; a first start can take long. Do not start a second run."
+	servarr_api_key_curl_config_wait "$config_file" "$curl_config" "$MEDIA_STACK_APP_START_WAIT" "$session" "$seed_log" "$seed_log_offset" "$deadline"
 	key_wait_rc=$?
 	if [[ $key_wait_rc -ne 0 ]]; then
 		if [[ $key_wait_rc -eq 2 ]]; then
 			log_err "${install_name} auth-seed process exited before writing its API key; see $datadir/${app}-auth-seed.log"
+		elif [[ $key_wait_rc -eq 3 ]]; then
+			log_err "${install_name} first-start ceiling of ${MEDIA_STACK_APP_START_CEILING} s was reached; run the installer again without --uninstall; the app's data directory is kept between runs"
 		else
-			log_err "${install_name} did not write a valid local API key within ~${MEDIA_STACK_APP_START_WAIT}s; see $datadir/${app}-auth-seed.log"
+			log_err "${install_name} API key unavailable with no new log output for ${MEDIA_STACK_APP_START_WAIT} checks; see $seed_log; run the installer again without --uninstall; the app's data directory is kept between runs"
 		fi
 		servarr_auth_seed_cleanup "$session" "$response_json" "$payload_json" "$curl_config" "$config_file" "$desired_port"
 		return 1
 	fi
 
 	# Keep the abort fail-closed (never start an unauthenticated app).
-	log_info "Waiting up to ${MEDIA_STACK_APP_START_WAIT}s for ${install_name} first start and local auth API"
-	media_stack_wait_http_ok "$base_url" "$MEDIA_STACK_APP_START_WAIT" "$session" "$curl_config" "$seed_log" "$seed_log_offset"
+	log_info "Waiting for ${install_name} local auth API; a first start can take long. Do not start a second run."
+	media_stack_wait_http_ok "$base_url" "$MEDIA_STACK_APP_START_WAIT" "$session" "$curl_config" "$seed_log" "$seed_log_offset" "$deadline"
 	seed_wait_rc=$?
 	if [[ $seed_wait_rc -ne 0 ]]; then
 		if [[ $seed_wait_rc -eq 2 ]]; then
 			log_err "${install_name} auth-seed process exited before its API came up; see $datadir/${app}-auth-seed.log"
+		elif [[ $seed_wait_rc -eq 3 ]]; then
+			log_err "${install_name} first-start ceiling of ${MEDIA_STACK_APP_START_CEILING} s was reached; run the installer again without --uninstall; the app's data directory is kept between runs"
 		else
-			log_err "${install_name} did not expose its local auth configuration API within ~${MEDIA_STACK_APP_START_WAIT}s; see $datadir/${app}-auth-seed.log"
+			log_err "${install_name} local auth API unavailable with no new log output for ${MEDIA_STACK_APP_START_WAIT} checks; see $seed_log; run the installer again without --uninstall; the app's data directory is kept between runs"
 		fi
 		servarr_auth_seed_cleanup "$session" "$response_json" "$payload_json" "$curl_config" "$config_file" "$desired_port"
 		return 1
@@ -2262,11 +2291,26 @@ autobrr_user_count() {
 
 autobrr_auth_seed() {
 	local datadir="$1" password="$2" seed_port="$3" session="autobrr-auth-seed"
-	local db_file="$datadir/autobrr.db" had_db=0 user_count existing_password
+	local db_file="$datadir/autobrr.db" had_db=0 user_count existing_password tables migration_count
 
 	[[ -s "$db_file" ]] && had_db=1
 	if [[ "$had_db" -eq 1 ]]; then
-		user_count=$(autobrr_user_count "$db_file") || user_count=unknown
+		if ! user_count=$(autobrr_user_count "$db_file"); then
+			user_count=unknown
+			# Only a readable, uninitialized schema can resume an interrupted first start.
+			if tables=$(sqlite3 -readonly "$db_file" "SELECT name FROM sqlite_master WHERE type='table';" 2>/dev/null) &&
+				! grep -qx users <<<"$tables"; then
+				migration_count=0
+				if grep -qx schema_migrations <<<"$tables"; then
+					migration_count=$(sqlite3 -readonly "$db_file" 'SELECT COUNT(*) FROM schema_migrations;' 2>/dev/null) || migration_count=unknown
+				fi
+				if [[ "$migration_count" == 0 ]]; then
+					log_info "Autobrr first start was interrupted before schema initialization; resuming privately"
+					had_db=0
+					user_count=0
+				fi
+			fi
+		fi
 		if [[ "$user_count" == 1 ]]; then
 			log_warn "Autobrr user already exists or could not be changed; preserving existing Autobrr credentials"
 			existing_password=$(media_stack_credentials_value AUTOBRR_PASSWORD)
@@ -2293,7 +2337,8 @@ autobrr_auth_seed() {
 			log_err "Failed to start Autobrr for local database migration"
 			return 1
 		}
-		if ! media_stack_wait_http_ok "http://127.0.0.1:${seed_port}${AUTOBRR_BASE_URL}" 30 "$session"; then
+		log_info "Waiting for Autobrr database migration; a first start can take long. Do not start a second run."
+		if ! media_stack_wait_http_ok "http://127.0.0.1:${seed_port}${AUTOBRR_BASE_URL}" "$MEDIA_STACK_APP_START_WAIT" "$session"; then
 			log_err "Autobrr did not start for local auth seeding (see $datadir/autobrr-auth-seed.log)"
 			media_stack_session_kill_owned "$session"
 			return 1
@@ -2301,6 +2346,12 @@ autobrr_auth_seed() {
 		media_stack_session_kill_owned "$session"
 	fi
 
+	# Save before create-user: a failed client can still have committed the login.
+	if ! media_stack_credentials_app_write autobrr "$MEDIA_STACK_AUTH_USERNAME" "$password"; then
+		log_err "Failed to record Autobrr credentials; not creating its login"
+		media_stack_session_kill_owned "$session"
+		return 1
+	fi
 	if printf '%s\n' "$password" | "$HOME/.bin/autobrr/autobrrctl" --config "$datadir" create-user "$MEDIA_STACK_AUTH_USERNAME" >/dev/null 2>&1; then
 		user_count=$(autobrr_user_count "$db_file") || user_count=unknown
 		if [[ "$user_count" != 1 ]]; then
@@ -2397,13 +2448,19 @@ jellyfin_auth_seed() {
 		return 1
 	fi
 
-	if ! curl -fsS --max-time 10 "${base_url}/Startup/User" >/dev/null; then
+	if ! curl -fsS --max-time 90 "${base_url}/Startup/User" >/dev/null; then
 		log_err "Jellyfin startup user initialization failed"
 		media_stack_auth_seed_cleanup "$session" "$payload_json" "$auth_json" "$curl_config"
 		return 1
 	fi
 	jellyfin_auth_payload_write "$payload_json" "$password"
-	code=$(media_stack_http_code "${base_url}/Startup/User" -X POST -H 'Content-Type: application/json' --data-binary "@${payload_json}")
+	# Persist first, including when a timed-out POST is applied by the server.
+	if ! media_stack_credentials_app_write jellyfin "$MEDIA_STACK_AUTH_USERNAME" "$password"; then
+		log_err "Failed to record Jellyfin credentials; not changing its login"
+		media_stack_auth_seed_cleanup "$session" "$payload_json" "$auth_json" "$curl_config"
+		return 1
+	fi
+	code=$(media_stack_http_code "${base_url}/Startup/User" -X POST -H 'Content-Type: application/json' --data-binary "@${payload_json}" --max-time 90)
 	if [[ "$code" != "204" ]]; then
 		log_err "Jellyfin rejected startup admin creation (HTTP ${code})"
 		media_stack_auth_seed_cleanup "$session" "$payload_json" "$auth_json" "$curl_config"
@@ -2415,7 +2472,7 @@ jellyfin_auth_seed() {
 		media_stack_auth_seed_cleanup "$session" "$payload_json" "$auth_json" "$curl_config"
 		return 1
 	fi
-	code=$(media_stack_http_code "${base_url}/Startup/Complete" -X POST)
+	code=$(media_stack_http_code "${base_url}/Startup/Complete" -X POST --max-time 90)
 	if [[ "$code" != "204" ]]; then
 		log_err "Jellyfin rejected startup completion (HTTP ${code})"
 		media_stack_auth_seed_cleanup "$session" "$payload_json" "$auth_json" "$curl_config"
@@ -2430,7 +2487,7 @@ jellyfin_auth_seed() {
 		printf '}'
 	} >"$auth_json"
 	# Capture the token response directly; the status-only helper discards response bodies.
-	if ! code=$(curl -sS --max-time 10 "${base_url}/Users/AuthenticateByName" -X POST -H 'Content-Type: application/json' -H 'Authorization: MediaBrowser Client="PMSS", Device="media-stack-installer", DeviceId="pmss-media-stack", Version="1"' --data-binary "@${auth_json}" -o "$payload_json" -w '%{http_code}' 2>/dev/null) || [[ "$code" != "200" ]]; then
+	if ! code=$(curl -sS --max-time 90 "${base_url}/Users/AuthenticateByName" -X POST -H 'Content-Type: application/json' -H 'Authorization: MediaBrowser Client="PMSS", Device="media-stack-installer", DeviceId="pmss-media-stack", Version="1"' --data-binary "@${auth_json}" -o "$payload_json" -w '%{http_code}' 2>/dev/null) || [[ "$code" != "200" ]]; then
 		log_err "Jellyfin admin login verification failed (HTTP ${code:-000})"
 		media_stack_auth_seed_cleanup "$session" "$payload_json" "$auth_json" "$curl_config"
 		return 1
@@ -2438,7 +2495,7 @@ jellyfin_auth_seed() {
 	# Use MediaBrowser auth even when legacy headers are disabled; keep the token out of argv.
 	# shellcheck disable=SC2016
 	if ! php -r '$data = json_decode(file_get_contents($argv[1]), true); $token = $data["AccessToken"] ?? null; if (!is_string($token) || !preg_match("/^[a-zA-Z0-9]+$/", $token)) { exit(1); } echo "header = ".json_encode("Authorization: MediaBrowser Client=\"PMSS\", Device=\"media-stack-installer\", DeviceId=\"pmss-media-stack\", Version=\"1\", Token=\"".$token."\"")."\n";' "$payload_json" >"$curl_config" ||
-		! code=$(curl -fsS --max-time 10 --config "$curl_config" "${base_url}/Users" -o "$payload_json" -w '%{http_code}') || [[ "$code" != "200" ]] ||
+		! code=$(curl -fsS --max-time 90 --config "$curl_config" "${base_url}/Users" -o "$payload_json" -w '%{http_code}') || [[ "$code" != "200" ]] ||
 		! MEDIA_STACK_AUTH_USERNAME="$MEDIA_STACK_AUTH_USERNAME" php -r '$users = json_decode(file_get_contents($argv[1]), true); exit(is_array($users) && count($users) === 1 && ($users[0]["Name"] ?? null) === getenv("MEDIA_STACK_AUTH_USERNAME") ? 0 : 1);' "$payload_json"; then
 		log_err "Jellyfin must have exactly one expected user (HTTP ${code:-000}); stop and reinstall. No users or config were deleted."
 		media_stack_auth_seed_cleanup "$session" "$payload_json" "$auth_json" "$curl_config"
@@ -2583,25 +2640,27 @@ media_stack_credentials_key_set() {
 		return 1
 	fi
 
-	tmp_file=$(mktemp "${MEDIA_STACK_CREDENTIALS_FILE}.pmss.XXXXXX")
-	chmod 600 "$tmp_file"
-	if [[ -f "$MEDIA_STACK_CREDENTIALS_FILE" ]]; then
-		awk -F' = ' -v k="$key" -v v="$value" '
+	tmp_file=$(mktemp "${MEDIA_STACK_CREDENTIALS_FILE}.pmss.XXXXXX") || return 1
+	# Explicit checks are required: --secure-app runs with errexit suppressed.
+	if ! {
+		if [[ -f "$MEDIA_STACK_CREDENTIALS_FILE" ]]; then
+			awk -F' = ' -v k="$key" -v v="$value" '
 			BEGIN { found = 0 }
 			$1 == k { print k " = " v; found = 1; next }
 			{ print }
 			END { if (found == 0) print k " = " v }
-		' "$MEDIA_STACK_CREDENTIALS_FILE" >"$tmp_file"
-	else
-		{
-			printf '# PMSS media stack credentials\n'
-			printf '# This file is owner-readable only; app auth is separate from the public proxy.\n'
-			printf '%s = %s\n' "$key" "$value"
-		} >"$tmp_file"
+			' "$MEDIA_STACK_CREDENTIALS_FILE" >"$tmp_file"
+		else
+			{
+				printf '# PMSS media stack credentials\n' &&
+					printf '# This file is owner-readable only; app auth is separate from the public proxy.\n' &&
+					printf '%s = %s\n' "$key" "$value"
+			} >"$tmp_file"
+		fi
+	} || ! chmod 600 "$tmp_file" || ! mv "$tmp_file" "$MEDIA_STACK_CREDENTIALS_FILE"; then
+		rm -f "$tmp_file"
+		return 1
 	fi
-	chmod 600 "$tmp_file"
-	mv "$tmp_file" "$MEDIA_STACK_CREDENTIALS_FILE"
-	chmod 600 "$MEDIA_STACK_CREDENTIALS_FILE"
 }
 
 media_stack_credentials_app_write() {
@@ -2617,9 +2676,9 @@ media_stack_credentials_app_write() {
 		;;
 	esac
 
-	media_stack_credentials_key_set "${app_key}_URL" "https://${HOSTNAME}/public-${USERNAME}/${url_path}"
-	media_stack_credentials_key_set "${app_key}_USERNAME" "$username"
-	media_stack_credentials_key_set "${app_key}_PASSWORD" "$password"
+	media_stack_credentials_key_set "${app_key}_URL" "https://${HOSTNAME}/public-${USERNAME}/${url_path}" &&
+		media_stack_credentials_key_set "${app_key}_USERNAME" "$username" &&
+		media_stack_credentials_key_set "${app_key}_PASSWORD" "$password"
 }
 
 media_stack_secure_marker_print() {
@@ -2653,6 +2712,7 @@ media_stack_secure_sabnzbd() {
 
 	SABNZBD_AUTH_USERNAME="${existing_username:-$MEDIA_STACK_AUTH_USERNAME}"
 	SABNZBD_PASSWORD="${existing_password:-$(media_stack_credentials_password_for_app "$app")}"
+	media_stack_credentials_app_write "$app" "$SABNZBD_AUTH_USERNAME" "$SABNZBD_PASSWORD" || return 1
 	sabnzbd_misc_value_set "$config_file" username "$SABNZBD_AUTH_USERNAME"
 	sabnzbd_misc_value_set "$config_file" password "$SABNZBD_PASSWORD"
 	sabnzbd_misc_value_set "$config_file" inet_exposure "4"
@@ -2663,7 +2723,6 @@ media_stack_secure_sabnzbd() {
 		return 1
 	fi
 
-	media_stack_credentials_app_write "$app" "$SABNZBD_AUTH_USERNAME" "$SABNZBD_PASSWORD"
 	media_stack_stop_app_for_auth "$app" "SABnzbd.py"
 	media_stack_start_tmux_app "$app" "$HOME/.bin/sabnzbd/sabnzbd/SABnzbd.py" \
 		"source $HOME/.bin/sabnzbd/bin/activate && cd \"$HOME/.bin/sabnzbd/sabnzbd\" && nice -n 19 python3 SABnzbd.py -b 0 -f $config_file 2>&1 | tee -a \"$datadir/sabnzbd.log\"" \
@@ -2714,7 +2773,6 @@ media_stack_secure_autobrr() {
 		log_err "Autobrr auth seeding failed"
 		return 1
 	fi
-	media_stack_credentials_app_write "$app" "$MEDIA_STACK_AUTH_USERNAME" "$AUTOBRR_PASSWORD"
 	media_stack_start_tmux_app "$app" "$HOME/.bin/autobrr/autobrr" \
 		"AUTOBRR__HOST=127.0.0.1 AUTOBRR__PORT=\"$port\" AUTOBRR__BASE_URL=$AUTOBRR_BASE_URL AUTOBRR__BASE_URL_MODE_LEGACY=false \"$HOME/.bin/autobrr/autobrr\" --config=\"$datadir\" 2>&1 | tee -a \"$datadir/autobrr.log\"" \
 		"Autobrr not found at $HOME/.bin/autobrr/autobrr"
@@ -2751,7 +2809,6 @@ media_stack_secure_jellyfin() {
 		log_err "Jellyfin auth seeding failed"
 		return 1
 	fi
-	media_stack_credentials_app_write "$app" "$MEDIA_STACK_AUTH_USERNAME" "$JELLYFIN_PASSWORD"
 	media_stack_start_tmux_app "$app" "$HOME/.bin/jellyfin/jellyfin.dll" \
 		"export DOTNET_ROOT=\"$DOTNET_ROOT_PATH\"; export JELLYFIN_CONFIG_DIR=\"$JELLYFIN_CONFIG_DIR\"; export JELLYFIN_DATA_DIR=\"$JELLYFIN_DATA_DIR\"; export JELLYFIN_LOG_DIR=\"$JELLYFIN_LOG_DIR\"; export TMPDIR=\"$JELLYFIN_DATA_DIR/tmp\"; export ASPNETCORE_URLS=\"http://127.0.0.1:${jellyfin_port}\"; mkdir -p \"$JELLYFIN_DATA_DIR/tmp\" && cd \"$HOME/.bin/jellyfin\" && ionice -c 2 -n 4 nice -n 19 \"$DOTNET_ROOT_PATH/dotnet\" jellyfin.dll 2>&1 | tee -a \"$JELLYFIN_LOG_DIR/jellyfin.log\"" \
 		"Jellyfin DLL not found at $HOME/.bin/jellyfin/jellyfin.dll"
