@@ -13,9 +13,8 @@ class InodeSafeRewriteInputSafetyTest extends TestCase
 namespace InodeSafeRewriteInputFixture;
 function clearstatcache($clear, $path) { throw new \RuntimeException('unexpected filesystem access'); }
 PHP;
-        foreach (['runtime/filesystem.php', 'pathSafety.php'] as $module) {
-            $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/'.$module, 'InodeSafeRewriteInputFixture');
-        }
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'InodeSafeRewriteInputFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/pathSafety.php', 'InodeSafeRewriteInputFixture');
         $script .= <<<'PHP'
 $results = [];
 $invalid = ["\0", "\0/fixture/state", "/fixture/sta\0te", "/fixture/state\0", "/fixture/state\0suffix"];

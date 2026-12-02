@@ -60,9 +60,8 @@ function pmssRunSnapshotLogTask($script, $env, $path, $callback) {
 }
 PHP;
         // Inline the production helpers so their file operations resolve to the intercepted namespace above.
-        foreach (['cgroup/directApply.php', 'user/iopsLimit.php'] as $file) {
-            $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/'.$file, 'IopsBudgetCronFixture');
-        }
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directApply.php', 'IopsBudgetCronFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/iopsLimit.php', 'IopsBudgetCronFixture');
         $script .= '$GLOBALS["options"] = '.var_export($options, true).'; $argv = '.var_export($args, true).';';
         $script .= <<<'PHP'
 $GLOBALS['state'] = ['kernel' => $GLOBALS['options']['kernel'], 'files' => $GLOBALS['options']['files'],

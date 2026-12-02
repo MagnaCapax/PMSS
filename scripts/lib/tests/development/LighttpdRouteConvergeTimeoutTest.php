@@ -28,10 +28,9 @@ function pmssCommandPipedCapture($shell, $command, $seconds, $limit, $log) {
 }
 function runStep($label, $command) { $GLOBALS['nginx'][] = $command; return 0; }
 PHP;
-        foreach (['scripts/lib/user/watchdogTimeout.php', 'scripts/lib/lighttpd/hermesUiConverge.php',
-            'scripts/lib/lighttpd/transmissionProxy.php'] as $path) {
-            $script .= $this->pmssInlinePhpLibraryInNamespace($path, 'LighttpdRouteDeadlineFixture');
-        }
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/watchdogTimeout.php', 'LighttpdRouteDeadlineFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/hermesUiConverge.php',
+            'LighttpdRouteDeadlineFixture', ['transmissionProxy.php']);
         $script .= <<<'PHP'
 $rows = [];
 foreach (['hermes', 'transmission', 'chain'] as $route) {

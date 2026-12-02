@@ -52,10 +52,9 @@ function pmssPinnedRemoteArchiveMembersRead($pathsCommand, $detailsCommand): arr
 }
 PHP;
         $script .= '$GLOBALS["calls"] = []; $GLOBALS["members"] = '.var_export($members, true).';';
-        foreach (['torrentClients/storeInstall.php', 'torrentClients/transmissionWebArchive.php',
-            'update/apps/pikkumiesAgentboard.php'] as $library) {
-            $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/'.$library, 'ArchiveListingPathFixture');
-        }
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/torrentClients/storeInstall.php',
+            'ArchiveListingPathFixture', ['transmissionWebArchive.php']);
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apps/pikkumiesAgentboard.php', 'ArchiveListingPathFixture');
         $script .= '$results = []; foreach ('.var_export($paths, true).' as $path) {'
             .'$results[] = [pmssTorrentClientsStoreArchiveIsSafe($path), '
             .'pmssTorrentClientsTransmissionWebArchiveList($path), pmssPikkumiesAgentboardArchiveMembersSafe($path)];'

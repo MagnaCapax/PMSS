@@ -74,9 +74,8 @@ function fgets($handle) {
 function feof($handle) { return observe('eof', $GLOBALS['case'] === 'eof-false' ? false : \feof($handle)); }
 function fclose($handle) { \fclose($handle); return observe('close', true); }
 PHP;
-        foreach (['runtime/filesystem.php', 'runtime/filesystemStream.php', 'user/add/orphanCleanup.php'] as $library) {
-            $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/'.$library, 'ProvisionLogSafetyFixture');
-        }
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'ProvisionLogSafetyFixture', ['filesystemStream.php']);
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/add/orphanCleanup.php', 'ProvisionLogSafetyFixture');
         $script .= <<<'PHP'
 $results = [];
 foreach (['valid', 'empty', 'no-newline', 'missing', 'empty-metadata', 'fifo', 'directory', 'symlink',
