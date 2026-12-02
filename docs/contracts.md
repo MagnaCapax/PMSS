@@ -472,6 +472,14 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   and first-match metric precedence remain unchanged.
   `StorageHealthSnapshotNvmeTest` covers these boundaries
   and the successful payloads.
+  Device captures validate their result containers and consumed fields before
+  parsing or concatenation. SMART requires an integer status and both string
+  streams; malformed results retain `smartctl_empty`. NVMe and RAID require
+  integer zero status and string stdout, retaining `null` or an unknown bitmap
+  on malformed results. Later RAID arrays remain eligible for collection.
+  Valid SMART bitmask exits, lock findings, timeouts and unused capture fields
+  retain their handling. `StorageHealthCaptureResultSafetyTest` covers these
+  boundaries with intercepted probes; execution stays on testing machines.
   SMART/NVMe inventory checks share scalar/null metadata handling before any
   conversions or probes. Device finalization deduplicates flags; RAID status
   derivation preserves repeated activity flags and existing payload key order.

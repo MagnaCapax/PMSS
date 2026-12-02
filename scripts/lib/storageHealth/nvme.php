@@ -28,8 +28,9 @@ function pmssStorageHealthSnapshotNvme(array $disk, array $last, string $timesta
 
     $probe = pmssStorageHealthProbeCommand('nvme', (string) ($disk['kname'] ?? ''), 'nvme smart-log '.escapeshellarg($dev).' 2>/dev/null');
     $result = pmssCommandCapture($probe['command'], 20);
-    // Failed probes or corrupt text can contain plausible partial metrics.
-    if ($result['rc'] !== 0 || $result['stdout'] === '' || pmssFilesystemPathHasNulByte($result['stdout'])) {
+    // Malformed captures, failed probes or corrupt text cannot certify metrics.
+    if (!is_array($result) || ($result['rc'] ?? null) !== 0 || !is_string($result['stdout'] ?? null)
+        || $result['stdout'] === '' || pmssFilesystemPathHasNulByte($result['stdout'])) {
         return null;
     }
 

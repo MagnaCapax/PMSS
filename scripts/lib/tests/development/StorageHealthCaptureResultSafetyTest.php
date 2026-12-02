@@ -1,0 +1,112 @@
+<?php
+/** Verify SMART, NVMe and RAID capture-result guards without device or command access. */
+namespace PMSS\Tests;
+
+require_once __DIR__.'/../common/TestCase.php';
+
+class StorageHealthCaptureResultSafetyTest extends TestCase
+{
+    public function testMalformedResultsStayUnavailableAndValidResultsKeepTheirContracts(): void
+    {
+        $script = 'namespace StorageHealthCaptureResultFixture; require_once '.
+            var_export($this->pmssRepoPath('scripts/lib/storageHealth.php'), true).';';
+        $script .= <<<'PHP'
+function is_readable($path) { return true; }
+function file_get_contents($path) { return $GLOBALS['mdstat']; }
+function pmssCommandPath($name) { return '/fixture/'.$name; }
+function pmssStorageHealthProbeCommand($kind, $name, $command) {
+    return ['command' => $command, 'lock_exit_code' => 75];
+}
+function pmssCommandCapture($command, $timeout) {
+    $GLOBALS['calls'][] = [$command, $timeout];
+    return $command === "LC_ALL=C mdadm --detail '/dev/md2'" ? $GLOBALS['success'] : $GLOBALS['response'];
+}
+PHP;
+        foreach (['smart', 'nvme', 'raid'] as $backend) {
+            $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/'.$backend.'.php',
+                'StorageHealthCaptureResultFixture');
+        }
+        $script .= <<<'PHP'
+set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
+$disk = ['path' => '/dev/nvme0n1', 'kname' => 'nvme0n1'];
+$mdstat = "md1 : active raid1 sda1[0] [2/2] [UU]\nmd2 : active raid1 sdb1[0] [2/2] [UU]\n".
+    "md0 : active raid0 sdc1[0] sdd1[1]\n";
+$text = "SMART Health Status: PASSED\ncritical_warning : 0\ntemperature : 42 C\n".
+    "Raid Level : raid1\nState : clean\nIntent Bitmap : Internal\n";
+$success = ['rc' => 0, 'stdout' => $text, 'stderr' => ''];
+$object = new class {
+    public function __toString(): string { throw new \RuntimeException('Unexpected conversion'); }
+};
+$stream = fopen('php://memory', 'r+');
+$badFields = [null, false, true, 0, 1.5, [], $object, $stream];
+$cases = [null, false, true, 0, 1.5, 'result', $object, $stream, [],
+    ['rc' => 0], ['stdout' => $text, 'stderr' => '']];
+foreach ([null, false, true, 0.0, -0.5, '0', 'success', '', [], $object, $stream] as $status) {
+    $cases[] = array_replace($success, ['rc' => $status]);
+}
+foreach ($badFields as $output) $cases[] = array_replace($success, ['stdout' => $output]);
+$unavailable = \pmssStorageHealthEntryFinalize(\pmssStorageHealthDeviceEntryBuild('smart', $disk, 'fixture', 1),
+    ['smartctl_empty'], 'smartctl produced no output');
+$raidBase = \pmssStorageHealthRaidEntriesParse($mdstat, 'fixture');
+$raidSuccess = \pmssStorageHealthRaidBitmapApply($raidBase[1], true);
+$stripe = $raidBase[2] + ['write_intent_bitmap' => null];
+$commands = [["smartctl -n standby -H -A -i '/dev/nvme0n1'", 25],
+    ["nvme smart-log '/dev/nvme0n1' 2>/dev/null", 20],
+    ["LC_ALL=C mdadm --detail '/dev/md1'", 30], ["LC_ALL=C mdadm --detail '/dev/md2'", 30]];
+$rows = [];
+foreach ($cases as $index => $response) {
+    $calls = [];
+    $smart = pmssStorageHealthSnapshotSmart($disk, [], 'fixture');
+    $nvme = pmssStorageHealthSnapshotNvme($disk, [], 'fixture');
+    $raid = pmssStorageHealthSnapshotRaid('fixture', '/fixture/mdstat');
+    $rows['malformed '.$index] = [$smart === $unavailable, $nvme === null,
+        $raid === [\pmssStorageHealthRaidBitmapApply($raidBase[0], null), $raidSuccess, $stripe],
+        $calls === $commands];
+}
+// SMART consumes stderr; the other backends must not require unused fields.
+$stderrCases = [['rc' => 0, 'stdout' => $text]];
+foreach ($badFields as $output) $stderrCases[] = array_replace($success, ['stderr' => $output]);
+foreach ($stderrCases as $index => $response) {
+    $calls = [];
+    $smart = pmssStorageHealthSnapshotSmart($disk, [], 'fixture');
+    $nvme = pmssStorageHealthSnapshotNvme($disk, [], 'fixture');
+    $raid = pmssStorageHealthSnapshotRaid('fixture', '/fixture/mdstat');
+    $rows['stderr '.$index] = [$smart === $unavailable,
+        $nvme === \pmssStorageHealthParseNvmeOutput($text, $disk, null, 'fixture'),
+        $raid === [\pmssStorageHealthRaidBitmapApply($raidBase[0], true), $raidSuccess, $stripe],
+        $calls === $commands];
+}
+// SMART nonzero bitmask results remain usable; NVMe and RAID still require zero.
+foreach ([0, 1, 2, 4, 8, 16, 32, 64, 128, 124, 75, 137, -1] as $rc) {
+    $response = array_replace($success, ['rc' => $rc]);
+    $calls = [];
+    $smart = pmssStorageHealthSnapshotSmart($disk, [], 'fixture');
+    $expected = \pmssStorageHealthParseSmartctlOutput($text."\n", $disk, null, 'fixture');
+    if ($rc === 124) $expected = \pmssStorageHealthEntryFinalize($expected,
+        array_merge($expected['flags'], ['smartctl_timeout']));
+    $nvme = pmssStorageHealthSnapshotNvme($disk, [], 'fixture');
+    $raid = pmssStorageHealthSnapshotRaid('fixture', '/fixture/mdstat');
+    $rows['exit '.$rc] = [$smart === $expected,
+        $nvme === ($rc === 0 ? \pmssStorageHealthParseNvmeOutput($text, $disk, null, 'fixture') : null),
+        $raid === [\pmssStorageHealthRaidBitmapApply($raidBase[0], $rc === 0 ? true : null), $raidSuccess, $stripe],
+        $calls === $commands];
+}
+// Empty captures still distinguish real lock contention from malformed status values.
+foreach ([0, 75, 124, '75', null] as $rc) {
+    $response = ['rc' => $rc, 'stdout' => '', 'stderr' => ''];
+    $expected = $rc === 75 ? \pmssStorageHealthEntryFinalize(
+        \pmssStorageHealthDeviceEntryBuild('smart', $disk, 'fixture', 1),
+        ['smartctl_probe_locked'], 'smartctl probe already running') : $unavailable;
+    $rows['empty '.var_export($rc, true)] = [pmssStorageHealthSnapshotSmart($disk, [], 'fixture') === $expected];
+}
+fclose($stream);
+restore_error_handler();
+echo json_encode($rows);
+PHP;
+        $rows = $this->pmssRunInlinePhpJson($script);
+        $this->assertSame(57, count($rows));
+        foreach ($rows as $label => $observations) {
+            $this->assertSame(array_fill(0, count($observations), true), $observations, $label);
+        }
+    }
+}

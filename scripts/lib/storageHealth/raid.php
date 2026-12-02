@@ -49,8 +49,10 @@ function pmssStorageHealthSnapshotRaid(string $timestamp, string $mdstatPath = '
         $probe = pmssStorageHealthProbeCommand('raid', $entry['array'], 'mdadm --detail '.escapeshellarg('/dev/'.$entry['array']));
         // Shared capture owns the process-group deadline, kill-after and timeout event.
         $result = pmssCommandCapture('LC_ALL=C '.$probe['command'], 30);
+        // Unusable captures leave this bitmap unknown without stopping later arrays.
         $entry = pmssStorageHealthRaidBitmapApply($entry,
-            $result['rc'] === 0 ? pmssStorageHealthRaidBitmapParse($result['stdout']) : null);
+            is_array($result) && ($result['rc'] ?? null) === 0 && is_string($result['stdout'] ?? null)
+                ? pmssStorageHealthRaidBitmapParse($result['stdout']) : null);
     }
     return $entries;
 }

@@ -30,10 +30,13 @@ function pmssStorageHealthSnapshotSmart(array $disk, array $last, string $timest
 
     $probe = pmssStorageHealthProbeCommand('smart', (string) ($disk['kname'] ?? ''), 'smartctl -n standby -H -A -i '.escapeshellarg($dev));
     $res = pmssCommandCapture($probe['command'], 25);
-    $out = $res['stdout']."\n".$res['stderr'];
+    // Validate before concatenation; malformed streams must not invoke conversions.
+    $valid = is_array($res) && is_int($res['rc'] ?? null)
+        && is_string($res['stdout'] ?? null) && is_string($res['stderr'] ?? null);
+    $out = $valid ? $res['stdout']."\n".$res['stderr'] : '';
     // Corrupt probe text cannot prove health, even when it contains a valid line.
     if (trim($out) === '' || pmssFilesystemPathHasNulByte($out)) {
-        $locked = $probe['lock_exit_code'] !== 0 && (int) $res['rc'] === $probe['lock_exit_code'];
+        $locked = $valid && $probe['lock_exit_code'] !== 0 && $res['rc'] === $probe['lock_exit_code'];
         return pmssStorageHealthEntryFinalize(pmssStorageHealthDeviceEntryBuild('smart', $disk, $timestamp, 1),
             [$locked ? 'smartctl_probe_locked' : 'smartctl_empty'], $locked ? 'smartctl probe already running' : 'smartctl produced no output');
     }
