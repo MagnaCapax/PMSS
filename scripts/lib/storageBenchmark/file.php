@@ -13,8 +13,9 @@ function storageBenchmarkFileReserve(string $path): ?array
     } finally {
         $closed = @fclose($handle);
     }
-    // Allocation needs both inode fields and a successful close; metadata faults still propagate.
-    return $closed && is_array($identity) && isset($identity['dev'], $identity['ino'])
+    // Allocation needs native integer inode fields and a successful close; faults still propagate.
+    return $closed && is_array($identity)
+        && is_int($identity['dev'] ?? null) && is_int($identity['ino'] ?? null)
         ? ['dev' => $identity['dev'], 'ino' => $identity['ino']] : null;
 }
 
@@ -25,8 +26,10 @@ function storageBenchmarkFileCleanup(string $path, array $identity): bool
     if ($path === '' || pmssFilesystemPathHasNulByte($path)) return false;
     clearstatcache(true, $path);
     $current = @lstat($path);
-    // Missing fields in two snapshots must never compare equal and authorize removal.
-    return is_array($current) && isset($current['dev'], $current['ino'], $identity['dev'], $identity['ino'])
+    // Matching malformed fields must never authorize removal; retain signed/zero integer identities.
+    return is_array($current)
+        && is_int($current['dev'] ?? null) && is_int($current['ino'] ?? null)
+        && is_int($identity['dev'] ?? null) && is_int($identity['ino'] ?? null)
         && pmssFilesystemStatSameInode($current, $identity) && @unlink($path);
 }
 
