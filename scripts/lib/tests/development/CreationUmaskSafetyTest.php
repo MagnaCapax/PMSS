@@ -11,6 +11,7 @@ class CreationUmaskSafetyTest extends TestCase
     public function testCreationRestoresUmaskBeforeReturningLoggingOrPropagating(): void
     {
         $script = 'namespace CreationUmaskFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\caseStart;
 class RuntimeException extends \RuntimeException {}
 function function_exists($name) {
     if (in_array($name, ['pmssEnsureDir', 'pmssEnsureUserHomeDir'], true)) {
@@ -64,11 +65,10 @@ PHP;
 $results = [];
 foreach (json_decode(getenv('PMSS_TEST_CREATION_UMASK'), true) as [$kind, $initial, $boundary, $fault]) {
     $GLOBALS['boundary'] = $boundary; $GLOBALS['fault'] = $fault;
-    $GLOBALS['failure'] = $fault === 'exception' ? new \RuntimeException('creation fault')
-        : ($fault === 'error' ? new \Error('creation fault') : null);
-    $GLOBALS['faults'] = [$boundary => $GLOBALS['failure']];
+    caseStart([$boundary => 'creation fault'], ['exception' => \RuntimeException::class, 'error' => \Error::class][$fault] ?? null);
+    $GLOBALS['failure'] = $GLOBALS['faults'][$boundary];
     $GLOBALS['dirs'] = ['/' => true, '/fixture' => true, '/fixture/.support' => true];
-    $GLOBALS['events'] = $GLOBALS['masks'] = [];
+    $GLOBALS['masks'] = [];
     $GLOBALS['handle'] = null;
     $previous = \umask($initial);
     try {

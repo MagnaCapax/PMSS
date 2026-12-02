@@ -12,6 +12,7 @@ class QbittorrentBuildProfileCleanupSafetyTest extends TestCase
     {
         $script = 'namespace BuildProfileCleanupFixture; require '
             .var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\caseStart;
 class UnexpectedValueException extends \UnexpectedValueException {}
 class FilesystemIterator { const SKIP_DOTS = 4096; }
 function observe($stage, $result = true) { return \PMSS\Testing\ProcessFixture\observe($stage, $GLOBALS['falseStage'] === $stage ? false : $result); }
@@ -61,16 +62,14 @@ foreach (['pmssQbittorrentBuildProbeClean', 'pmssQbittorrentFrontendBuildProbeCl
         }
     }
     foreach ($cases as [$mode, $stage, $kind]) {
-        $GLOBALS['events'] = $GLOBALS['removed'] = $GLOBALS['faults'] = [];
+        caseStart($stage === null ? [] : [$stage => 'fixture fault'], $kind);
+        $GLOBALS['removed'] = [];
         $GLOBALS['directory'] = $GLOBALS['order'] = null;
         $GLOBALS['entries'] = $mode === 'empty' ? [] : ['link', 'file', 'directory'];
         $GLOBALS['falseStage'] = $mode === 'false' ? $stage : null;
-        $expectedFault = null;
-        if ($kind !== null) {
-            $failure = $GLOBALS['faults'][$stage] = new $kind('fixture fault');
-            // The existing unreadable-directory exception is swallowed only in the traversal body.
-            if ($kind !== UnexpectedValueException::class || $stage === 'rmdir:profile') $expectedFault = $failure;
-        }
+        // The existing unreadable-directory exception is swallowed only in the traversal body.
+        $expectedFault = $kind === UnexpectedValueException::class && $stage !== 'rmdir:profile'
+            ? null : ($GLOBALS['faults'][$stage] ?? null);
         if ($mode === 'combined') {
             $expectedFault = $GLOBALS['faults']['rmdir:profile'] = new \Error('root cleanup fault');
         }

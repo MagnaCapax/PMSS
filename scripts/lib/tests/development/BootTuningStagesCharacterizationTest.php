@@ -45,9 +45,9 @@ function runStep($label, $command) { record(['step', $label, $command]); return 
 PHP;
         $script = 'require '.var_export($this->pmssRepoPath('scripts/lib/testing/processFixture.php'), true).';eval('.var_export($stubs, true).');'
             .\pmssTestingFunctionExport('pmssEnsureBootTuning', 'PMSS\\BootTuningStagesFixture')
-            .'$GLOBALS["scenario"] = '.var_export($scenario, true).'; $GLOBALS["events"] = [];'
-            .'$GLOBALS["faults"] = []; if (isset($GLOBALS["scenario"]["throwAt"])) { $type = $GLOBALS["scenario"]["throwType"];'
-            .'$GLOBALS["faults"][$GLOBALS["scenario"]["throwAt"]] = new $type("fixture failure"); }'
+            .'$GLOBALS["scenario"] = '.var_export($scenario, true).';'
+            .'\PMSS\Testing\ProcessFixture\caseStart(["fixture" => "fixture failure"], $GLOBALS["scenario"]["throwType"] ?? null);'
+            .'$GLOBALS["faults"] = isset($GLOBALS["scenario"]["throwAt"]) ? [$GLOBALS["scenario"]["throwAt"] => $GLOBALS["faults"]["fixture"]] : [];'
             .'[, $error] = pmssTestingOperationSnapshot("PMSS\\\\BootTuningStagesFixture\\\\pmssEnsureBootTuning", ['
             .'static function ($message) { \\PMSS\\BootTuningStagesFixture\\record(["log", $message]); }, '
             .var_export($scenario['scriptTarget'] ?? null, true).', '.var_export($scenario['serviceTarget'] ?? null, true).']);'

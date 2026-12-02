@@ -10,7 +10,8 @@ class WebRootReconcileLockCleanupSafetyTest extends TestCase
     public function testSummaryFaultsCannotSkipLockRelease(): void
     {
         // Export the real controller and formatter; all system boundaries are memory-only stubs.
-        $script = 'namespace WebRootLockCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        $script = 'namespace WebRootLockCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\caseKinds;
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamOperationCapture;
 function pmssUserContextIdentity($ctx) { return ['fixtur01', '/fixture/homes/fixtur01']; }
 function pmssResolvePathFromEnv($key, $default) { return $default; }
@@ -27,13 +28,13 @@ function pmssDirectoryEntriesRead($path) { return ['index.php']; }
 function pmssLockFileAcquire($path, $nonBlocking) {
     $GLOBALS['events'][] = 'acquire';
     $GLOBALS['arguments'] = [$path, $nonBlocking];
-    if ($GLOBALS['mode'] === 'acquire') throw $GLOBALS['bodyFailure'];
+    if ($GLOBALS['mode'] === 'acquire') throw $GLOBALS['faults']['body'];
     if ($GLOBALS['mode'] === 'busy') return false;
     return $GLOBALS['handle'] = $GLOBALS['handles'][] = pmssTestingMemoryStreamCreate();
 }
 function pmssUserWebRootReconcileCopyEntry($source, $target, $home, $relative, &$stats, $user, $logger, $merge) {
     $GLOBALS['events'][] = 'copy';
-    if ($GLOBALS['mode'] === 'body') throw $GLOBALS['bodyFailure'];
+    if ($GLOBALS['mode'] === 'body') throw $GLOBALS['faults']['body'];
     return $GLOBALS['mode'] !== 'refused';
 }
 function pmssUserEnsureWebRootSymlinks($ctx) { $GLOBALS['events'][] = 'symlinks'; }
@@ -48,7 +49,7 @@ function pmssLockHandleRelease($handle) {
     $GLOBALS['events'][] = 'release';
     $GLOBALS['releasedOwnedHandle'] = $handle === $GLOBALS['handle'];
     \fclose($handle);
-    if ($GLOBALS['releaseFault']) throw $GLOBALS['releaseFailure'];
+    if ($GLOBALS['releaseFault']) throw $GLOBALS['faults']['release'];
 }
 PHP;
         $script .= \pmssTestingFunctionExports(['pmssUserReconcileWebRoot', 'pmssUserWebRootReconcileLogSummary'], 'WebRootLockCleanupFixture');
@@ -62,20 +63,17 @@ $cases = ['success' => ['ok', false, false], 'unsafe' => ['unsafe', false, false
     'release' => ['ok', false, true], 'body-release' => ['body', false, true],
     'summary-release' => ['ok', true, true], 'body-summary-release' => ['body', true, true]];
 foreach ($cases as $case => [$mode, $summaryFault, $releaseFault]) {
-    foreach (['RuntimeException', 'Error'] as $kind) {
+    foreach (caseKinds(['body', 'summary', 'release'], true, ' fault') as $kind) {
         $GLOBALS['mode'] = $mode; $GLOBALS['releaseFault'] = $releaseFault;
-        $GLOBALS['events'] = $GLOBALS['arguments'] = $GLOBALS['summaries'] = $GLOBALS['handles'] = [];
+        $GLOBALS['arguments'] = $GLOBALS['summaries'] = [];
         $GLOBALS['handle'] = null; $GLOBALS['releasedOwnedHandle'] = false;
-        $GLOBALS['bodyFailure'] = new $kind('body fault');
-        $GLOBALS['summaryFailure'] = new $kind('summary fault');
-        $GLOBALS['releaseFailure'] = new $kind('release fault');
         $logger = static function ($message) use ($summaryFault) {
-            if ($summaryFault && strpos($message, 'web_root_reconcile ') !== false) throw $GLOBALS['summaryFailure'];
+            if ($summaryFault && strpos($message, 'web_root_reconcile ') !== false) throw $GLOBALS['faults']['summary'];
         };
         [$result, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssUserReconcileWebRoot', $GLOBALS['handles'], [[], $logger]);
         $failure = null;
         foreach (['body', 'summary', 'release'] as $step) {
-            if ($caught === $GLOBALS[$step.'Failure']) $failure = $step;
+            if ($caught === $GLOBALS['faults'][$step]) $failure = $step;
         }
         $results[] = [$case, $mode, $kind, $result, $failure, (bool) $live, $GLOBALS['events'],
             $GLOBALS['arguments'], $GLOBALS['summaries'], $GLOBALS['releasedOwnedHandle']];
