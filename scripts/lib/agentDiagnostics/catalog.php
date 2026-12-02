@@ -110,6 +110,8 @@ function pmssAgentDiagnosticsSectionSpecs(string $user = ''): array
         'users' => [
             'list' => ['type' => 'php', 'path' => 'listUsers.php', 'format' => 'lines'],
             'consistency' => ['type' => 'php', 'path' => 'util/checkUsers.php', 'args' => ['--json'], 'format' => 'json'],
+            // Read-only account findings (second uid 0, passwd/home/database drift, repeated start failures, failed su); ADR 0356.
+            'integrity' => ['type' => 'php', 'path' => 'util/accountIntegrity.php', 'args' => ['--json'], 'format' => 'json'],
         ],
         'resources' => ['type' => 'php', 'path' => 'util/userResourcesList.php', 'args' => ['--full', '--json'], 'format' => 'json'],
         'traffic' => ['type' => 'php', 'path' => 'showTraffic.php', 'args' => ['--json'], 'format' => 'json'],

@@ -66,6 +66,7 @@ final class agentDiagnosticsCliTest extends TestCase
             $payload['sections']['quota_status']
         );
         $this->assertSame(['fixtur01', 'fixtur02'], $payload['sections']['users']['list']);
+        $this->assertSame(['schema' => 1, 'uid0_nonroot' => []], $payload['sections']['users']['integrity']);
         $this->assertSame(4, $payload['sections']['services']['rtorrent_count']);
         $this->pmssAssertArraySubsetSame([
             'user_processes' => ['pid1 rtorrent'],
@@ -364,6 +365,7 @@ final class agentDiagnosticsCliTest extends TestCase
             'userSetting.php' => "echo json_encode(['label' => 'Fixtur01 Setting']), PHP_EOL;",
             'util/systemTest.php' => "echo json_encode(['summary' => ['ok' => 3]]), PHP_EOL;",
             'util/dockerDaemonConfigCheck.php' => "echo json_encode(['enumerated' => 2, 'findings' => []]), PHP_EOL;",
+            'util/accountIntegrity.php' => "echo json_encode(['schema' => 1, 'uid0_nonroot' => []]), PHP_EOL;",
             'util/checkUsers.php' => $brokenCheckUsers ? "fwrite(STDERR, 'boom'); exit(3);" : "echo json_encode(['consistent' => ['fixtur01']]), PHP_EOL;",
             'util/userResourcesList.php' => "echo json_encode([['user' => 'fixtur01', 'uid' => 1001]]), PHP_EOL;",
         ] as $path => $body) $this->pmssWriteExecutablePhpFile($root.'/scripts/'.$path, $body, 0777);

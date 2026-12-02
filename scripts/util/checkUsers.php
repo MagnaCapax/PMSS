@@ -8,32 +8,22 @@
  */
 
 require_once __DIR__.'/../lib/users.php';
+require_once __DIR__.'/../lib/user/consistency.php';
 require_once __DIR__.'/../lib/cli/optionParser.php';
 require_once __DIR__.'/../lib/log.php';
 
 if (($parsed = pmssParseCliTokensOrHelp(pmssCliArgv($argv ?? null), "Usage: checkUsers.php [--json]\n")) === null) exit(0);
 
-$db = new users();
-$cacheUsers = array_keys($db->getUsers());
-$homeUsers = users::listHomeDirectories();
-$passwdUsers = users::listPasswdUsers();
-
-$dbOnly = array_values(array_diff($cacheUsers, $homeUsers, $passwdUsers));
-$homeOnly = array_values(array_diff($homeUsers, $cacheUsers));
-$passwdOnly = array_values(array_diff($passwdUsers, $cacheUsers, $homeUsers));
-$consistent = array_values(array_intersect($cacheUsers, $homeUsers, $passwdUsers));
+$result = pmssUserConsistencyRead();
 
 if (pmssCliOptionPresent($parsed, 'json')) {
-    exit(pmssJsonEmitPayload([
-        'consistent'   => $consistent,
-        'db_only'      => $dbOnly,
-        'home_only'    => $homeOnly,
-        'passwd_only'  => $passwdOnly,
-        'db_users'     => $cacheUsers,
-        'home_users'   => $homeUsers,
-        'passwd_users' => $passwdUsers,
-    ], 'Failed to encode user consistency JSON.', JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+    exit(pmssJsonEmitPayload($result, 'Failed to encode user consistency JSON.', JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
 }
+
+$dbOnly = $result['db_only'];
+$homeOnly = $result['home_only'];
+$passwdOnly = $result['passwd_only'];
+$consistent = $result['consistent'];
 
 echo "== User Dataset Comparison ==\n";
 
