@@ -58,7 +58,7 @@ function unlink($path) {
     return $GLOBALS['unlinkResult'];
 }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/managedPath.php', 'ManagedBackupFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/managedPath.php', 'ManagedBackupFixture', ['managedPathWrite.php', 'managedPathBackup.php']);
         $script .= <<<'PHP'
 $results = [];
 $cases = ['success', 'source-unavailable', 'mismatch', 'target-unavailable', 'stat-failed',

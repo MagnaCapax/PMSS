@@ -28,6 +28,14 @@ Keep the canonical installer/update details under `docs/install.md` and
    documented in [`docs/update.md`](./update.md#phase-2--scriptsutilupdate-step2php).
 
 ## Key Modules
+- **scripts/lib/update/managedPath.php** retains the updater's managed-file include
+  and completion marker. `managedPathWrite.php` owns validation, publication and
+  removal; `managedPathRefresh.php` owns convergence and installation diagnostics;
+  `managedPathBackup.php` owns timestamped backup acquisition and backup-before-write
+  transactions (ADR 0353). Convergence shares one successful completion path, and
+  backup attempts share one retirement path for ordinary failures and throwables.
+  Public helpers, diagnostics, metadata, collision retries and cleanup order stay
+  covered by characterization and fault fixtures; tests run on testing machines.
 - **scripts/lib/resources/v1Devices.php** refuses empty or NUL-containing sysfs
   roots before mount discovery or topology reads, retaining the unknown-topology
   `null` fallback. Valid roots, device scope and default-root caching stay unchanged.
