@@ -203,22 +203,20 @@ function runUserStep(string $user, string $description, string $command, array $
     return __STEP_RC__;
 }
 require $repoRoot.'/scripts/lib/update/users.php';
-$exception = '';
-try {
+require $repoRoot.'/scripts/lib/testing/filesystem.php';
+[, $throwable] = pmssTestingOperationCapture(static function () use ($account, $home, $path, $kind, &$firstInode): void {
     $ctx = ['user' => $account['name'], 'home' => $home, 'user_esc' => escapeshellarg($account['name'])];
     pmssUserRefreshPermissions($ctx);
     clearstatcache();
     $firstInode = @fileinode($path);
     if ($kind === 'repeat') pmssUserRefreshPermissions($ctx);
-} catch (Throwable $throwable) {
-    $exception = get_class($throwable).': '.$throwable->getMessage();
-}
+});
 $descriptions = array_map(static function (array $step): string {
     return (string) $step['description'];
 }, $GLOBALS['PMSS_STEPS']);
 clearstatcache();
 echo json_encode([
-    'exception' => $exception, 'descriptions' => $descriptions,
+    'exception' => $throwable === null ? '' : get_class($throwable).': '.$throwable->getMessage(), 'descriptions' => $descriptions,
     'content' => @file_get_contents($path), 'mode' => @fileperms($path) & 0777,
     'uid' => @fileowner($path), 'expectedUid' => posix_geteuid(),
     'inode' => @fileinode($path), 'firstInode' => $firstInode ?? false,

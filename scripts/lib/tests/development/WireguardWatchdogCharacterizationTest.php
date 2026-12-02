@@ -193,9 +193,8 @@ foreach (['write', 'chmod', 'sync', 'unlink'] as $stage) {
                 'chmod' => $stage === 'chmod' ? $fault : true,
                 'unlink' => $stage === 'unlink' ? $fault : $cleanup,
                 'responses' => [['rc' => 0, 'stdout' => 'stripped'], $stage === 'sync' ? $fault : ['rc' => 0]]]);
-            try { pmssWireguardSyncconfFromConfig(); $sameFault = false; }
-            catch (\Throwable $error) { $sameFault = $error === ($stage !== 'unlink' && $cleanupThrows ? $cleanup : $fault); }
-            $rows[] = [$sameFault, $GLOBALS['fixture']['calls']];
+            [, $error] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssWireguardSyncconfFromConfig');
+            $rows[] = [$error === ($stage !== 'unlink' && $cleanupThrows ? $cleanup : $fault), $GLOBALS['fixture']['calls']];
         }
     }
 }
@@ -270,8 +269,8 @@ PHP
     /** Export the real watchdog definitions with synthetic command and filesystem boundaries. */
     private function observe(string $body): array
     {
-        $script = <<<'PHP'
-namespace WireguardWatchdogFixture;
+        $script = 'namespace WireguardWatchdogFixture; require_once '
+            .var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 function resetFixture(array $overrides = []) {
     $GLOBALS['fixture'] = $overrides + ['calls' => [], 'active' => true,
         'users' => ['status' => 'ok', 'users' => ['fixtur01']], 'keys' => ['status' => 'ok', 'keys' => []],

@@ -47,8 +47,8 @@ class RepositoryRefreshCharacterizationTest extends TestCase
 
     private function fixture(array $state): array
     {
-        $script = <<<'PHP'
-namespace RepositoryRefreshFixture;
+        $script = 'namespace RepositoryRefreshFixture; require_once '
+            .var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 function logmsg($message) {}
 function logMessage($message) { $GLOBALS['events'][] = ['log', $message]; }
 function pmssEnvFlagEnabled($key) { return false; }
@@ -96,9 +96,8 @@ PHP;
         $script .= '$GLOBALS["state"] = '.var_export($state, true).'; $GLOBALS["events"] = []; $GLOBALS["started"] = [];'
             .'$GLOBALS["files"] = ["/sources.list" => "current"];'
             .'foreach (["jessie", "buster", "bullseye", "bookworm", "trixie"] as $suite) $GLOBALS["files"]["/config/template.sources.".$suite] = $suite;'
-            .'$result = $error = null; try { $result = pmssRefreshRepositories("debian", $GLOBALS["state"]["version"], __NAMESPACE__."\\\\logMessage"); }'
-            .'catch (\\Throwable $failure) { $error = $failure->getMessage(); }'
-            .'echo json_encode(["result" => $result, "events" => $GLOBALS["events"], "error" => $error]);';
+            .'[$result, $error] = \\pmssTestingOperationSnapshot(__NAMESPACE__."\\\\pmssRefreshRepositories", ["debian", $GLOBALS["state"]["version"], __NAMESPACE__."\\\\logMessage"]);'
+            .'echo json_encode(["result" => $result, "events" => $GLOBALS["events"], "error" => $error[1] ?? null]);';
         return $this->pmssRunInlinePhpJson($script);
     }
 }

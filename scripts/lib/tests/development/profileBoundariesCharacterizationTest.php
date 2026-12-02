@@ -8,8 +8,8 @@ class ProfileBoundariesCharacterizationTest extends TestCase
 {
     private function fixture(string $body): array
     {
-        $script = <<<'PHP'
-namespace ProfileBoundaryFixture;
+        $script = 'namespace ProfileBoundaryFixture; require_once '
+            .var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 function microtime($asFloat) { return ++$GLOBALS['tick'] / 8; }
 function logmsg($message) { $GLOBALS['trace'][] = ['logmsg', $message]; }
 function logMessage($message) { $GLOBALS['trace'][] = ['message', $message]; }
@@ -86,10 +86,9 @@ PHP
         foreach (['RuntimeException' => 'broken', 'Error' => ''] as $type => $message) {
             foreach (['', 'soft_fail'] as $classification) {
                 $result = $this->fixture('$failure = new \\'.$type.'('.var_export($message, true).');'
-                    .'try { $returned = pmssRunProfiledCallable("sample", static function () use ($failure) { throw $failure; }, [], '
-                    .var_export($classification, true).'); $same = null; }'
-                    .'catch (\\Throwable $caught) { $same = $caught === $failure; $returned = null; }'
-                    .'echo json_encode([$same, $returned, $GLOBALS["trace"]]);');
+                    .'[$returned, $caught] = \\pmssTestingOperationCapture(__NAMESPACE__."\\\\pmssRunProfiledCallable", ["sample", static function () use ($failure) { throw $failure; }, [], '
+                    .var_export($classification, true).']);'
+                    .'echo json_encode([$caught === null ? null : $caught === $failure, $returned, $GLOBALS["trace"]]);');
                 $trace = [
                     ['logmsg', '[START] sample :: [callable]'],
                     ['message', '[ERR 0.125s rc=1] sample'],

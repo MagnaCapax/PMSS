@@ -114,10 +114,10 @@ PHP;
         $script .= '$failureClass = $GLOBALS["options"]["throwClass"] ?? "RuntimeException"; $GLOBALS["failure"] = new $failureClass("phase fault");';
         $script .= '$GLOBALS["faults"] = [($GLOBALS["options"]["throwAt"] ?? -1) => $GLOBALS["failure"]];';
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/packagePhase.php', 'PackagePhaseFixture');
-        $script .= '$same = false; try { pmssUpdateStep2PackagePhase(["name" => "debian", "repoVersion" => $GLOBALS["options"]["version"],'
-            .'"baselineVersion" => $GLOBALS["options"]["version"] > 0 ? $GLOBALS["options"]["version"] : null, "repoMessage" => $GLOBALS["options"]["message"]], ["docker-ce" => "1"]);'
-            .'} catch (\\Throwable $caught) { if ($caught !== $GLOBALS["failure"]) throw $caught; $same = true; }'
-            .'echo json_encode(["trace" => $GLOBALS["events"], "ready" => $GLOBALS["PMSS_PACKAGES_READY"], "sameFailure" => $same]);';
+        $script .= '[, $caught] = pmssTestingOperationCapture(__NAMESPACE__."\\\\pmssUpdateStep2PackagePhase", [["name" => "debian", "repoVersion" => $GLOBALS["options"]["version"],'
+            .'"baselineVersion" => $GLOBALS["options"]["version"] > 0 ? $GLOBALS["options"]["version"] : null, "repoMessage" => $GLOBALS["options"]["message"]], ["docker-ce" => "1"]]);'
+            .'if ($caught !== null && $caught !== $GLOBALS["failure"]) throw $caught;'
+            .'echo json_encode(["trace" => $GLOBALS["events"], "ready" => $GLOBALS["PMSS_PACKAGES_READY"], "sameFailure" => $caught !== null]);';
         return $this->pmssRunInlinePhpJson($script);
     }
 }

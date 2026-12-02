@@ -70,8 +70,8 @@ class RepositoryPrerequisitesCharacterizationTest extends TestCase
 
     private function fixture(array $state): array
     {
-        $script = <<<'PHP'
-namespace RepositoryPrerequisitesFixture;
+        $script = 'namespace RepositoryPrerequisitesFixture; require_once '
+            .var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 function logmsg($message) { $GLOBALS['events'][] = ['log', $message]; }
 function pmssEnvFlagEnabled($key) { return $GLOBALS['state']['dry'] ?? false; }
 function pmssResolvePathFromEnv($key, $default) {
@@ -106,8 +106,8 @@ PHP;
         $script .= '$GLOBALS["state"] = '.var_export($state, true).'; $GLOBALS["events"] = [];'
             .'$GLOBALS["files"] = ["/keys/sonarr.gpg" => "scoped-key", "/trusted/sonarr.gpg" => "legacy-key", '
             .'"/sources.list" => $GLOBALS["state"]["source"]] + ($GLOBALS["state"]["files"] ?? []);'
-            .'$error = null; try { pmssEnsureSonarrKey(); } catch (\\Throwable $failure) { $error = $failure->getMessage(); }'
-            .'echo json_encode(["files" => $GLOBALS["files"], "events" => $GLOBALS["events"], "error" => $error]);';
+            .'[, $error] = \\pmssTestingOperationSnapshot(__NAMESPACE__."\\\\pmssEnsureSonarrKey");'
+            .'echo json_encode(["files" => $GLOBALS["files"], "events" => $GLOBALS["events"], "error" => $error[1] ?? null]);';
         return $this->pmssRunInlinePhpJson($script);
     }
 }

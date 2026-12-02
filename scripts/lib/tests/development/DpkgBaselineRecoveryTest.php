@@ -193,8 +193,8 @@ class DpkgBaselineRecoveryTest extends TestCase
 
     private function fixture(array $options): array
     {
-        $script = <<<'PHP'
-namespace DpkgRecoveryFixture;
+        $script = 'namespace DpkgRecoveryFixture; require_once '
+            .var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 function time() { return $GLOBALS['clock']; }
 function sleep($seconds) { $GLOBALS['sleeps'][] = $seconds; $GLOBALS['clock'] += $seconds; }
 function pmssCommandPath($name) { return $GLOBALS['options']['fuser'] ? '/fixture/fuser' : ''; }
@@ -262,19 +262,19 @@ PHP;
         $script .= '$GLOBALS["clock"] = 0; $GLOBALS["busy"] = $GLOBALS["options"]["busy"];'
             .'$GLOBALS["trace"] = $GLOBALS["actions"] = $GLOBALS["logs"] = $GLOBALS["json"] = $GLOBALS["sleeps"] = []; $GLOBALS["cleaned"] = false;';
         $script .= '$failureClass = $GLOBALS["options"]["throwClass"] ?? "RuntimeException";'
-            .'$GLOBALS["failure"] = new $failureClass("application fault"); $sameFailure = null; $ok = null; try {';
+            .'$GLOBALS["failure"] = new $failureClass("application fault"); [$ok, $caught] = \\pmssTestingOperationCapture(static function () {';
         if (($options['entry'] ?? '') === 'step2') {
             // Execute the actual orchestrator recovery block without running step2's system setup.
             $source = $this->pmssReadRepoFile('scripts/lib/update/packagePhase.php');
             $start = strpos($source, 'if (!$dpkgBaselineOk) {');
             $end = strpos($source, '// Re-apply libssl3', $start);
             $script .= '$dpkgBaselineOk = false; $distribution = ["baselineVersion" => 12];';
-            $script .= 'eval('.var_export('namespace DpkgRecoveryFixture;'.substr($source, $start, $end - $start), true).'); $ok = $dpkgBaselineOk;';
+            $script .= 'eval('.var_export('namespace DpkgRecoveryFixture;'.substr($source, $start, $end - $start), true).'); return $dpkgBaselineOk;';
         } else {
-            $script .= '$ok = $GLOBALS["options"]["entry"] === "wait" ? pmssWaitForDpkgLocks($GLOBALS["options"]["budget"], 5) : pmssApplyDpkgSelections(12, true);';
+            $script .= 'return $GLOBALS["options"]["entry"] === "wait" ? pmssWaitForDpkgLocks($GLOBALS["options"]["budget"], 5) : pmssApplyDpkgSelections(12, true);';
         }
-        $script .= '} catch (\\Throwable $caught) { if ($caught !== $GLOBALS["failure"]) throw $caught; $sameFailure = true; }'
-            .'echo json_encode(["ok" => $ok, "sameFailure" => $sameFailure, "actions" => $GLOBALS["actions"], "logs" => $GLOBALS["logs"],'
+        $script .= '}); if ($caught !== null && $caught !== $GLOBALS["failure"]) throw $caught;'
+            .'echo json_encode(["ok" => $ok, "sameFailure" => $caught === null ? null : true, "actions" => $GLOBALS["actions"], "logs" => $GLOBALS["logs"],'
             .'"json" => $GLOBALS["json"], "time" => $GLOBALS["clock"], "sleeps" => $GLOBALS["sleeps"], "cleaned" => $GLOBALS["cleaned"], "trace" => $GLOBALS["trace"]]);';
         return $this->pmssRunInlinePhpJson($script);
     }
