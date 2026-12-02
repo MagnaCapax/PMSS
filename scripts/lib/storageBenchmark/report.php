@@ -112,7 +112,10 @@ function storageBenchmarkPeerMedian(array $peer, string $key): float
     $n = count($values);
     if ($n === 0) return 0.0;
     $m = (int) floor(($n - 1) / 2);
-    return $n % 2 ? (float) $values[$m] : (($values[$m] + $values[$m + 1]) / 2);
+    if ($n % 2) return (float) $values[$m];
+    $sum = $values[$m] + $values[$m + 1];
+    // Keep ordinary rounding; halve first only when two finite samples overflow their sum.
+    return is_finite($sum) ? $sum / 2 : (float) $values[$m] / 2 + (float) $values[$m + 1] / 2;
 }
 
 function storageBenchmarkPrintPeerWarnings(array $peer): void

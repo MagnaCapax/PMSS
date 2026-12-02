@@ -80,6 +80,46 @@ class StorageBenchmarkJobsCharacterizationTest extends TestCase
         }
     }
 
+    /** Guard scripts/lib/storageBenchmark/report.php arithmetic without changing sample selection. */
+    public function testPeerMediansKeepFiniteResultsRoundingAndInputOrder(): void
+    {
+        $large = 2.0 ** 1023;
+        foreach ([[[], 0.0], [[null], 0.0], [[4], 4.0], [[3, 1], 2.0], [[3, 1, 2], 2.0],
+            [[4, 1, 3, 2], 2.5], [[0, 0], 0.0], [[null, 20, 10], 15.0], [['20', '10'], 15.0],
+            [[5.0e-324, 5.0e-324], 5.0e-324], [[1.0e308, 1.0e308], 1.0e308],
+            [[PHP_FLOAT_MAX, PHP_FLOAT_MAX], PHP_FLOAT_MAX], [[$large, 1.5 * $large], 1.25 * $large],
+            [[-PHP_FLOAT_MAX, -PHP_FLOAT_MAX], -PHP_FLOAT_MAX],
+            [[PHP_FLOAT_MAX, -PHP_FLOAT_MAX], 0.0]] as [$samples, $expected]) {
+            foreach (['dd_mb', 'iop_ms', 'fio4k_mb'] as $key) {
+                $peer = array_map(static function ($value) use ($key): array { return [$key => $value]; }, $samples);
+                $peer[] = ['unrelated' => 100];
+                $before = $peer;
+                $this->assertSame($expected, \storageBenchmarkPeerMedian($peer, $key));
+                $this->assertSame($before, $peer);
+            }
+        }
+    }
+
+    public function testLargePeerMediansDoNotInventSlowDeviceWarnings(): void
+    {
+        foreach ([1.0e308, PHP_FLOAT_MAX] as $measurement) {
+            $peer = array_fill_keys(['/dev/fixture0', '/dev/fixture1', '/dev/fixture2', '/dev/fixture3'],
+                ['dd_mb' => $measurement, 'iop_ms' => 10.0, 'fio4k_mb' => $measurement]);
+            [, $output] = $this->pmssCaptureStdout(static function () use ($peer): void {
+                \storageBenchmarkPrintPeerWarnings($peer);
+            });
+            $this->assertSame('', $output);
+            $peer['/dev/fixture0'] = ['dd_mb' => $measurement / 4, 'iop_ms' => 200.0,
+                'fio4k_mb' => $measurement / 4];
+            [, $output] = $this->pmssCaptureStdout(static function () use ($peer): void {
+                \storageBenchmarkPrintPeerWarnings($peer);
+            });
+            $this->assertSame("WARN: /dev/fixture0 seqread < 60% median\n"
+                ."WARN: /dev/fixture0 ioping > 2x median\n"
+                ."WARN: /dev/fixture0 4k randread < 50% median\n", $output);
+        }
+    }
+
     public function testLiveSummaryAndPeerWarningsKeepTheirExactText(): void
     {
         [, $output] = $this->pmssCaptureStdout(static function (): void {

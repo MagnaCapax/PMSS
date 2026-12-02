@@ -275,6 +275,14 @@ optional fields retain their defaults and omission rules.
 `StorageBenchmarkRequiredOptionsSafetyTest` covers missing-key combinations and
 complete-job compatibility with intercepted operations on the testing machine.
 
+Storage benchmark peer medians retain their existing sum-then-divide rounding
+when representable. If adding two finite middle samples overflows, the report
+halves each sample before adding, keeping the median finite and avoiding false
+slow-device warnings. Missing samples, peer order, warning thresholds and ordinary
+output stay unchanged. `StorageBenchmarkJobsCharacterizationTest` covers extreme
+and ordinary medians and exact warning text; execution stays on the testing machine,
+with changed-file PHP syntax checks on the devbox.
+
 The saved `--show-last` report currently omits file-backed metrics when their
 JSONL rows carry a printable, nonzero `device`; live file summaries still print
 them. An empty saved file table therefore does not prove that no file measurements
