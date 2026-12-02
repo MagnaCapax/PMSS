@@ -1,4 +1,5 @@
 # ADR 0001: Template for Architecture Decision Records
+<!-- Number: pick it last, right before the commit that adds this file: git fetch, take the highest NNNN in docs/adr on origin/main plus one (AGENTS.md, ADR Usage). Delete this comment. -->
 
 Date: YYYY-MM-DD
 Category: architecture

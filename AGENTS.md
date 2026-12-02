@@ -286,6 +286,8 @@ A GitHub issue requesting removal does not override the commit that created the 
 
 - Location: `docs/adr/`. Use the provided template to record decisions with context and consequences.
 - Process: draft ADR → collect feedback → update AGENTS.md or docs if rails change → ship with the implementing change.
+- Numbering (MUST): the `NNNN` of `docs/adr/NNNN-*.md` is the identity that code, docs and commits cite, and no two files may share it (`scripts/testing/doctrine-lint.sh` fails the build on a duplicate). Parallel sessions collide when each picks "the next number" early, so pick it last: right before the commit that adds the file, run `git fetch -q origin && git ls-tree --name-only origin/main docs/adr/ | sed -nE 's#.*/([0-9]{4})-.*#\1#p' | sort -u | tail -1`, compare it with your own unpushed ADRs (`ls docs/adr`), and take the larger plus one. Never guess a number from memory or from a list read earlier in the session.
+- Collision: the ADR already on `origin/main` keeps its number. If a fetch before you publish shows your new ADR's number is taken there, renumber your own ADR (file name, the `# ADR NNNN:` line and every citation of it) in a new commit; never renumber an ADR that is already on `origin/main`.
 
 ## Observability Baseline
 - Use structured logs for long-running operations. PMSS already emits JSON events via updater/runtime helpers; other scripts should align to the same fields when feasible: `timestamp`, `event`, `level`, `step`, `rc`, `duration`, `host`, `distro`, `correlationId`.
