@@ -26,6 +26,11 @@ function fioRun(string $file, int $size, int $runtime, array $job): array
             || (is_numeric($number) && pmssFiniteFloat($number) === null))) {
             return ['ok' => false, 'error' => 'fio failed'];
         }
+        // Native floats outside the integer range have an undefined integer cast.
+        // Negating the float minimum gives the exact exclusive upper bound without integer overflow.
+        if (is_float($number) && ($number < PHP_INT_MIN || $number >= -(float) PHP_INT_MIN)) {
+            return ['ok' => false, 'error' => 'fio failed'];
+        }
     }
     // Apply the CLI's positive work bounds at the shared execution boundary too.
     // Check the effective duration after the legacy scalar cast; an override replaces the fallback.

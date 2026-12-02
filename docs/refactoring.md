@@ -1,5 +1,14 @@
 # Refactoring Guidelines
 
+Fio integer options reject native floats outside PHP's integer range before
+quoting, output allocation or command execution, using the existing `fio failed`
+result. Negating the float form of `PHP_INT_MIN` gives the exclusive upper bound;
+`PHP_INT_MIN` itself remains representable. Native integers, numeric strings,
+optional-null defaults and representable float truncation keep their existing handling.
+`StorageBenchmarkFioFloatCastSafetyTest` covers every integer option and both
+bounds through intercepted operations. Tests run on testing machines; devbox
+verification remains changed-file PHP syntax checks only (ADR 0189).
+
 SMART and NVMe snapshots reject empty, NUL-containing and option-shaped device
 paths before readability, command lookup, lock preparation or command capture.
 Refusals retain the SMART `device_unreadable` entry and NVMe `null` result.
