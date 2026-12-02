@@ -30,12 +30,6 @@ function pmssStatsContextPathResolve($candidate, string $default, bool $director
     return $directoryPath ? pmssDirPathNormalize($path) : $path;
 }
 
-function pmssStatsContextValue(array $overrides, string $key, string $envKey, string $default): string
-{
-    if (array_key_exists($key, $overrides)) return (string) $overrides[$key];
-    return is_string($value = getenv($envKey)) && $value !== '' ? $value : $default;
-}
-
 /**
  * Resolve the effective user, home, and local PMSS paths for stats reads.
  *
@@ -67,14 +61,12 @@ function pmssStatsResolveContext(array $overrides = []): array
 
     $home = pmssStatsContextPathResolve($homeCandidate, $defaultHome, true);
     // Build the returned record in contract order; discovery fills only its missing cgroup path.
-    $context = [
-        'user' => $user,
-        'home' => $home,
-        'config_dir' => pmssStatsContextPathResolve(pmssStatsContextValue($overrides, 'config_dir', 'PMSS_STATS_CONFIG_DIR', '/etc/seedbox/config'), '/etc/seedbox/config', true),
-        'socket_path' => pmssStatsContextPathResolve(pmssStatsContextValue($overrides, 'socket_path', 'PMSS_STATS_SOCKET_PATH', $home.'/.rtorrent.socket'), $home.'/.rtorrent.socket'),
-        'version_file' => pmssStatsContextPathResolve(pmssStatsContextValue($overrides, 'version_file', 'PMSS_STATS_VERSION_FILE', '/etc/seedbox/config/version'), '/etc/seedbox/config/version'),
-        'cgroup_dir' => pmssStatsContextPathResolve(pmssStatsContextValue($overrides, 'cgroup_dir', 'PMSS_STATS_CGROUP_DIR', ''), '', true),
-    ];
+    $context = ['user' => $user, 'home' => $home];
+    foreach (['config_dir' => '/etc/seedbox/config', 'socket_path' => $home.'/.rtorrent.socket',
+        'version_file' => '/etc/seedbox/config/version', 'cgroup_dir' => ''] as $key => $default) {
+        $context[$key] = pmssStatsContextPathResolve(array_key_exists($key, $overrides) ? $overrides[$key] : getenv('PMSS_STATS_'.strtoupper($key)),
+            $default, $key === 'config_dir' || $key === 'cgroup_dir');
+    }
     if ($context['cgroup_dir'] === '') {
         foreach (pmssCgroupSelfEntries() as $entry) {
             foreach (['/sys/fs/cgroup'.$entry['path'], '/sys/fs/cgroup/unified'.$entry['path']] as $candidate) {

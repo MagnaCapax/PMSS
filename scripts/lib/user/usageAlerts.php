@@ -11,7 +11,7 @@
 
 require_once dirname(__DIR__).'/runtime.php';
 pmssRequireRelativeFiles(dirname(__DIR__), [
-    'lighttpd/userFileWrite.php', 'stats/collect.php', 'traffic/storage.php', 'user/trafficLimit.php',
+    'lighttpd/userFileWrite.php', 'stats/quota.php', 'traffic/storage.php', 'user/trafficLimit.php',
 ]);
 
 const PMSS_USAGE_ALERTS_TRAFFIC_PERCENT = 80.0;

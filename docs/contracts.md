@@ -1381,6 +1381,14 @@ iptables helpers:
 - Stats context paths reject NUL, CR and LF bytes before whitespace trimming,
   using the existing per-field fallback. Valid absolute paths, ordinary spaces
   and tabs, directory normalization and override precedence retain their behavior.
+  The ordered path table derives each existing `PMSS_STATS_*` name from its
+  context key; the path resolver owns blank/missing fallback handling (ADR 0354).
+  `stats/collect.php` retains its include surface while quota/percentage readers,
+  optional cgroup counters and rTorrent RPC probes live in `stats/quota.php`,
+  `stats/cgroup.php` and `stats/rtorrent.php`. Usage alerts load only quota readers.
+  Probe order, nullable defaults, partial RPC results and payload key order remain
+  unchanged. `StatsContextCharacterizationTest`, `StatsProbeCharacterizationTest`
+  and `StatsRpcCharacterizationTest` lock these boundaries on testing machines.
 - `pmssShowTrafficRawCounters()` rejects non-finite values after numeric
   conversion in every required window. Infinity, NaN, and overflowing numeric
   strings use the existing invalid-payload result; their cached rows are omitted
