@@ -1,5 +1,17 @@
 # Refactoring Guidelines
 
+The account realtime-I/O migration retains its public include, helper names and
+checkpoint controller in `update/ioPriorityAccountDemote.php` (ADR 0352).
+`ioPriorityAccountPolicy.php` owns eligibility and bounds;
+`ioPriorityAccountTasks.php` owns numeric discovery and single-task commands;
+`ioPriorityAccountDemoteWalk.php` owns traversal and outcome accounting. Three
+task-message emission paths become one, and checkpoint decisions share the final
+return. Four UID comparisons remain equivalent to checking the lowest of the
+four parsed integers against the unchanged floor. Characterization locks command
+bytes, numeric sorting, all UID positions, probe order, interruption boundaries,
+checkpoint bytes and log order, using in-memory operations. Tests run only on
+testing machines; devbox verification is changed-file PHP syntax checks.
+
 Customer Info statistics retain their existing includes and helper names while
 separating cgroup source/counter access, server text, live window projection,
 live visual primitives and the memory-pressure card. Local delivery preflights
