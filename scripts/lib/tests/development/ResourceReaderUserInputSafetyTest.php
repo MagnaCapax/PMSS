@@ -98,8 +98,7 @@ function pmssReadSerializedArrayFile($path) {
         ['raw' => array_fill_keys(['month', 'week', 'day', 'hour'], 1.0)]) : null, 'read');
 }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/resources.php', 'ResourceReaderUserInputFixture');
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/resources/show.php', 'ResourceReaderUserInputFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/resources.php', 'ResourceReaderUserInputFixture', ['resources/show.php']);
         $script .= <<<'PHP'
 set_error_handler(static function ($severity, $message, $file, $line) {
     if (error_reporting() & $severity) throw new \ErrorException($message, 0, $severity, $file, $line);

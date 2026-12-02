@@ -49,9 +49,9 @@ function fclose($handle) { return releaseThenObserve('close', $handle, true); }
 function pmssAtomicJsonFileWrite($path, $payload, $mode) { $GLOBALS['published'][] = $payload; return true; }
 PHP;
         // Use the real inode matcher, JSON decoder and nginx cursor logic in both paths.
-        foreach (['runtime/filesystem.php', 'runtime/filesystemStream.php', 'log.php', 'log/text.php', 'log/json.php', 'log/append.php', 'log/jsonFiles.php', 'lighttpd/watchdogNginxLogReader.php'] as $library) {
-            $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/'.$library, 'LogReaderAcquisitionFixture');
-        }
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'LogReaderAcquisitionFixture', ['filesystemStream.php']);
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/log.php', 'LogReaderAcquisitionFixture', ['log/text.php', 'log/json.php', 'log/append.php', 'log/jsonFiles.php']);
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/watchdogNginxLogReader.php', 'LogReaderAcquisitionFixture');
         $script .= <<<'PHP'
 [$path, $statePath] = json_decode(getenv('PMSS_TEST_LOG_ACQUISITION'), true);
 $results = [];

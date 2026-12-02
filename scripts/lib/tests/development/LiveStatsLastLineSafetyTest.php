@@ -78,8 +78,7 @@ function stream_get_contents($handle, $length) { return observe('read', \stream_
 function fclose($handle) { \fclose($handle); return observe('close', true); }
 PHP;
         // Exercise the shared inode matcher with injected metadata, rather than replacing it.
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'LiveStatsTailAcquisitionFixture');
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemStream.php', 'LiveStatsTailAcquisitionFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'LiveStatsTailAcquisitionFixture', ['filesystemStream.php']);
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/liveStats.php', 'LiveStatsTailAcquisitionFixture');
         $script .= <<<'PHP'
 $results = [];

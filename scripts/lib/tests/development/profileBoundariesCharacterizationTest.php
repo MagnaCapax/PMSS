@@ -29,8 +29,7 @@ PHP;
         foreach (['profileCallables.php', 'profileSummary.php'] as $module) {
             if (is_file($this->pmssRepoPath('scripts/lib/update/runtime/'.$module))) $modules[] = $module;
         }
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/runtime/profile.php', 'ProfileBoundaryFixture', $modules);
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/runtime/commands.php', 'ProfileBoundaryFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/runtime/profile.php', 'ProfileBoundaryFixture', array_merge($modules, ['commands.php']));
         $script .= 'namespace ProfileBoundaryFixture; '.$body;
         $result = $this->pmssExecInlinePhp($script);
         $this->assertSame(0, $result['rc'], $result['output']);

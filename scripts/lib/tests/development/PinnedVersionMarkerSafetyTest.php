@@ -65,9 +65,8 @@ function fclose($handle) {
 }
 PHP;
         // Inline the existing opener so real inode checks run against injected metadata.
-        foreach (['runtime/filesystem.php', 'runtime/filesystemStream.php', 'update/apps/remoteBinary.php'] as $file) {
-            $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/'.$file, 'PinnedVersionMarkerFixture');
-        }
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'PinnedVersionMarkerFixture', ['filesystemStream.php']);
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apps/remoteBinary.php', 'PinnedVersionMarkerFixture');
         $script .= <<<'PHP'
 $results = [];
 $cases = ['valid', 'mismatch', 'binary-missing', 'missing', 'fifo', 'device', 'symlink',
