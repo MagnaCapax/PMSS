@@ -12,6 +12,10 @@ require_once __DIR__.'/../lib/userLifecycle.php';
 require_once __DIR__.'/../lib/shell.php';
 require_once __DIR__.'/../lib/user/permissionsCommands.php';
 require_once __DIR__.'/../lib/user/permissions.php';
+// Fail soft: a partial deploy without the scan library must not break the permission repair.
+if (is_file(__DIR__.'/../lib/user/homeOwnerScan.php')) {
+    require_once __DIR__.'/../lib/user/homeOwnerScan.php';
+}
 
 $usage = 'Usage: ./userPermissions.php USERNAME';
 if (empty($argv[1]) ) die('need user name. ' . $usage . "\n");
@@ -30,5 +34,10 @@ if ($permissionsLock === false) {
     exit(pmssCliReturnWithStderr("Unable to lock permissions for {$thisUser}\n"));
 }
 
+// The owner repair below re-owns every foreign-owned entry in the home and so erases it as evidence. Record
+// what it is about to re-own first (ADR 0359); best effort, bounded, and never a reason to skip the repair.
+if (function_exists('pmssHomeOwnerScanBeforeRepair')) {
+    pmssHomeOwnerScanBeforeRepair($thisUser);
+}
 pmssUserPermissionsConverge($thisUser, $homeDir, $userIds);
 exit(pmssUserPermissionsResult());

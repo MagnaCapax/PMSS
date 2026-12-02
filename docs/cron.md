@@ -136,6 +136,16 @@ append logs to `/var/log/pmss/<script>.log`. Highlights include:
   read only when it is its own mount). An hourly `--space-only` run records just
   those two entries, so a filling array shows up hours before accounts get
   ENOSPC; `storageHealth.php` lists them under "Filesystem space".
+- `homeOwnerScan.php` – Daily account-home ownership scan (ADR 0359). After a per-host start offset of up
+  to 3 h it walks owner, mode and type metadata of every home at `ionice -c3 nice -n19` and reports entries
+  owned by neither the account nor its subordinate ids (root included, except the exact root-owned paths
+  PMSS keeps), setgid files with a foreign group, file capabilities on the account's executables, homes with
+  no account and non-root uid-0 accounts. It starts no home while host io PSI `full avg60` is 15 or above,
+  stops after a 4 h budget, repairs nothing and reads no file contents. Results are root-only in
+  `/var/lib/pmss/ownership-scan/` (`summary.json` for the fleet read, whose `last_full_scan_epoch` says when
+  this daily run last finished; `state.json`, `events.jsonl`; output in `/var/log/pmss/homeOwnerScan.log`);
+  `userPermissions.php` records the account there before its owner repair re-owns anything. Operator run:
+  `/scripts/util/homeOwnerScan.php --dry-run` or `--home NAME` (dry run, prints the events).
 - `processSnapshot.php` – Append process tree snapshots for postmortem analysis (root-only log at `/var/log/pmss/process-snapshot.log`).
 - `systemStatsLog.php` – Record host PSI, ioping, load, memory, and disk-busy
   metrics every five minutes. It also atomically refreshes the narrow mode-0644
