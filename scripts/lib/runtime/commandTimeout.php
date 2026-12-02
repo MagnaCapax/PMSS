@@ -1,6 +1,8 @@
 <?php
 /** Command deadlines and process-group termination (ADR 0035). */
 
+require_once __DIR__.'/commandTimeoutClose.php';
+
 function pmssTimeoutFireLog(string $command, int $intendedSeconds, float $actualSeconds, string $signal, int $exitStatus): void
 {
     $logPath = pmssEnvTrimmed('PMSS_TIMEOUT_FIRE_LOG', PMSS_TIMEOUT_FIRE_LOG_DEFAULT);
@@ -126,15 +128,6 @@ function pmssCommandTimeoutTerminate($process, int $killAfterSeconds = PMSS_COMM
     // outlives the wrapper we kill here and becomes the permanent orphan again.
     pmssCommandSignalChildOrGroup($process, $groupPid, 9);
     return 'SIGKILL';
-}
-
-function pmssCommandTimeoutClose($process, string $cmd, int $timeoutSec, float $startedAt): int
-{
-    $signal = pmssCommandTimeoutTerminate($process);
-    @proc_close($process);
-    $exitCode = $signal === 'SIGKILL' ? 137 : 124;
-    pmssTimeoutFireLog($cmd, $timeoutSec, microtime(true) - $startedAt, $signal, $exitCode);
-    return $exitCode;
 }
 
 /**

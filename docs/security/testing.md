@@ -58,6 +58,14 @@ Torrent-client operation-lock and WebUI marker fixtures use the same case,
 observation and stream primitives; their I/O shims, rollback cases, throwable
 identity checks and expected traces stay at the callers.
 
+Timeout finalization in `runtime/commandTimeoutClose.php`, loaded through
+`runtime/commandTimeout.php`, uses the shared terminate-and-reap helper so a
+termination throwable cannot skip reaping. `RuntimeCommandTimeoutCleanupSafetyTest`
+injects termination, reaping, clock and logging faults with memory streams.
+It checks original throwable identity, later cleanup-fault precedence and the
+unchanged 124/137 results and logging arguments. Run it only on testing machines;
+local verification remains changed-file PHP syntax and source-reference checks.
+
 Non-process fault fixtures reuse `pmssTestingOperationCapture()` from
 `scripts/lib/testing/filesystem.php` for result and original-throwable capture.
 Child fixtures export it into their interception namespace; argument references,
