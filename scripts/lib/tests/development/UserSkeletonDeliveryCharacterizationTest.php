@@ -26,10 +26,13 @@ class UserSkeletonDeliveryCharacterizationTest extends TestCase
     public function testUpdaterPreservesCompleteManifestAndMaintenanceOrder(): void
     {
         $result = $this->trace('pmssUserApplySkeletonFiles', 'pmssUserApplySkeletonFiles(["user" => "fixtur01", "home" => "/fixture/home/fixtur01"]);');
-        // Pin the Prowlarr and Radarr helpers separately; the digest covers the other 161 entries, including the 16 account-local support files.
-        $this->assertSame(163, count($result['files']));
-        $this->pmssAssertArraySubsetSame([5 => 'bin/mediaStackProwlarr.sh', 6 => 'bin/mediaStackRadarr.sh'], $result['files']);
+        // Pin the helpers added by 9fd9423cc separately; keep the original 161-entry digest intact.
+        $this->assertSame(168, count($result['files']));
+        $this->pmssAssertArraySubsetSame([5 => 'bin/mediaStackProwlarr.sh', 6 => 'bin/mediaStackRadarr.sh',
+            134 => 'www/statsCgroup.php', 135 => 'www/statsServer.php', 136 => 'www/statsMemoryRender.php',
+            137 => 'www/statsLiveModel.php', 138 => 'www/statsLiveVisual.php'], $result['files']);
         $legacyFiles = $result['files'];
+        array_splice($legacyFiles, 134, 5);
         array_splice($legacyFiles, 5, 2);
         $this->assertSame('b68307caf292a15ed59d04a4b075bbfc0c9e9516c8944750d6eeba1dac835b89',
             hash('sha256', implode("\n", $legacyFiles)."\n"));
