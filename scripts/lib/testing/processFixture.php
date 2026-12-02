@@ -21,10 +21,10 @@ function caseStart(array $keys, ?string $type, string $messageSuffix = ''): void
 }
 
 /** Reset both throwable families in order, or one ordinary run, preserving caller-selected messages. */
-function caseKinds(array $keys, bool $throws = true): iterable
+function caseKinds(array $keys, bool $throws = true, string $messageSuffix = ''): iterable
 {
     foreach ($throws ? [\RuntimeException::class, \Error::class] : [null] as $kind) {
-        caseStart($keys, $kind);
+        caseStart($keys, $kind, $messageSuffix);
         yield $kind;
     }
 }

@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Memory-only preference-write faults in etc/skel/www/index.php. */
 class IndexUsageAlertsCleanupSafetyTest extends TestCase
@@ -33,8 +34,7 @@ class IndexUsageAlertsCleanupSafetyTest extends TestCase
             ['clear-throw', 8, ['clear'], null, 'open write close chmod clear'],
             ['enabled-throw', 8, ['enabled'], null, 'open write close chmod clear enabled'],
         ];
-        $script = 'namespace IndexUsageAlertsFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseStart, observe, operationCapture, pipeOpen, releaseThenObserve, resourcesClose};
+        $script = \PMSS\Testing\ProcessFixture\source('IndexUsageAlertsFixture').<<<'PHP'
 function is_link($path) { return false; }
 function file_exists($path) { return false; }
 function fopen($path, $mode) {
@@ -61,8 +61,7 @@ PHP;
         $script .= <<<'PHP'
 $rows = [];
 foreach ($cases as [$case, $written, $stages]) {
-    foreach (['RuntimeException', 'Error'] as $kind) {
-        caseStart($stages, $kind, ' fault');
+    foreach (caseKinds($stages, true, ' fault') as $kind) {
         $GLOBALS['case'] = $case; $GLOBALS['written'] = $written; $GLOBALS['handle'] = null;
         $GLOBALS['bytes'] = $GLOBALS['openArgs'] = $GLOBALS['chmodArgs'] = null;
         // Detect leaks before fixture cleanup; no real marker or network is touched.

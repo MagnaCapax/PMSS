@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Memory-only acquisition faults for scripts/lib/user/restart.php. */
 class RestartUserLockCleanupSafetyTest extends TestCase
@@ -26,8 +27,7 @@ class RestartUserLockCleanupSafetyTest extends TestCase
             ['path-close', null, false, ['path-recreate', 'close'], 'prior', $first.' path-recreate close', 'not-returned'],
             ['acquire-close', null, false, ['acquire-recreate', 'close'], 'prior', $both.' close', 'not-returned'],
         ];
-        $script = 'namespace RestartUserLockCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseStart, observe, releaseThenObserve, resourcesClose};
+        $script = \PMSS\Testing\ProcessFixture\source('RestartUserLockCleanupFixture').<<<'PHP'
 function pmssRuntimeLockPath($name) {
     return observe(strpos($name, 'pmss-userRestart-') === 0 ? 'path-restart' : 'path-recreate', '/fixture/locks/'.$name);
 }
@@ -49,9 +49,8 @@ PHP;
         $script .= <<<'PHP'
 $rows = [];
 foreach ($cases as [$case, $falseAt, $busy, $stages]) {
-    foreach (['RuntimeException', 'Error'] as $kind) {
+    foreach (caseKinds($stages, true, ' fault') as $kind) {
         $GLOBALS['case'] = $case; $GLOBALS['falseAt'] = $falseAt; $GLOBALS['busy'] = $busy;
-        caseStart($stages, $kind, ' fault');
         $GLOBALS['arguments'] = [];
         $GLOBALS['closedOwned'] = false;
         $reason = 'prior';

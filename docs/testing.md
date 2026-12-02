@@ -115,7 +115,8 @@ Keep fault selection, partial generator results, trace assertions and boolean/co
 projections at callers. Execute these fixtures only on testing machines.
 Process-fixture `caseStart()` accepts phase lists or keyed message maps, with a
 null kind for ordinary runs. `caseKinds()` shares that reset for ordered exceptions
-and errors, or one ordinary run; keep scenario selection and custom observations local.
+and errors, or one ordinary run, forwarding an optional message suffix to `caseStart()`.
+Keep scenario selection and custom observations local; use `source()` for child imports.
 
 Malformed-input fixtures use `pmssTestingStringableValue()` and
 `pmssTestingClosedMemoryStreamCreate()` from `scripts/lib/testing/inputFixture.php`;

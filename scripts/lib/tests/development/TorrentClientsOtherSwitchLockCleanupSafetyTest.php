@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/configureTorrentClientsSwitch.php';
 
 /** Memory-only lock faults for etc/skel/www/configureTorrentClientsSwitch.php. */
@@ -9,8 +10,7 @@ class TorrentClientsOtherSwitchLockCleanupSafetyTest extends TestCase
 {
     public function testSwitchOwnsLockAcrossAcquisitionCallbacksAndRecoveryFaults(): void
     {
-        $script = 'namespace OtherSwitchCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseStart, observe, operationCapture, pipeOpen, resourcesClose};
+        $script = \PMSS\Testing\ProcessFixture\source('OtherSwitchCleanupFixture').<<<'PHP'
 function step($stage, $value = true) {
     $count = $GLOBALS['counts'][$stage] = ($GLOBALS['counts'][$stage] ?? 0) + 1;
     if ($count > 1) $stage .= '-rollback';
@@ -67,9 +67,8 @@ foreach (['deluge', 'transmission', 'rtorrent'] as $client) foreach ([false, tru
         }
         $cases[] = [$mode, ['backup', 'unlock', 'close'], array_merge(array_slice($trace, 0, array_search('backup', $trace, true) + 1), ['unlock', 'close']), null];
     }
-    foreach ($cases as [$mode, $stages, $trace, $status]) foreach (['RuntimeException', 'Error'] as $kind) {
+    foreach ($cases as [$mode, $stages, $trace, $status]) foreach (caseKinds($stages, true, ' fault') as $kind) {
         $GLOBALS['client'] = $client; $GLOBALS['legacy'] = $legacy; $GLOBALS['mode'] = $mode;
-        caseStart($stages, $kind, ' fault');
         $GLOBALS['counts'] = []; $GLOBALS['handle'] = null;
         $ops = ['versions' => ['4.2.0' => ['kind' => $client === 'deluge' ? 'venv' : 'static', 'rpcUnixSocket' => true]]];
         foreach (['resolve', 'backup', 'stop', 'repoint', 'start'] as $name) {

@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/user/qbittorrentStoppedConfig.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/qbittorrentStoppedConfig.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/qbittorrentResolverLaunch.php';
@@ -11,8 +12,7 @@ class QbittorrentConfigLockCleanupSafetyTest extends TestCase
 {
     public function testCleanupPreservesReturnsOrderingAndThrowablePrecedence(): void
     {
-        $script = 'namespace QbittorrentLockFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseStart, observe, operationCapture, pipeOpen, releaseThenObserve, resourcesClose};
+        $script = \PMSS\Testing\ProcessFixture\source('QbittorrentLockFixture').<<<'PHP'
 function is_dir($path) { return true; }
 function is_link($path) { return substr($path, -8) === '/default'; }
 function file_exists($path) { return in_array($GLOBALS['case'], ['refused', 'notice'], true); }
@@ -63,9 +63,8 @@ foreach (['operator', 'customer', 'resolver'] as $target) {
     foreach ($cases as $case => $stages) {
         if ($case === 'retry' && $target !== 'operator') continue;
         if (in_array($case, ['refused', 'missing', 'resolve', 'start', 'held', 'held-work'], true) && $target !== 'resolver') continue;
-        foreach (['RuntimeException', 'Error'] as $kind) {
+        foreach (caseKinds($stages, true, ' fault') as $kind) {
             $GLOBALS['target'] = $target; $GLOBALS['case'] = $case;
-            caseStart($stages, $kind, ' fault');
             $GLOBALS['opened'] = []; $GLOBALS['notices'] = [];
             $GLOBALS['attempt'] = 0;
             $work = static function (): bool {
