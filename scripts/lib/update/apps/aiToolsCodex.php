@@ -25,7 +25,7 @@ function pmssAiToolsCodexStub(): string
 function pmssAiToolsCodexInstallNeeded(string $binary, string $launcher, string $stub, string $source, bool $force): bool
 {
     return $force || !is_file($binary) || !is_executable($binary) || is_link($binary)
-        || pmssAiToolsFilesDiffer([[$launcher, @file_get_contents($source), null], [$stub, pmssAiToolsCodexStub(), null]]);
+        || pmssAiToolsFilesDiffer([[$launcher, pmssAiToolsLauncherRead($source), null], [$stub, pmssAiToolsCodexStub(), null]]);
 }
 
 /** Publish a small root-owned file from a same-directory temporary path. */

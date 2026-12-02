@@ -58,14 +58,14 @@ require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../../update/apps/aiTools/node.php';
 require_once __DIR__.'/../../update/apps/aiTools/npm.php';
 require_once __DIR__.'/../../update/apps/aiTools/codexInstall.php';
-
+require_once __DIR__.'/../../update/apps/aiTools/publication.php';
 class AiToolsInstallerStagesCharacterizationTest extends TestCase
 {
     /** Export the production functions with only their public pin constants substituted. */
     protected function setUp(): void
     {
         if (!function_exists(__NAMESPACE__.'\\AiToolsStagesFixture\\pmssAiToolsNodeRuntimeResolve')) {
-            foreach (['pmssAiToolsNodeRuntimeResolve', 'pmssAiToolsNpmInstall', 'pmssAiToolsCodexInstall'] as $name) {
+            foreach (['pmssAiToolsLauncherRead', 'pmssAiToolsNodeRuntimeResolve', 'pmssAiToolsNpmInstall', 'pmssAiToolsCodexInstall'] as $name) {
                 eval(\pmssTestingFunctionExport($name, __NAMESPACE__.'\\AiToolsStagesFixture', [
                     '__DIR__' => var_export(dirname((new \ReflectionFunction($name))->getFileName()), true),
                     'PMSS_AI_CODEX_CHAT_TAGS' => "['rust-v0.93.0']",

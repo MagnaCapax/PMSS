@@ -89,7 +89,7 @@ function pmssAiToolsCodexInstall(bool $force, bool $dryRun, bool $supportsPinned
     }
     if (!$dryRun) {
         pmssAiToolsFilesPublish([
-            [$launcher, @file_get_contents($launcherSource), 0644, 'Unable to install Codex launcher'],
+            [$launcher, pmssAiToolsLauncherRead($launcherSource), 0644, 'Unable to install Codex launcher'],
             [$stub, pmssAiToolsCodexStub(), 0755, 'Unable to install Codex command stub'],
         ], $logger);
     }

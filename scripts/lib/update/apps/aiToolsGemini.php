@@ -23,7 +23,7 @@ function pmssAiToolsGeminiDefaults(): string
 /** Compare all three published artifacts, including owner and mode. */
 function pmssAiToolsGeminiInstallNeeded(string $launcher, string $stub, string $source, string $defaults, int $owner = 0, int $group = 0): bool
 {
-    $expected = @file_get_contents($source);
+    $expected = pmssAiToolsLauncherRead($source);
     $directory = dirname($defaults);
     clearstatcache(true, $directory);
     if (is_link($directory) || !is_dir($directory) || @fileowner($directory) !== $owner

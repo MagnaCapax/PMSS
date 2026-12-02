@@ -421,6 +421,15 @@ Keep the canonical installer/update details under `docs/install.md` and
   `trafficLimitReconcile.php` owns recovery with one assertion-age decision.
   `trafficLimitAccount.php` owns GiB CLI account resolution. Existing public
   helpers, guards, errors and retry order stay stable (ADR 0269).
+- **scripts/lib/update/apps/templates/pmss-ai-launch.php** retains the account-side
+  AI launcher include and CLI. `pmssAiLaunch/` separates shared key/JSON observation,
+  Codex, Claude and Gemini precedence, and runtime/execution helpers. The installer
+  inlines those literal source parts through `aiTools/publication.php` before both
+  convergence checks and atomic publication: accounts still execute one standalone
+  file without operator-tree dependencies. Missing parts refuse publication.
+  JSON refusal, CLI config consumption, default insertion order, provider dispatch,
+  fallback execution and isolated bundle loading have characterization locks;
+  execution belongs on the testing VM, with changed-file PHP syntax checks here.
 - **scripts/lib/storageHealth/** – SMART/NVMe backends own device eligibility and
   bounded probes; `deviceParse.php` interprets text without I/O. `deviceMetrics.php`
   shares ordered matching, threshold selection, counter growth and entry status.

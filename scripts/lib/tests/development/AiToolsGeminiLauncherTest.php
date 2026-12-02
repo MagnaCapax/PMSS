@@ -113,7 +113,7 @@ class AiToolsGeminiLauncherTest extends AiToolsLauncherTestCase
         $this->assertTrue(\pmssAiToolsGeminiInstallNeeded($launcher, $stub, $source, $defaults));
         $uid = posix_geteuid();
         $gid = posix_getegid();
-        $this->assertTrue(\pmssAiToolsCodexAtomicWrite($launcher, file_get_contents($source), 0644, $uid, $gid));
+        $this->assertTrue(\pmssAiToolsCodexAtomicWrite($launcher, \pmssAiToolsLauncherRead($source), 0644, $uid, $gid));
         $this->assertTrue(\pmssAiToolsCodexAtomicWrite($defaults, \pmssAiToolsGeminiDefaults(), 0644, $uid, $gid));
         $this->assertTrue(\pmssAiToolsCodexAtomicWrite($stub, \pmssAiToolsGeminiStub(), 0755, $uid, $gid));
         $this->assertFalse(is_link($stub));

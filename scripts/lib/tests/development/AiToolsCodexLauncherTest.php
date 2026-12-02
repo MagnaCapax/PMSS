@@ -69,7 +69,7 @@ class AiToolsCodexLauncherTest extends AiToolsLauncherTestCase
         $this->assertTrue(\pmssAiCodexState($env)['keyFileValid']);
         $this->pmssWriteFile($this->tempDir.'/.codex/auth.json', '{}', 0777);
         $this->assertTrue(\pmssAiCodexState($env)['authExists']);
-        $this->pmssAssertRepoFileContainsString('scripts/lib/update/apps/templates/pmss-ai-launch.php', '@fileowner($file) !== $uid');
+        $this->pmssAssertRepoFileContainsString('scripts/lib/update/apps/templates/pmssAiLaunch/common.php', '@fileowner($file) !== $uid');
     }
 
     public function testOldLayoutConvergesAndStubContent(): void
@@ -84,7 +84,7 @@ class AiToolsCodexLauncherTest extends AiToolsLauncherTestCase
         $uid = posix_geteuid();
         $gid = posix_getegid();
         $this->assertTrue(\pmssAiToolsCodexAtomicWrite($launcher,
-            $this->pmssReadRepoFile('scripts/lib/update/apps/templates/pmss-ai-launch.php'), 0644, $uid, $gid));
+            \pmssAiToolsLauncherRead($source), 0644, $uid, $gid));
         $this->assertTrue(\pmssAiToolsCodexAtomicWrite($stub, \pmssAiToolsCodexStub(), 0755, $uid, $gid));
         $expectedStub = "#!/bin/sh\nif [ -x /usr/bin/php ] && [ -r /opt/pmss/ai-tools/pmss-ai-launch.php ]; then\n"
             ."    exec /usr/bin/php /opt/pmss/ai-tools/pmss-ai-launch.php codex \"\$@\"\n"

@@ -54,7 +54,7 @@ function pmssAiToolsNpmInstall(string $nodeBinary, bool $force, bool $dryRun, ca
             $logger('[WARN] Unable to prepare Gemini defaults directory; keeping existing command');
             continue;
         }
-        $files = [[$launcher, @file_get_contents($launcherSource), 0644, 'Unable to install '.$toolSpec[0].' launcher']];
+        $files = [[$launcher, pmssAiToolsLauncherRead($launcherSource), 0644, 'Unable to install '.$toolSpec[0].' launcher']];
         if ($gemini) $files[] = [$defaults, pmssAiToolsGeminiDefaults(), 0644, 'Unable to install Gemini defaults'];
         $files[] = [$stub, $gemini ? pmssAiToolsGeminiStub() : pmssAiToolsClaudeStub(), 0755, 'Unable to install '.$toolSpec[0].' command stub'];
         pmssAiToolsFilesPublish($files, $logger);

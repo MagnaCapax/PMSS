@@ -94,7 +94,7 @@ class AiToolsClaudeLauncherTest extends AiToolsLauncherTestCase
         $this->pmssWriteFile($custom.'/.claude.json', '{"oauthAccount":{}}', 0777);
         $this->assertTrue(\pmssAiClaudeState($env)['configChoice']);
         $this->assertFalse(file_exists($custom.'/settings.json'));
-        $this->pmssAssertRepoFileContainsString('scripts/lib/update/apps/templates/pmss-ai-launch.php', '@fileowner($file) !== $uid');
+        $this->pmssAssertRepoFileContainsString('scripts/lib/update/apps/templates/pmssAiLaunch/common.php', '@fileowner($file) !== $uid');
     }
 
     public function testOldSymlinkLayoutConverges(): void
@@ -107,7 +107,7 @@ class AiToolsClaudeLauncherTest extends AiToolsLauncherTestCase
         $uid = posix_geteuid();
         $gid = posix_getegid();
         $this->assertTrue(\pmssAiToolsCodexAtomicWrite($launcher,
-            $this->pmssReadRepoFile('scripts/lib/update/apps/templates/pmss-ai-launch.php'), 0644, $uid, $gid));
+            \pmssAiToolsLauncherRead($source), 0644, $uid, $gid));
         $this->assertTrue(\pmssAiToolsCodexAtomicWrite($stub, \pmssAiToolsClaudeStub(), 0755, $uid, $gid));
         $this->assertFalse(is_link($stub));
         $this->assertSame(0755, fileperms($stub) & 0777);
