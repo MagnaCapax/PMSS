@@ -35,6 +35,8 @@ function pmssMdadmCheckarrayPlan(string $mdstatPath, string $sysBlockRoot): arra
     // Malformed paths follow the same fallback as an unreadable mdstat file.
     $mdstat = $mdstatPath === '' || pmssFilesystemPathHasNulByte($mdstatPath)
         ? false : @file_get_contents($mdstatPath);
+    // Corrupt observations use the unreadable fallback before trimming can hide NULs.
+    if (is_string($mdstat) && pmssFilesystemPathHasNulByte($mdstat)) $mdstat = false;
     $entries = is_string($mdstat) ? pmssStorageHealthRaidEntriesParse($mdstat, date('c')) : [];
     // Distinguish an empty host from array records the parser cannot enumerate.
     $plan['reason'] = !is_string($mdstat) ? 'mdstat_unreadable'

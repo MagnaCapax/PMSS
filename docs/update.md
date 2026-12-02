@@ -157,6 +157,14 @@ Valid observations, per-type command bytes and the successful-quotaoff path stay
 unchanged. `QuotaRecoveryContradictoryStateTest` isolates command and file probes;
 execution belongs on the testing machine, with changed-file PHP lint on the devbox.
 
+Scheduled RAID-check planning treats NUL-containing mdstat observations as
+unreadable before parsing or per-array sysfs reads. This retains the existing
+`mdstat_unreadable` warning and `checkarray --all` fallback policy (ADR 0028),
+including when corrupt text contains plausible array rows. Valid selection,
+sysfs precedence and empty-host handling remain unchanged.
+`MdadmCheckarrayObservationSafetyTest` covers these boundaries with private
+fixtures; execution stays on testing machines, with changed-file PHP lint here.
+
 Short quota-header reads authorize fresh-file recovery only when `fstat()` on
 the opened stream confirms a non-negative file size below eight bytes (ADR 0159).
 Failed, malformed or larger size observations retain the non-fresh recount path;
