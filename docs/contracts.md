@@ -472,6 +472,16 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   and first-match metric precedence remain unchanged.
   `StorageHealthSnapshotNvmeTest` covers these boundaries
   and the successful payloads.
+  SMART/NVMe inventory checks share scalar/null metadata handling before any
+  conversions or probes. Device finalization deduplicates flags; RAID status
+  derivation preserves repeated activity flags and existing payload key order.
+  The report's pure model retains mixed SMART/NVMe encounter order, applies the
+  device filter only to disks, and excludes filesystem timestamps while retaining
+  unknown-kind timestamps. All table sections share rendering, with unchanged
+  widths, markers, units, disk sorting, RAID messages and blank lines.
+  `StorageHealthReportModelCharacterizationTest` and
+  `StorageHealthReportTableCharacterizationTest` lock these contracts; execution
+  stays on testing machines.
 
 - `pmssStorageHealthSpaceParse()` accepts `stat` counters only when each fits
   a PHP integer and the usable-block sum and both byte products fit as well.

@@ -58,10 +58,41 @@ function pmssStorageHealthRaidEntriesParse(string $mdstat, string $timestamp): a
         }
     }
     // Keep RAID's field order and repeated activity flags in the persisted payload.
-    foreach ($entries as &$entry) {
-        $entry['severity'] = pmssStorageHealthFlagsSeverity($entry['flags']);
-        $entry['ok'] = $entry['severity'] === 'ok';
-    }
-    return $entries;
+    return array_map('pmssStorageHealthEntryStatusApply', $entries);
 }
 
+/** Add the nullable bitmap observation and derive RAID status without deduplicating activity flags. */
+function pmssStorageHealthRaidBitmapApply(array $entry, ?bool $bitmap): array
+{
+    $entry['write_intent_bitmap'] = $bitmap;
+    if ($bitmap !== true) {
+        $entry['flags'][] = $bitmap === false ? 'no_write_intent_bitmap' : 'write_intent_bitmap_unknown';
+        $entry['message'] = $bitmap === false
+            ? 'No write-intent bitmap: an unclean stop will force a full resync.'
+            : 'Write-intent bitmap state unknown: mdadm detail unavailable or incomplete.';
+    }
+    return pmssStorageHealthEntryStatusApply($entry);
+}
+
+/**
+ * Detect performance-limiting conditions (e.g., RAID resync/rebuild).
+ *
+ * @param array<int, array<string,mixed>> $raidEntries
+ * @return array<string,string>|null ['status','reason','array']
+ */
+function pmssStorageHealthPerformanceStatus(array $raidEntries): ?array
+{
+    foreach ($raidEntries as $entry) {
+        $flags = (array) ($entry['flags'] ?? []);
+        $isRebuild = in_array('rebuild_in_progress', $flags, true);
+        // Bitmap warnings describe recovery risk, not current performance or redundancy.
+        if ((($entry['severity'] ?? 'ok') === 'warn' && $flags !== []
+                && array_diff($flags, ['no_write_intent_bitmap', 'write_intent_bitmap_unknown']) === [])
+            || (!$isRebuild && !in_array('degraded', $flags, true) && (string) ($entry['severity'] ?? 'ok') === 'ok')) {
+            continue;
+        }
+        $array = (string) ($entry['array'] ?? 'md');
+        return ['status' => 'performance_limited', 'reason' => $isRebuild ? 'RAID '.$array.' '.((string) ($entry['operation'] ?? 'resync')).' in progress' : 'RAID '.$array.' degraded', 'array' => $array];
+    }
+    return null;
+}

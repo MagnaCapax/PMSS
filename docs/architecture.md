@@ -406,6 +406,14 @@ Keep the canonical installer/update details under `docs/install.md` and
   execution stays on testing machines, with changed-file PHP lint on the devbox.
   `resources/counterState.php` retains locked delta persistence shared with
   traffic ingress (ADR 0078).
+- **scripts/lib/storageHealth/** keeps snapshot and report entrypoints stable.
+  Device backends share metadata validation and finding-status derivation;
+  `raidParse.php` owns pure RAID findings and performance policy, while
+  `raidHome.php` resolves the home array and observes its activity. Report
+  grouping, timestamp selection and filtering live in `reportModel.php`;
+  `reportRows.php` projects cells for the single section loop in `reportTable.php`.
+  Probe commands, refusal guards, payload order and terminal bytes retain their
+  contracts, covered by storage report model/table characterization tests.
 - **scripts/lib/traffic/report.php** – Stable traffic CLI facade. `reportModel.php` reads accepted rows and derives totals and summary counts before sorting; `reportDisplay.php` projects that model to JSON and terminal output without filesystem reads (ADR 0157).
   The shared monthly reader in `traffic/storage.php` requires array-valued raw
   windows before indexing persisted data. Malformed nested containers retain the

@@ -3,6 +3,16 @@
 
 require_once dirname(__DIR__).'/runtime/environment.php';
 
+/** Identify malformed metadata without conversions; path is required, optional nulls keep defaults. */
+function pmssStorageHealthDiskInvalidFields(array $disk): array
+{
+    $invalid = is_scalar($disk['path'] ?? null) ? [] : ['path'];
+    foreach (['kname', 'model', 'serial', 'rota', 'size'] as $field) {
+        if (isset($disk[$field]) && !is_scalar($disk[$field])) $invalid[] = $field;
+    }
+    return $invalid;
+}
+
 /** @param array<string, mixed> $disk @return array<string, mixed> */
 function pmssStorageHealthDeviceEntryBuild(string $kind, array $disk, string $timestamp, int $defaultRota): array
 {
@@ -25,8 +35,14 @@ function pmssStorageHealthEntryFinalize(array $entry, array $flags, ?string $err
         $entry['error'] = $error;
     }
     $entry['flags'] = array_values(array_unique($flags));
-    $entry['severity'] = pmssStorageHealthFlagsSeverity($flags);
-    $entry['ok'] = ($entry['severity'] === 'ok');
+    return pmssStorageHealthEntryStatusApply($entry);
+}
+
+/** Derive status without changing flag multiplicity or the entry's existing field order. */
+function pmssStorageHealthEntryStatusApply(array $entry): array
+{
+    $entry['severity'] = pmssStorageHealthFlagsSeverity($entry['flags']);
+    $entry['ok'] = $entry['severity'] === 'ok';
     return $entry;
 }
 
@@ -37,21 +53,6 @@ function pmssStorageHealthFlagsSeverity(array $flags): string
         return 'fail';
     }
     return array_diff($flags, ['standby', 'reallocated_increase', 'link_errors_increase', 'err_log_increase']) === [] ? 'ok' : 'warn';
-}
-
-/** Add the nullable bitmap observation and derive RAID status without deduplicating activity flags. */
-function pmssStorageHealthRaidBitmapApply(array $entry, ?bool $bitmap): array
-{
-    $entry['write_intent_bitmap'] = $bitmap;
-    if ($bitmap !== true) {
-        $entry['flags'][] = $bitmap === false ? 'no_write_intent_bitmap' : 'write_intent_bitmap_unknown';
-        $entry['message'] = $bitmap === false
-            ? 'No write-intent bitmap: an unclean stop will force a full resync.'
-            : 'Write-intent bitmap state unknown: mdadm detail unavailable or incomplete.';
-    }
-    $entry['severity'] = pmssStorageHealthFlagsSeverity($entry['flags']);
-    $entry['ok'] = $entry['severity'] === 'ok';
-    return $entry;
 }
 
 /** Return findings only for integer counters that grew since the last snapshot. */

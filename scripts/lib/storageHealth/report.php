@@ -10,30 +10,7 @@ require_once __DIR__.'/../cli/optionParser.php';
 require_once __DIR__.'/../lighttpd/userFileWrite.php';
 require_once __DIR__.'/../storageHealth.php';
 require_once __DIR__.'/reportTable.php';
-
-/** @param array<int,array<string,mixed>> $entries @return array<int,array<string,mixed>> */
-function pmssStorageHealthReportFilter(array $entries, ?string $deviceFilter, bool $onlyProblems): array
-{
-    $wantKname = is_string($deviceFilter) && $deviceFilter !== '' ? ltrim($deviceFilter) : null;
-    if ($wantKname !== null && strpos($wantKname, '/dev/') === 0) {
-        $wantKname = substr($wantKname, strlen('/dev/'));
-    }
-    if ($wantKname === null && !$onlyProblems) {
-        return $entries;
-    }
-    return array_values(array_filter($entries, static function (array $entry) use ($wantKname, $onlyProblems): bool {
-        if ($onlyProblems && (string) ($entry['severity'] ?? 'warn') === 'ok') {
-            return false;
-        }
-        if ($wantKname === null) {
-            return true;
-        }
-        $kname = (string) ($entry['kname'] ?? '');
-        $device = (string) ($entry['device'] ?? '');
-        return ($kname !== '' && $kname === $wantKname)
-            || ($device !== '' && ($device === '/dev/'.$wantKname || $device === $wantKname));
-    }));
-}
+require_once __DIR__.'/reportModel.php';
 
 /** Keep the customer-readable performance notice synchronized with report state. */
 function pmssStorageHealthReportSyncUserNotice(string $noticePath, ?array $perfStatus, string $latestTs): void
@@ -85,24 +62,10 @@ function pmssStorageHealthReportMain(array $argv): int
         return pmssCliReturnWithStderr("No snapshot file found at {$jsonPath}\n");
     }
 
-    // Retain encounter order per kind and include unknown kinds in the latest timestamp.
-    $groups = ['smart' => [], 'raid' => [], 'fs' => []];
-    $latestTs = '';
-    foreach (pmssStorageHealthReadLastEntries($jsonPath) as $entry) {
-        $ts = (string) ($entry['timestamp'] ?? '');
-        $kind = (string) ($entry['kind'] ?? '');
-        // Frequent space-only entries must not make the device snapshot look newer than it is.
-        if ($kind !== 'fs' && strcmp($ts, $latestTs) > 0) {
-            $latestTs = $ts;
-        }
-        $group = $kind === 'nvme' ? 'smart' : $kind;
-        if (isset($groups[$group])) $groups[$group][] = $entry;
-    }
-    $onlyProblems = pmssCliOptionPresent($parsed, 'only-problems');
-    $disks = pmssStorageHealthReportFilter($groups['smart'], pmssCliOptionString($parsed, 'device', null, null), $onlyProblems);
-    $raid = pmssStorageHealthReportFilter($groups['raid'], null, $onlyProblems);
-    $fs = pmssStorageHealthReportFilter($groups['fs'], null, $onlyProblems);
-    unset($groups);
+    $report = pmssStorageHealthReportModelBuild(pmssStorageHealthReadLastEntries($jsonPath),
+        pmssCliOptionString($parsed, 'device', null, null), pmssCliOptionPresent($parsed, 'only-problems'));
+    ['smart' => $disks, 'raid' => $raid, 'fs' => $fs] = $report['groups'];
+    $latestTs = $report['timestamp'];
     $perfStatus = pmssStorageHealthPerformanceStatus($raid);
 
     if (pmssCliOptionPresent($parsed, 'user-notice')) {

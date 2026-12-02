@@ -15,18 +15,13 @@ require_once __DIR__.'/deviceParse.php';
  */
 function pmssStorageHealthSnapshotSmart(array $disk, array $last, string $timestamp): array
 {
-    $invalidDisk = !is_scalar($disk['path'] ?? null);
     // Refuse malformed inventory before conversions, including in the failure entry.
-    foreach (['path', 'kname', 'model', 'serial', 'rota', 'size'] as $field) {
-        if (isset($disk[$field]) && !is_scalar($disk[$field])) {
-            unset($disk[$field]);
-            $invalidDisk = true;
-        }
-    }
+    $invalidFields = pmssStorageHealthDiskInvalidFields($disk);
+    foreach ($invalidFields as $field) unset($disk[$field]);
     $dev = (string) ($disk['path'] ?? '');
     // Refuse unusable path bytes before filesystem access or shell quoting.
     // A readable relative filename can still become a smartctl option after shell quoting.
-    $failure = $invalidDisk || $dev === '' || pmssFilesystemPathHasNulByte($dev) || strpos($dev, '-') === 0
+    $failure = $invalidFields !== [] || $dev === '' || pmssFilesystemPathHasNulByte($dev) || strpos($dev, '-') === 0
         || !is_readable($dev) ? ['device_unreadable', 'device unreadable']
         : (pmssCommandPath('smartctl') === '' ? ['smartctl_missing', 'smartctl missing'] : null);
     if ($failure !== null) {
