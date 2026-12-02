@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once __DIR__.'/../../runtime/filesystemStream.php';
 
 /** Verify acquisition ownership without opening or removing managed files. */
@@ -9,22 +10,20 @@ class ManagedFileHandleSafetyTest extends TestCase
 {
     public function testVerificationFailuresCloseStreamsBeforeOwnershipTransfers(): void
     {
-        $script = 'namespace ManagedHandleFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\caseFailures;
-function inspect($phase, $value) { return \PMSS\Testing\ProcessFixture\observe($phase, $value); }
+        $script = \PMSS\Testing\ProcessFixture\source('ManagedHandleFixture', ['caseFailures', 'observe']).<<<'PHP'
 function pmssUserFilePathIsSafe($path) { return true; }
 function pmssStreamHandleIsOpen($handle) { return is_resource($handle) && get_resource_type($handle) === 'stream'; }
 function lstat($path) {
-    return $GLOBALS['afterOpen'] ? inspect('entry-stat', []) : [];
+    return $GLOBALS['afterOpen'] ? observe('entry-stat', []) : [];
 }
 function pmssUserFileStatIsSingleRegular($stat) {
     if (!$GLOBALS['afterOpen']) return true;
     $phase = isset($stat['opened']) ? 'opened-regular' : 'entry-regular';
-    return inspect($phase, $GLOBALS['case'] !== $phase.'-failed');
+    return observe($phase, $GLOBALS['case'] !== $phase.'-failed');
 }
 function pmssLockFileHandleMatchesPath($handle, $path, $entry, &$opened) {
     $opened = ['opened' => true];
-    return inspect('inode', $GLOBALS['case'] !== 'mismatch');
+    return observe('inode', $GLOBALS['case'] !== 'mismatch');
 }
 function random_bytes($length) { return str_repeat('a', $length); }
 function fopen($path, $mode) {

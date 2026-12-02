@@ -9,31 +9,29 @@ class ManagedFileReplacementCleanupSafetyTest extends TestCase
 {
     public function testCloseFaultsStillAttemptStagingRemovalWithoutRemovingPublishedFiles(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('ManagedReplacementCleanupFixture', ['caseKinds', 'caseFaultKeys', 'fault', 'operationCapture', 'pipeOpen', 'resourcesClose']).<<<'PHP'
-// Distinct fault objects expose which operation won when several stages throw.
-function observe($phase, $result = true) { return \PMSS\Testing\ProcessFixture\caseObserve($GLOBALS['case'], $phase, $result); }
+        $script = \PMSS\Testing\ProcessFixture\source('ManagedReplacementCleanupFixture', ['caseObserve', 'caseKinds', 'caseFaultKeys', 'fault', 'operationCapture', 'pipeOpen', 'resourcesClose']).<<<'PHP'
 // Only memory streams are real; no filesystem path is opened, renamed or removed.
 function pmssManagedAccountHomePath($path) { return false; }
 function pmssUserFilePathIsSafe($path) {
-    return observe(++$GLOBALS['pathChecks'] === 1 ? 'path-initial' : 'path-final');
+    return caseObserve(++$GLOBALS['pathChecks'] === 1 ? 'path-initial' : 'path-final');
 }
 function pmssUserFileTempCreate($path, &$tmp) {
     $tmp = '/fixture/target.stage';
-    return observe('create') === null ? null : pipeOpen(0, 'staging');
+    return caseObserve('create') === null ? null : pipeOpen(0, 'staging');
 }
 function pmssUserFileHandleWriteComplete($handle, $content) {
     $GLOBALS['content'] = $content;
-    return observe('write');
+    return caseObserve('write');
 }
 // Metadata preparation must keep receiving the opened inode, never the staging name.
-function pmssUserFileHandleProcPath($handle) { return observe('opened-path', '/proc/self/fd/73'); }
+function pmssUserFileHandleProcPath($handle) { return caseObserve('opened-path', '/proc/self/fd/73'); }
 function pmssUserFileHandleMatchesEntry($handle, $path) {
     $GLOBALS['verified'] = $path;
-    return observe('verify');
+    return caseObserve('verify');
 }
 function rename($source, $target) {
     $GLOBALS['rename'] = [$source, $target];
-    return $GLOBALS['published'] = observe('rename');
+    return $GLOBALS['published'] = caseObserve('rename');
 }
 function fclose($handle) {
     $GLOBALS['events'][] = 'close';
@@ -43,7 +41,7 @@ function fclose($handle) {
     fault('close');
     return !in_array('close-false', explode('+', $GLOBALS['case']), true);
 }
-function unlink($path) { $GLOBALS['unlinks'][] = $path; return observe('unlink'); }
+function unlink($path) { $GLOBALS['unlinks'][] = $path; return caseObserve('unlink'); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/userFileReplace.php', 'ManagedReplacementCleanupFixture');
         $script .= <<<'PHP'
@@ -55,6 +53,7 @@ $cases = ['success', 'create-null', 'write-false', 'opened-path-null', 'prepare-
     'write-false+close', 'write-false+unlink', 'write+close+unlink', 'write+close-before+unlink'];
 $rows = [];
 foreach ($cases as $case) {
+    // Distinct fault objects expose which operation won when several stages throw.
     foreach (caseKinds(caseFaultKeys($case, ['success'])) as $kind) {
         $GLOBALS['case'] = $case;
         $GLOBALS['unlinks'] = [];
@@ -64,7 +63,7 @@ foreach ($cases as $case) {
         [$result, $caught, $live] = operationCapture(__NAMESPACE__.'\\pmssReplaceUserFile',
             ['/fixture/target', "fixture\0bytes", static function ($path) {
                 $GLOBALS['prepared'] = $path;
-                return observe('prepare');
+                return caseObserve('prepare');
             }]);
         $rows[] = [$case, $result, $caught === ($GLOBALS['faults'] === [] ? null : end($GLOBALS['faults'])),
             $live, $GLOBALS['published'], $GLOBALS['events'],

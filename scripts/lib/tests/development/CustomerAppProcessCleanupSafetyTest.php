@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/scriptsIncAppProcess.php';
 
 /** Fault coverage for streams owned by etc/skel/www/scriptsIncAppProcess.php. */
@@ -10,9 +11,8 @@ class CustomerAppProcessCleanupSafetyTest extends TestCase
     public function testNativeHeaderInspectionClosesBeforeScanningOrRethrowing(): void
     {
         // Export only the reader; memory streams and synthetic proc results avoid host observations.
-        $script = 'namespace CustomerAppHeaderFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('CustomerAppHeaderFixture', ['caseKinds']).<<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingMemoryStreamClose, pmssTestingStreamOperationCapture;
-use function PMSS\Testing\ProcessFixture\caseKinds;
 function readlink($path) { return 'fixture-mount'; }
 function realpath($path) {
     $GLOBALS['events'][] = ['resolve', $path];
@@ -69,9 +69,8 @@ PHP;
     public function testToggleLockClosesAfterAcquisitionLaunchAndUnlockFaults(): void
     {
         // Deluge uses the same lock lifetime without loading qBittorrent configuration helpers.
-        $script = 'namespace CustomerAppLockFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('CustomerAppLockFixture', ['caseKinds']).<<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingMemoryStreamClose, pmssTestingStreamOperationCapture;
-use function PMSS\Testing\ProcessFixture\caseKinds;
 function is_dir($path) { return $GLOBALS['case'] !== 'no-directory'; }
 function is_link($path) {
     return strpos($GLOBALS['case'], 'selected') === 0 && substr($path, -8) === '/default';

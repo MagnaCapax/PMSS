@@ -3,6 +3,7 @@ namespace PMSS\Tests;
 
 require_once dirname(__DIR__, 2).'/lighttpd/watchdogNginxLogReader.php';
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 class LighttpdWatchdogNginxLogTest extends TestCase
 {
@@ -15,9 +16,7 @@ class LighttpdWatchdogNginxLogTest extends TestCase
         $state = json_encode(['device' => $stat['dev'], 'inode' => $stat['ino'], 'offset' => 0, 'users' => []]);
         $this->pmssWriteFile($statePath, $state);
         // Namespace interception keeps fault injection away from global runtime helpers.
-        $script = 'namespace NginxReadFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function pmssTestingOperationCapture;
-function fault($stage) { \PMSS\Testing\ProcessFixture\fault($stage); }
+        $script = \PMSS\Testing\ProcessFixture\source('NginxReadFixture', ['fault']).<<<'PHP'
 function fopen($path, $mode) {
     return $GLOBALS['handle'] = $GLOBALS['stage'] === 'open-false' ? false : \fopen($path, $mode);
 }

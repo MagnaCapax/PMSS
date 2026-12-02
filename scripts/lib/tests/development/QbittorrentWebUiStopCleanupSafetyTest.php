@@ -10,7 +10,6 @@ class QbittorrentWebUiStopCleanupSafetyTest extends TestCase
     public function testStopTransactionClosesThroughIoAndCallbackFaults(): void
     {
         $script = \PMSS\Testing\ProcessFixture\source('QbittorrentWebUiStopCleanupFixture').<<<'PHP'
-function step($phase, $value = true) { return caseObserve($GLOBALS['case'], $phase, $value); }
 // Files, locks, process observations and signals are synthetic; only a memory stream is real.
 function is_dir($path) { return true; }
 function stat($path) { return ['uid' => 0, 'mode' => 0040700]; }
@@ -18,18 +17,18 @@ function pmssPathTargetIsSafe($path, ...$options) { return true; }
 function posix_geteuid() { return 0; }
 function fopen($path, $mode) {
     $GLOBALS['opened'] = [$path, $mode];
-    return step('open') ? ($GLOBALS['handle'] = pipeOpen(0, 'marker')) : false;
+    return caseObserve('open') ? ($GLOBALS['handle'] = pipeOpen(0, 'marker')) : false;
 }
-function chmod($path, $mode) { $GLOBALS['mode'] = $mode; return step('mode'); }
-function flock($handle, $operation) { return step($operation === LOCK_UN ? 'unlock' : 'lock'); }
-function fstat($handle) { return step('stat', ['uid' => 0, 'mode' => 0100600]); }
-function rewind($handle) { return step('rewind'); }
-function stream_get_contents($handle) { return step('read', $GLOBALS['previous']); }
-function fwrite($handle, $payload) { $GLOBALS['payloads'][] = $payload; return step('state-write', strlen($payload)); }
-function ftruncate($handle, $length) { return step('truncate'); }
-function fflush($handle) { return step('flush'); }
-function pmssQbittorrentWebUiAuthPidIsNative($pid, $ops) { return step('native'); }
-function fclose($handle) { \fclose($handle); return step('close'); }
+function chmod($path, $mode) { $GLOBALS['mode'] = $mode; return caseObserve('mode'); }
+function flock($handle, $operation) { return caseObserve($operation === LOCK_UN ? 'unlock' : 'lock'); }
+function fstat($handle) { return caseObserve('stat', ['uid' => 0, 'mode' => 0100600]); }
+function rewind($handle) { return caseObserve('rewind'); }
+function stream_get_contents($handle) { return caseObserve('read', $GLOBALS['previous']); }
+function fwrite($handle, $payload) { $GLOBALS['payloads'][] = $payload; return caseObserve('state-write', strlen($payload)); }
+function ftruncate($handle, $length) { return caseObserve('truncate'); }
+function fflush($handle) { return caseObserve('flush'); }
+function pmssQbittorrentWebUiAuthPidIsNative($pid, $ops) { return caseObserve('native'); }
+function fclose($handle) { \fclose($handle); return caseObserve('close'); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/qbittorrentWebUiAuthState.php', 'QbittorrentWebUiStopCleanupFixture');
         $script .= <<<'PHP'
@@ -46,9 +45,9 @@ foreach ($cases as $case) {
         $GLOBALS['payloads'] = [];
         $GLOBALS['previous'] = $case === 'deferred' ? "99999\n1\nprior\n" : "0\n0\nprior\n";
         $ops = ['stateDir' => '/fixture/state', 'now' => 100000,
-            'signal' => static function ($pid) { return step('signal'); }];
+            'signal' => static function ($pid) { return caseObserve('signal'); }];
         [$result, $caught, $live] = operationCapture(__NAMESPACE__.'\\pmssQbittorrentWebUiAuthStop',
-            ['fixtur01', $case === 'idle' ? [] : [123], true, $ops, static function () { return step('config'); }]);
+            ['fixtur01', $case === 'idle' ? [] : [123], true, $ops, static function () { return caseObserve('config'); }]);
         $rows[] = [$case, $result, $caught === ($GLOBALS['faults'] === [] ? null : end($GLOBALS['faults'])),
             $live, $GLOBALS['events'], $GLOBALS['payloads'], $GLOBALS['opened'], $GLOBALS['mode']];
         // A regression must not retain even the fixture's memory stream.

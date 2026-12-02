@@ -38,8 +38,7 @@ class RootStageImmutableCleanupSafetyTest extends TestCase
             'set-new' => [null, $success, 'stage=immutable-set rc=not-started'],
             'set-new+unlink' => [null, $success, 'stage=immutable-set rc=not-started'],
         ];
-        $script = \PMSS\Testing\ProcessFixture\source('RootStageImmutableCleanupFixture', ['caseKinds', 'caseFaultKeys', 'operationCapture', 'pipeOpen', 'resourcesClose']).<<<'PHP'
-function observe($phase, $result = true) { return \PMSS\Testing\ProcessFixture\caseObserve($GLOBALS['case'], $phase, $result); }
+        $script = \PMSS\Testing\ProcessFixture\source('RootStageImmutableCleanupFixture', ['caseObserve', 'caseKinds', 'caseFaultKeys', 'operationCapture', 'pipeOpen', 'resourcesClose']).<<<'PHP'
 // All filesystem and process operations are intercepted; only memory streams are real.
 function pmssRootStageContext($path) { return ['/fixture', '/fixture/fixtur01', 'fixtur01']; }
 function function_exists($name) { return true; }
@@ -62,19 +61,19 @@ function chown($path, $owner) { return true; }
 function chgrp($path, $group) { return true; }
 function chmod($path, $mode) { return true; }
 function pmssUserFileStatIsSingleRegular($stat) { return true; }
-function pmssRootStagePublishCommand(...$args) { return observe('command', 'fixture-command'); }
+function pmssRootStagePublishCommand(...$args) { return caseObserve('command', 'fixture-command'); }
 function pmssRootStagePublishRun($command, &$failure) {
-    $ok = observe('publish');
+    $ok = caseObserve('publish');
     $failure = $ok ? '' : 'stage=publish rc=23';
     return $ok;
 }
 function pmssRootStageImmutableSet($path, $expected, $enable) {
     $phase = !$enable ? 'clear' : ($expected['ino'] === 11 ? 'restore' : 'set-new');
     $GLOBALS['toggles'][] = [$phase, $path, $expected, $enable];
-    return observe($phase);
+    return caseObserve($phase);
 }
-function unlink($path) { return observe('unlink'); }
-function rmdir($path) { return observe('rmdir'); }
+function unlink($path) { return caseObserve('unlink'); }
+function rmdir($path) { return caseObserve('rmdir'); }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssRootStageFileWrite', 'RootStageImmutableCleanupFixture');
         $script .= '$cases = '.var_export(array_keys($cases), true).';';

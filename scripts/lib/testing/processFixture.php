@@ -50,11 +50,11 @@ function caseFaultKeys(string $case, array $ordinary): array
     });
 }
 
-/** Observe before injecting faults; compound false markers and exact null cases retain their policy. */
-function caseObserve(string $case, $phase, $result = true)
+/** Observe the current case before faults; compound false markers and exact null cases retain their policy. */
+function caseObserve($phase, $result = true)
 {
-    return observe($phase, in_array($phase.'-false', explode('+', $case), true) ? false
-        : ($case === $phase.'-null' ? null : $result));
+    return observe($phase, in_array($phase.'-false', explode('+', $GLOBALS['case']), true) ? false
+        : ($GLOBALS['case'] === $phase.'-null' ? null : $result));
 }
 
 /** Forward arguments (including references), capturing faults and leaks before caller-owned cleanup. */

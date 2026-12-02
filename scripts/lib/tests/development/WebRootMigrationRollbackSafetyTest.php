@@ -25,7 +25,7 @@ function pmssPathExistsOrLink($path) {
     // The first source probe can itself be the rollback guard after a snapshot fault.
     ++$GLOBALS['sourceChecks'];
     $phase = $GLOBALS['sourceChecks'] === 1 ? 'link-check' : 'rollback-check';
-    return observe($phase, $GLOBALS['linked'] || $GLOBALS['mode'] === 'source-race');
+    return observe($phase, $GLOBALS['linked'] || $GLOBALS['case'] === 'source-race');
 }
 function pmssUserWebRootMigrationSnapshot($path, $identity) {
     return observe($path === '/fixture/home/www/state' ? 'before' : 'after', ['snapshot']);
@@ -39,23 +39,23 @@ function pmssUserWebRootMigrationRenameAsAccount($user, $home, $source, $target)
     if ([$source, $target] !== ['/fixture/home/durable/state', '/fixture/home/www/state']) {
         throw new \LogicException('Unexpected rollback paths');
     }
-    return $GLOBALS['restored'] = caseObserve($GLOBALS['mode'], 'rollback');
+    return $GLOBALS['restored'] = caseObserve('rollback');
 }
 function pmssUserWebRootMigrationRun($user, $home, $paths, $command) {
     if ([$user, $home, $paths, $command] !== ['fixtur01', '/fixture/home', ['/fixture/home/www/state'],
         "ln -sT -- '../durable/state' '/fixture/home/www/state'"]) throw new \LogicException('Unexpected link');
     // A command may create the link before an observation throws; occupancy must prevent rollback.
-    if ($GLOBALS['mode'] === 'link-created') $GLOBALS['linked'] = true;
-    return $GLOBALS['linked'] = caseObserve($GLOBALS['mode'], 'link');
+    if ($GLOBALS['case'] === 'link-created') $GLOBALS['linked'] = true;
+    return $GLOBALS['linked'] = caseObserve('link');
 }
 function pmssUserWebRootMigrationLog(...$args) { observe('log'); }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssUserMigrateWebRootPath', 'WebRootMigrationRollbackFixture');
         $script .= <<<'PHP'
 $rows = [];
-foreach (json_decode(getenv('PMSS_TEST_WEBROOT_ROLLBACK'), true) as [$mode, $phases]) {
+foreach (json_decode(getenv('PMSS_TEST_WEBROOT_ROLLBACK'), true) as [$case, $phases]) {
     foreach (caseKinds($phases) as $kind) {
-        $GLOBALS['mode'] = $mode; $GLOBALS['sourceChecks'] = 0;
+        $GLOBALS['case'] = $case; $GLOBALS['sourceChecks'] = 0;
         $GLOBALS['linked'] = $GLOBALS['restored'] = false;
         [, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserMigrateWebRootPath',
             ['fixtur01', '/fixture/home', 'www/state', 'durable/state', static function () {}]);
@@ -89,9 +89,9 @@ PHP;
         $input = array_map(static function (array $case): array { return [$case[0], $case[1]]; }, $cases);
         $rows = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_WEBROOT_ROLLBACK' => json_encode($input)]);
         $this->assertSame(count($cases) * 2, count($rows));
-        foreach ($cases as $index => [$mode, $phases, $trace, $linked, $restored, $caught]) {
+        foreach ($cases as $index => [$case, $phases, $trace, $linked, $restored, $caught]) {
             foreach ([0, 1] as $offset) {
-                $this->assertSame([$trace, $linked, $restored, $caught, true], $rows[$index * 2 + $offset], $mode.':'.implode('+', $phases));
+                $this->assertSame([$trace, $linked, $restored, $caught, true], $rows[$index * 2 + $offset], $case.':'.implode('+', $phases));
             }
         }
     }

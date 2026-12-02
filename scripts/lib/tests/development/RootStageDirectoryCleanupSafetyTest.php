@@ -10,8 +10,7 @@ class RootStageDirectoryCleanupSafetyTest extends TestCase
 {
     public function testDirectoryCleanupRunsAfterFileRemovalFailuresAndPreservesThrowables(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RootStageDirectoryCleanupFixture', ['caseKinds', 'caseFaultKeys', 'operationCapture', 'pipeOpen', 'releaseThenObserve', 'resourcesClose']).<<<'PHP'
-function observe($phase, $result = true) { return \PMSS\Testing\ProcessFixture\caseObserve($GLOBALS['case'], $phase, $result); }
+        $script = \PMSS\Testing\ProcessFixture\source('RootStageDirectoryCleanupFixture', ['caseObserve', 'caseKinds', 'caseFaultKeys', 'operationCapture', 'pipeOpen', 'releaseThenObserve', 'resourcesClose']).<<<'PHP'
 // Intercept every filesystem/publication operation; only memory streams are real.
 function pmssRootStageContext($path) { return ['/fixture', '/fixture/fixtur01', 'fixtur01']; }
 function function_exists($name) { return true; }
@@ -23,29 +22,29 @@ function random_bytes($length) { return str_repeat('a', $length); }
 function lstat($path) {
     if (substr($path, -5) === '/file') return ['dev' => 7, 'ino' => 19, 'mode' => 0100640];
     $stat = ['dev' => 7, 'mode' => 0040700, 'uid' => 0];
-    return strpos($path, '/.pmss-root-stage-') !== false ? observe('inspect', $stat) : $stat;
+    return strpos($path, '/.pmss-root-stage-') !== false ? caseObserve('inspect', $stat) : $stat;
 }
-function mkdir($path, $mode) { $GLOBALS['directory'] = [$path, $mode]; return observe('mkdir'); }
+function mkdir($path, $mode) { $GLOBALS['directory'] = [$path, $mode]; return caseObserve('mkdir'); }
 function fopen($path, $mode) {
     $GLOBALS['open'] = [$path, $mode];
-    return observe('open') ? pipeOpen(0, 'staging') : false;
+    return caseObserve('open') ? pipeOpen(0, 'staging') : false;
 }
 function pmssStreamHandleIsOpen($handle) { return is_resource($handle); }
-function pmssStreamWriteAll($handle, $content) { $GLOBALS['content'] = $content; return observe('write'); }
-function fflush($handle) { return observe('flush'); }
+function pmssStreamWriteAll($handle, $content) { $GLOBALS['content'] = $content; return caseObserve('write'); }
+function fflush($handle) { return caseObserve('flush'); }
 function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS['case'] !== 'close-false'); }
-function chown($path, $owner) { return observe('owner'); }
-function chgrp($path, $group) { return observe('group'); }
-function chmod($path, $mode) { return observe('mode'); }
+function chown($path, $owner) { return caseObserve('owner'); }
+function chgrp($path, $group) { return caseObserve('group'); }
+function chmod($path, $mode) { return caseObserve('mode'); }
 function pmssUserFileStatIsSingleRegular($stat) { return true; }
 function pmssRootStagePublishCommand(...$args) { return 'fixture-command'; }
 function pmssRootStagePublishRun($command, &$failure) {
-    $ok = observe('publish');
+    $ok = caseObserve('publish');
     $failure = $ok ? '' : 'stage=publish rc=23';
     return $ok;
 }
-function unlink($path) { $GLOBALS['removed'][] = $path; return observe('unlink'); }
-function rmdir($path) { $GLOBALS['directories'][] = $path; return observe('rmdir'); }
+function unlink($path) { $GLOBALS['removed'][] = $path; return caseObserve('unlink'); }
+function rmdir($path) { $GLOBALS['directories'][] = $path; return caseObserve('rmdir'); }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssRootStageFileWrite', 'RootStageDirectoryCleanupFixture');
         $script .= <<<'PHP'

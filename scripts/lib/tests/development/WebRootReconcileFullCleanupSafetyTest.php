@@ -10,11 +10,10 @@ class WebRootReconcileFullCleanupSafetyTest extends TestCase
 {
     public function testFullRestoreRetainsOnlyPublishedStagesThroughFaults(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('WebRootFullCleanupFixture', ['caseKinds']).<<<'PHP'
-function observe($phase, $value = true) { return \PMSS\Testing\ProcessFixture\caseObserve($GLOBALS['mode'], $phase, $value); }
+        $script = \PMSS\Testing\ProcessFixture\source('WebRootFullCleanupFixture', ['caseObserve', 'caseKinds']).<<<'PHP'
 // No host filesystem or account operation is executed by this fixture.
-function random_bytes($length) { observe('random'); return str_repeat("\xaa", $length); }
-function pmssPathAbsoluteStringIsSafe($path, $options) { return observe('path'); }
+function random_bytes($length) { caseObserve('random'); return str_repeat("\xaa", $length); }
+function pmssPathAbsoluteStringIsSafe($path, $options) { return caseObserve('path'); }
 // Cleanup and publication must use the same account and exact acquired staging name.
 function checkStage($user, $home, $stage) {
     if ([$user, $home, $stage] !== ['fixtur01', '/fixture/home',
@@ -25,48 +24,48 @@ function pmssUserWebRootMigrationRun($user, $home, $paths, $command) {
     checkStage($user, $home, $paths[0]);
     if ($command !== "mkdir -m 0700 -- '/fixture/home/.pmss-web-root-reconcile-aaaaaaaaaaaa'")
         throw new \LogicException('Unexpected stage creation command');
-    return $GLOBALS['owned'] = observe('mkdir');
+    return $GLOBALS['owned'] = caseObserve('mkdir');
 }
 function pmssUserWebRootReconcileTreeIsSafe($path, $home, $placed = true) {
-    return observe($placed ? 'stage' : 'skeleton');
+    return caseObserve($placed ? 'stage' : 'skeleton');
 }
 function pmssUserWebRootReconcileCopyEntry($source, $target, $home, $relative, &$stats, $user) {
     checkStage($user, $home, $target);
     if ([$source, $relative] !== ['/fixture/skel/www', '']) throw new \LogicException('Unexpected copy');
     $stats['files_restored']++;
-    return observe('copy');
+    return caseObserve('copy');
 }
-function pmssUserWebRootReconcileApplyOwnership($path, $user) { return observe('owner'); }
+function pmssUserWebRootReconcileApplyOwnership($path, $user) { return caseObserve('owner'); }
 function pmssDirectoryEntriesRead($path) {
-    return observe('entries', $GLOBALS['mode'] === 'scan-failed' ? false
-        : ($GLOBALS['mode'] === 'occupied' ? ['keep.php'] : []));
+    return caseObserve('entries', $GLOBALS['case'] === 'scan-failed' ? false
+        : ($GLOBALS['case'] === 'occupied' ? ['keep.php'] : []));
 }
-function pmssPathExistsOrLink($path) { return observe('exists', $GLOBALS['mode'] !== 'missing'); }
-function is_link($path) { return observe('link', $GLOBALS['mode'] === 'linked'); }
+function pmssPathExistsOrLink($path) { return caseObserve('exists', $GLOBALS['case'] !== 'missing'); }
+function is_link($path) { return caseObserve('link', $GLOBALS['case'] === 'linked'); }
 function pmssUserWebRootMigrationRenameAsAccount($user, $home, $source, $target) {
     checkStage($user, $home, $source);
     if ($target !== '/fixture/home/www') throw new \LogicException('Unexpected publication');
-    $GLOBALS['published'] = observe('rename');
+    $GLOBALS['published'] = caseObserve('rename');
     if ($GLOBALS['published']) $GLOBALS['owned'] = false;
     return $GLOBALS['published'];
 }
 function pmssUserWebRootMigrationRemoveCopy($user, $home, $stage) {
     checkStage($user, $home, $stage);
     if (!$GLOBALS['owned'] || $GLOBALS['published']) throw new \LogicException('Unowned cleanup');
-    $result = observe('cleanup');
+    $result = caseObserve('cleanup');
     if ($result) $GLOBALS['owned'] = false;
 }
 function pmssUserWebRootMigrationLog($user, $logger, $message) {
     $GLOBALS['message'] = $message;
-    observe('log');
+    caseObserve('log');
 }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssUserWebRootReconcileFull', 'WebRootFullCleanupFixture');
         $script .= <<<'PHP'
 $rows = [];
-foreach (json_decode(getenv('PMSS_TEST_WEBROOT_FULL_CLEANUP'), true) as [$mode, $phases]) {
+foreach (json_decode(getenv('PMSS_TEST_WEBROOT_FULL_CLEANUP'), true) as [$case, $phases]) {
     foreach (caseKinds($phases) as $kind) {
-        $GLOBALS['mode'] = $mode;
+        $GLOBALS['case'] = $case;
         $GLOBALS['owned'] = $GLOBALS['published'] = false; $GLOBALS['message'] = null;
         $stats = ['files_restored' => 0];
         [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserWebRootReconcileFull',
@@ -84,7 +83,7 @@ PHP;
         $cases = [];
         // Refusals preserve short-circuit order, statistics and diagnostic bytes.
         foreach (['success', 'missing', 'path-false', 'mkdir-false', 'skeleton-false', 'copy-false',
-            'stage-false', 'owner-false', 'scan-failed', 'occupied', 'linked', 'rename-false'] as $mode) $cases[] = [$mode, []];
+            'stage-false', 'owner-false', 'scan-failed', 'occupied', 'linked', 'rename-false'] as $case) $cases[] = [$case, []];
         foreach ($normal as $phase) $cases[] = ['success', [$phase]];
         // Cleanup must still run after every throwing operation that owns a stage.
         foreach (['skeleton', 'copy', 'stage', 'owner', 'entries', 'exists', 'link', 'rename'] as $phase) {
@@ -96,27 +95,27 @@ PHP;
         $cases[] = ['cleanup-false', ['copy']];
         $rows = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_WEBROOT_FULL_CLEANUP' => json_encode($cases)]);
         $this->assertSame(count($cases) * 2, count($rows));
-        foreach ($cases as $index => [$mode, $phases]) {
+        foreach ($cases as $index => [$case, $phases]) {
             $trace = $normal;
-            if ($mode === 'missing') $trace = array_values(array_diff($trace, ['link']));
-            $stop = substr($mode, -6) === '-false' && $mode !== 'cleanup-false' ? substr($mode, 0, -6)
-                : (in_array($mode, ['scan-failed', 'occupied', 'linked'], true) ? 'link' : null);
+            if ($case === 'missing') $trace = array_values(array_diff($trace, ['link']));
+            $stop = substr($case, -6) === '-false' && $case !== 'cleanup-false' ? substr($case, 0, -6)
+                : (in_array($case, ['scan-failed', 'occupied', 'linked'], true) ? 'link' : null);
             if ($stop !== null) {
                 $trace = array_slice($trace, 0, array_search($stop, $trace, true) + 1);
                 if (!in_array($stop, ['path', 'mkdir'], true)) { $trace[] = 'cleanup'; $trace[] = 'log'; }
             }
             if ($phases !== []) $trace = array_slice($trace, 0, array_search($phases[0], $trace, true) + 1);
             // Observe ownership separately from the trace so leaks and unsafe removals fail.
-            $acquired = in_array('mkdir', $trace, true) && $mode !== 'mkdir-false' && !in_array('mkdir', $phases, true);
-            $published = in_array('rename', $trace, true) && $mode !== 'rename-false' && !in_array('rename', $phases, true);
+            $acquired = in_array('mkdir', $trace, true) && $case !== 'mkdir-false' && !in_array('mkdir', $phases, true);
+            $published = in_array('rename', $trace, true) && $case !== 'rename-false' && !in_array('rename', $phases, true);
             if ($phases !== [] && $acquired && !$published && !in_array('cleanup', $trace, true)) $trace[] = 'cleanup';
             if ($phases === ['random']) $trace[] = 'log';
-            $owned = $acquired && !$published && ($mode === 'cleanup-false' || in_array('cleanup', $phases, true));
+            $owned = $acquired && !$published && ($case === 'cleanup-false' || in_array('cleanup', $phases, true));
             $result = $phases === [] ? $published : ($phases === ['random'] ? false : null);
             $message = in_array('log', $trace, true) ? ($phases === ['random'] ? 'Unable to create web-root staging name'
                 : ($published ? 'Restored complete web root from skeleton' : 'Full web-root restore refused or failed')) : null;
             $expected = [$result, $trace, $owned, $published, $message, in_array('copy', $trace, true) ? 1 : 0, true];
-            foreach ([0, 1] as $offset) $this->assertSame($expected, $rows[$index * 2 + $offset], $mode.':'.implode('+', $phases));
+            foreach ([0, 1] as $offset) $this->assertSame($expected, $rows[$index * 2 + $offset], $case.':'.implode('+', $phases));
         }
     }
 }

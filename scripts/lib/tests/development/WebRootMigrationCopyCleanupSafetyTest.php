@@ -18,17 +18,17 @@ function pmssUserWebRootMigrationParentSafe(...$args) { return true; }
 function is_link($path) { return false; }
 function file_exists($path) {
     return $path === '/fixture/home/durable/state'
-        ? observe('target', $GLOBALS['mode'] === 'target-present' || $GLOBALS['mode'] === 'not-empty'
-            || $GLOBALS['mode'] === 'rmdir-false') : false;
+        ? observe('target', $GLOBALS['case'] === 'target-present' || $GLOBALS['case'] === 'not-empty'
+            || $GLOBALS['case'] === 'rmdir-false') : false;
 }
 function pmssUserWebRootMigrationDestinationConflict($target, $relative, $source, $initial) {
-    if ($initial) return $GLOBALS['mode'] === 'preflight-conflict' ? 'fixture conflict' : null;
-    return observe('conflict', $GLOBALS['mode'] === 'conflict' ? 'fixture conflict' : null);
+    if ($initial) return $GLOBALS['case'] === 'preflight-conflict' ? 'fixture conflict' : null;
+    return observe('conflict', $GLOBALS['case'] === 'conflict' ? 'fixture conflict' : null);
 }
 function pmssUserWebRootMigrationSnapshot($path) {
     if ($path === '/fixture/home/misfile') return ['fixture' => 'snapshot'];
-    return observe('snapshot', $GLOBALS['mode'] === 'snapshot-null' ? null
-        : ['fixture' => $GLOBALS['mode'] === 'snapshot-mismatch' ? 'changed' : 'snapshot']);
+    return observe('snapshot', $GLOBALS['case'] === 'snapshot-null' ? null
+        : ['fixture' => $GLOBALS['case'] === 'snapshot-mismatch' ? 'changed' : 'snapshot']);
 }
 function pmssUserWebRootMigrationPrepareParent(...$args) { return true; }
 function getmypid() { return 41; }
@@ -41,25 +41,25 @@ function checkStage($user, $home, $path) {
 function pmssUserWebRootMigrationCopyTree($user, $home, $source, $target) {
     checkStage($user, $home, $target);
     if ($source !== '/fixture/home/misfile') throw new \LogicException('Unexpected source');
-    return caseObserve($GLOBALS['mode'], 'copy');
+    return caseObserve('copy');
 }
 function pmssUserWebRootMigrationRemoveCopy($user, $home, $path) {
     checkStage($user, $home, $path);
     if ($GLOBALS['published']) throw new \LogicException('Published copy must be retained');
-    return caseObserve($GLOBALS['mode'], 'cleanup');
+    return caseObserve('cleanup');
 }
 function pmssUserWebRootMigrationDirectoryIsEmpty($target) {
-    return observe('empty', $GLOBALS['mode'] !== 'not-empty');
+    return observe('empty', $GLOBALS['case'] !== 'not-empty');
 }
 function pmssUserWebRootMigrationRun($user, $home, $paths, $command) {
     if ([$paths, $command] !== [['/fixture/home/durable/state'], "rmdir -- '/fixture/home/durable/state'"])
         throw new \LogicException('Unexpected destination removal');
-    return caseObserve($GLOBALS['mode'], 'rmdir');
+    return caseObserve('rmdir');
 }
 function pmssUserWebRootMigrationRenameAsAccount($user, $home, $source, $target) {
     checkStage($user, $home, $source);
     if ($target !== '/fixture/home/durable/state') throw new \LogicException('Unexpected publication');
-    return $GLOBALS['published'] = caseObserve($GLOBALS['mode'], 'rename');
+    return $GLOBALS['published'] = caseObserve('rename');
 }
 function pmssUserWebRootMigrationLog($user, $logger, $message) {
     $GLOBALS['message'] = $message;
@@ -69,9 +69,9 @@ PHP;
         $script .= \pmssTestingFunctionExport('pmssUserMigrateWebRootBasenameCollapsePath', 'WebRootMigrationCopyCleanupFixture');
         $script .= <<<'PHP'
 $rows = [];
-foreach (json_decode(getenv('PMSS_TEST_WEBROOT_COPY_CLEANUP'), true) as [$mode, $phases]) {
+foreach (json_decode(getenv('PMSS_TEST_WEBROOT_COPY_CLEANUP'), true) as [$case, $phases]) {
     foreach (caseKinds($phases) as $kind) {
-        $GLOBALS['mode'] = $mode;
+        $GLOBALS['case'] = $case;
         $GLOBALS['published'] = false; $GLOBALS['message'] = null;
         [, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserMigrateWebRootBasenameCollapsePath',
             ['fixtur01', '/fixture/home', 'www/state', 'durable/state', 'misfile', static function () {}]);
@@ -99,7 +99,7 @@ PHP;
             'not-empty' => $conflict, 'rmdir-false' => $conflict];
         // Ordinary refusals lock cleanup-before-log order; both throwable families visit every stage.
         $cases = [];
-        foreach (array_keys($traces) as $mode) $cases[] = [$mode, []];
+        foreach (array_keys($traces) as $case) $cases[] = [$case, []];
         foreach (['copy', 'snapshot', 'conflict', 'target', 'empty', 'rmdir', 'rename', 'log'] as $phase) {
             $cases[] = ['target-present', [$phase]];
         }
@@ -109,16 +109,16 @@ PHP;
         $cases[] = ['cleanup-false', ['copy']];
         $rows = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_WEBROOT_COPY_CLEANUP' => json_encode($cases)]);
         $this->assertSame(count($cases) * 2, count($rows));
-        foreach ($cases as $index => [$mode, $phases]) {
+        foreach ($cases as $index => [$case, $phases]) {
             // A throwing operation stops the ordinary trace; finally adds only an unattempted cleanup.
-            $trace = $traces[$mode] ?? $normal;
+            $trace = $traces[$case] ?? $normal;
             if ($phases !== []) $trace = array_slice($trace, 0, array_search($phases[0], $trace, true) + 1);
-            $published = in_array('rename', $trace, true) && $mode !== 'rename-false' && !in_array('rename', $phases, true);
+            $published = in_array('rename', $trace, true) && $case !== 'rename-false' && !in_array('rename', $phases, true);
             if ($phases !== [] && !in_array('cleanup', $trace, true) && !$published
-                && $mode !== 'preflight-conflict') $trace[] = 'cleanup';
+                && $case !== 'preflight-conflict') $trace[] = 'cleanup';
             $message = in_array('log', $trace, true)
-                ? ($messages[$mode] ?? 'Unable to copy misfiled misfile to durable storage') : null;
-            foreach ([0, 1] as $offset) $this->assertSame([$trace, $published, $message, true], $rows[$index * 2 + $offset], $mode.':'.implode('+', $phases));
+                ? ($messages[$case] ?? 'Unable to copy misfiled misfile to durable storage') : null;
+            foreach ([0, 1] as $offset) $this->assertSame([$trace, $published, $message, true], $rows[$index * 2 + $offset], $case.':'.implode('+', $phases));
         }
     }
 }

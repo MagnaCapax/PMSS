@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/appsRuntime.php';
 
 /** Stream cleanup in etc/skel/www/appsRuntime.php and userMediaStackPanel.php. */
@@ -10,9 +11,8 @@ class CustomerPanelLogTailCleanupSafetyTest extends TestCase
     public function testTailIoFaultsCloseStreamsAndPreserveResults(): void
     {
         // Export just the two readers; no customer files or processes are touched.
-        $script = 'namespace CustomerPanelLogTailFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('CustomerPanelLogTailFixture', ['caseKinds']).<<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingMemoryStreamClose, pmssTestingStreamOperationCapture;
-use function PMSS\Testing\ProcessFixture\caseKinds;
 function pmssCustomerHomePath($home, $relative) { return $home.'/'.$relative; }
 function pmssCustomerAppsMediaIdsRead() { return ['jellyfin']; }
 function is_file($path) { return $GLOBALS['case'] !== 'missing'; }

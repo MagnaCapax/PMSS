@@ -36,28 +36,27 @@ class CustomerBackupPartCleanupSafetyTest extends TestCase
             'file' => array_slice($verified, 0, -1),
             'link' => $verified,
         ];
-        $script = \PMSS\Testing\ProcessFixture\source('CustomerBackupPartCleanupFixture', ['caseKinds', 'caseFaultKeys']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('CustomerBackupPartCleanupFixture', ['caseObserve', 'caseKinds', 'caseFaultKeys']).<<<'PHP'
 function function_exists($name) { return false; }
-function observe($phase, $result = true) { return \PMSS\Testing\ProcessFixture\caseObserve($GLOBALS['case'], $phase, $result); }
 // Only memory streams are real; no archive process or filesystem mutation is performed.
 function fopen($path, $mode) {
     $GLOBALS['opened'] = [$path, $mode];
-    return observe('open') === false ? false : ($GLOBALS['out'] = \pmssTestingMemoryStreamCreate());
+    return caseObserve('open') === false ? false : ($GLOBALS['out'] = \pmssTestingMemoryStreamCreate());
 }
-function chmod($path, $mode) { return observe(substr($path, -5) === '.part' ? 'mode' : 'published-mode'); }
+function chmod($path, $mode) { return caseObserve(substr($path, -5) === '.part' ? 'mode' : 'published-mode'); }
 function popen($command, $mode) {
-    return observe('pipe') === false ? false : ($GLOBALS['pipe'] = \pmssTestingMemoryStreamCreate());
+    return caseObserve('pipe') === false ? false : ($GLOBALS['pipe'] = \pmssTestingMemoryStreamCreate());
 }
-function stream_copy_to_stream($in, $out) { return observe('copy', 42); }
-function fclose($handle) { \fclose($handle); return observe('close'); }
-function pclose($handle) { \fclose($handle); return observe('reap', 0); }
-function file_exists($path) { return observe('exists', false); }
-function rename($source, $target) { return observe('rename'); }
-function clearstatcache($real, $path) { observe('stat'); }
-function filesize($path) { return observe('size', 42); }
-function is_file($path) { return observe('file'); }
-function is_link($path) { return observe('link', false); }
-function unlink($path) { $GLOBALS['removed'][] = $path; return observe('unlink'); }
+function stream_copy_to_stream($in, $out) { return caseObserve('copy', 42); }
+function fclose($handle) { \fclose($handle); return caseObserve('close'); }
+function pclose($handle) { \fclose($handle); return caseObserve('reap', 0); }
+function file_exists($path) { return caseObserve('exists', false); }
+function rename($source, $target) { return caseObserve('rename'); }
+function clearstatcache($real, $path) { caseObserve('stat'); }
+function filesize($path) { return caseObserve('size', 42); }
+function is_file($path) { return caseObserve('file'); }
+function is_link($path) { return caseObserve('link', false); }
+function unlink($path) { $GLOBALS['removed'][] = $path; return caseObserve('unlink'); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/www/scriptsIncBackup.php', 'CustomerBackupPartCleanupFixture');
         $script .= '$cases = '.var_export(array_keys($cases), true).';';

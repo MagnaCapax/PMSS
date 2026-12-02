@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once __DIR__.'/../../user/recreateRestoreSafety.php';
 
 /** Fault coverage for scripts/lib/user/recreateRestoreSafety.php without real probe files. */
@@ -9,8 +10,7 @@ class RecreateWriteProbeSafetyTest extends TestCase
 {
     public function testProbeReleasesResourcesAndPreservesResults(): void
     {
-        $script = 'namespace RecreateProbeFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{observe, caseFailures};
+        $script = \PMSS\Testing\ProcessFixture\source('RecreateProbeFixture', ['observe', 'caseFailures', 'releaseThenObserve']).<<<'PHP'
 function is_dir($path) { return observe('directory', $GLOBALS['case'] !== 'missing'); }
 function is_link($path) { return observe('link', $GLOBALS['case'] === 'linked'); }
 function random_bytes($length) { return observe('random', str_repeat('a', $length)); }
@@ -26,10 +26,7 @@ function fwrite($handle, $payload) {
     return observe('write', ['write-failed' => false, 'write-short' => 0][$GLOBALS['case']] ?? 1);
 }
 function fflush($handle) { return observe('flush', $GLOBALS['case'] !== 'flush-failed'); }
-function fclose($handle) {
-    \fclose($handle);
-    return observe('close', $GLOBALS['case'] !== 'close-failed');
-}
+function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS['case'] !== 'close-failed'); }
 function unlink($path) {
     $GLOBALS['unlinks'][] = $path;
     $removed = observe('unlink', $GLOBALS['case'] !== 'unlink-failed');

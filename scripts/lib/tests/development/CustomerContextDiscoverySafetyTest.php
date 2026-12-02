@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/testing/customerContext/files.php';
 
 /** Stream ownership for scripts/lib/testing/customerContext/files.php. */
@@ -11,9 +12,8 @@ class CustomerContextDiscoverySafetyTest extends TestCase
     {
         $root = $this->pmssWriteFiles($this->pmssMakeTempDir('pmss-discovery-safety-'), ['command' => 'fixture']);
         // Only the iterator reads the fixture directory; injected I/O uses memory streams.
-        $script = 'namespace CustomerContextDiscoveryFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('CustomerContextDiscoveryFixture', ['caseKinds']).<<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingMemoryStreamClose, pmssTestingStreamOperationCapture;
-use function PMSS\Testing\ProcessFixture\caseKinds;
 class DirectoryIterator extends \DirectoryIterator {}
 function fopen($path, $mode) {
     $GLOBALS['events'][] = ['open', basename($path), $mode];
