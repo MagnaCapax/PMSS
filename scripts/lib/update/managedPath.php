@@ -9,7 +9,10 @@ require_once __DIR__.'/managedPathBackup.php';
 /** Record the staged version only after phase 2 reaches its completion point. */
 function pmssWriteCompletedVersionMarker(string $versionPath, string $completedPath, callable $logger): bool
 {
-    $version = trim((string) @file_get_contents($versionPath));
+    // Refuse corrupt paths before file I/O and corrupt observations before trim hides NULs.
+    $version = $versionPath !== '' && !pmssFilesystemPathHasNulByte($versionPath)
+        ? @file_get_contents($versionPath) : false;
+    $version = is_string($version) && !pmssFilesystemPathHasNulByte($version) ? trim($version) : '';
     if ($version === '') {
         $logger('[WARN] Cannot write completed version marker: version file missing or empty at '.$versionPath);
         return false;

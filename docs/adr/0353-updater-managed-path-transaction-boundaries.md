@@ -61,6 +61,12 @@ Only changed-file PHP syntax checks and deleted-symbol searches run on the devbo
 The lane/testing machine executes the behavior locks; no live managed-file write
 or dry-run provisioning is executed here.
 
+The completion marker refuses empty or NUL-containing source paths before reading,
+and NUL-containing version observations before trimming. These cases use the
+existing missing/empty-version warning and false result without publishing a
+marker. `ManagedPathVersionInputSafetyTest` intercepts reads and writes to cover
+these refusals, normal trimming, publication results and propagated failures.
+
 ## Security Review
 
 The relevant attack vectors are path substitution, symlinks, substituted FIFOs,
