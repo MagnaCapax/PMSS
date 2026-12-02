@@ -22,6 +22,8 @@ const PMSS_ACCOUNT_INTEGRITY_STAMP_PATTERN = '(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{
  */
 function pmssAccountIntegrityTailRead(string $path, int $maxBytes): ?array
 {
+    // Refuse invalid caps before offset arithmetic and invalid paths before filesystem calls.
+    if ($maxBytes <= 0 || $path === '' || strpos($path, "\0") !== false) return null;
     if (is_link($path) || !is_file($path) || !($handle = @fopen($path, 'rb'))) return null;
     try {
         $stat = fstat($handle);
