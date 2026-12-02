@@ -9,8 +9,8 @@ class RuntimeBoundariesCharacterizationTest extends TestCase
 {
     public function testEnvironmentAloneExportsEveryResponsibilityWithoutOutput(): void
     {
-        $script = 'ob_start(); require_once '.var_export(dirname(__DIR__, 2).'/runtime/environment.php', true).';'
-            .'$output = ob_get_clean(); echo json_encode([$output, '
+        $script = 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'
+            .'[, $output] = pmssTestingStdoutCapture(static function () { require_once '.var_export(dirname(__DIR__, 2).'/runtime/environment.php', true).'; }); echo json_encode([$output, '
             .'pmssLogDir(), pmssRuntimeDir(), pmssStateDir(), pmssBuildCommand("printf", ["a b", "0"]), '
             .'pmssUnsignedDecimalIntParse("00012"), pmssParseSizeToBytes("1.5 MiB"), '
             .'iterator_to_array(pmssConfigTextRows("#skip\\na b\\n0", 1)), '

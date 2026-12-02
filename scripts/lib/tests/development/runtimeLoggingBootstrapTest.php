@@ -24,10 +24,10 @@ final class RuntimeLoggingBootstrapTest extends TestCase
 
         $result = $this->pmssRunRepoInlinePhpRequireJson(
             'scripts/lib/runtime.php',
-            '$jsonPath = '.var_export($jsonPath, true).'; '
+            'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).'; $jsonPath = '.var_export($jsonPath, true).'; '
             .'$logPath = '.var_export($logDir.'/update.log', true).'; '
             .'$GLOBALS["PMSS_JSON_LOG_PATH"] = null; '
-            .'ob_start(); logMessage("runtime structured test"); $stdout = ob_get_clean(); '
+            .'[, $stdout] = pmssTestingStdoutCapture("logMessage", ["runtime structured test"]); '
             .'$payload = pmssJsonLineFileLast($jsonPath); '
             .'echo json_encode(['
             .'"stdout" => $stdout, '
@@ -57,10 +57,10 @@ final class RuntimeLoggingBootstrapTest extends TestCase
 
         $result = $this->pmssRunRepoInlinePhpRequireJson(
             'scripts/lib/runtime.php',
-            '$_SERVER["SCRIPT_NAME"] = '.var_export($scriptName, true).'; '
+            'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).'; $_SERVER["SCRIPT_NAME"] = '.var_export($scriptName, true).'; '
             .'$jsonPath = '.var_export($jsonPath, true).'; '
             .'$GLOBALS["PMSS_JSON_LOG_PATH"] = null; '
-            .'ob_start(); logmsg("runtime wrapper line"); $stdout = ob_get_clean(); '
+            .'[, $stdout] = pmssTestingStdoutCapture("logmsg", ["runtime wrapper line"]); '
             .'echo json_encode(['
             .'"stdout" => $stdout, '
             .'"json_lines" => count(pmssJsonLineFileRead($jsonPath)), '
@@ -88,14 +88,14 @@ final class RuntimeLoggingBootstrapTest extends TestCase
 
         $result = $this->pmssRunRepoInlinePhpRequireJson(
             'scripts/lib/log.php',
-            '$GLOBALS["PMSS_LOGMSG_DEFAULTS"] = ['
+            'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).'; $GLOBALS["PMSS_LOGMSG_DEFAULTS"] = ['
             .'"script" => "/scripts/util/update-step2.php", '
             .'"dir" => '.var_export($logDir, true).', '
             .'"fallback_dir" => '.var_export($logDir, true).', '
             .'"base_name" => '.var_export(basename($logPath, '.log'), true).', '
             .'"write_to_stderr" => true'
             .']; '
-            .'ob_start(); logmsg("configured stderr line"); $stdout = ob_get_clean(); '
+            .'[, $stdout] = pmssTestingStdoutCapture("logmsg", ["configured stderr line"]); '
             .'echo json_encode(['
             .'"stdout" => $stdout, '
             .'"file" => (string) @file_get_contents('.var_export($logPath, true).')'

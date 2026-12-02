@@ -74,8 +74,7 @@ PHP;
 
     public function testInjectedIostatRunnerKeepsPublicationAndExceptionBoundaries(): void
     {
-        $script = <<<'PHP'
-namespace HostStatsRunnerFixture;
+        $script = 'namespace HostStatsRunnerFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 class RuntimeException extends \RuntimeException {}
 function pmssDiskIostatDiscoverDevices() { $GLOBALS['events'][] = 'discover'; return []; }
 function pmssDiskIostatSampleDevices($devices) { $GLOBALS['events'][] = 'sample'; return $devices; }
@@ -98,18 +97,16 @@ PHP;
         $script .= <<<'PHP'
 [$mode, $GLOBALS['writeOk']] = json_decode(getenv('PMSS_TEST_HOST_RUNNER'), true);
 $GLOBALS['events'] = [];
-ob_start();
-try {
-    $result = pmssDiskIostatMain(static function ($command) use ($mode) {
-        $GLOBALS['events'][] = ['run', $command];
-        if ($mode === 'exception') throw new RuntimeException('runner failed');
-        if ($mode === 'error') throw new \Error('runner error');
-        return $mode === 'empty' ? '' : 'fixture-raw';
-    });
-} catch (\Error $error) {
-    $result = $error->getMessage();
-}
-$output = ob_get_clean();
+[$result, $output] = \pmssTestingStdoutCapture(static function () use ($mode) {
+    try {
+        return pmssDiskIostatMain(static function ($command) use ($mode) {
+            $GLOBALS['events'][] = ['run', $command];
+            if ($mode === 'exception') throw new RuntimeException('runner failed');
+            if ($mode === 'error') throw new \Error('runner error');
+            return $mode === 'empty' ? '' : 'fixture-raw';
+        });
+    } catch (\Error $error) { return $error->getMessage(); }
+});
 echo json_encode([$result, $output, $GLOBALS['events']]);
 PHP;
         $initial = ['discover', 'sample', 'command', ['run', 'fixture-iostat']];

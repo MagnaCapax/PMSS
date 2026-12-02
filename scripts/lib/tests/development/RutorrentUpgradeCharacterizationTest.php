@@ -41,8 +41,7 @@ class RutorrentUpgradeCharacterizationTest extends TestCase
     private function observe(bool $durable, array $state = []): array
     {
         $state += ['durable' => $durable, 'expected' => sha1('new'), 'index' => 'old', 'backup' => false, 'unexpectedLink' => false];
-        $script = <<<'PHP'
-namespace RutorrentUpgradeFixture;
+        $script = 'namespace RutorrentUpgradeFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function pmssUserContextIdentity($ctx) { return [$ctx['user'], $ctx['home']]; }
 function pmssReadRegularFileContentsVerified($path, $owner, $limit) { return $GLOBALS['state']['index']; }
 function file_exists($path) { return $GLOBALS['state']['backup']; }
@@ -70,11 +69,13 @@ PHP;
         $start = strpos($source, 'function pmssUserUpgradeRutorrent(');
         $end = strpos($source, "\n}\n", $start) + 3;
         $script .= 'eval('.var_export('namespace RutorrentUpgradeFixture; use \\RuntimeException;'.substr($source, $start, $end - $start), true).');';
-        $script .= '$GLOBALS["state"] = '.var_export($state, true).'; $GLOBALS["steps"] = []; $error = null; ob_start();';
+        $script .= '$GLOBALS["state"] = '.var_export($state, true).'; $GLOBALS["steps"] = [];';
         $script .= <<<'PHP'
-try { pmssUserUpgradeRutorrent(['user' => 'fixtur01', 'home' => '/fixture/home/fixtur01', 'rutorrent_index_sha' => $GLOBALS['state']['expected']]); }
-catch (\RuntimeException $exception) { $error = $exception->getMessage(); }
-echo json_encode([$GLOBALS['steps'], $error, ob_get_clean()]);
+[$error, $output] = \pmssTestingStdoutCapture(static function () {
+    try { pmssUserUpgradeRutorrent(['user' => 'fixtur01', 'home' => '/fixture/home/fixtur01', 'rutorrent_index_sha' => $GLOBALS['state']['expected']]); }
+    catch (\RuntimeException $exception) { return $exception->getMessage(); }
+});
+echo json_encode([$GLOBALS['steps'], $error, $output]);
 PHP;
         return $this->pmssRunInlinePhpJson($script);
     }

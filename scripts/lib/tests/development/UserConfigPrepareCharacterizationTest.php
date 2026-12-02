@@ -9,7 +9,7 @@ class UserConfigPrepareCharacterizationTest extends TestCase
 {
     public function testModesPersistenceAndRefusalsRetainTheirTrace(): void
     {
-        $script = 'namespace UserConfigPrepareFixture;';
+        $script = 'namespace UserConfigPrepareFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';';
         foreach (['user/userConfigCli.php', 'cli/optionParser.php', 'user/bonusQuota.php', 'user/userConfigRuntime.php'] as $file) {
             $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/'.$file, true).';';
         }
@@ -61,10 +61,11 @@ foreach ($cases as $GLOBALS['case'] => $args) {
     $GLOBALS['events'] = []; $GLOBALS['stderr'] = ''; $GLOBALS['payload'] = null;
     $GLOBALS['existing'] = ['ramMiB' => 512, 'quota' => 100, 'quotaBurst' => 125, 'rtorrentPort' => 5000,
         'billingServiceId' => 1, 'billingClientId' => 2, 'IOWeight' => 100, 'uploadThrottleKib' => 64];
-    $status = 0; $result = null; ob_start();
-    try { $result = pmssUserConfigPrepare(array_merge(['userConfig.php', 'fixtur01'], $args)); }
-    catch (FixtureExit $exit) { $status = $exit->getCode(); }
-    $rows[$GLOBALS['case']] = [$status, ob_get_clean(), $GLOBALS['stderr'], $GLOBALS['events'],
+    $status = 0; [$result, $stdout] = \pmssTestingStdoutCapture(static function () use ($args, &$status) {
+        try { return pmssUserConfigPrepare(array_merge(['userConfig.php', 'fixtur01'], $args)); }
+        catch (FixtureExit $exit) { $status = $exit->getCode(); }
+    });
+    $rows[$GLOBALS['case']] = [$status, $stdout, $GLOBALS['stderr'], $GLOBALS['events'],
         $GLOBALS['payload'], $result === null ? null : [$result['configMode'], $result['user']['memory'], $result['user']['quota']]];
 }
 echo json_encode($rows);

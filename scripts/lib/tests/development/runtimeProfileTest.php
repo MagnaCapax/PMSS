@@ -233,12 +233,12 @@ class RuntimeProfileTest extends TestCase
         $root = $this->pmssMakeTempDir('pmss-profile-write-');
         // The suite may already have loaded the bootstrap logger, whose output path is fixed.
         // Isolate this assertion so it exercises the profile helper's file logger contract.
-        $script = '$root = '.var_export($root, true).';'
+        $script = 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).'; $root = '.var_export($root, true).';'
             .'putenv("PMSS_PROFILE_OUTPUT=".$root);'
             .'$GLOBALS["PMSS_PROFILE"] = [["description" => "step", "duration" => 0.1]];'
             .'$GLOBALS["PMSS_LOGMSG_DEFAULTS"] = ["dir" => $root, "base_name" => "profile-warning"];'
             .'$GLOBALS["PMSS_LOGMSG_USES_LOGMESSAGE"] = false;'
-            .'ob_start(); pmssProfileSummary(); ob_end_clean();'
+            .'pmssTestingStdoutCapture("pmssProfileSummary");'
             .'echo json_encode([is_dir($root), strpos((string) @file_get_contents($root."/profile-warning.log"),'
             .'"[WARN] Unable to write complete step profile report") !== false]);';
         $this->assertSame([true, true], $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/update/runtime/profile.php', $script));

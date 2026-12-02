@@ -17,9 +17,10 @@ class WebRootInstallCharacterizationTest extends TestCase
             'pmssUserMigrateWebRootBasenameCollapsePath', 'pmssUserMigrateWebRootPath',
             'pmssUserMigrateWebRootState', 'pmssUserWebRootReconcileInstallFile',
             'pmssUserWebRootReconcileFull', 'pmssUserWebRootReconcileLogSummary', 'pmssUserReconcileWebRoot'];
-        $script = 'ob_start();require '.var_export(dirname(__DIR__, 2).'/update/users/webRoot.php', true)
+        $script = 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'
+            .'[, $output] = pmssTestingStdoutCapture(static function () { require '.var_export(dirname(__DIR__, 2).'/update/users/webRoot.php', true)
             .';require '.var_export(dirname(__DIR__, 2).'/update/users/webRootReconcile.php', true)
-            .';$output=ob_get_clean();echo json_encode([$output,array_map("function_exists",'
+            .'; }); echo json_encode([$output,array_map("function_exists",'
             .var_export($functions, true).')]);';
         $this->assertSame(['', array_fill(0, count($functions), true)], $this->pmssRunInlinePhpJson($script));
     }

@@ -131,9 +131,9 @@ PHP;
         ], true).';';
         $script .= '$GLOBALS["result"] = ["downloads" => [], "commands" => [], "guards" => [], "writes" => [], "logs" => [], "callback" => null];';
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apps/remoteBinary.php', 'PortableInstallerFixture', ['remoteBinary/archive.php']);
-        $script .= 'ob_start();';
+        $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).'; [, $GLOBALS["result"]["stdout"]] = \\pmssTestingStdoutCapture(static function () {';
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apps/'.$app.'.php', 'PortableInstallerFixture');
-        $script .= '$GLOBALS["result"]["stdout"] = ob_get_clean(); echo json_encode($GLOBALS["result"]);';
+        $script .= '}); echo json_encode($GLOBALS["result"]);';
         return $this->pmssRunInlinePhpJson($script);
     }
 }
