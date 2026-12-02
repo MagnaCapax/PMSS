@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/update/users/webRootReconcile.php';
 
 /** Lock cleanup in scripts/lib/update/users/webRootReconcile.php; testing machines only. */
@@ -10,8 +11,7 @@ class WebRootReconcileLockCleanupSafetyTest extends TestCase
     public function testSummaryFaultsCannotSkipLockRelease(): void
     {
         // Export the real controller and formatter; all system boundaries are memory-only stubs.
-        $script = 'namespace WebRootLockCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\caseKinds;
+        $script = \PMSS\Testing\ProcessFixture\source('WebRootLockCleanupFixture', ['caseKinds']).<<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamOperationCapture;
 function pmssUserContextIdentity($ctx) { return ['fixtur01', '/fixture/homes/fixtur01']; }
 function pmssResolvePathFromEnv($key, $default) { return $default; }

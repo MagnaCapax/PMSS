@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/user/qbittorrentBuildProbe.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/qbittorrentBuildProbe.php';
 
@@ -10,9 +11,7 @@ class QbittorrentBuildProfileCleanupSafetyTest extends TestCase
 {
     public function testBothProfilesAttemptRootRemovalAfterTraversalAndEntryFaults(): void
     {
-        $script = 'namespace BuildProfileCleanupFixture; require '
-            .var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\caseStart;
+        $script = \PMSS\Testing\ProcessFixture\source('BuildProfileCleanupFixture', ['caseStart']).<<<'PHP'
 class UnexpectedValueException extends \UnexpectedValueException {}
 class FilesystemIterator { const SKIP_DOTS = 4096; }
 function observe($stage, $result = true) { return \PMSS\Testing\ProcessFixture\observe($stage, $GLOBALS['falseStage'] === $stage ? false : $result); }

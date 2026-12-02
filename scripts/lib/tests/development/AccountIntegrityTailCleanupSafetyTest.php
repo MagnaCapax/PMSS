@@ -3,15 +3,14 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 class AccountIntegrityTailCleanupSafetyTest extends TestCase
 {
     /** Intercept scripts/lib/accountIntegrity/logs.php I/O without opening host logs. */
     private function fixture(): string
     {
-        $script = 'namespace AccountIntegrityTailCleanupFixture; require_once '
-            .var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseStart, caseObserve, observe, releaseThenObserve};
+        $script = \PMSS\Testing\ProcessFixture\source('AccountIntegrityTailCleanupFixture', ['caseStart', 'caseObserve', 'observe', 'releaseThenObserve']).<<<'PHP'
 function is_link($path) { return observe('link', $GLOBALS['case'] === 'link'); }
 function is_file($path) { return observe('file', $GLOBALS['case'] !== 'missing'); }
 function fopen($path, $mode) {

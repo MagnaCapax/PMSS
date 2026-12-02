@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/update/apps/remoteBinary.php';
 
 class PinnedVersionMarkerSafetyTest extends TestCase
@@ -28,8 +29,7 @@ class PinnedVersionMarkerSafetyTest extends TestCase
 
     public function testReadFailuresAndThrowablesNeverCertifyMarkersOrLeakStreams(): void
     {
-        $script = 'namespace PinnedVersionMarkerFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseFailures, observe, releaseThenObserve};
+        $script = \PMSS\Testing\ProcessFixture\source('PinnedVersionMarkerFixture', ['caseFailures', 'observe', 'releaseThenObserve']).<<<'PHP'
 function is_file($path) { return observe('binary', $GLOBALS['case'] !== 'binary-missing'); }
 function lstat($path) {
     $stat = ['dev' => 1, 'ino' => 2, 'mode' => 0100644, 'size' => 7];
