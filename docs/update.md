@@ -245,6 +245,14 @@ list in the installer, the post-install benchmark checks skip conditions and bui
 its command in the trigger, and locale preparation handles the single shared
 LANG/LC_TIME baseline directly. Command bytes, log messages and skip order are preserved.
 
+SMART snapshots reject missing, null or non-scalar inventory paths and non-null
+non-scalar metadata before readability checks, command lookup or probe acquisition.
+Malformed fields use their entry defaults in the existing `device_unreadable`
+warning, avoiding conversion hooks even while reporting failure. Valid scalar
+conversions and optional-null defaults retain their probe arguments and payloads
+(ADR 0173). `StorageHealthSmartInventorySafetyTest` covers refusals and compatibility
+through intercepted operations on the testing machine; devbox checks PHP syntax only.
+
 Storage benchmark modes already share fio/dd execution in
 `scripts/lib/storageBenchmark/jobs.php`. Their parameter schemas, read-only flags
 and result presentation remain mode-specific; file reservation and inode-checked
