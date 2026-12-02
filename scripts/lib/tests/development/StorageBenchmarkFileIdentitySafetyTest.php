@@ -9,11 +9,12 @@ class StorageBenchmarkFileIdentitySafetyTest extends TestCase
     /** Intercept scripts/lib/storageBenchmark/file.php I/O; only memory streams are acquired. */
     private function fixture(): string
     {
-        $script = 'namespace BenchmarkFileIdentityFixture; require_once '.
+        $script = 'namespace BenchmarkFileIdentityFixture; require_once '
+            .var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';require_once '.
             var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'.<<<'PHP'
 function fopen($path, $mode) {
     $GLOBALS['events'][] = ['open', $path, $mode];
-    return $GLOBALS['handle'] = \fopen('php://memory', 'w+');
+    return $GLOBALS['handle'] = \pmssTestingMemoryStreamCreate();
 }
 function fstat($handle) { $GLOBALS['events'][] = 'inspect'; return $GLOBALS['snapshot']; }
 function fclose($handle) { $GLOBALS['events'][] = 'close'; return \fclose($handle); }
@@ -33,9 +34,8 @@ PHP;
     public function testMalformedMetadataCannotReserveOrAuthorizeRemoval(): void
     {
         $script = $this->fixture().<<<'PHP'
-$stream = \fopen('php://memory', 'w+');
-$closed = \fopen('php://memory', 'w+');
-\fclose($closed);
+$stream = \pmssTestingMemoryStreamCreate();
+$closed = \pmssTestingClosedMemoryStreamCreate();
 $snapshots = [false, [], ['dev' => 7], ['ino' => 19]];
 foreach (['dev', 'ino'] as $field) {
     foreach ([null, false, true, '0', '7', 0.0, 7.0, [], [7], new \stdClass(), $stream, $closed] as $value) {

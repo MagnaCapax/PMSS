@@ -48,9 +48,8 @@ function stream_copy_to_stream($in, $out) {
     return $GLOBALS['case'] === 'copy' ? false : ($GLOBALS['case'] === 'empty' ? 0 : 42);
 }
 function fclose($handle) {
-    \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'],
-        ($GLOBALS['failureStage'] ?? '') === 'close' ? $GLOBALS['failure'] : null);
-    return $GLOBALS['case'] !== 'close';
+    return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'],
+        ($GLOBALS['failureStage'] ?? '') === 'close' ? $GLOBALS['failure'] : null, $GLOBALS['case'] !== 'close');
 }
 function pclose($handle) {
     $GLOBALS['events'][] = ['reap'];

@@ -55,7 +55,8 @@ PHP;
 
     public function testWriteFailuresStillCloseStdinAndReapTheChild(): void
     {
-        $script = 'namespace MemswWriteFixture; require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        $script = 'namespace MemswWriteFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+use function PMSS\Testing\ProcessFixture\{caseStart, releaseThenObserve};
 use function pmssTestingMemoryStreamCreate, pmssTestingOperationCapture, pmssTestingStreamLeaksClose;
 // Memory streams stand in for both handles; no command or sysfs write runs.
 function proc_open($command, $descriptor, &$pipes) {
@@ -78,10 +79,8 @@ function fclose($handle) {
         $GLOBALS['case'] !== 'close-false', 'close');
 }
 function proc_close($handle) {
-    $GLOBALS['events'][] = 'reap';
-    \fclose($handle);
-    if (isset($GLOBALS['faults']['reap'])) throw $GLOBALS['faults']['reap'];
-    return $GLOBALS['case'] === 'exit-failure' ? 1 : ($GLOBALS['case'] === 'exit-unknown' ? -1 : 0);
+    return releaseThenObserve('reap', $handle,
+        $GLOBALS['case'] === 'exit-failure' ? 1 : ($GLOBALS['case'] === 'exit-unknown' ? -1 : 0));
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/userSliceMemsw.php', 'MemswWriteFixture');
@@ -95,9 +94,8 @@ $cases = ['success' => [], 'short' => [], 'zero' => [], 'write-false' => [],
 $rows = [];
 foreach (['RuntimeException', 'Error'] as $faultType) {
     foreach ($cases as $case => $stages) {
-        $GLOBALS['case'] = $case; $GLOBALS['faults'] = []; $GLOBALS['events'] = [];
+        $GLOBALS['case'] = $case; caseStart($stages, $faultType);
         $GLOBALS['pipe'] = null; $GLOBALS['process'] = null; $GLOBALS['input'] = null;
-        foreach ($stages as $stage) $GLOBALS['faults'][$stage] = new $faultType($stage);
         [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserSliceMemswWrite', ['/fixture/memory limit', '-1']);
         // The last failing cleanup stage owns throwable precedence.
         $expectedFault = $stages === [] ? null : $GLOBALS['faults'][end($stages)];

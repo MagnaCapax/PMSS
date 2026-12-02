@@ -10,7 +10,7 @@ class LogReaderCompletionSafetyTest extends TestCase
     {
         // Intercept acquisition and I/O: never read a host log or invoke a system command.
         $script = 'namespace LogReaderCompletionFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\observe;
+use function PMSS\Testing\ProcessFixture\{observe, caseFailures};
 function pmssLogWritePathIsSafe($path) { return true; }
 function pmssRegularFilePathIsReadable($path) { return true; }
 function pmssRegularFileOpenVerified($path) {
@@ -35,10 +35,10 @@ $results = [];
 foreach ([true, false, new \RuntimeException('close'), new \Error('close')] as $closeResult) {
     foreach (['valid', 'read-false', 'open-false', 'open', 'read', 'decode', 'handler', 'eof'] as $stage) {
         $throwing = in_array($stage, ['open', 'read', 'decode', 'handler', 'eof'], true);
-        foreach ($throwing ? [new \RuntimeException($stage), new \Error($stage)] : [null] as $failure) {
-            $GLOBALS['stage'] = $stage; $GLOBALS['faults'] = $failure === null ? [] : [$stage => $failure];
+        foreach (caseFailures($stage, $throwing ? $stage : null) as $failure) {
+            $GLOBALS['stage'] = $stage;
             $GLOBALS['closeResult'] = $closeResult; $GLOBALS['handle'] = null;
-            $GLOBALS['events'] = $seen = [];
+            $seen = [];
             [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssJsonLineFileEach',
                 ['/fixture/events.jsonl', static function ($row) use (&$seen) {
                     observe('handler');

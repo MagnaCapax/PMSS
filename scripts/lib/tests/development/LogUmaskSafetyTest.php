@@ -36,12 +36,11 @@ function fopen($path, $mode) {
     observe('open', [$path, $mode]);
     if ($GLOBALS['stage'] === 'open-false') return false;
     $GLOBALS['exists'] = true;
-    return $GLOBALS['stream'] = \fopen('php://memory', 'w+');
+    return $GLOBALS['stream'] = \pmssTestingMemoryStreamCreate();
 }
 function fclose($stream) {
-    \fclose($stream);
-    observe('close');
-    return $GLOBALS['stage'] !== 'close-false';
+    return \pmssTestingMemoryStreamClose($stream, $GLOBALS['events'], $GLOBALS['faults']['close'] ?? null,
+        $GLOBALS['stage'] !== 'close-false', ['close', \umask(), []]);
 }
 function date($format) { observe('format', [$format]); return 'stamp'; }
 function pmssFileWriteComplete($path, $bytes, $flags) {
