@@ -84,8 +84,7 @@ PHP;
         foreach ([['enforce', 5000], ['enforce', null], ['off', null]] as [$mode, $normal]) {
             $next = $this->cycle(['kernel' => $first['kernel'], 'files' => $first['files'], 'mode' => $mode, 'normal' => $normal]);
             $this->assertSame('8:0 30', $next['kernel'][self::READ_PATH]);
-            $this->assertSame([], $next['writes']);
-            $this->assertSame([], $next['audits']);
+            $this->pmssAssertArraySubsetSame(['writes' => [], 'audits' => []], $next);
         }
     }
 
@@ -138,8 +137,8 @@ PHP;
         foreach ([['--dry-run'], ['--census'], ['--census', '--dry-run']] as $args) {
             $row = $this->cycle([], $args);
             $this->assertSame('8:0 2000', $row['kernel'][self::READ_PATH]);
-            $this->assertSame([self::MARKER => '1700000000'], $row['files']);
-            foreach (['writes', 'audits', 'notices'] as $key) $this->assertSame([], $row[$key]);
+            $this->pmssAssertArraySubsetSame(['files' => [self::MARKER => '1700000000'],
+                'writes' => [], 'audits' => [], 'notices' => []], $row);
         }
     }
 }

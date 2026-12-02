@@ -48,8 +48,8 @@ class NetworkSetupPrivateSourcesTest extends TestCase
             $this->assertTrue(in_array($rule, $off['filter'], true), $rule);
         }
         // Everything else, order included, is the default policy; NAT is untouched.
-        $this->assertSame(array_values(array_diff($default['filter'], self::PRIVATE_DROPS)), $off['filter']);
-        $this->assertSame($default['nat'], $off['nat']);
+        $this->pmssAssertArraySubsetSame(['filter' => array_values(array_diff($default['filter'], self::PRIVATE_DROPS)),
+            'nat' => $default['nat']], $off);
         $this->assertSame(count($default['filter']) - 3, count($off['filter']));
     }
 
@@ -72,8 +72,7 @@ class NetworkSetupPrivateSourcesTest extends TestCase
         $this->pmssWriteRelativeFile($dir, 'network', str_replace('##INTERFACE##', 'eth0', $template));
         $config = include $dir.'/network';
 
-        $this->assertSame(true, $config['dropPrivateSources']);
-        $this->assertSame('eth0', $config['interface']);
+        $this->pmssAssertArraySubsetSame(['dropPrivateSources' => true, 'interface' => 'eth0'], $config);
         $this->assertStringContainsString('dropPrivateSources', $template);
         $this->assertTrue(\networkSetupDropsPrivateSources($config));
     }

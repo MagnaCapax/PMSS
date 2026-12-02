@@ -67,9 +67,8 @@ class StatsProbeCharacterizationTest extends TestCase
             $this->pmssWriteFiles($root, ['slice/memory.current' => $raw, 'slice/memory.max' => $raw,
                 'slice/pids.current' => $raw, 'io.pressure' => '']);
             $stats = \pmssStatsReadCgroupStats($root.'/slice');
-            $this->assertSame($number, $stats['memory_current']);
-            $this->assertSame($number, $stats['pids_current']);
-            $this->assertSame($limit, $stats['memory_limit']);
+            $this->pmssAssertArraySubsetSame(['memory_current' => $number,
+                'pids_current' => $number, 'memory_limit' => $limit], $stats);
         }
     }
 }

@@ -151,8 +151,8 @@ class LinuxserverInstallPlanSnapshotTest extends TestCase
     {
         $spec = \pmssDockerInstallLsioAppSpec('mariadb', '/srv/pmss-test-home', false);
 
-        $this->assertSame('/srv/pmss-test-home/docker/mariadb/pmss-credentials.env', $spec['credentialFile']);
-        $this->assertSame(array('--env-file', '/srv/pmss-test-home/docker/mariadb/pmss-credentials.env'), $spec['extraArgs']);
+        $this->pmssAssertArraySubsetSame(['credentialFile' => '/srv/pmss-test-home/docker/mariadb/pmss-credentials.env',
+            'extraArgs' => ['--env-file', '/srv/pmss-test-home/docker/mariadb/pmss-credentials.env']], $spec);
         $this->assertSame(
             array('docker', 'run', '-d', '--name', 'mariadb', '--label', 'pmss.client=mariadb', '-e', 'PUID=0', '-e', 'PGID=0', '-e', 'TZ=UTC', '--network', 'pmss-media', '-p', '127.0.0.1:3306:3306', '--env-file', '/srv/pmss-test-home/docker/mariadb/pmss-credentials.env', '-v', '/srv/pmss-test-home/docker/mariadb/config:/config', '--restart', 'unless-stopped', 'lscr.io/linuxserver/mariadb:latest'),
             \pmssDockerInstallLsioDockerRunCommand('mariadb', (string) $spec['defaultPort'], 'UTC', $spec)
@@ -165,7 +165,6 @@ class LinuxserverInstallPlanSnapshotTest extends TestCase
         $command = \pmssDockerInstallLsioDockerRunCommand('transmission', '23001', 'UTC', $spec);
 
         $this->assertSame(['--env-file', '/srv/pmss-test-home/docker/transmission/pmss-credentials.env'], $spec['extraArgs']);
-        $this->assertStringNotContainsString('PASS=', implode(' ', $command));
-        $this->assertStringNotContainsString('USER=', implode(' ', $command));
+        $this->assertStringContainsAndOmitsStrings([], ['PASS=', 'USER='], implode(' ', $command));
     }
 }

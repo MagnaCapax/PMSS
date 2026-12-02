@@ -50,8 +50,7 @@ PHP;
         foreach (['codex', 'claude', 'gemini'] as $tool) {
             foreach (['credits', 'own-key', 'state-failure', 'exec-failure'] as $mode) {
                 $result = $this->dispatch($tool, $mode);
-                $this->assertSame(17, $result['rc']);
-                $this->assertSame('', $result['stderr']);
+                $this->pmssAssertArraySubsetSame(['rc' => 17, 'stderr' => ''], $result);
                 $payload = json_decode($result['output'], true);
                 $this->assertTrue(is_array($payload));
                 $this->assertSame($tool === 'codex' ? [$tool] : ['node', $tool], $payload['trace']);
@@ -74,9 +73,7 @@ PHP;
     {
         foreach (['', 'unknown', 'CODEX', '--help', 'claude-extra'] as $tool) {
             $result = $this->dispatch($tool, 'credits');
-            $this->assertSame(127, $result['rc']);
-            $this->assertSame('', $result['output']);
-            $this->assertSame('', $result['stderr']);
+            $this->pmssAssertArraySubsetSame(['rc' => 127, 'output' => '', 'stderr' => ''], $result);
         }
     }
 }
