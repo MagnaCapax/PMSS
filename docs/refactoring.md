@@ -925,6 +925,10 @@ callers retain file guards, schema checks, and missing/malformed-data fallbacks.
 
 ## Helper Extraction Rules
 
+Fio option-boundary tests share `testing/StorageBenchmarkFioTestCase.php` for
+the in-memory output stubs, baseline job and fixed success payload. Quoting
+faults, option matrices, command expectations and event assertions stay local.
+
 Invalid stream fixtures share `pmssTestingInvalidStreamValues()` in
 `testing/inputFixture.php` for scalar, container, closed-stream and live-context
 inputs. Callers retain scalar variations, additional live streams/processes and

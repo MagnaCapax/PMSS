@@ -2,9 +2,9 @@
 /** Verify positive fio work bounds before allocation or command execution, with isolated probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/StorageBenchmarkFioTestCase.php';
 
-class StorageBenchmarkFioBoundsSafetyTest extends TestCase
+class StorageBenchmarkFioBoundsSafetyTest extends StorageBenchmarkFioTestCase
 {
     public function testNonpositiveSizesCannotAllocateOrLaunchFio(): void
     {
@@ -66,27 +66,17 @@ class StorageBenchmarkFioBoundsSafetyTest extends TestCase
         $command = "fio --output-format=json --output '/fixture/fio.json' --name='fixture'"
             ." --filename='/fixture/data' --size={$size} --time_based=1 --runtime={$runtime} --rw='read'"
             .' --ioengine=libaio --iodepth=1 --numjobs=1 --direct=1 --group_reporting=1';
-        return [['ok' => true, 'result' => ['read_bw_MBps' => 0, 'write_bw_MBps' => 0,
-            'read_iops' => 2, 'write_iops' => 0, 'read_p95_ms' => 0, 'write_p95_ms' => 0,
-            'raw' => ['jobs' => [['read' => ['iops' => 2]]]]]],
-            ['allocate', ['execute', $command, true], 'read', 'unlink']];
+        return $this->pmssFioSuccess(['allocate', ['execute', $command, true], 'read', 'unlink']);
     }
 
     /** Intercept scripts/lib/storageBenchmark/fio.php without touching files or starting processes. */
     private function observe(array $cases): array
     {
-        $script = <<<'PHP'
-namespace BenchmarkFioBoundsFixture;
+        $script = $this->pmssFioFixture('BenchmarkFioBoundsFixture', <<<'PHP'
 function escapeshellarg($value) { $GLOBALS['quotes']++; return \escapeshellarg($value); }
-function pmssCreatePrivateTempFile($prefix) { $GLOBALS['events'][] = 'allocate'; return '/fixture/fio.json'; }
-function runCommand($command, $verbose) { $GLOBALS['events'][] = ['execute', $command, $verbose]; return 0; }
-function file_get_contents($path) { $GLOBALS['events'][] = 'read'; return '{"jobs":[{"read":{"iops":2}}]}'; }
-function unlink($path) { $GLOBALS['events'][] = 'unlink'; return true; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php',
-            'BenchmarkFioBoundsFixture', ['storageBenchmark/fio.php']);
+PHP
+        );
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
-$job = ['name' => 'fixture', 'rw' => 'read', 'iodepth' => 1, 'numjobs' => 1, 'direct' => 1];
 $rows = [];
 foreach ($cases as [$size, $runtime, $options]) {
     $GLOBALS['events'] = []; $GLOBALS['quotes'] = 0;

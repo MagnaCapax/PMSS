@@ -2,9 +2,9 @@
 /** Verify fio text-option container refusals and legacy text conversions without probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/StorageBenchmarkFioTestCase.php';
 
-class StorageBenchmarkTextInputSafetyTest extends TestCase
+class StorageBenchmarkTextInputSafetyTest extends StorageBenchmarkFioTestCase
 {
     public function testContainersCannotReachQuotingAllocationOrExecution(): void
     {
@@ -101,33 +101,23 @@ PHP;
             ." --filename='/fixture/data' --size=4096 --time_based=1 --runtime=1 --rw=".$options['rw']
             .' --ioengine=libaio --iodepth=1 --numjobs=1 --direct=1 --group_reporting=1';
         foreach (['bs', 'bssplit'] as $key) if (isset($options[$key])) $command .= ' --'.$key.'='.$options[$key];
-        return [['ok' => true, 'result' => ['read_bw_MBps' => 0, 'write_bw_MBps' => 0,
-            'read_iops' => 2, 'write_iops' => 0, 'read_p95_ms' => 0, 'write_p95_ms' => 0,
-            'raw' => ['jobs' => [['read' => ['iops' => 2]]]]]],
-            array_merge(['allocate'], array_fill(0, count($options) + 2, 'quote'),
-                [['execute', $command, true], 'read', 'unlink'])];
+        return $this->pmssFioSuccess(array_merge(['allocate'], array_fill(0, count($options) + 2, 'quote'),
+            [['execute', $command, true], 'read', 'unlink']));
     }
 
     /** Intercept scripts/lib/storageBenchmark/fio.php boundaries; no file or process is acquired. */
     private function fixture(): string
     {
-        $script = 'namespace BenchmarkTextInputFixture; require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
+        return $this->pmssFioFixture('BenchmarkTextInputFixture',
+            'require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function escapeshellarg($value) {
     $GLOBALS['events'][] = 'quote';
     // Inject at the quoting boundary: PHP 7.3 cannot throw from __toString() itself.
     if (is_object($value) && isset($GLOBALS['failure'])) throw $GLOBALS['failure'];
     return \escapeshellarg($value);
 }
-function pmssCreatePrivateTempFile($prefix) { $GLOBALS['events'][] = 'allocate'; return '/fixture/fio.json'; }
-function runCommand($command, $verbose) { $GLOBALS['events'][] = ['execute', $command, $verbose]; return 0; }
-function file_get_contents($path) { $GLOBALS['events'][] = 'read'; return '{"jobs":[{"read":{"iops":2}}]}'; }
-function unlink($path) { $GLOBALS['events'][] = 'unlink'; return true; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php',
-            'BenchmarkTextInputFixture', ['storageBenchmark/fio.php']);
-        return $script.<<<'PHP'
-$job = ['name' => 'fixture', 'rw' => 'read', 'bs' => '4k', 'bssplit' => '4k/100',
-    'iodepth' => 1, 'numjobs' => 1, 'direct' => 1];
-PHP;
+PHP,
+            ['name' => 'fixture', 'rw' => 'read', 'bs' => '4k', 'bssplit' => '4k/100',
+                'iodepth' => 1, 'numjobs' => 1, 'direct' => 1]);
     }
 }

@@ -2,9 +2,9 @@
 /** Verify mandatory fio job keys before allocation, quoting or command execution. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/StorageBenchmarkFioTestCase.php';
 
-class StorageBenchmarkRequiredOptionsSafetyTest extends TestCase
+class StorageBenchmarkRequiredOptionsSafetyTest extends StorageBenchmarkFioTestCase
 {
     public function testEveryMissingKeyCombinationFailsBeforeSideEffects(): void
     {
@@ -79,28 +79,16 @@ PHP;
             ." --filename='/fixture/data' --size=4096 --time_based=1 --runtime=".$runtime.' --rw='.$options['rw']
             .' --ioengine=libaio --iodepth='.$options['iodepth'].' --numjobs='.$options['numjobs']
             .' --direct='.$options['direct'].' --group_reporting=1'.$suffix;
-        return [['ok' => true, 'result' => ['read_bw_MBps' => 0, 'write_bw_MBps' => 0,
-            'read_iops' => 2, 'write_iops' => 0, 'read_p95_ms' => 0, 'write_p95_ms' => 0,
-            'raw' => ['jobs' => [['read' => ['iops' => 2]]]]]],
-            ['allocate', ['execute', $command, true], 'read', 'unlink']];
+        return $this->pmssFioSuccess(['allocate', ['execute', $command, true], 'read', 'unlink']);
     }
 
     /** Intercept scripts/lib/storageBenchmark/fio.php without touching files or launching fio. */
     private function fixture(): string
     {
-        $script = <<<'PHP'
-namespace BenchmarkRequiredOptionsFixture;
+        return $this->pmssFioFixture('BenchmarkRequiredOptionsFixture', <<<'PHP'
 // Keep PHP 7.3 null-to-empty quoting observable without newer-runtime deprecations.
 function escapeshellarg($value) { return \escapeshellarg((string) $value); }
-function pmssCreatePrivateTempFile($prefix) { $GLOBALS['events'][] = 'allocate'; return '/fixture/fio.json'; }
-function runCommand($command, $verbose) { $GLOBALS['events'][] = ['execute', $command, $verbose]; return 0; }
-function file_get_contents($path) { $GLOBALS['events'][] = 'read'; return '{"jobs":[{"read":{"iops":2}}]}'; }
-function unlink($path) { $GLOBALS['events'][] = 'unlink'; return true; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php',
-            'BenchmarkRequiredOptionsFixture', ['storageBenchmark/fio.php']);
-        return $script.<<<'PHP'
-$job = ['name' => 'fixture', 'rw' => 'read', 'iodepth' => 1, 'numjobs' => 1, 'direct' => 1];
-PHP;
+PHP
+        );
     }
 }

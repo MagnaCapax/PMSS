@@ -2,9 +2,9 @@
 /** Verify native float-to-integer fio option bounds without file or process acquisition. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/StorageBenchmarkFioTestCase.php';
 
-class StorageBenchmarkFioFloatCastSafetyTest extends TestCase
+class StorageBenchmarkFioFloatCastSafetyTest extends StorageBenchmarkFioTestCase
 {
     public function testOutOfRangeNativeFloatsFailBeforeAnySideEffect(): void
     {
@@ -62,18 +62,11 @@ class StorageBenchmarkFioFloatCastSafetyTest extends TestCase
     /** Intercept scripts/lib/storageBenchmark/fio.php to observe refusals before quoting or allocation. */
     private function observe(array $cases): array
     {
-        $script = <<<'PHP'
-namespace BenchmarkFioFloatCastFixture;
+        $script = $this->pmssFioFixture('BenchmarkFioFloatCastFixture', <<<'PHP'
 function escapeshellarg($value) { $GLOBALS['events'][] = ['quote', $value]; return \escapeshellarg($value); }
-function pmssCreatePrivateTempFile($prefix) { $GLOBALS['events'][] = 'allocate'; return '/fixture/fio.json'; }
-function runCommand($command, $verbose) { $GLOBALS['events'][] = ['execute', $command, $verbose]; return 0; }
-function file_get_contents($path) { $GLOBALS['events'][] = 'read'; return '{"jobs":[{"read":{"iops":2}}]}'; }
-function unlink($path) { $GLOBALS['events'][] = 'unlink'; return true; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php',
-            'BenchmarkFioFloatCastFixture', ['storageBenchmark/fio.php']);
+PHP
+        );
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
-$job = ['name' => 'fixture', 'rw' => 'read', 'iodepth' => 1, 'numjobs' => 1, 'direct' => 1];
 $rows = [];
 foreach ($cases as $options) {
     $GLOBALS['events'] = [];
