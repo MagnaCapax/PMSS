@@ -26,13 +26,11 @@ class RtorrentProcessTest extends TestCase
      */
     public function testStaleStateRecordsFirstSeen(): void
     {
-        $stateFile = $this->tempDir.'/test-state.ts';
-
-        $result = rtorrentProcessCheckStaleState($stateFile, 60);
+        $result = $this->staleStateFixture();
 
         $this->assertEquals('record', $result['action']);
         $this->assertEquals(0, $result['age']);
-        $this->assertTrue(file_exists($stateFile), 'State file should be created');
+        $this->assertTrue(file_exists($this->tempDir.'/test-state.ts'), 'State file should be created');
     }
 
     /**
@@ -40,12 +38,7 @@ class RtorrentProcessTest extends TestCase
      */
     public function testStaleStateWaitsWithinGrace(): void
     {
-        $stateFile = $this->tempDir.'/test-state.ts';
-
-        // Record initial state.
-        $this->pmssWriteFile($stateFile, (string)(time() - 30));
-
-        $result = rtorrentProcessCheckStaleState($stateFile, 60);
+        $result = $this->staleStateFixture((string)(time() - 30));
 
         $this->assertEquals('wait', $result['action']);
         $this->assertTrue($result['age'] >= 29 && $result['age'] <= 32);
@@ -56,12 +49,7 @@ class RtorrentProcessTest extends TestCase
      */
     public function testStaleStateExceedsGrace(): void
     {
-        $stateFile = $this->tempDir.'/test-state.ts';
-
-        // Record state from 120 seconds ago.
-        $this->pmssWriteFile($stateFile, (string)(time() - 120));
-
-        $result = rtorrentProcessCheckStaleState($stateFile, 60);
+        $result = $this->staleStateFixture((string)(time() - 120));
 
         $this->assertEquals('stale', $result['action']);
         $this->assertTrue($result['age'] >= 119 && $result['age'] <= 122);
@@ -72,14 +60,7 @@ class RtorrentProcessTest extends TestCase
      */
     public function testClearStaleStateRemovesFile(): void
     {
-        $stateFile = $this->tempDir.'/test-state.ts';
-        $this->pmssWriteFile($stateFile, (string)time());
-
-        $this->assertTrue(file_exists($stateFile));
-
-        rtorrentProcessClearStaleState($stateFile);
-
-        $this->assertTrue(!file_exists($stateFile), 'State file should be removed');
+        $this->assertStaleStateClears((string)time());
     }
 
     /**
@@ -87,24 +68,36 @@ class RtorrentProcessTest extends TestCase
      */
     public function testClearStaleStateMissingFileNoError(): void
     {
-        $stateFile = $this->tempDir.'/nonexistent.ts';
-
-        // Should not throw.
-        rtorrentProcessClearStaleState($stateFile);
-
-        $this->assertTrue(true, 'No exception thrown');
+        $this->assertStaleStateClears();
     }
 
     public function testStaleStateMalformedValuesRecordFirstSeen(): void
     {
         foreach (['invalid', '', '0'] as $value) {
-            $stateFile = $this->tempDir.'/test-state-'.md5($value).'.ts';
-            $this->pmssWriteFile($stateFile, $value);
-
-            $result = rtorrentProcessCheckStaleState($stateFile, 60);
+            $result = $this->staleStateFixture($value);
 
             $this->assertEquals('record', $result['action'], 'Invalid timestamp should reset: '.var_export($value, true));
         }
+    }
+
+    /** Seed only supplied timestamps; each scenario keeps its own result assertions. */
+    private function staleStateFixture(?string $value = null): array
+    {
+        $stateFile = $this->tempDir.'/test-state.ts';
+        if ($value !== null) $this->pmssWriteFile($stateFile, $value);
+        return rtorrentProcessCheckStaleState($stateFile, 60);
+    }
+
+    /** Both present and absent markers must be absent after a successful clear. */
+    private function assertStaleStateClears(?string $value = null): void
+    {
+        $stateFile = $this->tempDir.'/test-state.ts';
+        if ($value !== null) {
+            $this->pmssWriteFile($stateFile, $value);
+            $this->assertTrue(file_exists($stateFile));
+        }
+        rtorrentProcessClearStaleState($stateFile);
+        $this->assertTrue(!file_exists($stateFile), 'State file should be removed');
     }
 
     public function testFailureCountStateTransitions(): void
