@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/user/add/provisioningRuntime.php';
 require_once dirname(__DIR__, 2).'/user/add/orphanCleanup.php';
 require_once dirname(__DIR__, 2).'/user/add/failureRollback.php';
@@ -38,8 +39,7 @@ final class AddUserFailedProvisionRecoveryTest extends TestCase
         $content = implode("\n", $lines)."\n";
         $this->pmssWriteFile($path, $content);
         // Faults use memory streams; no provisioning, service or cleanup action runs.
-        $script = 'namespace ProvisionLogSafetyFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseFailures, observe};
+        $script = \PMSS\Testing\ProcessFixture\source('ProvisionLogSafetyFixture', ['caseFailures', 'observe']).<<<'PHP'
 function lstat($path) {
     $stat = $GLOBALS['snapshot'] = \lstat($path);
     if ($GLOBALS['case'] === 'missing') $stat = false;

@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Permission convergence traces use synthetic observations and never run a repair command. */
 class UserPermissionsFlowCharacterizationTest extends TestCase
@@ -9,9 +10,8 @@ class UserPermissionsFlowCharacterizationTest extends TestCase
     /** Freeze phase order, independent owner/mode guards and ordinary failed repair results. */
     public function testRepairTraceAndEveryThrowableBoundary(): void
     {
-        $script = 'namespace PermissionFlowFixture; require '
-            .var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-function record($row) { \PMSS\Testing\ProcessFixture\observe($row, null, count($GLOBALS['events']) + 1); }
+        $script = \PMSS\Testing\ProcessFixture\source('PermissionFlowFixture', ['observe']).<<<'PHP'
+function record($row) { observe($row, null, count($GLOBALS['events']) + 1); }
 function pmssUserPermissionsHomePrepare($user, $home, $ids) { record(['prepare', $user, $home, $ids]); }
 function pmssTrafficDataPaths($user) { return ['normal' => '/fixture/normal', 'local' => '/fixture/missing']; }
 function pmssUserPermissionsPolicy($user, $paths) {

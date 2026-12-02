@@ -2,15 +2,14 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Exercise log acquisition with memory streams, without opening host logs. */
 class IoCeilingHistorySafetyTest extends TestCase
 {
     public function testHistoryValidatesOpenedInodesAndClosesEveryAcquiredStream(): void
     {
-        $script = 'namespace IoCeilingHistoryFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\caseFailures;
-use function pmssTestingMemoryStreamCreate, pmssTestingStreamOperationCapture;
+        $script = \PMSS\Testing\ProcessFixture\source('IoCeilingHistoryFixture', ['caseFailures']).<<<'PHP'
 function observe($phase, $value) {
     return $GLOBALS['rotation'] ? \PMSS\Testing\ProcessFixture\observe($phase, $value) : $value;
 }

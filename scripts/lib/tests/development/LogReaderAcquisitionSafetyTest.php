@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/log.php';
 require_once dirname(__DIR__, 2).'/lighttpd/watchdogNginxLogReader.php';
 
@@ -18,8 +19,7 @@ class LogReaderAcquisitionSafetyTest extends TestCase
             'device' => $stat['dev'], 'inode' => $stat['ino'], 'offset' => 0, 'users' => [],
         ]));
         // Memory streams and namespaced metadata faults never open a FIFO or change the log.
-        $script = 'namespace LogReaderAcquisitionFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{observe, releaseThenObserve, caseFailures};
+        $script = \PMSS\Testing\ProcessFixture\source('LogReaderAcquisitionFixture', ['observe', 'releaseThenObserve', 'caseFailures']).<<<'PHP'
 function lstat($path) {
     $stat = $GLOBALS['snapshot'] = \lstat($path);
     if ($GLOBALS['case'] === 'missing') $stat = false;

@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Lock update-step2.php's package phase without executing package or service commands. */
 class UpdatePackagePhaseCharacterizationTest extends TestCase
@@ -90,9 +91,8 @@ class UpdatePackagePhaseCharacterizationTest extends TestCase
     /** Namespace shims record effects; the real module supplies all phase ordering and policy. */
     private function phaseRun(array $options): array
     {
-        $script = 'namespace PackagePhaseFixture; require '
-            .var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-function record(array $row) { \PMSS\Testing\ProcessFixture\observe($row, null, count($GLOBALS['events'])); }
+        $script = \PMSS\Testing\ProcessFixture\source('PackagePhaseFixture', ['observe']).<<<'PHP'
+function record(array $row) { observe($row, null, count($GLOBALS['events'])); }
 function aptCmd($args) { return 'APT '.$args; }
 function runStep($label, $command) { record(['run', $label, $command]); return 9; }
 function pmssRunProfiledCallable($label, $callback, $args = []) {

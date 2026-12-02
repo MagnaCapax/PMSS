@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssHermesRuntime.php';
 
 /** PID capture in etc/skel/bin/pmssHermesRuntime.php never launches a real process here. */
@@ -9,8 +10,7 @@ class HermesStartCleanupSafetyTest extends TestCase
 {
     public function testLaunchFaultsAttemptAllPipeClosesAndReaping(): void
     {
-        $script = 'namespace HermesStartCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseStart, launchRecord, observe, operationCapture, processOpen, release, resourcesClose};
+        $script = \PMSS\Testing\ProcessFixture\source('HermesStartCleanupFixture', ['caseStart', 'launchRecord', 'observe', 'operationCapture', 'processOpen', 'release', 'resourcesClose']).<<<'PHP'
 class RuntimeException extends \RuntimeException {}
 function is_file($path) { return true; }
 function is_link($path) { return false; }

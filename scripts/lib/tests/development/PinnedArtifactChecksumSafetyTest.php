@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/update/apps/remoteBinary/artifact.php';
 
 /** Exercise checksum acquisition without downloads or installation. */
@@ -24,8 +25,7 @@ class PinnedArtifactChecksumSafetyTest extends TestCase
 
     public function testAcquisitionFailuresAndThrowablesCloseEveryOpenedStream(): void
     {
-        $script = 'namespace PinnedArtifactChecksumFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseFailures, observe, releaseThenObserve};
+        $script = \PMSS\Testing\ProcessFixture\source('PinnedArtifactChecksumFixture', ['caseFailures', 'observe', 'releaseThenObserve']).<<<'PHP'
 function stat($path) {
     $stat = ['dev' => 1, 'ino' => 2, 'mode' => 0100644, 'size' => 7];
     if ($GLOBALS['case'] === 'missing') $stat = false;
