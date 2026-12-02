@@ -34,7 +34,7 @@ function fopen($path, $mode) {
     $GLOBALS['modes'][] = $mode;
     observe('open', null);
     if ($GLOBALS['case'] === 'open-false') return false;
-    return $GLOBALS['handle'] = \pmssTestingMemoryStreamCreate("{\"event\":\"ready\"}\n");
+    return $GLOBALS['handles'][] = \pmssTestingMemoryStreamCreate("{\"event\":\"ready\"}\n");
 }
 function fstat($handle) {
     $stat = $GLOBALS['snapshot'];
@@ -60,14 +60,13 @@ foreach (['json', 'nginx'] as $reader) {
         'open-false', 'stat-false', 'inode-changed', 'device-changed', 'fifo-substituted',
         'snapshot-throw', 'open-throw', 'stat-throw', 'read-throw'] as $case) {
         foreach (caseFailures($case) as $failure) {
-            $GLOBALS['handle'] = null; $GLOBALS['published'] = $seen = [];
-            [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\'.($reader === 'json'
-                ? 'pmssJsonLineFileEach' : 'pmssLighttpdWatchdogNginxActionsRead'), $reader === 'json'
+            $GLOBALS['published'] = $seen = [];
+            [$result, $caught, $live] = \pmssTestingStreamOperationCapture(__NAMESPACE__.'\\'.($reader === 'json'
+                ? 'pmssJsonLineFileEach' : 'pmssLighttpdWatchdogNginxActionsRead'), $GLOBALS['handles'], $reader === 'json'
                 ? [$path, static function ($row) use (&$seen) { $seen[] = $row; }]
                 : [$path, $statePath, [25000 => 'fixtur01']]);
             if ($caught !== null) $result = $reader === 'json' ? false : [];
-            $live = (bool) \pmssTestingStreamLeaksClose([$GLOBALS['handle']]);
-            $results[] = [$reader, $case, $result, $caught === $failure, $live,
+            $results[] = [$reader, $case, $result, $caught === $failure, (bool) $live,
                 $GLOBALS['events'], $GLOBALS['modes'], $seen, count($GLOBALS['published'])];
         }
     }

@@ -108,6 +108,8 @@ Use `pmssTestingMemoryStreamCreate()` for optional seeded readers and
 `pmssTestingMemoryStreamClose()` for record/close/throw shims. Pass a stream registry
 by reference to `pmssTestingStreamOperationCapture()`; it measures leaks before
 cleanup and returns the result, actual throwable and original leak count.
+Register each acquired stream, including repeated acquisitions in one operation,
+so replacing a handle cannot hide an earlier leak. Keep boolean report fields explicit.
 When a fixture must inspect transferred handles first, call
 `pmssTestingStreamLeaksClose()` after those observations; it returns the live count
 before native closure. Both capture and caller-owned cleanup share this primitive.

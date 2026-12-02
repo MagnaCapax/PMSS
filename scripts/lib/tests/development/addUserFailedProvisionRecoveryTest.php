@@ -56,7 +56,7 @@ function fopen($path, $mode) {
     $content = \file_get_contents($path);
     if ($GLOBALS['case'] === 'empty') $content = '';
     if ($GLOBALS['case'] === 'no-newline') $content = rtrim($content, "\n");
-    return $GLOBALS['handle'] = \pmssTestingMemoryStreamCreate($content);
+    return $GLOBALS['handles'][] = \pmssTestingMemoryStreamCreate($content);
 }
 function fstat($handle) {
     $stat = $GLOBALS['snapshot'];
@@ -83,10 +83,9 @@ foreach (['valid', 'empty', 'no-newline', 'missing', 'empty-metadata', 'fifo', '
     'open-false', 'stat-false', 'inode-changed', 'device-changed', 'read-false', 'read-partial', 'eof-false',
     'snapshot-throw', 'open-throw', 'stat-throw', 'read-throw', 'eof-throw'] as $case) {
     foreach (caseFailures($case) as $failure) {
-        $GLOBALS['handle'] = null; $GLOBALS['reads'] = 0;
-        [$summary, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssAddUserLatestProvisionSummary', ['fixtur01']);
-        $live = (bool) \pmssTestingStreamLeaksClose([$GLOBALS['handle']]);
-        $results[] = [$case, $summary, $caught === $failure, $live, $GLOBALS['events'], $GLOBALS['modes']];
+        $GLOBALS['reads'] = 0;
+        [$summary, $caught, $live] = \pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssAddUserLatestProvisionSummary', $GLOBALS['handles'], ['fixtur01']);
+        $results[] = [$case, $summary, $caught === $failure, (bool) $live, $GLOBALS['events'], $GLOBALS['modes']];
     }
 }
 echo json_encode($results);

@@ -19,7 +19,7 @@ function fopen($path, $mode) {
     observe('open', null);
     if ($GLOBALS['case'] === 'open-failed') return false;
     $GLOBALS['exists'] = true;
-    return $GLOBALS['handle'] = \pmssTestingMemoryStreamCreate();
+    return $GLOBALS['handles'][] = \pmssTestingMemoryStreamCreate();
 }
 function fwrite($handle, $payload) {
     $GLOBALS['payloads'][] = [$payload, umask()];
@@ -45,15 +45,14 @@ foreach (array_merge($cases, ['open', 'write', 'flush', 'close', 'unlink']) as $
     $phase = in_array($case, $cases, true) ? null : $case;
     foreach (caseFailures($case, $phase) as $failure) {
         $GLOBALS['opens'] = []; $GLOBALS['payloads'] = []; $GLOBALS['unlinks'] = [];
-        $GLOBALS['handle'] = null; $GLOBALS['exists'] = false;
+        $GLOBALS['exists'] = false;
         $oldUmask = umask(0022);
         try {
-            [, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssRecreateRequireWritableDirectories',
-                [['/fixture/first', '/fixture/second']]);
             // Count leaks before native cleanup; the process mask remains observable.
-            $live = (bool) \pmssTestingStreamLeaksClose([$GLOBALS['handle']]);
+            [, $caught, $live] = \pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssRecreateRequireWritableDirectories',
+                $GLOBALS['handles'], [['/fixture/first', '/fixture/second']]);
             $results[] = [$case, $caught === $failure, $caught === null ? null : $caught->getMessage(),
-                $live, $GLOBALS['exists'], umask(), $GLOBALS['events'], $GLOBALS['opens'],
+                (bool) $live, $GLOBALS['exists'], umask(), $GLOBALS['events'], $GLOBALS['opens'],
                 $GLOBALS['payloads'], $GLOBALS['unlinks']];
         } finally { umask($oldUmask); }
     }

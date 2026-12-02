@@ -63,7 +63,7 @@ function filetype($path) { return observe('type', $GLOBALS['case'] === 'regular'
 function fsockopen($endpoint, $port, &$errno, &$errstr, $timeout) {
     observe('open', null);
     $GLOBALS['args']['open'] = [$endpoint, $port, $timeout];
-    return $GLOBALS['handle'] = $GLOBALS['case'] === 'open-failure' ? false : \fopen('php://temp', 'w+');
+    return $GLOBALS['handles'][] = $GLOBALS['case'] === 'open-failure' ? false : \fopen('php://temp', 'w+');
 }
 function stream_set_timeout($handle, $timeout) {
     $GLOBALS['args']['timeout'] = $timeout;
@@ -92,16 +92,15 @@ foreach (['empty-path', 'empty-request', 'invalid-timeout', 'missing', 'regular'
     $phase = in_array($case, ['timeout', 'write', 'eof', 'read', 'meta'], true) ? $case : null;
     foreach (caseFailures($case, $phase) as $failure) {
         $GLOBALS['args'] = [];
-        $GLOBALS['handle'] = null; $GLOBALS['reads'] = 0;
+        $GLOBALS['reads'] = 0;
         $GLOBALS['chunks'] = $case === 'read-failure' ? [false]
             : ($case === 'partial-read-failure' ? ['first', false]
             : ($case === 'empty-response' ? [] : [$case === 'empty-chunk' ? '' : 'first', "second\0"]));
-        [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\rtorrentScgiSend',
-            [$case === 'empty-path' ? '' : '/fixture/scgi.socket',
+        // Capture observes leaks before native cleanup of the fixture streams.
+        [$result, $caught, $live] = \pmssTestingStreamOperationCapture(__NAMESPACE__.'\\rtorrentScgiSend',
+            $GLOBALS['handles'], [$case === 'empty-path' ? '' : '/fixture/scgi.socket',
                 $case === 'empty-request' ? '' : "request\0bytes", $case === 'invalid-timeout' ? 0 : 7]);
-        $closed = !is_resource($GLOBALS['handle']);
-        if (!$closed) \fclose($GLOBALS['handle']); // Observe a leak before fixture cleanup.
-        $results[] = [$case, $result, $caught === $failure, $closed, $GLOBALS['events'], $GLOBALS['args']];
+        $results[] = [$case, $result, $caught === $failure, !$live, $GLOBALS['events'], $GLOBALS['args']];
     }
 }
 echo json_encode($results);

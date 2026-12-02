@@ -11,7 +11,7 @@ class WebRootReconcileLockCleanupSafetyTest extends TestCase
     {
         // Export the real controller and formatter; all system boundaries are memory-only stubs.
         $script = 'namespace WebRootLockCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
-use function pmssTestingMemoryStreamCreate, pmssTestingOperationCapture, pmssTestingStreamLeaksClose;
+use function pmssTestingMemoryStreamCreate, pmssTestingStreamOperationCapture;
 function pmssUserContextIdentity($ctx) { return ['fixtur01', '/fixture/homes/fixtur01']; }
 function pmssResolvePathFromEnv($key, $default) { return $default; }
 function pmssRuntimeLockDir() { return '/fixture/locks'; }
@@ -29,7 +29,7 @@ function pmssLockFileAcquire($path, $nonBlocking) {
     $GLOBALS['arguments'] = [$path, $nonBlocking];
     if ($GLOBALS['mode'] === 'acquire') throw $GLOBALS['bodyFailure'];
     if ($GLOBALS['mode'] === 'busy') return false;
-    return $GLOBALS['handle'] = pmssTestingMemoryStreamCreate();
+    return $GLOBALS['handle'] = $GLOBALS['handles'][] = pmssTestingMemoryStreamCreate();
 }
 function pmssUserWebRootReconcileCopyEntry($source, $target, $home, $relative, &$stats, $user, $logger, $merge) {
     $GLOBALS['events'][] = 'copy';
@@ -64,7 +64,7 @@ $cases = ['success' => ['ok', false, false], 'unsafe' => ['unsafe', false, false
 foreach ($cases as $case => [$mode, $summaryFault, $releaseFault]) {
     foreach (['RuntimeException', 'Error'] as $kind) {
         $GLOBALS['mode'] = $mode; $GLOBALS['releaseFault'] = $releaseFault;
-        $GLOBALS['events'] = $GLOBALS['arguments'] = $GLOBALS['summaries'] = [];
+        $GLOBALS['events'] = $GLOBALS['arguments'] = $GLOBALS['summaries'] = $GLOBALS['handles'] = [];
         $GLOBALS['handle'] = null; $GLOBALS['releasedOwnedHandle'] = false;
         $GLOBALS['bodyFailure'] = new $kind('body fault');
         $GLOBALS['summaryFailure'] = new $kind('summary fault');
@@ -72,13 +72,12 @@ foreach ($cases as $case => [$mode, $summaryFault, $releaseFault]) {
         $logger = static function ($message) use ($summaryFault) {
             if ($summaryFault && strpos($message, 'web_root_reconcile ') !== false) throw $GLOBALS['summaryFailure'];
         };
-        [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserReconcileWebRoot', [[], $logger]);
+        [$result, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssUserReconcileWebRoot', $GLOBALS['handles'], [[], $logger]);
         $failure = null;
         foreach (['body', 'summary', 'release'] as $step) {
             if ($caught === $GLOBALS[$step.'Failure']) $failure = $step;
         }
-        $live = (bool) pmssTestingStreamLeaksClose([$GLOBALS['handle']]);
-        $results[] = [$case, $mode, $kind, $result, $failure, $live, $GLOBALS['events'],
+        $results[] = [$case, $mode, $kind, $result, $failure, (bool) $live, $GLOBALS['events'],
             $GLOBALS['arguments'], $GLOBALS['summaries'], $GLOBALS['releasedOwnedHandle']];
     }
 }
