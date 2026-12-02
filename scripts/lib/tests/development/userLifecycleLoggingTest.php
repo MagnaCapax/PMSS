@@ -18,6 +18,7 @@ function pmssRequireHomeMounted($name) {}
 function pmssUserLifecycleRequireUserRoots($argv, $name, $action) {
     return ['username' => 'fixtur01', 'homeDir' => '/tmp/fixtur01', 'activeRoot' => '/tmp/fixtur01/www', 'disabledRoot' => '/tmp/fixtur01/www-disabled'];
 }
+function pmssUserLifecycleRequireSignalSafe($action, $user, $allowMissing = false) {}
 function pmssUserLifecycleRequireWebRootState($action, $user, $home, $active, $disabled) {
     return ['activeRootExists' => true, 'disabledRootExists' => false];
 }

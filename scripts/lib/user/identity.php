@@ -8,6 +8,9 @@
 
 require_once dirname(__DIR__).'/runtime.php';
 
+/** Lowest uid a customer account holds: UID_MIN in /etc/login.defs, where useradd starts assigning (ADR 0358). */
+const PMSS_ACCOUNT_UID_FLOOR = 1000;
+
 /** Normalise a username for consistent comparisons. */
 function pmssNormalizeUsername(string $username): string
 {

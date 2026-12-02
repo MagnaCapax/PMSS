@@ -130,6 +130,13 @@ function pmssAddUserCleanupFailedProvision(users $userDb, string $userName, stri
         logProvisionMessage('Refusing failed provisioning cleanup due to invalid target scope');
         return false;
     }
+    // killall -u and userdel -r below take any passwd name. A name with no entry signals nothing; one that
+    // resolves to a uid-0 alias or a system uid must not be reached (ADR 0358).
+    $signalRefusal = pmssUserLifecycleSignalRefusal($userName, true);
+    if ($signalRefusal !== '') {
+        logProvisionMessage("Refusing failed provisioning cleanup: {$userName} is not a customer account ({$signalRefusal})");
+        return false;
+    }
 
     $cleanupSteps = array(
         array('Kill lingering user processes', 'killall -9 -u '.escapeshellarg($userName).' || true'),

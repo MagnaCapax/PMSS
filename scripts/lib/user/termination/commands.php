@@ -16,7 +16,7 @@ function pmssTerminateUserAccountSocketRemoveCommand(string $username, string $p
 function pmssTerminateUserInitialRemovalSteps(string $username, int $uid): array
 {
     // Validate before building either command; socket cleanup still runs under the account UID.
-    if (!pmssUsernameIsValid($username) || $uid < 1) {
+    if (!pmssUsernameIsValid($username) || $uid < PMSS_ACCOUNT_UID_FLOOR) {
         throw new InvalidArgumentException('Refusing unsafe account socket cleanup');
     }
     return array(
@@ -47,7 +47,7 @@ function pmssTerminateUserFinalRemovalSteps(string $username, int $uid, string $
 /** Wait for the manager to become inactive before clearing failed state. */
 function pmssTerminateUserResetFailedCommand(int $uid): string
 {
-    if ($uid < 1) {
+    if ($uid < PMSS_ACCOUNT_UID_FLOOR) {
         throw new InvalidArgumentException('Refusing unsafe user manager UID');
     }
     $unit = escapeshellarg('user@'.$uid.'.service');

@@ -84,7 +84,8 @@ class userFilesystem
             }
             $name = $parts[0];
             $home = $parts[5];
-            if (strpos($home, '/home/') !== 0) {
+            // A uid-0 alias or system account homed under /home/ is not a tenant; a non-numeric uid reads as 0.
+            if (strpos($home, '/home/') !== 0 || (int) $parts[2] < PMSS_ACCOUNT_UID_FLOOR) {
                 continue;
             }
             if ($name === '' || $name[0] === '.' || in_array($name, $filterList, true) || strpos($name, 'root-backup-') === 0) {
@@ -146,9 +147,9 @@ class userFilesystem
     }
 
     /**
-     * Ignore service accounts that should not appear in tenant listings.
+     * Ignore service accounts that should not appear in tenant listings; lifecycle signals refuse them too.
      */
-    private static function homeFilterList(): array
+    public static function homeFilterList(): array
     {
         return ['aquota.user', 'aquota.group', 'lost+found', 'ftp', 'srvadmin', 'srvapi', 'pmcseed', 'pmcdn', 'srvmgmt'];
     }

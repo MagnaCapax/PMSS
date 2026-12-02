@@ -26,6 +26,8 @@ pmssStdoutHeartbeatStartForStdout();
 pmssRequireHomeMounted('suspend.php');
 
 ['username' => $username, 'homeDir' => $homeDir, 'activeRoot' => $activeRoot, 'disabledRoot' => $disabledRoot] = pmssUserLifecycleRequireUserRoots($argv, 'suspend.php', 'suspend');
+// usermod and killall -u take any passwd name; a uid-0 alias or system uid must not reach them (ADR 0358).
+pmssUserLifecycleRequireSignalSafe('suspend', $username);
 ['activeRootExists' => $activeRootExists, 'disabledRootExists' => $disabledRootExists] = pmssUserLifecycleRequireWebRootState('suspend', $username, $homeDir, $activeRoot, $disabledRoot);
 
 // Canonical suspended detection: only the presence of www-disabled matters.

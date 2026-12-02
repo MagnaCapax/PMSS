@@ -133,6 +133,10 @@ if (!$resume && $accountInfo === null) {
     pmssUserLifecycleContextLogStatusMessage('terminate', 'validate', $username, 'ERR', 'Username not present in /etc/passwd');
     die("Refusing to terminate {$username}: no passwd entry found\n");
 }
+// Every kill and userdel below resolves the name through passwd like any other. A uid-0 alias or a system
+// uid would make killall -9 -u signal every process of that uid, so refuse it before the first change
+// (ADR 0358). The resume path has no passwd entry to resolve; its uid is proven from the leftover paths.
+pmssUserLifecycleRequireSignalSafe('terminate', $username, $resume);
 $billingServiceId = pmssUserBillingIdentityRead($username, 'billingServiceId');
 
 // Invariant: refuse to operate when the resolved home directory is not exactly

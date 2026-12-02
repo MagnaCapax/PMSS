@@ -92,6 +92,8 @@ function pmssRequireSafeRecreateUserPath(string $path, string $label): void
 $passwd = pmssUserAccountLookup($userName);
 if ($passwd === null)
     die("User {$userName} does not exist in /etc/passwd - aborting.\n");
+// The username check above accepts any lowercase name; pkill -u below signals every process of its uid.
+pmssUserLifecycleRequireSignalSafe('recreate', $userName);
 pmssRequireSafeRecreateUserPath($homeDir, 'home');
 pmssRequireSafeRecreateUserPath($backupDir, 'backup');
 
