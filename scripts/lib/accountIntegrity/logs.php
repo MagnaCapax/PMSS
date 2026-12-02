@@ -23,11 +23,15 @@ const PMSS_ACCOUNT_INTEGRITY_STAMP_PATTERN = '(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{
 function pmssAccountIntegrityTailRead(string $path, int $maxBytes): ?array
 {
     if (is_link($path) || !is_file($path) || !($handle = @fopen($path, 'rb'))) return null;
-    $stat = fstat($handle);
-    $size = is_array($stat) ? (int) $stat['size'] : 0;
-    $offset = max(0, $size - $maxBytes);
-    $text = ($offset === 0 || fseek($handle, $offset) === 0) ? stream_get_contents($handle, $maxBytes) : false;
-    fclose($handle);
+    try {
+        $stat = fstat($handle);
+        $size = is_array($stat) ? (int) $stat['size'] : 0;
+        $offset = max(0, $size - $maxBytes);
+        $text = ($offset === 0 || fseek($handle, $offset) === 0) ? stream_get_contents($handle, $maxBytes) : false;
+    } finally {
+        // Metadata, seek and read faults still release the acquired log stream.
+        fclose($handle);
+    }
     if (!is_string($text)) return null;
     if ($offset > 0) {
         $newline = strpos($text, "\n");
