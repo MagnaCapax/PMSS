@@ -124,6 +124,11 @@ files, replaced from `etc/seedbox/config/template.logrotate.wtmp` and
 rotation). The newest rotation stays plain text for `last -f` and `lastb -f`;
 older ones need `gunzip`.
 
+These are security logs, kept longer than the other OS logs on purpose, and
+`scripts/util/safeRootCleanup.php --apply` removes them last, only while root use
+stays at or above `max(--min-pct, 90)` after everything else, oldest first, with
+one stderr warning each (ADR 0357).
+
 ## 5. Confirm Version Metadata
 After a real run, `/etc/seedbox/config/version` contains the canonical spec plus
 the fetched content timestamp when one is known, e.g.

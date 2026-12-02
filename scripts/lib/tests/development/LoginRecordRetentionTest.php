@@ -121,6 +121,34 @@ class LoginRecordRetentionTest extends TestCase
         $this->assertStringNotContainsString('create', $this->stanzaFor(self::RSYSLOG, '/var/log/auth.log')['body'], 'auth.log keeps the mode rsyslog gave it');
     }
 
+    /** The comment block directly above the stanza whose first path starts with $firstPath (ADR 0357: the reader must see why). */
+    private function commentAbove(string $relativePath, string $firstPath): string
+    {
+        $lines = preg_split('/\R/', $this->pmssReadRepoFile($relativePath));
+        $index = null;
+        foreach ($lines as $number => $line) {
+            if (strpos($line, $firstPath) === 0) {
+                $index = $number;
+                break;
+            }
+        }
+        $this->assertTrue($index !== null, $firstPath.' is not in '.$relativePath);
+        $comment = [];
+        while ($index > 0 && strpos($lines[$index - 1], '#') === 0) {
+            array_unshift($comment, $lines[--$index]);
+        }
+        return implode("\n", $comment);
+    }
+
+    public function testSecurityLogStanzasPointAtTheAdrThatExplainsTheLongRetention(): void
+    {
+        foreach ([[self::RSYSLOG, '/var/log/auth.log'], [self::WTMP, '/var/log/wtmp'], [self::BTMP, '/var/log/btmp'],
+            ['etc/seedbox/config/template.logrotate.pmss', '/var/log/pmss/users.log']] as [$template, $firstPath]) {
+            $comment = $this->commentAbove($template, $firstPath);
+            $this->assertStringContainsAllStrings(['ADR 0357', 'Emergency cleanup'], $comment, $template.' comment above '.$firstPath.': ');
+        }
+    }
+
     public function testUpdateInstallsWtmpAndBtmpOverDebiansOwnFiles(): void
     {
         $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/update/services/logrotate.php', [

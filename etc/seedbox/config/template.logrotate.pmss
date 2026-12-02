@@ -21,6 +21,11 @@
     sharedscripts
 }
 
+# Security log note (ADR 0357): the account lifecycle audit (users.log and users.jsonl)
+# records which account was created, changed or terminated, and from where. The
+# size rule below overrides daily in logrotate, so these rotate only past 100M and
+# keep 7 generations: retention follows volume, not days. Do not add a short age
+# limit. Emergency cleanup removes them last.
 /var/log/pmss/users.log /var/log/pmss/users.jsonl /var/log/pmss/trafficStats.log /var/log/pmss/user-home-reclaim.log {
     daily
     rotate 7

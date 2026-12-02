@@ -37,6 +37,38 @@ function pmssSafeRootCleanupLiveLogBasenames(): array
     ];
 }
 
+/**
+ * Basename prefixes of security logs (ADR 0357): login records and the account
+ * lifecycle audit. They are kept longer than other logs on purpose, so cleanup treats
+ * them as the LAST class to remove. A prefix match errs toward the last tier.
+ */
+function pmssSafeRootCleanupSecurityLogPrefixes(): array
+{
+    return ['auth.log', 'wtmp', 'btmp', 'lastlog', 'faillog', 'users.log', 'users.jsonl'];
+}
+
+/** Is this path a (rotated or live) security log, judged by its basename prefix? */
+function pmssSafeRootCleanupIsSecurityLog(string $path): bool
+{
+    $base = basename($path);
+    foreach (pmssSafeRootCleanupSecurityLogPrefixes() as $prefix) {
+        if (strncmp($base, $prefix, strlen($prefix)) === 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * Root use percent at or above which security logs may be removed (as a last resort,
+ * after every other class): never below 90, whatever --min-pct says, so a low
+ * --min-pct cannot turn the last tier into the first.
+ */
+function pmssSafeRootCleanupSecurityLogFloorPct(int $minPct): int
+{
+    return max($minPct, 90);
+}
+
 /** A rotated/regenerable log? *.gz, *.N, *.N.gz, *.old — never a live basename. */
 function pmssSafeRootCleanupIsRotatedLog(string $path): bool
 {

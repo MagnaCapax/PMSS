@@ -1,4 +1,6 @@
-# Login records, wtmp (ADR 0355, #1346): keep at least three months.
+# Security log, wtmp login records (ADR 0357, ADR 0355, #1346): keep at least
+# three months, longer than operational logs, because investigating who logged in
+# needs the history. Emergency cleanup removes it last.
 # Debian ships this stanza as /etc/logrotate.d/wtmp with one rotation; PMSS
 # installs this file over it, so the log is still defined exactly once.
 # - minsize 1M is Debian's own: a quiet host keeps the longer history it holds

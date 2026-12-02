@@ -4,7 +4,8 @@ Date: 2026-12-02
 Category: architecture
 
 ## Status
-Accepted
+Accepted. Extended by ADR 0357 (why security logs are kept longer, which logs
+they are, and that emergency cleanup removes them last).
 
 ## Context
 `/var/log/auth.log` was rotated daily with `rotate 7` (#695 and ADR 0047 cap OS
@@ -52,8 +53,8 @@ Constraints found in the source:
 - Negative: more disk under `/var/log` (the plain newest rotation plus gzip'd older
   ones); rotated generations older than the newest need `gunzip` before
   `last -f`.
-- Follow-ups: `safeRootCleanup.php --apply` still removes rotated login records
-  on a root-full host; excluding them is a separate decision. On Debian 13 the
+- Follow-ups: `safeRootCleanup.php --apply` removed rotated login records on a
+  root-full host; ADR 0357 makes them the last tier it removes. On Debian 13 the
   login history is in `wtmp.db` (wtmpdb); its rotation is not changed here. The
   drift observation (ADR 0293) compares only the rsyslog file; wtmp and btmp are
   verified by the update step's own compare.

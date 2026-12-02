@@ -1,4 +1,6 @@
-# Failed-login records, btmp (ADR 0355, #1346): keep at least three months.
+# Security log, btmp failed-login records (ADR 0357, ADR 0355, #1346): keep at
+# least three months, longer than operational logs, because a slow password-guessing
+# run is only visible over a long history. Emergency cleanup removes it last.
 # Debian ships this stanza as /etc/logrotate.d/btmp with one rotation; PMSS
 # installs this file over it, so the log is still defined exactly once.
 # - Same shape as Debian's stanza (monthly, create 0660 root utmp), so every

@@ -39,6 +39,29 @@ function pmssSafeRootCleanupCollectRotatedLogs(int $olderThanDays, int $now): ar
     return $out;
 }
 
+/**
+ * Split discovered rotated logs into [everything else, security logs] (ADR 0357).
+ * The scan stays one pass; security logs are held back for the last-resort tier.
+ */
+function pmssSafeRootCleanupSplitSecurityLogs(array $rotated): array
+{
+    $other = $security = [];
+    foreach ($rotated as $path => $size) {
+        if (pmssSafeRootCleanupIsSecurityLog($path)) {
+            $security[$path] = $size;
+        } else {
+            $other[$path] = $size;
+        }
+    }
+    return [$other, $security];
+}
+
+/** Root use percent from free and total bytes; 0 when the capacity is unknown. */
+function pmssSafeRootCleanupRootUsePct(int $free, int $total): int
+{
+    return $total > 0 ? (int) round((($total - $free) / $total) * 100) : 0;
+}
+
 /** Collect old atop logs (/var/log/atop/atop_* older than N days). */
 function pmssSafeRootCleanupCollectAtopLogs(int $olderThanDays, int $now): array
 {

@@ -37,3 +37,32 @@ function pmssSafeRootCleanupApply(array $candidates, int $journalMb): array
     }
     return $freed;
 }
+
+/**
+ * Last resort (ADR 0357): remove rotated security logs, oldest first, only while root
+ * use is still at or above $floorPct after every other class was removed. Each file
+ * passes the same realpath/whitelist gate as any unlink, and every removal prints a
+ * warning line on stderr. Returns removed path => [bytes, mtime]; empty when root use
+ * is already below the floor, so the common run never touches these logs.
+ */
+function pmssSafeRootCleanupApplySecurityLogs(array $security, int $floorPct, int $totalBytes): array
+{
+    $removed = [];
+    // Oldest first: the newest generations are the ones an investigation needs most.
+    uksort($security, static function (string $a, string $b): int {
+        return [(int) @filemtime($a), $a] <=> [(int) @filemtime($b), $b];
+    });
+    foreach ($security as $path => $size) {
+        $use = pmssSafeRootCleanupRootUsePct((int) @disk_free_space('/'), $totalBytes);
+        if ($use < $floorPct) {
+            break;
+        }
+        $mtime = (int) @filemtime($path);
+        if (pmssSafeRootCleanupIsDeletableFile($path) && @unlink($path)) {
+            $removed[$path] = [(int) $size, $mtime];
+            pmssCliReturnWithStderr("WARNING: root use {$use}% >= {$floorPct}% after all other cleanup: removed security log {$path} ("
+                . (int) $size . " bytes, last written " . date('c', $mtime) . ")\n", 0);
+        }
+    }
+    return $removed;
+}

@@ -23,11 +23,15 @@
     endscript
 }
 
-# Login records (ADR 0355, #1346): auth.log keeps 92 daily generations, the
-# longest span of three calendar months. It has its own stanza so the other OS
-# logs above keep their 7-day rotation; the rotation hook is the same, so
-# rsyslog reopens the file after each rotation. delaycompress leaves
-# auth.log.1 plain text.
+# Security log, kept longer than the logs above ON PURPOSE (ADR 0357, ADR 0355,
+# #1346). auth.log holds the authentication records, and an investigation needs
+# that history: an intrusion can go unnoticed for longer than a debugging window.
+# auth.log keeps 92 daily generations, the longest span of three calendar months.
+# Do not shorten it to match the other logs. Emergency cleanup
+# (scripts/util/safeRootCleanup.php) removes security logs last. It has its own
+# stanza so the other OS logs above keep their 7-day rotation; the rotation hook
+# is the same, so rsyslog reopens the file after each rotation. delaycompress
+# leaves auth.log.1 plain text.
 /var/log/auth.log {
     daily
     maxsize 500M

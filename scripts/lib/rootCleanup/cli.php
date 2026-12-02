@@ -24,6 +24,9 @@ function pmssSafeRootCleanupMain(array $argv): int
         . "  --json PATH     Per-run JSONL audit (default /var/log/pmss/safe-root-cleanup.jsonl).\n"
         . "  --quiet         Suppress the human summary (cron-friendly).\n\n"
         . "NEVER touches /home, /var/www, customer data, /etc, /root, /boot, or live logs.\n"
+        . "Security logs (auth.log, wtmp, btmp, lastlog, faillog, users.log, users.jsonl) go LAST: rotated\n"
+        . "copies are removed only while root use stays >= max(--min-pct, 90)% after everything else,\n"
+        . "oldest first, one stderr warning each (ADR 0357).\n"
         . "Not a live-log-storm tool — a filling live syslog/kern.log is fixed by killing the source.\n\n";
 
     if (($parsed = pmssParseCliTokensOrHelp($argv, $help, ['min-pct', 'log-days', 'journal-mb', 'json'])) === null) {
@@ -41,7 +44,7 @@ function pmssSafeRootCleanupMain(array $argv): int
     $now      = time();
     $rootFree = (int) @disk_free_space('/');
     $rootTot  = (int) @disk_total_space('/');
-    $rootUsePct = $rootTot > 0 ? (int) round((($rootTot - $rootFree) / $rootTot) * 100) : 0;
+    $rootUsePct = pmssSafeRootCleanupRootUsePct($rootFree, $rootTot);
 
     if ($apply && !$force && $rootUsePct < $minPct) {
         if (!$quiet) {
@@ -51,8 +54,9 @@ function pmssSafeRootCleanupMain(array $argv): int
     }
 
     // Discover once in legacy order; the same candidates supply execution and audit counts.
+    [$rotated, $security] = pmssSafeRootCleanupSplitSecurityLogs(pmssSafeRootCleanupCollectRotatedLogs($logDays, $now));
     $candidates = [
-        'rotated_logs' => pmssSafeRootCleanupCollectRotatedLogs($logDays, $now),
+        'rotated_logs' => $rotated,
         'atop_logs' => pmssSafeRootCleanupCollectAtopLogs($logDays, $now),
         'distupgrade_tmp' => pmssSafeRootCleanupCollectDistUpgradeTmp(),
     ];
@@ -66,15 +70,23 @@ function pmssSafeRootCleanupMain(array $argv): int
             echo "DRY-RUN — root use {$rootUsePct}% (" . pmssSafeRootCleanupHuman($rootFree) . " free). Freeable estimate:\n";
             pmssSafeRootCleanupPrintClasses($estimates);
             echo sprintf("  %-16s %10s\n", 'TOTAL', pmssSafeRootCleanupHuman(array_sum(array_map('intval', $estimates))));
+            if ($security !== []) {
+                echo sprintf("Last resort only, oldest first, while root use stays >= %d%% after the above: security_logs %s\n",
+                    pmssSafeRootCleanupSecurityLogFloorPct($minPct), pmssSafeRootCleanupHuman(array_sum($security)));
+            }
             echo "Run with --apply to reclaim (whitelist-only).\n";
         }
         return 0;
     }
 
     $freed = pmssSafeRootCleanupApply($candidates, $journalMb);
-    $rootFreeAfter = (int) @disk_free_space('/');
-    $rootUsePctAfter = $rootTot > 0 ? (int) round((($rootTot - $rootFreeAfter) / $rootTot) * 100) : 0;
-    pmssSafeRootCleanupReportApplied([
+    // Last tier: security logs go only if root is still at the floor after everything else.
+    $securityRemoved = pmssSafeRootCleanupApplySecurityLogs($security, pmssSafeRootCleanupSecurityLogFloorPct($minPct), $rootTot);
+    if ($securityRemoved !== []) {
+        $freed['security_logs'] = array_sum(array_column($securityRemoved, 0));
+    }
+    $rootUsePctAfter = pmssSafeRootCleanupRootUsePct((int) @disk_free_space('/'), $rootTot);
+    $entry = [
         'ts' => date('c'),
         'tool' => 'safeRootCleanup',
         'host' => gethostname(),
@@ -87,6 +99,11 @@ function pmssSafeRootCleanupMain(array $argv): int
         'atop_files_removed' => count($candidates['atop_logs']),
         'log_days' => $logDays,
         'journal_mb' => $journalMb,
-    ], $jsonPath, $quiet);
+    ];
+    // Additive audit key, present only when a security log was removed as the last resort.
+    if ($securityRemoved !== []) {
+        $entry['security_logs_removed'] = $securityRemoved;
+    }
+    pmssSafeRootCleanupReportApplied($entry, $jsonPath, $quiet);
     return 0;
 }

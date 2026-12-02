@@ -9,7 +9,8 @@ function date($format) { return '2026-01-01T00:00:00+00:00'; }
 function gethostname() { return 'fixture.example'; }
 function disk_total_space($path) { return option('total', 10000); }
 function disk_free_space($path) {
-    return $GLOBALS['cleanupApplying'] ? option('freeAfter', 2000) : option('free', 500);
+    // Bytes freed by unlinking extraFiles (tests only) raise the free space, so root use falls as logs go.
+    return ($GLOBALS['cleanupApplying'] ? option('freeAfter', 2000) : option('free', 500)) + ($GLOBALS['cleanupFreedBytes'] ?? 0);
 }
 function is_dir($path) {
     return in_array($path, ['/var/cache/apt/archives', '/var/log/journal', '/var/tmp/mkinitramfs_fixture'], true)
@@ -20,7 +21,7 @@ function realpath($path) {
     $redirects = $GLOBALS['cleanupApplying'] ? option('redirectAfterScan', []) : option('redirects', []);
     return array_key_exists($path, $redirects) ? $redirects[$path] : $path;
 }
-function filemtime($path) { return option('mtime', 1); }
+function filemtime($path) { return option('mtimes', [])[$path] ?? option('mtime', 1); }
 function filesize($path) { return $GLOBALS['cleanupFiles'][$path] ?? 0; }
 function glob($pattern) {
     record(['glob', $pattern]);
@@ -30,8 +31,14 @@ function glob($pattern) {
 }
 function unlink($path) {
     record(['unlink', $path]);
-    return !in_array($path, option('unlinkFailures', []), true);
+    $removed = !in_array($path, option('unlinkFailures', []), true);
+    if ($removed) {
+        $GLOBALS['cleanupFreedBytes'] = ($GLOBALS['cleanupFreedBytes'] ?? 0) + (option('extraFiles', [])[$path] ?? 0);
+    }
+    return $removed;
 }
+// The tool's stderr warnings are observed, never printed.
+function pmssCliReturnWithStderr($message, $exitCode = 1) { record(['stderr', $message]); return $exitCode; }
 function file_exists($path) { record(['exists', $path]); return option('scratchRemains', false); }
 function shell_exec($command) {
     record(['command', $command]);
@@ -58,11 +65,16 @@ class RecursiveDirectoryIterator extends \ArrayIterator
 {
     public function __construct($path, $flags) {
         record(['scan', $path, $flags]);
-        parent::__construct(option('empty', false) ? [] : [
+        // extraFiles (path => size) adds files to the scan; none by default. Their mtime is mtimes[path] or rotatedMtime.
+        $extra = [];
+        foreach (array_keys(option('extraFiles', [])) as $extraPath) {
+            $extra[] = new FileInfo($extraPath, option('mtimes', [])[$extraPath] ?? option('rotatedMtime', 1));
+        }
+        parent::__construct(option('empty', false) ? [] : array_merge([
             new FileInfo('/var/log/syslog.1', option('rotatedMtime', 1)), new FileInfo('/var/log/atop/atop_20260101'),
             new FileInfo('/var/log/syslog'), new FileInfo('/var/log/recent.gz', 1000000),
             new FileInfo('/var/log/redirect.gz'), new FileInfo('/var/log/not-a-file.gz', 1, false),
-        ]);
+        ], $extra));
     }
 }
 class RecursiveIteratorIterator extends \IteratorIterator

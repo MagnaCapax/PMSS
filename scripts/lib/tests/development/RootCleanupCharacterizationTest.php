@@ -125,6 +125,109 @@ class RootCleanupCharacterizationTest extends TestCase
         }
     }
 
+    /** Security logs files for the last-tier tests: path => size, and path => mtime (oldest first by mtime). */
+    private function securityFixture(): array
+    {
+        return [
+            'files' => ['/var/log/auth.log.92.gz' => 300, '/var/log/auth.log.50.gz' => 300, '/var/log/wtmp.1' => 300,
+                '/var/log/auth.log.1' => 300, '/var/log/kern.log.1' => 20],
+            'mtimes' => ['/var/log/auth.log.92.gz' => 100, '/var/log/auth.log.50.gz' => 200, '/var/log/wtmp.1' => 250,
+                '/var/log/auth.log.1' => 300],
+        ];
+    }
+
+    private function unlinked(array $result): array
+    {
+        return array_column(array_filter($result['trace'], static function ($event): bool {
+            return $event[0] === 'unlink';
+        }), 1);
+    }
+
+    /** Root stays under the floor after the other classes: security logs are not touched, only previewed. */
+    public function testSecurityLogsSurviveWhenOtherClassesFreeEnough(): void
+    {
+        $fixture = $this->securityFixture();
+        $options = ['extraFiles' => $fixture['files'], 'mtimes' => $fixture['mtimes']];
+        $result = $this->cleanupRun(['--apply', '--quiet'], $options);
+        $this->assertSame(['/var/log/syslog.1', '/var/log/kern.log.1', '/var/log/atop/atop_20260101'], $this->unlinked($result));
+        $entry = $this->jsonEntry($result);
+        $this->assertFalse(array_key_exists('security_logs_removed', $entry));
+        $this->assertFalse(array_key_exists('security_logs', $entry['freed_bytes']));
+        $this->pmssAssertArraySubsetSame(['rotated_files_removed' => 2, 'atop_files_removed' => 1], $entry);
+        $this->assertSame([], array_values(array_filter($result['trace'], static function ($event): bool {
+            return $event[0] === 'stderr';
+        })));
+        // Dry run: the security files are named as last resort, outside the table and TOTAL.
+        $dry = $this->cleanupRun([], $options);
+        $this->assertSame("DRY-RUN — root use 95% (500B free). Freeable estimate:\n"
+            .$this->byteTable(['apt_cache' => '1.0K', 'journald' => '100.0M', 'rotated_logs' => '40B',
+                'atop_logs' => '30B', 'distupgrade_tmp' => '50B', 'TOTAL' => '100.0M'])
+            ."Last resort only, oldest first, while root use stays >= 90% after the above: security_logs 1.2K\n"
+            ."Run with --apply to reclaim (whitelist-only).\n", $dry['output']);
+    }
+
+    /** Still above the floor after every other class: security logs go oldest first and stop once below it. */
+    public function testSecurityLogsGoLastOldestFirstAndStopBelowTheFloor(): void
+    {
+        $fixture = $this->securityFixture();
+        $result = $this->cleanupRun(['--apply', '--quiet'], ['extraFiles' => $fixture['files'], 'mtimes' => $fixture['mtimes'], 'freeAfter' => 500]);
+        // Tier one in discovery order first, then the two oldest security logs; the two newest survive.
+        $this->assertSame(['/var/log/syslog.1', '/var/log/kern.log.1', '/var/log/atop/atop_20260101',
+            '/var/log/auth.log.92.gz', '/var/log/auth.log.50.gz'], $this->unlinked($result));
+        $kinds = array_column($result['trace'], 0);
+        $this->assertTrue(array_search('exists', $kinds, true) < array_search('stderr', $kinds, true), 'security logs only after the scratch removal');
+        $stderr = array_column(array_filter($result['trace'], static function ($event): bool {
+            return $event[0] === 'stderr';
+        }), 1);
+        $this->assertSame(2, count($stderr));
+        $this->assertStringContainsString('removed security log /var/log/auth.log.92.gz (300 bytes', $stderr[0]);
+        $this->assertStringContainsString('removed security log /var/log/auth.log.50.gz (300 bytes', $stderr[1]);
+        $this->assertStringContainsString('root use 95% >= 90%', $stderr[0]);
+        $entry = $this->jsonEntry($result);
+        $this->assertSame(['/var/log/auth.log.92.gz' => [300, 100], '/var/log/auth.log.50.gz' => [300, 200]], $entry['security_logs_removed']);
+        $this->assertSame(600, $entry['freed_bytes']['security_logs']);
+        $this->assertSame(89, $entry['root_use_pct_after']);
+        $this->assertSame('security_logs_removed', array_keys($entry)[count($entry) - 1], 'additive key comes last');
+    }
+
+    /** Emergency that nothing else relieves: every rotated security log goes, live ones never. */
+    public function testEmergencyRemovesAllRotatedSecurityLogsButNeverLiveOnes(): void
+    {
+        $files = ['/var/log/auth.log' => 5000, '/var/log/wtmp' => 5000, '/var/log/btmp' => 5000, '/var/log/lastlog' => 5000,
+            '/var/log/auth.log.1' => 11, '/var/log/btmp.1' => 12, '/var/log/users.jsonl.1.gz' => 13, '/var/log/pmss/users.log.2.gz' => 14];
+        $result = $this->cleanupRun(['--apply', '--quiet'], ['extraFiles' => $files, 'freeAfter' => 500]);
+        $unlinked = $this->unlinked($result);
+        sort($unlinked);
+        $this->assertSame(['/var/log/atop/atop_20260101', '/var/log/auth.log.1', '/var/log/btmp.1', '/var/log/pmss/users.log.2.gz',
+            '/var/log/syslog.1', '/var/log/users.jsonl.1.gz'], $unlinked);
+        $this->assertSame(4, count($this->jsonEntry($result)['security_logs_removed']));
+        $this->assertSame(11 + 12 + 13 + 14, $this->jsonEntry($result)['freed_bytes']['security_logs']);
+    }
+
+    /** The floor never drops below 90 whatever --min-pct says, and a below-floor root never reaches the last tier. */
+    public function testLowMinPctCannotPullSecurityLogsIntoTheFirstTier(): void
+    {
+        $fixture = $this->securityFixture();
+        $result = $this->cleanupRun(['--apply', '--force', '--quiet', '--min-pct=0'],
+            ['extraFiles' => $fixture['files'], 'mtimes' => $fixture['mtimes'], 'free' => 5000, 'freeAfter' => 5000]);
+        $this->assertSame(['/var/log/syslog.1', '/var/log/kern.log.1', '/var/log/atop/atop_20260101'], $this->unlinked($result));
+        $this->assertSame(50, $this->jsonEntry($result)['root_use_pct_after']);
+    }
+
+    /** The per-file gate still holds in the last tier: a path redirected after discovery is not unlinked. */
+    public function testSecurityLogRedirectedAfterScanIsNotRemoved(): void
+    {
+        $fixture = $this->securityFixture();
+        $redirect = array_fill_keys(array_keys($fixture['mtimes']), '/home/fixtur01/data');
+        $result = $this->cleanupRun(['--apply', '--quiet'], ['extraFiles' => $fixture['files'], 'mtimes' => $fixture['mtimes'],
+            'freeAfter' => 500, 'redirectAfterScan' => $redirect]);
+        $entry = $this->jsonEntry($result);
+        $this->assertFalse(array_key_exists('security_logs_removed', $entry));
+        foreach (array_keys($fixture['mtimes']) as $path) {
+            $this->assertFalse(in_array($path, $this->unlinked($result), true), $path);
+        }
+    }
+
     /** Preserve unit boundaries, rounding and the legacy signed-byte representation. */
     public function testHumanByteBoundaries(): void
     {
@@ -168,8 +271,9 @@ class RootCleanupCharacterizationTest extends TestCase
             return strpos($name, 'pmsssaferootcleanup') === 0;
         }), 'RootCleanupCharacterization');
         $script .= '$GLOBALS["cleanupOptions"] = '.var_export($options, true).';'
-            .'$GLOBALS["cleanupTrace"] = []; $GLOBALS["cleanupApplying"] = false;'
-            .'$GLOBALS["cleanupFiles"] = ["/var/log/syslog.1" => 20, "/var/log/atop/atop_20260101" => 30];'
+            .'$GLOBALS["cleanupTrace"] = []; $GLOBALS["cleanupApplying"] = false; $GLOBALS["cleanupFreedBytes"] = 0;'
+            .'$GLOBALS["cleanupFiles"] = '.var_export(["/var/log/syslog.1" => 20, "/var/log/atop/atop_20260101" => 30]
+                + ($options['extraFiles'] ?? []), true).';'
             .'$GLOBALS["cleanupSizes"] = ["apt" => 1024, "journal" => 314572800];'
             .'[$rc, $output] = pmssTestingStdoutCapture(__NAMESPACE__."\\\\pmssSafeRootCleanupMain", ['.var_export(array_merge(['safeRootCleanup.php'], $args), true).']);'
             .'echo json_encode(["rc" => $rc, "output" => $output, "trace" => $GLOBALS["cleanupTrace"]]);';
