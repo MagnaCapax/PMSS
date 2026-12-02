@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/user/add/cli.php';
 require_once dirname(__DIR__, 2).'/user/add/userConfigApply.php';
 
@@ -203,13 +204,9 @@ class addUserCliTest extends TestCase
 
     private function assertAddUserParseFails(array $args, string $message): void
     {
-        try {
-            $this->parseAddUserCli($args);
-        } catch (\InvalidArgumentException $exception) {
-            $this->assertSame($message, $exception->getMessage());
-            return;
-        }
-
-        $this->fail('Expected addUser parser failure: '.$message);
+        [, $actual] = \pmssTestingOperationMessageCapture(function () use ($args): array {
+            return $this->parseAddUserCli($args);
+        }, [], \InvalidArgumentException::class);
+        $this->assertSame($message, $actual, 'Expected addUser parser failure: '.$message);
     }
 }

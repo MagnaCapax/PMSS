@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/outputFixture.php';
 
 /** Lock pmssSupport/collect.php bytes and observation order without reading account files. */
 class SupportDiagnosticsCharacterizationTest extends TestCase
@@ -156,12 +157,8 @@ PHP;
             ["hello\0there", 'Support message contains unsupported control characters.'],
             ["hello\x7f", 'Support message contains unsupported control characters.'],
             [str_repeat('x', 5001), 'Support message is too long.']] as [$input, $message]) {
-            try {
-                \pmssSupportMessageNormalize($input);
-                $this->assertTrue(false, 'Expected message refusal');
-            } catch (\InvalidArgumentException $error) {
-                $this->assertSame($message, $error->getMessage());
-            }
+            [, $actual] = \pmssTestingOperationMessageCapture('pmssSupportMessageNormalize', [$input], \InvalidArgumentException::class);
+            $this->assertSame($message, $actual, 'Expected message refusal');
         }
     }
 }

@@ -49,12 +49,8 @@ final class QbittorrentNativeStopWaitTest extends TestCase
                 return [101];
             };
             $pause = static function () use (&$events, $error): void { $events[] = 'pause'; throw $error; };
-            try {
-                \pmssCustomerNativeWaitForExit($pids, [], 3, $pause);
-                $this->fail('Expected the injected '.$boundary.' failure');
-            } catch (\RuntimeException $actual) {
-                $this->assertSame($error, $actual);
-            }
+            [, $actual] = \pmssTestingOperationCapture('pmssCustomerNativeWaitForExit', [$pids, [], 3, $pause]);
+            $this->assertSame($error, $actual, 'Expected the injected '.$boundary.' failure');
             $this->assertSame($boundary === 'probe' ? ['probe'] : ['probe', 'pause'], $events);
         }
     }

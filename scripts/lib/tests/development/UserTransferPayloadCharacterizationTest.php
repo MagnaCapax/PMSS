@@ -129,13 +129,10 @@ class UserTransferPayloadCharacterizationTest extends TestCase
             [[], [[2999, 2]], 'Target subordinate ID allocation overlaps'],
             [[[110000, 1]], [[3000, 1]], 'Target subordinate ID allocation overlaps'],
         ] as [$source, $target, $message]) {
-            try {
-                \pmssUserTransferIdMap($source, $target, 3000);
-                $this->fail('Expected an ID-map refusal');
-            } catch (\RuntimeException $exception) {
-                $this->assertSame($message, $exception->getMessage());
-                $this->assertSame(1, $exception->getCode());
-            }
+            [, $exception] = \pmssTestingOperationCapture('pmssUserTransferIdMap', [$source, $target, 3000]);
+            $this->assertTrue($exception instanceof \RuntimeException, 'Expected an ID-map refusal');
+            $this->assertSame($message, $exception->getMessage());
+            $this->assertSame(1, $exception->getCode());
         }
     }
 }

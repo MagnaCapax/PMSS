@@ -11,8 +11,8 @@ class StorageBenchmarkSignalRegistrationSafetyTest extends TestCase
     /** Export the real controller while substituting every process and filesystem operation. */
     private function fixture(): string
     {
-        $script = <<<'PHP'
-namespace BenchmarkSignalRegistrationFixture;
+        $script = 'namespace BenchmarkSignalRegistrationFixture; require_once '
+            .var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 function function_exists($name) { return !in_array($name, $GLOBALS['missing'], true); }
 function defined($name) { return isset($GLOBALS['signals'][$name]); }
 function constant($name) { return $GLOBALS['signals'][$name]; }
@@ -54,12 +54,8 @@ foreach ($GLOBALS['signals'] as $name => $signal) {
         $GLOBALS['failure'] = $failure;
         $GLOBALS['events'] = [];
         $GLOBALS['shutdown'] = null;
-        $result = null;
-        $caught = null;
-        try {
-            $result = storageBenchmarkRunFileTests('/fixture', '/fixture/log', 'stamp', 'label', 'id',
-                '/dev/fixture', 'ext4', 500, 30);
-        } catch (\Throwable $error) { $caught = $error; }
+        [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\storageBenchmarkRunFileTests',
+            ['/fixture', '/fixture/log', 'stamp', 'label', 'id', '/dev/fixture', 'ext4', 500, 30]);
         $before = $GLOBALS['events'];
         if ($GLOBALS['shutdown'] !== null) ($GLOBALS['shutdown'])();
         $rows[] = [$name, $result, $caught !== null && ($failure === null
