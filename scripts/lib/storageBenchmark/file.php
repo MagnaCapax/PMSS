@@ -43,7 +43,10 @@ function storageBenchmarkSignalExitInstall(): void
     if (!function_exists('pcntl_signal') || !function_exists('pcntl_async_signals')) return;
     pcntl_async_signals(true);
     foreach (['SIGTERM', 'SIGINT', 'SIGHUP'] as $name) {
-        if (defined($name)) @pcntl_signal(constant($name), static function (int $signal): void { exit(128 + $signal); });
+        // Abort before preallocation if an available handler cannot protect shutdown cleanup.
+        if (defined($name) && !@pcntl_signal(constant($name), static function (int $signal): void { exit(128 + $signal); })) {
+            throw new \RuntimeException('Unable to install benchmark signal handler for '.$name);
+        }
     }
 }
 
