@@ -24,7 +24,7 @@ class HomeOwnerScanPolicyTest extends TestCase
         'lib/nginxConfig/userConfigsGenerate.php' => [1, '/etc/nginx/users'],
         'lib/user/usageAlerts.php' => [1, '/var/lib/pmss/usageAlerts'],
         'lib/update/apps/pikkumiesAgentboard.php' => [1, '/etc/seedbox/config'],
-        'lib/user/homeOwnerScanState.php' => [3, '/var/lib/pmss/ownership-scan'],
+        'lib/user/homeOwnerScanStateWrite.php' => [3, '/var/lib/pmss/ownership-scan'],
     ];
 
     private function entry(string $path, int $uid = 0, string $type = 'f', string $kind = 'o'): array

@@ -1,5 +1,15 @@
 # Refactoring Guidelines
 
+Account-home ownership-scan state and unknown-summary writers release their state
+lock in `finally` after loading, merging, encoding, event append or publication
+throws. The existing `homeOwnerScanState.php` include loads the bounded
+`homeOwnerScanStateWrite.php` module and retains every public helper. Successful
+bytes, root-only modes, write order, short-circuit refusals and return values stay
+unchanged (ADR 0359). Lone throwables propagate unchanged; combined cleanup faults
+follow normal `finally` precedence. `HomeOwnerScanStateCleanupSafetyTest` covers
+these paths with intercepted operations and memory streams. Tests run on testing
+machines; devbox verification is changed-file PHP syntax checks only.
+
 The account realtime-I/O migration retains its public include, helper names and
 checkpoint controller in `update/ioPriorityAccountDemote.php` (ADR 0352).
 `ioPriorityAccountPolicy.php` owns eligibility and bounds;
