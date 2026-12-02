@@ -55,8 +55,7 @@ class MediaStackProxyRecoveryTest extends TestCase
     {
         [$home, $before, $output] = $this->recover(['sabnzbd' => '23000'], 'exit 17', 'write-failure');
         $this->assertSame($before, $this->fragment($home));
-        $this->assertStringContainsString('Failed to reconcile media-stack proxy ports', $output);
-        $this->assertStringContainsString('status:17', $output);
+        $this->assertStringContainsAllStrings(['Failed to reconcile media-stack proxy ports', 'status:17'], $output);
         $this->assertSame([], glob($home.'/.lighttpd/.media-stack-ports.*'));
     }
 

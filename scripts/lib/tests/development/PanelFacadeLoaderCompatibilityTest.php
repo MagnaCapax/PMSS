@@ -123,10 +123,7 @@ PHP;
         $html = $this->pmssRunInlinePhpRequire($path,
             'require '.var_export($render, true).'; chdir('.var_export($www, true).');'
             .'echo pmssWelcomeHomeMemoryMetricHtmlBuild(pmssWelcomeMemoryStateBuild());', [], '2>&1');
-        $this->assertStringContainsString('96 MiB', $html);
-        $this->assertStringContainsString('of 512 MiB', $html);
-        $this->pmssAssertStringNotContainsString('unavailable', $html);
-        $this->pmssAssertStringNotContainsString('Warning', $html);
-        $this->pmssAssertStringNotContainsString('Fatal', $html);
+        $this->assertStringContainsAndOmitsStrings(['96 MiB', 'of 512 MiB'],
+            ['unavailable', 'Warning', 'Fatal'], $html);
     }
 }

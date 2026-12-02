@@ -76,9 +76,9 @@ final class StatsMemoryRenderCharacterizationTest extends TestCase
             "'www/statsLiveModel.php'", "'www/statsLiveVisual.php'", "'www/stats.php'", "'www/statsState.php'",
             "'www/statsHelpers.php'", "'www/statsLive.php'",
         ]);
-        foreach (['statsCgroup', 'statsServer', 'statsMemoryRender', 'statsLiveModel', 'statsLiveVisual'] as $module) {
-            $this->pmssAssertRepoFileContainsString('etc/skel/www/statsHelpers.php', "'".$module.".php'");
-        }
+        $this->pmssAssertRepoFileContainsAllStrings('etc/skel/www/statsHelpers.php', [
+            "'statsCgroup.php'", "'statsServer.php'", "'statsMemoryRender.php'", "'statsLiveModel.php'", "'statsLiveVisual.php'",
+        ]);
     }
 
     public function testUpdatedPageKeepsReloadNoticeWithAnOlderStatisticsFacade(): void

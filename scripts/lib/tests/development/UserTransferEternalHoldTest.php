@@ -20,8 +20,7 @@ class UserTransferEternalHoldTest extends TestCase
                     $this->assertStringContainsString('attempt '.(int) ($i / 2 + 1).'/3', $label);
                     $this->assertStringContainsString('eternal hold --until 1800000000', $command);
                 } else {
-                    $this->assertStringContainsString('/usr/bin/timeout --kill-after=2s 5s', $command);
-                    $this->assertStringContainsString('eternal list', $command);
+                    $this->assertStringContainsAllStrings(['/usr/bin/timeout --kill-after=2s 5s', 'eternal list'], $command);
                 }
                 $this->assertStringContainsString('account:fixtur01 ', $command);
             }

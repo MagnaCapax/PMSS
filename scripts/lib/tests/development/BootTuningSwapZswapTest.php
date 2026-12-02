@@ -11,23 +11,20 @@ class BootTuningSwapZswapTest extends TestCase
 
     public function testZswapIsEnabledWheneverSwapExists(): void
     {
-        $body = $this->pmssReadRepoFile(self::TEMPLATE);
-        $this->assertStringContainsString(self::GATE."\n\tmodprobe zswap", $body);
-        $this->pmssAssertStringNotContainsString('if [ "$swap_fast" = "1" ] && [ -f /sys/module/zswap', $body);
+        $this->pmssAssertRepoFileContainsAndOmitsStrings(self::TEMPLATE, [self::GATE."\n\tmodprobe zswap"],
+            ['if [ "$swap_fast" = "1" ] && [ -f /sys/module/zswap']);
     }
 
     public function testHardwareSummaryReportsZswapRequestedFromSwapPresence(): void
     {
-        $this->assertStringContainsString(self::GATE."\n\t\tzswap_requested=1", $this->pmssReadRepoFile(self::TEMPLATE));
+        $this->pmssAssertRepoFileContainsString(self::TEMPLATE, self::GATE."\n\t\tzswap_requested=1");
     }
 
     public function testPoolSizeAndCompressorAreUnchanged(): void
     {
-        $body = $this->pmssReadRepoFile(self::TEMPLATE);
-        foreach (['write_sys /sys/module/zswap/parameters/max_pool_percent 10', 'echo lz4 >/sys/module/zswap/parameters/compressor',
-            'echo zstd >/sys/module/zswap/parameters/compressor', 'write_sys /sys/module/zswap/parameters/shrinker_enabled Y'] as $line) {
-            $this->assertStringContainsString($line, $body);
-        }
+        $this->pmssAssertRepoFileContainsAllStrings(self::TEMPLATE, [
+            'write_sys /sys/module/zswap/parameters/max_pool_percent 10', 'echo lz4 >/sys/module/zswap/parameters/compressor',
+            'echo zstd >/sys/module/zswap/parameters/compressor', 'write_sys /sys/module/zswap/parameters/shrinker_enabled Y']);
     }
 
     public function testSwapPartitionOnAnSsdCountsAsFast(): void

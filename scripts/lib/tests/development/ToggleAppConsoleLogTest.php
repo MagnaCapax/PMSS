@@ -17,8 +17,7 @@ class ToggleAppConsoleLogTest extends TestCase
         exec('umask 022; bash -c '.escapeshellarg(\pmssToggleAppLoggedLaunch($launch, $log)));
         clearstatcache();
         $text = (string) file_get_contents($log);
-        $this->assertStringContainsString("warn-on-stdout\n", $text);
-        $this->assertStringContainsString("warn-on-stderr\n", $text);
+        $this->assertStringContainsAllStrings(["warn-on-stdout\n", "warn-on-stderr\n"], $text);
 
         // Through the detached group, as the watchdog runs it: the group returns at once and `wait` joins it.
         $group = \pmssToggleAppDetachedGroup('true', \pmssToggleAppLoggedLaunch($launch, $dir.'/qui.log'));
