@@ -1,0 +1,17 @@
+# Failed-login records, btmp (ADR 0355, #1346): keep at least three months.
+# Debian ships this stanza as /etc/logrotate.d/btmp with one rotation; PMSS
+# installs this file over it, so the log is still defined exactly once.
+# - Same shape as Debian's stanza (monthly, create 0660 root utmp), so every
+#   generation is one calendar month; no notifempty, which would let a quiet
+#   month stretch a generation.
+# - Four generations are three calendar months plus one of slack. A busy
+#   month can reach hundreds of MB raw, so generations after the newest
+#   are gzip'd; `lastb -f /var/log/btmp.1` still reads the newest rotation.
+/var/log/btmp {
+    monthly
+    rotate 4
+    missingok
+    compress
+    delaycompress
+    create 0660 root utmp
+}

@@ -1,0 +1,19 @@
+# Login records, wtmp (ADR 0355, #1346): keep at least three months.
+# Debian ships this stanza as /etc/logrotate.d/wtmp with one rotation; PMSS
+# installs this file over it, so the log is still defined exactly once.
+# - minsize 1M is Debian's own: a quiet host keeps the longer history it holds
+#   today instead of rotating a few KB away every month.
+# - Four monthly generations are three calendar months plus one generation of
+#   slack for a late rotation. Older generations are gzip'd; the newest
+#   rotation stays plain, so `last -f /var/log/wtmp.1` still works.
+# - The new file is 0640, not Debian's 0664: PMSS removes other-read from wtmp
+#   (sessionHistoryPermissions.php), and a rotation must not give it back.
+/var/log/wtmp {
+    monthly
+    minsize 1M
+    rotate 4
+    missingok
+    compress
+    delaycompress
+    create 0640 root utmp
+}

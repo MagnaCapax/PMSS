@@ -116,6 +116,14 @@ existing log format.
 rsyslog log list but rotates it daily with `maxsize 500M` so OS log storms
 cannot grow until the next weekly rotation window.
 
+Login records are kept for at least three months (ADR 0355). `auth.log` has its
+own stanza in that template (`daily`, `rotate 92`); the other OS logs keep
+`rotate 7`. `/etc/logrotate.d/wtmp` and `/etc/logrotate.d/btmp` are Debian's
+files, replaced from `etc/seedbox/config/template.logrotate.wtmp` and
+`template.logrotate.btmp` (`monthly`, `rotate 4`, gzip after the newest
+rotation). The newest rotation stays plain text for `last -f` and `lastb -f`;
+older ones need `gunzip`.
+
 ## 5. Confirm Version Metadata
 After a real run, `/etc/seedbox/config/version` contains the canonical spec plus
 the fetched content timestamp when one is known, e.g.

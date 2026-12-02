@@ -38,6 +38,9 @@ function pmssLogrotatePoliciesInstall(): void
     $policies = [
         ['template' => '/etc/seedbox/config/template.logrotate.pmss', 'target' => '/etc/logrotate.d/pmss-update', 'label' => 'PMSS update logs'],
         ['template' => '/etc/seedbox/config/template.logrotate.rsyslog', 'target' => '/etc/logrotate.d/rsyslog', 'label' => 'rsyslog OS logs'],
+        // Debian owns these two targets; replacing them keeps each log defined once.
+        ['template' => '/etc/seedbox/config/template.logrotate.wtmp', 'target' => '/etc/logrotate.d/wtmp', 'label' => 'wtmp login records'],
+        ['template' => '/etc/seedbox/config/template.logrotate.btmp', 'target' => '/etc/logrotate.d/btmp', 'label' => 'btmp failed-login records'],
     ];
 
     foreach ($policies as $policy) {
