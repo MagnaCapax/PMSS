@@ -86,10 +86,8 @@ function file_put_contents($path, $content) {
 function chmod($path, $mode) { $GLOBALS['events'][] = ['chmod', $path, $mode]; return true; }
 function unlink($path) { $GLOBALS['events'][] = ['unlink', $path]; unset($GLOBALS['files'][$path]); return true; }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/repositories.php', 'RepositoryDockerFixture');
-        if (is_file($this->pmssRepoPath('scripts/lib/update/repositoryDocker.php'))) {
-            $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/repositoryDocker.php', 'RepositoryDockerFixture');
-        }
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/repositories.php',
+            'RepositoryDockerFixture', ['repositoryDocker.php']);
         $script .= '$GLOBALS["state"] = '.var_export($state, true).'; $GLOBALS["events"] = [];'
             .'$GLOBALS["files"] = ["/etc/apt/sources.list.d/docker.list" => $GLOBALS["state"]["source"] ?? false];'
             .'if (empty($GLOBALS["state"]["missingKey"])) $GLOBALS["files"]["/keys/docker.gpg"] = "public-key";'

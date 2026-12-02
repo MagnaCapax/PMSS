@@ -24,12 +24,8 @@ $GLOBALS['tick'] = 0;
 $GLOBALS['trace'] = [];
 $GLOBALS['PMSS_PROFILE'] = [];
 PHP;
-        // Also runs against the unsplit layout when characterizing the baseline.
-        $modules = [];
-        foreach (['profileCallables.php', 'profileSummary.php'] as $module) {
-            if (is_file($this->pmssRepoPath('scripts/lib/update/runtime/'.$module))) $modules[] = $module;
-        }
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/runtime/profile.php', 'ProfileBoundaryFixture', array_merge($modules, ['commands.php']));
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/runtime/profile.php',
+            'ProfileBoundaryFixture', ['profileCallables.php', 'profileSummary.php', 'commands.php']);
         $script .= 'namespace ProfileBoundaryFixture; '.$body;
         $result = $this->pmssExecInlinePhp($script);
         $this->assertSame(0, $result['rc'], $result['output']);

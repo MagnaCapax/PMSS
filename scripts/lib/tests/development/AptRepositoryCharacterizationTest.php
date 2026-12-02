@@ -102,13 +102,9 @@ function exec($command, &$output, &$rc) {
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apt.php', 'AptRepositoryFixture; use \\Throwable');
-        // Planning used to share the repositories include; keep the baseline fixture identical.
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/repositories.php', 'AptRepositoryFixture');
-        foreach (['scripts/lib/update/aptSources.php', 'scripts/lib/update/aptMaintenance.php'] as $path) {
-            if (is_file($this->pmssRepoPath($path))) {
-                $script .= $this->pmssInlinePhpLibraryInNamespace($path, 'AptRepositoryFixture; use \\Throwable');
-            }
-        }
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/aptSources.php',
+            'AptRepositoryFixture; use \\Throwable', ['aptMaintenance.php']);
         $script .= '$GLOBALS["state"] = '.var_export($state, true).'; $GLOBALS["files"] = $GLOBALS["state"]["files"] ?? []; $GLOBALS["events"] = [];'
             .'$distro = $GLOBALS["state"]["distro"] ?? "debian"; $version = $GLOBALS["state"]["version"] ?? 12;'
             .'$logger = __NAMESPACE__."\\\\logMessage";'

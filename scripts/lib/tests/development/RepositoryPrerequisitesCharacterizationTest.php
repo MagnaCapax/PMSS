@@ -98,11 +98,8 @@ function file_put_contents($path, $content, $flags = 0) {
 function chmod($path, $mode) { $GLOBALS['events'][] = ['chmod', $path, $mode]; return true; }
 function unlink($path) { $GLOBALS['events'][] = ['unlink', $path]; unset($GLOBALS['files'][$path]); return true; }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/repositories.php', 'RepositoryPrerequisitesFixture');
-        // The optional module lets this same behavior lock characterize the unsplit baseline.
-        if (is_file($this->pmssRepoPath('scripts/lib/update/repositorySonarr.php'))) {
-            $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/repositorySonarr.php', 'RepositoryPrerequisitesFixture');
-        }
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/repositories.php',
+            'RepositoryPrerequisitesFixture', ['repositorySonarr.php']);
         $script .= '$GLOBALS["state"] = '.var_export($state, true).'; $GLOBALS["events"] = [];'
             .'$GLOBALS["files"] = ["/keys/sonarr.gpg" => "scoped-key", "/trusted/sonarr.gpg" => "legacy-key", '
             .'"/sources.list" => $GLOBALS["state"]["source"]] + ($GLOBALS["state"]["files"] ?? []);'

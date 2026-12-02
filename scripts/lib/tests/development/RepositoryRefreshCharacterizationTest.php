@@ -88,11 +88,8 @@ function runStep($description, $command) {
 }
 function touch($path) { $GLOBALS['events'][] = ['touch', $path]; return true; }
 PHP;
-        foreach (['apt.php', 'repositories.php', 'aptSources.php', 'aptMaintenance.php', 'repositoryDocker.php', 'repositorySonarr.php'] as $module) {
-            if (is_file($this->pmssRepoPath('scripts/lib/update/'.$module))) {
-                $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/'.$module, 'RepositoryRefreshFixture');
-            }
-        }
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apt.php', 'RepositoryRefreshFixture',
+            ['repositories.php', 'aptSources.php', 'aptMaintenance.php', 'repositoryDocker.php', 'repositorySonarr.php']);
         $script .= '$GLOBALS["state"] = '.var_export($state, true).'; $GLOBALS["events"] = []; $GLOBALS["started"] = [];'
             .'$GLOBALS["files"] = ["/sources.list" => "current"];'
             .'foreach (["jessie", "buster", "bullseye", "bookworm", "trixie"] as $suite) $GLOBALS["files"]["/config/template.sources.".$suite] = $suite;'

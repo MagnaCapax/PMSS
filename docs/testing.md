@@ -91,6 +91,8 @@ load a library behind namespace-local shims, preserving its `__DIR__` includes.
 Define shims before loading; keep prerequisite imports and assertions in callers.
 Pass sibling modules in the loader's ordered third argument instead of repeating
 namespace loads or writing a local loop; each module retains its own `__DIR__`.
+Once a split is present in the baseline, list its modules explicitly rather than
+retaining existence guards for the former unsplit layout.
 Result/throwable fixtures call the global `pmssTestingOperationCapture()` from
 `scripts/lib/testing/filesystem.php`; it returns the result and original throwable
 without closing resources. Its optional argument array retains explicit references.

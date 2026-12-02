@@ -25,14 +25,8 @@ class UserConfigStore {
 PHP;
         $script .= '$GLOBALS["fixtureUsers"] = '.var_export($users, true).';';
         $script .= '$GLOBALS["fixtureUid"] = '.$uid.';';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/resourcesList.php', 'PMSS\\ResourceListingFixture');
-        // The facade's includes load normally; evaluate its implementation modules in
-        // the same namespace when present, so moved calls still use these observations.
-        foreach (['resourcesListModel.php', 'resourcesListDisplay.php'] as $module) {
-            if (is_file($this->pmssRepoPath('scripts/lib/user/'.$module))) {
-                $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/'.$module, 'PMSS\\ResourceListingFixture');
-            }
-        }
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/resourcesList.php',
+            'PMSS\\ResourceListingFixture', ['resourcesListModel.php', 'resourcesListDisplay.php']);
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/outputFixture.php', 'PMSS\\ResourceListingFixture');
         $script .= 'echo json_encode(pmssTestingStdoutCapture(__NAMESPACE__."\\\\pmssUserResourcesListMain", ['.var_export(array_merge(['listing'], $args), true).']));';
         return $this->pmssRunInlinePhpJson($script, [], '');
