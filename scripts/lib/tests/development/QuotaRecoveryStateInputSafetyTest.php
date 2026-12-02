@@ -99,9 +99,7 @@ function is_file($path) {
     return false;
 }
 PHP;
-        foreach (['commands.php', 'recovery.php'] as $module) {
-            $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/'.$module, 'QuotaRecoveryStateFixture');
-        }
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/commands.php', 'QuotaRecoveryStateFixture', ['recovery.php']);
         $script .= <<<'PHP'
 $results = [];
 foreach (json_decode(getenv('PMSS_TEST_QUOTA_RECOVERY_STATE'), true) as [$quotaOffOk, $types, $rc, $stdout, $stderr]) {

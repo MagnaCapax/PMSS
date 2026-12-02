@@ -8,10 +8,8 @@ class LiveStatsRenderTest extends TestCase
 {
     public function testTrendCopyWithKnownUnknownAndMissingSamples(): void
     {
-        $load = '';
-        foreach (['statsLiveModel', 'statsLiveVisual', 'statsLive'] as $module) {
-            $load .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/www/'.$module.'.php', 'LiveStatsRenderFixture');
-        }
+        $load = $this->pmssInlinePhpLibraryInNamespace('etc/skel/www/statsLiveModel.php', 'LiveStatsRenderFixture',
+            ['statsLiveVisual.php', 'statsLive.php']);
         $results = $this->pmssRunInlinePhpJson(<<<'PHP'
 namespace LiveStatsRenderFixture;
 // Intercept identity and ring reads so the renderer never observes the host.

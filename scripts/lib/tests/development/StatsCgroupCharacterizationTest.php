@@ -8,10 +8,7 @@ final class StatsCgroupCharacterizationTest extends TestCase
 {
     public function testBaseReportKeepsCounterOrderAndProcessFallbacks(): void
     {
-        $load = '';
-        foreach (['statsCgroup', 'statsState'] as $module) {
-            $load .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/www/'.$module.'.php', 'StatsBaseFixture');
-        }
+        $load = $this->pmssInlinePhpLibraryInNamespace('etc/skel/www/statsCgroup.php', 'StatsBaseFixture', ['statsState.php']);
         $results = $this->pmssRunInlinePhpJson(<<<'PHP'
 namespace StatsBaseFixture;
 function function_exists($name) { return \function_exists(__NAMESPACE__.'\\'.$name); }

@@ -38,8 +38,7 @@ function proc_terminate($process) { return observe('terminate', !$GLOBALS['retur
 function proc_close($process) { return releaseThenObserve('reap', $process, -1); }
 PHP;
         // Keep the real all-pipe cleanup traversal inside the process fixture.
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', 'CommandFailureCleanupFixture');
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandProcess.php', 'CommandFailureCleanupFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', 'CommandFailureCleanupFixture', ['commandProcess.php']);
         $script .= <<<'PHP'
 $rows = [];
 foreach (json_decode(getenv('PMSS_TEST_COMMAND_FAILURE_CLEANUP'), true) as [$case, $phases, $type, $returnFalse]) {

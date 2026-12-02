@@ -87,9 +87,8 @@ function pmssReadRegularFileContents($path) {
 }
 PHP;
         // The global includes define dependencies; these namespaced readers own every probe.
-        foreach (['v1.php', 'v1Billing.php', 'metrics.php'] as $file) {
-            $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/resources/'.$file, 'ResourceV1RootFixture');
-        }
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/resources/v1.php', 'ResourceV1RootFixture',
+            ['v1Billing.php', 'metrics.php']);
         return $script;
     }
 }
