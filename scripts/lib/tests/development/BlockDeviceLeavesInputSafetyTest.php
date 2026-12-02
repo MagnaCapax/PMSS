@@ -3,21 +3,19 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 
 class BlockDeviceLeavesInputSafetyTest extends TestCase
 {
     /** Intercept filesystem operations and both callbacks in the topology walker. */
     private function walk(string $root, string $device = 'sda', string $mode = 'leaf'): array
     {
-        $script = <<<'PHP'
-namespace BlockDeviceLeavesInputFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('BlockDeviceLeavesInputFixture', ['observe']).<<<'PHP'
 function is_dir($path) {
-    $GLOBALS['events'][] = ['is_dir', $path];
-    return $GLOBALS['mode'] !== 'missing';
+    return observe(['is_dir', $path], $GLOBALS['mode'] !== 'missing', 'is_dir');
 }
 function is_file($path) {
-    $GLOBALS['events'][] = ['is_file', $path];
-    return false;
+    return observe(['is_file', $path], false, 'is_file');
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/blockDeviceLeaves.php', 'BlockDeviceLeavesInputFixture');
@@ -25,10 +23,9 @@ PHP;
 [$root, $device, $GLOBALS['mode']] = json_decode(getenv('PMSS_TEST_BLOCK_LEAVES_INPUT'), true);
 $GLOBALS['events'] = [];
 $globber = static function ($pattern) {
-    $GLOBALS['events'][] = ['glob', $pattern];
-    return $GLOBALS['mode'] === 'failed' ? false : [];
+    return observe(['glob', $pattern], $GLOBALS['mode'] === 'failed' ? false : [], 'glob');
 };
-$visit = static function ($name) { $GLOBALS['events'][] = ['visit', $name]; };
+$visit = static function ($name) { observe(['visit', $name], null, 'visit'); };
 $result = pmssBlockDeviceLeaves($device, $root, $globber, $visit);
 echo json_encode([$result, $GLOBALS['events']]);
 PHP;

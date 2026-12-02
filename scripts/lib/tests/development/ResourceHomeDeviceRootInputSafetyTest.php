@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 
 class ResourceHomeDeviceRootInputSafetyTest extends TestCase
 {
@@ -59,19 +60,15 @@ class ResourceHomeDeviceRootInputSafetyTest extends TestCase
     /** Load scripts/lib/resources/v1Devices.php behind intercepted boundary operations. */
     private function observe(array $cases): array
     {
-        $script = <<<'PHP'
-namespace ResourceHomeDeviceRootInputFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('ResourceHomeDeviceRootInputFixture', ['observe']).<<<'PHP'
 function pmssCgroupPolicyMountSourceResolve($mount, $runner) {
-    $GLOBALS['events'][] = ['mount', $mount, $runner !== null];
-    return '/dev/md1';
+    return observe(['mount', $mount, $runner !== null], '/dev/md1', 'mount');
 }
 function pmssBlockDeviceLeaves($device, $root, $globber) {
-    $GLOBALS['events'][] = ['topology', $device, $root];
-    return ['complete' => true, 'leaves' => ['sda']];
+    return observe(['topology', $device, $root], ['complete' => true, 'leaves' => ['sda']], 'topology');
 }
 function pmssReadRegularFileContents($path) {
-    $GLOBALS['events'][] = ['read', $path];
-    return basename(dirname($path)) === 'md1' ? "009:001\n" : "008:000\n";
+    return observe(['read', $path], basename(dirname($path)) === 'md1' ? "009:001\n" : "008:000\n", 'read');
 }
 PHP;
         // Real normalization and guard code run; no mount or sysfs operation reaches the host.

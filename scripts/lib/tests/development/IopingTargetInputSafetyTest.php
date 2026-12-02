@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 
 class IopingTargetInputSafetyTest extends TestCase
 {
@@ -80,20 +81,17 @@ PHP;
     /** Intercept scripts/lib/runtime/ioping.php acquisition while using real quoting helpers. */
     private function fixture(): string
     {
-        $script = <<<'PHP'
-namespace IopingTargetInputFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('IopingTargetInputFixture', ['observe']).<<<'PHP'
 function pmssCommandPath($name) {
-    $GLOBALS['events'][] = ['lookup', $name];
-    return $name === 'flock' && !$GLOBALS['flock'] ? '' : '/fixture/bin/'.$name;
+    return observe(['lookup', $name], $name === 'flock' && !$GLOBALS['flock'] ? '' : '/fixture/bin/'.$name, 'lookup');
 }
 function pmssCommandArgvShellQuote($argv) {
-    $GLOBALS['events'][] = ['quote', $argv];
+    observe(['quote', $argv], null, 'quote');
     return \pmssCommandArgvShellQuote($argv);
 }
-function pmssRuntimeLockPath($name) { $GLOBALS['events'][] = ['lock', $name]; return '/fixture/probe.lock'; }
+function pmssRuntimeLockPath($name) { return observe(['lock', $name], '/fixture/probe.lock', 'lock'); }
 function pmssCommandCapture($command, $timeout) {
-    $GLOBALS['events'][] = ['capture', $command, $timeout];
-    return ['rc' => 0, 'stdout' => " time=2 ms\n", 'stderr' => ''];
+    return observe(['capture', $command, $timeout], ['rc' => 0, 'stdout' => " time=2 ms\n", 'stderr' => ''], 'capture');
 }
 $GLOBALS['flock'] = false;
 PHP;

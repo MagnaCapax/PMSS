@@ -2583,6 +2583,11 @@ ordered `pmssTestingFunctionExports()` batches in
 `scripts/lib/testing/filesystem.php`, loaded by `TestCase.php`; fixtures need no
 second include. Selection, substitutions and strict mode stay with callers.
 
+- Input-probe and GUI fixtures share `ProcessFixture\observe()` for event/result
+  recording; tuple events pass their operation name as the scalar fault key.
+  qBittorrent read and cleanup fixtures use the same observer, with explicit true
+  results where required and the existing case fault map for throwable identity.
+  Operation shims, arguments, state changes, cleanup order and assertions stay local.
 - Stream-close fixtures share `pmssTestingMemoryStreamClose()` for event recording,
   native release, throwable identity and boolean results. Its default tuple event
   and successful result stay compatible; callers retain scalar/index events,

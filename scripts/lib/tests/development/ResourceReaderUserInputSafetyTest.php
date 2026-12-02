@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/resources/show.php';
 
 class ResourceReaderUserInputSafetyTest extends TestCase
@@ -84,20 +85,17 @@ PHP;
     /** Intercept all data probes in scripts/lib/resources.php and resources/show.php. */
     private function readerFixture(): string
     {
-        $script = 'namespace ResourceReaderUserInputFixture; require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('ResourceReaderUserInputFixture', ['observe']).'require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function pmssPathTargetIsSafe($path, $allowMissing, $regular) {
-    $GLOBALS['events'][] = ['safe', $path, $allowMissing, $regular];
-    return true;
+    return observe(['safe', $path, $allowMissing, $regular], true, 'safe');
 }
 function pmssCommandPath($command) { return '/fixture/'.$command; }
 function pmssCommandCapture($command, $timeout) {
-    $GLOBALS['events'][] = ['capture', $command, $timeout];
-    return ['rc' => 0, 'stdout' => " sample\n"];
+    return observe(['capture', $command, $timeout], ['rc' => 0, 'stdout' => " sample\n"], 'capture');
 }
 function pmssReadSerializedArrayFile($path) {
-    $GLOBALS['events'][] = ['read', $path];
-    return basename($path) === 'fixtur01' ? array_fill_keys(\ResourceStatsAccumulator::RAW_METRICS,
-        ['raw' => array_fill_keys(['month', 'week', 'day', 'hour'], 1.0)]) : null;
+    return observe(['read', $path], basename($path) === 'fixtur01' ? array_fill_keys(\ResourceStatsAccumulator::RAW_METRICS,
+        ['raw' => array_fill_keys(['month', 'week', 'day', 'hour'], 1.0)]) : null, 'read');
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/resources.php', 'ResourceReaderUserInputFixture');

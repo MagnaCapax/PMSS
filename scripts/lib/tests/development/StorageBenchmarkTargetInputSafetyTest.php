@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/storageBenchmark.php';
 
 class StorageBenchmarkTargetInputSafetyTest extends TestCase
@@ -59,20 +60,16 @@ class StorageBenchmarkTargetInputSafetyTest extends TestCase
     /** Export scripts/lib/storageBenchmark/cli.php validation into intercepted filesystem operations. */
     private function observe(array $cases): array
     {
-        $script = <<<'PHP'
-namespace BenchmarkTargetInputFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkTargetInputFixture', ['observe']).<<<'PHP'
 function storageBenchmarkFail($message) { throw new \RuntimeException($message); }
 function pmssPathSegmentsAreSafe(...$arguments) {
-    $GLOBALS['events'][] = array_merge(['segments'], $arguments);
-    return $GLOBALS['case'][2] ?? true;
+    return observe(array_merge(['segments'], $arguments), $GLOBALS['case'][2] ?? true, 'segments');
 }
 function is_dir($path) {
-    $GLOBALS['events'][] = ['directory', $path];
-    return $GLOBALS['case'][3] ?? true;
+    return observe(['directory', $path], $GLOBALS['case'][3] ?? true, 'directory');
 }
 function is_writable($path) {
-    $GLOBALS['events'][] = ['writable', $path];
-    return $GLOBALS['case'][4] ?? true;
+    return observe(['writable', $path], $GLOBALS['case'][4] ?? true, 'writable');
 }
 PHP;
         $script .= \pmssTestingFunctionExports(['storageBenchmarkRequireTargetDir'], 'BenchmarkTargetInputFixture');

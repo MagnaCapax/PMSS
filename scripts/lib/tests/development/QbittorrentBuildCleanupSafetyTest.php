@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 require_once __DIR__.'/../../user/qbittorrentBuildProbe.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/qbittorrentBuildProbe.php';
 
@@ -10,59 +11,53 @@ class QbittorrentBuildCleanupSafetyTest extends TestCase
 {
     public function testBothProbesAttemptEveryCleanupAfterExceptionsAndErrors(): void
     {
-        $script = 'namespace BuildProbeCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\caseFailures;
-use function pmssTestingMemoryStreamCreate, pmssTestingOperationCapture, pmssTestingStreamLeaksClose;
-function operation($stage, $result = true) {
-    $GLOBALS['events'][] = $stage;
-    if ($GLOBALS['stage'] === $stage) throw $GLOBALS['failure'];
-    return $result;
-}
+        $script = \PMSS\Testing\ProcessFixture\source('BuildProbeCleanupFixture', ['caseFailures', 'observe']).<<<'PHP'
+use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
 function sys_get_temp_dir() { return '/fixture'; }
 function random_bytes($length) { return str_repeat('x', $length); }
 function mkdir($path, $mode) { return true; }
 function proc_open($command, $descriptors, &$pipes, $cwd, $env) {
     $GLOBALS['launch'] = [$command, $descriptors, $cwd, $env];
-    if (!operation('launch', $GLOBALS['case'] !== 'launch-false')) return false;
+    if (!observe('launch', $GLOBALS['case'] !== 'launch-false')) return false;
     $pipes[1] = $GLOBALS['pipe'] = pmssTestingMemoryStreamCreate();
     return $GLOBALS['process'] = pmssTestingMemoryStreamCreate();
 }
 function stream_set_blocking($pipe, $blocking) {
     $GLOBALS['blocking'] = $blocking;
-    return operation('blocking', $GLOBALS['case'] !== 'blocking-false');
+    return observe('blocking', $GLOBALS['case'] !== 'blocking-false');
 }
 function proc_get_status($process) {
     $stage = $GLOBALS['statusCalls']++ === 0 ? 'initial-status' : 'poll-status';
     $complete = in_array($GLOBALS['case'], ['success', 'exit-failure', 'cached-exit'], true);
-    return operation($stage, $GLOBALS['case'] === $stage.'-false' ? false :
+    return observe($stage, $GLOBALS['case'] === $stage.'-false' ? false :
         ['pid' => 4242, 'running' => !$complete,
             'exitcode' => $complete ? ($GLOBALS['case'] === 'exit-failure' ? 1 : 0) : -1]);
 }
 function stream_get_contents($pipe, $length) {
-    return operation('read', $GLOBALS['case'] === 'oversized' ? str_repeat('x', 4097) : "qBittorrent v5.3.0\n");
+    return observe('read', $GLOBALS['case'] === 'oversized' ? str_repeat('x', 4097) : "qBittorrent v5.3.0\n");
 }
 function feof($pipe) { return true; }
 function posix_kill($pid, $signal) {
     $GLOBALS['signals'][] = [$pid, $signal];
-    return operation('group-signal', $GLOBALS['case'] !== 'cleanup-false');
+    return observe('group-signal', $GLOBALS['case'] !== 'cleanup-false');
 }
 function proc_terminate($process, $signal) {
     $GLOBALS['signals'][] = ['child', $signal];
-    return operation('terminate', $GLOBALS['case'] !== 'cleanup-false');
+    return observe('terminate', $GLOBALS['case'] !== 'cleanup-false');
 }
 function fclose($pipe) {
-    operation('pipe-close');
+    observe('pipe-close');
     \fclose($pipe);
     return $GLOBALS['case'] !== 'cleanup-false';
 }
 function proc_close($process) {
-    operation('reap');
+    observe('reap');
     \fclose($process);
     return $GLOBALS['case'] === 'cached-exit' ? -1 : 0;
 }
 function profileClean($profile) {
     $GLOBALS['cleaned'] = $profile;
-    operation('profile-clean');
+    observe('profile-clean');
 }
 PHP;
         $script .= \pmssTestingFunctionExports(['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'],
@@ -79,16 +74,15 @@ foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $
             'read', 'group-signal', 'terminate', 'pipe-close', 'reap', 'profile-clean'], true)
             ? $case : null;
         foreach (caseFailures($case, $stage) as $failure) {
-            $GLOBALS['stage'] = $stage;
             $GLOBALS['signals'] = []; $GLOBALS['cleaned'] = null;
             $GLOBALS['pipe'] = $GLOBALS['process'] = $GLOBALS['blocking'] = null;
             $GLOBALS['statusCalls'] = 0;
             $ticks = 0;
             [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.$probe, ['/fixture/qbittorrent-nox', [
                 'clock' => static function () use (&$ticks): float {
-                    return operation('clock', $ticks++ === 0 || $GLOBALS['case'] === 'pause' ? 0.0 : 3.0);
+                    return observe('clock', $ticks++ === 0 || $GLOBALS['case'] === 'pause' ? 0.0 : 3.0);
                 },
-                'pause' => static function (): void { operation('pause'); },
+                'pause' => static function (): void { observe('pause'); },
             ]]);
             $rows[] = [$probe, $case, $result, $caught === $failure, $GLOBALS['events'],
                 $GLOBALS['signals'], $GLOBALS['cleaned'], $GLOBALS['launch'], $GLOBALS['blocking'],

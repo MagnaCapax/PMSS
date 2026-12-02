@@ -3,24 +3,23 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 
 final class MediaStackPortInputSafetyTest extends TestCase
 {
     /** Intercept every observation and refuse accidental reservation or publication. */
     private function observe(array $cases): array
     {
-        $script = <<<'PHP'
-namespace MediaStackPortInputFixture;
-function realpath($path) { $GLOBALS['events'][] = ['realpath', $path]; return $path; }
+        $script = \PMSS\Testing\ProcessFixture\source('MediaStackPortInputFixture', ['observe']).<<<'PHP'
+function realpath($path) { return observe(['realpath', $path], $path, 'realpath'); }
 function filesize($path) {
-    $GLOBALS['events'][] = ['filesize', $path];
-    return $GLOBALS['content'] === null ? false : strlen($GLOBALS['content']);
+    return observe(['filesize', $path], $GLOBALS['content'] === null ? false : strlen($GLOBALS['content']), 'filesize');
 }
 function pmssReadRegularFileContents($path) {
-    $GLOBALS['events'][] = ['read', $path]; return $GLOBALS['content'];
+    return observe(['read', $path], $GLOBALS['content'], 'read');
 }
-function is_dir($path) { $GLOBALS['events'][] = ['is_dir', $path]; return true; }
-function is_link($path) { $GLOBALS['events'][] = ['is_link', $path]; return false; }
+function is_dir($path) { return observe(['is_dir', $path], true, 'is_dir'); }
+function is_link($path) { return observe(['is_link', $path], false, 'is_link'); }
 function pmssPortManagerAssignServicePort() { throw new \RuntimeException('Unexpected allocation'); }
 function pmssReplaceAccountFileWithLegacyFallback() { throw new \RuntimeException('Unexpected publication'); }
 PHP;

@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/mdadmCheckarray.php';
 
 class MdadmCheckarrayRootInputSafetyTest extends TestCase
@@ -65,19 +66,15 @@ class MdadmCheckarrayRootInputSafetyTest extends TestCase
     /** Intercept scripts/lib/mdadmCheckarray/plan.php and scripts/lib/mdadmCheckarray/command.php I/O. */
     private function observe(array $cases): array
     {
-        $script = <<<'PHP'
-namespace MdadmCheckarrayRootInputFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('MdadmCheckarrayRootInputFixture', ['observe']).<<<'PHP'
 function file_get_contents($path) {
-    $GLOBALS['events'][] = ['read', $path];
-    return $GLOBALS['case']['raw'] ?? "0\n";
+    return observe(['read', $path], $GLOBALS['case']['raw'] ?? "0\n", 'read');
 }
 function file_exists($path) {
-    $GLOBALS['events'][] = ['exists', $path];
-    return $GLOBALS['case']['exists'] ?? true;
+    return observe(['exists', $path], $GLOBALS['case']['exists'] ?? true, 'exists');
 }
 function pmssFileWriteComplete($path, $bytes) {
-    $GLOBALS['events'][] = ['write', $path, $bytes];
-    return $GLOBALS['case']['write'] ?? true;
+    return observe(['write', $path, $bytes], $GLOBALS['case']['write'] ?? true, 'write');
 }
 PHP;
         // Export the real helpers so only filesystem effects are substituted.

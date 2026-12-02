@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/resources.php';
 
 class ResourceLogDirectoryInputSafetyTest extends TestCase
@@ -76,19 +77,15 @@ PHP;
     /** Intercept scripts/lib/resources.php path probes, command lookup and capture without host I/O. */
     private function fixture(): string
     {
-        $script = <<<'PHP'
-namespace ResourceLogDirectoryInputFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('ResourceLogDirectoryInputFixture', ['observe']).<<<'PHP'
 function pmssPathTargetIsSafe($path, $directory, $parent) {
-    $GLOBALS['events'][] = ['safe', $path, $directory, $parent];
-    return $GLOBALS['safe'];
+    return observe(['safe', $path, $directory, $parent], $GLOBALS['safe'], 'safe');
 }
 function pmssCommandPath($command) {
-    $GLOBALS['events'][] = ['command', $command];
-    return '/fixture/'.$command;
+    return observe(['command', $command], '/fixture/'.$command, 'command');
 }
 function pmssCommandCapture($command, $timeout) {
-    $GLOBALS['events'][] = ['capture', $command, $timeout];
-    return ['rc' => 0, 'stdout' => " sample\n"];
+    return observe(['capture', $command, $timeout], ['rc' => 0, 'stdout' => " sample\n"], 'capture');
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/resources.php', 'ResourceLogDirectoryInputFixture');

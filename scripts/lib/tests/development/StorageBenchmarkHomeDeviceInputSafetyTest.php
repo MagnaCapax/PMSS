@@ -2,24 +2,24 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 
 class StorageBenchmarkHomeDeviceInputSafetyTest extends TestCase
 {
     /** Isolate every observation: no command, sysfs read or real device probe runs. */
     private function fixtureScript(): string
     {
-        $script = "namespace BenchmarkHomeDeviceInputFixture;\nrequire_once ".
+        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkHomeDeviceInputFixture', ['observe'])."require_once ".
             var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).";\n";
         $script .= <<<'PHP'
 function storageBenchmarkCommandFieldRead($command) {
-    $GLOBALS['events'][] = ['command', $command];
-    return '/dev/fixture';
+    return observe(['command', $command], '/dev/fixture', 'command');
 }
-function file_get_contents($path) { $GLOBALS['events'][] = ['read', $path]; return "1\n"; }
-function is_dir($path) { $GLOBALS['events'][] = ['directory', $path]; return false; }
-$deviceCheck = static function ($path) { $GLOBALS['events'][] = ['device', $path]; return true; };
-$canonicalPath = static function ($path) { $GLOBALS['events'][] = ['canonical', $path]; return $path; };
-$sizeRead = static function ($path) { $GLOBALS['events'][] = ['size', $path]; return 4096; };
+function file_get_contents($path) { return observe(['read', $path], "1\n", 'read'); }
+function is_dir($path) { return observe(['directory', $path], false, 'directory'); }
+$deviceCheck = static function ($path) { return observe(['device', $path], true, 'device'); };
+$canonicalPath = static function ($path) { return observe(['canonical', $path], $path, 'canonical'); };
+$sizeRead = static function ($path) { return observe(['size', $path], 4096, 'size'); };
 PHP;
         return $script.$this->pmssInlinePhpLibraryInNamespace(
             'scripts/lib/storageBenchmark/homeDeviceInspection.php', 'BenchmarkHomeDeviceInputFixture');

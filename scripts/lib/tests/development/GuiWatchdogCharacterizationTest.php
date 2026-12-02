@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 require_once dirname(__DIR__, 3).'/cron/checkGui.php';
 
 /** Lock checkGui.php, gui/watchdogPaths.php and gui/watchdogRepair.php without account I/O. */
@@ -35,16 +36,14 @@ class GuiWatchdogCharacterizationTest extends TestCase
             [['posix' => false], false, array_merge($prefix, ['is_file', 'function_exists', 'lstat']), 'unable to apply ownership to'],
             [[], true, $regular, null],
         ] as [$case, $ok, $events, $reason]) {
-            $script = <<<'PHP'
-namespace GuiOwnershipFixture;
-function probe($name, $value) { $GLOBALS['events'][] = $name; return $value; }
-function clearstatcache($real, $path) { probe('clearstatcache', null); }
-function is_link($path) { return probe('is_link', $GLOBALS['case']['link'] ?? false); }
-function is_file($path) { return probe('is_file', $GLOBALS['case']['file'] ?? true); }
-function is_dir($path) { return probe('is_dir', $GLOBALS['case']['directory'] ?? true); }
-function function_exists($name) { return probe('function_exists', $GLOBALS['case']['posix'] ?? true); }
-function posix_getpwnam($user) { return probe('posix_getpwnam', $GLOBALS['case']['account'] ?? ['uid' => 701]); }
-function lstat($path) { return probe('lstat', $GLOBALS['case']['stat'] ?? ['uid' => 701]); }
+            $script = \PMSS\Testing\ProcessFixture\source('GuiOwnershipFixture', ['observe']).<<<'PHP'
+function clearstatcache($real, $path) { observe('clearstatcache', null); }
+function is_link($path) { return observe('is_link', $GLOBALS['case']['link'] ?? false); }
+function is_file($path) { return observe('is_file', $GLOBALS['case']['file'] ?? true); }
+function is_dir($path) { return observe('is_dir', $GLOBALS['case']['directory'] ?? true); }
+function function_exists($name) { return observe('function_exists', $GLOBALS['case']['posix'] ?? true); }
+function posix_getpwnam($user) { return observe('posix_getpwnam', $GLOBALS['case']['account'] ?? ['uid' => 701]); }
+function lstat($path) { return observe('lstat', $GLOBALS['case']['stat'] ?? ['uid' => 701]); }
 PHP;
             $script .= \pmssTestingFunctionExport('pmssCheckGuiApplyOwnership', 'GuiOwnershipFixture');
             $script .= '$GLOBALS["case"] = '.var_export($case, true).'; $GLOBALS["events"] = $messages = [];'
@@ -68,8 +67,7 @@ PHP;
                 ['reconcile', 'www', 'data', 'toggleAppCatalog.php', 'index.php', 'scriptsInc.php', 'welcomeMessage.php', 'fixtureHelper.php'], []],
             [['throw' => true], ['reconcile', 'www', 'data', 'toggleAppCatalog.php'], []],
         ] as [$case, $events, $messages]) {
-            $script = <<<'PHP'
-namespace GuiQueueFixture;
+            $script = \PMSS\Testing\ProcessFixture\source('GuiQueueFixture', ['observe']).<<<'PHP'
 class Logger { function __construct($file) {} function msg($message) { $GLOBALS['messages'][] = $message; } }
 function pmssResolvePathFromEnv($key, $default) { return '/fixture/home///'; }
 function pmssManagedHomeUsersList() { return ['fixtur01']; }
@@ -78,14 +76,14 @@ function file_exists($path) { return $GLOBALS['case']['suspended'] ?? false; }
 function is_dir($path) { return empty($GLOBALS['case']['missing']); }
 function is_link($path) { return $GLOBALS['case']['link'] ?? false; }
 function pmssCheckGuiWebRootReconcileIfSentinelMissing($user, $home, $log) {
-    $GLOBALS['events'][] = 'reconcile'; return $GLOBALS['case']['reconcile'] ?? true;
+    return observe('reconcile', $GLOBALS['case']['reconcile'] ?? true);
 }
 function pmssCheckGuiEnsureUserDirectory($path, $user, $label, $log, $home) {
-    $GLOBALS['events'][] = $label; return $GLOBALS['case'][$label] ?? true;
+    return observe($label, $GLOBALS['case'][$label] ?? true);
 }
 function pmssUserPanelHelperFiles() { return ['fixtureHelper.php']; }
 function pmssCheckGuiRestoreUserFile($target, $source, $user, $label, $log, $home) {
-    $GLOBALS['events'][] = $label;
+    observe($label);
     if (!empty($GLOBALS['case']['throw'])) throw new \RuntimeException('fixture failure');
     return $GLOBALS['case']['file'] ?? true;
 }
@@ -112,17 +110,15 @@ PHP;
             [['final' => false], false, ['safe', 'is_dir', 'file_exists', 'create', 'owner', 'is_dir'], ['Restoring www directory for user fixtur01']],
             [[], true, ['safe', 'is_dir', 'file_exists', 'create', 'owner', 'is_dir'], ['Restoring www directory for user fixtur01']],
         ] as [$case, $ok, $events, $messages]) {
-            $script = <<<'PHP'
-namespace GuiDirectoryFixture;
-function probe($name, $value) { $GLOBALS['events'][] = $name; return $value; }
-function pmssCheckGuiUserPathIsSafe($path, $home, $directory) { return probe('safe', $GLOBALS['case']['safe'] ?? true); }
+            $script = \PMSS\Testing\ProcessFixture\source('GuiDirectoryFixture', ['observe']).<<<'PHP'
+function pmssCheckGuiUserPathIsSafe($path, $home, $directory) { return observe('safe', $GLOBALS['case']['safe'] ?? true); }
 function is_dir($path) {
     $key = in_array('create', $GLOBALS['events'], true) ? 'final' : 'exists';
-    return probe('is_dir', $GLOBALS['case'][$key] ?? ($key === 'final'));
+    return observe('is_dir', $GLOBALS['case'][$key] ?? ($key === 'final'));
 }
-function file_exists($path) { return probe('file_exists', $GLOBALS['case']['conflict'] ?? false); }
-function pmssAccountDirectoryEnsure($user, $home, $path, $mode, $parentMode) { return probe('create', $GLOBALS['case']['create'] ?? true); }
-function pmssCheckGuiApplyOwnership($path, $user, $log) { return probe('owner', $GLOBALS['case']['owner'] ?? true); }
+function file_exists($path) { return observe('file_exists', $GLOBALS['case']['conflict'] ?? false); }
+function pmssAccountDirectoryEnsure($user, $home, $path, $mode, $parentMode) { return observe('create', $GLOBALS['case']['create'] ?? true); }
+function pmssCheckGuiApplyOwnership($path, $user, $log) { return observe('owner', $GLOBALS['case']['owner'] ?? true); }
 PHP;
             $script .= \pmssTestingFunctionExport('pmssCheckGuiEnsureUserDirectory', 'GuiDirectoryFixture');
             $script .= '$GLOBALS["case"] = '.var_export($case, true).'; $GLOBALS["events"] = $messages = [];'

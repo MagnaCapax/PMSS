@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 require_once __DIR__.'/../../user/qbittorrentBuildProbe.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/qbittorrentBuildProbe.php';
 
@@ -10,35 +11,34 @@ class QbittorrentBuildReadSafetyTest extends TestCase
 {
     public function testBothProbesRejectReadFailuresWithoutConfusingEmptyReadsWithErrors(): void
     {
-        $script = 'namespace BuildProbeReadFixture; require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('BuildProbeReadFixture', ['observe']).<<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
-function event($stage, $result = true) { $GLOBALS['events'][] = $stage; return $result; }
 function sys_get_temp_dir() { return '/fixture'; }
 function random_bytes($length) { return str_repeat('x', $length); }
 function mkdir($path, $mode) { return true; }
 function proc_open($command, $descriptors, &$pipes, $cwd, $env) {
-    event('launch');
+    observe('launch');
     $pipes[1] = $GLOBALS['pipe'] = pmssTestingMemoryStreamCreate();
     return $GLOBALS['process'] = pmssTestingMemoryStreamCreate();
 }
 function proc_get_status($process) {
     $running = !$GLOBALS['exited'] && $GLOBALS['readIndex'] < count($GLOBALS['chunks']);
-    return event('status', ['pid' => 4242, 'running' => $running, 'exitcode' => $running ? -1 : 0]);
+    return observe('status', ['pid' => 4242, 'running' => $running, 'exitcode' => $running ? -1 : 0]);
 }
-function stream_set_blocking($pipe, $blocking) { return event('blocking'); }
+function stream_set_blocking($pipe, $blocking) { return observe('blocking', true); }
 function stream_get_contents($pipe, $length) {
     $GLOBALS['limits'][] = $length;
     if (!array_key_exists($GLOBALS['readIndex'], $GLOBALS['chunks'])) {
         throw new \RuntimeException('Unexpected read after the fixture was exhausted');
     }
-    return event('read', $GLOBALS['chunks'][$GLOBALS['readIndex']++]);
+    return observe('read', $GLOBALS['chunks'][$GLOBALS['readIndex']++]);
 }
 function feof($pipe) { return true; }
-function posix_kill($pid, $signal) { return event('group-signal'); }
-function proc_terminate($process, $signal) { return event('terminate'); }
-function fclose($pipe) { event('pipe-close'); return \fclose($pipe); }
-function proc_close($process) { event('reap'); \fclose($process); return 0; }
-function profileClean($profile) { event('profile-clean'); }
+function posix_kill($pid, $signal) { return observe('group-signal', true); }
+function proc_terminate($process, $signal) { return observe('terminate', true); }
+function fclose($pipe) { observe('pipe-close'); return \fclose($pipe); }
+function proc_close($process) { observe('reap'); \fclose($process); return 0; }
+function profileClean($profile) { observe('profile-clean'); }
 PHP;
         $script .= \pmssTestingFunctionExports(['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'],
             'BuildProbeReadFixture', ['pmssQbittorrentBuildProbeClean' => 'profileClean',
@@ -71,7 +71,7 @@ foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $
         try {
             $result = (__NAMESPACE__.'\\'.$probe)('/fixture/qbittorrent-nox', [
                 'clock' => static function (): float { return 0.0; },
-                'pause' => static function (): void { event('pause'); },
+                'pause' => static function (): void { observe('pause'); },
             ]);
             $rows[] = [$probe, $name, $chunks, $expected, $result, $GLOBALS['events'], $GLOBALS['limits'],
                 is_resource($GLOBALS['pipe']), is_resource($GLOBALS['process'])];

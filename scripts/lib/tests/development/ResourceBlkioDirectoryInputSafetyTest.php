@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/resources/v1Blkio.php';
 
 class ResourceBlkioDirectoryInputSafetyTest extends TestCase
@@ -93,12 +94,10 @@ class ResourceBlkioDirectoryInputSafetyTest extends TestCase
     /** Intercept scripts/lib/resources/v1Blkio.php reads; export the real selector and guard. */
     private function observe(array $cases): array
     {
-        $script = <<<'PHP'
-namespace ResourceBlkioDirectoryInputFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('ResourceBlkioDirectoryInputFixture', ['observe']).<<<'PHP'
 function pmssResourceLogReadBlkioReadWrite($path, $devices) {
     $index = count($GLOBALS['events']);
-    $GLOBALS['events'][] = [$path, $devices];
-    return $GLOBALS['case']['reads'][$index] ?? null;
+    return observe([$path, $devices], $GLOBALS['case']['reads'][$index] ?? null, 'read');
 }
 PHP;
         // Only counter acquisition is substituted; the actual selection logic is exercised.
