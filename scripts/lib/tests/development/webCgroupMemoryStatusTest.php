@@ -328,9 +328,9 @@ class WebCgroupMemoryStatusTest extends TestCase
             "if (\$pressureStatus['throttle_events'] !== null)",
             "\$pressureParts[] = '<br />Throttle events: '",
         ]);
-        $this->pmssAssertRepoFileContainsOrderedStrings('etc/skel/www/stats.php', [
-            "if (\$pmssMemoryPressure['throttle_events'] !== null):",
-            '<span class="label">Throttle events:</span>',
+        $this->pmssAssertRepoFileContainsOrderedStrings('etc/skel/www/statsMemoryRender.php', [
+            "if (\$pressure['throttle_events'] !== null)",
+            "\$rows['Throttle events:']",
         ]);
     }
 

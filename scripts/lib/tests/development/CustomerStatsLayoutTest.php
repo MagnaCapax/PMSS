@@ -164,7 +164,7 @@ final class CustomerStatsLayoutTest extends TestCase
 
     public function testStatsPageKeepsReloadNoticeDuringPartialModuleDelivery(): void
     {
-        foreach (array('statsState', 'statsStatus', 'statsTraffic', 'statsResourceModel', 'statsResourceRender', 'statsCharts') as $module) {
+        foreach (array('statsCgroup', 'statsServer', 'statsMemoryRender', 'statsLiveModel', 'statsLiveVisual', 'statsState', 'statsStatus', 'statsTraffic', 'statsResourceModel', 'statsResourceRender', 'statsCharts') as $module) {
             $this->pmssWithCustomerPanelRender(function (string $home, callable $render) use ($module): void {
                 $this->assertTrue(unlink($home.'/www/'.$module.'.php'));
                 $result = $render('stats.php', array('minBytes' => 1, 'query' => ''));

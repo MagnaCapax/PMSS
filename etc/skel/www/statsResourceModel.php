@@ -15,28 +15,21 @@ function pmssStatsResourceSnapshotBuild(?array $resourceData): array
         return $snapshot;
     }
 
-    // Saved display values win; only RAM-hours use a different numeric fallback.
+    // One period traversal preserves saved values, except for the always-derived CPU month.
     foreach ($displayFields as $section => $target) {
         $snapshot[$target] = pmssStatsNestedArrayRead($resourceData, $section, 'display');
-        if ($section === 'cpu') continue;
         $raw = pmssStatsNestedArrayRead($resourceData, $section, 'raw');
         foreach (array('month', 'week', 'day', 'hour') as $period) {
-            if (!isset($snapshot[$target][$period]) && is_numeric($raw[$period] ?? null)) {
-                $snapshot[$target][$period] = $section === 'ram_hours'
-                    ? round((float) $raw[$period], 2).'GB-hrs' : pmssFormatBytesShort($raw[$period]);
+            if (($section === 'cpu' ? isset($raw[$period]) : is_numeric($raw[$period] ?? null))
+                && (!isset($snapshot[$target][$period]) || ($section === 'cpu' && $period === 'month'))) {
+                $snapshot[$target][$period] = $section === 'cpu'
+                    ? ($period === 'month' ? round(((float) $raw[$period] / 1000000000) / 3600, 2).' CPU-hours' : pmssFormatDurationSeconds($raw[$period] / 1000000000))
+                    : ($section === 'ram_hours' ? round((float) $raw[$period], 2).'GB-hrs' : pmssFormatBytesShort($raw[$period]));
             }
         }
     }
-    $cpuRaw = pmssStatsNestedArrayRead($resourceData, 'cpu', 'raw');
     $snapshot['ioOperationsMonth'] = (float)(pmssStatsNestedArrayRead($resourceData, 'io_read_ops', 'raw')['month'] ?? 0.0)
         + (float)(pmssStatsNestedArrayRead($resourceData, 'io_write_ops', 'raw')['month'] ?? 0.0);
-    // Monthly CPU nanoseconds are always displayed as CPU-hours.
-    if (isset($cpuRaw['month'])) { $snapshot['cpuDisplay']['month'] = round(((float) $cpuRaw['month'] / 1000000000) / 3600, 2).' CPU-hours'; }
-    foreach (array('week', 'day', 'hour') as $period) {
-        if (!isset($snapshot['cpuDisplay'][$period]) && isset($cpuRaw[$period])) {
-            $snapshot['cpuDisplay'][$period] = pmssFormatDurationSeconds($cpuRaw[$period] / 1000000000);
-        }
-    }
     foreach (array('current' => 'memoryCurrent', 'anon' => 'memoryAnon', 'file' => 'memoryFile') as $source => $target) {
         if (isset($resourceData['memory'][$source])) {
             $snapshot[$target] = pmssFormatBytesShort($resourceData['memory'][$source]);

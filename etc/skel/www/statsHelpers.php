@@ -8,6 +8,7 @@
  */
 require_once __DIR__.'/scriptsInc.php';
 $pmssStatsFiles = array(
+    'statsCgroup.php', 'statsServer.php', 'statsMemoryRender.php', 'statsLiveModel.php', 'statsLiveVisual.php',
     'statsState.php', 'statsStatus.php', 'statsTraffic.php', 'statsResourceModel.php', 'statsResourceRender.php', 'statsCharts.php',
 );
 if (function_exists('pmssWelcomeRequireLocalHelpers')) {

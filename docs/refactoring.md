@@ -1,5 +1,19 @@
 # Refactoring Guidelines
 
+Customer Info statistics retain their existing includes and helper names while
+separating cgroup source/counter access, server text, live window projection,
+live visual primitives and the memory-pressure card. Local delivery preflights
+the new parts with the existing statistics group; dependencies arrive before
+the updated page, and older facades retain the reload notice. One ordered row
+layout replaces the pressure card's repeated markup (HTML indentation changes);
+base counters and server memory fields each use one ordered projection. Resource
+periods share one traversal, including the CPU month's override of saved display
+text. Live rendering calculates each window summary once for all four metrics.
+Characterization locks server text and probe order, cgroup precedence, base-report
+fallbacks, memory-card markup/escaping and partial deliveries. Existing resource
+and live-statistics cases retain numerical and chart coverage. Execution belongs
+on testing machines; devbox verification is changed-file PHP syntax only.
+
 Fio integer options reject native floats outside PHP's integer range before
 quoting, output allocation or command execution, using the existing `fio failed`
 result. Negating the float form of `PHP_INT_MIN` gives the exclusive upper bound;

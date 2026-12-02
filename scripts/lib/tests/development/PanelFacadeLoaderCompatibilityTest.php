@@ -9,7 +9,7 @@ final class PanelFacadeLoaderCompatibilityTest extends TestCase
     private const GROUPS = [
         'webCgroupMemoryStatus' => ['webCgroupMemorySource', 'webCgroupMemoryPolicy', 'webCgroupMemoryRead', 'welcomeMemory'],
         'storageHealthNotice' => ['storageHealthRaidDisplay', 'storageHealthRaid', 'storageHealthPressure', 'storageHealthDisplay'],
-        'statsHelpers' => ['statsState', 'statsStatus', 'statsTraffic', 'statsResourceModel', 'statsResourceRender', 'statsCharts'],
+        'statsHelpers' => ['statsCgroup', 'statsServer', 'statsMemoryRender', 'statsLiveModel', 'statsLiveVisual', 'statsState', 'statsStatus', 'statsTraffic', 'statsResourceModel', 'statsResourceRender', 'statsCharts'],
     ];
     private const APIS = ['webCgroupMemoryStatus' => 'pmssWelcomeMemoryStateBuild',
         'storageHealthNotice' => 'pmssStorageHealthNoticeHtmlRead', 'statsHelpers' => 'pmssStatsResourceSnapshotBuild'];
