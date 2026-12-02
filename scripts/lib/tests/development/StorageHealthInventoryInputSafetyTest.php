@@ -45,6 +45,27 @@ class StorageHealthInventoryInputSafetyTest extends TestCase
         }
     }
 
+    public function testMalformedRotationalFlagsCannotInventDiskClasses(): void
+    {
+        $first = 'sda disk 1 Fixture HDD FIXTUREHDD 1T';
+        $last = 'nvme0n1 disk 0 Fixture SSD FIXTURESSD 2T';
+        $expected = [
+            ['path' => '/dev/sda', 'kname' => 'sda', 'rota' => 1,
+                'model' => 'Fixture HDD', 'serial' => 'FIXTUREHDD', 'size' => '1T'],
+            ['path' => '/dev/nvme0n1', 'kname' => 'nvme0n1', 'rota' => 0,
+                'model' => 'Fixture SSD', 'serial' => 'FIXTURESSD', 'size' => '2T'],
+        ];
+        foreach (['-1', '2', '00', '01', '0.0', '1.0', '+1', '-0', '1e0',
+            'true', 'false', 'unknown', '1suffix', str_repeat('9', 400)] as $flag) {
+            $corrupt = "sdb disk {$flag} Fixture Model FIXTURESER 3T";
+            $this->assertSame([], \pmssStorageHealthDiskInventoryFromLsblk($corrupt), $flag);
+            // A corrupt row cannot change valid neighbours or their encounter order.
+            $this->assertSame($expected, \pmssStorageHealthDiskInventoryFromLsblk(
+                $first."\n".$corrupt."\n".$last
+            ), $flag);
+        }
+    }
+
     public function testCommandReaderKeepsFailureResultsAndExactCaptureArguments(): void
     {
         $script = <<<'PHP'

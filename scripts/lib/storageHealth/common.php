@@ -11,6 +11,7 @@ require_once __DIR__.'/deviceMetrics.php';
 
 /**
  * Parse the common `lsblk -dn` disk inventory format used by storage tools.
+ * Omit rows with malformed rotational flags rather than inventing a disk class.
  *
  * @return array<int, array<string, mixed>>
  */
@@ -24,6 +25,8 @@ function pmssStorageHealthDiskInventoryFromLsblk(string $lsblkOut): array
         // KNAME comes from lsblk; reject shell/path syntax before composing /dev/<name>.
         if ($kname === '' || $kname === '.' || $kname === '..' || preg_match('/^[A-Za-z0-9._!+-]+$/D', $kname) !== 1) continue;
         if ($parts[1] !== 'disk' || strpos($kname, 'loop') === 0 || strpos($kname, 'ram') === 0) continue;
+        // Match mounted-device inspection: only observed 0/1 flags can select disk policy.
+        if (!in_array($parts[2], ['0', '1'], true)) continue;
         $disks[] = ['path' => '/dev/'.$kname, 'kname' => $kname, 'rota' => (int) $parts[2], 'model' => implode(' ', array_slice($parts, 3, max(0, count($parts) - 5))), 'serial' => (string) ($parts[count($parts) - 2] ?? ''), 'size' => (string) ($parts[count($parts) - 1] ?? '')];
     }
     return $disks;
