@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once __DIR__.'/../../runtime/filesystemStream.php';
 
 /** Process-state fault coverage for scripts/lib/log.php without filesystem writes. */
@@ -9,8 +10,7 @@ class LogUmaskSafetyTest extends TestCase
 {
     public function testLogOperationsRestoreUmaskAndPreserveOutcomes(): void
     {
-        $script = 'namespace LogUmaskFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function pmssTestingOperationCapture;
+        $script = \PMSS\Testing\ProcessFixture\source('LogUmaskFixture', ['caseStart']).<<<'PHP'
 function observe($stage, array $request = []) {
     return \PMSS\Testing\ProcessFixture\observe([$stage, \umask(), $request], null, $stage);
 }
@@ -56,10 +56,9 @@ PHP;
 $results = [];
 foreach (json_decode(getenv('PMSS_TEST_LOG_UMASK'), true) as [$kind, $mode, $initial, $stage, $type]) {
     $GLOBALS['stage'] = $stage;
-    $GLOBALS['failure'] = $type === '' ? null : new $type('boundary failure');
-    $GLOBALS['faults'] = [$stage => $GLOBALS['failure']];
+    caseStart([$stage => 'boundary failure'], $type === '' ? null : $type);
     $GLOBALS['exists'] = $kind === 'append';
-    $GLOBALS['events'] = $GLOBALS['masks'] = [];
+    $GLOBALS['masks'] = [];
     $GLOBALS['stream'] = null;
     $previous = \umask($initial);
     try {
@@ -67,7 +66,7 @@ foreach (json_decode(getenv('PMSS_TEST_LOG_UMASK'), true) as [$kind, $mode, $ini
             ? 'pmssLogSharedFileIsOwn' : 'pmssLogAppendTimestampedLine'), $kind === 'create'
             ? ['/fixture/events.log', $mode] : ['/fixture/events.log', 'ready', 'ignored', '!', $mode]);
         $results[] = [$result, \umask(), $GLOBALS['masks'], $GLOBALS['events'],
-            !is_resource($GLOBALS['stream']), $caught === $GLOBALS['failure']];
+            !is_resource($GLOBALS['stream']), $caught === $GLOBALS['faults'][$stage]];
     } finally { \umask($previous); }
 }
 echo json_encode($results);

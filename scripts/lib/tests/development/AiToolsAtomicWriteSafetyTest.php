@@ -2,14 +2,14 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 /** File publication boundaries without creating files or installing AI tools. */
 class AiToolsAtomicWriteSafetyTest extends TestCase
 {
     public function testDestinationGuardsAndPublicationKeepTheirContracts(): void
     {
-        $script = 'namespace AiToolsAtomicWriteFixture; require '
-            .var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('AiToolsAtomicWriteFixture', ['caseStart']).<<<'PHP'
 function observe($stage, array $args = []) {
     return \PMSS\Testing\ProcessFixture\observe([$stage, $args], $GLOBALS['case'] !== $stage.'-false', $stage);
 }
@@ -38,10 +38,10 @@ PHP;
 $results = [];
 foreach (json_decode(getenv('PMSS_TEST_AI_ATOMIC_WRITE'), true) as [$path, $case, $fault, $type]) {
     $GLOBALS['case'] = $case;
-    $GLOBALS['failure'] = $type === '' ? null : new $type('publication fault');
-    $GLOBALS['faults'] = [$fault => $GLOBALS['failure']]; $GLOBALS['events'] = []; $GLOBALS['temporary'] = null;
+    caseStart([$fault => 'publication fault'], $type === '' ? null : $type);
+    $GLOBALS['temporary'] = null;
     [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssAiToolsCodexAtomicWrite', [$path, "payload\0bytes\n", 0750, 17, 23]);
-    $results[] = [$result, $caught === $GLOBALS['failure'], $GLOBALS['events'], $GLOBALS['temporary']];
+    $results[] = [$result, $caught === $GLOBALS['faults'][$fault], $GLOBALS['events'], $GLOBALS['temporary']];
 }
 echo json_encode($results);
 PHP;

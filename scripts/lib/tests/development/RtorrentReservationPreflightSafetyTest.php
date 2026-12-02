@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 3).'/cron/rtorrentPortReservationsReconcile.php';
 
 /** Exercise scripts/cron/rtorrentPortReservationsReconcile.php with in-memory probes. */
@@ -9,8 +10,7 @@ class RtorrentReservationPreflightSafetyTest extends TestCase
 {
     public function testPreflightReleasesDirectoryAndPreservesResultsAndExceptions(): void
     {
-        $script = 'namespace ReservationPreflightFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{observe, releaseThenObserve};
+        $script = \PMSS\Testing\ProcessFixture\source('ReservationPreflightFixture').<<<'PHP'
 function is_dir($path) { return $GLOBALS['case'] !== 'missing-home'; }
 function is_link($path) { return $GLOBALS['case'] === 'linked-home'; }
 function opendir($path) {
@@ -40,14 +40,12 @@ PHP;
 $rows = [];
 foreach (json_decode(getenv('PMSS_TEST_RESERVATION_PREFLIGHT'), true) as [$case, $fault, $type]) {
     $GLOBALS['case'] = $case;
-    $GLOBALS['failure'] = $fault === '' ? null : new $type('fixture failure');
-    $GLOBALS['faults'] = $GLOBALS['failure'] === null ? [] : [$fault => $GLOBALS['failure']];
+    caseStart($fault === '' ? [] : [$fault => 'fixture failure'], $fault === '' ? null : $type);
     $GLOBALS['handle'] = null;
-    $GLOBALS['events'] = [];
     ob_start();
     [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssRtorrentPortReservationsReconcileMain');
     // Record a regressed implementation's leak before releasing its fake descriptor.
-    $rows[] = [$result, ob_get_clean(), $caught === $GLOBALS['failure'],
+    $rows[] = [$result, ob_get_clean(), $caught === ($GLOBALS['faults'][$fault] ?? null),
         (bool) \pmssTestingStreamLeaksClose([$GLOBALS['handle']]), $GLOBALS['events']];
 }
 echo json_encode($rows);

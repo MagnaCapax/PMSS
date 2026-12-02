@@ -2,14 +2,14 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Isolate metadata inspection and mutation; no account files or permissions change. */
 class UserPermissionsStreamSafetyTest extends TestCase
 {
     public function testOpenedMetadataRepairsCloseStreamsAcrossEveryInspectionBoundary(): void
     {
-        $script = 'namespace PermissionsStreamFixture; require '
-            .var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('PermissionsStreamFixture').<<<'PHP'
 // Only php://temp is opened; all filesystem observations and mutations are stubs.
 function pmssUserFileOpenVerified($path, $mode) {
     $GLOBALS['events'][] = ['open', $path, $mode];
@@ -35,25 +35,22 @@ PHP;
 $results = [];
 foreach (['mode', 'group'] as $repair) {
     $action = $repair === 'mode' ? 'chmod' : 'chgrp';
-    $run = static function () use ($repair) {
-        return $repair === 'mode'
-            ? pmssUserPermissionsOpenedModeSet('fixtur01', '/home/fixtur01', '/fixture/state', 0640, 7)
-            : pmssUserPermissionsOpenedGroupSet('fixtur01', '/home/fixtur01', '/fixture/state', 'fixture-group', 7);
-    };
+    $operation = __NAMESPACE__.'\\'.($repair === 'mode' ? 'pmssUserPermissionsOpenedModeSet' : 'pmssUserPermissionsOpenedGroupSet');
+    $arguments = ['fixtur01', '/home/fixtur01', '/fixture/state', $repair === 'mode' ? 0640 : 'fixture-group', 7];
     // Both exception families must retain identity and stop before subsequent operations.
     foreach (['stat', 'realpath', 'descriptor', 'readlink', $action] as $phase) {
-        foreach ([new \RuntimeException($phase), new \Error($phase)] as $failure) {
-            $GLOBALS['case'] = 'success'; $GLOBALS['events'] = []; $GLOBALS['faults'] = [$phase => $failure];
-            [, $caught] = \pmssTestingOperationCapture($run);
+        foreach (caseKinds([$phase => $phase]) as $type) {
+            $GLOBALS['case'] = 'success';
+            [, $caught] = \pmssTestingOperationCapture($operation, $arguments);
             $closed = !is_resource($GLOBALS['handle']);
             if (!$closed) \fclose($GLOBALS['handle']); // Clean a leak only after observing it.
-            $results[] = [$repair, $phase, $caught === $failure, $closed, $GLOBALS['events']];
+            $results[] = [$repair, $phase, $caught === $GLOBALS['faults'][$phase], $closed, $GLOBALS['events']];
         }
     }
-    $GLOBALS['faults'] = [];
     foreach (['missing', 'invalid', 'owner', 'outside', 'failed', 'success'] as $case) {
-        $GLOBALS['case'] = $case; $GLOBALS['events'] = [];
-        $result = $run();
+        caseStart([], null);
+        $GLOBALS['case'] = $case;
+        $result = $operation(...$arguments);
         $results[] = [$repair, $case, $result, !is_resource($GLOBALS['handle']), $GLOBALS['events']];
     }
 }

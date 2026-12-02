@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/runtime.php';
 
 /** File-backed benchmark faults release reservations without running disk probes. */
@@ -9,8 +10,7 @@ class StorageBenchmarkFileCleanupSafetyTest extends TestCase
 {
     public function testFailuresCleanBeforePropagationAndShutdownRetainsItsRetry(): void
     {
-        $script = 'namespace BenchmarkFileCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\observe;
+        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkFileCleanupFixture').<<<'PHP'
 function storageBenchmarkRequireCommandField($command, $label, $digits) { observe('free'); return 1000; }
 function random_bytes($length) { return str_repeat('a', $length); }
 function fopen($path, $mode) {
@@ -49,9 +49,8 @@ PHP;
         $script .= <<<'PHP'
 $rows = [];
 foreach (['free', 'reserve', 'register', 'lookup', 'preallocate', 'catalog', 'base', 'jobs', 'after-yield', null] as $stage) {
-    foreach ([new \RuntimeException('benchmark fault'), new \Error('benchmark fault')] as $failure) {
+    foreach (caseKinds($stage === null ? [] : [$stage => 'benchmark fault']) as $type) {
         foreach (['owned', 'replacement', 'unlink-false'] as $kind) {
-            $GLOBALS['faults'] = $stage === null ? [] : [$stage => $failure];
             $GLOBALS['replacement'] = $kind === 'replacement'; $GLOBALS['unlinkFails'] = $kind === 'unlink-false';
             $GLOBALS['events'] = []; $GLOBALS['present'] = false; $GLOBALS['shutdown'] = null;
             [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\storageBenchmarkRunFileTests',
@@ -60,7 +59,7 @@ foreach (['free', 'reserve', 'register', 'lookup', 'preallocate', 'catalog', 'ba
             // A failed immediate unlink must remain retryable by the original callback.
             $GLOBALS['unlinkFails'] = false;
             if ($GLOBALS['shutdown'] !== null) ($GLOBALS['shutdown'])();
-            $rows[] = [$stage, $kind, $result, $caught === ($stage === null ? null : $failure),
+            $rows[] = [$stage, $kind, $result, $caught === ($GLOBALS['faults'][$stage] ?? null),
                 $beforeShutdown, $GLOBALS['present'], $GLOBALS['events']];
         }
     }
