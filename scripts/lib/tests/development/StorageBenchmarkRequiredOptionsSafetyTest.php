@@ -17,11 +17,9 @@ try {
     for ($mask = 1; $mask < (1 << count($keys)); ++$mask) {
         $incomplete = $job;
         foreach ($keys as $index => $key) if ($mask & (1 << $index)) unset($incomplete[$key]);
-        $GLOBALS['events'] = [];
-        $rows[] = [fioRun('/fixture/data', 4096, 3, $incomplete), $GLOBALS['events']];
+        $rows[] = fioObserve('/fixture/data', 4096, 3, $incomplete);
     }
-    $GLOBALS['events'] = [];
-    $rows[] = [fioRun('/fixture/data', 4096, 3, []), $GLOBALS['events']];
+    $rows[] = fioObserve('/fixture/data', 4096, 3, []);
 } finally {
     restore_error_handler();
 }
@@ -37,8 +35,7 @@ PHP;
 $rows = [];
 foreach (['name', 'rw', 'iodepth', 'numjobs', 'direct'] as $key) {
     foreach ([null, false, 0, ''] as $value) {
-        $GLOBALS['events'] = [];
-        $rows[] = [fioRun('/fixture/data', 4096, 3, array_replace($job, [$key => $value])), $GLOBALS['events']];
+        $rows[] = fioObserve('/fixture/data', 4096, 3, array_replace($job, [$key => $value]));
     }
 }
 echo json_encode($rows);
@@ -61,8 +58,7 @@ PHP;
 $rows = [];
 foreach ([[], ['runtime' => null, 'bs' => null, 'bssplit' => null, 'rwmixread' => null, 'readonly' => null],
     ['runtime' => 7, 'bs' => '4k', 'bssplit' => '4k/100', 'rwmixread' => 95, 'readonly' => true]] as $options) {
-    $GLOBALS['events'] = [];
-    $rows[] = [fioRun('/fixture/data', 4096, 3, array_replace($job, $options)), $GLOBALS['events']];
+    $rows[] = fioObserve('/fixture/data', 4096, 3, array_replace($job, $options));
 }
 echo json_encode($rows);
 PHP;

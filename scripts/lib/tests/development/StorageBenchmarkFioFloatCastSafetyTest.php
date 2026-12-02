@@ -69,9 +69,7 @@ PHP
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $options) {
-    $GLOBALS['events'] = [];
-    $result = fioRun('/fixture/data', 4096, 3, array_replace($job, $options));
-    $rows[] = [$result, $GLOBALS['events']];
+    $rows[] = fioObserve('/fixture/data', 4096, 3, array_replace($job, $options));
 }
 echo json_encode($rows);
 PHP;

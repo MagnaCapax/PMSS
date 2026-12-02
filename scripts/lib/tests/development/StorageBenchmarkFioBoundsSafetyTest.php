@@ -79,11 +79,11 @@ PHP
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$size, $runtime, $options]) {
-    $GLOBALS['events'] = []; $GLOBALS['quotes'] = 0;
-    $result = fioRun('/fixture/data', $size, $runtime, array_replace($job, $options));
+    $GLOBALS['quotes'] = 0;
+    [$result, $events] = fioObserve('/fixture/data', $size, $runtime, array_replace($job, $options));
     // Failed bounds must be rejected before shell quoting, as well as before acquisition.
     if (!$result['ok'] && $GLOBALS['quotes'] !== 0) throw new \RuntimeException('unexpected quoting');
-    $rows[] = [$result, $GLOBALS['events']];
+    $rows[] = [$result, $events];
 }
 echo json_encode($rows);
 PHP;

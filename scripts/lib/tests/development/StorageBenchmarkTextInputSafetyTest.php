@@ -17,8 +17,7 @@ try {
     foreach (['name', 'rw', 'bs', 'bssplit'] as $key) {
         // Arrays, non-convertible objects and both live and closed streams are unusable text.
         foreach ([[], [1], ['fixture' => 'read'], new \stdClass(), $stream, $closed] as $value) {
-            $GLOBALS['events'] = [];
-            $rows[] = [fioRun('/fixture/data', 4096, 1, array_replace($job, [$key => $value])), $GLOBALS['events']];
+            $rows[] = fioObserve('/fixture/data', 4096, 1, array_replace($job, [$key => $value]));
         }
     }
     $streamStillOpen = is_resource($stream);
@@ -40,8 +39,7 @@ $rows = [];
 $values[] = pmssTestingStringableValue('fixture');
 foreach (['name', 'rw', 'bs', 'bssplit'] as $key) {
     foreach ($values as $value) {
-        $GLOBALS['events'] = [];
-        $rows[] = [fioRun('/fixture/data', 4096, 1, array_replace($job, [$key => $value])), $GLOBALS['events']];
+        $rows[] = fioObserve('/fixture/data', 4096, 1, array_replace($job, [$key => $value]));
     }
 }
 echo json_encode($rows);
@@ -84,9 +82,8 @@ PHP;
         $script = $this->fixture().<<<'PHP'
 $rows = [];
 foreach ([[], ['bs' => null], ['bssplit' => null], ['bs' => null, 'bssplit' => null]] as $options) {
-    $GLOBALS['events'] = [];
     unset($job['bs'], $job['bssplit']);
-    $rows[] = [fioRun('/fixture/data', 4096, 1, array_replace($job, $options)), $GLOBALS['events']];
+    $rows[] = fioObserve('/fixture/data', 4096, 1, array_replace($job, $options));
 }
 echo json_encode($rows);
 PHP;

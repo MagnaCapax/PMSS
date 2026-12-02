@@ -15,6 +15,11 @@ function pmssCreatePrivateTempFile($prefix) { $GLOBALS['events'][] = 'allocate';
 function runCommand($command, $verbose) { $GLOBALS['events'][] = ['execute', $command, $verbose]; return 0; }
 function file_get_contents($path) { $GLOBALS['events'][] = 'read'; return '{"jobs":[{"read":{"iops":2}}]}'; }
 function unlink($path) { $GLOBALS['events'][] = 'unlink'; return true; }
+/** Observe each invocation independently; callers retain inputs, quoting probes and assertions. */
+function fioObserve($file, $size, $runtime, $job) {
+    $GLOBALS['events'] = [];
+    return [fioRun($file, $size, $runtime, $job), $GLOBALS['events']];
+}
 PHP;
         return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php',
             $namespace, ['storageBenchmark/fio.php']).'$job = '.var_export($job, true).';';
