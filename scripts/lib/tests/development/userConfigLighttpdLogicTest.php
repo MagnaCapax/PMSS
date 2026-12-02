@@ -302,6 +302,47 @@ LIGHTTPD;
         }
     }
 
+    /**
+     * Panel-started apps inherit php-cgi's cleaned environment; LANG must be
+     * injected via bin-environment (not bin-copy) so libtorrent sees .UTF-8.
+     */
+    public function testFastcgiBinEnvironmentPinsUtf8LangForPanelStartedApps(): void
+    {
+        $template = $this->pmssReadRepoFile('etc/seedbox/config/template.lighttpd');
+        $this->assertSame(1, preg_match(
+            '/"bin-environment"\s*=>\s*\((.*?)\)\s*,\s*"bin-copy-environment"/s',
+            $template,
+            $envBlock
+        ));
+        $this->assertStringContainsString('"LANG" => "en_US.UTF-8"', $envBlock[1]);
+        $this->assertSame(1, preg_match('/"LANG"\s*=>\s*"([^"]+)"/', $envBlock[1], $lang));
+        $this->assertTrue(substr($lang[1], -6) === '.UTF-8', 'LANG must end in .UTF-8 for libtorrent');
+        $this->assertSame(1, preg_match(
+            '/"bin-copy-environment"\s*=>\s*\((.*?)\)\s*,/s',
+            $template,
+            $copyBlock
+        ));
+        $this->assertStringNotContainsString('LANG', $copyBlock[1]);
+
+        foreach (['fixtureacct', 'user-ä', 'qatst'] as $user) {
+            $rendered = \pmssLighttpdRenderUserConfig(
+                $template,
+                $user,
+                31234,
+                0,
+                0,
+                ['maxProcs' => 2, 'children' => 6]
+            );
+            $this->assertSame(1, preg_match(
+                '/"bin-environment"\s*=>\s*\((.*?)\)\s*,\s*"bin-copy-environment"/s',
+                $rendered,
+                $renderedEnv
+            ));
+            $this->assertStringContainsString('"LANG" => "en_US.UTF-8"', $renderedEnv[1]);
+            $this->assertSame(1, substr_count($rendered, '"LANG" => "en_US.UTF-8"'));
+        }
+    }
+
     public function testPhpIniContentRendererAppendsMissingDirectives(): void
     {
         $updated = \pmssLighttpdApplyPhpIniContent("engine = On\n", 'fixtureuser', 256);

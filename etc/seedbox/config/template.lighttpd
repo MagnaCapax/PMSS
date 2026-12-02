@@ -171,9 +171,13 @@ fastcgi.server += ( ".php" =>
                 "min-procs"             => 1,
                 # Match the PHP worker pool before spawning another backend.
                 "max-load-per-proc"     => 6,
+                # LANG must be set here: bin-copy-environment drops the parent
+                # locale, and panel-started apps (e.g. qBittorrent/libtorrent)
+                # need a .UTF-8 LANG or non-ASCII paths become literal dots.
                 "bin-environment" => (
                     "PHP_FCGI_CHILDREN" => "6",
-                    "PHP_FCGI_MAX_REQUESTS" => "5000"
+                    "PHP_FCGI_MAX_REQUESTS" => "5000",
+                    "LANG" => "en_US.UTF-8"
                 ),
                 "bin-copy-environment" => (
                         "PATH", "SHELL", "USER", "HOME"
