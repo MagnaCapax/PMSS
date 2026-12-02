@@ -23,10 +23,8 @@ class RuntimeCommandPipesSafetyTest extends TestCase
 namespace CommandPipeCloseFixture;
 function fclose($handle) {
     $index = array_search($handle, $GLOBALS['handles'], true);
-    $GLOBALS['events'][] = $index;
-    \fclose($handle);
-    if (isset($GLOBALS['failures'][$index])) throw $GLOBALS['failures'][$index];
-    return !$GLOBALS['returnFalse'];
+    return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'], $GLOBALS['failures'][$index] ?? null,
+        !$GLOBALS['returnFalse'], $index);
 }
 PHP;
         $script .= 'require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';';

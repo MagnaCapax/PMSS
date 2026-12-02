@@ -27,10 +27,8 @@ function stream_get_contents($handle, $length = -1) {
     return \stream_get_contents($handle, $length);
 }
 function fclose($handle) {
-    $GLOBALS['events'][] = 'close';
-    \fclose($handle);
-    if ($GLOBALS['closeResult'] instanceof \Throwable) throw $GLOBALS['closeResult'];
-    return $GLOBALS['closeResult'];
+    return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'],
+        $GLOBALS['closeResult'] instanceof \Throwable ? $GLOBALS['closeResult'] : null, $GLOBALS['closeResult'] === true, 'close');
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemRead.php', 'RuntimeReadCompletionFixture');

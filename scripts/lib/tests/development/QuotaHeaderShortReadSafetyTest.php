@@ -61,10 +61,8 @@ function fstat($handle) {
     return $GLOBALS['stat'];
 }
 function fclose($handle) {
-    $GLOBALS['events'][] = ['close', $handle === $GLOBALS['stream']];
-    \fclose($handle);
-    if ($GLOBALS['closeFailure'] !== null) throw $GLOBALS['closeFailure'];
-    return $GLOBALS['closed'];
+    return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'], $GLOBALS['closeFailure'],
+        $GLOBALS['closed'], ['close', $handle === $GLOBALS['stream']]);
 }
 function pmssQuotaHomeDeclaredTypes(...$args) { return [$GLOBALS['type']]; }
 function pmssQuotaCommandRun($command, $runner) {

@@ -74,10 +74,8 @@ function fwrite($handle, $input) {
     return array_key_exists($GLOBALS['case'], $limits) ? $limits[$GLOBALS['case']] : strlen($input);
 }
 function fclose($handle) {
-    $GLOBALS['events'][] = 'close';
-    \fclose($handle);
-    if (isset($GLOBALS['faults']['close'])) throw $GLOBALS['faults']['close'];
-    return $GLOBALS['case'] !== 'close-false';
+    return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'], $GLOBALS['faults']['close'] ?? null,
+        $GLOBALS['case'] !== 'close-false', 'close');
 }
 function proc_close($handle) {
     $GLOBALS['events'][] = 'reap';

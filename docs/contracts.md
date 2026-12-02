@@ -2583,6 +2583,10 @@ ordered `pmssTestingFunctionExports()` batches in
 `scripts/lib/testing/filesystem.php`, loaded by `TestCase.php`; fixtures need no
 second include. Selection, substitutions and strict mode stay with callers.
 
+- Stream-close fixtures share `pmssTestingMemoryStreamClose()` for event recording,
+  native release, throwable identity and boolean results. Its default tuple event
+  and successful result stay compatible; callers retain scalar/index events,
+  handle-identity observations, false-close cases and cleanup precedence assertions.
 - Text-input fixtures share conversion-counting objects and named malformed
   containers through `scripts/lib/testing/inputFixture.php`. Callers retain their
   case selection, null/scalar checks, expected refusals and live-stream cleanup;

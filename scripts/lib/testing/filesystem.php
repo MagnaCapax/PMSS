@@ -34,13 +34,13 @@ function pmssTestingMemoryStreamCreate(string $content = '')
     return $handle;
 }
 
-/** Record and close a fixture stream before reporting the caller's selected cleanup fault. */
-function pmssTestingMemoryStreamClose($handle, array &$events, ?\Throwable $failure = null): bool
+/** Record and close a fixture stream before reporting the selected fault or boolean result. */
+function pmssTestingMemoryStreamClose($handle, array &$events, ?\Throwable $failure = null, bool $result = true, $event = ['close']): bool
 {
-    $events[] = ['close'];
+    $events[] = $event;
     \fclose($handle);
     if ($failure !== null) throw $failure;
-    return true;
+    return $result;
 }
 
 /** Capture a result and the actual throwable, leaving resource ownership with the caller. */

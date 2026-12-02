@@ -35,10 +35,8 @@ function fflush($handle) {
     return $GLOBALS['case'] !== 'flush-false';
 }
 function fclose($handle) {
-    $GLOBALS['events'][] = ['close'];
-    \fclose($handle);
-    if (in_array('close', $GLOBALS['phases'], true)) throw $GLOBALS['faults']['close'];
-    return $GLOBALS['case'] !== 'close-false';
+    return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'],
+        in_array('close', $GLOBALS['phases'], true) ? $GLOBALS['faults']['close'] : null, $GLOBALS['case'] !== 'close-false');
 }
 function unlink($path) {
     $GLOBALS['events'][] = ['unlink', $path];

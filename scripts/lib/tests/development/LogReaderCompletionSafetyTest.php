@@ -25,10 +25,8 @@ function fgets($handle) {
 function pmssJsonDecodeAssoc($line) { observe('decode'); return \json_decode($line, true); }
 function feof($handle) { observe('eof'); return \feof($handle); }
 function fclose($handle) {
-    $GLOBALS['events'][] = 'close';
-    \fclose($handle);
-    if ($GLOBALS['closeResult'] instanceof \Throwable) throw $GLOBALS['closeResult'];
-    return $GLOBALS['closeResult'];
+    return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'],
+        $GLOBALS['closeResult'] instanceof \Throwable ? $GLOBALS['closeResult'] : null, $GLOBALS['closeResult'] === true, 'close');
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/log/jsonFiles.php', 'LogReaderCompletionFixture');
