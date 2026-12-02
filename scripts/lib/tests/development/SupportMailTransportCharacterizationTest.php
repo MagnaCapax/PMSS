@@ -38,8 +38,7 @@ function fclose($stream) {
     if ($GLOBALS['case'] === 'close-throw') throw $GLOBALS['fault'];
 }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/envelope.php', 'SupportSmtpFixture');
-        $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/smtp.php', 'SupportSmtpFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/envelope.php', 'SupportSmtpFixture', ['smtp.php']);
         $script .= <<<'PHP'
 $rows = [];
 foreach (['ok', 'forwarded', 'multiline', 'host', 'connect', 'invalid', 'greeting', 'recipient', 'body', 'quit',
@@ -125,8 +124,7 @@ function stream_get_contents($stream) {
     return $GLOBALS['case'] === 'read-false' ? false : " diagnostic \n";
 }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/envelope.php', 'SupportSendmailFixture');
-        $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/sendmail.php', 'SupportSendmailFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/envelope.php', 'SupportSendmailFixture', ['sendmail.php']);
         $script .= <<<'PHP'
 $rows = [];
 foreach (['ok', 'open', 'exit', 'write', 'read', 'read-false'] as $case) {

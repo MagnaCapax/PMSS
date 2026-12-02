@@ -36,9 +36,8 @@ function fclose($handle) { releaseThenObserve('close '.$GLOBALS['names'][(int) $
 function proc_close($process) { return releaseThenObserve('reap', $process, $GLOBALS['case'] === 'exit' ? 9 : 0); }
 PHP;
         // Exercise the real pipe cleanup traversal alongside the transport.
-        $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/localProcess.php', 'SupportSendmailCleanupFixture');
-        $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/envelope.php', 'SupportSendmailCleanupFixture');
-        $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/sendmail.php', 'SupportSendmailCleanupFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/localProcess.php',
+            'SupportSendmailCleanupFixture', ['envelope.php', 'sendmail.php']);
         $script .= <<<'PHP'
 $rows = [];
 foreach (json_decode(getenv('PMSS_TEST_SENDMAIL_CLEANUP'), true) as [$case, $phase, $type, $reapType]) {

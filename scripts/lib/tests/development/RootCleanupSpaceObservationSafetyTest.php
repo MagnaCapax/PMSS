@@ -32,9 +32,8 @@ function pmssCliReturnWithStderr($message, $rc) { $GLOBALS['events'][] = ['warni
 $GLOBALS['mtimes'] = ['/var/log/auth.log.1' => 30, '/var/log/wtmp.1' => 10, '/var/log/users.log.1' => 20];
 $security = ['/var/log/auth.log.1' => 10, '/var/log/wtmp.1' => 20, '/var/log/users.log.1' => 30];
 PHP;
-        foreach (['scripts/lib/rootCleanup/collect.php', 'scripts/lib/rootCleanup/apply.php'] as $module) {
-            $script .= $this->pmssInlinePhpLibraryInNamespace($module, 'RootCleanupSpaceObservationFixture');
-        }
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rootCleanup/collect.php',
+            'RootCleanupSpaceObservationFixture', ['apply.php']);
         return $this->pmssRunInlinePhpJson($script.$body);
     }
 

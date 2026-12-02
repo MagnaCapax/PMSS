@@ -120,8 +120,7 @@ function proc_open($command, $descriptors, &$pipes, $cwd) {
 }
 PHP;
         $script .= '$GLOBALS["fault"] = '.var_export($fault, true).'; $GLOBALS["stub"] = '.var_export($stub, true).';';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/accountPath.php', 'AccountFailureFixture');
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/userFileAccount.php', 'AccountFailureFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/accountPath.php', 'AccountFailureFixture', ['userFileAccount.php']);
         $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/lighttpd/userFileWrite.php'), true).';';
         $script .= 'ini_set("error_log", '.var_export($this->tempDir.'/errors.log', true).');'
             .'$home = '.var_export($home, true).'; $timedOut = true; $failure = "stale";'

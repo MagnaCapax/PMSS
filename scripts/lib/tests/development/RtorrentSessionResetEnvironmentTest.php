@@ -39,8 +39,8 @@ function pmssCheckRtorrentHandleEscalatedStartFailure(...$args) { $GLOBALS['even
 function pmssUserLog($user, $message) { $GLOBALS['accountLog'][] = [$user, $message]; }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssPathExistsOrLink', 'RtorrentSessionEnvironmentFixture');
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/sessionResetPreflight.php', 'RtorrentSessionEnvironmentFixture');
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/watchdogMissing.php', 'RtorrentSessionEnvironmentFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/sessionResetPreflight.php',
+            'RtorrentSessionEnvironmentFixture', ['watchdogMissing.php']);
         $script .= <<<'PHP'
 $GLOBALS['case'] = json_decode(getenv('PMSS_TEST_SESSION_ENVIRONMENT'), true);
 $GLOBALS['events'] = $GLOBALS['spacePaths'] = $GLOBALS['messages'] = $GLOBALS['commands'] = $GLOBALS['backoff'] = $GLOBALS['accountLog'] = [];

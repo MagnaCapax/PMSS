@@ -73,9 +73,8 @@ function gzopen($path, $mode) { return $GLOBALS['gzip'] = \pmssTestingMemoryStre
 function gzeof($handle) { failAt('eof'); return false; }
 function gzclose($handle) { $GLOBALS['events'][] = ['gzip-close']; return \fclose($handle); }
 PHP;
-        foreach (['Backup', 'RestoreTar', 'Restore'] as $part) {
-            $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/www/scriptsInc'.$part.'.php', 'BackupTransactionFixture');
-        }
+        $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/www/scriptsIncBackup.php', 'BackupTransactionFixture',
+            ['scriptsIncRestoreTar.php', 'scriptsIncRestore.php']);
         return $this->pmssRunInlinePhpJson($script.$body);
     }
 

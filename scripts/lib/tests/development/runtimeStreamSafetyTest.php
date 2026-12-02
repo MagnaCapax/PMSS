@@ -250,8 +250,7 @@ function fwrite($handle, $bytes) {
     return $limit === false ? false : \fwrite($handle, substr($bytes, 0, $limit));
 }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemStream.php', 'SnapshotWriteFixture');
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/snapshot.php', 'SnapshotWriteFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemStream.php', 'SnapshotWriteFixture', ['snapshot.php']);
         $script .= <<<'PHP'
 [$mode, $line, $GLOBALS['limits']] = json_decode(getenv('PMSS_TEST_SNAPSHOT_WRITE'), true);
 $GLOBALS['requests'] = [];
