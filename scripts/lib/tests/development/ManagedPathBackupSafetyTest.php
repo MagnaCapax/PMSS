@@ -2,14 +2,14 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Backup fault injection uses memory streams, without touching managed files. */
 class ManagedPathBackupSafetyTest extends TestCase
 {
     public function testBackupClosesStreamsAndPreservesOutcomes(): void
     {
-        $script = 'namespace ManagedBackupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseFailures, observe, releaseThenObserve};
+        $script = \PMSS\Testing\ProcessFixture\source('ManagedBackupFixture', ['caseFailures', 'observe', 'releaseThenObserve']).<<<'PHP'
 // Keep path validation hermetic while exercising the real backup controller.
 function is_dir($path) { return true; }
 function is_link($path) { return false; }

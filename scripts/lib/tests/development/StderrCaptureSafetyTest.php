@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/runtime/commandProcess.php';
 
 /** Diagnostic faults must not retain private stderr descriptors or launch real children. */
@@ -9,8 +10,7 @@ class StderrCaptureSafetyTest extends TestCase
 {
     public function testBothCommandHelpersCloseCaptureOnDiagnosticFailures(): void
     {
-        $script = 'namespace StderrCaptureFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{observe, caseFailures};
+        $script = \PMSS\Testing\ProcessFixture\source('StderrCaptureFixture', ['observe', 'caseFailures']).<<<'PHP'
 // Account validation stays hermetic, including on hosts without POSIX functions.
 function function_exists($name) { return in_array($name, ['posix_getpwnam', 'posix_geteuid'], true) || \function_exists($name); }
 function posix_getpwnam($name) { return ['uid' => 12345]; }

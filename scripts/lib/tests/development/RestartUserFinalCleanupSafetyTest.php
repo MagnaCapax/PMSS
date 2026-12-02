@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Final cleanup in scripts/restartUser.php uses memory streams; no account services run. */
 class RestartUserFinalCleanupSafetyTest extends TestCase
@@ -14,8 +15,7 @@ class RestartUserFinalCleanupSafetyTest extends TestCase
         $this->assertTrue($start !== false && $end !== false && $end > $start);
         // Keep the real CLI body, replacing only its terminal exit with a return for observation.
         $body = substr($source, $start, $end - $start).'return $exitCode;';
-        $script = 'namespace RestartUserFinalCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseStart, resourcesClose};
+        $script = \PMSS\Testing\ProcessFixture\source('RestartUserFinalCleanupFixture', ['caseStart', 'resourcesClose']).<<<'PHP'
 use Throwable;
 const PMSS_UPDATE_LOCK_FDS_ENV = 'PMSS_TEST_RESTART_FDS';
 function observe($step) {

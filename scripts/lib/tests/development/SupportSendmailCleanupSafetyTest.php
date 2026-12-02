@@ -2,14 +2,14 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Sendmail lifetime faults use memory streams without starting a mail process. */
 class SupportSendmailCleanupSafetyTest extends TestCase
 {
     public function testPipeValidationAndCloseFailuresStillReapTheProcess(): void
     {
-        $script = 'namespace SupportSendmailCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseStart, launchRecord, observe, operationCapture, pipeOpen, processOpen, releaseThenObserve, resourcesClose};
+        $script = \PMSS\Testing\ProcessFixture\source('SupportSendmailCleanupFixture', ['caseStart', 'launchRecord', 'observe', 'operationCapture', 'pipeOpen', 'processOpen', 'releaseThenObserve', 'resourcesClose']).<<<'PHP'
 class RuntimeException extends \RuntimeException {}
 function proc_open($command, $spec, &$pipes) {
     launchRecord([$command, $spec]);

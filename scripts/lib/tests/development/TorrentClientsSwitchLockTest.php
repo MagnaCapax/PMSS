@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/configureTorrentClientsVersion.php';
 
 /** The switch lock tells a busy switch from a lock that cannot be created. */
@@ -31,9 +32,8 @@ final class TorrentClientsSwitchLockTest extends TestCase
     public function testAcquisitionFaultsCloseOnlyStreamsNotTransferredToTheCaller(): void
     {
         // In-memory handles keep fault coverage independent of accounts and live switch locks.
-        $script = 'namespace TorrentSwitchLockFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function pmssTestingMemoryStreamCreate, pmssTestingOperationCapture, pmssTestingStreamLeaksClose;
-use function PMSS\Testing\ProcessFixture\caseKinds;
+        $script = \PMSS\Testing\ProcessFixture\source('TorrentSwitchLockFixture', ['caseKinds']).<<<'PHP'
+use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
 function is_dir($path) { return !in_array($GLOBALS['case'], ['created', 'mkdir-false'], true); }
 function mkdir($path, $mode, $recursive) {
     $GLOBALS['events'][] = ['mkdir', $path, $mode, $recursive];

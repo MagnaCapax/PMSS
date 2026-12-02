@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Isolated write-probe cleanup in etc/skel/www/index.php; run on testing machines. */
 class IndexWriteProbeCleanupSafetyTest extends TestCase
@@ -13,9 +14,8 @@ class IndexWriteProbeCleanupSafetyTest extends TestCase
         $start = strpos($source, 'function pmssGuiFramesDirectoryWritable(');
         $end = strpos($source, '/** Apply the customer frame-source preference');
         $this->assertTrue($start !== false && $end !== false && $end > $start);
-        $script = 'namespace IndexWriteProbeFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('IndexWriteProbeFixture', ['caseKinds']).<<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamOperationCapture;
-use function PMSS\Testing\ProcessFixture\caseKinds;
 function uniqid($prefix, $entropy) { return 'fixture'; }
 function fopen($path, $mode) {
     $GLOBALS['events'][] = ['open', $path, $mode];
