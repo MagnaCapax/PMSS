@@ -529,6 +529,8 @@ directly to `operationCapture()`, including explicit references for output argum
 Keep callbacks that perform several operations or select different operations local.
 Callable stdout fixtures share `testing/outputFixture.php`'s `pmssTestingStdoutCapture()`;
 keep operation arguments, fault snapshots, output filtering and assertions at callers.
+Memory-stream fixtures reuse `testing/filesystem.php`'s constructor, seeded-content
+and leak-cleanup helpers; closed-stream inputs use `testing/inputFixture.php`.
 
 ## Config Templates
 - `/etc/seedbox/config/template.*` (rc.local, systemd.conf, nginx, proftpd, etc.) are copied by service helpers.

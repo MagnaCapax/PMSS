@@ -9,8 +9,7 @@ class RuntimeCommandPipesSafetyTest extends TestCase
     public function testPipeCleanupSkipsAlreadyClosedAndInvalidHandles(): void
     {
         $live = tmpfile();
-        $closed = tmpfile();
-        fclose($closed);
+        $closed = \pmssTestingClosedMemoryStreamCreate();
         $this->pmssAssertNoPhpWarnings(function () use ($live, $closed): void {
             \pmssProcessPipesClose([$live, $closed, null]);
             \pmssProcessPipesClose([$live]);
@@ -30,14 +29,14 @@ function fclose($handle) {
     return !$GLOBALS['returnFalse'];
 }
 PHP;
-        $script .= 'require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';';
+        $script .= 'require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';';
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', 'CommandPipeCloseFixture');
         $script .= <<<'PHP'
 $results = [];
 foreach ([[], [0], [1], [2], [0, 1], [1, 2], [2, 0, 1]] as $slots) {
     foreach ([false, true] as $errorFirst) {
         foreach ([false, true] as $returnFalse) {
-            $GLOBALS['handles'] = [\fopen('php://memory', 'w+'), \fopen('php://memory', 'w+'), \fopen('php://memory', 'w+')];
+            $GLOBALS['handles'] = [\pmssTestingMemoryStreamCreate(), \pmssTestingMemoryStreamCreate(), \pmssTestingMemoryStreamCreate()];
             $GLOBALS['events'] = []; $GLOBALS['failures'] = []; $GLOBALS['returnFalse'] = $returnFalse;
             foreach ($slots as $index) {
                 // Mix throwable families so later failures cannot replace the first.
@@ -45,8 +44,7 @@ foreach ([[], [0], [1], [2], [0, 1], [1, 2], [2, 0, 1]] as $slots) {
                     ? new \Error('close failure') : new \RuntimeException('close failure');
             }
             $handles = $GLOBALS['handles'];
-            $closed = \fopen('php://memory', 'w+');
-            \fclose($closed);
+            $closed = \pmssTestingClosedMemoryStreamCreate();
             $context = stream_context_create();
             // Invalid entries and aliases stay harmless; shared capture observes leaks before cleanup.
             [$result, $caught, $live] = \pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssProcessPipesClose',

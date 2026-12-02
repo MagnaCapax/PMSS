@@ -21,7 +21,7 @@ function pmssPathTargetIsSafe(...$args) { return true; }
 function pmssPathSegmentsAreSafe(...$args) { return true; }
 function pmssPathWithinResolvedRoot(...$args) { return true; }
 function tmpfile() {
-    return $GLOBALS['capture'] = $GLOBALS['case'] === 'unavailable' ? false : \fopen('php://memory', 'w+');
+    return $GLOBALS['capture'] = $GLOBALS['case'] === 'unavailable' ? false : \pmssTestingMemoryStreamCreate();
 }
 function stream_get_meta_data($handle) { return ['uri' => '/fixture/stderr']; }
 function unlink($path) { return $GLOBALS['case'] !== 'unlink-failed'; }
@@ -29,8 +29,8 @@ function proc_open($command, $descriptor, &$pipes, $cwd = null) {
     observe('launch', null);
     if ($GLOBALS['case'] === 'launch-failed') return false;
     // The root publisher has no stdin pipe; the account runner owns one.
-    $pipes = $descriptor[0][0] === 'pipe' ? [0 => \fopen('php://memory', 'w+')] : [];
-    return \fopen('php://memory', 'w+');
+    $pipes = $descriptor[0][0] === 'pipe' ? [0 => \pmssTestingMemoryStreamCreate()] : [];
+    return \pmssTestingMemoryStreamCreate();
 }
 function proc_close($process) { \fclose($process); return $GLOBALS['case'] === 'success' ? 0 : 23; }
 function rewind($handle) { return observe('rewind', $GLOBALS['case'] !== 'rewind-failed'); }

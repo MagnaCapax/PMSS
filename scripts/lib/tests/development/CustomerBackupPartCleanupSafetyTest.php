@@ -42,11 +42,11 @@ function observe($phase, $result = true) { return \PMSS\Testing\ProcessFixture\c
 // Only memory streams are real; no archive process or filesystem mutation is performed.
 function fopen($path, $mode) {
     $GLOBALS['opened'] = [$path, $mode];
-    return observe('open') === false ? false : ($GLOBALS['out'] = \fopen('php://memory', 'w+'));
+    return observe('open') === false ? false : ($GLOBALS['out'] = \pmssTestingMemoryStreamCreate());
 }
 function chmod($path, $mode) { return observe(substr($path, -5) === '.part' ? 'mode' : 'published-mode'); }
 function popen($command, $mode) {
-    return observe('pipe') === false ? false : ($GLOBALS['pipe'] = \fopen('php://memory', 'w+'));
+    return observe('pipe') === false ? false : ($GLOBALS['pipe'] = \pmssTestingMemoryStreamCreate());
 }
 function stream_copy_to_stream($in, $out) { return observe('copy', 42); }
 function fclose($handle) { \fclose($handle); return observe('close'); }

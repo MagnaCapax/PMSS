@@ -65,7 +65,7 @@ class ArpKeepaliveTest extends TestCase
 use function pmssTestingOperationCapture;
 function stream_socket_client($address, &$errno, &$errstr, $timeout) {
     $GLOBALS['requests'][] = [$address, $timeout];
-    return $GLOBALS['openFails'] ? false : ($GLOBALS['socket'] = \fopen('php://memory', 'w+'));
+    return $GLOBALS['openFails'] ? false : ($GLOBALS['socket'] = \pmssTestingMemoryStreamCreate());
 }
 function fwrite($handle, $payload) {
     $GLOBALS['payloads'][] = $payload;

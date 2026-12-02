@@ -53,13 +53,10 @@ function fopen($path, $mode) {
     $GLOBALS['modes'][] = $mode;
     observe('open', null);
     if ($GLOBALS['case'] === 'open-false') return false;
-    $handle = \fopen('php://memory', 'w+');
     $content = \file_get_contents($path);
     if ($GLOBALS['case'] === 'empty') $content = '';
     if ($GLOBALS['case'] === 'no-newline') $content = rtrim($content, "\n");
-    \fwrite($handle, $content);
-    \rewind($handle);
-    return $GLOBALS['handle'] = $handle;
+    return $GLOBALS['handle'] = \pmssTestingMemoryStreamCreate($content);
 }
 function fstat($handle) {
     $stat = $GLOBALS['snapshot'];
@@ -88,8 +85,7 @@ foreach (['valid', 'empty', 'no-newline', 'missing', 'empty-metadata', 'fifo', '
     foreach (caseFailures($case) as $failure) {
         $GLOBALS['handle'] = null; $GLOBALS['reads'] = 0;
         [$summary, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssAddUserLatestProvisionSummary', ['fixtur01']);
-        $live = is_resource($GLOBALS['handle']);
-        if ($live) \fclose($GLOBALS['handle']); // Observe leaks before fixture cleanup.
+        $live = (bool) \pmssTestingStreamLeaksClose([$GLOBALS['handle']]);
         $results[] = [$case, $summary, $caught === $failure, $live, $GLOBALS['events'], $GLOBALS['modes']];
     }
 }
