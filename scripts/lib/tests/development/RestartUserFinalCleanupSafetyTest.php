@@ -15,7 +15,7 @@ class RestartUserFinalCleanupSafetyTest extends TestCase
         $this->assertTrue($start !== false && $end !== false && $end > $start);
         // Keep the real CLI body, replacing only its terminal exit with a return for observation.
         $body = substr($source, $start, $end - $start).'return $exitCode;';
-        $script = \PMSS\Testing\ProcessFixture\source('RestartUserFinalCleanupFixture', ['caseStart', 'resourcesClose']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('RestartUserFinalCleanupFixture', ['caseKinds', 'resourcesClose']).<<<'PHP'
 use Throwable;
 const PMSS_UPDATE_LOCK_FDS_ENV = 'PMSS_TEST_RESTART_FDS';
 function observe($step) {
@@ -71,10 +71,9 @@ $cases = [
     ['success', '', ['audit', 'close-restart', 'close-recreate', 'unset']],
 ];
 foreach ($cases as [$mode, $falseAt, $stages]) {
-    foreach (['RuntimeException', 'Error'] as $kind) {
-        foreach ([false, true] as $beforeClose) {
+    foreach ([false, true] as $beforeClose) {
+        foreach (caseKinds($stages) as $kind) {
             $GLOBALS['mode'] = $mode; $GLOBALS['falseAt'] = $falseAt; $GLOBALS['beforeClose'] = $beforeClose;
-            caseStart($stages, $kind);
             $GLOBALS['ticks'] = 0; $GLOBALS['record'] = $GLOBALS['userLog'] = $GLOBALS['output'] = $GLOBALS['unset'] = null;
             $GLOBALS['bodyFault'] = new $kind('body');
             [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\runCli');

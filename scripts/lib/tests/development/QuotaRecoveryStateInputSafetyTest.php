@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Check quota observations and header completion without live quota I/O. */
 class QuotaRecoveryStateInputSafetyTest extends TestCase
@@ -9,19 +10,16 @@ class QuotaRecoveryStateInputSafetyTest extends TestCase
     public function testHeaderCompletionGuardsFreshFileRecovery(): void
     {
         // Exercise scripts/lib/quota/recovery.php with memory streams and no quota commands.
-        $script = 'namespace QuotaHeaderCompletionFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
-use function pmssTestingOperationCapture;
+        $script = \PMSS\Testing\ProcessFixture\source('QuotaHeaderCompletionFixture', ['caseKinds', 'fault', 'releaseThenObserve']).<<<'PHP'
 function is_file($path) { return true; }
 function fopen($path, $mode) { return $GLOBALS['stream'] = \pmssTestingMemoryStreamCreate(); }
 function fread($handle, $length) {
-    if ($GLOBALS['readFailure'] !== null) throw $GLOBALS['readFailure'];
+    fault('read');
     return $GLOBALS['header'];
 }
 function fclose($handle) {
     ++$GLOBALS['closes'];
-    \fclose($handle);
-    if ($GLOBALS['closeFailure'] !== null) throw $GLOBALS['closeFailure'];
-    return $GLOBALS['closed'];
+    return releaseThenObserve('close', $handle, $GLOBALS['closed']);
 }
 function pmssQuotaHomeDeclaredTypes(...$args) { return ['user']; }
 function pmssQuotaCommandRun(...$args) {
@@ -35,13 +33,12 @@ foreach ([hex2bin('111fc0d900000000'), hex2bin('111fc0d901000000'),
     hex2bin('111fc0d902000000'), hex2bin('2719c0d900000000'), str_repeat("\0", 8), '', 'short', false] as $header) {
     foreach ([true, false] as $closed) {
         foreach (['none', 'read', 'close', 'both'] as $fault) {
-            foreach ([\RuntimeException::class, \Error::class] as $kind) {
+            $phases = $fault === 'both' ? ['read', 'close'] : ($fault === 'none' ? [] : [$fault]);
+            foreach (caseKinds($phases) as $kind) {
                 $GLOBALS['header'] = $header; $GLOBALS['closed'] = $closed; $GLOBALS['closes'] = 0;
-                $GLOBALS['readFailure'] = in_array($fault, ['read', 'both'], true) ? new $kind('read') : null;
-                $GLOBALS['closeFailure'] = in_array($fault, ['close', 'both'], true) ? new $kind('close') : null;
                 [$commands, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssQuotaFixCheckCommands',
                     [false, null, null, '/fixture/fstab', '/fixture/quota']);
-                $expectedFailure = $GLOBALS['closeFailure'] ?? $GLOBALS['readFailure'];
+                $expectedFailure = $phases === [] ? null : end($GLOBALS['faults']);
                 $results[] = [$commands, $caught === $expectedFailure, $GLOBALS['closes'], is_resource($GLOBALS['stream'])];
             }
         }

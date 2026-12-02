@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 class UserSliceMemswWriteSafetyTest extends TestCase
 {
@@ -55,9 +56,8 @@ PHP;
 
     public function testWriteFailuresStillCloseStdinAndReapTheChild(): void
     {
-        $script = 'namespace MemswWriteFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseStart, releaseThenObserve};
-use function pmssTestingMemoryStreamCreate, pmssTestingOperationCapture, pmssTestingStreamLeaksClose;
+        $script = \PMSS\Testing\ProcessFixture\source('MemswWriteFixture', ['caseKinds', 'releaseThenObserve']).<<<'PHP'
+use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
 // Memory streams stand in for both handles; no command or sysfs write runs.
 function proc_open($command, $descriptor, &$pipes) {
     $GLOBALS['events'][] = 'open';
@@ -92,10 +92,10 @@ $cases = ['success' => [], 'short' => [], 'zero' => [], 'write-false' => [],
     'write-close-throw' => ['write', 'close'], 'write-reap-throw' => ['write', 'reap'],
     'close-reap-throw' => ['close', 'reap'], 'all-throw' => ['write', 'close', 'reap']];
 $rows = [];
-foreach (['RuntimeException', 'Error'] as $faultType) {
-    foreach ($cases as $case => $stages) {
-        $GLOBALS['case'] = $case; caseStart($stages, $faultType);
-        $GLOBALS['pipe'] = null; $GLOBALS['process'] = null; $GLOBALS['input'] = null;
+foreach ($cases as $case => $stages) {
+    foreach (caseKinds($stages) as $faultType) {
+        $GLOBALS['case'] = $case;
+        $GLOBALS['pipe'] = null; $GLOBALS['input'] = null;
         [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserSliceMemswWrite', ['/fixture/memory limit', '-1']);
         // The last failing cleanup stage owns throwable precedence.
         $expectedFault = $stages === [] ? null : $GLOBALS['faults'][end($stages)];

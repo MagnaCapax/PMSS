@@ -10,7 +10,7 @@ class RequiredServicesLockCleanupSafetyTest extends TestCase
 {
     public function testEnvironmentFaultsCannotSkipOwnedLockRelease(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RequiredServicesCleanupFixture', ['caseStart', 'observe', 'operationCapture', 'pipeOpen', 'releaseThenObserve', 'resourcesClose']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('RequiredServicesCleanupFixture', ['caseKinds', 'observe', 'operationCapture', 'pipeOpen', 'releaseThenObserve', 'resourcesClose']).<<<'PHP'
 function pmssSystemdRuntimeAvailable() { return observe('runtime', $GLOBALS['case'] !== 'no-runtime'); }
 function pmssLockFileAcquire($path, $nonBlocking, $mode, $parents, $closeOnBusy, &$busy) {
     $GLOBALS['arguments'] = [$path, $nonBlocking, $mode, $parents, $closeOnBusy];
@@ -48,10 +48,9 @@ $cases = ['success' => [], 'no-runtime' => [], 'busy' => [], 'unavailable' => []
     'shutdown' => [], 'restore-false' => []];
 $rows = [];
 foreach ($cases as $case => $stages) {
-    foreach (['RuntimeException', 'Error'] as $kind) {
-        foreach ([false, '', '7,9'] as $prior) {
+    foreach ([false, '', '7,9'] as $prior) {
+        foreach (caseKinds($stages, true, ' fault') as $kind) {
             $GLOBALS['case'] = $case; $GLOBALS['prior'] = $prior;
-            caseStart($stages, $kind, ' fault');
             $GLOBALS['restores'] = $GLOBALS['logs'] = $GLOBALS['arguments'] = [];
             $GLOBALS['handle'] = null; $GLOBALS['releasedOwned'] = false;
             [$result, $caught, $live] = operationCapture(__NAMESPACE__.'\\pmssRecoverRequiredSystemdServices', ['/fixture/update.lock']);

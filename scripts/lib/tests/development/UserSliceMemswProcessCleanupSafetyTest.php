@@ -9,7 +9,7 @@ class UserSliceMemswProcessCleanupSafetyTest extends TestCase
 {
     public function testReapFaultsRetainOwnershipCleanupAndThrowablePrecedence(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('MemswProcessCleanupFixture', ['caseStart', 'observe', 'operationCapture', 'pipeOpen', 'processOpen', 'releaseThenObserve', 'resourcesClose']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('MemswProcessCleanupFixture', ['caseKinds', 'observe', 'operationCapture', 'pipeOpen', 'processOpen', 'releaseThenObserve', 'resourcesClose']).<<<'PHP'
 // In-memory handles replace the pipe and child; no process or sysfs operation runs.
 function function_exists($name) { return $name !== 'proc_terminate' || $GLOBALS['case'] !== 'unavailable'; }
 function proc_open($command, $descriptor, &$pipes) {
@@ -42,9 +42,8 @@ $cases = ['success' => [], 'reap' => ['reap'], 'already-reaped' => ['reap'],
     'all' => ['write', 'close', 'reap'], 'terminate' => ['reap', 'terminate'],
     'retry' => ['reap', 'retry'], 'combined' => ['reap', 'terminate', 'retry'],
     'terminate-false' => ['reap'], 'unavailable' => ['reap']];
-foreach ([\RuntimeException::class, \Error::class] as $kind) {
-    foreach ($cases as $case => $stages) {
-        caseStart($stages, $kind);
+foreach ($cases as $case => $stages) {
+    foreach (caseKinds($stages) as $kind) {
         $GLOBALS['case'] = $case; $GLOBALS['reaps'] = 0; $GLOBALS['pipe'] = null;
         [$result, $caught] = operationCapture(__NAMESPACE__.'\\pmssUserSliceMemswWrite', ['/fixture/memory limit', '-1']);
         $expectedFault = $stages === [] ? null : $GLOBALS['faults'][end($stages)];
