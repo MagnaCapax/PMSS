@@ -6,7 +6,8 @@
 require_once dirname(__DIR__, 2).'/runtime.php';
 
 /**
- * Parse `ss -xln` output and return the queue depth for one Unix socket.
+ * Parse `ss -xln` output and return the queue depth for one local Unix socket.
+ * Malformed rows are ignored without conversion; later valid rows remain usable.
  *
  * @param string[] $lines
  * @return array{recvQ:int,sendQ:int}|null
@@ -18,11 +19,11 @@ function rtorrentScgiSocketQueueSnapshotFromLines(array $lines, string $socketPa
     }
 
     foreach ($lines as $line) {
-        $line = (string) $line;
-        // Reject corrupt observations before trim can erase leading/trailing NULs.
-        if (pmssFilesystemPathHasNulByte($line)) continue;
+        // Reject raw corruption before conversion hooks or trimming can conceal it.
+        if (!is_string($line) || pmssFilesystemPathHasNulByte($line)) continue;
         $columns = pmssConfigLineColumns($line, 5, []);
-        if ($columns === [] || $columns[1] !== 'LISTEN' || !in_array($socketPath, $columns, true)) {
+        // A path in the peer or ancillary columns cannot identify this listener.
+        if ($columns === [] || $columns[1] !== 'LISTEN' || $columns[4] !== $socketPath) {
             continue;
         }
 
@@ -59,9 +60,11 @@ function rtorrentScgiSocketQueueSnapshot(string $socketPath): ?array
  */
 function rtorrentScgiSocketQueueSaturated(array $snapshot): bool
 {
-    $sendQ = (int) ($snapshot['sendQ'] ?? 0);
+    $sendQ = $snapshot['sendQ'] ?? null;
+    $recvQ = $snapshot['recvQ'] ?? null;
 
-    return $sendQ > 0 && (int) ($snapshot['recvQ'] ?? 0) >= $sendQ;
+    // Only decoded integer counters may certify a wedge; coercion can fake saturation.
+    return is_int($sendQ) && is_int($recvQ) && $sendQ > 0 && $recvQ >= $sendQ;
 }
 
 /**
