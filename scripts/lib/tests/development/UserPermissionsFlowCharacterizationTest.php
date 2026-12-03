@@ -138,7 +138,7 @@ echo json_encode($results);
 PHP;
         $command = "find '/home/fixtur01' -xdev -ignore_readdir_race -mindepth 1 -path '/home/fixtur01/.local' -prune -o"
             ." -path '/home/fixtur01/data' -prune -o";
-        foreach (['/home/fixtur01/.quota', '/home/fixtur01/.resourceData', '/home/fixtur01/.throttle',
+        foreach (['/home/fixtur01/.quota', '/home/fixtur01/.planDisplay', '/home/fixtur01/.resourceData', '/home/fixtur01/.throttle',
             '/home/fixtur01/.billingServiceId', '/home/fixtur01/.billingId', '/home/fixtur01/.billingClientId',
             '/home/fixtur01/.notifyEmail', '/fixture/normal', '/fixture/local', '/fixture/ingress', '/fixture/ingress-local',
             '/home/fixtur01/.rtorrent.rc', '/home/fixtur01/www/rutorrent/conf/config.php',
