@@ -67,8 +67,8 @@ function pmssUserWatchdogCommandRun($command, $seconds, $user, $service) { $GLOB
 function pmssUserLog($user, $message) { $GLOBALS['events'][] = ['log', $user, $message]; }
 function pmssResolvePathFromEnv($key, $default) { return '/fixture-home'; }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/watchdog.php', 'UserWatchdogDispatchFixture');
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/outputFixture.php', 'UserWatchdogDispatchFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/watchdog.php',
+            'UserWatchdogDispatchFixture', ['../testing/outputFixture.php']);
         $script .= <<<'PHP'
 $results = [];
 foreach ([[], ['running' => true], ['backoff' => true], ['allowed' => false], ['record' => false], ['empty' => true], ['discover' => true]] as $case) {

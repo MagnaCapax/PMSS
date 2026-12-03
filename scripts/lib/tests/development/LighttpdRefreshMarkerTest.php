@@ -50,8 +50,7 @@ PHP;
         $script .= '\putenv("PMSS_TEST_MODE=1"); \putenv("PMSS_DRY_RUN=0"); \putenv("PMSS_DOCKER_PACKAGES_CHANGED=0");';
         $script .= '\putenv("PMSS_LOG_DIR=".$GLOBALS["root"]); \putenv("PMSS_USER_REFRESH_STATE_DIR=".$GLOBALS["root"]."/state");';
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/userMaintenance.php', 'LighttpdMarkerFixture',
-            ['users/refreshState.php', 'users/legacyCpuQuota.php', 'users/maintenanceAccount.php', 'users/http.php']);
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/outputFixture.php', 'LighttpdMarkerFixture');
+            ['users/refreshState.php', 'users/legacyCpuQuota.php', 'users/maintenanceAccount.php', 'users/http.php', '../testing/outputFixture.php']);
         $script .= <<<'PHP'
 $runs = [];
 foreach ([1, 1, 0] as $fixtur01Rc) {

@@ -93,10 +93,10 @@ and releases its buffer on throws; shutdown captures remain explicit for `exit()
 Child-process fault-injection tests use `pmssInlinePhpLibraryInNamespace()` to
 load a library behind namespace-local shims, preserving its `__DIR__` includes.
 Define shims before loading; keep prerequisite imports and assertions in callers.
-Pass modules relative to the first library's directory in the loader's ordered third
-argument instead of repeating namespace loads; each module retains its own `__DIR__`.
+Pass sibling and helper modules relative to the first library's directory in the loader's
+ordered third argument instead of repeating namespace loads; each retains its own `__DIR__`.
 Once a split is present in the baseline, list its modules explicitly rather than
-retaining existence guards for the former unsplit layout.
+retaining existence guards or function-source slicing for the former unsplit layout.
 Result/throwable fixtures call the global `pmssTestingOperationCapture()` from
 `scripts/lib/testing/filesystem.php`; it returns the result and original throwable
 without closing resources. Its optional argument array retains explicit references.

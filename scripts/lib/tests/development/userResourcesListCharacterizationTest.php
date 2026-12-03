@@ -26,8 +26,7 @@ PHP;
         $script .= '$GLOBALS["fixtureUsers"] = '.var_export($users, true).';';
         $script .= '$GLOBALS["fixtureUid"] = '.$uid.';';
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/resourcesList.php',
-            'PMSS\\ResourceListingFixture', ['resourcesListModel.php', 'resourcesListDisplay.php']);
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/outputFixture.php', 'PMSS\\ResourceListingFixture');
+            'PMSS\\ResourceListingFixture', ['resourcesListModel.php', 'resourcesListDisplay.php', '../testing/outputFixture.php']);
         $script .= 'echo json_encode(pmssTestingStdoutCapture(__NAMESPACE__."\\\\pmssUserResourcesListMain", ['.var_export(array_merge(['listing'], $args), true).']));';
         return $this->pmssRunInlinePhpJson($script, [], '');
     }

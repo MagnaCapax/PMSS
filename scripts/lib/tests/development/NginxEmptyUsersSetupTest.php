@@ -35,8 +35,8 @@ PHP;
             [var_export($selection, true), var_export($this->pmssRepoPath('etc/seedbox/config/template.nginx-site-default'), true), var_export($root.'/default', true)],
             $script
         );
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/nginxConfig/main.php', 'NginxEmptyUsersFixture');
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/outputFixture.php', 'NginxEmptyUsersFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/nginxConfig/main.php',
+            'NginxEmptyUsersFixture', ['../testing/outputFixture.php']);
         $script .= '[$rc] = pmssTestingStdoutCapture(__NAMESPACE__."\\\\pmssCreateNginxConfigMain", ['.var_export(array_merge(['createNginxConfig.php'], $arguments), true).']);';
         $script .= 'echo json_encode(["rc" => $rc, "setupCalls" => $GLOBALS["setupCalls"], "configTestCalls" => $GLOBALS["configTestCalls"], "site" => \file_exists($GLOBALS["target"]) ? \file_get_contents($GLOBALS["target"]) : null]);';
         return $this->pmssRunInlinePhpJson($script);

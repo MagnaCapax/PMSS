@@ -41,10 +41,8 @@ function pmssUserPatchWritableStrings($path, $replacements) {
     if (isset($GLOBALS['failAt']) && count($GLOBALS['requests']) - 1 === $GLOBALS['failAt']) throw $GLOBALS['failure'];
 }
 PHP;
-        $module = 'scripts/lib/update/users/rutorrentCompatibility.php';
-        // Also characterizes the original layout when this test is run against the baseline tree.
-        if (!is_file($this->pmssRepoPath($module))) $module = 'scripts/lib/update/users/rutorrent.php';
-        return $script.$this->pmssInlinePhpLibraryInNamespace($module, 'RutorrentPatchFixture');
+        return $script.$this->pmssInlinePhpLibraryInNamespace(
+            'scripts/lib/update/users/rutorrentCompatibility.php', 'RutorrentPatchFixture');
     }
 
     /** Literal pre-refactor writer requests; whitespace inside patch anchors is significant. */

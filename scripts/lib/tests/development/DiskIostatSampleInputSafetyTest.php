@@ -63,8 +63,7 @@ function pmssFileWriteComplete($path, $content, $flags = 0) { throw new \Runtime
 function copy($source, $target) { throw new \RuntimeException('unexpected copy'); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/diskIostat.php', 'DiskIostatSampleSafetyFixture',
-            ['diskIostat/sample.php', 'diskIostat/observe.php']);
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/outputFixture.php', 'DiskIostatSampleSafetyFixture');
+            ['diskIostat/sample.php', 'diskIostat/observe.php', 'testing/outputFixture.php']);
         $script .= <<<'PHP'
 $calls = [];
 $runner = static function ($command) use (&$calls) {

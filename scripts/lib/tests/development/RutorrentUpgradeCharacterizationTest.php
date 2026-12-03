@@ -61,13 +61,9 @@ function pmssRutorrentInstallSkeletonTree($user, $home, $source, $destination, $
 function updateRutorrentConfig($user, $port) { $GLOBALS['steps'][] = ['config', $user, $port]; }
 function pmssUserEntryChmodCommand($path, $mode, $recursive) { return 'mode '.$path.' '.$mode.' '.(int) $recursive; }
 PHP;
-        $module = 'scripts/lib/update/users/rutorrentUpgrade.php';
-        if (!is_file($this->pmssRepoPath($module))) $module = 'scripts/lib/update/users/rutorrent.php';
-        // Load only the upgrade API so baseline helper declarations cannot replace the intercepted commands.
-        $source = $this->pmssReadRepoFile($module);
-        $start = strpos($source, 'function pmssUserUpgradeRutorrent(');
-        $end = strpos($source, "\n}\n", $start) + 3;
-        $script .= 'eval('.var_export('namespace RutorrentUpgradeFixture; use \\RuntimeException;'.substr($source, $start, $end - $start), true).');';
+        // The focused module leaves the intercepted account commands in the fixture namespace.
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/users/rutorrentUpgrade.php',
+            'RutorrentUpgradeFixture; use \\RuntimeException');
         $script .= '$GLOBALS["state"] = '.var_export($state, true).'; $GLOBALS["steps"] = [];';
         $script .= <<<'PHP'
 [[, $error], $output] = \pmssTestingStdoutCapture('pmssTestingOperationMessageCapture',
