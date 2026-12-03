@@ -15,7 +15,7 @@ function pmssCgroupPolicyBlockDeviceName(string $devicePath): ?string
 /** Return true when the /home source is an md device; derived caps wait for #623. */
 function pmssCgroupPolicyHomeDeviceIsMdBacked(string $devicePath, string $sysClassBlock = '/sys/class/block'): bool
 {
-    if (strpos($sysClassBlock, "\0") !== false) return false;
+    if ($sysClassBlock === '' || strpos($sysClassBlock, "\0") !== false) return false;
     $device = pmssCgroupPolicyBlockDeviceName($devicePath);
     return $device !== null && (preg_match('/^md\d+\z/', $device) === 1
         || is_dir(rtrim($sysClassBlock, '/').'/'.$device.'/md'));
@@ -24,14 +24,16 @@ function pmssCgroupPolicyHomeDeviceIsMdBacked(string $devicePath, string $sysCla
 /** Detect the class of the single-device /home backing block device. */
 function pmssCgroupPolicyHomeStorageClassResolve(string $devicePath, string $sysClassBlock = '/sys/class/block'): ?string
 {
-    // Invalid sysfs roots use the existing unknown result before filesystem I/O.
-    if (strpos($sysClassBlock, "\0") !== false) return null;
+    // Missing or malformed sysfs roots are unknown before filesystem I/O.
+    if ($sysClassBlock === '' || strpos($sysClassBlock, "\0") !== false) return null;
     $device = pmssCgroupPolicyBlockDeviceName($devicePath);
     if ($device === null) return null;
     if (preg_match('/^nvme\d+n\d+(?:p\d+)?\z/', $device) === 1) return 'nvme';
 
     $root = rtrim($sysClassBlock, '/');
     $rotational = @file_get_contents($root.'/'.$device.'/queue/rotational');
+    // NUL corruption must not become a valid rotational flag after trimming.
+    if (is_string($rotational) && strpos($rotational, "\0") !== false) $rotational = false;
     if (is_string($rotational) && trim($rotational) === '1') return 'hdd';
     $class = is_string($rotational) && trim($rotational) === '0' ? 'ssd' : null;
     // Visit every backing node so an intermediate queue retains its legacy
@@ -43,7 +45,7 @@ function pmssCgroupPolicyHomeStorageClassResolve(string $devicePath, string $sys
                 return;
             }
             $rotational = @file_get_contents($root.'/'.$name.'/queue/rotational');
-            if (!is_string($rotational)) return;
+            if (!is_string($rotational) || strpos($rotational, "\0") !== false) return;
             if (trim($rotational) === '1') $class = 'hdd';
             elseif (trim($rotational) === '0' && $class === null) $class = 'ssd';
         });

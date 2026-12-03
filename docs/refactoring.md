@@ -1,5 +1,14 @@
 # Refactoring Guidelines
 
+Read-IOPS storage observations reject empty sysfs roots before probes or
+name-based md/NVMe classification. NUL-containing rotational records cannot
+certify a direct or backing-device class after whitespace normalization.
+Unusable observations retain the existing false/null fallbacks, while valid
+backing devices retain their classification and precedence (ADR 0194).
+`CgroupReadIopsStorageInputSafetyTest` intercepts root probes and uses private
+sysfs trees for direct, stacked and sibling-device cases. Tests run on testing
+machines; devbox verification checks changed-file PHP syntax only.
+
 Iostat sample parsing rejects NUL-containing captures before header selection or
 whitespace normalization. Disk fields use the existing missing-header exception,
 so supplemental probes and publication are skipped; CPU fields use their existing
