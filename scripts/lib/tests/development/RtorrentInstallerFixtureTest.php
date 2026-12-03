@@ -27,7 +27,7 @@ trait RtorrentInstallerFixture
             $source = str_replace('if (strpos($rtorrentVersion,',
                 'unset($checksums['.var_export($state['missingPin'], true).']); if (strpos($rtorrentVersion,', $source);
         }
-        $script = 'namespace RtorrentInstallerFixture;'.<<<'PHP'
+        $script = 'namespace RtorrentInstallerFixture;require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function event($kind, ...$args) {
     $GLOBALS['events'][] = array_merge([$kind], $args);
     if (($GLOBALS['state']['throwAt'] ?? '') === $kind.':'.($args[0] ?? '')) {
@@ -65,9 +65,8 @@ function unlink($path) { event('unlink', $path); return $GLOBALS['state']['unlin
 PHP;
         $script .= '$GLOBALS["state"] = '.var_export($state + ['prereqs' => [0, 0]], true).'; $GLOBALS["events"] = [];'
             // Model include's implicit EOF result as well as explicit refusal returns.
-            .'ob_start(); $error = null; $returned = null; try { $returned = eval('.var_export('namespace RtorrentInstallerFixture;'.substr($source, 5)."\nreturn 1;", true).'); }'
-            .'catch (\\Throwable $fault) { $error = [get_class($fault), $fault->getMessage()]; }'
-            .'echo json_encode(["events" => $GLOBALS["events"], "output" => ob_get_clean(), "error" => $error, "returned" => $returned]);';
+            .'[[$returned, $error], $output] = \\pmssTestingStdoutCapture("pmssTestingOperationSnapshot", [static function () { return eval('.var_export('namespace RtorrentInstallerFixture;'.substr($source, 5)."\nreturn 1;", true).'); }]);'
+            .'echo json_encode(["events" => $GLOBALS["events"], "output" => $output, "error" => $error, "returned" => $returned]);';
         return $this->pmssRunInlinePhpJson($script);
     }
 

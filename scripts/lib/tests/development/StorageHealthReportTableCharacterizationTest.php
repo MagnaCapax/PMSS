@@ -9,10 +9,10 @@ final class StorageHealthReportTableCharacterizationTest extends TestCase
     /** A captured child stdout fixes non-TTY output regardless of the test runner's terminal. */
     private function tableOutput(array $disks, array $raid, array $fs = []): string
     {
-        $script = 'require '.var_export(dirname(__DIR__, 2).'/runtime.php', true).'; require '
-            .var_export(dirname(__DIR__, 2).'/storageHealth/reportTable.php', true).'; ob_start(); '
-            .'pmssStorageHealthPrintTable('.var_export($disks, true).', '.var_export($raid, true)
-            .', "fixture", "/fixture/history.jsonl", '.var_export($fs, true).'); echo json_encode([ob_get_clean()]);';
+        $script = 'require '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).'; require '
+            .var_export(dirname(__DIR__, 2).'/runtime.php', true).'; require '
+            .var_export(dirname(__DIR__, 2).'/storageHealth/reportTable.php', true).';'
+            .'[, $output] = pmssTestingStdoutCapture("pmssStorageHealthPrintTable", '.var_export([$disks, $raid, 'fixture', '/fixture/history.jsonl', $fs], true).'); echo json_encode([$output]);';
         return $this->pmssRunInlinePhpJson($script)[0];
     }
 

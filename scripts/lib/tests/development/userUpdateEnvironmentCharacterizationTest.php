@@ -244,28 +244,7 @@ PHP
 $repoRoot = __REPO_ROOT__;
 $base = sys_get_temp_dir().'/pmss-user-env-__BASE_SUFFIX__-'.bin2hex(random_bytes(4));
 
-function pmssUserEnvCleanup(string $path): void
-{
-    if (!file_exists($path)) {
-        return;
-    }
-    if (is_file($path) || is_link($path)) {
-        @unlink($path);
-        return;
-    }
-    $iterator = new RecursiveIteratorIterator(
-        new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS),
-        RecursiveIteratorIterator::CHILD_FIRST
-    );
-    foreach ($iterator as $item) {
-        if ($item->isDir()) {
-            @rmdir($item->getPathname());
-        } else {
-            @unlink($item->getPathname());
-        }
-    }
-    @rmdir($path);
-}
+require_once $repoRoot.'/scripts/lib/testing/filesystem.php';
 
 __SETUP__
 require $repoRoot.'/scripts/lib/update.php';
@@ -294,7 +273,7 @@ $output = ob_get_clean();
 
 echo json_encode(__RESULT__);
 
-pmssUserEnvCleanup($base);
+pmssTestingRemoveTree($base);
 PHP;
 
         return strtr(

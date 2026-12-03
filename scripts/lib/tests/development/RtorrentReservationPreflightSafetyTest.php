@@ -36,16 +36,15 @@ function pmssJsonEncodeSafe($payload) {
 PHP;
         // Export the actual cron controller; stubs own every filesystem and reconciliation boundary.
         $script .= \pmssTestingFunctionExport('pmssRtorrentPortReservationsReconcileMain', 'ReservationPreflightFixture');
-        $script .= <<<'PHP'
+        $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 $rows = [];
 foreach (json_decode(getenv('PMSS_TEST_RESERVATION_PREFLIGHT'), true) as [$case, $fault, $type]) {
     $GLOBALS['case'] = $case;
     caseStart($fault === '' ? [] : [$fault => 'fixture failure'], $fault === '' ? null : $type);
     $GLOBALS['handle'] = null;
-    ob_start();
-    [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssRtorrentPortReservationsReconcileMain');
+    [[$result, $caught], $output] = \pmssTestingStdoutCapture('pmssTestingOperationCapture', [__NAMESPACE__.'\\pmssRtorrentPortReservationsReconcileMain']);
     // Record a regressed implementation's leak before releasing its fake descriptor.
-    $rows[] = [$result, ob_get_clean(), $caught === ($GLOBALS['faults'][$fault] ?? null),
+    $rows[] = [$result, $output, $caught === ($GLOBALS['faults'][$fault] ?? null),
         (bool) \pmssTestingStreamLeaksClose([$GLOBALS['handle']]), $GLOBALS['events']];
 }
 echo json_encode($rows);

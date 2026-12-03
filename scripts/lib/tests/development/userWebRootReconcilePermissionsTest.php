@@ -97,6 +97,7 @@ class UserWebRootReconcilePermissionsTest extends TestCase
         }
         chmod($skel, 0770);
         $script = 'namespace WebRootPermissionsFixture; require '.var_export(dirname(__DIR__, 2).'/update/users.php', true).';'
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'
             .'require '.var_export(dirname(__DIR__, 2).'/user/permissionsApply.php', true).';'
             .'require '.var_export(dirname(__DIR__, 2).'/user/permissionsPolicy.php', true).';'
             .'require_once '.var_export(dirname(__DIR__, 2).'/shell.php', true).';'
@@ -122,13 +123,12 @@ function runUserStep($user, $description, $command) {
     return $GLOBALS['PMSS_USER_PERMISSIONS_FAILED_COUNT'] ?? 0;
 }
 $steps = $messages = [];
-ob_start();
 $ctx = ['user' => $account['name'], 'home' => $home];
 $logger = static function ($message) use (&$messages) { $messages[] = $message; };
 $lock = $mode === 'locked' ? \pmssLockFileAcquire(getenv('PMSS_USER_WEB_ROOT_LOCK_DIR').'/pmss-user-web-root-'.$account['name'].'.lock', true) : false;
-$ok = pmssUserReconcileWebRoot($ctx, $logger);
+[$ok] = \pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssUserReconcileWebRoot', [$ctx, $logger]);
 if (is_resource($lock)) \pmssLockHandleRelease($lock);
-$second = $mode === 'repeat' ? pmssUserReconcileWebRoot($ctx, $logger) : null;
+$second = $mode === 'repeat' ? \pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssUserReconcileWebRoot', [$ctx, $logger])[0] : null;
 clearstatcache();
 $metadata = [];
 foreach (['', 'rutorrent', 'rutorrent/conf', 'index.php', 'rutorrent/index.html', 'rutorrent/conf/config.php'] as $relative) {
@@ -138,7 +138,6 @@ foreach (['', 'rutorrent', 'rutorrent/conf', 'index.php', 'rutorrent/index.html'
 $released = \pmssLockFileAcquire(getenv('PMSS_USER_WEB_ROOT_LOCK_DIR').'/pmss-user-web-root-'.$account['name'].'.lock', true);
 $lockReleased = is_resource($released);
 if ($lockReleased) \pmssLockHandleRelease($released);
-ob_end_clean();
 echo json_encode(['ok' => $ok, 'second' => $second, 'steps' => $steps, 'messages' => $messages,
     'metadata' => $metadata, 'account' => $account, 'lockReleased' => $lockReleased, 'customer' => file_get_contents($home.'/data/customer.txt'),
     'panelHash' => @hash_file('sha256', $home.'/www/index.php'), 'emptySize' => @filesize($home.'/www/empty.php'),
