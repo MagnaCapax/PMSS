@@ -1,11 +1,18 @@
 <?php
 /** Pure Info resource table projection; no operator-side dependencies. @license GPL-3.0-only */
 
+/** Two-decimal binary size without trailing zeros, whichever pmssFormatBytes definition was loaded first. */
+function pmssAccountResourcesBytesFormat($bytes): string
+{
+    // The root runtime defines a pmssFormatBytes without the trim flag; trim here so both give one text.
+    return preg_replace(array('/(\.\d*?[1-9])0+ /', '/\.0+ /'), array('$1 ', ' '), pmssFormatBytes($bytes, 2, 0, true));
+}
+
 /** Format sizes with the panel's binary units; quotas in percent become CPU threads. */
 function pmssAccountResourcesAmountFormat($value, string $unit): string
 {
     if ($value === null) return '—';
-    if ($unit === 'GiB' || $unit === 'MiB') return pmssFormatBytes($value * ($unit === 'GiB' ? 1073741824 : 1048576), 2, 0, true);
+    if ($unit === 'GiB' || $unit === 'MiB') return pmssAccountResourcesBytesFormat($value * ($unit === 'GiB' ? 1073741824 : 1048576));
     return $unit === 'threads' ? rtrim(rtrim(number_format($value / 100, 2, '.', ''), '0'), '.') : (string) $value;
 }
 
@@ -63,7 +70,7 @@ function pmssAccountResourcesRowsBuild(array $state): array
         || ($ram > 0 && $process !== null && round($process / ($ram * 1048576) * 100, 1) > 100);
     $rows[] = $row('RAM', $part, $ram, 'MiB', $part !== null && array_sum($part) === $ram,
         '—', null, 90, $atLimit ? 'At limit' : '');
-    $rows[count($rows) - 1]['use'] = $process === null ? '—' : pmssFormatBytes($process, 2, 0, true);
+    $rows[count($rows) - 1]['use'] = $process === null ? '—' : pmssAccountResourcesBytesFormat($process);
     $threads = $config['cpuQuotaPercent'] ?? null;
     // CPU quota is a percentage of one thread; an absent or zero cap needs no row.
     if ($threads > 0) {
