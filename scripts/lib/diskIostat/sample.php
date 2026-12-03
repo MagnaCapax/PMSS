@@ -11,6 +11,10 @@ require_once dirname(__DIR__).'/runtime.php';
  */
 function pmssDiskIostatParseSampleFields(string $iostatRaw): array
 {
+    // Corrupt captures cannot certify a sample, even if trimming hides the byte.
+    if (strpos($iostatRaw, "\0") !== false) {
+        throw new RuntimeException('No iostat Device header found');
+    }
     $colMap = $values = null;
     // Each header starts a new sample; only its first group row is eligible.
     foreach (explode("\n", $iostatRaw) as $line) {
@@ -44,6 +48,9 @@ function pmssDiskIostatParseSampleFields(string $iostatRaw): array
 /** Parse the last avg-cpu report by name; an incomplete final report is no signal. */
 function pmssDiskIostatParseCpuFields(string $iostatRaw): array
 {
+    $result = ['cpuIowaitPct' => null, 'cpuBusyPct' => null, 'cpuStealPct' => null, 'cpuIdlePct' => null];
+    // Do not fall back to an earlier report when the capture contains corruption.
+    if (strpos($iostatRaw, "\0") !== false) return $result;
     $columns = $values = null;
     foreach (explode("\n", $iostatRaw) as $line) {
         if (preg_match('/^avg-cpu:/', trim($line))) {
@@ -55,7 +62,6 @@ function pmssDiskIostatParseCpuFields(string $iostatRaw): array
             $values = pmssObservedLineColumns($line, 1);
         }
     }
-    $result = ['cpuIowaitPct' => null, 'cpuBusyPct' => null, 'cpuStealPct' => null, 'cpuIdlePct' => null];
     $cpu = [];
     foreach (['%user', '%nice', '%system', '%iowait', '%steal', '%idle'] as $name) {
         $raw = isset($columns[$name]) ? ($values[$columns[$name]] ?? '') : '';

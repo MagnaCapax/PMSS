@@ -1,5 +1,14 @@
 # Refactoring Guidelines
 
+Iostat sample parsing rejects NUL-containing captures before header selection or
+whitespace normalization. Disk fields use the existing missing-header exception,
+so supplemental probes and publication are skipped; CPU fields use their existing
+nullable result instead of retaining an earlier report. Valid captures retain
+column precedence, first-group selection, partial-row defaults and string bytes
+(ADR 0162). `DiskIostatSampleInputSafetyTest` covers both parsers and the controller
+boundary with isolated host effects. Execution stays on testing machines; devbox
+verification checks changed-file PHP syntax only.
+
 The legacy rTorrent rebuild keeps `update/apps/rtorrent.php` as its entrypoint,
 target selector and pinned source recipe. `rtorrent/prerequisites.php` owns the
 libcrypto preflight and failure evidence, `xmlrpc.php` owns the static-library
