@@ -90,10 +90,9 @@ PHP;
             [['argv' => ['script', 'fixtur01', 'disk=bad']], 4], [['directory' => false], 5],
             [['link' => true], 5], [['real' => '/elsewhere'], 5], [['real' => false], 5],
         ] as [$case, $expected]) {
-            [$rc, $events, , $errors] = $this->observe($case);
-            $this->assertSame($expected, $rc);
-            $this->assertSame([], $events);
-            $this->assertSame(1, count($errors));
+            $result = $this->observe($case);
+            $this->pmssAssertArraySubsetSame([0 => $expected, 1 => []], $result);
+            $this->assertSame(1, count($result[3]));
         }
     }
 
@@ -105,8 +104,7 @@ PHP;
         ] as $case) {
             [$rc, $events, $logs] = $this->observe($case);
             $this->assertSame(($case['store'] ?? true) && ($case['display'] ?? true) ? 0 : 7, $rc);
-            $this->assertSame('store', $events[0][0]);
-            $this->assertSame('planDisplay', $events[0][2]);
+            $this->pmssAssertArraySubsetSame([0 => 'store', 2 => 'planDisplay'], $events[0]);
             $this->assertSame(($case['store'] ?? true) ? 2 : 1, count($events));
             if (!($case['store'] ?? true)) $this->assertStringContainsString('display copy not written', $logs[0]);
             else $this->assertSame(['display', '/home/fixtur01/.planDisplay', $events[0][3], 'root', 'fixtur01', 0640], $events[1]);

@@ -66,14 +66,8 @@ class DelugeCoreConfigPreservationTest extends TestCase
         $this->configure();
 
         $config = $this->decodedConfig();
-        foreach ($customer as $key => $value) {
-            $this->assertSame($value, $config[$key], $key.' keeps the account value');
-        }
-        $expected = array_merge(\pmssDelugeManagedConfigEntries(), ['daemon_port' => 6200]);
-        $actual = array_intersect_key($config, $expected);
-        ksort($expected);
-        ksort($actual);
-        $this->assertSame($expected, $actual);
+        $this->pmssAssertArraySubsetSame($customer, $config, 'keeps the account value: ');
+        $this->pmssAssertArraySubsetSame(array_merge(\pmssDelugeManagedConfigEntries(), ['daemon_port' => 6200]), $config);
         $this->assertFalse(isset($config['marker']), 'the stock template is not written over an existing config');
     }
 
@@ -93,8 +87,8 @@ class DelugeCoreConfigPreservationTest extends TestCase
     public function testMissingOrUndecodableCoreConfigGetsTheTemplate(): void
     {
         $this->configure();
-        $this->assertStringContainsString('"daemon_port": 6200', (string) file_get_contents($this->corePath()));
-        $this->assertStringContainsString('"marker": "template"', (string) file_get_contents($this->corePath()));
+        $this->assertStringContainsAllStrings(['"daemon_port": 6200', '"marker": "template"'],
+            (string) file_get_contents($this->corePath()));
 
         $this->pmssWriteFile($this->corePath(), 'not a deluge config');
         $this->configure();

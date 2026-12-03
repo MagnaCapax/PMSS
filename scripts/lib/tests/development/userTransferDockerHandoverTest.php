@@ -39,10 +39,9 @@ class UserTransferDockerHandoverTest extends TestCase
     {
         foreach (['', str_repeat('a', 64)] as $ids) {
             $result = $this->handover(['Quiescing source rootless Docker containers' => 1], $ids);
-            $this->assertSame(1, $result['rc']);
             $expected = ['Quiescing source rootless Docker containers'];
             if ($ids !== '') $expected[] = 'Restarting source rootless Docker containers';
-            $this->assertSame($expected, $result['steps']);
+            $this->pmssAssertArraySubsetSame(['rc' => 1, 'steps' => $expected], $result);
             $this->assertStringNotContainsString('stopped on source', implode("\n", $result['logs']));
         }
     }
@@ -51,9 +50,8 @@ class UserTransferDockerHandoverTest extends TestCase
     {
         foreach ([12, 255] as $rc) {
             $result = $this->handover(['Pulling volatile data (containers stopped)' => $rc]);
-            $this->assertSame(1, $result['rc']);
-            $this->assertSame(['Quiescing source rootless Docker containers',
-                'Pulling volatile data (containers stopped)', 'Restarting source rootless Docker containers'], $result['steps']);
+            $this->pmssAssertArraySubsetSame(['rc' => 1, 'steps' => ['Quiescing source rootless Docker containers',
+                'Pulling volatile data (containers stopped)', 'Restarting source rootless Docker containers']], $result);
         }
     }
 
@@ -61,10 +59,9 @@ class UserTransferDockerHandoverTest extends TestCase
     {
         foreach ([0, 23, 24] as $rc) {
             $result = $this->handover(['Pulling volatile data (containers stopped)' => $rc]);
-            $this->assertSame(0, $result['rc']);
-            $this->assertSame(['Quiescing source rootless Docker containers',
+            $this->pmssAssertArraySubsetSame(['rc' => 0, 'steps' => ['Quiescing source rootless Docker containers',
                 'Pulling volatile data (containers stopped)', 'post-setup',
-                'Starting rootless Docker for fixtur01', 'Starting transferred containers'], $result['steps']);
+                'Starting rootless Docker for fixtur01', 'Starting transferred containers']], $result);
             $this->assertStringNotContainsString(str_repeat('a', 64), implode("\n", $result['logs']));
         }
     }

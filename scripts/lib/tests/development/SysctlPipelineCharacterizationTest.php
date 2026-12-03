@@ -86,13 +86,12 @@ final class SysctlPipelineCharacterizationTest extends TestCase
             [4 => 'z', 7 => 'a'], [2 => 'z: 1 -> 2']);
         $payload = $this->pmssReadJsonArrayFile($root.'/hardware.json');
         $this->assertSame(['peer', 'timestamp', 'sysctl'], array_keys($payload));
-        $this->assertSame(['keep' => true], $payload['peer']);
-        $this->assertSame([
+        $this->pmssAssertArraySubsetSame(['peer' => ['keep' => true], 'sysctl' => [
             'detection' => ['ram_gb' => 64, 'has_swap' => false, 'swap_is_fast' => true,
                 'nic_speed_mbps' => 25000, 'nic_speed_gbps' => 10, 'is_vm' => true, 'has_conntrack' => false],
             'applied' => ['a' => '', 'z' => '2'], 'overrides_respected' => ['z', 'a'],
             'changes_made' => ['z: 1 -> 2'],
-        ], $payload['sysctl']);
+        ]], $payload);
     }
 
     public function testNicProbeStopsAtFirstValidDefaultRouteEvenWhenItsSpeedIsMissing(): void

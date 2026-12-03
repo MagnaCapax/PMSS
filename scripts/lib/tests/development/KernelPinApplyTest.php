@@ -44,14 +44,12 @@ PHP;
     public function testVerifiedPinIsPassedToInstallerAndArtifactsAreChecked(): void
     {
         $result = $this->apply([]);
-        $this->assertSame([
+        $this->pmssAssertArraySubsetSame([0 => [
             ['default', '/fixture/default/grub'],
             ['install', ['kernel '.PMSS_KERNEL_PIN_RELEASE, PMSS_KERNEL_PIN_URL, PMSS_KERNEL_PIN_SHA256]],
             ['prepare', '/fixture/boot', '/fixture/default/grub'],
-        ], $result[0]);
-        $this->assertSame([], $result[1]);
-        $this->assertSame(['/fixture/boot/vmlinuz-'.PMSS_KERNEL_PIN_RELEASE,
-            '/fixture/boot/initrd.img-'.PMSS_KERNEL_PIN_RELEASE, '/fixture/boot/grub/grub.cfg'], $result[2]);
+        ], 1 => [], 2 => ['/fixture/boot/vmlinuz-'.PMSS_KERNEL_PIN_RELEASE,
+            '/fixture/boot/initrd.img-'.PMSS_KERNEL_PIN_RELEASE, '/fixture/boot/grub/grub.cfg']], $result);
     }
 
     public function testEachMissingBootArtifactWarns(): void
@@ -72,9 +70,8 @@ PHP;
         foreach ([['install' => false], ['dryRun' => true]] as $scenario) {
             $result = $this->apply($scenario);
             $this->assertSame(2, count($result[0]));
-            $this->assertSame([], $result[2]);
-            $this->assertSame(isset($scenario['install'])
-                ? ['[WARN] Pinned kernel install failed; continuing update without activation'] : [], $result[1]);
+            $this->pmssAssertArraySubsetSame([2 => [], 1 => isset($scenario['install'])
+                ? ['[WARN] Pinned kernel install failed; continuing update without activation'] : []], $result);
         }
     }
 }
