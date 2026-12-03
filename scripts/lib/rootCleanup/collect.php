@@ -108,8 +108,8 @@ function pmssSafeRootCleanupCollectDistUpgradeTmp(): array
 /** Bytes on disk for a file or directory (du -sb; bounded to a single path). */
 function pmssSafeRootCleanupPathBytes(string $path): int
 {
-    // Refuse corrupt selectors before filesystem probes or shell quoting.
-    if ($path === '' || strpos($path, "\0") !== false) return 0;
+    // Shell quoting does not stop du from interpreting an option-shaped selector.
+    if ($path === '' || $path[0] === '-' || strpos($path, "\0") !== false) return 0;
     if (is_file($path)) {
         $size = @filesize($path);
         return is_int($size) && $size >= 0 ? $size : 0;
@@ -130,6 +130,9 @@ function pmssSafeRootCleanupPathBytes(string $path): int
  */
 function pmssSafeRootCleanupDefaultJournalDir(): string
 {
-    $id = trim((string) @file_get_contents('/etc/machine-id'));
+    $raw = @file_get_contents('/etc/machine-id');
+    // Corruption must not become a valid namespace selector after trimming.
+    if (!is_string($raw) || strpos($raw, "\0") !== false) return '/var/log/journal';
+    $id = trim($raw);
     return preg_match('/^[0-9a-f]{32}$/', $id) === 1 ? '/var/log/journal/' . $id : '/var/log/journal';
 }

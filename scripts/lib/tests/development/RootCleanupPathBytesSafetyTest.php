@@ -31,13 +31,29 @@ PHP;
     {
         $rows = $this->fixture(<<<'PHP'
 $rows = [];
-foreach (['', "\0", "\0/var/tmp/fixture", "/var/tmp/fixt\0ure", "/var/tmp/fixture\0"] as $path) {
+foreach (['', "\0", "\0/var/tmp/fixture", "/var/tmp/fixt\0ure", "/var/tmp/fixture\0",
+    '-', '--', '-s', '--help', '--files0-from=fixture', '-fixture'] as $path) {
     $rows[] = measure($path, true, true, 42, "42\tfixture\n");
 }
 echo json_encode($rows);
 PHP
         );
-        $this->assertSame(array_fill(0, 5, [0, []]), $rows);
+        $this->assertSame(array_fill(0, 11, [0, []]), $rows);
+    }
+
+    /** Explicit relative paths remain usable even when the final component starts with a dash. */
+    public function testUsableSelectorsKeepTheirProbeOrderAndCommandBytes(): void
+    {
+        $paths = ['/var/tmp/fixture', 'fixture', './-fixture', '../-fixture', '/var/tmp/-fixture'];
+        $rows = $this->fixture('$paths = '.var_export($paths, true).';'.<<<'PHP'
+$rows = [];
+foreach ($paths as $path) $rows[] = measure($path, false, true, false, "42\tfixture\n");
+echo json_encode($rows);
+PHP
+        );
+        foreach ($paths as $index => $path) {
+            $this->assertSame([42, $this->directoryEvents($path)], $rows[$index]);
+        }
     }
 
     /** A file disappearing after classification cannot fall through to a directory command. */
