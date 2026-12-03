@@ -12,26 +12,23 @@ class ResourceReaderUserInputSafetyTest extends TestCase
     {
         $script = $this->readerFixture();
         $script .= <<<'PHP'
-$stringable = pmssTestingStringableValue('fixtur01');
-$throwing = pmssTestingStringableValue('', new \RuntimeException('Unexpected conversion'));
-$stream = pmssTestingMemoryStreamCreate();
-$closed = pmssTestingClosedMemoryStreamCreate();
+$values = pmssTestingTextContainerValues('fixtur01', $stream, 'Unexpected conversion');
+$values['context'] = stream_context_create();
 $rows = [];
 try {
-    foreach ([[], ['fixtur01'], new \stdClass(), $stringable, $throwing, $stream, $closed,
-        stream_context_create()] as $user) {
+    foreach ($values as $user) {
         $GLOBALS['events'] = [];
         $value = $stats->getData($user);
         $report = pmssResourceBuildReport('/fixture/stats', [$user]);
         $rows[] = [$value, $report === $empty, $GLOBALS['events']];
     }
-    $rows[] = [$stringable->calls, is_resource($stream), ftell($stream)];
+    $rows[] = [$values['stringable']->calls, is_resource($stream), ftell($stream)];
 } finally {
     fclose($stream);
 }
 echo json_encode($rows);
 PHP;
-        $expected = array_fill(0, 8, ['', true, []]);
+        $expected = array_fill(0, 10, ['', true, []]);
         $expected[] = [0, true, 0];
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }

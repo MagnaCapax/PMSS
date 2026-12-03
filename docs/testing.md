@@ -131,6 +131,10 @@ Malformed-input fixtures use `pmssTestingStringableValue()` and
 `pmssTestingClosedMemoryStreamCreate()` from `scripts/lib/testing/inputFixture.php`;
 seeded readers reuse `pmssTestingMemoryStreamCreate()`. Keep conversion counts,
 stream positions, refusal assertions and live-stream cleanup at the callers.
+Process-row, SCGI queue and storage capture/space refusal matrices share those
+conversion objects while retaining their original values, case order and assertions.
+Resource-reader refusals use `pmssTestingTextContainerValues()` for the shared
+container batch, including throwing conversions and incomplete objects.
 
 Atomic-publication fixtures share `pmssInlinePhpAtomicPublicationShims()` and
 parameterize only the existing temporary-file failure label.

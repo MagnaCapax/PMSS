@@ -9,7 +9,8 @@ class StorageHealthCaptureResultSafetyTest extends TestCase
     public function testMalformedResultsStayUnavailableAndValidResultsKeepTheirContracts(): void
     {
         $script = 'namespace StorageHealthCaptureResultFixture; require_once '.
-            var_export($this->pmssRepoPath('scripts/lib/storageHealth.php'), true).';';
+            var_export($this->pmssRepoPath('scripts/lib/storageHealth.php'), true).';require_once '.
+            var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';';
         $script .= <<<'PHP'
 function is_readable($path) { return true; }
 function file_get_contents($path) { return $GLOBALS['mdstat']; }
@@ -34,9 +35,7 @@ $mdstat = "md1 : active raid1 sda1[0] [2/2] [UU]\nmd2 : active raid1 sdb1[0] [2/
 $text = "SMART Health Status: PASSED\ncritical_warning : 0\ntemperature : 42 C\n".
     "Raid Level : raid1\nState : clean\nIntent Bitmap : Internal\n";
 $success = ['rc' => 0, 'stdout' => $text, 'stderr' => ''];
-$object = new class {
-    public function __toString(): string { throw new \RuntimeException('Unexpected conversion'); }
-};
+$object = pmssTestingStringableValue('', new \RuntimeException('Unexpected conversion'));
 $stream = fopen('php://memory', 'r+');
 $badFields = [null, false, true, 0, 1.5, [], $object, $stream];
 $cases = [null, false, true, 0, 1.5, 'result', $object, $stream, [],

@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/storageHealth/space.php';
 
 class StorageHealthSpaceResultSafetyTest extends TestCase
@@ -12,9 +13,7 @@ class StorageHealthSpaceResultSafetyTest extends TestCase
     public function testMalformedCaptureResultsCannotCertifySpaceOrStopLaterMounts(): void
     {
         // A conversion hook must never turn a malformed boundary value into valid text.
-        $object = new class {
-            public function __toString(): string { throw new \RuntimeException('Unexpected conversion'); }
-        };
+        $object = \pmssTestingStringableValue('', new \RuntimeException('Unexpected conversion'));
         $results = [null, false, true, 0, 0.0, '', 'result', $object, [],
             ['rc' => 0], ['stdout' => self::STAT_OK]];
         foreach ([null, false, true, 0.0, -0.5, '0', 'success', '', [], $object] as $status) {

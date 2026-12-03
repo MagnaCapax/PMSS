@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/rtorrent/scgi/queue.php';
 
 class RtorrentScgiQueueObservationSafetyTest extends TestCase
@@ -12,12 +13,8 @@ class RtorrentScgiQueueObservationSafetyTest extends TestCase
         $path = '/fixture/scgi.socket';
         $valid = 'u_str LISTEN 1 2 '.$path.' 17 * 0';
         $rows = [null, false, true, 0, 17, 17.5, INF, NAN, [], [$valid], new \stdClass(),
-            new class {
-                public function __toString(): string { return 'u_str LISTEN 2 2 /fixture/scgi.socket 17 * 0'; }
-            },
-            new class {
-                public function __toString(): string { throw new \RuntimeException('Unexpected conversion'); }
-            },
+            \pmssTestingStringableValue('u_str LISTEN 2 2 /fixture/scgi.socket 17 * 0'),
+            \pmssTestingStringableValue('', new \RuntimeException('Unexpected conversion')),
         ];
         foreach ($rows as $row) {
             $this->assertSame(null, \rtorrentScgiSocketQueueSnapshotFromLines([$row], $path));
