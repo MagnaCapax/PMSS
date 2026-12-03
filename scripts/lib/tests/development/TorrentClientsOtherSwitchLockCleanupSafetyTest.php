@@ -83,13 +83,11 @@ foreach (['deluge', 'transmission', 'rtorrent'] as $client) foreach ([false, tru
         [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssConfigureTorrentClientOtherSwitch',
             ['/fixture/home', ['client' => $client, 'version' => '4.2.0'], $ops]);
         $expectedError = $stages === [] ? null : $GLOBALS['faults'][end($stages)];
-        $rows[] = [[$status, true, false, $trace], [$result['status'] ?? null, $caught === $expectedError, $live, $GLOBALS['events']]];
+        $rows[] = [$status, true, false, $trace] === [$result['status'] ?? null, $caught === $expectedError, $live, $GLOBALS['events']];
     }
 }
 echo json_encode($rows);
 PHP;
-        $rows = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(450, count($rows));
-        foreach ($rows as $index => [$expected, $actual]) $this->assertSame($expected, $actual, 'case '.$index);
+        $this->assertSame(array_fill(0, 450, true), $this->pmssRunInlinePhpJson($script));
     }
 }

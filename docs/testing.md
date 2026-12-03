@@ -60,6 +60,9 @@ and custom decode diagnostics at callers; nullable or scalar JSON stays explicit
 Uniform observation batches use strict array comparisons with `array_fill()`;
 mixed-width batches concatenate explicit groups. Keep expected counts and widths
 independent of returned rows so missing cases and truncated records still fail.
+Command cleanup fixtures compare complete expected row batches directly. Switch-lock
+fixtures compare strict outcome tuples before JSON transport and check the fixed-size
+boolean batch; configuration locks group result, ownership, path and notice checks.
 
 Torrent-client operation fixtures use `TestCase::pmssMakeCallbacks($results,
 $events)` for callbacks that return a fixed value and, when an event array is

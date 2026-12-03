@@ -61,7 +61,6 @@ PHP;
             }
         }
         $rows = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_TIMEOUT_CLEANUP' => json_encode($cases)]);
-        $this->assertSame(count($cases), count($rows));
-        foreach ($cases as $index => $case) $this->assertSame($expected[$index], $rows[$index], json_encode($case));
+        $this->assertSame($expected, $rows);
     }
 }

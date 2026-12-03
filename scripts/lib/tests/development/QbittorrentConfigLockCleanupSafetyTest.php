@@ -115,10 +115,10 @@ PHP;
             }
             $expectedResult = $throws ? null : (!in_array($case, ['false', 'open-false', 'refused', 'missing'], true)
                 && ($case !== 'busy' || $target === 'resolver'));
-            $label = $target.':'.$case;
-            $this->assertSame([$expectedResult, true, false, $expected], [$result, $sameFailure, $live, $events], $label);
-            $this->assertSame($held ? [] : ['/fixture/home/.config/pmss/torrentClients/qbittorrent.lock', 'ce'], $opened, $label);
-            $this->assertSame(in_array('notice', $expected, true) ? 1 : 0, count($notices), $label);
+            $this->assertSame([$expectedResult, true, false, $expected,
+                $held ? [] : ['/fixture/home/.config/pmss/torrentClients/qbittorrent.lock', 'ce'],
+                in_array('notice', $expected, true) ? 1 : 0],
+                [$result, $sameFailure, $live, $events, $opened, count($notices)], $target.':'.$case);
         }
     }
 }

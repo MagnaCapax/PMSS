@@ -72,12 +72,10 @@ foreach ($cases as [$mode, $stages, $trace, $status]) foreach (caseKinds($stages
     [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssConfigureTorrentClientSwitchApply',
         ['/fixture/home', ['client' => 'qbittorrent', 'version' => '5.1.0'], $ops]);
     $expectedError = $stages === [] ? null : $GLOBALS['faults'][end($stages)];
-    $rows[] = [[$status, true, false, $trace], [$result['status'] ?? null, $caught === $expectedError, $live, $GLOBALS['events']]];
+    $rows[] = [$status, true, false, $trace] === [$result['status'] ?? null, $caught === $expectedError, $live, $GLOBALS['events']];
 }
 echo json_encode($rows);
 PHP;
-        $rows = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(74, count($rows));
-        foreach ($rows as $index => [$expected, $actual]) $this->assertSame($expected, $actual, 'case '.$index);
+        $this->assertSame(array_fill(0, 74, true), $this->pmssRunInlinePhpJson($script));
     }
 }
