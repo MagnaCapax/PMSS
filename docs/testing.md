@@ -133,6 +133,9 @@ seeded readers reuse `pmssTestingMemoryStreamCreate()`. Keep conversion counts,
 stream positions, refusal assertions and live-stream cleanup at the callers.
 Process-row, SCGI queue and storage capture/space refusal matrices share those
 conversion objects while retaining their original values, case order and assertions.
+Storage inventory and raw-column refusals use the same conversion objects.
+Space-result cases keep their fixed root entry in a constant, retaining exact
+payload comparisons independently of production parsing.
 Resource-reader refusals use `pmssTestingTextContainerValues()` for the shared
 container batch, including throwing conversions and incomplete objects.
 

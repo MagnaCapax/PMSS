@@ -3,6 +3,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/runtime.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 
 class RuntimeEnvValueTest extends TestCase
 {
@@ -71,7 +72,7 @@ class RuntimeEnvValueTest extends TestCase
     /** scripts/lib/runtime/config.php checks observation bytes before any conversion or trimming. */
     public function testObservedColumnsKeepRawRefusalsAndColumnPolicies(): void
     {
-        $object = new class { public function __toString(): string { return 'a b'; } };
+        $object = \pmssTestingStringableValue('a b');
         foreach ([null, false, true, 0, 1.5, [], ['a b'], new \stdClass(), $object,
             "\0a b", "a\0 b", "a b\0", " \0a b\0\r\n"] as $raw) {
             $this->assertSame([], \pmssObservedLineColumns($raw));
@@ -111,16 +112,13 @@ class RuntimeEnvValueTest extends TestCase
 
     public function testNormalizationCharacterizationMatrix(): void
     {
-        $cases = [
+        foreach ([
             [false, ''],
             ['', ''],
             ['  TRUE ', 'true'],
             [' On ', 'on'],
             [' no ', 'no'],
-        ];
-
-        foreach ($cases as $case) {
-            list($input, $expected) = $case;
+        ] as [$input, $expected]) {
             $this->assertEquals($expected, \pmssEnvValueNormalized($input));
         }
     }

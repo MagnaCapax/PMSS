@@ -23,10 +23,8 @@ function pmssCommandCapture($command, $timeout) {
     return $command === "LC_ALL=C mdadm --detail '/dev/md2'" ? $GLOBALS['success'] : $GLOBALS['response'];
 }
 PHP;
-        foreach (['smart', 'nvme', 'raid'] as $backend) {
-            $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/'.$backend.'.php',
-                'StorageHealthCaptureResultFixture');
-        }
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/smart.php',
+            'StorageHealthCaptureResultFixture', ['nvme.php', 'raid.php']);
         $script .= <<<'PHP'
 set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
 $disk = ['path' => '/dev/nvme0n1', 'kname' => 'nvme0n1'];

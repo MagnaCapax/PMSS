@@ -9,6 +9,14 @@ require_once dirname(__DIR__, 2).'/storageHealth/space.php';
 class StorageHealthSpaceResultSafetyTest extends TestCase
 {
     private const STAT_OK = "4096 1000 200 100 1000 900\n";
+    /** Keep expected payload fields and order explicit, independent of production parsing. */
+    private const ROOT_ENTRY = [
+        'timestamp' => 'fixture-time', 'kind' => 'fs', 'device' => '/',
+        'severity' => 'ok', 'flags' => [], 'metrics' => [
+            'total_bytes' => 3686400, 'free_bytes' => 409600,
+            'free_percent' => 11.1, 'inode_free_percent' => 90.0,
+        ],
+    ];
 
     public function testMalformedCaptureResultsCannotCertifySpaceOrStopLaterMounts(): void
     {
@@ -39,7 +47,7 @@ class StorageHealthSpaceResultSafetyTest extends TestCase
                 'timestamp' => 'fixture-time', 'kind' => 'fs', 'device' => '/fixture/mount',
                 'severity' => 'warn', 'flags' => ['space_unreadable'], 'metrics' => [],
             ], $entries[0], 'result '.$index);
-            $this->assertSame($this->successfulEntry('/'), $entries[1], 'continuation '.$index);
+            $this->assertSame(self::ROOT_ENTRY, $entries[1], 'continuation '.$index);
             $this->assertSame([
                 ["stat -f -c '%S %b %f %a %c %d' '/fixture/mount'", 15],
                 ["stat -f -c '%S %b %f %a %c %d' '/'", 15],
@@ -56,21 +64,9 @@ class StorageHealthSpaceResultSafetyTest extends TestCase
                 $calls[] = [$command, $timeout];
                 return $result;
             };
-            $this->assertSame([$this->successfulEntry('/')],
+            $this->assertSame([self::ROOT_ENTRY],
                 \pmssStorageHealthSnapshotSpace('fixture-time', ['/'], $capture));
             $this->assertSame([["stat -f -c '%S %b %f %a %c %d' '/'", 15]], $calls);
         }
-    }
-
-    /** Keep expected payload fields and order explicit, independent of production parsing. */
-    private function successfulEntry(string $mount): array
-    {
-        return [
-            'timestamp' => 'fixture-time', 'kind' => 'fs', 'device' => $mount,
-            'severity' => 'ok', 'flags' => [], 'metrics' => [
-                'total_bytes' => 3686400, 'free_bytes' => 409600,
-                'free_percent' => 11.1, 'inode_free_percent' => 90.0,
-            ],
-        ];
     }
 }

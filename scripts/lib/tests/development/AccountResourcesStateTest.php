@@ -87,11 +87,8 @@ class AccountResourcesStateTest extends TestCase
                 [, $html] = $this->pmssCaptureStdout(static function (): void { \pmssAccountResourcesRender(['status' => 'THROTTLED']); });
             } finally { chdir($cwd); }
             $this->assertSame($kind === 'valid' ? $plan : null, $state['plan'], $kind);
-            $this->assertSame(150, $state['config']['cpuQuotaPercent']);
-            $this->assertSame(1536, $state['config']['ramMiB']);
-            $this->assertSame(42, $state['config']['billingServiceId']);
-            $this->assertSame(1024.0, $state['trafficUsed']);
-            $this->assertSame(1048576.0, $state['processBytes']);
+            $this->pmssAssertArraySubsetSame(['cpuQuotaPercent' => 150, 'ramMiB' => 1536, 'billingServiceId' => 42], $state['config']);
+            $this->pmssAssertArraySubsetSame(['trafficUsed' => 1024.0, 'processBytes' => 1048576.0], $state);
             $this->assertStringContainsAllStrings(['Your resources', 'At limit', 'Buy extras', 'overflow-x: auto', 'grid-column: 1 / -1', 'tabular-nums'], $html);
         }
     }

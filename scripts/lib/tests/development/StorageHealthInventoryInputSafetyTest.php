@@ -68,8 +68,8 @@ class StorageHealthInventoryInputSafetyTest extends TestCase
 
     public function testCommandReaderRejectsMalformedCaptureFieldsWithoutConversions(): void
     {
-        $script = <<<'PHP'
-namespace StorageInventoryResultFixture;
+        $script = 'namespace StorageInventoryResultFixture; require_once '.
+            var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function pmssCommandCapture($command, $timeout) {
     $GLOBALS['captures'][] = [$command, $timeout];
     return $GLOBALS['result'];
@@ -80,9 +80,7 @@ PHP;
         $script .= <<<'PHP'
 set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
 $row = 'sda disk 1 FixtureModel FIXTURESER 1T';
-$object = new class {
-    public function __toString(): string { throw new \RuntimeException('Unexpected conversion'); }
-};
+$object = \pmssTestingStringableValue('', new \RuntimeException('Unexpected conversion'));
 $stream = fopen('php://memory', 'r+');
 $badFields = [null, false, true, 0, 0.0, [], $object, $stream];
 $cases = [null, false, true, 0, 0.0, 'result', $object, $stream, [],
