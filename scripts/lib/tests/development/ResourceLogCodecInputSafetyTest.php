@@ -15,14 +15,12 @@ class ResourceLogCodecInputSafetyTest extends TestCase
         $stream = \pmssTestingMemoryStreamCreate('2026-01-02 03:04:05 1 2 3 4 5');
         $closed = \pmssTestingClosedMemoryStreamCreate();
         try {
-            foreach ([[], ['2026-01-02 03:04:05 1 2 3 4 5'], new \stdClass(), $stringable, $stream, $closed] as $input) {
-                $this->pmssAssertNoPhpWarnings(function () use ($input): void {
+            $this->pmssAssertNoPhpWarnings(function () use ($stringable, $stream, $closed): void {
+                foreach ([[], ['2026-01-02 03:04:05 1 2 3 4 5'], new \stdClass(), $stringable, $stream, $closed] as $input) {
                     $this->assertSame(false, \pmssResourceLogLineParse($input));
-                });
-            }
-            $this->assertSame(0, $stringable->calls);
-            $this->assertTrue(is_resource($stream));
-            $this->assertSame(0, ftell($stream));
+                }
+            });
+            $this->assertSame([0, true, 0], [$stringable->calls, is_resource($stream), ftell($stream)]);
         } finally {
             fclose($stream);
         }
@@ -34,12 +32,12 @@ class ResourceLogCodecInputSafetyTest extends TestCase
         foreach (['1 2 3 4 5', '1 2 3 4 5 ignored', '1 2 3 4 5 6 7',
             '1 2 3 4 5 6 7 8 9', '1 2 3 4 5 6 7 8 9 ignored'] as $payload) {
             $line = "\t2026-01-02 03:04:05 ".$payload."\r\n";
-            for ($offset = 0; $offset <= strlen($line); ++$offset) {
-                $corrupt = substr($line, 0, $offset)."\0".substr($line, $offset);
-                $this->pmssAssertNoPhpWarnings(function () use ($corrupt): void {
+            $this->pmssAssertNoPhpWarnings(function () use ($line): void {
+                for ($offset = 0; $offset <= strlen($line); ++$offset) {
+                    $corrupt = substr($line, 0, $offset)."\0".substr($line, $offset);
                     $this->assertSame(false, \pmssResourceLogLineParse($corrupt));
-                });
-            }
+                }
+            });
         }
     }
 
@@ -65,10 +63,10 @@ class ResourceLogCodecInputSafetyTest extends TestCase
     /** Existing scalar conversion still reaches the ordinary invalid-record fallback. */
     public function testNonRecordScalarsRemainQuietParseFailures(): void
     {
-        foreach ([null, false, true, 0, 1, -1, 1.5, INF, NAN, '', '0', 'invalid'] as $input) {
-            $this->pmssAssertNoPhpWarnings(function () use ($input): void {
+        $this->pmssAssertNoPhpWarnings(function (): void {
+            foreach ([null, false, true, 0, 1, -1, 1.5, INF, NAN, '', '0', 'invalid'] as $input) {
                 $this->assertSame(false, \pmssResourceLogLineParse($input));
-            });
-        }
+            }
+        });
     }
 }

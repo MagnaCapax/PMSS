@@ -84,9 +84,8 @@ PHP
             elseif ($case === 'processes-only') $expected[3] = str_replace(' procs=2', '', $expected[3]);
             elseif ($case === 'events-only') $expected[3] = str_replace(' mem.events.oom=1 mem.events.oom_kill=2', '', $expected[3]);
             elseif ($case === 'pid-only') $expected[0] = str_replace('pid_max=32768', 'pid_max=n/a', $expected[0]);
-            $this->assertSame(array_values($expected), $result['logs'], $case);
             // Refusals must retain acquisition order and each bounded-read size.
-            $this->assertSame([
+            $this->assertSame(['logs' => array_values($expected), 'limits' => [
                 '/proc/sys/kernel/pid_max' => [0, 4096],
                 '/proc/sys/kernel/threads-max' => [0, 4096],
                 '/proc/loadavg' => [0, 4096],
@@ -99,8 +98,7 @@ PHP
                 '/sys/fs/cgroup//memory.current' => [0, 4096],
                 '/sys/fs/cgroup//memory.events' => [0, 4096],
             ] + ($case === 'valid' || in_array($case, $partialCases, true)
-                ? ['/sys/fs/cgroup//cgroup.procs' => [0, 262144]] : []),
-                $result['limits'], $case);
+                ? ['/sys/fs/cgroup//cgroup.procs' => [0, 262144]] : [])], $result, $case);
         }
     }
 }

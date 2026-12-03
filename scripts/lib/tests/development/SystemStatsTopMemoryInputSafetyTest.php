@@ -17,16 +17,14 @@ class SystemStatsTopMemoryInputSafetyTest extends TestCase
         try {
             $this->pmssAssertNoPhpWarnings(function () use ($values): void {
                 foreach ($values as $value) {
-                    $this->assertSame('na', \pmssSystemStatsTopMemoryFromPsRows([$value]));
                     // Invalid entries cannot discard, reorder or replace valid siblings.
                     $rows = ['fixture01 0', $value, 'fixture02 1024'];
-                    $this->assertSame('fixture01:0K,fixture02:1.0M', \pmssSystemStatsTopMemoryFromPsRows($rows));
-                    $this->assertSame('fixture01:0K,fixture02:1.0M', \pmssSystemStatsTopMemoryProcesses(
-                        static function (array &$output, int &$rc) use ($rows): void {
-                            $output = $rows;
-                            $rc = 0;
-                        }
-                    ));
+                    $this->assertSame(['na', 'fixture01:0K,fixture02:1.0M', 'fixture01:0K,fixture02:1.0M'],
+                        [\pmssSystemStatsTopMemoryFromPsRows([$value]), \pmssSystemStatsTopMemoryFromPsRows($rows),
+                            \pmssSystemStatsTopMemoryProcesses(static function (array &$output, int &$rc) use ($rows): void {
+                                $output = $rows;
+                                $rc = 0;
+                            })]);
                 }
             });
         } finally {

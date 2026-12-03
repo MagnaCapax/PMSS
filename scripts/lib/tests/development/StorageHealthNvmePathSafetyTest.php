@@ -117,12 +117,9 @@ PHP;
                 " \t".$base."\t ", $base."\nline"] as $path) {
                 $disk = ['path' => $path, 'kname' => 'nvme0n1', 'model' => 'Fixture'];
                 $entry = \pmssStorageHealthSnapshotNvme($disk, [], 'fixture');
-                $this->assertSame("smart-log\n".$path."\n", file_get_contents($log));
-                $this->assertSame(\pmssStorageHealthParseNvmeOutput(
+                $this->assertSame(["smart-log\n".$path."\n", \pmssStorageHealthParseNvmeOutput(
                     "temperature : 42 C\nmedia_errors : 0\n", $disk, null, 'fixture'
-                ), $entry);
-                $this->assertSame(42, $entry['metrics']['temperature']);
-                $this->assertSame([], $entry['flags']);
+                ), 42, []], [file_get_contents($log), $entry, $entry['metrics']['temperature'], $entry['flags']]);
             }
         });
     }

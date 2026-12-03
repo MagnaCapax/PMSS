@@ -19,11 +19,9 @@ class StorageHealthInventoryInputSafetyTest extends TestCase
             "sda disk 1 FixtureModel FIXTURESER 1\0T",
             "\0", " \0 \r\n",
         ] as $corrupt) {
-            $this->assertSame([], \pmssStorageHealthDiskInventoryFromLsblk($corrupt));
             // An intact neighbouring row cannot certify a corrupt command observation.
-            $this->assertSame([], \pmssStorageHealthDiskInventoryFromLsblk(
-                $row."\n".$corrupt."\n".$row
-            ));
+            $this->assertSame([[], []], [\pmssStorageHealthDiskInventoryFromLsblk($corrupt),
+                \pmssStorageHealthDiskInventoryFromLsblk($row."\n".$corrupt."\n".$row)]);
         }
     }
 
@@ -58,11 +56,9 @@ class StorageHealthInventoryInputSafetyTest extends TestCase
         foreach (['-1', '2', '00', '01', '0.0', '1.0', '+1', '-0', '1e0',
             'true', 'false', 'unknown', '1suffix', str_repeat('9', 400)] as $flag) {
             $corrupt = "sdb disk {$flag} Fixture Model FIXTURESER 3T";
-            $this->assertSame([], \pmssStorageHealthDiskInventoryFromLsblk($corrupt), $flag);
             // A corrupt row cannot change valid neighbours or their encounter order.
-            $this->assertSame($expected, \pmssStorageHealthDiskInventoryFromLsblk(
-                $first."\n".$corrupt."\n".$last
-            ), $flag);
+            $this->assertSame([[], $expected], [\pmssStorageHealthDiskInventoryFromLsblk($corrupt),
+                \pmssStorageHealthDiskInventoryFromLsblk($first."\n".$corrupt."\n".$last)], $flag);
         }
     }
 

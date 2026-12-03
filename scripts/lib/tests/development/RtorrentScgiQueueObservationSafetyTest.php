@@ -70,8 +70,8 @@ class RtorrentScgiQueueObservationSafetyTest extends TestCase
             // Retain ordinary whitespace normalization and the first valid match.
             $row = " \tu_str LISTEN\t".$recvRaw.' '.$sendRaw.' '.$path." 17 * 0\r\n";
             $snapshot = \rtorrentScgiSocketQueueSnapshotFromLines([$row, 'u_str LISTEN 9 9 '.$path], $path);
-            $this->assertSame(['recvQ' => $recvQ, 'sendQ' => $sendQ], $snapshot);
-            $this->assertSame($saturated, \rtorrentScgiSocketQueueSaturated($snapshot));
+            $this->assertSame([['recvQ' => $recvQ, 'sendQ' => $sendQ], $saturated],
+                [$snapshot, \rtorrentScgiSocketQueueSaturated($snapshot)]);
         }
     }
 }

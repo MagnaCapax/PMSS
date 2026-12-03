@@ -96,12 +96,12 @@ PHP
 
     public function testSuccessfulDiscoveryKeepsOrderAndNonFollowingIteratorFlags(): void
     {
-        [$result, $caught, $events, $arguments] = $this->fixture('echo json_encode(collect());');
-        $this->assertSame([['/var/log/first.log.1' => 9, '/var/log/second.log.1' => 9], null], [$result, $caught]);
-        $this->assertSame([['/var/log', \FilesystemIterator::SKIP_DOTS],
-            [\RecursiveIteratorIterator::LEAVES_ONLY, \RecursiveIteratorIterator::CATCH_GET_CHILD]], $arguments);
-        $this->assertSame(['directory', 'open', 'wrap', 'first-file', 'first-path', 'rotated', 'first-mtime',
-            'guard', 'first-size', 'second-file', 'second-path', 'rotated', 'second-mtime', 'guard', 'second-size'], $events);
+        $this->assertSame([['/var/log/first.log.1' => 9, '/var/log/second.log.1' => 9], null,
+            ['directory', 'open', 'wrap', 'first-file', 'first-path', 'rotated', 'first-mtime',
+                'guard', 'first-size', 'second-file', 'second-path', 'rotated', 'second-mtime', 'guard', 'second-size'],
+            [['/var/log', \FilesystemIterator::SKIP_DOTS],
+                [\RecursiveIteratorIterator::LEAVES_ONLY, \RecursiveIteratorIterator::CATCH_GET_CHILD]]],
+            $this->fixture('echo json_encode(collect());'));
     }
 
     public function testProgrammingErrorsStillPropagateFromAcquisitionAndEntries(): void
