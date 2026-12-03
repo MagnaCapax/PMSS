@@ -43,7 +43,10 @@ function rtorrentProcessNormalizePids($pids): array
 function rtorrentProcessExecutorPidsFromPsLines(array $lines): array
 {
     $pids = ['php' => [], 'screen' => [], 'all' => []];
-    foreach (pmssConfigLines($lines, []) as $line) {
+    foreach ($lines as $line) {
+        // Validate raw observations before trimming can hide corruption or conversions can run hooks.
+        if (!is_string($line) || strpos($line, "\0") !== false) continue;
+        $line = trim($line);
         if (strpos($line, 'rtorrentExecute.php') === false
             || !preg_match('/^(\\d+)\\s+(\\S+)\\s+(.+)$/', $line, $m)
             || ($pid = rtorrentProcessPidParse($m[1])) === null) {
@@ -70,6 +73,8 @@ function rtorrentProcessExecutorPidsFromPsLines(array $lines): array
  */
 function rtorrentProcessStateFromPsLine(string $line): ?array
 {
+    // A corrupt status row cannot establish that restarting this process is safe.
+    if (strpos($line, "\0") !== false) return null;
     $line = trim($line);
     if (!preg_match('/^(\d+)\s+(\S+)(?:\s+(\S+))?$/', $line, $m)
         || ($pid = rtorrentProcessPidParse($m[1])) === null) {
@@ -94,7 +99,9 @@ function rtorrentProcessStatesFromPsLines(array $lines): array
 {
     $states = [];
     foreach ($lines as $line) {
-        $state = rtorrentProcessStateFromPsLine((string) $line);
+        // ps supplies strings; malformed callback rows must not invoke conversion hooks.
+        if (!is_string($line)) continue;
+        $state = rtorrentProcessStateFromPsLine($line);
         if ($state !== null) $states[$state['pid']] = $state;
     }
 

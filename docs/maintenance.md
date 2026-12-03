@@ -27,6 +27,14 @@ are frequently used during day-to-day operations:
   When stdout is redirected, the script emits empty lines during silent steps so remote readers remain connected; the completion line remains the last non-empty line. Interactive runs retain their existing output.
   Account socket cleanup runs under the account UID with a clean environment, isolated pseudo-terminal, and closed stdin. A preinstall marker is retained if the passwd entry remains after the final deletion attempt.
 
+rTorrent process-row decoders reject NUL-containing observations before trimming
+and non-string list entries before conversion. Rejected executor rows supply no
+PIDs, and rejected state rows supply no restart-safety evidence. Valid rows keep
+their whitespace handling, executor classification, duplicate PID ordering and
+last-valid-state precedence (ADR 0251). `RtorrentProcessRowInputSafetyTest`
+covers these boundaries without process probes or signals; execution belongs on
+the testing machine.
+
 Scheduled mdadm checks reject NUL bytes in raw sysfs degraded counters before
 trimming; an unusable counter retains the mdstat fallback and unknown-array
 deferral (ADR 0028). NUL-containing minimum-interval settings and last-start
