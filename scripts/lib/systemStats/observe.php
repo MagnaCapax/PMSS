@@ -23,7 +23,12 @@ function pmssSystemStatsTopMemoryProcesses(?callable $runner = null): string
 }
 
 /** Read one PSI file and degrade missing/unreadable hosts to `na`. */
-function pmssSystemStatsPsiRead(string $path): string { return is_readable($path) ? pmssSystemStatsPsiFromRaw(pmssReadRegularFileContents($path)) : 'na'; }
+function pmssSystemStatsPsiRead(string $path): string
+{
+    // Refuse malformed selectors before even checking filesystem readability.
+    if ($path === '' || pmssFilesystemPathHasNulByte($path)) return 'na';
+    return is_readable($path) ? pmssSystemStatsPsiFromRaw(pmssReadRegularFileContents($path)) : 'na';
+}
 
 /**
  * Format optional representative ioping latency for the stats log.
@@ -51,7 +56,7 @@ function pmssSystemStatsJbd2HomeRead(string $mountinfo = '/proc/self/mountinfo',
 {
     // Suppression cannot turn malformed-path exceptions into the unavailable result.
     foreach ([$mountinfo, $sysDevBlock, $jbd2Root] as $path) {
-        if (pmssFilesystemPathHasNulByte($path)) return 'na';
+        if ($path === '' || pmssFilesystemPathHasNulByte($path)) return 'na';
     }
     $majorMinor = pmssSystemStatsJbd2HomeDeviceFromMountinfo(pmssReadRegularFileContents($mountinfo));
     $link = $majorMinor === null ? false : @readlink($sysDevBlock.'/'.$majorMinor);

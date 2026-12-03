@@ -16,6 +16,8 @@ require_once __DIR__.'/sample.php';
  */
 function pmssDiskIostatReadPsiFullAvg300(string $psiPath = '/proc/pressure/io'): ?float
 {
+    // Unusable selectors cannot identify kernel evidence; do not probe them.
+    if ($psiPath === '' || pmssFilesystemPathHasNulByte($psiPath)) return null;
     $raw = is_readable($psiPath) ? @file_get_contents($psiPath) : false;
     // Share validation while retaining this consumer's unrounded scalar result.
     return is_string($raw) ? pmssSystemStatsPsiMetricFromRaw($raw, 'full', 'avg300') : null;
@@ -44,6 +46,10 @@ function pmssDiskIostatReadIopingHomeMs(): ?float
 /** Read host-only contention evidence; missing kernel interfaces stay nullable. */
 function pmssDiskIostatReadContention(string $procRoot = '/proc'): array
 {
+    // An empty root must not select unrelated files directly below /.
+    if ($procRoot === '' || pmssFilesystemPathHasNulByte($procRoot)) {
+        return array_fill_keys(['psiSomeAvg300', 'procsBlocked', 'dirtyKb', 'writebackKb', 'mdSyncActive'], null);
+    }
     $psi = pmssReadRegularFileContents($procRoot.'/pressure/io');
     $stat = pmssReadRegularFileContents($procRoot.'/stat');
     $md = pmssReadRegularFileContents($procRoot.'/mdstat');

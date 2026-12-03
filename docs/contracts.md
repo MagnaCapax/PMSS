@@ -530,6 +530,14 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   - PSI `full avg300` accepts a complete unsigned decimal value only. Malformed
     or unrepresentable values return `null` (no signal); valid samples retain
     their float result.
+  - Both PSI readers reject empty or NUL-containing selectors before readability
+    or content probes, retaining their `na` and `null` fallbacks. Contention reads
+    reject unusable proc roots before composing paths and return all five fields
+    as `null`. The system-stats journal reader likewise rejects an empty or
+    NUL-containing mountinfo, sysfs or journal path before its first read.
+    Valid paths retain their bytes, probe order, field order and formatting.
+    `HostStatsObservationPathSafetyTest` intercepts acquisition to cover these
+    boundaries; execution stays on the testing machine.
 
 - pmssRunSnapshotLogTask(string $scriptName, string $envKey, string $defaultLogPath, callable $callback): int
   - Empty or NUL-containing resolved log paths return 1 before creating parent
