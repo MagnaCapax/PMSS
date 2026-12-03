@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Lock scripts/lib/nginxConfig/setup.php ordering without touching service paths. */
 class NginxSetupFlowCharacterizationTest extends TestCase
@@ -9,15 +10,14 @@ class NginxSetupFlowCharacterizationTest extends TestCase
     /** Real setup code, with every host read, mutation and command intercepted. */
     private function runSetup(array $options = []): array
     {
-        $script = 'namespace NginxSetupFlowFixture; require_once '
-            .var_export($this->pmssRepoPath('scripts/lib/nginxUserHosts.php'), true).';'
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/processFixture.php'), true).';'
+        $script = \PMSS\Testing\ProcessFixture\source('NginxSetupFlowFixture', ['observe'])
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/nginxUserHosts.php'), true).';'
             .' $GLOBALS["options"] = '.var_export($options, true).'; $GLOBALS["faults"] = [];'
             .'if (isset($GLOBALS["options"]["throw"])) { $class = $GLOBALS["options"]["throwClass"] ?? "RuntimeException";'
             .'$GLOBALS["faults"][$GLOBALS["options"]["throw"]] = new $class("fixture fault"); }';
         $script .= <<<'PHP'
 $GLOBALS['events'] = $GLOBALS['warnings'] = [];
-function record(array $event) { \PMSS\Testing\ProcessFixture\observe($event, null, $event[0]); }
+function record(array $event) { observe($event, null, $event[0]); }
 function file_get_contents($path) {
     record(['read', $path]);
     $name = basename($path);

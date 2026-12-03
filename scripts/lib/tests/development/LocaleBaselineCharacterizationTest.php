@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/update/systemPrep.php';
 
 /** Locks scripts/lib/update/systemPrep/locale.php without reading or changing host locale state. */
@@ -12,9 +13,8 @@ class LocaleBaselineCharacterizationTest extends TestCase
 
     private function observe(array $scenario = []): array
     {
-        $stubs = <<<'PHP'
-namespace PMSS\LocaleBaselineFixture;
-function record($event) { \PMSS\Testing\ProcessFixture\observe($event, null, count($GLOBALS['events']) + 1); }
+        $script = \PMSS\Testing\ProcessFixture\source('PMSS\\LocaleBaselineFixture', ['observe', 'caseStart']).<<<'PHP'
+function record($event) { observe($event, null, count($GLOBALS['events']) + 1); }
 function file_get_contents($path) { record(['read', $path]); return $GLOBALS['scenario']['files'][$path]; }
 function exec($command, &$output) { record(['exec', $command]); $output = $GLOBALS['scenario']['available']; return false; }
 function logMessage($message) { record(['log', $message]); }
@@ -25,16 +25,14 @@ PHP;
         $scenario['files'] = ($scenario['files'] ?? []) + ['/etc/locale.gen' => self::LINE."\n",
             '/etc/default/locale' => self::DEFAULTS, '/etc/timezone' => "Europe/Helsinki\n"];
         $scenario += ['available' => ['en_US.utf8']];
-        $script = 'require '.var_export($this->pmssRepoPath('scripts/lib/runtime/config.php'), true).';'
-            .'require '.var_export($this->pmssRepoPath('scripts/lib/testing/processFixture.php'), true).';'
-            .'eval('.var_export($stubs, true).');'
+        $script .= 'require '.var_export($this->pmssRepoPath('scripts/lib/runtime/config.php'), true).';'
             .\pmssTestingFunctionExport('pmssEnsureLocaleBaseline', 'PMSS\\LocaleBaselineFixture', [
                 "require_once dirname(__DIR__).'/../motd/Generator.php';" => '',
                 "require_once dirname(__DIR__, 3).'/motd/Generator.php';" => '',
                 '\\Motd::motdGenerate();' => 'motdGenerate();',
             ])
             .'$GLOBALS["scenario"] = '.var_export($scenario, true).';'
-            .'\PMSS\Testing\ProcessFixture\caseStart(["fixture" => "fixture failure"], $GLOBALS["scenario"]["throwType"] ?? null);'
+            .'caseStart(["fixture" => "fixture failure"], $GLOBALS["scenario"]["throwType"] ?? null);'
             .'$GLOBALS["faults"] = isset($GLOBALS["scenario"]["throwAt"]) ? [$GLOBALS["scenario"]["throwAt"] => $GLOBALS["faults"]["fixture"]] : [];'
             .'[, $error] = pmssTestingOperationSnapshot("PMSS\\\\LocaleBaselineFixture\\\\pmssEnsureLocaleBaseline");'
             .'echo json_encode([$GLOBALS["events"], $error]);';

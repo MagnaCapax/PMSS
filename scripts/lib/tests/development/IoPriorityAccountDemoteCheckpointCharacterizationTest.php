@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/update/ioPriorityAccountDemote.php';
 
 final class IoPriorityAccountDemoteCheckpointCharacterizationTest extends TestCase
@@ -13,10 +14,9 @@ final class IoPriorityAccountDemoteCheckpointCharacterizationTest extends TestCa
     /** Characterize the checkpoint controller in scripts/lib/update/ioPriorityAccountDemote.php. */
     private function observe(array $scenario = []): array
     {
-        $stubs = <<<'PHP'
-namespace PMSS\IoPriorityCheckpointFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('PMSS\\IoPriorityCheckpointFixture', ['observe', 'caseStart']).<<<'PHP'
 function record($event, $value = null) {
-    return \PMSS\Testing\ProcessFixture\observe($event, $value, count($GLOBALS['events']) + 1);
+    return observe($event, $value, count($GLOBALS['events']) + 1);
 }
 function pmssStateDir() { return '/fixture/state'; }
 function pmssReadRegularFileContentsVerified($path, $owner, $limit) {
@@ -30,12 +30,10 @@ function pmssWriteManagedPathFile($path, $bytes, $label, $log, $uid, $gid, $mode
 PHP;
         $result = array_replace(['checked' => 1, 'realtime' => 1, 'demoted' => 1, 'failed' => 0, 'unread' => 0,
             'truncated' => '', 'lastPid' => 4000, 'lines' => ['demoted task 4000 of process 4000']], $scenario['result'] ?? []);
-        $script = 'require '.var_export($this->pmssRepoPath('scripts/lib/update/ioPriorityAccountDemote.php'), true).';'
-            .'require '.var_export($this->pmssRepoPath('scripts/lib/testing/processFixture.php'), true).';'
-            .'eval('.var_export($stubs, true).');'
+        $script .= 'require '.var_export($this->pmssRepoPath('scripts/lib/update/ioPriorityAccountDemote.php'), true).';'
             .\pmssTestingFunctionExports(['pmssIoPriorityAccountDemoteStatePath', 'pmssIoPriorityAccountDemoteStateRead', 'pmssIoPriorityAccountDemoteUpdateStep'], 'PMSS\\IoPriorityCheckpointFixture')
             .'$GLOBALS["scenario"] = '.var_export($scenario, true).'; $GLOBALS["result"] = '.var_export($result, true).';'
-            .'\PMSS\Testing\ProcessFixture\caseStart(["fixture" => "checkpoint failure"], $GLOBALS["scenario"]["throwType"] ?? null);'
+            .'caseStart(["fixture" => "checkpoint failure"], $GLOBALS["scenario"]["throwType"] ?? null);'
             .'$GLOBALS["faults"] = isset($GLOBALS["scenario"]["throwAt"]) ? [$GLOBALS["scenario"]["throwAt"] => $GLOBALS["faults"]["fixture"]] : [];'
             .'$rc = \\PMSS\\IoPriorityCheckpointFixture\\pmssIoPriorityAccountDemoteUpdateStep(null, null, "/fixture/proc",'
             .'static function ($line) { \\PMSS\\IoPriorityCheckpointFixture\\record(["log", $line]); });'

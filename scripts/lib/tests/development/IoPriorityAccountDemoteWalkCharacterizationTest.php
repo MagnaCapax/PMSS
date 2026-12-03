@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/update/ioPriorityAccountDemote.php';
 
 final class IoPriorityAccountDemoteWalkCharacterizationTest extends TestCase
@@ -13,22 +14,19 @@ final class IoPriorityAccountDemoteWalkCharacterizationTest extends TestCase
     /** Export scripts/lib/update/ioPriorityAccountDemoteWalk.php and ioPriorityAccountTasks.php through the facade. */
     private function observe(array $scenario = []): array
     {
-        $stubs = <<<'PHP'
-namespace PMSS\IoPriorityWalkFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('PMSS\\IoPriorityWalkFixture', ['observe', 'caseStart']).<<<'PHP'
 function record($event, $value = null) {
-    return \PMSS\Testing\ProcessFixture\observe($event, $value, count($GLOBALS['events']) + 1);
+    return observe($event, $value, count($GLOBALS['events']) + 1);
 }
 function pmssDirectoryEntriesRead($path) {
     return record(['list', $path], ['4000']);
 }
 function file_get_contents($path) { return record(['status', $path], array_shift($GLOBALS['status'])); }
 PHP;
-        $script = 'require '.var_export($this->pmssRepoPath('scripts/lib/update/ioPriorityAccountDemote.php'), true).';'
-            .'require '.var_export($this->pmssRepoPath('scripts/lib/testing/processFixture.php'), true).';'
-            .'eval('.var_export($stubs, true).');'
+        $script .= 'require '.var_export($this->pmssRepoPath('scripts/lib/update/ioPriorityAccountDemote.php'), true).';'
             .\pmssTestingFunctionExports(['pmssIoPriorityNumericEntries', 'pmssIoPriorityAccountDemoteRun'], 'PMSS\\IoPriorityWalkFixture')
             .'$scenario = '.var_export($scenario, true).';'
-            .'\PMSS\Testing\ProcessFixture\caseStart(["fixture" => "probe failure"], $scenario["throwType"] ?? null);'
+            .'caseStart(["fixture" => "probe failure"], $scenario["throwType"] ?? null);'
             .'$GLOBALS["faults"] = isset($scenario["throwAt"]) ? [$scenario["throwAt"] => $GLOBALS["faults"]["fixture"]] : [];'
             .'$GLOBALS["status"] = '.var_export($scenario['status'] ?? [self::STATUS, self::STATUS, self::STATUS], true).';'
             .'$classes = '.var_export($scenario['classes'] ?? ['realtime: prio 2', 'best-effort: prio 4'], true).';'

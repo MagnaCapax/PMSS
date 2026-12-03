@@ -558,6 +558,8 @@ Process cleanup fault fixtures share case-state initialization, ordered fake-pro
 acquisition and operation capture through `scripts/lib/testing/processFixture.php`.
 Namespace loading, launch recording and paired exception/error case resets use
 the same helper; observation and release return selected results after fault checks.
+Account I/O, locale, boot-tuning and nginx setup characterization fixtures also
+use its namespace source builder directly, retaining their local event-key adapters.
 Callers retain their fault matrices, throwable messages, exact traces and assertions;
 leak observation precedes explicit memory-stream cleanup. These helpers are used
 only by tests. Shared primitives are imported; runtime functions retain local I/O shims.

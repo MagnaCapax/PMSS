@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/update/systemPrep.php';
 
 /** Locks scripts/lib/update/systemPrep/bootTuning.php through its historical facade.
@@ -27,9 +28,8 @@ class BootTuningStagesCharacterizationTest extends TestCase
     /** Export only the controller; every host operation records an in-memory event. */
     private function observe(array $scenario = []): array
     {
-        $stubs = <<<'PHP'
-namespace PMSS\BootTuningStagesFixture;
-function record($event) { \PMSS\Testing\ProcessFixture\observe($event, null, count($GLOBALS['events']) + 1); }
+        $script = \PMSS\Testing\ProcessFixture\source('PMSS\\BootTuningStagesFixture', ['observe', 'caseStart']).<<<'PHP'
+function record($event) { observe($event, null, count($GLOBALS['events']) + 1); }
 function pmssResolvePathFromEnv($key, $default) { return '/fixture/config'; }
 function is_file($path) { record(['exists', $path]); return ($GLOBALS['scenario']['missing'] ?? '') !== $path; }
 function file_get_contents($path) {
@@ -43,10 +43,9 @@ function pmssSystemdActionSkipReason($unit, $test, $dry) { record(['reason', $un
 function pmssSystemdActionSkip($reason, $label) { record(['skip', $reason, $label]); return $GLOBALS['scenario']['skip'] ?? false; }
 function runStep($label, $command) { record(['step', $label, $command]); return $GLOBALS['scenario']['rc'] ?? 0; }
 PHP;
-        $script = 'require '.var_export($this->pmssRepoPath('scripts/lib/testing/processFixture.php'), true).';eval('.var_export($stubs, true).');'
-            .\pmssTestingFunctionExport('pmssEnsureBootTuning', 'PMSS\\BootTuningStagesFixture')
+        $script .= \pmssTestingFunctionExport('pmssEnsureBootTuning', 'PMSS\\BootTuningStagesFixture')
             .'$GLOBALS["scenario"] = '.var_export($scenario, true).';'
-            .'\PMSS\Testing\ProcessFixture\caseStart(["fixture" => "fixture failure"], $GLOBALS["scenario"]["throwType"] ?? null);'
+            .'caseStart(["fixture" => "fixture failure"], $GLOBALS["scenario"]["throwType"] ?? null);'
             .'$GLOBALS["faults"] = isset($GLOBALS["scenario"]["throwAt"]) ? [$GLOBALS["scenario"]["throwAt"] => $GLOBALS["faults"]["fixture"]] : [];'
             .'[, $error] = pmssTestingOperationSnapshot("PMSS\\\\BootTuningStagesFixture\\\\pmssEnsureBootTuning", ['
             .'static function ($message) { \\PMSS\\BootTuningStagesFixture\\record(["log", $message]); }, '
