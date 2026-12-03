@@ -71,10 +71,9 @@ PHP;
                 $cases[] = ['missing-2', 'close stdin', $type, $reapType];
             }
         }
-        $rows = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_SENDMAIL_CLEANUP' => json_encode($cases)]);
-        $this->assertSame(count($cases), count($rows));
         $launch = ["'/fixture/send mail' -t -i", [0 => ['pipe', 'w'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']]];
-        foreach ($cases as $index => [$case, $phase, $type, $reapType]) {
+        $expected = [];
+        foreach ($cases as [$case, $phase, , $reapType]) {
             $events = ['open'];
             $started = $phase !== 'open' && $case !== 'open-false';
             $invalid = strpos($case, 'missing-') === 0 || strpos($case, 'invalid-') === 0;
@@ -100,7 +99,8 @@ PHP;
                 : ($case === 'open-false' ? 'Unable to start sendmail transport.'
                     : ($invalid ? 'Sendmail transport did not provide usable pipes.'
                         : ($case === 'exit' ? 'Support mail delivery failed: diagnostic' : null))));
-            $this->assertSame([$message, true, false, $events, $launch, $write], $rows[$index], implode(':', $cases[$index]));
+            $expected[] = [$message, true, false, $events, $launch, $write];
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_SENDMAIL_CLEANUP' => json_encode($cases)]));
     }
 }

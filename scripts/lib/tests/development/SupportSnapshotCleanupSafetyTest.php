@@ -69,8 +69,6 @@ PHP;
             $cases[] = ['flush-false', '', '', $type];
             $cases[] = ['unlink-false', 'write', $type, ''];
         }
-        $results = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_SUPPORT_SNAPSHOT_CLEANUP' => json_encode($cases)]);
-        $this->assertSame(count($cases), count($results));
         $path = '/fixture/fixtur01/.support/requests/request-20010101-000000-123.txt';
         $traces = [
             'ok' => ['open', 'write', 'flush', 'close', 'verify'],
@@ -79,7 +77,8 @@ PHP;
             'flush' => ['open', 'write', 'flush', 'close', 'unlink'],
             'close' => ['open', 'write', 'flush', 'close'],
         ];
-        foreach ($cases as $index => [$case, $phase, $type, $closeType]) {
+        $expected = [];
+        foreach ($cases as [$case, $phase, , $closeType]) {
             $failedFlush = $case === 'flush-false';
             $trace = $traces[$phase !== '' ? $phase : ($failedFlush ? 'flush' : ($case === 'open-false' ? $case : 'ok'))];
             $message = $closeType !== '' ? 'close failure' : ($phase !== '' ? $phase.' failure'
@@ -87,8 +86,9 @@ PHP;
                     : ($case === 'open-false' ? 'Unable to create support snapshot file.' : null)));
             $removed = in_array('unlink', $trace, true) ? [$path] : [];
             $write = $case === 'open-false' ? null : ["snapshot bytes\n", 'support snapshot file'];
-            $this->assertSame([$message === null ? $path : null, $message, true, false,
-                $trace, $removed, [$path, 'x', 0077], $write], $results[$index], implode(':', $cases[$index]));
+            $expected[] = [$message === null ? $path : null, $message, true, false,
+                $trace, $removed, [$path, 'x', 0077], $write];
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_SUPPORT_SNAPSHOT_CLEANUP' => json_encode($cases)]));
     }
 }

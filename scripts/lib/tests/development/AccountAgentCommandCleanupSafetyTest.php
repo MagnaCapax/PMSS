@@ -59,11 +59,9 @@ PHP;
             $cases = array_merge($cases, \PMSS\Testing\ProcessFixture\faultCases($faultCases, $type));
             $cases[] = ['terminate-failed', ['read'], $type, $readFault, null];
         }
-        $rows = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_AGENT_COMMAND_CLEANUP' => json_encode($cases)]);
-        $this->assertSame(count($cases), count($rows));
         $launch = ["'fixture-command' 'two words' 2>&1", [0 => ['pipe', 'r'], 1 => ['pipe', 'w']], null, ['PMSS_FIXTURE' => 'yes']];
-        foreach ($cases as $index => [$case, $keys, $type, $events, $result]) {
-            $this->assertSame([$result, true, false, $events, $launch], $rows[$index], json_encode($cases[$index]));
-        }
+        $expected = [];
+        foreach ($cases as [, , , $events, $result]) $expected[] = [$result, true, false, $events, $launch];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_AGENT_COMMAND_CLEANUP' => json_encode($cases)]));
     }
 }

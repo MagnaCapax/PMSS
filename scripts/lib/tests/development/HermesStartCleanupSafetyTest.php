@@ -84,15 +84,15 @@ PHP;
         foreach (['RuntimeException', 'Error'] as $type) {
             foreach ($faultCases as [$keys, $events]) $cases[] = ['fault', $keys, $type, $events, end($keys)];
         }
-        $rows = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_HERMES_START_CLEANUP' => json_encode($cases)]);
-        $this->assertSame(count($cases), count($rows));
         $command = \pmssHermesStartCommand($paths, 'https://panel.example.test/user-fixtur01/hermes/',
             24000, $paths['base'].'/logs/pmss-dashboard.log');
         $launch = [$command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], null, []];
-        foreach ($cases as $index => [$case, $keys, $type, $events, $message]) {
+        $expected = [];
+        foreach ($cases as [, , , $events, $message]) {
             $writes = in_array('write-pid', $events, true)
                 ? [[$paths['pid'], "12345\n"], [$paths['port'], "24000\n"]] : [];
-            $this->assertSame([$message, true, false, $events, $writes, $launch], $rows[$index], json_encode($cases[$index]));
+            $expected[] = [$message, true, false, $events, $writes, $launch];
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_HERMES_START_CLEANUP' => json_encode($cases)]));
     }
 }

@@ -94,9 +94,8 @@ PHP;
                 $cases[] = ['setup', [$phase, 'close-1', 'close-2', 'terminate', 'reap'], $type, false];
             }
         }
-        $rows = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_COMMAND_FAILURE_CLEANUP' => json_encode($cases)]);
-        $this->assertSame(count($cases), count($rows));
-        foreach ($cases as $index => [$case, $phases, $type, $returnFalse]) {
+        $expected = [];
+        foreach ($cases as [$case, $phases]) {
             $events = ['open'];
             if ($case === 'setup' || $case === 'stdin-live' || strpos($case, 'blocking-') === 0) {
                 $events[] = 'close-0';
@@ -114,7 +113,8 @@ PHP;
             $events[] = 'reap';
             $result = $phases === [] ? ['rc' => 17, 'stdout' => '', 'stderr' => 'proc_open pipes unavailable',
                 'timed_out' => false, 'launch_failed' => false, 'pipe_failed' => true] : null;
-            $this->assertSame([$result, true, false, $events], $rows[$index], json_encode($cases[$index]));
+            $expected[] = [$result, true, false, $events];
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_COMMAND_FAILURE_CLEANUP' => json_encode($cases)]));
     }
 }
