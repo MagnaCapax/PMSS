@@ -72,12 +72,9 @@ $ok = pmssUserWebRootReconcileInstallFile('/fixture/skel/panel.php', '/fixture/h
 echo json_encode([$results, [$ok, $stats]]);
 PHP;
         [$rows, $withoutStats] = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame([true, null], $withoutStats);
-        $this->assertSame(48, count($rows));
+        $this->assertSame([[true, null], 48], [$withoutStats, count($rows)]);
         foreach ($rows as [$mode, $body, $noReplace, $result, $stats, $events, $caught]) {
             $throws = in_array($mode, ['read-throw', 'run-throw'], true);
-            $this->assertSame([$throws ? null : $mode === 'success', $throws], [$result, $caught], $mode);
-            $this->assertSame(['files_restored' => $mode === 'success' ? 5 : 4, 'preserved_conflict' => 2], $stats, $mode);
             $expected = $mode === 'no-account' ? [] : [['read', '/fixture/skel/panel.php']];
             if (in_array($mode, ['success', 'refused', 'run-throw'], true)) {
                 $target = "'/fixture/home/www/panel'\\''s.php'";
@@ -88,7 +85,9 @@ PHP;
                     .' && '.($noReplace ? 'ln -- "$tmp" ' : 'mv -T -- "$tmp" ').$target;
                 $expected[] = ['run', 'fixtur01', '/fixture/home', ["/fixture/home/www/panel's.php"], $command, $body];
             }
-            $this->assertSame($expected, $events, $mode);
+            $this->assertSame([$throws ? null : $mode === 'success', $throws,
+                ['files_restored' => $mode === 'success' ? 5 : 4, 'preserved_conflict' => 2], $expected],
+                [$result, $caught, $stats, $events], $mode);
         }
     }
 }

@@ -77,15 +77,15 @@ PHP;
                 if ($kind !== 'replacement') $trace[] = 'unlink';
             }
             $stillPresent = $reserved && $kind !== 'owned';
-            $this->assertSame([$stillPresent, $trace], $before, (string) $stage.':'.$kind);
+            $expectedBefore = [$stillPresent, $trace];
             if ($reserved && $stage !== 'register') {
                 $trace[] = 'cleanup';
                 if ($kind === 'unlink-false') $trace[] = 'unlink';
             }
-            $this->assertSame($trace, $events);
-            $this->assertSame($reserved && ($kind === 'replacement' || ($kind === 'unlink-false' && $stage === 'register')), $present);
-            $this->assertTrue($sameFailure);
-            $this->assertSame($stage === null ? [['ready', 1, 2, 3, 4, 5, 6]] : null, $result);
+            $this->assertSame([$expectedBefore, $trace,
+                $reserved && ($kind === 'replacement' || ($kind === 'unlink-false' && $stage === 'register')),
+                true, $stage === null ? [['ready', 1, 2, 3, 4, 5, 6]] : null],
+                [$before, $events, $present, $sameFailure, $result], (string) $stage.':'.$kind);
         }
     }
 }

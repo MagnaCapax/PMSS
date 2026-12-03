@@ -49,18 +49,13 @@ foreach ([[], [0], [1], [2], [0, 1], [1, 2], [2, 0, 1]] as $slots) {
                 $handles, [[$handles[0], null, $closed, $context, $handles[1],
                     false, [], new \stdClass(), $handles[2], $handles[0], $handles[1], $handles[2]]]);
             $expected = $slots === [] ? null : $GLOBALS['failures'][min($slots)];
-            $results[] = [$slots, $errorFirst, $returnFalse, $caught === $expected, $live, $GLOBALS['events'], $result];
+            $results[] = [$caught === $expected, $live, $GLOBALS['events'], $result];
         }
     }
 }
 echo json_encode($results);
 PHP;
-        $results = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(28, count($results));
-        foreach ($results as [$slots, $errorFirst, $returnFalse, $sameFailure, $live, $events, $result]) {
-            $this->assertSame([true, 0, [0, 1, 2], null], [$sameFailure, $live, $events, $result],
-                json_encode([$slots, $errorFirst, $returnFalse]));
-        }
+        $this->assertSame(array_fill(0, 28, [true, 0, [0, 1, 2], null]), $this->pmssRunInlinePhpJson($script));
     }
 
     public function testInvalidChannelsLeaveTheOtherStreamUnreadAndOpen(): void

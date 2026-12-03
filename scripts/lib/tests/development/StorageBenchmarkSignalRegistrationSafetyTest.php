@@ -76,11 +76,8 @@ PHP;
                 if ($signalName === $name) break;
             }
             $events[] = $cleanup;
-            $this->assertSame(null, $result);
-            $this->assertTrue($sameFailure);
-            $this->assertSame($events, $before);
-            $events[] = $cleanup;
-            $this->assertSame($events, $after);
+            $this->assertSame([null, true, $events, array_merge($events, [$cleanup])],
+                [$result, $sameFailure, $before, $after], $name);
         }
     }
 

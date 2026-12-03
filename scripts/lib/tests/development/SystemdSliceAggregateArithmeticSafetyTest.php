@@ -76,24 +76,17 @@ echo json_encode($rows);
 PHP
         );
         $this->assertSame(11, count($rows));
-        foreach (array_slice($rows, 0, 5) as [$ok, $events, $logs]) {
-            $this->assertSame(false, $ok);
-            $this->assertSame([], $events, 'overflow must not read min_free or replace the drop-in');
-            $this->assertSame([
-                '[WARN] Skipping user.slice aggregate memory bound: MemTotal plus balloon exceeds integer range',
-            ], $logs);
-        }
+        $this->assertSame(array_fill(0, 5, [false, [], [
+            '[WARN] Skipping user.slice aggregate memory bound: MemTotal plus balloon exceeds integer range',
+        ]]), array_slice($rows, 0, 5), 'overflow must not read min_free or replace the drop-in');
         foreach (array_slice($rows, 5, 5) as $index => [$ok, $events, $logs]) {
             $expected = $index < 3 ? PHP_INT_MAX - 1792 : 22784;
-            $this->assertSame(true, $ok);
-            $this->assertSame(['minFree', ['write', '/systemd/user.slice.d/15-pmss-aggregate.conf',
-                "[Slice]\nMemoryMax=".$expected."M\n"]], $events);
+            $this->assertSame([true, ['minFree', ['write', '/systemd/user.slice.d/15-pmss-aggregate.conf',
+                "[Slice]\nMemoryMax=".$expected."M\n"]]], [$ok, $events]);
             $this->assertStringContainsString('mode=v1, ready=yes', $logs[0]);
         }
-        $this->assertSame(false, $rows[10][0], 'the existing small-host refusal remains');
-        $this->assertSame(['minFree'], $rows[10][1]);
-        $this->assertSame([
+        $this->assertSame([false, ['minFree'], [
             '[WARN] Skipping user.slice aggregate memory bound: MemTotal 2048M leaves no useful tenant bound',
-        ], $rows[10][2]);
+        ]], $rows[10], 'the existing small-host refusal remains');
     }
 }
