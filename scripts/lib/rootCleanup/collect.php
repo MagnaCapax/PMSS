@@ -27,14 +27,20 @@ function pmssSafeRootCleanupCollectRotatedLogs(int $olderThanDays, int $now): ar
             continue;
         }
         $path = $fileInfo->getPathname();
-        // atop handled by its own class; skip here to avoid double-count.
-        if (strncmp($path, '/var/log/atop/', 14) === 0
-            || !pmssSafeRootCleanupIsRotatedLog($path)
-            || $fileInfo->getMTime() > $cutoff
-            || !pmssSafeRootCleanupIsDeletableFile($path)) {
+        try {
+            // atop handled by its own class; skip here to avoid double-count.
+            if (strncmp($path, '/var/log/atop/', 14) === 0
+                || !pmssSafeRootCleanupIsRotatedLog($path)
+                || !is_int($mtime = $fileInfo->getMTime()) || $mtime > $cutoff
+                || !pmssSafeRootCleanupIsDeletableFile($path)) {
+                continue;
+            }
+            $size = $fileInfo->getSize();
+        } catch (\RuntimeException $error) {
+            // A log disappearing during discovery cannot certify its age or size.
             continue;
         }
-        $out[$path] = $fileInfo->getSize();
+        if (is_int($size) && $size >= 0) $out[$path] = $size;
     }
     return $out;
 }
@@ -68,11 +74,13 @@ function pmssSafeRootCleanupCollectAtopLogs(int $olderThanDays, int $now): array
     $out = [];
     $cutoff = $now - ($olderThanDays * 86400);
     foreach (glob('/var/log/atop/atop_*') ?: [] as $path) {
-        if (!is_file($path) || filemtime($path) > $cutoff
+        // A failed timestamp read is unknown age, never evidence of an old log.
+        if (!is_file($path) || !is_int($mtime = @filemtime($path)) || $mtime > $cutoff
             || strncmp((string) realpath($path), '/var/log/atop/atop_', 19) !== 0) {
             continue;
         }
-        $out[$path] = filesize($path);
+        $size = @filesize($path);
+        if (is_int($size) && $size >= 0) $out[$path] = $size;
     }
     return $out;
 }

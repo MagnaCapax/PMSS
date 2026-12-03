@@ -139,6 +139,13 @@ one stderr warning each (ADR 0357).
 If the free-space read fails or cannot be represented safely, that last tier
 stops and preserves the remaining security logs; an unknown reading is not zero free bytes.
 
+Rotated and atop log discovery requires an integer modification time and a
+nonnegative integer size before admitting a deletion candidate. Failed metadata
+reads skip that log; a rotated log disappearing during metadata lookup does not
+abort the remaining scan. Valid age boundaries, path guards and candidate order
+stay unchanged. `RootCleanupLogMetadataSafetyTest` covers these boundaries with
+intercepted filesystem operations; execution belongs on the testing machine.
+
 ## 5. Confirm Version Metadata
 After a real run, `/etc/seedbox/config/version` contains the canonical spec plus
 the fetched content timestamp when one is known, e.g.
