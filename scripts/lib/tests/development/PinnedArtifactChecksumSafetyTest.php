@@ -73,7 +73,7 @@ PHP;
         $trace = ['stat', 'open', 'opened-stat', 'read', 'close'];
         $stop = ['missing' => 1, 'fifo' => 1, 'device' => 1, 'open-failed' => 2,
             'stat-failed' => 3, 'inode-changed' => 3, 'device-changed' => 3, 'fifo-substituted' => 3];
-        foreach ($results as [$case, $checksum, $sameFailure, $live, $events, $modes]) {
+        foreach ($results as $index => [$case]) {
             $expectedChecksum = null;
             if (substr($case, -6) === '-throw') {
                 $phase = substr($case, 0, -6);
@@ -84,8 +84,8 @@ PHP;
                 if (($stop[$case] ?? null) === 3) $expected[] = 'close';
                 $expectedChecksum = $case === 'valid' ? hash('sha256', 'payload') : '';
             }
-            $this->assertSame([$expectedChecksum, true, 0, $expected, array_fill(0, count($modes), 'rbn')],
-                [$checksum, $sameFailure, $live, $events, $modes], $case);
+            $this->pmssAssertArraySubsetSame([1 => $expectedChecksum, 2 => true, 3 => 0, 4 => $expected,
+                5 => array_fill(0, count($results[$index][5]), 'rbn')], $results[$index], $case);
         }
     }
 }

@@ -68,7 +68,7 @@ echo json_encode($rows);
 PHP;
         $rows = $this->pmssRunInlinePhpJson($script);
         $this->assertSame(60, count($rows));
-        foreach ($rows as [$stage, $kind, $result, $sameFailure, $before, $present, $events]) {
+        foreach ($rows as $index => [$stage, $kind]) {
             $trace = ['free', 'reserve', 'register', 'lookup', 'preallocate', 'catalog', 'base', 'jobs', 'after-yield'];
             if ($stage !== null) $trace = array_slice($trace, 0, array_search($stage, $trace, true) + 1);
             $reserved = !in_array($stage, ['free', 'reserve'], true);
@@ -82,10 +82,10 @@ PHP;
                 $trace[] = 'cleanup';
                 if ($kind === 'unlink-false') $trace[] = 'unlink';
             }
-            $this->assertSame([$expectedBefore, $trace,
-                $reserved && ($kind === 'replacement' || ($kind === 'unlink-false' && $stage === 'register')),
-                true, $stage === null ? [['ready', 1, 2, 3, 4, 5, 6]] : null],
-                [$before, $events, $present, $sameFailure, $result], (string) $stage.':'.$kind);
+            $this->pmssAssertArraySubsetSame([4 => $expectedBefore, 6 => $trace,
+                5 => $reserved && ($kind === 'replacement' || ($kind === 'unlink-false' && $stage === 'register')),
+                3 => true, 2 => $stage === null ? [['ready', 1, 2, 3, 4, 5, 6]] : null],
+                $rows[$index], (string) $stage.':'.$kind);
         }
     }
 }

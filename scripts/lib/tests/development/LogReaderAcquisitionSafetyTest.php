@@ -71,7 +71,7 @@ PHP;
             'PMSS_TEST_LOG_ACQUISITION' => json_encode([$path, $root.'/state.json']),
         ]);
         $this->assertSame(40, count($results));
-        foreach ($results as [$reader, $case, $result, $sameFailure, $live, $events, $modes, $seen, $published]) {
+        foreach ($results as $index => [$reader, $case]) {
             $success = in_array($case, ['valid', 'hardlink'], true);
             $opened = !in_array($case, ['missing', 'fifo', 'directory', 'symlink', 'empty-metadata', 'snapshot-throw'], true);
             $acquired = $opened && !in_array($case, ['open-false', 'open-throw'], true);
@@ -81,10 +81,10 @@ PHP;
             if ($success || $case === 'read-throw') $expected[] = 'read';
             if ($success) $expected[] = 'read';
             if ($acquired) $expected[] = 'close';
-            $this->assertSame([$reader === 'json' ? $success : [], true, false, $expected,
-                $opened ? ['rbn'] : [], $success && $reader === 'json' ? [['event' => 'ready']] : [],
-                $success && $reader === 'nginx' ? 1 : 0],
-                [$result, $sameFailure, $live, $events, $modes, $seen, $published], $reader.':'.$case);
+            $this->pmssAssertArraySubsetSame([2 => $reader === 'json' ? $success : [], 3 => true, 4 => false,
+                5 => $expected, 6 => $opened ? ['rbn'] : [],
+                7 => $success && $reader === 'json' ? [['event' => 'ready']] : [],
+                8 => $success && $reader === 'nginx' ? 1 : 0], $results[$index], $reader.':'.$case);
         }
         $this->assertSame("{\"event\":\"ready\"}\n", file_get_contents($path));
     }

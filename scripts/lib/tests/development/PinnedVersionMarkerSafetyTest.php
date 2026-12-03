@@ -82,7 +82,7 @@ PHP;
         $trace = ['binary', 'stat', 'open', 'opened-stat', 'read', 'close'];
         $stop = ['binary-missing' => 1, 'missing' => 2, 'fifo' => 2, 'device' => 2, 'symlink' => 2,
             'open-failed' => 3, 'stat-failed' => 4, 'inode-changed' => 4, 'device-changed' => 4, 'fifo-substituted' => 4];
-        foreach ($results as [$case, $matches, $sameFailure, $live, $events, $modes]) {
+        foreach ($results as $index => [$case]) {
             $expectedMatch = null;
             if (substr($case, -6) === '-throw') {
                 $phase = substr($case, 0, -6);
@@ -93,8 +93,8 @@ PHP;
                 if (($stop[$case] ?? null) === 4) $expected[] = 'close';
                 $expectedMatch = $case === 'valid';
             }
-            $this->assertSame([$expectedMatch, true, 0, $expected, array_fill(0, count($modes), 'rbn')],
-                [$matches, $sameFailure, $live, $events, $modes], $case);
+            $this->pmssAssertArraySubsetSame([1 => $expectedMatch, 2 => true, 3 => 0, 4 => $expected,
+                5 => array_fill(0, count($results[$index][5]), 'rbn')], $results[$index], $case);
         }
     }
 }
