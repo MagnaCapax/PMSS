@@ -97,11 +97,10 @@ class IopsBudgetHoldTest extends TestCase
 
     public function testCapWriterAppliesTheBudgetCapBeforeTheClearBranch(): void
     {
-        $source = (string) file_get_contents(dirname(__DIR__, 3).'/cron/cgroupIopsLimitApply.php');
-        $cap = strpos($source, 'pmssIopsBudgetHeldReadCap(');
-        $clear = strpos($source, 'Off leaves no dynamic read cap behind');
-        $this->assertTrue($cap !== false && $clear !== false && $cap < $clear, 'budget cap must be set before the clear branch');
-        $this->assertTrue(strpos($source, "'monthly-iops-budget'") !== false, 'budget cap writes carry their own audit reason');
+        $source = $this->pmssReadRepoFile('scripts/cron/cgroupIopsLimitApply.php');
+        $this->assertOrderedStrings(['pmssIopsBudgetHeldReadCap(', 'Off leaves no dynamic read cap behind'],
+            $source, 'budget cap must be set before the clear branch: ', 'budget cap must be set before the clear branch: ');
+        $this->assertStringContainsString("'monthly-iops-budget'", $source, 'budget cap writes carry their own audit reason');
     }
 
     public function testHeldCapRecordRoundTripsAndRejectsJunk(): void
@@ -122,15 +121,15 @@ class IopsBudgetHoldTest extends TestCase
     public function testReleaseClearsOnlyTheRecordedCapAndKeepsTheRecordUntilItIsGone(): void
     {
         // UC05: with no other cap to write, a released account keeps the held cap unless the writer takes it back.
-        $source = (string) file_get_contents(dirname(__DIR__, 3).'/cron/cgroupIopsLimitApply.php');
-        $this->assertStringContainsAllStrings([
+        $source = $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/cron/cgroupIopsLimitApply.php', [
             'pmssIopsBudgetCapRecordWrite((string) $user, $budgetCap)',
             '$held === $recordedCap ? pmssIopsClearThrottle($releasePath, $majMin, $DRY_RUN)',
             "'monthly-iops-budget-release'",
             'if ($recordedCap !== null && $released && !$DRY_RUN) pmssIntegerSettingFileRemove(',
-        ], $source);
-        $record = strpos($source, 'pmssIopsBudgetCapRecordRead(');
-        $this->assertTrue($record > strpos($source, 'pmssIopsBudgetHeldReadCap(')
-            && $record < strpos($source, 'Off leaves no dynamic read cap behind'), 'release runs after the hold is read, before the clear branch');
+        ]);
+        $this->assertOrderedStrings(['pmssIopsBudgetHeldReadCap(', 'pmssIopsBudgetCapRecordRead(',
+            'Off leaves no dynamic read cap behind'], $source,
+            'release runs after the hold is read, before the clear branch: ',
+            'release runs after the hold is read, before the clear branch: ');
     }
 }

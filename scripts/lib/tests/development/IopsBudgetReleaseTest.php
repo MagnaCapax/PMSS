@@ -128,8 +128,8 @@ class IopsBudgetReleaseTest extends TestCase
 
     public function testRunLoopHandsEachAccountToTheActionFunction(): void
     {
-        $source = (string) file_get_contents(dirname(__DIR__, 2).'/user/iopsLimitEnforcer.php');
-        $this->assertTrue(strpos($source, 'pmssIopsLimitApplyPlan($user, $plan, $clamp,') !== false);
-        $this->assertTrue(strpos($source, 'pmssIntegerSettingFileRemove($markerPath)') !== false);
+        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/user/iopsLimitEnforcer.php', [
+            'pmssIopsLimitApplyPlan($user, $plan, $clamp,', 'pmssIntegerSettingFileRemove($markerPath)',
+        ]);
     }
 }

@@ -22,22 +22,17 @@ class RutorrentUpdateTrackerRouteTest extends TestCase
 
     public function testHandlerSendsOnlyTheFixedCommandThroughTheTrustedCall(): void
     {
-        $action = $this->pmssReadRepoFile(self::ACTION);
-        $this->assertStringContainsString(
-            "\tcase \"updatetracker\":\t/**/\n\t{\n",
-            $action
-        );
+        $action = $this->pmssAssertRepoFileContainsAndOmitsStrings(self::ACTION, ["\tcase \"updatetracker\":\t/**/\n\t{\n"]);
         $start = strpos($action, 'case "updatetracker"');
         $block = substr($action, $start, strpos($action, 'case "dsetprio"') - $start);
         $this->assertStringContainsString('$result = makeSimpleCall(array("d.tracker_announce"), $hash);', $block);
         // The method name is a literal: nothing from the request names a command in this mode.
-        foreach (['$vs', '$ss', '$add', 'HTTP_RAW_POST_DATA', '$_'] as $requestValue) {
-            $this->assertStringNotContainsString($requestValue, $block, $requestValue);
-        }
+        $this->assertStringContainsAndOmitsStrings([], ['$vs' => '$vs', '$ss' => '$ss', '$add' => '$add',
+            'HTTP_RAW_POST_DATA' => 'HTTP_RAW_POST_DATA', '$_' => '$_'], $block);
         // The raw default branch and the trusted gate stay as they were.
-        $this->assertStringContainsString('$result = rXMLRPCRequest::send($HTTP_RAW_POST_DATA,false);', $action);
-        $this->assertStringContainsString('$trusted = rTorrentSettings::get()->iVersion >= 0x1000;', $action);
-        $this->assertStringContainsString('return($req->success($trusted) ? $req->val : false);', $action);
+        $this->assertStringContainsAllStrings(['$result = rXMLRPCRequest::send($HTTP_RAW_POST_DATA,false);',
+            '$trusted = rTorrentSettings::get()->iVersion >= 0x1000;',
+            'return($req->success($trusted) ? $req->val : false);'], $action);
     }
 
     public function testBrowserStubUsesTheModeAndKeepsTheFallbackNameEqual(): void
@@ -57,8 +52,8 @@ class RutorrentUpdateTrackerRouteTest extends TestCase
     {
         $patches = $this->trackerPatches();
         $this->assertSame([ 'plugins/httprpc/action.php', 'plugins/httprpc/init.js'], array_keys($patches));
-        $this->assertStringContainsString($patches['plugins/httprpc/action.php'][1], $this->pmssReadRepoFile(self::ACTION));
-        $this->assertStringContainsString($patches['plugins/httprpc/init.js'][1], $this->pmssReadRepoFile(self::INIT));
+        $this->pmssAssertRepoFileContainsString(self::ACTION, $patches['plugins/httprpc/action.php'][1]);
+        $this->pmssAssertRepoFileContainsString(self::INIT, $patches['plugins/httprpc/init.js'][1]);
     }
 
     /** One account's upgrade must leave another account's customised copy alone and name no second trusted tracker command. */
@@ -87,9 +82,8 @@ class RutorrentUpdateTrackerRouteTest extends TestCase
     {
         $action = $this->pmssReadRepoFile(self::ACTION);
         $this->assertSame(1, substr_count($action, 'case "updatetracker":'));
-        foreach (['case "updateTracker":', 'case "updatetracker ":', 'case "updatetrackers":'] as $lookalike) {
-            $this->assertStringNotContainsString($lookalike, $action, $lookalike);
-        }
+        $this->assertStringContainsAndOmitsStrings([], ['case "updateTracker":' => 'case "updateTracker":',
+            'case "updatetracker ":' => 'case "updatetracker ":', 'case "updatetrackers":' => 'case "updatetrackers":'], $action);
         // makeSimpleCall loops over every submitted hash, so a multi-torrent selection announces each one.
         $this->assertOrderedStrings([
             'function makeSimpleCall($cmds,$hash)',

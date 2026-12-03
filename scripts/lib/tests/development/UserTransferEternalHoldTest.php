@@ -62,13 +62,11 @@ class UserTransferEternalHoldTest extends TestCase
 
     public function testCallerKeepsFailureFatalBeforeFinalPassAndArmsCleanup(): void
     {
-        $source = $this->pmssReadRepoFile('scripts/lib/userTransfer.php');
-        $held = strpos($source, '$targetHeld = true;');
-        $hold = strpos($source, 'if (pmssUserTransferTargetEternalHold(');
-        $failure = strpos($source, "throw new RuntimeException('Could not hold target Eternals before final transfer', 1);");
-        $final = strpos($source, "\$lastFinalRc = pmssUserTransferRunPasses('Pulling volatile data'");
-        $this->assertTrue($held !== false && $hold !== false && $failure !== false && $final !== false);
-        $this->assertTrue($held < $hold && $hold < $failure && $failure < $final);
+        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/lib/userTransfer.php', [
+            '$targetHeld = true;', 'if (pmssUserTransferTargetEternalHold(',
+            "throw new RuntimeException('Could not hold target Eternals before final transfer', 1);",
+            "\$lastFinalRc = pmssUserTransferRunPasses('Pulling volatile data'",
+        ]);
     }
 
     /** Run the real helper with intercepted account command construction, execution and logs. */

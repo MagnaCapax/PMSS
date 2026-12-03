@@ -73,9 +73,9 @@ class ReadLimitStatusTest extends TestCase
             'at least 3 days', 'Writes are not limited.',
         ], ['While the shared disk is busy', 'follows how busy the shared disk is'],
             \pmssReadLimitHtmlBuild(\pmssReadLimitStatusRead($root.'/budget', $now)));
-        $source = (string) file_get_contents(dirname(__DIR__, 3).'/cron/cgroupIopsLimitApply.php');
-        $this->assertTrue(strpos($source, "pmssReadLimitStatusPublish(\$budgetBound, [], time(), 'monthly-budget')")
-            > strpos($source, 'pmssDynamicIopsShadowCycle('), 'budget status is published after the dynamic cycle');
+        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/cron/cgroupIopsLimitApply.php', [
+            'pmssDynamicIopsShadowCycle(', "pmssReadLimitStatusPublish(\$budgetBound, [], time(), 'monthly-budget')",
+        ], 'budget status is published after the dynamic cycle: ', 'budget status is published after the dynamic cycle: ');
     }
 
     public function testSlicePrivacyRefusesSystemIdsAndNeverTouchesNonRootDirectories(): void
