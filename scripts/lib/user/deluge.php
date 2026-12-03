@@ -92,7 +92,7 @@ function userConfigureDeluge(array $user, array $configuration): void
     }
 
     if ($throttle === null || pmssDelugeUploadThrottleRecordWrite($username, $throttle)) {
-        pmssDelugeConfigFileWrite("$configDir/core.conf", $coreConfig, 'core', $username);
+        pmssDelugeCoreConfigPublish($username, "$configDir/core.conf", $coreConfig, (int) $delugePort);
     }
     pmssDelugeConfigFileWrite("$configDir/hostlist.conf", str_replace(
         ['##DAEMONPORT', '##LOCALCLIENT_PASSWORD##'], [$delugePort, $localclientPassword], $hostlistTemplate

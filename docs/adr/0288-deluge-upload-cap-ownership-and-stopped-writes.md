@@ -53,3 +53,22 @@ restart or dry-run execution is performed in the build checkout.
 - Refs #1263
 - [ADR 0199](0199-deluge-configuration-transformation-boundary.md)
 - [ADR 0213](0213-home-directory-files-are-display-only-never-system-settings.md)
+
+## Amendment 2026-11-23: provisioning keeps an existing core.conf
+
+The note above left full provisioning's template rewrite open. `userConfigureDeluge()`
+runs on every account configuration (package or add-on changes, Docker toggles,
+rebuilds), so it replaced the account's `core.conf` with the stock template each
+time and reset every customer-set preference (download folder, connection and
+slot limits, plugins). Deluge writes these preferences itself, so the file is not
+PMSS-owned end to end and ADR 0036's first exception (content that must survive)
+applies.
+
+Provisioning now writes the rendered template only when `core.conf` is missing or
+cannot be decoded. A decodable file keeps every customer key; only the PMSS-managed
+keys of `pmssDelugeManagedConfigEntries()` and `daemon_port` are re-applied through
+`pmssDelugeConfigMutate()`. The upload cap is not touched here: positive caps are
+recorded and published by the stopped-daemon path above. The two core templates
+now name `dataUnfinished`, the folder provisioning creates, instead of a hidden
+folder nothing creates. Accounts whose `core.conf` was already reset keep their
+current values until their owner changes them.

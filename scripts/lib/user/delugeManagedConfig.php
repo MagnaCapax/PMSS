@@ -93,6 +93,32 @@ function pmssDelugeConfigMutate(string $username, callable $mutator, ?string $co
 }
 
 /**
+ * Publish core.conf from account configuration: a readable existing config keeps the
+ * account's own settings and only gets the PMSS-managed keys and the daemon port
+ * re-applied; a missing or unreadable one gets the rendered template. The upload cap
+ * follows the recorded-ownership path in pmssDelugeApplyUploadThrottle().
+ */
+function pmssDelugeCoreConfigPublish(string $username, string $configFile, string $renderedTemplate, int $delugePort): void
+{
+    // Bounded like web.conf: an oversized or unreadable file is treated as undecodable. Only a file the
+    // account owns is read, and the rewrite works on that one read, so a replaced parent directory cannot
+    // feed another account's file into it.
+    $account = @posix_getpwnam($username);
+    $raw = is_array($account) ? pmssReadRegularFileContentsVerified($configFile, (int) $account['uid'], 1048576, $metadata) : null;
+    if ($raw === null || pmssDelugeConfigDecode($raw) === null) {
+        pmssDelugeConfigFileWrite($configFile, $renderedTemplate, 'core', $username);
+        return;
+    }
+
+    $updated = pmssDelugeConfigTransform($raw, static function (array $config) use ($delugePort): array {
+        return array_replace($config, pmssDelugeManagedConfigEntries(), ['daemon_port' => $delugePort]);
+    });
+    if ($updated !== null) {
+        pmssReplaceUserFileWithMetadata($configFile, $updated, ((int) $metadata['mode']) & 0777, $username, $username);
+    }
+}
+
+/**
  * Restart Deluge Web UI after hostlist.conf changes so it reloads daemon auth.
  */
 function pmssDelugeRestartWebIfEnabled(string $username): void
