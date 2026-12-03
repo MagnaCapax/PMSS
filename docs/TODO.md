@@ -132,12 +132,13 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   complete-group preflight, missing/linked/directory sibling refusals, absent
   APIs and batch refusal without legacy retry. Retain those contracts; the
   2026-12-03 DRY audits stopped at this delivery prerequisite without changing code.
-  The repeated whole-tree scan covered 2,409 tracked PHP files for normalized
-  function copies and 1,060 first-party PHP/shell/JavaScript files for repeated
-  blocks, followed by PHP token and function-similarity queries. The function
-  scan's three-or-more-copy groups were bundled ruTorrent login managers;
-  the first-party block scan returned this already-tracked loader fallback.
-  Source similarity does not establish the missing delivery ordering.
+  The latest whole-tree scan covered 2,419 tracked PHP files for normalized
+  function copies and 1,062 candidate PHP/shell/JavaScript files for repeated
+  blocks, followed by 45-token comparisons. Confirmed runtime copies include
+  this loader fallback, the proc-status UID checks and child-process cleanup
+  tracked above. Normalizing literals also matches data tables and help-text
+  assembly; those matches alone do not justify another abstraction. No runtime
+  extraction was made: source similarity cannot establish delivery ordering.
 
 ## Recently Completed
 
