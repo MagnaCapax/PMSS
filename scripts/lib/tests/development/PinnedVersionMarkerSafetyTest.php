@@ -60,8 +60,8 @@ function fclose($handle) {
 PHP;
         $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';';
         // Inline the existing opener so real inode checks run against injected metadata.
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'PinnedVersionMarkerFixture', ['filesystemStream.php']);
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apps/remoteBinary.php', 'PinnedVersionMarkerFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'PinnedVersionMarkerFixture',
+            ['filesystemStream.php', '../update/apps/remoteBinary.php']);
         $script .= <<<'PHP'
 $results = [];
 $cases = ['valid', 'mismatch', 'binary-missing', 'missing', 'fifo', 'device', 'symlink',

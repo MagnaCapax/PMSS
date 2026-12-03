@@ -44,8 +44,8 @@ PHP;
         $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';';
         // Use the real inode matcher, JSON decoder and nginx cursor logic in both paths.
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'LogReaderAcquisitionFixture', ['filesystemStream.php']);
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/log.php', 'LogReaderAcquisitionFixture', ['log/text.php', 'log/json.php', 'log/append.php', 'log/jsonFiles.php']);
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/watchdogNginxLogReader.php', 'LogReaderAcquisitionFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/log.php', 'LogReaderAcquisitionFixture',
+            ['log/text.php', 'log/json.php', 'log/append.php', 'log/jsonFiles.php', 'lighttpd/watchdogNginxLogReader.php']);
         $script .= <<<'PHP'
 [$path, $statePath] = json_decode(getenv('PMSS_TEST_LOG_ACQUISITION'), true);
 $results = [];

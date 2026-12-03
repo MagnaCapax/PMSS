@@ -72,8 +72,8 @@ function fclose($handle) { return releaseThenObserve('close', $handle, true); }
 PHP;
         $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';';
         // Exercise the shared inode matcher with injected metadata, rather than replacing it.
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'LiveStatsTailAcquisitionFixture', ['filesystemStream.php']);
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/liveStats.php', 'LiveStatsTailAcquisitionFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'LiveStatsTailAcquisitionFixture',
+            ['filesystemStream.php', '../liveStats.php']);
         $script .= <<<'PHP'
 $results = [];
 $cases = ['valid', 'hardlink', 'missing', 'not-regular', 'symlink', 'empty-metadata', 'open-failed',
@@ -180,8 +180,7 @@ function fclose($handle) { ++$GLOBALS['closes']; return \fclose($handle); }
 PHP;
         $script .= "require {$runtime};".$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'LiveStatsTailFixture');
         $script .= 'require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemStream.php', 'LiveStatsTailFixture');
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/liveStats.php', 'LiveStatsTailFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemStream.php', 'LiveStatsTailFixture', ['../liveStats.php']);
         $script .= <<<'PHP'
 $GLOBALS['operation'] = getenv('PMSS_TEST_LIVE_TAIL_OPERATION');
 $type = getenv('PMSS_TEST_LIVE_TAIL_THROWABLE');

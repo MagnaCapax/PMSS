@@ -53,9 +53,8 @@ function fclose($handle) { return releaseThenObserve('close', $handle, true); }
 PHP;
         $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';';
         // Exercise the shared inode matcher with injected fstat failures.
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php',
-            'PinnedArtifactChecksumFixture', ['filesystemStream.php']);
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apps/remoteBinary/artifact.php', 'PinnedArtifactChecksumFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'PinnedArtifactChecksumFixture',
+            ['filesystemStream.php', '../update/apps/remoteBinary/artifact.php']);
         $script .= <<<'PHP'
 $results = [];
 $cases = ['valid', 'missing', 'fifo', 'device', 'open-failed', 'stat-failed',

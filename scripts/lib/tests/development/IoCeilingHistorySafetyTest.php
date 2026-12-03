@@ -52,8 +52,8 @@ function fclose($handle) {
 PHP;
         $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';';
         // Use the shared inode matcher itself, rather than a fixture acceptance stub.
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'IoCeilingHistoryFixture', ['filesystemStream.php']);
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/ioCeilingHistory.php', 'IoCeilingHistoryFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'IoCeilingHistoryFixture',
+            ['filesystemStream.php', '../cgroup/ioCeilingHistory.php']);
         $script .= <<<'PHP'
 $results = [];
 $cases = ['valid', 'hardlink', 'unsafe', 'missing', 'not-regular', 'open-failed', 'stat-failed',
