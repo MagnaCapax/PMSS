@@ -18,12 +18,8 @@ function pmssPathTargetIsSafe($path, $directory, $parent) {
     return observe('guard', !$GLOBALS['rotation'] || $GLOBALS['case'] !== 'unsafe');
 }
 function lstat($path) {
-    $stat = ['dev' => 1, 'ino' => 2, 'mode' => 0100644, 'nlink' => 1];
-    if ($GLOBALS['rotation']) {
-        if ($GLOBALS['case'] === 'missing') $stat = false;
-        if ($GLOBALS['case'] === 'not-regular') $stat['mode'] = 0010644;
-        if ($GLOBALS['case'] === 'hardlink') $stat['nlink'] = 2;
-    }
+    $stat = \pmssTestingFileMetadataSnapshot(['dev' => 1, 'ino' => 2, 'mode' => 0100644, 'nlink' => 1],
+        $GLOBALS['rotation'] ? $GLOBALS['case'] : 'valid', ['not-regular' => 0010644]);
     return observe('lstat', $stat);
 }
 function fopen($path, $mode) {
@@ -39,12 +35,8 @@ function fopen($path, $mode) {
 function fstat($handle) {
     $stat = \fstat($handle);
     $stat['dev'] = 1; $stat['ino'] = 2;
-    if ($GLOBALS['rotation']) {
-        if ($GLOBALS['case'] === 'inode-changed') $stat['ino'] = 3;
-        if ($GLOBALS['case'] === 'device-changed') $stat['dev'] = 3;
-        if ($GLOBALS['case'] === 'fifo-substituted') { $stat['ino'] = 3; $stat['mode'] = 0010644; }
-        if ($GLOBALS['case'] === 'stat-failed') $stat = false;
-    }
+    $stat = \pmssTestingFileMetadataOpened($stat, $GLOBALS['rotation'] ? $GLOBALS['case'] : 'valid',
+        ['ino' => 3, 'mode' => 0010644]);
     return observe('stat', $stat);
 }
 function fseek($handle, $offset) {
@@ -58,6 +50,7 @@ function fclose($handle) {
     return observe('close', true);
 }
 PHP;
+        $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';';
         // Use the shared inode matcher itself, rather than a fixture acceptance stub.
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'IoCeilingHistoryFixture', ['filesystemStream.php']);
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/ioCeilingHistory.php', 'IoCeilingHistoryFixture');

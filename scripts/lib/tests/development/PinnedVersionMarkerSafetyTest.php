@@ -32,11 +32,8 @@ class PinnedVersionMarkerSafetyTest extends TestCase
         $script = \PMSS\Testing\ProcessFixture\source('PinnedVersionMarkerFixture', ['caseFailures', 'observe', 'releaseThenObserve']).<<<'PHP'
 function is_file($path) { return observe('binary', $GLOBALS['case'] !== 'binary-missing'); }
 function lstat($path) {
-    $stat = ['dev' => 1, 'ino' => 2, 'mode' => 0100644, 'size' => 7];
-    if ($GLOBALS['case'] === 'missing') $stat = false;
-    foreach (['fifo' => 0010644, 'device' => 0020644, 'symlink' => 0120777] as $case => $mode) {
-        if ($GLOBALS['case'] === $case) $stat['mode'] = $mode;
-    }
+    $stat = \pmssTestingFileMetadataSnapshot(['dev' => 1, 'ino' => 2, 'mode' => 0100644, 'size' => 7],
+        $GLOBALS['case'], ['fifo' => 0010644, 'device' => 0020644, 'symlink' => 0120777]);
     return observe('stat', $stat);
 }
 function fopen($path, $mode) {
@@ -46,11 +43,8 @@ function fopen($path, $mode) {
     return $GLOBALS['handles'][] = pmssTestingMemoryStreamCreate(" 1.2.3\n");
 }
 function fstat($handle) {
-    $stat = ['dev' => 1, 'ino' => 2, 'mode' => 0100644, 'size' => 7];
-    if ($GLOBALS['case'] === 'inode-changed') $stat['ino'] = 3;
-    if ($GLOBALS['case'] === 'device-changed') $stat['dev'] = 3;
-    if ($GLOBALS['case'] === 'fifo-substituted') $stat['mode'] = 0010644;
-    if ($GLOBALS['case'] === 'stat-failed') $stat = false;
+    $stat = \pmssTestingFileMetadataOpened(['dev' => 1, 'ino' => 2, 'mode' => 0100644, 'size' => 7],
+        $GLOBALS['case'], ['mode' => 0010644]);
     return observe('opened-stat', $stat);
 }
 function stream_get_contents($handle) {
@@ -64,6 +58,7 @@ function fclose($handle) {
     return releaseThenObserve('close', $handle, $GLOBALS['case'] !== 'close-failed');
 }
 PHP;
+        $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';';
         // Inline the existing opener so real inode checks run against injected metadata.
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'PinnedVersionMarkerFixture', ['filesystemStream.php']);
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apps/remoteBinary.php', 'PinnedVersionMarkerFixture');

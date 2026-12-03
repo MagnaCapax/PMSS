@@ -21,13 +21,9 @@ class LogReaderAcquisitionSafetyTest extends TestCase
         // Memory streams and namespaced metadata faults never open a FIFO or change the log.
         $script = \PMSS\Testing\ProcessFixture\source('LogReaderAcquisitionFixture', ['observe', 'releaseThenObserve', 'caseFailures']).<<<'PHP'
 function lstat($path) {
-    $stat = $GLOBALS['snapshot'] = \lstat($path);
-    if ($GLOBALS['case'] === 'missing') $stat = false;
-    if ($GLOBALS['case'] === 'empty-metadata') $stat = [];
-    foreach (['fifo' => 0010600, 'directory' => 0040700, 'symlink' => 0120777] as $case => $mode) {
-        if ($GLOBALS['case'] === $case) $stat['mode'] = $mode;
-    }
-    if ($GLOBALS['case'] === 'hardlink') $stat['nlink'] = 2;
+    $GLOBALS['snapshot'] = \lstat($path);
+    $stat = \pmssTestingFileMetadataSnapshot($GLOBALS['snapshot'], $GLOBALS['case'],
+        ['fifo' => 0010600, 'directory' => 0040700, 'symlink' => 0120777]);
     return observe('snapshot', $stat);
 }
 function fopen($path, $mode) {
@@ -37,17 +33,15 @@ function fopen($path, $mode) {
     return $GLOBALS['handles'][] = \pmssTestingMemoryStreamCreate("{\"event\":\"ready\"}\n");
 }
 function fstat($handle) {
-    $stat = $GLOBALS['snapshot'];
-    if ($GLOBALS['case'] === 'inode-changed' || $GLOBALS['case'] === 'fifo-substituted') $stat['ino']++;
-    if ($GLOBALS['case'] === 'device-changed') $stat['dev']++;
-    if ($GLOBALS['case'] === 'fifo-substituted') $stat['mode'] = 0010600;
-    if ($GLOBALS['case'] === 'stat-false') $stat = false;
+    $stat = \pmssTestingFileMetadataOpened($GLOBALS['snapshot'], $GLOBALS['case'],
+        ['ino' => $GLOBALS['snapshot']['ino'] + 1, 'mode' => 0010600], 'stat-false');
     return observe('stat', $stat);
 }
 function fgets($handle) { observe('read', null); return \fgets($handle); }
 function fclose($handle) { return releaseThenObserve('close', $handle, true); }
 function pmssAtomicJsonFileWrite($path, $payload, $mode) { $GLOBALS['published'][] = $payload; return true; }
 PHP;
+        $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';';
         // Use the real inode matcher, JSON decoder and nginx cursor logic in both paths.
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'LogReaderAcquisitionFixture', ['filesystemStream.php']);
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/log.php', 'LogReaderAcquisitionFixture', ['log/text.php', 'log/json.php', 'log/append.php', 'log/jsonFiles.php']);

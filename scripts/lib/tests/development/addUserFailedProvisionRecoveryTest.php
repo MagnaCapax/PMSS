@@ -39,14 +39,11 @@ final class AddUserFailedProvisionRecoveryTest extends TestCase
         $content = implode("\n", $lines)."\n";
         $this->pmssWriteFile($path, $content);
         // Faults use memory streams; no provisioning, service or cleanup action runs.
-        $script = \PMSS\Testing\ProcessFixture\source('ProvisionLogSafetyFixture', ['caseFailures', 'observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('ProvisionLogSafetyFixture', ['caseFailures', 'observe', 'releaseThenObserve']).<<<'PHP'
 function lstat($path) {
-    $stat = $GLOBALS['snapshot'] = \lstat($path);
-    if ($GLOBALS['case'] === 'missing') $stat = false;
-    if ($GLOBALS['case'] === 'empty-metadata') $stat = [];
-    foreach (['fifo' => 0010600, 'directory' => 0040700, 'symlink' => 0120777] as $case => $mode) {
-        if ($GLOBALS['case'] === $case) $stat['mode'] = $mode;
-    }
+    $GLOBALS['snapshot'] = \lstat($path);
+    $stat = \pmssTestingFileMetadataSnapshot($GLOBALS['snapshot'], $GLOBALS['case'],
+        ['fifo' => 0010600, 'directory' => 0040700, 'symlink' => 0120777]);
     return observe('snapshot', $stat);
 }
 function fopen($path, $mode) {
@@ -59,10 +56,7 @@ function fopen($path, $mode) {
     return $GLOBALS['handles'][] = \pmssTestingMemoryStreamCreate($content);
 }
 function fstat($handle) {
-    $stat = $GLOBALS['snapshot'];
-    if ($GLOBALS['case'] === 'inode-changed') $stat['ino']++;
-    if ($GLOBALS['case'] === 'device-changed') $stat['dev']++;
-    if ($GLOBALS['case'] === 'stat-false') $stat = false;
+    $stat = \pmssTestingFileMetadataOpened($GLOBALS['snapshot'], $GLOBALS['case'], [], 'stat-false');
     return observe('stat', $stat);
 }
 function fgets($handle) {
@@ -72,8 +66,9 @@ function fgets($handle) {
     return \fgets($handle);
 }
 function feof($handle) { return observe('eof', $GLOBALS['case'] === 'eof-false' ? false : \feof($handle)); }
-function fclose($handle) { \fclose($handle); return observe('close', true); }
+function fclose($handle) { return releaseThenObserve('close', $handle, true); }
 PHP;
+        $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';';
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'ProvisionLogSafetyFixture', ['filesystemStream.php']);
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/add/orphanCleanup.php', 'ProvisionLogSafetyFixture');
         $script .= <<<'PHP'

@@ -1,7 +1,26 @@
 <?php
-/** Shared text-conversion objects and malformed containers for hermetic input fixtures. @license GPL-3.0-only */
+/** Shared malformed metadata, text objects and containers for hermetic input fixtures. @license GPL-3.0-only */
 
 require_once __DIR__.'/filesystem.php';
+
+/** Build path snapshots; callers retain file-type modes and the original metadata source. */
+function pmssTestingFileMetadataSnapshot(array $metadata, string $case, array $types, string $unavailable = 'missing')
+{
+    if ($case === $unavailable) return false;
+    if ($case === 'empty-metadata') return [];
+    if ($case === 'hardlink') $metadata['nlink'] = 2;
+    if (isset($types[$case])) $metadata['mode'] = $types[$case];
+    return $metadata;
+}
+
+/** Change opened-file identity; substitution fields and unavailable-case names stay caller-owned. */
+function pmssTestingFileMetadataOpened(array $metadata, string $case, array $substitution, ?string $unavailable = 'stat-failed')
+{
+    if ($case === $unavailable) return false;
+    if ($case === 'inode-changed') ++$metadata['ino'];
+    if ($case === 'device-changed') ++$metadata['dev'];
+    return $case === 'fifo-substituted' ? array_replace($metadata, $substitution) : $metadata;
+}
 
 /** Return a closed stream so malformed-resource fixtures share the same construction. */
 function pmssTestingClosedMemoryStreamCreate() { $stream = pmssTestingMemoryStreamCreate(); \fclose($stream); return $stream; }

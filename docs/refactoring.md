@@ -996,6 +996,10 @@ Invalid stream fixtures share `pmssTestingInvalidStreamValues()` in
 inputs. Callers retain scalar variations, additional live streams/processes and
 non-consumption assertions. Resource-reader and fio fixtures reuse that module's
 counted conversion objects and memory-stream builders; fault scenarios stay local.
+File-reader and managed-backup fixtures also share its path-snapshot and opened-file
+metadata mutations. Callers retain native or synthetic baselines, type modes,
+substitution fields, unavailable-case names, observation order and assertions;
+the history fixture applies mutations only to its rotated source.
 
 Account-command, staged-file and web-root recovery fault fixtures import the
 existing `processFixture.php` case, capture and memory-stream primitives. Keep

@@ -17,11 +17,8 @@ function pmssUserFilePathIsSafe($path) { return true; }
 function pmssRegularFilePathIsReadable($path) { return true; }
 function pmssPathExistsOrLink($path) { return false; }
 function lstat($path) {
-    $stat = ['dev' => 1, 'ino' => 2, 'mode' => 0100640];
-    if ($GLOBALS['case'] === 'entry-missing') $stat = false;
-    foreach (['entry-fifo' => 0010640, 'entry-symlink' => 0120640, 'entry-directory' => 0040755] as $case => $mode) {
-        if ($GLOBALS['case'] === $case) $stat['mode'] = $mode;
-    }
+    $stat = \pmssTestingFileMetadataSnapshot(['dev' => 1, 'ino' => 2, 'mode' => 0100640], $GLOBALS['case'],
+        ['entry-fifo' => 0010640, 'entry-symlink' => 0120640, 'entry-directory' => 0040755], 'entry-missing');
     return observe('entry-stat', $stat);
 }
 function fopen($path, $mode) {
@@ -32,10 +29,8 @@ function fopen($path, $mode) {
         ? false : pmssTestingMemoryStreamCreate();
 }
 function pmssLockFileHandleMatchesPath($handle, $path, $pathStat = null, &$handleStat = null) {
-    $handleStat = ['dev' => 1, 'ino' => 2, 'mode' => 0100640];
-    if ($GLOBALS['case'] === 'inode-changed') $handleStat['ino'] = 3;
-    if ($GLOBALS['case'] === 'device-changed') $handleStat['dev'] = 3;
-    if ($GLOBALS['case'] === 'fifo-substituted') $handleStat['mode'] = 0010640;
+    $handleStat = \pmssTestingFileMetadataOpened(['dev' => 1, 'ino' => 2, 'mode' => 0100640],
+        $GLOBALS['case'], ['mode' => 0010640], null);
     return observe('match', $GLOBALS['case'] !== 'mismatch');
 }
 function fstat($handle) {
@@ -58,6 +53,7 @@ function unlink($path) {
     return $GLOBALS['unlinkResult'];
 }
 PHP;
+        $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';';
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/managedPath.php', 'ManagedBackupFixture', ['managedPathWrite.php', 'managedPathBackup.php']);
         $script .= <<<'PHP'
 $results = [];

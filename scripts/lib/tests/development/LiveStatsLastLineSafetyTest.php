@@ -45,16 +45,12 @@ class LiveStatsLastLineSafetyTest extends TestCase
     public function testAcquisitionRefusesSubstitutedFilesBeforeReading(): void
     {
         $script = 'namespace LiveStatsTailAcquisitionFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseFailures, observe};
+use function PMSS\Testing\ProcessFixture\{caseFailures, observe, releaseThenObserve};
 function is_link($path) { return false; }
 function is_file($path) { return true; }
 function lstat($path) {
-    $stat = ['dev' => 1, 'ino' => 2, 'mode' => 0100644, 'nlink' => 1];
-    if ($GLOBALS['case'] === 'missing') $stat = false;
-    if ($GLOBALS['case'] === 'not-regular') $stat['mode'] = 0010644;
-    if ($GLOBALS['case'] === 'symlink') $stat['mode'] = 0120644;
-    if ($GLOBALS['case'] === 'empty-metadata') $stat = [];
-    if ($GLOBALS['case'] === 'hardlink') $stat['nlink'] = 2;
+    $stat = \pmssTestingFileMetadataSnapshot(['dev' => 1, 'ino' => 2, 'mode' => 0100644, 'nlink' => 1],
+        $GLOBALS['case'], ['not-regular' => 0010644, 'symlink' => 0120644]);
     return observe('lstat', $stat);
 }
 function fopen($path, $mode) {
@@ -66,17 +62,15 @@ function fopen($path, $mode) {
 function fstat($handle) {
     $stat = \fstat($handle);
     $stat['dev'] = 1; $stat['ino'] = 2;
-    if ($GLOBALS['case'] === 'inode-changed') $stat['ino'] = 3;
-    if ($GLOBALS['case'] === 'device-changed') $stat['dev'] = 3;
-    if ($GLOBALS['case'] === 'fifo-substituted') { $stat['ino'] = 3; $stat['mode'] = 0010644; }
-    if ($GLOBALS['case'] === 'stat-failed') $stat = false;
+    $stat = \pmssTestingFileMetadataOpened($stat, $GLOBALS['case'], ['ino' => 3, 'mode' => 0010644]);
     return observe('stat', $stat);
 }
 function filesize($path) { return observe('size', 7); }
 function fseek($handle, $offset) { return observe('seek', \fseek($handle, $offset)); }
 function stream_get_contents($handle, $length) { return observe('read', \stream_get_contents($handle, $length)); }
-function fclose($handle) { \fclose($handle); return observe('close', true); }
+function fclose($handle) { return releaseThenObserve('close', $handle, true); }
 PHP;
+        $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';';
         // Exercise the shared inode matcher with injected metadata, rather than replacing it.
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'LiveStatsTailAcquisitionFixture', ['filesystemStream.php']);
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/liveStats.php', 'LiveStatsTailAcquisitionFixture');
