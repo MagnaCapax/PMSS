@@ -4,6 +4,7 @@ if( count( $argv ) > 1 )
 	$_SERVER['REMOTE_USER'] = $argv[1];
 
 require_once( dirname(__FILE__)."/../../php/util.php" );
+require_once( dirname(__FILE__)."/listGuard.php" );
 eval(getPluginConf('erasedata'));
 
 function eLog( $str )
@@ -22,17 +23,17 @@ function parseOneItem($item)
 {
 	global $enableForceDeletion;
 	eLog('*** Parse item '.$item);
-	$lines = file($item,FILE_IGNORE_NEW_LINES|FILE_SKIP_EMPTY_LINES);
-	$cnt = count($lines);
-	if($cnt>3)
+	// The list is torrent-influenced text: verify all of it first, delete nothing on doubt.
+	$list = erasedataListGuardParse($item);
+	if(!is_array($list))
+		toLog('erasedata: refused list '.basename($item).': '.$list);
+	else
 	{
 		$dirs = array();
-		$force_delete = (intval($lines[$cnt-1]) == 2) && $enableForceDeletion;
-		$is_multi = intval($lines[$cnt-2]);
-		$base_path = $lines[$cnt-3];
-		unset($lines[$cnt-3]);
-		unset($lines[$cnt-2]);
-		unset($lines[$cnt-1]);
+		$force_delete = ($list['mode'] == 2) && $enableForceDeletion;
+		$is_multi = $list['multi'];
+		$base_path = $list['base'];
+		$lines = $list['files'];
 		if( !$force_delete || !$is_multi )
 		{
 			foreach( $lines as $file )

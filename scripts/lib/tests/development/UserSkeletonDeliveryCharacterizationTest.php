@@ -27,13 +27,17 @@ class UserSkeletonDeliveryCharacterizationTest extends TestCase
     {
         $result = $this->trace('pmssUserApplySkeletonFiles', 'pmssUserApplySkeletonFiles(["user" => "fixtur01", "home" => "/fixture/home/fixtur01"]);');
         // Pin the helpers added by 9fd9423cc separately; keep the original 161-entry digest intact.
-        $this->assertSame(171, count($result['files']));
+        $this->assertSame(174, count($result['files']));
         $this->pmssAssertArraySubsetSame([5 => 'bin/mediaStackProwlarr.sh', 6 => 'bin/mediaStackRadarr.sh',
             134 => 'www/statsCgroup.php', 135 => 'www/statsServer.php', 136 => 'www/statsMemoryRender.php',
             137 => 'www/statsLiveModel.php', 138 => 'www/statsLiveVisual.php', 139 => 'www/stats.php',
             140 => 'www/statsAccountResourcesState.php', 141 => 'www/statsAccountResourcesModel.php',
-            142 => 'www/statsAccountResources.php'], $result['files']);
+            142 => 'www/statsAccountResources.php',
+            153 => 'www/rutorrent/plugins/erasedata/listGuard.php', 154 => 'www/rutorrent/plugins/erasedata/update.php',
+            155 => 'www/rutorrent/plugins/erasedata/fin.sh'], $result['files']);
         $legacyFiles = $result['files'];
+        // The erasedata list guard, worker and writer sit right after plugins/theme/conf.php.
+        array_splice($legacyFiles, 153, 3);
         // The Info resources table helpers (ADR 0362) sit right after stats.php.
         array_splice($legacyFiles, 140, 3);
         array_splice($legacyFiles, 134, 5);
