@@ -1,6 +1,8 @@
 <?php
 /** Aggregate physical memory bound for the shared user slice. @license GPL-3.0-only */
 
+require_once dirname(__DIR__, 2).'/runtime/values.php';
+
 /**
  * Tenant bound in MiB: full RAM minus a reserve; 0 when no useful bound exists.
  *
@@ -40,12 +42,12 @@ function pmssSystemdUserSliceAggregateInstall(string $dropDir, string $cfgDir, i
     // A ballooned guest's MemTotal shrinks with the balloon; size from the RAM it holds when deflated,
     // so a bound rendered at the floor does not cap tenants once the host returns the memory.
     $balloonMiB = pmssBalloonHeldMiB();
-    if ($totalMiB > PHP_INT_MAX - $balloonMiB) {
+    $fullMiB = pmssIntAdd($totalMiB, $balloonMiB);
+    if ($fullMiB === null) {
         // Keep the working drop-in when individually valid counters cannot be summed.
         $log('[WARN] Skipping user.slice aggregate memory bound: MemTotal plus balloon exceeds integer range');
         return false;
     }
-    $fullMiB = $totalMiB + $balloonMiB;
     $minFreeMiB = pmssMinFreeMiB();
     $boundMiB = pmssSystemdUserSliceAggregateMemoryMiB($fullMiB, $minFreeMiB);
     if ($boundMiB <= 0) {

@@ -121,9 +121,7 @@ function pmssUserWatchdogProcStartTime(string $procRoot, string $pid): ?int
     $ticks = isset($fields[19]) ? pmssUnsignedDecimalIntParse($fields[19]) : null;
     $seconds = $ticks === null ? null : intdiv($ticks, 100);
     // Unrepresentable kernel fields or sums retain the existing inode-time fallback.
-    if ($boot !== null && $seconds !== null && $boot <= PHP_INT_MAX - $seconds) {
-        return $boot + $seconds;
-    }
+    if (($start = pmssIntAdd($boot, $seconds)) !== null) return $start;
     $mtime = @filemtime($procRoot.'/'.$pid);
     return is_int($mtime) ? $mtime : null;
 }

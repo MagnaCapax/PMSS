@@ -36,7 +36,7 @@ function pmssSubordinateIdRanges(string $user, int $primaryId, string $kind): ar
         // Keep find's exclusive upper bound representable as a PHP integer.
         $range = pmssUnsignedDecimalIntFieldsParse(array_slice($parts, 1));
         if ($range === null || $range[0] < 100000 || $range[1] <= 0
-            || $range[0] > PHP_INT_MAX - $range[1]) {
+            || pmssIntAdd($range[0], $range[1]) === null) {
             continue;
         }
         $ranges[] = $range;

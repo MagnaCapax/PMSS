@@ -34,11 +34,9 @@ function pmssLiveStatsNodeCountersParse(string $stat, string $meminfo, string $n
     $j = array_pad(array_slice(pmssConfigLineColumns($cpu[1], 0, []), 0, 8), 8, '0');
     $total = 0;
     foreach ($j as $index => $raw) {
-        $ticks = pmssUnsignedDecimalIntParse($raw);
+        $j[$index] = pmssUnsignedDecimalIntParse($raw);
         // Individually valid counters can still overflow their aggregate.
-        if ($ticks === null || $ticks > PHP_INT_MAX - $total) return null;
-        $j[$index] = $ticks;
-        $total += $ticks;
+        if (($total = pmssIntAdd($total, $j[$index])) === null) return null;
     }
     if (!preg_match('/^\s*'.preg_quote($iface, '/').':\s*(\d+)(?:\s+\d+){7}\s+(\d+)/m', $netDev, $n)) return null;
     $counters = pmssUnsignedDecimalIntFieldsParse([$mt[1], $ma[1], $n[1], $n[2]]);

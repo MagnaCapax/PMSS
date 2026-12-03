@@ -13,10 +13,13 @@ class RuntimeBoundariesCharacterizationTest extends TestCase
             .'[, $output] = pmssTestingStdoutCapture(static function () { require_once '.var_export(dirname(__DIR__, 2).'/runtime/environment.php', true).'; }); echo json_encode([$output, '
             .'pmssLogDir(), pmssRuntimeDir(), pmssStateDir(), pmssBuildCommand("printf", ["a b", "0"]), '
             .'pmssUnsignedDecimalIntParse("00012"), pmssParseSizeToBytes("1.5 MiB"), '
+            .'array_map("pmssIntAdd", [0, PHP_INT_MAX, PHP_INT_MAX, PHP_INT_MIN, PHP_INT_MIN, PHP_INT_MAX, null, 0], '
+            .'[0, 0, 1, 0, -1, PHP_INT_MIN, 0, null]), '
             .'iterator_to_array(pmssConfigTextRows("#skip\\na b\\n0", 1)), '
             .'pmssIopingSamplesMsFromOutput("time=250 us"), function_exists("pmssCommandPath")]);';
         $this->assertSame(['', '/var/log/pmss', '/var/run/pmss', '/var/lib/pmss', "printf 'a b' '0'",
-            12, 1572864, [1 => ['a', 'b'], 2 => ['0']], [0.25], true], $this->pmssRunInlinePhpJson($script,
+            12, 1572864, [0, PHP_INT_MAX, null, PHP_INT_MIN, null, -1, null, null],
+            [1 => ['a', 'b'], 2 => ['0']], [0.25], true], $this->pmssRunInlinePhpJson($script,
                 ['PMSS_LOG_DIR' => '', 'PMSS_RUNTIME_DIR' => '', 'PMSS_STATE_DIR' => '']));
     }
 

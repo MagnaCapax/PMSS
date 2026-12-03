@@ -37,9 +37,7 @@ function pmssQuotaSnapshotUsageSum(array $rows, int $primaryId, array $ranges, ?
         if (!$selected || isset($seen[$id])) continue;
         $seen[$id] = true;
         foreach ([1, 4] as $index => $column) {
-            $value = pmssUnsignedDecimalIntParse($row[$column]);
-            if ($value === null || $totals[$index] > PHP_INT_MAX - $value) return null;
-            $totals[$index] += $value;
+            if (($totals[$index] = pmssIntAdd($totals[$index], pmssUnsignedDecimalIntParse($row[$column]))) === null) return null;
         }
         // Keep exact numeric limits beside the same deduplicated ownership traversal.
         if ($id === $primaryId) {

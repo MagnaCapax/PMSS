@@ -63,9 +63,9 @@ function fioRun(string $file, int $size, int $runtime, array $job): array
             $iops = pmssFiniteNonNegativeFloat($job[$direction]['iops'] ?? 0);
             $percentile = $percentiles['95.000000'] ?? null;
             // Preserve unsigned counters, finite non-negative floats and overflow rejection.
-            if ($bandwidth === null || $iops === null || $total['bw'] > PHP_INT_MAX - $bandwidth
+            if (($bandwidth = pmssIntAdd($total['bw'], $bandwidth)) === null || $iops === null
                 || ($percentile !== null && pmssFiniteNonNegativeFloat($percentile) === null)) return $invalid;
-            $total['bw'] += $bandwidth;
+            $total['bw'] = $bandwidth;
             $total['iops'] += $iops;
             if ($percentile !== null) { $total['p95'] += (float) $percentile; ++$total['samples']; }
         }

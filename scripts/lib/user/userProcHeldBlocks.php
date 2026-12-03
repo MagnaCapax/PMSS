@@ -75,10 +75,7 @@ function pmssUserProcHeldBlocks(
             $seenInodes[$inodeKey] = true;
             $blocks = (int) $stat['blocks'];
             // A larger sum would become a float and violate the nullable-int result.
-            if ($blocks < 0 || $blocks > PHP_INT_MAX - $heldBlocks) {
-                return null;
-            }
-            $heldBlocks += $blocks;
+            if ($blocks < 0 || ($heldBlocks = pmssIntAdd($heldBlocks, $blocks)) === null) return null;
         }
     }
 

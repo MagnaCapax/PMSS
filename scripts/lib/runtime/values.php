@@ -4,6 +4,14 @@
 /** Preserve legacy numeric acceptance and native integer casts; callers own bounds and defaults. */
 function pmssNumericInt($value): ?int { return is_numeric($value) ? (int) $value : null; }
 
+/** Add parsed integers without float promotion; callers retain their unavailable/overflow policy. */
+function pmssIntAdd(?int $left, ?int $right): ?int
+{
+    return $left === null || $right === null
+        || ($right > 0 && $left > PHP_INT_MAX - $right)
+        || ($right < 0 && $left < PHP_INT_MIN - $right) ? null : $left + $right;
+}
+
 /** Parse numeric scalars without trimming strings or accepting non-finite conversions. */
 function pmssFiniteFloat($value): ?float
 {

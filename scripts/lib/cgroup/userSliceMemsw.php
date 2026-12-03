@@ -74,10 +74,8 @@ function pmssUserSliceMemswAnonPlusSwap(string $memoryStat): int
         // Keep missing counters at zero, but never skip a malformed first observation.
         if (preg_match('/^'.$key.'(?:[^\S\n][^\n]*)?$/m', $memoryStat, $row) !== 1) continue;
         if (preg_match('/^'.$key.' ([0-9]+)$/D', $row[0], $m) !== 1) return PHP_INT_MAX;
-        $value = (int) $m[1];
         // Saturate before addition so an oversized observation still blocks unsafe lowering.
-        if ($value > PHP_INT_MAX - $sum) return PHP_INT_MAX;
-        $sum += $value;
+        if (($sum = pmssIntAdd($sum, (int) $m[1])) === null) return PHP_INT_MAX;
     }
     return $sum;
 }
