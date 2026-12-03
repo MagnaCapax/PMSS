@@ -33,8 +33,9 @@ function pmssAccountResourcesRowsBuild(array $state): array
         if ($used !== null && $total > 0) {
             $percent = $used / $total * 100;
             $use .= ' / '.$format($total).' ('.number_format($percent, 0, '.', '').'%)';
-            if ($percent > 100 || ($inclusive && $percent >= 100)) $status = 'At limit';
-            elseif ($percent >= $near) $status = 'Near limit';
+            $limit = $percent > 100 || ($inclusive && $percent >= 100) ? 'At limit' : ($percent >= $near ? 'Near limit' : '');
+            // A usage warning leads; a bonus cap reached at the same time is still shown after it.
+            if ($limit !== '') $status = $status === '' ? $limit : $limit.' · '.$status;
         }
         return ['label' => $label, 'plan' => $format($split ? $part['plan'] : null),
             'extra' => $format($split ? $part['extra'] : null), 'bonus' => $bonusText,

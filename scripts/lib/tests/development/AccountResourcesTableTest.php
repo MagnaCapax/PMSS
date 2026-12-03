@@ -74,8 +74,9 @@ class AccountResourcesTableTest extends TestCase
 
     public function testStorageAndTrafficWarningsKeepTheirThresholds(): void
     {
-        foreach ([[0, 'Bonus at maximum'], [89, 'Bonus at maximum'], [90, 'Near limit'],
-            [92, 'Near limit'], [100, 'At limit'], [101, 'At limit']] as [$percent, $expected]) {
+        // The fixture bonus is at its cap, so a usage warning is followed by the cap, never replaces it.
+        foreach ([[0, 'Bonus at maximum'], [89, 'Bonus at maximum'], [90, 'Near limit · Bonus at maximum'],
+            [92, 'Near limit · Bonus at maximum'], [100, 'At limit · Bonus at maximum'], [101, 'At limit · Bonus at maximum']] as [$percent, $expected]) {
             $state = $this->state();
             $state['quota']['used'] = 1800 * 1073741824 * $percent / 100;
             $this->assertSame($expected, \pmssAccountResourcesRowsBuild($state)[0]['status']);
@@ -145,6 +146,19 @@ class AccountResourcesTableTest extends TestCase
             $this->assertStringContainsString('&quot;&lt;&amp;', $html);
             $this->assertSame(isset($plan['price']) && $plan['disk']['total'] > 0, strpos($html, 'Your price:') !== false);
         }
+    }
+
+    public function testStatusSitsUnderTheResourceNameWithOneBadgePerWord(): void
+    {
+        $state = $this->state();
+        $state['quota']['used'] = 1820 * 1073741824;
+        $html = \pmssAccountResourcesHtmlBuild(\pmssAccountResourcesRowsBuild($state), $state['plan'], 0);
+        // No separate Status column: on a phone that column scrolls out of sight.
+        $this->assertStringNotContainsString('>Status</th>', $html);
+        $this->assertStringContainsString('<th scope="row">Storage<span class="stats-resources-status bad">At limit</span>'
+            .'<span class="stats-resources-status max">Bonus at maximum</span></th>', $html);
+        $this->assertSame(6, substr_count($html, '<th scope="col">'));
+        $this->assertStringContainsString('<th scope="row">RAM</th>', $html);
     }
 
     public function testAmountFormattingUsesBinarySizesAndFractionalThreads(): void

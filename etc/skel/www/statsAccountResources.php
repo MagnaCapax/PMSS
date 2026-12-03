@@ -12,19 +12,21 @@ function pmssAccountResourcesHtmlBuild(array $rows, ?array $plan, int $billingId
     $html = '<div class="stats-block stats-resources-block"><h6>Your resources</h6>'
         .'<div class="stats-resources-scroll" tabindex="0" role="region" aria-label="Your resources"><table>'
         .'<thead><tr>';
-    foreach (['Resource', 'Plan', 'Extras', 'Bonus', 'Total', 'Use', 'Status'] as $label) {
+    foreach (['Resource', 'Plan', 'Extras', 'Bonus', 'Total', 'Use'] as $label) {
         $html .= '<th scope="col">'.pmssCustomerHtmlAttr($label).'</th>';
     }
     $html .= '</tr></thead><tbody>';
     foreach ($rows as $row) {
         // Every model value is text; even labels and unrecognized status strings are escaped.
-        $html .= '<tr>';
-        foreach ($row as $key => $value) {
-            $tag = $key === 'label' ? 'th scope="row"' : 'td';
-            $class = $key === 'status' ? (['At limit' => 'bad', 'Near limit' => 'near',
-                'Bonus at maximum' => 'max', 'Maximum' => 'max'][$value] ?? '') : '';
-            $html .= '<'.$tag.' class="'.pmssCustomerHtmlAttr($class).'">'.pmssCustomerHtmlAttr($value)
-                .($key === 'label' ? '</th>' : '</td>');
+        // The status sits under the resource name, in the column that never scrolls off a phone screen.
+        $html .= '<tr><th scope="row">'.pmssCustomerHtmlAttr($row['label']);
+        foreach (array_filter(explode(' · ', (string) ($row['status'] ?? ''))) as $word) {
+            $class = ['At limit' => 'bad', 'Near limit' => 'near', 'Bonus at maximum' => 'max', 'Maximum' => 'max'][$word] ?? '';
+            $html .= '<span class="stats-resources-status '.pmssCustomerHtmlAttr($class).'">'.pmssCustomerHtmlAttr($word).'</span>';
+        }
+        $html .= '</th>';
+        foreach (['plan', 'extra', 'bonus', 'total', 'use'] as $key) {
+            $html .= '<td>'.pmssCustomerHtmlAttr($row[$key] ?? '—').'</td>';
         }
         $html .= '</tr>';
     }
@@ -57,6 +59,7 @@ function pmssAccountResourcesRender(array $memoryPressure): void
 .stats-resources-block .near { color: #ffb74d; }
 .stats-resources-block .bad { color: #ef5350; }
 .stats-resources-block .max { color: #81c784; }
+.stats-resources-status { display: block; font-size: .85em; font-weight: 600; margin-top: 2px; }
 .stats-resources-note { color: #b0bec5; font-size: .85em; }
 .stats-resources-links { display: flex; flex-wrap: wrap; gap: 12px; }
 .stats-resources-block a { color: #4fc3f7; }

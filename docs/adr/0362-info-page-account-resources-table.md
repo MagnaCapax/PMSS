@@ -35,8 +35,11 @@ first, then publishes `~/.planDisplay` through `pmssWriteManagedFile()` as
 `userConfig.php` record writes preserve the key. CLI syntax, bounds and failure
 codes follow [the contract](../contracts.md); no resource enforcement changes.
 
-The Info page replaces its Additional resources banner with a seven-column
-Your resources table: resource, plan, extras, bonus, total, use and status.
+The Info page replaces its Additional resources banner with a six-column
+Your resources table: resource, plan, extras, bonus, total and use. The status
+(Near limit, At limit, Bonus at maximum, Maximum) sits under the resource name,
+so it stays visible when the table scrolls sideways on a phone; a usage warning
+and a reached bonus cap are both shown.
 Rows show storage, 30-day traffic, RAM, capped CPU threads, CPU priority and disk
 priority. Disk bonus is **applied total - plan - extras**, never an inferred
 percentage of the combined allocation. An inconsistent split is hidden.
