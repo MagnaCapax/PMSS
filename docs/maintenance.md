@@ -145,6 +145,11 @@ reads skip that log; a rotated log disappearing during metadata lookup does not
 abort the remaining scan. Valid age boundaries, path guards and candidate order
 stay unchanged. `RootCleanupLogMetadataSafetyTest` covers these boundaries with
 intercepted filesystem operations; execution belongs on the testing machine.
+Rotated-log iterator acquisition failures also return no candidates, and file
+classification or pathname lookup failures skip the affected entry. The existing
+non-following iterator flags and successful scan order remain unchanged.
+`RootCleanupDiscoverySafetyTest` covers these failure boundaries and successful
+discovery without reading host logs; execution stays on the testing machine.
 
 ## 5. Confirm Version Metadata
 After a real run, `/etc/seedbox/config/version` contains the canonical spec plus

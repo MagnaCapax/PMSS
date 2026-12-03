@@ -17,17 +17,22 @@ function pmssSafeRootCleanupCollectRotatedLogs(int $olderThanDays, int $now): ar
     // per-file realpath+deny-prefix gate is the final backstop regardless.
     // CATCH_GET_CHILD: a permission-denied subdir (e.g. /var/log/private, 0700) must be
     // SKIPPED, not throw — otherwise one unreadable dir aborts the whole cleanup.
-    $it = new RecursiveIteratorIterator(
-        new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS),
-        RecursiveIteratorIterator::LEAVES_ONLY,
-        RecursiveIteratorIterator::CATCH_GET_CHILD
-    );
+    try {
+        $it = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::LEAVES_ONLY,
+            RecursiveIteratorIterator::CATCH_GET_CHILD
+        );
+    } catch (\RuntimeException $error) {
+        // The root may disappear or become unreadable after the directory check.
+        return $out;
+    }
     foreach ($it as $fileInfo) {
-        if (!$fileInfo->isFile()) {
-            continue;
-        }
-        $path = $fileInfo->getPathname();
         try {
+            if (!$fileInfo->isFile()) {
+                continue;
+            }
+            $path = $fileInfo->getPathname();
             // atop handled by its own class; skip here to avoid double-count.
             if (strncmp($path, '/var/log/atop/', 14) === 0
                 || !pmssSafeRootCleanupIsRotatedLog($path)
