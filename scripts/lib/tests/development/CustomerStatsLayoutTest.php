@@ -66,7 +66,7 @@ final class CustomerStatsLayoutTest extends TestCase
             'Welcome bonus order changed at: '
         );
         $this->assertOrderedStrings(
-            array('<div class="stats-block stats-bonus-block" role="status">', '<h6>Additional resources</h6>', 'ADDITIONAL DISK SPACE: 50 GiB', 'Additional disk space is included in your quota on this server.', '<h6>Base Resources (current)</h6>'),
+            array('<div class="stats-block stats-resources-block">', '<h6>Your resources</h6>', 'Storage', 'Traffic, 30 days', '<h6>Base Resources (current)</h6>'),
             $stats,
             'Missing stats bonus layout marker: ',
             'Stats bonus order changed at: '
@@ -104,6 +104,22 @@ final class CustomerStatsLayoutTest extends TestCase
             'function pmssCustomerBonusDisplayTextBuild(',
             'function pmssCustomerBonusDisplayNoteBuild(',
         ));
+    }
+
+    public function testResourcesKeepOriginalBonusBlockWhenDeliveryIsIncomplete(): void
+    {
+        foreach (['statsAccountResources.php', 'statsAccountResourcesState.php', 'statsAccountResourcesModel.php', 'fileReadVerified.php'] as $helper) {
+            $this->pmssWithCustomerPanelRender(function (string $home, callable $render) use ($helper): void {
+                $this->assertTrue(unlink($home.'/www/'.$helper));
+                $result = $render('stats.php', ['minBytes' => 1, 'query' => '']);
+                $this->assertOrderedStrings([
+                    '<div class="stats-block stats-bonus-block" role="status">', '<h6>Additional resources</h6>',
+                    'ADDITIONAL DISK SPACE: 50 GiB', 'Additional disk space is included in your quota on this server.',
+                    '<h6>Base Resources (current)</h6>',
+                ], $result['stdout'], 'Missing bonus fallback: ', 'Bonus fallback order changed: ');
+                $this->assertStringNotContainsString('Fatal error', $result['stdout'].$result['stderr']);
+            });
+        }
     }
 
     public function testBonusDisplayPrefersPercentAndPreservesGiBFallback(): void

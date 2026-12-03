@@ -313,11 +313,13 @@ function pmssStatsToggleApp(button) {
 
 <div class="stats-container">
 
+<?php if (pmssWelcomeRequireLocalHelper('statsAccountResources.php') && function_exists('pmssAccountResourcesRender')) { pmssAccountResourcesRender($pmssMemoryPressure); } else { ?>
   <div class="stats-block stats-bonus-block" role="status">
     <h6>Additional resources</h6>
     <div class="stats-bonus-value"><?php echo pmssCustomerHtmlAttr(pmssCustomerBonusDisplayTextBuild($pmssBonusDisplayState)); ?></div>
     <?php if ($pmssBonusDisplayNote !== ''): ?><div class="stats-bonus-note"><?php echo pmssCustomerHtmlAttr($pmssBonusDisplayNote); ?></div><?php endif; ?>
   </div>
+<?php } ?>
 
   <!-- LEFT: Base resources -->
   <div class="stats-block stats-block-base-resources">

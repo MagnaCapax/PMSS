@@ -17,6 +17,7 @@ require_once __DIR__.'/../traffic/storage.php';
 function pmssHomeOwnerScanResidualRootPaths(): array
 {
     return [
+        '.planDisplay' => 'scripts/util/writePlanDisplay.php managed root:account display copy',
         '.resourceData' => 'scripts/lib/user/permissionsOwnership.php owner-walk exclude; lighttpd/userFileSerialized.php',
         '.throttle' => 'scripts/lib/user/permissionsOwnership.php owner-walk exclude; user/trafficLimitMarkers.php',
         '.torrentThrottle' => 'scripts/lib/user/traffic.php root-owned integer setting',

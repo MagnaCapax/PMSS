@@ -19,12 +19,15 @@ class HomeFilesDisplayOnlyContractTest extends TestCase
         '.bonus', '.bonusTraffic', '.bonusQuota', '.billingId', '.billingServiceId', '.billingClientId', '.notifyEmail',
         '.trafficLimit', '.trafficData', '.trafficDataLocal', '.trafficDataIngress', '.torrentThrottle', '.throttle',
         '.delugeWebPort', '.delugePort', '.rclonePort', '.qbittorrentPort', '.quota', '.resourceData', '.iopsLimit',
-        '.media-stack-status.json', 'pmss-user.json', '.product',
+        '.media-stack-status.json', 'pmss-user.json', '.product', '.planDisplay',
         '.rtorrentDisable', '.delugeEnable', '.transmissionDisable', '.usageAlertsEnabled', '.rcloneEnable', '.qbittorrentEnable',
     ];
 
     private const ALLOWED = [
         // Writers and repairers of display copies.
+        'scripts/util/writePlanDisplay.php' => ['.planDisplay'],
+        'scripts/lib/user/planDisplay.php' => ['.planDisplay'],
+        'scripts/lib/user/homeOwnerScanPolicy.php' => ['.planDisplay'],
         'scripts/lib/quota/snapshotRefresh.php' => ['.quota'],
         // Compares the display copy only to skip rewriting identical content.
         'scripts/lib/quotaSnapshot.php' => ['.quota'],
@@ -41,7 +44,7 @@ class HomeFilesDisplayOnlyContractTest extends TestCase
         'scripts/lib/user/trafficLimitThrottle.php' => ['.throttle'],
         'scripts/lib/user/userConfigStore.php' => ['pmss-user.json'],
         'scripts/lib/user/permissionsPolicy.php' => ['.billingId', '.billingServiceId', '.billingClientId', '.notifyEmail', '.trafficData', '.quota', '.trafficDataIngress'],
-        'scripts/lib/user/permissionsOwnership.php' => ['.billingId', '.billingServiceId', '.billingClientId', '.notifyEmail', '.throttle', '.quota', '.resourceData'],
+        'scripts/lib/user/permissionsOwnership.php' => ['.billingId', '.billingServiceId', '.billingClientId', '.notifyEmail', '.throttle', '.quota', '.resourceData', '.planDisplay'],
         // Moving or rebuilding the home itself.
         'scripts/lib/user/recreateRestore.php' => ['.billingId', '.billingServiceId', '.billingClientId', '.notifyEmail'],
         'scripts/lib/userTransfer/rsyncScripts.php' => ['.bonusTraffic', '.bonusQuota', '.billingId', '.billingServiceId', '.billingClientId', '.trafficLimit', '.trafficData', '.qbittorrentPort', '.quota', 'pmss-user.json', '.resourceData', '.trafficDataIngress', '.trafficDataLocal'],

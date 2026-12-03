@@ -10,6 +10,7 @@ class HomeOwnerScanPolicyTest extends TestCase
     /** Every call that gives a managed file the literal owner root, with what it writes (ADR 0359). */
     private const ROOT_OWNER_WRITERS = [
         'util/writeHomeMarker.php' => [1, 'home markers: homeMarkerRegistry'],
+        'util/writePlanDisplay.php' => [1, 'resource split display copy: residual'],
         'lib/lighttpd/userConfigApply.php' => [1, 'home .lighttpd.conf: permissionsPolicy'],
         'lib/lighttpd/userFileSerialized.php' => [1, 'home traffic and resource data: permissionsPolicy, residual'],
         'lib/user/integerSetting.php' => [1, 'home root-owned integer settings: registry, residual'],
@@ -44,7 +45,7 @@ class HomeOwnerScanPolicyTest extends TestCase
                 $this->assertTrue(isset($allowed[substr((string) $item[0], strlen('/home/scanaccount/'))]), "{$item[0]} must be allowed");
             }
         }
-        foreach (['.quota', '.trafficData', '.rtorrent.rc', '.bashrc', '.lighttpd.conf', 'www/rutorrent/conf/config.php', '.resourceData', '.throttle'] as $name) {
+        foreach (['.planDisplay', '.quota', '.trafficData', '.rtorrent.rc', '.bashrc', '.lighttpd.conf', 'www/rutorrent/conf/config.php', '.resourceData', '.throttle'] as $name) {
             $this->assertTrue(isset($allowed[$name]), "{$name} must be allowed");
         }
         foreach (array_keys($allowed) as $path) {

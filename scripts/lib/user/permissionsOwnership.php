@@ -11,6 +11,8 @@ function pmssUserPermissionsOwnerWalk(string $thisUser, array $userIds, array $t
     // cost when uid/gid ownership is already correct.
     $excludes = [
         "/home/{$thisUser}/.quota",
+        // Backend resource split remains a root-owned display copy across permission heals.
+        "/home/{$thisUser}/.planDisplay",
         "/home/{$thisUser}/.resourceData",
         // trafficLimits writes it as root and the FireQOS renderer trusts only a root-owned copy;
         // never chown it to the account, and never adopt a tenant-written one (#1056).

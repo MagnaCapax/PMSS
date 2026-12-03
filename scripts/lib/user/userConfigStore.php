@@ -33,8 +33,8 @@ pmssRequireRelativeFiles(__DIR__, [
 
 class UserConfigStore
 {
-    /** Values the provisioning CLIs set one at a time (writeHomeMarker.php, userBonusTraffic.php). */
-    public const VALUE_KEYS = ['bonusPercent', 'bonusTrafficGiB'];
+    /** Values set by writeHomeMarker.php, userBonusTraffic.php and writePlanDisplay.php. */
+    public const VALUE_KEYS = ['bonusPercent', 'bonusTrafficGiB', 'planDisplay'];
 
     /** @var string */
     private $userDir;

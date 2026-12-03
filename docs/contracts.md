@@ -2142,7 +2142,7 @@ Automation often invokes these utilities; below are expected inputs and effects.
 - `pmssCustomerBonusDisplayStateRead(string $bonusPercentPath='../.bonus', string $bonusQuotaPath='../.bonusQuota'): array`
   - Output: `['unit'=>'percent|gib', 'value'=>int, 'state'=>'applied'|'zero'|'absent']` for the customer-facing additional-resource banner. `state` is what `pmssCustomerBonusDisplayNoteBuild()` switches on.
   - Read order: an unsigned integer `.bonus` value is authoritative and represents a percentage; otherwise a positive `.bonusQuota` value represents GiB.
-  - The GiB fallback is aggregate additional quota and may combine earned bonus with paid addon disk; the customer tree has no source that can split those components.
+  - The GiB fallback is aggregate additional quota and may combine earned bonus with paid addon disk; this marker alone cannot split those components. The Info resource table can use the separate backend-provided `~/.planDisplay` split (ADR 0362).
   - A `.bonus` of `0` returns `['unit'=>'percent', 'value'=>0, 'state'=>'zero']` and stops — it does **not** fall back to `.bonusQuota`. When `.bonus` is missing, malformed or unsafe the helper tries `.bonusQuota`; if that is also absent it returns `['unit'=>'percent', 'value'=>0, 'state'=>'absent']`. The helper never derives a percentage from quota bytes.
 - `pmssCustomerBonusDisplayTextBuild(array $state): string`
   - Formats loyalty percent states as `BONUS: N%` and aggregate `.bonusQuota` fallback states as `ADDITIONAL DISK SPACE: N GiB` so paid space is not presented as a gift.
@@ -2371,6 +2371,37 @@ customer UID, audit result shape, live-client refusal and disk precheck remain.
   (`/etc/seedbox/config/users/<user>.json`, key named in `homeMarkerRegistry.php`)
   under a per-user lock first; if that fails it logs a line and exits 7 without
   writing the home copy. The home file is a display copy (ADR 0213).
+
+- `scripts/util/writePlanDisplay.php <user> disk=PLAN,EXTRA,TOTAL ram=PLAN,EXTRA traffic=PLAN,EXTRA cpuw=PLAN,EXTRA iow=PLAN,EXTRA threads=PLAN,EXTRA bonus=PCT,CAP [price=CENTS,CUR]`
+  records the backend's complete resource split under `planDisplay` in the root
+  user store before publishing `~/.planDisplay` as JSON with `root:<user> 0640`
+  through `pmssWriteManagedFile()` and its root-stage publisher. Store failure
+  exits 7 without publishing. `UserConfigStore::set()` preserves this key.
+  Every required key appears exactly once; unknown/duplicate keys, wrong arity,
+  signs, non-integers and overflow fail before writes. Sizes are GiB (disk and
+  monthly traffic) or MiB (RAM), bounded at 100000000; weights at 10000; CPU
+  quota percent at 100000 (0 uncapped); bonus percent/cap at 1000. Optional
+  monthly price is cents up to 1000000000 and a three-uppercase-letter currency.
+  Exit codes: 0 success, 1 usage, 2 bad user, 4 bad value, 5 unsafe home,
+  6 non-root, 7 write failure. Diagnostics use stderr; stdout stays empty.
+  The payload is `{"v":1,"disk":{"plan":1000,"extra":500,"total":1800},"ram":{"plan":1024,"extra":512},"traffic":{"plan":2000,"extra":500},"cpuw":{"plan":100,"extra":50},"iow":{"plan":100,"extra":50},"threads":{"plan":100,"extra":50},"bonus":{"pct":30,"cap":30}}`;
+  optional `price` is `{"cents":1250,"currency":"EUR"}`. These are invented examples.
+  Root code never reads the home copy (ADR 0213).
+  The Info page's `statsAccountResources.php` preflights its customer-only state,
+  model and bounded-reader helpers before defining the render entrypoint.
+  `~/.planDisplay` must be a regular, nonlinked JSON file of at most 4096 bytes
+  with schema version 1 and the same field bounds. Missing/invalid data leaves
+  plan/extras unknown; the table uses quota soft limits and the legacy bonus
+  percentage instead. Disk bonus is applied total minus plan minus extras;
+  negative results hide the disk split. Other splits disappear when their sum
+  disagrees with the applied config/traffic limit. Traffic is unlimited only
+  for a known zero limit. Storage warns at 90%/100%, traffic at 80%/over 100%,
+  and RAM at active throttling or process usage over its limit. CPU and BFQ
+  bonus formulas mirror enforcement, showing maximum priority at 10000/1000.
+  Capped CPU threads use quota percent divided by 100. Optional price divides
+  the monthly amount by applied storage in decimal TB; positive billing IDs
+  link to Buy extras. Partial helper delivery retains the original Additional
+  resources block unchanged (ADR 0022). See ADR 0362 for the decision.
 
 - scripts/addUser.php USERNAME PASSWORD RAM_MiB QUOTA_GiB [trafficLimitGB]
   - Library loading: Includes resolve from the script directory, independent of the caller's working directory.
