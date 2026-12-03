@@ -63,14 +63,31 @@ class DpkgRecoveryInputSafetyTest extends TestCase
         ]], $this->fixture($status, true));
     }
 
+    public function testFailedQueriesCannotAuthorizeReinstallsFromPartialOutput(): void
+    {
+        foreach ([null, 1, 2, 126, 127, 137] as $rc) {
+            foreach (['', "iUR fixtur01\niHR fixtur02:amd64\n"] as $status) {
+                $this->assertSame([[], [['query', self::QUERY]]], $this->fixture($status, false, $rc));
+                // Scan failure must not block the existing pending-configuration step.
+                $this->assertSame([null, [
+                    ['query', self::QUERY],
+                    ['step', 'Completing pending dpkg configuration', 'dpkg --force-confdef --force-confold --configure -a'],
+                ]], $this->fixture($status, true, $rc));
+            }
+        }
+    }
+
     /** Run the real parser or recovery flow with every reachable system command intercepted. */
-    private function fixture($status, bool $recover = false): array
+    private function fixture($status, bool $recover = false, ?int $queryRc = 0): array
     {
         $script = <<<'PHP'
 namespace DpkgRecoveryInputFixture;
-function shell_exec($command) {
+function exec($command, &$output, &$rc) {
     $GLOBALS['events'][] = ['query', $command];
-    return $GLOBALS['status'];
+    $output = explode("\n", (string) $GLOBALS['status']);
+    if ($GLOBALS['queryRc'] === null) return false;
+    $rc = $GLOBALS['queryRc'];
+    return end($output);
 }
 function aptCmd($arguments) { return 'apt-get '.$arguments; }
 function dpkgCmd($arguments) { return 'dpkg '.$arguments; }
@@ -83,6 +100,7 @@ PHP;
         // Library includes define helpers only; command execution stays in this namespace.
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/dpkgRecovery.php', 'DpkgRecoveryInputFixture');
         $script .= '$GLOBALS["status"] = '.var_export($status, true).'; $GLOBALS["events"] = [];';
+        $script .= '$GLOBALS["queryRc"] = '.var_export($queryRc, true).';';
         $script .= $recover ? 'pmssCompletePendingDpkg(); $result = null;' : '$result = pmssDpkgReinstallRequiredPackages();';
         $script .= 'echo json_encode([$result, $GLOBALS["events"]]);';
         return $this->pmssRunInlinePhpJson($script);

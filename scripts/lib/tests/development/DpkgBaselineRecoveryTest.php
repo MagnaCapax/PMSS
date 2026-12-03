@@ -199,6 +199,9 @@ function time() { return $GLOBALS['clock']; }
 function sleep($seconds) { $GLOBALS['sleeps'][] = $seconds; $GLOBALS['clock'] += $seconds; }
 function pmssCommandPath($name) { return $GLOBALS['options']['fuser'] ? '/fixture/fuser' : ''; }
 function exec($command, &$output, &$rc) {
+    if (strpos($command, 'db:Status-Abbrev') !== false) {
+        $GLOBALS['trace'][] = ['status-query']; $output = explode("\n", $GLOBALS['options']['status'] ?? ''); $rc = 0; return '';
+    }
     if (strpos($command, 'fuser ') !== 0) throw new \RuntimeException('Unexpected command');
     $rc = strpos($command, "'".$GLOBALS['options']['lock']."'") !== false && time() < $GLOBALS['busy'] ? 0 : 1;
 }
@@ -215,7 +218,6 @@ function pmssSystemdRuntimeAvailable() { return $GLOBALS['options']['systemd'] ?
 function pmssSystemdUnitState($verb, $unit) { return $GLOBALS['options']['unit']; }
 function runCommand($command) { $GLOBALS['trace'][] = ['command', $command]; return 0; }
 function shell_exec($command) {
-    if (strpos($command, 'db:Status-Abbrev') !== false) { $GLOBALS['trace'][] = ['status-query']; return $GLOBALS['options']['status'] ?? ''; }
     $GLOBALS['trace'][] = ['fuse-query']; return !empty($GLOBALS['options']['fuse']) ? 'install ok installed' : ''; }
 function file($path, $flags) { $GLOBALS['trace'][] = ['read', $path]; return $GLOBALS['options']['lines']; }
 function unlink($path) { $GLOBALS['trace'][] = ['unlink', $path]; $GLOBALS['cleaned'] = true; }

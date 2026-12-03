@@ -40,9 +40,13 @@ function pmssRecoverDpkgBaseline(string $description): bool
  */
 function pmssDpkgReinstallRequiredPackages(): array
 {
-    $out = (string) shell_exec("dpkg-query -W -f='\${db:Status-Abbrev} \${Package}\\n' 2>/dev/null");
+    $out = [];
+    $rc = 1;
+    exec("dpkg-query -W -f='\${db:Status-Abbrev} \${Package}\\n' 2>/dev/null", $out, $rc);
+    // A failed query's partial output cannot authorize a package reinstall.
+    if ($rc !== 0) return [];
     $packages = [];
-    foreach (explode("\n", $out) as $line) {
+    foreach ($out as $line) {
         $parts = pmssObservedLineColumns($line);
         if (count($parts) === 2 && strlen($parts[0]) === 3 && $parts[0][2] === 'R' && preg_match('/^[a-z0-9][a-z0-9+.:-]*$/', $parts[1])) {
             $packages[] = $parts[1];
