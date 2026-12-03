@@ -71,6 +71,18 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   loader dependencies change. `pmssUserPanelHelperFiles()` cannot prove either.
   `CustomerActionScriptCharacterizationTest` freezes the generated browser body
   for a future coordinated extraction; request maps remain covered separately.
+- [ ] Establish delivery closure before sharing the proc-status UID check in
+  `etc/skel/www/configureTorrentClientsProcess.php`, `qbittorrentAccountProcess.php`
+  and `transmissionLaunch.php`. The native launch scans also require the current
+  mount namespace and selected executable; the config-writer scan deliberately
+  counts same-UID processes in other namespaces when they may mount its config,
+  and excludes isolated `--version` probes. Do not unify those policies.
+  `console.php` additionally checks both real and effective UIDs, and
+  `BrowserConsoleArtifactsTest::testLauncherKeepsCustomerTreeSeparation()` requires it to
+  remain include-free. A shared parser needs the helper-version delivery proof
+  required by [ADR 0022](adr/0022-guiv-delivered-customer-files-must-be-self-contained.md);
+  the operator-side qBittorrent copy cannot supply customer PHP (ADR 0016).
+  The 2026-12-03 tracked-source DRY scan stopped at this prerequisite.
 - [ ] Before sharing child-process cleanup across `etc/skel/bin/dockerLsioSeedHttp.php`,
   `etc/skel/bin/pmssAccountAgent.php` and `etc/skel/www/toggleAppRuntime.php`,
   verify a common helper's delivery to both account trees. Preserve each caller's
