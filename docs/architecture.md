@@ -589,6 +589,12 @@ Fixtures that exit use `pmssTestingStdoutShutdownCapture()` from the same module
 it releases the output buffer at shutdown before rendering the caller's report.
 Memory-stream fixtures reuse `testing/filesystem.php`'s constructor, seeded-content
 and leak-cleanup helpers; closed-stream inputs use `testing/inputFixture.php`.
+`CustomerAppProcessCleanupSafetyTest`, `CustomerContextDiscoverySafetyTest` and
+`CustomerPanelLogTailCleanupSafetyTest` already delegate their `fclose()` adapters
+to `pmssTestingMemoryStreamClose()`. Keep case selection local: resource release,
+event recording and fault injection are shared. Duplication audits must inspect
+nowdoc fixture bodies separately from PHP declarations and include single-line
+functions, so these adapters are assessed against the existing shared primitive.
 
 ## Config Templates
 - `/etc/seedbox/config/template.*` (rc.local, systemd.conf, nginx, proftpd, etc.) are copied by service helpers.
