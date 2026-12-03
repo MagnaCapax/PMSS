@@ -22,9 +22,7 @@ class RtorrentInstallerBoundaryCharacterizationTest extends TestCase
                 $this->assertSame([['exec', 'pkg-config --exists libcrypto 2>/dev/null'],
                     ['exec', 'pkg-config --exists libcrypto 2>/dev/null']], $this->events($result, 'exec'));
                 if ($probes[1] !== 0) {
-                    $this->assertSame([], $this->events($result, 'step'));
-                    $this->assertSame([], $this->events($result, 'exists'));
-                    $this->assertSame([], $this->events($result, 'archive'));
+                    foreach (['step', 'exists', 'archive'] as $event) $this->assertSame([], $this->events($result, $event), $event);
                     $this->assertSame("*** Updating rTorrent\n", $result['output']);
                     $this->assertSame([['write', '/var/log/pmss/rtorrent-build-failed',
                         "STAMP libcrypto-prereq-missing\n", FILE_APPEND]], $this->events($result, 'write'));

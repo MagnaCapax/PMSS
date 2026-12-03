@@ -12,10 +12,8 @@ class RtorrentInstallerFlowCharacterizationTest extends TestCase
     {
         foreach ([[9, '0.9.6'], [10, '0.9.8-udns'], [12, '0.9.8-udns'], [0, '0.9.8-udns'], [-1, '0.9.8-udns']] as [$major, $version]) {
             $result = $this->fixture(['major' => $major, 'version' => 'rTorrent version '.$version.'.']);
-            $this->assertSame([['version', 'rtorrent -h'], ['distro'], ['read', '/etc/debian_version']], $result['events']);
-            $this->assertSame('', $result['output']);
-            $this->assertSame(null, $result['error']);
-            $this->assertSame(1, $result['returned']);
+            $this->pmssAssertArraySubsetSame(['events' => [['version', 'rtorrent -h'], ['distro'], ['read', '/etc/debian_version']],
+                'output' => '', 'error' => null, 'returned' => 1], $result);
         }
     }
 
@@ -26,8 +24,7 @@ class RtorrentInstallerFlowCharacterizationTest extends TestCase
             [9, '6', '1e69c24f1f26f8f07d58d673480dc392bfc4317818c1115265b08a7813ff5b0e', '2838a08c96edfd936aff8fbf99ecbb930c2bfca3337dd1482eb5fccdb80d5a04'],
         ] as [$major, $build, $rtorrentPin, $libtorrentPin]) {
             $result = $this->fixture(['major' => $major, 'stepRc' => 19]);
-            $this->assertSame(null, $result['error']);
-            $this->assertSame(1, $result['returned']);
+            $this->pmssAssertArraySubsetSame(['error' => null, 'returned' => 1], $result);
             $this->assertSame([
                 ['archive', 'rtorrent 0.9.'.$build.' source', 'https://pulsedmedia.com/remote/pkg/rtorrent-0.9.'.$build.'.tar.gz',
                     $rtorrentPin, 'rtorrent-0.9.'.$build.'.tar.gz', 'rtorrent-0.9.'.$build, 'Extracting rtorrent source', [], '/tmp'],
@@ -89,10 +86,9 @@ class RtorrentInstallerFlowCharacterizationTest extends TestCase
             $result = $this->fixture(['archiveFailure' => $label]);
             $this->assertSame($index + 1, count($this->events($result, 'archive')));
             $this->assertSame(['Cleaning legacy libtorrent libraries', 'Cleaning previous rtorrent sources'], array_column($this->events($result, 'step'), 1));
-            $this->assertSame([], $this->events($result, 'write'));
-            $this->assertSame([], $this->events($result, 'verify'));
-            $this->assertSame(null, $result['returned']);
-            $this->assertSame("*** Updating rTorrent\n**** Remove old rtorrent packages\n**** get new packages\n**** uncompressing ...\n", $result['output']);
+            foreach (['write', 'verify'] as $event) $this->assertSame([], $this->events($result, $event), $event);
+            $this->pmssAssertArraySubsetSame(['returned' => null,
+                'output' => "*** Updating rTorrent\n**** Remove old rtorrent packages\n**** get new packages\n**** uncompressing ...\n"], $result);
         }
     }
 
@@ -100,11 +96,10 @@ class RtorrentInstallerFlowCharacterizationTest extends TestCase
     {
         foreach (['rtorrent-0.9.8-udns.tar.gz', 'libtorrent-0.13.8-udns.tar.gz'] as $archive) {
             $result = $this->fixture(['missingPin' => $archive]);
-            $this->assertSame([], $this->events($result, 'archive'));
-            $this->assertSame([], $this->events($result, 'verify'));
+            foreach (['archive', 'verify'] as $event) $this->assertSame([], $this->events($result, $event), $event);
             $this->assertSame([['log', '[WARN] Missing checksum for rtorrent/libtorrent tarballs; aborting']], $this->events($result, 'log'));
-            $this->assertSame("*** Updating rTorrent\n**** Remove old rtorrent packages\n**** get new packages\n", $result['output']);
-            $this->assertSame(null, $result['error']);
+            $this->pmssAssertArraySubsetSame(['output' => "*** Updating rTorrent\n**** Remove old rtorrent packages\n**** get new packages\n",
+                'error' => null], $result);
         }
     }
 }

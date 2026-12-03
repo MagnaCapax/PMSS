@@ -55,9 +55,8 @@ final class RtorrentExecutorExitStatusTest extends TestCase
     {
         $command = '/bin/sh -c '.escapeshellarg('printf "fixture-out\n"; printf "fixture-err\n" >&2; exit 7');
         $result = $this->pmssExecInlinePhp($this->script($command));
-        $this->assertSame(0, $result['rc']);
-        $this->assertSame(['fixture-out', 'fixture-err', json_encode([7, 0,
-            'rtorrent exited (rc=7; signal=0); sleeping 5 seconds then restarting'])], $result['lines']);
+        $this->pmssAssertArraySubsetSame(['rc' => 0, 'lines' => ['fixture-out', 'fixture-err', json_encode([7, 0,
+            'rtorrent exited (rc=7; signal=0); sleeping 5 seconds then restarting'])]], $result);
     }
 
     public function testLaunchAndObservationFailuresRetainUnknownSignal(): void

@@ -167,7 +167,6 @@ PHP;
     public function testLegacyCleanupFailureDoesNotCountAsConfigFailure(): void
     {
         $result = $this->observe(['executor' => false, 'cleanup' => false, 'count' => 3]);
-        $this->pmssAssertArraySubsetSame(['launches' => 0, 'count' => 3], $result);
-        $this->assertTrue($result['custom']);
+        $this->pmssAssertArraySubsetSame(['launches' => 0, 'count' => 3, 'custom' => true], $result);
     }
 }

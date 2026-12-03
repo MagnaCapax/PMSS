@@ -72,34 +72,29 @@ PHP;
     public function testDeletedBinaryYieldsOnlyAfterChildReturns(): void
     {
         $result = $this->runExecutor('deleted');
-        $this->pmssAssertArraySubsetSame(['children' => 1, 'childLocks' => [true]], $result);
-        $this->assertTrue($result['lockFree']);
-        $this->assertSame('0', $result['marker']);
+        $this->pmssAssertArraySubsetSame(['children' => 1, 'childLocks' => [true],
+            'lockFree' => true, 'marker' => '0'], $result);
         $this->assertTrue(in_array('executor stale; exiting for watchdog restart', $result['logs'], true));
     }
 
     public function testChangedScriptYieldsAndReleasesLock(): void
     {
         $result = $this->runExecutor('changed');
-        $this->pmssAssertArraySubsetSame(['children' => 1, 'childLocks' => [true]], $result);
-        $this->assertTrue($result['lockFree']);
-        $this->assertSame('0', $result['marker']);
+        $this->pmssAssertArraySubsetSame(['children' => 1, 'childLocks' => [true],
+            'lockFree' => true, 'marker' => '0'], $result);
     }
 
     public function testAlreadyDeletedBinaryYieldsBeforeFirstChild(): void
     {
         $result = $this->runExecutor('deletedNow');
-        $this->assertSame(0, $result['children']);
-        $this->assertTrue($result['lockFree']);
-        $this->assertSame('0', $result['marker']);
+        $this->pmssAssertArraySubsetSame(['children' => 0, 'lockFree' => true, 'marker' => '0'], $result);
     }
 
     public function testFreshAndUnavailableProbesKeepSupervising(): void
     {
         foreach (['fresh', 'suffixOnly', 'unreadableExe', 'unreadableInitial', 'unreadableCurrent'] as $mode) {
             $result = $this->runExecutor($mode);
-            $this->pmssAssertArraySubsetSame(['children' => 2, 'childLocks' => [true, true]], $result, $mode);
-            $this->assertFalse($result['lockFree'], $mode);
+            $this->pmssAssertArraySubsetSame(['children' => 2, 'childLocks' => [true, true], 'lockFree' => false], $result, $mode);
             $this->assertTrue((int) $result['marker'] > 0, $mode);
         }
     }
@@ -107,8 +102,7 @@ PHP;
     public function testExistingExecutorLockStillPreventsAnotherChild(): void
     {
         $result = $this->runExecutor('locked');
-        $this->assertSame(0, $result['children']);
-        $this->assertFalse($result['lockFree']);
-        $this->pmssAssertArraySubsetSame(['marker' => null, 'logs' => ['executor already running; exiting']], $result);
+        $this->pmssAssertArraySubsetSame(['children' => 0, 'lockFree' => false,
+            'marker' => null, 'logs' => ['executor already running; exiting']], $result);
     }
 }
