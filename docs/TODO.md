@@ -105,7 +105,13 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   `PanelFacadeLoaderCompatibilityTest` locks legacy/current loading order,
   complete-group preflight, missing/linked/directory sibling refusals, absent
   APIs and batch refusal without legacy retry. Retain those contracts; the
-  2026-12-03 DRY audit stopped at this delivery prerequisite without changing code.
+  2026-12-03 DRY audits stopped at this delivery prerequisite without changing code.
+  The repeated whole-tree scan covered 2,409 tracked PHP files for normalized
+  function copies and 1,060 first-party PHP/shell/JavaScript files for repeated
+  blocks, followed by PHP token and function-similarity queries. The function
+  scan's three-or-more-copy groups were bundled ruTorrent login managers;
+  the first-party block scan returned this already-tracked loader fallback.
+  Source similarity does not establish the missing delivery ordering.
 
 ## Recently Completed
 
