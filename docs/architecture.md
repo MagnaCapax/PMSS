@@ -570,7 +570,9 @@ acquisition and operation capture through `scripts/lib/testing/processFixture.ph
 Namespace loading, launch recording and paired exception/error case resets use
 the same helper; observation and release return selected results after fault checks.
 Account I/O, locale, boot-tuning and nginx setup characterization fixtures also
-use its namespace source builder directly, retaining their local event-key adapters.
+use its namespace source builder directly. Account I/O, locale, boot-tuning and
+permission-convergence fixtures share its one-based positional fault observer;
+named event-key adapters remain local.
 Callers retain their fault matrices, throwable messages, exact traces and assertions;
 leak observation precedes explicit memory-stream cleanup. These helpers are used
 only by tests. Shared primitives are imported; runtime functions retain local I/O shims.

@@ -10,9 +10,8 @@ class UserPermissionsFlowCharacterizationTest extends TestCase
     /** Freeze phase order, independent owner/mode guards and ordinary failed repair results. */
     public function testRepairTraceAndEveryThrowableBoundary(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('PermissionFlowFixture', ['observe']).<<<'PHP'
-function record($row) { observe($row, null, count($GLOBALS['events']) + 1); }
-function pmssUserPermissionsHomePrepare($user, $home, $ids) { record(['prepare', $user, $home, $ids]); }
+        $script = \PMSS\Testing\ProcessFixture\source('PermissionFlowFixture', ['observeNumbered']).<<<'PHP'
+function pmssUserPermissionsHomePrepare($user, $home, $ids) { observeNumbered(['prepare', $user, $home, $ids]); }
 function pmssTrafficDataPaths($user) { return ['normal' => '/fixture/normal', 'local' => '/fixture/missing']; }
 function pmssUserPermissionsPolicy($user, $paths) {
     return [
@@ -27,21 +26,21 @@ function pmssUserRootArtifactWriters($user, $paths) {
 function clearstatcache($real, $path) {}
 function lstat($path) { return $path === '/fixture/missing' ? false : ['uid' => $path === '/fixture/untrusted' ? 1001 : 0]; }
 function pmssUserRootArtifactRepairable($user, $path, $stat, $writer) {
-    record(['gate', $path, $stat, $writer]); return $stat['uid'] === 0;
+    observeNumbered(['gate', $path, $stat, $writer]); return $stat['uid'] === 0;
 }
-function pmssTrafficSetImmutable($path, $flag) { record(['immutable', $path, $flag]); return false; }
-function pmssUserPermissionsOwnerWalk($user, $ids, $paths) { record(['walk', $user, $ids, $paths]); }
+function pmssTrafficSetImmutable($path, $flag) { observeNumbered(['immutable', $path, $flag]); return false; }
+function pmssUserPermissionsOwnerWalk($user, $ids, $paths) { observeNumbered(['walk', $user, $ids, $paths]); }
 function pmssUserPermissionsOpenedGroupSet($user, $home, $path, $group, $uid) {
-    record(['group', $path, $group, $uid]); return false;
+    observeNumbered(['group', $path, $group, $uid]); return false;
 }
 function pmssUserPermissionsOwnerApply($home, $path, $owner, $predicate = '', $recursive = false) {
-    record(['owner', $path, $owner, $predicate, $recursive]);
+    observeNumbered(['owner', $path, $owner, $predicate, $recursive]);
 }
-function pmssUserPermissionsAccountRun($user, $home, $paths, $command) { record(['account', $paths, $command]); }
+function pmssUserPermissionsAccountRun($user, $home, $paths, $command) { observeNumbered(['account', $paths, $command]); }
 function pmssUserPermissionsModeApply($user, $home, $uid, $path, $mode, $recursive = false, $strip = false) {
-    record(['mode', $path, $mode, $recursive, $strip]);
+    observeNumbered(['mode', $path, $mode, $recursive, $strip]);
 }
-function file_exists($path) { record(['exists', $path]); return $GLOBALS['ssh']; }
+function file_exists($path) { observeNumbered(['exists', $path]); return $GLOBALS['ssh']; }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/permissions.php', 'PermissionFlowFixture');
         $script .= <<<'PHP'

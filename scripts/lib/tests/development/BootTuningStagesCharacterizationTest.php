@@ -28,27 +28,26 @@ class BootTuningStagesCharacterizationTest extends TestCase
     /** Export only the controller; every host operation records an in-memory event. */
     private function observe(array $scenario = []): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('PMSS\\BootTuningStagesFixture', ['observe', 'caseStart']).<<<'PHP'
-function record($event) { observe($event, null, count($GLOBALS['events']) + 1); }
+        $script = \PMSS\Testing\ProcessFixture\source('PMSS\\BootTuningStagesFixture', ['observeNumbered', 'caseStart']).<<<'PHP'
 function pmssResolvePathFromEnv($key, $default) { return '/fixture/config'; }
-function is_file($path) { record(['exists', $path]); return ($GLOBALS['scenario']['missing'] ?? '') !== $path; }
+function is_file($path) { observeNumbered(['exists', $path]); return ($GLOBALS['scenario']['missing'] ?? '') !== $path; }
 function file_get_contents($path) {
-    record(['read', $path]);
+    observeNumbered(['read', $path]);
     return ($GLOBALS['scenario']['unreadable'] ?? '') === $path ? false : 'raw %%PMSS_BOOT_TUNING_SCRIPT%%';
 }
 function pmssInstallManagedPathFile($path, $content, $label, $log, $options) {
-    record(['write', $path, $content, $label, $options]); return $GLOBALS['scenario']['write'] ?? true;
+    observeNumbered(['write', $path, $content, $label, $options]); return $GLOBALS['scenario']['write'] ?? true;
 }
-function pmssSystemdActionSkipReason($unit, $test, $dry) { record(['reason', $unit, $test, $dry]); return 'fixture'; }
-function pmssSystemdActionSkip($reason, $label) { record(['skip', $reason, $label]); return $GLOBALS['scenario']['skip'] ?? false; }
-function runStep($label, $command) { record(['step', $label, $command]); return $GLOBALS['scenario']['rc'] ?? 0; }
+function pmssSystemdActionSkipReason($unit, $test, $dry) { observeNumbered(['reason', $unit, $test, $dry]); return 'fixture'; }
+function pmssSystemdActionSkip($reason, $label) { observeNumbered(['skip', $reason, $label]); return $GLOBALS['scenario']['skip'] ?? false; }
+function runStep($label, $command) { observeNumbered(['step', $label, $command]); return $GLOBALS['scenario']['rc'] ?? 0; }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssEnsureBootTuning', 'PMSS\\BootTuningStagesFixture')
             .'$GLOBALS["scenario"] = '.var_export($scenario, true).';'
             .'caseStart(["fixture" => "fixture failure"], $GLOBALS["scenario"]["throwType"] ?? null);'
             .'$GLOBALS["faults"] = isset($GLOBALS["scenario"]["throwAt"]) ? [$GLOBALS["scenario"]["throwAt"] => $GLOBALS["faults"]["fixture"]] : [];'
             .'[, $error] = pmssTestingOperationSnapshot("PMSS\\\\BootTuningStagesFixture\\\\pmssEnsureBootTuning", ['
-            .'static function ($message) { \\PMSS\\BootTuningStagesFixture\\record(["log", $message]); }, '
+            .'static function ($message) { \\PMSS\\Testing\\ProcessFixture\\observeNumbered(["log", $message]); }, '
             .var_export($scenario['scriptTarget'] ?? null, true).', '.var_export($scenario['serviceTarget'] ?? null, true).']);'
             .'echo json_encode([$GLOBALS["events"], $error]);';
         $run = $this->pmssExecInlinePhpWithTempStderr($script);

@@ -14,14 +14,11 @@ final class IoPriorityAccountDemoteWalkCharacterizationTest extends TestCase
     /** Export scripts/lib/update/ioPriorityAccountDemoteWalk.php and ioPriorityAccountTasks.php through the facade. */
     private function observe(array $scenario = []): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('PMSS\\IoPriorityWalkFixture', ['observe', 'caseStart']).<<<'PHP'
-function record($event, $value = null) {
-    return observe($event, $value, count($GLOBALS['events']) + 1);
-}
+        $script = \PMSS\Testing\ProcessFixture\source('PMSS\\IoPriorityWalkFixture', ['observeNumbered', 'caseStart']).<<<'PHP'
 function pmssDirectoryEntriesRead($path) {
-    return record(['list', $path], ['4000']);
+    return observeNumbered(['list', $path], ['4000']);
 }
-function file_get_contents($path) { return record(['status', $path], array_shift($GLOBALS['status'])); }
+function file_get_contents($path) { return observeNumbered(['status', $path], array_shift($GLOBALS['status'])); }
 PHP;
         $script .= 'require '.var_export($this->pmssRepoPath('scripts/lib/update/ioPriorityAccountDemote.php'), true).';'
             .\pmssTestingFunctionExports(['pmssIoPriorityNumericEntries', 'pmssIoPriorityAccountDemoteRun'], 'PMSS\\IoPriorityWalkFixture')
@@ -31,10 +28,10 @@ PHP;
             .'$GLOBALS["status"] = '.var_export($scenario['status'] ?? [self::STATUS, self::STATUS, self::STATUS], true).';'
             .'$classes = '.var_export($scenario['classes'] ?? ['realtime: prio 2', 'best-effort: prio 4'], true).';'
             .'[$result, $error] = pmssTestingOperationSnapshot("PMSS\\\\IoPriorityWalkFixture\\\\pmssIoPriorityAccountDemoteRun", ['
-            .'"/fixture/proc/", static function ($tid) use (&$classes) { return \\PMSS\\IoPriorityWalkFixture\\record(["read", $tid], array_shift($classes)); },'
-            .'static function ($tid) use ($scenario) { return \\PMSS\\IoPriorityWalkFixture\\record(["set", $tid], $scenario["set"] ?? true); },'
+            .'"/fixture/proc/", static function ($tid) use (&$classes) { return \\PMSS\\Testing\\ProcessFixture\\observeNumbered(["read", $tid], array_shift($classes)); },'
+            .'static function ($tid) use ($scenario) { return \\PMSS\\Testing\\ProcessFixture\\observeNumbered(["set", $tid], $scenario["set"] ?? true); },'
             .'$scenario["dryRun"] ?? false, $scenario["maxTasks"] ?? 20000, $scenario["maxSeconds"] ?? 120, $scenario["afterPid"] ?? 0,'
-            .'static function () { return \\PMSS\\IoPriorityWalkFixture\\record(["clock"], 0.0); }]);'
+            .'static function () { return \\PMSS\\Testing\\ProcessFixture\\observeNumbered(["clock"], 0.0); }]);'
             .'echo json_encode([$result, $error, $GLOBALS["events"]]);';
         $run = $this->pmssExecInlinePhpWithTempStderr($script);
         $this->assertSame(0, $run['result']['rc'], $this->pmssReadFileOrEmpty($run['stderrPath']));

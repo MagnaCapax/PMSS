@@ -74,6 +74,12 @@ function observe($event, $result = null, $faultKey = null)
     return $result;
 }
 
+/** Record an event and inject its one-based positional fault before returning the selected result. */
+function observeNumbered($event, $result = null)
+{
+    return observe($event, $result, count($GLOBALS['events']) + 1);
+}
+
 /** Record every attempt, injecting the selected fault only on its first observation. */
 function observeFirst($phase, $result = null)
 {

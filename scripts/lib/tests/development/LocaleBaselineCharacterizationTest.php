@@ -13,14 +13,13 @@ class LocaleBaselineCharacterizationTest extends TestCase
 
     private function observe(array $scenario = []): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('PMSS\\LocaleBaselineFixture', ['observe', 'caseStart']).<<<'PHP'
-function record($event) { observe($event, null, count($GLOBALS['events']) + 1); }
-function file_get_contents($path) { record(['read', $path]); return $GLOBALS['scenario']['files'][$path]; }
-function exec($command, &$output) { record(['exec', $command]); $output = $GLOBALS['scenario']['available']; return false; }
-function logMessage($message) { record(['log', $message]); }
-function runStep($label, $command) { record(['step', $label, $command]); return $GLOBALS['scenario']['rc'] ?? 0; }
-function pmssLocaleGenWriteComplete($path, $content) { record(['write', $path, $content]); return $GLOBALS['scenario']['write'] ?? true; }
-function motdGenerate() { record(['motd']); }
+        $script = \PMSS\Testing\ProcessFixture\source('PMSS\\LocaleBaselineFixture', ['observeNumbered', 'caseStart']).<<<'PHP'
+function file_get_contents($path) { observeNumbered(['read', $path]); return $GLOBALS['scenario']['files'][$path]; }
+function exec($command, &$output) { observeNumbered(['exec', $command]); $output = $GLOBALS['scenario']['available']; return false; }
+function logMessage($message) { observeNumbered(['log', $message]); }
+function runStep($label, $command) { observeNumbered(['step', $label, $command]); return $GLOBALS['scenario']['rc'] ?? 0; }
+function pmssLocaleGenWriteComplete($path, $content) { observeNumbered(['write', $path, $content]); return $GLOBALS['scenario']['write'] ?? true; }
+function motdGenerate() { observeNumbered(['motd']); }
 PHP;
         $scenario['files'] = ($scenario['files'] ?? []) + ['/etc/locale.gen' => self::LINE."\n",
             '/etc/default/locale' => self::DEFAULTS, '/etc/timezone' => "Europe/Helsinki\n"];
