@@ -53,7 +53,7 @@ foreach ($ordinary as $reader => $results) {
     $phases = $reader === 'active' ? ['path', 'open', 'lock', 'read', 'unlock', 'close']
         : ['path', 'open', 'lock', 'stat', 'uid', 'read', 'rewind', 'write', 'truncate', 'flush', 'unlock', 'close'];
     $cases = array_merge(array_keys($results), $phases, ['lock+close', 'read+close', 'unlock+close']);
-    foreach ($cases as $case) foreach (caseKinds(array_key_exists($case, $results) ? [] : explode('+', $case)) as $kind) {
+    foreach ($cases as $case) foreach (caseKinds(caseFaultKeys($case, array_keys($results))) as $kind) {
         $GLOBALS['case'] = $case;
         $GLOBALS['handle'] = $GLOBALS['opened'] = null;
         $GLOBALS['payloads'] = $GLOBALS['locks'] = [];
@@ -73,21 +73,22 @@ PHP;
         $data = $this->pmssRunInlinePhpJson($script);
         $this->assertSame(108, count($data['rows']));
         foreach ($data['rows'] as $row) {
-            [$reader, $case, , , , $events, $payloads, $opened, $locks] = $row;
+            [$reader, $case, , , , $events, $payloads, , $locks] = $row;
             $label = $reader.':'.$case;
-            $this->pmssAssertArraySubsetSame([2 => $data['ordinary'][$reader][$case] ?? null, 3 => true, 4 => false], $row, $label);
+            $this->pmssAssertArraySubsetSame([2 => $data['ordinary'][$reader][$case] ?? null, 3 => true, 4 => false,
+                7 => strpos($case, 'path') === 0 ? null
+                    : ['/fixture/state/qbittorrentWebui-fixtur01.state', $reader === 'active' ? 'r' : 'r+'],
+            ], $row, $label);
             $acquired = !in_array($case, ['path', 'path-false', 'path-state-failed', 'open', 'open-false', 'open-state-failed'], true);
             $this->assertSame($acquired ? 1 : 0, count(array_keys($events, 'close', true)), $label);
             if ($acquired) $this->assertSame('close', end($events), $label);
-            $this->assertSame(strpos($case, 'path') === 0 ? null
-                : ['/fixture/state/qbittorrentWebui-fixtur01.state', $reader === 'active' ? 'r' : 'r+'], $opened, $label);
             if ($locks !== []) $this->assertSame($reader === 'active' ? LOCK_SH : LOCK_EX, $locks[0], $label);
             if ($reader === 'active') $this->assertSame([], $payloads, $label);
             if ($case === 'success') {
-                $this->assertSame($reader === 'active' ? ['path', 'open', 'lock', 'read', 'unlock', 'close']
-                    : ['path', 'open', 'lock', 'stat', 'uid', 'read', 'rewind', 'write', 'truncate', 'flush', 'unlock', 'close'], $events, $label);
-                $this->assertSame($reader === 'active' ? [] : ["100000\n1\ndeferred\n"], $payloads, $label);
-                $this->assertSame([$reader === 'active' ? LOCK_SH : LOCK_EX, LOCK_UN], $locks, $label);
+                $this->assertSame([$reader === 'active' ? ['path', 'open', 'lock', 'read', 'unlock', 'close']
+                    : ['path', 'open', 'lock', 'stat', 'uid', 'read', 'rewind', 'write', 'truncate', 'flush', 'unlock', 'close'],
+                    $reader === 'active' ? [] : ["100000\n1\ndeferred\n"], [$reader === 'active' ? LOCK_SH : LOCK_EX, LOCK_UN]],
+                    [$events, $payloads, $locks], $label);
             }
             if ($reader === 'log' && in_array($case, ['repeat', 'stop', 'read-false'], true)) {
                 $this->assertSame([$case === 'read-false' ? "\n0\ndeferred\n" : "100000\n1\n".($case === 'stop' ? 'stop' : 'prior')."\n"], $payloads, $label);

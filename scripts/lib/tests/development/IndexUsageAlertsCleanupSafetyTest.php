@@ -80,11 +80,11 @@ PHP;
             [, , , $expectedResult, $trace] = $cases[intdiv($index, 2)];
             $expectedEvents = explode(' ', $trace);
             $path = '/fixture/.usageAlertsEnabled';
-            $this->assertSame([$expectedResult, true, false, $expectedEvents],
-                [$result, $sameFailure, $live, $events], $case);
-            $this->assertSame(in_array('write', $expectedEvents, true) ? "enabled\n" : null, $bytes, $case);
-            $this->assertSame($case === 'open-throw' ? null : [$path, 'x'], $openArgs, $case);
-            $this->assertSame(in_array('chmod', $expectedEvents, true) ? [$path, 0600] : null, $chmodArgs, $case);
+            $this->assertSame([$expectedResult, true, false, $expectedEvents,
+                in_array('write', $expectedEvents, true) ? "enabled\n" : null,
+                $case === 'open-throw' ? null : [$path, 'x'],
+                in_array('chmod', $expectedEvents, true) ? [$path, 0600] : null,
+            ], [$result, $sameFailure, $live, $events, $bytes, $openArgs, $chmodArgs], $case);
         }
     }
 }

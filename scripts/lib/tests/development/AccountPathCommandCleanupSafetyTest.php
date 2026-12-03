@@ -69,7 +69,7 @@ foreach ([0, 5] as $timeout) {
     foreach ($cases as $case) {
         if (($timeout === 0 && in_array($case, ['blocking-false', 'timeout', 'blocking', 'select', 'status', 'timeout-log', 'write+group-terminate'], true))
             || ($timeout > 0 && in_array($case, ['write+terminate', 'write+terminate-false'], true))) continue;
-        foreach (caseKinds(array_filter(explode('+', $case), static function ($phase): bool { return $phase !== 'terminate-false'; })) as $kind) {
+        foreach (caseKinds(caseFaultKeys($case, [])) as $kind) {
             $GLOBALS['case'] = $case; $GLOBALS['counts'] = [];
             $GLOBALS['clock'] = 0; $failure = 'stale'; $timedOut = true;
             [$ok, $caught] = operationCapture(__NAMESPACE__.'\\pmssAccountPathRun',

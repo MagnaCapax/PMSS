@@ -72,11 +72,11 @@ PHP;
             $acquired = !in_array($case, ['no-runtime', 'busy', 'unavailable', 'acquire'], true);
             $restored = $acquired && !in_array('read', $stages, true);
             $expectedFailure = $stages === [] ? null : end($stages);
-            $this->assertSame([$stages === [] ? null : 'not-returned', $expectedFailure, $stages !== [], false, $acquired],
-                [$result, $failure, $threw, $live, $released], $label);
-            $this->assertSame($case === 'no-runtime' ? [] : ['/fixture/update.lock', true, 'c', true, true], $arguments, $label);
             // Restoration must run with the lock held, preserving absent versus empty values.
-            $this->assertSame($restored ? [[PMSS_UPDATE_LOCK_FDS_ENV.($prior === false ? '' : '='.$prior), true]] : [], $restores, $label);
+            $this->assertSame([$stages === [] ? null : 'not-returned', $expectedFailure, $stages !== [], false, $acquired,
+                $case === 'no-runtime' ? [] : ['/fixture/update.lock', true, 'c', true, true],
+                $restored ? [[PMSS_UPDATE_LOCK_FDS_ENV.($prior === false ? '' : '='.$prior), true]] : [],
+            ], [$result, $failure, $threw, $live, $released, $arguments, $restores], $label);
             $this->assertSame($acquired ? ['release'] : [], array_values(array_filter($events, static function ($event): bool {
                 return $event === 'release';
             })), $label);

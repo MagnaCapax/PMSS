@@ -48,9 +48,7 @@ $cases = array_merge($ordinary, ['account', 'launch', 'reap', 'reaped', 'reap+te
     'reap+terminate-false', 'reap+terminate-unavailable', 'reap+reaped', 'reap+reap-retry',
     'reap+terminate+reap-retry']);
 foreach ($cases as $case) {
-    foreach (caseKinds(in_array($case, $ordinary, true) ? [] : array_filter(explode('+', $case), static function ($phase): bool {
-            return !in_array($phase, ['terminate-false', 'terminate-unavailable'], true);
-        })) as $kind) {
+    foreach (caseKinds(caseFaultKeys($case, array_merge($ordinary, ['terminate-unavailable']))) as $kind) {
         // Distinct faults prove both cleanup ordering and throwable precedence.
         $GLOBALS['case'] = $case; $GLOBALS['counts'] = []; $GLOBALS['launch'] = null;
         [$ok, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssUserWebRootMigrationRun',

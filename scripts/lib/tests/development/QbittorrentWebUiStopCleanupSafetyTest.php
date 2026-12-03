@@ -65,17 +65,16 @@ PHP;
                 $case === 'open-false' ? $events : array_slice($events, -1), $case);
             $this->assertSame($case === 'open-false' ? 0 : 1, count(array_keys($events, 'close', true)), $case);
             if ($case === 'success') {
-                $this->assertSame(['open', 'mode', 'lock', 'stat', 'rewind', 'read', 'rewind', 'state-write',
+                $this->assertSame([['open', 'mode', 'lock', 'stat', 'rewind', 'read', 'rewind', 'state-write',
                     'truncate', 'flush', 'config', 'native', 'signal', 'rewind', 'state-write', 'truncate',
-                    'flush', 'unlock', 'close'], $events);
-                $this->assertSame(["100000\n1\nprior\n", "100000\n0\nprior\n"], $payloads);
+                    'flush', 'unlock', 'close'], ["100000\n1\nprior\n", "100000\n0\nprior\n"]], [$events, $payloads]);
             }
             if (in_array($case, ['config-false', 'native-false', 'signal-false'], true)) {
                 $this->assertSame(["100000\n1\nprior\n", "0\n0\nprior\n"], $payloads, $case);
             }
             if (in_array($case, ['idle', 'deferred'], true)) {
-                $this->assertFalse(in_array('native', $events, true), $case);
-                $this->assertSame([$case === 'idle' ? "0\n0\nprior\n" : "99999\n1\nprior\n"], $payloads, $case);
+                $this->assertSame([false, [$case === 'idle' ? "0\n0\nprior\n" : "99999\n1\nprior\n"]],
+                    [in_array('native', $events, true), $payloads], $case);
             }
         }
     }
