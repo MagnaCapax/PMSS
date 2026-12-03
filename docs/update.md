@@ -620,6 +620,9 @@ Failed CLI link publication emits a warning; a later update can retry the link.
    neither a selection nor a prior-switch `lastRun` record exists, its custom rc
    is absent or matches the readable current skeleton, and all three ruTorrent
    compatibility markers occur in regular non-symlink account files (ADR 0146).
+   Account maintenance also delivers erasedata's fixed trusted delete action
+   and patches its browser routing for rTorrent 0.16+, retaining the original
+   0.9.x path and server force-deletion policy (ADR 0363).
    Tenant checks run as the account. rTorrent defaults to 0.16.25, and jesec
    0.9.8-r16 is offered again; qBittorrent and Deluge keep system defaults,
    while Transmission stays opt-in.

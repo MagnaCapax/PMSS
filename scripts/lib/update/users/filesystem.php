@@ -188,6 +188,7 @@ PHP;
         'www/rutorrent/plugins/erasedata/listGuard.php',
         'www/rutorrent/plugins/erasedata/update.php',
         'www/rutorrent/plugins/erasedata/fin.sh',
+        'www/rutorrent/plugins/erasedata/action.php',
         'www/welcome.php',
         'www/welcomeAnnouncements.php',
         'www/userTrafficLimit.php',

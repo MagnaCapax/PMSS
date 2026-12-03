@@ -40,6 +40,17 @@ if(plugin.canChangeMenu())
 
 	rTorrentStub.prototype.removewithdata = function()
 	{
+		// Modern rTorrent requires server-selected trusted delete commands.
+		if(theWebUI.systemInfo.rTorrent.iVersion >= 0x1000)
+		{
+			this.mountPoint = "plugins/erasedata/action.php";
+			this.dataType = "json";
+			this.contentType = "application/x-www-form-urlencoded";
+			this.content = "mode="+(plugin.force_delete && plugin.enableForceDeletion ? "2" : "1");
+			for(var i = 0; i < this.hashes.length; i++)
+				this.content += "&hash[]="+encodeURIComponent(this.hashes[i]);
+			return;
+		}
 		for( var i = 0; i < this.hashes.length; i++ )
 		{
 			var cmd = new rXMLRPCCommand( "d.set_custom5" );

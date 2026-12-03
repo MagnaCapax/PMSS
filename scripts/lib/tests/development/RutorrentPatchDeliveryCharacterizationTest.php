@@ -16,7 +16,7 @@ class RutorrentPatchDeliveryCharacterizationTest extends TestCase
     public function testWriterThrowablesStopBeforeTheNextPatchWithoutChangingTheError(): void
     {
         $expected = $this->expectedRequests();
-        foreach ([0, 1, 8, 9, 10, 11, 12, 13, 14] as $at) {
+        foreach ([0, 1, 8, 9, 10, 11, 12, 13, 14, 15] as $at) {
             foreach (['RuntimeException', 'Error'] as $type) {
                 $script = $this->fixture().'; $GLOBALS["failAt"] = '.$at.'; $GLOBALS["failure"] = new \\'.$type.'("fixture failure");';
                 $script .= <<<'PHP'
@@ -29,12 +29,13 @@ PHP;
         }
     }
 
-    /** A sentinel isolates the pre-existing RPC catalog, whose complete bytes have their own snapshot. */
+    /** Sentinels isolate the pre-existing RPC catalog, whose complete bytes have their own snapshot, and the erasedata browser patch, which UserRutorrentErasedataDeliveryTest locks. */
     private function fixture(): string
     {
         $script = 'namespace RutorrentPatchFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 $GLOBALS['requests'] = [];
 function pmssUserRutorrentRpcCompatibilityPatches() { return [['rpc/sentinel.php', 'rpc legacy', 'rpc patched']]; }
+function pmssUserRutorrentEraseDataActionPatches() { return [['plugins/erasedata/init.js', 'erase legacy', 'erase patched']]; }
 function pmssUserPatchWritableStrings($path, $replacements) {
     $GLOBALS['requests'][] = [$path, $replacements];
     if (isset($GLOBALS['failAt']) && count($GLOBALS['requests']) - 1 === $GLOBALS['failAt']) throw $GLOBALS['failure'];
@@ -76,6 +77,7 @@ PHP;
             ['php/Snoopy.class.inc', 'preg_match("/Content-Encoding: gzip/", $header)', 'preg_match("/^Content-Encoding:\s*gzip/im", $header)'],
             ['plugins/spectrogram/init.js', 'plugin.markLoaded();', "$('.soxplay').hide();\n\t\tplugin.markLoaded();"],
             ['php/util.php', $legacyJson, $patchedJson],
+            ['plugins/erasedata/init.js', 'erase legacy', 'erase patched'],
         ];
         return array_map(static function (array $patch): array {
             return ['/fixture/home/fixtur01/www/rutorrent/'.$patch[0], [['legacy' => $patch[1], 'patched' => $patch[2]]]];

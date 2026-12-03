@@ -27,3 +27,25 @@ PHP
         ],
     ];
 }
+
+/** @return array<int, array{0:string,1:string,2:string}> Browser routing through the guarded account writer. */
+function pmssUserRutorrentEraseDataActionPatches(): array
+{
+    // Keep the existing RPC catalog snapshot intact; this adds browser-only routing.
+    $legacy = "\trTorrentStub.prototype.removewithdata = function()\n\t{";
+    return [['plugins/erasedata/init.js', $legacy, $legacy.<<<'JS'
+
+		// Modern rTorrent requires server-selected trusted delete commands.
+		if(theWebUI.systemInfo.rTorrent.iVersion >= 0x1000)
+		{
+			this.mountPoint = "plugins/erasedata/action.php";
+			this.dataType = "json";
+			this.contentType = "application/x-www-form-urlencoded";
+			this.content = "mode="+(plugin.force_delete && plugin.enableForceDeletion ? "2" : "1");
+			for(var i = 0; i < this.hashes.length; i++)
+				this.content += "&hash[]="+encodeURIComponent(this.hashes[i]);
+			return;
+		}
+JS
+    ]];
+}

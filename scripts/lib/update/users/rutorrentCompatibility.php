@@ -46,7 +46,7 @@ PHP
         ['php/Snoopy.class.inc', 'preg_match("/Content-Encoding: gzip/", $header)', 'preg_match("/^Content-Encoding:\s*gzip/im", $header)'],
         // Hide Save when the task console button is created; patched copies remain unchanged.
         ['plugins/spectrogram/init.js', 'plugin.markLoaded();', "$('.soxplay').hide();\n\t\tplugin.markLoaded();"],
-    ], pmssUserRutorrentJsonEncodePatches()) as [$path, $legacy, $patched]) {
+    ], pmssUserRutorrentJsonEncodePatches(), pmssUserRutorrentEraseDataActionPatches()) as [$path, $legacy, $patched]) {
         pmssUserPatchWritableStrings($ctx['home'].'/www/rutorrent/'.$path, [['legacy' => $legacy, 'patched' => $patched]]);
     }
 }
