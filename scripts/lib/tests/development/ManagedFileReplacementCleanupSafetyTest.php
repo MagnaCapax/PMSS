@@ -9,7 +9,7 @@ class ManagedFileReplacementCleanupSafetyTest extends TestCase
 {
     public function testCloseFaultsStillAttemptStagingRemovalWithoutRemovingPublishedFiles(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('ManagedReplacementCleanupFixture', ['caseObserve', 'caseKinds', 'caseFaultKeys', 'fault', 'operationCapture', 'pipeOpen', 'resourcesClose']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('ManagedReplacementCleanupFixture', ['caseObserve', 'caseKinds', 'caseFaultKeys', 'fault', 'operationCaptureAndClose', 'pipeOpen']).<<<'PHP'
 // Only memory streams are real; no filesystem path is opened, renamed or removed.
 function pmssManagedAccountHomePath($path) { return false; }
 function pmssUserFilePathIsSafe($path) {
@@ -60,7 +60,7 @@ foreach ($cases as $case) {
         $GLOBALS['content'] = $GLOBALS['verified'] = $GLOBALS['rename'] = null;
         $GLOBALS['prepared'] = null;
         $GLOBALS['pathChecks'] = 0; $GLOBALS['published'] = false;
-        [$result, $caught, $live] = operationCapture(__NAMESPACE__.'\\pmssReplaceUserFile',
+        [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssReplaceUserFile',
             ['/fixture/target', "fixture\0bytes", static function ($path) {
                 $GLOBALS['prepared'] = $path;
                 return caseObserve('prepare');
@@ -68,8 +68,6 @@ foreach ($cases as $case) {
         $rows[] = [$case, $result, $caught === ($GLOBALS['faults'] === [] ? null : end($GLOBALS['faults'])),
             $live, $GLOBALS['published'], $GLOBALS['events'],
             $GLOBALS['unlinks'], $GLOBALS['content'], $GLOBALS['verified'], $GLOBALS['rename'], $GLOBALS['prepared']];
-        // Bound fixture resources even when the injected close fails before closing.
-        resourcesClose();
     }
 }
 echo json_encode($rows);

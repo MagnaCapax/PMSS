@@ -80,10 +80,9 @@ foreach (['deluge', 'transmission', 'rtorrent'] as $client) foreach ([false, tru
             };
         }
         // Capture ownership before teardown could hide a leaked descriptor.
-        [$result, $caught, $live] = operationCapture(__NAMESPACE__.'\\pmssConfigureTorrentClientOtherSwitch',
+        [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssConfigureTorrentClientOtherSwitch',
             ['/fixture/home', ['client' => $client, 'version' => '4.2.0'], $ops]);
         $expectedError = $stages === [] ? null : $GLOBALS['faults'][end($stages)];
-        resourcesClose();
         $rows[] = [[$status, true, false, $trace], [$result['status'] ?? null, $caught === $expectedError, $live, $GLOBALS['events']]];
     }
 }

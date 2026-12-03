@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+// processFixtureCapture.php records leaks before native fixture teardown.
 require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Account command faults use memory streams; no child is launched or signalled. */
@@ -28,11 +29,9 @@ $rows = [];
 foreach (json_decode(getenv('PMSS_TEST_AGENT_COMMAND_CLEANUP'), true) as [$case, $keys, $type]) {
     $GLOBALS['case'] = $case;
     caseStart($keys, $type);
-    [$result, $caught, $live] = operationCapture(__NAMESPACE__.'\\pmssAgentRun',
+    [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssAgentRun',
         [['fixture-command', 'two words'], ['PMSS_FIXTURE' => 'yes']]);
     $rows[] = [$result, $caught === $GLOBALS['lastFault'], $live, $GLOBALS['events'], $GLOBALS['launch']];
-    // Observe leaks before releasing the fixture's fake resources.
-    resourcesClose();
 }
 echo json_encode($rows);
 PHP;

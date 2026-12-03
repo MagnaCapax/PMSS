@@ -10,7 +10,7 @@ class RequiredServicesLockCleanupSafetyTest extends TestCase
 {
     public function testEnvironmentFaultsCannotSkipOwnedLockRelease(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RequiredServicesCleanupFixture', ['caseKinds', 'observe', 'operationCapture', 'pipeOpen', 'releaseThenObserve', 'resourcesClose']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('RequiredServicesCleanupFixture', ['caseKinds', 'observe', 'operationCaptureAndClose', 'pipeOpen', 'releaseThenObserve']).<<<'PHP'
 function pmssSystemdRuntimeAvailable() { return observe('runtime', $GLOBALS['case'] !== 'no-runtime'); }
 function pmssLockFileAcquire($path, $nonBlocking, $mode, $parents, $closeOnBusy, &$busy) {
     $GLOBALS['arguments'] = [$path, $nonBlocking, $mode, $parents, $closeOnBusy];
@@ -53,14 +53,13 @@ foreach ($cases as $case => $stages) {
             $GLOBALS['case'] = $case; $GLOBALS['prior'] = $prior;
             $GLOBALS['restores'] = $GLOBALS['logs'] = $GLOBALS['arguments'] = [];
             $GLOBALS['handle'] = null; $GLOBALS['releasedOwned'] = false;
-            [$result, $caught, $live] = operationCapture(__NAMESPACE__.'\\pmssRecoverRequiredSystemdServices', ['/fixture/update.lock']);
+            [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssRecoverRequiredSystemdServices', ['/fixture/update.lock']);
             if ($caught !== null) $result = 'not-returned';
             $failure = null;
             foreach ($GLOBALS['faults'] as $stage => $error) if ($caught === $error) $failure = $stage;
             // Record ownership before fixture cleanup can conceal a leaked handle.
             $rows[] = [$case, $kind, $prior, $stages, $result, $failure, $caught !== null,
                 $live, $GLOBALS['releasedOwned'], $GLOBALS['events'], $GLOBALS['restores'], $GLOBALS['logs'], $GLOBALS['arguments']];
-            resourcesClose();
         }
     }
 }

@@ -38,7 +38,7 @@ class RootStageImmutableCleanupSafetyTest extends TestCase
             'set-new' => [null, $success, 'stage=immutable-set rc=not-started'],
             'set-new+unlink' => [null, $success, 'stage=immutable-set rc=not-started'],
         ];
-        $script = \PMSS\Testing\ProcessFixture\source('RootStageImmutableCleanupFixture', ['caseObserve', 'caseKinds', 'caseFaultKeys', 'operationCapture', 'pipeOpen', 'resourcesClose']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('RootStageImmutableCleanupFixture', ['caseObserve', 'caseKinds', 'caseFaultKeys', 'operationCaptureAndClose', 'pipeOpen']).<<<'PHP'
 // All filesystem and process operations are intercepted; only memory streams are real.
 function pmssRootStageContext($path) { return ['/fixture', '/fixture/fixtur01', 'fixtur01']; }
 function function_exists($name) { return true; }
@@ -85,12 +85,11 @@ foreach ($cases as $case) {
     foreach (caseKinds(caseFaultKeys($case, ['success', 'no-old', 'mutable'])) as $kind) {
         $GLOBALS['case'] = $case;
         $GLOBALS['toggles'] = []; $failure = 'stale';
-        [$result, $caught, $live] = operationCapture(__NAMESPACE__.'\\pmssRootStageFileWrite',
+        [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssRootStageFileWrite',
             ['/fixture/fixtur01/target', 'fixture bytes', 'root', 0640,
                 !in_array('mutable', explode('+', $case), true), &$failure]);
         $rows[] = [$case, $result, $caught === ($GLOBALS['faults'] === [] ? null : end($GLOBALS['faults'])),
             $GLOBALS['events'], $GLOBALS['toggles'], $failure, $live];
-        resourcesClose();
     }
 }
 echo json_encode($rows);

@@ -70,7 +70,7 @@ foreach (['operator', 'customer', 'resolver'] as $target) {
             $work = static function (): bool {
                 return observe('work', $GLOBALS['case'] !== 'false');
             };
-            [$result, $caught, $live] = operationCapture(static function () use ($target, $case, $work) {
+            [$result, $caught, $live] = operationCaptureAndClose(static function () use ($target, $case, $work) {
                 if ($target === 'operator') return pmssQbittorrentConfigLocked('/fixture/home', $work, [
                     'notice' => __NAMESPACE__.'\notice', 'attempts' => $case === 'retry' ? 2 : 1,
                     'pause' => static function (): void { $GLOBALS['events'][] = 'pause'; },
@@ -79,7 +79,6 @@ foreach (['operator', 'customer', 'resolver'] as $target) {
                 return pmssTorrentClientResolverLaunch('/fixture/home', 'qbittorrent', strpos($case, 'held') === 0,
                     ['resolve' => __NAMESPACE__.'\resolve', 'launch' => $work]);
             });
-            resourcesClose();
             $expectedFailure = $stages === [] ? null : end($GLOBALS['faults']);
             $results[] = [$target, $case, $result, $caught === $expectedFailure, $live,
                 $GLOBALS['events'], $GLOBALS['opened'], $GLOBALS['notices']];

@@ -53,12 +53,10 @@ foreach ($cases as $case) {
         })) as $kind) {
         // Distinct faults prove both cleanup ordering and throwable precedence.
         $GLOBALS['case'] = $case; $GLOBALS['counts'] = []; $GLOBALS['launch'] = null;
-        [$ok, $caught, $live] = operationCapture(__NAMESPACE__.'\\pmssUserWebRootMigrationRun',
+        [$ok, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssUserWebRootMigrationRun',
             ['fixtur01', '/fixture/home', ['/fixture/home/data'], 'fixture-command', $case === 'input-refused' ? 'fixture-input' : null]);
         $results[] = [$case, $ok, $caught === ($GLOBALS['faults'] === [] ? null : end($GLOBALS['faults'])),
             $live, $GLOBALS['events'], $GLOBALS['launch']];
-        // Inspect ownership before releasing any leaked fixture stream.
-        resourcesClose();
     }
 }
 echo json_encode($results);

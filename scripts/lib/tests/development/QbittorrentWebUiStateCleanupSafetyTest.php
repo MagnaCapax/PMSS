@@ -61,13 +61,11 @@ foreach ($ordinary as $reader => $results) {
             'malformed' => "oops\n1\nprior\n", 'empty' => ''][$case] ?? "100000\n1\nprior\n";
         $status = substr($case, -13) === '-state-failed' ? 'state-failed' : ($case === 'repeat' ? 'prior' : ($case === 'stop' ? 'stop' : 'deferred'));
         $ops = ['stateDir' => '/fixture/state'];
-        [$result, $caught, $live] = operationCapture(__NAMESPACE__.'\\'.($reader === 'active'
+        [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\'.($reader === 'active'
             ? 'pmssQbittorrentWebUiAuthStateActive' : 'pmssQbittorrentWebUiAuthStateShouldLog'),
             $reader === 'active' ? ['fixtur01', $ops] : ['fixtur01', $status, $ops]);
         $rows[] = [$reader, $case, $result, $caught === ($GLOBALS['faults'] === [] ? null : end($GLOBALS['faults'])),
             $live, $GLOBALS['events'], $GLOBALS['payloads'], $GLOBALS['opened'], $GLOBALS['locks']];
-        // Release even a leaked fixture stream before continuing the matrix.
-        resourcesClose();
     }
 }
 echo json_encode(['ordinary' => $ordinary, 'rows' => $rows]);

@@ -33,12 +33,10 @@ foreach (json_decode(getenv('PMSS_TEST_TIMEOUT_CLEANUP'), true) as [$signal, $cl
     }
     $GLOBALS['signal'] = $signal; $GLOBALS['closeResult'] = $closeResult; $GLOBALS['log'] = null;
     $process = processOpen($pipes, []);
-    [$result, $caught, $live] = operationCapture(__NAMESPACE__.'\\pmssCommandTimeoutClose',
+    [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssCommandTimeoutClose',
         [$process, 'fixture-command', 5, 2.0]);
     $expectedFault = $phases === [] ? null : $GLOBALS['faults'][end($phases)];
     $rows[] = [$result, $caught === $expectedFault, $live, $GLOBALS['events'], $GLOBALS['log']];
-    // Inspect ownership before fixture cleanup, including a reap fault before actual closure.
-    resourcesClose();
 }
 echo json_encode($rows);
 PHP;

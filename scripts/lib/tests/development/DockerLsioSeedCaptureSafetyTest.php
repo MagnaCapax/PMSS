@@ -35,12 +35,10 @@ foreach (json_decode(getenv('PMSS_TEST_LSIO_CAPTURE_CLEANUP'), true) as [$case, 
     $GLOBALS['case'] = $case;
     caseStart($keys, $type);
     $GLOBALS['input'] = null;
-    [$result, $caught, $live] = operationCapture(__NAMESPACE__.'\\pmssDockerLsioSeedCapture',
+    [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssDockerLsioSeedCapture',
         [['docker', 'exec', 'fixture-app', 'two words'], $case === 'empty-input' ? '' : "fixture-input\n"]);
     $rows[] = [$result, $caught === $GLOBALS['lastFault'], $live, $GLOBALS['events'],
         $GLOBALS['launch'], $GLOBALS['input']];
-    // Observe leaks before releasing the fake resources used by fault injection.
-    resourcesClose();
 }
 echo json_encode($rows);
 PHP;

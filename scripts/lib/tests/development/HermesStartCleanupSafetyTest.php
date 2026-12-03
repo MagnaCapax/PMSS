@@ -10,7 +10,7 @@ class HermesStartCleanupSafetyTest extends TestCase
 {
     public function testLaunchFaultsAttemptAllPipeClosesAndReaping(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('HermesStartCleanupFixture', ['caseStart', 'launchRecord', 'observe', 'operationCapture', 'processOpen', 'release', 'resourcesClose']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('HermesStartCleanupFixture', ['caseStart', 'launchRecord', 'observe', 'operationCaptureAndClose', 'processOpen', 'release']).<<<'PHP'
 class RuntimeException extends \RuntimeException {}
 function is_file($path) { return true; }
 function is_link($path) { return false; }
@@ -49,12 +49,10 @@ foreach (json_decode(getenv('PMSS_TEST_HERMES_START_CLEANUP'), true) as [$case, 
     $GLOBALS['case'] = $case;
     caseStart($keys, $type);
     $GLOBALS['writes'] = [];
-    [, $caught, $live] = operationCapture(__NAMESPACE__.'\\pmssHermesStart', [$paths]);
+    [, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssHermesStart', [$paths]);
     $rows[] = [$caught === null ? null : $caught->getMessage(),
         $GLOBALS['lastFault'] === null || $caught === $GLOBALS['lastFault'], $live,
         $GLOBALS['events'], $GLOBALS['writes'], $GLOBALS['launch']];
-    // Observe leaks before releasing fake resources from a failing implementation.
-    resourcesClose();
 }
 echo json_encode($rows);
 PHP;

@@ -3,10 +3,10 @@
 
 namespace PMSS\Testing\ProcessFixture;
 
-require_once __DIR__.'/filesystem.php';
+require_once __DIR__.'/processFixtureCapture.php';
 
 /** Import fixture primitives beside caller-owned shims, retaining optional local adapters. */
-function source(string $namespace, array $functions = ['caseStart', 'caseKinds', 'caseFailures', 'caseFaultKeys', 'caseObserve', 'operationCapture', 'fault', 'observe', 'observeFirst', 'launchRecord', 'processOpen', 'pipeOpen', 'release', 'releaseThenObserve', 'resourcesLive', 'resourcesClose']): string
+function source(string $namespace, array $functions = ['caseStart', 'caseKinds', 'caseFailures', 'caseFaultKeys', 'caseObserve', 'operationCapture', 'operationCaptureAndClose', 'fault', 'observe', 'observeFirst', 'launchRecord', 'processOpen', 'pipeOpen', 'release', 'releaseThenObserve', 'resourcesLive', 'resourcesClose']): string
 {
     return 'namespace '.$namespace.';require_once '.\var_export(__FILE__, true).';'
         .'use function pmssTestingOperationCapture;use function '.__NAMESPACE__.'\\{'.implode(', ', $functions).'};';
@@ -56,9 +56,6 @@ function caseObserve($phase, $result = true)
     return observe($phase, in_array($phase.'-false', explode('+', $GLOBALS['case']), true) ? false
         : ($GLOBALS['case'] === $phase.'-null' ? null : $result));
 }
-
-/** Forward arguments (including references), capturing faults and leaks before caller-owned cleanup. */
-function operationCapture(callable $operation, array $arguments = []): array { return \array_merge(pmssTestingOperationCapture($operation, $arguments), [resourcesLive()]); }
 
 /** Throw the configured object itself so later-fault identity remains observable. */
 function fault($key)
@@ -133,18 +130,4 @@ function releaseThenObserve($phase, $handle, $result = null)
 {
     \fclose($handle);
     return observe($phase, $result);
-}
-
-/** Observe every fake resource before fixture-only cleanup can hide a leak. */
-function resourcesLive(): bool
-{
-    $live = is_resource($GLOBALS['process']);
-    foreach ($GLOBALS['handles'] as $handle) $live = $live || is_resource($handle);
-    return $live;
-}
-
-/** Release remaining memory streams through native I/O, outside fault interception. */
-function resourcesClose(): void
-{
-    foreach (\array_merge($GLOBALS['handles'], [$GLOBALS['process']]) as $handle) if (is_resource($handle)) \fclose($handle);
 }

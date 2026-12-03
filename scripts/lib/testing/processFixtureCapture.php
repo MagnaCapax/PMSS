@@ -1,0 +1,31 @@
+<?php
+/** Capture process-fixture faults and leaks before native stream cleanup. @license GPL-3.0-only */
+
+namespace PMSS\Testing\ProcessFixture;
+
+require_once __DIR__.'/filesystem.php';
+
+/** Forward arguments (including references), capturing faults and leaks before caller-owned cleanup. */
+function operationCapture(callable $operation, array $arguments = []): array { return \array_merge(pmssTestingOperationCapture($operation, $arguments), [resourcesLive()]); }
+
+/** Retain the result, actual throwable and pre-cleanup leak observation, then release fake resources. */
+function operationCaptureAndClose(callable $operation, array $arguments = []): array
+{
+    $captured = operationCapture($operation, $arguments);
+    resourcesClose();
+    return $captured;
+}
+
+/** Observe every fake resource before fixture-only cleanup can hide a leak. */
+function resourcesLive(): bool
+{
+    $live = is_resource($GLOBALS['process']);
+    foreach ($GLOBALS['handles'] as $handle) $live = $live || is_resource($handle);
+    return $live;
+}
+
+/** Release remaining memory streams through native I/O, outside fault interception. */
+function resourcesClose(): void
+{
+    foreach (\array_merge($GLOBALS['handles'], [$GLOBALS['process']]) as $handle) if (is_resource($handle)) \fclose($handle);
+}

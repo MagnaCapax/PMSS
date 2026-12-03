@@ -65,10 +65,9 @@ foreach ($cases as [$case, $written, $stages]) {
         $GLOBALS['case'] = $case; $GLOBALS['written'] = $written; $GLOBALS['handle'] = null;
         $GLOBALS['bytes'] = $GLOBALS['openArgs'] = $GLOBALS['chmodArgs'] = null;
         // Detect leaks before fixture cleanup; no real marker or network is touched.
-        [$result, $caught, $live] = operationCapture(__NAMESPACE__.'\\pmssUsageAlertsPreferenceApply',
+        [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssUsageAlertsPreferenceApply',
             ['enabled', '/fixture/.usageAlertsEnabled']);
         $expectedFailure = $stages === [] ? null : $GLOBALS['faults'][end($stages)];
-        resourcesClose();
         $rows[] = [$case, $result, $caught === $expectedFailure, $live, $GLOBALS['events'],
             $GLOBALS['bytes'], $GLOBALS['openArgs'], $GLOBALS['chmodArgs']];
     }

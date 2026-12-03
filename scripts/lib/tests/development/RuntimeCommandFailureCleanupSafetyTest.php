@@ -46,7 +46,7 @@ foreach (json_decode(getenv('PMSS_TEST_COMMAND_FAILURE_CLEANUP'), true) as [$cas
     $GLOBALS['returnFalse'] = $returnFalse;
     $GLOBALS['stdinFailed'] = false;
     caseStart($phases, $type, ' failure');
-    [$result, $caught, $live] = operationCapture(__NAMESPACE__.'\\pmssCommandPipedCapture',
+    [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssCommandPipedCapture',
         ['fixture-command', 'fixture-command', 0, 0, false, 'launch failure', 17]);
     // Cleanup faults supersede setup faults; within pipe cleanup, the first fault wins.
     $expected = null;
@@ -61,8 +61,6 @@ foreach (json_decode(getenv('PMSS_TEST_COMMAND_FAILURE_CLEANUP'), true) as [$cas
     }
     $expected = $GLOBALS['faults']['reap'] ?? $GLOBALS['faults']['terminate'] ?? $expected;
     $rows[] = [$result, $caught === $expected, $live, $GLOBALS['events']];
-    // Release fake resources only after observing any regression's leaked handles.
-    resourcesClose();
 }
 echo json_encode($rows);
 PHP;
