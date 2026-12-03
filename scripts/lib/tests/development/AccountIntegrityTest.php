@@ -69,10 +69,8 @@ final class AccountIntegrityTest extends TestCase
     public function testCleanPasswdHasNoFindings(): void
     {
         $report = \pmssAccountIntegrityReport($this->options($this->cleanRoot()));
-        $this->assertSame([], $report['uid0_nonroot']);
-        $this->assertSame([], $report['low_uid_home']);
-        $this->assertSame([], $report['partial']);
-        $this->assertSame(0, $report['rejected_names']);
+        $this->pmssAssertArraySubsetSame(['uid0_nonroot' => [], 'low_uid_home' => [],
+            'partial' => [], 'rejected_names' => 0], $report);
     }
 
     public function testUnreadablePasswdIsNullNeverAnEmptyList(): void
@@ -80,9 +78,8 @@ final class AccountIntegrityTest extends TestCase
         $root = $this->cleanRoot();
         unlink($root.'/passwd');
         $report = \pmssAccountIntegrityReport($this->options($root));
-        $this->assertSame(null, $report['uid0_nonroot']);
-        $this->assertSame(null, $report['low_uid_home']);
-        $this->assertSame(['passwd'], $report['partial']);
+        $this->pmssAssertArraySubsetSame(['uid0_nonroot' => null, 'low_uid_home' => null,
+            'partial' => ['passwd']], $report);
     }
 
     public function testDriftListsComeFromTheConsistencyCheckAndAFailureIsPartial(): void
@@ -91,12 +88,10 @@ final class AccountIntegrityTest extends TestCase
         $report = \pmssAccountIntegrityReport($this->options($root, ['consistency' => static function (): array {
             return ['passwd_only' => ['orphan01'], 'home_only' => ['stray01', 'stray02']];
         }]));
-        $this->assertSame(['orphan01'], $report['passwd_only']);
-        $this->assertSame(['stray01', 'stray02'], $report['home_only']);
+        $this->pmssAssertArraySubsetSame(['passwd_only' => ['orphan01'], 'home_only' => ['stray01', 'stray02']], $report);
         $broken = \pmssAccountIntegrityReport($this->options($root, ['consistency' => static function (): array { throw new \RuntimeException('no database'); }]));
-        $this->assertSame(null, $broken['passwd_only']);
-        $this->assertSame(null, $broken['home_only']);
-        $this->assertSame(['consistency'], $broken['partial']);
+        $this->pmssAssertArraySubsetSame(['passwd_only' => null, 'home_only' => null,
+            'partial' => ['consistency']], $broken);
     }
 
     public function testConsistencyCompareKeepsTheLegacyCheckUsersOutput(): void

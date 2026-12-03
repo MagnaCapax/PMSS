@@ -60,12 +60,11 @@ final class AccountIntegrityReportCharacterizationTest extends TestCase
                 'consistency' => static function () use ($kind, &$calls): array { $calls++; throw new $kind('fixture'); },
             ]);
             $this->assertSame(1, $calls);
-            foreach (['uid0_nonroot', 'low_uid_home', 'passwd_only', 'home_only', 'ownership_scan'] as $key)
-                $this->assertSame(null, $report[$key]);
-            $this->assertSame(['passwd', 'consistency', 'users-logs', 'shared-logs', 'auth.log'], $report['partial']);
+            $this->pmssAssertArraySubsetSame(['uid0_nonroot' => null, 'low_uid_home' => null,
+                'passwd_only' => null, 'home_only' => null, 'ownership_scan' => null,
+                'partial' => ['passwd', 'consistency', 'users-logs', 'shared-logs', 'auth.log'], 'rejected_names' => 0], $report);
             $this->assertSame('{}', json_encode($report['start_failures']));
             $this->assertSame('{}', json_encode($report['failed_su']));
-            $this->assertSame(0, $report['rejected_names']);
         }
     }
 }

@@ -10,12 +10,10 @@ class RootCleanupCharacterizationTest extends TestCase
     public function testDefaultDryRunAndQuietOutput(): void
     {
         $result = $this->cleanupRun([]);
-        $this->assertSame(0, $result['rc']);
-        $this->assertSame("DRY-RUN — root use 95% (500B free). Freeable estimate:\n"
+        $this->pmssAssertArraySubsetSame(['rc' => 0, 'output' => "DRY-RUN — root use 95% (500B free). Freeable estimate:\n"
             .$this->byteTable(['apt_cache' => '1.0K', 'journald' => '100.0M', 'rotated_logs' => '20B',
                 'atop_logs' => '30B', 'distupgrade_tmp' => '50B', 'TOTAL' => '100.0M'])
-            ."Run with --apply to reclaim (whitelist-only).\n", $result['output']);
-        $this->assertSame($this->discoveryTrace(), $result['trace']);
+            ."Run with --apply to reclaim (whitelist-only).\n", 'trace' => $this->discoveryTrace()], $result);
         $quiet = $this->cleanupRun(['--quiet']);
         $this->pmssAssertArraySubsetSame(['output' => '', 'trace' => $result['trace']], $quiet);
     }
@@ -90,9 +88,8 @@ class RootCleanupCharacterizationTest extends TestCase
         ] as $options) {
             $result = $this->cleanupRun(['--apply', '--quiet'], $options);
             $entry = $this->jsonEntry($result);
-            $this->assertSame(['apt_cache' => 1024, 'journald' => 104857600, 'rotated_logs' => 0,
-                'atop_logs' => 0, 'distupgrade_tmp' => 0], $entry['freed_bytes']);
-            $this->pmssAssertArraySubsetSame(['rotated_files_removed' => 1, 'atop_files_removed' => 1], $entry);
+            $this->pmssAssertArraySubsetSame(['freed_bytes' => ['apt_cache' => 1024, 'journald' => 104857600, 'rotated_logs' => 0,
+                'atop_logs' => 0, 'distupgrade_tmp' => 0], 'rotated_files_removed' => 1, 'atop_files_removed' => 1], $entry);
             if (isset($options['redirectAfterScan'])) {
                 $this->assertSame([], array_values(array_filter($result['trace'], static function ($event): bool {
                     return $event[0] === 'unlink' || ($event[0] === 'command' && strpos($event[1], 'rm -rf ') === 0);

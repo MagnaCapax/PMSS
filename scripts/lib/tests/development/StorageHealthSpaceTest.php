@@ -66,8 +66,7 @@ class StorageHealthSpaceTest extends TestCase
         $this->assertSame(['fs', 'fs'], array_column($entries, 'kind'));
         $this->assertSame(['fail', 'ok'], array_column($entries, 'severity'));
         $this->assertSame(['low_free_space'], $entries[0]['flags']);
-        $this->assertSame(1.2, $entries[0]['metrics']['free_percent']);
-        $this->assertSame(10 * 4096, $entries[0]['metrics']['free_bytes']);
+        $this->pmssAssertArraySubsetSame(['free_percent' => 1.2, 'free_bytes' => 10 * 4096], $entries[0]['metrics']);
         $this->assertSame(["stat -f -c '%S %b %f %a %c %d' '/home'", "stat -f -c '%S %b %f %a %c %d' '/'"], $commands);
     }
 
@@ -79,9 +78,7 @@ class StorageHealthSpaceTest extends TestCase
         $entries = \pmssStorageHealthSnapshotSpace('2025-01-01T00:00:00+00:00', ['/home'], $capture, self::pmssMakeCallbacks(['deviceId' => 7])['deviceId']);
 
         // A /home that failed to mount would otherwise be "monitored" through the root filesystem's numbers.
-        $this->assertSame('warn', $entries[0]['severity']);
-        $this->assertSame(['home_not_separate_mount'], $entries[0]['flags']);
-        $this->assertSame([], $entries[0]['metrics']);
+        $this->pmssAssertArraySubsetSame(['severity' => 'warn', 'flags' => ['home_not_separate_mount'], 'metrics' => []], $entries[0]);
         $this->assertSame([], $called);
     }
 
@@ -90,8 +87,7 @@ class StorageHealthSpaceTest extends TestCase
         $failing = self::pmssMakeCallbacks(['capture' => ['rc' => 1, 'stdout' => '', 'stderr' => 'stat: cannot read']])['capture'];
         $entries = \pmssStorageHealthSnapshotSpace('2025-01-01T00:00:00+00:00', ['/'], $failing, self::pmssMakeCallbacks(['deviceId' => 1])['deviceId']);
 
-        $this->assertSame('warn', $entries[0]['severity']);
-        $this->assertSame(['space_unreadable'], $entries[0]['flags']);
+        $this->pmssAssertArraySubsetSame(['severity' => 'warn', 'flags' => ['space_unreadable']], $entries[0]);
     }
 
     public function testTimedOutReadIsRecordedAsUnreadableAndDoesNotAbortTheOtherMount(): void
@@ -105,8 +101,7 @@ class StorageHealthSpaceTest extends TestCase
         $entries = \pmssStorageHealthSnapshotSpace('2025-01-01T00:00:00+00:00', ['/home', '/'], $capture, static function (string $path): int { return $path === '/home' ? 2 : 1; });
 
         $this->assertSame(['warn', 'ok'], array_column($entries, 'severity'));
-        $this->assertSame(['space_unreadable'], $entries[0]['flags']);
-        $this->assertSame([], $entries[0]['metrics']);
+        $this->pmssAssertArraySubsetSame(['flags' => ['space_unreadable'], 'metrics' => []], $entries[0]);
         $this->assertSame(11.1, $entries[1]['metrics']['free_percent']);
     }
 

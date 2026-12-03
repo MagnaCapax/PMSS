@@ -91,9 +91,8 @@ PHP;
     public function testHoldNeverRaisesATighterNormalReadCap(): void
     {
         $row = $this->cycle(['normal' => 20]);
-        $this->assertSame([[self::READ_PATH, '8:0 20']], $row['writes']);
+        $this->pmssAssertArraySubsetSame(['writes' => [[self::READ_PATH, '8:0 20']], 'notices' => []], $row);
         $this->assertFalse(isset($row['files'][self::RECORD]));
-        $this->assertSame([], $row['notices']);
     }
 
     public function testMarkerRemovalRestoresNormalCapOrClearsHoldDuringFallback(): void
@@ -111,9 +110,8 @@ PHP;
     public function testUnsafeKernelNeverAcquiresABudgetCap(): void
     {
         $row = $this->cycle(['mode' => 'off', 'ready' => false, 'normal' => null]);
-        $this->assertSame([[self::READ_PATH, '8:0 0']], $row['writes']);
+        $this->pmssAssertArraySubsetSame(['writes' => [[self::READ_PATH, '8:0 0']], 'notices' => []], $row);
         $this->assertFalse(isset($row['files'][self::RECORD]));
-        $this->assertSame([], $row['notices']);
     }
 
     public function testReleaseDuringFallbackLeavesAnUnrelatedKernelCapAlone(): void
