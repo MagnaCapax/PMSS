@@ -275,7 +275,7 @@ class RootCleanupCharacterizationTest extends TestCase
     {
         $script = 'namespace RootCleanupCharacterization; require '.var_export($this->pmssRepoPath('scripts/lib/tests/fixtures/rootCleanupCharacterization.php'), true).';';
         $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';';
-        $script .= 'require '.var_export($this->pmssRepoPath('scripts/lib/cli/optionParser.php'), true).';';
+        $script .= 'require '.var_export($this->pmssRepoPath('scripts/lib/rootCleanup/cli.php'), true).';';
         $script .= \pmssTestingFunctionExports(array_filter(get_defined_functions()['user'], static function ($name): bool {
             return strpos($name, 'pmsssaferootcleanup') === 0;
         }), 'RootCleanupCharacterization');

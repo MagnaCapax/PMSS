@@ -151,6 +151,13 @@ non-following iterator flags and successful scan order remain unchanged.
 `RootCleanupDiscoverySafetyTest` covers these failure boundaries and successful
 discovery without reading host logs; execution stays on the testing machine.
 
+Cleanup byte measurements reject empty or NUL-containing paths before probing.
+Failed, negative or non-integer file sizes and malformed or overflowing `du`
+counts use the existing zero fallback. Valid measurements and command bytes stay
+unchanged. `RootCleanupPathBytesSafetyTest` intercepts these read boundaries;
+execution stays on the testing machine. The characterization fixture loads the
+cleanup facade so reflected helpers retain their shared numeric-parser dependency.
+
 ## 5. Confirm Version Metadata
 After a real run, `/etc/seedbox/config/version` contains the canonical spec plus
 the fetched content timestamp when one is known, e.g.

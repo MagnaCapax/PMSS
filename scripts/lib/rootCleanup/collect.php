@@ -3,6 +3,8 @@
  * @license GPL-3.0-only
  */
 
+require_once __DIR__.'/../runtime/values.php';
+
 /** Recursively collect rotated logs under /var/log older than $olderThanDays. */
 function pmssSafeRootCleanupCollectRotatedLogs(int $olderThanDays, int $now): array
 {
@@ -106,14 +108,19 @@ function pmssSafeRootCleanupCollectDistUpgradeTmp(): array
 /** Bytes on disk for a file or directory (du -sb; bounded to a single path). */
 function pmssSafeRootCleanupPathBytes(string $path): int
 {
+    // Refuse corrupt selectors before filesystem probes or shell quoting.
+    if ($path === '' || strpos($path, "\0") !== false) return 0;
     if (is_file($path)) {
-        return (int) filesize($path);
+        $size = @filesize($path);
+        return is_int($size) && $size >= 0 ? $size : 0;
     }
     if (!is_dir($path)) {
         return 0;
     }
     $out = @shell_exec('du -sb ' . escapeshellarg($path) . ' 2>/dev/null');
-    return (int) trim(explode("\t", (string) $out)[0]);
+    // Unknown or corrupt observations cannot supply a reclaimable byte count.
+    if (!is_string($out) || strpos($out, "\0") !== false) return 0;
+    return pmssUnsignedDecimalIntParse(explode("\t", $out)[0], true) ?? 0;
 }
 
 /**
