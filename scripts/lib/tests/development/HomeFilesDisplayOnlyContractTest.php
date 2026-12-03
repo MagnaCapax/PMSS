@@ -27,8 +27,9 @@ class HomeFilesDisplayOnlyContractTest extends TestCase
         // Writers and repairers of display copies.
         'scripts/util/writePlanDisplay.php' => ['.planDisplay'],
         'scripts/lib/user/planDisplay.php' => ['.planDisplay'],
-        'scripts/lib/user/homeOwnerScanPolicy.php' => ['.planDisplay'],
         'scripts/lib/quota/snapshotRefresh.php' => ['.quota'],
+        // Ownership inventory (ADR 0359): names the root-owned files to expect, reads no content.
+        'scripts/lib/user/homeOwnerScanPolicy.php' => ['.planDisplay', '.resourceData', '.throttle', '.torrentThrottle', '.iopsLimit'],
         // Compares the display copy only to skip rewriting identical content.
         'scripts/lib/quotaSnapshot.php' => ['.quota'],
         'scripts/lib/resources/processor.php' => ['.resourceData'],
