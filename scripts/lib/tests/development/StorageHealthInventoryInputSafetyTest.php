@@ -66,6 +66,56 @@ class StorageHealthInventoryInputSafetyTest extends TestCase
         }
     }
 
+    public function testCommandReaderRejectsMalformedCaptureFieldsWithoutConversions(): void
+    {
+        $script = <<<'PHP'
+namespace StorageInventoryResultFixture;
+function pmssCommandCapture($command, $timeout) {
+    $GLOBALS['captures'][] = [$command, $timeout];
+    return $GLOBALS['result'];
+}
+PHP;
+        $script .= $this->pmssInlinePhpLibraryInNamespace(
+            'scripts/lib/storageHealth/common.php', 'StorageInventoryResultFixture');
+        $script .= <<<'PHP'
+set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
+$row = 'sda disk 1 FixtureModel FIXTURESER 1T';
+$object = new class {
+    public function __toString(): string { throw new \RuntimeException('Unexpected conversion'); }
+};
+$stream = fopen('php://memory', 'r+');
+$badFields = [null, false, true, 0, 0.0, [], $object, $stream];
+$cases = [null, false, true, 0, 0.0, 'result', $object, $stream, [],
+    ['rc' => 0], ['stdout' => $row]];
+foreach ([null, false, true, 0.0, 0.5, -0.5, '0', 'success', '', [], $object, $stream] as $status) {
+    $cases[] = ['rc' => $status, 'stdout' => $row];
+}
+foreach ($badFields as $output) $cases[] = ['rc' => 0, 'stdout' => $output];
+$rows = [];
+foreach ($cases as $result) {
+    $captures = [];
+    $rows[] = [pmssStorageHealthDiskInventoryRead() === [],
+        $captures === [['lsblk -dn -o KNAME,TYPE,ROTA,MODEL,SERIAL,SIZE', 30]]];
+}
+// stderr is unused: even non-string diagnostics cannot invalidate a valid inventory.
+$disk = ['path' => '/dev/sda', 'kname' => 'sda', 'rota' => 1,
+    'model' => 'FixtureModel', 'serial' => 'FIXTURESER', 'size' => '1T'];
+foreach (array_merge([['rc' => 0, 'stdout' => $row]], array_map(static function ($stderr) use ($row) {
+    return ['rc' => 0, 'stdout' => $row, 'stderr' => $stderr];
+}, $badFields)) as $result) {
+    $captures = [];
+    $rows[] = [pmssStorageHealthDiskInventoryRead() === [$disk],
+        $captures === [['lsblk -dn -o KNAME,TYPE,ROTA,MODEL,SERIAL,SIZE', 30]]];
+}
+fclose($stream);
+restore_error_handler();
+echo json_encode($rows);
+PHP;
+        foreach ($this->pmssRunInlinePhpJson($script) as $index => $observations) {
+            $this->assertSame([true, true], $observations, 'capture '.$index);
+        }
+    }
+
     public function testCommandReaderKeepsFailureResultsAndExactCaptureArguments(): void
     {
         $script = <<<'PHP'

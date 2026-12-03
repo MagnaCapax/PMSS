@@ -480,6 +480,11 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   Valid SMART bitmask exits, lock findings, timeouts and unused capture fields
   retain their handling. `StorageHealthCaptureResultSafetyTest` covers these
   boundaries with intercepted probes; execution stays on testing machines.
+  The shared `lsblk` inventory reader likewise requires an array capture with
+  integer zero status and string stdout before parsing; malformed fields retain
+  the empty inventory without conversion hooks or warnings. Unused stderr fields,
+  valid inventory payloads, command bytes and the 30-second timeout are unchanged.
+  `StorageHealthInventoryInputSafetyTest` covers this acquisition boundary.
   SMART/NVMe inventory checks share scalar/null metadata handling before any
   conversions or probes. Device finalization deduplicates flags; RAID status
   derivation preserves repeated activity flags and existing payload key order.

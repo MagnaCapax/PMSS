@@ -40,7 +40,9 @@ function pmssStorageHealthDiskInventoryFromLsblk(string $lsblkOut): array
 function pmssStorageHealthDiskInventoryRead(): array
 {
     $result = pmssCommandCapture('lsblk -dn -o KNAME,TYPE,ROTA,MODEL,SERIAL,SIZE', 30);
-    if ((int) ($result['rc'] ?? 1) !== 0) return [];
+    // Validate before casts: malformed capture fields cannot authorize device probes.
+    if (!is_array($result) || ($result['rc'] ?? null) !== 0
+        || !is_string($result['stdout'] ?? null)) return [];
     return pmssStorageHealthDiskInventoryFromLsblk((string) ($result['stdout'] ?? ''));
 }
 
