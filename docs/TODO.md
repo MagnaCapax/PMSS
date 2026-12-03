@@ -16,6 +16,20 @@ Active work items are tracked in GitHub issues to avoid duplication between this
 
 ## Code Quality Audits
 
+- [ ] Preserve the standalone bootstrap boundary before sharing recursive tree
+  traversal. The `SKIP_DOTS` / `SELF_FIRST` iterator construction repeats in
+  `scripts/update.php::pmssValidateSnapshotTreeLinks()`,
+  `scripts/lib/update/rootOwnedTree.php::pmssRootOwnedTreeNeedsRefresh()`,
+  `scripts/lib/update/apps/pikkumiesAgentboard.php::pmssPikkumiesAgentboardTreeManifest()`
+  and `scripts/lib/testing/filesystem.php::pmssTestingCopyTree()`.
+  Only construction is common: callers respectively inspect snapshot links,
+  check ownership, validate/hash/normalize a release, and copy fixture entries.
+  Their symlink handling, mutations and exception results must remain local.
+  The bootstrap cannot depend on the fetched runtime tree (see
+  [the phase-1 contract](update.md#phase-1--scriptsupdatephp)); sharing only the
+  two runtime consumers does not establish three interchangeable implementations.
+  The 2026-12-03 scan of 3,479 tracked source files stopped at this architectural
+  boundary without changing runtime code.
 - [ ] Decide ownership and delivery before sharing the path-prefix walk in
   `scripts/lib/pathSafety.php::pmssPathSegmentsAreSafe()`,
   `etc/skel/bin/pmssSupport/localPath.php::pmssSupportLocalPathSegmentsAreSafe()`
