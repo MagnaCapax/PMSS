@@ -987,6 +987,16 @@ callers retain file guards, schema checks, and missing/malformed-data fallbacks.
 
 ## Helper Extraction Rules
 
+Median calculations retain their sorting, arithmetic and empty-input contracts.
+`runtime/ioping.php` sorts numerically and casts both middle samples before its
+overflow-aware average (ADR 0162). `storageBenchmark/report.php` uses default
+sorting and adds the selected native values before division, with an overflow
+fallback. `cgroup/dynamicIopsAllocation.php` sorts numerically and computes
+`low + (high - low) / 2`; changing that order can change floating-point rounding.
+Their empty-input defaults are respectively `null`, `0.0` and `1.0`. The whole-tree
+DRY audit identified these as candidates, not three interchangeable copies;
+any shared primitive must preserve these distinctions at the existing callers.
+
 Fio option-boundary tests share `testing/StorageBenchmarkFioTestCase.php` for
 the in-memory output stubs, baseline job and fixed success payload. Quoting
 faults, option matrices, command expectations and event assertions stay local.
