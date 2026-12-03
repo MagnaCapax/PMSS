@@ -17,10 +17,9 @@ class RtorrentScgiQueueObservationSafetyTest extends TestCase
             \pmssTestingStringableValue('', new \RuntimeException('Unexpected conversion')),
         ];
         foreach ($rows as $row) {
-            $this->assertSame(null, \rtorrentScgiSocketQueueSnapshotFromLines([$row], $path));
             // Invalid observations cannot hide a later valid listener.
-            $this->assertSame(['recvQ' => 1, 'sendQ' => 2],
-                \rtorrentScgiSocketQueueSnapshotFromLines([$row, $valid], $path));
+            $this->assertSame([null, ['recvQ' => 1, 'sendQ' => 2]], [\rtorrentScgiSocketQueueSnapshotFromLines([$row], $path),
+                \rtorrentScgiSocketQueueSnapshotFromLines([$row, $valid], $path)]);
         }
     }
 
@@ -36,9 +35,8 @@ class RtorrentScgiQueueObservationSafetyTest extends TestCase
             'u_str LISTEN 2 2 /fixture/other.socket 17 * 0 '.$path,
             'u_str LISTEN 2 2 '.$path.'.backup 17 * 0',
         ] as $row) {
-            $this->assertSame(null, \rtorrentScgiSocketQueueSnapshotFromLines([$row], $path), $row);
-            $this->assertSame(['recvQ' => 1, 'sendQ' => 2],
-                \rtorrentScgiSocketQueueSnapshotFromLines([$row, $valid], $path), $row);
+            $this->assertSame([null, ['recvQ' => 1, 'sendQ' => 2]], [\rtorrentScgiSocketQueueSnapshotFromLines([$row], $path),
+                \rtorrentScgiSocketQueueSnapshotFromLines([$row, $valid], $path)], $row);
         }
     }
 

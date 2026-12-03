@@ -24,9 +24,8 @@ class RtorrentProcessRowInputSafetyTest extends TestCase
         $valid = '17 php .rtorrentExecute.php';
         $empty = ['php' => [], 'screen' => [], 'all' => []];
         foreach ($this->malformedRows($valid) as $row) {
-            $this->assertSame($empty, \rtorrentProcessExecutorPidsFromPsLines([$row]));
-            $this->assertSame(['php' => [17], 'screen' => [], 'all' => [17]],
-                \rtorrentProcessExecutorPidsFromPsLines([$row, $valid]));
+            $this->assertSame([$empty, ['php' => [17], 'screen' => [], 'all' => [17]]], [
+                \rtorrentProcessExecutorPidsFromPsLines([$row]), \rtorrentProcessExecutorPidsFromPsLines([$row, $valid])]);
         }
     }
 
@@ -34,10 +33,9 @@ class RtorrentProcessRowInputSafetyTest extends TestCase
     {
         $valid = ['pid' => 17, 'stat' => 'D', 'wchan' => 'wait_io'];
         foreach ($this->malformedRows('17 S') as $row) {
-            $this->assertSame([], \rtorrentProcessStatesFromPsLines([$row]));
             // A corrupt same-PID row must not replace previously observed uninterruptible I/O.
-            $this->assertSame([17 => $valid], \rtorrentProcessStatesFromPsLines(['17 D wait_io', $row]));
-            $this->assertSame([17 => $valid], \rtorrentProcessStatesFromPsLines([$row, '17 D wait_io']));
+            $this->assertSame([[], [17 => $valid], [17 => $valid]], [\rtorrentProcessStatesFromPsLines([$row]),
+                \rtorrentProcessStatesFromPsLines(['17 D wait_io', $row]), \rtorrentProcessStatesFromPsLines([$row, '17 D wait_io'])]);
         }
     }
 

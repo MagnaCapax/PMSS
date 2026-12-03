@@ -75,8 +75,8 @@ PHP
         );
         $this->assertSame(24, count($rows));
         foreach ($rows as $index => [$result, $events]) {
-            $this->assertSame([], $result);
-            $this->assertSame($index < 12 ? ['directory', 'file', 'rotated', 'mtime'] : ['glob', 'file', 'mtime'], $events);
+            $this->assertSame([[], $index < 12 ? ['directory', 'file', 'rotated', 'mtime'] : ['glob', 'file', 'mtime']],
+                [$result, $events]);
         }
     }
 

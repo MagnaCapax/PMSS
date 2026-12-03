@@ -73,9 +73,8 @@ PHP
         );
         $this->assertSame(4, count($rows));
         foreach ($rows as $index => [$result, $caught, $events]) {
-            $this->assertSame([], $result);
-            $this->assertSame(null, $caught);
-            $this->assertSame($index < 2 ? ['directory', 'open'] : ['directory', 'open', 'wrap'], $events);
+            $this->assertSame([[], null, $index < 2 ? ['directory', 'open'] : ['directory', 'open', 'wrap']],
+                [$result, $caught, $events]);
         }
     }
 
@@ -91,17 +90,14 @@ PHP
         );
         $this->assertSame(8, count($rows));
         foreach ($rows as [$result, $caught, $events]) {
-            $this->assertSame(['/var/log/second.log.1' => 9], $result);
-            $this->assertSame(null, $caught);
-            $this->assertSame('second-size', end($events));
+            $this->assertSame([['/var/log/second.log.1' => 9], null, 'second-size'], [$result, $caught, end($events)]);
         }
     }
 
     public function testSuccessfulDiscoveryKeepsOrderAndNonFollowingIteratorFlags(): void
     {
         [$result, $caught, $events, $arguments] = $this->fixture('echo json_encode(collect());');
-        $this->assertSame(['/var/log/first.log.1' => 9, '/var/log/second.log.1' => 9], $result);
-        $this->assertSame(null, $caught);
+        $this->assertSame([['/var/log/first.log.1' => 9, '/var/log/second.log.1' => 9], null], [$result, $caught]);
         $this->assertSame([['/var/log', \FilesystemIterator::SKIP_DOTS],
             [\RecursiveIteratorIterator::LEAVES_ONLY, \RecursiveIteratorIterator::CATCH_GET_CHILD]], $arguments);
         $this->assertSame(['directory', 'open', 'wrap', 'first-file', 'first-path', 'rotated', 'first-mtime',

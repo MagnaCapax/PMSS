@@ -63,8 +63,7 @@ final class AccountIntegrityReportCharacterizationTest extends TestCase
             $this->pmssAssertArraySubsetSame(['uid0_nonroot' => null, 'low_uid_home' => null,
                 'passwd_only' => null, 'home_only' => null, 'ownership_scan' => null,
                 'partial' => ['passwd', 'consistency', 'users-logs', 'shared-logs', 'auth.log'], 'rejected_names' => 0], $report);
-            $this->assertSame('{}', json_encode($report['start_failures']));
-            $this->assertSame('{}', json_encode($report['failed_su']));
+            $this->assertSame(['{}', '{}'], [json_encode($report['start_failures']), json_encode($report['failed_su'])]);
         }
     }
 }
