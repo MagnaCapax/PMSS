@@ -27,11 +27,15 @@ class UserSkeletonDeliveryCharacterizationTest extends TestCase
     {
         $result = $this->trace('pmssUserApplySkeletonFiles', 'pmssUserApplySkeletonFiles(["user" => "fixtur01", "home" => "/fixture/home/fixtur01"]);');
         // Pin the helpers added by 9fd9423cc separately; keep the original 161-entry digest intact.
-        $this->assertSame(168, count($result['files']));
+        $this->assertSame(171, count($result['files']));
         $this->pmssAssertArraySubsetSame([5 => 'bin/mediaStackProwlarr.sh', 6 => 'bin/mediaStackRadarr.sh',
             134 => 'www/statsCgroup.php', 135 => 'www/statsServer.php', 136 => 'www/statsMemoryRender.php',
-            137 => 'www/statsLiveModel.php', 138 => 'www/statsLiveVisual.php'], $result['files']);
+            137 => 'www/statsLiveModel.php', 138 => 'www/statsLiveVisual.php', 139 => 'www/stats.php',
+            140 => 'www/statsAccountResourcesState.php', 141 => 'www/statsAccountResourcesModel.php',
+            142 => 'www/statsAccountResources.php'], $result['files']);
         $legacyFiles = $result['files'];
+        // The Info resources table helpers (ADR 0362) sit right after stats.php.
+        array_splice($legacyFiles, 140, 3);
         array_splice($legacyFiles, 134, 5);
         array_splice($legacyFiles, 5, 2);
         $this->assertSame('b68307caf292a15ed59d04a4b075bbfc0c9e9516c8944750d6eeba1dac835b89',
