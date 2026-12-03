@@ -46,8 +46,7 @@ PHP
         foreach ($results as $case => $html) {
             $this->assertStringNotContainsString('24 h trend', $html);
             if ($case === 'collecting') {
-                $this->assertStringContainsString('Live statistics are being collected.', $html);
-                $this->assertStringNotContainsString('<table', $html);
+                $this->assertStringContainsAndOmitsStrings(['Live statistics are being collected.'], ['<table'], $html);
                 continue;
             }
             $this->assertStringContainsAllStrings(['<th>Last 24 h</th>', '<th>CPU</th>', '<th>RAM</th>',

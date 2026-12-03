@@ -127,8 +127,8 @@ class AiToolsGeminiLauncherTest extends AiToolsLauncherTestCase
         $this->assertSame(json_decode(\pmssAiToolsGeminiDefaults(), true), json_decode(file_get_contents($defaults), true));
         $this->assertSame('gemini-api-key', json_decode(file_get_contents($defaults), true)['security']['auth']['selectedType']);
         $this->assertSame('default', json_decode(file_get_contents($defaults), true)['model']['name']);
-        $this->assertStringContainsString('exec /usr/bin/php /opt/pmss/ai-tools/pmss-ai-launch.php gemini "$@"', file_get_contents($stub));
-        $this->assertStringContainsString('exec '.\PMSS_AI_GEMINI_BINARY.' "$@"', file_get_contents($stub));
+        $this->pmssAssertFileContainsAllStrings($stub, ['exec /usr/bin/php /opt/pmss/ai-tools/pmss-ai-launch.php gemini "$@"',
+            'exec '.\PMSS_AI_GEMINI_BINARY.' "$@"']);
         $this->assertFalse(\pmssAiToolsGeminiInstallNeeded($launcher, $stub, $source, $defaults, $uid, $gid));
         chmod($stub, 0700);
         $this->assertTrue(\pmssAiToolsGeminiInstallNeeded($launcher, $stub, $source, $defaults, $uid, $gid));

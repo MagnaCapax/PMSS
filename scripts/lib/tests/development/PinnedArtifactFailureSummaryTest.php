@@ -36,9 +36,8 @@ class PinnedArtifactFailureSummaryTest extends TestCase
     {
         foreach ([false, true] as $dryRun) {
             $output = $this->fixture([['success', 'demo artifact']], $dryRun);
-            $this->assertStringNotContainsString('UPDATE INCOMPLETE', $output);
-            $this->assertStringContainsString($dryRun ? 'result=null' : 'callback'."\n".'result="installed"', $output);
-            if ($dryRun) $this->assertStringNotContainsString('callback', $output);
+            $this->assertStringContainsAndOmitsStrings([$dryRun ? 'result=null' : 'callback'."\n".'result="installed"'],
+                $dryRun ? ['UPDATE INCOMPLETE', 'callback'] : ['UPDATE INCOMPLETE'], $output);
         }
     }
 

@@ -28,8 +28,7 @@ class AiToolsLauncherBundleCharacterizationTest extends TestCase
     {
         $content = \pmssAiToolsLauncherRead($this->pmssRepoPath(self::SOURCE));
         $this->assertTrue(is_string($content));
-        $this->assertStringNotContainsString('require_once', $content);
-        $this->assertStringNotContainsString('/scripts/', $content);
+        $this->assertStringContainsAndOmitsStrings([], ['require_once', '/scripts/'], $content);
         $path = $this->pmssMakeTempDir('pmss-ai-isolated-').'/launcher.php';
         file_put_contents($path, $content);
         $env = ['HOME' => '/fixture/home'];

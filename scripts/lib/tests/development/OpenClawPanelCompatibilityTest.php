@@ -64,8 +64,8 @@ class OpenClawPanelCompatibilityTest extends TestCase
                 $parts = explode('?', $page, 2);
                 $result = $render($parts[0], array('minBytes' => $minimum, 'query' => $parts[1] ?? ''));
                 $this->assertSame('', $result['stderr'], $page);
-                $this->assertStringNotContainsString('#!/usr/bin/env php', $result['stdout'], $page);
-                $this->assertStringNotContainsString('INSTALLER-LOAD-OUTPUT', $result['stdout'], $page);
+                $this->assertStringContainsAndOmitsStrings([], ['#!/usr/bin/env php' => $page,
+                    'INSTALLER-LOAD-OUTPUT' => $page], $result['stdout']);
             }
         });
     }
