@@ -268,7 +268,7 @@ class UpdateAppInstallerContractsTest extends TestCase
 
     public function testRtorrentXmlrpcBuildUsesRootCompileWorkspace(): void
     {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/update/apps/rtorrent.php', [
+        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/update/apps/rtorrent/xmlrpc.php', [
             '$xmlrpcBuildRoot = \'/root/compile\';',
             '$xmlrpcBuildDir = $xmlrpcBuildRoot.\'/xmlrpc-c\';',
             '"Checking out and building xmlrpc-c rev {$xmlrpcVersion}"',

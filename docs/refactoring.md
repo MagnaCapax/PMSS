@@ -1,5 +1,18 @@
 # Refactoring Guidelines
 
+The legacy rTorrent rebuild keeps `update/apps/rtorrent.php` as its entrypoint,
+target selector and pinned source recipe. `rtorrent/prerequisites.php` owns the
+libcrypto preflight and failure evidence, `xmlrpc.php` owns the static-library
+bootstrap, and `activation.php` owns process retirement, template refresh and
+final verification. One ordered package recipe replaces separate rTorrent and
+libtorrent extraction/build paths; acquisition remains rTorrent-first and builds
+remain libtorrent-first. Both target versions derive from their shared legacy or
+udns build family. Checksums, command bytes, output, two prerequisite probes,
+early refusals and fail-soft build statuses retain their existing contracts.
+`RtorrentInstaller*Test` locks these behaviors with intercepted host effects and
+also supports characterizing the pre-split include. Execution stays on testing
+machines; devbox verification checks changed-file PHP syntax only.
+
 Account-home ownership-scan state and unknown-summary writers release their state
 lock in `finally` after loading, merging, encoding, event append or publication
 throws. The existing `homeOwnerScanState.php` include loads the bounded

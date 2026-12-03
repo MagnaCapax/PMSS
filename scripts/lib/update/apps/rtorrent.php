@@ -2,11 +2,8 @@
 /**
  * rTorrent / libtorrent build helper.
  *
- * - Compiles xmlrpc-c (rev 3116) if the static libs are missing.
- * - Fetches the pre-packaged rTorrent and libtorrent tarballs from Pulsed Media
- *   mirrors and rebuilds them with udns + posix-fallocate optimisations when the
- *   running binary version differs from the expected target.
- * - Reloads templates and restarts user instances once the binaries are updated.
+ * Owns target selection and ordered source/build recipes; dependency preflight,
+ * xmlrpc-c bootstrap and post-build activation live in the rtorrent/ modules.
  *
  * This bootstrap has been battle-tested in production deployments since 2010
  * and should remain unchanged unless absolutely necessary. Coordinate with the
@@ -25,6 +22,9 @@
 require_once __DIR__.'/remoteBinary.php';
 require_once __DIR__.'/../distro.php';
 require_once dirname(__DIR__, 2).'/rtorrent/legacyDirectives.php';
+require_once __DIR__.'/rtorrent/prerequisites.php';
+require_once __DIR__.'/rtorrent/xmlrpc.php';
+require_once __DIR__.'/rtorrent/activation.php';
 
 /**
  * Resolve rtorrent/libtorrent targets by detected Debian major version.
@@ -39,43 +39,16 @@ function pmssRtorrentResolveTargetVersions(array $distroInfo, string $legacyDebi
         $majorVersion = (int) $matches[1];
     }
 
-    if ($majorVersion >= 10) {
-        return [
-            'rtorrent'   => '0.9.8-udns',
-            'libtorrent' => '0.13.8-udns',
-        ];
-    }
-
+    // Both components move together between the legacy and udns build families.
+    $build = $majorVersion >= 10 ? '8-udns' : '6';
     return [
-        'rtorrent'   => '0.9.6',
-        'libtorrent' => '0.13.6',
+        'rtorrent'   => '0.9.'.$build,
+        'libtorrent' => '0.13.'.$build,
     ];
 }
 
 if (pmssEnvFlagEnabled('PMSS_RTORRENT_NO_ENTRYPOINT')) {
     return;
-}
-
-$log = 'logmsg';
-
-/**
- * Preflight: libtorrent's ./configure hard-requires pkg-config libcrypto (from
- * libssl-dev). On Debian 11->12 dist-upgraded hosts where libssl3/openssl were
- * held during the openssh-removal-cascade mitigation, libssl-dev cannot install
- * and libcrypto.pc is absent — which silently broke the rebuild fleet-wide (GH #662).
- */
-function pmssRtorrentBuildPrereqsPresent(): bool
-{
-    $out = [];
-    $rc = 1;
-    @exec('pkg-config --exists libcrypto 2>/dev/null', $out, $rc);
-    return $rc === 0;
-}
-
-/** Persist a queryable marker so a silent build failure becomes fleet-detectable. */
-function pmssRtorrentMarkBuildFailure(string $reason): void
-{
-    @file_put_contents('/var/log/pmss/rtorrent-build-failed', pmssLogFormatTimestampedLine($reason, 'c', ' '), FILE_APPEND);
 }
 
 $rtorrentVersion = pmssAppVersionProbeOutput('rtorrent -h');
@@ -84,11 +57,6 @@ $rtorrentVersion = pmssAppVersionProbeOutput('rtorrent -h');
 $distroInfo = pmssDetectDistro();
 $debianVersion = (string) @file_get_contents('/etc/debian_version');
 $targets = pmssRtorrentResolveTargetVersions($distroInfo, $debianVersion);
-$rtorrentVersionTarget = $targets['rtorrent'];
-$rtorrentVersionTargetLib = $targets['libtorrent'];
-$rtorrentCompileOptions = '--with-xmlrpc-c --disable-debug';
-$rtorrentCompileOptionsLib = '--with-udns --with-posix-fallocate --disable-debug';
-$xmlrpcVersion = '3116';
 
 $checksums = [
     'rtorrent-0.9.8-udns.tar.gz' => '58a5d96c97c858736cf6dab2eec606c080bd23c0ab22864aecaac6d59233eefb',
@@ -97,138 +65,41 @@ $checksums = [
     'libtorrent-0.13.6.tar.gz' => '2838a08c96edfd936aff8fbf99ecbb930c2bfca3337dd1482eb5fccdb80d5a04',
 ];
 
-if (strpos($rtorrentVersion, "version {$rtorrentVersionTarget}.") === false) {  // Yeah i know kinda stupid place to look if we got the latest but ...
-    echo "*** Updating rTorrent\n";
+// A matched include previously reached EOF, whose include result is 1.
+if (strpos($rtorrentVersion, "version {$targets['rtorrent']}.") !== false) return 1;
+echo "*** Updating rTorrent\n";
+if (!pmssRtorrentBuildPrerequisitesEnsure()) return;
 
-    // Ensure build/runtime dependencies exist BEFORE any destructive cleanup.
-    // #TODO migrate to shared package helper. (GH #132)
-    runCommand(aptCmd('install -y libudns0 libudns-dev libcppunit-dev'));
-    // libssl-dev provides libcrypto.pc, which libtorrent's ./configure requires. On Debian 12
-    // PMSS DELIBERATELY holds libssl3/openssl at a PECL-ssh2-compatible version
-    // (pmssHoldLibssl3ForPeclSsh2Compat, #436/#585), so the default libssl-dev candidate (a
-    // newer point release) conflicts. Install libssl-dev MATCHED to the installed libssl3 so it
-    // satisfies the hold instead of fighting it (the matched -dev is in bookworm-updates); this
-    // needs NO hold release and does NOT disturb openssh. Fall back to unversioned where libssl3
-    // is absent/unpinned (legacy Debian / fresh installs).
-    $libssl3Ver = trim((string) @shell_exec('dpkg-query -W -f='.escapeshellarg('${Version}').' libssl3 2>/dev/null'));
-    if ($libssl3Ver !== '' && preg_match('/^[0-9][A-Za-z0-9.+:~-]*$/', $libssl3Ver) === 1) {
-        runCommand(aptCmd('install -y libssl-dev='.$libssl3Ver));
-    }
-    if (!pmssRtorrentBuildPrereqsPresent()) {
-        runCommand(aptCmd('install -y libssl-dev')); // unpinned/legacy fallback
-    }
+runStep('Cleaning legacy libtorrent libraries', 'rm -rf /usr/local/lib/libtorrent*; ldconfig;');
+echo "**** Remove old rtorrent packages\n";
+runStep('Cleaning previous rtorrent sources', 'rm -rf /tmp/rtorrent* /tmp/libtorrent*');
+pmssRtorrentXmlrpcBuild();
 
-    // Preflight: if libcrypto is STILL absent (version-matched libssl-dev not in the repo), ABORT
-    // loudly and NON-destructively instead of wiping the existing libtorrent libs and leaving
-    // rtorrent unrunnable. This is the GH #662 silent-fleet-breakage guard: a failed prereq must
-    // not destroy state. Do NOT release the libssl3 hold — it is deliberate (PECL ssh2 #436/#585).
-    if (!pmssRtorrentBuildPrereqsPresent()) {
-        $log('[ERR] rtorrent rebuild BLOCKED: pkg-config libcrypto missing — version-matched '
-            .'libssl-dev (=installed libssl3 '.$libssl3Ver.') is unavailable in the repo. Not wiping existing '
-            .'libtorrent libraries; rtorrent left as-is. Do NOT release the PECL-ssh2 libssl3 hold; instead make '
-            .'the matching libssl-dev available, then re-run update. See GH #662.');
-        pmssRtorrentMarkBuildFailure('libcrypto-prereq-missing');
+// Acquisition stays rTorrent-first; compilation reverses the same recipe for dependency order.
+// Each recipe holds pre-autogen commands, configure flags and the post-install command.
+$packages = [
+    'rtorrent' => ['make clean; ', '--with-xmlrpc-c --disable-debug', ''],
+    'libtorrent' => ['', '--with-udns --with-posix-fallocate --disable-debug', ' ldconfig'],
+];
+echo "**** get new packages\n";
+foreach ($packages as $name => $recipe) {
+    if (($checksums[$name.'-'.$targets[$name].'.tar.gz'] ?? '') === '') {
+        logmsg('[WARN] Missing checksum for rtorrent/libtorrent tarballs; aborting');
         return;
-    }
-
-    runStep('Cleaning legacy libtorrent libraries', 'rm -rf /usr/local/lib/libtorrent*; ldconfig;'); // Clean up old libtorrent installed files
-
-    echo "**** Remove old rtorrent packages\n";
-    //passthru('rm -rf /tmp/rtorrent*; rm -rf /tmp/libtorrent*; rm -rf /tmp/xmlrpc*');
-    // xmlrpc-c uses /root/compile below when needed.
-    runStep('Cleaning previous rtorrent sources', 'rm -rf /tmp/rtorrent* /tmp/libtorrent*');
-    
-
-    if (!file_exists('/usr/local/lib/libxmlrpc_client.a')) {
-        echo "**** Updating xmlrpc-c to rev 3116\n";
-        $xmlrpcBuildRoot = '/root/compile';
-        $xmlrpcBuildDir = $xmlrpcBuildRoot.'/xmlrpc-c';
-        runStep(
-            "Checking out and building xmlrpc-c rev {$xmlrpcVersion}",
-            implode('; ', [
-                'set -e',
-                'mkdir -p '.escapeshellarg($xmlrpcBuildRoot),
-                'rm -rf '.escapeshellarg($xmlrpcBuildDir),
-                pmssBuildCommand('svn', ['checkout', 'https://svn.code.sf.net/p/xmlrpc-c/code/advanced', $xmlrpcBuildDir, '-r', $xmlrpcVersion]),
-                'cd '.escapeshellarg($xmlrpcBuildDir),
-                './configure',
-                'make -j12',
-                'make install',
-                'ldconfig',
-            ])
-        );
-    }
-
-    
-    
-    echo "**** get new packages\n";
-    // Source tarballs stay pinned to HTTPS URLs with SHA256 verification.
-    $rtorrentTarball = "rtorrent-{$rtorrentVersionTarget}.tar.gz";
-    $libtorrentTarball = "libtorrent-{$rtorrentVersionTargetLib}.tar.gz";
-    $rtorrentSha = $checksums[$rtorrentTarball] ?? '';
-    $libtorrentSha = $checksums[$libtorrentTarball] ?? '';
-
-    if ($rtorrentSha === '' || $libtorrentSha === '') {
-        $log('[WARN] Missing checksum for rtorrent/libtorrent tarballs; aborting');
-        return;
-    }
-
-    $rtorrentUrl = "https://pulsedmedia.com/remote/pkg/{$rtorrentTarball}";
-    $libtorrentUrl = "https://pulsedmedia.com/remote/pkg/{$libtorrentTarball}";
-    echo "**** uncompressing ...\n";
-    if (!pmssRunPinnedRemoteArchiveStep("rtorrent {$rtorrentVersionTarget} source", $rtorrentUrl, $rtorrentSha, $rtorrentTarball, "rtorrent-{$rtorrentVersionTarget}", 'Extracting rtorrent source', [], '/tmp')
-        || !pmssRunPinnedRemoteArchiveStep("libtorrent {$rtorrentVersionTargetLib} source", $libtorrentUrl, $libtorrentSha, $libtorrentTarball, "libtorrent-{$rtorrentVersionTargetLib}", 'Extracting libtorrent source', [], '/tmp')) {
-        return;
-    }
-    
-    echo "**** compiling ....\n";
-    echo "***** libtorrent\n";
-    runStep(
-        'Compiling libtorrent',
-        "cd /tmp/libtorrent-{$rtorrentVersionTargetLib}; rm -f scripts/{libtool,lt*}.m4; ./autogen.sh; ./autogen.sh; ./configure {$rtorrentCompileOptionsLib}; make -j12; make install; ldconfig"
-    );
-    
-    echo "***** rtorrent\n";
-    runStep(
-        'Compiling rtorrent',
-        "cd /tmp/rtorrent-{$rtorrentVersionTarget}; rm -f scripts/{libtool,lt*}.m4; make clean; ./autogen.sh; ./autogen.sh; ./configure {$rtorrentCompileOptions}; make -j12; make install;"
-    );
-    
-    echo "**** Killing all running rtorrent processes\n";
-    # So many because of potentially updating from ancient version, who knows ... Who even knows if you try to update deb 5 machine what happens :P
-    // pkill returns 1 when nothing matches; retain errors for other failures.
-    runStep('Killing rtorrent processes', 'pkill -9 -x rtorrent || [ "$?" -eq 1 ]');
-    runStep('Killing rtorrent main processes', 'pkill -9 -x "rtorrent main" || [ "$?" -eq 1 ]');
-    runStep('Killing rtorrent binary processes', 'pkill -9 -f "^/usr/local/bin/rtorrent([[:space:]]|$)" || [ "$?" -eq 1 ]');
-
-
-    if (file_exists('/etc/seedbox/config/template.rtorrent.rc')) {
-        echo "**** Updating local .rtorrent.rc template\n";
-        $localRtorrentRcTemplate = file_get_contents('/etc/seedbox/config/template.rtorrent.rc');
-        if (!is_string($localRtorrentRcTemplate) || $localRtorrentRcTemplate === '') {
-            echo "**** Skipping template update (failed to read template)\n";
-        } else {
-            file_put_contents(
-                '/etc/seedbox/config/template.rtorrent.rc',
-                pmssRtorrentNormalizeLegacyTemplate($localRtorrentRcTemplate)
-            );
-        }
-    }
-    
-
-    // Post-build verification. A failed build previously completed update.php "successfully"
-    // (runStep does not abort the run) and left rtorrent crash-looping fleet-wide (GH #662).
-    // Confirm the freshly built binary loads its libraries and runs; surface failure loudly.
-    if (!is_file('/usr/local/bin/rtorrent')
-        || !pmssAppVersionProbeSucceeded('/usr/local/bin/rtorrent -h >/dev/null 2>&1')) {
-        $log('[ERR] rtorrent rebuild FAILED verification: /usr/local/bin/rtorrent does not load/run after build '
-            .'(check `ldd /usr/local/bin/rtorrent` for missing libtorrent.so/libcppunit). rTorrent is DOWN on this host. See GH #662.');
-        pmssRtorrentMarkBuildFailure('post-build-verify-failed');
-    } else {
-        // Clear the build-failure marker only after verifying the binary.
-        if (is_file('/var/log/pmss/rtorrent-build-failed')) {
-            @unlink('/var/log/pmss/rtorrent-build-failed');
-        }
-        echo "*** Update done - rtorrent instances will restart within minute\n";
     }
 }
+echo "**** uncompressing ...\n";
+foreach ($packages as $name => $recipe) {
+    $source = $name.'-'.$targets[$name];
+    if (!pmssRunPinnedRemoteArchiveStep($name.' '.$targets[$name].' source',
+        'https://pulsedmedia.com/remote/pkg/'.$source.'.tar.gz', $checksums[$source.'.tar.gz'],
+        $source.'.tar.gz', $source, 'Extracting '.$name.' source', [], '/tmp')) return;
+}
+echo "**** compiling ....\n";
+foreach (array_reverse($packages, true) as $name => $recipe) {
+    echo "***** {$name}\n";
+    runStep('Compiling '.$name, 'cd /tmp/'.$name.'-'.$targets[$name]
+        .'; rm -f scripts/{libtool,lt*}.m4; '.$recipe[0].'./autogen.sh; ./autogen.sh; ./configure '
+        .$recipe[1].'; make -j12; make install;'.$recipe[2]);
+}
+pmssRtorrentBuildActivate();
