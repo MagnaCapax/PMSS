@@ -42,8 +42,10 @@ function pmssUnsignedDecimalIntFieldsParse(array $raw): ?array
     return $values;
 }
 
+/** Parse size observations without allowing trim to erase NUL corruption. */
 function pmssParseSizeToBytes(string $value, bool $wholeNumberOnly = false, bool $allowBareBinarySuffix = false): ?float
 {
+    if (strpos($value, "\0") !== false) return null;
     $value = trim($value);
     $numberPattern = $wholeNumberOnly ? '[0-9]+' : '[0-9]+(?:\.[0-9]+)?';
     $suffixPattern = $allowBareBinarySuffix ? '(?:i?B?)?' : '(?:i?B)?';
@@ -52,9 +54,12 @@ function pmssParseSizeToBytes(string $value, bool $wholeNumberOnly = false, bool
     return (float) $matches[1] * pow(1024, $powers[strtoupper($matches[2])]);
 }
 
+/** Preserve legacy MiB conversion and its nullable fallback for corrupt observations. */
 function pmssParseSizeToMiB($value): ?int
 {
-    $raw = trim((string) $value);
+    $raw = (string) $value;
+    if (strpos($raw, "\0") !== false) return null;
+    $raw = trim($raw);
     if ($raw === '' || $raw === 'infinity' || $raw === '0') return null;
     if (preg_match('/^[0-9.]+\s*[KMG]?B?$/i', $raw) !== 1) return is_numeric($raw) ? (int) round(((float) $raw) / 1048576) : null;
     $bytes = pmssParseSizeToBytes($raw);

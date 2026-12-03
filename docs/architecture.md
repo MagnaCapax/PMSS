@@ -47,6 +47,10 @@ Keep the canonical installer/update details under `docs/install.md` and
   across daemon ages, journal counters, SCGI queues and subordinate ID ranges.
   Callers retain bounds, field order and failure policy; watchdog proc reads reuse
   the validated requested PID when checking the process-stat header.
+  Both size parsers reject NUL bytes before whitespace normalization, retaining
+  their nullable failure result for corrupt quota and systemd size observations.
+  Units, parser options, numeric acceptance and MiB rounding remain unchanged;
+  `RuntimeSizeInputSafetyTest` covers these boundaries on the testing machine.
 - **scripts/lib/update/managedPath.php** retains the updater's managed-file include
   and completion marker. `managedPathWrite.php` owns validation, publication and
   removal; `managedPathRefresh.php` owns convergence and installation diagnostics;
