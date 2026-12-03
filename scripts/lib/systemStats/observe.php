@@ -40,6 +40,8 @@ function pmssSystemStatsPsiRead(string $path): string
 function pmssSystemStatsIopingMs(string $path): string
 {
     if (pmssTestModeEnabled()) return 'na';
+    // Reject malformed selectors before the directory probe, as for PSI paths.
+    if ($path === '' || pmssFilesystemPathHasNulByte($path)) return 'na';
     $value = is_dir($path) ? pmssIopingMedianMs($path, true) : null;
     return $value === null ? 'na' : number_format($value, 1, '.', '').'ms';
 }
@@ -60,6 +62,8 @@ function pmssSystemStatsJbd2HomeRead(string $mountinfo = '/proc/self/mountinfo',
     }
     $majorMinor = pmssSystemStatsJbd2HomeDeviceFromMountinfo(pmssReadRegularFileContents($mountinfo));
     $link = $majorMinor === null ? false : @readlink($sysDevBlock.'/'.$majorMinor);
+    // basename() must not hide corruption in the discarded sysfs link prefix.
+    if (is_string($link) && ($link === '' || pmssFilesystemPathHasNulByte($link))) return 'na';
     $entries = is_string($link) ? @scandir($jbd2Root) : false;
     $directory = is_array($entries) ? pmssSystemStatsJbd2DirectoryFor(basename($link), $entries) : null;
     return $directory === null ? 'na' : pmssSystemStatsJbd2FromRaw(pmssReadRegularFileContents($jbd2Root.'/'.$directory.'/info'));

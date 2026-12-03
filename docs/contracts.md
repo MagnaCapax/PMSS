@@ -425,6 +425,7 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   - Formats the host-stats ioping latency as `<n.n>ms`, or `na` when the probe yields
     nothing. Under `PMSS_TEST_MODE` it returns `na` without launching ioping, so the
     collector stays hermetic and as fast as its shortened sampling window.
+    Empty or NUL-containing paths return `na` before directory inspection.
 - pmssSystemStatsHostPressureSnapshotWrite(string $path, array $stats, ?int $timestamp=null): bool
   - Atomically writes a mode-0644 customer-readable JSON snapshot containing
     only timestamp, five-minute full I/O PSI, and `/home` ioping latency.
@@ -535,9 +536,13 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
     reject unusable proc roots before composing paths and return all five fields
     as `null`. The system-stats journal reader likewise rejects an empty or
     NUL-containing mountinfo, sysfs or journal path before its first read.
+    Empty or NUL-containing sysfs link observations return `na` before journal
+    discovery or basename extraction; corruption in a link prefix cannot certify
+    a device through its valid-looking final component.
     Valid paths retain their bytes, probe order, field order and formatting.
     `HostStatsObservationPathSafetyTest` intercepts acquisition to cover these
-    boundaries; execution stays on the testing machine.
+    boundaries; `HostStatsProbeInputSafetyTest` covers latency selectors and
+    journal link observations. Execution stays on the testing machine.
 
 - pmssRunSnapshotLogTask(string $scriptName, string $envKey, string $defaultLogPath, callable $callback): int
   - Empty or NUL-containing resolved log paths return 1 before creating parent
