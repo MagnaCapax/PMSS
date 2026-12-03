@@ -109,9 +109,7 @@ fclose($stream);
 restore_error_handler();
 echo json_encode($rows);
 PHP;
-        foreach ($this->pmssRunInlinePhpJson($script) as $index => $observations) {
-            $this->assertSame([true, true], $observations, 'capture '.$index);
-        }
+        $this->assertSame(array_fill(0, 40, [true, true]), $this->pmssRunInlinePhpJson($script));
     }
 
     public function testCommandReaderKeepsFailureResultsAndExactCaptureArguments(): void

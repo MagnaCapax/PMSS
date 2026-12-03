@@ -64,17 +64,17 @@ foreach ($cases as $index => [$stdout, $stderr]) {
             if ($rc === 124) $expected = \pmssStorageHealthEntryFinalize($expected,
                 array_merge($expected['flags'], ['smartctl_timeout']));
         }
-        $rows[] = [$index, $rc, $entry === $expected, $GLOBALS['events'] === $events];
+        $rows['output case '.$index.', exit '.$rc] = ['snapshot contract' => $entry === $expected,
+            'command and timeout contract' => $GLOBALS['events'] === $events];
     }
 }
 echo json_encode($rows);
 PHP;
         $rows = $this->pmssRunInlinePhpJson($script);
         $this->assertSame(242, count($rows));
-        foreach ($rows as [$index, $rc, $sameEntry, $sameEvents]) {
-            $case = 'output case '.$index.', exit '.$rc;
-            $this->assertTrue($sameEntry, $case.': snapshot contract');
-            $this->assertTrue($sameEvents, $case.': command and timeout contract');
+        foreach ($rows as $case => $observations) {
+            $this->pmssAssertArraySubsetSame(['snapshot contract' => true,
+                'command and timeout contract' => true], $observations, $case.': ');
         }
     }
 }

@@ -6,14 +6,12 @@ require_once dirname(__DIR__, 2).'/storageHealth/reportTable.php';
 
 final class StorageHealthReportTableCharacterizationTest extends TestCase
 {
-    /** A captured child stdout fixes non-TTY output regardless of the test runner's terminal. */
+    /** Child stdout fixes non-TTY output and preserves every rendered byte. */
     private function tableOutput(array $disks, array $raid, array $fs = []): string
     {
-        $script = 'require '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).'; require '
-            .var_export(dirname(__DIR__, 2).'/runtime.php', true).'; require '
-            .var_export(dirname(__DIR__, 2).'/storageHealth/reportTable.php', true).';'
-            .'[, $output] = pmssTestingStdoutCapture("pmssStorageHealthPrintTable", '.var_export([$disks, $raid, 'fixture', '/fixture/history.jsonl', $fs], true).'); echo json_encode([$output]);';
-        return $this->pmssRunInlinePhpJson($script)[0];
+        return $this->pmssRunRepoInlinePhpRequire('scripts/lib/runtime.php',
+            'require '.var_export($this->pmssRepoPath('scripts/lib/storageHealth/reportTable.php'), true).';'
+            .'pmssStorageHealthPrintTable(...'.var_export([$disks, $raid, 'fixture', '/fixture/history.jsonl', $fs], true).');');
     }
 
     public function testEverySectionRetainsHeadersWidthsCellsAndBlankLines(): void

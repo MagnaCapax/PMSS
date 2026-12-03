@@ -136,6 +136,11 @@ conversion objects while retaining their original values, case order and asserti
 Storage inventory and raw-column refusals use the same conversion objects.
 Space-result cases keep their fixed root entry in a constant, retaining exact
 payload comparisons independently of production parsing.
+Storage inventory captures compare the complete fixed observation batch, and SMART
+output cases use strict field batches with case/exit labels. Rejected mount selectors
+share fixed-result callbacks while retaining the empty-call assertion. Isolated storage
+tables read child stdout directly, preserving exact bytes without a second output buffer
+or JSON transport. Command timeouts share the required/forbidden fragment assertion.
 Resource-reader refusals use `pmssTestingTextContainerValues()` for the shared
 container batch, including throwing conversions and incomplete objects.
 

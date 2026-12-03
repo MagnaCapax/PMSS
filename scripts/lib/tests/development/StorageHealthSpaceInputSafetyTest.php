@@ -12,18 +12,13 @@ class StorageHealthSpaceInputSafetyTest extends TestCase
     public function testInvalidSelectorsDoNotReachEitherProbe(): void
     {
         $calls = [];
-        $capture = static function (string $command, int $timeout) use (&$calls): array {
-            $calls[] = ['capture', $command, $timeout];
-            return ['rc' => 0, 'stdout' => self::STAT_OK];
-        };
-        $deviceId = static function (string $path) use (&$calls): int {
-            $calls[] = ['device', $path];
-            return 1;
-        };
+        $ops = self::pmssMakeCallbacks([
+            'capture' => ['rc' => 0, 'stdout' => self::STAT_OK], 'device' => 1,
+        ], $calls);
 
         foreach (['', '-', '--help', '-f', "\0", "\0/fixture", "/fi\0xture", "/fixture\0",
             "/fixture\0suffix", null, false, true, 0, 1.5, []] as $mount) {
-            $entries = \pmssStorageHealthSnapshotSpace('fixture-time', [$mount], $capture, $deviceId);
+            $entries = \pmssStorageHealthSnapshotSpace('fixture-time', [$mount], $ops['capture'], $ops['device']);
             $this->assertSame([[
                 'timestamp' => 'fixture-time', 'kind' => 'fs', 'device' => $mount,
                 'severity' => 'warn', 'flags' => ['space_unreadable'], 'metrics' => [],

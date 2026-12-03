@@ -15,8 +15,8 @@ class StorageHealthExecCaptureTest extends TestCase
         $result = \pmssCommandCapture("printf 'before\\n'; sleep 2; printf 'after\\n'", 1);
 
         $this->assertEquals(124, $result['rc']);
-        $this->assertStringContainsString("before\n", $result['stdout']);
-        $this->assertStringNotContainsString("after\n", $result['stdout'], 'Timed out command should not report output produced after termination');
+        $this->assertStringContainsAndOmitsStrings(["before\n"],
+            ["after\n" => 'Timed out command should not report output produced after termination'], $result['stdout']);
     }
 
     public function testExecCaptureReturnsShellFailureCodeForMissingCommand(): void
