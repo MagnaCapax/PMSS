@@ -102,8 +102,9 @@ echo json_encode($rows);
 PHP;
         $rows = $this->pmssRunInlinePhpJson($script);
         $this->assertSame(57, count($rows));
+        // Pin observation widths independently of the returned rows.
         foreach ($rows as $label => $observations) {
-            $this->assertSame(array_fill(0, count($observations), true), $observations, $label);
+            $this->assertSame(strpos($label, 'empty ') === 0 ? [true] : [true, true, true, true], $observations, $label);
         }
     }
 }

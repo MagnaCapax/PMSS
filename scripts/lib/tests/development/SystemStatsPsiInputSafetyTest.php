@@ -43,8 +43,7 @@ class SystemStatsPsiInputSafetyTest extends TestCase
         ] as $raw) {
             // Only the fixture file is read; no kernel probe or command runs here.
             $this->pmssWriteFile($path, $raw);
-            $this->assertSame('na', \pmssSystemStatsPsiRead($path));
-            $this->assertSame(null, \pmssDiskIostatReadPsiFullAvg300($path));
+            $this->assertSame(['na', null], [\pmssSystemStatsPsiRead($path), \pmssDiskIostatReadPsiFullAvg300($path)]);
         }
     }
 
@@ -62,8 +61,7 @@ class SystemStatsPsiInputSafetyTest extends TestCase
         ] as [$raw, $formatted, $numeric]) {
             // The formatter and scalar reader deliberately have distinct missing-field policies.
             $this->pmssWriteFile($path, $raw);
-            $this->assertSame($formatted, \pmssSystemStatsPsiRead($path));
-            $this->assertSame($numeric, \pmssDiskIostatReadPsiFullAvg300($path));
+            $this->assertSame([$formatted, $numeric], [\pmssSystemStatsPsiRead($path), \pmssDiskIostatReadPsiFullAvg300($path)]);
         }
     }
 }

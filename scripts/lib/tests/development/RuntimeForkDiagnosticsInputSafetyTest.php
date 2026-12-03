@@ -74,21 +74,17 @@ PHP
             '[FORK] diag: mem avail=1.0MiB total=2.0MiB',
             '[FORK] diag: cgroup path=/ dir=/sys/fs/cgroup/ procs=2 pids=2/16 pids.events.max=3 mem=1.0MiB/2.0MiB mem.events.oom=1 mem.events.oom_kill=2',
         ];
-        $this->assertSame($validLogs, $results['valid']['logs']);
         $partialCases = ['memory-only', 'processes-only', 'events-only', 'pid-only'];
+        $this->assertTrue(array_key_exists('valid', $results));
         foreach ($results as $case => $result) {
-            if (in_array($case, $partialCases, true)) {
-                $expected = $validLogs;
-                if ($case === 'memory-only') unset($expected[2]);
-                elseif ($case === 'processes-only') $expected[3] = str_replace(' procs=2', '', $expected[3]);
-                elseif ($case === 'events-only') $expected[3] = str_replace(' mem.events.oom=1 mem.events.oom_kill=2', '', $expected[3]);
-                elseif ($case === 'pid-only') $expected[0] = str_replace('pid_max=32768', 'pid_max=n/a', $expected[0]);
-                $this->assertSame(array_values($expected), $result['logs'], $case);
-            } elseif ($case !== 'valid') {
-                $this->assertSame([
-                    '[FORK] diag: kernel procs=n/a pid_max=n/a threads_max=n/a loadavg=n/a',
-                ], $result['logs'], $case);
-            }
+            $expected = $case === 'valid' || in_array($case, $partialCases, true) ? $validLogs : [
+                '[FORK] diag: kernel procs=n/a pid_max=n/a threads_max=n/a loadavg=n/a',
+            ];
+            if ($case === 'memory-only') unset($expected[2]);
+            elseif ($case === 'processes-only') $expected[3] = str_replace(' procs=2', '', $expected[3]);
+            elseif ($case === 'events-only') $expected[3] = str_replace(' mem.events.oom=1 mem.events.oom_kill=2', '', $expected[3]);
+            elseif ($case === 'pid-only') $expected[0] = str_replace('pid_max=32768', 'pid_max=n/a', $expected[0]);
+            $this->assertSame(array_values($expected), $result['logs'], $case);
             // Refusals must retain acquisition order and each bounded-read size.
             $this->assertSame([
                 '/proc/sys/kernel/pid_max' => [0, 4096],

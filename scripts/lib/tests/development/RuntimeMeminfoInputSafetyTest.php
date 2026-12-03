@@ -29,9 +29,8 @@ class RuntimeMeminfoInputSafetyTest extends TestCase
             ] as [$rows, $expected, $mib]) {
                 // Corrupt rows cannot discard valid neighbours or change duplicate precedence.
                 $this->pmssWriteFile($path, "MemFree: 512 kB\n".$rows."\nHugePages_Total: 0\n");
-                $this->assertSame(['MemFree' => 512] + $expected + ['HugePages_Total' => 0],
-                    \pmssProcMeminfoFieldsRead($path), $label);
-                $this->assertSame($mib, \pmssProcMeminfoTotalMiBRead($path), $label);
+                $this->assertSame([['MemFree' => 512] + $expected + ['HugePages_Total' => 0], $mib],
+                    [\pmssProcMeminfoFieldsRead($path), \pmssProcMeminfoTotalMiBRead($path)], $label);
             }
         }
     }
@@ -49,10 +48,8 @@ class RuntimeMeminfoInputSafetyTest extends TestCase
                 ] as [$rows, $expected]) {
                     // A rejected duplicate must neither replace earlier evidence nor hide later evidence.
                     $this->pmssWriteFile($path, "MemFree: 512 kB\n".$rows."\n");
-                    $this->assertSame(['MemFree' => 512] + $expected,
-                        \pmssProcMeminfoFieldsRead($path), $field.': '.$value);
-                    $this->assertSame((int) (($expected['MemTotal'] ?? 0) / 1024),
-                        \pmssProcMeminfoTotalMiBRead($path), $field.': '.$value);
+                    $this->assertSame([['MemFree' => 512] + $expected, (int) (($expected['MemTotal'] ?? 0) / 1024)],
+                        [\pmssProcMeminfoFieldsRead($path), \pmssProcMeminfoTotalMiBRead($path)], $field.': '.$value);
                 }
             }
         }
@@ -72,8 +69,8 @@ class RuntimeMeminfoInputSafetyTest extends TestCase
         ] as [$raw, $expected, $mib]) {
             // Only private fixture files are read; the kernel and system commands stay untouched.
             $this->pmssWriteFile($path, $raw);
-            $this->assertSame($expected, \pmssProcMeminfoFieldsRead($path));
-            $this->assertSame($mib, \pmssProcMeminfoTotalMiBRead($path));
+            $this->assertSame([$expected, $mib],
+                [\pmssProcMeminfoFieldsRead($path), \pmssProcMeminfoTotalMiBRead($path)]);
         }
     }
 }

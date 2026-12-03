@@ -45,11 +45,10 @@ PHP
         foreach ($results as $case => $result) {
             $this->pmssAssertArraySubsetSame(['closed' => $case === 'open-failure' ? [] : ['directory-handle'],
                 'sameThrowable' => true], $result, $case.' ');
-            if ($case === 'exception' || $case === 'error') {
-                $this->assertSame(1, count($result['logs']), 'Failed scans must not report a partial count');
-            } else {
+            $failed = $case === 'exception' || $case === 'error';
+            $this->assertSame($failed ? 1 : 2, count($result['logs']), $case.': failed scans must not report a partial count');
+            if (!$failed) {
                 $count = $case === 'open-failure' ? 'n/a' : ($case === 'empty' ? '0' : '2');
-                $this->assertSame(2, count($result['logs']), $case);
                 $this->assertSame('[FORK] diag: kernel procs='.$count.' pid_max=n/a threads_max=n/a loadavg=n/a', $result['logs'][1]);
             }
         }
