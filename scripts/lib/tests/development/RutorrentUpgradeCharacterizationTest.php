@@ -21,9 +21,8 @@ class RutorrentUpgradeCharacterizationTest extends TestCase
         foreach ([false, true] as $durable) {
             foreach ($errors as $at => $error) {
                 $result = $this->observe($durable, ['failAt' => $at]);
-                $this->assertSame(array_slice($this->expectedSteps($durable), 0, $at + 1), $result[0]);
-                $this->assertSame($error, $result[1]);
-                $this->assertSame($this->progress($at), $result[2]);
+                $this->pmssAssertArraySubsetSame([0 => array_slice($this->expectedSteps($durable), 0, $at + 1),
+                    1 => $error, 2 => $this->progress($at)], $result);
             }
         }
     }

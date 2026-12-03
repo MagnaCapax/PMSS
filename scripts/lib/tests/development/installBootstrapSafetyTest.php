@@ -145,8 +145,7 @@ BASH;
             $expectedRc = $case[1] === 'true' ? $case[0] : 0;
             $expected = $case[1] === 'false' ? '' : ($expectedRc === 0 ? $success : $update."\n"
                 .'Update failed (rc='.$expectedRc.'); see /var/log/pmss/update.log');
-            $this->assertSame($expectedRc, $result['rc'], $result['output']);
-            $this->assertSame($expected, $result['output']);
+            $this->pmssAssertArraySubsetSame(['rc' => $expectedRc, 'output' => $expected], $result, $result['output']);
         }
     }
 

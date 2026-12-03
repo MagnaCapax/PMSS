@@ -157,8 +157,7 @@ final class IoPriorityAccountDemoteTest extends TestCase
 
         [$result, $set] = $this->sweep($classes);
         $this->assertSame([], $set);
-        $this->assertSame(0, $result['realtime']);
-        $this->assertSame(6, $result['checked']);
+        $this->pmssAssertArraySubsetSame(['realtime' => 0, 'checked' => 6], $result);
     }
 
     public function testATaskWhoseClassCannotBeReadIsCountedUnlessItEnded(): void
@@ -179,8 +178,7 @@ final class IoPriorityAccountDemoteTest extends TestCase
             static function (int $tid): bool { return true; },
             false
         );
-        $this->assertSame(1, $result['unread']);
-        $this->assertSame(0, $result['realtime']);
+        $this->pmssAssertArraySubsetSame(['unread' => 1, 'realtime' => 0], $result);
     }
 
     public function testDryRunListsAndChangesNothing(): void
@@ -189,9 +187,8 @@ final class IoPriorityAccountDemoteTest extends TestCase
 
         [$result, $set] = $this->sweep([8000 => self::REALTIME], true);
         $this->assertSame([], $set);
-        $this->assertSame(['would demote task 8000 of process 8000'], $result['lines']);
-        $this->assertSame(1, $result['realtime']);
-        $this->assertSame(0, $result['demoted']);
+        $this->pmssAssertArraySubsetSame(['lines' => ['would demote task 8000 of process 8000'],
+            'realtime' => 1, 'demoted' => 0], $result);
     }
 
     public function testThePassIsBoundedByTaskCountAndResumesAfterTheLastFinishedProcess(): void
@@ -203,9 +200,7 @@ final class IoPriorityAccountDemoteTest extends TestCase
 
         [$result, $set] = $this->sweep($classes, false, 2);
         $this->assertSame([9000, 9001], $set);
-        $this->assertSame('tasks', $result['truncated']);
-        $this->assertSame(2, $result['checked']);
-        $this->assertSame(9001, $result['lastPid']);
+        $this->pmssAssertArraySubsetSame(['truncated' => 'tasks', 'checked' => 2, 'lastPid' => 9001], $result);
 
         [$next, $setNext] = $this->sweep($classes, false, 100, null, 9001);
         $this->assertSame([9002, 9003, 9004], $setNext);
@@ -236,8 +231,7 @@ final class IoPriorityAccountDemoteTest extends TestCase
             file_put_contents($path, self::status(0, 0));
         });
         $this->assertSame([], $set);
-        $this->assertSame(1, $result['realtime']);
-        $this->assertSame(0, $result['demoted']);
+        $this->pmssAssertArraySubsetSame(['realtime' => 1, 'demoted' => 0], $result);
     }
 
     public function testAFailedChangeIsCountedAndATaskThatEndedIsNot(): void
@@ -260,9 +254,7 @@ final class IoPriorityAccountDemoteTest extends TestCase
             },
             false
         );
-        $this->assertSame(2, $result['failed']);
-        $this->assertSame(0, $result['demoted']);
-        $this->assertSame(3, $result['realtime']);
+        $this->pmssAssertArraySubsetSame(['failed' => 2, 'demoted' => 0, 'realtime' => 3], $result);
     }
 
     public function testMalformedAndMissingStatusFilesAreSkipped(): void
@@ -401,8 +393,8 @@ final class IoPriorityAccountDemoteTest extends TestCase
 
         [, $log] = $this->step($classes);
         $this->assertSame(52, count($log));
-        $this->assertSame('... and 10 more', $log[50]);
-        $this->assertSame('I/O class pass: checked=60 realtime=60 demoted=60 failed=0 unread=0', $log[51]);
+        $this->pmssAssertArraySubsetSame([50 => '... and 10 more',
+            51 => 'I/O class pass: checked=60 realtime=60 demoted=60 failed=0 unread=0'], $log);
     }
 
     public function testWiringInTheUpdateRunAndNoCronOrLogrotateEntry(): void

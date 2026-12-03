@@ -66,8 +66,7 @@ class UpdateSnapshotLifecycleTest extends TestCase
                 ? '[DRY RUN] Would atomically swap /etc/skel and /etc/seedbox and overlay other /etc files from '.$root.'/etc'."\n"
                     .'[DRY RUN] Would copy var from '.$root.'/var'."\n"
                 : "[WARN] Snapshot etc tree missing or empty, skipping copy\n[WARN] Snapshot var tree missing or empty, skipping copy\n";
-            $this->assertSame(0, $result['rc'], $result['output']);
-            $this->assertSame($expected, $result['output']);
+            $this->pmssAssertArraySubsetSame(['rc' => 0, 'output' => $expected], $result, $result['output']);
             $this->assertSame('<?php', file_get_contents($root.'/scripts/update.php'));
         }
     }

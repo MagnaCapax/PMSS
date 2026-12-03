@@ -64,9 +64,9 @@ echo json_encode($results);
 PHP;
         $results = $this->pmssRunInlinePhpJson($script);
         $this->assertSame(31, count($results));
-        foreach ($results as $name => [$expected, $running, $reads, $commands]) {
-            $this->assertSame($expected, $running, $name);
-            $this->assertSame(["pgrep -u 'fixtur01' 'deluged' 2>/dev/null"], $commands, $name);
+        foreach ($results as $name => $result) {
+            $this->pmssAssertArraySubsetSame([1 => $result[0],
+                3 => ["pgrep -u 'fixtur01' 'deluged' 2>/dev/null"]], $result, $name);
         }
         $this->assertSame(['/proc/17/status', '/proc/9/status'], $results['normalized-pids'][2]);
         foreach (['no-matches', 'empty-success', 'failed-probe-with-pid', 'invalid-pids'] as $name) {
