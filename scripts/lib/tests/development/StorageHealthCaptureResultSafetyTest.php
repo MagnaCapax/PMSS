@@ -100,11 +100,8 @@ fclose($stream);
 restore_error_handler();
 echo json_encode($rows);
 PHP;
-        $rows = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(57, count($rows));
-        // Pin observation widths independently of the returned rows.
-        foreach ($rows as $label => $observations) {
-            $this->assertSame(strpos($label, 'empty ') === 0 ? [true] : [true, true, true, true], $observations, $label);
-        }
+        // Pin the 52 full probe records and five SMART-only empty captures independently.
+        $this->assertSame(array_merge(array_fill(0, 52, [true, true, true, true]), array_fill(0, 5, [true])),
+            array_values($this->pmssRunInlinePhpJson($script)));
     }
 }

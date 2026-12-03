@@ -73,11 +73,8 @@ foreach (['rotated', 'atop'] as $kind) {
 echo json_encode($rows);
 PHP
         );
-        $this->assertSame(24, count($rows));
-        foreach ($rows as $index => [$result, $events]) {
-            $this->assertSame([[], $index < 12 ? ['directory', 'file', 'rotated', 'mtime'] : ['glob', 'file', 'mtime']],
-                [$result, $events]);
-        }
+        $this->assertSame(array_merge(array_fill(0, 12, [[], ['directory', 'file', 'rotated', 'mtime']]),
+            array_fill(0, 12, [[], ['glob', 'file', 'mtime']])), $rows);
     }
 
     /** Failed sizes must not enter deletion maps as false, negative or coerced byte counts. */

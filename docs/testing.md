@@ -57,6 +57,10 @@ Array-shaped JSON outputs use `TestCase::pmssDecodeJsonArray()`; JSON fixture
 files use `pmssReadJsonArrayFile()`. Keep exit-status checks, scenario assertions
 and custom decode diagnostics at callers; nullable or scalar JSON stays explicit.
 
+Uniform observation batches use strict array comparisons with `array_fill()`;
+mixed-width batches concatenate explicit groups. Keep expected counts and widths
+independent of returned rows so missing cases and truncated records still fail.
+
 Torrent-client operation fixtures use `TestCase::pmssMakeCallbacks($results,
 $events)` for callbacks that return a fixed value and, when an event array is
 passed, append their operation name to it. Results remain explicit, including

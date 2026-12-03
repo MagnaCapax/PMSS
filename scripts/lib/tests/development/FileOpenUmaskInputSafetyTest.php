@@ -16,11 +16,7 @@ class FileOpenUmaskInputSafetyTest extends TestCase
         foreach (['', "\0wb", "w\0b", "wb\0"] as $mode) {
             $cases[] = ['/fixture/state', $mode, 'success'];
         }
-        $results = $this->observeOpens($cases);
-        $this->assertSame(count($cases), count($results));
-        foreach ($results as $result) {
-            $this->assertSame([false, false, true, 0022, []], $result);
-        }
+        $this->assertSame(array_fill(0, count($cases), [false, false, true, 0022, []]), $this->observeOpens($cases));
     }
 
     public function testValidOpensRetainArgumentsResultsOwnershipAndMaskRestoration(): void

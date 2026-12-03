@@ -162,9 +162,7 @@ foreach ($cases as $label => [$output, $unavailable]) {
 }
 echo json_encode($results);
 PHP;
-        foreach ($this->pmssRunInlinePhpJson($script) as $label => $observations) {
-            $this->assertSame([true, true, true], $observations, $label);
-        }
+        $this->assertSame(array_fill(0, 13, [true, true, true]), array_values($this->pmssRunInlinePhpJson($script)));
     }
 
     public function testSnapshotNvmeParsesMetricsAndFlags(): void

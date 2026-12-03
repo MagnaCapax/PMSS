@@ -70,11 +70,7 @@ foreach ($cases as $index => [$stdout, $stderr]) {
 }
 echo json_encode($rows);
 PHP;
-        $rows = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(242, count($rows));
-        foreach ($rows as $case => $observations) {
-            $this->pmssAssertArraySubsetSame(['snapshot contract' => true,
-                'command and timeout contract' => true], $observations, $case.': ');
-        }
+        $this->assertSame(array_fill(0, 242, ['snapshot contract' => true,
+            'command and timeout contract' => true]), array_values($this->pmssRunInlinePhpJson($script)));
     }
 }
