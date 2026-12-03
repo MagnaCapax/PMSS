@@ -66,7 +66,7 @@ class SystemdSlicesCharacterizationTest extends TestCase
         foreach ($cases as $caseName => $options) {
             // Reflect the actual production helpers with in-memory dependencies.
             $script = 'namespace SystemdSlicesCharacterization; require '.var_export($this->pmssRepoPath('scripts/lib/tests/fixtures/systemdSlicesCharacterization.php'), true).';';
-            $functions = ['pmssCgroupPolicyIoPairs', 'pmssCgroupPolicyIoPairSpecs', 'pmssCgroupPolicyPositiveValue',
+            $functions = ['pmssNumericInt', 'pmssCgroupPolicyPositiveIntSetting', 'pmssCgroupPolicyIoPairs', 'pmssCgroupPolicyIoPairSpecs', 'pmssCgroupPolicyPositiveValue',
                 'pmssConfigTextRows', 'pmssConfigRows', 'pmssConfigLineColumns', 'pmssConfigLineTrimmed', 'pmssTextLines'];
             foreach (get_defined_functions()['user'] as $name) {
                 $function = new \ReflectionFunction($name);

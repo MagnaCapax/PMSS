@@ -15,12 +15,8 @@ require_once __DIR__.'/readIopsStorage.php';
 /** Return a positive integer setting or null without coercing invalid policy. */
 function pmssCgroupPolicyPositiveIntSetting($value): ?int
 {
-    if ((!is_int($value) && !is_float($value) && !is_string($value)) || !is_numeric($value)) {
-        return null;
-    }
-
-    $integer = (int) $value;
-    return $integer > 0 ? $integer : null;
+    $integer = pmssNumericInt($value);
+    return $integer !== null && $integer > 0 ? $integer : null;
 }
 
 /** Return read-IOPS floors keyed by storage class. */

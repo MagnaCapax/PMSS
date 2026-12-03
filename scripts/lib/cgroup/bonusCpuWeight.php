@@ -19,10 +19,10 @@ const PMSS_CPU_WEIGHT_MAX = 10000; // systemd CPUWeight upper bound.
 /** The CPU weight userConfig gives the account: explicit CPUWeight, else the RAM-derived default. */
 function pmssBonusCpuBaseWeight(array $config): ?int
 {
-    if (isset($config['CPUWeight']) && is_numeric($config['CPUWeight']) && (int) $config['CPUWeight'] > 0) {
-        return min(PMSS_CPU_WEIGHT_MAX, (int) $config['CPUWeight']);
+    if (($weight = pmssCgroupPolicyPositiveIntSetting($config['CPUWeight'] ?? null)) !== null) {
+        return min(PMSS_CPU_WEIGHT_MAX, $weight);
     }
-    $ramMiB = isset($config['ramMiB']) && is_numeric($config['ramMiB']) ? (int) $config['ramMiB'] : 0;
+    $ramMiB = pmssNumericInt($config['ramMiB'] ?? null) ?? 0;
     if ($ramMiB <= 0) {
         return null;
     }

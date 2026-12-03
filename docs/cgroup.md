@@ -33,6 +33,10 @@ policy-level net shaping hints.
 
 Guardrails always apply: MemoryHigh ≥ 250 MiB; MemoryMax ≤ 95% of RAM.
 
+Policy integer projections share `pmssNumericInt()` in `scripts/lib/runtime/values.php`.
+It retains PHP's numeric acceptance and native cast; callers retain positivity,
+floors, caps and defaults. Exact unsigned counters keep their stricter parser.
+
 ## Extension Status Matrix (#121)
 
 Current state for the cgroup policy extension TODOs:

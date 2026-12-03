@@ -13,8 +13,7 @@ require_once __DIR__.'/../cgroup/ioCeilingHistory.php';
 /** Return true when the payload includes explicit io.latency/io.cost knobs. */
 function pmssCgroupRefreshHasExplicitIoPolicy(array $payload): bool
 {
-    $latencyMs = $payload['ioLatencyMs'] ?? null;
-    if (is_numeric($latencyMs) && (int) $latencyMs > 0) return true;
+    if ((pmssNumericInt($payload['ioLatencyMs'] ?? null) ?? 0) > 0) return true;
     foreach (['ioCostQos', 'ioCostModel', 'IOReadIOPS', 'IOWriteIOPS'] as $field) {
         if (trim((string) ($payload[$field] ?? '')) !== '') return true;
     }

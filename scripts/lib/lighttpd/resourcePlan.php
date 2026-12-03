@@ -19,9 +19,7 @@ function pmssExtractCpuQuotaPercent(array $props, array $policyDefaults): int
         return $quota;
     }
 
-    $policyQuota = is_numeric($policyDefaults['cpuQuotaPercent'] ?? null)
-        ? (int) $policyDefaults['cpuQuotaPercent']
-        : 0;
+    $policyQuota = pmssNumericInt($policyDefaults['cpuQuotaPercent'] ?? null) ?? 0;
     if ($policyQuota > 0 && $policyQuota !== 85) {
         return $policyQuota;
     }
@@ -49,11 +47,7 @@ function pmssComputePhpProcessPlan(float $cpuQuotaPercent, int $minThreads = 0):
 
 function pmssLighttpdMinThreadsFromUserConfig(array $userConfig): int
 {
-    if (!is_numeric($userConfig['lighttpdMinThreads'] ?? null)) {
-        return 0;
-    }
-
-    $minThreads = (int) $userConfig['lighttpdMinThreads'];
+    $minThreads = pmssNumericInt($userConfig['lighttpdMinThreads'] ?? null) ?? 0;
     return $minThreads > 0 ? min(PMSS_PHP_THREADS_MAX, $minThreads) : 0;
 }
 

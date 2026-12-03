@@ -6,8 +6,8 @@ function pmssSystemdUserManagerDropinsInstall(array $policy, callable $log): voi
 {
     $specs = [];
     if (array_key_exists('limitNoFileSoft', $policy) || array_key_exists('limitNoFileHard', $policy)) {
-        $soft = is_numeric($policy['limitNoFileSoft'] ?? null) ? max(0, (int)$policy['limitNoFileSoft']) : 0;
-        $hard = is_numeric($policy['limitNoFileHard'] ?? null) ? max(0, (int)$policy['limitNoFileHard']) : 0;
+        $soft = max(0, pmssNumericInt($policy['limitNoFileSoft'] ?? null) ?? 0);
+        $hard = max(0, pmssNumericInt($policy['limitNoFileHard'] ?? null) ?? 0);
         if ($soft === 0 && $hard === 0) {
             $log('[SKIP] No LimitNOFILE values found in cgroup policy');
         } else {

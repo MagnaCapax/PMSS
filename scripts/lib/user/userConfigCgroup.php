@@ -50,7 +50,7 @@ function pmssUserConfigCliCgroupIoClearRequested(array $user, string $key): bool
 /** @return array<int,string>|null Build cgroup apply args from a stored payload. */
 function pmssUserConfigCliBuildStoredCgroupApplyArgs(string $username, array $payload): ?array
 {
-    $memory = is_numeric($payload['ramMiB'] ?? null) ? (int) $payload['ramMiB'] : 0;
+    $memory = pmssNumericInt($payload['ramMiB'] ?? null) ?? 0;
     if ($memory <= 0) {
         return null;
     }

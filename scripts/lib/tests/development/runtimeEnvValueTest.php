@@ -7,6 +7,16 @@ require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 
 class RuntimeEnvValueTest extends TestCase
 {
+    /** scripts/lib/runtime/values.php retains the permissive policy cast separately from exact decimals. */
+    public function testNumericIntPreservesLegacyTypesAndCasts(): void
+    {
+        foreach ([[null, null], [false, null], [true, null], [[], null], [new \stdClass(), null], ['', null], ['bad', null], ["12\0", null],
+            [0, 0], ['000', 0], ['+12', 12], ['-3.9', -3], ['1e3', 1000], [1.9, 1], [-1.9, -1], [PHP_INT_MAX, PHP_INT_MAX],
+            [str_repeat('9', 30), PHP_INT_MAX], [INF, 0], [-INF, 0], [NAN, 0], [' 12', 12], ['12 ', PHP_VERSION_ID >= 80000 ? 12 : null]] as [$raw, $expected]) {
+            $this->assertSame($expected, \pmssNumericInt($raw));
+        }
+    }
+
     public function testAssignmentsPreserveRawFieldsAndDuplicateNames(): void
     {
         foreach ([

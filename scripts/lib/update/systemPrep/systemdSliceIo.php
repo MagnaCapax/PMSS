@@ -11,14 +11,14 @@ function pmssSystemdLogValue($value): string
 /** Keep the existing optional latency directive and v1 skip diagnostic. */
 function pmssSystemdSliceIoLatency(array $policy, string $mode, callable $log): string
 {
-    if (!is_numeric($policy['ioLatencyMs'] ?? null) || (int) $policy['ioLatencyMs'] <= 0) return '';
+    if (($latencyMs = pmssCgroupPolicyPositiveIntSetting($policy['ioLatencyMs'] ?? null)) === null) return '';
     if ($mode !== 'v2') {
         $log('[SKIP] IODeviceLatencyTargetSec skipped on cgroup v1');
         return '';
     }
     $homeDevice = pmssCgroupPolicyMountSourceResolve('/home');
     if ($homeDevice !== '' && pmssCgroupPolicyDeviceTargetIsSafe($homeDevice)) {
-        return 'IODeviceLatencyTargetSec='.$homeDevice.' '.(int) $policy['ioLatencyMs'].'ms';
+        return 'IODeviceLatencyTargetSec='.$homeDevice.' '.$latencyMs.'ms';
     }
     $log($homeDevice !== ''
         ? '[WARN] Unsafe /home backing device for IODeviceLatencyTargetSec: '.pmssSystemdLogValue($homeDevice)

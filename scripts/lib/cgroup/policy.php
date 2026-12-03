@@ -107,7 +107,7 @@ function pmssCgroupPolicyIoPairSpecs(bool $includeWeight = true): array
 function pmssCgroupPolicyPositiveValue(array $source, string $key, bool $numeric): ?string
 {
     if (!is_scalar($source[$key] ?? null)) return null;
-    if ($numeric) return is_numeric($source[$key]) && (int) $source[$key] > 0 ? (string) (int) $source[$key] : null;
+    if ($numeric) return ($value = pmssCgroupPolicyPositiveIntSetting($source[$key])) !== null ? (string) $value : null;
     $value = trim((string) $source[$key]);
     return $value === '' ? null : $value;
 }
@@ -156,8 +156,7 @@ function pmssBfqApplyBonusWeight(int $baseWeight, int $bonusPct, int $kernelMax 
 /** Share the direct BFQ cron's explicit/RAM fallback and bonus calculation. */
 function pmssBfqUserWeight(array $json): int
 {
-    if (isset($json['IOWeight']) && is_numeric($json['IOWeight'])) $base = (int) $json['IOWeight'];
-    else $base = pmssBfqFormulaWeight(isset($json['ramMiB']) && is_numeric($json['ramMiB']) ? (int) $json['ramMiB'] : 0);
+    $base = pmssNumericInt($json['IOWeight'] ?? null) ?? pmssBfqFormulaWeight(pmssNumericInt($json['ramMiB'] ?? null) ?? 0);
     return pmssBfqApplyBonusWeight($base, pmssUserBonusPercentFromConfig($json));
 }
 

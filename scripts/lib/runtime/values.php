@@ -1,6 +1,9 @@
 <?php
 /** Pure numeric and size transforms; loaded by environment.php. @license GPL-3.0-only */
 
+/** Preserve legacy numeric acceptance and native integer casts; callers own bounds and defaults. */
+function pmssNumericInt($value): ?int { return is_numeric($value) ? (int) $value : null; }
+
 /** Parse numeric scalars without trimming strings or accepting non-finite conversions. */
 function pmssFiniteFloat($value): ?float
 {

@@ -24,8 +24,8 @@ function pmssCgroupCliExpandProfiles(array &$opt): void
         $opt[$profileKey] = strtolower($opt[$profileKey]);
         if (isset($opt[$target])) continue;
         foreach (is_array($policy['profiles'][$family] ?? null) ? $policy['profiles'][$family] : [] as $name => $value) {
-            if (!is_string($name) || $name === '' || !is_numeric($value) || (int) $value <= 0) continue;
-            $profiles[strtolower($name)] = (string) (int) $value;
+            if (!is_string($name) || $name === '' || ($value = \pmssCgroupPolicyPositiveIntSetting($value)) === null) continue;
+            $profiles[strtolower($name)] = (string) $value;
         }
         $opt[$target] = $profiles[$opt[$profileKey]] ?? $fallback;
     }

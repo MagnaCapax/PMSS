@@ -12,14 +12,14 @@ pmssRequireRelativeFiles(__DIR__, ['../systemdSliceProperties.php', 'quotaFilesP
  */
 function pmssUserResourcesListQuotaState(?array $userConfig, bool $suspended): array
 {
-    $diskQuotaGiB = is_numeric($userConfig['quota'] ?? null) ? (int) $userConfig['quota'] : null;
+    $diskQuotaGiB = pmssNumericInt($userConfig['quota'] ?? null);
     // The enforced limits (ADR 0342): the same helper userApplyDiskQuota() uses.
     $inodeLimits = $diskQuotaGiB !== null && $diskQuotaGiB > 0 ? pmssQuotaFilesLimit($diskQuotaGiB) : null;
     return [
         'disk_quota_gib' => $diskQuotaGiB,
         // Explicit zero bursts survive; only missing/invalid values derive from the quota.
-        'disk_burst_gib' => is_numeric($userConfig['quotaBurst'] ?? null) ? (int) $userConfig['quotaBurst']
-            : ($diskQuotaGiB === null ? null : (int) round($diskQuotaGiB * 1.25)),
+        'disk_burst_gib' => pmssNumericInt($userConfig['quotaBurst'] ?? null)
+            ?? ($diskQuotaGiB === null ? null : (int) round($diskQuotaGiB * 1.25)),
         'inode_quota' => $inodeLimits['soft'] ?? null,
         'inode_burst' => $inodeLimits['hard'] ?? null,
         'suspended' => $suspended || (bool) ($userConfig['suspended'] ?? false),
@@ -35,9 +35,9 @@ function pmssUserResourcesListEntryBuild(string $user, array $info, array $props
         'uid' => $info['uid'],
         'memory_high' => pmssSystemdPropertyTrailingInt($props['MemoryHigh']),
         'memory_max' => pmssSystemdPropertyTrailingInt($props['MemoryMax']),
-        'cpu_weight' => is_numeric($props['CPUWeight']) ? (int) $props['CPUWeight'] : null,
+        'cpu_weight' => pmssNumericInt($props['CPUWeight']),
         'cpu_quota_percent' => pmssSystemdCpuQuotaPercent($props),
-        'io_weight' => is_numeric($props['IOWeight']) ? (int) $props['IOWeight'] : null,
+        'io_weight' => pmssNumericInt($props['IOWeight']),
         'io_read_bandwidth' => pmssSystemdPropertyTrailingInt($props['IOReadBandwidthMax']),
         'io_write_bandwidth' => pmssSystemdPropertyTrailingInt($props['IOWriteBandwidthMax']),
         'io_read_iops' => pmssSystemdPropertyTrailingInt($props['IOReadIOPSMax']),
