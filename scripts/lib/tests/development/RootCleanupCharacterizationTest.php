@@ -20,6 +20,18 @@ class RootCleanupCharacterizationTest extends TestCase
         $this->pmssAssertArraySubsetSame(['output' => '', 'trace' => $result['trace']], $quiet);
     }
 
+    /** The journald estimate sizes the default namespace only: per-user namespaces are never vacuumed. */
+    public function testJournaldEstimateExcludesPerUserNamespaces(): void
+    {
+        $id = str_repeat('ab', 16);
+        $result = $this->cleanupRun([], ['machineId' => $id, 'defaultJournalBytes' => 262144000]);
+        $this->assertSame(0, $result['rc']);
+        $this->assertTrue(strpos($result['output'], $this->byteTable(['apt_cache' => '1.0K', 'journald' => '50.0M'])) !== false,
+            $result['output']);
+        $this->assertTrue(in_array(['command', "du -sb '/var/log/journal/{$id}' 2>/dev/null"], $result['trace'], true));
+        $this->assertTrue(!in_array(['command', "du -sb '/var/log/journal' 2>/dev/null"], $result['trace'], true));
+    }
+
     /** Apply preserves command bytes/order, audit key order, measured totals and human output. */
     public function testApplyTraceAndAuditPayload(): void
     {

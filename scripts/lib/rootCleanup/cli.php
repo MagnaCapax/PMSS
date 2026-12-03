@@ -62,7 +62,7 @@ function pmssSafeRootCleanupMain(array $argv): int
     ];
     $estimates = [
         'apt_cache' => pmssSafeRootCleanupPathBytes('/var/cache/apt/archives'),
-        'journald' => max(0, pmssSafeRootCleanupPathBytes('/var/log/journal') - ($journalMb * 1048576)),
+        'journald' => max(0, pmssSafeRootCleanupPathBytes(pmssSafeRootCleanupDefaultJournalDir()) - ($journalMb * 1048576)),
     ] + array_map('array_sum', $candidates);
 
     if (!$apply) {

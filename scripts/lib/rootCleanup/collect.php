@@ -102,3 +102,14 @@ function pmssSafeRootCleanupPathBytes(string $path): int
     $out = @shell_exec('du -sb ' . escapeshellarg($path) . ' 2>/dev/null');
     return (int) trim(explode("\t", (string) $out)[0]);
 }
+
+/**
+ * Directory of the default journald namespace, the only one `journalctl --vacuum-size` reaches.
+ * Per-user namespaces (`<machine-id>.user-<uid>`, #146) sit beside it under /var/log/journal and
+ * must not count toward the journald estimate. Falls back to the whole tree without a machine id.
+ */
+function pmssSafeRootCleanupDefaultJournalDir(): string
+{
+    $id = trim((string) @file_get_contents('/etc/machine-id'));
+    return preg_match('/^[0-9a-f]{32}$/', $id) === 1 ? '/var/log/journal/' . $id : '/var/log/journal';
+}

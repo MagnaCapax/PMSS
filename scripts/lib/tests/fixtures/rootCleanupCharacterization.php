@@ -14,7 +14,11 @@ function disk_free_space($path) {
 }
 function is_dir($path) {
     return in_array($path, ['/var/cache/apt/archives', '/var/log/journal', '/var/tmp/mkinitramfs_fixture'], true)
-        || ($path === '/var/log' && !option('missingLogs', false));
+        || ($path === '/var/log' && !option('missingLogs', false))
+        || ($path === '/var/log/journal/'.option('machineId', '') && option('machineId', '') !== '');
+}
+function file_get_contents($path) {
+    return $path === '/etc/machine-id' ? option('machineId', '')."\n" : false;
 }
 function is_file($path) { return isset($GLOBALS['cleanupFiles'][$path]) && !option('missingFiles', false); }
 function realpath($path) {
@@ -44,6 +48,7 @@ function shell_exec($command) {
     record(['command', $command]);
     if (strpos($command, 'du -sb ') === 0) {
         if (strpos($command, '/var/cache/apt/archives') !== false) return $GLOBALS['cleanupSizes']['apt']."\tfixture\n";
+        if (strpos($command, '/var/log/journal/') !== false) return option('defaultJournalBytes', 0)."\tfixture\n";
         if (strpos($command, '/var/log/journal') !== false) return $GLOBALS['cleanupSizes']['journal']."\tfixture\n";
         return "50\tfixture\n";
     }
