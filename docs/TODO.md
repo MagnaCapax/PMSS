@@ -16,6 +16,18 @@ Active work items are tracked in GitHub issues to avoid duplication between this
 
 ## Code Quality Audits
 
+- [ ] Decide ownership and delivery before sharing the path-prefix walk in
+  `scripts/lib/pathSafety.php::pmssPathSegmentsAreSafe()`,
+  `etc/skel/bin/pmssSupport/localPath.php::pmssSupportLocalPathSegmentsAreSafe()`
+  and `scripts/lib/user/directoryManaged.php::pmssDirectoryManagedEnsure()`.
+  The first two validate paths and permit narrowly defined FHS symlinks; the
+  managed-directory writer rejects every symlink, checks root ownership and
+  writable mode bits, and creates missing segments with parent/leaf modes.
+  A common traversal must retain these distinct policies and operation order.
+  The customer-local support copy cannot load the operator library: see
+  [ADR 0260](adr/0260-support-request-observation-and-transport-boundaries.md) and
+  [ADR 0016](adr/0016-customer-php-tree-separation-from-operator-scripts.md).
+  The 2026-12-03 DRY scan stopped at this architectural prerequisite.
 - [ ] Before extracting the `cgroupIopsLimitApply.php` controller, establish its
   characterization fixture dependency closure. `DynamicIopsEnforceFixture.php`
   exports a fixed library list into an interception namespace before evaluating
