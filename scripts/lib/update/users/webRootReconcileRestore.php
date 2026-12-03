@@ -18,10 +18,7 @@ function pmssUserWebRootReconcileInstallFile(
     if ($content === null) return false;
     $template = dirname($target).'/.pmss-web-root-XXXXXXXX';
     $targetArg = escapeshellarg($target);
-    $command = 'tmp=$(mktemp -- '.escapeshellarg($template).') || exit 1; '
-        .'trap \'rm -f -- "$tmp"\' EXIT; '
-        .'cat > "$tmp" && test "$(wc -c < "$tmp")" -eq '.strlen($content)
-        .' && chmod '.sprintf('%04o', $mode).' -- "$tmp"'
+    $command = pmssShellStdinStageCommand($template, strlen($content), sprintf('%04o', $mode))
         .' && test ! -L '.$targetArg
         .' && '.($noReplace ? 'ln -- "$tmp" '.$targetArg : 'mv -T -- "$tmp" '.$targetArg);
     $installed = pmssUserWebRootMigrationRun($user, $home, [$target], $command, $content);

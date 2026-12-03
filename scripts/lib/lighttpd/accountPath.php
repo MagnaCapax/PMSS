@@ -8,19 +8,7 @@
 require_once __DIR__.'/../pathSafety.php';
 require_once __DIR__.'/../log.php';
 require_once __DIR__.'/../runtime/commandProcess.php';
-
-/**
- * Root launches account work without inherited env or a controlling TTY. Standard input stays the caller's
- * pipe because pmssAccountPathRun streams file content over it, so neither </dev/null nor --pty is used;
- * setsid leaves the account process without a controlling terminal.
- */
-function pmssAccountPathShellCommand(int $effectiveUid, int $accountUid, string $username, string $command): string
-{
-    return $effectiveUid === $accountUid
-        ? 'sh -c '.escapeshellarg($command)
-        : 'env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin setsid runuser -u '.escapeshellarg($username)
-            .' -- sh -c '.escapeshellarg($command);
-}
+require_once __DIR__.'/../runtime/commandShell.php';
 
 /** Resolve a real account; development fixtures may run as their own non-root UID. */
 function pmssAccountPathIdentity(string $username, string $home)

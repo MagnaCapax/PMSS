@@ -37,10 +37,7 @@ function pmssReplaceAccountFile(
 
     $directory = dirname($path);
     $temporary = $directory.'/'.basename($path).'.pmss-tmp-XXXXXXXX';
-    $command = 'tmp=$(mktemp -- '.escapeshellarg($temporary).') || exit 1; '
-        .'trap \'rm -f -- "$tmp"\' EXIT; '
-        .'cat > "$tmp" && test "$(wc -c < "$tmp")" -eq '.strlen($content)
-        .' && chmod '.sprintf('%o', $mode).' -- "$tmp"'
+    $command = pmssShellStdinStageCommand($temporary, strlen($content), sprintf('%o', $mode))
         .' && test ! -L '.escapeshellarg($path)
         .' && { test ! -e '.escapeshellarg($path).' || test -f '.escapeshellarg($path).'; }'
         .' && mv -T -- "$tmp" '.escapeshellarg($path);

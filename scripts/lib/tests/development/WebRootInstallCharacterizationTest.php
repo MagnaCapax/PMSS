@@ -28,7 +28,8 @@ class WebRootInstallCharacterizationTest extends TestCase
     public function testStreamedInstallRetainsCommandsBytesRefusalsAndFaults(): void
     {
         // Export the real installer; no account command or filesystem mutation runs here.
-        $script = 'namespace WebRootInstallFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        $script = 'namespace WebRootInstallFixture; require_once '.var_export(dirname(__DIR__, 2).'/runtime/commandShell.php', true).';'
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 use function pmssTestingOperationCapture;
 function pmssReadRegularFileContents($path) {
     $GLOBALS['events'][] = ['read', $path];

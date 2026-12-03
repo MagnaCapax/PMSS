@@ -1043,6 +1043,13 @@ Sub-handlers:
 
 ## Web Stack & System Prep
 
+- Account-file replacement, certificate flags and streamed web-root installation
+  share `pmssShellStdinStageCommand()` in `runtime/commandShell.php` for temporary
+  creation, EXIT cleanup, exact stdin byte counts and caller-formatted octal modes.
+  Callers retain path/owner checks and publication guards. `lighttpd/accountPath.php`
+  loads that module and retains `pmssAccountPathShellCommand()` through the same include;
+  command bytes, stdin delivery, account isolation and diagnostics stay unchanged.
+
 - `pmssReplaceUserFilePreservingMetadata()` in `lighttpd/userFileReplace.php`
   preserves existing file mode/uid/gid. For a missing file outside managed homes,
   a root caller uses the parent directory's uid/gid with the requested fallback

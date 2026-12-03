@@ -8,10 +8,7 @@ function pmssWebCertFlagWrite(string $user, string $home, string $name, string $
     if (!in_array($name, ['.request-web-certs', '.request-web-certs.failed'], true)) return false;
     $path = rtrim($home, '/').'/'.$name;
     $template = rtrim($home, '/').'/.request-web-certs-tmp.XXXXXXXX';
-    $command = 'tmp=$(mktemp -- '.escapeshellarg($template).') || exit 1; '
-        .'trap \'rm -f -- "$tmp"\' EXIT; '
-        .'cat > "$tmp" && test "$(wc -c < "$tmp")" -eq '.strlen($content)
-        .' && chmod 0644 -- "$tmp" && mv -T -- "$tmp" '.escapeshellarg($path);
+    $command = pmssShellStdinStageCommand($template, strlen($content), '0644').' && mv -T -- "$tmp" '.escapeshellarg($path);
     return pmssAccountPathRun($user, $home, [$path, $template], $command, $content);
 }
 
