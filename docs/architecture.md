@@ -28,6 +28,13 @@ Keep the canonical installer/update details under `docs/install.md` and
    documented in [`docs/update.md`](./update.md#phase-2--scriptsutilupdate-step2php).
 
 ## Key Modules
+- **scripts/lib/user/qbittorrentThrottleStopped.php** owns operator-side stopped
+  throttle reconciliation, including previous-cap ownership and cap removal.
+  The similarly shaped `etc/skel/www/qbittorrentThrottleStopped.php` applies
+  positive caps only and uses customer-local readers and writers. These are two
+  policy implementations; their nested callbacks do not constitute extra copies.
+  Sharing their orchestration requires an explicit customer-local delivery design
+  that preserves both policies and the ADR 0016 tree boundary.
 - **scripts/lib/accountIntegrity/report.php** retains the schema-1 report include,
   defaults, deadline and source order (ADRs 0356 and 0361). `collection.php` owns service/auth
   log acquisition and bounded ownership-summary decoding; `findings.php` owns
