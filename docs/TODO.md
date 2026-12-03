@@ -16,6 +16,16 @@ Active work items are tracked in GitHub issues to avoid duplication between this
 
 ## Code Quality Audits
 
+- [ ] Preserve deployment boundaries when considering shared argv quoting.
+  `scripts/lib/runtime/commandShell.php::pmssCommandArgvShellQuote()`,
+  `etc/skel/bin/pmssSupport/localProcess.php::pmssSupportLocalCommandArgvShellQuote()`
+  and `scripts/lib/tests/common/TestCase.php::pmssBuildArgvCommand()` share
+  string-cast, per-argument escaping and space joining. The support copy
+  explicitly avoids the operator bootstrap, and the third implementation is
+  in the protected test harness. These are not three eligible runtime callers.
+  Establish customer-local delivery before extracting across that boundary;
+  retain empty arguments and embedded newlines. See
+  [ADR 0260](adr/0260-support-request-observation-and-transport-boundaries.md).
 - [ ] Preserve the standalone bootstrap boundary before sharing recursive tree
   traversal. The `SKIP_DOTS` / `SELF_FIRST` iterator construction repeats in
   `scripts/update.php::pmssValidateSnapshotTreeLinks()`,
@@ -132,9 +142,12 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   complete-group preflight, missing/linked/directory sibling refusals, absent
   APIs and batch refusal without legacy retry. Retain those contracts; the
   2026-12-03 DRY audits stopped at this delivery prerequisite without changing code.
-  The latest whole-tree scan covered 2,419 tracked PHP files for normalized
-  function copies and 1,062 candidate PHP/shell/JavaScript files for repeated
-  blocks, followed by 45-token comparisons. Confirmed runtime copies include
+  The latest tracked-tree scan considered 2,421 PHP paths, scanning 2,131 after
+  vendor-path exclusions for normalized function copies, and 1,093 candidate
+  non-test PHP/shell/JavaScript files for repeated blocks. Three-, five- and
+  six-line windows supplemented whole-function comparisons; these heuristic
+  matches are candidates, not an exhaustive equivalence proof. Confirmed runtime
+  copies include
   this loader fallback, the proc-status UID checks and child-process cleanup
   tracked above. Normalizing literals also matches data tables and help-text
   assembly; those matches alone do not justify another abstraction. No runtime
