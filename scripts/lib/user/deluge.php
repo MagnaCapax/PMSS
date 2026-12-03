@@ -137,8 +137,7 @@ function pmssDelugeApplyUploadThrottle(string $username, ?int $throttle = null):
     }
     $configFile = pmssDelugeConfigPath($username);
     $config = pmssReadRegularFileContents($configFile);
-    $record = pmssDelugeUploadThrottleRecordPath($username);
-    $applied = pmssIntegerSettingFileReadOrNull($record, 'pmssUnsignedDecimalIntParse');
+    $applied = pmssDelugeUploadThrottleAppliedRead($username);
     if ($config === null || $applied === null) {
         return false;
     }

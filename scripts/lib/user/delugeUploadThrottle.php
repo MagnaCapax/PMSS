@@ -11,6 +11,15 @@ function pmssDelugeUploadThrottleRecordPath(string $username): string
     return pmssIntegerSettingRuntimeUserPath('delugeUploadThrottle', $username);
 }
 
+/** Applied cap from the record, or null. The integer-setting reader calls its parser as ($raw, &$error), so the
+ * shared decimal parser, whose second parameter is a bool, is wrapped instead of passed by name. */
+function pmssDelugeUploadThrottleAppliedRead(string $username): ?int
+{
+    return pmssIntegerSettingFileReadOrNull(pmssDelugeUploadThrottleRecordPath($username), static function (string $raw): ?int {
+        return pmssUnsignedDecimalIntParse($raw);
+    });
+}
+
 /** Record before publishing a cap so interrupted writes can be retried safely. */
 function pmssDelugeUploadThrottleRecordWrite(string $username, int $throttle): bool
 {
@@ -45,7 +54,7 @@ function pmssDelugeUploadThrottleNeedsUpdate(string $username): bool
 {
     if (!pmssValidateUsername($username)) return false;
     $throttle = pmssReadTorrentThrottle($username);
-    $applied = pmssIntegerSettingFileReadOrNull(pmssDelugeUploadThrottleRecordPath($username), 'pmssUnsignedDecimalIntParse');
+    $applied = pmssDelugeUploadThrottleAppliedRead($username);
     if ($applied === null || (($throttle ?? 0) <= 0 && $applied === 0)) return false;
     $raw = pmssReadRegularFileContents(pmssDelugeConfigPath($username));
     return $raw !== null && pmssDelugeUploadThrottleConfig($raw, $throttle, $applied) !== null;
