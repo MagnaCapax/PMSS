@@ -83,6 +83,17 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   its callers. Preserve held-lock ownership and close-after-unlock-fault behavior;
   resolve the [ADR 0022](adr/0022-guiv-delivered-customer-files-must-be-self-contained.md)
   delivery prerequisite before replacing these four copies.
+- [ ] Establish helper-version delivery ordering before consolidating the legacy
+  group-loader fallback in `etc/skel/www/statsHelpers.php`,
+  `storageHealthNotice.php` and `webCgroupMemoryStatus.php`. All three already use
+  `pmssWelcomeRequireLocalHelpers()` when available; the repeated branch supports
+  an older `scriptsIncFiles.php` that exposes only the single-file API. Moving
+  that branch into a shared helper requires proof that its version arrives before
+  every caller, under [ADR 0022](adr/0022-guiv-delivered-customer-files-must-be-self-contained.md).
+  `PanelFacadeLoaderCompatibilityTest` locks legacy/current loading order,
+  complete-group preflight, missing/linked/directory sibling refusals, absent
+  APIs and batch refusal without legacy retry. Retain those contracts; the
+  2026-12-03 DRY audit stopped at this delivery prerequisite without changing code.
 
 ## Recently Completed
 
