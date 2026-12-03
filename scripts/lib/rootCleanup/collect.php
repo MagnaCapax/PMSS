@@ -9,11 +9,13 @@ require_once __DIR__.'/../runtime/values.php';
 function pmssSafeRootCleanupCollectRotatedLogs(int $olderThanDays, int $now): array
 {
     $out = [];
+    $cutoff = $now - ($olderThanDays * 86400);
+    // Negative retention or overflow cannot certify that a log is old enough.
+    if ($olderThanDays < 0 || !is_int($cutoff)) return $out;
     $root = '/var/log';
     if (!is_dir($root)) {
         return $out;
     }
-    $cutoff = $now - ($olderThanDays * 86400);
     // SKIP_DOTS only — RecursiveDirectoryIterator does NOT descend into symlinked
     // directories by default, so a /var/log symlink cannot escape the tree; and the
     // per-file realpath+deny-prefix gate is the final backstop regardless.
@@ -80,6 +82,8 @@ function pmssSafeRootCleanupCollectAtopLogs(int $olderThanDays, int $now): array
 {
     $out = [];
     $cutoff = $now - ($olderThanDays * 86400);
+    // Keep the same exact-age requirement as the rotated-log scan before glob.
+    if ($olderThanDays < 0 || !is_int($cutoff)) return $out;
     foreach (glob('/var/log/atop/atop_*') ?: [] as $path) {
         // A failed timestamp read is unknown age, never evidence of an old log.
         if (!is_file($path) || !is_int($mtime = @filemtime($path)) || $mtime > $cutoff

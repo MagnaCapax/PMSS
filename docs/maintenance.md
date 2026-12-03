@@ -151,6 +151,13 @@ non-following iterator flags and successful scan order remain unchanged.
 `RootCleanupDiscoverySafetyTest` covers these failure boundaries and successful
 discovery without reading host logs; execution stays on the testing machine.
 
+Both log collectors refuse negative retention or age arithmetic that overflows
+the integer range before filesystem discovery. They return no candidates when
+an exact cutoff is unavailable. Representable cutoffs retain the inclusive age
+comparison, including pre-epoch timestamps; CLI defaults and minimums stay
+unchanged. `RootCleanupAgeInputSafetyTest` covers refusals and integer boundaries
+with intercepted filesystem operations on the testing machine.
+
 Cleanup byte measurements reject empty, NUL-containing or option-shaped paths
 before probing; explicit relative paths such as `./-fixture` remain usable.
 Failed, negative or non-integer file sizes and malformed or overflowing `du`
