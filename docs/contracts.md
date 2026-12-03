@@ -1251,6 +1251,15 @@ iptables helpers:
 
 ## Resource Statistics
 
+- `pmssBlockDeviceLeaves()` retains its injected globber and unsuppressed default
+  `'glob'` callable. The five suppressed callbacks in cgroup policy, read-IOPS
+  storage classification, scheduler drift, iostat discovery and resource device
+  keys also carry caller namespace scope. `DiskIostatTest` and
+  `CgroupPolicyHomeBfqTest` inject failed slave scans through caller-local `glob()`
+  shims; a later extraction must preserve those fault observations at the shared
+  helper boundary. Replacing the callbacks with a global helper alone bypasses
+  the shims. This records the consolidation prerequisite without changing probes.
+
 - Monthly IOPS enforcement reads the resource writer's root-owned cache at
   `/var/run/pmss/resourceStats/<user>`, honoring `PMSS_RUNTIME_DIR` through
   `pmssRuntimeDir()`. Limit settings and enforcement markers retain their
