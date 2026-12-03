@@ -75,19 +75,18 @@ PHP;
         $stop = ['missing' => 1, 'fifo' => 1, 'device' => 1, 'open-failed' => 2,
             'stat-failed' => 3, 'inode-changed' => 3, 'device-changed' => 3, 'fifo-substituted' => 3];
         foreach ($results as [$case, $checksum, $sameFailure, $live, $events, $modes]) {
-            $this->assertSame([true, 0], [$sameFailure, $live], $case);
-            $this->assertSame(array_fill(0, count($modes), 'rbn'), $modes, $case);
+            $expectedChecksum = null;
             if (substr($case, -6) === '-throw') {
                 $phase = substr($case, 0, -6);
                 $expected = array_slice($trace, 0, array_search($phase, $trace, true) + 1);
                 if (in_array($phase, ['opened-stat', 'read'], true)) $expected[] = 'close';
-                $this->assertSame(null, $checksum, $case);
             } else {
                 $expected = array_slice($trace, 0, $stop[$case] ?? count($trace));
                 if (($stop[$case] ?? null) === 3) $expected[] = 'close';
-                $this->assertSame($case === 'valid' ? hash('sha256', 'payload') : '', $checksum, $case);
+                $expectedChecksum = $case === 'valid' ? hash('sha256', 'payload') : '';
             }
-            $this->assertSame($expected, $events, $case);
+            $this->assertSame([$expectedChecksum, true, 0, $expected, array_fill(0, count($modes), 'rbn')],
+                [$checksum, $sameFailure, $live, $events, $modes], $case);
         }
     }
 }

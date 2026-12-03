@@ -43,15 +43,13 @@ class StorageHealthSpaceResultSafetyTest extends TestCase
             };
             // Neither mount needs device-ID lookup, keeping every case independent of the host.
             $entries = \pmssStorageHealthSnapshotSpace('fixture-time', ['/fixture/mount', '/'], $capture);
-            $this->assertSame([
+            $this->assertSame([[
                 'timestamp' => 'fixture-time', 'kind' => 'fs', 'device' => '/fixture/mount',
                 'severity' => 'warn', 'flags' => ['space_unreadable'], 'metrics' => [],
-            ], $entries[0], 'result '.$index);
-            $this->assertSame(self::ROOT_ENTRY, $entries[1], 'continuation '.$index);
-            $this->assertSame([
+            ], self::ROOT_ENTRY, [
                 ["stat -f -c '%S %b %f %a %c %d' '/fixture/mount'", 15],
                 ["stat -f -c '%S %b %f %a %c %d' '/'", 15],
-            ], $calls, 'commands '.$index);
+            ]], [$entries[0], $entries[1], $calls], 'result '.$index);
         }
     }
 
@@ -64,9 +62,8 @@ class StorageHealthSpaceResultSafetyTest extends TestCase
                 $calls[] = [$command, $timeout];
                 return $result;
             };
-            $this->assertSame([self::ROOT_ENTRY],
-                \pmssStorageHealthSnapshotSpace('fixture-time', ['/'], $capture));
-            $this->assertSame([["stat -f -c '%S %b %f %a %c %d' '/'", 15]], $calls);
+            $entries = \pmssStorageHealthSnapshotSpace('fixture-time', ['/'], $capture);
+            $this->assertSame([[self::ROOT_ENTRY], [["stat -f -c '%S %b %f %a %c %d' '/'", 15]]], [$entries, $calls]);
         }
     }
 }

@@ -136,6 +136,10 @@ conversion objects while retaining their original values, case order and asserti
 Storage inventory and raw-column refusals use the same conversion objects.
 Space-result cases keep their fixed root entry in a constant, retaining exact
 payload comparisons independently of production parsing.
+History, pinned-artifact and version-marker acquisition cases compare result, throwable
+identity, leak count, event trace and nonblocking modes in one strict observation tuple.
+Space fixtures likewise batch payload and probe observations, retaining their refusal
+matrices, exact command bytes, continuation checks and independent expected metrics.
 Storage inventory captures compare the complete fixed observation batch, and SMART
 output cases use strict field batches with case/exit labels. Rejected mount selectors
 share fixed-result callbacks while retaining the empty-call assertion. Isolated storage

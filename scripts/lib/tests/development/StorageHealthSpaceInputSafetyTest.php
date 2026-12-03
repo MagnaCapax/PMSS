@@ -19,11 +19,10 @@ class StorageHealthSpaceInputSafetyTest extends TestCase
         foreach (['', '-', '--help', '-f', "\0", "\0/fixture", "/fi\0xture", "/fixture\0",
             "/fixture\0suffix", null, false, true, 0, 1.5, []] as $mount) {
             $entries = \pmssStorageHealthSnapshotSpace('fixture-time', [$mount], $ops['capture'], $ops['device']);
-            $this->assertSame([[
+            $this->assertSame([[[
                 'timestamp' => 'fixture-time', 'kind' => 'fs', 'device' => $mount,
                 'severity' => 'warn', 'flags' => ['space_unreadable'], 'metrics' => [],
-            ]], $entries);
-            $this->assertSame([], $calls);
+            ]], []], [$entries, $calls]);
         }
     }
 
@@ -54,8 +53,7 @@ class StorageHealthSpaceInputSafetyTest extends TestCase
                 ],
             ], $entries[$index]);
         }
-        $this->assertSame($expectedCommands, $commands);
-        $this->assertSame(['/home', '/'], $devices);
+        $this->assertSame([$expectedCommands, ['/home', '/']], [$commands, $devices]);
     }
 
     public function testRejectedSelectorDoesNotPreventLaterMountCollection(): void
@@ -68,9 +66,9 @@ class StorageHealthSpaceInputSafetyTest extends TestCase
 
         $entries = \pmssStorageHealthSnapshotSpace('fixture-time', ['--help', '/', "/fixture\0", '/'], $capture);
 
-        $this->assertSame(['warn', 'ok', 'warn', 'ok'], array_column($entries, 'severity'));
-        $this->assertSame([['space_unreadable'], [], ['space_unreadable'], []], array_column($entries, 'flags'));
-        $this->assertSame(array_fill(0, 2, "stat -f -c '%S %b %f %a %c %d' '/'"), $commands);
+        $this->assertSame([['warn', 'ok', 'warn', 'ok'], [['space_unreadable'], [], ['space_unreadable'], []],
+            array_fill(0, 2, "stat -f -c '%S %b %f %a %c %d' '/'")],
+            [array_column($entries, 'severity'), array_column($entries, 'flags'), $commands]);
     }
 
     public function testValidSelectorsRetainUnreadableFallbackForProbeFailures(): void
@@ -82,11 +80,10 @@ class StorageHealthSpaceInputSafetyTest extends TestCase
                 return ['rc' => $rc, 'stdout' => $stdout];
             };
             $entries = \pmssStorageHealthSnapshotSpace('fixture-time', ['/'], $capture);
-            $this->assertSame([[
+            $this->assertSame([[[
                 'timestamp' => 'fixture-time', 'kind' => 'fs', 'device' => '/',
                 'severity' => 'warn', 'flags' => ['space_unreadable'], 'metrics' => [],
-            ]], $entries);
-            $this->assertSame([["stat -f -c '%S %b %f %a %c %d' '/'", 15]], $calls);
+            ]], [["stat -f -c '%S %b %f %a %c %d' '/'", 15]]], [$entries, $calls]);
         }
     }
 }

@@ -76,24 +76,22 @@ PHP;
         $stop = ['unsafe' => 1, 'missing' => 2, 'not-regular' => 2, 'open-failed' => 3,
             'stat-failed' => 4, 'inode-changed' => 4, 'device-changed' => 4, 'fifo-substituted' => 4];
         foreach ($results as [$case, $rows, $sameFailure, $live, $events, $modes]) {
-            $this->assertSame([true, 0], [$sameFailure, $live], $case);
             // Every acquired source must request non-blocking mode, including the live fallback.
-            $this->assertSame(array_fill(0, count($modes), 'rbn'), $modes, $case);
+            $opens = count($modes);
             if (substr($case, -6) === '-throw') {
                 $phase = substr($case, 0, -6);
                 $expected = array_slice($trace, 0, array_search($phase, $trace, true) + 1);
                 if (in_array($phase, ['stat', 'seek', 'read'], true)) $expected[] = 'close';
-                $this->assertSame($expected, $events, $case);
-                $this->assertSame($phase === 'close' ? [['time' => 1]] : [], $rows, $case);
-                continue;
+                $expectedRows = $phase === 'close' ? [['time' => 1]] : [];
+            } else {
+                $expected = isset($stop[$case]) ? array_slice($trace, 0, $stop[$case]) : $trace;
+                if (in_array($case, ['stat-failed', 'inode-changed', 'device-changed', 'fifo-substituted'], true)) $expected[] = 'close';
+                if (in_array($case, ['seek-failed', 'empty'], true)) $expected = ['guard', 'lstat', 'open', 'stat', 'seek', 'close'];
+                $expectedRows = in_array($case, ['valid', 'hardlink'], true) ? [['time' => 1], ['time' => 2]] : [['time' => 2]];
+                $opens = in_array($case, ['unsafe', 'missing', 'not-regular'], true) ? 1 : 2;
             }
-            $expected = isset($stop[$case]) ? array_slice($trace, 0, $stop[$case]) : $trace;
-            if (in_array($case, ['stat-failed', 'inode-changed', 'device-changed', 'fifo-substituted'], true)) $expected[] = 'close';
-            if (in_array($case, ['seek-failed', 'empty'], true)) $expected = ['guard', 'lstat', 'open', 'stat', 'seek', 'close'];
-            $this->assertSame($expected, $events, $case);
-            $this->assertSame(in_array($case, ['valid', 'hardlink'], true) ? [['time' => 1], ['time' => 2]] : [['time' => 2]], $rows, $case);
-            $opens = in_array($case, ['unsafe', 'missing', 'not-regular'], true) ? 1 : 2;
-            $this->assertSame($opens, count($modes), $case);
+            $this->assertSame([$expectedRows, true, 0, $expected, array_fill(0, $opens, 'rbn')],
+                [$rows, $sameFailure, $live, $events, $modes], $case);
         }
     }
 }

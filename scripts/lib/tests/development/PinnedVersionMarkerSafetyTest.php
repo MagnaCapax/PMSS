@@ -83,19 +83,18 @@ PHP;
         $stop = ['binary-missing' => 1, 'missing' => 2, 'fifo' => 2, 'device' => 2, 'symlink' => 2,
             'open-failed' => 3, 'stat-failed' => 4, 'inode-changed' => 4, 'device-changed' => 4, 'fifo-substituted' => 4];
         foreach ($results as [$case, $matches, $sameFailure, $live, $events, $modes]) {
-            $this->assertSame([true, 0], [$sameFailure, $live], $case);
-            $this->assertSame(array_fill(0, count($modes), 'rbn'), $modes, $case);
+            $expectedMatch = null;
             if (substr($case, -6) === '-throw') {
                 $phase = substr($case, 0, -6);
                 $expected = array_slice($trace, 0, array_search($phase, $trace, true) + 1);
                 if (in_array($phase, ['opened-stat', 'read'], true)) $expected[] = 'close';
-                $this->assertSame(null, $matches, $case);
             } else {
                 $expected = array_slice($trace, 0, $stop[$case] ?? count($trace));
                 if (($stop[$case] ?? null) === 4) $expected[] = 'close';
-                $this->assertSame($case === 'valid', $matches, $case);
+                $expectedMatch = $case === 'valid';
             }
-            $this->assertSame($expected, $events, $case);
+            $this->assertSame([$expectedMatch, true, 0, $expected, array_fill(0, count($modes), 'rbn')],
+                [$matches, $sameFailure, $live, $events, $modes], $case);
         }
     }
 }
