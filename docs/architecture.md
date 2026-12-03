@@ -28,6 +28,14 @@ Keep the canonical installer/update details under `docs/install.md` and
    documented in [`docs/update.md`](./update.md#phase-2--scriptsutilupdate-step2php).
 
 ## Key Modules
+- **scripts/lib/accountIntegrity/report.php** retains the schema-1 report include,
+  defaults, deadline and source order (ADRs 0356 and 0361). `collection.php` owns service/auth
+  log acquisition and bounded ownership-summary decoding; `findings.php` owns
+  filtering, shared ranking and human rendering. Passwd classification and report
+  assembly project directly into ordered finding maps. The bounded tail reader
+  remains in `logs.php`, with its existing interception fixtures. Characterization
+  locks schema/text bytes, rejection order, caps, summary limits and budget faults;
+  tests execute on the testing machine.
 - **scripts/lib/runtime/values.php** shares exact unsigned-decimal record decoding
   across daemon ages, journal counters, SCGI queues and subordinate ID ranges.
   Callers retain bounds, field order and failure policy; watchdog proc reads reuse

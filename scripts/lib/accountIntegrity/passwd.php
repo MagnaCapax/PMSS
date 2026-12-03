@@ -61,11 +61,10 @@ function pmssAccountIntegrityPasswdParse(string $text): array
  */
 function pmssAccountIntegrityPasswdClassify(array $entries): array
 {
-    $uid0 = [];
-    $low = [];
+    $classes = ['uid0_nonroot' => [], 'low_uid_home' => []];
     foreach ($entries as $entry) {
-        if ($entry['uid'] === 0 && $entry['name'] !== 'root') $uid0[] = $entry['name'];
-        elseif ($entry['uid'] >= 1 && $entry['uid'] <= 999 && strpos($entry['home'], '/home/') === 0) $low[] = $entry['name'];
+        if ($entry['uid'] === 0 && $entry['name'] !== 'root') $classes['uid0_nonroot'][] = $entry['name'];
+        elseif ($entry['uid'] >= 1 && $entry['uid'] <= 999 && strpos($entry['home'], '/home/') === 0) $classes['low_uid_home'][] = $entry['name'];
     }
-    return ['uid0_nonroot' => $uid0, 'low_uid_home' => $low];
+    return $classes;
 }

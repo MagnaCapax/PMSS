@@ -122,8 +122,7 @@ function pmssAccountIntegrityAuthStamp(string $stamp, int $now): ?int
 {
     if ($stamp === '') return null;
     if (!ctype_digit($stamp[0])) return pmssAccountIntegrityClassicStamp($stamp, $now);
-    $ts = strtotime($stamp);
-    return $ts === false ? null : $ts;
+    return pmssAccountIntegrityStamp($stamp);
 }
 
 /** Epoch of the first auth.log line of a chunk, or null when it carries no stamp. */
