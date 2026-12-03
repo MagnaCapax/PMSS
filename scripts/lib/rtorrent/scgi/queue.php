@@ -19,9 +19,7 @@ function rtorrentScgiSocketQueueSnapshotFromLines(array $lines, string $socketPa
     }
 
     foreach ($lines as $line) {
-        // Reject raw corruption before conversion hooks or trimming can conceal it.
-        if (!is_string($line) || pmssFilesystemPathHasNulByte($line)) continue;
-        $columns = pmssConfigLineColumns($line, 5, []);
+        $columns = pmssObservedLineColumns($line, 5);
         // A path in the peer or ancillary columns cannot identify this listener.
         if ($columns === [] || $columns[1] !== 'LISTEN' || $columns[4] !== $socketPath) {
             continue;

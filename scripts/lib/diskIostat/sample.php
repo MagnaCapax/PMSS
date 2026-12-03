@@ -47,12 +47,12 @@ function pmssDiskIostatParseCpuFields(string $iostatRaw): array
     $columns = $values = null;
     foreach (explode("\n", $iostatRaw) as $line) {
         if (preg_match('/^avg-cpu:/', trim($line))) {
-            $header = pmssConfigLineColumns($line, 1, []);
+            $header = pmssObservedLineColumns($line, 1);
             array_shift($header);
-            $columns = strpos($line, "\0") === false ? array_flip($header) : [];
+            $columns = array_flip($header);
             $values = null;
         } elseif ($columns !== null && $values === null && trim($line) !== '') {
-            $values = strpos($line, "\0") === false ? pmssConfigLineColumns($line, 1, []) : [];
+            $values = pmssObservedLineColumns($line, 1);
         }
     }
     $result = ['cpuIowaitPct' => null, 'cpuBusyPct' => null, 'cpuStealPct' => null, 'cpuIdlePct' => null];

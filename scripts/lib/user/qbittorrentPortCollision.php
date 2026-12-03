@@ -9,10 +9,8 @@ function pmssQbittorrentPortHasForeignListener(string $table, int $port, int $ui
 {
     if (!pmssNetworkPortInRange($port, 1024) || $uid < 1) return false;
     foreach (explode("\n", $table) as $line) {
-        // Check raw rows before whitespace normalization can erase corrupt bytes.
-        if (strpos($line, "\0") !== false) continue;
-        $fields = pmssConfigLineColumns($line, 0, []);
-        if (count($fields) < 10 || $fields[3] !== '0A'
+        $fields = pmssObservedLineColumns($line, 10);
+        if ($fields === [] || $fields[3] !== '0A'
             || !ctype_digit($fields[9]) || $fields[9] === '0') continue;
         // A saturated integer cast cannot establish another account's ownership.
         $owner = pmssUnsignedDecimalIntParse($fields[7]);

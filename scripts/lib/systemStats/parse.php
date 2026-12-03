@@ -22,9 +22,7 @@ function pmssSystemStatsTopMemoryFromPsRows(array $rows): string
     foreach ($rows as $row) {
         // Malformed containers must not warn or invoke object conversion hooks.
         if (!is_scalar($row)) continue;
-        // Reject raw NULs before column trimming can hide malformed probe output.
-        $row = (string) $row;
-        if (strpos($row, "\0") !== false || ($parts = pmssConfigLineColumns($row, 2, [])) === []) continue;
+        if (($parts = pmssObservedLineColumns((string) $row, 2)) === []) continue;
         [$command, $rssKiB] = $parts;
         if (preg_match('/[\s,:[:cntrl:]]/', $command) === 1 || ($rssKiB = pmssUnsignedDecimalIntParse($rssKiB)) === null) {
             continue;
@@ -41,8 +39,7 @@ function pmssSystemStatsTopMemoryFromPsRows(array $rows): string
  */
 function pmssSystemStatsLoadAverageFromRaw(?string $raw): string
 {
-    if ($raw !== null && strpos($raw, "\0") !== false) return 'na,na,na';
-    $load = array_slice(pmssConfigLineColumns($raw ?? '', 3, []), 0, 3);
+    $load = array_slice(pmssObservedLineColumns($raw, 3), 0, 3);
     if ($load === []) return 'na,na,na';
     foreach ($load as $value) {
         $value = (string) $value;
@@ -59,10 +56,8 @@ function pmssSystemStatsCpuCountersFromRaw(?string $raw): array
 {
     if ($raw === null) return [];
 
-    $line = pmssTextLines($raw, 2)[0];
-    // Only the aggregate CPU row is consumed; reject its NULs before trimming.
-    if (strpos($line, "\0") !== false) return [];
-    $parts = pmssConfigLineColumns($line, 6, []);
+    // Only the aggregate CPU row is consumed.
+    $parts = pmssObservedLineColumns(pmssTextLines($raw, 2)[0], 6);
     if ($parts === [] || array_shift($parts) !== 'cpu') return [];
 
     $counters = array_map('pmssUnsignedDecimalIntParse', $parts);
@@ -87,7 +82,7 @@ function pmssSystemStatsDiskIoTimeFromRaw(?string $raw): array
     $stats = [];
     foreach (pmssTextLines($raw ?? '') as $line) {
         // A malformed device row must not discard other devices in the snapshot.
-        if (strpos($line, "\0") !== false || ($parts = pmssConfigLineColumns($line, 13, [])) === []) continue;
+        if (($parts = pmssObservedLineColumns($line, 13)) === []) continue;
         $name = $parts[2];
         if (pmssBlockDeviceNameIsDataDevice($name) && ($ioTime = pmssUnsignedDecimalIntParse($parts[12])) !== null) {
             $stats[$name] = $ioTime;

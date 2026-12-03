@@ -4,7 +4,7 @@ namespace PMSS\Tests;
 require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/diskIostat.php';
 
-/** Host contention fixtures never run iostat, ioping or read the host's proc tree. */
+/** Host contention and scripts/lib/diskIostat/sample.php fixtures never probe the host. */
 class DiskIostatContentionTest extends TestCase
 {
     public function testCpuUsesLastReportAndHeaderNames(): void
@@ -22,6 +22,7 @@ class DiskIostatContentionTest extends TestCase
         $header = "avg-cpu: %user %nice %system %iowait %steal %idle\n";
         $nulls = array_fill_keys(['cpuIowaitPct', 'cpuBusyPct', 'cpuStealPct', 'cpuIdlePct'], null);
         foreach (['', 'Device r/s', $header, $header."1 2 3\n", $header."1 2 3 bad 4 50\n",
+            "\0".$header."1 2 3 40 4 50\n", rtrim($header)."\0\n1 2 3 40 4 50\n",
             $header."1 2 3 101 4 50\n", $header."1 2 3 -1 4 50\n", $header."1 2 3 1e1 4 50\n",
             $header."1 2 3 40\0 4 50\n", $header."1 2 3 40 4 50\0\n", $header."1 2 3 40 4 50\n".$header] as $raw) {
             $this->assertSame($nulls, \pmssDiskIostatParseCpuFields($raw));

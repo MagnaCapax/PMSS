@@ -24,7 +24,7 @@ function pmssResourceLogReadMemoryStatFields(string $path, array $fields): array
     $wanted = array_fill_keys($fields, true); $values = [];
     foreach (pmssTextLines(pmssReadRegularFileContents($path) ?? '') as $line) {
         // Keep malformed rows from claiming a field ahead of a later valid duplicate.
-        if (pmssFilesystemPathHasNulByte($line) || ($columns = pmssConfigLineColumns($line, 2, [], 2)) === []) continue;
+        if (($columns = pmssObservedLineColumns($line, 2, 2)) === []) continue;
         [$name, $value] = $columns;
         if (!isset($wanted[$name]) || !ctype_digit((string) $value)) continue;
         // Even an overflowing first numeric row claims the field; later duplicates stay ignored.

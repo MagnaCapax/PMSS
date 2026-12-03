@@ -33,9 +33,7 @@ function pmssResourceLogLineParse($line)
 {
     // Refuse malformed containers before conversion, and corrupt bytes before trim can hide them.
     if ($line !== null && !is_scalar($line)) return false;
-    $line = (string) $line;
-    if (strpos($line, "\0") !== false) return false;
-    $tokens = pmssConfigLineColumns($line, 0, []);
+    $tokens = pmssObservedLineColumns((string) $line);
     $fields = pmssResourceLogPayloadFields(count($tokens) - 2);
     if ($fields === null || ($timestamp = strtotime($tokens[0].' '.$tokens[1])) === false) return false;
 

@@ -65,6 +65,23 @@ class RuntimeEnvValueTest extends TestCase
         $this->assertSame([], \pmssConfigLineColumns('rss', 2, [], 2));
         $this->assertSame([], \pmssConfigLineColumns('# comment', 0, ['#'], 2));
         $this->assertSame(['#', 'kept as data'], \pmssConfigLineColumns('# kept as data', 2, [], 2));
+        $this->assertSame(['a', 'b'], \pmssConfigLineColumns("a b\0", 2, []));
+    }
+
+    /** scripts/lib/runtime/config.php checks observation bytes before any conversion or trimming. */
+    public function testObservedColumnsKeepRawRefusalsAndColumnPolicies(): void
+    {
+        $object = new class { public function __toString(): string { return 'a b'; } };
+        foreach ([null, false, true, 0, 1.5, [], ['a b'], new \stdClass(), $object,
+            "\0a b", "a\0 b", "a b\0", " \0a b\0\r\n"] as $raw) {
+            $this->assertSame([], \pmssObservedLineColumns($raw));
+        }
+        foreach ([['', 0, -1, []], [" \t\r\n", 0, -1, []], ['a', 2, -1, []],
+            [" \ta\tb\r\n", 2, -1, ['a', 'b']], ['0', 1, -1, ['0']],
+            ['# a b', 2, 2, ['#', 'a b']], ["rss 123\textra", 2, 2, ['rss', "123\textra"]],
+            ['a b c', 2, -1, ['a', 'b', 'c']]] as [$raw, $minimum, $limit, $expected]) {
+            $this->assertSame($expected, \pmssObservedLineColumns($raw, $minimum, $limit));
+        }
     }
 
     public function testConfigRowsPreserveKeysAndColumnPolicies(): void

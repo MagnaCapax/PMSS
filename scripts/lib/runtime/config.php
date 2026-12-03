@@ -37,6 +37,13 @@ function pmssConfigLineColumns(string $line, int $minColumns = 0, array $comment
     return is_array($columns) && count($columns) >= $minColumns ? $columns : [];
 }
 
+/** Reject non-string or NUL-corrupted observations before trimming; comment markers remain data. */
+function pmssObservedLineColumns($line, int $minColumns = 0, int $limit = -1): array
+{
+    return !is_string($line) || strpos($line, "\0") !== false
+        ? [] : pmssConfigLineColumns($line, $minColumns, [], $limit);
+}
+
 /** Yield accepted column rows lazily, preserving source keys and caller-owned validation. */
 function pmssConfigRows(array $lines, int $minColumns = 0, array $commentPrefixes = ['#'], int $limit = -1): \Generator
 {
