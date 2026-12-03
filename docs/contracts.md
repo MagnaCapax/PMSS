@@ -2200,6 +2200,15 @@ Automation often invokes these utilities; below are expected inputs and effects.
   service status, traffic, resource projection, resource HTML and Chart.js output
   have separate owners (ADR 0156). Existing helper names and rendered bytes remain
   stable; saved resource display values still precede raw numeric fallbacks.
+- `statsHelpers.php`, `storageHealthNotice.php` and `webCgroupMemoryStatus.php`
+  also support older delivered loaders with only `pmssWelcomeRequireLocalHelper()`.
+  That path checks every sibling is a readable, non-symlink regular file before
+  loading the group in order. Missing loader APIs expose no group API; a refusal
+  from the newer batch API never retries through the legacy API.
+  `PanelFacadeLoaderCompatibilityTest` covers both loader versions and incomplete
+  groups. Consolidating the three legacy branches requires proof that the shared
+  helper version arrives before every caller through both delivery paths
+  (ADR 0022); the updater manifest alone does not establish that guarantee.
 - `statsLive.php` (loaded by `stats.php` through `pmssWelcomeRequireLocalHelper()`; the block is simply absent when the helper has not arrived) prints
   the "Node load vs. your share" block from two root-written artifacts: `/var/lib/pmss/public/node-live.json` (node sums) and
   `/var/lib/pmss/live/<own user>.json` (own samples, `root:<user> 0640`). Customers never receive another account's samples (ADR 0126).
