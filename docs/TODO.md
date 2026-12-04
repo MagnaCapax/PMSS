@@ -16,6 +16,20 @@ Active work items are tracked in GitHub issues to avoid duplication between this
 
 ## Code Quality Audits
 
+- [ ] Establish customer-helper delivery before sharing qBittorrent PBKDF2
+  generation across `scripts/lib/user/qbittorrent.php`,
+  `etc/skel/www/qbittorrent.php` and `etc/skel/bin/dockerInstallLsioTorrent.php`.
+  All three generate a 16-byte salt, derive 64 raw bytes with SHA-512 and
+  100000 iterations, and encode the salt/hash as `@ByteArray(...)`. The panel
+  casts its password input to string; the other two accept typed strings.
+  The endpoint explicitly retains local password helpers during mixed delivery,
+  and `PanelHealCompatibilityTest` locks their presence. A shared operator
+  include violates [ADR 0016](adr/0016-customer-php-tree-separation-from-operator-scripts.md);
+  a customer-local extraction needs the delivery proof required by
+  [ADR 0022](adr/0022-guiv-delivered-customer-files-must-be-self-contained.md).
+  `DockerTorrentInstallSafetyTest` locks independent salts and hash verification.
+  The 2026-12-04 repository-wide line/function scans identified this third-copy
+  pattern and stopped at its architectural prerequisite without changing code.
 - [ ] Preserve deployment boundaries when considering shared argv quoting.
   `scripts/lib/runtime/commandShell.php::pmssCommandArgvShellQuote()`,
   `etc/skel/bin/pmssSupport/localProcess.php::pmssSupportLocalCommandArgvShellQuote()`
