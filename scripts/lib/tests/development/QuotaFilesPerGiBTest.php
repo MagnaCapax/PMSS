@@ -1,32 +1,15 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/QuotaTestCase.php';
 require_once dirname(__DIR__, 2).'/user/traffic.php';
 require_once dirname(__DIR__, 2).'/user/resourcesListModel.php';
 require_once dirname(__DIR__, 2).'/agentDiagnostics.php';
 
 /** The per-host file quota ratio: parsing, limits, enforced command, panel value and diagnostics (ADR 0342). */
-class QuotaFilesPerGiBTest extends TestCase
+class QuotaFilesPerGiBTest extends QuotaTestCase
 {
-    private $configDir;
-    private $stateDir;
-
-    public function setUp(): void
-    {
-        $this->configDir = $this->pmssMakeTempDir('pmss-quota-files-config-');
-        $this->stateDir = $this->pmssMakeTempDir('pmss-quota-files-state-');
-        $this->pmssEnsureDir($this->configDir.'/users');
-        $this->pmssTrackEnvOverrides(['PMSS_CONFIG_DIR' => $this->configDir, 'PMSS_STATE_DIR' => $this->stateDir], true);
-    }
-
-    private function ratioFile(?string $content): void
-    {
-        @unlink($this->configDir.'/quotaFilesPerGiB');
-        if ($content !== null) {
-            $this->pmssWriteFile($this->configDir.'/quotaFilesPerGiB', $content);
-        }
-    }
+    protected const QUOTA_FIXTURE_PREFIX = 'pmss-quota-files-';
 
     public function testUnusableFileMeansTheHistoricalRatio(): void
     {

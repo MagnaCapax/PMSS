@@ -2765,6 +2765,10 @@ second include. Selection, substitutions and strict mode stay with callers.
   fixture root; related-file fixtures retain their directory and filename layout.
 - Single-root fixtures declare `pmssTempDirFixtureArguments()` for inherited setup;
   custom `setUp()` methods call `parent::setUp()` before using that directory.
+- Quota ratio, apply and reapply fixtures inherit `testing/QuotaTestCase.php` for
+  config/state setup and literal ratio-file replacement. Suite-specific temporary
+  prefixes, directory modes, tracked environment restoration and null-versus-empty
+  inputs retain their behavior; scenarios and assertions stay in each test class.
 - Test environment scopes use `TestCase::pmssWithEnv()` and
   `pmssWithPathPrefixedEnv()` for override/restoration lifetimes. Use
   `pmssWithTrackedEnv()` when the callback changes additional keys. These helpers

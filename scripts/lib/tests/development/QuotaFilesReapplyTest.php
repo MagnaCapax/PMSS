@@ -1,35 +1,18 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/QuotaTestCase.php';
 require_once dirname(__DIR__, 2).'/user/quotaFilesReapply.php';
 require_once dirname(__DIR__, 2).'/testing/outputFixture.php';
 
 /** Re-applying a changed per-host file quota ratio to existing accounts (ADR 0342): file limits only, block limits stay live. */
-class QuotaFilesReapplyTest extends TestCase
+class QuotaFilesReapplyTest extends QuotaTestCase
 {
+    protected const QUOTA_FIXTURE_PREFIX = 'pmss-quota-reapply-';
+
     /** 1000 GiB and its 1.25 hard limit in KiB: what a quota raised outside userConfig.php left in the kernel. */
     private const LIVE_SOFT_KIB = 1048576000;
     private const LIVE_HARD_KIB = 1310720000;
-
-    private $configDir;
-    private $stateDir;
-
-    public function setUp(): void
-    {
-        $this->configDir = $this->pmssMakeTempDir('pmss-quota-reapply-config-');
-        $this->stateDir = $this->pmssMakeTempDir('pmss-quota-reapply-state-');
-        $this->pmssEnsureDir($this->configDir.'/users');
-        $this->pmssTrackEnvOverrides(['PMSS_CONFIG_DIR' => $this->configDir, 'PMSS_STATE_DIR' => $this->stateDir], true);
-    }
-
-    private function ratioFile(?string $content): void
-    {
-        @unlink($this->configDir.'/quotaFilesPerGiB');
-        if ($content !== null) {
-            $this->pmssWriteFile($this->configDir.'/quotaFilesPerGiB', $content);
-        }
-    }
 
     /** One live repquota row as pmssQuotaLiveRows() returns it. */
     private function liveRow(int $softKiB = self::LIVE_SOFT_KIB, int $hardKiB = self::LIVE_HARD_KIB, int $files = 100): array

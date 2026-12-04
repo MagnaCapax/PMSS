@@ -1,23 +1,14 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/QuotaTestCase.php';
 require_once dirname(__DIR__, 2).'/user/quotaApplyCli.php';
 require_once dirname(__DIR__, 2).'/testing/outputFixture.php';
 
 /** userQuotaApply.php: kernel limits at the host file ratio, then quota and quotaBurst in the store (ADR 0342). */
-class QuotaApplyCliTest extends TestCase
+class QuotaApplyCliTest extends QuotaTestCase
 {
-    private $configDir;
-    private $stateDir;
-
-    public function setUp(): void
-    {
-        $this->configDir = $this->pmssMakeTempDir('pmss-quota-apply-config-');
-        $this->stateDir = $this->pmssMakeTempDir('pmss-quota-apply-state-');
-        $this->pmssEnsureDir($this->configDir.'/users');
-        $this->pmssTrackEnvOverrides(['PMSS_CONFIG_DIR' => $this->configDir, 'PMSS_STATE_DIR' => $this->stateDir], true);
-    }
+    protected const QUOTA_FIXTURE_PREFIX = 'pmss-quota-apply-';
 
     private function store(): \UserConfigStore
     {
