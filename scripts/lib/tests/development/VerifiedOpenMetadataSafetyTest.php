@@ -64,10 +64,10 @@ PHP
         );
         $script .= \pmssTestingFunctionExports([$prefix.'RegularFileOpenVerified', $prefix.'StreamHandleIsOpen'],
             'VerifiedOpenMetadataFixture');
-        $script .= str_replace('__OPENER__', $prefix.'RegularFileOpenVerified', <<<'PHP'
+        $script .= '$cases = '.var_export($cases, true).';'.str_replace('__OPENER__', $prefix.'RegularFileOpenVerified', <<<'PHP'
 $results = [];
 $GLOBALS['snapshot'] = ['mode' => 0100644, 'dev' => 1, 'ino' => 2];
-foreach (json_decode(getenv('PMSS_TEST_VERIFIED_OPEN_METADATA'), true) as [$match, $cleanup]) {
+foreach ($cases as [$match, $cleanup]) {
     foreach ([false, true] as $supplied) {
         $GLOBALS['events'] = []; $GLOBALS['stream'] = null;
         $GLOBALS['metadata'] = ['stale' => true];
@@ -88,6 +88,6 @@ foreach (json_decode(getenv('PMSS_TEST_VERIFIED_OPEN_METADATA'), true) as [$matc
 echo json_encode($results);
 PHP
         );
-        return $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_VERIFIED_OPEN_METADATA' => json_encode($cases)]);
+        return $this->pmssRunInlinePhpJson($script);
     }
 }

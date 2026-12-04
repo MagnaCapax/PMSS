@@ -39,31 +39,6 @@ function proc_close($process) { return releaseThenObserve('reap', $process, -1);
 PHP;
         // Keep the real all-pipe cleanup traversal inside the process fixture.
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', 'CommandFailureCleanupFixture', ['commandProcess.php']);
-        $script .= <<<'PHP'
-$rows = [];
-foreach (json_decode(getenv('PMSS_TEST_COMMAND_FAILURE_CLEANUP'), true) as [$case, $phases, $returnFalse])
-foreach (caseKinds($phases, $phases !== [], ' failure') as $type) {
-    $GLOBALS['case'] = $case;
-    $GLOBALS['returnFalse'] = $returnFalse;
-    $GLOBALS['stdinFailed'] = false;
-    [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssCommandPipedCapture',
-        ['fixture-command', 'fixture-command', 0, 0, false, 'launch failure', 17]);
-    // Cleanup faults supersede setup faults; within pipe cleanup, the first fault wins.
-    $expected = null;
-    if ($case === 'setup') {
-        foreach (['close-0', 'blocking-1', 'blocking-2'] as $phase) {
-            if (isset($GLOBALS['faults'][$phase])) { $expected = $GLOBALS['faults'][$phase]; break; }
-        }
-    }
-    foreach (['close-0', 'close-1', 'close-2'] as $phase) {
-        if ($case === 'setup' && $phase === 'close-0') continue;
-        if (isset($GLOBALS['faults'][$phase])) { $expected = $GLOBALS['faults'][$phase]; break; }
-    }
-    $expected = $GLOBALS['faults']['reap'] ?? $GLOBALS['faults']['terminate'] ?? $expected;
-    $rows[] = [$result, $caught === $expected, $live, $GLOBALS['events']];
-}
-echo json_encode($rows);
-PHP;
         $cases = [];
         foreach (['missing-0', 'missing-1', 'missing-2', 'invalid-0', 'invalid-1', 'invalid-2',
             'blocking-1', 'blocking-2'] as $case) {
@@ -113,6 +88,31 @@ PHP;
                 'timed_out' => false, 'launch_failed' => false, 'pipe_failed' => true] : null;
             array_push($expected, ...array_fill(0, $phases === [] ? 1 : 2, [$result, true, false, $events]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_COMMAND_FAILURE_CLEANUP' => json_encode($cases)]));
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+$rows = [];
+foreach ($cases as [$case, $phases, $returnFalse])
+foreach (caseKinds($phases, $phases !== [], ' failure') as $type) {
+    $GLOBALS['case'] = $case;
+    $GLOBALS['returnFalse'] = $returnFalse;
+    $GLOBALS['stdinFailed'] = false;
+    [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssCommandPipedCapture',
+        ['fixture-command', 'fixture-command', 0, 0, false, 'launch failure', 17]);
+    // Cleanup faults supersede setup faults; within pipe cleanup, the first fault wins.
+    $expected = null;
+    if ($case === 'setup') {
+        foreach (['close-0', 'blocking-1', 'blocking-2'] as $phase) {
+            if (isset($GLOBALS['faults'][$phase])) { $expected = $GLOBALS['faults'][$phase]; break; }
+        }
+    }
+    foreach (['close-0', 'close-1', 'close-2'] as $phase) {
+        if ($case === 'setup' && $phase === 'close-0') continue;
+        if (isset($GLOBALS['faults'][$phase])) { $expected = $GLOBALS['faults'][$phase]; break; }
+    }
+    $expected = $GLOBALS['faults']['reap'] ?? $GLOBALS['faults']['terminate'] ?? $expected;
+    $rows[] = [$result, $caught === $expected, $live, $GLOBALS['events']];
+}
+echo json_encode($rows);
+PHP;
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

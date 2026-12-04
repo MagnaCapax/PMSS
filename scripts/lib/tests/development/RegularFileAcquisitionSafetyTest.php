@@ -28,10 +28,14 @@ PHP;
         // Exercise the real path predicate and inode matcher through the existing facade.
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php',
             'RegularFileAcquisitionFixture', ['filesystemStream.php']);
-        $script .= <<<'PHP'
+        $invalid = ['', "\0", "\0/fixture/file", "/fixture/fi\0le", "/fixture/file\0", "/fixture/file\0suffix"];
+        // Relative paths, literal zero and whitespace remain caller-owned policy.
+        $valid = ['/fixture/file', 'relative-file', '0', '/fixture/file with spaces', " \t/fixture/file \r\n"];
+        $paths = array_merge($invalid, $valid);
+        $script .= '$cases = '.var_export($paths, true).';'.<<<'PHP'
 $results = [];
 $GLOBALS['snapshot'] = ['mode' => 0100644, 'dev' => 1, 'ino' => 2];
-foreach (json_decode(getenv('PMSS_TEST_REGULAR_ACQUISITION'), true) as $path) {
+foreach ($cases as $path) {
     foreach ([false, true] as $supplied) {
         $GLOBALS['events'] = []; $GLOBALS['handle'] = null;
         $metadata = ['stale' => true];
@@ -48,13 +52,7 @@ foreach (json_decode(getenv('PMSS_TEST_REGULAR_ACQUISITION'), true) as $path) {
 }
 echo json_encode($results);
 PHP;
-        $invalid = ['', "\0", "\0/fixture/file", "/fixture/fi\0le", "/fixture/file\0", "/fixture/file\0suffix"];
-        // Relative paths, literal zero and whitespace remain caller-owned policy.
-        $valid = ['/fixture/file', 'relative-file', '0', '/fixture/file with spaces', " \t/fixture/file \r\n"];
-        $paths = array_merge($invalid, $valid);
-        $results = $this->pmssRunInlinePhpJson($script, [
-            'PMSS_TEST_REGULAR_ACQUISITION' => json_encode($paths),
-        ]);
+        $results = $this->pmssRunInlinePhpJson($script);
         $this->assertSame(count($paths) * 2, count($results));
         $index = 0;
         foreach ($paths as $path) {

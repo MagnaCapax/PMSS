@@ -29,9 +29,16 @@ function fclose($handle) {
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', 'CommandPipeCloseRetryFixture');
-        $script .= <<<'PHP'
+        $cases = [];
+        foreach (['closed-false', 'closed-throw', 'live-false', 'live-throw', 'retry-throw',
+            'always-throw', 'false-then-throw'] as $mode) {
+            foreach ([[], [0], [1], [2], [0, 2], [0, 1, 2]] as $slots) {
+                foreach ([false, true] as $errorFirst) $cases[] = [$mode, $slots, $errorFirst];
+            }
+        }
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
-foreach (json_decode(getenv('PMSS_TEST_PIPE_CLOSE_RETRY'), true) as [$mode, $slots, $errorFirst]) {
+foreach ($cases as [$mode, $slots, $errorFirst]) {
     $GLOBALS['mode'] = $mode; $GLOBALS['slots'] = $slots;
     $GLOBALS['handles'] = $GLOBALS['events'] = $GLOBALS['failures'] = [];
     $GLOBALS['attempts'] = [0, 0, 0];
@@ -52,14 +59,7 @@ foreach (json_decode(getenv('PMSS_TEST_PIPE_CLOSE_RETRY'), true) as [$mode, $slo
 }
 echo json_encode($results);
 PHP;
-        $cases = [];
-        foreach (['closed-false', 'closed-throw', 'live-false', 'live-throw', 'retry-throw',
-            'always-throw', 'false-then-throw'] as $mode) {
-            foreach ([[], [0], [1], [2], [0, 2], [0, 1, 2]] as $slots) {
-                foreach ([false, true] as $errorFirst) $cases[] = [$mode, $slots, $errorFirst];
-            }
-        }
-        $results = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_PIPE_CLOSE_RETRY' => json_encode($cases)]);
+        $results = $this->pmssRunInlinePhpJson($script);
         $this->assertSame(count($cases), count($results));
         foreach ($cases as $index => [$mode, $slots, $errorFirst]) {
             $events = [];

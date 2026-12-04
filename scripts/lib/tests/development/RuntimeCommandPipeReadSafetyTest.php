@@ -34,23 +34,6 @@ function fwrite($stream, $chunk) { $GLOBALS['mirroredError'] .= $chunk; return s
 function fflush($stream) { return true; }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', 'CommandPipeReadFixture');
-        $script .= <<<'PHP'
-$results = [];
-foreach (json_decode(getenv('PMSS_TEST_PIPE_READ'), true) as $case) {
-    $GLOBALS['pipes'] = [1 => \pmssTestingMemoryStreamCreate(), 2 => \pmssTestingMemoryStreamCreate()];
-    $GLOBALS['steps'] = $case['steps']; $GLOBALS['eof'] = [1 => false, 2 => false];
-    $GLOBALS['selects'] = 0; $GLOBALS['reads'] = []; $GLOBALS['mirroredError'] = '';
-    [$observation, $mirroredOutput] = \pmssTestingStdoutCapture(static function () use ($case): array {
-        return \pmssTestingOperationMessageCapture(__NAMESPACE__.'\\pmssCommandOutputPipesDrain',
-            [$GLOBALS['pipes'], $case['timeout'], 100.0, $case['limit'], $case['mirror'], $case['diagnostic']]);
-    });
-    // Draining borrows the streams; observe ownership before shared fixture cleanup.
-    $live = \pmssTestingStreamLeaksClose($GLOBALS['pipes']);
-    $results[] = [$observation, $GLOBALS['selects'], $GLOBALS['reads'], $live,
-        $mirroredOutput, $GLOBALS['mirroredError']];
-}
-echo json_encode($results);
-PHP;
         $cases = $expected = [];
         foreach ([1, 2] as $failedSlot) {
             foreach ([[], [[1, "out\0bytes\n"]], [[1, "out\0bytes\n"], [2, "err\0bytes\n"]]] as $prefix) {
@@ -74,7 +57,24 @@ PHP;
                 $this->captureCaseAdd($cases, $expected, [[1, 'output'], [2, 'error'], null], 3, $diagnostic, $mirror, 0);
             }
         }
-        $results = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_PIPE_READ' => json_encode($cases)]);
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+$results = [];
+foreach ($cases as $case) {
+    $GLOBALS['pipes'] = [1 => \pmssTestingMemoryStreamCreate(), 2 => \pmssTestingMemoryStreamCreate()];
+    $GLOBALS['steps'] = $case['steps']; $GLOBALS['eof'] = [1 => false, 2 => false];
+    $GLOBALS['selects'] = 0; $GLOBALS['reads'] = []; $GLOBALS['mirroredError'] = '';
+    [$observation, $mirroredOutput] = \pmssTestingStdoutCapture(static function () use ($case): array {
+        return \pmssTestingOperationMessageCapture(__NAMESPACE__.'\\pmssCommandOutputPipesDrain',
+            [$GLOBALS['pipes'], $case['timeout'], 100.0, $case['limit'], $case['mirror'], $case['diagnostic']]);
+    });
+    // Draining borrows the streams; observe ownership before shared fixture cleanup.
+    $live = \pmssTestingStreamLeaksClose($GLOBALS['pipes']);
+    $results[] = [$observation, $GLOBALS['selects'], $GLOBALS['reads'], $live,
+        $mirroredOutput, $GLOBALS['mirroredError']];
+}
+echo json_encode($results);
+PHP;
+        $results = $this->pmssRunInlinePhpJson($script);
         $this->assertSame(count($cases), count($results));
         foreach ($expected as $index => $result) {
             $this->assertSame($result, $results[$index], json_encode($cases[$index]));

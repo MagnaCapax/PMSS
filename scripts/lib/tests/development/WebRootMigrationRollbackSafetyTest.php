@@ -51,22 +51,6 @@ function pmssUserWebRootMigrationRun($user, $home, $paths, $command) {
 function pmssUserWebRootMigrationLog(...$args) { observe('log'); }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssUserMigrateWebRootPath', 'WebRootMigrationRollbackFixture');
-        $script .= <<<'PHP'
-$rows = [];
-foreach (json_decode(getenv('PMSS_TEST_WEBROOT_ROLLBACK'), true) as [$case, $phases]) {
-    foreach (caseKinds($phases) as $kind) {
-        $GLOBALS['case'] = $case; $GLOBALS['sourceChecks'] = 0;
-        $GLOBALS['linked'] = $GLOBALS['restored'] = false;
-        [, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserMigrateWebRootPath',
-            ['fixtur01', '/fixture/home', 'www/state', 'durable/state', static function () {}]);
-        // Check object identity too: propagation must retain the original throwable.
-        $phase = $caught === null ? null : $caught->getMessage();
-        $rows[] = [$GLOBALS['events'], $GLOBALS['linked'], $GLOBALS['restored'], $phase,
-            $caught === ($phase === null ? null : ($GLOBALS['faults'][$phase] ?? null))];
-    }
-}
-echo json_encode($rows);
-PHP;
         $normal = ['before', 'move', 'after', 'link-check', 'link', 'log'];
         // Pre-move faults own no rollback; later faults restore only an absent source.
         $cases = [
@@ -87,7 +71,23 @@ PHP;
             ['link-false', ['log'], ['before', 'move', 'after', 'link-check', 'link', 'rollback-check', 'rollback', 'log'], false, true, 'log'],
         ];
         $input = array_map(static function (array $case): array { return [$case[0], $case[1]]; }, $cases);
-        $rows = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_WEBROOT_ROLLBACK' => json_encode($input)]);
+        $script .= '$cases = '.var_export($input, true).';'.<<<'PHP'
+$rows = [];
+foreach ($cases as [$case, $phases]) {
+    foreach (caseKinds($phases) as $kind) {
+        $GLOBALS['case'] = $case; $GLOBALS['sourceChecks'] = 0;
+        $GLOBALS['linked'] = $GLOBALS['restored'] = false;
+        [, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserMigrateWebRootPath',
+            ['fixtur01', '/fixture/home', 'www/state', 'durable/state', static function () {}]);
+        // Check object identity too: propagation must retain the original throwable.
+        $phase = $caught === null ? null : $caught->getMessage();
+        $rows[] = [$GLOBALS['events'], $GLOBALS['linked'], $GLOBALS['restored'], $phase,
+            $caught === ($phase === null ? null : ($GLOBALS['faults'][$phase] ?? null))];
+    }
+}
+echo json_encode($rows);
+PHP;
+        $rows = $this->pmssRunInlinePhpJson($script);
         $this->assertSame(count($cases) * 2, count($rows));
         foreach ($cases as $index => [$case, $phases, $trace, $linked, $restored, $caught]) {
             foreach ([0, 1] as $offset) {

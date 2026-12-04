@@ -36,22 +36,6 @@ function unlink($path) {
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/portReservation.php', 'RtorrentReservationCloseFixture');
-        $script .= <<<'PHP'
-$rows = [];
-foreach (json_decode(getenv('PMSS_TEST_RESERVATION_CLOSE'), true) as [$firstStage, $firstType, $retryStage, $retryType, $unlinkType]) {
-    $GLOBALS['firstStage'] = $firstStage; $GLOBALS['retryStage'] = $retryStage;
-    $GLOBALS['firstFault'] = new $firstType('initial close');
-    $GLOBALS['retryFault'] = $retryType === '' ? null : new $retryType('retry close');
-    $GLOBALS['unlinkFault'] = in_array($unlinkType, ['RuntimeException', 'Error'], true) ? new $unlinkType('unlink') : null;
-    $GLOBALS['unlinkResult'] = $unlinkType !== 'false';
-    $GLOBALS['events'] = $GLOBALS['handles'] = []; $GLOBALS['closes'] = 0;
-    // Capture counts live streams before releasing any leak left by repeated close faults.
-    [$result, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssRtorrentPortReserve', $GLOBALS['handles'], ['/fixture/ports', 'scgi', 4000, 4000]);
-    $expected = $GLOBALS['unlinkFault'] ?? ($firstStage === 'before' ? $GLOBALS['retryFault'] : null) ?? $GLOBALS['firstFault'];
-    $rows[] = [$result, $caught === $expected, (bool) $live, $GLOBALS['events']];
-}
-echo json_encode($rows);
-PHP;
         $cases = $expected = [];
         foreach (['before', 'after'] as $firstStage) {
             foreach (['RuntimeException', 'Error'] as $firstType) {
@@ -68,8 +52,22 @@ PHP;
                 }
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, [
-            'PMSS_TEST_RESERVATION_CLOSE' => json_encode($cases),
-        ]));
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+$rows = [];
+foreach ($cases as [$firstStage, $firstType, $retryStage, $retryType, $unlinkType]) {
+    $GLOBALS['firstStage'] = $firstStage; $GLOBALS['retryStage'] = $retryStage;
+    $GLOBALS['firstFault'] = new $firstType('initial close');
+    $GLOBALS['retryFault'] = $retryType === '' ? null : new $retryType('retry close');
+    $GLOBALS['unlinkFault'] = in_array($unlinkType, ['RuntimeException', 'Error'], true) ? new $unlinkType('unlink') : null;
+    $GLOBALS['unlinkResult'] = $unlinkType !== 'false';
+    $GLOBALS['events'] = $GLOBALS['handles'] = []; $GLOBALS['closes'] = 0;
+    // Capture counts live streams before releasing any leak left by repeated close faults.
+    [$result, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssRtorrentPortReserve', $GLOBALS['handles'], ['/fixture/ports', 'scgi', 4000, 4000]);
+    $expected = $GLOBALS['unlinkFault'] ?? ($firstStage === 'before' ? $GLOBALS['retryFault'] : null) ?? $GLOBALS['firstFault'];
+    $rows[] = [$result, $caught === $expected, (bool) $live, $GLOBALS['events']];
+}
+echo json_encode($rows);
+PHP;
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

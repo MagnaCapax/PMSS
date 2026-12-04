@@ -61,9 +61,23 @@ function pmssUserWebRootMigrationLog($user, $logger, $message) {
 }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssUserWebRootReconcileFull', 'WebRootFullCleanupFixture');
-        $script .= <<<'PHP'
+        $normal = ['random', 'path', 'mkdir', 'skeleton', 'copy', 'stage', 'owner', 'entries', 'exists', 'link', 'rename', 'log'];
+        $cases = [];
+        // Refusals preserve short-circuit order, statistics and diagnostic bytes.
+        foreach (['success', 'missing', 'path-false', 'mkdir-false', 'skeleton-false', 'copy-false',
+            'stage-false', 'owner-false', 'scan-failed', 'occupied', 'linked', 'rename-false'] as $case) $cases[] = [$case, []];
+        foreach ($normal as $phase) $cases[] = ['success', [$phase]];
+        // Cleanup must still run after every throwing operation that owns a stage.
+        foreach (['skeleton', 'copy', 'stage', 'owner', 'entries', 'exists', 'link', 'rename'] as $phase) {
+            $cases[] = ['success', [$phase, 'cleanup']];
+        }
+        // Failed cleanup keeps ownership observable; cleanup and refusal-log faults must not retry.
+        $cases[] = ['copy-false', ['cleanup']];
+        $cases[] = ['copy-false', ['log']];
+        $cases[] = ['cleanup-false', ['copy']];
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
-foreach (json_decode(getenv('PMSS_TEST_WEBROOT_FULL_CLEANUP'), true) as [$case, $phases]) {
+foreach ($cases as [$case, $phases]) {
     foreach (caseKinds($phases) as $kind) {
         $GLOBALS['case'] = $case;
         $GLOBALS['owned'] = $GLOBALS['published'] = false; $GLOBALS['message'] = null;
@@ -79,21 +93,7 @@ foreach (json_decode(getenv('PMSS_TEST_WEBROOT_FULL_CLEANUP'), true) as [$case, 
 }
 echo json_encode($rows);
 PHP;
-        $normal = ['random', 'path', 'mkdir', 'skeleton', 'copy', 'stage', 'owner', 'entries', 'exists', 'link', 'rename', 'log'];
-        $cases = [];
-        // Refusals preserve short-circuit order, statistics and diagnostic bytes.
-        foreach (['success', 'missing', 'path-false', 'mkdir-false', 'skeleton-false', 'copy-false',
-            'stage-false', 'owner-false', 'scan-failed', 'occupied', 'linked', 'rename-false'] as $case) $cases[] = [$case, []];
-        foreach ($normal as $phase) $cases[] = ['success', [$phase]];
-        // Cleanup must still run after every throwing operation that owns a stage.
-        foreach (['skeleton', 'copy', 'stage', 'owner', 'entries', 'exists', 'link', 'rename'] as $phase) {
-            $cases[] = ['success', [$phase, 'cleanup']];
-        }
-        // Failed cleanup keeps ownership observable; cleanup and refusal-log faults must not retry.
-        $cases[] = ['copy-false', ['cleanup']];
-        $cases[] = ['copy-false', ['log']];
-        $cases[] = ['cleanup-false', ['copy']];
-        $rows = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_WEBROOT_FULL_CLEANUP' => json_encode($cases)]);
+        $rows = $this->pmssRunInlinePhpJson($script);
         $this->assertSame(count($cases) * 2, count($rows));
         foreach ($cases as $index => [$case, $phases]) {
             $trace = $normal;

@@ -32,23 +32,6 @@ function unlink($path) {
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/portReservation.php', 'RtorrentPortReservationCleanupFixture');
-        $script .= <<<'PHP'
-$rows = [];
-foreach (json_decode(getenv('PMSS_TEST_PORT_RESERVATION_CLEANUP'), true) as [$case, $phase, $cleanupType])
-foreach (caseKinds($phase === '' ? [] : [$phase], $phase !== '', ' failure') as $type) {
-    $GLOBALS['case'] = $case;
-    $GLOBALS['removed'] = [];
-    $GLOBALS['open'] = null;
-    if ($cleanupType !== '') $GLOBALS['faults']['unlink'] = new $cleanupType('unlink failure');
-    [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssRtorrentPortReserve',
-        ['/fixture/ports', 'scgi', 4000, 4000]);
-    $expectedFault = $GLOBALS['faults']['unlink'] ?? $GLOBALS['faults'][$phase] ?? null;
-    $rows[] = [$result, $caught === null ? null : $caught->getMessage(),
-        $expectedFault === null || $caught === $expectedFault, $live,
-        $GLOBALS['events'], $GLOBALS['open'], $GLOBALS['removed']];
-}
-echo json_encode($rows);
-PHP;
         $cases = [];
         foreach (['success', 'close-false', 'unreadable', 'open-failed', 'occupied', 'linked'] as $case) {
             $cases[] = [$case, '', ''];
@@ -88,7 +71,23 @@ PHP;
             array_push($expected, ...array_fill(0, $phase === '' ? 1 : 2,
                 [$message === null ? 4000 : null, $message, true, false, $events, $open, $removed]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script,
-            ['PMSS_TEST_PORT_RESERVATION_CLEANUP' => json_encode($cases)]));
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+$rows = [];
+foreach ($cases as [$case, $phase, $cleanupType])
+foreach (caseKinds($phase === '' ? [] : [$phase], $phase !== '', ' failure') as $type) {
+    $GLOBALS['case'] = $case;
+    $GLOBALS['removed'] = [];
+    $GLOBALS['open'] = null;
+    if ($cleanupType !== '') $GLOBALS['faults']['unlink'] = new $cleanupType('unlink failure');
+    [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssRtorrentPortReserve',
+        ['/fixture/ports', 'scgi', 4000, 4000]);
+    $expectedFault = $GLOBALS['faults']['unlink'] ?? $GLOBALS['faults'][$phase] ?? null;
+    $rows[] = [$result, $caught === null ? null : $caught->getMessage(),
+        $expectedFault === null || $caught === $expectedFault, $live,
+        $GLOBALS['events'], $GLOBALS['open'], $GLOBALS['removed']];
+}
+echo json_encode($rows);
+PHP;
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }
