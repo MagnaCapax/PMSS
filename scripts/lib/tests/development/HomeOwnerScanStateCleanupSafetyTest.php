@@ -13,7 +13,7 @@ class HomeOwnerScanStateCleanupSafetyTest extends TestCase
     private function results(array $cases): array
     {
         $script = \PMSS\Testing\ProcessFixture\source('HomeOwnerScanStateCleanupFixture',
-            ['caseStart', 'caseObserve', 'observe', 'releaseThenObserve']).<<<'PHP'
+            ['caseKinds', 'caseObserve', 'observe', 'releaseThenObserve']).<<<'PHP'
 function pmssEnsureSafeDir($dir, $mode) {
     $GLOBALS['requests'][] = [$dir, $mode];
     return caseObserve('directory');
@@ -40,8 +40,8 @@ PHP;
             'scripts/lib/user/homeOwnerScanStateWrite.php', 'HomeOwnerScanStateCleanupFixture');
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
-foreach ($cases as [$writer, $case, $faults, $kind]) {
-    caseStart($faults, $kind);
+foreach ($cases as [$writer, $case, $faults])
+foreach (caseKinds($faults, $faults !== []) as $kind) {
     $GLOBALS['case'] = $case;
     $GLOBALS['writes'] = $GLOBALS['requests'] = [];
     $commit = $writer === 'commit';
@@ -69,11 +69,11 @@ PHP;
     {
         $cases = $expected = [];
         foreach ($this->traces() as $writer => $trace) {
-            $cases[] = [$writer, 'valid', [], null];
+            $cases[] = [$writer, 'valid', []];
             $expected[] = [true, true, 0, $trace];
             foreach (['directory', 'lock', 'encode-state', 'encode-summary', 'events', 'write-state', 'write-summary', 'close'] as $phase) {
                 if (!in_array($phase, $trace, true)) continue;
-                $cases[] = [$writer, $phase.'-false', [], null];
+                $cases[] = [$writer, $phase.'-false', []];
                 $end = $phase === 'encode-state' ? 'encode-summary' : $phase;
                 $events = array_slice($trace, 0, array_search($end, $trace, true) + 1);
                 if (!in_array($phase, ['directory', 'lock', 'close'], true)) $events[] = 'close';
@@ -90,25 +90,21 @@ PHP;
         $cases = $expected = [];
         foreach ($this->traces() as $writer => $trace) {
             foreach ($trace as $index => $phase) {
-                foreach ([\RuntimeException::class, \Error::class] as $kind) {
-                    // Failures before acquisition own no handle; later faults may coincide with a close fault.
-                    foreach ($index >= 2 && $phase !== 'close' ? [false, true] : [false] as $combined) {
-                        $cases[] = [$writer, 'fault', $combined ? [$phase, 'close'] : [$phase], $kind];
-                        $events = array_slice($trace, 0, $index + 1);
-                        if ($index >= 2 && $phase !== 'close') $events[] = 'close';
-                        $expected[] = [null, true, 0, $events];
-                    }
+                // Failures before acquisition own no handle; later faults may coincide with a close fault.
+                foreach ($index >= 2 && $phase !== 'close' ? [false, true] : [false] as $combined) {
+                    $cases[] = [$writer, 'fault', $combined ? [$phase, 'close'] : [$phase]];
+                    $events = array_slice($trace, 0, $index + 1);
+                    if ($index >= 2 && $phase !== 'close') $events[] = 'close';
+                    array_push($expected, [null, true, 0, $events], [null, true, 0, $events]);
                 }
             }
         }
-        foreach ($this->results($cases) as $index => $row) {
-            $this->assertSame($expected[$index], array_slice($row, 0, 4), json_encode($cases[$index]));
-        }
+        $this->assertSame($expected, array_map(static function ($row): array { return array_slice($row, 0, 4); }, $this->results($cases)));
     }
 
     public function testSuccessfulPublicationKeepsBytesMetadataAndDefaultWaits(): void
     {
-        [$commit, $unknown] = $this->results([['commit', 'valid', [], null], ['unknown', 'valid', [], null]]);
+        [$commit, $unknown] = $this->results([['commit', 'valid', []], ['unknown', 'valid', []]]);
         $this->assertSame([
             ['/fixture/state/state.json', "{\"state\":1}\n", 'root', 'root', 0600],
             ['/fixture/state/summary.json', "{\"summary\":1}\n", 'root', 'root', 0600],

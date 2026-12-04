@@ -9,7 +9,7 @@ class AiToolsAtomicWriteSafetyTest extends TestCase
 {
     public function testDestinationGuardsAndPublicationKeepTheirContracts(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('AiToolsAtomicWriteFixture', ['caseStart']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('AiToolsAtomicWriteFixture', ['caseKinds']).<<<'PHP'
 function observe($stage, array $args = []) {
     return \PMSS\Testing\ProcessFixture\observe([$stage, $args], $GLOBALS['case'] !== $stage.'-false', $stage);
 }
@@ -36,9 +36,9 @@ PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apps/aiToolsCodex.php', 'AiToolsAtomicWriteFixture');
         $script .= <<<'PHP'
 $results = [];
-foreach (json_decode(getenv('PMSS_TEST_AI_ATOMIC_WRITE'), true) as [$path, $case, $fault, $type]) {
+foreach (json_decode(getenv('PMSS_TEST_AI_ATOMIC_WRITE'), true) as [$path, $case, $fault])
+foreach (caseKinds([$fault => 'publication fault'], $fault !== '') as $type) {
     $GLOBALS['case'] = $case;
-    caseStart([$fault => 'publication fault'], $type === '' ? null : $type);
     $GLOBALS['temporary'] = null;
     [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssAiToolsCodexAtomicWrite', [$path, "payload\0bytes\n", 0750, 17, 23]);
     $results[] = [$result, $caught === $GLOBALS['faults'][$fault], $GLOBALS['events'], $GLOBALS['temporary']];
@@ -48,25 +48,22 @@ PHP;
         $cases = [];
         foreach (['', "\0", "\0/fixture/tool", "/fixture/to\0ol", "/fixture/tool\0",
             "/fixture/tool\0suffix", "/fixt\0ure/tool"] as $path) {
-            $cases[] = [$path, 'invalid', '', ''];
+            $cases[] = [$path, 'invalid', ''];
         }
         // Valid path bytes and binary payloads are not normalized by the writer.
         foreach (['/fixture/tool', '/fixture/tool with spaces', "/fixture/tool\n", './tool'] as $path) {
-            $cases[] = [$path, 'ok', '', ''];
+            $cases[] = [$path, 'ok', ''];
         }
         foreach (['allocate', 'write', 'mode', 'owner', 'group', 'publish'] as $stage) {
-            $cases[] = ['/fixture/tool', $stage.'-false', '', ''];
-            foreach (['RuntimeException', 'Error'] as $type) {
-                $cases[] = ['/fixture/tool', 'ok', $stage, $type];
-            }
+            $cases[] = ['/fixture/tool', $stage.'-false', ''];
+            $cases[] = ['/fixture/tool', 'ok', $stage];
         }
-        $cases[] = ['/fixture/tool', 'other-directory', '', ''];
-        $results = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_AI_ATOMIC_WRITE' => json_encode($cases)]);
-        $this->assertSame(count($cases), count($results));
-        foreach ($cases as $index => [$path, $case, $fault, $type]) {
+        $cases[] = ['/fixture/tool', 'other-directory', ''];
+        $expected = [];
+        foreach ($cases as [$path, $case, $fault]) {
             if ($case === 'invalid') {
                 // Even an allocation attempt would be an observable boundary violation.
-                $this->assertSame([false, true, [], null], $results[$index], 'Malformed path '.$index);
+                $expected[] = [false, true, [], null];
                 continue;
             }
             $directory = dirname($path);
@@ -90,8 +87,9 @@ PHP;
                 $events[] = ['inspect', [$temporary]];
                 if ($case !== 'ok' || $fault !== '') $events[] = ['remove', [$temporary]];
             }
-            $expected = $fault !== '' ? null : $case === 'ok';
-            $this->assertSame([$expected, true, $events, null], $results[$index], implode(':', [$index, $case, $fault, $type]));
+            array_push($expected, ...array_fill(0, $fault === '' ? 1 : 2,
+                [$fault !== '' ? null : $case === 'ok', true, $events, null]));
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_AI_ATOMIC_WRITE' => json_encode($cases)]));
     }
 }

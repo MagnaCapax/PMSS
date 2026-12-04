@@ -38,11 +38,10 @@ PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/services/logging/rsyslog.php', 'RsyslogCandidateFixture');
         $script .= <<<'PHP'
 $results = [];
-foreach (json_decode(getenv('PMSS_TEST_RSYSLOG_CANDIDATE'), true) as [$case, $fault, $type]) {
+foreach (json_decode(getenv('PMSS_TEST_RSYSLOG_CANDIDATE'), true) as [$case, $fault])
+foreach (caseKinds([$fault => 'candidate boundary failure'], $fault !== '') as $type) {
     $GLOBALS['case'] = $case;
-    $GLOBALS['failure'] = $type === '' ? null : new $type('candidate boundary failure');
-    $GLOBALS['faults'] = $GLOBALS['failure'] === null ? [] : [$fault => $GLOBALS['failure']];
-    $GLOBALS['events'] = $GLOBALS['writes'] = $GLOBALS['modes'] = $GLOBALS['removed'] = [];
+    $GLOBALS['writes'] = $GLOBALS['modes'] = $GLOBALS['removed'] = [];
     $GLOBALS['allocation'] = null;
     $validation = []; $messages = [];
     [, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssApplyRsyslogKernelInputRateLimit', [
@@ -56,7 +55,7 @@ foreach (json_decode(getenv('PMSS_TEST_RSYSLOG_CANDIDATE'), true) as [$case, $fa
             return $GLOBALS['case'] === 'validate-false' ? 1 : 0;
         }
     ]);
-    $results[] = [$caught === $GLOBALS['failure'], $GLOBALS['events'], $GLOBALS['removed'],
+    $results[] = [$caught === $GLOBALS['faults'][$fault], $GLOBALS['events'], $GLOBALS['removed'],
         $GLOBALS['allocation'], $GLOBALS['writes'], $GLOBALS['modes'], $validation, $messages];
 }
 echo json_encode($results);
@@ -70,15 +69,11 @@ PHP;
         ];
         $cases = [];
         foreach (array_merge(['ok'], array_keys($warnings)) as $case) {
-            $cases[] = [$case, '', ''];
+            $cases[] = [$case, ''];
         }
         // Both exception families must release candidates; warning failures must not remove twice.
-        foreach (['RuntimeException', 'Error'] as $type) {
-            foreach (['allocate', 'write', 'mode', 'validate'] as $fault) $cases[] = ['ok', $fault, $type];
-            foreach (['write-false', 'mode-false'] as $case) $cases[] = [$case, 'log', $type];
-        }
-        $results = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_RSYSLOG_CANDIDATE' => json_encode($cases)]);
-        $this->assertSame(count($cases), count($results));
+        foreach (['allocate', 'write', 'mode', 'validate'] as $fault) $cases[] = ['ok', $fault];
+        foreach (['write-false', 'mode-false'] as $case) $cases[] = [$case, 'log'];
         $path = '/fixture/.pmss-rsyslog-candidate';
         $body = "module(load=\"imklog\" RatelimitInterval=\"10\" RatelimitBurst=\"2000\")\n";
         // Explicit traces keep cleanup order independent of the implementation's branches.
@@ -94,7 +89,8 @@ PHP;
             'mode' => [['allocate', 'write', 'mode', 'remove'], true, false, false, [$path]],
             'validate' => [['allocate', 'write', 'mode', 'validate', 'remove'], true, true, false, [$path]],
         ];
-        foreach ($cases as $index => [$case, $fault, $type]) {
+        $expected = [];
+        foreach ($cases as [$case, $fault]) {
             [$events, $written, $secured, $validated, $removed] = $plans[$fault !== '' && $fault !== 'log' ? $fault : $case];
             $writes = $written ? [[$path, $body]] : [];
             $modes = $secured ? [[$path, 0600]] : [];
@@ -104,8 +100,10 @@ PHP;
             $messages = isset($warnings[$case]) ? [$warnings[$case]] : ($fault !== '' ? [] : [
                 'Applied rsyslog kernel input rate limit (10s/2000 messages; backup /fixture/backup)',
             ]);
-            $this->assertSame([true, $events, $removed, $fault === 'allocate' ? null : ['/fixture', '.pmss-rsyslog-'],
-                $writes, $modes, $validation, $messages], $results[$index], implode(':', [$case, $fault, $type]));
+            array_push($expected, ...array_fill(0, $fault === '' ? 1 : 2,
+                [true, $events, $removed, $fault === 'allocate' ? null : ['/fixture', '.pmss-rsyslog-'],
+                    $writes, $modes, $validation, $messages]));
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_RSYSLOG_CANDIDATE' => json_encode($cases)]));
     }
 }

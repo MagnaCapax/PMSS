@@ -10,7 +10,7 @@ class LogUmaskSafetyTest extends TestCase
 {
     public function testLogOperationsRestoreUmaskAndPreserveOutcomes(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('LogUmaskFixture', ['caseStart']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('LogUmaskFixture', ['caseKinds']).<<<'PHP'
 function observe($stage, array $request = []) {
     return \PMSS\Testing\ProcessFixture\observe([$stage, \umask(), $request], null, $stage);
 }
@@ -53,9 +53,9 @@ PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/log.php', 'LogUmaskFixture', ['log/text.php', 'log/json.php', 'log/append.php', 'log/jsonFiles.php']);
         $script .= <<<'PHP'
 $results = [];
-foreach (json_decode(getenv('PMSS_TEST_LOG_UMASK'), true) as [$kind, $mode, $initial, $stage, $type]) {
+foreach (json_decode(getenv('PMSS_TEST_LOG_UMASK'), true) as [$kind, $mode, $initial, $stage, $throws])
+foreach (caseKinds([$stage => 'boundary failure'], $throws) as $type) {
     $GLOBALS['stage'] = $stage;
-    caseStart([$stage => 'boundary failure'], $type === '' ? null : $type);
     $GLOBALS['exists'] = $kind === 'append';
     $GLOBALS['masks'] = [];
     $GLOBALS['stream'] = null;
@@ -80,23 +80,21 @@ PHP;
                     foreach (array_merge($resultsWithoutThrow, $faults) as $stage) {
                         if ($stage === 'chmod' && $mode === null) continue;
                         $throws = in_array($stage, $faults, true);
-                        foreach ($throws ? ['RuntimeException', 'Error'] : [''] as $type) {
-                            $cases[] = [$kind, $mode, $initial, $stage, $type];
-                            $mask = $mode === null ? $initial : 0777 & ~$mode;
-                            $events = $kind === 'create'
-                                ? [['open', $mask, ['/fixture/events.log', 'x']]]
-                                : [['format', $mask, ['ignored']]];
-                            if ($kind === 'create' && !in_array($stage, ['open', 'open-false'], true)) {
-                                $events[] = ['close', $initial, []];
-                            } elseif ($kind === 'append' && $stage !== 'format') {
-                                $events[] = ['write', $mask, ['/fixture/events.log', 'stamp!ready'.PHP_EOL, FILE_APPEND | LOCK_EX]];
-                                if ($stage !== 'write' && $stage !== 'write-false' && $mode !== null) {
-                                    $events[] = ['chmod', $initial, ['/fixture/events.log', $mode]];
-                                }
+                        $cases[] = [$kind, $mode, $initial, $stage, $throws];
+                        $mask = $mode === null ? $initial : 0777 & ~$mode;
+                        $events = $kind === 'create'
+                            ? [['open', $mask, ['/fixture/events.log', 'x']]]
+                            : [['format', $mask, ['ignored']]];
+                        if ($kind === 'create' && !in_array($stage, ['open', 'open-false'], true)) {
+                            $events[] = ['close', $initial, []];
+                        } elseif ($kind === 'append' && $stage !== 'format') {
+                            $events[] = ['write', $mask, ['/fixture/events.log', 'stamp!ready'.PHP_EOL, FILE_APPEND | LOCK_EX]];
+                            if ($stage !== 'write' && $stage !== 'write-false' && $mode !== null) {
+                                $events[] = ['chmod', $initial, ['/fixture/events.log', $mode]];
                             }
-                            $expected[] = [$throws ? null : $stage === 'ok', $initial,
-                                $mode === null ? [] : [$mask, $initial], $events, true, true];
                         }
+                        array_push($expected, ...array_fill(0, $throws ? 2 : 1, [$throws ? null : $stage === 'ok', $initial,
+                            $mode === null ? [] : [$mask, $initial], $events, true, true]));
                     }
                 }
             }

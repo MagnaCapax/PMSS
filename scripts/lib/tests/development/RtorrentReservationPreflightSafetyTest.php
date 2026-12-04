@@ -38,9 +38,9 @@ PHP;
         $script .= \pmssTestingFunctionExport('pmssRtorrentPortReservationsReconcileMain', 'ReservationPreflightFixture');
         $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 $rows = [];
-foreach (json_decode(getenv('PMSS_TEST_RESERVATION_PREFLIGHT'), true) as [$case, $fault, $type]) {
+foreach (json_decode(getenv('PMSS_TEST_RESERVATION_PREFLIGHT'), true) as [$case, $fault])
+foreach (caseKinds([$fault => 'fixture failure'], $fault !== '') as $type) {
     $GLOBALS['case'] = $case;
-    caseStart($fault === '' ? [] : [$fault => 'fixture failure'], $fault === '' ? null : $type);
     $GLOBALS['handle'] = null;
     [[$result, $caught], $output] = \pmssTestingStdoutCapture('pmssTestingOperationCapture', [__NAMESPACE__.'\\pmssRtorrentPortReservationsReconcileMain']);
     // Record a regressed implementation's leak before releasing its fake descriptor.
@@ -52,17 +52,12 @@ PHP;
         $cases = [];
         foreach (['missing-home', 'linked-home', 'open-failed', 'unreadable-passwd', 'invalid-passwd',
             'success', 'reconcile-error', 'encode-failed'] as $case) {
-            $cases[] = [$case, '', ''];
+            $cases[] = [$case, ''];
         }
-        foreach (['RuntimeException', 'Error'] as $type) {
-            foreach (['read', 'close', 'users', 'reconcile', 'encode'] as $phase) {
-                $cases[] = ['success', $phase, $type];
-            }
-            $cases[] = ['open-failed', 'read', $type];
-        }
-        $rows = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_RESERVATION_PREFLIGHT' => json_encode($cases)]);
-        $this->assertSame(count($cases), count($rows));
-        foreach ($cases as $index => [$case, $fault, $type]) {
+        foreach (['read', 'close', 'users', 'reconcile', 'encode'] as $phase) $cases[] = ['success', $phase];
+        $cases[] = ['open-failed', 'read'];
+        $expected = [];
+        foreach ($cases as [$case, $fault]) {
             $skipped = in_array($case, ['missing-home', 'linked-home', 'open-failed', 'unreadable-passwd', 'invalid-passwd'], true);
             $events = in_array($case, ['missing-home', 'linked-home'], true) ? [] : ['open'];
             $events[] = 'read';
@@ -78,8 +73,10 @@ PHP;
                     : json_encode(['timestamp' => 'fixture-time', 'event' => 'rtorrent_port_reservations_reconcile',
                         'level' => $case === 'reconcile-error' ? 'error' : 'info',
                         'status' => $case === 'reconcile-error' ? 'error' : 'ok']));
-            $this->assertSame([$fault === '' ? ($case === 'reconcile-error' ? 1 : 0) : null,
-                $fault === '' ? $output."\n" : '', true, false, $events], $rows[$index], implode(':', $cases[$index]));
+            array_push($expected, ...array_fill(0, $fault === '' ? 1 : 2,
+                [$fault === '' ? ($case === 'reconcile-error' ? 1 : 0) : null,
+                    $fault === '' ? $output."\n" : '', true, false, $events]));
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_RESERVATION_PREFLIGHT' => json_encode($cases)]));
     }
 }
