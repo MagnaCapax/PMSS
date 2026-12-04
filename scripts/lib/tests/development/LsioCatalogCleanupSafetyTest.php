@@ -67,10 +67,9 @@ PHP;
                 $cases[] = ['write', $outcome, $cleanup, 'catalog bytes'];
             }
         }
-        $results = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_LSIO_CLEANUP' => json_encode($cases)]);
-        $this->assertSame(count($cases), count($results));
+        $expected = [];
         $temporary = '/fixture/.pmss-lsio-tmp';
-        foreach ($cases as $index => [$stage, $outcome, $cleanup, $body]) {
+        foreach ($cases as [$stage, $outcome, $cleanup, $body]) {
             $events = [['tempnam', '/fixture', '.pmss-lsio-'], ['write', $temporary, $body],
                 ['chmod', $temporary, 0644], ['rename', $temporary, '/fixture/catalog.php']];
             if ($stage !== '') {
@@ -79,9 +78,9 @@ PHP;
             }
             $message = in_array($cleanup, ['exception', 'error'], true) ? 'cleanup failure'
                 : (in_array($outcome, ['exception', 'error'], true) ? 'publication failure' : null);
-            $expected = [$message !== null ? null : $stage === '', true, $message,
+            $expected[] = [$message !== null ? null : $stage === '', true, $message,
                 $cleanup !== '', $stage === '' ? $body : 'previous', $events];
-            $this->assertSame($expected, $results[$index], implode(':', $cases[$index]));
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_LSIO_CLEANUP' => json_encode($cases)]));
     }
 }

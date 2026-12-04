@@ -10,6 +10,13 @@ class QbittorrentBuildEnvironmentCleanupSafetyTest extends TestCase
 {
     public function testBothProbesOwnProfilesDuringEnvironmentSetup(): void
     {
+        $cases = [
+            [false, '/fixture/bin', null, null],
+            [true, false, null, null], [true, '', null, null], [true, '0', null, null],
+            [true, '/fixture/bin:/usr/bin', null, null], [true, ' /fixture/bin ', null, null],
+            [true, false, 'RuntimeException', null], [true, false, 'Error', null],
+            [true, false, 'RuntimeException', 'Error'], [true, false, 'Error', 'RuntimeException'],
+        ];
         $script = 'namespace BuildProbeEnvironmentFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 use function pmssTestingOperationCapture;
 function sys_get_temp_dir() { return '/fixture'; }
@@ -35,39 +42,27 @@ PHP;
         $script .= \pmssTestingFunctionExports(['pmssQbittorrentBuildProbe',
             'pmssQbittorrentFrontendBuildProbe'], 'BuildProbeEnvironmentFixture',
             ['pmssQbittorrentBuildProbeClean' => 'profileClean', 'pmssQbittorrentFrontendBuildProbeClean' => 'profileClean']);
-        $script .= <<<'PHP'
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $probe) {
-    foreach ([
-        ['mkdir-false', false, '/fixture/bin', null, null],
-        ['unset', true, false, null, null],
-        ['empty', true, '', null, null],
-        ['zero', true, '0', null, null],
-        ['inherited', true, '/fixture/bin:/usr/bin', null, null],
-        ['literal', true, ' /fixture/bin ', null, null],
-        ['exception', true, false, new \RuntimeException('environment'), null],
-        ['error', true, false, new \Error('environment'), null],
-        ['combined-error', true, false, new \RuntimeException('environment'), new \Error('cleanup')],
-        ['combined-exception', true, false, new \Error('environment'), new \RuntimeException('cleanup')],
-    ] as [$case, $mkdirOk, $path, $environmentFault, $cleanupFault]) {
+    foreach ($cases as [$mkdirOk, $path, $environmentKind, $cleanupKind]) {
         $GLOBALS['events'] = [];
         $GLOBALS['mkdirOk'] = $mkdirOk; $GLOBALS['path'] = $path;
-        $GLOBALS['environmentFault'] = $environmentFault; $GLOBALS['cleanupFault'] = $cleanupFault;
+        $GLOBALS['environmentFault'] = $environmentKind === null ? null : new $environmentKind('environment');
+        $GLOBALS['cleanupFault'] = $cleanupKind === null ? null : new $cleanupKind('cleanup');
         [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.$probe, ['/fixture/qbittorrent-nox']);
-        $rows[] = [$probe, $case, $mkdirOk, $path, $environmentFault !== null, $result,
-            $caught === ($cleanupFault ?? $environmentFault), $GLOBALS['events']];
+        $rows[] = [$result, $caught === ($GLOBALS['cleanupFault'] ?? $GLOBALS['environmentFault']), $GLOBALS['events']];
     }
 }
 echo json_encode($rows);
 PHP;
-        $rows = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(20, count($rows));
+        $expected = [];
         $profile = '/fixture/pmss-qbt-probe-'.str_repeat('78', 8);
-        foreach ($rows as [$probe, $case, $mkdirOk, $path, $environmentFailed, $result, $sameFault, $events]) {
+        foreach ($cases as [$mkdirOk, $path, $environmentKind]) {
             $expectedEvents = [['mkdir', $profile, 0700]];
             if ($mkdirOk) {
                 $expectedEvents[] = ['environment', 'PATH'];
-                if (!$environmentFailed) {
+                if ($environmentKind === null) {
                     $expectedEvents[] = ['launch', 'exec setsid '.escapeshellarg('/fixture/qbittorrent-nox').' --version',
                         [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']],
                         $profile, ['PATH' => $path ?: '/usr/bin:/bin', 'HOME' => $profile,
@@ -77,7 +72,8 @@ PHP;
                 // Only a successfully acquired profile authorizes cleanup, exactly once.
                 $expectedEvents[] = ['clean', $profile];
             }
-            $this->assertSame([null, true, $expectedEvents], [$result, $sameFault, $events], $probe.':'.$case);
+            $expected[] = [null, true, $expectedEvents];
         }
+        $this->assertSame(array_merge($expected, $expected), $this->pmssRunInlinePhpJson($script));
     }
 }

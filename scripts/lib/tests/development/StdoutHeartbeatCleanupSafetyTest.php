@@ -72,18 +72,17 @@ PHP;
                 $cases[] = ['terminate', $type, 'close', $cleanupType];
             }
         }
-        $rows = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_HEARTBEAT_CLEANUP' => json_encode($cases)]);
-        $this->assertSame(count($cases), count($rows));
-        foreach ($cases as $index => [$phase, $type, $cleanupPhase, $cleanupType]) {
+        $expected = [];
+        foreach ($cases as [$phase, , $cleanupPhase]) {
             $started = $phase !== 'register' && $phase !== 'status';
             $events = ['open', 'register'];
             if ($phase !== 'register') $events[] = 'status';
             $events[] = 'terminate';
             $events[] = 'close';
             $failure = $cleanupPhase !== '' ? $cleanupPhase : $phase;
-            $this->assertSame([$started ? 42 : null, null, $started ? true : null, false, false,
-                $events, [true, true], true, $failure === '' ? null : $failure.' failure', true],
-                $rows[$index], implode(':', $cases[$index]));
+            $expected[] = [$started ? 42 : null, null, $started ? true : null, false, false,
+                $events, [true, true], true, $failure === '' ? null : $failure.' failure', true];
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_HEARTBEAT_CLEANUP' => json_encode($cases)]));
     }
 }

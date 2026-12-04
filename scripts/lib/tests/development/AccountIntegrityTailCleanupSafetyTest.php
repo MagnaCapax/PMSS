@@ -42,22 +42,23 @@ foreach (['stat', 'seek', 'read', 'close', 'mtime'] as $phase) {
             if ($combined) $failure = $GLOBALS['faults']['close'] = new $kind('cleanup');
             [$result, $caught, $live] = \pmssTestingStreamOperationCapture(
                 __NAMESPACE__.'\\pmssAccountIntegrityTailRead', $GLOBALS['handles'], ['/fixture/log', 5]);
-            $rows[] = [$phase, $combined, $result, $caught === $failure, $live, $GLOBALS['events']];
+            $rows[] = [$result, $caught === $failure, $live, $GLOBALS['events']];
         }
     }
 }
 echo json_encode($rows);
 PHP;
-        $rows = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(16, count($rows));
-        foreach ($rows as [$phase, $combined, $result, $same, $live, $events]) {
-            $expected = ['link', 'file', 'open', 'stat'];
-            if ($phase !== 'stat') $expected[] = 'seek';
-            if (!in_array($phase, ['stat', 'seek'], true)) $expected[] = 'read';
-            $expected[] = 'close';
-            if ($phase === 'mtime') $expected[] = 'mtime';
-            $this->assertSame([null, true, 0, $expected], [$result, $same, $live, $events], $phase);
+        $expected = [];
+        foreach (['stat', 'seek', 'read', 'close', 'mtime'] as $phase) {
+            $events = ['link', 'file', 'open', 'stat'];
+            if ($phase !== 'stat') $events[] = 'seek';
+            if (!in_array($phase, ['stat', 'seek'], true)) $events[] = 'read';
+            $events[] = 'close';
+            if ($phase === 'mtime') $events[] = 'mtime';
+            $expected = array_merge($expected, array_fill(0, in_array($phase, ['stat', 'seek', 'read'], true) ? 4 : 2,
+                [null, true, 0, $events]));
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 
     public function testOrdinaryRefusalsAndFalseReturnsKeepTheirResultsAndReadOrder(): void
