@@ -10,7 +10,7 @@ final class StdoutHeartbeatCleanupSafetyTest extends TestCase
 {
     public function testStartupAndStopFaultsStillReleaseTheChild(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('HeartbeatCleanupFixture', ['caseStart', 'observe', 'operationCapture', 'processOpen', 'releaseThenObserve', 'resourcesClose']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('HeartbeatCleanupFixture', ['caseKinds', 'observe', 'operationCapture', 'processOpen', 'releaseThenObserve', 'resourcesClose']).<<<'PHP'
 function getmypid() { return 1234; }
 function proc_open($command, $descriptor, &$pipes) {
     observe('open');
@@ -32,8 +32,8 @@ PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/stdoutHeartbeat.php', 'HeartbeatCleanupFixture');
         $script .= <<<'PHP'
 $rows = [];
-foreach (json_decode(getenv('PMSS_TEST_HEARTBEAT_CLEANUP'), true) as [$phase, $type, $cleanupPhase, $cleanupType]) {
-    caseStart($phase === '' ? [] : [$phase], $type, ' failure');
+foreach (json_decode(getenv('PMSS_TEST_HEARTBEAT_CLEANUP'), true) as [$phase, $cleanupPhase, $cleanupType])
+foreach (caseKinds($phase === '' ? [] : [$phase], $phase !== '', ' failure') as $type) {
     $GLOBALS['cleared'] = [];
     unset($GLOBALS['PMSS_STDOUT_HEARTBEAT_PROCESS']);
     if ($cleanupPhase !== '') $GLOBALS['faults'][$cleanupPhase] = new $cleanupType($cleanupPhase.' failure');
@@ -58,30 +58,27 @@ foreach (json_decode(getenv('PMSS_TEST_HEARTBEAT_CLEANUP'), true) as [$phase, $t
 }
 echo json_encode($rows);
 PHP;
-        $cases = [['', '', '', '']];
-        foreach (['RuntimeException', 'Error'] as $type) {
-            foreach (['register', 'status', 'terminate', 'close'] as $phase) {
-                $cases[] = [$phase, $type, '', ''];
-            }
-            foreach (['RuntimeException', 'Error'] as $cleanupType) {
-                foreach (['register', 'status'] as $phase) {
-                    foreach (['terminate', 'close'] as $cleanupPhase) {
-                        $cases[] = [$phase, $type, $cleanupPhase, $cleanupType];
-                    }
+        $cases = [['', '', '']];
+        foreach (['register', 'status', 'terminate', 'close'] as $phase) $cases[] = [$phase, '', ''];
+        foreach (['RuntimeException', 'Error'] as $cleanupType) {
+            foreach (['register', 'status'] as $phase) {
+                foreach (['terminate', 'close'] as $cleanupPhase) {
+                    $cases[] = [$phase, $cleanupPhase, $cleanupType];
                 }
-                $cases[] = ['terminate', $type, 'close', $cleanupType];
             }
+            $cases[] = ['terminate', 'close', $cleanupType];
         }
         $expected = [];
-        foreach ($cases as [$phase, , $cleanupPhase]) {
+        foreach ($cases as [$phase, $cleanupPhase]) {
             $started = $phase !== 'register' && $phase !== 'status';
             $events = ['open', 'register'];
             if ($phase !== 'register') $events[] = 'status';
             $events[] = 'terminate';
             $events[] = 'close';
             $failure = $cleanupPhase !== '' ? $cleanupPhase : $phase;
-            $expected[] = [$started ? 42 : null, null, $started ? true : null, false, false,
-                $events, [true, true], true, $failure === '' ? null : $failure.' failure', true];
+            array_push($expected, ...array_fill(0, $phase === '' ? 1 : 2,
+                [$started ? 42 : null, null, $started ? true : null, false, false,
+                    $events, [true, true], true, $failure === '' ? null : $failure.' failure', true]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_HEARTBEAT_CLEANUP' => json_encode($cases)]));
     }

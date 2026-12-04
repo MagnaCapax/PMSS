@@ -15,15 +15,13 @@ class QbittorrentBuildProfileCleanupSafetyTest extends TestCase
         $normal = ['directory-open', 'iterator-open', 'walk', 'path:link', 'link:link', 'unlink:link',
             'path:file', 'link:file', 'type:file', 'unlink:file', 'path:directory', 'link:directory',
             'type:directory', 'rmdir:directory', 'walk-end', 'rmdir:profile'];
-        $cases = [['success', null, null], ['empty', null, null]];
+        $cases = [['success', null], ['empty', null]];
         foreach (['unlink:link', 'unlink:file', 'rmdir:directory', 'rmdir:profile'] as $stage) {
-            $cases[] = ['false', $stage, null];
+            $cases[] = ['false', $stage];
         }
         foreach ($normal as $stage) {
-            foreach ([\RuntimeException::class, \Error::class, 'BuildProfileCleanupFixture\\UnexpectedValueException'] as $kind) {
-                $cases[] = ['throw', $stage, $kind];
-                if ($stage !== 'rmdir:profile') $cases[] = ['combined', $stage, $kind];
-            }
+            $cases[] = ['throw', $stage];
+            if ($stage !== 'rmdir:profile') $cases[] = ['combined', $stage];
         }
         $script = \PMSS\Testing\ProcessFixture\source('BuildProfileCleanupFixture', ['caseStart']).<<<'PHP'
 class UnexpectedValueException extends \UnexpectedValueException {}
@@ -62,7 +60,8 @@ PHP;
         $script .= <<<'PHP'
 $rows = [];
 foreach ($cleaners as $cleaner) {
-    foreach ($cases as [$mode, $stage, $kind]) {
+    foreach ($cases as [$mode, $stage])
+    foreach (in_array($mode, ['throw', 'combined'], true) ? [\RuntimeException::class, \Error::class, UnexpectedValueException::class] : [null] as $kind) {
         caseStart($stage === null ? [] : [$stage => 'fixture fault'], $kind);
         $GLOBALS['removed'] = [];
         $GLOBALS['directory'] = $GLOBALS['order'] = null;
@@ -96,8 +95,9 @@ PHP;
                     $expectedRemoved[] = '/fixture/profile'.($name === 'profile' ? '' : '/'.$name);
                 }
             }
-            $expected[] = [true, null, $events, $expectedRemoved, ['/fixture/profile', \FilesystemIterator::SKIP_DOTS],
-                $stage === 'directory-open' ? null : \RecursiveIteratorIterator::CHILD_FIRST];
+            array_push($expected, ...array_fill(0, in_array($mode, ['throw', 'combined'], true) ? 3 : 1,
+                [true, null, $events, $expectedRemoved, ['/fixture/profile', \FilesystemIterator::SKIP_DOTS],
+                    $stage === 'directory-open' ? null : \RecursiveIteratorIterator::CHILD_FIRST]));
         }
         $this->assertSame(array_merge($expected, $expected), $this->pmssRunInlinePhpJson($script));
     }
