@@ -77,13 +77,12 @@ $cases = [];
 // Exercise both present counters and the nonredundant missing-counter fallback.
 foreach (['raid10', 'raid0', 'linear'] as $level) {
     foreach (['0', '1', false] as $degraded) {
-        foreach (['array_state', 'level'] as $field) {
-            foreach ([false, '', ' ', "\n", "\t\r\n", " \t\n \r"] as $raw) {
-                $GLOBALS['metadata'] = array_replace(['rotational' => "0\n",
-                    'array_state' => "clean\n", 'level' => $level."\n", 'degraded' => $degraded], [$field => $raw]);
-                $GLOBALS['reads'] = [];
-                $cases[] = [$resolve(), $GLOBALS['reads']];
-            }
+        foreach (\pmssTestingFieldMutations(['rotational' => "0\n",
+            'array_state' => "clean\n", 'level' => $level."\n", 'degraded' => $degraded],
+            ['array_state', 'level'], [false, '', ' ', "\n", "\t\r\n", " \t\n \r"]) as [, $metadata]) {
+            $GLOBALS['metadata'] = $metadata;
+            $GLOBALS['reads'] = [];
+            $cases[] = [$resolve(), $GLOBALS['reads']];
         }
     }
 }

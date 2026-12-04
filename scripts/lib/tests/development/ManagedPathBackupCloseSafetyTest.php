@@ -4,6 +4,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/inputFixture.php';
 
 class ManagedPathBackupCloseSafetyTest extends TestCase
 {
@@ -13,11 +14,8 @@ class ManagedPathBackupCloseSafetyTest extends TestCase
         $snapshots = [[['size' => 0, 'mode' => 0100640], true],
             [['size' => 7, 'mode' => 0100640], true], [['size' => 4096, 'mode' => 0100640], true],
             [false, false], [[], false], [['mode' => 0100640], false], [['size' => 7], false]];
-        foreach (['size', 'mode'] as $field) {
-            foreach ([null, false, true, '7', 7.0, [], ['invalid']] as $value) {
-                $snapshots[] = [array_replace(['size' => 7, 'mode' => 0100640], [$field => $value]), false];
-            }
-        }
+        foreach (\pmssTestingFieldMutations(['size' => 7, 'mode' => 0100640], ['size', 'mode'],
+            [null, false, true, '7', 7.0, [], ['invalid']]) as [, $snapshot]) $snapshots[] = [$snapshot, false];
         $snapshots[] = [['size' => -1, 'mode' => 0100640], false];
         $script = \PMSS\Testing\ProcessFixture\source('ManagedBackupCloseFixture', ['releaseThenObserve']).<<<'PHP'
 // Acquisition and copying are isolated; only real memory streams are opened.

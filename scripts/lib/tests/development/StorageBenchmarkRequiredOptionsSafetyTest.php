@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/StorageBenchmarkFioTestCase.php';
+require_once __DIR__.'/../../testing/inputFixture.php';
 
 class StorageBenchmarkRequiredOptionsSafetyTest extends StorageBenchmarkFioTestCase
 {
@@ -40,13 +41,11 @@ foreach (\pmssTestingFieldMutations($job, ['name', 'rw', 'iodepth', 'numjobs', '
 echo json_encode($rows);
 PHP;
         $expected = [];
-        foreach (['name', 'rw', 'iodepth', 'numjobs', 'direct'] as $key) {
-            foreach ([null, false, 0, ''] as $value) {
-                $options = array_replace(['name' => "'fixture'", 'rw' => "'read'", 'iodepth' => 1,
-                    'numjobs' => 1, 'direct' => 1], [$key => in_array($key, ['name', 'rw'], true)
-                        ? ($value === 0 ? "'0'" : "''") : 0]);
-                $expected[] = $this->expected($options);
-            }
+        foreach (\pmssTestingFieldMutations(['name' => "'fixture'", 'rw' => "'read'", 'iodepth' => 1,
+            'numjobs' => 1, 'direct' => 1], ['name', 'rw', 'iodepth', 'numjobs', 'direct'],
+            [null, false, 0, '']) as [$key, $options]) {
+            $options[$key] = in_array($key, ['name', 'rw'], true) ? ($options[$key] === 0 ? "'0'" : "''") : 0;
+            $expected[] = $this->expected($options);
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }

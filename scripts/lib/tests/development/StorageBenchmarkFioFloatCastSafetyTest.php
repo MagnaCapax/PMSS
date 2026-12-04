@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/StorageBenchmarkFioTestCase.php';
+require_once __DIR__.'/../../testing/inputFixture.php';
 
 class StorageBenchmarkFioFloatCastSafetyTest extends StorageBenchmarkFioTestCase
 {
@@ -10,12 +11,9 @@ class StorageBenchmarkFioFloatCastSafetyTest extends StorageBenchmarkFioTestCase
     {
         $cases = [];
         $upper = -(float) PHP_INT_MIN;
-        foreach (['runtime', 'iodepth', 'numjobs', 'direct', 'rwmixread'] as $key) {
-            foreach ([$upper, $upper + 4096.0, $upper * 2.0, PHP_FLOAT_MAX,
-                (float) PHP_INT_MIN - 4096.0, (float) PHP_INT_MIN * 2.0, -PHP_FLOAT_MAX] as $value) {
-                $cases[] = [$key => $value];
-            }
-        }
+        foreach (\pmssTestingFieldMutations([], ['runtime', 'iodepth', 'numjobs', 'direct', 'rwmixread'],
+            [$upper, $upper + 4096.0, $upper * 2.0, PHP_FLOAT_MAX,
+                (float) PHP_INT_MIN - 4096.0, (float) PHP_INT_MIN * 2.0, -PHP_FLOAT_MAX]) as [, $options]) $cases[] = $options;
         $this->assertSame(array_fill(0, count($cases), [['ok' => false, 'error' => 'fio failed'], []]),
             $this->observe($cases));
     }
@@ -23,14 +21,14 @@ class StorageBenchmarkFioFloatCastSafetyTest extends StorageBenchmarkFioTestCase
     public function testRepresentableFloatsKeepTruncationCommandsMetricsAndCleanup(): void
     {
         $floats = []; $integers = [];
-        foreach (['runtime', 'iodepth', 'numjobs', 'direct', 'rwmixread'] as $key) {
-            foreach ([0.0, -0.0, 0.9, -0.9, 1.0, 1.9, -1.9,
-                -(float) PHP_INT_MIN - 4096.0, (float) PHP_INT_MIN] as $value) {
-                // Duration has an independent positive-work guard, unchanged by float validation.
-                if ($key === 'runtime' && (int) $value <= 0) continue;
-                $floats[] = [$key => $value];
-                $integers[] = [$key => (int) $value];
-            }
+        foreach (\pmssTestingFieldMutations([], ['runtime', 'iodepth', 'numjobs', 'direct', 'rwmixread'],
+            [0.0, -0.0, 0.9, -0.9, 1.0, 1.9, -1.9,
+                -(float) PHP_INT_MIN - 4096.0, (float) PHP_INT_MIN]) as [$key, $options]) {
+            $value = $options[$key];
+            // Duration has an independent positive-work guard, unchanged by float validation.
+            if ($key === 'runtime' && (int) $value <= 0) continue;
+            $floats[] = $options;
+            $integers[] = [$key => (int) $value];
         }
         $expected = $this->observe($integers);
         foreach ($expected as [$result, $events]) {
@@ -47,9 +45,8 @@ class StorageBenchmarkFioFloatCastSafetyTest extends StorageBenchmarkFioTestCase
         $cases = [];
         foreach (['runtime', 'iodepth', 'numjobs', 'direct', 'rwmixread'] as $key) {
             // Text conversion remains distinct from native float conversion, including at the limit.
-            foreach ([PHP_INT_MAX, (string) PHP_INT_MAX, ' 7 ', '7e0', '7suffix', true, null] as $value) {
-                $cases[] = [$key => $value];
-            }
+            foreach (\pmssTestingFieldMutations([], [$key],
+                [PHP_INT_MAX, (string) PHP_INT_MAX, ' 7 ', '7e0', '7suffix', true, null]) as [, $options]) $cases[] = $options;
             if ($key !== 'runtime') $cases[] = [$key => PHP_INT_MIN];
         }
         foreach ($this->observe($cases) as [$result, $events]) {
