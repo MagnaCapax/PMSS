@@ -104,6 +104,11 @@ function pmssLighttpdAccessLogTrimFile(string $path, int $thresholdBytes, ?int $
     if (($result['status'] ?? '') !== 'trimmed') return $result;
 
     clearstatcache(true, $path);
-    $result['sizeAfter'] = (int) @filesize($path);
+    $sizeAfter = @filesize($path);
+    // A failed observation after closure cannot certify a zero-byte result.
+    if (!is_int($sizeAfter) || $sizeAfter < 0) {
+        return ['status' => 'error', 'reason' => 'stat_failed', 'sizeBefore' => $sizeBefore];
+    }
+    $result['sizeAfter'] = $sizeAfter;
     return $result;
 }

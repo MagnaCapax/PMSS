@@ -1,5 +1,13 @@
 # Refactoring Guidelines
 
+Access-log trim completion requires a native nonnegative final pathname size.
+Failed or malformed observations return `stat_failed` through the existing error
+result instead of becoming a fabricated zero-byte success. Size and age selection,
+valid result ordering, concurrent append sizes and earlier failure precedence stay
+unchanged (ADR 0337). `LighttpdAccessLogSizeSafetyTest` intercepts filesystem calls
+and uses memory streams; execution belongs on testing machines, with changed-file
+PHP syntax checks on the devbox.
+
 Saved storage benchmark reports reject empty and NUL-containing log paths before
 the file probe or JSONL reader, using the existing missing-log diagnostic and exit
 code. Valid paths retain their bytes, probe order, run selection and report output
