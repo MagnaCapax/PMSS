@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/userTransfer.php';
 
 /** Freeze transfer metadata bytes and legacy parser boundaries without running probes. */
@@ -117,9 +118,8 @@ class UserTransferMetadataCharacterizationTest extends TestCase
             // Clean fixtures retain aggregate precedence, whitespace, zeros and legacy parsing.
             $this->assertSame($bytes, \pmssUserTransferParseDuBytes($output));
             $this->assertSame($stats, \pmssUserTransferParseHomeStats($output));
-            for ($offset = 0; $offset <= strlen($output); $offset++) {
+            foreach (\pmssTestingNulInsertions($output) as $corrupt) {
                 // Include unrelated rows and path bytes, plus both ends that trim() removes.
-                $corrupt = substr($output, 0, $offset)."\0".substr($output, $offset);
                 $this->assertSame(null, \pmssUserTransferParseDuBytes($corrupt), bin2hex($corrupt));
                 $this->assertSame(null, \pmssUserTransferParseHomeStats($corrupt), bin2hex($corrupt));
             }

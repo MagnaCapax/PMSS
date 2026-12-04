@@ -12,8 +12,7 @@ class RtorrentProcessRowInputSafetyTest extends TestCase
     {
         foreach (['17 S', '17 Sl+ futex_wait_queue', " \t0017 D wait_io\r\n"] as $row) {
             // Include edges, identifiers, state flags, wait channels and surrounding whitespace.
-            for ($offset = 0; $offset <= strlen($row); ++$offset) {
-                $corrupt = substr($row, 0, $offset)."\0".substr($row, $offset);
+            foreach (\pmssTestingNulInsertions($row) as $offset => $corrupt) {
                 $this->assertSame(null, \rtorrentProcessStateFromPsLine($corrupt), 'offset '.$offset);
             }
         }
@@ -61,13 +60,9 @@ class RtorrentProcessRowInputSafetyTest extends TestCase
     /** Supply malformed boundary values, including objects whose conversions must never run. */
     private function malformedRows(string $valid): array
     {
-        $rows = [null, false, true, 0, 17, 17.5, INF, NAN, [], [$valid], new \stdClass(),
+        return array_merge([null, false, true, 0, 17, 17.5, INF, NAN, [], [$valid], new \stdClass(),
             \pmssTestingStringableValue($valid),
             \pmssTestingStringableValue('', new \RuntimeException('Unexpected conversion')),
-        ];
-        for ($offset = 0; $offset <= strlen($valid); ++$offset) {
-            $rows[] = substr($valid, 0, $offset)."\0".substr($valid, $offset);
-        }
-        return $rows;
+        ], iterator_to_array(\pmssTestingNulInsertions($valid)));
     }
 }

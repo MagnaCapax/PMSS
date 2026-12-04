@@ -1,7 +1,13 @@
 <?php
-/** Shared malformed metadata, text objects and containers for hermetic input fixtures. @license GPL-3.0-only */
+/** Shared malformed bytes, metadata, text objects and containers for hermetic input fixtures. @license GPL-3.0-only */
 
 require_once __DIR__.'/filesystem.php';
+
+/** Yield NUL corruption at every byte boundary, including both ends, keyed by insertion offset. */
+function pmssTestingNulInsertions(string $value): \Generator
+{
+    for ($offset = 0; $offset <= strlen($value); ++$offset) yield $offset => substr($value, 0, $offset)."\0".substr($value, $offset);
+}
 
 /** Build path snapshots; callers retain file-type modes and the original metadata source. */
 function pmssTestingFileMetadataSnapshot(array $metadata, string $case, array $types, string $unavailable = 'missing')

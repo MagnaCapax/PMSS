@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once __DIR__.'/../../cgroup/userSliceMemsw.php';
 
 class UserSliceMemswUsageInputSafetyTest extends TestCase
@@ -11,8 +12,7 @@ class UserSliceMemswUsageInputSafetyTest extends TestCase
     {
         $stat = "total_rss 5000\ntotal_shmem 2000\ntotal_swap 1000\ncache 0\n";
         // Include field names, separators, values, line endings and unrelated rows.
-        for ($offset = 0; $offset <= strlen($stat); ++$offset) {
-            $raw = substr($stat, 0, $offset)."\0".substr($stat, $offset);
+        foreach (\pmssTestingNulInsertions($stat) as $raw) {
             $this->assertSame(PHP_INT_MAX, \pmssUserSliceMemswAnonPlusSwap($raw), bin2hex($raw));
         }
         foreach (["\0", "garbage\0", "total_rss 5000\0\ntotal_rss 1\n",

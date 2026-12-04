@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once __DIR__.'/../../cgroup/userSliceMemsw.php';
 
 class UserSliceMemswInputSafetyTest extends TestCase
@@ -10,8 +11,7 @@ class UserSliceMemswInputSafetyTest extends TestCase
     public function testCorruptTargetsCannotBecomeNumericOrUnlimitedBounds(): void
     {
         foreach (['4096', 'infinity'] as $value) {
-            for ($offset = 0; $offset <= strlen($value); ++$offset) {
-                $raw = substr($value, 0, $offset)."\0".substr($value, $offset);
+            foreach (\pmssTestingNulInsertions($value) as $raw) {
                 foreach ([$raw, " \t".$raw."\r\n"] as $sample) {
                     $this->assertSame(null, \pmssUserSliceMemswTarget($sample), bin2hex($sample));
                 }

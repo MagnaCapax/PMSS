@@ -33,8 +33,7 @@ class ResourceLogCodecInputSafetyTest extends TestCase
             '1 2 3 4 5 6 7 8 9', '1 2 3 4 5 6 7 8 9 ignored'] as $payload) {
             $line = "\t2026-01-02 03:04:05 ".$payload."\r\n";
             $this->pmssAssertNoPhpWarnings(function () use ($line): void {
-                for ($offset = 0; $offset <= strlen($line); ++$offset) {
-                    $corrupt = substr($line, 0, $offset)."\0".substr($line, $offset);
+                foreach (\pmssTestingNulInsertions($line) as $corrupt) {
                     $this->assertSame(false, \pmssResourceLogLineParse($corrupt));
                 }
             });
