@@ -1450,6 +1450,10 @@ iptables helpers:
   are characterized by `statsDispatchCharacterizationTest.php` and
   `resourceStatsCliCharacterizationTest.php`; concrete inline use alone does not
   establish that the detached interface is unused.
+  The common `TrafficTestCase.php` harness also overrides `spawnWorkers()`.
+  Retiring detached dispatch requires an explicit contract decision and migration
+  plan; relocating it alone preserves the dispatch concepts and does not establish
+  a net-negative architectural simplification.
 
 - Resource aggregation uses the persisted payload throughout: `ResourceStatsAccumulator::results()`
   and `resourceStatistics::collectWindowResultsFromData()` return metric-keyed
