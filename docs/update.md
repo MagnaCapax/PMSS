@@ -244,6 +244,16 @@ by the existing port-reservation, IPv4-only and memory-floor ADRs.
 The lighttpd/nginx lifecycle step stays inline in `scripts/util/update-step2.php`
 because phase 2 is its only caller.
 
+The access-log trimmer requires a native nonnegative opened-inode size and an
+explicit single-link count before truncating. Missing or malformed size/link
+metadata retains the existing `path_changed`/`multiple_links` skips. Age expiry
+requires a positive native size and, when the first line has no usable timestamp,
+a native mtime; unknown mtime cannot become epoch evidence. Valid size precedence,
+timestamp parsing and retention policy stay unchanged (ADR 0337).
+`LighttpdAccessLogMetadataSafetyTest` covers refusals and compatibility with
+intercepted operations and memory streams. Tests run on the testing machine;
+devbox verification checks changed-file PHP syntax only.
+
 Standard managed-file installers share `pmssInstallManagedPathFile()` in
 `managedPath.php`, including message overrides and separate changed/converged
 results. Callers retain their own activation and reload decisions.

@@ -29,7 +29,9 @@ if (!defined('PMSS_LIGHTTPD_ACCESS_LOG_MAX_AGE_SECONDS')) {
  */
 function pmssLighttpdAccessLogIsStale($handle, array $handleStat, ?int $maxAgeSeconds, ?int $now = null): bool
 {
-    if ($maxAgeSeconds === null || $maxAgeSeconds <= 0 || (int) ($handleStat['size'] ?? 0) === 0) return false;
+    // Unknown or malformed size metadata cannot prove there is a log to expire.
+    if ($maxAgeSeconds === null || $maxAgeSeconds <= 0
+        || !is_int($handleStat['size'] ?? null) || $handleStat['size'] <= 0) return false;
     $line = @fseek($handle, 0) === 0 ? @fgets($handle, 4096) : false;
     $stamp = is_string($line) && strpos($line, "\0") === false
         && preg_match('~\[(\d{2}/[A-Za-z]{3}/\d{4}:\d{2}:\d{2}:\d{2} [+-]\d{4})\]~', $line, $match) === 1
@@ -39,7 +41,9 @@ function pmssLighttpdAccessLogIsStale($handle, array $handleStat, ?int $maxAgeSe
         $errors = \DateTime::getLastErrors();
         if ($errors !== false && ($errors['warning_count'] > 0 || $errors['error_count'] > 0)) $stamp = false;
     }
-    $oldest = $stamp !== false ? $stamp->getTimestamp() : (int) ($handleStat['mtime'] ?? 0);
+    // Missing fallback evidence must not become the epoch and authorize truncation.
+    if ($stamp === false && !is_int($handleStat['mtime'] ?? null)) return false;
+    $oldest = $stamp !== false ? $stamp->getTimestamp() : $handleStat['mtime'];
     return $oldest < ($now ?? time()) - $maxAgeSeconds;
 }
 
@@ -69,11 +73,13 @@ function pmssLighttpdAccessLogTrimFile(string $path, int $thresholdBytes, ?int $
             $result = ['status' => 'skip', 'reason' => 'lock_busy'];
         } else {
             $handleStat = null;
-            if (!pmssLockFileHandleMatchesPath($handle, $path, $pathStat, $handleStat)) {
+            // A matched inode still needs native size evidence before either destructive policy.
+            if (!pmssLockFileHandleMatchesPath($handle, $path, $pathStat, $handleStat)
+                || !is_int($handleStat['size'] ?? null) || $handleStat['size'] < 0) {
                 $result = ['status' => 'skip', 'reason' => 'path_changed'];
-            } elseif (($handleStat['nlink'] ?? 1) !== 1) {
+            } elseif (($handleStat['nlink'] ?? null) !== 1) {
                 $result = ['status' => 'skip', 'reason' => 'multiple_links'];
-            } elseif (($sizeBefore = (int) ($handleStat['size'] ?? 0)) <= $thresholdBytes
+            } elseif (($sizeBefore = $handleStat['size']) <= $thresholdBytes
                 && !($aged = pmssLighttpdAccessLogIsStale($handle, $handleStat, $maxAgeSeconds, $now))) {
                 $result = ['status' => 'skip', 'reason' => 'below_threshold', 'sizeBefore' => $sizeBefore];
             } elseif (!@ftruncate($handle, 0)) {
