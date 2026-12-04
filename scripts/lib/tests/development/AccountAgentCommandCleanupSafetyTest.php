@@ -26,9 +26,8 @@ PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssAccountAgent.php', 'AccountAgentCommandCleanupFixture');
         $script .= <<<'PHP'
 $rows = [];
-foreach (json_decode(getenv('PMSS_TEST_AGENT_COMMAND_CLEANUP'), true) as [$case, $keys, $type]) {
+foreach (json_decode(getenv('PMSS_TEST_AGENT_COMMAND_CLEANUP'), true) as [$case, $keys]) foreach (caseKinds($keys, $keys !== []) as $kind) {
     $GLOBALS['case'] = $case;
-    caseStart($keys, $type);
     [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssAgentRun',
         [['fixture-command', 'two words'], ['PMSS_FIXTURE' => 'yes']]);
     $rows[] = [$result, $caught === $GLOBALS['lastFault'], $live, $GLOBALS['events'], $GLOBALS['launch']];
@@ -37,11 +36,11 @@ echo json_encode($rows);
 PHP;
         $normal = ['open', 'close-0', 'read', 'close-1', 'reap'];
         $readFault = ['open', 'close-0', 'read', 'close-1', 'terminate', 'reap'];
-        $cases = [['success', [], '', $normal, [7, "fixture output\n"]],
-            ['read-failed', [], '', $normal, [7, '']],
-            ['launch-failed', [], '', ['open'], [1, 'Could not launch command']]];
+        $cases = [['success', [], $normal, [7, "fixture output\n"]],
+            ['read-failed', [], $normal, [7, '']],
+            ['launch-failed', [], ['open'], [1, 'Could not launch command']]];
         // Each stage fails before or after releasing its resource; combined faults check precedence.
-        $faultCases = [
+        $faultTraces = [
             [['close-0-1-before'], ['open', 'close-0', 'close-0', 'close-1', 'terminate', 'reap']],
             [['close-0-1-after'], ['open', 'close-0', 'close-1', 'terminate', 'reap']],
             [['read'], $readFault],
@@ -55,13 +54,12 @@ PHP;
             [['read', 'close-1-1-after', 'terminate', 'reap-1-after'], $readFault],
             [['close-0-1-before', 'close-0-2-after'], ['open', 'close-0', 'close-0', 'close-1', 'terminate', 'reap']],
         ];
-        foreach (['RuntimeException', 'Error'] as $type) {
-            $cases = array_merge($cases, \PMSS\Testing\ProcessFixture\faultCases($faultCases, $type));
-            $cases[] = ['terminate-failed', ['read'], $type, $readFault, null];
-        }
+        foreach ($faultTraces as [$keys, $events]) $cases[] = ['fault', $keys, $events, null];
+        $cases[] = ['terminate-failed', ['read'], $readFault, null];
         $launch = ["'fixture-command' 'two words' 2>&1", [0 => ['pipe', 'r'], 1 => ['pipe', 'w']], null, ['PMSS_FIXTURE' => 'yes']];
         $expected = [];
-        foreach ($cases as [, , , $events, $result]) $expected[] = [$result, true, false, $events, $launch];
+        foreach ($cases as [, $keys, $events, $result])
+            array_push($expected, ...array_fill(0, $keys === [] ? 1 : 2, [$result, true, false, $events, $launch]));
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_AGENT_COMMAND_CLEANUP' => json_encode($cases)]));
     }
 }

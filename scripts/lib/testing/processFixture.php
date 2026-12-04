@@ -97,14 +97,6 @@ function launchRecord(array $launch, bool $canFault = true): void
     if ($canFault) fault('open');
 }
 
-/** Expand unchanged traces for the selected throwable family; case order stays caller-owned. */
-function faultCases(array $traces, string $type): array
-{
-    $cases = [];
-    foreach ($traces as [$keys, $events]) $cases[] = ['fault', $keys, $type, $events, null];
-    return $cases;
-}
-
 /** Acquire and label a fake pipe; callers retain missing/invalid-pipe scenarios. */
 function pipeOpen($index, $name)
 {

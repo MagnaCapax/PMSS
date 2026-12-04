@@ -10,7 +10,7 @@ class HermesStartCleanupSafetyTest extends TestCase
 {
     public function testLaunchFaultsAttemptAllPipeClosesAndReaping(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('HermesStartCleanupFixture', ['caseStart', 'launchRecord', 'observe', 'operationCaptureAndClose', 'processOpen', 'release']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('HermesStartCleanupFixture', ['caseKinds', 'launchRecord', 'observe', 'operationCaptureAndClose', 'processOpen', 'release']).<<<'PHP'
 class RuntimeException extends \RuntimeException {}
 function is_file($path) { return true; }
 function is_link($path) { return false; }
@@ -45,9 +45,8 @@ PHP;
         $script .= '$paths = '.var_export($paths, true).';';
         $script .= <<<'PHP'
 $rows = [];
-foreach (json_decode(getenv('PMSS_TEST_HERMES_START_CLEANUP'), true) as [$case, $keys, $type]) {
+foreach (json_decode(getenv('PMSS_TEST_HERMES_START_CLEANUP'), true) as [$case, $keys]) foreach (caseKinds($keys, $keys !== []) as $kind) {
     $GLOBALS['case'] = $case;
-    caseStart($keys, $type);
     $GLOBALS['writes'] = [];
     [, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssHermesStart', [$paths]);
     $rows[] = [$caught === null ? null : $caught->getMessage(),
@@ -59,13 +58,13 @@ PHP;
         $capture = ['open', 'close-0', 'read', 'close-1', 'close-2', 'reap'];
         $success = array_merge($capture, ['write-pid', 'write-port', 'ready', 'relay']);
         $cases = [
-            ['success', [], '', $success, null],
-            ['launch-failed', [], '', ['open'], 'Dashboard could not launch'],
-            ['read-failed', [], '', $capture, 'Dashboard did not return a PID'],
-            ['invalid-pid', [], '', $capture, 'Dashboard did not return a PID'],
+            ['success', [], $success, null],
+            ['launch-failed', [], ['open'], 'Dashboard could not launch'],
+            ['read-failed', [], $capture, 'Dashboard did not return a PID'],
+            ['invalid-pid', [], $capture, 'Dashboard did not return a PID'],
         ];
         // Single faults preserve identity; combined faults retain normal finally precedence.
-        $faultCases = [
+        $faultTraces = [
             [['open'], ['open']],
             [['close-0-1-before'], ['open', 'close-0', 'close-0', 'close-1', 'close-2', 'reap']],
             [['close-0-1-after'], ['open', 'close-0', 'close-1', 'close-2', 'reap']],
@@ -81,17 +80,15 @@ PHP;
             [['close-0-1-before', 'close-0-2-after'], ['open', 'close-0', 'close-0', 'close-1', 'close-2', 'reap']],
             [['ready'], array_merge($capture, ['write-pid', 'write-port', 'ready'])],
         ];
-        foreach (['RuntimeException', 'Error'] as $type) {
-            foreach ($faultCases as [$keys, $events]) $cases[] = ['fault', $keys, $type, $events, end($keys)];
-        }
+        foreach ($faultTraces as [$keys, $events]) $cases[] = ['fault', $keys, $events, end($keys)];
         $command = \pmssHermesStartCommand($paths, 'https://panel.example.test/user-fixtur01/hermes/',
             24000, $paths['base'].'/logs/pmss-dashboard.log');
         $launch = [$command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], null, []];
         $expected = [];
-        foreach ($cases as [, , , $events, $message]) {
+        foreach ($cases as [, $keys, $events, $message]) {
             $writes = in_array('write-pid', $events, true)
                 ? [[$paths['pid'], "12345\n"], [$paths['port'], "24000\n"]] : [];
-            $expected[] = [$message, true, false, $events, $writes, $launch];
+            array_push($expected, ...array_fill(0, $keys === [] ? 1 : 2, [$message, true, false, $events, $writes, $launch]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_HERMES_START_CLEANUP' => json_encode($cases)]));
     }

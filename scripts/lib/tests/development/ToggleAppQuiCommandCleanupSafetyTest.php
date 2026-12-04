@@ -36,9 +36,8 @@ PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/www/toggleAppRuntime.php', 'ToggleQuiCommandFixture');
         $script .= <<<'PHP'
 $rows = [];
-foreach (json_decode(getenv('PMSS_TEST_QUI_COMMAND_CLEANUP'), true) as [$case, $keys, $type]) {
+foreach (json_decode(getenv('PMSS_TEST_QUI_COMMAND_CLEANUP'), true) as [$case, $keys]) foreach (caseKinds($keys, $keys !== []) as $kind) {
     $GLOBALS['case'] = $case;
-    caseStart($keys, $type);
     $GLOBALS['input'] = null;
     [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssToggleAppQuiAccountCommand',
         ['/fixture/qui binary', '/fixture/qui config', 'fixtur01', 'fixture-service-secret', 'create-user']);
@@ -49,16 +48,16 @@ echo json_encode($rows);
 PHP;
         $normal = ['open', 'write', 'close-0', 'read-1', 'read-2', 'close-1', 'close-2', 'reap'];
         $output = "stdout\0\nstderr\n";
-        $cases = [['success', [], '', $normal, [true, $output]],
-            ['open-false', [], '', ['open'], [false, '']]];
+        $cases = [['success', [], $normal, [true, $output]],
+            ['open-false', [], ['open'], [false, '']]];
         // Ordinary false/short I/O results retain the existing acceptance and output bytes.
         foreach (['write-false', 'write-short', 'close-false', 'exit-failed', 'read-1-false', 'read-2-false'] as $case) {
             $bytes = $case === 'read-1-false' ? "stderr\n" : ($case === 'read-2-false' ? "stdout\0\n" : $output);
-            $cases[] = [$case, [], '', $normal, [$case !== 'exit-failed', $bytes]];
+            $cases[] = [$case, [], $normal, [$case !== 'exit-failed', $bytes]];
         }
         $writeFault = ['open', 'write', 'close-0', 'close-1', 'close-2', 'terminate', 'reap'];
         $readFault = ['open', 'write', 'close-0', 'read-1', 'read-2', 'close-1', 'close-2', 'terminate', 'reap'];
-        $faultCases = [
+        $faultTraces = [
             [['open'], ['open']],
             [['write'], $writeFault],
             [['close-0-1-before'], ['open', 'write', 'close-0', 'close-0', 'close-1', 'close-2', 'terminate', 'reap']],
@@ -77,17 +76,15 @@ PHP;
             [['write', 'close-0-1-after', 'close-1-1-after', 'close-2-1-after', 'terminate', 'reap-1-after'], $writeFault],
         ];
         // Exercise exceptions and errors before/after release, including later-fault precedence.
-        foreach (['RuntimeException', 'Error'] as $type) {
-            $cases = array_merge($cases, \PMSS\Testing\ProcessFixture\faultCases($faultCases, $type));
-            $cases[] = ['terminate-false', ['read-2'], $type, $readFault, null];
-        }
+        foreach ($faultTraces as [$keys, $events]) $cases[] = ['fault', $keys, $events, null];
+        $cases[] = ['terminate-false', ['read-2'], $readFault, null];
         $launch = ["'/fixture/qui binary' 'create-user' --config-dir '/fixture/qui config' --username 'fixtur01'",
             [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']]];
         $expected = [];
-        foreach ($cases as [, , , $events, $result]) {
+        foreach ($cases as [, $keys, $events, $result]) {
             // The separate service credential stays on stdin; argv and diagnostics contain none.
             $input = in_array('write', $events, true) ? "fixture-service-secret\n" : null;
-            $expected[] = [$result, true, false, $events, $launch, $input];
+            array_push($expected, ...array_fill(0, $keys === [] ? 1 : 2, [$result, true, false, $events, $launch, $input]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_QUI_COMMAND_CLEANUP' => json_encode($cases)]));
     }

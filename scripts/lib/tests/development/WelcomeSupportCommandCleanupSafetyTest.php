@@ -40,9 +40,8 @@ PHP;
         $script .= substr($source, $start, $end - $start);
         $script .= <<<'PHP'
 $rows = [];
-foreach (json_decode(getenv('PMSS_TEST_WELCOME_COMMAND_CLEANUP'), true) as [$case, $keys, $type]) {
+foreach (json_decode(getenv('PMSS_TEST_WELCOME_COMMAND_CLEANUP'), true) as [$case, $keys]) foreach (caseKinds($keys, $keys !== []) as $kind) {
     $GLOBALS['case'] = $case;
-    caseStart($keys, $type);
     $GLOBALS['reads'] = [];
     $GLOBALS['input'] = null;
     [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssWelcomeHomeSupportPikkumiesRun',
@@ -56,15 +55,15 @@ PHP;
         $writeFault = ['open', 'write', 'close-0', 'close-1', 'close-2', 'reap'];
         $readFault = ['open', 'write', 'close-0', 'read-1', 'close-1', 'close-2', 'reap'];
         $cases = [
-            ['success', [], '', $normal, [7, 'fixture output']],
-            ['zero-exit', [], '', $normal, [0, 'fixture output']],
-            ['stderr', [], '', $normal, [7, 'fixture error']],
-            ['write-false', [], '', $normal, [7, 'fixture output']],
-            ['read-false', [], '', $normal, [7, '']],
-            ['launch-false', [], '', ['open'], [-1, '']],
+            ['success', [], $normal, [7, 'fixture output']],
+            ['zero-exit', [], $normal, [0, 'fixture output']],
+            ['stderr', [], $normal, [7, 'fixture error']],
+            ['write-false', [], $normal, [7, 'fixture output']],
+            ['read-false', [], $normal, [7, '']],
+            ['launch-false', [], ['open'], [-1, '']],
         ];
         // Both throwable families cover every I/O/cleanup boundary and later-fault precedence.
-        $faultCases = [
+        $faultTraces = [
             [['open'], ['open']],
             [['write'], $writeFault],
             [['close-0'], $writeFault],
@@ -76,19 +75,17 @@ PHP;
             [['write', 'close-0', 'close-1', 'close-2', 'reap'], $writeFault],
             [['read-1', 'close-1'], $readFault],
         ];
-        foreach (['RuntimeException', 'Error'] as $type) {
-            $cases = array_merge($cases, \PMSS\Testing\ProcessFixture\faultCases($faultCases, $type));
-        }
+        foreach ($faultTraces as [$keys, $events]) $cases[] = ['fault', $keys, $events, null];
         $expected = [];
         $launch = ["timeout --kill-after=5s 20 '/fixture/pikkumies' 'ask' 'two words'",
             [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']]];
-        foreach ($cases as [, , , $events, $result]) {
+        foreach ($cases as [, $keys, $events, $result]) {
             $reads = [];
             foreach ([1 => 65536, 2 => 4096] as $pipe => $limit) {
                 if (in_array('read-'.$pipe, $events, true)) $reads[] = [$pipe, $limit];
             }
             $input = in_array('write', $events, true) ? [0, "fixture request\n"] : null;
-            $expected[] = [$result, true, false, $events, $launch, $input, $reads];
+            array_push($expected, ...array_fill(0, $keys === [] ? 1 : 2, [$result, true, false, $events, $launch, $input, $reads]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script,
             ['PMSS_TEST_WELCOME_COMMAND_CLEANUP' => json_encode($cases)]));

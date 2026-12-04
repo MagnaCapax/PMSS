@@ -31,9 +31,8 @@ PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/dockerLsioSeedHttp.php', 'DockerLsioSeedCaptureFixture');
         $script .= <<<'PHP'
 $rows = [];
-foreach (json_decode(getenv('PMSS_TEST_LSIO_CAPTURE_CLEANUP'), true) as [$case, $keys, $type]) {
+foreach (json_decode(getenv('PMSS_TEST_LSIO_CAPTURE_CLEANUP'), true) as [$case, $keys]) foreach (caseKinds($keys, $keys !== []) as $kind) {
     $GLOBALS['case'] = $case;
-    caseStart($keys, $type);
     $GLOBALS['input'] = null;
     [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssDockerLsioSeedCapture',
         [['docker', 'exec', 'fixture-app', 'two words'], $case === 'empty-input' ? '' : "fixture-input\n"]);
@@ -44,14 +43,14 @@ echo json_encode($rows);
 PHP;
         $normal = ['open', 'write', 'close-0', 'read', 'close-1', 'reap'];
         $readFault = ['open', 'write', 'close-0', 'read', 'close-1', 'terminate', 'reap'];
-        $cases = [['success', [], '', $normal, "fixture output\0\n"],
-            ['empty-input', [], '', ['open', 'close-0', 'read', 'close-1', 'reap'], "fixture output\0\n"],
-            ['launch-failed', [], '', ['open'], null]];
+        $cases = [['success', [], $normal, "fixture output\0\n"],
+            ['empty-input', [], ['open', 'close-0', 'read', 'close-1', 'reap'], "fixture output\0\n"],
+            ['launch-failed', [], ['open'], null]];
         foreach (['write-failed', 'write-short', 'read-failed', 'exit-failed'] as $case) {
-            $cases[] = [$case, [], '', $normal, null];
+            $cases[] = [$case, [], $normal, null];
         }
         // Fail before and after release, including combined faults and both throwable families.
-        $faultCases = [
+        $faultTraces = [
             [['write'], ['open', 'write', 'close-0', 'close-1', 'terminate', 'reap']],
             [['close-0-1-before'], ['open', 'write', 'close-0', 'close-0', 'close-1', 'terminate', 'reap']],
             [['close-0-1-after'], ['open', 'write', 'close-0', 'close-1', 'terminate', 'reap']],
@@ -66,16 +65,14 @@ PHP;
             [['write', 'close-0-1-after', 'close-1-1-after', 'terminate', 'reap-1-after'],
                 ['open', 'write', 'close-0', 'close-1', 'terminate', 'reap']],
         ];
-        foreach (['RuntimeException', 'Error'] as $type) {
-            $cases = array_merge($cases, \PMSS\Testing\ProcessFixture\faultCases($faultCases, $type));
-            $cases[] = ['terminate-failed', ['read'], $type, $readFault, null];
-        }
+        foreach ($faultTraces as [$keys, $events]) $cases[] = ['fault', $keys, $events, null];
+        $cases[] = ['terminate-failed', ['read'], $readFault, null];
         $launch = ["'docker' 'exec' 'fixture-app' 'two words'", [
             0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']]];
         $expected = [];
-        foreach ($cases as [$case, , , $events, $result]) {
+        foreach ($cases as [$case, $keys, $events, $result]) {
             $input = in_array($case, ['empty-input', 'launch-failed'], true) ? null : "fixture-input\n";
-            $expected[] = [$result, true, false, $events, $launch, $input];
+            array_push($expected, ...array_fill(0, $keys === [] ? 1 : 2, [$result, true, false, $events, $launch, $input]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_LSIO_CAPTURE_CLEANUP' => json_encode($cases)]));
     }
