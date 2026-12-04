@@ -60,7 +60,6 @@ foreach (['json', 'nginx'] as $reader) {
                 ? 'pmssJsonLineFileEach' : 'pmssLighttpdWatchdogNginxActionsRead'), $GLOBALS['handles'], $reader === 'json'
                 ? [$path, static function ($row) use (&$seen) { $seen[] = $row; }]
                 : [$path, $statePath, [25000 => 'fixtur01']]);
-            if ($caught !== null) $result = $reader === 'json' ? false : [];
             $results[] = [$result, $caught === $failure, (bool) $live,
                 $GLOBALS['events'], $GLOBALS['modes'], $seen, count($GLOBALS['published'])];
         }
@@ -79,8 +78,9 @@ PHP;
             if ($success || $case === 'read-throw') $expected[] = 'read';
             if ($success) $expected[] = 'read';
             if ($acquired) $expected[] = 'close';
-            array_push($rows, ...array_fill(0, substr($case, -6) === '-throw' ? 2 : 1,
-                [$reader === 'json' ? $success : [], true, false, $expected, $opened ? ['rbn'] : [],
+            $throws = substr($case, -6) === '-throw';
+            array_push($rows, ...array_fill(0, $throws ? 2 : 1,
+                [$throws ? null : ($reader === 'json' ? $success : []), true, false, $expected, $opened ? ['rbn'] : [],
                 $success && $reader === 'json' ? [['event' => 'ready']] : [],
                 $success && $reader === 'nginx' ? 1 : 0]));
         }

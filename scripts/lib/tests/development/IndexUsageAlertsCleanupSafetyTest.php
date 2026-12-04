@@ -68,7 +68,7 @@ foreach ($cases as [$case, $written, $stages]) {
         [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssUsageAlertsPreferenceApply',
             ['enabled', '/fixture/.usageAlertsEnabled']);
         $expectedFailure = $stages === [] ? null : $GLOBALS['faults'][end($stages)];
-        $rows[] = [$case, $result, $caught === $expectedFailure, $live, $GLOBALS['events'],
+        $rows[] = [$result, $caught === $expectedFailure, $live, $GLOBALS['events'],
             $GLOBALS['bytes'], $GLOBALS['openArgs'], $GLOBALS['chmodArgs']];
     }
 }
@@ -78,12 +78,11 @@ PHP;
         foreach ($cases as [$case, , , $expectedResult, $trace]) {
             $expectedEvents = explode(' ', $trace);
             $path = '/fixture/.usageAlertsEnabled';
-            $row = [$case, $expectedResult, true, false, $expectedEvents,
+            array_push($expected, ...array_fill(0, 2, [$expectedResult, true, false, $expectedEvents,
                 in_array('write', $expectedEvents, true) ? "enabled\n" : null,
                 $case === 'open-throw' ? null : [$path, 'x'],
                 in_array('chmod', $expectedEvents, true) ? [$path, 0600] : null,
-            ];
-            array_push($expected, $row, $row);
+            ]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }

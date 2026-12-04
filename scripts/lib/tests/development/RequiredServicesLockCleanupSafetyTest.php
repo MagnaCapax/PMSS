@@ -54,11 +54,8 @@ foreach ($cases as $case => $stages) {
             $GLOBALS['restores'] = $GLOBALS['logs'] = $GLOBALS['arguments'] = [];
             $GLOBALS['handle'] = null; $GLOBALS['releasedOwned'] = false;
             [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssRecoverRequiredSystemdServices', ['/fixture/update.lock']);
-            if ($caught !== null) $result = 'not-returned';
-            $failure = null;
-            foreach ($GLOBALS['faults'] as $stage => $error) if ($caught === $error) $failure = $stage;
             // Record ownership before fixture cleanup can conceal a leaked handle.
-            $rows[] = [$result, $failure, $caught !== null,
+            $rows[] = [$result, $caught === ($GLOBALS['faults'] === [] ? null : end($GLOBALS['faults'])),
                 $live, $GLOBALS['releasedOwned'], $GLOBALS['events'], $GLOBALS['restores'], $GLOBALS['logs'], $GLOBALS['arguments']];
         }
     }
@@ -82,11 +79,10 @@ PHP;
                 : ($case === 'unavailable' ? ['[WARN] Required service recovery: update lock unavailable'] : []);
             // Restoration must run with the lock held, preserving absent versus empty values.
             foreach ([false, '', '7,9'] as $prior) {
-                $row = [$stages === [] ? null : 'not-returned', $stages === [] ? null : end($stages), $stages !== [],
+                array_push($expected, ...array_fill(0, 2, [null, true,
                     false, $acquired, $events,
                     $restored ? [[PMSS_UPDATE_LOCK_FDS_ENV.($prior === false ? '' : '='.$prior), true]] : [],
-                    $logs, $case === 'no-runtime' ? [] : ['/fixture/update.lock', true, 'c', true, true]];
-                array_push($expected, $row, $row);
+                    $logs, $case === 'no-runtime' ? [] : ['/fixture/update.lock', true, 'c', true, true]]));
             }
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));

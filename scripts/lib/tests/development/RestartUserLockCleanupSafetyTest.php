@@ -19,13 +19,13 @@ class RestartUserLockCleanupSafetyTest extends TestCase
             ['recreate-busy', 'recreate', true, [], 'rebuild in progress', $both.' close', null],
             ['recreate-unavailable', 'recreate', false, [], 'rebuild lock unavailable', $both.' close', null],
             ['close-false', 'recreate', false, [], 'rebuild lock unavailable', $both.' close', null],
-            ['path-restart', null, false, ['path-restart'], 'prior', 'path-restart', 'not-returned'],
-            ['acquire-restart', null, false, ['acquire-restart'], 'prior', $first, 'not-returned'],
-            ['path-recreate', null, false, ['path-recreate'], 'prior', $first.' path-recreate close', 'not-returned'],
-            ['acquire-recreate', null, false, ['acquire-recreate'], 'prior', $both.' close', 'not-returned'],
-            ['close', 'recreate', false, ['close'], 'prior', $both.' close', 'not-returned'],
-            ['path-close', null, false, ['path-recreate', 'close'], 'prior', $first.' path-recreate close', 'not-returned'],
-            ['acquire-close', null, false, ['acquire-recreate', 'close'], 'prior', $both.' close', 'not-returned'],
+            ['path-restart', null, false, ['path-restart'], 'prior', 'path-restart', null],
+            ['acquire-restart', null, false, ['acquire-restart'], 'prior', $first, null],
+            ['path-recreate', null, false, ['path-recreate'], 'prior', $first.' path-recreate close', null],
+            ['acquire-recreate', null, false, ['acquire-recreate'], 'prior', $both.' close', null],
+            ['close', 'recreate', false, ['close'], 'prior', $both.' close', null],
+            ['path-close', null, false, ['path-recreate', 'close'], 'prior', $first.' path-recreate close', null],
+            ['acquire-close', null, false, ['acquire-recreate', 'close'], 'prior', $both.' close', null],
         ];
         $script = \PMSS\Testing\ProcessFixture\source('RestartUserLockCleanupFixture').<<<'PHP'
 function pmssRuntimeLockPath($name) {
@@ -60,7 +60,7 @@ foreach ($cases as [$case, $falseAt, $busy, $stages]) {
         $live = array_map('is_resource', $GLOBALS['handles']);
         $transferred = is_array($result)
             && $result === ['recreate' => $GLOBALS['handles']['recreate'], 'restart' => $GLOBALS['handles']['restart']];
-        $rows[] = [$reason, $caught !== null ? 'not-returned' : (is_array($result) ? 'success' : $result), $caught === $expectedFailure,
+        $rows[] = [$reason, is_array($result) ? 'success' : $result, $caught === $expectedFailure,
             $live, $transferred, $GLOBALS['closedOwned'], $GLOBALS['events'], $GLOBALS['arguments']];
         resourcesClose();
     }

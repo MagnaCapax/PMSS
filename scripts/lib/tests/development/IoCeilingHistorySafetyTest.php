@@ -9,6 +9,9 @@ class IoCeilingHistorySafetyTest extends TestCase
 {
     public function testHistoryValidatesOpenedInodesAndClosesEveryAcquiredStream(): void
     {
+        $cases = ['valid', 'hardlink', 'unsafe', 'missing', 'not-regular', 'open-failed', 'stat-failed',
+            'inode-changed', 'device-changed', 'fifo-substituted', 'seek-failed', 'read-failed', 'empty', 'partial'];
+        foreach (['lstat', 'open', 'stat', 'seek', 'read', 'close'] as $phase) $cases[] = $phase.'-throw';
         $script = \PMSS\Testing\ProcessFixture\source('IoCeilingHistoryFixture', ['caseFailures']).<<<'PHP'
 function observe($phase, $value) {
     return $GLOBALS['rotation'] ? \PMSS\Testing\ProcessFixture\observe($phase, $value) : $value;
@@ -54,35 +57,32 @@ PHP;
         // Use the shared inode matcher itself, rather than a fixture acceptance stub.
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'IoCeilingHistoryFixture',
             ['filesystemStream.php', '../cgroup/ioCeilingHistory.php']);
-        $script .= <<<'PHP'
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
-$cases = ['valid', 'hardlink', 'unsafe', 'missing', 'not-regular', 'open-failed', 'stat-failed',
-    'inode-changed', 'device-changed', 'fifo-substituted', 'seek-failed', 'read-failed', 'empty', 'partial'];
-foreach (['lstat', 'open', 'stat', 'seek', 'read', 'close'] as $phase) $cases[] = $phase.'-throw';
 foreach ($cases as $case) {
     foreach (caseFailures($case) as $failure) {
         $rows = [];
         [, $caught, $live] = pmssTestingStreamOperationCapture(static function () use (&$rows) {
             foreach (pmssIoCeilingHistorySamples('/fixture/history') as $row) $rows[] = $row;
         }, $GLOBALS['handles']);
-        $results[] = [$case, $rows, $caught === $failure, $live, $GLOBALS['events'], $GLOBALS['modes']];
+        $results[] = [$rows, $caught === $failure, $live, $GLOBALS['events'], $GLOBALS['modes']];
     }
 }
 echo json_encode($results);
 PHP;
-        $results = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(26, count($results));
+        $results = [];
         $trace = ['guard', 'lstat', 'open', 'stat', 'seek', 'read', 'close'];
         $stop = ['unsafe' => 1, 'missing' => 2, 'not-regular' => 2, 'open-failed' => 3,
             'stat-failed' => 4, 'inode-changed' => 4, 'device-changed' => 4, 'fifo-substituted' => 4];
-        foreach ($results as [$case, $rows, $sameFailure, $live, $events, $modes]) {
+        foreach ($cases as $case) {
             // Every acquired source must request non-blocking mode, including the live fallback.
-            $opens = count($modes);
-            if (substr($case, -6) === '-throw') {
+            $throws = substr($case, -6) === '-throw';
+            if ($throws) {
                 $phase = substr($case, 0, -6);
                 $expected = array_slice($trace, 0, array_search($phase, $trace, true) + 1);
                 if (in_array($phase, ['stat', 'seek', 'read'], true)) $expected[] = 'close';
                 $expectedRows = $phase === 'close' ? [['time' => 1]] : [];
+                $opens = in_array($phase, ['lstat', 'open'], true) ? 0 : 1;
             } else {
                 $expected = isset($stop[$case]) ? array_slice($trace, 0, $stop[$case]) : $trace;
                 if (in_array($case, ['stat-failed', 'inode-changed', 'device-changed', 'fifo-substituted'], true)) $expected[] = 'close';
@@ -90,8 +90,9 @@ PHP;
                 $expectedRows = in_array($case, ['valid', 'hardlink'], true) ? [['time' => 1], ['time' => 2]] : [['time' => 2]];
                 $opens = in_array($case, ['unsafe', 'missing', 'not-regular'], true) ? 1 : 2;
             }
-            $this->assertSame([$expectedRows, true, 0, $expected, array_fill(0, $opens, 'rbn')],
-                [$rows, $sameFailure, $live, $events, $modes], $case);
+            array_push($results, ...array_fill(0, $throws ? 2 : 1,
+                [$expectedRows, true, 0, $expected, array_fill(0, $opens, 'rbn')]));
         }
+        $this->assertSame($results, $this->pmssRunInlinePhpJson($script));
     }
 }
