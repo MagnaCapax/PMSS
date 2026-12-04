@@ -38,7 +38,7 @@ function storageBenchmarkHomeDeviceResolve(
 
     $sysfsDevice = rtrim($sysfsRoot, '/').'/'.basename($canonical);
     $rotational = @file_get_contents($sysfsDevice.'/queue/rotational');
-    $entry['rota'] = $rotational === false || pmssFilesystemPathHasNulByte($rotational)
+    $entry['rota'] = !is_string($rotational) || pmssFilesystemPathHasNulByte($rotational)
         || !in_array(trim($rotational), ['0', '1'], true) ? null : (int) trim($rotational);
     $entry['size'] = $size;
     if (is_dir($sysfsDevice.'/md')) {
@@ -46,9 +46,9 @@ function storageBenchmarkHomeDeviceResolve(
         $level = @file_get_contents($sysfsDevice.'/md/level');
         $degradedPath = $sysfsDevice.'/md/degraded';
         $degraded = @file_get_contents($degradedPath);
-        // Reject raw NULs before trim can turn malformed metadata into a valid status.
+        // Only acquired text reaches normalization; false retains the missing-counter fallback below.
         foreach ([$state, $level, $degraded] as $raw) {
-            if (is_string($raw) && pmssFilesystemPathHasNulByte($raw)) {
+            if ($raw !== false && (!is_string($raw) || pmssFilesystemPathHasNulByte($raw))) {
                 return $entry + ['ok' => false, 'error' => 'unable to read md array status'];
             }
         }

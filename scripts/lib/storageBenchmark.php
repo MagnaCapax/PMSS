@@ -32,8 +32,8 @@ function storageBenchmarkMdSyncBusy(string $sysBlockRoot): ?string
     if (pmssFilesystemPathHasNulByte($sysBlockRoot)) return null;
     foreach (glob(rtrim($sysBlockRoot, '/').'/md*/md/sync_action') ?: [] as $file) {
         $raw = is_readable($file) ? file_get_contents($file) : false;
-        // Check the original bytes before trim() can turn corrupt metadata into an activity.
-        if ($raw === false || pmssFilesystemPathHasNulByte($raw)) continue;
+        // Require acquired text before byte checks or trim() can coerce corrupt metadata into an activity.
+        if (!is_string($raw) || pmssFilesystemPathHasNulByte($raw)) continue;
         $action = trim($raw);
         if (in_array($action, ['resync', 'recover', 'check', 'repair', 'reshape'], true)) return basename(dirname($file, 2)).' '.$action;
     }

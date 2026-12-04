@@ -24,6 +24,14 @@ empty-read failures, invalid-JSON results, strict exit statuses and ordered metr
 remain covered without launching fio or touching storage devices. Execute these
 fixtures only on a testing machine; devbox verification checks changed-file PHP syntax.
 
+`StorageBenchmarkMdSyncValueSafetyTest` and `StorageBenchmarkMdStatusSafetyTest`
+intercept sysfs reads and require text before activity, rotation or md-status
+parsing. Non-text observations retain the existing null/error results without
+object conversion or resource consumption. Fixtures preserve scan order, the
+first busy array, valid text normalization and the raid0/linear missing-counter
+fallback. Execute these fixtures only on a testing machine; devbox verification
+checks changed-file PHP syntax.
+
 ## Local Testing Scripts
 Utility scripts under `scripts/testing/` orchestrate common checks:
 - `test-php.sh` — PHP syntax lint, customer-tree checks, panel render harness, and development suite.

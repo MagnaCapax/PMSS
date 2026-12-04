@@ -6,6 +6,37 @@ require_once __DIR__.'/../common/TestCase.php';
 
 class StorageBenchmarkMdSyncValueSafetyTest extends TestCase
 {
+    public function testNonTextReadsSkipConversionAndContinueScanning(): void
+    {
+        $script = $this->fixture().<<<'PHP'
+\set_error_handler(static function ($level, $message) { throw new \ErrorException($message, 0, $level); });
+$containers = \pmssTestingTextContainerValues('resync', $stream, 'conversion fault');
+$values = array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], array_values($containers));
+$rows = [];
+try {
+    foreach ($values as $raw) {
+        foreach ([false, true] as $withBusy) {
+            $GLOBALS['values'] = [$first => $raw];
+            if ($withBusy) $GLOBALS['values'] += [$second => "recover\n", $third => "repair\n"];
+            $GLOBALS['events'] = [];
+            $rows[] = [storageBenchmarkMdSyncBusy('/fixture/sys/block'), $GLOBALS['events']];
+        }
+    }
+    $stillOpen = is_resource($stream);
+} finally {
+    \fclose($stream);
+}
+echo json_encode([$rows, $stillOpen, is_resource($containers['closed']),
+    $containers['stringable']->calls, $containers['exception']->calls, $containers['error']->calls]);
+PHP;
+        $expected = [];
+        foreach (range(1, 18) as $_) {
+            $expected[] = [null, $this->scanEvents(['md0'])];
+            $expected[] = ['md1 recover', $this->scanEvents(['md0', 'md1'])];
+        }
+        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
+    }
+
     public function testNulValuesCannotBecomeRecognizedActivitiesAfterTrimming(): void
     {
         $script = $this->fixture().<<<'PHP'
@@ -90,8 +121,8 @@ PHP;
     /** Load scripts/lib/storageBenchmark.php with all RAID discovery and reads intercepted. */
     private function fixture(): string
     {
-        $script = <<<'PHP'
-namespace BenchmarkMdSyncValueFixture;
+        $script = 'namespace BenchmarkMdSyncValueFixture; require_once '
+            .var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function glob($pattern) { $GLOBALS['events'][] = ['glob', $pattern]; return array_keys($GLOBALS['values']); }
 function is_readable($path) {
     $GLOBALS['events'][] = ['readable', $path];
