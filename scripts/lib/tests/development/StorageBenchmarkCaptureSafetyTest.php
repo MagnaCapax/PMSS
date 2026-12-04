@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 class StorageBenchmarkCaptureSafetyTest extends TestCase
 {
@@ -71,15 +72,11 @@ PHP;
         $script = $this->fixture().<<<'PHP'
 $rows = [];
 foreach ([new \RuntimeException('capture fault'), new \Error('capture fault')] as $fault) {
-    $GLOBALS['fault'] = $fault;
+    $GLOBALS['faults'] = ['capture' => $fault];
     foreach ([false, true] as $positive) {
         $GLOBALS['events'] = [];
-        try {
-            storageBenchmarkCommandFieldRead('fixture command', $positive);
-            $rows[] = false;
-        } catch (\Throwable $caught) {
-            $rows[] = [$caught === $fault, $GLOBALS['events']];
-        }
+        [, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\storageBenchmarkCommandFieldRead', ['fixture command', $positive]);
+        $rows[] = [$caught === $fault, $GLOBALS['events']];
     }
 }
 echo json_encode($rows);
@@ -97,11 +94,9 @@ PHP;
     /** Intercept scripts/lib/storageBenchmark.php captures and load its device-size consumer. */
     private function fixture(): string
     {
-        $script = <<<'PHP'
-namespace BenchmarkCaptureFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkCaptureFixture', ['observe']).<<<'PHP'
 function pmssCommandCapture($command, $timeout) {
-    $GLOBALS['events'][] = [$command, $timeout];
-    if (isset($GLOBALS['fault'])) throw $GLOBALS['fault'];
+    observe([$command, $timeout], null, 'capture');
     return $GLOBALS['capture'];
 }
 \set_error_handler(static function ($level, $message) { throw new \ErrorException($message, 0, $level); });

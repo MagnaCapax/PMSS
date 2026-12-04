@@ -3,28 +3,29 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 class StorageBenchmarkFileIdentitySafetyTest extends TestCase
 {
     /** Intercept scripts/lib/storageBenchmark/file.php I/O; only memory streams are acquired. */
     private function fixture(): string
     {
-        $script = 'namespace BenchmarkFileIdentityFixture; require_once '
+        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkFileIdentityFixture', ['observe']).'require_once '
             .var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';require_once '.
             var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'.<<<'PHP'
 function fopen($path, $mode) {
-    $GLOBALS['events'][] = ['open', $path, $mode];
+    observe(['open', $path, $mode], null, 'open');
     return $GLOBALS['handle'] = \pmssTestingMemoryStreamCreate();
 }
-function fstat($handle) { $GLOBALS['events'][] = 'inspect'; return $GLOBALS['snapshot']; }
-function fclose($handle) { $GLOBALS['events'][] = 'close'; return \fclose($handle); }
-function clearstatcache($clear, $path) { $GLOBALS['events'][] = 'clear'; }
-function lstat($path) { $GLOBALS['events'][] = 'current'; return $GLOBALS['current']; }
+function fstat($handle) { return observe('inspect', $GLOBALS['snapshot']); }
+function fclose($handle) { observe('close'); return \fclose($handle); }
+function clearstatcache($clear, $path) { observe('clear'); }
+function lstat($path) { return observe('current', $GLOBALS['current']); }
 function pmssFilesystemStatSameInode($left, $right) {
-    $GLOBALS['events'][] = 'compare';
+    observe('compare');
     return \pmssFilesystemStatSameInode($left, $right);
 }
-function unlink($path) { $GLOBALS['events'][] = 'unlink'; return true; }
+function unlink($path) { return observe('unlink', true); }
 \set_error_handler(static function ($level, $message) { throw new \ErrorException($message, 0, $level); });
 PHP;
         return $script.$this->pmssInlinePhpLibraryInNamespace(

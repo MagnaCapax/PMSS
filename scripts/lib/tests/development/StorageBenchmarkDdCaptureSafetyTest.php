@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 class StorageBenchmarkDdCaptureSafetyTest extends TestCase
 {
@@ -69,9 +70,9 @@ PHP;
 $rows = [];
 foreach ([new \RuntimeException('command fault'), new \Error('command fault')] as $fault) {
     // The guard must not convert command faults into an ordinary unavailable observation.
-    $GLOBALS['fault'] = $fault;
-    try { observeCapture(['rc' => 0, 'stdout' => $summary]); }
-    catch (\Throwable $caught) { $rows[] = [$caught === $fault, $GLOBALS['events']]; }
+    $GLOBALS['faults'] = ['execute' => $fault];
+    [, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\observeCapture', [['rc' => 0, 'stdout' => $summary]]);
+    $rows[] = [$caught === $fault, $GLOBALS['events']];
 }
 echo json_encode($rows);
 PHP;
@@ -92,12 +93,10 @@ PHP;
     /** Intercept scripts/lib/storageBenchmark/device.php execution; acquire only memory streams. */
     private function fixture(): string
     {
-        $script = 'namespace BenchmarkDdCaptureFixture; require_once '
+        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkDdCaptureFixture', ['observe']).'require_once '
             .var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function runCommand($command, $verbose) {
-    $GLOBALS['events'][] = [$command, $verbose];
-    if (isset($GLOBALS['fault'])) throw $GLOBALS['fault'];
-    $GLOBALS['PMSS_LAST_COMMAND_OUTPUT'] = $GLOBALS['capture'];
+    $GLOBALS['PMSS_LAST_COMMAND_OUTPUT'] = observe([$command, $verbose], $GLOBALS['capture'], 'execute');
     return $GLOBALS['capture']['rc'];
 }
 function observeCapture($capture) {

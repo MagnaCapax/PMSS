@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 class StorageHealthSmartInventorySafetyTest extends TestCase
 {
@@ -86,19 +87,17 @@ PHP;
     /** Intercept scripts/lib/storageHealth/smart.php filesystem and probe boundaries. */
     private function fixtureScript(): string
     {
-        $script = 'namespace SmartInventorySafetyFixture; require_once '.
+        $script = \PMSS\Testing\ProcessFixture\source('SmartInventorySafetyFixture', ['observe']).'require_once '.
             var_export($this->pmssRepoPath('scripts/lib/storageHealth.php'), true).'; require_once '.
             var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';';
         $script .= <<<'PHP'
-function is_readable($path) { $GLOBALS['events'][] = ['readable', $path]; return true; }
-function pmssCommandPath($name) { $GLOBALS['events'][] = ['lookup', $name]; return '/fixture/smartctl'; }
+function is_readable($path) { return observe(['readable', $path], true, 'readable'); }
+function pmssCommandPath($name) { return observe(['lookup', $name], '/fixture/smartctl', 'lookup'); }
 function pmssStorageHealthProbeCommand($kind, $name, $command) {
-    $GLOBALS['events'][] = ['probe', $kind, $name, $command];
-    return ['command' => $command, 'lock_exit_code' => 75];
+    return observe(['probe', $kind, $name, $command], ['command' => $command, 'lock_exit_code' => 75], 'probe');
 }
 function pmssCommandCapture($command, $timeout) {
-    $GLOBALS['events'][] = ['capture', $command, $timeout];
-    return ['rc' => 0, 'stdout' => "SMART Health Status: PASSED\n", 'stderr' => ''];
+    return observe(['capture', $command, $timeout], ['rc' => 0, 'stdout' => "SMART Health Status: PASSED\n", 'stderr' => ''], 'capture');
 }
 PHP;
         return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/smart.php',
