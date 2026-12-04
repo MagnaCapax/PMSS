@@ -7,9 +7,7 @@
 
 require_once dirname(__DIR__).'/user/identity.php';
 
-if (!defined('PMSS_LIGHTTPD_WATCHDOG_NGINX_FAILURE_CYCLES')) {
-    define('PMSS_LIGHTTPD_WATCHDOG_NGINX_FAILURE_CYCLES', 3);
-}
+pmssConstantDefaultsDefine(['PMSS_LIGHTTPD_WATCHDOG_NGINX_FAILURE_CYCLES' => 3]);
 
 /** Parse the PMSS suffix from one nginx access-log line. */
 function pmssLighttpdWatchdogNginxEventParse(string $line): ?array

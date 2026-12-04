@@ -6,6 +6,21 @@ require_once __DIR__.'/../common/TestCase.php';
 
 class UpdateStep2ErrorHandlingPolicyWiringTest extends TestCase
 {
+    /** scripts/lib/runtime/config.php preserves operator overrides rather than testing their truthiness. */
+    public function testConstantDefaultsPreserveValuesTypesAndRepeatedDefinitions(): void
+    {
+        set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
+        try {
+            \pmssConstantDefaultsDefine([]);
+            foreach ([false, 0, 0.0, '', null, 'fixture', [], ['nested' => true]] as $index => $value) {
+                $name = 'PMSS_TEST_CONSTANT_DEFAULTS_'.$index;
+                \pmssConstantDefaultsDefine([$name => $value]);
+                \pmssConstantDefaultsDefine([$name => 'replacement']);
+                $this->assertSame([true, $value], [defined($name), constant($name)]);
+            }
+        } finally { restore_error_handler(); }
+    }
+
     public function testStepPolicyWiringContractsStayStable(): void
     {
         $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/update/runtime/stepPolicy.php', ['PMSS_UPDATE_STEP_CLASS_SOFT_FAIL', 'PMSS_UPDATE_STEP_CLASS_MUST_SUCCEED', 'PMSS_UPDATE_STEP_CLASS_SKIP_IF_MISSING', 'pmssUpdateStep2ClassificationIsKnown', 'unknown_classification', 'pmssUpdateStep2HandleClassifiedFailure']);

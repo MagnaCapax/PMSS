@@ -11,9 +11,7 @@ require_once __DIR__.'/runtime/commands.php';
 require_once __DIR__.'/diskSpace.php';
 require_once __DIR__.'/../runtime.php';
 
-if (!defined('PMSS_HOME_INODE_DENSITY_WARN_BYTES')) {
-    define('PMSS_HOME_INODE_DENSITY_WARN_BYTES', 256 * 1024);
-}
+pmssConstantDefaultsDefine(['PMSS_HOME_INODE_DENSITY_WARN_BYTES' => 256 * 1024]);
 
 /** Run phase-2 preflight checks before package and configuration work begins. */
 function pmssUpdateStep2PreflightChecks(?callable $logger = null, ?array $diskPaths = null, ?array $lockFiles = null, ?array $aptCachePaths = null, string $networkHost = 'deb.debian.org', float $requiredBytes = 3221225472.0, ?callable $diskMeasurement = null, ?int $effectiveUid = null): bool

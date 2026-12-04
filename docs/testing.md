@@ -4,6 +4,10 @@ PMSS splits tests into two tiers:
 - Development: `php scripts/lib/tests/development/Runner.php` — hermetic, fast, no network/system mutation.
 - Production: `php scripts/lib/tests/production/Runner.php` — read-only probes on live hosts after provisioning.
 
+`UpdateStep2ErrorHandlingPolicyWiringTest` covers shared runtime constant defaults,
+including repeated definitions and false, zero, empty-string, null and array overrides.
+Defaults stay at each caller's load point; the standalone bootstrap remains self-contained.
+
 `UserProcHeldBlocksTest` verifies that negative block counts on selected descriptors
 retain the unknown result before inode deduplication, within one process or across
 processes. Valid duplicate counters remain excluded from the sum, including zero

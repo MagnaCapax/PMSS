@@ -10,7 +10,7 @@ class UpdateBootstrapLockReleaseTest extends TestCase
         $expected = "define('PMSS_UPDATE_LOCK_FILE', '/var/lib/pmss/update.lock');";
 
         $this->pmssAssertRepoFileContainsString('scripts/update.php', $expected, 'update.php should move the global lock outside /var/run');
-        $this->pmssAssertRepoFileContainsString('scripts/util/update-step2.php', $expected, 'update-step2.php should share the migrated lock path');
+        $this->pmssAssertRepoFileContainsString('scripts/util/update-step2.php', "'PMSS_UPDATE_LOCK_FILE' => '/var/lib/pmss/update.lock'", 'update-step2.php should share the migrated lock path');
         $this->pmssAssertRepoFileNotContainsString('scripts/update.php', '/var/run/pmss/update.lock', 'update.php should not keep the legacy /var/run lock path');
         $this->pmssAssertRepoFileNotContainsString('scripts/util/update-step2.php', '/var/run/pmss/update.lock', 'update-step2.php should not keep the legacy /var/run lock path');
     }

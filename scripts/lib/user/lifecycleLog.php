@@ -3,13 +3,8 @@
  * @license GPL-3.0-only
  */
 
-if (!defined('PMSS_USER_LOG_TEXT')) {
-    define('PMSS_USER_LOG_TEXT', '/var/log/pmss/users.log');
-}
-
-if (!defined('PMSS_USER_LOG_JSON')) {
-    define('PMSS_USER_LOG_JSON', '/var/log/pmss/users.jsonl');
-}
+require_once __DIR__.'/../runtime/config.php';
+pmssConstantDefaultsDefine(['PMSS_USER_LOG_TEXT' => '/var/log/pmss/users.log', 'PMSS_USER_LOG_JSON' => '/var/log/pmss/users.jsonl']);
 
 /**
  * Build a shared context payload for user lifecycle audit logging.

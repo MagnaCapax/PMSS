@@ -15,10 +15,8 @@ require_once __DIR__.'/runtime.php';
 pmssRequireRelativeFiles(__DIR__, ['user/watchdog.php']);
 require_once __DIR__.'/rtorrent/processReadiness.php';
 
-if (!defined('PMSS_MEDIA_STACK_RELAUNCH_MAX_DELAY')) {
-    // Same window as the rTorrent post-boot stagger.
-    define('PMSS_MEDIA_STACK_RELAUNCH_MAX_DELAY', 300);
-}
+// Same window as the rTorrent post-boot stagger.
+pmssConstantDefaultsDefine(['PMSS_MEDIA_STACK_RELAUNCH_MAX_DELAY' => 300]);
 
 /** Read the kernel boot ID; invalid paths or corrupt bytes retain the empty fallback. */
 function pmssMediaStackBootIdRead(string $path = '/proc/sys/kernel/random/boot_id'): string

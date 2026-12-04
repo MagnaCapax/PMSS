@@ -14,9 +14,7 @@
 require_once __DIR__.'/runtime.php';
 pmssRequireRelativeFiles(__DIR__, ['lighttpd/userFileWrite.php', 'user/identity.php', 'user/log.php', 'mediaStackBootRelaunch.php']);
 
-if (!defined('PMSS_MEDIA_STACK_WATCHDOG_FAILURE_CYCLES')) {
-    define('PMSS_MEDIA_STACK_WATCHDOG_FAILURE_CYCLES', 3);
-}
+pmssConstantDefaultsDefine(['PMSS_MEDIA_STACK_WATCHDOG_FAILURE_CYCLES' => 3]);
 
 /** @return array<string,array{label:string,config:string,binary:string}> */
 function pmssMediaStackWatchdogAppDefinitions(): array

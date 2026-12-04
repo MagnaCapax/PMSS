@@ -51,18 +51,12 @@ pmssRequireRelativeFiles(__DIR__.'/../lib', [
 
 requireRoot();
 
-if (!defined('PMSS_UPDATE_LOCK_FILE')) {
-    define('PMSS_UPDATE_LOCK_FILE', '/var/lib/pmss/update.lock');
-}
-if (!defined('PMSS_UPDATE_LOCK_ENV')) {
-    define('PMSS_UPDATE_LOCK_ENV', 'PMSS_UPDATE_LOCK_HELD');
-}
-if (!defined('PMSS_UPDATE_LOCK_MAX_WAIT_SECONDS')) {
-    define('PMSS_UPDATE_LOCK_MAX_WAIT_SECONDS', 30);
-}
-if (!defined('PMSS_UPDATE_LOCK_RETRY_SECONDS')) {
-    define('PMSS_UPDATE_LOCK_RETRY_SECONDS', 2);
-}
+pmssConstantDefaultsDefine([
+    'PMSS_UPDATE_LOCK_FILE' => '/var/lib/pmss/update.lock',
+    'PMSS_UPDATE_LOCK_ENV' => 'PMSS_UPDATE_LOCK_HELD',
+    'PMSS_UPDATE_LOCK_MAX_WAIT_SECONDS' => 30,
+    'PMSS_UPDATE_LOCK_RETRY_SECONDS' => 2,
+]);
 
 /**
  * Acquire the global phase-2 lock without allowing stale inherited FDs to hang.

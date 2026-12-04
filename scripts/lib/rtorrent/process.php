@@ -13,5 +13,4 @@ require_once __DIR__.'/processInspection.php';
 require_once __DIR__.'/processLifecycle.php';
 
 // Signal constants for systems without pcntl.
-if (!defined('SIGTERM')) define('SIGTERM', 15);
-if (!defined('SIGKILL')) define('SIGKILL', 9);
+pmssConstantDefaultsDefine(['SIGTERM' => 15, 'SIGKILL' => 9]);

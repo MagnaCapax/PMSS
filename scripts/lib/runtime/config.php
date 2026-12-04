@@ -1,6 +1,9 @@
 <?php
 /** Ordered text/config transforms; loaded by environment.php. @license GPL-3.0-only */
 
+/** Define literal defaults in order, preserving every existing value, including false and null. */
+function pmssConstantDefaultsDefine(array $defaults): void { foreach ($defaults as $name => $value) if (!defined($name)) define($name, $value); }
+
 function pmssNonEmptyStrings(array $values): array { return array_values(array_filter($values, 'strlen')); }
 
 function pmssConfigLineTrimmed(string $line, array $commentPrefixes = ['#']): string

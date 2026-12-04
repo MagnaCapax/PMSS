@@ -8,10 +8,13 @@
 
 require_once __DIR__.'/../logging.php';
 require_once __DIR__.'/../../runtime/filesystem.php';
+require_once __DIR__.'/../../runtime/config.php';
 
-defined('PMSS_UPDATE_STEP_CLASS_SOFT_FAIL') || define('PMSS_UPDATE_STEP_CLASS_SOFT_FAIL', 'soft_fail');
-defined('PMSS_UPDATE_STEP_CLASS_MUST_SUCCEED') || define('PMSS_UPDATE_STEP_CLASS_MUST_SUCCEED', 'must_succeed');
-defined('PMSS_UPDATE_STEP_CLASS_SKIP_IF_MISSING') || define('PMSS_UPDATE_STEP_CLASS_SKIP_IF_MISSING', 'skip_if_missing');
+pmssConstantDefaultsDefine([
+    'PMSS_UPDATE_STEP_CLASS_SOFT_FAIL' => 'soft_fail',
+    'PMSS_UPDATE_STEP_CLASS_MUST_SUCCEED' => 'must_succeed',
+    'PMSS_UPDATE_STEP_CLASS_SKIP_IF_MISSING' => 'skip_if_missing',
+]);
 
 /** Return true only for documented update-step2 failure classes. */
 function pmssUpdateStep2ClassificationIsKnown(string $classification): bool
