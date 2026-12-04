@@ -113,13 +113,10 @@ PHP;
         if (func_num_args() === 1) $ids = str_repeat('a', 64);
         $GLOBALS['transferDocker'] = ['failures' => $failures, 'ids' => $ids, 'steps' => [], 'logs' => []];
         $cfg = ['localUser' => 'fixtur01', 'remoteUser' => 'fixtur02', 'hostname' => 'source.example'];
-        try {
-            $rc = \PMSS\Tests\TransferDockerFixture\handover($cfg,
-                \pmssUserTransferScratchPaths('/unused'), '/home/fixtur01', $recovery);
-        } catch (\RuntimeException $e) {
-            $rc = $e->getCode();
-        }
-        $result = ['rc' => $rc] + $GLOBALS['transferDocker'];
+        [$rc, $error] = \pmssTestingOperationCapture('PMSS\\Tests\\TransferDockerFixture\\handover',
+            [$cfg, \pmssUserTransferScratchPaths('/unused'), '/home/fixtur01', $recovery]);
+        if ($error !== null && !($error instanceof \RuntimeException)) throw $error;
+        $result = ['rc' => $error === null ? $rc : $error->getCode()] + $GLOBALS['transferDocker'];
         unset($GLOBALS['transferDocker']);
         return $result;
     }

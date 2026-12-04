@@ -240,18 +240,16 @@ SH
         $this->withFakeDownloadBody('payload', function ($root, $commandLog, $dpkgCapture, $body, $expectedSha256): void {
             foreach ([null, false, true, 0, 'installed', new \RuntimeException('callback failed')] as $expected) {
                 $path = null;
-                try {
-                    $actual = \pmssPinnedRemoteArtifactTempFileUse('demo archive', 'https://example.invalid/archive', $expectedSha256, function (string $tmp) use (&$path, $body, $expected) {
+                [$actual, $error] = \pmssTestingOperationCapture('pmssPinnedRemoteArtifactTempFileUse',
+                    ['demo archive', 'https://example.invalid/archive', $expectedSha256, function (string $tmp) use (&$path, $body, $expected) {
                         $path = $tmp;
                         $this->assertSame($body, file_get_contents($tmp));
                         $this->assertSame(0600, fileperms($tmp) & 0777);
                         if ($expected instanceof \RuntimeException) throw $expected;
                         return $expected;
-                    });
-                } catch (\RuntimeException $error) {
-                    $actual = $error;
-                }
-                $this->assertSame($expected, $actual);
+                    }]);
+                if ($error !== null && !($error instanceof \RuntimeException)) throw $error;
+                $this->assertSame($expected, $error ?? $actual);
                 $this->assertTrue(is_string($path) && !file_exists($path), 'Callback temp must be removed');
             }
             $this->assertStringContainsString('wget ', $this->pmssReadFileOrEmpty($commandLog));

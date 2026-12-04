@@ -1045,6 +1045,9 @@ Benchmark, log, reservation, SCGI, stderr and watchdog fault fixtures reuse
 fixtures share `pmssTestingStreamOperationCapture()` for leak counts before cleanup.
 Descriptor-free web-root fixtures pass operations and arguments directly to
 `pmssTestingOperationCapture()`, retaining references for mutable statistics.
+Integrity-budget, root-cleanup, GPU-creation, artifact-callback, transfer-handover
+and GUI-queue fixtures also share result/throwable capture. Their original catch
+classes, sentinel messages, exit-code projections and identity assertions stay local.
 Config-lock and support-command fixtures share `releaseThenObserve()` for
 post-release faults and selected return values, keeping their fault matrices local.
 Restart-lock, dpkg and iptables staging fixtures also share result/throwable capture;

@@ -9,8 +9,8 @@ class RootCleanupDiscoverySafetyTest extends TestCase
     /** Intercept scripts/lib/rootCleanup/collect.php at its directory and entry boundaries. */
     private function fixture(string $body): array
     {
-        $script = <<<'PHP'
-namespace RootCleanupDiscoveryFixture;
+        $script = 'namespace RootCleanupDiscoveryFixture; require_once '
+            .var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 function observe($phase, $value = null) {
     $GLOBALS['events'][] = $phase;
     if ($GLOBALS['phase'] === $phase) throw $GLOBALS['failure'];
@@ -50,10 +50,8 @@ function collect($phase = '', $kind = '\RuntimeException', $directory = true, $r
     $GLOBALS['directory'] = $directory;
     $GLOBALS['regular'] = $regular;
     $GLOBALS['failure'] = new $kind('fixture discovery failure');
-    $caught = null; $result = null;
-    try { $result = pmssSafeRootCleanupCollectRotatedLogs(1, 100000); }
-    catch (\Throwable $error) { $caught = $error === $GLOBALS['failure']; }
-    return [$result, $caught, $GLOBALS['events'], $GLOBALS['arguments']];
+    [$result, $error] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssSafeRootCleanupCollectRotatedLogs', [1, 100000]);
+    return [$result, $error === null ? null : $error === $GLOBALS['failure'], $GLOBALS['events'], $GLOBALS['arguments']];
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rootCleanup/collect.php',

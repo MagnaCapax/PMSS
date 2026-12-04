@@ -64,11 +64,9 @@ final class AccountIntegrityCollectionCharacterizationTest extends TestCase
         foreach ([\RuntimeException::class, \Error::class] as $kind) {
             foreach (['pmssAccountIntegrityScanServiceLogs', 'pmssAccountIntegrityScanAuth'] as $scan) {
                 $failure = new $kind('fixture');
-                $caught = null;
-                try {
-                    $scan(['user_log_dir' => $root, 'shared_logs' => [], 'auth_logs' => [$root.'/auth.log']],
-                        0, static function () use ($failure): bool { throw $failure; });
-                } catch (\Throwable $error) { $caught = $error; }
+                [, $caught] = \pmssTestingOperationCapture($scan,
+                    [['user_log_dir' => $root, 'shared_logs' => [], 'auth_logs' => [$root.'/auth.log']],
+                        0, static function () use ($failure): bool { throw $failure; }]);
                 $this->assertSame($failure, $caught);
             }
         }

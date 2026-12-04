@@ -67,7 +67,8 @@ PHP;
                 ['reconcile', 'www', 'data', 'toggleAppCatalog.php', 'index.php', 'scriptsInc.php', 'welcomeMessage.php', 'fixtureHelper.php'], []],
             [['throw' => true], ['reconcile', 'www', 'data', 'toggleAppCatalog.php'], []],
         ] as [$case, $events, $messages]) {
-            $script = \PMSS\Testing\ProcessFixture\source('GuiQueueFixture', ['observe']).<<<'PHP'
+            $script = \PMSS\Testing\ProcessFixture\source('GuiQueueFixture', ['observe'])
+                .'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 class Logger { function __construct($file) {} function msg($message) { $GLOBALS['messages'][] = $message; } }
 function pmssResolvePathFromEnv($key, $default) { return '/fixture/home///'; }
 function pmssManagedHomeUsersList() { return ['fixtur01']; }
@@ -90,8 +91,8 @@ function pmssCheckGuiRestoreUserFile($target, $source, $user, $label, $log, $hom
 PHP;
             $script .= \pmssTestingFunctionExport('pmssCheckGuiMain', 'GuiQueueFixture');
             $script .= '$GLOBALS["case"] = '.var_export($case, true).'; $GLOBALS["events"] = $GLOBALS["messages"] = [];'
-                .'try { $rc = pmssCheckGuiMain([]); } catch (\RuntimeException $e) { $rc = $e->getMessage(); }'
-                .'echo json_encode([$rc, $GLOBALS["events"], $GLOBALS["messages"]]);';
+                .'[$rc, $error] = \pmssTestingOperationMessageCapture(__NAMESPACE__."\\\\pmssCheckGuiMain", [[]], \RuntimeException::class);'
+                .'echo json_encode([$error ?? $rc, $GLOBALS["events"], $GLOBALS["messages"]]);';
             $this->assertSame([empty($case['throw']) ? 0 : 'fixture failure', $events, $messages],
                 $this->pmssRunInlinePhpJson($script));
         }

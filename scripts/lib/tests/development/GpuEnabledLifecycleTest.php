@@ -26,8 +26,8 @@ class GpuEnabledLifecycleTest extends TestCase
     public function testCreationUsesParsedGpuPolicyBeforeTheStoreExists(): void
     {
         // Stop at the next account observation, before any home, password or service work.
-        $script = <<<'PHP'
-namespace GpuCreationFixture;
+        $script = 'namespace GpuCreationFixture; require_once '
+            .var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 function runProvisionStep($label, $command) { $GLOBALS['steps'][] = $label; return 0; }
 function pmssEnsureIntelRenderGroupMember($name, $logger) { $GLOBALS['steps'][] = 'render'; }
 function pmssUserAccountLookup($name) { throw new \RuntimeException('account boundary'); }
@@ -37,11 +37,9 @@ PHP;
 $results = [];
 foreach ([[], ['gpuEnabled' => true], ['gpuEnabled' => false], ['gpuEnabled' => 'false'], ['gpuEnabled' => 'true']] as $policy) {
     $GLOBALS['steps'] = [];
-    try {
-        pmssAddUserSystemUserCreate(array_merge(['name' => 'fixtur01'], $policy), '/fixture/home');
-    } catch (\RuntimeException $error) {
-        if ($error->getMessage() !== 'account boundary') throw $error;
-    }
+    [, $error] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssAddUserSystemUserCreate',
+        [array_merge(['name' => 'fixtur01'], $policy), '/fixture/home']);
+    if ($error !== null && !($error instanceof \RuntimeException && $error->getMessage() === 'account boundary')) throw $error;
     $results[] = $GLOBALS['steps'];
 }
 echo json_encode($results);
