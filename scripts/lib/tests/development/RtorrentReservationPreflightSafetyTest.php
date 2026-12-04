@@ -36,19 +36,6 @@ function pmssJsonEncodeSafe($payload) {
 PHP;
         // Export the actual cron controller; stubs own every filesystem and reconciliation boundary.
         $script .= \pmssTestingFunctionExport('pmssRtorrentPortReservationsReconcileMain', 'ReservationPreflightFixture');
-        $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
-$rows = [];
-foreach (json_decode(getenv('PMSS_TEST_RESERVATION_PREFLIGHT'), true) as [$case, $fault])
-foreach (caseKinds([$fault => 'fixture failure'], $fault !== '') as $type) {
-    $GLOBALS['case'] = $case;
-    $GLOBALS['handle'] = null;
-    [[$result, $caught], $output] = \pmssTestingStdoutCapture('pmssTestingOperationCapture', [__NAMESPACE__.'\\pmssRtorrentPortReservationsReconcileMain']);
-    // Record a regressed implementation's leak before releasing its fake descriptor.
-    $rows[] = [$result, $output, $caught === ($GLOBALS['faults'][$fault] ?? null),
-        (bool) \pmssTestingStreamLeaksClose([$GLOBALS['handle']]), $GLOBALS['events']];
-}
-echo json_encode($rows);
-PHP;
         $cases = [];
         foreach (['missing-home', 'linked-home', 'open-failed', 'unreadable-passwd', 'invalid-passwd',
             'success', 'reconcile-error', 'encode-failed'] as $case) {
@@ -77,6 +64,20 @@ PHP;
                 [$fault === '' ? ($case === 'reconcile-error' ? 1 : 0) : null,
                     $fault === '' ? $output."\n" : '', true, false, $events]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_RESERVATION_PREFLIGHT' => json_encode($cases)]));
+        $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
+$rows = [];
+foreach ($cases as [$case, $fault])
+foreach (caseKinds([$fault => 'fixture failure'], $fault !== '') as $type) {
+    $GLOBALS['case'] = $case;
+    $GLOBALS['handle'] = null;
+    [[$result, $caught], $output] = \pmssTestingStdoutCapture('pmssTestingOperationCapture', [__NAMESPACE__.'\\pmssRtorrentPortReservationsReconcileMain']);
+    // Record a regressed implementation's leak before releasing its fake descriptor.
+    $rows[] = [$result, $output, $caught === ($GLOBALS['faults'][$fault] ?? null),
+        (bool) \pmssTestingStreamLeaksClose([$GLOBALS['handle']]), $GLOBALS['events']];
+}
+echo json_encode($rows);
+PHP;
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

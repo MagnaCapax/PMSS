@@ -34,17 +34,6 @@ function is_file($path) { observe('inspect', [$path]); return $GLOBALS['temporar
 function unlink($path) { observe('remove', [$path]); $GLOBALS['temporary'] = null; return true; }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apps/aiToolsCodex.php', 'AiToolsAtomicWriteFixture');
-        $script .= <<<'PHP'
-$results = [];
-foreach (json_decode(getenv('PMSS_TEST_AI_ATOMIC_WRITE'), true) as [$path, $case, $fault])
-foreach (caseKinds([$fault => 'publication fault'], $fault !== '') as $type) {
-    $GLOBALS['case'] = $case;
-    $GLOBALS['temporary'] = null;
-    [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssAiToolsCodexAtomicWrite', [$path, "payload\0bytes\n", 0750, 17, 23]);
-    $results[] = [$result, $caught === $GLOBALS['faults'][$fault], $GLOBALS['events'], $GLOBALS['temporary']];
-}
-echo json_encode($results);
-PHP;
         $cases = [];
         foreach (['', "\0", "\0/fixture/tool", "/fixture/to\0ol", "/fixture/tool\0",
             "/fixture/tool\0suffix", "/fixt\0ure/tool"] as $path) {
@@ -90,6 +79,17 @@ PHP;
             array_push($expected, ...array_fill(0, $fault === '' ? 1 : 2,
                 [$fault !== '' ? null : $case === 'ok', true, $events, null]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_AI_ATOMIC_WRITE' => json_encode($cases)]));
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+$results = [];
+foreach ($cases as [$path, $case, $fault])
+foreach (caseKinds([$fault => 'publication fault'], $fault !== '') as $type) {
+    $GLOBALS['case'] = $case;
+    $GLOBALS['temporary'] = null;
+    [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssAiToolsCodexAtomicWrite', [$path, "payload\0bytes\n", 0750, 17, 23]);
+    $results[] = [$result, $caught === $GLOBALS['faults'][$fault], $GLOBALS['events'], $GLOBALS['temporary']];
+}
+echo json_encode($results);
+PHP;
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

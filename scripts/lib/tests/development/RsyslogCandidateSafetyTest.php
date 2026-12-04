@@ -36,30 +36,6 @@ function pmssSystemdActionSkipReason(...$args) { return 'test'; }
 function pmssSystemdActionSkip(...$args) { observe('restart-gate'); return true; }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/services/logging/rsyslog.php', 'RsyslogCandidateFixture');
-        $script .= <<<'PHP'
-$results = [];
-foreach (json_decode(getenv('PMSS_TEST_RSYSLOG_CANDIDATE'), true) as [$case, $fault])
-foreach (caseKinds([$fault => 'candidate boundary failure'], $fault !== '') as $type) {
-    $GLOBALS['case'] = $case;
-    $GLOBALS['writes'] = $GLOBALS['modes'] = $GLOBALS['removed'] = [];
-    $GLOBALS['allocation'] = null;
-    $validation = []; $messages = [];
-    [, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssApplyRsyslogKernelInputRateLimit', [
-        static function ($message) use (&$messages): void {
-            $messages[] = $message;
-            observe('log');
-        },
-        static function ($description, $command) use (&$validation): int {
-            observe('validate');
-            $validation[] = [$description, $command];
-            return $GLOBALS['case'] === 'validate-false' ? 1 : 0;
-        }
-    ]);
-    $results[] = [$caught === $GLOBALS['faults'][$fault], $GLOBALS['events'], $GLOBALS['removed'],
-        $GLOBALS['allocation'], $GLOBALS['writes'], $GLOBALS['modes'], $validation, $messages];
-}
-echo json_encode($results);
-PHP;
         $warnings = [
             'allocate-false' => '[WARN] Unable to prepare rsyslog configuration candidate',
             'allocate-empty' => '[WARN] Unable to prepare rsyslog configuration candidate',
@@ -104,6 +80,30 @@ PHP;
                 [true, $events, $removed, $fault === 'allocate' ? null : ['/fixture', '.pmss-rsyslog-'],
                     $writes, $modes, $validation, $messages]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_RSYSLOG_CANDIDATE' => json_encode($cases)]));
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+$results = [];
+foreach ($cases as [$case, $fault])
+foreach (caseKinds([$fault => 'candidate boundary failure'], $fault !== '') as $type) {
+    $GLOBALS['case'] = $case;
+    $GLOBALS['writes'] = $GLOBALS['modes'] = $GLOBALS['removed'] = [];
+    $GLOBALS['allocation'] = null;
+    $validation = []; $messages = [];
+    [, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssApplyRsyslogKernelInputRateLimit', [
+        static function ($message) use (&$messages): void {
+            $messages[] = $message;
+            observe('log');
+        },
+        static function ($description, $command) use (&$validation): int {
+            observe('validate');
+            $validation[] = [$description, $command];
+            return $GLOBALS['case'] === 'validate-false' ? 1 : 0;
+        }
+    ]);
+    $results[] = [$caught === $GLOBALS['faults'][$fault], $GLOBALS['events'], $GLOBALS['removed'],
+        $GLOBALS['allocation'], $GLOBALS['writes'], $GLOBALS['modes'], $validation, $messages];
+}
+echo json_encode($results);
+PHP;
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

@@ -51,25 +51,6 @@ function chmod($path, $mode) { observe('chmod', [$path, $mode]); return true; }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssFileOpenWithUmask', 'LogUmaskFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/log.php', 'LogUmaskFixture', ['log/text.php', 'log/json.php', 'log/append.php', 'log/jsonFiles.php']);
-        $script .= <<<'PHP'
-$results = [];
-foreach (json_decode(getenv('PMSS_TEST_LOG_UMASK'), true) as [$kind, $mode, $initial, $stage, $throws])
-foreach (caseKinds([$stage => 'boundary failure'], $throws) as $type) {
-    $GLOBALS['stage'] = $stage;
-    $GLOBALS['exists'] = $kind === 'append';
-    $GLOBALS['masks'] = [];
-    $GLOBALS['stream'] = null;
-    $previous = \umask($initial);
-    try {
-        [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.($kind === 'create'
-            ? 'pmssLogSharedFileIsOwn' : 'pmssLogAppendTimestampedLine'), $kind === 'create'
-            ? ['/fixture/events.log', $mode] : ['/fixture/events.log', 'ready', 'ignored', '!', $mode]);
-        $results[] = [$result, \umask(), $GLOBALS['masks'], $GLOBALS['events'],
-            !is_resource($GLOBALS['stream']), $caught === $GLOBALS['faults'][$stage]];
-    } finally { \umask($previous); }
-}
-echo json_encode($results);
-PHP;
         $cases = $expected = [];
         foreach (['create', 'append'] as $kind) {
             foreach ($kind === 'create' ? [0600, 0644] : [null, 0600, 0644] as $mode) {
@@ -99,8 +80,25 @@ PHP;
                 }
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, [
-            'PMSS_TEST_LOG_UMASK' => json_encode($cases),
-        ]));
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+$results = [];
+foreach ($cases as [$kind, $mode, $initial, $stage, $throws])
+foreach (caseKinds([$stage => 'boundary failure'], $throws) as $type) {
+    $GLOBALS['stage'] = $stage;
+    $GLOBALS['exists'] = $kind === 'append';
+    $GLOBALS['masks'] = [];
+    $GLOBALS['stream'] = null;
+    $previous = \umask($initial);
+    try {
+        [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.($kind === 'create'
+            ? 'pmssLogSharedFileIsOwn' : 'pmssLogAppendTimestampedLine'), $kind === 'create'
+            ? ['/fixture/events.log', $mode] : ['/fixture/events.log', 'ready', 'ignored', '!', $mode]);
+        $results[] = [$result, \umask(), $GLOBALS['masks'], $GLOBALS['events'],
+            !is_resource($GLOBALS['stream']), $caught === $GLOBALS['faults'][$stage]];
+    } finally { \umask($previous); }
+}
+echo json_encode($results);
+PHP;
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

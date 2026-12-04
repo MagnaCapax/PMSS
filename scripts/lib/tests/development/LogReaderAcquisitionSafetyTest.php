@@ -49,8 +49,7 @@ PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'LogReaderAcquisitionFixture', ['filesystemStream.php']);
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/log.php', 'LogReaderAcquisitionFixture',
             ['log/text.php', 'log/json.php', 'log/append.php', 'log/jsonFiles.php', 'lighttpd/watchdogNginxLogReader.php']);
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
-[$path, $statePath] = json_decode(getenv('PMSS_TEST_LOG_ACQUISITION'), true);
+        $script .= '[$cases, $path, $statePath] = '.var_export([$cases, $path, $root.'/state.json'], true).';'.<<<'PHP'
 $results = [];
 foreach (['json', 'nginx'] as $reader) {
     foreach ($cases as $case) {
@@ -84,9 +83,7 @@ PHP;
                 $success && $reader === 'json' ? [['event' => 'ready']] : [],
                 $success && $reader === 'nginx' ? 1 : 0]));
         }
-        $this->assertSame($rows, $this->pmssRunInlinePhpJson($script, [
-            'PMSS_TEST_LOG_ACQUISITION' => json_encode([$path, $root.'/state.json']),
-        ]));
+        $this->assertSame($rows, $this->pmssRunInlinePhpJson($script));
         $this->assertSame("{\"event\":\"ready\"}\n", file_get_contents($path));
     }
 
