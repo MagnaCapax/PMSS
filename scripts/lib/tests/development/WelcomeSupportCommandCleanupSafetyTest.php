@@ -38,19 +38,6 @@ PHP;
         $end = strpos($source, '/** What the customer reads for each `pikkumies ask` exit code');
         $this->assertTrue($start !== false && $end !== false && $end > $start);
         $script .= substr($source, $start, $end - $start);
-        $script .= <<<'PHP'
-$rows = [];
-foreach (json_decode(getenv('PMSS_TEST_WELCOME_COMMAND_CLEANUP'), true) as [$case, $keys]) foreach (caseKinds($keys, $keys !== []) as $kind) {
-    $GLOBALS['case'] = $case;
-    $GLOBALS['reads'] = [];
-    $GLOBALS['input'] = null;
-    [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssWelcomeHomeSupportPikkumiesRun',
-        ['/fixture/pikkumies', ['ask', 'two words'], "fixture request\n", 20]);
-    $rows[] = [$result, $caught === $GLOBALS['lastFault'], $live, $GLOBALS['events'],
-        $GLOBALS['launch'], $GLOBALS['input'], $GLOBALS['reads']];
-}
-echo json_encode($rows);
-PHP;
         $normal = ['open', 'write', 'close-0', 'read-1', 'read-2', 'close-1', 'close-2', 'reap'];
         $writeFault = ['open', 'write', 'close-0', 'close-1', 'close-2', 'reap'];
         $readFault = ['open', 'write', 'close-0', 'read-1', 'close-1', 'close-2', 'reap'];
@@ -87,7 +74,19 @@ PHP;
             $input = in_array('write', $events, true) ? [0, "fixture request\n"] : null;
             array_push($expected, ...array_fill(0, $keys === [] ? 1 : 2, [$result, true, false, $events, $launch, $input, $reads]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script,
-            ['PMSS_TEST_WELCOME_COMMAND_CLEANUP' => json_encode($cases)]));
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+$rows = [];
+foreach ($cases as [$case, $keys]) foreach (caseKinds($keys, $keys !== []) as $kind) {
+    $GLOBALS['case'] = $case;
+    $GLOBALS['reads'] = [];
+    $GLOBALS['input'] = null;
+    [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssWelcomeHomeSupportPikkumiesRun',
+        ['/fixture/pikkumies', ['ask', 'two words'], "fixture request\n", 20]);
+    $rows[] = [$result, $caught === $GLOBALS['lastFault'], $live, $GLOBALS['events'],
+        $GLOBALS['launch'], $GLOBALS['input'], $GLOBALS['reads']];
+}
+echo json_encode($rows);
+PHP;
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

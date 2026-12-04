@@ -24,16 +24,6 @@ function proc_terminate($process) { return observe('terminate', $GLOBALS['case']
 function proc_close($process) { return release('reap', $process, 7); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssAccountAgent.php', 'AccountAgentCommandCleanupFixture');
-        $script .= <<<'PHP'
-$rows = [];
-foreach (json_decode(getenv('PMSS_TEST_AGENT_COMMAND_CLEANUP'), true) as [$case, $keys]) foreach (caseKinds($keys, $keys !== []) as $kind) {
-    $GLOBALS['case'] = $case;
-    [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssAgentRun',
-        [['fixture-command', 'two words'], ['PMSS_FIXTURE' => 'yes']]);
-    $rows[] = [$result, $caught === $GLOBALS['lastFault'], $live, $GLOBALS['events'], $GLOBALS['launch']];
-}
-echo json_encode($rows);
-PHP;
         $normal = ['open', 'close-0', 'read', 'close-1', 'reap'];
         $readFault = ['open', 'close-0', 'read', 'close-1', 'terminate', 'reap'];
         $cases = [['success', [], $normal, [7, "fixture output\n"]],
@@ -60,6 +50,16 @@ PHP;
         $expected = [];
         foreach ($cases as [, $keys, $events, $result])
             array_push($expected, ...array_fill(0, $keys === [] ? 1 : 2, [$result, true, false, $events, $launch]));
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_AGENT_COMMAND_CLEANUP' => json_encode($cases)]));
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+$rows = [];
+foreach ($cases as [$case, $keys]) foreach (caseKinds($keys, $keys !== []) as $kind) {
+    $GLOBALS['case'] = $case;
+    [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssAgentRun',
+        [['fixture-command', 'two words'], ['PMSS_FIXTURE' => 'yes']]);
+    $rows[] = [$result, $caught === $GLOBALS['lastFault'], $live, $GLOBALS['events'], $GLOBALS['launch']];
+}
+echo json_encode($rows);
+PHP;
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

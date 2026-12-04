@@ -44,19 +44,6 @@ function pmssCommandTimeoutClose($process, ...$unused) {
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandProcess.php', 'CommandCaptureCleanupFixture');
-        $script .= <<<'PHP'
-$rows = [];
-foreach (json_decode(getenv('PMSS_TEST_CAPTURE_CLEANUP'), true) as [$inherited, $seconds, $timeout, $phases])
-foreach (caseKinds($phases, $phases !== [], ' failure') as $type) {
-    $GLOBALS['cleanup'] = false; $GLOBALS['timeout'] = $timeout;
-    [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssCommandProcessCapture',
-        ['fixture-command', 'fixture-command', $seconds, 0, false, '', 1, false, '', null, null, $inherited]);
-    $expected = null;
-    foreach ($GLOBALS['events'] as $phase) $expected = $GLOBALS['faults'][$phase] ?? $expected;
-    $rows[] = [$result, $caught === $expected, $live, $GLOBALS['events']];
-}
-echo json_encode($rows);
-PHP;
         $cases = $expected = [];
         foreach ([false, true] as $inherited) {
             foreach ([0, 5] as $seconds) {
@@ -89,7 +76,19 @@ PHP;
                 }
             }
         }
-        $rows = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_CAPTURE_CLEANUP' => json_encode($cases)]);
-        $this->assertSame($expected, $rows);
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+$rows = [];
+foreach ($cases as [$inherited, $seconds, $timeout, $phases])
+foreach (caseKinds($phases, $phases !== [], ' failure') as $type) {
+    $GLOBALS['cleanup'] = false; $GLOBALS['timeout'] = $timeout;
+    [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssCommandProcessCapture',
+        ['fixture-command', 'fixture-command', $seconds, 0, false, '', 1, false, '', null, null, $inherited]);
+    $expected = null;
+    foreach ($GLOBALS['events'] as $phase) $expected = $GLOBALS['faults'][$phase] ?? $expected;
+    $rows[] = [$result, $caught === $expected, $live, $GLOBALS['events']];
+}
+echo json_encode($rows);
+PHP;
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

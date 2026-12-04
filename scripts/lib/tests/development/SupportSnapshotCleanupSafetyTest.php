@@ -41,23 +41,6 @@ function unlink($path) {
 function pmssSupportLocalRegularFilePathIsReadable($path) { return observe('verify', true); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/diagnostics.php', 'SupportSnapshotCleanupFixture');
-        $script .= <<<'PHP'
-$results = [];
-foreach (json_decode(getenv('PMSS_TEST_SUPPORT_SNAPSHOT_CLEANUP'), true) as [$case, $phase, $closeType])
-foreach (caseKinds($phase === '' ? [] : [$phase], $phase !== '', ' failure') as $type) {
-    $GLOBALS['case'] = $case;
-    if ($closeType !== '') $GLOBALS['faults']['close'] = new $closeType('close failure');
-    $GLOBALS['removed'] = [];
-    $GLOBALS['open'] = $GLOBALS['write'] = null;
-    [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssSupportSnapshotWrite',
-        [['home' => '/fixture/fixtur01', 'body' => "snapshot bytes\n"], ['snapshotDirectory' => '.support/requests']]);
-    $expectedThrowable = $GLOBALS['faults']['close'] ?? $GLOBALS['faults'][$phase] ?? null;
-    $results[] = [$result, $caught === null ? null : $caught->getMessage(),
-        $expectedThrowable === null || $caught === $expectedThrowable, $live,
-        $GLOBALS['events'], $GLOBALS['removed'], $GLOBALS['open'], $GLOBALS['write']];
-}
-echo json_encode($results);
-PHP;
         $cases = [['ok', '', ''], ['open-false', '', ''], ['flush-false', '', ''], ['close-false', '', '']];
         // Check both throwable families at each boundary and during combined failures.
         foreach (['write', 'flush', 'close'] as $phase) $cases[] = ['ok', $phase, ''];
@@ -87,6 +70,23 @@ PHP;
                 [$message === null ? $path : null, $message, true, false,
                     $trace, $removed, [$path, 'x', 0077], $write]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_SUPPORT_SNAPSHOT_CLEANUP' => json_encode($cases)]));
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+$results = [];
+foreach ($cases as [$case, $phase, $closeType])
+foreach (caseKinds($phase === '' ? [] : [$phase], $phase !== '', ' failure') as $type) {
+    $GLOBALS['case'] = $case;
+    if ($closeType !== '') $GLOBALS['faults']['close'] = new $closeType('close failure');
+    $GLOBALS['removed'] = [];
+    $GLOBALS['open'] = $GLOBALS['write'] = null;
+    [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssSupportSnapshotWrite',
+        [['home' => '/fixture/fixtur01', 'body' => "snapshot bytes\n"], ['snapshotDirectory' => '.support/requests']]);
+    $expectedThrowable = $GLOBALS['faults']['close'] ?? $GLOBALS['faults'][$phase] ?? null;
+    $results[] = [$result, $caught === null ? null : $caught->getMessage(),
+        $expectedThrowable === null || $caught === $expectedThrowable, $live,
+        $GLOBALS['events'], $GLOBALS['removed'], $GLOBALS['open'], $GLOBALS['write']];
+}
+echo json_encode($results);
+PHP;
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

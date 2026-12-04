@@ -38,23 +38,6 @@ PHP;
         // Exercise the real pipe cleanup traversal alongside the transport.
         $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/localProcess.php',
             'SupportSendmailCleanupFixture', ['envelope.php', 'sendmail.php']);
-        $script .= <<<'PHP'
-$rows = [];
-foreach (json_decode(getenv('PMSS_TEST_SENDMAIL_CLEANUP'), true) as [$case, $phase, $reapType])
-foreach (caseKinds($phase === '' ? [] : [$phase], $phase !== '', ' failure') as $type) {
-    $GLOBALS['case'] = $case;
-    $GLOBALS['launch'] = $GLOBALS['write'] = null;
-    $GLOBALS['checks'] = 0;
-    if ($reapType !== '') $GLOBALS['faults']['reap'] = new $reapType('reap failure');
-    [, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssSupportMailSendViaSendmail',
-        ['/fixture/send mail', ['from' => 'sender@example.invalid', 'to' => 'support@example.invalid', 'data' => "message\n"]]);
-    $expectedFault = $GLOBALS['faults']['reap'] ?? $GLOBALS['faults'][$phase] ?? null;
-    $rows[] = [$caught === null ? null : $caught->getMessage(),
-        $expectedFault === null || $caught === $expectedFault, $live,
-        $GLOBALS['events'], $GLOBALS['launch'], $GLOBALS['write']];
-}
-echo json_encode($rows);
-PHP;
         $cases = [['ok', '', ''], ['exit', '', ''], ['open-false', '', '']];
         foreach (range(0, 2) as $index) {
             foreach (['missing', 'invalid'] as $kind) $cases[] = [$kind.'-'.$index, '', ''];
@@ -99,6 +82,23 @@ PHP;
                         : ($case === 'exit' ? 'Support mail delivery failed: diagnostic' : null))));
             array_push($expected, ...array_fill(0, $phase === '' ? 1 : 2, [$message, true, false, $events, $launch, $write]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_SENDMAIL_CLEANUP' => json_encode($cases)]));
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+$rows = [];
+foreach ($cases as [$case, $phase, $reapType])
+foreach (caseKinds($phase === '' ? [] : [$phase], $phase !== '', ' failure') as $type) {
+    $GLOBALS['case'] = $case;
+    $GLOBALS['launch'] = $GLOBALS['write'] = null;
+    $GLOBALS['checks'] = 0;
+    if ($reapType !== '') $GLOBALS['faults']['reap'] = new $reapType('reap failure');
+    [, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssSupportMailSendViaSendmail',
+        ['/fixture/send mail', ['from' => 'sender@example.invalid', 'to' => 'support@example.invalid', 'data' => "message\n"]]);
+    $expectedFault = $GLOBALS['faults']['reap'] ?? $GLOBALS['faults'][$phase] ?? null;
+    $rows[] = [$caught === null ? null : $caught->getMessage(),
+        $expectedFault === null || $caught === $expectedFault, $live,
+        $GLOBALS['events'], $GLOBALS['launch'], $GLOBALS['write']];
+}
+echo json_encode($rows);
+PHP;
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

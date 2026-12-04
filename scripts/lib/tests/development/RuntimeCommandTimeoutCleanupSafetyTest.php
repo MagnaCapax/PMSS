@@ -22,24 +22,6 @@ function pmssTimeoutFireLog(...$arguments) {
 PHP;
         $script .= \pmssTestingFunctionExports(['pmssProcessTerminateAndClose', 'pmssCommandTimeoutClose'],
             'CommandTimeoutCleanupFixture');
-        $script .= <<<'PHP'
-$rows = [];
-foreach (json_decode(getenv('PMSS_TEST_TIMEOUT_CLEANUP'), true) as [$signal, $closeResult, $phases])
-foreach (caseKinds($phases, $phases !== []) as $kind) {
-    // Distinct families expose which failure wins when termination and reaping both throw.
-    if (count($phases) > 1) {
-        $otherKind = $kind === \Error::class ? \RuntimeException::class : \Error::class;
-        $GLOBALS['faults'][$phases[1]] = new $otherKind($phases[1]);
-    }
-    $GLOBALS['signal'] = $signal; $GLOBALS['closeResult'] = $closeResult; $GLOBALS['log'] = null;
-    $process = processOpen($pipes, []);
-    [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssCommandTimeoutClose',
-        [$process, 'fixture-command', 5, 2.0]);
-    $expectedFault = $phases === [] ? null : $GLOBALS['faults'][end($phases)];
-    $rows[] = [$result, $caught === $expectedFault, $live, $GLOBALS['events'], $GLOBALS['log']];
-}
-echo json_encode($rows);
-PHP;
         $cases = $expected = [];
         foreach (['SIGTERM' => 124, 'SIGKILL' => 137] as $signal => $rc) {
             foreach ([-1, 0, 9, false] as $closeResult) {
@@ -58,7 +40,24 @@ PHP;
                 }
             }
         }
-        $rows = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_TIMEOUT_CLEANUP' => json_encode($cases)]);
-        $this->assertSame($expected, $rows);
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+$rows = [];
+foreach ($cases as [$signal, $closeResult, $phases])
+foreach (caseKinds($phases, $phases !== []) as $kind) {
+    // Distinct families expose which failure wins when termination and reaping both throw.
+    if (count($phases) > 1) {
+        $otherKind = $kind === \Error::class ? \RuntimeException::class : \Error::class;
+        $GLOBALS['faults'][$phases[1]] = new $otherKind($phases[1]);
+    }
+    $GLOBALS['signal'] = $signal; $GLOBALS['closeResult'] = $closeResult; $GLOBALS['log'] = null;
+    $process = processOpen($pipes, []);
+    [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssCommandTimeoutClose',
+        [$process, 'fixture-command', 5, 2.0]);
+    $expectedFault = $phases === [] ? null : $GLOBALS['faults'][end($phases)];
+    $rows[] = [$result, $caught === $expectedFault, $live, $GLOBALS['events'], $GLOBALS['log']];
+}
+echo json_encode($rows);
+PHP;
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

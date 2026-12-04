@@ -37,22 +37,6 @@ function unlink($path) {
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/dev/appsLsioCatalogBuild.php', 'LsioCatalogCleanupFixture');
-        $script .= <<<'PHP'
-$results = [];
-foreach (json_decode(getenv('PMSS_TEST_LSIO_CLEANUP'), true) as [$stage, $outcome, $cleanup, $body])
-foreach (caseKinds([$stage => 'publication failure'], $outcome === 'throw') as $kind) {
-    $GLOBALS['stage'] = $stage; $GLOBALS['outcome'] = $outcome;
-    $GLOBALS['cleanup'] = $cleanup; $GLOBALS['body'] = $body;
-    $GLOBALS['cleanupFailure'] = in_array($cleanup, ['', 'false'], true) ? null : new $cleanup('cleanup failure');
-    $GLOBALS['faults']['unlink'] = $GLOBALS['cleanupFailure'];
-    $GLOBALS['temporaryExists'] = false; $GLOBALS['snapshot'] = 'previous';
-    [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssLsioCatalogWrite', ['/fixture/catalog.php', $body]);
-    $results[] = [$result, $caught === ($GLOBALS['cleanupFailure'] ?? $GLOBALS['faults'][$stage]),
-        $caught === null ? null : $caught->getMessage(), $GLOBALS['temporaryExists'],
-        $GLOBALS['snapshot'], $GLOBALS['events']];
-}
-echo json_encode($results);
-PHP;
         $cases = [['', 'ok', '', 'catalog bytes'], ['', 'ok', '', '']];
         foreach (['tempnam', 'write', 'chmod', 'rename'] as $stage) {
             foreach (['false', 'throw'] as $outcome) {
@@ -80,6 +64,22 @@ PHP;
                 [$message !== null ? null : $stage === '', true, $message,
                     $cleanup !== '', $stage === '' ? $body : 'previous', $events]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_LSIO_CLEANUP' => json_encode($cases)]));
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+$results = [];
+foreach ($cases as [$stage, $outcome, $cleanup, $body])
+foreach (caseKinds([$stage => 'publication failure'], $outcome === 'throw') as $kind) {
+    $GLOBALS['stage'] = $stage; $GLOBALS['outcome'] = $outcome;
+    $GLOBALS['cleanup'] = $cleanup; $GLOBALS['body'] = $body;
+    $GLOBALS['cleanupFailure'] = in_array($cleanup, ['', 'false'], true) ? null : new $cleanup('cleanup failure');
+    $GLOBALS['faults']['unlink'] = $GLOBALS['cleanupFailure'];
+    $GLOBALS['temporaryExists'] = false; $GLOBALS['snapshot'] = 'previous';
+    [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssLsioCatalogWrite', ['/fixture/catalog.php', $body]);
+    $results[] = [$result, $caught === ($GLOBALS['cleanupFailure'] ?? $GLOBALS['faults'][$stage]),
+        $caught === null ? null : $caught->getMessage(), $GLOBALS['temporaryExists'],
+        $GLOBALS['snapshot'], $GLOBALS['events']];
+}
+echo json_encode($results);
+PHP;
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }
