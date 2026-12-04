@@ -10,6 +10,11 @@ class WebRootMigrationCommandCleanupSafetyTest extends TestCase
 {
     public function testFallbackReapsOwnedChildrenAfterFaultsAndRetainsItsGuards(): void
     {
+        $ordinary = ['success', 'child-false', 'launch-false', 'account-success', 'root-refused',
+            'input-refused', 'owner-refused', 'home-refused', 'segments-refused', 'containment-refused'];
+        $cases = array_merge($ordinary, ['account', 'launch', 'reap', 'reaped', 'reap+terminate',
+            'reap+terminate-false', 'reap+terminate-unavailable', 'reap+reaped', 'reap+reap-retry',
+            'reap+terminate+reap-retry']);
         $script = \PMSS\Testing\ProcessFixture\source('WebRootMigrationCommandCleanupFixture').<<<'PHP'
 // These probes never consult real accounts, homes or processes.
 function function_exists($name) { return $name !== 'proc_terminate' || $GLOBALS['case'] !== 'reap+terminate-unavailable'; }
@@ -40,13 +45,8 @@ function proc_close($process) {
 }
 PHP;
         $script .= \pmssTestingFunctionExports(['pmssProcessTerminateAndClose', 'pmssUserWebRootMigrationRun'], 'WebRootMigrationCommandCleanupFixture');
-        $script .= <<<'PHP'
+        $script .= '$ordinary = '.var_export($ordinary, true).';$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
-$ordinary = ['success', 'child-false', 'launch-false', 'account-success', 'root-refused',
-    'input-refused', 'owner-refused', 'home-refused', 'segments-refused', 'containment-refused'];
-$cases = array_merge($ordinary, ['account', 'launch', 'reap', 'reaped', 'reap+terminate',
-    'reap+terminate-false', 'reap+terminate-unavailable', 'reap+reaped', 'reap+reap-retry',
-    'reap+terminate+reap-retry']);
 foreach ($cases as $case) {
     foreach (caseKinds(caseFaultKeys($case, array_merge($ordinary, ['terminate-unavailable']))) as $kind) {
         // Distinct faults prove both cleanup ordering and throwable precedence.
@@ -59,29 +59,29 @@ foreach ($cases as $case) {
 }
 echo json_encode($results);
 PHP;
-        $results = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(40, count($results));
-        foreach ($results as $row) {
-            [$case] = $row;
+        $expected = [];
+        foreach ($cases as $case) {
             $fault = in_array($case, ['account', 'launch', 'reap', 'reaped'], true) || strpos($case, 'reap+') === 0;
-            $expected = $case === 'root-refused' ? [] : ['account'];
+            $events = $case === 'root-refused' ? [] : ['account'];
             $launched = in_array($case, ['success', 'child-false', 'launch-false', 'launch', 'reap', 'reaped'], true)
                 || strpos($case, 'reap+') === 0;
-            if ($launched) $expected[] = 'launch';
+            if ($launched) $events[] = 'launch';
             if ($launched && !in_array($case, ['launch', 'launch-false'], true)) {
-                $expected[] = 'reap';
+                $events[] = 'reap';
                 if ($case === 'reap' || strpos($case, 'reap+') === 0) {
-                    if ($case !== 'reap+terminate-unavailable') $expected[] = 'terminate';
-                    $expected[] = 'reap';
+                    if ($case !== 'reap+terminate-unavailable') $events[] = 'terminate';
+                    $events[] = 'reap';
                 }
-                if (strpos($case, 'reap-retry') === false) $expected[] = 'reaped';
+                if (strpos($case, 'reap-retry') === false) $events[] = 'reaped';
             }
-            $this->assertSame([$fault ? null : in_array($case, ['success', 'account-success'], true),
-                true, strpos($case, 'reap-retry') !== false, $expected,
+            $row = [$case, $fault ? null : in_array($case, ['success', 'account-success'], true),
+                true, strpos($case, 'reap-retry') !== false, $events,
                 $launched && $case !== 'launch' ? ["sh -c 'fixture-command'", [
                     0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w'],
                 ]] : null,
-            ], array_slice($row, 1), $case);
+            ];
+            array_push($expected, $row, $row);
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

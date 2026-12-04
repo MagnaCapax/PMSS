@@ -10,6 +10,11 @@ class RootStagePublishCleanupSafetyTest extends TestCase
 {
     public function testReapingFaultsAttemptOwnedChildCleanupBeforeStderrInspection(): void
     {
+        $cases = ['success', 'child-false', 'unlink-false', 'launch-false', 'metadata', 'unlink', 'launch',
+            'reap', 'reaped', 'rewind', 'read', 'sanitize', 'capture-close', 'reap+terminate',
+            'reap+terminate-false', 'reap+terminate-unavailable', 'reap+reaped', 'reap+rewind',
+            'reap+read', 'reap+sanitize', 'reap+capture-close', 'reap+terminate+capture-close',
+            'reap+reap-retry', 'reap+reap-retry+capture-close'];
         $script = \PMSS\Testing\ProcessFixture\source('RootStagePublishCleanupFixture').<<<'PHP'
 // All process operations are intercepted; only memory streams are acquired.
 function function_exists($name) { return $name !== 'proc_terminate' || $GLOBALS['case'] !== 'reap+terminate-unavailable'; }
@@ -41,13 +46,8 @@ function fclose($handle) { observeFirst('capture-close'); return \fclose($handle
 PHP;
         $script .= \pmssTestingFunctionExport('pmssProcessTerminateAndClose', 'RootStagePublishCleanupFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/rootStagePublish.php', 'RootStagePublishCleanupFixture');
-        $script .= <<<'PHP'
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
-$cases = ['success', 'child-false', 'unlink-false', 'launch-false', 'metadata', 'unlink', 'launch',
-    'reap', 'reaped', 'rewind', 'read', 'sanitize', 'capture-close', 'reap+terminate',
-    'reap+terminate-false', 'reap+terminate-unavailable', 'reap+reaped', 'reap+rewind',
-    'reap+read', 'reap+sanitize', 'reap+capture-close', 'reap+terminate+capture-close',
-    'reap+reap-retry', 'reap+reap-retry+capture-close'];
 foreach ($cases as $case) {
     foreach (caseKinds(caseFaultKeys($case, ['success', 'terminate-unavailable'])) as $kind) {
         // Distinct throwable objects expose which combined fault took precedence.
@@ -63,31 +63,29 @@ foreach ($cases as $case) {
 }
 echo json_encode($results);
 PHP;
-        $results = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(48, count($results));
-        foreach ($results as $row) {
-            [$case, , , , , , $launch] = $row;
+        $expected = [];
+        foreach ($cases as $case) {
             $ordinary = in_array($case, ['success', 'child-false', 'unlink-false', 'launch-false'], true);
             // Persistent cleanup faults are bounded; every later cleanup is still attempted.
-            $early = in_array($case, ['metadata', 'unlink', 'unlink-false', 'launch', 'launch-false'], true);
+            $launched = !in_array($case, ['metadata', 'unlink', 'unlink-false', 'launch'], true);
             $cleanup = strpos($case, 'reap+') === 0 || $case === 'reap';
-            $expected = ['metadata'];
-            if ($case !== 'metadata') $expected[] = 'unlink';
-            if (!in_array($case, ['metadata', 'unlink', 'unlink-false'], true)) $expected[] = 'launch';
-            if (!$early) {
-                $expected[] = 'reap';
+            $events = ['metadata'];
+            if ($case !== 'metadata') $events[] = 'unlink';
+            if (!in_array($case, ['metadata', 'unlink', 'unlink-false'], true)) $events[] = 'launch';
+            if ($launched && $case !== 'launch-false') {
+                $events[] = 'reap';
                 if ($cleanup) {
-                    if ($case !== 'reap+terminate-unavailable') $expected[] = 'terminate';
-                    $expected[] = 'reap';
+                    if ($case !== 'reap+terminate-unavailable') $events[] = 'terminate';
+                    $events[] = 'reap';
                 }
-                if (strpos($case, 'reap-retry') === false) $expected[] = 'reaped';
+                if (strpos($case, 'reap-retry') === false) $events[] = 'reaped';
             }
-            $expected[] = 'rewind';
+            $events[] = 'rewind';
             if ($case !== 'rewind' && $case !== 'reap+rewind') {
-                $expected[] = 'read';
-                if ($case !== 'read' && $case !== 'reap+read') $expected[] = 'sanitize';
+                $events[] = 'read';
+                if ($case !== 'read' && $case !== 'reap+read') $events[] = 'sanitize';
             }
-            $expected[] = 'capture-close';
+            $events[] = 'capture-close';
             // Preserve legacy stage text and the diagnostic byte budget on every path.
             $stage = in_array($case, ['metadata', 'unlink', 'unlink-false'], true) ? 'publish-stderr' : 'publish-launch';
             $reason = 'stage='.$stage.' rc=not-started';
@@ -96,12 +94,14 @@ PHP;
             elseif (in_array($case, ['rewind', 'read', 'sanitize', 'capture-close'], true)) $reason = '';
             if ($reason !== '' && !array_intersect(explode('+', $case), ['rewind', 'read', 'sanitize', 'capture-close']))
                 $reason .= ' stderr=diagnostic';
-            $this->pmssAssertArraySubsetSame([1 => $ordinary ? $case === 'success' : null, 2 => true,
-                3 => [strpos($case, 'reap-retry') !== false,
+            $row = [$case, $ordinary ? $case === 'success' : null, true,
+                [strpos($case, 'reap-retry') !== false,
                     $case === 'capture-close' || strpos($case, '+capture-close') !== false],
-                5 => $expected, 4 => $reason, 7 => in_array($case, ['rewind', 'reap+rewind'], true) ? null : 300,
-            ], $row, $case.':');
-            if ($launch !== null) $this->assertSame(['fixture-command', ['file', '/dev/null', 'r'], ['file', '/dev/null', 'w'], true], $launch, $case);
+                $reason, $events, $launched ? ['fixture-command', ['file', '/dev/null', 'r'], ['file', '/dev/null', 'w'], true] : null,
+                in_array($case, ['rewind', 'reap+rewind'], true) ? null : 300,
+            ];
+            array_push($expected, $row, $row);
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

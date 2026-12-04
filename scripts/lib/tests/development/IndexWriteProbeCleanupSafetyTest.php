@@ -9,6 +9,9 @@ class IndexWriteProbeCleanupSafetyTest extends TestCase
 {
     public function testProbeCleanupAttemptsRemovalAfterCloseFaults(): void
     {
+        $cases = ['valid', 'open-false', 'write-false', 'write-zero', 'flush-false', 'close-false',
+            'unlink-false', 'open', 'write', 'flush', 'close', 'unlink', 'write-close',
+            'flush-close', 'write-unlink', 'close-unlink', 'write-close-unlink'];
         // Extract only this helper, avoiding panel rendering and remote frame loading.
         $source = $this->pmssReadRepoFile('etc/skel/www/index.php');
         $start = strpos($source, 'function pmssGuiFramesDirectoryWritable(');
@@ -45,11 +48,8 @@ function unlink($path) {
 }
 PHP;
         $script .= substr($source, $start, $end - $start);
-        $script .= <<<'PHP'
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
-$cases = ['valid', 'open-false', 'write-false', 'write-zero', 'flush-false', 'close-false',
-    'unlink-false', 'open', 'write', 'flush', 'close', 'unlink', 'write-close',
-    'flush-close', 'write-unlink', 'close-unlink', 'write-close-unlink'];
 foreach ($cases as $case) {
     foreach (caseKinds(['io' => 'I/O fault', 'close' => 'close fault', 'unlink' => 'unlink fault']) as $kind) {
         $GLOBALS['case'] = $case; $GLOBALS['phases'] = explode('-', $case);
@@ -65,23 +65,22 @@ foreach ($cases as $case) {
 }
 echo json_encode($results);
 PHP;
-        $results = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(34, count($results));
-        foreach ($results as [$case, $result, $sameFailure, $live, $events]) {
+        $expected = [];
+        foreach ($cases as $case) {
             $path = '/fixture/.pmss-gui-write-fixture';
-            $expected = [['open', $path, 'x']];
+            $events = [['open', $path, 'x']];
             if (!in_array($case, ['open', 'open-false'], true)) {
-                $expected[] = ['write', '1'];
-                if (strpos($case, 'write') !== 0) $expected[] = ['flush'];
-                $expected[] = ['close'];
-                $expected[] = ['unlink', $path];
+                $events[] = ['write', '1'];
+                if (strpos($case, 'write') !== 0) $events[] = ['flush'];
+                $events[] = ['close'];
+                $events[] = ['unlink', $path];
             }
             $ordinary = in_array($case, ['valid', 'open-false', 'write-false', 'write-zero',
                 'flush-false', 'close-false', 'unlink-false'], true);
-            $expectedResult = $ordinary
-                ? in_array($case, ['valid', 'close-false', 'unlink-false'], true) : null;
-            $this->assertSame([$expectedResult, true, false, $expected],
-                [$result, $sameFailure, $live, $events], $case);
+            $row = [$case, $ordinary ? in_array($case, ['valid', 'close-false', 'unlink-false'], true) : null,
+                true, false, $events];
+            array_push($expected, $row, $row);
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }
