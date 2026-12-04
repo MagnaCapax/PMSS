@@ -131,6 +131,20 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   its callers. Preserve held-lock ownership and close-after-unlock-fault behavior;
   resolve the [ADR 0022](adr/0022-guiv-delivered-customer-files-must-be-self-contained.md)
   delivery prerequisite before replacing these four copies.
+- [ ] Establish customer-helper delivery closure before sharing detached-launch
+  PID decoding in `pmssPikkumiesHermesStart()`
+  (`etc/skel/bin/pikkumiesHermesRuntime.php`), `pmssHermesRelayStart()`
+  (`etc/skel/bin/pmssHermesRelay.php`) and `pmssHermesAgentboardStart()`
+  (`etc/skel/www/pikkumiesOpen.php`). All three execute a prepared command,
+  trim its first output row and require a zero exit status and positive decimal
+  PID. Command construction, PID-file writes, readiness polling and failure
+  cleanup remain distinct; only the relay checks its PID-file write and signals
+  the child on failure. The panel opener is self-contained and cannot acquire a
+  bin-library dependency through guiv under
+  [ADR 0022](adr/0022-guiv-delivered-customer-files-must-be-self-contained.md).
+  The 2026-12-04 whole-tree scan included 2,421 PHP paths, non-test PHP/shell/JS
+  line windows and 40-token windows over 1,012 non-test PHP paths. It stopped at
+  this architectural prerequisite without changing runtime code.
 - [ ] Establish helper-version delivery ordering before consolidating the legacy
   group-loader fallback in `etc/skel/www/statsHelpers.php`,
   `storageHealthNotice.php` and `webCgroupMemoryStatus.php`. All three already use
