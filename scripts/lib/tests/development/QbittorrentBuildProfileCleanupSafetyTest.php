@@ -11,6 +11,20 @@ class QbittorrentBuildProfileCleanupSafetyTest extends TestCase
 {
     public function testBothProfilesAttemptRootRemovalAfterTraversalAndEntryFaults(): void
     {
+        $cleaners = ['pmssQbittorrentBuildProbeClean', 'pmssQbittorrentFrontendBuildProbeClean'];
+        $normal = ['directory-open', 'iterator-open', 'walk', 'path:link', 'link:link', 'unlink:link',
+            'path:file', 'link:file', 'type:file', 'unlink:file', 'path:directory', 'link:directory',
+            'type:directory', 'rmdir:directory', 'walk-end', 'rmdir:profile'];
+        $cases = [['success', null, null], ['empty', null, null]];
+        foreach (['unlink:link', 'unlink:file', 'rmdir:directory', 'rmdir:profile'] as $stage) {
+            $cases[] = ['false', $stage, null];
+        }
+        foreach ($normal as $stage) {
+            foreach ([\RuntimeException::class, \Error::class, 'BuildProfileCleanupFixture\\UnexpectedValueException'] as $kind) {
+                $cases[] = ['throw', $stage, $kind];
+                if ($stage !== 'rmdir:profile') $cases[] = ['combined', $stage, $kind];
+            }
+        }
         $script = \PMSS\Testing\ProcessFixture\source('BuildProfileCleanupFixture', ['caseStart']).<<<'PHP'
 class UnexpectedValueException extends \UnexpectedValueException {}
 class FilesystemIterator { const SKIP_DOTS = 4096; }
@@ -43,23 +57,11 @@ function is_dir($path) { return observe('type:'.basename($path), basename($path)
 function unlink($path) { $GLOBALS['removed'][] = $path; return observe('unlink:'.basename($path)); }
 function rmdir($path) { $GLOBALS['removed'][] = $path; return observe('rmdir:'.basename($path)); }
 PHP;
-        $script .= \pmssTestingFunctionExports(['pmssQbittorrentBuildProbeClean', 'pmssQbittorrentFrontendBuildProbeClean'], 'BuildProfileCleanupFixture');
+        $script .= \pmssTestingFunctionExports($cleaners, 'BuildProfileCleanupFixture');
+        $script .= '[$cleaners, $cases] = '.var_export([$cleaners, $cases], true).';';
         $script .= <<<'PHP'
 $rows = [];
-$normal = ['directory-open', 'iterator-open', 'walk', 'path:link', 'link:link', 'unlink:link',
-    'path:file', 'link:file', 'type:file', 'unlink:file', 'path:directory', 'link:directory',
-    'type:directory', 'rmdir:directory', 'walk-end', 'rmdir:profile'];
-foreach (['pmssQbittorrentBuildProbeClean', 'pmssQbittorrentFrontendBuildProbeClean'] as $cleaner) {
-    $cases = [['success', null, null], ['empty', null, null]];
-    foreach (['unlink:link', 'unlink:file', 'rmdir:directory', 'rmdir:profile'] as $stage) {
-        $cases[] = ['false', $stage, null];
-    }
-    foreach ($normal as $stage) {
-        foreach ([\RuntimeException::class, \Error::class, UnexpectedValueException::class] as $kind) {
-            $cases[] = ['throw', $stage, $kind];
-            if ($stage !== 'rmdir:profile') $cases[] = ['combined', $stage, $kind];
-        }
-    }
+foreach ($cleaners as $cleaner) {
     foreach ($cases as [$mode, $stage, $kind]) {
         caseStart($stage === null ? [] : [$stage => 'fixture fault'], $kind);
         $GLOBALS['removed'] = [];
@@ -79,29 +81,24 @@ foreach (['pmssQbittorrentBuildProbeClean', 'pmssQbittorrentFrontendBuildProbeCl
 }
 echo json_encode($rows);
 PHP;
-        $rows = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(198, count($rows));
-        $normal = ['directory-open', 'iterator-open', 'walk', 'path:link', 'link:link', 'unlink:link',
-            'path:file', 'link:file', 'type:file', 'unlink:file', 'path:directory', 'link:directory',
-            'type:directory', 'rmdir:directory', 'walk-end', 'rmdir:profile'];
-        foreach ($rows as $row) {
-            [$cleaner, $mode, $stage] = $row;
-            $expected = $normal;
-            if ($mode === 'empty') $expected = ['directory-open', 'iterator-open', 'walk', 'walk-end', 'rmdir:profile'];
+        $expected = [];
+        foreach ($cleaners as $cleaner) foreach ($cases as [$mode, $stage]) {
+            $events = $normal;
+            if ($mode === 'empty') $events = ['directory-open', 'iterator-open', 'walk', 'walk-end', 'rmdir:profile'];
             if (in_array($mode, ['throw', 'combined'], true)) {
-                $expected = array_slice($normal, 0, array_search($stage, $normal, true) + 1);
-                if ($stage !== 'rmdir:profile') $expected[] = 'rmdir:profile';
+                $events = array_slice($normal, 0, array_search($stage, $normal, true) + 1);
+                if ($stage !== 'rmdir:profile') $events[] = 'rmdir:profile';
             }
             $expectedRemoved = [];
-            foreach ($expected as $event) {
+            foreach ($events as $event) {
                 if (strpos($event, 'unlink:') === 0 || strpos($event, 'rmdir:') === 0) {
                     $name = substr($event, strpos($event, ':') + 1);
                     $expectedRemoved[] = '/fixture/profile'.($name === 'profile' ? '' : '/'.$name);
                 }
             }
-            $this->assertSame([true, null, $expected, $expectedRemoved, ['/fixture/profile', \FilesystemIterator::SKIP_DOTS],
-                $stage === 'directory-open' ? null : \RecursiveIteratorIterator::CHILD_FIRST],
-                array_slice($row, 3), $cleaner.':'.$mode.':'.$stage);
+            $expected[] = [$cleaner, $mode, $stage, true, null, $events, $expectedRemoved, ['/fixture/profile', \FilesystemIterator::SKIP_DOTS],
+                $stage === 'directory-open' ? null : \RecursiveIteratorIterator::CHILD_FIRST];
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

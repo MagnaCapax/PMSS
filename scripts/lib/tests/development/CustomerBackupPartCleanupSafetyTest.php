@@ -79,21 +79,20 @@ foreach ($cases as $case) {
 }
 echo json_encode($rows);
 PHP;
-        $rows = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(count($cases) * 4 - 14, count($rows));
-        foreach ($rows as $row) {
-            [$case, $scheduled] = $row;
-            $expected = $scheduled ? $cases[$case] : array_values(array_diff($cases[$case],
+        $expected = [];
+        foreach ($cases as $case => $trace) foreach ([true, false] as $scheduled) {
+            if (!$scheduled && in_array($case, ['mode', 'exists', 'published-mode', 'stat', 'size', 'file', 'link'], true)) continue;
+            $events = $scheduled ? $trace : array_values(array_diff($trace,
                 ['mode', 'exists', 'published-mode', 'stat', 'size', 'file', 'link']));
             $error = $case === 'ok' ? '' : null;
             if ($case === 'open-false') $error = $scheduled ? 'Could not create the backup archive file.' : 'Could not create the pre-restore snapshot file.';
             if ($case === 'pipe-false') $error = $scheduled ? 'Could not start the backup archive process.' : 'Could not start the pre-restore snapshot.';
             if (in_array($case, ['copy-false', 'rename-false'], true)) $error = $scheduled ? 'Backup archive creation failed.' : 'Pre-restore snapshot failed; restore aborted.';
-            $this->pmssAssertArraySubsetSame([4 => $expected, 3 => true,
-                5 => in_array('unlink', $expected, true) ? ['/fixture/archive.part'] : [],
-                6 => ['/fixture/archive.part', $scheduled ? 'xb' : 'wb'], 8 => false, 9 => false, 2 => $error,
-                7 => $scheduled && in_array($case, ['ok', 'file', 'link'], true) ? 42 : null,
-            ], $row, $case.':');
+            array_push($expected, ...array_fill(0, 2, [$case, $scheduled, $error, true, $events,
+                in_array('unlink', $events, true) ? ['/fixture/archive.part'] : [],
+                ['/fixture/archive.part', $scheduled ? 'xb' : 'wb'],
+                $scheduled && in_array($case, ['ok', 'file', 'link'], true) ? 42 : null, false, false]));
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

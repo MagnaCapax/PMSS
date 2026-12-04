@@ -9,6 +9,11 @@ class UserSliceMemswProcessCleanupSafetyTest extends TestCase
 {
     public function testReapFaultsRetainOwnershipCleanupAndThrowablePrecedence(): void
     {
+        $cases = ['success' => [], 'reap' => ['reap'], 'already-reaped' => ['reap'],
+            'write-reap' => ['write', 'reap'], 'close-reap' => ['close', 'reap'],
+            'all' => ['write', 'close', 'reap'], 'terminate' => ['reap', 'terminate'],
+            'retry' => ['reap', 'retry'], 'combined' => ['reap', 'terminate', 'retry'],
+            'terminate-false' => ['reap'], 'unavailable' => ['reap']];
         $script = \PMSS\Testing\ProcessFixture\source('MemswProcessCleanupFixture', ['caseKinds', 'observe', 'operationCapture', 'pipeOpen', 'processOpen', 'releaseThenObserve', 'resourcesClose']).<<<'PHP'
 // In-memory handles replace the pipe and child; no process or sysfs operation runs.
 function function_exists($name) { return $name !== 'proc_terminate' || $GLOBALS['case'] !== 'unavailable'; }
@@ -35,13 +40,9 @@ function proc_close($handle) {
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandProcess.php', 'MemswProcessCleanupFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/userSliceMemsw.php', 'MemswProcessCleanupFixture');
+        $script .= '$cases = '.var_export($cases, true).';';
         $script .= <<<'PHP'
 $rows = [];
-$cases = ['success' => [], 'reap' => ['reap'], 'already-reaped' => ['reap'],
-    'write-reap' => ['write', 'reap'], 'close-reap' => ['close', 'reap'],
-    'all' => ['write', 'close', 'reap'], 'terminate' => ['reap', 'terminate'],
-    'retry' => ['reap', 'retry'], 'combined' => ['reap', 'terminate', 'retry'],
-    'terminate-false' => ['reap'], 'unavailable' => ['reap']];
 foreach ($cases as $case => $stages) {
     foreach (caseKinds($stages) as $kind) {
         $GLOBALS['case'] = $case; $GLOBALS['reaps'] = 0; $GLOBALS['pipe'] = null;
@@ -55,16 +56,15 @@ foreach ($cases as $case => $stages) {
 }
 echo json_encode($rows);
 PHP;
-        $rows = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(22, count($rows));
-        foreach ($rows as [$case, $result, $sameFault, $events, $pipeLive, $childLive]) {
-            $expected = ['open', 'write', 'close', 'reap'];
+        $expected = [];
+        foreach ($cases as $case => $stages) {
+            $events = ['open', 'write', 'close', 'reap'];
             if (!in_array($case, ['success', 'already-reaped'], true)) {
-                if ($case !== 'unavailable') $expected[] = 'terminate';
-                $expected[] = 'retry';
+                if ($case !== 'unavailable') $events[] = 'terminate';
+                $events[] = 'retry';
             }
-            $this->assertSame([$case === 'success' ? true : null, true, $expected, false, false],
-                [$result, $sameFault, $events, $pipeLive, $childLive], $case);
+            array_push($expected, ...array_fill(0, 2, [$case, $case === 'success' ? true : null, true, $events, false, false]));
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

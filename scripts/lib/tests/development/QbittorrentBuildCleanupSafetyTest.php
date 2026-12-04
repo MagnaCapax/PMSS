@@ -11,13 +11,20 @@ class QbittorrentBuildCleanupSafetyTest extends TestCase
 {
     public function testBothProbesAttemptEveryCleanupAfterExceptionsAndErrors(): void
     {
+        $probes = ['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'];
+        $cases = array_fill_keys(['success', 'exit-failure', 'cached-exit', 'timeout', 'oversized', 'cleanup-false',
+            'launch-false', 'initial-status-false', 'blocking-false', 'poll-status-false'], null);
+        foreach (['launch', 'initial-status', 'blocking', 'clock', 'pause', 'poll-status',
+            'read', 'group-signal', 'terminate', 'pipe-close', 'reap', 'profile-clean'] as $stage) $cases[$stage] = $stage;
         $script = \PMSS\Testing\ProcessFixture\source('BuildProbeCleanupFixture', ['caseFailures', 'observe']).<<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
 function sys_get_temp_dir() { return '/fixture'; }
 function random_bytes($length) { return str_repeat('x', $length); }
 function mkdir($path, $mode) { return true; }
 function proc_open($command, $descriptors, &$pipes, $cwd, $env) {
-    $GLOBALS['launch'] = [$command, $descriptors, $cwd, $env];
+    // Compare the fixed environment fields; PATH remains inherited by the probe.
+    $GLOBALS['launch'] = [$command, $descriptors, $cwd, array_intersect_key($env,
+        array_flip(['HOME', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_CACHE_HOME']))];
     if (!observe('launch', $GLOBALS['case'] !== 'launch-false')) return false;
     $pipes[1] = $GLOBALS['pipe'] = pmssTestingMemoryStreamCreate();
     return $GLOBALS['process'] = pmssTestingMemoryStreamCreate();
@@ -60,19 +67,14 @@ function profileClean($profile) {
     observe('profile-clean');
 }
 PHP;
-        $script .= \pmssTestingFunctionExports(['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'],
+        $script .= \pmssTestingFunctionExports($probes,
             'BuildProbeCleanupFixture', ['pmssQbittorrentBuildProbeClean' => 'profileClean',
                 'pmssQbittorrentFrontendBuildProbeClean' => 'profileClean']);
+        $script .= '[$probes, $cases] = '.var_export([$probes, $cases], true).';';
         $script .= <<<'PHP'
 $rows = [];
-foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $probe) {
-    foreach (['success', 'exit-failure', 'cached-exit', 'timeout', 'oversized', 'cleanup-false',
-        'launch-false', 'initial-status-false', 'blocking-false', 'poll-status-false',
-        'launch', 'initial-status', 'blocking', 'clock', 'pause', 'poll-status',
-        'read', 'group-signal', 'terminate', 'pipe-close', 'reap', 'profile-clean'] as $case) {
-        $stage = in_array($case, ['launch', 'initial-status', 'blocking', 'clock', 'pause', 'poll-status',
-            'read', 'group-signal', 'terminate', 'pipe-close', 'reap', 'profile-clean'], true)
-            ? $case : null;
+foreach ($probes as $probe) {
+    foreach ($cases as $case => $stage) {
         foreach (caseFailures($case, $stage) as $failure) {
             $GLOBALS['signals'] = []; $GLOBALS['cleaned'] = null;
             $GLOBALS['pipe'] = $GLOBALS['process'] = $GLOBALS['blocking'] = null;
@@ -94,11 +96,13 @@ foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $
 }
 echo json_encode($rows);
 PHP;
-        $rows = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(68, count($rows));
         $profile = '/fixture/pmss-qbt-probe-'.bin2hex(str_repeat('x', 8));
-        foreach ($rows as [$probe, $case, $result, $sameFailure, $events, $signals, $cleaned, $launch,
-            $blocking, $pipeLive, $processLive]) {
+        $launch = ['exec setsid '.escapeshellarg('/fixture/qbittorrent-nox').' --version',
+            [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $profile,
+            ['HOME' => $profile, 'XDG_CONFIG_HOME' => $profile.'/.config',
+                'XDG_DATA_HOME' => $profile.'/.local/share', 'XDG_CACHE_HOME' => $profile.'/.cache']];
+        $expected = [];
+        foreach ($probes as $probe) foreach ($cases as $case => $phase) {
             $complete = in_array($case, ['success', 'exit-failure', 'cached-exit'], true);
             $acquired = !in_array($case, ['launch', 'launch-false'], true);
             $knownPid = $acquired && !in_array($case, ['initial-status', 'initial-status-false'], true);
@@ -121,14 +125,10 @@ PHP;
             if ($acquired) $expectedEvents = array_merge($expectedEvents, ['pipe-close', 'reap']);
             $expectedEvents[] = 'profile-clean';
             $expectedResult = in_array($case, ['success', 'cached-exit'], true) ? "qBittorrent v5.3.0\n" : null;
-            $this->assertSame([$expectedResult, true, $expectedEvents, $expectedSignals, $profile,
-                $knownPid ? false : null, $case === 'pipe-close', $case === 'reap'],
-                [$result, $sameFailure, $events, $signals, $cleaned, $blocking, $pipeLive, $processLive], $probe.':'.$case);
-            $this->pmssAssertArraySubsetSame([0 => 'exec setsid '.escapeshellarg('/fixture/qbittorrent-nox').' --version',
-                1 => [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']],
-                2 => $profile], $launch);
-            $this->pmssAssertArraySubsetSame(['HOME' => $profile, 'XDG_CONFIG_HOME' => $profile.'/.config',
-                'XDG_DATA_HOME' => $profile.'/.local/share', 'XDG_CACHE_HOME' => $profile.'/.cache'], $launch[3]);
+            array_push($expected, ...array_fill(0, $phase === null ? 1 : 2,
+                [$probe, $case, $expectedResult, true, $expectedEvents, $expectedSignals, $profile, $launch,
+                    $knownPid ? false : null, $case === 'pipe-close', $case === 'reap']));
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

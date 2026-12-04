@@ -62,8 +62,9 @@ mixed-width batches concatenate explicit groups. Keep expected counts and widths
 independent of returned rows so missing cases and truncated records still fail.
 Command, container-seed and account-command cleanup fixtures compare complete expected
 row batches directly. Signal-registration fixtures derive their complete batch from the
-signal order and three failure kinds; build-probe and memsw cleanup checks group strict
-result, fault, trace and resource observations in one tuple. Switch-lock
+signal order and three failure kinds. Build-probe, profile, memsw, restart-lock and backup-part
+cleanup fixtures derive complete expected batches from parent-owned case matrices,
+retaining strict results, fault identity, traces, launch fields and resource observations. Switch-lock
 fixtures compare strict outcome tuples before JSON transport and check the fixed-size
 boolean batch; configuration locks group result, ownership, path and notice checks.
 

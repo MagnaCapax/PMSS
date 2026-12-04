@@ -67,23 +67,21 @@ foreach ($cases as [$case, $falseAt, $busy, $stages]) {
 }
 echo json_encode($rows);
 PHP;
-        $rows = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(count($cases) * 2, count($rows));
-        foreach ($rows as $index => [$case, $reason, $result, $sameFailure, $live, $transferred, $closedOwned, $events, $arguments]) {
-            [, , , , $expectedReason, $trace, $expectedResult] = $cases[intdiv($index, 2)];
-            $this->assertSame([$expectedReason, $expectedResult, true, explode(' ', $trace)],
-                [$reason, $result, $sameFailure, $events], $case);
+        $expected = [];
+        foreach ($cases as [$case, , , , $expectedReason, $trace, $expectedResult]) {
+            $events = explode(' ', $trace);
             $success = $case === 'success';
             $closed = in_array('close', $events, true);
-            $this->assertSame($success ? ['restart' => true, 'recreate' => true] : ($closed ? ['restart' => false] : []), $live, $case);
-            $this->assertSame([$success, $closed], [$transferred, $closedOwned], $case);
+            $live = $success ? ['restart' => true, 'recreate' => true] : ($closed ? ['restart' => false] : []);
             $expectedArguments = [];
             foreach (['restart' => 'Restart', 'recreate' => 'Recreate'] as $which => $label) {
                 if (in_array('acquire-'.$which, $events, true)) {
                     $expectedArguments[] = ['/fixture/locks/pmss-user'.$label.'-fixtur01.lock', true, 'c', false, true, false];
                 }
             }
-            $this->assertSame($expectedArguments, $arguments, $case);
+            array_push($expected, ...array_fill(0, 2,
+                [$case, $expectedReason, $expectedResult, true, $live, $success, $closed, $events, $expectedArguments]));
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }
