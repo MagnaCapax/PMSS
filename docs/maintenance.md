@@ -190,6 +190,25 @@ indeterminate rather than trusting an install-time surrogate.
 `version.meta` records the resolved branch, commit, and log destinations in a
 human-readable JSON structure for audits.
 
+## Customer command cleanup consolidation boundary
+
+The whole-codebase DRY scan found nested pipe-close cleanup in
+`etc/skel/bin/dockerLsioSeedHttp.php`, `etc/skel/bin/pmssAccountAgent.php`,
+`etc/skel/bin/pmssHermesRuntime.php` and `etc/skel/www/toggleAppRuntime.php`.
+The first two own two pipes; the latter two own three. Their nested `finally`
+blocks attempt later closes after earlier faults and retain normal last-fault
+precedence. Docker capture, the account agent and the qui command terminate
+then reap an unreaped child; Hermes only reaps its launcher.
+
+`etc/skel/bin/pmssSupport/localProcess.php` is not a drop-in shared dependency:
+its pipe closer retries live streams and retains the first throwable, and a
+guiv-delivered panel file cannot require that `bin/` library under
+[ADR 0022](adr/0022-guiv-delivered-customer-files-must-be-self-contained.md).
+The updater manifest in `scripts/lib/update/users/filesystem.php` lists these
+files, but does not establish guiv dependency closure or helper-version ordering.
+The audit stops at that delivery prerequisite; matching cleanup syntax does not
+authorize changing fault precedence, retry counts or child-termination policy.
+
 ## 6. Preserve dpkg Baseline
 Before altering anything under `scripts/lib/update/dpkg`, review the full capture
 workflow documented in [`docs/dpkg-baseline.md`](./dpkg-baseline.md). The
