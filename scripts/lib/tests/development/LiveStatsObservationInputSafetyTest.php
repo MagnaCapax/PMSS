@@ -48,6 +48,59 @@ class LiveStatsObservationInputSafetyTest extends TestCase
         }
     }
 
+    public function testNodeRowsRejectMalformedCounterTokens(): void
+    {
+        foreach ([0 => ['cpu  ', '100 0 100 800 100 0 0 0 900 800'],
+            2 => [' eth0: ', '7000 1 0 0 0 0 0 0 3000 1 0 0 0 0 0 0']] as $field => [$prefix, $row]) {
+            $values = explode(' ', $row);
+            // Even the last counted field and ignored guest/network fields need whole tokens.
+            foreach (array_keys($values) as $index) {
+                foreach (['-1', '+1', '1.5', '1e3', '1junk', 'junk', '0x10'] as $invalid) {
+                    $inputs = self::INPUTS;
+                    $inputs[$field] = $prefix.implode(' ', array_replace($values, [$index => $invalid]))."\n";
+                    $this->assertSame(null, \pmssLiveStatsNodeCountersParse(...$inputs), $field.':'.$index.':'.$invalid);
+                }
+            }
+        }
+        foreach (['MemTotal: 1000', 'MemAvailable: 400'] as $prefix) {
+            foreach (['.5 kB', 'e3 kB', ' kBjunk', ' kB extra', ' kB 1'] as $suffix) {
+                $inputs = self::INPUTS;
+                $inputs[1] = str_replace($prefix.' kB', $prefix.$suffix, $inputs[1]);
+                $this->assertSame(null, \pmssLiveStatsNodeCountersParse(...$inputs), $prefix.$suffix);
+            }
+        }
+    }
+
+    public function testNodeRowsCannotBorrowCountersAcrossLineBreaks(): void
+    {
+        foreach ([0 => "cpu 100 0 100\n800 100 0 0 0\n", 1 => "MemTotal:\n1000 kB\nMemAvailable: 400 kB\n",
+            2 => "eth0: 7000 1 0 0 0 0 0 0\n3000 1 0 0 0 0 0 0\n"] as $field => $row) {
+            $inputs = self::INPUTS;
+            $inputs[$field] = $row;
+            $this->assertSame(null, \pmssLiveStatsNodeCountersParse(...$inputs), 'field '.$field);
+        }
+    }
+
+    public function testCleanNodeRowsRetainCounterLayoutsAndIgnoredLargeFields(): void
+    {
+        $cpu = ['100', '0', '100', '800', '100', '0', '0', '0', '900', '800', str_repeat('9', 40), '0'];
+        foreach ([4, 5, 8, 9, 10, 12] as $cpuCount) {
+            foreach ([9, 16, 18] as $netCount) {
+                foreach (["\n", "\r\n", ''] as $newline) {
+                    $inputs = self::INPUTS;
+                    $inputs[0] = 'cpu'."\t".implode("\t", array_slice($cpu, 0, $cpuCount))." \t".$newline;
+                    $inputs[1] = "MemTotal:\t1000 kB \t\r\nMemAvailable:\t400 kB \t".$newline;
+                    $net = array_fill(0, $netCount, '0');
+                    $net[0] = '7000'; $net[8] = '3000';
+                    if ($netCount > 9) $net[$netCount - 1] = str_repeat('9', 40);
+                    $inputs[2] = "\teth0:\t".implode("\t", $net)." \t".$newline;
+                    $expected = array_replace(self::COUNTERS, ['total' => $cpuCount === 4 ? 1000 : 1100]);
+                    $this->assertSame($expected, \pmssLiveStatsNodeCountersParse(...$inputs));
+                }
+            }
+        }
+    }
+
     public function testTrafficObservationsRejectNulBeforeTrimmingOrMatching(): void
     {
         $timestamp = '2026-10-17 10:00:00';

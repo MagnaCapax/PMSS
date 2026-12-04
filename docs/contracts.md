@@ -1305,6 +1305,13 @@ iptables helpers:
   oversized traffic-log counters return zero. Valid counters retain their field
   order, integer types, guest-tick exclusion, freshness and duplicate-line rules.
   `LiveStatsCounterSafetyTest` covers overflow and accepted boundaries without I/O.
+- Live-statistics proc parsing requires complete numeric CPU and selected-interface
+  rows and complete `kB` memory rows. Malformed tokens, trailing junk and counters
+  split across lines return the existing `null` result. Valid space/tab separation,
+  CRLF, final rows without newlines, older short CPU layouts and ignored numeric
+  fields retain their results, including oversized uncounted fields (ADR 0126).
+  `LiveStatsObservationInputSafetyTest` covers these boundaries without host I/O;
+  execution belongs on the testing machine.
 - Live-statistics node samples require native integer snapshot fields before
   arithmetic or copying memory values. Missing, malformed or negative cumulative
   counters, negative memory totals and unusable previous timestamps return `null`;

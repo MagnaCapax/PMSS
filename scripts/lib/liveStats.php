@@ -32,8 +32,10 @@ function pmssLiveStatsNodeCountersParse(string $stat, string $meminfo, string $n
     foreach ([$stat, $meminfo, $netDev, $iface] as $raw) {
         if (pmssFilesystemPathHasNulByte($raw)) return null;
     }
-    if (!preg_match('/^cpu\s+(\d+(?:\s+\d+){3,9})/m', $stat, $cpu)
-        || !preg_match('/^MemTotal:\s+(\d+) kB/m', $meminfo, $mt) || !preg_match('/^MemAvailable:\s+(\d+) kB/m', $meminfo, $ma)) return null;
+    // Match complete rows: suffixes and line breaks cannot certify a numeric prefix.
+    if (!preg_match('/^cpu[ \t]+(\d+(?:[ \t]+\d+){3,9})(?:[ \t]+\d+)*[ \t]*\r?$/m', $stat, $cpu)
+        || !preg_match('/^MemTotal:[ \t]+(\d+) kB[ \t]*\r?$/m', $meminfo, $mt)
+        || !preg_match('/^MemAvailable:[ \t]+(\d+) kB[ \t]*\r?$/m', $meminfo, $ma)) return null;
     // guest fields are already inside user/nice: only the first eight count.
     $j = array_pad(array_slice(pmssConfigLineColumns($cpu[1], 0, []), 0, 8), 8, '0');
     $total = 0;
@@ -42,7 +44,7 @@ function pmssLiveStatsNodeCountersParse(string $stat, string $meminfo, string $n
         // Individually valid counters can still overflow their aggregate.
         if (($total = pmssIntAdd($total, $j[$index])) === null) return null;
     }
-    if (!preg_match('/^\s*'.preg_quote($iface, '/').':\s*(\d+)(?:\s+\d+){7}\s+(\d+)/m', $netDev, $n)) return null;
+    if (!preg_match('/^[ \t]*'.preg_quote($iface, '/').':[ \t]*(\d+)(?:[ \t]+\d+){7}[ \t]+(\d+)(?:[ \t]+\d+)*[ \t]*\r?$/m', $netDev, $n)) return null;
     $counters = pmssUnsignedDecimalIntFieldsParse([$mt[1], $ma[1], $n[1], $n[2]]);
     if ($counters === null) return null;
     [$memoryTotal, $memoryAvailable, $rx, $tx] = $counters;
