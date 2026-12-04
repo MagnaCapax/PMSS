@@ -44,7 +44,8 @@ function storageBenchmarkEntryDeviceName(array $entry): ?string
 /** Render the selected run in encounter order without executing benchmarks. */
 function storageBenchmarkShowLast(string $jsonLog): int
 {
-    if (!is_file($jsonLog)) {
+    // Refuse malformed paths before the filesystem boundary, retaining the missing-log diagnostic.
+    if ($jsonLog === '' || pmssFilesystemPathHasNulByte($jsonLog) || !is_file($jsonLog)) {
         return pmssCliReturnWithStderr("No log at {$jsonLog}\n", 1);
     }
 

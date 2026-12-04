@@ -1,5 +1,11 @@
 # Refactoring Guidelines
 
+Saved storage benchmark reports reject empty and NUL-containing log paths before
+the file probe or JSONL reader, using the existing missing-log diagnostic and exit
+code. Valid paths retain their bytes, probe order, run selection and report output
+(ADR 0189). `StorageBenchmarkReportPathSafetyTest` intercepts the I/O boundaries;
+execution belongs on testing machines, with changed-file PHP syntax checks here.
+
 Live-statistics tail positioning reads size from the verified open stream rather
 than its pathname, which rotation may already have removed or replaced. Failed
 or malformed handle metadata retains the existing `null` fallback and closes
