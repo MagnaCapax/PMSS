@@ -57,6 +57,31 @@ class UserProcHeldBlocksTest extends TestCase
             self::pmssMakeCallbacks(['stat' => ['dev' => 7, 'ino' => 10, 'nlink' => 0]])['stat']));
     }
 
+    public function testReturnsNullForNonIntegerDescriptorMetadata(): void
+    {
+        $procRoot = $this->makeProcFixture([12345 => 1500]);
+        $valid = ['dev' => 7, 'ino' => 10, 'nlink' => 0, 'uid' => 1500, 'blocks' => 8];
+        foreach ($valid as $field => $value) {
+            // Fractions can select the wrong owner/device or silently truncate usage.
+            $invalid = [(float) $value, $value + 0.5, (string) $value, $value.'.5',
+                '1e100', NAN, INF, -INF, null, false, [], ''];
+            foreach ($invalid as $index => $observation) {
+                $stat = array_replace($valid, [$field => $observation]);
+                $this->assertSame(null, pmssUserProcHeldBlocks(1500, 7, $procRoot,
+                    $this->statReader(['12345/3' => $stat])), $field.' case '.$index);
+            }
+        }
+    }
+
+    public function testMalformedMetadataCannotHideBehindInodeDeduplication(): void
+    {
+        $procRoot = $this->makeProcFixture([12345 => 1500]);
+        $this->pmssWriteFile($procRoot.'/12345/fd/4', '');
+        $stat = ['dev' => 7, 'ino' => 10, 'nlink' => 0, 'uid' => 1500, 'blocks' => 8];
+        $stats = ['12345/3' => $stat, '12345/4' => array_replace($stat, ['blocks' => INF])];
+        $this->assertSame(null, pmssUserProcHeldBlocks(1500, 7, $procRoot, $this->statReader($stats)));
+    }
+
     public function testReturnsNullWhenHeldBlockSumWouldOverflow(): void
     {
         $procRoot = $this->makeProcFixture([12345 => 1500]);

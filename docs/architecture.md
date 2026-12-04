@@ -28,6 +28,13 @@ Keep the canonical installer/update details under `docs/install.md` and
    documented in [`docs/update.md`](./update.md#phase-2--scriptsutilupdate-step2php).
 
 ## Key Modules
+- **scripts/lib/user/userProcHeldBlocks.php** requires native integer stat fields
+  before descriptor selection, inode deduplication or block aggregation. Fractional,
+  non-finite, numeric-string and otherwise malformed metadata retain the unknown
+  `null` result, preserving the conservative quota diagnosis. Native stat records,
+  ownership/device filtering and checked sums retain their behavior.
+  `UserProcHeldBlocksTest` covers the metadata boundary and duplicate-inode refusal;
+  execution stays on testing machines, with changed-file PHP syntax checks here.
 - **scripts/lib/user/qbittorrentThrottleStopped.php** owns operator-side stopped
   throttle reconciliation, including previous-cap ownership and cap removal.
   The similarly shaped `etc/skel/www/qbittorrentThrottleStopped.php` applies

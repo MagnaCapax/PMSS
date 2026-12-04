@@ -58,8 +58,9 @@ function pmssUserProcHeldBlocks(
                 return null;
             }
 
+            // Native stat fields are integers; casts must not certify corrupt metadata.
             foreach (array('dev', 'ino', 'nlink', 'uid', 'blocks') as $field) {
-                if (!isset($stat[$field]) || !is_numeric($stat[$field])) {
+                if (!isset($stat[$field]) || !is_int($stat[$field])) {
                     return null;
                 }
             }
