@@ -70,13 +70,13 @@ PHP;
             $cases = array_merge($cases, \PMSS\Testing\ProcessFixture\faultCases($faultCases, $type));
             $cases[] = ['terminate-failed', ['read'], $type, $readFault, null];
         }
-        $rows = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_LSIO_CAPTURE_CLEANUP' => json_encode($cases)]);
-        $this->assertSame(count($cases), count($rows));
         $launch = ["'docker' 'exec' 'fixture-app' 'two words'", [
             0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']]];
-        foreach ($cases as $index => [$case, $keys, $type, $events, $result]) {
+        $expected = [];
+        foreach ($cases as [$case, , , $events, $result]) {
             $input = in_array($case, ['empty-input', 'launch-failed'], true) ? null : "fixture-input\n";
-            $this->assertSame([$result, true, false, $events, $launch, $input], $rows[$index], json_encode($cases[$index]));
+            $expected[] = [$result, true, false, $events, $launch, $input];
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_LSIO_CAPTURE_CLEANUP' => json_encode($cases)]));
     }
 }

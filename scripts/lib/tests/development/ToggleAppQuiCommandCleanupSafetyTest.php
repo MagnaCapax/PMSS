@@ -81,14 +81,14 @@ PHP;
             $cases = array_merge($cases, \PMSS\Testing\ProcessFixture\faultCases($faultCases, $type));
             $cases[] = ['terminate-false', ['read-2'], $type, $readFault, null];
         }
-        $rows = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_QUI_COMMAND_CLEANUP' => json_encode($cases)]);
-        $this->assertSame(count($cases), count($rows));
         $launch = ["'/fixture/qui binary' 'create-user' --config-dir '/fixture/qui config' --username 'fixtur01'",
             [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']]];
-        foreach ($cases as $index => [$case, $keys, $type, $events, $result]) {
+        $expected = [];
+        foreach ($cases as [, , , $events, $result]) {
             // The separate service credential stays on stdin; argv and diagnostics contain none.
             $input = in_array('write', $events, true) ? "fixture-service-secret\n" : null;
-            $this->assertSame([$result, true, false, $events, $launch, $input], $rows[$index], json_encode($cases[$index]));
+            $expected[] = [$result, true, false, $events, $launch, $input];
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_QUI_COMMAND_CLEANUP' => json_encode($cases)]));
     }
 }

@@ -66,19 +66,19 @@ foreach ($GLOBALS['signals'] as $name => $signal) {
 }
 echo json_encode($rows);
 PHP;
-        $rows = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(9, count($rows));
+        $expected = [];
         $cleanup = ['cleanup', '/fixture/pmss-fio-61616161.dat', ['dev' => 7, 'ino' => 19]];
-        foreach ($rows as [$name, $result, $sameFailure, $before, $after]) {
+        foreach (['SIGTERM', 'SIGINT', 'SIGHUP'] as $name) {
             $events = [['free'], ['reserve'], ['register'], ['async', true]];
             foreach (['SIGTERM' => 101, 'SIGINT' => 102, 'SIGHUP' => 103] as $signalName => $signal) {
                 $events[] = ['signal', $signal, true];
                 if ($signalName === $name) break;
             }
             $events[] = $cleanup;
-            $this->assertSame([null, true, $events, array_merge($events, [$cleanup])],
-                [$result, $sameFailure, $before, $after], $name);
+            $expected = array_merge($expected, array_fill(0, 3,
+                [$name, null, true, $events, array_merge($events, [$cleanup])]));
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 
     public function testSuccessMissingExtensionsAndUndefinedSignalsKeepTheirHandling(): void

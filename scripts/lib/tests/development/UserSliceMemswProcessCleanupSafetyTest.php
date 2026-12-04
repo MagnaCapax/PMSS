@@ -63,10 +63,8 @@ PHP;
                 if ($case !== 'unavailable') $expected[] = 'terminate';
                 $expected[] = 'retry';
             }
-            $this->assertSame($case === 'success' ? true : null, $result, $case);
-            $this->assertTrue($sameFault, $case);
-            $this->assertSame($expected, $events, $case);
-            $this->assertSame([false, false], [$pipeLive, $childLive], $case);
+            $this->assertSame([$case === 'success' ? true : null, true, $expected, false, false],
+                [$result, $sameFault, $events, $pipeLive, $childLive], $case);
         }
     }
 }

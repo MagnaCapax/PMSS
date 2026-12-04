@@ -60,7 +60,10 @@ and custom decode diagnostics at callers; nullable or scalar JSON stays explicit
 Uniform observation batches use strict array comparisons with `array_fill()`;
 mixed-width batches concatenate explicit groups. Keep expected counts and widths
 independent of returned rows so missing cases and truncated records still fail.
-Command cleanup fixtures compare complete expected row batches directly. Switch-lock
+Command, container-seed and account-command cleanup fixtures compare complete expected
+row batches directly. Signal-registration fixtures derive their complete batch from the
+signal order and three failure kinds; build-probe and memsw cleanup checks group strict
+result, fault, trace and resource observations in one tuple. Switch-lock
 fixtures compare strict outcome tuples before JSON transport and check the fixed-size
 boolean batch; configuration locks group result, ownership, path and notice checks.
 

@@ -121,10 +121,9 @@ PHP;
             if ($acquired) $expectedEvents = array_merge($expectedEvents, ['pipe-close', 'reap']);
             $expectedEvents[] = 'profile-clean';
             $expectedResult = in_array($case, ['success', 'cached-exit'], true) ? "qBittorrent v5.3.0\n" : null;
-            $this->assertSame([$expectedResult, true, $expectedEvents, $expectedSignals, $profile],
-                [$result, $sameFailure, $events, $signals, $cleaned], $probe.':'.$case);
-            $this->assertSame($knownPid ? false : null, $blocking, $probe.':'.$case);
-            $this->assertSame([$case === 'pipe-close', $case === 'reap'], [$pipeLive, $processLive], $probe.':'.$case);
+            $this->assertSame([$expectedResult, true, $expectedEvents, $expectedSignals, $profile,
+                $knownPid ? false : null, $case === 'pipe-close', $case === 'reap'],
+                [$result, $sameFailure, $events, $signals, $cleaned, $blocking, $pipeLive, $processLive], $probe.':'.$case);
             $this->pmssAssertArraySubsetSame([0 => 'exec setsid '.escapeshellarg('/fixture/qbittorrent-nox').' --version',
                 1 => [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']],
                 2 => $profile], $launch);
