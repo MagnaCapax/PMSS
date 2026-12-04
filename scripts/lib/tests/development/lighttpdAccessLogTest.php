@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once dirname(__DIR__, 2).'/lighttpd/accessLog.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 class LighttpdAccessLogTest extends TestCase
 {
@@ -73,11 +74,7 @@ class LighttpdAccessLogTest extends TestCase
     public function testTrimFileClosesHandleAndReportsIoFailures(): void
     {
         // Namespace shims expose stream failures without touching the runner's handles.
-        $script = 'namespace LighttpdAccessLogTrimFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
-use function pmssTestingOperationCapture;
-function fault($stage) {
-    if ($GLOBALS['stage'] === $stage && $GLOBALS['failure'] !== null) throw $GLOBALS['failure'];
-}
+        $script = \PMSS\Testing\ProcessFixture\source('LighttpdAccessLogTrimFixture', ['fault']).<<<'PHP'
 function pmssUserFilePathIsSafe($path) { return true; }
 function pmssRegularFilePathIsReadable($path) { return true; }
 function fopen($path, $mode) {
@@ -123,6 +120,7 @@ foreach (['open-false', 'lock-false', 'identity-false', 'truncate-false', 'flush
         $GLOBALS['failure'] = substr($stage, -6) === '-throw'
             ? ($kind === 'exception' ? new \RuntimeException('stream failure') : new \Error('stream failure'))
             : null;
+        $GLOBALS['faults'] = [$stage => $GLOBALS['failure']];
         $GLOBALS['closeCalls'] = 0;
         $GLOBALS['handle'] = null;
         [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssLighttpdAccessLogTrimFile', [$path, 64]);

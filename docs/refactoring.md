@@ -1061,6 +1061,12 @@ Config-lock and support-command fixtures share `releaseThenObserve()` for
 post-release faults and selected return values, keeping their fault matrices local.
 Restart-lock, dpkg and iptables staging fixtures also share result/throwable capture;
 retain output sentinels, reference arguments and diagnostic projection at each caller.
+Root-cleanup discovery, access-log readers, managed-file refresh and relay cleanup
+fixtures share `ProcessFixture\observe()` and `fault()` for event recording and
+selected throwable dispatch. Keep event-field projection and relay close-fault
+precedence in local adapters; case matrices, throwable identity, event order and
+stream-lifetime assertions remain explicit. Tests execute on testing machines;
+devbox verification checks changed-file PHP syntax only.
 WebUI marker readers select a callable and argument list before capture, without
 a dispatch callback. Fault matrices, ownership observations and assertions stay local.
 Characterization fixtures share `pmssTestingOperationSnapshot()` for result and

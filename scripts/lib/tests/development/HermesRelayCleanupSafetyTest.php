@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssHermesRelay.php';
 
 /** Synchronous relay stream ownership; no sockets, account files or processes are used. */
@@ -69,13 +70,10 @@ class HermesRelayCleanupSafetyTest extends TestCase
     /** Fixture-native operations expose only synthetic bytes and memory-stream lifetime. */
     private function fixture(string $operation): string
     {
-        $script = 'namespace HermesCleanupFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
-use function PMSS\Testing\ProcessFixture\caseStart;
+        $script = \PMSS\Testing\ProcessFixture\source('HermesCleanupFixture', ['caseStart']).<<<'PHP'
 function observe($phase, $value) {
-    $GLOBALS['events'][] = $phase;
-    if ($phase === 'close' && $GLOBALS['closeFault']) throw $GLOBALS['faults']['close'];
-    if ($GLOBALS['phase'] === $phase) throw $GLOBALS['faults']['operation'];
-    return $value;
+    return \PMSS\Testing\ProcessFixture\observe($phase, $value,
+        $phase === 'close' && $GLOBALS['closeFault'] ? 'close' : ($GLOBALS['phase'] === $phase ? 'operation' : ''));
 }
 function pmssHermesRelayListenerOwned($port, $owner = null) {
     return observe('owner-'.(++$GLOBALS['owners']), $GLOBALS['case'] !== 'owner-false' || $GLOBALS['owners'] === 1);

@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 class LighttpdAccessLogReadSafetyTest extends TestCase
 {
@@ -71,36 +72,31 @@ class LighttpdAccessLogReadSafetyTest extends TestCase
     /** Intercept scripts/lib/lighttpd/accessLog.php with private memory streams and fixed eligibility. */
     private function observe(array $cases): array
     {
-        $script = 'namespace AccessLogReadFixture; use function pmssTestingOperationCapture;'.
-            'require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('AccessLogReadFixture', ['observe']).<<<'PHP'
 function pmssUserFilePathIsSafe($path) { return true; }
 function pmssRegularFilePathIsReadable($path) { return true; }
 function lstat($path) { return ['mode' => 0100600]; }
 function fopen($path, $mode) {
-    $GLOBALS['events'][] = 'open';
+    observe('open');
     return $GLOBALS['handle'] = \pmssTestingMemoryStreamCreate($GLOBALS['line']);
 }
-function flock($handle, $operation) { $GLOBALS['events'][] = 'lock'; return true; }
+function flock($handle, $operation) { return observe('lock', true); }
 function pmssLockFileHandleMatchesPath($handle, $path, $stat, &$opened) {
-    $GLOBALS['events'][] = 'identity'; $opened = ['size' => 128, 'nlink' => 1, 'mtime' => 1]; return true;
-}
-function observation($phase) {
-    $GLOBALS['events'][] = $phase;
-    if (($GLOBALS['case']['fault'] ?? null) === $phase) throw $GLOBALS['failure'];
+    observe('identity'); $opened = ['size' => 128, 'nlink' => 1, 'mtime' => 1]; return true;
 }
 function fseek($handle, $offset) {
-    observation('seek');
+    observe('seek');
     return array_key_exists('seek', $GLOBALS['case']) ? $GLOBALS['case']['seek'] : \fseek($handle, $offset);
 }
 function fgets($handle, $limit) {
-    observation('read');
+    observe('read');
     return array_key_exists('read', $GLOBALS['case']) ? $GLOBALS['case']['read'] : \fgets($handle, $limit);
 }
-function ftruncate($handle, $size) { $GLOBALS['events'][] = 'truncate'; return \ftruncate($handle, $size); }
-function fflush($handle) { $GLOBALS['events'][] = 'flush'; return \fflush($handle); }
+function ftruncate($handle, $size) { observe('truncate'); return \ftruncate($handle, $size); }
+function fflush($handle) { observe('flush'); return \fflush($handle); }
 function fclose($handle) {
     \rewind($handle); $GLOBALS['contents'] = \stream_get_contents($handle);
-    $GLOBALS['events'][] = 'close'; return \fclose($handle);
+    observe('close'); return \fclose($handle);
 }
 function clearstatcache(...$args) {}
 function filesize($path) { return 0; }
@@ -111,6 +107,7 @@ $rows = [];
 foreach ($cases as $case) {
     $GLOBALS['case'] = $case; $GLOBALS['events'] = []; $GLOBALS['line'] = $line;
     $kind = $case['kind'] ?? null; $failure = $kind === null ? null : new $kind('read failure');
+    $GLOBALS['faults'] = [($case['fault'] ?? '') => $failure];
     [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\pmssLighttpdAccessLogTrimFile',
         ['/fixture/access.log', $case['threshold'] ?? 1024, array_key_exists('cap', $case) ? $case['cap'] : 86400, 1800000000]);
     $rows[] = [$result, $GLOBALS['events'], $GLOBALS['contents'], is_resource($GLOBALS['handle']), $failure !== null && $caught === $failure];

@@ -3,19 +3,14 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 class RootCleanupDiscoverySafetyTest extends TestCase
 {
     /** Intercept scripts/lib/rootCleanup/collect.php at its directory and entry boundaries. */
     private function fixture(string $body): array
     {
-        $script = 'namespace RootCleanupDiscoveryFixture; require_once '
-            .var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
-function observe($phase, $value = null) {
-    $GLOBALS['events'][] = $phase;
-    if ($GLOBALS['phase'] === $phase) throw $GLOBALS['failure'];
-    return $value;
-}
+        $script = \PMSS\Testing\ProcessFixture\source('RootCleanupDiscoveryFixture', ['observe']).<<<'PHP'
 function is_dir($path) { return observe('directory', $GLOBALS['directory']); }
 function pmssSafeRootCleanupIsRotatedLog($path) { return observe('rotated', true); }
 function pmssSafeRootCleanupIsDeletableFile($path) { return observe('guard', true); }
@@ -46,10 +41,10 @@ class FileInfo {
 }
 function collect($phase = '', $kind = '\RuntimeException', $directory = true, $regular = true) {
     $GLOBALS['events'] = $GLOBALS['arguments'] = [];
-    $GLOBALS['phase'] = $phase;
     $GLOBALS['directory'] = $directory;
     $GLOBALS['regular'] = $regular;
     $GLOBALS['failure'] = new $kind('fixture discovery failure');
+    $GLOBALS['faults'] = [$phase => $GLOBALS['failure']];
     [$result, $error] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssSafeRootCleanupCollectRotatedLogs', [1, 100000]);
     return [$result, $error === null ? null : $error === $GLOBALS['failure'], $GLOBALS['events'], $GLOBALS['arguments']];
 }
