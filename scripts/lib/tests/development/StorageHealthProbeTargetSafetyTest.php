@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/storageHealth.php';
 
 class StorageHealthProbeTargetSafetyTest extends TestCase
@@ -84,20 +85,14 @@ class StorageHealthProbeTargetSafetyTest extends TestCase
     /** Intercept scripts/lib/storageHealth/smart.php and nvme.php acquisition boundaries. */
     private function observe(string $backend, array $paths, bool $readable = true, bool $available = true): array
     {
-        $script = <<<'PHP'
-namespace StorageProbeTargetFixture;
-function is_readable($path) { $GLOBALS['events'][] = ['readable', $path]; return $GLOBALS['readable']; }
-function pmssCommandPath($name) {
-    $GLOBALS['events'][] = ['lookup', $name];
-    return $GLOBALS['available'] ? '/fixture/'.$name : '';
-}
+        $script = \PMSS\Testing\ProcessFixture\source('StorageProbeTargetFixture', ['observe']).<<<'PHP'
+function is_readable($path) { return observe(['readable', $path], $GLOBALS['readable'], 'readable'); }
+function pmssCommandPath($name) { return observe(['lookup', $name], $GLOBALS['available'] ? '/fixture/'.$name : '', 'lookup'); }
 function pmssStorageHealthProbeCommand($kind, $name, $command) {
-    $GLOBALS['events'][] = ['probe', $kind, $name, $command];
-    return ['command' => 'locked '.$command, 'lock_exit_code' => 75];
+    return observe(['probe', $kind, $name, $command], ['command' => 'locked '.$command, 'lock_exit_code' => 75], 'probe');
 }
 function pmssCommandCapture($command, $timeout) {
-    $GLOBALS['events'][] = ['capture', $command, $timeout];
-    return ['rc' => 0, 'stdout' => $GLOBALS['output'], 'stderr' => ''];
+    return observe(['capture', $command, $timeout], ['rc' => 0, 'stdout' => $GLOBALS['output'], 'stderr' => ''], 'capture');
 }
 PHP;
         // Production parsers load normally; only acquisition operations are replaced.

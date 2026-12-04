@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 class QuotaHeaderShortReadSafetyTest extends TestCase
 {
@@ -43,22 +44,20 @@ class QuotaHeaderShortReadSafetyTest extends TestCase
             $cases[] = [$type, null, false, 'error', null, true, false];
         }
 
-        $script = 'namespace QuotaHeaderShortReadFixture; require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('QuotaHeaderShortReadFixture', ['observe']).<<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamOperationCapture;
 // Only private memory streams are acquired; quota commands and live files are never used.
 function is_file($path) { return true; }
 function fopen($path, $mode) {
-    $GLOBALS['events'][] = ['open', $path, $mode];
+    observe(['open', $path, $mode], null, 'open');
     return $GLOBALS['stream'] = $GLOBALS['handles'][] = pmssTestingMemoryStreamCreate();
 }
 function fread($handle, $length) {
-    $GLOBALS['events'][] = ['read', $handle === $GLOBALS['stream'], $length];
-    return $GLOBALS['header'] === null ? false : hex2bin($GLOBALS['header']);
+    return observe(['read', $handle === $GLOBALS['stream'], $length],
+        $GLOBALS['header'] === null ? false : hex2bin($GLOBALS['header']), 'read');
 }
 function fstat($handle) {
-    $GLOBALS['events'][] = ['stat', $handle === $GLOBALS['stream']];
-    if ($GLOBALS['statFailure'] !== null) throw $GLOBALS['statFailure'];
-    return $GLOBALS['stat'];
+    return observe(['stat', $handle === $GLOBALS['stream']], $GLOBALS['stat'], 'stat');
 }
 function fclose($handle) {
     return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'], $GLOBALS['closeFailure'],
@@ -79,6 +78,7 @@ foreach (json_decode(getenv('PMSS_TEST_QUOTA_SHORT_READ'), true) as [$type, $hea
         $GLOBALS[$stage.'Failure'] = $fault === null ? null
             : ($fault === 'error' ? new \Error($stage) : new \RuntimeException($stage));
     }
+    $GLOBALS['faults'] = ['stat' => $GLOBALS['statFailure']];
     [$commands, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssQuotaFixCheckCommands',
         $GLOBALS['handles'], [false, null, null, '/fixture/fstab', '/fixture/quota']);
     $short = $header !== null && strlen($header) < 16;

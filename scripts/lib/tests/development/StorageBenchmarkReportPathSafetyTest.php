@@ -4,6 +4,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 class StorageBenchmarkReportPathSafetyTest extends TestCase
 {
@@ -41,14 +42,11 @@ class StorageBenchmarkReportPathSafetyTest extends TestCase
     /** Intercept scripts/lib/storageBenchmark/report.php probes and diagnostics without host I/O. */
     private function observe(array $paths, bool $exists): array
     {
-        $script = <<<'PHP'
-namespace BenchmarkReportPathFixture;
-function is_file($path) { $GLOBALS['events'][] = ['file', $path]; return $GLOBALS['exists']; }
-function pmssJsonLineFileRead($path) { $GLOBALS['events'][] = ['read', $path]; return []; }
-function pmssCliReturnWithStderr($message, $exitCode = 1) {
-    $GLOBALS['events'][] = ['error', $message, $exitCode];
-    return $exitCode;
-}
+        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkReportPathFixture', ['observe']).'require_once '
+            .var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
+function is_file($path) { return observe(['file', $path], $GLOBALS['exists'], 'file'); }
+function pmssJsonLineFileRead($path) { return observe(['read', $path], [], 'read'); }
+function pmssCliReturnWithStderr($message, $exitCode = 1) { return observe(['error', $message, $exitCode], $exitCode, 'error'); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark/report.php',
             'BenchmarkReportPathFixture');
@@ -59,12 +57,7 @@ set_error_handler(static function ($severity, $message) { throw new \ErrorExcept
 try {
     foreach ($paths as $path) {
         $GLOBALS['events'] = [];
-        ob_start();
-        try {
-            $result = storageBenchmarkShowLast($path);
-        } finally {
-            $output = ob_get_clean();
-        }
+        [$result, $output] = \pmssTestingStdoutCapture(__NAMESPACE__.'\\storageBenchmarkShowLast', [$path]);
         $rows[] = [$result, $output, $GLOBALS['events']];
     }
 } finally {
