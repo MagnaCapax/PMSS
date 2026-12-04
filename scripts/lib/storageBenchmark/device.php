@@ -33,8 +33,9 @@ function storageBenchmarkDdSeqread(string $path, int $count, int $skip): array
     $line = trim($raw);
     // A failed read can leave a partial transfer summary; it is not a measurement.
     // NUL-containing output must not match a valid summary embedded within it.
+    // Keep measurement fields on one line and require a complete throughput unit.
     if ($rc === 0 && !pmssFilesystemPathHasNulByte($raw)
-        && preg_match('/\s([0-9.]+)\s+s,\s+([0-9.]+)\s+MB\/s/', $line, $match)) {
+        && preg_match('/[ \t]([0-9.]+)[ \t]+s,[ \t]+([0-9.]+)[ \t]+MB\/s[ \t]*(?:\r?\n|\z)/', $line, $match)) {
         $secs = pmssFiniteNonNegativeFloat($match[1]);
         $mbps = pmssFiniteNonNegativeFloat($match[2]);
         if ($secs !== null && $mbps !== null) return ['rc' => $rc, 'mbps' => $mbps, 'secs' => $secs];
