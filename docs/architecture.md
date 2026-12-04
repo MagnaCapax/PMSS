@@ -583,6 +583,8 @@ named event-key adapters remain local.
 Callers retain their fault matrices, throwable messages, exact traces and assertions;
 leak observation precedes explicit memory-stream cleanup. These helpers are used
 only by tests. Shared primitives are imported; runtime functions retain local I/O shims.
+Command, port-reservation and sendmail cleanup fixtures expand throwable families
+with `caseKinds()` at execution, keeping one parent scenario and paired expected rows.
 Stream fixtures likewise require `scripts/lib/testing/filesystem.php` and import
 its global helpers directly; namespace-local exports are reserved for runtime
 functions that must resolve intercepted I/O shims.

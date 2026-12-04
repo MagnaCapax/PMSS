@@ -9,7 +9,7 @@ class SupportSendmailCleanupSafetyTest extends TestCase
 {
     public function testPipeValidationAndCloseFailuresStillReapTheProcess(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('SupportSendmailCleanupFixture', ['caseStart', 'launchRecord', 'observe', 'operationCaptureAndClose', 'pipeOpen', 'processOpen', 'releaseThenObserve']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('SupportSendmailCleanupFixture', ['caseKinds', 'launchRecord', 'observe', 'operationCaptureAndClose', 'pipeOpen', 'processOpen', 'releaseThenObserve']).<<<'PHP'
 class RuntimeException extends \RuntimeException {}
 function proc_open($command, $spec, &$pipes) {
     launchRecord([$command, $spec]);
@@ -40,9 +40,9 @@ PHP;
             'SupportSendmailCleanupFixture', ['envelope.php', 'sendmail.php']);
         $script .= <<<'PHP'
 $rows = [];
-foreach (json_decode(getenv('PMSS_TEST_SENDMAIL_CLEANUP'), true) as [$case, $phase, $type, $reapType]) {
+foreach (json_decode(getenv('PMSS_TEST_SENDMAIL_CLEANUP'), true) as [$case, $phase, $reapType])
+foreach (caseKinds($phase === '' ? [] : [$phase], $phase !== '', ' failure') as $type) {
     $GLOBALS['case'] = $case;
-    caseStart($phase === '' ? [] : [$phase], $type, ' failure');
     $GLOBALS['launch'] = $GLOBALS['write'] = null;
     $GLOBALS['checks'] = 0;
     if ($reapType !== '') $GLOBALS['faults']['reap'] = new $reapType('reap failure');
@@ -55,25 +55,23 @@ foreach (json_decode(getenv('PMSS_TEST_SENDMAIL_CLEANUP'), true) as [$case, $pha
 }
 echo json_encode($rows);
 PHP;
-        $cases = [['ok', '', '', ''], ['exit', '', '', ''], ['open-false', '', '', '']];
+        $cases = [['ok', '', ''], ['exit', '', ''], ['open-false', '', '']];
         foreach (range(0, 2) as $index) {
-            foreach (['missing', 'invalid'] as $kind) $cases[] = [$kind.'-'.$index, '', '', ''];
+            foreach (['missing', 'invalid'] as $kind) $cases[] = [$kind.'-'.$index, '', ''];
         }
         // Exceptions and errors at acquisition, use, cleanup, and combined close/reap failures.
-        foreach (['RuntimeException', 'Error'] as $type) {
-            foreach (['open', 'validate-1', 'validate-2', 'validate-3', 'write', 'read',
-                'close stdin', 'close stdout', 'close stderr', 'reap'] as $phase) {
-                $cases[] = ['ok', $phase, $type, ''];
-            }
-            $cases[] = ['missing-2', 'close stdin', $type, ''];
-            foreach (['RuntimeException', 'Error'] as $reapType) {
-                $cases[] = ['ok', 'close stdout', $type, $reapType];
-                $cases[] = ['missing-2', 'close stdin', $type, $reapType];
-            }
+        foreach (['open', 'validate-1', 'validate-2', 'validate-3', 'write', 'read',
+            'close stdin', 'close stdout', 'close stderr', 'reap'] as $phase) {
+            $cases[] = ['ok', $phase, ''];
+        }
+        $cases[] = ['missing-2', 'close stdin', ''];
+        foreach (['RuntimeException', 'Error'] as $reapType) {
+            $cases[] = ['ok', 'close stdout', $reapType];
+            $cases[] = ['missing-2', 'close stdin', $reapType];
         }
         $launch = ["'/fixture/send mail' -t -i", [0 => ['pipe', 'w'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']]];
         $expected = [];
-        foreach ($cases as [$case, $phase, , $reapType]) {
+        foreach ($cases as [$case, $phase, $reapType]) {
             $events = ['open'];
             $started = $phase !== 'open' && $case !== 'open-false';
             $invalid = strpos($case, 'missing-') === 0 || strpos($case, 'invalid-') === 0;
@@ -99,7 +97,7 @@ PHP;
                 : ($case === 'open-false' ? 'Unable to start sendmail transport.'
                     : ($invalid ? 'Sendmail transport did not provide usable pipes.'
                         : ($case === 'exit' ? 'Support mail delivery failed: diagnostic' : null))));
-            $expected[] = [$message, true, false, $events, $launch, $write];
+            array_push($expected, ...array_fill(0, $phase === '' ? 1 : 2, [$message, true, false, $events, $launch, $write]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_SENDMAIL_CLEANUP' => json_encode($cases)]));
     }

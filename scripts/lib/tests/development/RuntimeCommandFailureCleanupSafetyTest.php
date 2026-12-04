@@ -41,11 +41,11 @@ PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', 'CommandFailureCleanupFixture', ['commandProcess.php']);
         $script .= <<<'PHP'
 $rows = [];
-foreach (json_decode(getenv('PMSS_TEST_COMMAND_FAILURE_CLEANUP'), true) as [$case, $phases, $type, $returnFalse]) {
+foreach (json_decode(getenv('PMSS_TEST_COMMAND_FAILURE_CLEANUP'), true) as [$case, $phases, $returnFalse])
+foreach (caseKinds($phases, $phases !== [], ' failure') as $type) {
     $GLOBALS['case'] = $case;
     $GLOBALS['returnFalse'] = $returnFalse;
     $GLOBALS['stdinFailed'] = false;
-    caseStart($phases, $type, ' failure');
     [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssCommandPipedCapture',
         ['fixture-command', 'fixture-command', 0, 0, false, 'launch failure', 17]);
     // Cleanup faults supersede setup faults; within pipe cleanup, the first fault wins.
@@ -67,32 +67,30 @@ PHP;
         $cases = [];
         foreach (['missing-0', 'missing-1', 'missing-2', 'invalid-0', 'invalid-1', 'invalid-2',
             'blocking-1', 'blocking-2'] as $case) {
-            foreach ([false, true] as $returnFalse) $cases[] = [$case, [], '', $returnFalse];
+            foreach ([false, true] as $returnFalse) $cases[] = [$case, [], $returnFalse];
         }
-        $cases[] = ['setup', [], '', true];
-        $cases[] = ['stdin-live', [], '', false];
-        foreach (['RuntimeException', 'Error'] as $type) {
-            // Both false-close outcomes retain cleanup ordering and throwable precedence.
-            foreach ([['close-1'], ['close-2'], ['terminate'], ['reap'],
-                ['close-1', 'close-2', 'terminate', 'reap']] as $phases) {
-                $cases[] = ['setup', $phases, $type, true];
-                $cases[] = ['stdin-live', $phases, $type, false];
+        $cases[] = ['setup', [], true];
+        $cases[] = ['stdin-live', [], false];
+        // Both false-close outcomes retain cleanup ordering and throwable precedence.
+        foreach ([['close-1'], ['close-2'], ['terminate'], ['reap'],
+            ['close-1', 'close-2', 'terminate', 'reap']] as $phases) {
+            $cases[] = ['setup', $phases, true];
+            $cases[] = ['stdin-live', $phases, false];
+        }
+        foreach ([['close-0'], ['close-1'], ['close-2'], ['terminate'], ['reap'],
+            ['close-0', 'close-1'], ['close-1', 'terminate'], ['terminate', 'reap'],
+            ['close-0', 'terminate', 'reap']] as $phases) {
+            $cases[] = [in_array('close-2', $phases, true) ? 'missing-0' : 'missing-2', $phases, false];
+        }
+        // Nonblocking setup fails after stdin has already closed normally.
+        $cases[] = ['blocking-2', ['close-1'], false];
+        // A thrown setup operation must reach the same cleanup as a false result.
+        foreach (['close-0', 'blocking-1', 'blocking-2'] as $phase) {
+            $cases[] = ['setup', [$phase], false];
+            foreach (['close-1', 'close-2', 'terminate', 'reap'] as $cleanupPhase) {
+                $cases[] = ['setup', [$phase, $cleanupPhase], false];
             }
-            foreach ([['close-0'], ['close-1'], ['close-2'], ['terminate'], ['reap'],
-                ['close-0', 'close-1'], ['close-1', 'terminate'], ['terminate', 'reap'],
-                ['close-0', 'terminate', 'reap']] as $phases) {
-                $cases[] = [in_array('close-2', $phases, true) ? 'missing-0' : 'missing-2', $phases, $type, false];
-            }
-            // Nonblocking setup fails after stdin has already closed normally.
-            $cases[] = ['blocking-2', ['close-1'], $type, false];
-            // A thrown setup operation must reach the same cleanup as a false result.
-            foreach (['close-0', 'blocking-1', 'blocking-2'] as $phase) {
-                $cases[] = ['setup', [$phase], $type, false];
-                foreach (['close-1', 'close-2', 'terminate', 'reap'] as $cleanupPhase) {
-                    $cases[] = ['setup', [$phase, $cleanupPhase], $type, false];
-                }
-                $cases[] = ['setup', [$phase, 'close-1', 'close-2', 'terminate', 'reap'], $type, false];
-            }
+            $cases[] = ['setup', [$phase, 'close-1', 'close-2', 'terminate', 'reap'], false];
         }
         $expected = [];
         foreach ($cases as [$case, $phases]) {
@@ -113,7 +111,7 @@ PHP;
             $events[] = 'reap';
             $result = $phases === [] ? ['rc' => 17, 'stdout' => '', 'stderr' => 'proc_open pipes unavailable',
                 'timed_out' => false, 'launch_failed' => false, 'pipe_failed' => true] : null;
-            $expected[] = [$result, true, false, $events];
+            array_push($expected, ...array_fill(0, $phases === [] ? 1 : 2, [$result, true, false, $events]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_COMMAND_FAILURE_CLEANUP' => json_encode($cases)]));
     }

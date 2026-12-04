@@ -24,11 +24,11 @@ PHP;
             'CommandTimeoutCleanupFixture');
         $script .= <<<'PHP'
 $rows = [];
-foreach (json_decode(getenv('PMSS_TEST_TIMEOUT_CLEANUP'), true) as [$signal, $closeResult, $phases, $kind]) {
-    caseStart($phases, $kind);
+foreach (json_decode(getenv('PMSS_TEST_TIMEOUT_CLEANUP'), true) as [$signal, $closeResult, $phases])
+foreach (caseKinds($phases, $phases !== []) as $kind) {
     // Distinct families expose which failure wins when termination and reaping both throw.
     if (count($phases) > 1) {
-        $otherKind = $kind === 'Error' ? 'RuntimeException' : 'Error';
+        $otherKind = $kind === \Error::class ? \RuntimeException::class : \Error::class;
         $GLOBALS['faults'][$phases[1]] = new $otherKind($phases[1]);
     }
     $GLOBALS['signal'] = $signal; $GLOBALS['closeResult'] = $closeResult; $GLOBALS['log'] = null;
@@ -43,20 +43,18 @@ PHP;
         $cases = $expected = [];
         foreach (['SIGTERM' => 124, 'SIGKILL' => 137] as $signal => $rc) {
             foreach ([-1, 0, 9, false] as $closeResult) {
-                $cases[] = [$signal, $closeResult, [], null];
+                $cases[] = [$signal, $closeResult, []];
                 $expected[] = [$rc, true, false, ['terminate', 'reap', 'clock', 'log'],
                     ['fixture-command', 5, 10.5, $signal, $rc]];
-                foreach (['RuntimeException', 'Error'] as $kind) {
-                    foreach ([['terminate'], ['reap-1-before'], ['reap-1-after'], ['clock'], ['log'],
-                        ['terminate', 'reap-1-before'], ['terminate', 'reap-1-after']] as $phases) {
-                        $cases[] = [$signal, $closeResult, $phases, $kind];
-                        $last = end($phases);
-                        $trace = ['terminate', 'reap'];
-                        if ($last === 'clock' || $last === 'log') $trace[] = 'clock';
-                        if ($last === 'log') $trace[] = 'log';
-                        $expected[] = [null, true, $last === 'reap-1-before', $trace,
-                            $last === 'log' ? ['fixture-command', 5, 10.5, $signal, $rc] : null];
-                    }
+                foreach ([['terminate'], ['reap-1-before'], ['reap-1-after'], ['clock'], ['log'],
+                    ['terminate', 'reap-1-before'], ['terminate', 'reap-1-after']] as $phases) {
+                    $cases[] = [$signal, $closeResult, $phases];
+                    $last = end($phases);
+                    $trace = ['terminate', 'reap'];
+                    if ($last === 'clock' || $last === 'log') $trace[] = 'clock';
+                    if ($last === 'log') $trace[] = 'log';
+                    array_push($expected, ...array_fill(0, 2, [null, true, $last === 'reap-1-before', $trace,
+                        $last === 'log' ? ['fixture-command', 5, 10.5, $signal, $rc] : null]));
                 }
             }
         }

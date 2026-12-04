@@ -9,7 +9,7 @@ class RtorrentPortReservationCleanupSafetyTest extends TestCase
 {
     public function testExclusiveReservationsRollBackAfterCloseAndReadabilityFaults(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RtorrentPortReservationCleanupFixture', ['caseStart', 'observe', 'operationCaptureAndClose', 'pipeOpen', 'releaseThenObserve']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('RtorrentPortReservationCleanupFixture', ['caseKinds', 'observe', 'operationCaptureAndClose', 'pipeOpen', 'releaseThenObserve']).<<<'PHP'
 class RuntimeException extends \RuntimeException {}
 function pmssPathTargetIsSafe($path, $absolute) { return true; }
 function pmssDirEnsureExists($path, $mode) { return true; }
@@ -34,9 +34,9 @@ PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/portReservation.php', 'RtorrentPortReservationCleanupFixture');
         $script .= <<<'PHP'
 $rows = [];
-foreach (json_decode(getenv('PMSS_TEST_PORT_RESERVATION_CLEANUP'), true) as [$case, $phase, $type, $cleanupType]) {
+foreach (json_decode(getenv('PMSS_TEST_PORT_RESERVATION_CLEANUP'), true) as [$case, $phase, $cleanupType])
+foreach (caseKinds($phase === '' ? [] : [$phase], $phase !== '', ' failure') as $type) {
     $GLOBALS['case'] = $case;
-    caseStart($phase === '' ? [] : [$phase], $type, ' failure');
     $GLOBALS['removed'] = [];
     $GLOBALS['open'] = null;
     if ($cleanupType !== '') $GLOBALS['faults']['unlink'] = new $cleanupType('unlink failure');
@@ -51,19 +51,17 @@ echo json_encode($rows);
 PHP;
         $cases = [];
         foreach (['success', 'close-false', 'unreadable', 'open-failed', 'occupied', 'linked'] as $case) {
-            $cases[] = [$case, '', '', ''];
+            $cases[] = [$case, '', ''];
         }
-        foreach (['RuntimeException', 'Error'] as $type) {
-            $cases[] = ['success', 'open', $type, ''];
-            $cases[] = ['open-failed', 'exists', $type, ''];
-            $cases[] = ['unreadable', 'unlink', $type, ''];
-            foreach (['close', 'readable'] as $phase) {
-                foreach (['success', 'unlink-false'] as $case) $cases[] = [$case, $phase, $type, ''];
-                foreach (['RuntimeException', 'Error'] as $cleanupType) $cases[] = ['success', $phase, $type, $cleanupType];
-            }
+        $cases[] = ['success', 'open', ''];
+        $cases[] = ['open-failed', 'exists', ''];
+        $cases[] = ['unreadable', 'unlink', ''];
+        foreach (['close', 'readable'] as $phase) {
+            foreach (['success', 'unlink-false'] as $case) $cases[] = [$case, $phase, ''];
+            foreach (['RuntimeException', 'Error'] as $cleanupType) $cases[] = ['success', $phase, $cleanupType];
         }
         $expected = [];
-        foreach ($cases as [$case, $phase, , $cleanupType]) {
+        foreach ($cases as [$case, $phase, $cleanupType]) {
             $events = [];
             $open = null;
             $removed = [];
@@ -87,7 +85,8 @@ PHP;
             $message = $cleanupType !== '' ? 'unlink failure' : ($phase !== '' ? $phase.' failure'
                 : (in_array($case, ['occupied', 'linked'], true) ? 'No available rTorrent scgi port reservation slots'
                     : (in_array($case, ['unreadable', 'open-failed'], true) ? 'Unable to reserve port file: /fixture/ports/scgi/4000' : null)));
-            $expected[] = [$message === null ? 4000 : null, $message, true, false, $events, $open, $removed];
+            array_push($expected, ...array_fill(0, $phase === '' ? 1 : 2,
+                [$message === null ? 4000 : null, $message, true, false, $events, $open, $removed]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script,
             ['PMSS_TEST_PORT_RESERVATION_CLEANUP' => json_encode($cases)]));

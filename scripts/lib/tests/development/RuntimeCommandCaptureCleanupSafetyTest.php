@@ -46,8 +46,8 @@ PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandProcess.php', 'CommandCaptureCleanupFixture');
         $script .= <<<'PHP'
 $rows = [];
-foreach (json_decode(getenv('PMSS_TEST_CAPTURE_CLEANUP'), true) as [$inherited, $seconds, $timeout, $phases, $type]) {
-    caseStart($phases, $type, ' failure');
+foreach (json_decode(getenv('PMSS_TEST_CAPTURE_CLEANUP'), true) as [$inherited, $seconds, $timeout, $phases])
+foreach (caseKinds($phases, $phases !== [], ' failure') as $type) {
     $GLOBALS['cleanup'] = false; $GLOBALS['timeout'] = $timeout;
     [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssCommandProcessCapture',
         ['fixture-command', 'fixture-command', $seconds, 0, false, '', 1, false, '', null, null, $inherited]);
@@ -64,7 +64,7 @@ PHP;
                 $ready = array_merge($start, $inherited ? [] : ['drain', 'pipes-close']);
                 $polled = array_merge($ready, $inherited || $seconds > 0 ? ['status'] : []);
                 $normal = array_merge($polled, ['exit-close', 'after-close']);
-                $cases[] = [$inherited, $seconds, false, [], ''];
+                $cases[] = [$inherited, $seconds, false, []];
                 $expected[] = [['rc' => $inherited || $seconds > 0 ? 7 : -1,
                     'stdout' => $inherited ? '' : 'out', 'stderr' => $inherited ? '' : 'err',
                     'timed_out' => false, 'launch_failed' => false, 'pipe_failed' => false], true, false, $normal];
@@ -78,15 +78,13 @@ PHP;
                 // Unbounded piped capture reaches the timeout finalizer directly after draining.
                 if (!$inherited) $faultTraces += ['timeout-close' => array_merge($ready, ['timeout-close']),
                     'timeout-log' => array_merge($ready, ['timeout-close', 'timeout-log'])];
-                foreach (['RuntimeException', 'Error'] as $type) {
-                    foreach ($faultTraces as $phase => $trace) {
-                        $closed = in_array($phase, ['after-close', 'timeout-log'], true);
-                        foreach ($closed ? [[]] : [[], ['terminate'], ['reap'], ['terminate', 'reap']] as $extra) {
-                            $phases = array_merge([$phase], $extra);
-                            $cases[] = [$inherited, $seconds, strpos($phase, 'timeout-') === 0, $phases, $type];
-                            $expected[] = [null, true, false, array_merge($trace, ['pipes-close'],
-                                $closed ? [] : ['terminate', 'reap'])];
-                        }
+                foreach ($faultTraces as $phase => $trace) {
+                    $closed = in_array($phase, ['after-close', 'timeout-log'], true);
+                    foreach ($closed ? [[]] : [[], ['terminate'], ['reap'], ['terminate', 'reap']] as $extra) {
+                        $phases = array_merge([$phase], $extra);
+                        $cases[] = [$inherited, $seconds, strpos($phase, 'timeout-') === 0, $phases];
+                        array_push($expected, ...array_fill(0, 2, [null, true, false, array_merge($trace, ['pipes-close'],
+                            $closed ? [] : ['terminate', 'reap'])]));
                     }
                 }
             }
