@@ -1079,6 +1079,15 @@ observations. Child fixtures use `pmssTestingRemoveTree()` for temporary-tree
 cleanup instead of declaring another recursive remover. Execution belongs on
 testing machines; devbox verification checks changed-file PHP syntax only.
 
+The 2026-12-04 whole-tree DRY audit scanned 3,488 tracked source files. Remaining
+stdout-buffer sites need their scope and observation contracts preserved:
+`FilemanagerSkeletonContractTest` uses the include-created `$cfg` after capture,
+and `userUpdateEnvironmentCharacterizationTest` reads variables assigned by its
+injected action. Moving either body into a callback changes those bindings unless
+they are explicitly preserved. `IndexRemoteFramesFailoverTest` deliberately opens
+an unclosed payload buffer and checks the resulting buffer balance. The audit
+stopped without a code change; runtime LOC and concepts deltas were both zero.
+
 Warning-free input fixtures share `pmssAssertNoPhpWarnings()` for PHP error-handler
 installation, capture and restoration. Keep malformed inputs and expected values
 at the callers. Every captured warning fails the shared empty-capture assertion;
