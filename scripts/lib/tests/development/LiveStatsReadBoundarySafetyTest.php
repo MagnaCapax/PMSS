@@ -82,25 +82,27 @@ function is_file($path) { return observe(['file', $path], $GLOBALS['case'] !== '
 function file_get_contents($path) { return observe(['read', $path], $GLOBALS['payload'], 'read'); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/liveStats.php', 'LiveStatsRingReadFixture');
-        $script .= <<<'PHP'
+        $paths = ['/fixture/ring.json', 'relative.json', './-ring.json'];
+        $cases = ['valid' => '{"samples":[{"t":1}]}', 'empty' => '{"samples":[]}', 'invalid' => '{',
+            'shape' => '{"samples":1}', 'failed' => false, 'link' => '', 'missing' => ''];
+        $script .= '[$paths, $cases] = '.var_export([$paths, $cases], true).';'.<<<'PHP'
 $results = [];
-foreach (['/fixture/ring.json', 'relative.json', './-ring.json'] as $path) {
-    foreach (['valid' => '{"samples":[{"t":1}]}', 'empty' => '{"samples":[]}', 'invalid' => '{',
-        'shape' => '{"samples":1}', 'failed' => false, 'link' => '', 'missing' => ''] as $case => $payload) {
+foreach ($paths as $path) {
+    foreach ($cases as $case => $payload) {
         $GLOBALS['case'] = $case; $GLOBALS['payload'] = $payload; $GLOBALS['events'] = [];
-        $results[] = [$case, $path, pmssLiveStatsRingRead($path), $GLOBALS['events']];
+        $results[] = [pmssLiveStatsRingRead($path), $GLOBALS['events']];
     }
 }
 echo json_encode($results);
 PHP;
-        $results = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(21, count($results));
-        foreach ($results as [$case, $path, $samples, $events]) {
-            $expected = [['link', $path]];
-            if ($case !== 'link') $expected[] = ['file', $path];
-            if (!in_array($case, ['link', 'missing'], true)) $expected[] = ['read', $path];
-            $this->assertSame([$case === 'valid' ? [['t' => 1]] : [], $expected], [$samples, $events]);
+        $expected = [];
+        foreach ($paths as $path) foreach ($cases as $case => $payload) {
+            $events = [['link', $path]];
+            if ($case !== 'link') $events[] = ['file', $path];
+            if (!in_array($case, ['link', 'missing'], true)) $events[] = ['read', $path];
+            $expected[] = [$case === 'valid' ? [['t' => 1]] : [], $events];
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 
     /** Replace acquisition and observations; only a private memory stream is opened. */

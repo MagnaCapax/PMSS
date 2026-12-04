@@ -29,11 +29,21 @@ function fclose($handle) {
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', 'CommandPipeCloseRetryFixture');
-        $cases = [];
+        $cases = $expected = [];
         foreach (['closed-false', 'closed-throw', 'live-false', 'live-throw', 'retry-throw',
             'always-throw', 'false-then-throw'] as $mode) {
             foreach ([[], [0], [1], [2], [0, 2], [0, 1, 2]] as $slots) {
-                foreach ([false, true] as $errorFirst) $cases[] = [$mode, $slots, $errorFirst];
+                $events = [];
+                foreach (range(0, 2) as $slot) {
+                    $events[] = $slot;
+                    if (in_array($slot, $slots, true) && !in_array($mode, ['closed-false', 'closed-throw'], true)) {
+                        $events[] = $slot;
+                    }
+                }
+                foreach ([false, true] as $errorFirst) {
+                    $cases[] = [$mode, $slots, $errorFirst];
+                    $expected[] = [true, $mode === 'always-throw' ? count($slots) : 0, $events, null, true];
+                }
             }
         }
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
@@ -59,18 +69,6 @@ foreach ($cases as [$mode, $slots, $errorFirst]) {
 }
 echo json_encode($results);
 PHP;
-        $results = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(count($cases), count($results));
-        foreach ($cases as $index => [$mode, $slots, $errorFirst]) {
-            $events = [];
-            foreach (range(0, 2) as $slot) {
-                $events[] = $slot;
-                if (in_array($slot, $slots, true) && !in_array($mode, ['closed-false', 'closed-throw'], true)) {
-                    $events[] = $slot;
-                }
-            }
-            $this->assertSame([true, $mode === 'always-throw' ? count($slots) : 0, $events, null, true],
-                $results[$index], json_encode([$mode, $slots, $errorFirst]));
-        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

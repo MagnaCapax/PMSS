@@ -74,11 +74,7 @@ foreach ($cases as $case) {
 }
 echo json_encode($results);
 PHP;
-        $results = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(count($cases), count($results));
-        foreach ($expected as $index => $result) {
-            $this->assertSame($result, $results[$index], json_encode($cases[$index]));
-        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 
     /** Build the expected capture from scripted reads, independently of polling and stream state. */

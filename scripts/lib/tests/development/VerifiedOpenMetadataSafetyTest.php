@@ -13,25 +13,23 @@ class VerifiedOpenMetadataSafetyTest extends TestCase
         $cases = [[true, 'ok'], [false, 'ok'], [false, 'false'],
             [false, 'RuntimeException'], [false, 'Error'], ['RuntimeException', 'ok'],
             ['Error', 'ok'], ['RuntimeException', 'Error'], ['Error', 'RuntimeException']];
-        foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
-            $results = $this->observeAcquisition($prefix, $cases);
-            $this->assertSame(count($cases) * 2, count($results));
-            $index = 0;
-            foreach ($cases as [$match, $cleanup]) {
-                foreach ([false, true] as $supplied) {
-                    $success = $match === true;
-                    $events = $supplied ? [] : ['cache', 'lstat'];
-                    $events[] = ['open', '/fixture/state', 'rbn'];
-                    $events[] = 'match';
-                    if (!$success) $events[] = ['close', null];
-                    // The original matcher fault propagates unless cleanup raises its own fault.
-                    $fault = !$success && in_array($cleanup, ['RuntimeException', 'Error'], true)
-                        ? 'cleanup' : (is_string($match) ? 'match' : null);
-                    $this->assertSame([$success, $match === false && $fault === null, $success || $cleanup === 'false',
-                        $success ? ['dev' => 1, 'ino' => 2] : null, $fault, true, $events],
-                        $results[$index++], $prefix.' acquisition case '.($index - 1));
-                }
+        $expected = [];
+        foreach ($cases as [$match, $cleanup]) {
+            foreach ([false, true] as $supplied) {
+                $success = $match === true;
+                $events = $supplied ? [] : ['cache', 'lstat'];
+                $events[] = ['open', '/fixture/state', 'rbn'];
+                $events[] = 'match';
+                if (!$success) $events[] = ['close', null];
+                // The original matcher fault propagates unless cleanup raises its own fault.
+                $fault = !$success && in_array($cleanup, ['RuntimeException', 'Error'], true)
+                    ? 'cleanup' : (is_string($match) ? 'match' : null);
+                $expected[] = [$success, $match === false && $fault === null, $success || $cleanup === 'false',
+                    $success ? ['dev' => 1, 'ino' => 2] : null, $fault, true, $events];
             }
+        }
+        foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
+            $this->assertSame($expected, $this->observeAcquisition($prefix, $cases), $prefix.' acquisition');
         }
     }
 

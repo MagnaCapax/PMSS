@@ -52,9 +52,7 @@ foreach ($cases as $path) {
 }
 echo json_encode($results);
 PHP;
-        $results = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(count($paths) * 2, count($results));
-        $index = 0;
+        $expected = [];
         foreach ($paths as $path) {
             foreach ([false, true] as $supplied) {
                 $accepted = in_array($path, $valid, true);
@@ -64,10 +62,10 @@ PHP;
                     $events[] = ['open', $path, 'rbn'];
                     $events[] = ['fstat'];
                 }
-                $this->assertSame([!$accepted, $accepted, $accepted,
-                    $accepted ? ['mode' => 0100644, 'dev' => 1, 'ino' => 2] : null, $events],
-                    $results[$index++], 'path case '.($index - 1));
+                $expected[] = [!$accepted, $accepted, $accepted,
+                    $accepted ? ['mode' => 0100644, 'dev' => 1, 'ino' => 2] : null, $events];
             }
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

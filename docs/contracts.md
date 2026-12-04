@@ -2743,6 +2743,8 @@ This supersedes the OpenClaw provisioning bullet's Pikkumies exclusion above
 
 Cleanup fixtures compare complete expected batches built from caller-owned case tables;
 strict equality covers row count, order, fault identity, leaks and operation traces.
+File-acquisition, pipe read/retry and live-stat ring fixtures use the same batches;
+expected rows come from parent cases rather than labels echoed by child results.
 Reflected characterization fixtures share `pmssTestingFunctionExport()` and
 ordered `pmssTestingFunctionExports()` batches in
 `scripts/lib/testing/filesystem.php`, loaded by `TestCase.php`; fixtures need no
