@@ -75,14 +75,14 @@ foreach ($cleaners as $cleaner) {
             $expectedFault = $GLOBALS['faults']['rmdir:profile'] = new \Error('root cleanup fault');
         }
         [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\'.$cleaner, ['/fixture/profile']);
-        $rows[] = [$cleaner, $mode, $stage, $caught === $expectedFault, $result,
+        $rows[] = [$caught === $expectedFault, $result,
             $GLOBALS['events'], $GLOBALS['removed'], $GLOBALS['directory'], $GLOBALS['order']];
     }
 }
 echo json_encode($rows);
 PHP;
         $expected = [];
-        foreach ($cleaners as $cleaner) foreach ($cases as [$mode, $stage]) {
+        foreach ($cases as [$mode, $stage]) {
             $events = $normal;
             if ($mode === 'empty') $events = ['directory-open', 'iterator-open', 'walk', 'walk-end', 'rmdir:profile'];
             if (in_array($mode, ['throw', 'combined'], true)) {
@@ -96,9 +96,9 @@ PHP;
                     $expectedRemoved[] = '/fixture/profile'.($name === 'profile' ? '' : '/'.$name);
                 }
             }
-            $expected[] = [$cleaner, $mode, $stage, true, null, $events, $expectedRemoved, ['/fixture/profile', \FilesystemIterator::SKIP_DOTS],
+            $expected[] = [true, null, $events, $expectedRemoved, ['/fixture/profile', \FilesystemIterator::SKIP_DOTS],
                 $stage === 'directory-open' ? null : \RecursiveIteratorIterator::CHILD_FIRST];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+        $this->assertSame(array_merge($expected, $expected), $this->pmssRunInlinePhpJson($script));
     }
 }

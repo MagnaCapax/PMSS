@@ -60,7 +60,7 @@ foreach ($cases as $case) {
         foreach (['open' => 'io', 'write' => 'io', 'flush' => 'io', 'close' => 'close', 'unlink' => 'unlink'] as $step => $failure) {
             if (in_array($step, $GLOBALS['phases'], true)) $expectedFailure = $GLOBALS['faults'][$failure];
         }
-        $results[] = [$case, $result, $caught === $expectedFailure, (bool) $live, $GLOBALS['events']];
+        $results[] = [$result, $caught === $expectedFailure, (bool) $live, $GLOBALS['events']];
     }
 }
 echo json_encode($results);
@@ -77,9 +77,8 @@ PHP;
             }
             $ordinary = in_array($case, ['valid', 'open-false', 'write-false', 'write-zero',
                 'flush-false', 'close-false', 'unlink-false'], true);
-            $row = [$case, $ordinary ? in_array($case, ['valid', 'close-false', 'unlink-false'], true) : null,
-                true, false, $events];
-            array_push($expected, $row, $row);
+            array_push($expected, ...array_fill(0, 2, [$ordinary ? in_array($case, ['valid', 'close-false', 'unlink-false'], true) : null,
+                true, false, $events]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }

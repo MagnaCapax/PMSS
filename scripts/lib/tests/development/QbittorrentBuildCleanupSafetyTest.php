@@ -86,7 +86,7 @@ foreach ($probes as $probe) {
                 },
                 'pause' => static function (): void { observe('pause'); },
             ]]);
-            $rows[] = [$probe, $case, $result, $caught === $failure, $GLOBALS['events'],
+            $rows[] = [$result, $caught === $failure, $GLOBALS['events'],
                 $GLOBALS['signals'], $GLOBALS['cleaned'], $GLOBALS['launch'], $GLOBALS['blocking'],
                 is_resource($GLOBALS['pipe']), is_resource($GLOBALS['process'])];
             // A throwing close stub leaves only its own memory resource for the fixture to release.
@@ -102,7 +102,7 @@ PHP;
             ['HOME' => $profile, 'XDG_CONFIG_HOME' => $profile.'/.config',
                 'XDG_DATA_HOME' => $profile.'/.local/share', 'XDG_CACHE_HOME' => $profile.'/.cache']];
         $expected = [];
-        foreach ($probes as $probe) foreach ($cases as $case => $phase) {
+        foreach ($cases as $case => $phase) {
             $complete = in_array($case, ['success', 'exit-failure', 'cached-exit'], true);
             $acquired = !in_array($case, ['launch', 'launch-false'], true);
             $knownPid = $acquired && !in_array($case, ['initial-status', 'initial-status-false'], true);
@@ -126,9 +126,9 @@ PHP;
             $expectedEvents[] = 'profile-clean';
             $expectedResult = in_array($case, ['success', 'cached-exit'], true) ? "qBittorrent v5.3.0\n" : null;
             array_push($expected, ...array_fill(0, $phase === null ? 1 : 2,
-                [$probe, $case, $expectedResult, true, $expectedEvents, $expectedSignals, $profile, $launch,
+                [$expectedResult, true, $expectedEvents, $expectedSignals, $profile, $launch,
                     $knownPid ? false : null, $case === 'pipe-close', $case === 'reap']));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+        $this->assertSame(array_merge($expected, $expected), $this->pmssRunInlinePhpJson($script));
     }
 }

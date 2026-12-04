@@ -60,7 +60,7 @@ foreach ($cases as [$case, $falseAt, $busy, $stages]) {
         $live = array_map('is_resource', $GLOBALS['handles']);
         $transferred = is_array($result)
             && $result === ['recreate' => $GLOBALS['handles']['recreate'], 'restart' => $GLOBALS['handles']['restart']];
-        $rows[] = [$case, $reason, $caught !== null ? 'not-returned' : (is_array($result) ? 'success' : $result), $caught === $expectedFailure,
+        $rows[] = [$reason, $caught !== null ? 'not-returned' : (is_array($result) ? 'success' : $result), $caught === $expectedFailure,
             $live, $transferred, $GLOBALS['closedOwned'], $GLOBALS['events'], $GLOBALS['arguments']];
         resourcesClose();
     }
@@ -80,7 +80,7 @@ PHP;
                 }
             }
             array_push($expected, ...array_fill(0, 2,
-                [$case, $expectedReason, $expectedResult, true, $live, $success, $closed, $events, $expectedArguments]));
+                [$expectedReason, $expectedResult, true, $live, $success, $closed, $events, $expectedArguments]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }

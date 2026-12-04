@@ -48,7 +48,7 @@ foreach ($cases as $case => $stages) {
         $GLOBALS['case'] = $case; $GLOBALS['reaps'] = 0; $GLOBALS['pipe'] = null;
         [$result, $caught] = operationCapture(__NAMESPACE__.'\\pmssUserSliceMemswWrite', ['/fixture/memory limit', '-1']);
         $expectedFault = $stages === [] ? null : $GLOBALS['faults'][end($stages)];
-        $rows[] = [$case, $result, $caught === $expectedFault, $GLOBALS['events'],
+        $rows[] = [$result, $caught === $expectedFault, $GLOBALS['events'],
             is_resource($GLOBALS['pipe']), is_resource($GLOBALS['process'])];
         // Inspect ownership first, then release any leaked fixture handles.
         resourcesClose();
@@ -63,7 +63,7 @@ PHP;
                 if ($case !== 'unavailable') $events[] = 'terminate';
                 $events[] = 'retry';
             }
-            array_push($expected, ...array_fill(0, 2, [$case, $case === 'success' ? true : null, true, $events, false, false]));
+            array_push($expected, ...array_fill(0, 2, [$case === 'success' ? true : null, true, $events, false, false]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }

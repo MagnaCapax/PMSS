@@ -71,7 +71,7 @@ foreach ($cases as $case) {
             $size = null;
             [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssCustomerBackupArchiveWrite',
                 ['fixture-command', '/fixture/archive', $scheduled, &$size]);
-            $rows[] = [$case, $scheduled, $result, $caught === ($GLOBALS['faults'] === [] ? null : end($GLOBALS['faults'])),
+            $rows[] = [$result, $caught === ($GLOBALS['faults'] === [] ? null : end($GLOBALS['faults'])),
                 $GLOBALS['events'], $GLOBALS['removed'], $GLOBALS['opened'], $size,
                 is_resource($GLOBALS['out']), is_resource($GLOBALS['pipe'])];
         }
@@ -88,7 +88,7 @@ PHP;
             if ($case === 'open-false') $error = $scheduled ? 'Could not create the backup archive file.' : 'Could not create the pre-restore snapshot file.';
             if ($case === 'pipe-false') $error = $scheduled ? 'Could not start the backup archive process.' : 'Could not start the pre-restore snapshot.';
             if (in_array($case, ['copy-false', 'rename-false'], true)) $error = $scheduled ? 'Backup archive creation failed.' : 'Pre-restore snapshot failed; restore aborted.';
-            array_push($expected, ...array_fill(0, 2, [$case, $scheduled, $error, true, $events,
+            array_push($expected, ...array_fill(0, 2, [$error, true, $events,
                 in_array('unlink', $events, true) ? ['/fixture/archive.part'] : [],
                 ['/fixture/archive.part', $scheduled ? 'xb' : 'wb'],
                 $scheduled && in_array($case, ['ok', 'file', 'link'], true) ? 42 : null, false, false]));
