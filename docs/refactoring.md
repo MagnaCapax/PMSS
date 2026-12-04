@@ -1439,6 +1439,13 @@ and leading zeroes. Callers retain their own defaults, minimums, and error text.
 Its opt-in whitespace normalization rejects NULs before trimming; scalar readers share that path.
 `pmssUnsignedDecimalIntFieldsParse()` decodes string fields atomically while preserving their keys.
 Storage, device, transfer and live-stat parsers retain their own shape and arithmetic checks.
+Live-stat node parsing rejects NUL bytes in every raw proc snapshot and interface
+selector before matching counters; traffic parsing rejects NULs before trimming
+log lines. Corrupt observations retain the existing null/zero fallbacks, while
+valid counters, whitespace, ignored guest fields and freshness rules stay intact
+(ADR 0126). `LiveStatsObservationInputSafetyTest` covers every NUL insertion
+position and ordinary inputs using text only. Execution stays on testing machines;
+devbox verification checks changed-file PHP syntax only.
 `pmssEnvReadDigits()` keeps its documented saturating cast contract.
 The sysctl profile's sysfs NIC speed read uses this bounded parser; malformed or
 oversized samples retain its 1000 Mbps fallback, while explicit environment

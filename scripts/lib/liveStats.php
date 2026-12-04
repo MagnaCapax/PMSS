@@ -28,6 +28,10 @@ function pmssLiveStatsNetworkCapacity(int $detected, int $configured): array
 /** One node counter snapshot from /proc/stat, /proc/meminfo and /proc/net/dev text. */
 function pmssLiveStatsNodeCountersParse(string $stat, string $meminfo, string $netDev, string $iface): ?array
 {
+    // Validate whole observations before regexes can retain only a plausible prefix.
+    foreach ([$stat, $meminfo, $netDev, $iface] as $raw) {
+        if (pmssFilesystemPathHasNulByte($raw)) return null;
+    }
     if (!preg_match('/^cpu\s+(\d+(?:\s+\d+){3,9})/m', $stat, $cpu)
         || !preg_match('/^MemTotal:\s+(\d+) kB/m', $meminfo, $mt) || !preg_match('/^MemAvailable:\s+(\d+) kB/m', $meminfo, $ma)) return null;
     // guest fields are already inside user/nice: only the first eight count.
@@ -89,7 +93,9 @@ function pmssLiveStatsLastLine(string $path): ?string
 /** Bytes of a "Y-m-d H:i:s: <bytes>" traffic-log line that is fresh and newer than $since, else 0. */
 function pmssLiveStatsTraffic(?string $line, int $now, int $since = 0): int
 {
-    if ($line === null || !preg_match('/^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d): (\d+)$/', trim($line), $m)) return 0;
+    // trim() removes edge NUL bytes, so reject corruption before normalization.
+    if ($line === null || pmssFilesystemPathHasNulByte($line)
+        || !preg_match('/^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d): (\d+)$/', trim($line), $m)) return 0;
     $at = strtotime($m[1]);
     return $at !== false && $at > $since && $now - $at <= PMSS_LIVESTATS_MAX_LINE_AGE
         ? (pmssUnsignedDecimalIntParse($m[2]) ?? 0) : 0;
