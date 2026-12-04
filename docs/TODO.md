@@ -90,6 +90,10 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   extend `UserMediaStackPanelDeliveryTest` to refuse missing, stale, linked and
   malformed dependencies. Passing the current two-file check cannot establish
   dependency closure for a decomposed panel.
+  The 2026-12-04 decomposition audit rechecked the 767-line panel against this
+  gate and stopped before extraction. `UserMediaStackPanelDeliveryTest` locks
+  the existing pair, including its 262144-byte boundary; it does not prove that
+  new required helpers can reach existing accounts through the external heal.
   This also blocks splitting `scriptsIncActionJs.php`: [ADR 0099](adr/0099-scriptsinc-split-into-guiv-delivered-parts.md)
   requires new part names in both the external allowlist and sync list before
   loader dependencies change. `pmssUserPanelHelperFiles()` cannot prove either.
