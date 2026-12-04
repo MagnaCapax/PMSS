@@ -41,7 +41,7 @@ function fopen($path, $mode) {
     observe('open');
     $GLOBALS['openArgs'] = [$path, $mode];
     if ($GLOBALS['case'] === 'open-false') return false;
-    return $GLOBALS['handle'] = pipeOpen(0, 'marker');
+    return pipeOpen(0, 'marker');
 }
 function fwrite($handle, $bytes) {
     $GLOBALS['bytes'] = $bytes;
@@ -62,7 +62,7 @@ PHP;
 $rows = [];
 foreach ($cases as [$case, $written, $stages]) {
     foreach (caseKinds($stages, true, ' fault') as $kind) {
-        $GLOBALS['case'] = $case; $GLOBALS['written'] = $written; $GLOBALS['handle'] = null;
+        $GLOBALS['case'] = $case; $GLOBALS['written'] = $written;
         $GLOBALS['bytes'] = $GLOBALS['openArgs'] = $GLOBALS['chmodArgs'] = null;
         // Detect leaks before fixture cleanup; no real marker or network is touched.
         [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssUsageAlertsPreferenceApply',

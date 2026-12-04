@@ -17,7 +17,7 @@ function pmssPathTargetIsSafe($path, ...$options) { return true; }
 function posix_geteuid() { return 0; }
 function fopen($path, $mode) {
     $GLOBALS['opened'] = [$path, $mode];
-    return caseObserve('open') ? ($GLOBALS['handle'] = pipeOpen(0, 'marker')) : false;
+    return caseObserve('open') ? pipeOpen(0, 'marker') : false;
 }
 function chmod($path, $mode) { $GLOBALS['mode'] = $mode; return caseObserve('mode'); }
 function flock($handle, $operation) { return caseObserve($operation === LOCK_UN ? 'unlock' : 'lock'); }
@@ -41,7 +41,7 @@ $rows = [];
 foreach ($cases as $case) {
     foreach (caseKinds(caseFaultKeys($case, array_keys($ordinary))) as $kind) {
         $GLOBALS['case'] = $case;
-        $GLOBALS['handle'] = $GLOBALS['opened'] = $GLOBALS['mode'] = null;
+        $GLOBALS['opened'] = $GLOBALS['mode'] = null;
         $GLOBALS['payloads'] = [];
         $GLOBALS['previous'] = $case === 'deferred' ? "99999\n1\nprior\n" : "0\n0\nprior\n";
         $ops = ['stateDir' => '/fixture/state', 'now' => 100000,

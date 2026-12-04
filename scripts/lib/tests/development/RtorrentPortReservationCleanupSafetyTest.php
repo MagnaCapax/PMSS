@@ -19,7 +19,7 @@ function fopen($path, $mode) {
     observe('open');
     $GLOBALS['open'] = [$path, $mode];
     if (in_array($GLOBALS['case'], ['open-failed', 'occupied'], true)) return false;
-    return $GLOBALS['handle'] = pipeOpen(0, 'reservation');
+    return pipeOpen(0, 'reservation');
 }
 function pmssPathExistsOrLink($path) { return observe('exists', $GLOBALS['case'] === 'occupied'); }
 function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS['case'] !== 'close-false'); }
@@ -38,7 +38,7 @@ foreach (json_decode(getenv('PMSS_TEST_PORT_RESERVATION_CLEANUP'), true) as [$ca
     $GLOBALS['case'] = $case;
     caseStart($phase === '' ? [] : [$phase], $type, ' failure');
     $GLOBALS['removed'] = [];
-    $GLOBALS['handle'] = $GLOBALS['open'] = null;
+    $GLOBALS['open'] = null;
     if ($cleanupType !== '') $GLOBALS['faults']['unlink'] = new $cleanupType('unlink failure');
     [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssRtorrentPortReserve',
         ['/fixture/ports', 'scgi', 4000, 4000]);

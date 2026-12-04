@@ -25,7 +25,7 @@ function getmypid() { return 123; }
 function pmssSupportLocalFileOpenWithUmask($path, $mode, $mask) {
     observe('open');
     $GLOBALS['open'] = [$path, $mode, $mask];
-    return $GLOBALS['case'] === 'open-false' ? false : ($GLOBALS['handle'] = pipeOpen(0, 'snapshot'));
+    return $GLOBALS['case'] === 'open-false' ? false : pipeOpen(0, 'snapshot');
 }
 function pmssSupportStreamWriteAll($handle, $body, $context) {
     $GLOBALS['write'] = [$body, $context];
@@ -48,7 +48,7 @@ foreach (json_decode(getenv('PMSS_TEST_SUPPORT_SNAPSHOT_CLEANUP'), true) as [$ca
     caseStart($phase === '' ? [] : [$phase], $type, ' failure');
     if ($closeType !== '') $GLOBALS['faults']['close'] = new $closeType('close failure');
     $GLOBALS['removed'] = [];
-    $GLOBALS['handle'] = $GLOBALS['open'] = $GLOBALS['write'] = null;
+    $GLOBALS['open'] = $GLOBALS['write'] = null;
     [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssSupportSnapshotWrite',
         [['home' => '/fixture/fixtur01', 'body' => "snapshot bytes\n"], ['snapshotDirectory' => '.support/requests']]);
     $expectedThrowable = $GLOBALS['faults']['close'] ?? $GLOBALS['faults'][$phase] ?? null;

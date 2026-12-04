@@ -18,7 +18,7 @@ function step($phase, $value = true) {
 function pmssPathTargetIsSafe($path, ...$options) { return step('path'); }
 function fopen($path, $mode) {
     $GLOBALS['opened'] = [$path, $mode];
-    return step('open') ? ($GLOBALS['handle'] = pipeOpen(0, 'marker')) : false;
+    return step('open') ? pipeOpen(0, 'marker') : false;
 }
 function flock($handle, $operation) {
     $GLOBALS['locks'][] = $operation;
@@ -55,7 +55,7 @@ foreach ($ordinary as $reader => $results) {
     $cases = array_merge(array_keys($results), $phases, ['lock+close', 'read+close', 'unlock+close']);
     foreach ($cases as $case) foreach (caseKinds(caseFaultKeys($case, array_keys($results))) as $kind) {
         $GLOBALS['case'] = $case;
-        $GLOBALS['handle'] = $GLOBALS['opened'] = null;
+        $GLOBALS['opened'] = null;
         $GLOBALS['payloads'] = $GLOBALS['locks'] = [];
         $GLOBALS['previous'] = ['inactive' => "0\n0\nprior\n", 'pending' => "0\n1\nprior\n",
             'malformed' => "oops\n1\nprior\n", 'empty' => ''][$case] ?? "100000\n1\nprior\n";
