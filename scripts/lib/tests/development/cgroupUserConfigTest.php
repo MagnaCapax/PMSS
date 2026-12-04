@@ -1,95 +1,12 @@
 <?php
-
 namespace PMSS\Tests\Development;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../cgroup/SystemInterface.php';
-require_once __DIR__.'/../../cgroup/Manager.php';
+require_once __DIR__.'/../../testing/CgroupTestCase.php';
 
-use PMSS\Cgroup\SystemInterface;
 use PMSS\Cgroup\Manager;
-use PMSS\Tests\TestCase;
 
-class MockSystem implements SystemInterface
+class CgroupUserConfigTest extends \PMSS\Testing\CgroupTestCase
 {
-    public $cgroupMode = 'v2';
-    public $users = ['testuser' => 1000, 'other' => 1001];
-    public $files = [];
-    public $commands = [];
-    public $executedCommands = [];
-    public $totalMemMiB = 16384; // 16 GB default
-    public $findmnt = [];
-    public $env = [];
-
-    public function getCgroupMode(): string { return $this->cgroupMode; }
-    public function getUid(string $user): int { return $this->users[$user] ?? -1; }
-    public function execute(string $command): ?string {
-        $this->executedCommands[] = $command;
-        foreach ($this->commands as $k => $v) {
-            if (strpos($command, $k) !== false) return $v;
-        }
-        return null;
-    }
-    public function readFile(string $path): ?string { return $this->files[$path] ?? null; }
-    public function getTotalMemoryMiB(): int { return $this->totalMemMiB; }
-    public function resolveDevice(string $device): string { return $this->findmnt[$device] ?? '/dev/sda'; }
-    public function requireRoot(): void { /* no-op for tests */ }
-}
-
-class CgroupUserConfigTest extends TestCase
-{
-    /** @var MockSystem|null */
-    private $sys;
-    /** @var Manager|null */
-    private $mgr;
-    /** @var string */
-    private $configDir = '';
-
-    /**
-     * Ensure the manager/system fixtures are initialised for the current test.
-     *
-     * Some harnesses may bypass setUp(); this helper keeps the tests robust
-     * by lazily constructing MockSystem/Manager when needed.
-     */
-    private function ensureManager(): void
-    {
-        if ($this->configDir === '') {
-            $this->pmssAssignTempDirProperty('configDir', 'pmss-cgroup-config-', 0700);
-            $this->pmssTrackEnvOverrides(['PMSS_CONFIG_DIR' => $this->configDir, 'PMSS_DRY_RUN' => null]);
-        }
-
-        if ($this->sys === null || $this->mgr === null) {
-            $this->sys = new MockSystem();
-            $this->mgr = new Manager($this->sys);
-        }
-    }
-
-    protected function setUp(): void
-    {
-        $this->sys = null;
-        $this->mgr = null;
-        $this->configDir = '';
-        $this->ensureManager();
-    }
-
-    private function runMgr(array $args)
-    {
-        $this->ensureManager();
-        // Prepend dummy script name
-        array_unshift($args, 'userConfigCgroup.php');
-        list($rc, $out) = $this->pmssCaptureStdout(function () use ($args) { return $this->mgr->run($args); });
-        return ['rc' => $rc, 'out' => $out];
-    }
-
-    /** Run the manager and assert the common rc/output contract. */
-    private function assertRunOutput(array $args, array $required = array(), array $forbidden = array(), int $expectedRc = 0): array
-    {
-        $res = $this->runMgr($args);
-        $this->assertEquals($expectedRc, $res['rc']);
-        $this->assertStringContainsAndOmitsStrings($required, $forbidden, $res['out']);
-        return $res;
-    }
-
     public function testUsage()
     {
         // Manager prints usage to STDERR; we only assert on the return code

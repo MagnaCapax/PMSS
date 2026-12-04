@@ -1,9 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/cgroup/SystemInterface.php';
-require_once dirname(__DIR__, 2).'/cgroup/Manager.php';
+require_once __DIR__.'/../../testing/CgroupTestCase.php';
 
 use PMSS\Cgroup\Manager;
 use PMSS\Cgroup\SystemInterface;
@@ -113,16 +111,12 @@ class UserCgroupUtilTest extends TestCase
             ]],
         ];
         foreach ($cases as [$flags, $stepRc, $expectedRc, $expectedOutput, $expectedSteps]) {
-            $system = new class implements SystemInterface {
-                public $rootChecks = 0;
-                public function getCgroupMode(): string { return 'v1'; }
-                public function getUid(string $user): int { return 1000; }
+            $system = new class extends \PMSS\Testing\CgroupSystemStub {
                 public function execute(string $command): ?string { throw new \RuntimeException('Unexpected command: '.$command); }
-                public function readFile(string $path): ?string { return null; }
-                public function getTotalMemoryMiB(): int { return 0; }
-                public function resolveDevice(string $device): string { return '/dev/sdb'; }
-                public function requireRoot(): void { $this->rootChecks++; }
             };
+            $system->cgroupMode = 'v1';
+            $system->totalMemMiB = 0;
+            $system->deviceDefault = '/dev/sdb';
             $steps = [];
             $manager = new Manager($system, $this->pmssMakeStepRunner($steps, $stepRc));
             [$rc, $output] = $this->pmssCaptureStdout(static function () use ($manager, $flags): int {
@@ -144,28 +138,11 @@ class UserCgroupUtilTest extends TestCase
      */
     private function makeSystemStub(string $resolvedDevice = ''): SystemInterface
     {
-        return new class($resolvedDevice) implements SystemInterface {
-            /** @var bool */
-            public $resolved = false;
-
-            /** @var string */
-            private $resolvedDevice;
-
-            public function __construct(string $resolvedDevice) { $this->resolvedDevice = $resolvedDevice; }
-            public function getCgroupMode(): string { return 'v2'; }
-            public function getUid(string $user): int { return 1000; }
-            public function execute(string $command): ?string { return ''; }
-            public function readFile(string $path): ?string { return null; }
-            public function getTotalMemoryMiB(): int { return 0; }
-
-            public function resolveDevice(string $device): string
-            {
-                $this->resolved = true;
-                return $this->resolvedDevice;
-            }
-
-            public function requireRoot(): void {}
-        };
+        $system = new \PMSS\Testing\CgroupSystemStub();
+        $system->totalMemMiB = 0;
+        $system->deviceDefault = $resolvedDevice;
+        $system->commands = ['' => ''];
+        return $system;
     }
 
     public function testComputePropsClampsMemory(): void

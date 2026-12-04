@@ -1,8 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/cgroup/Manager.php';
+require_once __DIR__.'/../../testing/CgroupTestCase.php';
 
 /**
  * Locks scripts/lib/cgroup/Manager.php through its public CLI surface, including
@@ -13,18 +12,10 @@ class CgroupIoPlanCharacterizationTest extends TestCase
     /** Exercise the legacy Manager entrypoint with every host operation intercepted. */
     private function observe(array $flags, string $device = '/dev/fixtur01'): array
     {
-        $sys = new class($device) implements \PMSS\Cgroup\SystemInterface {
-            public $events = [];
-            private $device;
-            public function __construct(string $device) { $this->device = $device; }
-            public function getUid(string $user): int { $this->events[] = 'uid:'.$user; return 1000; }
-            public function getCgroupMode(): string { $this->events[] = 'mode'; return 'v1'; }
-            public function execute(string $command): ?string { $this->events[] = 'execute:'.$command; return null; }
-            public function readFile(string $path): ?string { $this->events[] = 'read:'.$path; return null; }
-            public function getTotalMemoryMiB(): int { $this->events[] = 'memory'; return 16384; }
-            public function resolveDevice(string $device): string { $this->events[] = 'device:'.$device; return $this->device; }
-            public function requireRoot(): void { $this->events[] = 'root'; }
-        };
+        $sys = new \PMSS\Testing\CgroupSystemStub();
+        $sys->users = ['fixtur01' => 1000];
+        $sys->cgroupMode = 'v1';
+        $sys->deviceDefault = $device;
         $configDir = $this->pmssMakeTempDir('pmss-cgroup-io-plan-');
         [$rc, $out] = $this->pmssCaptureStdout(function () use ($sys, $flags): int {
             $manager = new \PMSS\Cgroup\Manager($sys, static function (string $label, string $command) use ($sys): int {
