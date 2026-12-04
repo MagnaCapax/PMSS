@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 class LighttpdAccessLogMetadataSafetyTest extends TestCase
 {
@@ -98,33 +99,31 @@ PHP;
     /** Intercept scripts/lib/lighttpd/accessLog.php; every acquired stream is private memory. */
     private function observe(array $cases): array
     {
-        $script = <<<'PHP'
-namespace AccessLogMetadataFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('AccessLogMetadataFixture', ['observe']).<<<'PHP'
 // Eligibility checks stay fixed so only opened-inode metadata controls the decision.
 function pmssUserFilePathIsSafe($path) { return true; }
 function pmssRegularFilePathIsReadable($path) { return true; }
 function lstat($path) { return ['mode' => 0100600]; }
 function fopen($path, $mode) {
-    $GLOBALS['events'][] = 'open';
+    observe('open');
     return $GLOBALS['handle'] = \pmssTestingMemoryStreamCreate($GLOBALS['line']);
 }
-function flock($handle, $operation) { $GLOBALS['events'][] = 'lock'; return true; }
+function flock($handle, $operation) { return observe('lock', true); }
 function pmssLockFileHandleMatchesPath($handle, $path, $stat, &$opened) {
-    $GLOBALS['events'][] = 'identity'; $opened = $GLOBALS['stat']; return true;
+    observe('identity'); $opened = $GLOBALS['stat']; return true;
 }
-function fseek($handle, $offset) { $GLOBALS['events'][] = 'seek'; return \fseek($handle, $offset); }
-function fgets($handle, $limit) { $GLOBALS['events'][] = 'read'; return \fgets($handle, $limit); }
-function ftruncate($handle, $size) { $GLOBALS['events'][] = 'truncate'; return \ftruncate($handle, $size); }
-function fflush($handle) { $GLOBALS['events'][] = 'flush'; return \fflush($handle); }
+function fseek($handle, $offset) { observe('seek'); return \fseek($handle, $offset); }
+function fgets($handle, $limit) { observe('read'); return \fgets($handle, $limit); }
+function ftruncate($handle, $size) { observe('truncate'); return \ftruncate($handle, $size); }
+function fflush($handle) { observe('flush'); return \fflush($handle); }
 function fclose($handle) {
     // Capture surviving bytes before closure to detect accidental destructive work on skips.
     \rewind($handle); $GLOBALS['contents'] = \stream_get_contents($handle);
-    $GLOBALS['events'][] = 'close'; return \fclose($handle);
+    observe('close'); return \fclose($handle);
 }
 function clearstatcache(...$args) {}
 function filesize($path) { return 0; }
 PHP;
-        $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';';
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/accessLog.php', 'AccessLogMetadataFixture');
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];

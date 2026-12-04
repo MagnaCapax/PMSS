@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 class LiveStatsReadBoundarySafetyTest extends TestCase
 {
@@ -75,11 +76,10 @@ PHP;
 
     public function testRingPathsAndUnavailablePayloadsKeepTheirResults(): void
     {
-        $script = <<<'PHP'
-namespace LiveStatsRingReadFixture;
-function is_link($path) { $GLOBALS['events'][] = ['link', $path]; return $GLOBALS['case'] === 'link'; }
-function is_file($path) { $GLOBALS['events'][] = ['file', $path]; return $GLOBALS['case'] !== 'missing'; }
-function file_get_contents($path) { $GLOBALS['events'][] = ['read', $path]; return $GLOBALS['payload']; }
+        $script = \PMSS\Testing\ProcessFixture\source('LiveStatsRingReadFixture', ['observe']).<<<'PHP'
+function is_link($path) { return observe(['link', $path], $GLOBALS['case'] === 'link', 'link'); }
+function is_file($path) { return observe(['file', $path], $GLOBALS['case'] !== 'missing', 'file'); }
+function file_get_contents($path) { return observe(['read', $path], $GLOBALS['payload'], 'read'); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/liveStats.php', 'LiveStatsRingReadFixture');
         $script .= <<<'PHP'
@@ -106,19 +106,18 @@ PHP;
     /** Replace acquisition and observations; only a private memory stream is opened. */
     private function tailFixture(): string
     {
-        $script = <<<'PHP'
-namespace LiveStatsReadSizeFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('LiveStatsReadSizeFixture', ['observe']).<<<'PHP'
 function is_link($path) { return false; }
 function is_file($path) { return true; }
 function pmssRegularFileOpenVerified($path) { return $GLOBALS['stream'] = \fopen('php://temp', 'w+'); }
 function filesize($path) { throw new \RuntimeException('unexpected pathname size lookup'); }
 function fstat($handle) {
     if ($handle !== $GLOBALS['stream']) throw new \RuntimeException('unexpected metadata handle');
-    $GLOBALS['events'][] = 'size'; return $GLOBALS['metadata'];
+    return observe('size', $GLOBALS['metadata']);
 }
-function fseek($handle, $offset) { $GLOBALS['events'][] = ['seek', $offset]; return 0; }
-function stream_get_contents($handle, $length) { $GLOBALS['events'][] = ['read', $length]; return "old\nlatest\npartial"; }
-function fclose($handle) { $GLOBALS['events'][] = 'close'; return \fclose($handle); }
+function fseek($handle, $offset) { return observe(['seek', $offset], 0, 'seek'); }
+function stream_get_contents($handle, $length) { return observe(['read', $length], "old\nlatest\npartial", 'read'); }
+function fclose($handle) { observe('close'); return \fclose($handle); }
 PHP;
         return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/liveStats.php', 'LiveStatsReadSizeFixture');
     }

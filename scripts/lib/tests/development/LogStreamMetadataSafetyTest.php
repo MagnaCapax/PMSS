@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 class LogStreamMetadataSafetyTest extends TestCase
 {
@@ -10,9 +11,7 @@ class LogStreamMetadataSafetyTest extends TestCase
     {
         $script = $this->fixtureScript().<<<'PHP'
 $handle = \fopen('php://memory', 'w+');
-$object = new class {
-    public function __toString(): string { throw new \RuntimeException('unexpected metadata conversion'); }
-};
+$object = \pmssTestingStringableValue('', new \RuntimeException('unexpected metadata conversion'));
 $results = [];
 try {
     // Matching corrupt observations are the critical case: strict equality alone accepts them.
@@ -64,10 +63,9 @@ PHP;
     /** Intercept scripts/lib/log/append.php metadata without probing or modifying real files. */
     private function fixtureScript(): string
     {
-        $script = <<<'PHP'
-namespace LogStreamMetadataFixture;
-function fstat($handle) { $GLOBALS['events'][] = 'stream'; return $GLOBALS['open']; }
-function stat($path) { $GLOBALS['events'][] = $path; return $GLOBALS['file']; }
+        $script = \PMSS\Testing\ProcessFixture\source('LogStreamMetadataFixture', ['observe']).<<<'PHP'
+function fstat($handle) { return observe('stream', $GLOBALS['open']); }
+function stat($path) { return observe($path, $GLOBALS['file']); }
 PHP;
         $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';';
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/log.php',

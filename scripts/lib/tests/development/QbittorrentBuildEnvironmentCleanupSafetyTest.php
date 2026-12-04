@@ -17,26 +17,15 @@ class QbittorrentBuildEnvironmentCleanupSafetyTest extends TestCase
             [true, '/fixture/bin:/usr/bin', false, false], [true, ' /fixture/bin ', false, false],
             [true, false, true, false], [true, false, true, true],
         ];
-        $script = \PMSS\Testing\ProcessFixture\source('BuildProbeEnvironmentFixture', ['caseKinds']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('BuildProbeEnvironmentFixture', ['caseKinds', 'observe']).<<<'PHP'
 function sys_get_temp_dir() { return '/fixture'; }
 function random_bytes($length) { return str_repeat('x', $length); }
-function mkdir($path, $mode) {
-    $GLOBALS['events'][] = ['mkdir', $path, $mode];
-    return $GLOBALS['mkdirOk'];
-}
-function getenv($name) {
-    $GLOBALS['events'][] = ['environment', $name];
-    if ($GLOBALS['faults']['environment'] !== null) throw $GLOBALS['faults']['environment'];
-    return $GLOBALS['path'];
-}
+function mkdir($path, $mode) { return observe(['mkdir', $path, $mode], $GLOBALS['mkdirOk'], 'mkdir'); }
+function getenv($name) { return observe(['environment', $name], $GLOBALS['path'], 'environment'); }
 function proc_open($command, $descriptors, &$pipes, $cwd, $env) {
-    $GLOBALS['events'][] = ['launch', $command, $descriptors, $cwd, $env];
-    return false;
+    return observe(['launch', $command, $descriptors, $cwd, $env], false, 'launch');
 }
-function profileClean($profile) {
-    $GLOBALS['events'][] = ['clean', $profile];
-    if ($GLOBALS['cleanupFault'] !== null) throw $GLOBALS['cleanupFault'];
-}
+function profileClean($profile) { observe(['clean', $profile], null, 'cleanup'); }
 PHP;
         $script .= \pmssTestingFunctionExports(['pmssQbittorrentBuildProbe',
             'pmssQbittorrentFrontendBuildProbe'], 'BuildProbeEnvironmentFixture',
@@ -48,9 +37,9 @@ foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $
     foreach (caseKinds(['environment'], $environmentThrows) as $kind) {
         $GLOBALS['mkdirOk'] = $mkdirOk; $GLOBALS['path'] = $path;
         $cleanupKind = $kind === \RuntimeException::class ? \Error::class : \RuntimeException::class;
-        $GLOBALS['cleanupFault'] = $cleanupThrows ? new $cleanupKind('cleanup') : null;
+        $GLOBALS['faults']['cleanup'] = $cleanupThrows ? new $cleanupKind('cleanup') : null;
         [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.$probe, ['/fixture/qbittorrent-nox']);
-        $rows[] = [$result, $caught === ($GLOBALS['cleanupFault'] ?? $GLOBALS['faults']['environment']), $GLOBALS['events']];
+        $rows[] = [$result, $caught === ($GLOBALS['faults']['cleanup'] ?? $GLOBALS['faults']['environment']), $GLOBALS['events']];
     }
 }
 echo json_encode($rows);
