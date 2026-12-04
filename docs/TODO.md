@@ -160,6 +160,10 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   complete-group preflight, missing/linked/directory sibling refusals, absent
   APIs and batch refusal without legacy retry. Retain those contracts; the
   2026-12-03 DRY audits stopped at this delivery prerequisite without changing code.
+  The 2026-12-04 token/function-similarity and six-line-block recheck confirmed
+  that the three facades still require this fallback. The mixed-delivery fixture
+  explicitly expects the batch API to remain absent with a legacy loader;
+  defining that API in a facade is therefore not a behavior-preserving shortcut.
   The latest tracked-tree scan considered 2,421 PHP paths, scanning 2,131 after
   vendor-path exclusions for normalized function copies, and 1,093 candidate
   non-test PHP/shell/JavaScript files for repeated blocks. Three-, five- and
