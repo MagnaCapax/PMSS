@@ -28,6 +28,15 @@ Keep the canonical installer/update details under `docs/install.md` and
    documented in [`docs/update.md`](./update.md#phase-2--scriptsutilupdate-step2php).
 
 ## Key Modules
+- **Customer native-process selectors** retain distinct identity and failure
+  policies. `configureTorrentClientsProcess.php` accepts known qBittorrent paths
+  and roots; `transmissionLaunch.php` requires the selected executable;
+  `console.php` checks real/effective UID and reports idle/busy/other states.
+  `scriptsIncAppProcess.php` also recognizes interpreter-backed scripts.
+  The customer/operator `qbittorrentAccountProcess.php` guards may count another
+  mount namespace when it mounts account configuration. The whole-tree DRY audit
+  identified similar traversal, not interchangeable selectors; any extraction
+  must preserve these policies, probe order, fallbacks and ADR 0016 delivery.
 - **scripts/lib/user/userProcHeldBlocks.php** requires native integer stat fields
   before descriptor selection, inode deduplication or block aggregation. Fractional,
   non-finite, numeric-string and otherwise malformed metadata retain the unknown
