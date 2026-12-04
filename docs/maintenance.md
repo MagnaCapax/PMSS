@@ -48,6 +48,14 @@ including when command construction, execution, or output reading throws. The
 original throwable propagates; normal metrics and failure results are unchanged.
 `StorageBenchSecurityTest` injects these failures without executing storage probes.
 
+The read-only dd benchmark requires text in both captured streams before selecting
+or parsing its summary. Malformed capture values return the existing unavailable
+measurement with the original exit status, without scalar or object conversion.
+Missing and null streams retain their empty defaults; valid text retains stderr
+precedence, command bytes and result fields. `StorageBenchmarkDdCaptureSafetyTest`
+intercepts execution and publication data; tests run on the testing machine,
+with changed-file PHP syntax checks on the devbox.
+
 Saved benchmark metric columns use the existing zero fallback for non-finite
 values, including numeric JSON tokens and strings that overflow PHP floats.
 Finite values retain their formatting and conversions. `StorageBenchmarkShowLastTest`

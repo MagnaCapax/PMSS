@@ -29,6 +29,8 @@ function storageBenchmarkDdSeqread(string $path, int $count, int $skip): array
         return ['rc' => 1, 'mbps' => null, 'secs' => null];
     }
     [$rc, $so, $se] = [runCommand(sprintf('dd if=%s of=/dev/null bs=1M count=%d skip=%d iflag=direct 2>&1', escapeshellarg($path), $count, $skip), true), $GLOBALS['PMSS_LAST_COMMAND_OUTPUT']['stdout'] ?? '', $GLOBALS['PMSS_LAST_COMMAND_OUTPUT']['stderr'] ?? ''];
+    // Both capture streams must be text; malformed stderr cannot select or conceal a measurement.
+    if (!is_string($so) || !is_string($se)) return ['rc' => $rc, 'mbps' => null, 'secs' => null];
     $raw = $se !== '' ? $se : $so;
     $line = trim($raw);
     // A failed read can leave a partial transfer summary; it is not a measurement.
