@@ -37,11 +37,8 @@ PHP;
 $stream = \pmssTestingMemoryStreamCreate();
 $closed = \pmssTestingClosedMemoryStreamCreate();
 $snapshots = [false, [], ['dev' => 7], ['ino' => 19]];
-foreach (['dev', 'ino'] as $field) {
-    foreach ([null, false, true, '0', '7', 0.0, 7.0, [], [7], new \stdClass(), $stream, $closed] as $value) {
-        $snapshots[] = array_replace(['dev' => 7, 'ino' => 19], [$field => $value]);
-    }
-}
+foreach (\pmssTestingFieldMutations(['dev' => 7, 'ino' => 19], ['dev', 'ino'],
+    [null, false, true, '0', '7', 0.0, 7.0, [], [7], new \stdClass(), $stream, $closed]) as [, $snapshot]) $snapshots[] = $snapshot;
 $rows = [];
 try {
     foreach ($snapshots as $snapshot) {
@@ -67,15 +64,13 @@ PHP;
     {
         $script = $this->fixture().<<<'PHP'
 $rows = [];
-foreach (['dev', 'ino'] as $field) {
-    foreach ([null, false, true, '7', 7.0, [], new \stdClass()] as $value) {
-        $valid = ['dev' => 7, 'ino' => 19];
-        $malformed = array_replace($valid, [$field => $value]);
-        foreach ([[$valid, $malformed], [$malformed, $valid]] as [$identity, $current]) {
-            $GLOBALS['current'] = $current;
-            $GLOBALS['events'] = [];
-            $rows[] = [storageBenchmarkFileCleanup('/fixture/reserved.dat', $identity), $GLOBALS['events']];
-        }
+$valid = ['dev' => 7, 'ino' => 19];
+foreach (\pmssTestingFieldMutations($valid, ['dev', 'ino'],
+    [null, false, true, '7', 7.0, [], new \stdClass()]) as [, $malformed]) {
+    foreach ([[$valid, $malformed], [$malformed, $valid]] as [$identity, $current]) {
+        $GLOBALS['current'] = $current;
+        $GLOBALS['events'] = [];
+        $rows[] = [storageBenchmarkFileCleanup('/fixture/reserved.dat', $identity), $GLOBALS['events']];
     }
 }
 echo json_encode($rows);

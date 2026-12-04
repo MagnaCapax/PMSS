@@ -86,6 +86,7 @@ namespace BenchmarkIntegerInputFixture;
 function pmssCreatePrivateTempFile($prefix) { throw new \RuntimeException('unexpected allocation'); }
 function runCommand($command, $verbose) { throw new \RuntimeException('unexpected execution'); }
 PHP;
+        $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';';
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php',
             'BenchmarkIntegerInputFixture', ['storageBenchmark/fio.php']);
         $script .= <<<'PHP'
@@ -94,10 +95,9 @@ $stream = fopen('php://memory', 'r+');
 $cases = [];
 try {
     // Every cast option must refuse malformed values without allocating or launching fio.
-    foreach (['runtime', 'iodepth', 'numjobs', 'direct', 'rwmixread'] as $key) {
-        foreach ([[], [1], new \stdClass(), $stream, "\0", "\0".'1', "1\0", "1\0suffix", "1\0002"] as $raw) {
-            $cases[] = fioRun('/unused/data', 4096, 1, array_replace($job, [$key => $raw]));
-        }
+    foreach (\pmssTestingFieldMutations($job, ['runtime', 'iodepth', 'numjobs', 'direct', 'rwmixread'],
+        [[], [1], new \stdClass(), $stream, "\0", "\0".'1', "1\0", "1\0suffix", "1\0002"]) as [, $options]) {
+        $cases[] = fioRun('/unused/data', 4096, 1, $options);
     }
 } finally {
     fclose($stream);
@@ -115,18 +115,18 @@ namespace BenchmarkNonFiniteIntegerFixture;
 function pmssCreatePrivateTempFile($prefix) { throw new \RuntimeException('unexpected allocation'); }
 function runCommand($command, $verbose) { throw new \RuntimeException('unexpected execution'); }
 PHP;
+        $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';';
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php',
             'BenchmarkNonFiniteIntegerFixture', ['storageBenchmark/fio.php']);
         $script .= <<<'PHP'
 $job = ['name' => 'fixture', 'rw' => 'read', 'iodepth' => 1, 'numjobs' => 1, 'direct' => 1];
 $cases = [];
 // Refuse both native non-finite numbers and numeric strings that overflow a float.
-foreach (['runtime', 'iodepth', 'numjobs', 'direct', 'rwmixread'] as $key) {
-    foreach ([NAN, INF, -INF, '1e309', '-1e309', '1E9999', '-1E9999',
+foreach (\pmssTestingFieldMutations($job, ['runtime', 'iodepth', 'numjobs', 'direct', 'rwmixread'],
+    [NAN, INF, -INF, '1e309', '-1e309', '1E9999', '-1E9999',
         str_repeat('9', 400), '-'.str_repeat('9', 400),
-        ' 1e309', '1e309 ', "\t-1e309\r\n", ' '.str_repeat('9', 400).' '] as $raw) {
-        $cases[] = fioRun('/unused/data', 4096, 1, array_replace($job, [$key => $raw]));
-    }
+        ' 1e309', '1e309 ', "\t-1e309\r\n", ' '.str_repeat('9', 400).' ']) as [, $options]) {
+    $cases[] = fioRun('/unused/data', 4096, 1, $options);
 }
 echo json_encode($cases);
 PHP;

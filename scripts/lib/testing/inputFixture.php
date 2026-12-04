@@ -3,6 +3,14 @@
 
 require_once __DIR__.'/filesystem.php';
 
+/** Yield ordered one-field substitutions without converting objects, resources or malformed values. */
+function pmssTestingFieldMutations(array $baseline, array $fields, array $values): \Generator
+{
+    foreach ($fields as $field) {
+        foreach ($values as $value) yield [$field, array_replace($baseline, [$field => $value])];
+    }
+}
+
 /** Yield NUL corruption at every byte boundary, including both ends, keyed by insertion offset. */
 function pmssTestingNulInsertions(string $value): \Generator
 {

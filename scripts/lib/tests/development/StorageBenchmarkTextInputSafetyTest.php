@@ -14,11 +14,10 @@ $closed = pmssTestingClosedMemoryStreamCreate();
 set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
 $rows = [];
 try {
-    foreach (['name', 'rw', 'bs', 'bssplit'] as $key) {
-        // Arrays, non-convertible objects and both live and closed streams are unusable text.
-        foreach ([[], [1], ['fixture' => 'read'], new \stdClass(), $stream, $closed] as $value) {
-            $rows[] = fioObserve('/fixture/data', 4096, 1, array_replace($job, [$key => $value]));
-        }
+    // Arrays, non-convertible objects and both live and closed streams are unusable text.
+    foreach (\pmssTestingFieldMutations($job, ['name', 'rw', 'bs', 'bssplit'],
+        [[], [1], ['fixture' => 'read'], new \stdClass(), $stream, $closed]) as [, $options]) {
+        $rows[] = fioObserve('/fixture/data', 4096, 1, $options);
     }
     $streamStillOpen = is_resource($stream);
 } finally {
@@ -37,10 +36,8 @@ PHP;
         $script = $this->fixture().'$values = '.var_export($values, true).';'.<<<'PHP'
 $rows = [];
 $values[] = pmssTestingStringableValue('fixture');
-foreach (['name', 'rw', 'bs', 'bssplit'] as $key) {
-    foreach ($values as $value) {
-        $rows[] = fioObserve('/fixture/data', 4096, 1, array_replace($job, [$key => $value]));
-    }
+foreach (\pmssTestingFieldMutations($job, ['name', 'rw', 'bs', 'bssplit'], $values) as [, $options]) {
+    $rows[] = fioObserve('/fixture/data', 4096, 1, $options);
 }
 echo json_encode($rows);
 PHP;
@@ -106,7 +103,7 @@ PHP;
     private function fixture(): string
     {
         return $this->pmssFioFixture('BenchmarkTextInputFixture',
-            'require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
+            <<<'PHP'
 function escapeshellarg($value) {
     $GLOBALS['events'][] = 'quote';
     // Inject at the quoting boundary: PHP 7.3 cannot throw from __toString() itself.

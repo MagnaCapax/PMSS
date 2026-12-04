@@ -10,7 +10,8 @@ abstract class StorageBenchmarkFioTestCase extends TestCase
     protected function pmssFioFixture(string $namespace, string $setup, array $job = [
         'name' => 'fixture', 'rw' => 'read', 'iodepth' => 1, 'numjobs' => 1, 'direct' => 1,
     ]): string {
-        $script = 'namespace '.$namespace.';'.$setup.<<<'PHP'
+        $script = 'namespace '.$namespace.';'.$setup
+            .'require_once '.var_export(__DIR__.'/inputFixture.php', true).';'.<<<'PHP'
 function pmssCreatePrivateTempFile($prefix) { $GLOBALS['events'][] = 'allocate'; return '/fixture/fio.json'; }
 function runCommand($command, $verbose) { $GLOBALS['events'][] = ['execute', $command, $verbose]; return 0; }
 function file_get_contents($path) { $GLOBALS['events'][] = 'read'; return '{"jobs":[{"read":{"iops":2}}]}'; }

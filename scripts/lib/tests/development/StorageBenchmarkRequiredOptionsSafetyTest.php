@@ -33,10 +33,9 @@ PHP;
     {
         $script = $this->fixture().<<<'PHP'
 $rows = [];
-foreach (['name', 'rw', 'iodepth', 'numjobs', 'direct'] as $key) {
-    foreach ([null, false, 0, ''] as $value) {
-        $rows[] = fioObserve('/fixture/data', 4096, 3, array_replace($job, [$key => $value]));
-    }
+foreach (\pmssTestingFieldMutations($job, ['name', 'rw', 'iodepth', 'numjobs', 'direct'],
+    [null, false, 0, '']) as [, $options]) {
+    $rows[] = fioObserve('/fixture/data', 4096, 3, $options);
 }
 echo json_encode($rows);
 PHP;

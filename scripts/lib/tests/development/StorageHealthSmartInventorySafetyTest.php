@@ -14,10 +14,10 @@ $base = ['path' => '/fixture/device', 'kname' => 'fixture0', 'model' => 'Fixture
     'serial' => 'fixture-serial', 'rota' => 0, 'size' => '1T'];
 $cases = [];
 foreach ($values as $value) {
-    foreach (array_keys($base) as $field) {
+    foreach (\pmssTestingFieldMutations($base, array_keys($base), [$value]) as [$field, $disk]) {
         $safe = $base;
         unset($safe[$field]);
-        $cases[] = [array_replace($base, [$field => $value]), $safe];
+        $cases[] = [$disk, $safe];
     }
     // Sanitize every malformed field before constructing the failure entry.
     $cases[] = [array_fill_keys(array_keys($base), $value), []];

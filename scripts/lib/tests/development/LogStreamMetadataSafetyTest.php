@@ -17,16 +17,13 @@ $results = [];
 try {
     // Matching corrupt observations are the critical case: strict equality alone accepts them.
     foreach (['STDOUT', 'STDERR'] as $stream) {
-        foreach (['dev', 'ino'] as $field) {
-            foreach ([null, '', '0', '1', '2', '-1', (string) PHP_INT_MAX, false, true,
-                0.0, 1.0, 2.0, -1.0, INF, -INF, NAN, [], [1], $object, $handle] as $value) {
-                $invalid = $valid;
-                $invalid[$field] = $value;
-                foreach ([[$invalid, $valid], [$valid, $invalid], [$invalid, $invalid]] as $pair) {
-                    [$GLOBALS['open'], $GLOBALS['file']] = $pair;
-                    $GLOBALS['events'] = [];
-                    $results[] = [pmssLogStreamIsFile($stream, '/fixture/log'), $GLOBALS['events']];
-                }
+        foreach (\pmssTestingFieldMutations($valid, ['dev', 'ino'],
+            [null, '', '0', '1', '2', '-1', (string) PHP_INT_MAX, false, true,
+                0.0, 1.0, 2.0, -1.0, INF, -INF, NAN, [], [1], $object, $handle]) as [, $invalid]) {
+            foreach ([[$invalid, $valid], [$valid, $invalid], [$invalid, $invalid]] as $pair) {
+                [$GLOBALS['open'], $GLOBALS['file']] = $pair;
+                $GLOBALS['events'] = [];
+                $results[] = [pmssLogStreamIsFile($stream, '/fixture/log'), $GLOBALS['events']];
             }
         }
     }
@@ -72,6 +69,7 @@ namespace LogStreamMetadataFixture;
 function fstat($handle) { $GLOBALS['events'][] = 'stream'; return $GLOBALS['open']; }
 function stat($path) { $GLOBALS['events'][] = $path; return $GLOBALS['file']; }
 PHP;
+        $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';';
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/log.php',
             'LogStreamMetadataFixture', ['log/append.php']);
         return $script.<<<'PHP'
