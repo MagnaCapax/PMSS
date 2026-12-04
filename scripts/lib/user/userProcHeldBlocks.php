@@ -18,7 +18,9 @@ function pmssUserProcHeldBlocks(
     string $procRoot = '/proc',
     ?callable $statReader = null
 ): ?int {
-    if ($uid < 1 || $homeDevice < 0 || $procRoot === '' || !is_dir($procRoot)) {
+    // Reject corrupt roots before the first filesystem probe, across PHP versions.
+    if ($uid < 1 || $homeDevice < 0 || $procRoot === ''
+        || pmssFilesystemPathHasNulByte($procRoot) || !is_dir($procRoot)) {
         return null;
     }
 
@@ -31,11 +33,12 @@ function pmssUserProcHeldBlocks(
     $heldBlocks = 0;
     $seenInodes = array();
     foreach ($pidEntries as $pidEntry) {
-        if (!ctype_digit($pidEntry) || (int) $pidEntry <= 1) {
+        // An overflowing directory name must never alias a different PID after casting.
+        $pid = pmssUnsignedDecimalIntParse($pidEntry);
+        if ($pid === null || $pid <= 1) {
             continue;
         }
 
-        $pid = (int) $pidEntry;
         if (pmssUserConfigProcStatusUid($pid, $procRoot) !== $uid) {
             continue;
         }

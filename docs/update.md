@@ -174,6 +174,14 @@ Full headers and genuinely truncated files retain their existing decisions.
 both quota types, every short length, metadata failures and cleanup precedence.
 Execution stays on testing machines; devbox verification checks changed PHP syntax.
 
+Deleted-file quota discovery rejects NUL-containing proc roots before filesystem
+probes and parses PID directory names with the shared exact unsigned-integer
+decoder. Overflowing names cannot alias a representable process through a cast.
+Unusable roots retain the unknown `null` result; invalid PID names remain skipped.
+Valid PID bounds, leading-zero normalization, ownership filters and block totals
+retain their behavior. `UserProcHeldDiscoverySafetyTest` intercepts every process
+observation; execution stays on testing machines, with changed-file PHP lint here.
+
 The shared `blockDeviceLeaves.php` topology walker rejects empty or NUL-containing
 sysfs roots before filesystem probes or visitor callbacks. These inputs retain
 the existing empty, incomplete-topology result, so callers keep their own fallback
