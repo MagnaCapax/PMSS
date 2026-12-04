@@ -75,11 +75,30 @@ class UserProcHeldBlocksTest extends TestCase
 
     public function testMalformedMetadataCannotHideBehindInodeDeduplication(): void
     {
+        $procRoot = $this->makeProcFixture([12345 => 1500, 12346 => 1500]);
+        $this->pmssWriteFile($procRoot.'/12345/fd/4', '');
+        $stat = ['dev' => 7, 'ino' => 10, 'nlink' => 0, 'uid' => 1500, 'blocks' => 8];
+        // Corruption must be refused in either order, within one PID or across PIDs.
+        foreach (['12345/3', '12345/4', '12346/3'] as $path) {
+            foreach ([INF, -1, PHP_INT_MIN] as $blocks) {
+                $stats = array_fill_keys(['12345/3', '12345/4', '12346/3'], $stat);
+                $stats[$path]['blocks'] = $blocks;
+                $this->assertSame(null, pmssUserProcHeldBlocks(1500, 7, $procRoot,
+                    $this->statReader($stats)), $path.' blocks '.(string) $blocks);
+            }
+        }
+    }
+
+    public function testValidDuplicateCountersRemainExcludedFromTheSum(): void
+    {
         $procRoot = $this->makeProcFixture([12345 => 1500]);
         $this->pmssWriteFile($procRoot.'/12345/fd/4', '');
         $stat = ['dev' => 7, 'ino' => 10, 'nlink' => 0, 'uid' => 1500, 'blocks' => 8];
-        $stats = ['12345/3' => $stat, '12345/4' => array_replace($stat, ['blocks' => INF])];
-        $this->assertSame(null, pmssUserProcHeldBlocks(1500, 7, $procRoot, $this->statReader($stats)));
+        // A later valid counter never contributes twice, even if adding it would overflow.
+        foreach ([0, 8, PHP_INT_MAX] as $blocks) {
+            $stats = ['12345/3' => $stat, '12345/4' => array_replace($stat, ['blocks' => $blocks])];
+            $this->assertSame(8, pmssUserProcHeldBlocks(1500, 7, $procRoot, $this->statReader($stats)));
+        }
     }
 
     public function testReturnsNullWhenHeldBlockSumWouldOverflow(): void

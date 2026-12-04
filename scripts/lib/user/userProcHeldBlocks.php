@@ -69,14 +69,17 @@ function pmssUserProcHeldBlocks(
                 continue;
             }
 
+            // Validate every selected observation before duplicate inodes can skip it.
+            $blocks = (int) $stat['blocks'];
+            if ($blocks < 0) return null;
+
             $inodeKey = (string) $stat['dev'].':'.(string) $stat['ino'];
             if (isset($seenInodes[$inodeKey])) {
                 continue;
             }
             $seenInodes[$inodeKey] = true;
-            $blocks = (int) $stat['blocks'];
             // A larger sum would become a float and violate the nullable-int result.
-            if ($blocks < 0 || ($heldBlocks = pmssIntAdd($heldBlocks, $blocks)) === null) return null;
+            if (($heldBlocks = pmssIntAdd($heldBlocks, $blocks)) === null) return null;
         }
     }
 
