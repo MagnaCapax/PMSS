@@ -286,6 +286,14 @@ cleanup stay with the file-backed controller. Consult [ADR 0178](adr/0178-storag
 and [ADR 0189](adr/0189-storage-benchmark-probe-boundaries.md) before consolidating
 these boundaries further.
 
+Dd measurement decoding rejects NUL bytes in either captured stream, including
+stdout when stderr supplies a valid summary. Corrupt output retains the existing
+unavailable measurement and `dd parse failed` publication with the command's
+exit status. Valid summaries, stderr precedence and command bytes stay unchanged.
+`StorageBenchmarkDdCaptureSafetyTest` covers both streams with intercepted
+commands; execution stays on the testing machine, with changed-file PHP syntax
+checks on the devbox.
+
 The shared fio executor also enforces the CLI's positive size and duration bounds
 before quoting, allocating output or launching a job. A nonpositive size or
 effective integer duration returns the existing `fio failed` result. Positive

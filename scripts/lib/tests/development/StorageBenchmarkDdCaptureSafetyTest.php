@@ -64,6 +64,28 @@ PHP;
             array_fill(0, 2, $this->expected())), $this->pmssRunInlinePhpJson($script));
     }
 
+    public function testNulBytesInEitherStreamCannotHideBehindAValidPeerSummary(): void
+    {
+        $script = $this->fixture().<<<'PHP'
+$rows = [];
+foreach ([0, 1, 124] as $rc) {
+    foreach (['stdout', 'stderr'] as $field) {
+        foreach (["\0", "\0".$summary, $summary."\0", "diagnostic\0suffix",
+            " \0".$summary."\0\n"] as $raw) {
+            $other = $field === 'stdout' ? 'stderr' : 'stdout';
+            $rows[] = observeCapture(['rc' => $rc, $field => $raw, $other => $summary]);
+        }
+    }
+}
+echo json_encode($rows);
+PHP;
+        $expected = [];
+        foreach ([0, 1, 124] as $rc) {
+            array_push($expected, ...array_fill(0, 10, $this->expected(null, null, $rc)));
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+    }
+
     public function testCommandThrowablesStillPropagateUnchanged(): void
     {
         $script = $this->fixture().<<<'PHP'
