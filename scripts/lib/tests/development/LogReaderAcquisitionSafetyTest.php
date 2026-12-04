@@ -18,6 +18,9 @@ class LogReaderAcquisitionSafetyTest extends TestCase
         $this->pmssWriteFile($root.'/state.json', json_encode([
             'device' => $stat['dev'], 'inode' => $stat['ino'], 'offset' => 0, 'users' => [],
         ]));
+        $cases = ['valid', 'hardlink', 'missing', 'fifo', 'directory', 'symlink', 'empty-metadata',
+            'open-false', 'stat-false', 'inode-changed', 'device-changed', 'fifo-substituted',
+            'snapshot-throw', 'open-throw', 'stat-throw', 'read-throw'];
         // Memory streams and namespaced metadata faults never open a FIFO or change the log.
         $script = \PMSS\Testing\ProcessFixture\source('LogReaderAcquisitionFixture', ['observe', 'releaseThenObserve', 'caseFailures']).<<<'PHP'
 function lstat($path) {
@@ -46,13 +49,11 @@ PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'LogReaderAcquisitionFixture', ['filesystemStream.php']);
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/log.php', 'LogReaderAcquisitionFixture',
             ['log/text.php', 'log/json.php', 'log/append.php', 'log/jsonFiles.php', 'lighttpd/watchdogNginxLogReader.php']);
-        $script .= <<<'PHP'
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 [$path, $statePath] = json_decode(getenv('PMSS_TEST_LOG_ACQUISITION'), true);
 $results = [];
 foreach (['json', 'nginx'] as $reader) {
-    foreach (['valid', 'hardlink', 'missing', 'fifo', 'directory', 'symlink', 'empty-metadata',
-        'open-false', 'stat-false', 'inode-changed', 'device-changed', 'fifo-substituted',
-        'snapshot-throw', 'open-throw', 'stat-throw', 'read-throw'] as $case) {
+    foreach ($cases as $case) {
         foreach (caseFailures($case) as $failure) {
             $GLOBALS['published'] = $seen = [];
             [$result, $caught, $live] = \pmssTestingStreamOperationCapture(__NAMESPACE__.'\\'.($reader === 'json'
@@ -60,19 +61,15 @@ foreach (['json', 'nginx'] as $reader) {
                 ? [$path, static function ($row) use (&$seen) { $seen[] = $row; }]
                 : [$path, $statePath, [25000 => 'fixtur01']]);
             if ($caught !== null) $result = $reader === 'json' ? false : [];
-            $results[] = [$reader, $case, $result, $caught === $failure, (bool) $live,
+            $results[] = [$result, $caught === $failure, (bool) $live,
                 $GLOBALS['events'], $GLOBALS['modes'], $seen, count($GLOBALS['published'])];
         }
     }
 }
 echo json_encode($results);
 PHP;
-        $results = $this->pmssRunInlinePhpJson($script, [
-            'PMSS_TEST_LOG_ACQUISITION' => json_encode([$path, $root.'/state.json']),
-        ]);
-        $this->assertSame(40, count($results));
-        foreach ($results as $row) {
-            [$reader, $case] = $row;
+        $rows = [];
+        foreach (['json', 'nginx'] as $reader) foreach ($cases as $case) {
             $success = in_array($case, ['valid', 'hardlink'], true);
             $opened = !in_array($case, ['missing', 'fifo', 'directory', 'symlink', 'empty-metadata', 'snapshot-throw'], true);
             $acquired = $opened && !in_array($case, ['open-false', 'open-throw'], true);
@@ -82,10 +79,14 @@ PHP;
             if ($success || $case === 'read-throw') $expected[] = 'read';
             if ($success) $expected[] = 'read';
             if ($acquired) $expected[] = 'close';
-            $this->assertSame([$reader === 'json' ? $success : [], true, false, $expected, $opened ? ['rbn'] : [],
+            array_push($rows, ...array_fill(0, substr($case, -6) === '-throw' ? 2 : 1,
+                [$reader === 'json' ? $success : [], true, false, $expected, $opened ? ['rbn'] : [],
                 $success && $reader === 'json' ? [['event' => 'ready']] : [],
-                $success && $reader === 'nginx' ? 1 : 0], array_slice($row, 2), $reader.':'.$case);
+                $success && $reader === 'nginx' ? 1 : 0]));
         }
+        $this->assertSame($rows, $this->pmssRunInlinePhpJson($script, [
+            'PMSS_TEST_LOG_ACQUISITION' => json_encode([$path, $root.'/state.json']),
+        ]));
         $this->assertSame("{\"event\":\"ready\"}\n", file_get_contents($path));
     }
 

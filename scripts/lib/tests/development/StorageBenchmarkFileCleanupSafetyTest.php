@@ -10,6 +10,7 @@ class StorageBenchmarkFileCleanupSafetyTest extends TestCase
 {
     public function testFailuresCleanBeforePropagationAndShutdownRetainsItsRetry(): void
     {
+        $stages = ['free', 'reserve', 'register', 'lookup', 'preallocate', 'catalog', 'base', 'jobs', 'after-yield', null];
         $script = \PMSS\Testing\ProcessFixture\source('BenchmarkFileCleanupFixture').<<<'PHP'
 function storageBenchmarkRequireCommandField($command, $label, $digits) { observe('free'); return 1000; }
 function random_bytes($length) { return str_repeat('a', $length); }
@@ -46,31 +47,29 @@ function storageBenchmarkFioJobsRun(...$arguments) {
 PHP;
         $script .= \pmssTestingFunctionExports(['pmssFilesystemPathHasNulByte', 'pmssFilesystemStatSameInode'], 'BenchmarkFileCleanupFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark/file.php', 'BenchmarkFileCleanupFixture');
-        $script .= <<<'PHP'
+        $script .= '$stages = '.var_export($stages, true).';'.<<<'PHP'
 $rows = [];
-foreach (['free', 'reserve', 'register', 'lookup', 'preallocate', 'catalog', 'base', 'jobs', 'after-yield', null] as $stage) {
-    foreach (caseKinds($stage === null ? [] : [$stage => 'benchmark fault']) as $type) {
-        foreach (['owned', 'replacement', 'unlink-false'] as $kind) {
+foreach ($stages as $stage) {
+    foreach (['owned', 'replacement', 'unlink-false'] as $kind) {
+        foreach (caseKinds($stage === null ? [] : [$stage => 'benchmark fault']) as $type) {
             $GLOBALS['replacement'] = $kind === 'replacement'; $GLOBALS['unlinkFails'] = $kind === 'unlink-false';
-            $GLOBALS['events'] = []; $GLOBALS['present'] = false; $GLOBALS['shutdown'] = null;
+            $GLOBALS['present'] = false; $GLOBALS['shutdown'] = null;
             [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\storageBenchmarkRunFileTests',
                 ['/fixture', '/fixture/events.jsonl', 'stamp', 'label', 'id', '/dev/fixture', 'ext4', 500, 30]);
             $beforeShutdown = [$GLOBALS['present'], $GLOBALS['events']];
             // A failed immediate unlink must remain retryable by the original callback.
             $GLOBALS['unlinkFails'] = false;
             if ($GLOBALS['shutdown'] !== null) ($GLOBALS['shutdown'])();
-            $rows[] = [$stage, $kind, $result, $caught === ($GLOBALS['faults'][$stage] ?? null),
+            $rows[] = [$result, $caught === ($GLOBALS['faults'][$stage] ?? null),
                 $beforeShutdown, $GLOBALS['present'], $GLOBALS['events']];
         }
     }
 }
 echo json_encode($rows);
 PHP;
-        $rows = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(60, count($rows));
-        foreach ($rows as $row) {
-            [$stage, $kind] = $row;
-            $trace = ['free', 'reserve', 'register', 'lookup', 'preallocate', 'catalog', 'base', 'jobs', 'after-yield'];
+        $expected = [];
+        foreach ($stages as $stage) foreach (['owned', 'replacement', 'unlink-false'] as $kind) {
+            $trace = array_slice($stages, 0, -1);
             if ($stage !== null) $trace = array_slice($trace, 0, array_search($stage, $trace, true) + 1);
             $reserved = !in_array($stage, ['free', 'reserve'], true);
             if ($reserved) {
@@ -83,9 +82,10 @@ PHP;
                 $trace[] = 'cleanup';
                 if ($kind === 'unlink-false') $trace[] = 'unlink';
             }
-            $this->assertSame([$stage === null ? [['ready', 1, 2, 3, 4, 5, 6]] : null, true, $expectedBefore,
+            array_push($expected, ...array_fill(0, 2, [$stage === null ? [['ready', 1, 2, 3, 4, 5, 6]] : null, true, $expectedBefore,
                 $reserved && ($kind === 'replacement' || ($kind === 'unlink-false' && $stage === 'register')), $trace,
-            ], array_slice($row, 2), (string) $stage.':'.$kind);
+            ]));
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

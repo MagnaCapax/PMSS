@@ -44,6 +44,8 @@ class LiveStatsLastLineSafetyTest extends TestCase
 
     public function testAcquisitionRefusesSubstitutedFilesBeforeReading(): void
     {
+        $cases = ['valid', 'hardlink', 'missing', 'not-regular', 'symlink', 'empty-metadata', 'open-failed',
+            'stat-failed', 'inode-changed', 'device-changed', 'fifo-substituted', 'lstat-throw', 'open-throw', 'stat-throw'];
         $script = 'namespace LiveStatsTailAcquisitionFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
 use function PMSS\Testing\ProcessFixture\{caseFailures, observe, releaseThenObserve};
 function is_link($path) { return false; }
@@ -74,21 +76,18 @@ PHP;
         // Exercise the shared inode matcher with injected metadata, rather than replacing it.
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'LiveStatsTailAcquisitionFixture',
             ['filesystemStream.php', '../liveStats.php']);
-        $script .= <<<'PHP'
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
-$cases = ['valid', 'hardlink', 'missing', 'not-regular', 'symlink', 'empty-metadata', 'open-failed',
-    'stat-failed', 'inode-changed', 'device-changed', 'fifo-substituted', 'lstat-throw', 'open-throw', 'stat-throw'];
 foreach ($cases as $case) {
     foreach (caseFailures($case) as $failure) {
         [$result, $caught, $live] = \pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssLiveStatsLastLine', $GLOBALS['handles'], ['/fixture/log']);
-        $results[] = [$case, $result, $caught === $failure, (bool) $live, $GLOBALS['events'], $GLOBALS['modes']];
+        $results[] = [$result, $caught === $failure, (bool) $live, $GLOBALS['events'], $GLOBALS['modes']];
     }
 }
 echo json_encode($results);
 PHP;
-        $results = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(17, count($results));
-        foreach ($results as [$case, $result, $sameFailure, $live, $events, $modes]) {
+        $rows = [];
+        foreach ($cases as $case) {
             $success = in_array($case, ['valid', 'hardlink'], true);
             $opened = !in_array($case, ['missing', 'not-regular', 'symlink', 'empty-metadata', 'lstat-throw'], true);
             $acquired = $opened && !in_array($case, ['open-failed', 'open-throw'], true);
@@ -97,9 +96,10 @@ PHP;
             if ($acquired) $expected[] = 'stat';
             if ($success) $expected = array_merge($expected, ['size', 'seek', 'read']);
             if ($acquired) $expected[] = 'close';
-            $this->assertSame([$success ? 'latest' : null, true, false, $expected, $opened ? ['rbn'] : []],
-                [$result, $sameFailure, $live, $events, $modes], $case);
+            array_push($rows, ...array_fill(0, substr($case, -6) === '-throw' ? 2 : 1,
+                [$success ? 'latest' : null, true, false, $expected, $opened ? ['rbn'] : []]));
         }
+        $this->assertSame($rows, $this->pmssRunInlinePhpJson($script));
     }
 
     public function testTailReadStaysBoundedWhenTheLogGrows(): void

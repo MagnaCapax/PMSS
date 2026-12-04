@@ -1158,6 +1158,8 @@ Catalog flags, BFQ counter samples, provisioning summaries and certificate-renew
 plans use these strict field batches too, keeping scenario boundaries explicit.
 Cleanup fault fixtures compare complete expected batches directly; equality also
 checks row counts, retaining all fault cases, leak checks and ordered event traces.
+Acquisition fixtures derive these batches from parent-owned cases, omitting returned
+case labels; pinned-file mode counts come from expected opens, not observed counts.
 
 Process and monitoring fixtures use `TestCase::pmssWriteFiles()` for ordered
 file trees and `pmssWriteSymlinks()` for executable, namespace and descriptor links. The shared

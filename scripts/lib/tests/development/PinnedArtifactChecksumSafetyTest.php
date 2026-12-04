@@ -25,6 +25,9 @@ class PinnedArtifactChecksumSafetyTest extends TestCase
 
     public function testAcquisitionFailuresAndThrowablesCloseEveryOpenedStream(): void
     {
+        $cases = ['valid', 'missing', 'fifo', 'device', 'open-failed', 'stat-failed',
+            'inode-changed', 'device-changed', 'fifo-substituted', 'read-failed', 'short-read', 'long-read'];
+        foreach (['stat', 'open', 'opened-stat', 'read', 'close'] as $phase) $cases[] = $phase.'-throw';
         $script = \PMSS\Testing\ProcessFixture\source('PinnedArtifactChecksumFixture', ['caseFailures', 'observe', 'releaseThenObserve']).<<<'PHP'
 function stat($path) {
     $stat = \pmssTestingFileMetadataSnapshot(['dev' => 1, 'ino' => 2, 'mode' => 0100644, 'size' => 7],
@@ -55,37 +58,30 @@ PHP;
         // Exercise the shared inode matcher with injected fstat failures.
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'PinnedArtifactChecksumFixture',
             ['filesystemStream.php', '../update/apps/remoteBinary/artifact.php']);
-        $script .= <<<'PHP'
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
-$cases = ['valid', 'missing', 'fifo', 'device', 'open-failed', 'stat-failed',
-    'inode-changed', 'device-changed', 'fifo-substituted', 'read-failed', 'short-read', 'long-read'];
-foreach (['stat', 'open', 'opened-stat', 'read', 'close'] as $phase) $cases[] = $phase.'-throw';
 foreach ($cases as $case) {
     foreach (caseFailures($case) as $failure) {
         [$checksum, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssPinnedRemoteChecksum', $GLOBALS['handles'], ['/fixture/artifact']);
-        $results[] = [$case, $checksum, $caught === $failure, $live, $GLOBALS['events'], $GLOBALS['modes']];
+        $results[] = [$checksum, $caught === $failure, $live, $GLOBALS['events'], $GLOBALS['modes']];
     }
 }
 echo json_encode($results);
 PHP;
-        $results = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(22, count($results));
+        $rows = [];
         $trace = ['stat', 'open', 'opened-stat', 'read', 'close'];
         $stop = ['missing' => 1, 'fifo' => 1, 'device' => 1, 'open-failed' => 2,
             'stat-failed' => 3, 'inode-changed' => 3, 'device-changed' => 3, 'fifo-substituted' => 3];
-        foreach ($results as $index => [$case]) {
-            $expectedChecksum = null;
-            if (substr($case, -6) === '-throw') {
-                $phase = substr($case, 0, -6);
-                $expected = array_slice($trace, 0, array_search($phase, $trace, true) + 1);
-                if (in_array($phase, ['opened-stat', 'read'], true)) $expected[] = 'close';
-            } else {
-                $expected = array_slice($trace, 0, $stop[$case] ?? count($trace));
-                if (($stop[$case] ?? null) === 3) $expected[] = 'close';
-                $expectedChecksum = $case === 'valid' ? hash('sha256', 'payload') : '';
-            }
-            $this->pmssAssertArraySubsetSame([1 => $expectedChecksum, 2 => true, 3 => 0, 4 => $expected,
-                5 => array_fill(0, count($results[$index][5]), 'rbn')], $results[$index], $case);
+        foreach ($cases as $case) {
+            $throws = substr($case, -6) === '-throw';
+            $last = $throws ? array_search(substr($case, 0, -6), $trace, true) + 1 : ($stop[$case] ?? count($trace));
+            $expected = array_slice($trace, 0, $last);
+            // Only a completed open owns a stream that must close after an early stop.
+            if ($last >= 3 && $last < count($trace)) $expected[] = 'close';
+            array_push($rows, ...array_fill(0, $throws ? 2 : 1,
+                [$throws ? null : ($case === 'valid' ? hash('sha256', 'payload') : ''), true, 0, $expected,
+                in_array('open', $expected, true) && $case !== 'open-throw' ? ['rbn'] : []]));
         }
+        $this->assertSame($rows, $this->pmssRunInlinePhpJson($script));
     }
 }
