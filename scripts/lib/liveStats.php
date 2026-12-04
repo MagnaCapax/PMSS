@@ -55,17 +55,26 @@ function pmssLiveStatsNodeCountersParse(string $stat, string $meminfo, string $n
 /** Delta of two snapshots as one ring sample; null for resets or implausible intervals. */
 function pmssLiveStatsNodeSample(array $prev, array $cur, int $now): ?array
 {
-    $dt = $now - (int) ($prev['time'] ?? 0);
+    // Persisted JSON must not authorize arithmetic through scalar coercion.
+    if (!isset($prev['time']) || !is_int($prev['time']) || $prev['time'] < 0 || $now < $prev['time']) return null;
+    $dt = $now - $prev['time'];
     if ($dt < 30 || $dt > 1800) return null;
     foreach (['busy', 'total', 'rx', 'tx'] as $k) {
-        if (!isset($prev[$k], $cur[$k]) || $cur[$k] < $prev[$k]) return null;
+        if (!isset($prev[$k], $cur[$k]) || !is_int($prev[$k]) || !is_int($cur[$k])
+            || $prev[$k] < 0 || $cur[$k] < $prev[$k]) return null;
     }
+    // Memory is copied, not differenced; retain signed mem_used from proc parsing.
+    foreach (['mem_used', 'mem_total'] as $k) {
+        if (!isset($cur[$k]) || !is_int($cur[$k])) return null;
+    }
+    if ($cur['mem_total'] < 0) return null;
     $sample = ['t' => $now, 'dt' => $dt, 'cb' => round(($cur['busy'] - $prev['busy']) / 100, 2),
         'ct' => round(($cur['total'] - $prev['total']) / 100, 2), 'mu' => $cur['mem_used'], 'mt' => $cur['mem_total'],
         'tx' => $cur['tx'] - $prev['tx'], 'rx' => $cur['rx'] - $prev['rx']];
     // cs = CPU-seconds the hypervisor took from this VM (steal, already inside cb). Optional: absent until both
     // snapshots carry the counter, so the first sample after an update has none.
-    if (isset($prev['steal'], $cur['steal']) && $cur['steal'] >= $prev['steal']) $sample['cs'] = round(($cur['steal'] - $prev['steal']) / 100, 2);
+    if (isset($prev['steal'], $cur['steal']) && is_int($prev['steal']) && is_int($cur['steal'])
+        && $prev['steal'] >= 0 && $cur['steal'] >= $prev['steal']) $sample['cs'] = round(($cur['steal'] - $prev['steal']) / 100, 2);
     return $sample;
 }
 

@@ -1305,6 +1305,13 @@ iptables helpers:
   oversized traffic-log counters return zero. Valid counters retain their field
   order, integer types, guest-tick exclusion, freshness and duplicate-line rules.
   `LiveStatsCounterSafetyTest` covers overflow and accepted boundaries without I/O.
+- Live-statistics node samples require native integer snapshot fields before
+  arithmetic or copying memory values. Missing, malformed or negative cumulative
+  counters, negative memory totals and unusable previous timestamps return `null`;
+  unusable optional steal counters omit only `cs`. Valid payloads, signed memory
+  usage, reset handling and interval limits retain their behavior (ADR 0126).
+  `LiveStatsNodeSampleSafetyTest` covers saved-JSON types and integer boundaries
+  without host I/O; execution belongs on the testing machine.
 - Live-statistics tail and ring readers reject empty or NUL-containing paths
   before filesystem access, retaining their `null` and `[]` unavailable results.
   Tail reads require a nonnegative native integer file size before seeking;
