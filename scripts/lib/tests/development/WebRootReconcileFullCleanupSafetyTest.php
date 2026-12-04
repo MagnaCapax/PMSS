@@ -93,9 +93,8 @@ foreach ($cases as [$case, $phases]) {
 }
 echo json_encode($rows);
 PHP;
-        $rows = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(count($cases) * 2, count($rows));
-        foreach ($cases as $index => [$case, $phases]) {
+        $expected = [];
+        foreach ($cases as [$case, $phases]) {
             $trace = $normal;
             if ($case === 'missing') $trace = array_values(array_diff($trace, ['link']));
             $stop = substr($case, -6) === '-false' && $case !== 'cleanup-false' ? substr($case, 0, -6)
@@ -114,8 +113,9 @@ PHP;
             $result = $phases === [] ? $published : ($phases === ['random'] ? false : null);
             $message = in_array('log', $trace, true) ? ($phases === ['random'] ? 'Unable to create web-root staging name'
                 : ($published ? 'Restored complete web root from skeleton' : 'Full web-root restore refused or failed')) : null;
-            $expected = [$result, $trace, $owned, $published, $message, in_array('copy', $trace, true) ? 1 : 0, true];
-            foreach ([0, 1] as $offset) $this->assertSame($expected, $rows[$index * 2 + $offset], $case.':'.implode('+', $phases));
+            array_push($expected, ...array_fill(0, 2,
+                [$result, $trace, $owned, $published, $message, in_array('copy', $trace, true) ? 1 : 0, true]));
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

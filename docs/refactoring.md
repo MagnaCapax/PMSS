@@ -1201,6 +1201,10 @@ Cleanup fault fixtures compare complete expected batches directly; equality also
 checks row counts, retaining all fault cases, leak checks and ordered event traces.
 Acquisition and cleanup fixtures derive batches from parent-owned cases, omitting
 echoed case/reader labels; pinned-file mode counts come from expected opens, not observed counts.
+Backup-close, web-root rollback/copy/restore and paired build-probe fixtures use
+these batches without separate row indexes or count assertions. Build read cases
+and path-dependent launch expectations stay parent-owned; copy/path inputs are
+embedded directly rather than encoded through fixture-only environment keys.
 
 Process and monitoring fixtures use `TestCase::pmssWriteFiles()` for ordered
 file trees and `pmssWriteSymlinks()` for executable, namespace and descriptor links. The shared

@@ -55,7 +55,7 @@ PHP;
         $script .= <<<'PHP'
 $rows = [];
 foreach (['backup', 'write'] as $operation) {
-    foreach ($snapshots as $case => [$snapshot, $copyAllowed]) {
+    foreach ($snapshots as [$snapshot]) {
         foreach ([true, false] as $sourceClosed) {
             foreach ([true, false] as $targetClosed) {
                 $GLOBALS['snapshot'] = $snapshot;
@@ -67,19 +67,17 @@ foreach (['backup', 'write'] as $operation) {
                     : ['/fixture/managed.conf', ['after'], 'fixture config', $logger];
                 [$result, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\'.($operation === 'backup'
                     ? 'pmssCreateManagedPathBackup' : 'pmssWriteManagedPathFileWithBackup'), $GLOBALS['handles'], $arguments);
-                $rows[] = [$operation, $case, $sourceClosed, $targetClosed, $result, $caught === null,
-                    $live, $GLOBALS['events'], $logs];
+                $rows[] = [$result, $caught === null, $live, $GLOBALS['events'], $logs];
             }
         }
     }
 }
 echo json_encode($rows);
 PHP;
-        $rows = $this->pmssRunInlinePhpJson($script);
         $backup = '/fixture/managed.conf.pmss-backup-stamp';
-        $index = 0;
+        $expected = [];
         foreach (['backup', 'write'] as $operation) {
-            foreach ($snapshots as $case => [$snapshot, $copyAllowed]) {
+            foreach ($snapshots as [$snapshot, $copyAllowed]) {
                 foreach ([true, false] as $sourceClosed) {
                     foreach ([true, false] as $targetClosed) {
                         $success = $copyAllowed && $sourceClosed && $targetClosed;
@@ -90,12 +88,11 @@ PHP;
                             if ($success) $events[] = ['write', '/fixture/managed.conf', 'after'.PHP_EOL, 0644];
                             else $logs[] = '[WARN] Failed writing updated /fixture/managed.conf';
                         }
-                        $this->assertSame([$operation, $case, $sourceClosed, $targetClosed,
-                            $operation === 'write' ? $success : ($success ? $backup : ''), true, 0, $events, $logs], $rows[$index++]);
+                        $expected[] = [$operation === 'write' ? $success : ($success ? $backup : ''), true, 0, $events, $logs];
                     }
                 }
             }
         }
-        $this->assertSame($index, count($rows));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

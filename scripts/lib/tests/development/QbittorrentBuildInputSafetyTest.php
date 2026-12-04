@@ -12,11 +12,7 @@ class QbittorrentBuildInputSafetyTest extends TestCase
     {
         $paths = ['', "\0", "\0/fixture/qbittorrent-nox", "/fixture/qbit\0torrent-nox",
             "/fixture/qbittorrent-nox\0", " \0/fixture/qbittorrent-nox\0 "];
-        $rows = $this->observeProbes($paths);
-        $this->assertSame(2 * count($paths), count($rows));
-        foreach ($rows as [$probe, $path, $result, $events]) {
-            $this->assertSame([null, []], [$result, $events], $probe.':'.bin2hex($path));
-        }
+        $this->assertSame(array_fill(0, 2 * count($paths), [null, []]), $this->observeProbes($paths));
     }
 
     public function testValidPathsKeepExactLaunchArgumentsAndFailedLaunchProfileCleanup(): void
@@ -24,21 +20,21 @@ class QbittorrentBuildInputSafetyTest extends TestCase
         // Shell quoting, relative names and surrounding whitespace remain caller policy.
         $paths = ['/fixture/qbittorrent-nox', 'relative build', ' /fixture/qbittorrent-nox ',
             "/fixture/qbt'build", '/fixture/qbt;echo fixture', '0'];
-        $rows = $this->observeProbes($paths);
-        $this->assertSame(2 * count($paths), count($rows));
         $profile = '/fixture/pmss-qbt-probe-'.str_repeat('78', 8);
-        foreach ($rows as [$probe, $path, $result, $events]) {
+        $expected = [];
+        foreach ($paths as $path) {
             $env = ['PATH' => '/fixture/bin:/usr/bin', 'HOME' => $profile,
                 'XDG_CONFIG_HOME' => $profile.'/.config', 'XDG_DATA_HOME' => $profile.'/.local/share',
                 'XDG_CACHE_HOME' => $profile.'/.cache'];
-            $this->assertSame([null, [
+            $expected[] = [null, [
                 ['temp'], ['random', 8], ['mkdir', $profile, 0700], ['env', 'PATH'],
                 ['launch', 'exec setsid '.escapeshellarg($path).' --version',
                     [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']],
                     $profile, $env],
                 ['clean', $profile],
-            ]], [$result, $events], $probe.':'.$path);
+            ]];
         }
+        $this->assertSame(array_merge($expected, $expected), $this->observeProbes($paths));
     }
 
     /** Export each implementation into intercepted profile and process operations. */
@@ -59,17 +55,17 @@ PHP;
         $script .= \pmssTestingFunctionExports(['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'],
             'BuildProbeInputFixture', ['pmssQbittorrentBuildProbeClean' => 'profileClean',
                 'pmssQbittorrentFrontendBuildProbeClean' => 'profileClean']);
-        $script .= <<<'PHP'
+        $script .= '$paths = '.var_export($paths, true).';'.<<<'PHP'
 $rows = [];
 foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $probe) {
-    foreach (json_decode(\getenv('PMSS_TEST_QBT_BINARY_PATHS'), true) as $path) {
+    foreach ($paths as $path) {
         $GLOBALS['events'] = [];
         $result = (__NAMESPACE__.'\\'.$probe)($path);
-        $rows[] = [$probe, $path, $result, $GLOBALS['events']];
+        $rows[] = [$result, $GLOBALS['events']];
     }
 }
 echo json_encode($rows);
 PHP;
-        return $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_QBT_BINARY_PATHS' => json_encode($paths)]);
+        return $this->pmssRunInlinePhpJson($script);
     }
 }

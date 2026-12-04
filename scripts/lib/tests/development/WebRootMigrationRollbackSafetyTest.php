@@ -87,12 +87,10 @@ foreach ($cases as [$case, $phases]) {
 }
 echo json_encode($rows);
 PHP;
-        $rows = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(count($cases) * 2, count($rows));
-        foreach ($cases as $index => [$case, $phases, $trace, $linked, $restored, $caught]) {
-            foreach ([0, 1] as $offset) {
-                $this->assertSame([$trace, $linked, $restored, $caught, true], $rows[$index * 2 + $offset], $case.':'.implode('+', $phases));
-            }
+        $expected = [];
+        foreach ($cases as [$case, $phases, $trace, $linked, $restored, $caught]) {
+            array_push($expected, ...array_fill(0, 2, [$trace, $linked, $restored, $caught, true]));
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

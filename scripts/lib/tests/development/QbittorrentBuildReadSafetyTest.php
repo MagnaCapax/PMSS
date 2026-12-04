@@ -11,6 +11,26 @@ class QbittorrentBuildReadSafetyTest extends TestCase
 {
     public function testBothProbesRejectReadFailuresWithoutConfusingEmptyReadsWithErrors(): void
     {
+        $version = "qBittorrent v5.3.0\n";
+        $cases = [
+            'failed-first' => [[false], false, null],
+            'failed-exited' => [[false], true, null],
+            'failed-after-version' => [[$version, false], false, null],
+            'failed-after-empty' => [['', false], false, null],
+            'nul-only' => [["\0"], false, null],
+            'nul-leading' => [["\0".$version], false, null],
+            'nul-interior' => [["qBittorrent\0 v5.3.0\n"], false, null],
+            'nul-trailing' => [[$version."\0"], false, null],
+            'nul-after-version' => [[$version, "\0"], false, null],
+            'nul-before-unread-chunk' => [["\0", $version], false, null],
+            'nul-exited' => [[$version."\0"], true, null],
+            'empty-then-version' => [['', $version], false, $version],
+            'empty-eof' => [[''], false, ''],
+            'success' => [[$version], false, $version],
+            'multiple-chunks' => [['qBittorrent ', "v5.3.0\n"], false, $version],
+            'crlf' => [["qBittorrent v5.3.0\r\n"], false, "qBittorrent v5.3.0\r\n"],
+            'other-control-bytes' => [["\x01".$version."\x7f"], false, "\x01".$version."\x7f"],
+        ];
         $script = \PMSS\Testing\ProcessFixture\source('BuildProbeReadFixture', ['observe']).<<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
 function sys_get_temp_dir() { return '/fixture'; }
@@ -43,29 +63,10 @@ PHP;
         $script .= \pmssTestingFunctionExports(['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'],
             'BuildProbeReadFixture', ['pmssQbittorrentBuildProbeClean' => 'profileClean',
                 'pmssQbittorrentFrontendBuildProbeClean' => 'profileClean']);
-        $script .= <<<'PHP'
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
-$version = "qBittorrent v5.3.0\n";
 foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $probe) {
-    foreach ([
-        ['failed-first', [false], false, null],
-        ['failed-exited', [false], true, null],
-        ['failed-after-version', [$version, false], false, null],
-        ['failed-after-empty', ['', false], false, null],
-        ['nul-only', ["\0"], false, null],
-        ['nul-leading', ["\0".$version], false, null],
-        ['nul-interior', ["qBittorrent\0 v5.3.0\n"], false, null],
-        ['nul-trailing', [$version."\0"], false, null],
-        ['nul-after-version', [$version, "\0"], false, null],
-        ['nul-before-unread-chunk', ["\0", $version], false, null],
-        ['nul-exited', [$version."\0"], true, null],
-        ['empty-then-version', ['', $version], false, $version],
-        ['empty-eof', [''], false, ''],
-        ['success', [$version], false, $version],
-        ['multiple-chunks', ['qBittorrent ', "v5.3.0\n"], false, $version],
-        ['crlf', ["qBittorrent v5.3.0\r\n"], false, "qBittorrent v5.3.0\r\n"],
-        ['other-control-bytes', ["\x01".$version."\x7f"], false, "\x01".$version."\x7f"],
-    ] as [$name, $chunks, $exited, $expected]) {
+    foreach ($cases as [$chunks, $exited]) {
         $GLOBALS['events'] = $GLOBALS['limits'] = [];
         $GLOBALS['chunks'] = $chunks; $GLOBALS['exited'] = $exited; $GLOBALS['readIndex'] = 0;
         try {
@@ -73,7 +74,7 @@ foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $
                 'clock' => static function (): float { return 0.0; },
                 'pause' => static function (): void { observe('pause'); },
             ]);
-            $rows[] = [$probe, $name, $chunks, $expected, $result, $GLOBALS['events'], $GLOBALS['limits'],
+            $rows[] = [$result, $GLOBALS['events'], $GLOBALS['limits'],
                 is_resource($GLOBALS['pipe']), is_resource($GLOBALS['process'])];
         } finally {
             // A regression still releases the fixture's memory handles before exiting.
@@ -83,10 +84,8 @@ foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $
 }
 echo json_encode($rows);
 PHP;
-        $rows = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(34, count($rows));
-        foreach ($rows as $row) {
-            [$probe, $name, $chunks, $expected] = $row;
+        $expected = [];
+        foreach ($cases as [$chunks, $exited, $result]) {
             $expectedEvents = ['launch', 'status', 'blocking'];
             $expectedLimits = []; $bytes = 0;
             foreach ($chunks as $index => $chunk) {
@@ -98,10 +97,10 @@ PHP;
                 if ($index < count($chunks) - 1) $expectedEvents[] = 'pause';
             }
             // Failed or malformed reads stop before polling and release every acquired resource.
-            if ($expected === null) $expectedEvents = array_merge($expectedEvents, ['group-signal', 'terminate']);
+            if ($result === null) $expectedEvents = array_merge($expectedEvents, ['group-signal', 'terminate']);
             $expectedEvents = array_merge($expectedEvents, ['pipe-close', 'reap', 'profile-clean']);
-            $this->assertSame([$expected, $expectedEvents, $expectedLimits, false, false],
-                array_slice($row, 4), $probe.':'.$name);
+            $expected[] = [$result, $expectedEvents, $expectedLimits, false, false];
         }
+        $this->assertSame(array_merge($expected, $expected), $this->pmssRunInlinePhpJson($script));
     }
 }

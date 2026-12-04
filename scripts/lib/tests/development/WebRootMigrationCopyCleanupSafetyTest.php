@@ -67,20 +67,6 @@ function pmssUserWebRootMigrationLog($user, $logger, $message) {
 }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssUserMigrateWebRootBasenameCollapsePath', 'WebRootMigrationCopyCleanupFixture');
-        $script .= <<<'PHP'
-$rows = [];
-foreach (json_decode(getenv('PMSS_TEST_WEBROOT_COPY_CLEANUP'), true) as [$case, $phases]) {
-    foreach (caseKinds($phases) as $kind) {
-        $GLOBALS['case'] = $case;
-        $GLOBALS['published'] = false; $GLOBALS['message'] = null;
-        [, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserMigrateWebRootBasenameCollapsePath',
-            ['fixtur01', '/fixture/home', 'www/state', 'durable/state', 'misfile', static function () {}]);
-        $rows[] = [$GLOBALS['events'], $GLOBALS['published'], $GLOBALS['message'],
-            $caught === ($phases === [] ? null : end($GLOBALS['faults']))];
-    }
-}
-echo json_encode($rows);
-PHP;
         $normal = ['copy', 'snapshot', 'conflict', 'target', 'rename', 'log'];
         $traces = ['success' => $normal, 'preflight-conflict' => ['log'],
             'copy-false' => ['copy', 'cleanup', 'log'], 'snapshot-null' => ['copy', 'snapshot', 'cleanup', 'log'],
@@ -107,9 +93,22 @@ PHP;
         foreach (['copy', 'snapshot', 'rename'] as $phase) $cases[] = ['success', [$phase, 'cleanup']];
         foreach (['cleanup', 'log'] as $phase) $cases[] = ['copy-false', [$phase]];
         $cases[] = ['cleanup-false', ['copy']];
-        $rows = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_WEBROOT_COPY_CLEANUP' => json_encode($cases)]);
-        $this->assertSame(count($cases) * 2, count($rows));
-        foreach ($cases as $index => [$case, $phases]) {
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+$rows = [];
+foreach ($cases as [$case, $phases]) {
+    foreach (caseKinds($phases) as $kind) {
+        $GLOBALS['case'] = $case;
+        $GLOBALS['published'] = false; $GLOBALS['message'] = null;
+        [, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserMigrateWebRootBasenameCollapsePath',
+            ['fixtur01', '/fixture/home', 'www/state', 'durable/state', 'misfile', static function () {}]);
+        $rows[] = [$GLOBALS['events'], $GLOBALS['published'], $GLOBALS['message'],
+            $caught === ($phases === [] ? null : end($GLOBALS['faults']))];
+    }
+}
+echo json_encode($rows);
+PHP;
+        $expected = [];
+        foreach ($cases as [$case, $phases]) {
             // A throwing operation stops the ordinary trace; finally adds only an unattempted cleanup.
             $trace = $traces[$case] ?? $normal;
             if ($phases !== []) $trace = array_slice($trace, 0, array_search($phases[0], $trace, true) + 1);
@@ -118,7 +117,8 @@ PHP;
                 && $case !== 'preflight-conflict') $trace[] = 'cleanup';
             $message = in_array('log', $trace, true)
                 ? ($messages[$case] ?? 'Unable to copy misfiled misfile to durable storage') : null;
-            foreach ([0, 1] as $offset) $this->assertSame([$trace, $published, $message, true], $rows[$index * 2 + $offset], $case.':'.implode('+', $phases));
+            array_push($expected, ...array_fill(0, 2, [$trace, $published, $message, true]));
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }
