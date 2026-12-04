@@ -61,7 +61,7 @@ foreach ($cases as $case) {
         $failure = 'stale';
         [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssRootStageFileWrite',
             ['/fixture/fixtur01/target', 'fixture bytes', 'root', 0640, false, &$failure]);
-        $rows[] = [$case, $result, $caught === ($GLOBALS['faults'] === [] ? null : end($GLOBALS['faults'])),
+        $rows[] = [$result, $caught === ($GLOBALS['faults'] === [] ? null : end($GLOBALS['faults'])),
             $live, $failure, $GLOBALS['events'], $GLOBALS['removed'],
             $GLOBALS['directories'], $GLOBALS['directory'], $GLOBALS['open'], $GLOBALS['content']];
     }
@@ -86,7 +86,7 @@ PHP;
                 'publish' => 'immutable-clear'][$phase] ?? null;
             $expectedFailure = $case === 'publish-false' ? 'stage=publish rc=23'
                 : ($expectedStage === null ? '' : 'stage='.$expectedStage.' rc=not-started');
-            $row = [$case, $ordinary ? !in_array($case, ['mkdir-false', 'inspect-false', 'open-false',
+            $row = [$ordinary ? !in_array($case, ['mkdir-false', 'inspect-false', 'open-false',
                     'write-false', 'flush-false', 'close-false', 'group-false', 'publish-false'], true) : null,
                 true, false, $expectedFailure, $trace,
                 $case === 'mkdir-false' ? [] : [$stage.'/file'], $case === 'mkdir-false' ? [] : [$stage],

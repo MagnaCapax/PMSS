@@ -65,7 +65,7 @@ foreach ($cases as $case) {
                 $GLOBALS['prepared'] = $path;
                 return caseObserve('prepare');
             }]);
-        $rows[] = [$case, $result, $caught === ($GLOBALS['faults'] === [] ? null : end($GLOBALS['faults'])),
+        $rows[] = [$result, $caught === ($GLOBALS['faults'] === [] ? null : end($GLOBALS['faults'])),
             $live, $GLOBALS['published'], $GLOBALS['events'],
             $GLOBALS['unlinks'], $GLOBALS['content'], $GLOBALS['verified'], $GLOBALS['rename'], $GLOBALS['prepared']];
     }
@@ -88,7 +88,7 @@ PHP;
             $ordinary = strpos($case, '+') === false && ($case === 'success' || substr($case, -6) === '-false' || substr($case, -5) === '-null');
             $ordinary = $ordinary || in_array($case, ['write-false+unlink-false', 'write-false+close-false'], true);
             $row = [
-                $case, $ordinary ? $didPublish : null, true, strpos($case, 'close-before') !== false, $didPublish, $trace,
+                $ordinary ? $didPublish : null, true, strpos($case, 'close-before') !== false, $didPublish, $trace,
                 $didPublish || $case === 'create-null' ? [] : ['/fixture/target.stage'],
                 $case === 'create-null' ? null : "fixture\0bytes",
                 in_array('verify', $trace, true) ? '/fixture/target.stage' : null,

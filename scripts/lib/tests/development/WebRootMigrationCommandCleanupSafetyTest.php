@@ -53,7 +53,7 @@ foreach ($cases as $case) {
         $GLOBALS['case'] = $case; $GLOBALS['counts'] = []; $GLOBALS['launch'] = null;
         [$ok, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssUserWebRootMigrationRun',
             ['fixtur01', '/fixture/home', ['/fixture/home/data'], 'fixture-command', $case === 'input-refused' ? 'fixture-input' : null]);
-        $results[] = [$case, $ok, $caught === ($GLOBALS['faults'] === [] ? null : end($GLOBALS['faults'])),
+        $results[] = [$ok, $caught === ($GLOBALS['faults'] === [] ? null : end($GLOBALS['faults'])),
             $live, $GLOBALS['events'], $GLOBALS['launch']];
     }
 }
@@ -74,7 +74,7 @@ PHP;
                 }
                 if (strpos($case, 'reap-retry') === false) $events[] = 'reaped';
             }
-            $row = [$case, $fault ? null : in_array($case, ['success', 'account-success'], true),
+            $row = [$fault ? null : in_array($case, ['success', 'account-success'], true),
                 true, strpos($case, 'reap-retry') !== false, $events,
                 $launched && $case !== 'launch' ? ["sh -c 'fixture-command'", [
                     0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w'],

@@ -54,7 +54,7 @@ foreach ($cases as $case) {
         $GLOBALS['case'] = $case; $GLOBALS['counts'] = [];
         $GLOBALS['launch'] = $GLOBALS['readLength'] = null; $failure = 'stale';
         [$ok, $caught] = operationCapture(__NAMESPACE__.'\\pmssRootStagePublishRun', ['fixture-command', &$failure]);
-        $results[] = [$case, $ok, $caught === ($GLOBALS['faults'] === [] ? null : end($GLOBALS['faults'])),
+        $results[] = [$ok, $caught === ($GLOBALS['faults'] === [] ? null : end($GLOBALS['faults'])),
             array_map('is_resource', [$GLOBALS['process'], $GLOBALS['handles'][0] ?? null]), $failure,
             $GLOBALS['events'], $GLOBALS['launch'], $GLOBALS['readLength']];
         // Even a failing implementation must not retain the fixture's memory streams.
@@ -94,7 +94,7 @@ PHP;
             elseif (in_array($case, ['rewind', 'read', 'sanitize', 'capture-close'], true)) $reason = '';
             if ($reason !== '' && !array_intersect(explode('+', $case), ['rewind', 'read', 'sanitize', 'capture-close']))
                 $reason .= ' stderr=diagnostic';
-            $row = [$case, $ordinary ? $case === 'success' : null, true,
+            $row = [$ordinary ? $case === 'success' : null, true,
                 [strpos($case, 'reap-retry') !== false,
                     $case === 'capture-close' || strpos($case, '+capture-close') !== false],
                 $reason, $events, $launched ? ['fixture-command', ['file', '/dev/null', 'r'], ['file', '/dev/null', 'w'], true] : null,

@@ -55,7 +55,7 @@ foreach (['panel', 'apps'] as $reader) {
                 ? 'pmssMediaStackPanelLogTailRead' : 'pmssAppsLogTailRead'), $GLOBALS['handles'], $reader === 'panel' ? ['/fixture'] : ['/fixture', 'jellyfin']);
             $expectedFailure = in_array($case, ['close-throw', 'read-close-throw'], true)
                 ? $GLOBALS['faults']['close'] : $GLOBALS['faults']['read'];
-            $results[] = [$reader, $case, $result, $caught === $expectedFailure, (bool) $live, $GLOBALS['events']];
+            $results[] = [$result, $caught === $expectedFailure, (bool) $live, $GLOBALS['events']];
         }
     }
 }
@@ -80,7 +80,7 @@ PHP;
             $expectedResult = strpos($case, 'throw') !== false ? null
                 : ($refused || in_array($case, ['open-false', 'read-false', 'empty'], true) ? ''
                     : ($reader === 'panel' ? "<tail>&\nsecond\n" : "&lt;tail&gt;&amp;\nsecond"));
-            $expected[] = $row = [$reader, $case, $expectedResult, true, false, $events];
+            $expected[] = $row = [$expectedResult, true, false, $events];
             if (strpos($case, 'throw') !== false) $expected[] = $row;
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));

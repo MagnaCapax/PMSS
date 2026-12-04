@@ -88,21 +88,21 @@ foreach ($cases as $case) {
         [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssRootStageFileWrite',
             ['/fixture/fixtur01/target', 'fixture bytes', 'root', 0640,
                 !in_array('mutable', explode('+', $case), true), &$failure]);
-        $rows[] = [$case, $result, $caught === ($GLOBALS['faults'] === [] ? null : end($GLOBALS['faults'])),
+        $rows[] = [$result, $caught === ($GLOBALS['faults'] === [] ? null : end($GLOBALS['faults'])),
             $GLOBALS['events'], $GLOBALS['toggles'], $failure, $live];
     }
 }
 echo json_encode($rows);
 PHP;
         $expected = [];
-        foreach ($cases as $case => [$expectedResult, $expectedEvents, $expectedFailure]) {
+        foreach ($cases as [$expectedResult, $expectedEvents, $expectedFailure]) {
             $expectedToggles = [];
             foreach ($expectedEvents as $phase) {
                 if (!in_array($phase, ['clear', 'restore', 'set-new'], true)) continue;
                 $expectedToggles[] = [$phase, '/fixture/fixtur01/target',
                     ['dev' => 7, 'ino' => $phase === 'set-new' ? 19 : 11, 'mode' => 0100640, 'nlink' => 1], $phase !== 'clear'];
             }
-            $row = [$case, $expectedResult, true, $expectedEvents, $expectedToggles, $expectedFailure, false];
+            $row = [$expectedResult, true, $expectedEvents, $expectedToggles, $expectedFailure, false];
             array_push($expected, $row, $row);
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
