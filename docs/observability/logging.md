@@ -44,6 +44,14 @@ limit still takes precedence. `LighttpdAccessLogReadSafetyTest` covers read
 failures, throwable cleanup and successful policies with memory streams;
 execution belongs on the testing machine, with changed-file PHP syntax checks here.
 
+Live-statistics tail and ring readers in `scripts/lib/liveStats.php` require
+acquired text before line handling or JSON decoding (ADR 0126). Failed or
+non-text reads retain the `null` tail and `[]` ring fallbacks without invoking
+object conversions. Tail handles still close; valid bytes, offsets, the read
+budget and partial-line handling stay unchanged. `LiveStatsReadTextSafetyTest`
+covers the acquisition boundary with intercepted reads and memory streams;
+execution belongs on testing machines, with changed-file PHP syntax checks here.
+
 ## I/O sharing observations
 
 [ADR 0229](../adr/0229-io-sharing-observation-and-audit-history.md) defines these

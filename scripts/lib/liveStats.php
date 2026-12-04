@@ -92,7 +92,8 @@ function pmssLiveStatsLastLine(string $path): ?string
         if (!is_int($size) || $size < 0 || fseek($h, max(0, $size - 1024)) !== 0) return null;
         // Keep the tail bounded even if the log grows after the size check.
         $tail = stream_get_contents($h, 1024);
-        if ($tail === false) return null;
+        // Only acquired text can supply lines; malformed observations keep the unavailable result.
+        if (!is_string($tail)) return null;
     } finally {
         fclose($h);
     }
@@ -133,7 +134,9 @@ function pmssLiveStatsRingRead(string $path): array
 {
     // Refuse malformed paths before filesystem calls can warn or throw.
     if ($path === '' || pmssFilesystemPathHasNulByte($path)) return [];
-    $d = is_link($path) || !is_file($path) ? null : pmssJsonDecodeAssoc((string) @file_get_contents($path));
+    $d = is_link($path) || !is_file($path) ? null : @file_get_contents($path);
+    // Do not turn failed or malformed reads into JSON through scalar or object conversion.
+    $d = is_string($d) ? pmssJsonDecodeAssoc($d) : null;
     return is_array($d['samples'] ?? null) ? $d['samples'] : [];
 }
 
