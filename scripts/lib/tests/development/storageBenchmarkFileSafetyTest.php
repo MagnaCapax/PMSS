@@ -35,6 +35,9 @@ class StorageBenchmarkFileSafetyTest extends TestCase
 
     public function testIncompleteSnapshotsCannotAuthorizeAllocationOrRemoval(): void
     {
+        $snapshots = [false, [], ['dev' => 7], ['ino' => 19], ['dev' => null, 'ino' => 19],
+            ['dev' => 7, 'ino' => null], ['dev' => null, 'ino' => null],
+            ['dev' => 7, 'ino' => 19, 'size' => 0], ['dev' => 0, 'ino' => 0]];
         // All filesystem operations are intercepted; only memory streams are opened.
         $script = "namespace BenchmarkFileSnapshotFixture;\nrequire_once ".
             var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).";\n"
@@ -50,11 +53,9 @@ function unlink($path) { ++$GLOBALS['unlinks']; return true; }
 \set_error_handler(static function ($level, $message) { throw new \ErrorException($message, 0, $level); });
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark/file.php', 'BenchmarkFileSnapshotFixture');
-        $script .= <<<'PHP'
+        $script .= '$snapshots = '.var_export($snapshots, true).';'.<<<'PHP'
 $rows = [];
-foreach ([false, [], ['dev' => 7], ['ino' => 19], ['dev' => null, 'ino' => 19],
-    ['dev' => 7, 'ino' => null], ['dev' => null, 'ino' => null],
-    ['dev' => 7, 'ino' => 19, 'size' => 0], ['dev' => 0, 'ino' => 0]] as $snapshot) {
+foreach ($snapshots as $snapshot) {
     $GLOBALS['snapshot'] = $snapshot;
     $GLOBALS['closes'] = 0;
     $reserved = storageBenchmarkFileReserve('/unused/reserved.dat');
@@ -69,17 +70,14 @@ foreach ([false, [], ['dev' => 7], ['ino' => 19], ['dev' => null, 'ino' => 19],
 }
 echo json_encode($rows);
 PHP;
-        $rows = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(9, count($rows));
-        foreach ($rows as $index => [$reserved, $closes, $open, $cleanups]) {
-            $expected = $index === 7 ? ['dev' => 7, 'ino' => 19] : ($index === 8 ? ['dev' => 0, 'ino' => 0] : null);
-            $this->assertSame($expected, $reserved);
-            $this->assertSame(1, $closes);
-            $this->assertFalse($open);
+        $expected = [];
+        foreach ($snapshots as $index => $snapshot) {
+            $reserved = $index === 7 ? ['dev' => 7, 'ino' => 19] : ($index === 8 ? ['dev' => 0, 'ino' => 0] : null);
             $expectedCleanups = array_fill(0, 8, [false, 0]);
             if ($index >= 7) $expectedCleanups[$index === 7 ? 5 : 6] = [true, 1];
-            $this->assertSame($expectedCleanups, $cleanups);
+            $expected[] = [$reserved, 1, false, $expectedCleanups];
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 
     public function testReservationClosesItsStreamWhenMetadataInspectionThrows(): void

@@ -90,11 +90,10 @@ PHP;
     {
         $script = $this->fixture().<<<'PHP'
 $rows = [];
-foreach ([new \RuntimeException('command fault'), new \Error('command fault')] as $fault) {
+foreach (caseKinds(['execute' => 'command fault']) as $type) {
     // The guard must not convert command faults into an ordinary unavailable observation.
-    $GLOBALS['faults'] = ['execute' => $fault];
     [, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\observeCapture', [['rc' => 0, 'stdout' => $summary]]);
-    $rows[] = [$caught === $fault, $GLOBALS['events']];
+    $rows[] = [$caught === $GLOBALS['faults']['execute'], $GLOBALS['events']];
 }
 echo json_encode($rows);
 PHP;
@@ -115,7 +114,7 @@ PHP;
     /** Intercept scripts/lib/storageBenchmark/device.php execution; acquire only memory streams. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkDdCaptureFixture', ['observe']).'require_once '
+        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkDdCaptureFixture', ['observe', 'caseKinds']).'require_once '
             .var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function runCommand($command, $verbose) {
     $GLOBALS['PMSS_LAST_COMMAND_OUTPUT'] = observe([$command, $verbose], $GLOBALS['capture'], 'execute');

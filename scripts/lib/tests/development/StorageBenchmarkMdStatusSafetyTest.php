@@ -97,27 +97,26 @@ PHP;
 
     public function testNonemptyMetadataKeepsNormalizationAndCounterPolicy(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
-$cases = [];
-// Keep status observations open to future kernel values, including literal zero.
-foreach ([['clean', 'raid10', '0001'], ['active', 'raid1', '0'], ['readonly', 'raid5', '1'],
-    ['read-auto', 'raid0', false], ['active-idle', 'linear', false],
-    ['future-state', 'future-level', '0'], ['0', '0', '0'], ['clean', 'raid10', false]] as $row) {
+        // Keep status observations open to future kernel values, including literal zero.
+        // The last field pins the normalized counter independently of the raw input.
+        $cases = [['clean', 'raid10', '0001', 1], ['active', 'raid1', '0', 0], ['readonly', 'raid5', '1', 1],
+            ['read-auto', 'raid0', false, 0], ['active-idle', 'linear', false, 0],
+            ['future-state', 'future-level', '0', 0], ['0', '0', '0', 0], ['clean', 'raid10', false, null]];
+        $script = $this->fixtureScript().'$cases = '.var_export($cases, true).';'.<<<'PHP'
+$rows = [];
+foreach ($cases as $row) {
     $GLOBALS['metadata'] = ['rotational' => "0\n", 'array_state' => " \t".$row[0]."\r\n",
         'level' => " \t".$row[1]."\r\n", 'degraded' => $row[2]];
-    $cases[] = $resolve();
+    $rows[] = $resolve();
 }
-echo json_encode($cases);
+echo json_encode($rows);
 PHP;
         $base = ['device' => '/dev/md0', 'rota' => 0, 'size' => 1048576, 'mode' => 'home-device'];
         $expected = [];
-        foreach ([['clean', 'raid10', 1], ['active', 'raid1', 0], ['readonly', 'raid5', 1],
-            ['read-auto', 'raid0', 0], ['active-idle', 'linear', 0],
-            ['future-state', 'future-level', 0], ['0', '0', 0]] as $row) {
-            $expected[] = $base + ['md' => ['array_state' => $row[0], 'degraded' => $row[2],
-                'level' => $row[1]], 'ok' => true];
+        foreach ($cases as [$state, $level, , $count]) {
+            $expected[] = $base + ($count === null ? ['ok' => false, 'error' => 'unable to read md array status']
+                : ['md' => ['array_state' => $state, 'degraded' => $count, 'level' => $level], 'ok' => true]);
         }
-        $expected[] = $base + ['ok' => false, 'error' => 'unable to read md array status'];
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }
