@@ -14,13 +14,12 @@ class UserSliceMemswProcessCleanupSafetyTest extends TestCase
             'all' => ['write', 'close', 'reap'], 'terminate' => ['reap', 'terminate'],
             'retry' => ['reap', 'retry'], 'combined' => ['reap', 'terminate', 'retry'],
             'terminate-false' => ['reap'], 'unavailable' => ['reap']];
-        $script = \PMSS\Testing\ProcessFixture\source('MemswProcessCleanupFixture', ['caseKinds', 'observe', 'operationCapture', 'pipeOpen', 'processOpen', 'releaseThenObserve', 'resourcesClose']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('MemswProcessCleanupFixture', ['caseKinds', 'observe', 'processOpen', 'releaseThenObserve', 'resourcesClose']).<<<'PHP'
 // In-memory handles replace the pipe and child; no process or sysfs operation runs.
 function function_exists($name) { return $name !== 'proc_terminate' || $GLOBALS['case'] !== 'unavailable'; }
 function proc_open($command, $descriptor, &$pipes) {
     observe('open');
-    $pipes = [$GLOBALS['pipe'] = pipeOpen(0, 'stdin')];
-    return processOpen($pipes, []);
+    return processOpen($pipes, ['stdin']);
 }
 function fwrite($handle, $input) { return observe('write', strlen($input)); }
 function fclose($handle) { return releaseThenObserve('close', $handle, true); }
@@ -45,11 +44,11 @@ PHP;
 $rows = [];
 foreach ($cases as $case => $stages) {
     foreach (caseKinds($stages) as $kind) {
-        $GLOBALS['case'] = $case; $GLOBALS['reaps'] = 0; $GLOBALS['pipe'] = null;
-        [$result, $caught] = operationCapture(__NAMESPACE__.'\\pmssUserSliceMemswWrite', ['/fixture/memory limit', '-1']);
+        $GLOBALS['case'] = $case; $GLOBALS['reaps'] = 0;
+        [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserSliceMemswWrite', ['/fixture/memory limit', '-1']);
         $expectedFault = $stages === [] ? null : $GLOBALS['faults'][end($stages)];
         $rows[] = [$result, $caught === $expectedFault, $GLOBALS['events'],
-            is_resource($GLOBALS['pipe']), is_resource($GLOBALS['process'])];
+            is_resource($GLOBALS['handles'][0] ?? null), is_resource($GLOBALS['process'])];
         // Inspect ownership first, then release any leaked fixture handles.
         resourcesClose();
     }

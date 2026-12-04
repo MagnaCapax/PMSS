@@ -72,7 +72,7 @@ foreach ([0, 5] as $timeout) {
         foreach (caseKinds(caseFaultKeys($case, [])) as $kind) {
             $GLOBALS['case'] = $case; $GLOBALS['counts'] = [];
             $GLOBALS['clock'] = 0; $failure = 'stale'; $timedOut = true;
-            [$ok, $caught] = operationCapture(__NAMESPACE__.'\\pmssAccountPathRun',
+            [$ok, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssAccountPathRun',
                 ['fixtur01', '/fixture/home', ['/fixture/home/target'], 'fixture-command',
                     in_array($case, ['timeout', 'timeout-log'], true) ? null : 'payload', $timeout, &$timedOut, &$failure]);
             $open = array_map('is_resource', [$GLOBALS['handles'][0] ?? null, $GLOBALS['handles'][1] ?? null, $GLOBALS['process']]);

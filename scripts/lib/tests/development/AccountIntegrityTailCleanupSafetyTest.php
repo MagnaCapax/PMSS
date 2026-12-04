@@ -10,7 +10,7 @@ class AccountIntegrityTailCleanupSafetyTest extends TestCase
     /** Intercept scripts/lib/accountIntegrity/logs.php I/O without opening host logs. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('AccountIntegrityTailCleanupFixture', ['caseStart', 'caseObserve', 'observe', 'releaseThenObserve']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('AccountIntegrityTailCleanupFixture', ['caseStart', 'caseKinds', 'caseObserve', 'observe', 'releaseThenObserve']).<<<'PHP'
 function is_link($path) { return observe('link', $GLOBALS['case'] === 'link'); }
 function is_file($path) { return observe('file', $GLOBALS['case'] !== 'missing'); }
 function fopen($path, $mode) {
@@ -35,11 +35,9 @@ $rows = [];
 $GLOBALS['case'] = 'valid';
 $GLOBALS['content'] = "discard\nkeep\n";
 foreach (['stat', 'seek', 'read', 'close', 'mtime'] as $phase) {
-    foreach ([\RuntimeException::class, \Error::class] as $kind) {
-        foreach (in_array($phase, ['stat', 'seek', 'read'], true) ? [true, false] : [false] as $combined) {
-            caseStart([$phase], $kind);
-            $failure = $GLOBALS['faults'][$phase];
-            if ($combined) $failure = $GLOBALS['faults']['close'] = new $kind('cleanup');
+    foreach (in_array($phase, ['stat', 'seek', 'read'], true) ? [true, false] : [false] as $combined) {
+        foreach (caseKinds($combined ? [$phase => $phase, 'close' => 'cleanup'] : [$phase]) as $kind) {
+            $failure = end($GLOBALS['faults']);
             [$result, $caught, $live] = \pmssTestingStreamOperationCapture(
                 __NAMESPACE__.'\\pmssAccountIntegrityTailRead', $GLOBALS['handles'], ['/fixture/log', 5]);
             $rows[] = [$result, $caught === $failure, $live, $GLOBALS['events']];

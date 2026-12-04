@@ -16,8 +16,7 @@ class QbittorrentBuildCleanupSafetyTest extends TestCase
             'launch-false', 'initial-status-false', 'blocking-false', 'poll-status-false'], null);
         foreach (['launch', 'initial-status', 'blocking', 'clock', 'pause', 'poll-status',
             'read', 'group-signal', 'terminate', 'pipe-close', 'reap', 'profile-clean'] as $stage) $cases[$stage] = $stage;
-        $script = \PMSS\Testing\ProcessFixture\source('BuildProbeCleanupFixture', ['caseFailures', 'observe']).<<<'PHP'
-use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
+        $script = \PMSS\Testing\ProcessFixture\source('BuildProbeCleanupFixture', ['caseFailures', 'observe', 'processOpen', 'resourcesClose']).<<<'PHP'
 function sys_get_temp_dir() { return '/fixture'; }
 function random_bytes($length) { return str_repeat('x', $length); }
 function mkdir($path, $mode) { return true; }
@@ -26,8 +25,7 @@ function proc_open($command, $descriptors, &$pipes, $cwd, $env) {
     $GLOBALS['launch'] = [$command, $descriptors, $cwd, array_intersect_key($env,
         array_flip(['HOME', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_CACHE_HOME']))];
     if (!observe('launch', $GLOBALS['case'] !== 'launch-false')) return false;
-    $pipes[1] = $GLOBALS['pipe'] = pmssTestingMemoryStreamCreate();
-    return $GLOBALS['process'] = pmssTestingMemoryStreamCreate();
+    return processOpen($pipes, [1 => 'stdout']);
 }
 function stream_set_blocking($pipe, $blocking) {
     $GLOBALS['blocking'] = $blocking;
@@ -77,7 +75,7 @@ foreach ($probes as $probe) {
     foreach ($cases as $case => $stage) {
         foreach (caseFailures($case, $stage) as $failure) {
             $GLOBALS['signals'] = []; $GLOBALS['cleaned'] = null;
-            $GLOBALS['pipe'] = $GLOBALS['process'] = $GLOBALS['blocking'] = null;
+            $GLOBALS['process'] = $GLOBALS['blocking'] = null;
             $GLOBALS['statusCalls'] = 0;
             $ticks = 0;
             [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.$probe, ['/fixture/qbittorrent-nox', [
@@ -88,9 +86,9 @@ foreach ($probes as $probe) {
             ]]);
             $rows[] = [$result, $caught === $failure, $GLOBALS['events'],
                 $GLOBALS['signals'], $GLOBALS['cleaned'], $GLOBALS['launch'], $GLOBALS['blocking'],
-                is_resource($GLOBALS['pipe']), is_resource($GLOBALS['process'])];
+                is_resource($GLOBALS['handles'][1] ?? null), is_resource($GLOBALS['process'])];
             // A throwing close stub leaves only its own memory resource for the fixture to release.
-            pmssTestingStreamLeaksClose([$GLOBALS['pipe'], $GLOBALS['process']]);
+            resourcesClose();
         }
     }
 }

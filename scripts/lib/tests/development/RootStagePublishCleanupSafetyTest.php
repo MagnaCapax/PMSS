@@ -53,7 +53,7 @@ foreach ($cases as $case) {
         // Distinct throwable objects expose which combined fault took precedence.
         $GLOBALS['case'] = $case; $GLOBALS['counts'] = [];
         $GLOBALS['launch'] = $GLOBALS['readLength'] = null; $failure = 'stale';
-        [$ok, $caught] = operationCapture(__NAMESPACE__.'\\pmssRootStagePublishRun', ['fixture-command', &$failure]);
+        [$ok, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssRootStagePublishRun', ['fixture-command', &$failure]);
         $results[] = [$ok, $caught === ($GLOBALS['faults'] === [] ? null : end($GLOBALS['faults'])),
             array_map('is_resource', [$GLOBALS['process'], $GLOBALS['handles'][0] ?? null]), $failure,
             $GLOBALS['events'], $GLOBALS['launch'], $GLOBALS['readLength']];
