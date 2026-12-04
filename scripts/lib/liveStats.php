@@ -80,7 +80,7 @@ function pmssLiveStatsNodeSample(array $prev, array $cur, int $now): ?array
     return $sample;
 }
 
-/** Last line of a regular, non-symlink file (reads only the tail). */
+/** Last line of a regular, non-symlink file; read or close failures return null. */
 function pmssLiveStatsLastLine(string $path): ?string
 {
     if ($path === '' || pmssFilesystemPathHasNulByte($path) || is_link($path) || !is_file($path)) return null;
@@ -95,8 +95,9 @@ function pmssLiveStatsLastLine(string $path): ?string
         // Only acquired text can supply lines; malformed observations keep the unavailable result.
         if (!is_string($tail)) return null;
     } finally {
-        fclose($h);
+        $closed = fclose($h);
     }
+    if (!$closed) return null;
     // A line still being appended has no newline yet: ignore it rather than parse half a number.
     if ($tail !== '' && substr($tail, -1) !== "\n") $tail = ($pos = strrpos($tail, "\n")) === false ? '' : substr($tail, 0, $pos + 1);
     $lines = pmssNonEmptyStrings(explode("\n", $tail));

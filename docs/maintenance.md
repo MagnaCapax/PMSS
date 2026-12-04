@@ -43,6 +43,13 @@ numeric values, source precedence, command bytes and quarterly scheduling stay
 unchanged. `MdadmCheckarrayCounterInputSafetyTest` covers these boundaries using
 private fixtures; execution stays on testing machines.
 
+Live-statistics log tails require successful stream closure before returning a
+line. A failed close uses the existing unavailable `null` result; close throwables
+retain PHP's `finally` precedence over size, seek or read faults. Successful reads
+retain their offsets, 1024-byte cap, whitespace and incomplete-line handling
+(ADR 0126). `LiveStatsTailCompletionSafetyTest` intercepts every host probe and
+uses memory streams. Tests run on the testing machine; devbox checks PHP syntax.
+
 Storage benchmark `fioRun()` releases its private JSON output file in `finally`,
 including when command construction, execution, or output reading throws. The
 original throwable propagates; normal metrics and failure results are unchanged.
