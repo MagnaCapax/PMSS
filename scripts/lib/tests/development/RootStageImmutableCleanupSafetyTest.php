@@ -94,19 +94,17 @@ foreach ($cases as $case) {
 }
 echo json_encode($rows);
 PHP;
-        $rows = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(count($cases) * 2, count($rows));
-        foreach ($rows as $row) {
-            [$case] = $row;
-            [$expectedResult, $expectedEvents, $expectedFailure] = $cases[$case];
+        $expected = [];
+        foreach ($cases as $case => [$expectedResult, $expectedEvents, $expectedFailure]) {
             $expectedToggles = [];
             foreach ($expectedEvents as $phase) {
                 if (!in_array($phase, ['clear', 'restore', 'set-new'], true)) continue;
                 $expectedToggles[] = [$phase, '/fixture/fixtur01/target',
                     ['dev' => 7, 'ino' => $phase === 'set-new' ? 19 : 11, 'mode' => 0100640, 'nlink' => 1], $phase !== 'clear'];
             }
-            $this->assertSame([$expectedResult, true, $expectedEvents, $expectedToggles, $expectedFailure, false],
-                array_slice($row, 1), $case);
+            $row = [$case, $expectedResult, true, $expectedEvents, $expectedToggles, $expectedFailure, false];
+            array_push($expected, $row, $row);
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

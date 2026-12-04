@@ -79,18 +79,18 @@ PHP;
         foreach (['RuntimeException', 'Error'] as $type) {
             $cases = array_merge($cases, \PMSS\Testing\ProcessFixture\faultCases($faultCases, $type));
         }
-        $rows = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_WELCOME_COMMAND_CLEANUP' => json_encode($cases)]);
-        $this->assertSame(count($cases), count($rows));
+        $expected = [];
         $launch = ["timeout --kill-after=5s 20 '/fixture/pikkumies' 'ask' 'two words'",
             [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']]];
-        foreach ($cases as $index => [$case, $keys, $type, $events, $result]) {
+        foreach ($cases as [, , , $events, $result]) {
             $reads = [];
             foreach ([1 => 65536, 2 => 4096] as $pipe => $limit) {
                 if (in_array('read-'.$pipe, $events, true)) $reads[] = [$pipe, $limit];
             }
             $input = in_array('write', $events, true) ? [0, "fixture request\n"] : null;
-            $this->assertSame([$result, true, false, $events, $launch, $input, $reads],
-                $rows[$index], json_encode([$case, $keys, $type]));
+            $expected[] = [$result, true, false, $events, $launch, $input, $reads];
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script,
+            ['PMSS_TEST_WELCOME_COMMAND_CLEANUP' => json_encode($cases)]));
     }
 }

@@ -74,17 +74,17 @@ foreach ($cases as [$case, $written, $stages]) {
 }
 echo json_encode($rows);
 PHP;
-        $rows = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(count($cases) * 2, count($rows));
-        foreach ($rows as $index => [$case, $result, $sameFailure, $live, $events, $bytes, $openArgs, $chmodArgs]) {
-            [, , , $expectedResult, $trace] = $cases[intdiv($index, 2)];
+        $expected = [];
+        foreach ($cases as [$case, , , $expectedResult, $trace]) {
             $expectedEvents = explode(' ', $trace);
             $path = '/fixture/.usageAlertsEnabled';
-            $this->assertSame([$expectedResult, true, false, $expectedEvents,
+            $row = [$case, $expectedResult, true, false, $expectedEvents,
                 in_array('write', $expectedEvents, true) ? "enabled\n" : null,
                 $case === 'open-throw' ? null : [$path, 'x'],
                 in_array('chmod', $expectedEvents, true) ? [$path, 0600] : null,
-            ], [$result, $sameFailure, $live, $events, $bytes, $openArgs, $chmodArgs], $case);
+            ];
+            array_push($expected, $row, $row);
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

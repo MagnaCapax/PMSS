@@ -9,6 +9,12 @@ class ManagedFileReplacementCleanupSafetyTest extends TestCase
 {
     public function testCloseFaultsStillAttemptStagingRemovalWithoutRemovingPublishedFiles(): void
     {
+        // Refusals, ordinary false cleanup results, single faults and combined faults.
+        $cases = ['success', 'create-null', 'write-false', 'opened-path-null', 'prepare-false',
+            'verify-false', 'path-final-false', 'rename-false', 'close-false', 'write-false+unlink-false',
+            'write-false+close-false', 'write', 'opened-path', 'prepare', 'verify', 'path-final',
+            'rename', 'close', 'close-before', 'write+close', 'write+close-before', 'write+unlink',
+            'write-false+close', 'write-false+unlink', 'write+close+unlink', 'write+close-before+unlink'];
         $script = \PMSS\Testing\ProcessFixture\source('ManagedReplacementCleanupFixture', ['caseObserve', 'caseKinds', 'caseFaultKeys', 'fault', 'operationCaptureAndClose', 'pipeOpen']).<<<'PHP'
 // Only memory streams are real; no filesystem path is opened, renamed or removed.
 function pmssManagedAccountHomePath($path) { return false; }
@@ -44,13 +50,7 @@ function fclose($handle) {
 function unlink($path) { $GLOBALS['unlinks'][] = $path; return caseObserve('unlink'); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/userFileReplace.php', 'ManagedReplacementCleanupFixture');
-        $script .= <<<'PHP'
-// Refusals, ordinary false cleanup results, single faults and combined faults.
-$cases = ['success', 'create-null', 'write-false', 'opened-path-null', 'prepare-false',
-    'verify-false', 'path-final-false', 'rename-false', 'close-false', 'write-false+unlink-false',
-    'write-false+close-false', 'write', 'opened-path', 'prepare', 'verify', 'path-final',
-    'rename', 'close', 'close-before', 'write+close', 'write+close-before', 'write+unlink',
-    'write-false+close', 'write-false+unlink', 'write+close+unlink', 'write+close-before+unlink'];
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case) {
     // Distinct fault objects expose which operation won when several stages throw.
@@ -72,11 +72,9 @@ foreach ($cases as $case) {
 }
 echo json_encode($rows);
 PHP;
-        $rows = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(52, count($rows));
+        $expected = [];
         $normal = ['path-initial', 'create', 'write', 'opened-path', 'prepare', 'verify', 'path-final', 'rename'];
-        foreach ($rows as $row) {
-            [$case] = $row;
+        foreach ($cases as $case) {
             $first = explode('+', $case)[0];
             $phase = str_replace(['-false', '-null'], '', $first);
             $position = array_search($phase, $normal, true);
@@ -89,14 +87,16 @@ PHP;
             }
             $ordinary = strpos($case, '+') === false && ($case === 'success' || substr($case, -6) === '-false' || substr($case, -5) === '-null');
             $ordinary = $ordinary || in_array($case, ['write-false+unlink-false', 'write-false+close-false'], true);
-            $this->assertSame([
-                $ordinary ? $didPublish : null, true, strpos($case, 'close-before') !== false, $didPublish, $trace,
+            $row = [
+                $case, $ordinary ? $didPublish : null, true, strpos($case, 'close-before') !== false, $didPublish, $trace,
                 $didPublish || $case === 'create-null' ? [] : ['/fixture/target.stage'],
                 $case === 'create-null' ? null : "fixture\0bytes",
                 in_array('verify', $trace, true) ? '/fixture/target.stage' : null,
                 in_array('rename', $trace, true) ? ['/fixture/target.stage', '/fixture/target'] : null,
                 in_array('prepare', $trace, true) ? '/proc/self/fd/73' : null,
-            ], array_slice($row, 1), $case);
+            ];
+            array_push($expected, $row, $row);
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

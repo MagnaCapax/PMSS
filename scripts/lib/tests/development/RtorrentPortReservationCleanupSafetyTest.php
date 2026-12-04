@@ -62,9 +62,8 @@ PHP;
                 foreach (['RuntimeException', 'Error'] as $cleanupType) $cases[] = ['success', $phase, $type, $cleanupType];
             }
         }
-        $rows = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_PORT_RESERVATION_CLEANUP' => json_encode($cases)]);
-        $this->assertSame(count($cases), count($rows));
-        foreach ($cases as $index => [$case, $phase, $type, $cleanupType]) {
+        $expected = [];
+        foreach ($cases as [$case, $phase, , $cleanupType]) {
             $events = [];
             $open = null;
             $removed = [];
@@ -88,8 +87,9 @@ PHP;
             $message = $cleanupType !== '' ? 'unlink failure' : ($phase !== '' ? $phase.' failure'
                 : (in_array($case, ['occupied', 'linked'], true) ? 'No available rTorrent scgi port reservation slots'
                     : (in_array($case, ['unreadable', 'open-failed'], true) ? 'Unable to reserve port file: /fixture/ports/scgi/4000' : null)));
-            $this->assertSame([$message === null ? 4000 : null, $message, true, false, $events, $open, $removed],
-                $rows[$index], implode(':', $cases[$index]));
+            $expected[] = [$message === null ? 4000 : null, $message, true, false, $events, $open, $removed];
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script,
+            ['PMSS_TEST_PORT_RESERVATION_CLEANUP' => json_encode($cases)]));
     }
 }
