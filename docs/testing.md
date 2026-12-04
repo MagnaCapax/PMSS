@@ -17,6 +17,13 @@ stale command output, zero counts and valid command bytes.
 retaining explicit-device handling of unused targets. These fixtures execute only
 on testing machines; devbox verification uses changed-file PHP syntax checks.
 
+`StorageBenchmarkFioCaptureSafetyTest` intercepts the fio output-file reader and
+requires string data before trimming or JSON decoding. Non-text captures retain
+the existing `fio failed` result after temporary-output cleanup. Valid JSON bytes,
+empty-read failures, invalid-JSON results, strict exit statuses and ordered metrics
+remain covered without launching fio or touching storage devices. Execute these
+fixtures only on a testing machine; devbox verification checks changed-file PHP syntax.
+
 ## Local Testing Scripts
 Utility scripts under `scripts/testing/` orchestrate common checks:
 - `test-php.sh` — PHP syntax lint, customer-tree checks, panel render harness, and development suite.

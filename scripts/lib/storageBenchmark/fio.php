@@ -42,7 +42,8 @@ function fioRun(string $file, int $size, int $runtime, array $job): array
         // Release the private output even when quoting, execution, or reading throws.
         @unlink($json);
     }
-    if ($rc !== 0 || $payload === false || trim($payload) === '') return ['ok' => false, 'error' => 'fio failed'];
+    // Require acquired text before normalization or decoding can coerce a corrupt read result.
+    if ($rc !== 0 || !is_string($payload) || trim($payload) === '') return ['ok' => false, 'error' => 'fio failed'];
     $payload = pmssJsonDecodeAssoc($payload);
     $invalid = ['ok' => false, 'error' => 'invalid fio JSON'];
     if ($payload === null || !is_array($payload['jobs'] ?? null) || empty($payload['jobs'][0])) return $invalid;
