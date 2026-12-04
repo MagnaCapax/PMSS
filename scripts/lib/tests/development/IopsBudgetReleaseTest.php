@@ -13,6 +13,7 @@ require_once dirname(__DIR__, 2).'/user/iopsLimitEnforcer.php';
 class IopsBudgetReleaseTest extends TestCase
 {
     private const BUDGET = 10000000;
+    private const RESTORE_PLAN = ['action' => 'restore', 'limit' => self::BUDGET, 'usage' => 9000000];
 
     /** @var array<int,array> */
     private $events = [];
@@ -27,32 +28,18 @@ class IopsBudgetReleaseTest extends TestCase
         ];
     }
 
-    private function kinds(): array
-    {
-        return array_map(function ($e) { return $e[0]; }, $this->events);
-    }
-
     private function logs(): array
     {
-        $out = [];
-        foreach ($this->events as $e) {
-            if ($e[0] === 'log') {
-                $out[] = $e[1];
-            }
-        }
-        return $out;
-    }
-
-    private function restorePlan(): array
-    {
-        return ['action' => 'restore', 'limit' => self::BUDGET, 'usage' => 9000000];
+        return array_column(array_filter($this->events, static function (array $event): bool {
+            return $event[0] === 'log';
+        }), 1);
     }
 
     public function testV1ReleaseWithNoRamBaselineRemovesTheMarker(): void
     {
         $this->events = [];
-        \pmssIopsLimitApplyPlan('acct1', $this->restorePlan(), false, 30, 1764000000, null, $this->io());
-        $this->assertSame(['markerRemove', 'log', 'log'], $this->kinds());
+        \pmssIopsLimitApplyPlan('acct1', self::RESTORE_PLAN, false, 30, 1764000000, null, $this->io());
+        $this->assertSame(['markerRemove', 'log', 'log'], array_column($this->events, 0));
         $logs = $this->logs();
         $this->assertTrue(strpos($logs[0], 'usage back within budget') !== false, $logs[0]);
         $this->assertTrue(strpos($logs[1], '[WARN]') === 0 && strpos($logs[1], 'not reverted') !== false, $logs[1]);
@@ -61,8 +48,8 @@ class IopsBudgetReleaseTest extends TestCase
     public function testV1ReleaseWithAFailingRestoreStepStillRemovesTheMarker(): void
     {
         $this->events = [];
-        \pmssIopsLimitApplyPlan('acct1', $this->restorePlan(), false, 30, 1764000000, 'restore-cmd', $this->io(1));
-        $this->assertSame(['markerRemove', 'log', 'run', 'log'], $this->kinds());
+        \pmssIopsLimitApplyPlan('acct1', self::RESTORE_PLAN, false, 30, 1764000000, 'restore-cmd', $this->io(1));
+        $this->assertSame(['markerRemove', 'log', 'run', 'log'], array_column($this->events, 0));
         $this->assertSame('restore-cmd', $this->events[2][1]);
         $this->assertTrue(strpos($this->logs()[1], '[WARN]') === 0, $this->logs()[1]);
     }
@@ -70,8 +57,8 @@ class IopsBudgetReleaseTest extends TestCase
     public function testV1ReleaseLogsBackWithinBudgetOnlyWhenTheMarkerWasRemoved(): void
     {
         $this->events = [];
-        \pmssIopsLimitApplyPlan('acct1', $this->restorePlan(), false, 30, 1764000000, 'restore-cmd', $this->io(0, true, false));
-        $this->assertSame(['markerRemove', 'run'], $this->kinds());
+        \pmssIopsLimitApplyPlan('acct1', self::RESTORE_PLAN, false, 30, 1764000000, 'restore-cmd', $this->io(0, true, false));
+        $this->assertSame(['markerRemove', 'run'], array_column($this->events, 0));
     }
 
     public function testFailedMarkerWriteProducesNoHeldLine(): void
@@ -86,24 +73,24 @@ class IopsBudgetReleaseTest extends TestCase
 
         $this->events = [];
         \pmssIopsLimitApplyPlan('acct1', $plan, false, 30, 1764000000, null, $this->io());
-        $this->assertSame(['markerWrite', 'log'], $this->kinds());
+        $this->assertSame(['markerWrite', 'log'], array_column($this->events, 0));
         $this->assertTrue(strpos($this->logs()[0], 'held at least until') !== false, $this->logs()[0]);
     }
 
     public function testV2ReleaseBuildsTheRestoreAndAFailedStepKeepsTheMarker(): void
     {
         $this->events = [];
-        \pmssIopsLimitApplyPlan('acct1', $this->restorePlan(), true, null, 1764000000, 'restore-cmd', $this->io(1));
-        $this->assertSame(['run'], $this->kinds());
+        \pmssIopsLimitApplyPlan('acct1', self::RESTORE_PLAN, true, null, 1764000000, 'restore-cmd', $this->io(1));
+        $this->assertSame(['run'], array_column($this->events, 0));
 
         $this->events = [];
-        \pmssIopsLimitApplyPlan('acct1', $this->restorePlan(), true, null, 1764000000, 'restore-cmd', $this->io(0));
-        $this->assertSame(['run', 'markerRemove', 'log'], $this->kinds());
+        \pmssIopsLimitApplyPlan('acct1', self::RESTORE_PLAN, true, null, 1764000000, 'restore-cmd', $this->io(0));
+        $this->assertSame(['run', 'markerRemove', 'log'], array_column($this->events, 0));
         $this->assertTrue(strpos($this->logs()[0], 'throttle removed') !== false, $this->logs()[0]);
 
         $this->events = [];
-        \pmssIopsLimitApplyPlan('acct1', $this->restorePlan(), true, null, 1764000000, null, $this->io());
-        $this->assertSame(['log'], $this->kinds());
+        \pmssIopsLimitApplyPlan('acct1', self::RESTORE_PLAN, true, null, 1764000000, null, $this->io());
+        $this->assertSame(['log'], array_column($this->events, 0));
         $this->assertTrue(strpos($this->logs()[0], 'missing RAM baseline') !== false);
     }
 
@@ -112,7 +99,7 @@ class IopsBudgetReleaseTest extends TestCase
         $this->events = [];
         $plan = ['action' => 'enforce', 'limit' => self::BUDGET, 'usage' => 12000000];
         \pmssIopsLimitApplyPlan('acct1', $plan, true, null, 1764000000, null, $this->io(1));
-        $this->assertSame(['run'], $this->kinds());
+        $this->assertSame(['run'], array_column($this->events, 0));
     }
 
     public function testHoldBoundariesAtThreeDaysAndBudgetZero(): void

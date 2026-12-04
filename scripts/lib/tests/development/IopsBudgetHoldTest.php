@@ -58,19 +58,18 @@ class IopsBudgetHoldTest extends TestCase
     public function testHeldReadCapNeedsMarkerBudgetAndKernel(): void
     {
         $runtime = $this->pmssMakeTempDir('iops-budget-runtime-');
-        mkdir($runtime.'/iopsLimits', 0700);
-        mkdir($runtime.'/iopsLimitEnforced', 0700);
-        file_put_contents($runtime.'/iopsLimits/acct1', (string) self::BUDGET);
-        file_put_contents($runtime.'/iopsLimits/acct2', (string) self::BUDGET);
+        $this->pmssEnsureDir($runtime.'/iopsLimitEnforced', 0700);
+        $this->pmssWriteFiles($runtime, ['iopsLimits/acct1' => (string) self::BUDGET,
+            'iopsLimits/acct2' => (string) self::BUDGET], 0700);
 
         // Budget set, no marker: no cap.
         $this->assertSame(null, \pmssIopsBudgetHeldReadCap('acct2', true, $runtime));
-        file_put_contents($runtime.'/iopsLimitEnforced/acct1', (string) (time() - 3600));
+        $this->pmssWriteFile($runtime.'/iopsLimitEnforced/acct1', (string) (time() - 3600));
         $this->assertSame(30, \pmssIopsBudgetHeldReadCap('acct1', true, $runtime));
         // A kernel that cannot hold read caps gets none.
         $this->assertSame(null, \pmssIopsBudgetHeldReadCap('acct1', false, $runtime));
         // Marked but budget removed: no cap.
-        file_put_contents($runtime.'/iopsLimits/acct1', '0');
+        $this->pmssWriteFile($runtime.'/iopsLimits/acct1', '0');
         $this->assertSame(null, \pmssIopsBudgetHeldReadCap('acct1', true, $runtime));
     }
 
@@ -79,9 +78,9 @@ class IopsBudgetHoldTest extends TestCase
         $runtime = $this->pmssMakeTempDir('iops-budget-marker-');
         $path = $runtime.'/m';
         $this->assertSame(null, \pmssIopsBudgetMarkerTime($path));
-        file_put_contents($path, '1700000000');
+        $this->pmssWriteFile($path, '1700000000');
         $this->assertSame(1700000000, \pmssIopsBudgetMarkerTime($path));
-        file_put_contents($path, '');
+        $this->pmssWriteFile($path, '');
         touch($path, 1600000000);
         $this->assertSame(1600000000, \pmssIopsBudgetMarkerTime($path));
     }
@@ -113,7 +112,7 @@ class IopsBudgetHoldTest extends TestCase
         $this->assertTrue(\pmssIopsBudgetCapRecordWrite('acct1', 300, $runtime));
         $this->assertSame(300, \pmssIopsBudgetCapRecordRead('acct1', $runtime));
         foreach (['', '0', '-30', 'thirty', '30 IOPS'] as $junk) {
-            file_put_contents($runtime.'/iopsBudgetCap/acct1', $junk);
+            $this->pmssWriteFile($runtime.'/iopsBudgetCap/acct1', $junk);
             $this->assertSame(null, \pmssIopsBudgetCapRecordRead('acct1', $runtime), $junk);
         }
     }

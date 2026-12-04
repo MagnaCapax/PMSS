@@ -64,8 +64,8 @@ class ReadLimitStatusTest extends TestCase
     {
         $root = $this->pmssMakeTempDir('read-limit-budget-');
         $now = 1800000000;
-        file_put_contents($root.'/budget', \pmssReadLimitStatusJson(30, false, $now, 'monthly-budget'));
-        file_put_contents($root.'/plain', \pmssReadLimitStatusJson(30, false, $now));
+        $this->pmssWriteFiles($root, ['budget' => \pmssReadLimitStatusJson(30, false, $now, 'monthly-budget'),
+            'plain' => \pmssReadLimitStatusJson(30, false, $now)]);
         $this->assertSame(['limit' => 30, 'held' => false, 'budget' => true], \pmssReadLimitStatusRead($root.'/budget', $now));
         $this->assertSame(['limit' => 30, 'held' => false], \pmssReadLimitStatusRead($root.'/plain', $now));
         $this->assertStringContainsAndOmitsStrings([
