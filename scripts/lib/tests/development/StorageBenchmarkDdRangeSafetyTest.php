@@ -3,18 +3,15 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 class StorageBenchmarkDdRangeSafetyTest extends TestCase
 {
     /** Capture command bytes and supply a summary entirely within the fixture. */
     private function observe(array $cases): array
     {
-        $script = <<<'PHP'
-namespace BenchmarkDdRangeFixture;
-function runCommand($command, $verbose) {
-    $GLOBALS['events'][] = [$command, $verbose];
-    return 0;
-}
+        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkDdRangeFixture', ['observe']).<<<'PHP'
+function runCommand($command, $verbose) { return observe([$command, $verbose], 0, 'execute'); }
 PHP;
         $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';';
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark/device.php',

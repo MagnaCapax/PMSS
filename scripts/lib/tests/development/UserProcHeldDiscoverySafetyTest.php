@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 class UserProcHeldDiscoverySafetyTest extends TestCase
 {
@@ -73,20 +74,14 @@ PHP;
     /** Load scripts/lib/user/userProcHeldBlocks.php with every process observation intercepted. */
     private function fixture(): string
     {
-        $script = <<<'PHP'
-namespace UserProcHeldDiscoveryFixture;
-function is_dir($path) { $GLOBALS['events'][] = ['directory', $path]; return true; }
+        $script = \PMSS\Testing\ProcessFixture\source('UserProcHeldDiscoveryFixture', ['observe']).<<<'PHP'
+function is_dir($path) { return observe(['directory', $path], true, 'directory'); }
 function pmssDirectoryEntriesRead($path) {
-    $GLOBALS['events'][] = ['entries', $path];
-    return substr($path, -3) === '/fd' ? ['3'] : ($GLOBALS['pids'] ?? []);
+    return observe(['entries', $path], substr($path, -3) === '/fd' ? ['3'] : ($GLOBALS['pids'] ?? []), 'entries');
 }
-function pmssUserConfigProcStatusUid($pid, $root) {
-    $GLOBALS['events'][] = ['uid', $pid, $root];
-    return 1500;
-}
+function pmssUserConfigProcStatusUid($pid, $root) { return observe(['uid', $pid, $root], 1500, 'uid'); }
 $statReader = static function ($path) {
-    $GLOBALS['events'][] = ['stat', $path];
-    return ['dev' => 7, 'ino' => 10, 'nlink' => 0, 'uid' => 1500, 'blocks' => 8];
+    return observe(['stat', $path], ['dev' => 7, 'ino' => 10, 'nlink' => 0, 'uid' => 1500, 'blocks' => 8], 'stat');
 };
 PHP;
         return $script.$this->pmssInlinePhpLibraryInNamespace(

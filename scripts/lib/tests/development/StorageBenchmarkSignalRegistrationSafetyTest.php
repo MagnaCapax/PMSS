@@ -4,35 +4,32 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/storageBenchmark/file.php';
-require_once dirname(__DIR__, 2).'/testing/filesystem.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 class StorageBenchmarkSignalRegistrationSafetyTest extends TestCase
 {
     /** Export the real controller while substituting every process and filesystem operation. */
     private function fixture(): string
     {
-        $script = 'namespace BenchmarkSignalRegistrationFixture; require_once '
-            .var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkSignalRegistrationFixture', ['observe']).<<<'PHP'
 function function_exists($name) { return !in_array($name, $GLOBALS['missing'], true); }
 function defined($name) { return isset($GLOBALS['signals'][$name]); }
 function constant($name) { return $GLOBALS['signals'][$name]; }
-function pcntl_async_signals($enabled) {
-    $GLOBALS['events'][] = ['async', $enabled];
-    return false; // The previous disabled state is not a failure.
-}
+// The previous disabled state is not a failure.
+function pcntl_async_signals($enabled) { return observe(['async', $enabled], false, 'async'); }
 function pcntl_signal($signal, $handler) {
-    $GLOBALS['events'][] = ['signal', $signal, is_callable($handler)];
+    observe(['signal', $signal, is_callable($handler)], null, 'signal');
     if ($signal === $GLOBALS['failedSignal']) {
         if ($GLOBALS['failure'] !== null) throw $GLOBALS['failure'];
         return false;
     }
     return true;
 }
-function storageBenchmarkRequireCommandField(...$args) { $GLOBALS['events'][] = ['free']; return '1000'; }
+function storageBenchmarkRequireCommandField(...$args) { return observe(['free'], '1000', 'free'); }
 function random_bytes($length) { return str_repeat('a', $length); }
-function storageBenchmarkFileReserve($path) { $GLOBALS['events'][] = ['reserve']; return ['dev' => 7, 'ino' => 19]; }
-function register_shutdown_function($callback) { $GLOBALS['events'][] = ['register']; $GLOBALS['shutdown'] = $callback; }
-function storageBenchmarkFileCleanup($path, $identity) { $GLOBALS['events'][] = ['cleanup', $path, $identity]; return true; }
+function storageBenchmarkFileReserve($path) { return observe(['reserve'], ['dev' => 7, 'ino' => 19], 'reserve'); }
+function register_shutdown_function($callback) { observe(['register'], null, 'register'); $GLOBALS['shutdown'] = $callback; }
+function storageBenchmarkFileCleanup($path, $identity) { return observe(['cleanup', $path, $identity], true, 'cleanup'); }
 function pmssCommandPath($name) { throw new \RuntimeException('Unexpected preallocation lookup'); }
 $GLOBALS['signals'] = ['SIGTERM' => 101, 'SIGINT' => 102, 'SIGHUP' => 103];
 $GLOBALS['missing'] = [];

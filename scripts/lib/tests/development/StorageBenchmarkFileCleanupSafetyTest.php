@@ -12,7 +12,7 @@ class StorageBenchmarkFileCleanupSafetyTest extends TestCase
     {
         $stages = ['free', 'reserve', 'register', 'lookup', 'preallocate', 'catalog', 'base', 'jobs', 'after-yield', null];
         $script = \PMSS\Testing\ProcessFixture\source('BenchmarkFileCleanupFixture').<<<'PHP'
-function storageBenchmarkRequireCommandField($command, $label, $digits) { observe('free'); return 1000; }
+function storageBenchmarkRequireCommandField($command, $label, $digits) { return observe('free', 1000); }
 function random_bytes($length) { return str_repeat('a', $length); }
 function fopen($path, $mode) {
     observe('reserve');
@@ -20,22 +20,21 @@ function fopen($path, $mode) {
     return \fopen('php://memory', 'w+');
 }
 function fstat($handle) { return ['dev' => 7, 'ino' => 19]; }
-function clearstatcache($clear, $path) { $GLOBALS['events'][] = 'cleanup'; }
+function clearstatcache($clear, $path) { observe('cleanup'); }
 function lstat($path) {
     return $GLOBALS['present'] ? ['dev' => 7, 'ino' => $GLOBALS['replacement'] ? 20 : 19] : false;
 }
 function unlink($path) {
-    $GLOBALS['events'][] = 'unlink';
-    if ($GLOBALS['unlinkFails']) return false;
+    if (!observe('unlink', !$GLOBALS['unlinkFails'])) return false;
     $GLOBALS['present'] = false;
     return true;
 }
 // Capture shutdown callbacks so the child cannot delete a real path at process exit.
 function register_shutdown_function($callback) { observe('register'); $GLOBALS['shutdown'] = $callback; }
-function pmssCommandPath($name) { observe('lookup'); return '/fixture/fallocate'; }
-function runCommand($command) { observe('preallocate'); return 0; }
-function storageBenchmarkFileJobs($runtime) { observe('catalog'); return []; }
-function storageBenchmarkEntryBase($stamp, $label, $id) { observe('base'); return []; }
+function pmssCommandPath($name) { return observe('lookup', '/fixture/fallocate'); }
+function runCommand($command) { return observe('preallocate', 0); }
+function storageBenchmarkFileJobs($runtime) { return observe('catalog', []); }
+function storageBenchmarkEntryBase($stamp, $label, $id) { return observe('base', []); }
 function storageBenchmarkFioJobsRun(...$arguments) {
     observe('jobs');
     yield 'failed' => ['ok' => false];

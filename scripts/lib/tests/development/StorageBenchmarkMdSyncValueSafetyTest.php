@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 class StorageBenchmarkMdSyncValueSafetyTest extends TestCase
 {
@@ -121,14 +122,11 @@ PHP;
     /** Load scripts/lib/storageBenchmark.php with all RAID discovery and reads intercepted. */
     private function fixture(): string
     {
-        $script = 'namespace BenchmarkMdSyncValueFixture; require_once '
+        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkMdSyncValueFixture', ['observe']).'require_once '
             .var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
-function glob($pattern) { $GLOBALS['events'][] = ['glob', $pattern]; return array_keys($GLOBALS['values']); }
-function is_readable($path) {
-    $GLOBALS['events'][] = ['readable', $path];
-    return ($GLOBALS['unreadable'] ?? null) !== $path;
-}
-function file_get_contents($path) { $GLOBALS['events'][] = ['read', $path]; return $GLOBALS['values'][$path]; }
+function glob($pattern) { return observe(['glob', $pattern], array_keys($GLOBALS['values']), 'glob'); }
+function is_readable($path) { return observe(['readable', $path], ($GLOBALS['unreadable'] ?? null) !== $path, 'readable'); }
+function file_get_contents($path) { return observe(['read', $path], $GLOBALS['values'][$path], 'read'); }
 $first = '/fixture/sys/block/md0/md/sync_action';
 $second = '/fixture/sys/block/md1/md/sync_action';
 $third = '/fixture/sys/block/md2/md/sync_action';
