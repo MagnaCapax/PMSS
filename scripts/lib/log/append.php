@@ -114,7 +114,9 @@ function pmssLogStreamIsFile(string $stream, string $path): bool
     if (!defined($stream) || !pmssStreamHandleIsOpen($handle = constant($stream))) return false;
     $open = @fstat($handle);
     $file = @stat($path);
-    // Missing fields must never compare equal and suppress the only console copy.
-    return is_array($open) && is_array($file) && isset($open['dev'], $open['ino'], $file['dev'], $file['ino'])
+    // Only native stat identities can suppress the console copy; matching corrupt fields prove nothing.
+    return is_array($open) && is_array($file)
+        && is_int($open['dev'] ?? null) && is_int($open['ino'] ?? null)
+        && is_int($file['dev'] ?? null) && is_int($file['ino'] ?? null)
         && $file['ino'] !== 0 && pmssFilesystemStatSameInode($open, $file);
 }

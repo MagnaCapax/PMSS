@@ -27,6 +27,15 @@ Long-running PMSS operations should emit structured logs for traceability.
 ## Runbooks
 See `docs/runbooks/update-failures.md` for quick diagnosis steps.
 
+Console mirroring in `scripts/lib/log/append.php` is suppressed only when both
+the open stream and log path supply native integer device and inode fields.
+Matching malformed fields cannot establish identity; the console copy remains
+enabled. Native integer comparisons, signed identities, device zero and the
+zero-inode refusal retain their existing handling (ADR 0266).
+`LogStreamMetadataSafetyTest` covers both output streams with intercepted
+metadata probes; execution belongs on the testing machine, with changed-file
+PHP syntax checks on the devbox.
+
 ## I/O sharing observations
 
 [ADR 0229](../adr/0229-io-sharing-observation-and-audit-history.md) defines these
