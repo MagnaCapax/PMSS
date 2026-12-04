@@ -77,6 +77,16 @@ Array-shaped JSON outputs use `TestCase::pmssDecodeJsonArray()`; JSON fixture
 files use `pmssReadJsonArrayFile()`. Keep exit-status checks, scenario assertions
 and custom decode diagnostics at callers; nullable or scalar JSON stays explicit.
 
+The boot-tuning, locale-baseline and three account-I/O characterization fixtures
+repeat a child execution sequence: capture stderr separately, assert exit status
+zero with stderr as the diagnostic, then decode stdout as an array. A combined
+method would belong beside these primitives in `tests/common/TestCase.php`.
+`pmssRunInlinePhpJson()` does not preserve that explicit status assertion or
+separate diagnostic. During runs that freeze the common harness, skip this
+extraction rather than replacing those observations or adding another harness
+owner. The 2026-12-04 DRY audit left these five callers intact; runtime LOC and
+concepts deltas were both zero.
+
 Uniform observation batches use strict array comparisons with `array_fill()`;
 mixed-width batches concatenate explicit groups. Keep expected counts and widths
 independent of returned rows so missing cases and truncated records still fail.
