@@ -36,6 +36,14 @@ zero-inode refusal retain their existing handling (ADR 0266).
 metadata probes; execution belongs on the testing machine, with changed-file
 PHP syntax checks on the devbox.
 
+Access-log age retention in `scripts/lib/lighttpd/accessLog.php` requires a
+successful seek and a nonempty first-line read before timestamp or mtime
+evaluation. Failed reads leave the log intact for a later retry; readable lines
+without a usable timestamp retain the mtime fallback from ADR 0337. The size
+limit still takes precedence. `LighttpdAccessLogReadSafetyTest` covers read
+failures, throwable cleanup and successful policies with memory streams;
+execution belongs on the testing machine, with changed-file PHP syntax checks here.
+
 ## I/O sharing observations
 
 [ADR 0229](../adr/0229-io-sharing-observation-and-audit-history.md) defines these

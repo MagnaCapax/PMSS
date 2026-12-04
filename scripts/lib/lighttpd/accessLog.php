@@ -33,7 +33,9 @@ function pmssLighttpdAccessLogIsStale($handle, array $handleStat, ?int $maxAgeSe
     if ($maxAgeSeconds === null || $maxAgeSeconds <= 0
         || !is_int($handleStat['size'] ?? null) || $handleStat['size'] <= 0) return false;
     $line = @fseek($handle, 0) === 0 ? @fgets($handle, 4096) : false;
-    $stamp = is_string($line) && strpos($line, "\0") === false
+    // Failed acquisition cannot prove the first line lacks a stamp; preserve the log for a later retry.
+    if (!is_string($line) || $line === '') return false;
+    $stamp = strpos($line, "\0") === false
         && preg_match('~\[(\d{2}/[A-Za-z]{3}/\d{4}:\d{2}:\d{2}:\d{2} [+-]\d{4})\]~', $line, $match) === 1
         ? \DateTime::createFromFormat('d/M/Y:H:i:s O', $match[1]) : false;
     if ($stamp !== false) {
