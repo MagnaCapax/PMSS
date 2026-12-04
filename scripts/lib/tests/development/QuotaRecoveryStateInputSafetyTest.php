@@ -100,9 +100,9 @@ function is_file($path) {
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/commands.php', 'QuotaRecoveryStateFixture', ['recovery.php']);
-        $script .= <<<'PHP'
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
-foreach (json_decode(getenv('PMSS_TEST_QUOTA_RECOVERY_STATE'), true) as [$quotaOffOk, $types, $rc, $stdout, $stderr]) {
+foreach ($cases as [$quotaOffOk, $types, $rc, $stdout, $stderr]) {
     $GLOBALS['types'] = $types;
     $GLOBALS['headers'] = [];
     $commands = [];
@@ -115,9 +115,7 @@ foreach (json_decode(getenv('PMSS_TEST_QUOTA_RECOVERY_STATE'), true) as [$quotaO
 }
 echo json_encode($results);
 PHP;
-        $results = $this->pmssRunInlinePhpJson($script, [
-            'PMSS_TEST_QUOTA_RECOVERY_STATE' => json_encode($cases),
-        ]);
+        $results = $this->pmssRunInlinePhpJson($script);
         $this->assertSame(count($cases), count($results));
         foreach ($cases as $index => [$quotaOffOk, $types, $rc, $stdout, $stderr, $expected]) {
             $queried = !$quotaOffOk && $types !== null && $types !== [];

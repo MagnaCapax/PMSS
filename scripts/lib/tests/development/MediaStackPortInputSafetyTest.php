@@ -24,10 +24,10 @@ function pmssPortManagerAssignServicePort() { throw new \RuntimeException('Unexp
 function pmssReplaceAccountFileWithLegacyFallback() { throw new \RuntimeException('Unexpected publication'); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/mediaStackPorts.php', 'MediaStackPortInputFixture');
-        $script .= <<<'PHP'
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 set_error_handler(static function ($severity, $message) { throw new \RuntimeException($message); });
 $results = [];
-foreach (json_decode(getenv('PMSS_TEST_MEDIA_STACK_PORT_INPUT'), true) as [$operation, $home, $app, $content, $relative]) {
+foreach ($cases as [$operation, $home, $app, $content, $relative]) {
     $GLOBALS['events'] = []; $GLOBALS['content'] = $content;
     $definition = pmssMediaStackPortDefinitions()[$app];
     if ($relative !== null) $definition['path'] = $relative;
@@ -37,9 +37,7 @@ foreach (json_decode(getenv('PMSS_TEST_MEDIA_STACK_PORT_INPUT'), true) as [$oper
 }
 echo json_encode($results);
 PHP;
-        return $this->pmssRunInlinePhpJson($script, [
-            'PMSS_TEST_MEDIA_STACK_PORT_INPUT' => json_encode($cases),
-        ]);
+        return $this->pmssRunInlinePhpJson($script);
     }
 
     public function testMalformedPathsStopBeforeFilesystemOrAllocation(): void

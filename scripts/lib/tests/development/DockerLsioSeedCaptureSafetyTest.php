@@ -29,18 +29,6 @@ function proc_terminate($process) { return observe('terminate', $GLOBALS['case']
 function proc_close($process) { return release('reap', $process, $GLOBALS['case'] === 'exit-failed' ? 7 : 0); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/dockerLsioSeedHttp.php', 'DockerLsioSeedCaptureFixture');
-        $script .= <<<'PHP'
-$rows = [];
-foreach (json_decode(getenv('PMSS_TEST_LSIO_CAPTURE_CLEANUP'), true) as [$case, $keys]) foreach (caseKinds($keys, $keys !== []) as $kind) {
-    $GLOBALS['case'] = $case;
-    $GLOBALS['input'] = null;
-    [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssDockerLsioSeedCapture',
-        [['docker', 'exec', 'fixture-app', 'two words'], $case === 'empty-input' ? '' : "fixture-input\n"]);
-    $rows[] = [$result, $caught === $GLOBALS['lastFault'], $live, $GLOBALS['events'],
-        $GLOBALS['launch'], $GLOBALS['input']];
-}
-echo json_encode($rows);
-PHP;
         $normal = ['open', 'write', 'close-0', 'read', 'close-1', 'reap'];
         $readFault = ['open', 'write', 'close-0', 'read', 'close-1', 'terminate', 'reap'];
         $cases = [['success', [], $normal, "fixture output\0\n"],
@@ -74,6 +62,18 @@ PHP;
             $input = in_array($case, ['empty-input', 'launch-failed'], true) ? null : "fixture-input\n";
             array_push($expected, ...array_fill(0, $keys === [] ? 1 : 2, [$result, true, false, $events, $launch, $input]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_LSIO_CAPTURE_CLEANUP' => json_encode($cases)]));
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+$rows = [];
+foreach ($cases as [$case, $keys]) foreach (caseKinds($keys, $keys !== []) as $kind) {
+    $GLOBALS['case'] = $case;
+    $GLOBALS['input'] = null;
+    [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssDockerLsioSeedCapture',
+        [['docker', 'exec', 'fixture-app', 'two words'], $case === 'empty-input' ? '' : "fixture-input\n"]);
+    $rows[] = [$result, $caught === $GLOBALS['lastFault'], $live, $GLOBALS['events'],
+        $GLOBALS['launch'], $GLOBALS['input']];
+}
+echo json_encode($rows);
+PHP;
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

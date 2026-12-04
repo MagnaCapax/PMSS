@@ -54,9 +54,9 @@ function fopen($path, $mode) {
 }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssFileOpenWithUmask', 'FileOpenUmaskFixture');
-        $script .= <<<'PHP'
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
-foreach (json_decode(getenv('PMSS_TEST_FILE_OPEN_UMASK'), true) as [$path, $mode, $outcome]) {
+foreach ($cases as [$path, $mode, $outcome]) {
     $GLOBALS['events'] = [];
     $GLOBALS['mask'] = 0022;
     $GLOBALS['stream'] = null;
@@ -70,6 +70,6 @@ foreach (json_decode(getenv('PMSS_TEST_FILE_OPEN_UMASK'), true) as [$path, $mode
 }
 echo json_encode($results);
 PHP;
-        return $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_FILE_OPEN_UMASK' => json_encode($cases)]);
+        return $this->pmssRunInlinePhpJson($script);
     }
 }

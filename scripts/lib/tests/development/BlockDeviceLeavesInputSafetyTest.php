@@ -19,8 +19,7 @@ function is_file($path) {
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/blockDeviceLeaves.php', 'BlockDeviceLeavesInputFixture');
-        $script .= <<<'PHP'
-[$root, $device, $GLOBALS['mode']] = json_decode(getenv('PMSS_TEST_BLOCK_LEAVES_INPUT'), true);
+        $script .= '[$root, $device, $GLOBALS["mode"]] = '.var_export([$root, $device, $mode], true).';'.<<<'PHP'
 $GLOBALS['events'] = [];
 $globber = static function ($pattern) {
     return observe(['glob', $pattern], $GLOBALS['mode'] === 'failed' ? false : [], 'glob');
@@ -29,9 +28,7 @@ $visit = static function ($name) { observe(['visit', $name], null, 'visit'); };
 $result = pmssBlockDeviceLeaves($device, $root, $globber, $visit);
 echo json_encode([$result, $GLOBALS['events']]);
 PHP;
-        return $this->pmssRunInlinePhpJson($script, [
-            'PMSS_TEST_BLOCK_LEAVES_INPUT' => json_encode([$root, $device, $mode]),
-        ]);
+        return $this->pmssRunInlinePhpJson($script);
     }
 
     public function testMalformedRootsStopBeforeProbesAndCallbacks(): void

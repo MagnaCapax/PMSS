@@ -41,8 +41,7 @@ PHP;
 
     public function testValidTargetsKeepCommandBytesKeepFlagLockAndTimeout(): void
     {
-        $script = $this->fixture().<<<'PHP'
-[$targets, $GLOBALS['flock']] = json_decode(getenv('PMSS_TEST_IOPING_TARGETS'), true);
+        $script = <<<'PHP'
 $rows = [];
 foreach ($targets as $target) {
     foreach ([false, true] as $keep) {
@@ -73,8 +72,8 @@ PHP;
                     $expected[] = ['time=2 ms', $events];
                 }
             }
-            $this->assertSame($expected, $this->pmssRunInlinePhpJson($script,
-                ['PMSS_TEST_IOPING_TARGETS' => json_encode([$targets, $flock])]));
+            $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().
+                '[$targets, $GLOBALS["flock"]] = '.var_export([$targets, $flock], true).';'.$script));
         }
     }
 

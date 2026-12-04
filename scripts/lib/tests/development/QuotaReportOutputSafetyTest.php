@@ -19,16 +19,6 @@ function pmssCommandCapture($command, $timeout) {
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/snapshotReport.php',
             'QuotaReportOutputSafetyFixture');
-        $script .= <<<'PHP'
-$results = [];
-foreach (json_decode(getenv('PMSS_TEST_QUOTA_OUTPUT'), true) as [$stdout, $rc, $elapsed]) {
-    $GLOBALS['clock'] = [100.0, 100.0 + $elapsed];
-    $GLOBALS['events'] = [];
-    $GLOBALS['response'] = ['rc' => $rc, 'stdout' => $stdout, 'stderr' => ''];
-    $results[] = [pmssQuotaReportCapture('fixture-quota', 5), $GLOBALS['events']];
-}
-echo json_encode($results);
-PHP;
         $header = 'Disk quotas for user fixtur01 (uid 1000):';
         $row = '  /dev/example 10K* 9K 20K 2 10 20';
         $text = $header."\n".$row."\n";
@@ -60,7 +50,17 @@ PHP;
                 }
             }
         }
-        $results = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_QUOTA_OUTPUT' => json_encode($cases)]);
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+$results = [];
+foreach ($cases as [$stdout, $rc, $elapsed]) {
+    $GLOBALS['clock'] = [100.0, 100.0 + $elapsed];
+    $GLOBALS['events'] = [];
+    $GLOBALS['response'] = ['rc' => $rc, 'stdout' => $stdout, 'stderr' => ''];
+    $results[] = [pmssQuotaReportCapture('fixture-quota', 5), $GLOBALS['events']];
+}
+echo json_encode($results);
+PHP;
+        $results = $this->pmssRunInlinePhpJson($script);
         $this->assertSame(count($cases), count($results));
         foreach ($expected as $index => $report) {
             $this->assertSame([$report, [['fixture-close-fds; fixture-quota', 5]]], $results[$index],

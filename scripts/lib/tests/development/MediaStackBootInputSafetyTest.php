@@ -18,9 +18,9 @@ function file_get_contents($path) {
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace(
             'scripts/lib/mediaStackBootRelaunch.php', 'MediaStackBootInputFixture');
-        $script .= <<<'PHP'
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
-foreach (json_decode(getenv('PMSS_TEST_MEDIA_STACK_BOOT_INPUT'), true) as [$reader, $path, $raw]) {
+foreach ($cases as [$reader, $path, $raw]) {
     $GLOBALS['reads'] = []; $GLOBALS['raw'] = $raw;
     $function = __NAMESPACE__.'\\'.$reader;
     $result = $path === null ? $function() : $function($path);
@@ -28,9 +28,7 @@ foreach (json_decode(getenv('PMSS_TEST_MEDIA_STACK_BOOT_INPUT'), true) as [$read
 }
 echo json_encode($results, JSON_PRESERVE_ZERO_FRACTION);
 PHP;
-        return $this->pmssRunInlinePhpJson($script, [
-            'PMSS_TEST_MEDIA_STACK_BOOT_INPUT' => json_encode($cases),
-        ]);
+        return $this->pmssRunInlinePhpJson($script);
     }
 
     public function testMalformedPathsNeverReachFileIo(): void
