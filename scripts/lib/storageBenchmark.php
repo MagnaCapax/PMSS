@@ -56,9 +56,11 @@ function storageBenchmarkIdlePreflight(string $jsonLog, array $base, string $tar
 function storageBenchmarkCommandFieldRead(string $command, bool $positiveInt = false): ?string
 {
     $result = pmssCommandCapture($command, 30);
-    $raw = (string) ($result['stdout'] ?? '');
+    // Require the capture contract before casts can turn corrupt observations into usable fields.
+    if (($result['rc'] ?? null) !== 0 || !is_string($result['stdout'] ?? null)) return null;
+    $raw = $result['stdout'];
     $value = trim($raw);
-    if ((int) ($result['rc'] ?? 1) !== 0 || pmssFilesystemPathHasNulByte($raw)
+    if (pmssFilesystemPathHasNulByte($raw)
         || $value === '' || preg_match('/[\r\n\0]/', $value) === 1
         || ($positiveInt && (pmssUnsignedDecimalIntParse($value) ?? 0) <= 0)) {
         return null;

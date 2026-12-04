@@ -494,6 +494,11 @@ Keep the canonical installer/update details under `docs/install.md` and
   optional-null defaults and valid command bytes remain unchanged.
   `StorageBenchmarkTextInputSafetyTest` intercepts quoting and all probe I/O;
   execution belongs on testing machines, with changed-file PHP lint on the devbox.
+  Command-field reads require a native zero exit status and string stdout before
+  trimming or numeric validation. Malformed capture fields retain the unavailable
+  result; valid text, positive integer bounds and device-size reads stay unchanged.
+  `StorageBenchmarkCaptureSafetyTest` covers these boundaries with intercepted
+  captures, without launching commands or reading devices.
 
 ## Package Strategy
 - Per-release bootstrap baselines live under `scripts/lib/update/dpkg/`; the installer only ensures core tools. System-level apps are built via update-step2 modules, while per-account media-stack apps stay in the skeleton/user maintenance tooling.
