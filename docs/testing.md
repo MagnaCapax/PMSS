@@ -91,9 +91,9 @@ extraction rather than replacing those observations or adding another harness
 owner. The 2026-12-04 DRY audit left these five callers intact; runtime LOC and
 concepts deltas were both zero.
 
-Uniform observation batches use strict array comparisons with `array_fill()`;
-mixed-width batches concatenate explicit groups. Keep expected counts and widths
-independent of returned rows so missing cases and truncated records still fail.
+Uniform observations use strict batches with `array_fill()`; repeated ordered pairs
+use `array_merge(...array_fill())`. Tail, PID, RAID-activity and signal cases share
+parent-owned inputs; expected counts and widths stay independent of returned rows.
 Command, container-seed and account-command cleanup fixtures compare complete expected
 row batches directly. Signal-registration fixtures derive their complete batch from the
 signal order and three failure kinds. Build-probe, profile, memsw, restart-lock and backup-part

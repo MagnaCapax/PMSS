@@ -7,6 +7,8 @@ require_once __DIR__.'/../../testing/processFixture.php';
 
 class StorageBenchmarkMdSyncValueSafetyTest extends TestCase
 {
+    private const ACTIONS = ['resync', 'recover', 'check', 'repair', 'reshape'];
+
     public function testNonTextReadsSkipConversionAndContinueScanning(): void
     {
         $script = $this->fixture().<<<'PHP'
@@ -30,11 +32,9 @@ try {
 echo json_encode([$rows, $stillOpen, is_resource($containers['closed']),
     $containers['stringable']->calls, $containers['exception']->calls, $containers['error']->calls]);
 PHP;
-        $expected = [];
-        foreach (range(1, 18) as $_) {
-            $expected[] = [null, $this->scanEvents(['md0'])];
-            $expected[] = ['md1 recover', $this->scanEvents(['md0', 'md1'])];
-        }
+        $expected = array_merge(...array_fill(0, 18, [
+            [null, $this->scanEvents(['md0'])], ['md1 recover', $this->scanEvents(['md0', 'md1'])],
+        ]));
         $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
     }
 
@@ -42,7 +42,7 @@ PHP;
     {
         $script = $this->fixture().<<<'PHP'
 $rows = [];
-foreach (['resync', 'recover', 'check', 'repair', 'reshape'] as $action) {
+foreach ($actions as $action) {
     foreach (["\0".$action, $action."\0", " \0".$action."\0\n", $action."\0suffix",
         substr($action, 0, 2)."\0".substr($action, 2)] as $raw) {
         $GLOBALS['values'] = [$first => $raw];
@@ -60,7 +60,7 @@ PHP;
     {
         $script = $this->fixture().<<<'PHP'
 $rows = [];
-foreach (['resync', 'recover', 'check', 'repair', 'reshape'] as $action) {
+foreach ($actions as $action) {
     foreach ([$action, $action."\n", " \t".$action."\r\n"] as $raw) {
         $GLOBALS['values'] = [$first => $raw];
         $GLOBALS['events'] = [];
@@ -70,7 +70,7 @@ foreach (['resync', 'recover', 'check', 'repair', 'reshape'] as $action) {
 echo json_encode($rows);
 PHP;
         $expected = [];
-        foreach (['resync', 'recover', 'check', 'repair', 'reshape'] as $action) {
+        foreach (self::ACTIONS as $action) {
             $expected = array_merge($expected, array_fill(0, 3, ['md0 '.$action, $this->scanEvents(['md0'])]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
@@ -96,11 +96,9 @@ $GLOBALS['events'] = [];
 $rows[] = [storageBenchmarkMdSyncBusy('/fixture/sys/block'), $GLOBALS['events']];
 echo json_encode($rows);
 PHP;
-        $expected = [];
-        foreach (range(1, 7) as $_) {
-            $expected[] = [null, $this->scanEvents(['md0'])];
-            $expected[] = ['md1 recover', $this->scanEvents(['md0', 'md1'])];
-        }
+        $expected = array_merge(...array_fill(0, 7, [
+            [null, $this->scanEvents(['md0'])], ['md1 recover', $this->scanEvents(['md0', 'md1'])],
+        ]));
         $events = $this->scanEvents(['md0', 'md1']);
         array_splice($events, 2, 1);
         $expected[] = ['md1 reshape', $events];
@@ -123,7 +121,7 @@ PHP;
     private function fixture(): string
     {
         $script = \PMSS\Testing\ProcessFixture\source('BenchmarkMdSyncValueFixture', ['observe']).'require_once '
-            .var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
+            .var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';$actions = '.var_export(self::ACTIONS, true).';'.<<<'PHP'
 function glob($pattern) { return observe(['glob', $pattern], array_keys($GLOBALS['values']), 'glob'); }
 function is_readable($path) { return observe(['readable', $path], ($GLOBALS['unreadable'] ?? null) !== $path, 'readable'); }
 function file_get_contents($path) { return observe(['read', $path], $GLOBALS['values'][$path], 'read'); }

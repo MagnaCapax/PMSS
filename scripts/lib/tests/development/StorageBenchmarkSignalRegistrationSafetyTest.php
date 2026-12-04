@@ -8,6 +8,8 @@ require_once __DIR__.'/../../testing/processFixture.php';
 
 class StorageBenchmarkSignalRegistrationSafetyTest extends TestCase
 {
+    private const SIGNALS = ['SIGTERM' => 101, 'SIGINT' => 102, 'SIGHUP' => 103];
+
     /** Export the real controller while substituting every process and filesystem operation. */
     private function fixture(): string
     {
@@ -31,12 +33,11 @@ function storageBenchmarkFileReserve($path) { return observe(['reserve'], ['dev'
 function register_shutdown_function($callback) { observe(['register'], null, 'register'); $GLOBALS['shutdown'] = $callback; }
 function storageBenchmarkFileCleanup($path, $identity) { return observe(['cleanup', $path, $identity], true, 'cleanup'); }
 function pmssCommandPath($name) { throw new \RuntimeException('Unexpected preallocation lookup'); }
-$GLOBALS['signals'] = ['SIGTERM' => 101, 'SIGINT' => 102, 'SIGHUP' => 103];
 $GLOBALS['missing'] = [];
 $GLOBALS['failedSignal'] = null;
 $GLOBALS['failure'] = null;
 PHP;
-        return $script.\pmssTestingFunctionExports([
+        return $script.'$GLOBALS["signals"] = '.var_export(self::SIGNALS, true).';'.\pmssTestingFunctionExports([
             'storageBenchmarkSignalExitInstall', 'storageBenchmarkRunFileTests',
         ], 'BenchmarkSignalRegistrationFixture');
     }
@@ -65,9 +66,9 @@ echo json_encode($rows);
 PHP;
         $expected = [];
         $cleanup = ['cleanup', '/fixture/pmss-fio-61616161.dat', ['dev' => 7, 'ino' => 19]];
-        foreach (['SIGTERM', 'SIGINT', 'SIGHUP'] as $name) {
+        foreach (array_keys(self::SIGNALS) as $name) {
             $events = [['free'], ['reserve'], ['register'], ['async', true]];
-            foreach (['SIGTERM' => 101, 'SIGINT' => 102, 'SIGHUP' => 103] as $signalName => $signal) {
+            foreach (self::SIGNALS as $signalName => $signal) {
                 $events[] = ['signal', $signal, true];
                 if ($signalName === $name) break;
             }

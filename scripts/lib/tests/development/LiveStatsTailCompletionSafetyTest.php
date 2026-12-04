@@ -9,6 +9,8 @@ class LiveStatsTailCompletionSafetyTest extends TestCase
 {
     public function testTailPublicationRequiresSuccessfulClosure(): void
     {
+        $cases = ['valid', 'empty', 'partial', 'whitespace', 'size-false', 'seek-false', 'read-false',
+            'size-throw', 'seek-throw', 'read-throw'];
         // All path probes are intercepted; only fixture-owned memory streams open.
         $script = \PMSS\Testing\ProcessFixture\source('LiveStatsTailCompletionFixture', ['caseFailures', 'observe']);
         $script .= <<<'PHP'
@@ -35,10 +37,8 @@ function fclose($handle) {
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/liveStats.php', 'LiveStatsTailCompletionFixture');
-        $script .= <<<'PHP'
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
-$cases = ['valid', 'empty', 'partial', 'whitespace', 'size-false', 'seek-false', 'read-false',
-    'size-throw', 'seek-throw', 'read-throw'];
 foreach ([true, false, new \RuntimeException('close'), new \Error('close')] as $closeResult) {
     foreach ($cases as $case) {
         foreach (caseFailures($case) as $operationFault) {
@@ -55,8 +55,7 @@ echo json_encode($rows);
 PHP;
         $expected = [];
         foreach (['true', 'false', 'exception', 'error'] as $close) {
-            foreach (['valid', 'empty', 'partial', 'whitespace', 'size-false', 'seek-false', 'read-false',
-                'size-throw', 'seek-throw', 'read-throw'] as $case) {
+            foreach ($cases as $case) {
                 $events = ['size'];
                 if (strpos($case, 'size-') !== 0) $events[] = ['seek', 1024];
                 if (strpos($case, 'size-') !== 0 && strpos($case, 'seek-') !== 0) $events[] = ['read', 1024];

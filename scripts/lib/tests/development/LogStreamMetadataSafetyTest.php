@@ -53,10 +53,8 @@ foreach (['STDOUT', 'STDERR'] as $stream) {
 }
 echo json_encode($results);
 PHP;
-        $expected = [];
-        foreach ([true, true, true, true, true, false, false, false] as $result) {
-            $expected[] = [$result, ['stream', '/fixture/log']];
-        }
+        $expected = array_merge(array_fill(0, 5, [true, ['stream', '/fixture/log']]),
+            array_fill(0, 3, [false, ['stream', '/fixture/log']]));
         $this->assertSame(array_merge($expected, $expected), $this->pmssRunInlinePhpJson($script));
     }
 
