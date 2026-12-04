@@ -1,5 +1,14 @@
 # Refactoring Guidelines
 
+Live-statistics tail positioning reads size from the verified open stream rather
+than its pathname, which rotation may already have removed or replaced. Failed
+or malformed handle metadata retains the existing `null` fallback and closes
+without seeking or reading. Stable-file offsets, the 1024-byte cap, partial-line
+handling and throwable cleanup remain unchanged (ADR 0126).
+`LiveStatsTailRotationSafetyTest` covers removed and differently sized replacement
+paths; the existing boundary and cleanup fixtures cover handle metadata and faults.
+Execution stays on testing machines; devbox checks changed-file PHP syntax only.
+
 Read-IOPS storage observations reject empty sysfs roots before probes or
 name-based md/NVMe classification. NUL-containing rotational records cannot
 certify a direct or backing-device class after whitespace normalization.

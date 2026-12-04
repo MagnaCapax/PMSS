@@ -29,7 +29,7 @@ PHP;
         $script = $this->tailFixture().<<<'PHP'
 $results = [];
 foreach ([false, null, -1, PHP_INT_MIN, 0.0, 7.5, '7', true, [], new \stdClass(), INF, NAN] as $size) {
-    $GLOBALS['size'] = $size;
+    $GLOBALS['metadata'] = ['size' => $size];
     $GLOBALS['events'] = [];
     $result = pmssLiveStatsLastLine('/fixture/log');
     $results[] = [$result, $GLOBALS['events'], is_resource($GLOBALS['stream'])];
@@ -39,12 +39,27 @@ PHP;
         $this->assertSame(array_fill(0, 12, [null, ['size', 'close'], false]), $this->pmssRunInlinePhpJson($script));
     }
 
+    public function testUnusableHandleMetadataClosesWithoutSeekingOrReading(): void
+    {
+        $script = $this->tailFixture().<<<'PHP'
+$results = [];
+foreach ([false, null, [], ['ino' => 7], true, '7', 7, new \stdClass()] as $metadata) {
+    $GLOBALS['metadata'] = $metadata;
+    $GLOBALS['events'] = [];
+    $result = pmssLiveStatsLastLine('/fixture/log');
+    $results[] = [$result, $GLOBALS['events'], is_resource($GLOBALS['stream'])];
+}
+echo json_encode($results);
+PHP;
+        $this->assertSame(array_fill(0, 8, [null, ['size', 'close'], false]), $this->pmssRunInlinePhpJson($script));
+    }
+
     public function testValidSizesPreserveOffsetsReadBudgetAndResult(): void
     {
         $script = $this->tailFixture().<<<'PHP'
 $results = [];
 foreach ([0, 7, 1024, 1025, 2048, PHP_INT_MAX] as $size) {
-    $GLOBALS['size'] = $size;
+    $GLOBALS['metadata'] = ['size' => $size];
     $GLOBALS['events'] = [];
     $result = pmssLiveStatsLastLine('relative.log');
     $results[] = [$result, $GLOBALS['events'], is_resource($GLOBALS['stream'])];
@@ -96,7 +111,11 @@ namespace LiveStatsReadSizeFixture;
 function is_link($path) { return false; }
 function is_file($path) { return true; }
 function pmssRegularFileOpenVerified($path) { return $GLOBALS['stream'] = \fopen('php://temp', 'w+'); }
-function filesize($path) { $GLOBALS['events'][] = 'size'; return $GLOBALS['size']; }
+function filesize($path) { throw new \RuntimeException('unexpected pathname size lookup'); }
+function fstat($handle) {
+    if ($handle !== $GLOBALS['stream']) throw new \RuntimeException('unexpected metadata handle');
+    $GLOBALS['events'][] = 'size'; return $GLOBALS['metadata'];
+}
 function fseek($handle, $offset) { $GLOBALS['events'][] = ['seek', $offset]; return 0; }
 function stream_get_contents($handle, $length) { $GLOBALS['events'][] = ['read', $length]; return "old\nlatest\npartial"; }
 function fclose($handle) { $GLOBALS['events'][] = 'close'; return \fclose($handle); }

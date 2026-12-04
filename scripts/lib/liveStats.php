@@ -86,8 +86,9 @@ function pmssLiveStatsLastLine(string $path): ?string
     if ($path === '' || pmssFilesystemPathHasNulByte($path) || is_link($path) || !is_file($path)) return null;
     if (($h = pmssRegularFileOpenVerified($path)) === false) return null;
     try {
-        // Only a nonnegative integer size can authorize positioning in the log.
-        $size = @filesize($path);
+        // Rotation can replace the pathname; position using only the verified open inode.
+        $metadata = @fstat($h);
+        $size = is_array($metadata) ? ($metadata['size'] ?? null) : null;
         if (!is_int($size) || $size < 0 || fseek($h, max(0, $size - 1024)) !== 0) return null;
         // Keep the tail bounded even if the log grows after the size check.
         $tail = stream_get_contents($h, 1024);

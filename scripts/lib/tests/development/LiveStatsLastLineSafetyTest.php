@@ -67,7 +67,7 @@ function fstat($handle) {
     $stat = \pmssTestingFileMetadataOpened($stat, $GLOBALS['case'], ['ino' => 3, 'mode' => 0010644]);
     return observe('stat', $stat);
 }
-function filesize($path) { return observe('size', 7); }
+function filesize($path) { throw new \RuntimeException('unexpected pathname size lookup'); }
 function fseek($handle, $offset) { return observe('seek', \fseek($handle, $offset)); }
 function stream_get_contents($handle, $length) { return observe('read', \stream_get_contents($handle, $length)); }
 function fclose($handle) { return releaseThenObserve('close', $handle, true); }
@@ -94,7 +94,7 @@ PHP;
             $expected = ['lstat'];
             if ($opened) $expected[] = 'open';
             if ($acquired) $expected[] = 'stat';
-            if ($success) $expected = array_merge($expected, ['size', 'seek', 'read']);
+            if ($success) $expected = array_merge($expected, ['stat', 'seek', 'read']);
             if ($acquired) $expected[] = 'close';
             array_push($rows, ...array_fill(0, substr($case, -6) === '-throw' ? 2 : 1,
                 [$success ? 'latest' : null, true, false, $expected, $opened ? ['rbn'] : []]));
@@ -166,14 +166,14 @@ namespace LiveStatsTailFixture;
 function is_link($path) { return false; }
 function is_file($path) { return true; }
 function lstat($path) { return ['dev' => 1, 'ino' => 2, 'mode' => 0100644]; }
-function fstat($handle) { return lstat('/unused/log'); }
+function fstat($handle) { return ++$GLOBALS['stats'] === 1 ? lstat('/unused/log') : failAt('size', ['size' => 2048]); }
 function fopen($path, $mode) { return $GLOBALS['stream'] = \fopen('php://temp', 'w+'); }
 function failAt($operation, $success) {
     if ($GLOBALS['operation'] !== $operation) return $success;
     if ($GLOBALS['failure'] !== null) throw $GLOBALS['failure'];
     return $operation === 'seek' ? -1 : false;
 }
-function filesize($path) { return failAt('size', 2048); }
+function filesize($path) { throw new \RuntimeException('unexpected pathname size lookup'); }
 function fseek($handle, $offset) { ++$GLOBALS['seeks']; return failAt('seek', 0); }
 function stream_get_contents($handle) { ++$GLOBALS['reads']; return failAt('read', "latest\n"); }
 function fclose($handle) { ++$GLOBALS['closes']; return \fclose($handle); }
@@ -185,7 +185,7 @@ PHP;
 $GLOBALS['operation'] = getenv('PMSS_TEST_LIVE_TAIL_OPERATION');
 $type = getenv('PMSS_TEST_LIVE_TAIL_THROWABLE');
 $GLOBALS['failure'] = $type === '' ? null : new $type('tail failure');
-$GLOBALS['seeks'] = $GLOBALS['reads'] = $GLOBALS['closes'] = 0;
+$GLOBALS['stats'] = $GLOBALS['seeks'] = $GLOBALS['reads'] = $GLOBALS['closes'] = 0;
 [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssLiveStatsLastLine', ['/unused/log']);
 echo json_encode([$result, $caught === $GLOBALS['failure'], $GLOBALS['closes'],
     is_resource($GLOBALS['stream']), $GLOBALS['seeks'], $GLOBALS['reads']]);
