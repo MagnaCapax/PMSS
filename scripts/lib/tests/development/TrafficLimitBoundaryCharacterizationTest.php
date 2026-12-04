@@ -62,16 +62,6 @@ function is_link($path) { $GLOBALS['events'][] = ['link', $path]; return $GLOBAL
 function fwrite($stream, $text) { $GLOBALS['events'][] = ['stderr', $text]; return strlen($text); }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssTrafficLimitResolveCliUserHome', 'TrafficAccountFixture');
-        $script .= <<<'PHP'
-$results = [];
-foreach (json_decode(getenv('PMSS_TEST_TRAFFIC_ACCOUNT'), true) as [$raw, $uid, $account, $dir, $link]) {
-    $GLOBALS['uid'] = $uid; $GLOBALS['account'] = $account; $GLOBALS['dir'] = $dir; $GLOBALS['link'] = $link; $GLOBALS['events'] = [];
-    $exit = 99;
-    $result = pmssTrafficLimitResolveCliUserHome($raw, 'fixture usage', $exit);
-    $results[] = [$result, $exit, $GLOBALS['events']];
-}
-echo json_encode($results);
-PHP;
         $account = ['dir' => '/fixture/home'];
         $cases = [
             ['  ', 0, $account, true, false], ['BAD-NAME', 0, $account, true, false],
@@ -90,6 +80,16 @@ PHP;
             $expected[] = [['user' => 'fixtur01', 'home' => $home], null,
                 ['euid', ['lookup', 'fixtur01'], ['dir', $home], ['link', $home]]];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_TRAFFIC_ACCOUNT' => json_encode($cases)]));
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+$results = [];
+foreach ($cases as [$raw, $uid, $account, $dir, $link]) {
+    $GLOBALS['uid'] = $uid; $GLOBALS['account'] = $account; $GLOBALS['dir'] = $dir; $GLOBALS['link'] = $link; $GLOBALS['events'] = [];
+    $exit = 99;
+    $result = pmssTrafficLimitResolveCliUserHome($raw, 'fixture usage', $exit);
+    $results[] = [$result, $exit, $GLOBALS['events']];
+}
+echo json_encode($results);
+PHP;
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

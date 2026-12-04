@@ -22,16 +22,6 @@ function pmssTrafficLimitThrottleOrphanReconcile(...$args) { $GLOBALS['events'][
 function pmssTrafficLimitThrottleLiftAfterCooldown(...$args) { $GLOBALS['events'][] = ['lift', $args]; return $GLOBALS['action']; }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssTrafficLimitThrottleReconcileWithoutUsage', 'TrafficCooldownFixture');
-        $script .= <<<'PHP'
-$results = [];
-foreach (json_decode(getenv('PMSS_TEST_TRAFFIC_COOLDOWN'), true) as $case) {
-    foreach ($case as $key => $value) $GLOBALS[$key] = $value;
-    $GLOBALS['events'] = [];
-    $result = pmssTrafficLimitThrottleReconcileWithoutUsage('fixtur01', '/fixture/marker', 100, '/fixture/home');
-    $results[] = [$result, $GLOBALS['events']];
-}
-echo json_encode($results);
-PHP;
         $base = ['safe' => true, 'marker' => true, 'path' => '/fixture/display', 'readable' => true, 'mtime' => 899, 'action' => true];
         $cases = [array_replace($base, ['safe' => false])];
         $expected = [[false, ['safe', ['log', 'fixtur01', 'traffic throttle marker path unsafe (/fixture/marker)']]]];
@@ -58,7 +48,17 @@ PHP;
             if (!array_key_exists('path', $override)) $events[] = ['readable', '/fixture/display'];
             $expected[] = [true, $events];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_TRAFFIC_COOLDOWN' => json_encode($cases)]));
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+$results = [];
+foreach ($cases as $case) {
+    foreach ($case as $key => $value) $GLOBALS[$key] = $value;
+    $GLOBALS['events'] = [];
+    $result = pmssTrafficLimitThrottleReconcileWithoutUsage('fixtur01', '/fixture/marker', 100, '/fixture/home');
+    $results[] = [$result, $GLOBALS['events']];
+}
+echo json_encode($results);
+PHP;
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 
     public function testCooldownLiftRetainsTwoAttemptsAndSecondResult(): void
@@ -100,15 +100,6 @@ function pmssTrafficLimitThrottleFileRemove($path, &$error) { $GLOBALS['events']
 function pmssTrafficLimitLog($user, $message) { $GLOBALS['events'][] = ['log', $user, $message]; }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssTrafficLimitThrottleApply', 'TrafficApplyFixture');
-        $script .= <<<'PHP'
-$results = [];
-foreach (json_decode(getenv('PMSS_TEST_TRAFFIC_APPLY'), true) as [$path, $enable, $ok, $error]) {
-    $GLOBALS['path'] = $path; $GLOBALS['ok'] = $ok; $GLOBALS['error'] = $error; $GLOBALS['events'] = [];
-    $result = pmssTrafficLimitThrottleApply('fixtur01', 25, $enable, '/fixture/home');
-    $results[] = [$result, $GLOBALS['events']];
-}
-echo json_encode($results);
-PHP;
         $cases = $expected = [];
         foreach ([null, '/fixture/display'] as $path) foreach ([false, true] as $enable) {
             foreach ([false, true] as $ok) foreach ([null, '', '0', 'fixture error'] as $error) {
@@ -121,6 +112,15 @@ PHP;
                 $expected[] = [$path !== null && $ok, $events];
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_TRAFFIC_APPLY' => json_encode($cases)]));
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+$results = [];
+foreach ($cases as [$path, $enable, $ok, $error]) {
+    $GLOBALS['path'] = $path; $GLOBALS['ok'] = $ok; $GLOBALS['error'] = $error; $GLOBALS['events'] = [];
+    $result = pmssTrafficLimitThrottleApply('fixtur01', 25, $enable, '/fixture/home');
+    $results[] = [$result, $GLOBALS['events']];
+}
+echo json_encode($results);
+PHP;
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

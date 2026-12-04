@@ -23,24 +23,6 @@ PHP;
         $script .= \pmssTestingFunctionExports(array_filter([
             'pmssFilesystemPathHasNulByte', 'pmssIntegerSettingFileRead', 'pmssIntegerSettingFileReadOrNull', 'pmssIntegerSettingFileParse',
         ], 'function_exists'), 'IntegerSettingReadFixture');
-        $script .= <<<'PHP'
-$results = [];
-foreach (json_decode(getenv('PMSS_TEST_SETTING_READ'), true) as [$nullable, $present, $contents, $parsed, $default, $stage, $errorType]) {
-    $GLOBALS['present'] = $present; $GLOBALS['contents'] = $contents; $GLOBALS['stage'] = $stage;
-    $GLOBALS['events'] = [];
-    $GLOBALS['failure'] = $errorType ? new \Error('fixture fault') : new \RuntimeException('fixture fault');
-    $parser = static function ($raw, &$error) use ($parsed) {
-        $GLOBALS['events'][] = ['parse', $raw, $error];
-        $error = 'parser diagnostic';
-        if ($GLOBALS['stage'] === 'parse') throw $GLOBALS['failure'];
-        return $parsed;
-    };
-    [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.($nullable
-        ? 'pmssIntegerSettingFileReadOrNull' : 'pmssIntegerSettingFileRead'), ['/fixture/limit', $parser, $default]);
-    $results[] = [$result, $caught === $GLOBALS['failure'], $GLOBALS['events']];
-}
-echo json_encode($results);
-PHP;
         $cases = $expected = [];
         foreach ([false, true] as $nullable) {
             foreach ([
@@ -70,7 +52,25 @@ PHP;
                 }
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_SETTING_READ' => json_encode($cases)]));
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+$results = [];
+foreach ($cases as [$nullable, $present, $contents, $parsed, $default, $stage, $errorType]) {
+    $GLOBALS['present'] = $present; $GLOBALS['contents'] = $contents; $GLOBALS['stage'] = $stage;
+    $GLOBALS['events'] = [];
+    $GLOBALS['failure'] = $errorType ? new \Error('fixture fault') : new \RuntimeException('fixture fault');
+    $parser = static function ($raw, &$error) use ($parsed) {
+        $GLOBALS['events'][] = ['parse', $raw, $error];
+        $error = 'parser diagnostic';
+        if ($GLOBALS['stage'] === 'parse') throw $GLOBALS['failure'];
+        return $parsed;
+    };
+    [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.($nullable
+        ? 'pmssIntegerSettingFileReadOrNull' : 'pmssIntegerSettingFileRead'), ['/fixture/limit', $parser, $default]);
+    $results[] = [$result, $caught === $GLOBALS['failure'], $GLOBALS['events']];
+}
+echo json_encode($results);
+PHP;
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 
     public function testMalformedPathsCannotSelectTheAbsentFileDefault(): void
@@ -83,20 +83,18 @@ function pmssIntegerSettingFileParse($path, $parser) { throw new \RuntimeExcepti
 PHP;
         // Use the runtime guard itself; every filesystem operation is a failing stub.
         $script .= \pmssTestingFunctionExports(['pmssFilesystemPathHasNulByte', 'pmssIntegerSettingFileReadOrNull'], 'IntegerSettingPathFixture');
-        $script .= <<<'PHP'
+        $paths = ['', "\0", "\0/fixture/limit", "/fixture/\0limit", "/fixture/limit\0", " /fixture/limit\0 \t"];
+        $script .= '$paths = '.var_export($paths, true).';'.<<<'PHP'
 $results = [];
 $parser = static function () { throw new \RuntimeException('unexpected parser call'); };
-foreach (json_decode(getenv('PMSS_TEST_SETTING_PATHS'), true) as $path) {
+foreach ($paths as $path) {
     foreach ([0, 17, -2] as $default) {
         $results[] = pmssIntegerSettingFileReadOrNull($path, $parser, $default);
     }
 }
 echo json_encode($results);
 PHP;
-        $paths = ['', "\0", "\0/fixture/limit", "/fixture/\0limit", "/fixture/limit\0", " /fixture/limit\0 \t"];
-        $this->assertSame(array_fill(0, count($paths) * 3, null), $this->pmssRunInlinePhpJson($script, [
-            'PMSS_TEST_SETTING_PATHS' => json_encode($paths),
-        ]));
+        $this->assertSame(array_fill(0, count($paths) * 3, null), $this->pmssRunInlinePhpJson($script));
     }
 
     public function testValuePolicyRetainsErrorBytesAndBoundaries(): void

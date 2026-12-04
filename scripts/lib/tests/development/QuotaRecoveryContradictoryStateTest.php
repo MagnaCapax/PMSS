@@ -50,9 +50,9 @@ function is_file($path) {
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/commands.php',
             'QuotaContradictoryStateFixture', ['recovery.php']);
-        $script .= <<<'PHP'
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
-foreach (json_decode(getenv('PMSS_TEST_QUOTA_CONTRADICTIONS'), true) as [$quotaOffOk, $types, $rc, $stdout, $stderr]) {
+foreach ($cases as [$quotaOffOk, $types, $rc, $stdout, $stderr]) {
     $GLOBALS['types'] = $types;
     $GLOBALS['headers'] = [];
     $commands = [];
@@ -66,9 +66,7 @@ foreach (json_decode(getenv('PMSS_TEST_QUOTA_CONTRADICTIONS'), true) as [$quotaO
 echo json_encode($results);
 PHP;
         // Namespaced I/O probes leave all live files and quota commands untouched.
-        $results = $this->pmssRunInlinePhpJson($script, [
-            'PMSS_TEST_QUOTA_CONTRADICTIONS' => json_encode($cases),
-        ]);
+        $results = $this->pmssRunInlinePhpJson($script);
         $this->assertSame(count($cases), count($results));
         foreach ($cases as $index => [$quotaOffOk, $types, $rc, $stdout, $stderr, $expected, $expectedHeaders]) {
             $this->assertSame([$expected, $quotaOffOk ? [] : ['quotaon -p /home'], $expectedHeaders],

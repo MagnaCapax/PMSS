@@ -78,8 +78,7 @@ function fclose($handle) {
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/arpKeepalive.php', 'ArpSocketFixture');
-        $script .= <<<'PHP'
-[$ip, $GLOBALS['openFails'], $GLOBALS['writeResult'], $failureType] = json_decode(getenv('PMSS_TEST_ARP_SOCKET'), true);
+        $exercise = <<<'PHP'
 $GLOBALS['requests'] = $GLOBALS['payloads'] = [];
 $GLOBALS['closes'] = 0;
 $GLOBALS['socket'] = null;
@@ -89,18 +88,17 @@ echo json_encode([$result, $GLOBALS['requests'], $GLOBALS['payloads'], $GLOBALS[
     is_resource($GLOBALS['socket']), $caught === $GLOBALS['failure']]);
 PHP;
         foreach (['', 'localhost', '::1', '999.1.1.1', '10.0.0.9:10', "10.0.0.9\n", "\0".'10.0.0.9', "10.0.0.9\0"] as $invalid) {
-            $this->assertSame([false, [], [], 0, false, true], $this->pmssRunInlinePhpJson($script, [
-                'PMSS_TEST_ARP_SOCKET' => json_encode([$invalid, false, 1, '']),
-            ]));
+            $this->assertSame([false, [], [], 0, false, true], $this->pmssRunInlinePhpJson(
+                $script.'[$ip, $GLOBALS["openFails"], $GLOBALS["writeResult"], $failureType] = '
+                .var_export([$invalid, false, 1, ''], true).';'.$exercise));
         }
         foreach ([[true, 1, ''], [false, false, ''], [false, 0, ''], [false, 1, ''],
             [false, 1, 'RuntimeException'], [false, 1, 'Error']] as [$openFails, $writeResult, $failureType]) {
             $this->assertSame([
                 $failureType !== '' ? null : (!$openFails && $writeResult === 1),
                 [['udp://10.0.0.9:9', 1]], $openFails ? [] : ['k'], $openFails ? 0 : 1, false, true,
-            ], $this->pmssRunInlinePhpJson($script, [
-                'PMSS_TEST_ARP_SOCKET' => json_encode(['10.0.0.9', $openFails, $writeResult, $failureType]),
-            ]));
+            ], $this->pmssRunInlinePhpJson($script.'[$ip, $GLOBALS["openFails"], $GLOBALS["writeResult"], $failureType] = '
+                .var_export(['10.0.0.9', $openFails, $writeResult, $failureType], true).';'.$exercise));
         }
     }
 
