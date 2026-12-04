@@ -62,7 +62,8 @@ echo json_encode($results);
 PHP;
         $results = $this->pmssRunInlinePhpJson($script);
         $this->assertSame(38, count($results));
-        foreach ($results as $index => [$reader, $case]) {
+        foreach ($results as $row) {
+            [$reader, $case] = $row;
             $refused = $case === 'missing' || ($reader === 'panel' && $case === 'size-false')
                 || ($reader === 'apps' && $case === 'symlink');
             $expected = [];
@@ -80,8 +81,7 @@ PHP;
             $expectedResult = strpos($case, 'throw') !== false ? null
                 : ($refused || in_array($case, ['open-false', 'read-false', 'empty'], true) ? ''
                     : ($reader === 'panel' ? "<tail>&\nsecond\n" : "&lt;tail&gt;&amp;\nsecond"));
-            $this->pmssAssertArraySubsetSame([2 => $expectedResult, 3 => true, 4 => false, 5 => $expected],
-                $results[$index], $reader.': '.$case);
+            $this->assertSame([$expectedResult, true, false, $expected], array_slice($row, 2), $reader.': '.$case);
         }
     }
 }

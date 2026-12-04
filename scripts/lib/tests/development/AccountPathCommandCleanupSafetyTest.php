@@ -90,13 +90,12 @@ PHP;
             [$timeout, $case, , , , , , $events] = $row;
             $label = $timeout.':'.$case;
             $ordinary = in_array($case, ['success', 'child-false', 'launch-false', 'blocking-false', 'timeout'], true);
-            $this->pmssAssertArraySubsetSame([4 => [false, false, false], 3 => !$ordinary,
-                2 => $ordinary ? $case === 'success' : null,
-                6 => in_array($case, ['timeout', 'timeout-log'], true),
-                5 => ['success' => '', 'child-false' => 'stage=child rc=23 stderr=diagnostic',
+            $this->assertSame([$ordinary ? $case === 'success' : null, !$ordinary, [false, false, false],
+                ['success' => '', 'child-false' => 'stage=child rc=23 stderr=diagnostic',
                     'blocking-false' => 'stage=stdin rc=0 stderr=diagnostic', 'timeout' => 'stage=timeout rc=124 stderr=diagnostic',
                 ][$case] ?? 'stage=launch rc=not-started stderr=diagnostic',
-            ], $row, $label.':');
+                in_array($case, ['timeout', 'timeout-log'], true),
+            ], array_slice($row, 2, 5), $label);
             $this->assertSame(['rewind', 'read', 'capture-close'], array_slice($events, -3), $label);
             $signals = array_values(array_intersect($events, ['terminate', 'group-terminate']));
             $shouldSignal = (!$ordinary && !in_array($case, ['launch', 'reaped', 'timeout-log'], true)) || in_array($case, ['blocking-false', 'timeout', 'timeout-log'], true);

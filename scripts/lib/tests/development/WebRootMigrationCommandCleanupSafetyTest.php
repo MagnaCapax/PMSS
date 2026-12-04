@@ -62,7 +62,7 @@ PHP;
         $results = $this->pmssRunInlinePhpJson($script);
         $this->assertSame(40, count($results));
         foreach ($results as $row) {
-            [$case, , , , , $launch] = $row;
+            [$case] = $row;
             $fault = in_array($case, ['account', 'launch', 'reap', 'reaped'], true) || strpos($case, 'reap+') === 0;
             $expected = $case === 'root-refused' ? [] : ['account'];
             $launched = in_array($case, ['success', 'child-false', 'launch-false', 'launch', 'reap', 'reaped'], true)
@@ -76,13 +76,12 @@ PHP;
                 }
                 if (strpos($case, 'reap-retry') === false) $expected[] = 'reaped';
             }
-            $this->pmssAssertArraySubsetSame([
-                1 => $fault ? null : in_array($case, ['success', 'account-success'], true),
-                2 => true, 3 => strpos($case, 'reap-retry') !== false, 4 => $expected,
-            ], $row, $case.':');
-            if ($launch !== null) $this->assertSame(["sh -c 'fixture-command'", [
-                0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w'],
-            ]], $launch, $case);
+            $this->assertSame([$fault ? null : in_array($case, ['success', 'account-success'], true),
+                true, strpos($case, 'reap-retry') !== false, $expected,
+                $launched && $case !== 'launch' ? ["sh -c 'fixture-command'", [
+                    0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w'],
+                ]] : null,
+            ], array_slice($row, 1), $case);
         }
     }
 }
