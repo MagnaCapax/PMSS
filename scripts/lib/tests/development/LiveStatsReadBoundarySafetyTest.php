@@ -67,7 +67,7 @@ PHP;
 
     public function testRingPathsAndUnavailablePayloadsKeepTheirResults(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('LiveStatsRingReadFixture', ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('LiveStatsRingReadFixture', ['observe', 'operationObserve']).<<<'PHP'
 function is_link($path) { return observe(['link', $path], $GLOBALS['case'] === 'link', 'link'); }
 function is_file($path) { return observe(['file', $path], $GLOBALS['case'] !== 'missing', 'file'); }
 function file_get_contents($path) { return observe(['read', $path], $GLOBALS['payload'], 'read'); }
@@ -80,8 +80,8 @@ PHP;
 $results = [];
 foreach ($paths as $path) {
     foreach ($cases as $case => $payload) {
-        $GLOBALS['case'] = $case; $GLOBALS['payload'] = $payload; $GLOBALS['events'] = [];
-        $results[] = [pmssLiveStatsRingRead($path), $GLOBALS['events']];
+        $GLOBALS['case'] = $case; $GLOBALS['payload'] = $payload;
+        $results[] = operationObserve(__NAMESPACE__.'\\pmssLiveStatsRingRead', [$path]);
     }
 }
 echo json_encode($results);
@@ -99,7 +99,7 @@ PHP;
     /** Replace acquisition and observations; only a private memory stream is opened. */
     private function tailFixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('LiveStatsReadSizeFixture', ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('LiveStatsReadSizeFixture', ['observe', 'operationObserve']).<<<'PHP'
 function is_link($path) { return false; }
 function is_file($path) { return true; }
 function pmssRegularFileOpenVerified($path) { return $GLOBALS['stream'] = \fopen('php://temp', 'w+'); }
@@ -114,9 +114,8 @@ function fclose($handle) { observe('close'); return \fclose($handle); }
 // Observe stream ownership after the reader finishes, before another case opens a handle.
 function tailObserve($metadata, $path = '/fixture/log') {
     $GLOBALS['metadata'] = $metadata;
-    $GLOBALS['events'] = [];
-    $result = pmssLiveStatsLastLine($path);
-    return [$result, $GLOBALS['events'], is_resource($GLOBALS['stream'])];
+    [$result, $events] = operationObserve(__NAMESPACE__.'\\pmssLiveStatsLastLine', [$path]);
+    return [$result, $events, is_resource($GLOBALS['stream'])];
 }
 PHP;
         return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/liveStats.php', 'LiveStatsReadSizeFixture');

@@ -54,7 +54,7 @@ PHP;
     public function testHeaderPathsAreCheckedBeforeFileOperationsAndKeepStreamOwnership(): void
     {
         // Exercise scripts/lib/quota/recovery.php without opening host paths.
-        $script = \PMSS\Testing\ProcessFixture\source('QuotaHeaderPathInputFixture', ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('QuotaHeaderPathInputFixture', ['observe', 'operationObserve']).<<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
 function is_file($path) { return observe(['is_file', $path], true, 'is_file'); }
 function fopen($path, $mode) {
@@ -75,13 +75,11 @@ foreach (['user', 'group'] as $type) {
     $GLOBALS['type'] = $type;
     foreach (['', "\0", "\0/fixture/aquota", "/fixture/aquota\0",
         "/fixture/aq\0uota", "/fixture/aquota\0suffix"] as $path) {
-        $GLOBALS['events'] = [];
-        $invalid[] = [pmssQuotaFileHeaderInvalid($path, $type), $GLOBALS['events']];
+        $invalid[] = operationObserve(__NAMESPACE__.'\\pmssQuotaFileHeaderInvalid', [$path, $type]);
     }
     foreach (['/fixture/aquota', 'relative/aquota', '/fixture/quota space', "/fixture/quota'quote", '0'] as $path) {
-        $GLOBALS['events'] = [];
-        $result = pmssQuotaFileHeaderInvalid($path, $type);
-        $valid[] = [$result, $GLOBALS['events'], (bool) pmssTestingStreamLeaksClose([$GLOBALS['handle']])];
+        [$result, $events] = operationObserve(__NAMESPACE__.'\\pmssQuotaFileHeaderInvalid', [$path, $type]);
+        $valid[] = [$result, $events, (bool) pmssTestingStreamLeaksClose([$GLOBALS['handle']])];
     }
 }
 echo json_encode([$invalid, $valid]);

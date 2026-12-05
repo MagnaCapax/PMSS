@@ -9,7 +9,7 @@ class QuotaReportOutputSafetyTest extends TestCase
 {
     public function testCorruptReportsFailWhileTextAndTimeoutContractsRemainIntact(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('QuotaReportOutputSafetyFixture', ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('QuotaReportOutputSafetyFixture', ['observe', 'operationObserve']).<<<'PHP'
 function microtime($asFloat) { return array_shift($GLOBALS['clock']); }
 function pmssLockChildClosePrefix() { return 'fixture-close-fds; '; }
 function pmssCommandCapture($command, $timeout) { return observe([$command, $timeout], $GLOBALS['response'], 'capture'); }
@@ -51,9 +51,8 @@ PHP;
 $results = [];
 foreach ($cases as [$stdout, $rc, $elapsed]) {
     $GLOBALS['clock'] = [100.0, 100.0 + $elapsed];
-    $GLOBALS['events'] = [];
     $GLOBALS['response'] = ['rc' => $rc, 'stdout' => $stdout, 'stderr' => ''];
-    $results[] = [pmssQuotaReportCapture('fixture-quota', 5), $GLOBALS['events']];
+    $results[] = operationObserve(__NAMESPACE__.'\\pmssQuotaReportCapture', ['fixture-quota', 5]);
 }
 echo json_encode($results);
 PHP;

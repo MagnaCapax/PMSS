@@ -41,7 +41,7 @@ class QbittorrentBuildInputSafetyTest extends TestCase
     /** Export each implementation into intercepted profile and process operations. */
     private function observeProbes(array $paths): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BuildProbeInputFixture', ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('BuildProbeInputFixture', ['observe', 'operationObserve']).<<<'PHP'
 function sys_get_temp_dir() { return observe(['temp'], '/fixture', 'temp'); }
 function random_bytes($length) { return observe(['random', $length], str_repeat('x', $length), 'random'); }
 function mkdir($path, $mode) { return observe(['mkdir', $path, $mode], true, 'mkdir'); }
@@ -58,9 +58,7 @@ PHP;
 $rows = [];
 foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $probe) {
     foreach ($paths as $path) {
-        $GLOBALS['events'] = [];
-        $result = (__NAMESPACE__.'\\'.$probe)($path);
-        $rows[] = [$result, $GLOBALS['events']];
+        $rows[] = operationObserve(__NAMESPACE__.'\\'.$probe, [$path]);
     }
 }
 echo json_encode($rows);

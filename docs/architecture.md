@@ -621,6 +621,9 @@ functions that must resolve intercepted I/O shims.
 Single-call process observations pass the namespaced callable and its arguments
 directly to `operationCapture()`, including explicit references for output arguments.
 Keep callbacks that perform several operations or select different operations local.
+Quota report/header, live-stat reader, storage inventory and build-probe fixtures
+use `operationObserve()` for per-operation trace resets and result/event pairs.
+Compound cache checks retain their trace across calls; resource observations follow the operation.
 Callable stdout fixtures require `testing/outputFixture.php` directly and call its global
 `pmssTestingStdoutCapture()`; operation arguments, fault snapshots, filtering and assertions stay local.
 Result/message fixtures use `pmssTestingOperationMessageCapture()` from that same

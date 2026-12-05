@@ -79,9 +79,8 @@ foreach ([null, false, true, 0.0, 0.5, -0.5, '0', 'success', '', [], $object, $s
 foreach ($badFields as $output) $cases[] = ['rc' => 0, 'stdout' => $output];
 $rows = [];
 foreach ($cases as $result) {
-    $GLOBALS['events'] = [];
-    $rows[] = [pmssStorageHealthDiskInventoryRead() === [],
-        $GLOBALS['events'] === [['lsblk -dn -o KNAME,TYPE,ROTA,MODEL,SERIAL,SIZE', 30]]];
+    [$inventory, $events] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthDiskInventoryRead');
+    $rows[] = [$inventory === [], $events === [['lsblk -dn -o KNAME,TYPE,ROTA,MODEL,SERIAL,SIZE', 30]]];
 }
 // stderr is unused: even non-string diagnostics cannot invalidate a valid inventory.
 $disk = ['path' => '/dev/sda', 'kname' => 'sda', 'rota' => 1,
@@ -89,9 +88,8 @@ $disk = ['path' => '/dev/sda', 'kname' => 'sda', 'rota' => 1,
 foreach (array_merge([['rc' => 0, 'stdout' => $row]], array_map(static function ($stderr) use ($row) {
     return ['rc' => 0, 'stdout' => $row, 'stderr' => $stderr];
 }, $badFields)) as $result) {
-    $GLOBALS['events'] = [];
-    $rows[] = [pmssStorageHealthDiskInventoryRead() === [$disk],
-        $GLOBALS['events'] === [['lsblk -dn -o KNAME,TYPE,ROTA,MODEL,SERIAL,SIZE', 30]]];
+    [$inventory, $events] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthDiskInventoryRead');
+    $rows[] = [$inventory === [$disk], $events === [['lsblk -dn -o KNAME,TYPE,ROTA,MODEL,SERIAL,SIZE', 30]]];
 }
 fclose($stream);
 restore_error_handler();
@@ -125,7 +123,7 @@ PHP;
     /** Share scripts/lib/storageHealth/common.php capture interception without device or command access. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('StorageInventoryInputFixture', ['observe'])
+        $script = \PMSS\Testing\ProcessFixture\source('StorageInventoryInputFixture', ['observe', 'operationObserve'])
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function pmssCommandCapture($command, $timeout) { return observe([$command, $timeout], $GLOBALS['result'], 'capture'); }
 PHP;
