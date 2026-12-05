@@ -196,13 +196,17 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   content prefixes and compare every window offset; extension-only selection
   omits extensionless commands. The architectural stop remains: no runtime
   extraction, with runtime LOC and concepts deltas both 0.
-  The latest 2026-12-05 pass used NUL-delimited tracked paths and checked content
-  prefixes separately: 3,612 source paths included 12 selected by PHP/shebang
-  content, with two non-file entries excluded before reading. Six-line runtime
-  windows (180-byte minimum, variable/declaration-name normalization) produced
-  four overlapping matches, all in these three facades. A 45-token runtime PHP
-  pass also matched the already tracked cleanup and UID-probe boundaries, data
-  tables and include lists. No safe extraction arc was identified; ADR 0022's
+  The latest 2026-12-05 pass scanned 3,616 tracked source paths using extension,
+  PHP-prefix and shebang checks, excluding non-files before reading. Eight-line
+  windows (230-byte minimum, variable/declaration-name normalization) yielded
+  five overlapping groups with three first-party files, all in these facades.
+  A separate pass parsed 3,012 function declarations embedded in development
+  test heredocs. Its three normalized body groups of at least 25 tokens spanning
+  three files were stream adapters: customer cleanup already delegates to
+  `pmssTestingMemoryStreamClose()`, access-log close snapshots are small local
+  adapters, and open-stream adapters include the cooling-period
+  `QuotaBoundaryInputSafetyTest.php`. These are not an eligible runtime arc.
+  No extraction was made; runtime LOC and concepts deltas remain 0. ADR 0022's
   delivery prerequisite remains the architectural stop.
 
 ## Recently Completed
