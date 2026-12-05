@@ -232,6 +232,15 @@ with an older loader. The three-way argv-quoting match includes the frozen
 cannot supply an eligible consolidation arc either. No runtime extraction was
 made; runtime LOC and concepts deltas remained zero.
 
+An additional seven-line pass covered 3,614 tracked source files, including
+extensionless PHP, shebang commands and C. Inspect generated fixture PHP too:
+outer-file tokenization treats its function bodies as strings. Embedded-function
+comparison matched `fclose()` wrappers in `CustomerAppProcessCleanupSafetyTest`,
+`CustomerContextDiscoverySafetyTest` and `CustomerPanelLogTailCleanupSafetyTest`,
+but all three already delegate release to `pmssTestingMemoryStreamClose()`.
+Their remaining predicates select scenario-specific faults; matching wrappers
+alone do not establish another missing shared implementation.
+
 ## 6. Preserve dpkg Baseline
 Before altering anything under `scripts/lib/update/dpkg`, review the full capture
 workflow documented in [`docs/dpkg-baseline.md`](./dpkg-baseline.md). The
