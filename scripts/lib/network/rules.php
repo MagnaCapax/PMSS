@@ -17,7 +17,10 @@ function networkIptablesCommandSafe(string $rule): bool
 function networkParseMonitoringCommands(string $raw): array
 {
     $commands = [];
-    foreach (pmssConfigTextLines($raw) as $line) {
+    foreach (pmssTextLines($raw) as $line) {
+        // Inspect raw lines before the shared comment/whitespace normalization.
+        if (strpos($line, "\0") !== false) continue;
+        $line = pmssConfigLineTrimmed($line);
         $line = trim(preg_replace('/^(\/sbin\/iptables|sbin\/iptables|iptables)\s+/', '', $line));
         if ($line === '' || strncmp($line, '-F', 2) === 0 || !networkIptablesCommandSafe($line)) {
             continue;

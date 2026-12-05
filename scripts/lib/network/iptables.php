@@ -19,8 +19,10 @@ function networkIptablesLog(string $level, string $message): void
 
 function networkRunIptables(string $rule): void
 {
+    // Remember corrupt bytes before trim() can erase them at either edge.
+    $hasNulByte = strpos($rule, "\0") !== false;
     $rule = trim($rule);
-    if (!networkIptablesCommandSafe($rule)) {
+    if ($hasNulByte || !networkIptablesCommandSafe($rule)) {
         networkIptablesLog('ERROR', "rejected unsafe iptables rule: {$rule}");
         return;
     }

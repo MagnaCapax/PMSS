@@ -16,6 +16,13 @@ operations; existing write/cleanup and monitoring policy fixtures remain in use.
 Execute these tests on a testing machine; devbox verification is changed-file PHP
 syntax checks only. No live firewall rehearsal runs on the devbox.
 
+Single-rule iptables execution and monitoring parsing reject NUL bytes before
+whitespace normalization can erase them. Corrupt monitoring lines are skipped
+individually; valid neighboring rules retain their order. Valid prefixes,
+comments, flush filtering, command bytes and failure logging stay unchanged.
+`NetworkIptablesRawInputSafetyTest` covers both boundaries with intercepted
+execution and logging; it runs only on the testing machine.
+
 ## 1. Run The Tests
 ```
 php scripts/lib/tests/development/Runner.php
