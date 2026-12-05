@@ -13,7 +13,7 @@ class StorageBenchmarkSignalRegistrationSafetyTest extends TestCase
     /** Export the real controller while substituting every process and filesystem operation. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkSignalRegistrationFixture', ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkSignalRegistrationFixture', ['observe', 'operationObserve']).<<<'PHP'
 function function_exists($name) { return !in_array($name, $GLOBALS['missing'], true); }
 function defined($name) { return isset($GLOBALS['signals'][$name]); }
 function constant($name) { return $GLOBALS['signals'][$name]; }
@@ -85,13 +85,11 @@ PHP;
 $rows = [];
 foreach ([[], ['pcntl_signal'], ['pcntl_async_signals'], ['pcntl_signal', 'pcntl_async_signals']] as $missing) {
     $GLOBALS['missing'] = $missing;
-    $GLOBALS['events'] = [];
-    $rows[] = [storageBenchmarkSignalExitInstall(), $GLOBALS['events']];
+    $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkSignalExitInstall');
 }
 $GLOBALS['missing'] = [];
 unset($GLOBALS['signals']['SIGINT']);
-$GLOBALS['events'] = [];
-$rows[] = [storageBenchmarkSignalExitInstall(), $GLOBALS['events']];
+$rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkSignalExitInstall');
 echo json_encode($rows);
 PHP;
         $this->assertSame([

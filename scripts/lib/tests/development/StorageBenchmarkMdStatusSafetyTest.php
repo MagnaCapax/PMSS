@@ -10,7 +10,7 @@ class StorageBenchmarkMdStatusSafetyTest extends TestCase
     /** Load the inspector in isolation; no command, sysfs read or device probe runs. */
     private function fixtureScript(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkMdStatusFixture', ['observe']).'require_once '.
+        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkMdStatusFixture', ['observe', 'operationObserve']).'require_once '.
             var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).";\n";
         $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';';
         $script .= <<<'PHP'
@@ -41,8 +41,7 @@ try {
         $baseline = ['rotational' => "0\n", 'array_state' => "clean\n", 'level' => $level, 'degraded' => '0'];
         foreach (\pmssTestingFieldMutations($baseline, array_keys($baseline), $values) as [$field, $metadata]) {
             $GLOBALS['metadata'] = $metadata;
-            $GLOBALS['events'] = [];
-            $rows[] = [$resolve(), $GLOBALS['events']];
+            $rows[] = operationObserve($resolve);
         }
     }
     $stillOpen = is_resource($stream);
@@ -79,8 +78,7 @@ foreach (['raid10', 'raid0', 'linear'] as $level) {
             'array_state' => "clean\n", 'level' => $level."\n", 'degraded' => $degraded],
             ['array_state', 'level'], [false, '', ' ', "\n", "\t\r\n", " \t\n \r"]) as [, $metadata]) {
             $GLOBALS['metadata'] = $metadata;
-            $GLOBALS['events'] = [];
-            $cases[] = [$resolve(), $GLOBALS['events']];
+            $cases[] = operationObserve($resolve);
         }
     }
 }

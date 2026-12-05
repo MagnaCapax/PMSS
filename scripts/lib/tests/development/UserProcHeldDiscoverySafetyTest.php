@@ -13,8 +13,7 @@ class UserProcHeldDiscoverySafetyTest extends TestCase
 $rows = [];
 foreach (['', "\0", "\0/fixture/proc", "/fixture/proc\0", "/fixture/\0proc",
     "/fixture/proc\0suffix", " \0/fixture/proc\0\n"] as $root) {
-    $GLOBALS['events'] = [];
-    $rows[] = [pmssUserProcHeldBlocks(1500, 7, $root, $statReader), $GLOBALS['events']];
+    $rows[] = operationObserve(__NAMESPACE__.'\\pmssUserProcHeldBlocks', [1500, 7, $root, $statReader]);
 }
 echo json_encode($rows);
 PHP;
@@ -29,8 +28,7 @@ foreach (['', '0', '00', '1', '0001', '-2', '+2', '2.0', '2e3', ' 2', '2 ', "2\0
     PHP_INT_MAX.'0', '000'.PHP_INT_MAX.'0', str_repeat('9', 80)] as $entry) {
     foreach ([false, true] as $withValid) {
         $GLOBALS['pids'] = $withValid ? [$entry, '12345'] : [$entry];
-        $GLOBALS['events'] = [];
-        $rows[] = [pmssUserProcHeldBlocks(1500, 7, '/fixture/proc', $statReader), $GLOBALS['events']];
+        $rows[] = operationObserve(__NAMESPACE__.'\\pmssUserProcHeldBlocks', [1500, 7, '/fixture/proc', $statReader]);
     }
 }
 echo json_encode($rows);
@@ -49,8 +47,7 @@ PHP;
 $rows = [];
 foreach ($cases as [$entry]) {
     $GLOBALS['pids'] = [$entry];
-    $GLOBALS['events'] = [];
-    $rows[] = [pmssUserProcHeldBlocks(1500, 7, '/fixture/proc', $statReader), $GLOBALS['events']];
+    $rows[] = operationObserve(__NAMESPACE__.'\\pmssUserProcHeldBlocks', [1500, 7, '/fixture/proc', $statReader]);
 }
 echo json_encode($rows);
 PHP;
@@ -74,7 +71,7 @@ PHP;
     /** Load scripts/lib/user/userProcHeldBlocks.php with every process observation intercepted. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('UserProcHeldDiscoveryFixture', ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('UserProcHeldDiscoveryFixture', ['observe', 'operationObserve']).<<<'PHP'
 function is_dir($path) { return observe(['directory', $path], true, 'directory'); }
 function pmssDirectoryEntriesRead($path) {
     return observe(['entries', $path], substr($path, -3) === '/fd' ? ['3'] : ($GLOBALS['pids'] ?? []), 'entries');

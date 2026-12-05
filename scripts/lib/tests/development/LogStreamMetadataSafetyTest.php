@@ -7,6 +7,27 @@ require_once __DIR__.'/../../testing/processFixture.php';
 
 class LogStreamMetadataSafetyTest extends TestCase
 {
+    /** Pin scripts/lib/testing/processFixtureCapture.php result, trace and throwable contracts. */
+    public function testOperationObserverResetsTraceAndPreservesResultsAndFaults(): void
+    {
+        $script = \PMSS\Testing\ProcessFixture\source('OperationObserverFixture', ['observe', 'operationObserve']).<<<'PHP'
+$rows = [];
+foreach ([null, false, 0, '', [], ['nested' => [null]], new \RuntimeException('fixture'), new \Error('fixture')] as $value) {
+    $GLOBALS['events'] = ['stale'];
+    [$result, $caught] = pmssTestingOperationCapture('PMSS\\Testing\\ProcessFixture\\operationObserve', [static function ($value) {
+        observe('first');
+        if ($value instanceof \Throwable) throw $value;
+        return observe('last', $value);
+    }, [$value]]);
+    $rows[] = $value instanceof \Throwable ? [$result === null, $caught === $value, $GLOBALS['events']]
+        : [$result === [$value, ['first', 'last']], $caught === null, $GLOBALS['events']];
+}
+echo json_encode($rows);
+PHP;
+        $this->assertSame(array_merge(array_fill(0, 6, [true, true, ['first', 'last']]),
+            array_fill(0, 2, [true, true, ['first']])), $this->pmssRunInlinePhpJson($script));
+    }
+
     public function testMalformedFieldsCannotSuppressEitherConsoleStream(): void
     {
         $script = $this->fixtureScript().<<<'PHP'
@@ -21,8 +42,7 @@ try {
                 0.0, 1.0, 2.0, -1.0, INF, -INF, NAN, [], [1], $object, $handle]) as [, $invalid]) {
             foreach ([[$invalid, $valid], [$valid, $invalid], [$invalid, $invalid]] as $pair) {
                 [$GLOBALS['open'], $GLOBALS['file']] = $pair;
-                $GLOBALS['events'] = [];
-                $results[] = [pmssLogStreamIsFile($stream, '/fixture/log'), $GLOBALS['events']];
+                $results[] = operationObserve(__NAMESPACE__.'\\pmssLogStreamIsFile', [$stream, '/fixture/log']);
             }
         }
     }
@@ -47,8 +67,7 @@ foreach (['STDOUT', 'STDERR'] as $stream) {
         [$valid, ['dev' => 3, 'ino' => 2]], [$valid, ['dev' => 1, 'ino' => 3]],
         [['dev' => 1, 'ino' => 0], ['dev' => 1, 'ino' => 0]]] as $pair) {
         [$GLOBALS['open'], $GLOBALS['file']] = $pair;
-        $GLOBALS['events'] = [];
-        $results[] = [pmssLogStreamIsFile($stream, '/fixture/log'), $GLOBALS['events']];
+        $results[] = operationObserve(__NAMESPACE__.'\\pmssLogStreamIsFile', [$stream, '/fixture/log']);
     }
 }
 echo json_encode($results);
@@ -61,7 +80,7 @@ PHP;
     /** Intercept scripts/lib/log/append.php metadata without probing or modifying real files. */
     private function fixtureScript(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('LogStreamMetadataFixture', ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('LogStreamMetadataFixture', ['observe', 'operationObserve']).<<<'PHP'
 function fstat($handle) { return observe('stream', $GLOBALS['open']); }
 function stat($path) { return observe($path, $GLOBALS['file']); }
 PHP;

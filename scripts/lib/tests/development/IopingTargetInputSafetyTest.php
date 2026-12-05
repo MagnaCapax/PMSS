@@ -29,10 +29,7 @@ PHP;
     {
         $script = $this->fixture().<<<'PHP'
 $rows = [];
-foreach ([null, '', ' ', "\t\n"] as $target) {
-    $GLOBALS['events'] = [];
-    $rows[] = [pmssIopingProbeOutput($target), $GLOBALS['events']];
-}
+foreach ([null, '', ' ', "\t\n"] as $target) $rows[] = operationObserve(__NAMESPACE__.'\\pmssIopingProbeOutput', [$target]);
 echo json_encode($rows);
 PHP;
         $this->assertSame(array_fill(0, 4, [null, [['lookup', 'ioping']]]),
@@ -48,10 +45,7 @@ PHP;
 $rows = [];
 foreach ([false, true] as $GLOBALS['flock'])
 foreach ($targets as $target) {
-    foreach ([false, true] as $keep) {
-        $GLOBALS['events'] = [];
-        $rows[] = [pmssIopingProbeOutput($target, $keep), $GLOBALS['events']];
-    }
+    foreach ([false, true] as $keep) $rows[] = operationObserve(__NAMESPACE__.'\\pmssIopingProbeOutput', [$target, $keep]);
 }
 echo json_encode($rows);
 PHP;
@@ -80,7 +74,7 @@ PHP;
     /** Intercept scripts/lib/runtime/ioping.php acquisition while using real quoting helpers. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('IopingTargetInputFixture', ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('IopingTargetInputFixture', ['observe', 'operationObserve']).<<<'PHP'
 function pmssCommandPath($name) {
     return observe(['lookup', $name], $name === 'flock' && !$GLOBALS['flock'] ? '' : '/fixture/bin/'.$name, 'lookup');
 }

@@ -20,12 +20,10 @@ try {
     foreach ([null, false, true, 1.5, [], ['rss'], new \stdClass(), $object, $stream, $closed] as $invalid) {
         // A bad entry must refuse even a valid prefix, suffix or associative list.
         foreach ([[$invalid], ['rss', $invalid], ['bad' => $invalid, 'good' => 'rss']] as $fields) {
-            $GLOBALS['events'] = [];
-            $values = pmssResourceLogReadMemoryStatFields('/fixture/stat', $fields);
-            $directCalls = $GLOBALS['events'];
-            $GLOBALS['events'] = [];
-            $sample = pmssResourceV1ReadMetrics(1234, '/fixture/cgroup', array_merge(['cpu_usage_nsec'], $fields));
-            $rows[] = [$values, $directCalls, $sample, $GLOBALS['events']];
+            [$values, $directCalls] = operationObserve(__NAMESPACE__.'\\pmssResourceLogReadMemoryStatFields', ['/fixture/stat', $fields]);
+            [$sample, $events] = operationObserve(__NAMESPACE__.'\\pmssResourceV1ReadMetrics',
+                [1234, '/fixture/cgroup', array_merge(['cpu_usage_nsec'], $fields)]);
+            $rows[] = [$values, $directCalls, $sample, $events];
         }
     }
 } finally {
@@ -41,10 +39,8 @@ PHP;
         $script = $this->fixture();
         $script .= <<<'PHP'
 $rows = [];
-foreach ([['rss', 'rss', 'swap'], ['label' => 'rss'], [0, '0', '', PHP_INT_MAX], [], ['unknown']] as $fields) {
-    $GLOBALS['events'] = [];
-    $rows[] = [pmssResourceLogReadMemoryStatFields('/fixture/stat', $fields), $GLOBALS['events']];
-}
+foreach ([['rss', 'rss', 'swap'], ['label' => 'rss'], [0, '0', '', PHP_INT_MAX], [], ['unknown']] as $fields)
+    $rows[] = operationObserve(__NAMESPACE__.'\\pmssResourceLogReadMemoryStatFields', ['/fixture/stat', $fields]);
 echo json_encode($rows);
 PHP;
         $read = [['read', '/fixture/stat']];
@@ -59,13 +55,10 @@ PHP;
         $script .= <<<'PHP'
 $rows = [];
 foreach ([['mem_rss', 'cpu_usage_nsec', 'mem_rss'], ['label' => 'mem_rss'],
-    [0, '0', '', PHP_INT_MAX, 'unknown'], []] as $wanted) {
-    $GLOBALS['events'] = [];
-    $rows[] = [pmssResourceV1ReadMetrics(1234, '/fixture/cgroup', $wanted), $GLOBALS['events']];
-}
-$GLOBALS['events'] = [];
-$sample = pmssResourceV1ReadMetrics(1234, '/fixture/cgroup');
-$rows[] = [$sample['cpu_usage_nsec'], $sample['mem_rss'], $sample['mem_swap'], count($GLOBALS['events'])];
+    [0, '0', '', PHP_INT_MAX, 'unknown'], []] as $wanted)
+    $rows[] = operationObserve(__NAMESPACE__.'\\pmssResourceV1ReadMetrics', [1234, '/fixture/cgroup', $wanted]);
+[$sample, $events] = operationObserve(__NAMESPACE__.'\\pmssResourceV1ReadMetrics', [1234, '/fixture/cgroup']);
+$rows[] = [$sample['cpu_usage_nsec'], $sample['mem_rss'], $sample['mem_swap'], count($events)];
 echo json_encode($rows);
 PHP;
         $slice = '/user.slice/user-1234.slice/';
@@ -81,7 +74,7 @@ PHP;
     /** Export scripts/lib/resources/v1.php and scripts/lib/resources/v1Counters.php behind I/O stubs. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('ResourceFieldSelectionInputFixture', ['observe'])
+        $script = \PMSS\Testing\ProcessFixture\source('ResourceFieldSelectionInputFixture', ['observe', 'operationObserve'])
             .'require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 set_error_handler(static function ($severity, $message) { throw new \RuntimeException($message); });
 function pmssReadRegularFileContents($path) {

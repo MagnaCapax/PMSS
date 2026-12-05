@@ -10,7 +10,7 @@ final class MediaStackBootInputSafetyTest extends TestCase
     /** Intercept every reader call while loading the real scripts/lib/mediaStackBootRelaunch.php. */
     private function observe(array $cases): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('MediaStackBootInputFixture', ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('MediaStackBootInputFixture', ['observe', 'operationObserve']).<<<'PHP'
 function file_get_contents($path) { return observe($path, $GLOBALS['raw'], 'read'); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace(
@@ -18,10 +18,8 @@ PHP;
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as [$reader, $path, $raw]) {
-    $GLOBALS['events'] = []; $GLOBALS['raw'] = $raw;
-    $function = __NAMESPACE__.'\\'.$reader;
-    $result = $path === null ? $function() : $function($path);
-    $results[] = [$result, $GLOBALS['events']];
+    $GLOBALS['raw'] = $raw;
+    $results[] = operationObserve(__NAMESPACE__.'\\'.$reader, $path === null ? [] : [$path]);
 }
 echo json_encode($results, JSON_PRESERVE_ZERO_FRACTION);
 PHP;

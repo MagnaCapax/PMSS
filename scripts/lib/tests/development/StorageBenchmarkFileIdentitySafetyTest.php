@@ -10,7 +10,7 @@ class StorageBenchmarkFileIdentitySafetyTest extends TestCase
     /** Intercept scripts/lib/storageBenchmark/file.php I/O; only memory streams are acquired. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkFileIdentityFixture', ['observe']).'require_once '
+        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkFileIdentityFixture', ['observe', 'operationObserve']).'require_once '
             .var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';require_once '.
             var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'.<<<'PHP'
 function fopen($path, $mode) {
@@ -70,8 +70,7 @@ foreach (\pmssTestingFieldMutations($valid, ['dev', 'ino'],
     [null, false, true, '7', 7.0, [], new \stdClass()]) as [, $malformed]) {
     foreach ([[$valid, $malformed], [$malformed, $valid]] as [$identity, $current]) {
         $GLOBALS['current'] = $current;
-        $GLOBALS['events'] = [];
-        $rows[] = [storageBenchmarkFileCleanup('/fixture/reserved.dat', $identity), $GLOBALS['events']];
+        $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkFileCleanup', ['/fixture/reserved.dat', $identity]);
     }
 }
 echo json_encode($rows);
@@ -89,14 +88,12 @@ PHP;
 $rows = [];
 foreach ($identities as $identity) {
     $GLOBALS['snapshot'] = $identity;
-    $GLOBALS['events'] = [];
-    $reserved = storageBenchmarkFileReserve('/fixture/reserved.dat');
-    $reservation = [$reserved, $GLOBALS['events'], is_resource($GLOBALS['handle'])];
+    [$reserved, $events] = operationObserve(__NAMESPACE__.'\\storageBenchmarkFileReserve', ['/fixture/reserved.dat']);
+    $reservation = [$reserved, $events, is_resource($GLOBALS['handle'])];
     $cleanups = [];
     foreach ([$identity, array_replace($identity, ['dev' => 3]), array_replace($identity, ['ino' => 5])] as $current) {
         $GLOBALS['current'] = $current;
-        $GLOBALS['events'] = [];
-        $cleanups[] = [storageBenchmarkFileCleanup('/fixture/reserved.dat', $identity), $GLOBALS['events']];
+        $cleanups[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkFileCleanup', ['/fixture/reserved.dat', $identity]);
     }
     $rows[] = [$reservation, $cleanups];
 }

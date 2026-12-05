@@ -10,7 +10,7 @@ class BlockDeviceLeavesInputSafetyTest extends TestCase
     /** Intercept filesystem operations and both callbacks in the topology walker. */
     private function walk(array $cases): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BlockDeviceLeavesInputFixture', ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('BlockDeviceLeavesInputFixture', ['observe', 'operationObserve']).<<<'PHP'
 function is_dir($path) {
     return observe(['is_dir', $path], $GLOBALS['mode'] !== 'missing', 'is_dir');
 }
@@ -27,8 +27,7 @@ $visit = static function ($name) { observe(['visit', $name], null, 'visit'); };
 $rows = [];
 foreach ($cases as $case) {
     [$root, $device, $GLOBALS['mode']] = $case + [1 => 'sda', 2 => 'leaf'];
-    $GLOBALS['events'] = [];
-    $rows[] = [pmssBlockDeviceLeaves($device, $root, $globber, $visit), $GLOBALS['events']];
+    $rows[] = operationObserve(__NAMESPACE__.'\\pmssBlockDeviceLeaves', [$device, $root, $globber, $visit]);
 }
 echo json_encode($rows);
 PHP;

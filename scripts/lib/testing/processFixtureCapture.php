@@ -5,6 +5,13 @@ namespace PMSS\Testing\ProcessFixture;
 
 require_once __DIR__.'/filesystem.php';
 
+/** Reset the trace and pair the result with ordered events; faults propagate unchanged. */
+function operationObserve(callable $operation, array $arguments = []): array
+{
+    $GLOBALS['events'] = [];
+    return [$operation(...$arguments), $GLOBALS['events']];
+}
+
 /** Forward arguments (including references), capturing faults and leaks before caller-owned cleanup. */
 function operationCapture(callable $operation, array $arguments = []): array { return \array_merge(pmssTestingOperationCapture($operation, $arguments), [resourcesLive()]); }
 

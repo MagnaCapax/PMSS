@@ -10,7 +10,7 @@ class RootCleanupJournalInputSafetyTest extends TestCase
     /** Intercept scripts/lib/rootCleanup/collect.php machine-ID acquisition, preserving raw bytes. */
     private function fixture(array $inputs): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RootCleanupJournalInputFixture', ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('RootCleanupJournalInputFixture', ['observe', 'operationObserve']).<<<'PHP'
 function file_get_contents($path) { return observe(['read', $path], $GLOBALS['raw'], 'read'); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rootCleanup/collect.php',
@@ -18,8 +18,8 @@ PHP;
         $script .= '$inputs = '.var_export($inputs, true).';'.<<<'PHP'
 $rows = [];
 foreach ($inputs as $raw) {
-    $GLOBALS['raw'] = $raw; $GLOBALS['events'] = [];
-    $rows[] = [pmssSafeRootCleanupDefaultJournalDir(), $GLOBALS['events']];
+    $GLOBALS['raw'] = $raw;
+    $rows[] = operationObserve(__NAMESPACE__.'\\pmssSafeRootCleanupDefaultJournalDir');
 }
 echo json_encode($rows);
 PHP;

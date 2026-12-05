@@ -112,6 +112,11 @@ Strict results, fault identity, traces, launch fields and resource observations 
 fixtures compare strict outcome tuples before JSON transport and check the fixed-size
 boolean batch; configuration locks group result, ownership, path and notice checks.
 
+Boundary fixtures import `ProcessFixture\operationObserve()` to reset the event
+trace and return `[result, events]` for one operation. Arguments, defaults and
+aggregate observations stay with callers; exceptions propagate unchanged.
+`LogStreamMetadataSafetyTest` pins reset, ordering, results and fault identity.
+
 Torrent-client operation fixtures use `TestCase::pmssMakeCallbacks($results,
 $events)` for callbacks that return a fixed value and, when an event array is
 passed, append their operation name to it. Results remain explicit, including
