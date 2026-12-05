@@ -52,7 +52,7 @@ function pmssShowTrafficRateColumns(array $rates, bool $withUnits): array
         // Extended columns auto-scale from MiB/s to GiB/s at the legacy threshold.
         if ($withUnits && $rate >= 1000) return sprintf('%.2fGiB/s', $rate / 1024);
         return sprintf($withUnits ? '%.2fMiB/s' : '%.2f', $rate);
-    }, ['week', 'day', 'hour', '15min']);
+    }, array_keys(PMSS_TRAFFIC_RATE_SECONDS));
 }
 
 function pmssShowTrafficPrintSummary(array $report, bool $extended, bool $showMissing): void
@@ -61,17 +61,13 @@ function pmssShowTrafficPrintSummary(array $report, bool $extended, bool $showMi
     $monthTotalTiB = number_format($report['totals']['monthTiB'], 2);
     $monthTotalLocalTiB = number_format($report['totals']['monthLocalTiB'], 2);
     $line = str_repeat('-', 72)."\n";
-    if ($extended) {
-        echo $line;
-        echo " Total users: ".$report['summary']['totalUsers']."  |  Over limit: {$report['summary']['overLimit']}  |  Near limit (>=80%): {$report['summary']['nearLimit']}\n";
-        echo " Month egress: {$monthTotalTiB}TiB  |  Local: {$monthTotalLocalTiB}TiB\n";
-        echo " Missing stats: ".count($missingStats)." users".(!empty($missingStats) && !$showMissing ? " (--show-missing to list)" : '')."\n";
-    } else {
-        echo "* Month Total: {$monthTotalTiB}TiB - Local Total: {$monthTotalLocalTiB}TiB\n";
-        if (!empty($missingStats)) {
-            echo "* Missing traffic stats for ".count($missingStats)." users (run trafficStats to rebuild).\n";
-        }
-    }
+    // Select the layout once; missing-user listing and the closing rule stay shared.
+    echo $extended
+        ? $line." Total users: ".$report['summary']['totalUsers']."  |  Over limit: {$report['summary']['overLimit']}  |  Near limit (>=80%): {$report['summary']['nearLimit']}\n"
+            ." Month egress: {$monthTotalTiB}TiB  |  Local: {$monthTotalLocalTiB}TiB\n"
+            ." Missing stats: ".count($missingStats)." users".(!empty($missingStats) && !$showMissing ? " (--show-missing to list)" : '')."\n"
+        : "* Month Total: {$monthTotalTiB}TiB - Local Total: {$monthTotalLocalTiB}TiB\n"
+            .(!empty($missingStats) ? "* Missing traffic stats for ".count($missingStats)." users (run trafficStats to rebuild).\n" : '');
     // Both layouts share missing-user selection and differ only in the line prefix.
     if ($showMissing && !empty($missingStats)) echo ($extended ? ' ' : '* ')."Missing: ".implode(' ', $missingStats)."\n";
     if ($extended) echo $line;

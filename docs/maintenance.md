@@ -37,6 +37,13 @@ are frequently used during day-to-day operations:
 
 - `scripts/listUsers.php` - list managed tenant usernames (one per line).
 - `scripts/showTraffic.php` - show per-user traffic summary (`--json` available).
+  The legacy traffic includes load `traffic/collection.php` for OUTPUT acquisition
+  and decoding, and `traffic/model.php` for pure report projections. Rate divisors
+  and terminal column order share one period definition. Collection command order,
+  warnings, numeric refusals, sort ties and summary bytes are characterized by
+  `TrafficCollectionCharacterizationTest` and `TrafficReportProjectionCharacterizationTest`.
+  Run these on the testing machine; devbox verification is changed-file PHP syntax only.
+  See [ADR 0365](adr/0365-traffic-acquisition-and-report-projections.md) for the module boundaries.
 - `scripts/util/userTrafficLimit.php` - set per-user traffic limit (expects validated units).
 - `scripts/userTorrents.php` - count torrents per user (`--by-client` for breakdown).
   Each client directory must resolve inside that user's home; links owned by

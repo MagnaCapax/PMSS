@@ -123,17 +123,10 @@ class TrafficStorage
         $this->logger = $paths['logger'] ?? 'logMessage';
     }
 
-    /** Emit a storage warning through the configured logger. */
-    private function log(string $message): void
-    {
-        $logger = $this->logger;
-        $logger($message);
-    }
-
     /** Ensure runtime directories exist before writing. */
     public function ensureRuntime(): void
     {
-        pmssManagedDirsEnsure([$this->runtimeDir => 0755, $this->statsDir => 0600], function (string $dir): void { $this->log('[WARN] Unable to prepare traffic runtime directory '.$dir); });
+        pmssManagedDirsEnsure([$this->runtimeDir => 0755, $this->statsDir => 0600], function (string $dir): void { ($this->logger)('[WARN] Unable to prepare traffic runtime directory '.$dir); });
     }
 
     /** Persist user traffic data to home directory and runtime cache. */
@@ -149,6 +142,6 @@ class TrafficStorage
         $serialized = serialize($data);
         $targets = [[pmssTrafficStatsPath($user, $this->statsDir), 'root', 0600, false]];
         is_dir($this->homeDir.'/'.$targetUser) && array_unshift($targets, [$homeTrafficPath, $targetUser, 0640, true]);
-        pmssManagedSerializedTargetsWrite($serialized, $targets, function (string $path, string $failure = '') use ($user): void { $this->log('[WARN] Failed to write traffic state for '.$user.' at '.$path.($failure === '' ? '' : ' ('.$failure.')')); });
+        pmssManagedSerializedTargetsWrite($serialized, $targets, function (string $path, string $failure = '') use ($user): void { ($this->logger)('[WARN] Failed to write traffic state for '.$user.' at '.$path.($failure === '' ? '' : ' ('.$failure.')')); });
     }
 }

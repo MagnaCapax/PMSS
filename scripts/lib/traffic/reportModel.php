@@ -49,7 +49,7 @@ function pmssShowTrafficReportBuild(array $users, string $statsDir): array
         $limitMiB = ($limitCache[$baseUser] !== null) ? ($limitCache[$baseUser] * 1024) : null;
         $pctUsed = $limitMiB !== null ? ($rawCounters['month'] / $limitMiB) * 100 : null;
         $rates = [];
-        foreach (['week' => 7 * 24 * 60 * 60, 'day' => 24 * 60 * 60, 'hour' => 60 * 60, '15min' => 15 * 60] as $window => $seconds) {
+        foreach (PMSS_TRAFFIC_RATE_SECONDS as $window => $seconds) {
             $rates[$window] = round($rawCounters[$window] / $seconds, 2);
         }
         $report['rows'][] = ['user' => $thisUser,
@@ -70,31 +70,4 @@ function pmssShowTrafficReportBuild(array $users, string $statsDir): array
         'usersWithStats' => count(array_unique(array_column($external, 'user'))), 'overLimit' => (int) array_sum(array_column($external, 'overLimit')),
         'nearLimit' => (int) array_sum(array_column($external, 'nearLimit')), 'missingStats' => count($report['missingStats'])];
     return $report;
-}
-
-function pmssShowTrafficRowsSort(array &$rows, string $sort): void
-{
-    if ($sort === 'name') return;
-    usort($rows, static function (array $a, array $b) use ($sort): int {
-        if ($sort === 'month') $cmp = $b['rawMiB']['month'] <=> $a['rawMiB']['month'];
-        elseif ($sort === 'pct') $cmp = (($b['pctUsed'] === null) ? -1 : $b['pctUsed']) <=> (($a['pctUsed'] === null) ? -1 : $a['pctUsed']);
-        else $cmp = $b['rates']['15min'] <=> $a['rates']['15min'];
-        return $cmp !== 0 ? $cmp : strnatcasecmp($a['user'], $b['user']);
-    });
-}
-
-/** @return array{month:float,week:float,day:float,hour:float,'15min':float}|null */
-function pmssShowTrafficRawCounters(array $payload): ?array
-{
-    if (!isset($payload['raw']) || !is_array($payload['raw']) || empty($payload['raw']['month'])) {
-        return null;
-    }
-
-    $counters = [];
-    foreach (['month', 'week', 'day', 'hour', '15min'] as $key) {
-        // Serialized numeric values can be non-finite, including after string conversion.
-        if (($counters[$key] = pmssFiniteFloat($payload['raw'][$key] ?? null)) === null) return null;
-    }
-
-    return $counters;
 }

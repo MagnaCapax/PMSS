@@ -8,89 +8,9 @@
 
 require_once __DIR__.'/traffic/storage.php';
 
-/** Format a traffic amount stored in MiB using PMSS CLI conventions. */
-function pmssTrafficFormatAmount(float $valueMiB): string
-{
-    if ($valueMiB > (1024 * 1024)) return round(($valueMiB / 1024 / 1024), 2).'TiB';
-    if ($valueMiB > 1024) return round(($valueMiB / 1024), 2).'GiB';
-    return round($valueMiB, 2).'MiB';
-}
+require_once __DIR__.'/traffic/collection.php';
+require_once __DIR__.'/traffic/model.php';
 
-/** Parse one iptables OUTPUT rule line into bytes, destination, and UID. */
-function pmssTrafficParseOutputRule(string $line): ?array
-{
-    $columns = pmssConfigLineColumns($line, 11, []);
-    $ownerIndex = array_search('owner', $columns, true);
-    if ($columns === [] || !ctype_digit($columns[1]) || $columns[2] !== 'ACCEPT' || $ownerIndex === false || $ownerIndex < 1 || !isset($columns[$ownerIndex + 3]) || $columns[$ownerIndex + 1] !== 'UID' || $columns[$ownerIndex + 2] !== 'match' || !ctype_digit($columns[$ownerIndex + 3])) return null;
-    return ['bytes' => (int) $columns[1], 'destination' => $columns[$ownerIndex - 1], 'uid' => (int) $columns[$ownerIndex + 3]];
-}
-
-/** Emit an optional traffic collection warning. */
-function pmssTrafficCollectWarn(?callable $logger, string $message): void { if ($logger !== null) $logger($message); }
-
-/**
- * Collect OUTPUT counters only after proving the list command succeeded.
- *
- * @param ?callable $executor Test hook matching exec(string, array&, int&).
- * @param ?callable $logger   Optional warning sink for collection failures.
- * @return ?string Filtered iptables listing, or null when collection is unsafe.
- */
-function pmssTrafficCollectOutputUsage(?callable $executor = null, ?callable $logger = null): ?string
-{
-    $executor = $executor ?? static function (string $command, array &$output, int &$rc): void {
-        $output = [];
-        exec($command, $output, $rc);
-    };
-
-    $listOutput = [];
-    $listRc = 1;
-    $executor('/sbin/iptables -nvx -L OUTPUT', $listOutput, $listRc);
-    if ($listRc !== 0) {
-        pmssTrafficCollectWarn($logger, "Failed to list iptables OUTPUT counters before reset (rc={$listRc}).");
-        return null;
-    }
-
-    $usageLines = [];
-    foreach ($listOutput as $line) {
-        $line = (string) $line;
-        if (strpos($line, ' MARK ') === false) {
-            $usageLines[] = $line;
-        }
-    }
-
-    $usage = implode("\n", $usageLines);
-    if (trim($usage) === '') {
-        pmssTrafficCollectWarn($logger, 'iptables OUTPUT counter listing returned no usable rows; counters were not reset.');
-        return null;
-    }
-
-    $resetOutput = [];
-    $resetRc = 1;
-    $executor('/sbin/iptables -Z OUTPUT', $resetOutput, $resetRc);
-    if ($resetRc !== 0) {
-        pmssTrafficCollectWarn($logger, "Failed to zero iptables OUTPUT counters after collection (rc={$resetRc}).");
-    }
-
-    return $usage;
-}
-
-/** Parse OUTPUT chain accounting into external/local per-UID byte totals. */
-function pmssTrafficParseOutputUsage(string $usage, array $localnets): array
-{
-    $traffic = ['traffic' => [], 'local' => [], 'unmatched' => 0];
-    $localnetLookup = array_fill_keys(array_filter($localnets, 'is_string'), true);
-    foreach (pmssConfigTextLines($usage, []) as $trimmed) {
-        if (strpos($trimmed, 'Chain OUTPUT (') === 0) {
-            preg_match('/,\s*([0-9]+)\s+bytes\)/', $trimmed, $matches) === 1 && $traffic['unmatched'] = (int) $matches[1];
-            continue;
-        }
-        $rule = pmssTrafficParseOutputRule($trimmed);
-        if ($rule === null) continue;
-        $bucket = $rule['destination'] === '0.0.0.0/0' ? 'traffic' : (isset($localnetLookup[$rule['destination']]) ? 'local' : '');
-        $bucket !== '' && $traffic[$bucket][$rule['uid']] = ($traffic[$bucket][$rule['uid']] ?? 0) + $rule['bytes'];
-    }
-    return $traffic;
-}
 /** Log and notify when a traffic sample exceeds the five-minute link budget. */
 function pmssTrafficBudgetExceeded(string $path, string $user, string $label, int $bytes, ?float $linkSpeed, string $debugBody, string $userMessage): bool
 {
