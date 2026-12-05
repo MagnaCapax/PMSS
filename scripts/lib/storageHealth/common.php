@@ -59,6 +59,8 @@ function pmssStorageHealthReadLastEntries(string $path): array
         $device = $entry['device'] ?? ($entry['array'] ?? 'global');
         // Malformed JSON containers cannot name a history key; retain scalar coercion.
         if (!is_scalar($kind) || !is_scalar($device)) return;
+        // Reports cast timestamps to text; corrupt records must not replace usable history.
+        if (isset($entry['timestamp']) && !is_scalar($entry['timestamp'])) return;
         $last[(string) $kind.'::'.(string) $device] = $entry;
     });
     return $last;

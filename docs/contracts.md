@@ -499,6 +499,12 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   the empty inventory without conversion hooks or warnings. Unused stderr fields,
   valid inventory payloads, command bytes and the 30-second timeout are unchanged.
   `StorageHealthInventoryInputSafetyTest` covers this acquisition boundary.
+  The latest-entry reader rejects non-null non-scalar timestamps before replacing
+  a history key, so malformed JSON containers cannot displace usable records or
+  reach report string casts. Missing/null timestamps, scalar conversions, record
+  order and later valid replacements retain their handling.
+  `StorageHealthHistoryTimestampSafetyTest` covers ingestion and report selection
+  with intercepted JSONL traversal; execution stays on testing machines.
   SMART/NVMe inventory checks share scalar/null metadata handling before any
   conversions or probes. Device finalization deduplicates flags; RAID status
   derivation preserves repeated activity flags and existing payload key order.
