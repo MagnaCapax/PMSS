@@ -47,7 +47,7 @@ function pmssFileWriteComplete($path, $data) { $GLOBALS['bytes'] = $data; return
 function runCommand($command, $verbose, $logger) { $GLOBALS['restores']++; return 0; }
 function unlink($path) { $GLOBALS['cleanups']++; return true; }
 PHP;
-            $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/network/iptables.php', 'NetworkRestoreFixture');
+            $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/network/iptables.php', 'NetworkRestoreFixture', ['restoreRules.php']);
             $script .= '$GLOBALS["bytes"] = null; $GLOBALS["allocated"] = $GLOBALS["restores"] = $GLOBALS["cleanups"] = 0;';
             $script .= '$result = networkApplyIptablesAtomically('.var_export($filter, true).', '.var_export($nat, true).');';
             $script .= 'echo json_encode([$result, $GLOBALS["bytes"], $GLOBALS["allocated"], $GLOBALS["restores"], $GLOBALS["cleanups"]]);';

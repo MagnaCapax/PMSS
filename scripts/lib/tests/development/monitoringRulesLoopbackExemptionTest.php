@@ -11,7 +11,7 @@ class MonitoringRulesLoopbackExemptionTest extends TestCase
     {
         $loopbackRule = '$rules = "/sbin/iptables -A OUTPUT -d 127.0.0.0/8 -j ACCEPT\\n";';
 
-        $source = $this->pmssReadRepoFile('scripts/lib/network/rules.php');
+        $source = $this->pmssReadRepoFile('scripts/lib/network/monitoringRules.php');
         $this->assertEquals(1, substr_count($source, $loopbackRule), 'Loopback exemption should be declared exactly once');
         $this->assertOrderedStrings(
             [$loopbackRule, 'foreach ($userUids as $thisUid) {'],

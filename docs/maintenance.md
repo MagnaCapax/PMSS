@@ -2,6 +2,20 @@
 
 This short checklist makes it easy to rehearse and diagnose an update.
 
+Network rule maintenance retains `scripts/lib/network/iptables.php` as the
+application facade (ADR 0179). `network/monitoringRules.php` owns accounting and
+loopback-owner rule generation; `network/rules.php` owns command parsing and
+substitution. `network/restoreRules.php` owns one validation/serialization path
+for both full-table and OUTPUT-only transactions, plus private-file restore and
+cleanup. The OUTPUT-only call still flushes an empty OUTPUT rule list under
+`--noflush`; an empty full-table call still performs no restore. Filter-before-NAT
+order, diagnostics, complete-write checks and sequential fallback stay unchanged.
+`NetworkRestoreTransactionCharacterizationTest` locks payloads, rejection order,
+duplicate rules, associative keys and restore failure results through intercepted
+operations; existing write/cleanup and monitoring policy fixtures remain in use.
+Execute these tests on a testing machine; devbox verification is changed-file PHP
+syntax checks only. No live firewall rehearsal runs on the devbox.
+
 ## 1. Run The Tests
 ```
 php scripts/lib/tests/development/Runner.php

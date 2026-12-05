@@ -8,6 +8,7 @@
 
 require_once __DIR__.'/../runtime.php';
 require_once __DIR__.'/rules.php';
+require_once __DIR__.'/restoreRules.php';
 require_once __DIR__.'/monitoring.php';
 
 /** Append a best-effort iptables log entry without surfacing logging failures. */
@@ -34,30 +35,7 @@ function networkRunIptables(string $rule): void
 
 function networkApplyIptablesAtomically(array $filterCommands, array $natCommands): bool
 {
-    foreach (array_merge($filterCommands, $natCommands) as $command) {
-        if (!is_string($command) || !networkIptablesCommandSafe($command)) {
-            $summary = is_scalar($command) ? str_replace("\0", '<NUL>', (string) $command) : gettype($command);
-            networkIptablesLog('ERROR', "rejected unsafe iptables-restore rule: {$summary}");
-            return false;
-        }
-    }
-
-    $data = '';
-    foreach ([
-        [$filterCommands, ['*filter', ':INPUT ACCEPT [0:0]', ':FORWARD ACCEPT [0:0]', ':OUTPUT ACCEPT [0:0]']],
-        [$natCommands, ['*nat', ':PREROUTING ACCEPT [0:0]', ':INPUT ACCEPT [0:0]', ':OUTPUT ACCEPT [0:0]', ':POSTROUTING ACCEPT [0:0]']],
-    ] as [$commands, $section]) {
-        if (!$commands) {
-            continue;
-        }
-        $data .= implode("\n", array_merge($section, array_values($commands), ['COMMIT']))."\n";
-    }
-
-    if ($data === '') {
-        return true;
-    }
-
-    return networkIptablesRestore($data);
+    return networkIptablesRuleSetsApply(['filter' => $filterCommands, 'nat' => $natCommands]);
 }
 
 /**
@@ -69,42 +47,7 @@ function networkApplyIptablesAtomically(array $filterCommands, array $natCommand
  */
 function networkReplaceOutputRulesAtomically(array $commands): bool
 {
-    foreach ($commands as $command) {
-        // Only OUTPUT appends: anything else would reach another chain inside the *filter commit.
-        if (!is_string($command) || strpos($command, '-A OUTPUT ') !== 0 || !networkIptablesCommandSafe($command)) {
-            $summary = is_scalar($command) ? str_replace("\0", '<NUL>', (string) $command) : gettype($command);
-            networkIptablesLog('ERROR', "rejected unsafe iptables-restore rule: {$summary}");
-            return false;
-        }
-    }
-
-    return networkIptablesRestore(implode("\n", array_merge(['*filter', '-F OUTPUT'], array_values($commands), ['COMMIT']))."\n", true);
-}
-
-/**
- * Feed a ruleset to iptables-restore through a private temp file. With $noflush
- * only the chains named in $data change. -w 30 waits at most 30 seconds for the
- * xtables lock (ADR 0035), so a held lock fails over to the caller's fallback.
- */
-function networkIptablesRestore(string $data, bool $noflush = false): bool
-{
-    $tmp = pmssCreatePrivateTempFile('pmss-iptables-');
-    if ($tmp === null) {
-        networkIptablesLog('ERROR', 'unable to allocate iptables-restore temp file');
-        return false;
-    }
-    try {
-        // Never restore an incomplete ruleset, even when the write made progress.
-        if (!pmssFileWriteComplete($tmp, $data)) {
-            networkIptablesLog('ERROR', 'unable to write iptables-restore temp file');
-            return false;
-        }
-        $command = sprintf('sh -c %s', escapeshellarg('iptables-restore'.($noflush ? ' -w 30 --noflush' : '').' < '.escapeshellarg($tmp)));
-        return runCommand($command, false, 'logMessage') === 0;
-    } finally {
-        // Command execution or logging may throw; the private file is still ours.
-        @unlink($tmp);
-    }
+    return networkIptablesRuleSetsApply(['filter' => $commands], true);
 }
 
 function networkApplyIptablesFallback(array $filterCommands, array $natCommands, array $replacements): void

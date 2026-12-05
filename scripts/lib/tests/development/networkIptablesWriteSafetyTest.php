@@ -92,7 +92,7 @@ function runCommand($command, $verbose, $logger) {
 }
 PHP;
         $script .= $this->pmssInlinePhpFileWriteCompleteShim();
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/network/iptables.php', 'IptablesWriteFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/network/iptables.php', 'IptablesWriteFixture', ['restoreRules.php']);
         $script .= <<<'PHP'
 $GLOBALS['mode'] = getenv('PMSS_TEST_IPTABLES_WRITE');
 $GLOBALS['throwable'] = $GLOBALS['mode'] === 'commandError'
