@@ -302,6 +302,33 @@ LIGHTTPD;
         }
     }
 
+    /**
+     * Panel-started apps inherit php-cgi's cleaned environment; LANG must be
+     * injected via bin-environment (not bin-copy) so they get a UTF-8 locale.
+     */
+    public function testFastcgiBinEnvironmentPinsUtf8LangForPanelStartedApps(): void
+    {
+        $template = $this->pmssReadRepoFile('etc/seedbox/config/template.lighttpd');
+
+        foreach (['fixtureacct', 'qatst'] as $user) {
+            $rendered = \pmssLighttpdRenderUserConfig(
+                $template,
+                $user,
+                31234,
+                0,
+                0,
+                ['maxProcs' => 2, 'children' => 6]
+            );
+            $this->assertSame(1, preg_match(
+                '/"bin-environment"\s*=>\s*\((.*?)\)\s*,\s*"bin-copy-environment"/s',
+                $rendered,
+                $renderedEnv
+            ));
+            $this->assertSame(1, preg_match_all('/"LANG"\s*=>\s*"([^"]+)"/', $renderedEnv[1], $lang), 'exactly one LANG entry');
+            $this->assertTrue(substr($lang[1][0], -6) === '.UTF-8', 'LANG must be a UTF-8 locale');
+        }
+    }
+
     public function testPhpIniContentRendererAppendsMissingDirectives(): void
     {
         $updated = \pmssLighttpdApplyPhpIniContent("engine = On\n", 'fixtureuser', 256);

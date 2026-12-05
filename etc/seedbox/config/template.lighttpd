@@ -171,9 +171,15 @@ fastcgi.server += ( ".php" =>
                 "min-procs"             => 1,
                 # Match the PHP worker pool before spawning another backend.
                 "max-load-per-proc"     => 6,
+                # LANG must be set here: bin-copy-environment drops the parent
+                # locale, and panel-started apps (e.g. qBittorrent/libtorrent)
+                # need a UTF-8 locale or non-ASCII file names break. C.UTF-8 is
+                # always present on Debian and, unlike en_US.UTF-8, leaves
+                # collation and date/number formatting as in the C locale.
                 "bin-environment" => (
                     "PHP_FCGI_CHILDREN" => "6",
-                    "PHP_FCGI_MAX_REQUESTS" => "5000"
+                    "PHP_FCGI_MAX_REQUESTS" => "5000",
+                    "LANG" => "C.UTF-8"
                 ),
                 "bin-copy-environment" => (
                         "PATH", "SHELL", "USER", "HOME"
