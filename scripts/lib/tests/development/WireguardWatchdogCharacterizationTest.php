@@ -18,7 +18,7 @@ $rows = [];
 foreach (['missing', 'not_regular', 'unreadable'] as $status) {
     foreach ([false, true] as $debug) {
         resetFixture(['users' => ['status' => $status, 'users' => ['fixtur01']]]);
-        [$rc, $output] = pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssWireguardCheckMain', [$debug ? ['checkWireguard.php', '--debug'] : ['checkWireguard.php']]);
+        [$rc, $output] = \pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssWireguardCheckMain', [$debug ? ['checkWireguard.php', '--debug'] : ['checkWireguard.php']]);
         $rows[] = [$rc, $output, $GLOBALS['fixture']['calls']];
     }
 }
@@ -50,7 +50,7 @@ foreach ([true, false, null] as $active) {
                 if ($showRc !== 0) $responses[] = ['rc' => 5];
             }
             resetFixture(['active' => $active, 'responses' => $responses]);
-            [$rc, $output] = pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssWireguardCheckMain', [$debug ? ['checkWireguard.php', '--debug'] : ['checkWireguard.php']]);
+            [$rc, $output] = \pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssWireguardCheckMain', [$debug ? ['checkWireguard.php', '--debug'] : ['checkWireguard.php']]);
             $rows[] = [$rc, $output, $GLOBALS['fixture']['calls']];
         }
     }
@@ -99,7 +99,7 @@ foreach ([[true, true], [false, true], [null, true], [true, false]] as [$active,
     if ($active === false) $responses[] = ['rc' => 0];
     if ($active === null) { $responses[] = ['rc' => 1]; $responses[] = ['rc' => 0]; }
     resetFixture(['active' => $active, 'responses' => $responses]);
-    [$rc, $output] = pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssWireguardCheckMain', [['checkWireguard.php']]);
+    [$rc, $output] = \pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssWireguardCheckMain', [['checkWireguard.php']]);
     $rows[] = [$rc, $output, $GLOBALS['fixture']['calls']];
 }
 echo json_encode($rows);
@@ -127,7 +127,7 @@ foreach (['configFailure', 'runningFailure', 'match', 'sync', 'restart'] as $mod
     resetFixture(['keys' => ['status' => $mode === 'configFailure' ? 'unreadable' : 'ok', 'keys' => [$key]],
         'responses' => [['rc' => $mode === 'runningFailure' ? 6 : 0, 'stdout' => $mode === 'match' ? $key : ''],
             ['rc' => $mode === 'restart' ? 8 : 0, 'stdout' => 'stripped'], ['rc' => 0]]]);
-    [, $output] = pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssWireguardReconcileConfiguredPeers', ['/fixture/wg0.conf', ['fixtur01'], 'P ', true]);
+    [, $output] = \pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssWireguardReconcileConfiguredPeers', ['/fixture/wg0.conf', ['fixtur01'], 'P ', true]);
     $rows[] = [$output, $GLOBALS['fixture']['calls']];
 }
 echo json_encode($rows);
@@ -315,6 +315,6 @@ PHP;
             $file = (new \ReflectionFunction($name))->getFileName();
             return basename($file) === 'checkWireguard.php' || strpos($file, '/wireguard/watchdog') !== false;
         }), 'WireguardWatchdogFixture');
-        return $this->pmssRunInlinePhpJson($script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/outputFixture.php', 'WireguardWatchdogFixture').$body);
+        return $this->pmssRunInlinePhpJson($script.$body);
     }
 }

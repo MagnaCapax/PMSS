@@ -210,13 +210,12 @@ function pmssLogWhitespaceCollapse($text) { return preg_replace('/\s+/', ' ', $t
 function microtime($asFloat) { return (float) ++$GLOBALS['clock']; }
 function is_file($path) { return in_array($path, $GLOBALS['config']['helpers'] ?? ['/scripts/util/checkUserHtpasswd.php', '/scripts/cron/checkLighttpdInstances.php'], true); }
 PHP;
-        $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/filesystem.php'), true).';$GLOBALS["config"] = '.var_export($config, true).';'
+        $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';$GLOBALS["config"] = '.var_export($config, true).';'
             .'$GLOBALS["events"] = []; $GLOBALS["clock"] = 0; $GLOBALS["json"] = null;';
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/userMaintenance.php',
             'UserMaintenanceFlowFixture', ['users/maintenanceAccount.php']);
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/outputFixture.php', 'UserMaintenanceFlowFixture');
         $script .= <<<'PHP'
-[[$summary, $thrown], $output] = pmssTestingStdoutCapture('pmssTestingOperationSnapshot', [__NAMESPACE__.'\\pmssUpdateAllUsers', ['index-sha']]);
+[[$summary, $thrown], $output] = \pmssTestingStdoutCapture('pmssTestingOperationSnapshot', [__NAMESPACE__.'\\pmssUpdateAllUsers', ['index-sha']]);
 echo json_encode(['summary' => $summary, 'events' => $GLOBALS['events'], 'json' => $GLOBALS['json'], 'output' => $output, 'thrown' => $thrown]);
 PHP;
         return $this->pmssRunInlinePhpJson($script);

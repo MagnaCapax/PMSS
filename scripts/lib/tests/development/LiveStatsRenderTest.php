@@ -20,7 +20,7 @@ function is_link($path) { return false; }
 function is_file($path) { return isset($GLOBALS['rings'][$path]); }
 function file_get_contents($path) { return json_encode(['samples' => $GLOBALS['rings'][$path]]); }
 PHP
-            .$load.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/outputFixture.php', 'LiveStatsRenderFixture').<<<'PHP'
+            .$load.'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 $results = [];
 foreach (['known', 'unknown', 'old-ring', 'latest-missing', 'latest-zero',
     'inbound-unknown', 'outbound-unknown', 'no-own-samples', 'collecting'] as $case) {
@@ -38,7 +38,7 @@ foreach (['known', 'unknown', 'old-ring', 'latest-missing', 'latest-zero',
     }
     $GLOBALS['rings'] = $case === 'collecting' ? [] : ['/var/lib/pmss/public/node-live.json' => $node];
     if ($case !== 'no-own-samples') $GLOBALS['rings']['/var/lib/pmss/live/fixtur01.json'] = $mine;
-    [, $results[$case]] = pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssStatsLiveRender');
+    [, $results[$case]] = \pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssStatsLiveRender');
 }
 echo json_encode($results);
 PHP

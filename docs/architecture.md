@@ -621,8 +621,8 @@ functions that must resolve intercepted I/O shims.
 Single-call process observations pass the namespaced callable and its arguments
 directly to `operationCapture()`, including explicit references for output arguments.
 Keep callbacks that perform several operations or select different operations local.
-Callable stdout fixtures share `testing/outputFixture.php`'s `pmssTestingStdoutCapture()`;
-keep operation arguments, fault snapshots, output filtering and assertions at callers.
+Callable stdout fixtures require `testing/outputFixture.php` directly and call its global
+`pmssTestingStdoutCapture()`; operation arguments, fault snapshots, filtering and assertions stay local.
 Result/message fixtures use `pmssTestingOperationMessageCapture()` from that same
 module, selecting their original caught class; other faults propagate unchanged.
 Identity-sensitive fixtures retain `pmssTestingOperationCapture()` and reference arguments.

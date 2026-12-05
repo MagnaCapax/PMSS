@@ -165,12 +165,12 @@ PHP;
         $path = $this->pmssRepoPath('scripts/util/userConfigLighttpd.php');
         $source = str_replace(['__DIR__', '__FILE__'], [var_export(dirname($path), true), var_export($path, true)], file_get_contents($path));
         $script .= 'eval('.var_export('namespace LighttpdRefreshFixture;'.substr($source, strpos($source, '<?php') + 5), true).');';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/outputFixture.php', 'LighttpdRefreshFixture');
+        $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';';
         $script .= <<<'PHP'
 $GLOBALS['attempted'] = $GLOBALS['writes'] = $GLOBALS['auxiliary'] = [];
 \define('PMSS_TEST_MODE', true);
 \putenv('PMSS_TEST_MODE=1');
-[$rc, $output] = pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssUserConfigLighttpdMain', [array_merge(['userConfigLighttpd.php'], $GLOBALS['arguments'])]);
+[$rc, $output] = \pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssUserConfigLighttpdMain', [array_merge(['userConfigLighttpd.php'], $GLOBALS['arguments'])]);
 // Ignore the successful second account's auxiliary activity and success line.
 echo json_encode(['rc' => $rc, 'attempted' => $GLOBALS['attempted'], 'writes' => $GLOBALS['writes'],
     'config' => \is_file($GLOBALS['home'].'/.lighttpd.conf') ? \file_get_contents($GLOBALS['home'].'/.lighttpd.conf') : null,

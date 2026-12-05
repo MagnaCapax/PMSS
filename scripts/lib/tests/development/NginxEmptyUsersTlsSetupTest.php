@@ -73,9 +73,9 @@ PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/nginxConfig/setup.php', 'NginxEmptyUsersTlsFixture', [
             'setupFilesystem.php', 'setupTls.php', 'setupDefaultSite.php', 'setupAccountUi.php', 'main.php',
         ]);
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/outputFixture.php', 'NginxEmptyUsersTlsFixture');
+        $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';';
         $script .= '$results = []; for ($i = 0; $i < '.$runs.'; ++$i) {'
-            .' $results[] = pmssTestingStdoutCapture(__NAMESPACE__."\\\\pmssCreateNginxConfigMain", [["createNginxConfig.php", "--reload"]])[0]; }'
+            .' $results[] = \\pmssTestingStdoutCapture(__NAMESPACE__."\\\\pmssCreateNginxConfigMain", [["createNginxConfig.php", "--reload"]])[0]; }'
             .' echo json_encode(["results" => $results, "tests" => $GLOBALS["tests"]]);';
         return $this->pmssRunInlinePhpJson($script);
     }
