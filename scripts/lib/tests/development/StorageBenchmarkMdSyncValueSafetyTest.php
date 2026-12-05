@@ -13,10 +13,9 @@ class StorageBenchmarkMdSyncValueSafetyTest extends TestCase
     {
         $script = $this->fixture().<<<'PHP'
 \set_error_handler(static function ($level, $message) { throw new \ErrorException($message, 0, $level); });
-$containers = \pmssTestingTextContainerValues('resync', $stream, 'conversion fault');
-$values = array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], array_values($containers));
-$rows = [];
-try {
+echo json_encode(\pmssTestingTextContainerCapture('resync', static function ($containers) use ($first, $second, $third) {
+    $values = array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], array_values($containers));
+    $rows = [];
     foreach ($values as $raw) {
         foreach ([false, true] as $withBusy) {
             $GLOBALS['values'] = [$first => $raw];
@@ -24,12 +23,8 @@ try {
             $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkMdSyncBusy', ['/fixture/sys/block']);
         }
     }
-    $stillOpen = is_resource($stream);
-} finally {
-    \fclose($stream);
-}
-echo json_encode([$rows, $stillOpen, is_resource($containers['closed']),
-    $containers['stringable']->calls, $containers['exception']->calls, $containers['error']->calls]);
+    return $rows;
+}));
 PHP;
         $expected = array_merge(...array_fill(0, 18, [
             [null, $this->scanEvents(['md0'])], ['md1 recover', $this->scanEvents(['md0', 'md1'])],

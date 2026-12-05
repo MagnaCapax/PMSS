@@ -32,11 +32,10 @@ PHP;
     {
         $script = $this->fixtureScript().<<<'PHP'
 \set_error_handler(static function ($level, $message) { throw new \ErrorException($message, 0, $level); });
-$containers = \pmssTestingTextContainerValues('0', $stream, 'conversion fault');
-// false is a native read failure; its raid0/linear missing-counter policy is covered separately.
-$values = array_merge([null, true, 0, 1, -1, 1.5, INF, NAN], array_values($containers));
-$rows = [];
-try {
+echo json_encode(\pmssTestingTextContainerCapture('0', static function ($containers) use ($resolve) {
+    // false is a native read failure; its raid0/linear missing-counter policy is covered separately.
+    $values = array_merge([null, true, 0, 1, -1, 1.5, INF, NAN], array_values($containers));
+    $rows = [];
     foreach (['raid10', 'raid0', 'linear'] as $level) {
         $baseline = ['rotational' => "0\n", 'array_state' => "clean\n", 'level' => $level, 'degraded' => '0'];
         foreach (\pmssTestingFieldMutations($baseline, array_keys($baseline), $values) as [$field, $metadata]) {
@@ -44,12 +43,8 @@ try {
             $rows[] = operationObserve($resolve);
         }
     }
-    $stillOpen = is_resource($stream);
-} finally {
-    \fclose($stream);
-}
-echo json_encode([$rows, $stillOpen, is_resource($containers['closed']),
-    $containers['stringable']->calls, $containers['exception']->calls, $containers['error']->calls]);
+    return $rows;
+}));
 PHP;
         $base = ['device' => '/dev/md0', 'rota' => 0, 'size' => 1048576, 'mode' => 'home-device'];
         $reads = ['/fixture/sys/md0/queue/rotational', '/fixture/sys/md0/md/array_state',

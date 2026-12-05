@@ -9,7 +9,7 @@ class StorageBenchmarkHomeDeviceInputSafetyTest extends TestCase
     /** Isolate every observation: no command, sysfs read or real device probe runs. */
     private function fixtureScript(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkHomeDeviceInputFixture', ['observe'])."require_once ".
+        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkHomeDeviceInputFixture', ['observe', 'operationObserve'])."require_once ".
             var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).";\n";
         $script .= <<<'PHP'
 function storageBenchmarkCommandFieldRead($command) {
@@ -32,9 +32,8 @@ $cases = [];
 foreach ([null, '/dev/fixture'] as $mountDevice) {
     foreach (["\0", "\0/fixture/sys", "/fixture/sys\0", "/fixture/\0sys",
         "/fixture/sys\0suffix", " \0/fixture/sys\0\n"] as $root) {
-        $GLOBALS['events'] = [];
-        $cases[] = [storageBenchmarkHomeDeviceResolve('/home', $mountDevice, $root,
-            $deviceCheck, $canonicalPath, $sizeRead), $GLOBALS['events']];
+        $cases[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkHomeDeviceResolve',
+            ['/home', $mountDevice, $root, $deviceCheck, $canonicalPath, $sizeRead]);
     }
 }
 echo json_encode($cases);
@@ -53,9 +52,8 @@ PHP;
         $script = $this->fixtureScript().<<<'PHP'
 $cases = [];
 foreach (["\0", "\0/home", "/home\0", "/ho\0me", "/home\0suffix", " \0/home\0\n"] as $target) {
-    $GLOBALS['events'] = [];
-    $cases[] = [storageBenchmarkHomeDeviceResolve($target, null, '/fixture/sys',
-        $deviceCheck, $canonicalPath, $sizeRead), $GLOBALS['events']];
+    $cases[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkHomeDeviceResolve',
+        [$target, null, '/fixture/sys', $deviceCheck, $canonicalPath, $sizeRead]);
 }
 echo json_encode($cases);
 PHP;
@@ -72,9 +70,8 @@ foreach ([["/fixture/home's data", null, '/fixture/sys///'],
     ["/unused\0target", '/dev/fixture', '/fixture/sys'],
     ['', '/dev/fixture', ''], ['/home', '/dev/fixture', 'relative/sys'],
     ['-a', '/dev/fixture', '/fixture/sys'], ['--help', '/dev/fixture', '/fixture/sys']] as $args) {
-    $GLOBALS['events'] = [];
-    $cases[] = [storageBenchmarkHomeDeviceResolve($args[0], $args[1], $args[2],
-        $deviceCheck, $canonicalPath, $sizeRead), $GLOBALS['events']];
+    $cases[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkHomeDeviceResolve',
+        array_merge($args, [$deviceCheck, $canonicalPath, $sizeRead]));
 }
 echo json_encode($cases);
 PHP;
@@ -95,10 +92,8 @@ PHP;
     public function testEmptyDiscoveryTargetCannotLaunchDf(): void
     {
         $script = $this->fixtureScript().<<<'PHP'
-$GLOBALS['events'] = [];
-$result = storageBenchmarkHomeDeviceResolve('', null, '/fixture/sys',
-    $deviceCheck, $canonicalPath, $sizeRead);
-echo json_encode([$result, $GLOBALS['events']]);
+echo json_encode(operationObserve(__NAMESPACE__.'\\storageBenchmarkHomeDeviceResolve',
+    ['', null, '/fixture/sys', $deviceCheck, $canonicalPath, $sizeRead]));
 PHP;
         $this->assertSame([['device' => null, 'rota' => null, 'size' => null,
             'mode' => 'home-device', 'ok' => false, 'error' => 'unsafe or unavailable mount device'], []],
@@ -111,9 +106,8 @@ PHP;
 $cases = [];
 foreach (['-', '--', '-a', '--all', '--help', '--version', '--output=source', '-t',
     '--type=ext4', '-fixture mount'] as $target) {
-    $GLOBALS['events'] = [];
-    $cases[] = [storageBenchmarkHomeDeviceResolve($target, null, '/fixture/sys',
-        $deviceCheck, $canonicalPath, $sizeRead), $GLOBALS['events']];
+    $cases[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkHomeDeviceResolve',
+        [$target, null, '/fixture/sys', $deviceCheck, $canonicalPath, $sizeRead]);
 }
 echo json_encode($cases);
 PHP;
@@ -128,10 +122,9 @@ PHP;
         $script = $this->fixtureScript().'$targets = '.var_export($targets, true).';'.<<<'PHP'
 $cases = [];
 foreach ($targets as $target) {
-    $GLOBALS['events'] = [];
-    $result = storageBenchmarkHomeDeviceResolve($target, null, '/fixture/sys',
-        $deviceCheck, $canonicalPath, $sizeRead);
-    $cases[] = [$result['ok'], $GLOBALS['events'][0]];
+    [$result, $events] = operationObserve(__NAMESPACE__.'\\storageBenchmarkHomeDeviceResolve',
+        [$target, null, '/fixture/sys', $deviceCheck, $canonicalPath, $sizeRead]);
+    $cases[] = [$result['ok'], $events[0]];
 }
 echo json_encode($cases);
 PHP;

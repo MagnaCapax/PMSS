@@ -213,6 +213,10 @@ tables read child stdout directly, preserving exact bytes without a second outpu
 or JSON transport. Command timeouts share the required/forbidden fragment assertion.
 Resource-reader refusals use `pmssTestingTextContainerValues()` for the shared
 container batch, including throwing conversions and incomplete objects.
+RAID status and activity fixtures use `pmssTestingTextContainerCapture()` to
+observe stream ownership and conversion counts before shared cleanup. Home-device,
+benchmark capture and dpkg recovery fixtures use `operationObserve()` for trace
+reset and result pairing; capturing a throwable inside it retains the partial trace.
 
 Atomic-publication fixtures share `pmssInlinePhpAtomicPublicationShims()` and
 parameterize only the existing temporary-file failure label.

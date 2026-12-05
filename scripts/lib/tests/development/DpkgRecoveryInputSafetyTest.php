@@ -81,7 +81,7 @@ class DpkgRecoveryInputSafetyTest extends TestCase
     /** Run the real parser or recovery flow with every reachable system command intercepted. */
     private function fixture($status, bool $recover = false, ?int $queryRc = 0): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('DpkgRecoveryInputFixture', ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('DpkgRecoveryInputFixture', ['observe', 'operationObserve']).<<<'PHP'
 function exec($command, &$output, &$rc) {
     observe(['query', $command], null, 'query');
     $output = explode("\n", (string) $GLOBALS['status']);
@@ -96,10 +96,10 @@ function runStep($description, $command) { return observe(['step', $description,
 PHP;
         // Library includes define helpers only; command execution stays in this namespace.
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/dpkgRecovery.php', 'DpkgRecoveryInputFixture');
-        $script .= '$GLOBALS["status"] = '.var_export($status, true).'; $GLOBALS["events"] = [];';
+        $script .= '$GLOBALS["status"] = '.var_export($status, true).';';
         $script .= '$GLOBALS["queryRc"] = '.var_export($queryRc, true).';';
-        $script .= $recover ? 'pmssCompletePendingDpkg(); $result = null;' : '$result = pmssDpkgReinstallRequiredPackages();';
-        $script .= 'echo json_encode([$result, $GLOBALS["events"]]);';
+        $operation = 'DpkgRecoveryInputFixture\\'.($recover ? 'pmssCompletePendingDpkg' : 'pmssDpkgReinstallRequiredPackages');
+        $script .= 'echo json_encode(operationObserve('.var_export($operation, true).'));';
         return $this->pmssRunInlinePhpJson($script);
     }
 }

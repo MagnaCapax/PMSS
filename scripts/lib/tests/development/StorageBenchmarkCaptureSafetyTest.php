@@ -59,9 +59,9 @@ PHP;
 $rows = [];
 foreach (caseKinds(['capture' => 'capture fault']) as $type) {
     foreach ([false, true] as $positive) {
-        $GLOBALS['events'] = [];
-        [, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\storageBenchmarkCommandFieldRead', ['fixture command', $positive]);
-        $rows[] = [$caught === $GLOBALS['faults']['capture'], $GLOBALS['events']];
+        [[, $caught], $events] = operationObserve('pmssTestingOperationCapture',
+            [__NAMESPACE__.'\\storageBenchmarkCommandFieldRead', ['fixture command', $positive]]);
+        $rows[] = [$caught === $GLOBALS['faults']['capture'], $events];
     }
 }
 echo json_encode($rows);
@@ -79,7 +79,7 @@ PHP;
     /** Intercept scripts/lib/storageBenchmark.php captures and load its device-size consumer. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkCaptureFixture', ['observe', 'caseKinds'])
+        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkCaptureFixture', ['observe', 'caseKinds', 'operationObserve'])
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function pmssCommandCapture($command, $timeout) {
     observe([$command, $timeout], null, 'capture');
