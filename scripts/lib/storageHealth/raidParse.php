@@ -21,6 +21,8 @@ function pmssStorageHealthRaidBitmapParse(string $detail): ?bool
 /** Return unknown when mdstat has no member summary; counts and missing members both matter. */
 function pmssStorageHealthRaidDetailDegradedState(string $detail): ?bool
 {
+    // A valid member summary cannot certify a corrupt surrounding observation.
+    if (pmssFilesystemPathHasNulByte($detail)) return null;
     if (preg_match('/\[(\d+)\/(\d+)\]\s*\[([U_]+)\]/', $detail, $matches) !== 1) return null;
     // Missing members remain decisive even when the numeric summary is corrupt.
     if (strpos($matches[3], '_') !== false) return true;
@@ -36,6 +38,8 @@ function pmssStorageHealthRaidDetailDegradedState(string $detail): ?bool
  */
 function pmssStorageHealthRaidEntriesParse(string $mdstat, string $timestamp): array
 {
+    // Direct callers need the same refusal as acquisition, before trim() hides NULs.
+    if (pmssFilesystemPathHasNulByte($mdstat)) return [];
     $entries = [];
     foreach (pmssConfigTextLines($mdstat, []) as $trimmed) {
         if (preg_match('/^(md\\d+)\\s*:\\s*(\\w+)\\s+(raid\\d)\\s+(.*)$/', $trimmed, $matches)) {

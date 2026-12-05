@@ -59,6 +59,14 @@ bitmap findings stay unchanged. `StorageHealthHomeRaidActivityTest` covers these
 acquisition boundaries, including absence of probes for corrupt text; execution
 stays on the testing machine.
 
+The callable mdstat parsers enforce the same raw-text boundary independently of
+acquisition: NUL-containing array inventories return no entries, and member
+details return unknown before bitmap or count classification. This also protects
+the checkarray detail fallback when called with a supplied entry. Clean records
+retain field order, duplicate activity flags, overflow handling and missing-member
+precedence. `StorageHealthRaidTextSafetyTest` covers direct parsing and the
+fallback with sysfs reads disabled; execution stays on the testing machine.
+
 ## References
 
 - [mdadm detail output](https://github.com/md-raid-utilities/mdadm/blob/main/Detail.c)
