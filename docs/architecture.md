@@ -303,6 +303,12 @@ Keep the canonical installer/update details under `docs/install.md` and
   Hard-linked logs remain supported; acquired streams close on refusals and
   throwables. `LogReaderAcquisitionSafetyTest` covers these boundaries on the
   testing machine alongside the existing decoding and cursor fixtures.
+  The nginx event parser ignores NUL-containing records and malformed header
+  times, so corrupt observations cannot advance or reset recovery state. Only
+  the explicit `-` header-time marker can classify a no-header 502 as a failure;
+  valid numeric header times retain the healthy-hop classification.
+  `LighttpdWatchdogNginxEventSafetyTest` covers parsing and recovery-state effects
+  without reading logs or restarting services; execution stays on testing machines.
 - **scripts/lib/update/environment.php** – dpkg/apt guards plus helper to apply release-specific package selections.
 - **scripts/lib/update/filesystem.php** – warning-only filesystem preflights, including `/home` inode density detection for media-stack-heavy hosts.
 - **scripts/lib/update/arrRootExecutionBlock.php** – occupies `/root/.config/<App>` with a regular file so a root launch cannot create its data directory and aborts before binding; leftover config directories are moved aside, never deleted. Root has no legitimate Servarr instance, and `/opt` stays fully usable by customers (ADR 0034). Backstopped by **scripts/lib/arrRootGuard.php**, which the every-2-minute media-stack cron uses to kill root-owned `/opt/<App>/` processes and any known ARR process holding its default listener.

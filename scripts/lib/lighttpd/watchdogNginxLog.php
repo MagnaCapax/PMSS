@@ -12,6 +12,8 @@ pmssConstantDefaultsDefine(['PMSS_LIGHTTPD_WATCHDOG_NGINX_FAILURE_CYCLES' => 3])
 /** Parse the PMSS suffix from one nginx access-log line. */
 function pmssLighttpdWatchdogNginxEventParse(string $line): ?array
 {
+    // A plausible suffix cannot certify a corrupt access-log observation.
+    if (pmssFilesystemPathHasNulByte($line)) return null;
     $pattern = '/ pmss_status="([0-9]{3})"'
         .' pmss_upstream_addr="127\.0\.0\.1:([0-9]{1,5})"'
         .' pmss_upstream_status="([0-9]{3})"'
@@ -31,6 +33,8 @@ function pmssLighttpdWatchdogNginxEventParse(string $line): ?array
     if ($headerReceived) {
         return array('port' => $port, 'outcome' => 'healthy');
     }
+    // Only the explicit missing-header marker can authorize transport recovery.
+    if ($matches[4] !== '-') return null;
     if ($matches[1] === '502' && $matches[3] === '502') {
         return array('port' => $port, 'outcome' => 'failure');
     }
