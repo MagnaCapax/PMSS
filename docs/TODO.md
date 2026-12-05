@@ -178,15 +178,20 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   that the three facades still require this fallback. The mixed-delivery fixture
   explicitly expects the batch API to remain absent with a legacy loader;
   defining that API in a facade is therefore not a behavior-preserving shortcut.
-  The latest tracked-tree scan considered 2,421 PHP paths, scanning 2,131 after
-  vendor-path exclusions for normalized function copies, and 1,093 candidate
-  non-test PHP/shell/JavaScript files for repeated blocks. Three-, five- and
-  six-line windows supplemented whole-function comparisons; these heuristic
-  matches are candidates, not an exhaustive equivalence proof. Confirmed runtime
+  The 2026-12-05 recheck scanned 2,148 PHP paths after bundled-directory
+  exclusions for normalized function copies. Runtime block scans covered 1,014
+  PHP files, 46 shell files and three JavaScript files; a three-line pass also
+  covered nine extensionless commands, one shebang-bearing `.local` file, one
+  Perl file and one C file. Forty-token runtime windows and five-line development
+  fixture windows supplemented function and six-line runtime comparisons. These
+  heuristic matches are candidates, not an exhaustive equivalence proof. Confirmed runtime
   copies include
   this loader fallback, the proc-status UID checks and child-process cleanup
   tracked above. Normalizing literals also matches data tables and help-text
-  assembly; those matches alone do not justify another abstraction. No runtime
+  assembly; those matches alone do not justify another abstraction. Shorter
+  matches also included recursive-iterator construction in the standalone
+  bootstrap and other modules, plus small wrappers around shared test primitives.
+  No substantial independent consolidation arc was identified. No runtime
   extraction was made: source similarity cannot establish delivery ordering.
 
 ## Recently Completed
