@@ -83,3 +83,17 @@ function pmssTestingTextContainerValues(string $text, &$stream, string $message)
         'stream' => $stream = pmssTestingMemoryStreamCreate(), 'closed' => $closed,
     ];
 }
+
+/** Own text-container inputs through observation, recording non-consumption before native cleanup. */
+function pmssTestingTextContainerCapture(string $text, callable $operation, string $message = 'conversion fault'): array
+{
+    $values = pmssTestingTextContainerValues($text, $stream, $message);
+    try {
+        $result = $operation($values, $stream);
+        $stillOpen = is_resource($stream);
+    } finally {
+        \fclose($stream);
+    }
+    return [$result, $stillOpen, is_resource($values['closed']),
+        $values['stringable']->calls, $values['exception']->calls, $values['error']->calls];
+}

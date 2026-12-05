@@ -12,10 +12,8 @@ class SystemStatsHostPressureInputSafetyTest extends TestCase
     public function testMalformedContainersCannotWarnThrowOrSupplyMetrics(): void
     {
         // Conversion hooks must never run, even if they offer plausible metric text.
-        $values = \pmssTestingTextContainerValues('1/2/3/4/5/6.5/7/8', $stream, 'Unexpected metric conversion');
-        unset($values['error']);
-
-        try {
+        \pmssTestingTextContainerCapture('1/2/3/4/5/6.5/7/8', function ($values): void {
+            unset($values['error']);
             $this->pmssAssertNoPhpWarnings(function () use ($values): void {
                 foreach ($values as $value) {
                     // One unavailable source must not discard the valid sibling or reorder fields.
@@ -27,9 +25,7 @@ class SystemStatsHostPressureInputSafetyTest extends TestCase
                     ], \pmssSystemStatsHostPressurePayloadBuild(['psiIo' => '1/2/3/4/5/6.5/7/8', 'iopingHome' => $value], 42));
                 }
             });
-        } finally {
-            fclose($stream);
-        }
+        }, 'Unexpected metric conversion');
     }
 
     public function testScalarInputsKeepExistingConversionsAndMissingValueFallbacks(): void

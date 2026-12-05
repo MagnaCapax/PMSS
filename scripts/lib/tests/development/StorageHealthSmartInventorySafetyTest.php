@@ -10,41 +10,42 @@ class StorageHealthSmartInventorySafetyTest extends TestCase
     public function testMalformedInventoryUsesUnreadableEntryBeforeAcquisition(): void
     {
         $script = $this->fixtureScript().<<<'PHP'
-$values = \pmssTestingTextContainerValues('/fixture/device', $stream, 'Unexpected conversion');
-$base = ['path' => '/fixture/device', 'kname' => 'fixture0', 'model' => 'Fixture',
-    'serial' => 'fixture-serial', 'rota' => 0, 'size' => '1T'];
-$cases = [];
-foreach ($values as $value) {
-    foreach (\pmssTestingFieldMutations($base, array_keys($base), [$value]) as [$field, $disk]) {
-        $safe = $base;
-        unset($safe[$field]);
-        $cases[] = [$disk, $safe];
+$capture = \pmssTestingTextContainerCapture('/fixture/device', static function ($values, $stream) {
+    $base = ['path' => '/fixture/device', 'kname' => 'fixture0', 'model' => 'Fixture',
+        'serial' => 'fixture-serial', 'rota' => 0, 'size' => '1T'];
+    $cases = [];
+    foreach ($values as $value) {
+        foreach (\pmssTestingFieldMutations($base, array_keys($base), [$value]) as [$field, $disk]) {
+            $safe = $base;
+            unset($safe[$field]);
+            $cases[] = [$disk, $safe];
+        }
+        // Sanitize every malformed field before constructing the failure entry.
+        $cases[] = [array_fill_keys(array_keys($base), $value), []];
     }
-    // Sanitize every malformed field before constructing the failure entry.
-    $cases[] = [array_fill_keys(array_keys($base), $value), []];
-}
-$safe = $base;
-unset($safe['path']);
-$cases[] = [$safe, $safe];
-$cases[] = [array_replace($base, ['path' => null]), $safe];
-$rows = [];
-set_error_handler(static function ($severity, $message): void { throw new \RuntimeException($message); });
-try {
-    foreach ($cases as [$disk, $safe]) {
-        $GLOBALS['events'] = [];
-        $entry = pmssStorageHealthSnapshotSmart($disk, [], 'fixture');
-        $expected = \pmssStorageHealthEntryFinalize(
-            \pmssStorageHealthDeviceEntryBuild('smart', $safe, 'fixture', 1),
-            ['device_unreadable'], 'device unreadable');
-        $rows[] = [$entry === $expected, $GLOBALS['events'] === []];
+    $safe = $base;
+    unset($safe['path']);
+    $cases[] = [$safe, $safe];
+    $cases[] = [array_replace($base, ['path' => null]), $safe];
+    $rows = [];
+    set_error_handler(static function ($severity, $message): void { throw new \RuntimeException($message); });
+    try {
+        foreach ($cases as [$disk, $safe]) {
+            $GLOBALS['events'] = [];
+            $entry = pmssStorageHealthSnapshotSmart($disk, [], 'fixture');
+            $expected = \pmssStorageHealthEntryFinalize(
+                \pmssStorageHealthDeviceEntryBuild('smart', $safe, 'fixture', 1),
+                ['device_unreadable'], 'device unreadable');
+            $rows[] = [$entry === $expected, $GLOBALS['events'] === []];
+        }
+        $untouched = is_resource($stream) && ftell($stream) === 0
+            && $values['stringable']->calls === 0 && $values['exception']->calls === 0 && $values['error']->calls === 0;
+    } finally {
+        restore_error_handler();
     }
-    $untouched = is_resource($stream) && ftell($stream) === 0
-        && $values['stringable']->calls === 0 && $values['exception']->calls === 0 && $values['error']->calls === 0;
-} finally {
-    restore_error_handler();
-    fclose($stream);
-}
-echo json_encode([$rows, $untouched]);
+    return [$rows, $untouched];
+}, 'Unexpected conversion');
+echo json_encode($capture[0]);
 PHP;
         $this->assertSame([array_fill(0, 65, [true, true]), true], $this->pmssRunInlinePhpJson($script));
     }

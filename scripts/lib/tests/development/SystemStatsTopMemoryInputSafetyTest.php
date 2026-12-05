@@ -11,10 +11,9 @@ class SystemStatsTopMemoryInputSafetyTest extends TestCase
     public function testMalformedRowsCannotWarnThrowOrSupplyMetrics(): void
     {
         // Even plausible rows from conversion hooks are outside the probe contract.
-        $values = array_merge([null], \pmssTestingTextContainerValues('fixture03 123', $stream, 'Unexpected row conversion'));
-        unset($values['error']);
-
-        try {
+        \pmssTestingTextContainerCapture('fixture03 123', function ($values): void {
+            $values = array_merge([null], $values);
+            unset($values['error']);
             $this->pmssAssertNoPhpWarnings(function () use ($values): void {
                 foreach ($values as $value) {
                     // Invalid entries cannot discard, reorder or replace valid siblings.
@@ -27,9 +26,7 @@ class SystemStatsTopMemoryInputSafetyTest extends TestCase
                             })]);
                 }
             });
-        } finally {
-            fclose($stream);
-        }
+        }, 'Unexpected row conversion');
     }
 
     public function testScalarRowsKeepFormattingAndUnavailableFallbacks(): void

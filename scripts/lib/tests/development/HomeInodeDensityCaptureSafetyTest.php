@@ -10,18 +10,13 @@ class HomeInodeDensityCaptureSafetyTest extends TestCase
     public function testNonTextCapturesKeepParseWarningWithoutConversion(): void
     {
         $script = $this->fixture().<<<'PHP'
-$containers = \pmssTestingTextContainerValues('4096 1024 128', $stream, 'conversion fault');
-$values = array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], array_values($containers));
-$rows = [];
-try {
+echo json_encode(\pmssTestingTextContainerCapture('4096 1024 128', static function ($containers) {
+    $values = array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], array_values($containers));
+    $rows = [];
     foreach ($values as $value) $rows[] = check(['stdout' => $value]);
     $rows[] = check([]);
-    $stillOpen = is_resource($stream);
-} finally {
-    \fclose($stream);
-}
-echo json_encode([$rows, $stillOpen, is_resource($containers['closed']),
-    $containers['stringable']->calls, $containers['exception']->calls, $containers['error']->calls]);
+    return $rows;
+}));
 PHP;
         $this->assertSame([array_fill(0, 19, $this->parseFailure()), true, false, 0, 0, 0],
             $this->pmssRunInlinePhpJson($script));

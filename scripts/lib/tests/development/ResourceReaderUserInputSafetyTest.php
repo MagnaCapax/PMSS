@@ -12,10 +12,9 @@ class ResourceReaderUserInputSafetyTest extends TestCase
     {
         $script = $this->readerFixture();
         $script .= <<<'PHP'
-$values = pmssTestingTextContainerValues('fixtur01', $stream, 'Unexpected conversion');
-$values['context'] = stream_context_create();
-$rows = [];
-try {
+$capture = \pmssTestingTextContainerCapture('fixtur01', static function ($values, $stream) use ($stats, $empty) {
+    $values['context'] = stream_context_create();
+    $rows = [];
     foreach ($values as $user) {
         $GLOBALS['events'] = [];
         $value = $stats->getData($user);
@@ -23,10 +22,9 @@ try {
         $rows[] = [$value, $report === $empty, $GLOBALS['events']];
     }
     $rows[] = [$values['stringable']->calls, is_resource($stream), ftell($stream)];
-} finally {
-    fclose($stream);
-}
-echo json_encode($rows);
+    return $rows;
+}, 'Unexpected conversion');
+echo json_encode($capture[0]);
 PHP;
         $expected = array_fill(0, 10, ['', true, []]);
         $expected[] = [0, true, 0];

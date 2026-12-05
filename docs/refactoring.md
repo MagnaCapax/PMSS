@@ -1047,6 +1047,12 @@ Invalid stream fixtures share `pmssTestingInvalidStreamValues()` in
 inputs. Callers retain scalar variations, additional live streams/processes and
 non-consumption assertions. Resource-reader and fio fixtures reuse that module's
 counted conversion objects and memory-stream builders; fault scenarios stay local.
+Ten text-container fixtures share `pmssTestingTextContainerCapture()` for input
+construction, pre-close resource observation, native cleanup and conversion counts.
+Callbacks retain case matrices, warning-handler restoration, stream-position checks
+and assertions; custom reports select the captured result. Original throwables
+propagate after cleanup. The two RAID fixtures in the cooling period retain their
+existing lifecycle. Tests run on testing machines; devbox checks syntax only.
 File-reader and managed-backup fixtures also share its path-snapshot and opened-file
 metadata mutations. Callers retain native or synthetic baselines, type modes,
 substitution fields, unavailable-case names, observation order and assertions;

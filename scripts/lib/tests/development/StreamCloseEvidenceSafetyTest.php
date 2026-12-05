@@ -10,12 +10,11 @@ class StreamCloseEvidenceSafetyTest extends TestCase
     public function testMalformedCloseResultsCannotCertifyAnyCompletion(): void
     {
         $script = $this->fixture().<<<'PHP'
-$containers = \pmssTestingTextContainerValues('true', $stream, 'conversion fault');
-// Every operation reaches closure with usable input; only the completion observation changes.
-$values = array_merge([true, false, null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'true'],
-    array_values($containers));
-$rows = [];
-try {
+echo json_encode(\pmssTestingTextContainerCapture('true', static function ($containers) use ($operations) {
+    // Every operation reaches closure with usable input; only the completion observation changes.
+    $values = array_merge([true, false, null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'true'],
+        array_values($containers));
+    $rows = [];
     foreach ($values as $value) {
         $GLOBALS['closeResult'] = $value;
         $GLOBALS['faults'] = [];
@@ -25,12 +24,8 @@ try {
             $rows[] = [$result, $caught === null, $GLOBALS['events'], is_resource($GLOBALS['handle'])];
         }
     }
-    $stillOpen = is_resource($stream);
-} finally {
-    \fclose($stream);
-}
-echo json_encode([$rows, $stillOpen, is_resource($containers['closed']),
-    $containers['stringable']->calls, $containers['exception']->calls, $containers['error']->calls]);
+    return $rows;
+}));
 PHP;
         $success = [
             [['dev' => 7, 'ino' => 19], true, ['open', 'stat', 'close'], false],

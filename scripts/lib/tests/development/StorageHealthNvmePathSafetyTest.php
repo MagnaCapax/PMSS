@@ -17,26 +17,28 @@ PHP;
             'NvmePathValueFixture');
         $script .= <<<'PHP'
 // Objects are outside the inventory contract, even when they could supply a path.
-$values = array_merge([null], \pmssTestingTextContainerValues('/dev/nvme0n1', $stream, 'Unexpected path conversion'));
-$results = [];
-set_error_handler(static function ($severity, $message, $file, $line): void {
-    throw new \ErrorException($message, 0, $severity, $file, $line);
-});
-try {
-    foreach ($values as $value) {
-        foreach (['path', 'kname', 'model', 'serial', 'rota', 'size'] as $field) {
-            // Optional nulls remain valid; only the required path refuses null.
-            if ($field !== 'path' && $value === null) continue;
-            $results[] = pmssStorageHealthSnapshotNvme(
-                array_replace(['path' => '/dev/nvme0n1'], [$field => $value]), [], 'fixture');
+$capture = \pmssTestingTextContainerCapture('/dev/nvme0n1', static function ($values) {
+    $values = array_merge([null], $values);
+    $results = [];
+    set_error_handler(static function ($severity, $message, $file, $line): void {
+        throw new \ErrorException($message, 0, $severity, $file, $line);
+    });
+    try {
+        foreach ($values as $value) {
+            foreach (['path', 'kname', 'model', 'serial', 'rota', 'size'] as $field) {
+                // Optional nulls remain valid; only the required path refuses null.
+                if ($field !== 'path' && $value === null) continue;
+                $results[] = pmssStorageHealthSnapshotNvme(
+                    array_replace(['path' => '/dev/nvme0n1'], [$field => $value]), [], 'fixture');
+            }
         }
+        $results[] = pmssStorageHealthSnapshotNvme([], [], 'fixture');
+    } finally {
+        restore_error_handler();
     }
-    $results[] = pmssStorageHealthSnapshotNvme([], [], 'fixture');
-} finally {
-    restore_error_handler();
-    fclose($stream);
-}
-echo json_encode($results);
+    return $results;
+}, 'Unexpected path conversion');
+echo json_encode($capture[0]);
 PHP;
         $this->assertSame(array_fill(0, 56, null), $this->pmssRunInlinePhpJson($script));
     }

@@ -10,11 +10,9 @@ final class CgroupCliInputSafetyTest extends TestCase
 {
     public function testContainersUseExistingRefusalsWithoutWarningsOrConversionHooks(): void
     {
-        $values = \pmssTestingTextContainerValues('50', $stream, 'Unexpected option conversion');
-        unset($values['exception']);
-        $values['map'] = ['value' => '50'];
-
-        try {
+        \pmssTestingTextContainerCapture('50', function ($values): void {
+            unset($values['exception']);
+            $values['map'] = ['value' => '50'];
             $this->pmssAssertNoPhpWarnings(function () use ($values): void {
                 foreach (array_merge(\PMSS\Cgroup\PMSS_CGROUP_INTEGER_OPTIONS, ['cpu-quota-percent']) as $key) {
                     $expected = 'Invalid --'.$key.' value: expected integer'
@@ -25,9 +23,7 @@ final class CgroupCliInputSafetyTest extends TestCase
                 }
             });
             $this->assertSame(0, $values['stringable']->calls);
-        } finally {
-            fclose($stream);
-        }
+        }, 'Unexpected option conversion');
     }
 
     public function testScalarConversionsAndNullOptionsKeepTheirResults(): void
