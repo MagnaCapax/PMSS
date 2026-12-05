@@ -58,12 +58,13 @@ function pmssTrafficIngressStatsPath(string $username): string
     return pmssTrafficStatsPath($username, null, pmssDirPathResolve(null, 'PMSS_RUNTIME_DIR', '/var/run/pmss').'/trafficIngress');
 }
 
-/** Return a numeric monthly traffic total, or null for an invalid payload. */
+/** Return a finite numeric monthly traffic total, or null for an invalid payload. */
 function pmssTrafficRawMonthMiB(array $data): ?float
 {
     // A serialized array can still contain an object where raw windows belong.
     if (!is_array($data['raw'] ?? null)) return null;
-    return is_numeric($data['raw']['month'] ?? null) ? (float) $data['raw']['month'] : null;
+    // Non-finite serialized numbers cannot serve as usage or be encoded in JSON.
+    return pmssFiniteFloat($data['raw']['month'] ?? null);
 }
 
 /**

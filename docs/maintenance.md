@@ -44,6 +44,14 @@ are frequently used during day-to-day operations:
   `TrafficCollectionCharacterizationTest` and `TrafficReportProjectionCharacterizationTest`.
   Run these on the testing machine; devbox verification is changed-file PHP syntax only.
   See [ADR 0365](adr/0365-traffic-acquisition-and-report-projections.md) for the module boundaries.
+  The shared monthly reader in `traffic/storage.php` rejects non-finite numeric
+  values, including serialized infinity/NaN and numeric strings that overflow
+  floats. These use the existing invalid-payload fallback before statistics,
+  alerts or traffic-limit consumers use the total. Finite values retain their
+  conversions, including zero, negatives, fractions and exponent notation.
+  `TrafficRawMonthFiniteSafetyTest` covers the numeric boundary, root-owned
+  payload refusal and serialized display fallback without host probes. Run it
+  on the testing machine; devbox verification checks changed-file PHP syntax only.
 - `scripts/util/userTrafficLimit.php` - set per-user traffic limit (expects validated units).
 - `scripts/userTorrents.php` - count torrents per user (`--by-client` for breakdown).
   Each client directory must resolve inside that user's home; links owned by
