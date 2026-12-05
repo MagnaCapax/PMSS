@@ -30,7 +30,7 @@ function storageBenchmarkFileCleanup(string $path, array $identity): bool
     return is_array($current)
         && is_int($current['dev'] ?? null) && is_int($current['ino'] ?? null)
         && is_int($identity['dev'] ?? null) && is_int($identity['ino'] ?? null)
-        && pmssFilesystemStatSameInode($current, $identity) && @unlink($path);
+        && pmssFilesystemStatSameInode($current, $identity) && @unlink($path) === true;
 }
 
 /**
@@ -43,8 +43,8 @@ function storageBenchmarkSignalExitInstall(): void
     if (!function_exists('pcntl_signal') || !function_exists('pcntl_async_signals')) return;
     pcntl_async_signals(true);
     foreach (['SIGTERM', 'SIGINT', 'SIGHUP'] as $name) {
-        // Abort before preallocation if an available handler cannot protect shutdown cleanup.
-        if (defined($name) && !@pcntl_signal(constant($name), static function (int $signal): void { exit(128 + $signal); })) {
+        // Only native success certifies shutdown protection before preallocation.
+        if (defined($name) && @pcntl_signal(constant($name), static function (int $signal): void { exit(128 + $signal); }) !== true) {
             throw new \RuntimeException('Unable to install benchmark signal handler for '.$name);
         }
     }

@@ -1766,6 +1766,14 @@ failed replacement leaves the previous config intact and skips the restart.
 Automation often invokes these utilities; below are expected inputs and effects.
 
 - scripts/util/storageBenchmark.php
+  - File-backed cleanup and signal-handler registration in
+    `scripts/lib/storageBenchmark/file.php` require native `true` mutation results.
+    Failed or malformed removal results retain `false`; failed or malformed handler
+    registration retains the existing exception before preallocation. Native boolean
+    results, inode checks, missing-extension behavior and shutdown retries remain
+    unchanged (ADR 0189). `StorageBenchmarkFileMutationEvidenceSafetyTest` intercepts
+    filesystem and signal operations; execution belongs on the testing machine,
+    with changed-file PHP syntax checks on the devbox.
   - RAID activity observation in `scripts/lib/storageBenchmark.php` rejects NUL-containing
     `sync_action` values before trimming. Failed reads, unreadable files and malformed
     observations retain the unavailable `null` fallback when no other array is busy.
