@@ -178,29 +178,24 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   that the three facades still require this fallback. The mixed-delivery fixture
   explicitly expects the batch API to remain absent with a legacy loader;
   defining that API in a facade is therefore not a behavior-preserving shortcut.
-  The 2026-12-05 recheck scanned 2,148 PHP paths after bundled-directory
-  exclusions for normalized function copies. Runtime block scans covered 1,014
-  PHP files, 46 shell files and three JavaScript files; a three-line pass also
-  covered nine extensionless commands, one shebang-bearing `.local` file, one
-  Perl file and one C file. Forty-token runtime windows and five-line development
-  fixture windows supplemented function and six-line runtime comparisons. These
-  heuristic matches are candidates, not an exhaustive equivalence proof. Confirmed runtime
-  copies include
-  this loader fallback, the proc-status UID checks and child-process cleanup
-  tracked above. Normalizing literals also matches data tables and help-text
-  assembly; those matches alone do not justify another abstraction. Shorter
-  matches also included recursive-iterator construction in the standalone
-  bootstrap and other modules, plus small wrappers around shared test primitives.
-  No substantial independent consolidation arc was identified. No runtime
-  extraction was made: source similarity cannot establish delivery ordering.
-  A further filename/content pass identified 3,521 tracked source files below
-  the scan's 1,000,000-byte cap, including extensionless PHP/shebang commands.
-  Four-line windows of at least 150 bytes, with variable names normalized,
-  covered 1,079 runtime/development files after bundled-code and test/harness
-  exclusions; only this facade group matched in three or more files. Check
-  filename extensions separately from content prefixes and compare every window
-  offset: combined end-anchored matching and strided token windows can miss files
-  or copies. The architectural stop remains; runtime LOC and concepts deltas are 0.
+  The 2026-12-05 scans also covered extensionless PHP/shebang commands, runtime
+  token windows and development fixture blocks. Confirmed runtime copies include
+  this fallback, proc-status UID checks and child-process cleanup tracked above.
+  Literal normalization also matches data tables and help-text assembly; source
+  similarity alone neither proves equivalent behavior nor establishes delivery order.
+  A subsequent extension-based pass scanned 3,587 tracked PHP, shell, JavaScript,
+  CSS, Python, Perl, Ruby and C/C++ source files, including bundled code. After
+  excluding bundled/test paths from runtime candidates, ten-line exact windows
+  of at least 250 bytes found no three-file group. Six-line windows of at least
+  180 bytes, normalizing variables and function declaration names, matched only
+  these three facades (six overlapping windows). A separate PHP token pass
+  examined 15,688 function declarations, normalizing variables, identifiers and
+  literals; its three candidate groups outside bundled/protected harness paths
+  were test methods, not a confirmed runtime extraction arc. These heuristics
+  are not an exhaustive equivalence proof. Check extensions separately from
+  content prefixes and compare every window offset; extension-only selection
+  omits extensionless commands. The architectural stop remains: no runtime
+  extraction, with runtime LOC and concepts deltas both 0.
 
 ## Recently Completed
 
