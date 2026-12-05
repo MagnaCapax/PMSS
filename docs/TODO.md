@@ -208,6 +208,17 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   frozen common harness: `pmssRunInlinePhpJson()` drops their separate diagnostic
   and explicit exit-status assertion. No extraction was made; runtime LOC and
   concepts deltas remain 0. ADR 0022's delivery prerequisite remains unresolved.
+  A further 2026-12-05 scan covered 3,624 tracked source paths, including
+  extensionless PHP and shebang commands, and counted 15,908 PHP function
+  declarations. Complete-body comparisons normalizing variables, identifiers
+  and literals excluded bundled/test directories and customer-local support
+  helpers, reporting no three-copy group of at least 180 normalized bytes.
+  Shorter token matches in
+  `metricsLog.php`, `resourceLog.php` and `trafficIngressLog.php` already call
+  `pmssEnsureSafeDir()`: their modes, diagnostics, ingress lock and metrics-only
+  chmod remain caller policies. These matches did not establish a substantial
+  extraction arc. The confirmed three-facade fallback still requires the
+  delivery prerequisite above; runtime LOC and concepts deltas remain 0.
 
 ## Recently Completed
 
