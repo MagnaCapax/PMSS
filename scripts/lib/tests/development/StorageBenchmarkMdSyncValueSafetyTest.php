@@ -21,8 +21,7 @@ try {
         foreach ([false, true] as $withBusy) {
             $GLOBALS['values'] = [$first => $raw];
             if ($withBusy) $GLOBALS['values'] += [$second => "recover\n", $third => "repair\n"];
-            $GLOBALS['events'] = [];
-            $rows[] = [storageBenchmarkMdSyncBusy('/fixture/sys/block'), $GLOBALS['events']];
+            $rows[] = activityObserve();
         }
     }
     $stillOpen = is_resource($stream);
@@ -46,8 +45,7 @@ foreach ($actions as $action) {
     foreach (["\0".$action, $action."\0", " \0".$action."\0\n", $action."\0suffix",
         substr($action, 0, 2)."\0".substr($action, 2)] as $raw) {
         $GLOBALS['values'] = [$first => $raw];
-        $GLOBALS['events'] = [];
-        $rows[] = [storageBenchmarkMdSyncBusy('/fixture/sys/block'), $GLOBALS['events']];
+        $rows[] = activityObserve();
     }
 }
 echo json_encode($rows);
@@ -63,8 +61,7 @@ $rows = [];
 foreach ($actions as $action) {
     foreach ([$action, $action."\n", " \t".$action."\r\n"] as $raw) {
         $GLOBALS['values'] = [$first => $raw];
-        $GLOBALS['events'] = [];
-        $rows[] = [storageBenchmarkMdSyncBusy('/fixture/sys/block///'), $GLOBALS['events']];
+        $rows[] = activityObserve('/fixture/sys/block///');
     }
 }
 echo json_encode($rows);
@@ -85,15 +82,13 @@ foreach ([false, '', " \t\r\n", "idle\n", "frozen\n", "unknown\n", "\0resync\0\n
     foreach ([false, true] as $withBusy) {
         $GLOBALS['values'] = [$first => $raw];
         if ($withBusy) $GLOBALS['values'] += [$second => "recover\n", $third => "repair\n"];
-        $GLOBALS['events'] = [];
-        $rows[] = [storageBenchmarkMdSyncBusy('/fixture/sys/block'), $GLOBALS['events']];
+        $rows[] = activityObserve();
     }
 }
 // An unreadable file must never reach the reader, even if its fixture value is busy.
 $GLOBALS['values'] = [$first => 'resync', $second => 'reshape'];
 $GLOBALS['unreadable'] = $first;
-$GLOBALS['events'] = [];
-$rows[] = [storageBenchmarkMdSyncBusy('/fixture/sys/block'), $GLOBALS['events']];
+$rows[] = activityObserve();
 echo json_encode($rows);
 PHP;
         $expected = array_merge(...array_fill(0, 7, [
@@ -125,6 +120,11 @@ PHP;
 function glob($pattern) { return observe(['glob', $pattern], array_keys($GLOBALS['values']), 'glob'); }
 function is_readable($path) { return observe(['readable', $path], ($GLOBALS['unreadable'] ?? null) !== $path, 'readable'); }
 function file_get_contents($path) { return observe(['read', $path], $GLOBALS['values'][$path], 'read'); }
+// Each scan starts with a fresh trace, retaining case-owned values and readability.
+function activityObserve($root = '/fixture/sys/block') {
+    $GLOBALS['events'] = [];
+    return [storageBenchmarkMdSyncBusy($root), $GLOBALS['events']];
+}
 $first = '/fixture/sys/block/md0/md/sync_action';
 $second = '/fixture/sys/block/md1/md/sync_action';
 $third = '/fixture/sys/block/md2/md/sync_action';

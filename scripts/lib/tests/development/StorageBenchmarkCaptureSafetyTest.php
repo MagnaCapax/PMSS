@@ -21,13 +21,7 @@ foreach ([null, false, true, 1048576, 1048576.0, INF, NAN, [], ['1048576'], new 
     $captures[] = ['rc' => 0, 'stdout' => $output];
 }
 $rows = [];
-foreach ($captures as $capture) {
-    $GLOBALS['capture'] = $capture;
-    $GLOBALS['events'] = [];
-    $rows[] = [storageBenchmarkCommandFieldRead('fixture command'),
-        storageBenchmarkCommandFieldRead('fixture command', true),
-        storageBenchmarkDeviceSizeBytesRead('/dev/fixture'), $GLOBALS['events']];
-}
+foreach ($captures as $capture) $rows[] = captureObserve($capture);
 echo json_encode($rows);
 PHP;
         $this->assertSame(array_fill(0, 29, [null, null, null, $this->captureEvents()]),
@@ -51,13 +45,7 @@ PHP;
         ];
         $script = $this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
-foreach ($cases as $case) {
-    $GLOBALS['capture'] = ['rc' => 0, 'stdout' => $case[0]];
-    $GLOBALS['events'] = [];
-    $rows[] = [storageBenchmarkCommandFieldRead('fixture command'),
-        storageBenchmarkCommandFieldRead('fixture command', true),
-        storageBenchmarkDeviceSizeBytesRead('/dev/fixture'), $GLOBALS['events']];
-}
+foreach ($cases as $case) $rows[] = captureObserve(['rc' => 0, 'stdout' => $case[0]]);
 echo json_encode($rows);
 PHP;
         $expected = [];
@@ -96,6 +84,14 @@ PHP;
 function pmssCommandCapture($command, $timeout) {
     observe([$command, $timeout], null, 'capture');
     return $GLOBALS['capture'];
+}
+// Every capture case observes the same readers and command order.
+function captureObserve($capture) {
+    $GLOBALS['capture'] = $capture;
+    $GLOBALS['events'] = [];
+    return [storageBenchmarkCommandFieldRead('fixture command'),
+        storageBenchmarkCommandFieldRead('fixture command', true),
+        storageBenchmarkDeviceSizeBytesRead('/dev/fixture'), $GLOBALS['events']];
 }
 \set_error_handler(static function ($level, $message) { throw new \ErrorException($message, 0, $level); });
 PHP;

@@ -29,12 +29,7 @@ foreach ([$stream, new \stdClass(), $text] as $value) {
     $captures[] = ['rc' => 0, 'stdout' => '', 'stderr' => $value];
 }
 $rows = [];
-foreach ($captures as $capture) {
-    $GLOBALS['capture'] = $capture;
-    $GLOBALS['events'] = [];
-    $rows[] = [[pmssIopingProbeOutput('/fixture/data'), pmssIopingAverageMs('/fixture/data'),
-        pmssIopingMedianMs('/fixture/data')], $GLOBALS['events']];
-}
+foreach ($captures as $capture) $rows[] = captureObserve($capture);
 \fclose($stream);
 echo json_encode($rows);
 PHP;
@@ -66,12 +61,7 @@ PHP;
         }
         $script = $this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
-foreach ($cases as [$capture]) {
-    $GLOBALS['capture'] = $capture;
-    $GLOBALS['events'] = [];
-    $rows[] = [[pmssIopingProbeOutput('/fixture/data'), pmssIopingAverageMs('/fixture/data'),
-        pmssIopingMedianMs('/fixture/data')], $GLOBALS['events']];
-}
+foreach ($cases as [$capture]) $rows[] = captureObserve($capture);
 echo json_encode($rows, JSON_PRESERVE_ZERO_FRACTION);
 PHP;
         $expected = [];
@@ -119,6 +109,13 @@ PHP;
 function pmssCommandPath($name) { return $name === 'ioping' ? '/fixture/bin/ioping' : ''; }
 function pmssCommandCapture($command, $timeout) {
     return observe([$command, $timeout], $GLOBALS['capture'], 'capture');
+}
+// Snapshot all three consumers before the next case resets their command trace.
+function captureObserve($capture) {
+    $GLOBALS['capture'] = $capture;
+    $GLOBALS['events'] = [];
+    return [[pmssIopingProbeOutput('/fixture/data'), pmssIopingAverageMs('/fixture/data'),
+        pmssIopingMedianMs('/fixture/data')], $GLOBALS['events']];
 }
 \set_error_handler(static function ($level, $message) { throw new \ErrorException($message, 0, $level); });
 PHP;

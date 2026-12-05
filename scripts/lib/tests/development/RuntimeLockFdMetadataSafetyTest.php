@@ -14,12 +14,9 @@ class RuntimeLockFdMetadataSafetyTest extends TestCase
 $rows = [];
 foreach (invalidSnapshots() as $snapshot) {
     $GLOBALS['handleStat'] = $snapshot;
-    $GLOBALS['events'] = [];
     // A failed observation must remove an earlier export rather than preserve stale closures.
     putenv('PMSS_UPDATE_LOCK_FDS=41');
-    pmssLockHandleExportChildCloseFds($GLOBALS['stream']);
-    $rows[] = [getenv('PMSS_UPDATE_LOCK_FDS'), pmssLockChildClosePrefix(),
-        $GLOBALS['events'], is_resource($GLOBALS['stream'])];
+    $rows[] = closureObserve();
 }
 \fclose($GLOBALS['stream']);
 echo json_encode($rows);
@@ -37,11 +34,8 @@ foreach (invalidSnapshots() as $snapshot) foreach ([false, true] as $keepMatch) 
     $GLOBALS['handleStat'] = ['dev' => 7, 'ino' => 19];
     $GLOBALS['candidateStat'] = $snapshot;
     $GLOBALS['entries'] = $keepMatch ? ['5', '3'] : ['5'];
-    $GLOBALS['events'] = [];
     putenv('PMSS_UPDATE_LOCK_FDS=41');
-    pmssLockHandleExportChildCloseFds($GLOBALS['stream']);
-    $rows[] = [getenv('PMSS_UPDATE_LOCK_FDS'), pmssLockChildClosePrefix(),
-        $GLOBALS['events'], is_resource($GLOBALS['stream'])];
+    $rows[] = closureObserve();
 }
 \fclose($GLOBALS['stream']);
 echo json_encode($rows);
@@ -63,10 +57,7 @@ foreach ([[7, 19], [0, 0], [-7, -19], [PHP_INT_MIN, PHP_INT_MAX]] as [$dev, $ino
     $GLOBALS['handleStat'] = ['dev' => $dev, 'ino' => $ino];
     $GLOBALS['entries'] = ['9', '1', '4', '3', '03', '9', 'name', '0', '2'];
     $GLOBALS['candidateStat'] = ['dev' => $dev, 'ino' => $ino === 0 ? 1 : 0];
-    $GLOBALS['events'] = [];
-    pmssLockHandleExportChildCloseFds($GLOBALS['stream']);
-    $rows[] = [getenv('PMSS_UPDATE_LOCK_FDS'), pmssLockChildClosePrefix(),
-        $GLOBALS['events'], is_resource($GLOBALS['stream'])];
+    $rows[] = closureObserve();
 }
 \fclose($GLOBALS['stream']);
 echo json_encode($rows);
@@ -93,6 +84,13 @@ PHP;
             .'require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
             .'$GLOBALS["invalidValues"] = '.var_export($this->invalidValues(), true).';'.<<<'PHP'
 $GLOBALS['stream'] = \fopen('php://memory', 'w+');
+// Keep environment projection, trace and caller ownership in one observation.
+function closureObserve() {
+    $GLOBALS['events'] = [];
+    pmssLockHandleExportChildCloseFds($GLOBALS['stream']);
+    return [getenv('PMSS_UPDATE_LOCK_FDS'), pmssLockChildClosePrefix(),
+        $GLOBALS['events'], is_resource($GLOBALS['stream'])];
+}
 function invalidSnapshots() {
     $values = array_merge($GLOBALS['invalidValues'], [$GLOBALS['stream'], new \stdClass(),
         \pmssTestingStringableValue('', new \RuntimeException('Unexpected metadata conversion'))]);

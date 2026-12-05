@@ -30,10 +30,7 @@ PHP;
         $script = $this->tailFixture().<<<'PHP'
 $results = [];
 foreach ([false, null, -1, PHP_INT_MIN, 0.0, 7.5, '7', true, [], new \stdClass(), INF, NAN] as $size) {
-    $GLOBALS['metadata'] = ['size' => $size];
-    $GLOBALS['events'] = [];
-    $result = pmssLiveStatsLastLine('/fixture/log');
-    $results[] = [$result, $GLOBALS['events'], is_resource($GLOBALS['stream'])];
+    $results[] = tailObserve(['size' => $size]);
 }
 echo json_encode($results);
 PHP;
@@ -45,10 +42,7 @@ PHP;
         $script = $this->tailFixture().<<<'PHP'
 $results = [];
 foreach ([false, null, [], ['ino' => 7], true, '7', 7, new \stdClass()] as $metadata) {
-    $GLOBALS['metadata'] = $metadata;
-    $GLOBALS['events'] = [];
-    $result = pmssLiveStatsLastLine('/fixture/log');
-    $results[] = [$result, $GLOBALS['events'], is_resource($GLOBALS['stream'])];
+    $results[] = tailObserve($metadata);
 }
 echo json_encode($results);
 PHP;
@@ -60,10 +54,7 @@ PHP;
         $script = $this->tailFixture().<<<'PHP'
 $results = [];
 foreach ([0, 7, 1024, 1025, 2048, PHP_INT_MAX] as $size) {
-    $GLOBALS['metadata'] = ['size' => $size];
-    $GLOBALS['events'] = [];
-    $result = pmssLiveStatsLastLine('relative.log');
-    $results[] = [$result, $GLOBALS['events'], is_resource($GLOBALS['stream'])];
+    $results[] = tailObserve(['size' => $size], 'relative.log');
 }
 echo json_encode($results);
 PHP;
@@ -120,6 +111,13 @@ function fstat($handle) {
 function fseek($handle, $offset) { return observe(['seek', $offset], 0, 'seek'); }
 function stream_get_contents($handle, $length) { return observe(['read', $length], "old\nlatest\npartial", 'read'); }
 function fclose($handle) { observe('close'); return \fclose($handle); }
+// Observe stream ownership after the reader finishes, before another case opens a handle.
+function tailObserve($metadata, $path = '/fixture/log') {
+    $GLOBALS['metadata'] = $metadata;
+    $GLOBALS['events'] = [];
+    $result = pmssLiveStatsLastLine($path);
+    return [$result, $GLOBALS['events'], is_resource($GLOBALS['stream'])];
+}
 PHP;
         return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/liveStats.php', 'LiveStatsReadSizeFixture');
     }
