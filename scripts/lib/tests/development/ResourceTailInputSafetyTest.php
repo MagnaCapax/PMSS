@@ -20,8 +20,7 @@ $rows = [];
 try {
     foreach ([[], [42], new \stdClass(), $stringable, $throwing, $stream, $closed,
         stream_context_create()] as $count) {
-        $GLOBALS['events'] = [];
-        $rows[] = [pmssResourceTailLineCount($count), $stats->getData('fixtur01', $count), $GLOBALS['events']];
+        $rows[] = array_merge([pmssResourceTailLineCount($count)], operationObserve([$stats, 'getData'], ['fixtur01', $count]));
     }
     // The limit is an observation, never ownership of the supplied handle.
     $rows[] = [$stringable->calls, is_resource($stream), ftell($stream)];
@@ -47,12 +46,10 @@ PHP;
         $script .= <<<'PHP'
 $rows = [];
 foreach ($cases as [$count, $expected]) {
-    $GLOBALS['events'] = [];
-    $rows[] = [pmssResourceTailLineCount($count), $stats->getData('fixtur01', $count), $GLOBALS['events']];
+    $rows[] = array_merge([pmssResourceTailLineCount($count)], operationObserve([$stats, 'getData'], ['fixtur01', $count]));
 }
 // The ordinary call still uses the maximum when the caller omits a count.
-$GLOBALS['events'] = [];
-$rows[] = [PMSS_RESOURCE_LOG_TAIL_LINES_MAX, $stats->getData('fixtur01'), $GLOBALS['events']];
+$rows[] = array_merge([PMSS_RESOURCE_LOG_TAIL_LINES_MAX], operationObserve([$stats, 'getData'], ['fixtur01']));
 echo json_encode($rows);
 PHP;
         $expected = [];
@@ -72,7 +69,7 @@ PHP;
     /** Intercept scripts/lib/resources.php path checks and command execution, with no host reads. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('ResourceTailInputFixture', ['observe'])
+        $script = \PMSS\Testing\ProcessFixture\source('ResourceTailInputFixture', ['observe', 'operationObserve'])
             .'require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function pmssPathTargetIsSafe($path, $allowMissing, $regular) { return true; }
 function pmssCommandPath($command) { return '/fixture/'.$command; }

@@ -14,9 +14,9 @@ $rows = [];
 foreach (['-', '--', '--help', '-W', '-c1000000', '--interval=0', "-\npath",
     "\0/fixture", "/fixture\0", "/fix\0ture"] as $target) {
     foreach ([false, true] as $keep) {
-        $GLOBALS['events'] = [];
-        $rows[] = [[pmssIopingProbeOutput($target, $keep), pmssIopingAverageMs($target),
-            pmssIopingMedianMs($target, $keep)], $GLOBALS['events']];
+        $rows[] = operationObserve(static function () use ($target, $keep) {
+            return [pmssIopingProbeOutput($target, $keep), pmssIopingAverageMs($target), pmssIopingMedianMs($target, $keep)];
+        });
     }
 }
 echo json_encode($rows);

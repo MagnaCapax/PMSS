@@ -15,18 +15,15 @@ class ResourceReaderUserInputSafetyTest extends TestCase
 $capture = \pmssTestingTextContainerCapture('fixtur01', static function ($values, $stream) use ($stats, $empty) {
     $values['context'] = stream_context_create();
     $rows = [];
-    foreach ($values as $user) {
-        $GLOBALS['events'] = [];
-        $value = $stats->getData($user);
-        $report = pmssResourceBuildReport('/fixture/stats', [$user]);
-        $rows[] = [$value, $report === $empty, $GLOBALS['events']];
-    }
+    foreach ($values as $user) $rows[] = operationObserve(static function () use ($stats, $user, $empty) {
+        return [$stats->getData($user), pmssResourceBuildReport('/fixture/stats', [$user]) === $empty];
+    });
     $rows[] = [$values['stringable']->calls, is_resource($stream), ftell($stream)];
     return $rows;
 }, 'Unexpected conversion');
 echo json_encode($capture[0]);
 PHP;
-        $expected = array_fill(0, 10, ['', true, []]);
+        $expected = array_fill(0, 10, [['', true], []]);
         $expected[] = [0, true, 0];
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
@@ -35,9 +32,8 @@ PHP;
     {
         $script = $this->readerFixture();
         $script .= <<<'PHP'
-$GLOBALS['events'] = [];
-$report = pmssResourceBuildReport('/fixture/stats', [[], 'fixtur01', new \stdClass(), 'fixtur02', ['fixtur01']]);
-echo json_encode([$report, $GLOBALS['events']]);
+echo json_encode(operationObserve(__NAMESPACE__.'\\pmssResourceBuildReport',
+    ['/fixture/stats', [[], 'fixtur01', new \stdClass(), 'fixtur02', ['fixtur01']]]));
 PHP;
         $row = \pmssResourceReportTemplate();
         foreach (\ResourceStatsAccumulator::RAW_METRICS as $metric) {
@@ -57,12 +53,9 @@ PHP;
         $script .= '$inputs = '.var_export($inputs, true).';';
         $script .= <<<'PHP'
 $rows = [];
-foreach ($inputs as $user) {
-    $GLOBALS['events'] = [];
-    $value = $stats->getData($user, 0);
-    $report = pmssResourceBuildReport('/fixture/stats', [$user]);
-    $rows[] = [$value, $report['missing'], $GLOBALS['events']];
-}
+foreach ($inputs as $user) $rows[] = operationObserve(static function () use ($stats, $user) {
+    return [$stats->getData($user, 0), pmssResourceBuildReport('/fixture/stats', [$user])['missing']];
+});
 echo json_encode($rows);
 PHP;
         $expected = [];
@@ -72,7 +65,7 @@ PHP;
             $events = $accepted ? [['safe', '/fixture/resources/'.$user, false, true],
                 ['capture', \pmssCommandArgvShellQuote(['/fixture/tail', '-n', '1', '/fixture/resources/'.$user]), 5],
                 ['read', '/fixture/stats/'.$user]] : [];
-            $expected[] = [$accepted ? 'sample' : '', $accepted && $user !== 'fixtur01' ? [$input] : [], $events];
+            $expected[] = [[$accepted ? 'sample' : '', $accepted && $user !== 'fixtur01' ? [$input] : []], $events];
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
@@ -80,7 +73,7 @@ PHP;
     /** Intercept all data probes in scripts/lib/resources.php and resources/show.php. */
     private function readerFixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('ResourceReaderUserInputFixture', ['observe']).'require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('ResourceReaderUserInputFixture', ['observe', 'operationObserve']).'require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function pmssPathTargetIsSafe($path, $allowMissing, $regular) {
     return observe(['safe', $path, $allowMissing, $regular], true, 'safe');
 }

@@ -4,7 +4,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/network/iptables.php';
-require_once dirname(__DIR__, 2).'/testing/filesystem.php';
+require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 
 class NetworkRestoreTransactionCharacterizationTest extends TestCase
 {
@@ -56,11 +56,10 @@ class NetworkRestoreTransactionCharacterizationTest extends TestCase
 
     private function transaction(bool $outputOnly, array $filter, array $nat, bool $restored = true): array
     {
-        $script = <<<'PHP'
-namespace NetworkTransactionFixture;
-function networkIptablesLog($level, $message) { $GLOBALS['events'][] = ['log', $level, $message]; }
+        $script = \PMSS\Testing\ProcessFixture\source('NetworkTransactionFixture', ['observe', 'operationObserve']).<<<'PHP'
+function networkIptablesLog($level, $message) { observe(['log', $level, $message], null, 'log'); }
 function networkIptablesRestore($data, $noflush = false) {
-    $GLOBALS['events'][] = ['restore', $data, $noflush]; return $GLOBALS['restored'];
+    return observe(['restore', $data, $noflush], $GLOBALS['restored'], 'restore');
 }
 PHP;
         // Export the stable facades on either revision; only the refactored tree needs the shared module.
@@ -69,10 +68,10 @@ PHP;
         if (function_exists('networkIptablesRuleSetsApply')) {
             $script .= \pmssTestingFunctionExport('networkIptablesRuleSetsApply', 'NetworkTransactionFixture');
         }
-        $script .= '$GLOBALS["events"] = []; $GLOBALS["restored"] = '.var_export($restored, true).';';
-        $script .= '$result = '.($outputOnly ? 'networkReplaceOutputRulesAtomically('.var_export($filter, true).')'
-            : 'networkApplyIptablesAtomically('.var_export($filter, true).', '.var_export($nat, true).')').';';
-        $script .= 'echo json_encode([$result, $GLOBALS["events"]]);';
+        $script .= '$GLOBALS["restored"] = '.var_export($restored, true).';';
+        $script .= 'echo json_encode(operationObserve(__NAMESPACE__.'.var_export($outputOnly
+            ? '\\networkReplaceOutputRulesAtomically' : '\\networkApplyIptablesAtomically', true).', '
+            .var_export($outputOnly ? [$filter] : [$filter, $nat], true).'));';
         return $this->pmssRunInlinePhpJson($script);
     }
 }

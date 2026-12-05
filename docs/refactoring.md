@@ -1092,6 +1092,10 @@ the shared string-conversion trap. Resource field/tail and storage-health invent
 NVMe metadata and capture-result fixtures use that observer too. Inventory capture
 setup and ordered SMART/NVMe/RAID snapshots each have one local adapter; input
 matrices, payload checks, command bytes and timeouts stay at their scenarios.
+Resource-reader/tail, ioping-target, account-directory and network-transaction
+fixtures use `ProcessFixture\operationObserve()` for trace reset and result pairing.
+Multi-reader callbacks retain call order and pair their result tuple with the trace;
+scenario inputs, expected values, command bytes and refusal checks stay local.
 Tests execute on testing machines;
 devbox verification checks changed-file PHP syntax only.
 WebUI marker readers select a callable and argument list before capture, without

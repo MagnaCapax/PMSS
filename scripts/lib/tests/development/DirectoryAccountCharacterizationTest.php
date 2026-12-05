@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/user/directories.php';
 
 /** Characterize user/directoryAccount.php through the existing public helper. */
@@ -9,8 +10,7 @@ class DirectoryAccountCharacterizationTest extends TestCase
 {
     private function runFixture(array $options): array
     {
-        $script = <<<'PHP'
-namespace DirectoryAccountFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('DirectoryAccountFixture', ['observe', 'operationObserve']).<<<'PHP'
 function pmssPathTargetIsSafe(...$arguments) { return true; }
 function pmssPathSegmentsAreSafe(...$arguments) { return true; }
 function is_dir($path) { return true; }
@@ -19,17 +19,15 @@ function file_exists($path) { return false; }
 function clearstatcache(...$arguments) {}
 function lstat($path) { return $GLOBALS['options']['existing'] ? ['mode' => 0700] : false; }
 function pmssAccountPathRun($user, $home, $paths, $command) {
-    $GLOBALS['events'][] = [$user, $home, $paths, $command];
-    return $GLOBALS['options']['success'];
+    return observe([$user, $home, $paths, $command], $GLOBALS['options']['success'], 'run');
 }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssAccountDirectoryEnsure', 'DirectoryAccountFixture');
         $script .= <<<'PHP'
 $GLOBALS['options'] = json_decode(getenv('PMSS_TEST_ACCOUNT_DIRECTORY'), true);
-$GLOBALS['events'] = [];
-$result = pmssAccountDirectoryEnsure('fixtur01', '/fixture/', $GLOBALS['options']['path'],
-    $GLOBALS['options']['mode'], 0751, static function ($message) { $GLOBALS['events'][] = ['log', $message]; });
-echo json_encode([$result, $GLOBALS['events']]);
+echo json_encode(operationObserve(__NAMESPACE__.'\\pmssAccountDirectoryEnsure',
+    ['fixtur01', '/fixture/', $GLOBALS['options']['path'], $GLOBALS['options']['mode'], 0751,
+        static function ($message) { observe(['log', $message], null, 'log'); }]));
 PHP;
         return $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_ACCOUNT_DIRECTORY' => json_encode($options + [
             'existing' => false, 'success' => true, 'path' => '/fixture/one/two', 'mode' => 0755,
