@@ -99,7 +99,7 @@ PHP;
     /** Intercept scripts/lib/lighttpd/accessLog.php; every acquired stream is private memory. */
     private function observe(array $cases): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('AccessLogMetadataFixture', ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('AccessLogMetadataFixture', ['observe', 'operationObserve']).<<<'PHP'
 // Eligibility checks stay fixed so only opened-inode metadata controls the decision.
 function pmssUserFilePathIsSafe($path) { return true; }
 function pmssRegularFilePathIsReadable($path) { return true; }
@@ -130,9 +130,10 @@ $rows = [];
 foreach ($cases as $case) {
     [$stat, $threshold, $cap] = $case;
     $GLOBALS['line'] = $case[3] ?? 'custom log entry';
-    $GLOBALS['stat'] = $stat; $GLOBALS['events'] = [];
-    $result = pmssLighttpdAccessLogTrimFile('/fixture/access.log', $threshold, $cap, 1800000000);
-    $rows[] = [$result, $GLOBALS['events'], $GLOBALS['contents'], is_resource($GLOBALS['handle'])];
+    $GLOBALS['stat'] = $stat;
+    [$result, $events] = operationObserve(__NAMESPACE__.'\\pmssLighttpdAccessLogTrimFile',
+        ['/fixture/access.log', $threshold, $cap, 1800000000]);
+    $rows[] = [$result, $events, $GLOBALS['contents'], is_resource($GLOBALS['handle'])];
 }
 echo json_encode($rows);
 PHP;

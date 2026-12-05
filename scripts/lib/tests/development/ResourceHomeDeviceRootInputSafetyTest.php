@@ -60,7 +60,7 @@ class ResourceHomeDeviceRootInputSafetyTest extends TestCase
     /** Load scripts/lib/resources/v1Devices.php behind intercepted boundary operations. */
     private function observe(array $cases): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('ResourceHomeDeviceRootInputFixture', ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('ResourceHomeDeviceRootInputFixture', ['observe', 'operationObserve']).<<<'PHP'
 function pmssCgroupPolicyMountSourceResolve($mount, $runner) {
     return observe(['mount', $mount, $runner !== null], '/dev/md1', 'mount');
 }
@@ -77,11 +77,9 @@ PHP;
         $script .= <<<'PHP'
 $rows = [];
 foreach ($cases as $case) {
-    $GLOBALS['events'] = [];
     $runner = empty($case['runner']) ? null : static function () { return '/dev/md1'; };
-    $value = !empty($case['default']) ? pmssResourceLogHomeDeviceKeys()
-        : pmssResourceLogHomeDeviceKeys($runner, $case['root']);
-    $rows[] = [$value, $GLOBALS['events']];
+    $rows[] = operationObserve(__NAMESPACE__.'\\pmssResourceLogHomeDeviceKeys',
+        !empty($case['default']) ? [] : [$runner, $case['root']]);
 }
 echo json_encode($rows);
 PHP;

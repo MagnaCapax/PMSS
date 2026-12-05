@@ -114,7 +114,7 @@ PHP;
     /** Intercept scripts/lib/storageBenchmark/device.php execution; acquire only memory streams. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkDdCaptureFixture', ['observe', 'caseKinds']).'require_once '
+        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkDdCaptureFixture', ['observe', 'caseKinds', 'operationObserve']).'require_once '
             .var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function runCommand($command, $verbose) {
     $GLOBALS['PMSS_LAST_COMMAND_OUTPUT'] = observe([$command, $verbose], $GLOBALS['capture'], 'execute');
@@ -122,9 +122,8 @@ function runCommand($command, $verbose) {
 }
 function observeCapture($capture) {
     $GLOBALS['capture'] = $capture;
-    $GLOBALS['events'] = [];
-    $dd = storageBenchmarkDdSeqread('/dev/fixture', 2, 3);
-    return [$dd, storageBenchmarkDdResultEntry(['device' => '/dev/fixture'], 'fixture-dd', 2, 3, $dd), $GLOBALS['events']];
+    [$dd, $events] = operationObserve(__NAMESPACE__.'\\storageBenchmarkDdSeqread', ['/dev/fixture', 2, 3]);
+    return [$dd, storageBenchmarkDdResultEntry(['device' => '/dev/fixture'], 'fixture-dd', 2, 3, $dd), $events];
 }
 \set_error_handler(static function ($level, $message) { throw new \ErrorException($message, 0, $level); });
 $summary = '2097152 bytes copied, 0.5 s, 2.1 MB/s';

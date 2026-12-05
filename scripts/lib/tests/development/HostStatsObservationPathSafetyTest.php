@@ -105,7 +105,7 @@ class HostStatsObservationPathSafetyTest extends TestCase
     /** Intercept scripts/lib/systemStats/observe.php and scripts/lib/diskIostat/observe.php acquisition. */
     private function observe(array $cases): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('HostStatsObservationPathFixture', ['observe']);
+        $script = \PMSS\Testing\ProcessFixture\source('HostStatsObservationPathFixture', ['observe', 'operationObserve']);
         $script .= 'require '.var_export(dirname(__DIR__, 2).'/diskIostat.php', true).';';
         $script .= '$GLOBALS["psi"] = '.var_export(self::PSI, true).';'.<<<'PHP'
 function is_readable($path) { return observe(['readable', $path], ($GLOBALS['case']['state'] ?? 'ok') !== 'unreadable'); }
@@ -129,13 +129,11 @@ PHP;
             'pmssDiskIostatReadContention', 'pmssSystemStatsJbd2HomeRead'], 'HostStatsObservationPathFixture');
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
+$functions = ['text' => 'pmssSystemStatsPsiRead', 'number' => 'pmssDiskIostatReadPsiFullAvg300',
+    'contention' => 'pmssDiskIostatReadContention', 'journal' => 'pmssSystemStatsJbd2HomeRead'];
 foreach ($cases as $case) {
-    $GLOBALS['case'] = $case; $GLOBALS['events'] = [];
-    $functions = ['text' => 'pmssSystemStatsPsiRead', 'number' => 'pmssDiskIostatReadPsiFullAvg300',
-        'contention' => 'pmssDiskIostatReadContention', 'journal' => 'pmssSystemStatsJbd2HomeRead'];
-    $function = __NAMESPACE__.'\\'.$functions[$case['kind']];
-    $value = $function(...$case['paths']);
-    $rows[] = [$value, $GLOBALS['events']];
+    $GLOBALS['case'] = $case;
+    $rows[] = operationObserve(__NAMESPACE__.'\\'.$functions[$case['kind']], $case['paths']);
 }
 echo json_encode($rows);
 PHP;

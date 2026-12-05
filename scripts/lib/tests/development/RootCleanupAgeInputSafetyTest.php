@@ -3,14 +3,14 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 class RootCleanupAgeInputSafetyTest extends TestCase
 {
     /** Intercept scripts/lib/rootCleanup/collect.php discovery and metadata reads. */
     private function fixture(string $body): array
     {
-        $script = <<<'PHP'
-namespace RootCleanupAgeInputFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('RootCleanupAgeInputFixture', ['operationObserve']).<<<'PHP'
 function observe($event, $value) { $GLOBALS['events'][] = $event; return $value; }
 function is_dir($path) { return observe('directory', true); }
 function glob($pattern) { return observe('glob', [$GLOBALS['path']]); }
@@ -39,10 +39,9 @@ class FileInfo {
 }
 function collect($kind, $days, $now, $mtime = 0) {
     $GLOBALS['path'] = $kind === 'atop' ? '/var/log/atop/atop_fixture' : '/var/log/fixture.log.1';
-    $GLOBALS['mtime'] = $mtime; $GLOBALS['events'] = [];
-    $result = $kind === 'atop' ? pmssSafeRootCleanupCollectAtopLogs($days, $now)
-        : pmssSafeRootCleanupCollectRotatedLogs($days, $now);
-    return [$result, $GLOBALS['events']];
+    $GLOBALS['mtime'] = $mtime;
+    return operationObserve(__NAMESPACE__.'\\'.($kind === 'atop'
+        ? 'pmssSafeRootCleanupCollectAtopLogs' : 'pmssSafeRootCleanupCollectRotatedLogs'), [$days, $now]);
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rootCleanup/collect.php',
