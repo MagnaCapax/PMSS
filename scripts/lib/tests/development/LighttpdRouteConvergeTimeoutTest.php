@@ -53,22 +53,19 @@ foreach (['hermes', 'transmission', 'chain'] as $route) {
 }
 echo json_encode($rows);
 PHP;
-        $rows = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_ROUTE_RUNTIME' => $runtime]);
-        foreach ($rows as $route => $cases) {
-            foreach ($cases as $case => [$commands, $nginx, $backoff]) {
+        $expected = [];
+        foreach (['hermes', 'transmission', 'chain'] as $route) {
+            foreach (['success', 'failure', 'timeout', 'timeout-zero', 'matched', 'backoff', 'bad-user', 'bad-home'] as $case) {
                 $skipped = in_array($case, ['matched', 'backoff', 'bad-user', 'bad-home'], true);
                 $timedOut = $case === 'timeout' || $case === 'timeout-zero';
                 $count = $skipped ? 0 : ($route === 'chain' && !$timedOut ? 2 : 1);
-                $this->assertSame($count, count($commands), $route.' '.$case);
-                foreach ($commands as [$command, $seconds, $limit, $log]) {
-                    $this->assertSame("/scripts/util/userConfigLighttpd.php 'fixtur01'", $command);
-                    $this->assertSame([60, 1048576, true], [$seconds, $limit, $log]);
-                }
-                $this->assertSame($timedOut || $case === 'backoff', $backoff, $route.' '.$case.' backoff');
-                $this->assertSame($route !== 'transmission' && in_array($case, ['success', 'matched'], true) ? 2 : 0,
-                    $nginx, $route.' '.$case.' nginx');
+                $expected[$route][$case] = [array_fill(0, $count,
+                    ["/scripts/util/userConfigLighttpd.php 'fixtur01'", 60, 1048576, true]),
+                    $route !== 'transmission' && in_array($case, ['success', 'matched'], true) ? 2 : 0,
+                    $timedOut || $case === 'backoff'];
             }
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_ROUTE_RUNTIME' => $runtime]));
         $source = $this->pmssReadRepoFile('scripts/cron/checkLighttpdInstances.php');
         $this->assertSame(3, substr_count($source, 'pmssLighttpdWatchdogConfigRefresh($thisUser)'));
     }

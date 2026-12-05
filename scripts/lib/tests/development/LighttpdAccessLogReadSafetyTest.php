@@ -14,9 +14,8 @@ class LighttpdAccessLogReadSafetyTest extends TestCase
     {
         $cases = [];
         foreach ([-1, false, null, true, '0', 0.0, []] as $seek) $cases[] = ['seek' => $seek];
-        foreach ($this->observe($cases) as $row) {
-            $this->assertSame([$this->skipped(), ['open', 'lock', 'identity', 'seek', 'close'], self::LINE, false, false], $row);
-        }
+        $this->assertSame(array_fill(0, count($cases),
+            [$this->skipped(), ['open', 'lock', 'identity', 'seek', 'close'], self::LINE, false, false]), $this->observe($cases));
     }
 
     /** Failed reads and unusable non-text captures cannot turn old metadata into age evidence. */
@@ -24,22 +23,22 @@ class LighttpdAccessLogReadSafetyTest extends TestCase
     {
         $cases = [];
         foreach ([false, null, true, 0, [], ''] as $read) $cases[] = ['read' => $read];
-        foreach ($this->observe($cases) as $row) {
-            $this->assertSame([$this->skipped(), ['open', 'lock', 'identity', 'seek', 'read', 'close'], self::LINE, false, false], $row);
-        }
+        $this->assertSame(array_fill(0, count($cases),
+            [$this->skipped(), ['open', 'lock', 'identity', 'seek', 'read', 'close'], self::LINE, false, false]), $this->observe($cases));
     }
 
     /** Both throwable families still propagate unchanged after the acquired stream is closed. */
     public function testSeekAndReadThrowablesRetainCleanupAndIdentity(): void
     {
+        $cases = $expected = [];
         foreach (['seek', 'read'] as $phase) {
-            foreach ([\RuntimeException::class, \Error::class] as $kind) {
-                $events = ['open', 'lock', 'identity', 'seek'];
-                if ($phase === 'read') $events[] = 'read';
-                $events[] = 'close';
-                $this->assertSame([[null, $events, self::LINE, false, true]], $this->observe([['fault' => $phase, 'kind' => $kind]]));
-            }
+            $events = ['open', 'lock', 'identity', 'seek'];
+            if ($phase === 'read') $events[] = 'read';
+            $events[] = 'close';
+            foreach ([\RuntimeException::class, \Error::class] as $kind) $cases[] = ['fault' => $phase, 'kind' => $kind];
+            array_push($expected, ...array_fill(0, 2, [null, $events, self::LINE, false, true]));
         }
+        $this->assertSame($expected, $this->observe($cases));
     }
 
     /** Size precedence, disabled caps, readable custom lines and timestamps keep their policies. */
@@ -49,19 +48,18 @@ class LighttpdAccessLogReadSafetyTest extends TestCase
         $read = array_merge($opened, ['seek', 'read']);
         $trim = ['status' => 'trimmed', 'sizeBefore' => 128, 'sizeAfter' => 0];
         $aged = ['status' => 'trimmed', 'sizeBefore' => 128, 'reason' => 'age', 'sizeAfter' => 0];
-        foreach ([
-            [[], $this->skipped(), array_merge($read, ['close']), self::LINE],
-            [['read' => 'custom format'], $aged, array_merge($read, ['truncate', 'flush', 'close']), ''],
-            [['read' => "\n"], $aged, array_merge($read, ['truncate', 'flush', 'close']), ''],
-            [['read' => '[01/Jan/2020:00:00:00 +0000]'], $aged, array_merge($read, ['truncate', 'flush', 'close']), ''],
-            [['cap' => null], $this->skipped(), array_merge($opened, ['close']), self::LINE],
-            [['cap' => 0], $this->skipped(), array_merge($opened, ['close']), self::LINE],
+        $cases = [
+            [[], [$this->skipped(), array_merge($read, ['close']), self::LINE, false, false]],
+            [['read' => 'custom format'], [$aged, array_merge($read, ['truncate', 'flush', 'close']), '', false, false]],
+            [['read' => "\n"], [$aged, array_merge($read, ['truncate', 'flush', 'close']), '', false, false]],
+            [['read' => '[01/Jan/2020:00:00:00 +0000]'], [$aged, array_merge($read, ['truncate', 'flush', 'close']), '', false, false]],
+            [['cap' => null], [$this->skipped(), array_merge($opened, ['close']), self::LINE, false, false]],
+            [['cap' => 0], [$this->skipped(), array_merge($opened, ['close']), self::LINE, false, false]],
             // Read faults are irrelevant once the independent size limit has already selected truncation.
-            [['threshold' => 64, 'fault' => 'read', 'kind' => \Error::class], $trim,
-                array_merge($opened, ['truncate', 'flush', 'close']), ''],
-        ] as [$case, $result, $events, $contents]) {
-            $this->assertSame([[$result, $events, $contents, false, false]], $this->observe([$case]));
-        }
+            [['threshold' => 64, 'fault' => 'read', 'kind' => \Error::class],
+                [$trim, array_merge($opened, ['truncate', 'flush', 'close']), '', false, false]],
+        ];
+        $this->assertSame(array_column($cases, 1), $this->observe(array_column($cases, 0)));
     }
 
     private function skipped(): array

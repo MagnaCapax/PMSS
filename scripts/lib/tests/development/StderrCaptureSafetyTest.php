@@ -68,8 +68,7 @@ foreach (['account', 'publish'] as $helper) {
 }
 echo json_encode($results);
 PHP;
-        $results = $this->pmssRunInlinePhpJson($script);
-        $index = 0;
+        $expected = [];
         foreach (['account', 'publish'] as $helper) {
             $stderrStage = $helper === 'account' ? 'stderr' : 'publish-stderr';
             $launchStage = $helper === 'account' ? 'launch' : 'publish-launch';
@@ -93,12 +92,10 @@ PHP;
                 $cases[$phase] = [null, $reason, $events, $phase === 'rewind' ? null : 300];
             }
             foreach ($cases as $case => [$ok, $reason, $events, $length]) {
-                for ($kind = 0; $kind < ($ok === null ? 2 : 1); $kind++) {
-                    $this->assertSame([$helper, $case, $ok, true, false, $reason, $events, $length, false],
-                        $results[$index++], $helper.':'.$case);
-                }
+                array_push($expected, ...array_fill(0, $ok === null ? 2 : 1,
+                    [$helper, $case, $ok, true, false, $reason, $events, $length, false]));
             }
         }
-        $this->assertSame($index, count($results));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

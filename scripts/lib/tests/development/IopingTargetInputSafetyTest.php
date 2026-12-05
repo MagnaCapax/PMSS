@@ -41,8 +41,12 @@ PHP;
 
     public function testValidTargetsKeepCommandBytesKeepFlagLockAndTimeout(): void
     {
-        $script = <<<'PHP'
+        // Check original bytes: leading spaces are path bytes, and ./ protects dash-named paths.
+        $targets = ['/', '/fixture/data', 'relative/data', './-name', "/fixture/space 'path",
+            ' -relative', 'relative/-child'];
+        $script = $this->fixture().'$targets = '.var_export($targets, true).';'.<<<'PHP'
 $rows = [];
+foreach ([false, true] as $GLOBALS['flock'])
 foreach ($targets as $target) {
     foreach ([false, true] as $keep) {
         $GLOBALS['events'] = [];
@@ -51,11 +55,8 @@ foreach ($targets as $target) {
 }
 echo json_encode($rows);
 PHP;
-        // Check original bytes: leading spaces are path bytes, and ./ protects dash-named paths.
-        $targets = ['/', '/fixture/data', 'relative/data', './-name', "/fixture/space 'path",
-            ' -relative', 'relative/-child'];
+        $expected = [];
         foreach ([false, true] as $flock) {
-            $expected = [];
             foreach ($targets as $target) {
                 foreach ([false, true] as $keep) {
                     $argv = ['/fixture/bin/ioping', '-c', '60', '-i', '0.1', '-w', '12'];
@@ -72,9 +73,8 @@ PHP;
                     $expected[] = ['time=2 ms', $events];
                 }
             }
-            $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().
-                '[$targets, $GLOBALS["flock"]] = '.var_export([$targets, $flock], true).';'.$script));
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 
     /** Intercept scripts/lib/runtime/ioping.php acquisition while using real quoting helpers. */

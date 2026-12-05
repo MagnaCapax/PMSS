@@ -78,28 +78,29 @@ function fclose($handle) {
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/arpKeepalive.php', 'ArpSocketFixture');
-        $exercise = <<<'PHP'
-$GLOBALS['requests'] = $GLOBALS['payloads'] = [];
-$GLOBALS['closes'] = 0;
-$GLOBALS['socket'] = null;
-$GLOBALS['failure'] = $failureType === '' ? null : new $failureType('write failure');
-[$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssArpKeepaliveSend', [$ip]);
-echo json_encode([$result, $GLOBALS['requests'], $GLOBALS['payloads'], $GLOBALS['closes'],
-    is_resource($GLOBALS['socket']), $caught === $GLOBALS['failure']]);
-PHP;
-        foreach (['', 'localhost', '::1', '999.1.1.1', '10.0.0.9:10', "10.0.0.9\n", "\0".'10.0.0.9', "10.0.0.9\0"] as $invalid) {
-            $this->assertSame([false, [], [], 0, false, true], $this->pmssRunInlinePhpJson(
-                $script.'[$ip, $GLOBALS["openFails"], $GLOBALS["writeResult"], $failureType] = '
-                .var_export([$invalid, false, 1, ''], true).';'.$exercise));
-        }
+        $cases = array_chunk(['', 'localhost', '::1', '999.1.1.1', '10.0.0.9:10', "10.0.0.9\n", "\0".'10.0.0.9', "10.0.0.9\0"], 1);
+        $expected = array_fill(0, count($cases), [false, [], [], 0, false, true]);
         foreach ([[true, 1, ''], [false, false, ''], [false, 0, ''], [false, 1, ''],
             [false, 1, 'RuntimeException'], [false, 1, 'Error']] as [$openFails, $writeResult, $failureType]) {
-            $this->assertSame([
-                $failureType !== '' ? null : (!$openFails && $writeResult === 1),
-                [['udp://10.0.0.9:9', 1]], $openFails ? [] : ['k'], $openFails ? 0 : 1, false, true,
-            ], $this->pmssRunInlinePhpJson($script.'[$ip, $GLOBALS["openFails"], $GLOBALS["writeResult"], $failureType] = '
-                .var_export(['10.0.0.9', $openFails, $writeResult, $failureType], true).';'.$exercise));
+            $cases[] = ['10.0.0.9', $openFails, $writeResult, $failureType];
+            $expected[] = [$failureType !== '' ? null : (!$openFails && $writeResult === 1),
+                [['udp://10.0.0.9:9', 1]], $openFails ? [] : ['k'], $openFails ? 0 : 1, false, true];
         }
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+$rows = [];
+foreach ($cases as $case) {
+    [$ip, $GLOBALS['openFails'], $GLOBALS['writeResult'], $failureType] = $case + [1 => false, 2 => 1, 3 => ''];
+    $GLOBALS['requests'] = $GLOBALS['payloads'] = [];
+    $GLOBALS['closes'] = 0;
+    $GLOBALS['socket'] = null;
+    $GLOBALS['failure'] = $failureType === '' ? null : new $failureType('write failure');
+    [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssArpKeepaliveSend', [$ip]);
+    $rows[] = [$result, $GLOBALS['requests'], $GLOBALS['payloads'], $GLOBALS['closes'],
+        is_resource($GLOBALS['socket']), $caught === $GLOBALS['failure']];
+}
+echo json_encode($rows);
+PHP;
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 
     public function testEmptyRouteOutputIsTreatedAsNotOnLink(): void

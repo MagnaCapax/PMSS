@@ -67,9 +67,8 @@ try {
 }
 echo json_encode($results);
 PHP;
-        $results = $this->pmssRunInlinePhpJson($script);
+        $expected = [];
         $checks = ['entry-stat', 'entry-regular', 'inode', 'opened-regular'];
-        $index = 0;
         foreach (['existing', 'temporary'] as $kind) {
             $path = $kind === 'existing' ? '/fixture/state' : '/fixture/state.pmss-tmp-'.str_repeat('61', 6);
             $opens = [[$path, $kind === 'existing' ? 'rbn' : 'xb', $kind === 'existing' ? 0022 : 0077]];
@@ -82,12 +81,10 @@ PHP;
                 if ($case !== 'success' && $case !== 'open-failed') $events[] = 'close';
                 $success = $case === 'success';
                 $tmp = $kind === 'temporary' && $success ? $path : null;
-                for ($type = 0; $type < ($throws ? 2 : 1); $type++) {
-                    $this->assertSame([$kind, $case, true, $success, $success, $tmp, 0022, $events, $opens, []],
-                        $results[$index++], $kind.': '.$case);
-                }
+                array_push($expected, ...array_fill(0, $throws ? 2 : 1,
+                    [$kind, $case, true, $success, $success, $tmp, 0022, $events, $opens, []]));
             }
         }
-        $this->assertSame($index, count($results));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

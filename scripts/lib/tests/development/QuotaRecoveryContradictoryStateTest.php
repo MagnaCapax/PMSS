@@ -66,11 +66,8 @@ foreach ($cases as [$quotaOffOk, $types, $rc, $stdout, $stderr]) {
 echo json_encode($results);
 PHP;
         // Namespaced I/O probes leave all live files and quota commands untouched.
-        $results = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(count($cases), count($results));
-        foreach ($cases as $index => [$quotaOffOk, $types, $rc, $stdout, $stderr, $expected, $expectedHeaders]) {
-            $this->assertSame([$expected, $quotaOffOk ? [] : ['quotaon -p /home'], $expectedHeaders],
-                $results[$index], 'case '.$index);
-        }
+        $this->assertSame(array_map(static function (array $case): array {
+            return [$case[5], $case[0] ? [] : ['quotaon -p /home'], $case[6]];
+        }, $cases), $this->pmssRunInlinePhpJson($script));
     }
 }
