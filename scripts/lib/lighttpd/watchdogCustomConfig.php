@@ -63,12 +63,13 @@ function pmssLighttpdWatchdogCustomConfigRecover(string $username, string $home,
     $result = pmssUserWatchdogCommandRun(pmssBuildUserServiceShellCommand($username, $command), 30, $username, 'lighttpd');
     // Missing prerequisites need creation, not fragment quarantine. Use fixed
     // paths rather than trusting diagnostic text to select a root command.
-    if ($result['rc'] !== 0 && !$result['timed_out']
+    // Unknown status or timeout evidence cannot authorize configuration writes.
+    if (is_int($result['rc'] ?? null) && $result['rc'] !== 0 && ($result['timed_out'] ?? null) === false
         && (!file_exists($home.'/.lighttpd/custom') || !is_dir($home.'/.lighttpd/custom.d'))) {
         @unlink($statePath);
         $repair = pmssLighttpdWatchdogConfigRefresh($username, true);
         clearstatcache();
-        $repaired = $repair['rc'] === 0 && !$repair['timed_out']
+        $repaired = ($repair['rc'] ?? null) === 0 && ($repair['timed_out'] ?? null) === false
             && is_file($home.'/.lighttpd/custom') && is_dir($home.'/.lighttpd/custom.d');
         pmssUserLog($username, 'lighttpd missing include preparation '.($repaired ? 'completed' : 'failed'));
         return $repaired;
