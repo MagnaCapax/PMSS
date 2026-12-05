@@ -46,21 +46,17 @@ foreach ([hex2bin('111fc0d900000000'), hex2bin('111fc0d901000000'),
 }
 echo json_encode($results);
 PHP;
-        $results = $this->pmssRunInlinePhpJson($script);
-        $index = 0;
+        $expected = [];
         // Valid headers and read errors retain limits; corrupt/short strings allow fresh recovery.
         foreach ([false, false, true, true, true, true, true, false] as $invalid) {
             foreach ([true, false] as $closed) {
                 foreach (['none', 'read', 'close', 'both'] as $fault) {
-                    foreach ([0, 1] as $kind) {
-                        $expected = $fault === 'none' ? ['quotacheck -vumn'.($closed && $invalid ? 'cb' : '').' /home'] : null;
-                        $this->assertSame([$expected, true, 1, false], $results[$index], 'case '.$index);
-                        ++$index;
-                    }
+                    $commands = $fault === 'none' ? ['quotacheck -vumn'.($closed && $invalid ? 'cb' : '').' /home'] : null;
+                    array_push($expected, ...array_fill(0, 2, [$commands, true, 1, false]));
                 }
             }
         }
-        $this->assertSame($index, count($results));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 
     public function testCorruptObservationsCannotAuthorizeRecoveryOrHeaderReads(): void
@@ -115,19 +111,18 @@ foreach ($cases as [$quotaOffOk, $types, $rc, $stdout, $stderr]) {
 }
 echo json_encode($results);
 PHP;
-        $results = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(count($cases), count($results));
-        foreach ($cases as $index => [$quotaOffOk, $types, $rc, $stdout, $stderr, $expected]) {
+        $expected = [];
+        foreach ($cases as [$quotaOffOk, $types, $rc, $stdout, $stderr, $checks]) {
             $queried = !$quotaOffOk && $types !== null && $types !== [];
             $headers = [];
-            if (!$quotaOffOk && $expected !== []) {
+            if (!$quotaOffOk && $checks !== []) {
                 foreach ($types as $type) $headers[] = '/fixture/quota/aquota.'.$type;
             } elseif ($queried && $rc === 0 && $stdout === $user && $stderr === '') {
                 // A later missing group line retains the earlier harmless user header probe.
                 $headers[] = '/fixture/quota/aquota.user';
             }
-            $this->assertSame([$expected, $queried ? ['quotaon -p /home'] : [], $headers],
-                $results[$index], 'case '.$index);
+            $expected[] = [$checks, $queried ? ['quotaon -p /home'] : [], $headers];
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

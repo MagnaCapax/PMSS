@@ -47,9 +47,9 @@ function pmssUserConfigNormaliseToggleValue($user, $key) {
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/add/failureRollback.php',
             'AddUserSystemUserRollbackFixture', ['systemUserCreate.php']);
-        $script .= <<<'PHP'
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
-foreach (json_decode(getenv('PMSS_TEST_USERADD_ROLLBACK'), true) as [$rc, $account, $home]) {
+foreach ($cases as [$rc, $account, $home]) {
     $GLOBALS['rc'] = $rc;
     $GLOBALS['account'] = $account;
     $GLOBALS['home'] = $home;
@@ -68,18 +68,18 @@ foreach (json_decode(getenv('PMSS_TEST_USERADD_ROLLBACK'), true) as [$rc, $accou
 }
 echo json_encode($results);
 PHP;
-        $results = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_USERADD_ROLLBACK' => json_encode($cases)]);
-        $this->assertSame(count($cases), count($results));
-        foreach ($cases as $index => [$rc, $account, $home]) {
+        $expected = [];
+        foreach ($cases as [$rc, $account, $home]) {
             $armed = $rc === 0 || ($rc === -1 && ($account || $home));
             $fatal = $rc === 0 ? null : ['FAIL', 'Create system user failed; aborting provisioning', 'useradd_failed'];
-            $this->assertSame([
+            $expected[] = [
                 $rc === 0 ? 'success boundary' : 'failure boundary', $fatal,
                 $rc !== 0 && $armed, $armed, $armed,
                 [['Create system user', "useradd --skel /etc/skel -m 'fixtur01'"]],
                 $rc === -1 ? ['fixtur01'] : [],
                 $rc === -1 && !$account ? ['/home/fixtur01'] : [],
-            ], $results[$index], 'case '.$index);
+            ];
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

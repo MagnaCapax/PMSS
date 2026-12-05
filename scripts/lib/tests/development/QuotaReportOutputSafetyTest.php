@@ -60,11 +60,8 @@ foreach ($cases as [$stdout, $rc, $elapsed]) {
 }
 echo json_encode($results);
 PHP;
-        $results = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(count($cases), count($results));
-        foreach ($expected as $index => $report) {
-            $this->assertSame([$report, [['fixture-close-fds; fixture-quota', 5]]], $results[$index],
-                'Quota output case '.$index);
-        }
+        $this->assertSame(array_map(static function (array $report): array {
+            return [$report, [['fixture-close-fds; fixture-quota', 5]]];
+        }, $expected), $this->pmssRunInlinePhpJson($script));
     }
 }

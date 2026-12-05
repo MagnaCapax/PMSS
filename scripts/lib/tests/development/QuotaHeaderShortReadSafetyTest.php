@@ -69,9 +69,9 @@ function pmssQuotaCommandRun($command, $runner) {
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/recovery.php', 'QuotaHeaderShortReadFixture');
-        $script .= <<<'PHP'
+        $script .= '$cases = json_decode('.var_export(json_encode($cases, JSON_PRESERVE_ZERO_FRACTION), true).', true);'.<<<'PHP'
 $results = [];
-foreach (json_decode(getenv('PMSS_TEST_QUOTA_SHORT_READ'), true) as [$type, $header, $stat, $statFault, $closeFault, $closed]) {
+foreach ($cases as [$type, $header, $stat, $statFault, $closeFault, $closed]) {
     $GLOBALS['type'] = $type; $GLOBALS['header'] = $header; $GLOBALS['stat'] = $stat;
     $GLOBALS['closed'] = $closed; $GLOBALS['events'] = $GLOBALS['handles'] = [];
     foreach (['stat' => $statFault, 'close' => $closeFault] as $stage => $fault) {
@@ -87,18 +87,16 @@ foreach (json_decode(getenv('PMSS_TEST_QUOTA_SHORT_READ'), true) as [$type, $hea
 }
 echo json_encode($results);
 PHP;
-        $results = $this->pmssRunInlinePhpJson($script, [
-            'PMSS_TEST_QUOTA_SHORT_READ' => json_encode($cases, JSON_PRESERVE_ZERO_FRACTION),
-        ]);
-        $this->assertSame(count($cases), count($results));
-        foreach ($cases as $index => [$type, $header, $stat, $statFault, $closeFault, $closed, $fresh]) {
+        $expected = [];
+        foreach ($cases as [$type, $header, $stat, $statFault, $closeFault, $closed, $fresh]) {
             $short = $header !== null && strlen($header) < 16;
             $throws = $closeFault !== null || ($short && $statFault !== null);
             $events = [['open', '/fixture/quota/aquota.'.$type, 'rb'], ['read', true, 8]];
             if ($short) $events[] = ['stat', true];
             $events[] = ['close', true];
             $commands = $throws ? null : ['quotacheck -v'.$type[0].'mn'.($fresh ? 'cb' : '').' /home'];
-            $this->assertSame([$commands, true, false, $events], $results[$index], 'case '.$index);
+            $expected[] = [$commands, true, false, $events];
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

@@ -1205,6 +1205,10 @@ Backup-close, web-root rollback/copy/restore and paired build-probe fixtures use
 these batches without separate row indexes or count assertions. Build read cases
 and path-dependent launch expectations stay parent-owned; copy/path inputs are
 embedded directly rather than encoded through fixture-only environment keys.
+Quota report/header recovery, media-stack port and user-creation rollback fixtures
+use the same parent-derived batches; port observations project only their existing
+asserted fields. Short-header and user-creation inputs are embedded directly too;
+short-header cases retain compact JSON and native float metadata in the inline argument.
 
 Process and monitoring fixtures use `TestCase::pmssWriteFiles()` for ordered
 file trees and `pmssWriteSymlinks()` for executable, namespace and descriptor links. The shared

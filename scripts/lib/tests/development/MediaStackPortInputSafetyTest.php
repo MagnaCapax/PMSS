@@ -50,11 +50,9 @@ PHP;
         foreach (["\0", "\0config.xml", "config\0.xml", "config.xml\0", ".config/\0/config.xml"] as $relative) {
             $cases[] = ['read', '/fixture/fixtur01', 'radarr', '<Port>23001</Port>', $relative];
         }
-        $results = $this->observe($cases);
-        $this->assertSame(count($cases), count($results));
-        foreach ($results as $index => $result) {
-            $this->assertSame([$cases[$index][0] === 'ensure' ? [] : null, []], $result);
-        }
+        $this->assertSame(array_map(static function (array $case): array {
+            return [$case[0] === 'ensure' ? [] : null, []];
+        }, $cases), $this->observe($cases));
     }
 
     public function testCorruptConfigurationsCannotCertifyAnOtherwiseValidPort(): void
@@ -65,12 +63,10 @@ PHP;
                 $cases[] = ['read', '/fixture/fixtur01', $app, $corrupt, null];
             }
         }
-        $results = $this->observe($cases);
-        $this->assertSame(count($cases), count($results));
-        foreach ($results as [$port, $events]) {
-            $this->assertSame(null, $port);
-            $this->assertSame(['realpath', 'realpath', 'filesize', 'read'], array_column($events, 0));
-        }
+        $this->assertSame(array_fill(0, count($cases), [null, ['realpath', 'realpath', 'filesize', 'read']]),
+            array_map(static function (array $row): array {
+                return [$row[0], array_column($row[1], 0)];
+            }, $this->observe($cases)));
     }
 
     public function testOrdinaryInputsKeepPortsAndObservationOrder(): void
@@ -85,14 +81,14 @@ PHP;
         ];
         $cases = [];
         foreach ($samples as [$app, $content]) $cases[] = ['read', '/fixture/fixtur01/', $app, $content, null];
-        $results = $this->observe($cases);
-        $this->assertSame(count($samples), count($results));
-        foreach ($results as $index => [$port, $events]) {
-            $this->assertSame($samples[$index][2], $port);
+        $expected = [];
+        foreach ($samples as [$app, $content, $port]) {
             $stages = ['realpath', 'realpath', 'filesize'];
-            if ($samples[$index][1] !== null && $samples[$index][1] !== '') $stages[] = 'read';
-            $this->assertSame($stages, array_column($events, 0));
-            $this->assertSame('/fixture/fixtur01', $events[0][1]);
+            if ($content !== null && $content !== '') $stages[] = 'read';
+            $expected[] = [$port, $stages, '/fixture/fixtur01'];
         }
+        $this->assertSame($expected, array_map(static function (array $row): array {
+            return [$row[0], array_column($row[1], 0), $row[1][0][1]];
+        }, $this->observe($cases)));
     }
 }
