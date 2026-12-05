@@ -8,8 +8,16 @@ require_once __DIR__.'/watchdogConfig.php';
 /** Accept only one exact custom.d fragment named by a failed syntax check. */
 function pmssLighttpdWatchdogCustomConfigFailure(string $home, array $result): ?string
 {
-    if (($result['rc'] ?? 0) === 0 || !empty($result['timed_out'])) return null;
-    $output = (string) ($result['stderr'] ?? '')."\n".(string) ($result['stdout'] ?? '');
+    // Only a completed failed parse with native status evidence may select a fragment.
+    if ($home === '' || pmssFilesystemPathHasNulByte($home)
+        || !is_int($result['rc'] ?? null) || $result['rc'] === 0
+        || ($result['timed_out'] ?? null) !== false) return null;
+    $stderr = $result['stderr'] ?? null;
+    $stdout = $result['stdout'] ?? null;
+    // Reject the whole capture before conversion or matching can hide corrupt evidence.
+    if (!is_string($stderr) || !is_string($stdout)
+        || pmssFilesystemPathHasNulByte($stderr) || pmssFilesystemPathHasNulByte($stdout)) return null;
+    $output = $stderr."\n".$stdout;
     preg_match_all('/\bsource: ([^\r\n]+) line: [0-9]+ pos: [0-9]+ parser failed[^\r\n]*/', $output, $matches);
     $paths = [];
     $directory = rtrim($home, '/').'/.lighttpd/custom.d';

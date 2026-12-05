@@ -28,6 +28,14 @@ Keep the canonical installer/update details under `docs/install.md` and
    documented in [`docs/update.md`](./update.md#phase-2--scriptsutilupdate-step2php).
 
 ## Key Modules
+- **scripts/lib/lighttpd/watchdogCustomConfig.php** requires a native nonzero
+  integer parse status, an explicit false timeout and NUL-free text in both
+  capture streams before a diagnostic may select a customer fragment. Empty or
+  NUL-containing home paths also retain the existing unattributed `null` result.
+  Valid diagnostics, duplicate attribution and ambiguous-fragment refusal retain
+  their behavior (ADR 0222). `LighttpdCustomConfigEvidenceSafetyTest` covers the
+  boundary without service or filesystem probes; execution stays on testing
+  machines, with changed-file PHP syntax checks on the devbox.
 - **Customer native-process selectors** retain distinct identity and failure
   policies. `configureTorrentClientsProcess.php` accepts known qBittorrent paths
   and roots; `transmissionLaunch.php` requires the selected executable;
