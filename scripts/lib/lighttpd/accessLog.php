@@ -97,7 +97,8 @@ function pmssLighttpdAccessLogTrimFile(string $path, int $thresholdBytes, ?int $
         $closed = @fclose($handle);
     }
 
-    if (!$closed) {
+    // Only native true closure certifies completion; malformed observations keep the close failure.
+    if ($closed !== true) {
         $result = ['status' => 'error', 'reason' => 'close_failed']
             + ($sizeBefore === null ? [] : ['sizeBefore' => $sizeBefore]);
     }

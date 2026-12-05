@@ -13,8 +13,8 @@ function storageBenchmarkFileReserve(string $path): ?array
     } finally {
         $closed = @fclose($handle);
     }
-    // Allocation needs native integer inode fields and a successful close; faults still propagate.
-    return $closed && is_array($identity)
+    // Allocation needs native integer inode fields and a native true close; faults still propagate.
+    return $closed === true && is_array($identity)
         && is_int($identity['dev'] ?? null) && is_int($identity['ino'] ?? null)
         ? ['dev' => $identity['dev'], 'ino' => $identity['ino']] : null;
 }
