@@ -10,7 +10,7 @@ class TrafficLimitBoundaryCharacterizationTest extends TestCase
 {
     public function testMarkerTouchRetainsGuardWriteAndChmodOrdering(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('TrafficMarkerFixture', ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('TrafficMarkerFixture', ['observe', 'operationObserve']).<<<'PHP'
 function pmssTrafficLimitMarkerPathIsSafe($path) { return observe('safe', $GLOBALS['safe']); }
 function pmssIntegerSettingFileWrite($path, $value) { return observe(['write', $path, $value], $GLOBALS['written'], 'write'); }
 function touch($path) { return observe(['touch', $path], $GLOBALS['written'], 'touch'); }
@@ -38,9 +38,8 @@ PHP;
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as [$safe, $written, $mode, $cap]) {
-    $GLOBALS['safe'] = $safe; $GLOBALS['written'] = $written; $GLOBALS['mode'] = $mode; $GLOBALS['events'] = [];
-    $result = pmssTrafficLimitMarkerTouch('fixtur01', '/fixture/marker', $cap);
-    $results[] = [$result, $GLOBALS['events']];
+    $GLOBALS['safe'] = $safe; $GLOBALS['written'] = $written; $GLOBALS['mode'] = $mode;
+    $results[] = operationObserve(__NAMESPACE__.'\\pmssTrafficLimitMarkerTouch', ['fixtur01', '/fixture/marker', $cap]);
 }
 echo json_encode($results);
 PHP;
@@ -49,7 +48,7 @@ PHP;
 
     public function testAccountRefusalsAndHomeFallbackRetainMessagesAndExitCodes(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('TrafficAccountFixture', ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('TrafficAccountFixture', ['observe', 'operationObserve']).<<<'PHP'
 function function_exists($name) { return in_array($name, ['pmssNormalizeUsername', 'posix_geteuid'], true); }
 function pmssNormalizeUsername($raw) { return strtolower(trim($raw)); }
 function pmssTrafficLimitCliUsernameNormalize($raw) { $raw = pmssNormalizeUsername($raw); return preg_match('/^[a-z][a-z0-9]{0,7}$/D', $raw) ? $raw : null; }
@@ -81,10 +80,10 @@ PHP;
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as [$raw, $uid, $account, $dir, $link]) {
-    $GLOBALS['uid'] = $uid; $GLOBALS['account'] = $account; $GLOBALS['dir'] = $dir; $GLOBALS['link'] = $link; $GLOBALS['events'] = [];
+    $GLOBALS['uid'] = $uid; $GLOBALS['account'] = $account; $GLOBALS['dir'] = $dir; $GLOBALS['link'] = $link;
     $exit = 99;
-    $result = pmssTrafficLimitResolveCliUserHome($raw, 'fixture usage', $exit);
-    $results[] = [$result, $exit, $GLOBALS['events']];
+    [$result, $events] = operationObserve(__NAMESPACE__.'\\pmssTrafficLimitResolveCliUserHome', [$raw, 'fixture usage', &$exit]);
+    $results[] = [$result, $exit, $events];
 }
 echo json_encode($results);
 PHP;

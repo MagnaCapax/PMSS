@@ -104,7 +104,7 @@ PHP;
     /** Intercept scripts/lib/runtime/ioping.php lookup and capture; no host command or lock is used. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('IopingCaptureSafetyFixture', ['observe']).'require_once '
+        $script = \PMSS\Testing\ProcessFixture\source('IopingCaptureSafetyFixture', ['observe', 'operationObserve']).'require_once '
             .var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function pmssCommandPath($name) { return $name === 'ioping' ? '/fixture/bin/ioping' : ''; }
 function pmssCommandCapture($command, $timeout) {
@@ -113,9 +113,8 @@ function pmssCommandCapture($command, $timeout) {
 // Snapshot all three consumers before the next case resets their command trace.
 function captureObserve($capture) {
     $GLOBALS['capture'] = $capture;
-    $GLOBALS['events'] = [];
-    return [[pmssIopingProbeOutput('/fixture/data'), pmssIopingAverageMs('/fixture/data'),
-        pmssIopingMedianMs('/fixture/data')], $GLOBALS['events']];
+    return operationObserve(static function () { return [pmssIopingProbeOutput('/fixture/data'),
+        pmssIopingAverageMs('/fixture/data'), pmssIopingMedianMs('/fixture/data')]; });
 }
 \set_error_handler(static function ($level, $message) { throw new \ErrorException($message, 0, $level); });
 PHP;

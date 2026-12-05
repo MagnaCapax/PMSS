@@ -94,7 +94,7 @@ class ResourceBlkioDirectoryInputSafetyTest extends TestCase
     /** Intercept scripts/lib/resources/v1Blkio.php reads; export the real selector and guard. */
     private function observe(array $cases): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('ResourceBlkioDirectoryInputFixture', ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('ResourceBlkioDirectoryInputFixture', ['observe', 'operationObserve']).<<<'PHP'
 function pmssResourceLogReadBlkioReadWrite($path, $devices) {
     $index = count($GLOBALS['events']);
     return observe([$path, $devices], $GLOBALS['case']['reads'][$index] ?? null, 'read');
@@ -107,10 +107,9 @@ PHP;
 $rows = [];
 foreach ($cases as $case) {
     $GLOBALS['case'] = $case;
-    $GLOBALS['events'] = [];
-    $value = !empty($case['defaults']) ? pmssResourceLogReadBlkioBytesWithSource($case['directory'])
-        : pmssResourceLogReadBlkioBytesWithSource($case['directory'], $case['bfq'] ?? 'first', $case['throttle'] ?? 'second', $case['devices'] ?? null);
-    $rows[] = [$value, $GLOBALS['events']];
+    $arguments = !empty($case['defaults']) ? [$case['directory']]
+        : [$case['directory'], $case['bfq'] ?? 'first', $case['throttle'] ?? 'second', $case['devices'] ?? null];
+    $rows[] = operationObserve(__NAMESPACE__.'\\pmssResourceLogReadBlkioBytesWithSource', $arguments);
 }
 echo json_encode($rows);
 PHP;

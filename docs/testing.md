@@ -119,6 +119,9 @@ aggregate observations stay with callers; exceptions propagate unchanged.
 Marker, verified-open, access-log, stream-close and benchmark signal fixtures
 compose it around `pmssTestingOperationCapture()` for `[[result, throwable], events]`.
 Reference outputs and observations before shutdown retries remain caller-owned.
+Traffic account fixtures pass exit-code references through the argument array;
+blkio defaults retain omitted arguments. Benchmark target message capture composes
+inside trace capture, while inode and ioping fixtures retain ordered multi-call observations.
 
 Torrent-client operation fixtures use `TestCase::pmssMakeCallbacks($results,
 $events)` for callbacks that return a fixed value and, when an event array is
