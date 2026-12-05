@@ -99,6 +99,14 @@ precedence, command bytes and result fields. `StorageBenchmarkDdCaptureSafetyTes
 intercepts execution and publication data; tests run on the testing machine,
 with changed-file PHP syntax checks on the devbox.
 
+Benchmark command-field and dd readers require array capture containers before
+accessing stream fields. Malformed containers retain the unavailable field or
+measurement result, preserving dd's command status without invoking object offset
+hooks. Valid arrays, missing/null stream defaults and publication shapes remain
+unchanged (ADR 0189). `StorageBenchmarkCaptureContainerSafetyTest` covers both
+boundaries and their size/publication consumers with intercepted operations;
+execution belongs on testing machines, with changed-file PHP syntax checks here.
+
 Saved benchmark metric columns use the existing zero fallback for non-finite
 values, including numeric JSON tokens and strings that overflow PHP floats.
 Finite values retain their formatting and conversions. `StorageBenchmarkShowLastTest`
