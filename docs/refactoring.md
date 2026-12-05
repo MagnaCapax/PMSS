@@ -1082,7 +1082,11 @@ precedence in local adapters; case matrices, throwable identity, event order and
 stream-lifetime assertions remain explicit. Boot, integer-setting, umask, lock
 metadata and backup fixtures use the same observer; parser diagnostic mutation
 still precedes its fault. Lock snapshots reuse ordered field substitutions and
-the shared string-conversion trap. Tests execute on testing machines;
+the shared string-conversion trap. Resource field/tail and storage-health inventory,
+NVMe metadata and capture-result fixtures use that observer too. Inventory capture
+setup and ordered SMART/NVMe/RAID snapshots each have one local adapter; input
+matrices, payload checks, command bytes and timeouts stay at their scenarios.
+Tests execute on testing machines;
 devbox verification checks changed-file PHP syntax only.
 WebUI marker readers select a callable and argument list before capture, without
 a dispatch callback. Fault matrices, ownership observations and assertions stay local.

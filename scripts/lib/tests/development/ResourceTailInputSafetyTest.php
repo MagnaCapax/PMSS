@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/resources.php';
 
 class ResourceTailInputSafetyTest extends TestCase
@@ -19,8 +20,8 @@ $rows = [];
 try {
     foreach ([[], [42], new \stdClass(), $stringable, $throwing, $stream, $closed,
         stream_context_create()] as $count) {
-        $GLOBALS['commands'] = [];
-        $rows[] = [pmssResourceTailLineCount($count), $stats->getData('fixtur01', $count), $GLOBALS['commands']];
+        $GLOBALS['events'] = [];
+        $rows[] = [pmssResourceTailLineCount($count), $stats->getData('fixtur01', $count), $GLOBALS['events']];
     }
     // The limit is an observation, never ownership of the supplied handle.
     $rows[] = [$stringable->calls, is_resource($stream), ftell($stream)];
@@ -46,12 +47,12 @@ PHP;
         $script .= <<<'PHP'
 $rows = [];
 foreach ($cases as [$count, $expected]) {
-    $GLOBALS['commands'] = [];
-    $rows[] = [pmssResourceTailLineCount($count), $stats->getData('fixtur01', $count), $GLOBALS['commands']];
+    $GLOBALS['events'] = [];
+    $rows[] = [pmssResourceTailLineCount($count), $stats->getData('fixtur01', $count), $GLOBALS['events']];
 }
 // The ordinary call still uses the maximum when the caller omits a count.
-$GLOBALS['commands'] = [];
-$rows[] = [PMSS_RESOURCE_LOG_TAIL_LINES_MAX, $stats->getData('fixtur01'), $GLOBALS['commands']];
+$GLOBALS['events'] = [];
+$rows[] = [PMSS_RESOURCE_LOG_TAIL_LINES_MAX, $stats->getData('fixtur01'), $GLOBALS['events']];
 echo json_encode($rows);
 PHP;
         $expected = [];
@@ -71,13 +72,11 @@ PHP;
     /** Intercept scripts/lib/resources.php path checks and command execution, with no host reads. */
     private function fixture(): string
     {
-        $script = 'namespace ResourceTailInputFixture; require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('ResourceTailInputFixture', ['observe'])
+            .'require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function pmssPathTargetIsSafe($path, $allowMissing, $regular) { return true; }
 function pmssCommandPath($command) { return '/fixture/'.$command; }
-function pmssCommandCapture($command, $timeout) {
-    $GLOBALS['commands'][] = [$command, $timeout];
-    return ['rc' => 0, 'stdout' => " sample\n"];
-}
+function pmssCommandCapture($command, $timeout) { return observe([$command, $timeout], ['rc' => 0, 'stdout' => " sample\n"], 'capture'); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/resources.php', 'ResourceTailInputFixture');
         $script .= <<<'PHP'

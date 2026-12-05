@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/storageHealth.php';
 
 /** Inventory boundary coverage for scripts/lib/storageHealth/nvme.php. */
@@ -43,16 +44,13 @@ PHP;
     public function testScalarAndNullMetadataKeepProbeArgumentsAndPayload(): void
     {
         // Isolate the boundary without launching nvme or accessing a device.
-        $script = <<<'PHP'
-namespace NvmeMetadataValueFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('NvmeMetadataValueFixture', ['observe']).<<<'PHP'
 function pmssCommandPath($command) { return '/fixture/nvme'; }
 function pmssStorageHealthProbeCommand($kind, $kname, $command) {
-    $GLOBALS['probe'] = [$kind, $kname, $command];
-    return ['command' => $command];
+    return observe([$kind, $kname, $command], ['command' => $command], 'probe');
 }
 function pmssCommandCapture($command, $timeout) {
-    $GLOBALS['capture'] = [$command, $timeout];
-    return ['rc' => 0, 'stdout' => "temperature : 42 C\nmedia_errors : 0\n"];
+    return observe([$command, $timeout], ['rc' => 0, 'stdout' => "temperature : 42 C\nmedia_errors : 0\n"], 'capture');
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/nvme.php',
@@ -64,13 +62,14 @@ foreach ([null, false, true, 0, 1, 1.5, NAN, INF, -INF, '', 'fixture'] as $value
 }
 $results = [];
 foreach ($rows as $metadata) {
+    $GLOBALS['events'] = [];
     $disk = ['path' => '/dev/nvme0n1'] + $metadata;
     $entry = pmssStorageHealthSnapshotNvme($disk, [], 'fixture');
     $command = "nvme smart-log '/dev/nvme0n1' 2>/dev/null";
     $results[] = [$entry === pmssStorageHealthParseNvmeOutput(
         "temperature : 42 C\nmedia_errors : 0\n", $disk, null, 'fixture'),
-        $GLOBALS['probe'] === ['nvme', (string) ($metadata['kname'] ?? ''), $command],
-        $GLOBALS['capture'] === [$command, 20]];
+        $GLOBALS['events'][0] === ['nvme', (string) ($metadata['kname'] ?? ''), $command],
+        $GLOBALS['events'][1] === [$command, 20]];
 }
 echo json_encode($results);
 PHP;
