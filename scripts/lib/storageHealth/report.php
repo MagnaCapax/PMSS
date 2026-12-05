@@ -58,7 +58,8 @@ function pmssStorageHealthReportMain(array $argv): int
     if (($parsed = pmssParseCliTokensOrHelp($argv, $usage)) === null) return 0;
 
     $jsonPath = pmssCliOptionString($parsed, 'json', null, '/var/log/pmss/storage-health.jsonl');
-    if (!is_file($jsonPath)) {
+    // Reject corrupt path bytes before probing, retaining the missing-snapshot result.
+    if (pmssFilesystemPathHasNulByte($jsonPath) || !is_file($jsonPath)) {
         return pmssCliReturnWithStderr("No snapshot file found at {$jsonPath}\n");
     }
 

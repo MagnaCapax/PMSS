@@ -473,6 +473,12 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   return shapes, probe order and payload bytes remain unchanged. Internal device
   modules are replaced as part of the full scripts-tree update, with no legacy
   module copies retained (ADR 0364).
+  The report CLI rejects NUL-containing JSONL paths before filesystem probes or
+  history reads, retaining its missing-snapshot stderr diagnostic and exit code.
+  Empty or absent `--json` values still select the default log; valid path bytes,
+  raw/empty report output and read ordering remain unchanged.
+  `StorageHealthReportPathSafetyTest` intercepts the boundaries without host I/O;
+  execution stays on testing machines, with changed-file PHP syntax checks here.
   NVMe snapshots parse stdout only after a zero command exit status. Failed,
   locked, and timed-out probes return the existing `null` unavailable result,
   including when they captured partial metrics; empty or NUL-containing successful
