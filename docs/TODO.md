@@ -196,6 +196,14 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   content prefixes and compare every window offset; extension-only selection
   omits extensionless commands. The architectural stop remains: no runtime
   extraction, with runtime LOC and concepts deltas both 0.
+  The latest 2026-12-05 pass used NUL-delimited tracked paths and checked content
+  prefixes separately: 3,612 source paths included 12 selected by PHP/shebang
+  content, with two non-file entries excluded before reading. Six-line runtime
+  windows (180-byte minimum, variable/declaration-name normalization) produced
+  four overlapping matches, all in these three facades. A 45-token runtime PHP
+  pass also matched the already tracked cleanup and UID-probe boundaries, data
+  tables and include lists. No safe extraction arc was identified; ADR 0022's
+  delivery prerequisite remains the architectural stop.
 
 ## Recently Completed
 
