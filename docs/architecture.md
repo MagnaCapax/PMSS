@@ -227,6 +227,16 @@ Keep the canonical installer/update details under `docs/install.md` and
   using its checked single-file API (#1254). Missing, linked or unreadable siblings
   still leave the whole group unavailable; no new delivered dependency is required
   (ADR 0322).
+  The 2026-12-05 DRY recheck inventoried 5,320 tracked regular files and selected
+  3,618 source paths, including extensionless commands and bundled code. Five-line
+  normalized windows and a separate 40-token pass over 1,061 non-test PHP paths
+  confirmed this three-facade fallback. ADR 0322 deliberately retains it until
+  delivery guarantees the shared loader first; `PanelFacadeLoaderCompatibilityTest`
+  also checks that the batch API remains absent with a legacy loader. Extraction
+  therefore stops at the delivery prerequisite, rather than defining that API
+  inside a facade. No runtime extraction was made; runtime LOC and concepts
+  deltas remain 0. Syntax checks do not apply to this documentation-only change;
+  execution tests remain on the testing VM and CI.
 - **etc/skel/www/configureTorrentClientsVersion.php** owns switch-lock acquisition
   until a successful return transfers the stream to its caller. A thrown `flock()`
   closes the stream; busy locks still close before the unchanged refusal is built.
