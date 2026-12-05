@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/user/trafficLimit.php';
 
 /** Locks trafficLimitMarkers.php and trafficLimitAccount.php without real accounts or writes. */
@@ -9,13 +10,12 @@ class TrafficLimitBoundaryCharacterizationTest extends TestCase
 {
     public function testMarkerTouchRetainsGuardWriteAndChmodOrdering(): void
     {
-        $script = <<<'PHP'
-namespace TrafficMarkerFixture;
-function pmssTrafficLimitMarkerPathIsSafe($path) { $GLOBALS['events'][] = 'safe'; return $GLOBALS['safe']; }
-function pmssIntegerSettingFileWrite($path, $value) { $GLOBALS['events'][] = ['write', $path, $value]; return $GLOBALS['written']; }
-function touch($path) { $GLOBALS['events'][] = ['touch', $path]; return $GLOBALS['written']; }
-function chmod($path, $mode) { $GLOBALS['events'][] = ['chmod', $path, $mode]; return $GLOBALS['mode']; }
-function pmssTrafficLimitLog($user, $message) { $GLOBALS['events'][] = ['log', $user, $message]; }
+        $script = \PMSS\Testing\ProcessFixture\source('TrafficMarkerFixture', ['observe']).<<<'PHP'
+function pmssTrafficLimitMarkerPathIsSafe($path) { return observe('safe', $GLOBALS['safe']); }
+function pmssIntegerSettingFileWrite($path, $value) { return observe(['write', $path, $value], $GLOBALS['written'], 'write'); }
+function touch($path) { return observe(['touch', $path], $GLOBALS['written'], 'touch'); }
+function chmod($path, $mode) { return observe(['chmod', $path, $mode], $GLOBALS['mode'], 'chmod'); }
+function pmssTrafficLimitLog($user, $message) { observe(['log', $user, $message], null, 'log'); }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssTrafficLimitMarkerTouch', 'TrafficMarkerFixture');
         $script .= <<<'PHP'
@@ -50,16 +50,15 @@ PHP;
 
     public function testAccountRefusalsAndHomeFallbackRetainMessagesAndExitCodes(): void
     {
-        $script = <<<'PHP'
-namespace TrafficAccountFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('TrafficAccountFixture', ['observe']).<<<'PHP'
 function function_exists($name) { return in_array($name, ['pmssNormalizeUsername', 'posix_geteuid'], true); }
 function pmssNormalizeUsername($raw) { return strtolower(trim($raw)); }
 function pmssTrafficLimitCliUsernameNormalize($raw) { $raw = pmssNormalizeUsername($raw); return preg_match('/^[a-z][a-z0-9]{0,7}$/D', $raw) ? $raw : null; }
-function posix_geteuid() { $GLOBALS['events'][] = 'euid'; return $GLOBALS['uid']; }
-function pmssTrafficLimitCliUserAccountLookup($user) { $GLOBALS['events'][] = ['lookup', $user]; return $GLOBALS['account']; }
-function is_dir($path) { $GLOBALS['events'][] = ['dir', $path]; return $GLOBALS['dir']; }
-function is_link($path) { $GLOBALS['events'][] = ['link', $path]; return $GLOBALS['link']; }
-function fwrite($stream, $text) { $GLOBALS['events'][] = ['stderr', $text]; return strlen($text); }
+function posix_geteuid() { return observe('euid', $GLOBALS['uid']); }
+function pmssTrafficLimitCliUserAccountLookup($user) { return observe(['lookup', $user], $GLOBALS['account'], 'lookup'); }
+function is_dir($path) { return observe(['dir', $path], $GLOBALS['dir'], 'dir'); }
+function is_link($path) { return observe(['link', $path], $GLOBALS['link'], 'link'); }
+function fwrite($stream, $text) { return observe(['stderr', $text], strlen($text), 'stderr'); }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssTrafficLimitResolveCliUserHome', 'TrafficAccountFixture');
         $account = ['dir' => '/fixture/home'];

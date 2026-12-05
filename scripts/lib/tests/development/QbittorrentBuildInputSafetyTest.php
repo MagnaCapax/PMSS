@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once __DIR__.'/../../user/qbittorrentBuildProbe.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/qbittorrentBuildProbe.php';
 
@@ -40,17 +41,15 @@ class QbittorrentBuildInputSafetyTest extends TestCase
     /** Export each implementation into intercepted profile and process operations. */
     private function observeProbes(array $paths): array
     {
-        $script = <<<'PHP'
-namespace BuildProbeInputFixture;
-function sys_get_temp_dir() { $GLOBALS['events'][] = ['temp']; return '/fixture'; }
-function random_bytes($length) { $GLOBALS['events'][] = ['random', $length]; return str_repeat('x', $length); }
-function mkdir($path, $mode) { $GLOBALS['events'][] = ['mkdir', $path, $mode]; return true; }
-function getenv($key) { $GLOBALS['events'][] = ['env', $key]; return '/fixture/bin:/usr/bin'; }
+        $script = \PMSS\Testing\ProcessFixture\source('BuildProbeInputFixture', ['observe']).<<<'PHP'
+function sys_get_temp_dir() { return observe(['temp'], '/fixture', 'temp'); }
+function random_bytes($length) { return observe(['random', $length], str_repeat('x', $length), 'random'); }
+function mkdir($path, $mode) { return observe(['mkdir', $path, $mode], true, 'mkdir'); }
+function getenv($key) { return observe(['env', $key], '/fixture/bin:/usr/bin', 'env'); }
 function proc_open($command, $descriptors, &$pipes, $cwd, $env) {
-    $GLOBALS['events'][] = ['launch', $command, $descriptors, $cwd, $env];
-    return false;
+    return observe(['launch', $command, $descriptors, $cwd, $env], false, 'launch');
 }
-function profileClean($path) { $GLOBALS['events'][] = ['clean', $path]; }
+function profileClean($path) { observe(['clean', $path], null, 'clean'); }
 PHP;
         $script .= \pmssTestingFunctionExports(['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'],
             'BuildProbeInputFixture', ['pmssQbittorrentBuildProbeClean' => 'profileClean',

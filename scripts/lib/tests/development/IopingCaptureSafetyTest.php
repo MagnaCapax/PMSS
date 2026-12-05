@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 class IopingCaptureSafetyTest extends TestCase
 {
@@ -19,10 +20,8 @@ class IopingCaptureSafetyTest extends TestCase
             $captures[] = ['rc' => 0, 'stdout' => '', 'stderr' => $value];
         }
         $script = $this->fixture().'$captures = '.var_export($captures, true).';'.<<<'PHP'
-$stream = \fopen('php://memory', 'w+');
-$text = new class {
-    public function __toString() { throw new \RuntimeException('unexpected text conversion'); }
-};
+$stream = \pmssTestingMemoryStreamCreate();
+$text = \pmssTestingStringableValue('', new \RuntimeException('unexpected text conversion'));
 foreach ([$stream, new \stdClass(), $text] as $value) {
     $captures[] = $value;
     $captures[] = ['rc' => $value, 'stdout' => 'time=1 ms'];
@@ -32,9 +31,9 @@ foreach ([$stream, new \stdClass(), $text] as $value) {
 $rows = [];
 foreach ($captures as $capture) {
     $GLOBALS['capture'] = $capture;
-    $GLOBALS['calls'] = [];
+    $GLOBALS['events'] = [];
     $rows[] = [[pmssIopingProbeOutput('/fixture/data'), pmssIopingAverageMs('/fixture/data'),
-        pmssIopingMedianMs('/fixture/data')], $GLOBALS['calls']];
+        pmssIopingMedianMs('/fixture/data')], $GLOBALS['events']];
 }
 \fclose($stream);
 echo json_encode($rows);
@@ -69,9 +68,9 @@ PHP;
 $rows = [];
 foreach ($cases as [$capture]) {
     $GLOBALS['capture'] = $capture;
-    $GLOBALS['calls'] = [];
+    $GLOBALS['events'] = [];
     $rows[] = [[pmssIopingProbeOutput('/fixture/data'), pmssIopingAverageMs('/fixture/data'),
-        pmssIopingMedianMs('/fixture/data')], $GLOBALS['calls']];
+        pmssIopingMedianMs('/fixture/data')], $GLOBALS['events']];
 }
 echo json_encode($rows, JSON_PRESERVE_ZERO_FRACTION);
 PHP;
@@ -83,12 +82,8 @@ PHP;
     public function testTimeoutAndUnusedStreamsNeverConvertObjectsOrConsumeResources(): void
     {
         $script = $this->fixture().<<<'PHP'
-$stream = \fopen('php://memory', 'w+');
-\fwrite($stream, 'time=1 ms');
-\rewind($stream);
-$text = new class {
-    public function __toString() { throw new \RuntimeException('unexpected text conversion'); }
-};
+$stream = \pmssTestingMemoryStreamCreate('time=1 ms');
+$text = \pmssTestingStringableValue('', new \RuntimeException('unexpected text conversion'));
 $rows = [];
 foreach ([$stream, new \stdClass(), $text] as $value) {
     foreach ([124, 137, 75] as $status) {
@@ -119,12 +114,11 @@ PHP;
     /** Intercept scripts/lib/runtime/ioping.php lookup and capture; no host command or lock is used. */
     private function fixture(): string
     {
-        $script = <<<'PHP'
-namespace IopingCaptureSafetyFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('IopingCaptureSafetyFixture', ['observe']).'require_once '
+            .var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function pmssCommandPath($name) { return $name === 'ioping' ? '/fixture/bin/ioping' : ''; }
 function pmssCommandCapture($command, $timeout) {
-    $GLOBALS['calls'][] = [$command, $timeout];
-    return $GLOBALS['capture'];
+    return observe([$command, $timeout], $GLOBALS['capture'], 'capture');
 }
 \set_error_handler(static function ($level, $message) { throw new \ErrorException($message, 0, $level); });
 PHP;

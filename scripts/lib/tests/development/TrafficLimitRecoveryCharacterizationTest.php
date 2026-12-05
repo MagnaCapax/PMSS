@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/user/trafficLimit.php';
 
 /** Locks trafficLimitThrottle.php and trafficLimitReconcile.php with observations and actions stubbed. */
@@ -9,17 +10,16 @@ class TrafficLimitRecoveryCharacterizationTest extends TestCase
 {
     public function testCooldownUsesTheSameAgeBoundaryForBothAssertionSources(): void
     {
-        $script = <<<'PHP'
-namespace TrafficCooldownFixture;
-function pmssTrafficLimitMarkerPathIsSafe($path) { $GLOBALS['events'][] = 'safe'; return $GLOBALS['safe']; }
-function pmssPathExistsOrLink($path) { $GLOBALS['events'][] = 'exists'; return $GLOBALS['marker']; }
-function pmssTrafficLimitThrottleFilePath($user, $root) { $GLOBALS['events'][] = ['path', $user, $root]; return $GLOBALS['path']; }
-function pmssRegularFilePathIsReadable($path) { $GLOBALS['events'][] = ['readable', $path]; return $GLOBALS['readable']; }
-function filemtime($path) { $GLOBALS['events'][] = ['mtime', $path]; return $GLOBALS['mtime']; }
-function time() { $GLOBALS['events'][] = 'time'; return 1000; }
-function pmssTrafficLimitLog($user, $message) { $GLOBALS['events'][] = ['log', $user, $message]; }
-function pmssTrafficLimitThrottleOrphanReconcile(...$args) { $GLOBALS['events'][] = ['orphan', $args]; return $GLOBALS['action']; }
-function pmssTrafficLimitThrottleLiftAfterCooldown(...$args) { $GLOBALS['events'][] = ['lift', $args]; return $GLOBALS['action']; }
+        $script = \PMSS\Testing\ProcessFixture\source('TrafficCooldownFixture', ['observe']).<<<'PHP'
+function pmssTrafficLimitMarkerPathIsSafe($path) { return observe('safe', $GLOBALS['safe']); }
+function pmssPathExistsOrLink($path) { return observe('exists', $GLOBALS['marker']); }
+function pmssTrafficLimitThrottleFilePath($user, $root) { return observe(['path', $user, $root], $GLOBALS['path'], 'path'); }
+function pmssRegularFilePathIsReadable($path) { return observe(['readable', $path], $GLOBALS['readable'], 'readable'); }
+function filemtime($path) { return observe(['mtime', $path], $GLOBALS['mtime'], 'mtime'); }
+function time() { return observe('time', 1000); }
+function pmssTrafficLimitLog($user, $message) { observe(['log', $user, $message], null, 'log'); }
+function pmssTrafficLimitThrottleOrphanReconcile(...$args) { return observe(['orphan', $args], $GLOBALS['action'], 'orphan'); }
+function pmssTrafficLimitThrottleLiftAfterCooldown(...$args) { return observe(['lift', $args], $GLOBALS['action'], 'lift'); }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssTrafficLimitThrottleReconcileWithoutUsage', 'TrafficCooldownFixture');
         $base = ['safe' => true, 'marker' => true, 'path' => '/fixture/display', 'readable' => true, 'mtime' => 899, 'action' => true];
@@ -63,12 +63,11 @@ PHP;
 
     public function testCooldownLiftRetainsTwoAttemptsAndSecondResult(): void
     {
-        $script = <<<'PHP'
-namespace TrafficLiftFixture;
-function pmssTrafficLimitMarkerRemove($user, $path) { $GLOBALS['events'][] = ['remove', $user, $path]; return $GLOBALS['remove']; }
-function pmssTrafficLimitLog($user, $message) { $GLOBALS['events'][] = ['log', $user, $message]; }
-function pmssTrafficLimitThrottleApply(...$args) { $GLOBALS['events'][] = ['apply', $args]; return array_shift($GLOBALS['attempts']); }
-function sleep($seconds) { $GLOBALS['events'][] = ['sleep', $seconds]; }
+        $script = \PMSS\Testing\ProcessFixture\source('TrafficLiftFixture', ['observe']).<<<'PHP'
+function pmssTrafficLimitMarkerRemove($user, $path) { return observe(['remove', $user, $path], $GLOBALS['remove'], 'remove'); }
+function pmssTrafficLimitLog($user, $message) { observe(['log', $user, $message], null, 'log'); }
+function pmssTrafficLimitThrottleApply(...$args) { observe(['apply', $args], null, 'apply'); return array_shift($GLOBALS['attempts']); }
+function sleep($seconds) { observe(['sleep', $seconds], null, 'sleep'); }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssTrafficLimitThrottleLiftAfterCooldown', 'TrafficLiftFixture');
         $script .= <<<'PHP'
@@ -92,12 +91,11 @@ PHP;
 
     public function testApplyRetainsActionResultsAndFailureMessages(): void
     {
-        $script = <<<'PHP'
-namespace TrafficApplyFixture;
-function pmssTrafficLimitThrottleFilePath($user, $root) { $GLOBALS['events'][] = ['path', $user, $root]; return $GLOBALS['path']; }
-function pmssTrafficLimitThrottleFileWrite($path, $cap, &$error) { $GLOBALS['events'][] = ['write', $path, $cap, $error]; $error = $GLOBALS['error']; return $GLOBALS['ok']; }
-function pmssTrafficLimitThrottleFileRemove($path, &$error) { $GLOBALS['events'][] = ['remove', $path, $error]; $error = $GLOBALS['error']; return $GLOBALS['ok']; }
-function pmssTrafficLimitLog($user, $message) { $GLOBALS['events'][] = ['log', $user, $message]; }
+        $script = \PMSS\Testing\ProcessFixture\source('TrafficApplyFixture', ['observe']).<<<'PHP'
+function pmssTrafficLimitThrottleFilePath($user, $root) { return observe(['path', $user, $root], $GLOBALS['path'], 'path'); }
+function pmssTrafficLimitThrottleFileWrite($path, $cap, &$error) { observe(['write', $path, $cap, $error], null, 'write'); $error = $GLOBALS['error']; return $GLOBALS['ok']; }
+function pmssTrafficLimitThrottleFileRemove($path, &$error) { observe(['remove', $path, $error], null, 'remove'); $error = $GLOBALS['error']; return $GLOBALS['ok']; }
+function pmssTrafficLimitLog($user, $message) { observe(['log', $user, $message], null, 'log'); }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssTrafficLimitThrottleApply', 'TrafficApplyFixture');
         $cases = $expected = [];

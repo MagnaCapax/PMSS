@@ -178,6 +178,10 @@ Process-fixture `caseStart()` accepts phase lists or keyed message maps, with a
 null kind for ordinary runs. `caseKinds()` shares that reset for ordered exceptions
 and errors, or one ordinary run, forwarding an optional message suffix to `caseStart()`.
 Keep scenario selection and custom observations local; use `source()` for child imports.
+Traffic-limit, build-probe and ioping fixtures reuse that source/observation setup;
+port-scan fixtures use `observeNumbered()` for positional faults while retaining
+completion snapshots and throwable identity. Ioping conversion traps and seeded
+memory readers reuse the input helpers; case matrices and expected traces stay local.
 Keep captured null results on throws and assert throwable identity separately;
 parent-owned case order makes echoed scenario labels unnecessary in complete batches.
 `caseObserve()` reads the current scenario from `$GLOBALS['case']`, like the other

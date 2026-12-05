@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 final class PortManagerScanCompletionSafetyTest extends TestCase
 {
@@ -18,13 +19,11 @@ final class PortManagerScanCompletionSafetyTest extends TestCase
                 $cases[] = ['normal', $failAt, $class];
             }
         }
-        $script = 'namespace PortManagerScanCompletionFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
-use function pmssTestingOperationCapture;
+        $script = \PMSS\Testing\ProcessFixture\source('PortManagerScanCompletionFixture', ['observeNumbered']).<<<'PHP'
 // Every host boundary is synthetic; no directory, reservation or socket is opened.
 function boundary($stage) {
-    $GLOBALS['events'][] = $stage;
     $GLOBALS['observed'][] = $GLOBALS['complete'];
-    if (count($GLOBALS['events']) === $GLOBALS['failAt']) throw $GLOBALS['failure'];
+    observeNumbered($stage);
 }
 function is_dir($path) {
     $kind = basename($path);
@@ -53,9 +52,10 @@ $results = [];
 foreach ($cases as [$mode, $failAt, $class]) {
     // Reusing true models a caller that already completed an earlier scan.
     $GLOBALS['complete'] = true;
-    $GLOBALS['mode'] = $mode; $GLOBALS['failAt'] = $failAt;
+    $GLOBALS['mode'] = $mode;
     $GLOBALS['events'] = []; $GLOBALS['observed'] = [];
     $GLOBALS['failure'] = $class === null ? null : new $class('fixture scan fault');
+    $GLOBALS['faults'] = [$failAt => $GLOBALS['failure']];
     [$ports, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssPortManagerUsedPorts',
         ['/fixture/managed/', '/fixture/legacy/', &$GLOBALS['complete']]);
     $results[] = [$ports, $GLOBALS['complete'],
