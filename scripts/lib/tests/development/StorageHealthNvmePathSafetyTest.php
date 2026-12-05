@@ -46,7 +46,7 @@ PHP;
     public function testScalarAndNullMetadataKeepProbeArgumentsAndPayload(): void
     {
         // Isolate the boundary without launching nvme or accessing a device.
-        $script = \PMSS\Testing\ProcessFixture\source('NvmeMetadataValueFixture', ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('NvmeMetadataValueFixture', ['observe', 'operationObserve']).<<<'PHP'
 function pmssCommandPath($command) { return '/fixture/nvme'; }
 function pmssStorageHealthProbeCommand($kind, $kname, $command) {
     return observe([$kind, $kname, $command], ['command' => $command], 'probe');
@@ -64,14 +64,13 @@ foreach ([null, false, true, 0, 1, 1.5, NAN, INF, -INF, '', 'fixture'] as $value
 }
 $results = [];
 foreach ($rows as $metadata) {
-    $GLOBALS['events'] = [];
     $disk = ['path' => '/dev/nvme0n1'] + $metadata;
-    $entry = pmssStorageHealthSnapshotNvme($disk, [], 'fixture');
+    [$entry, $events] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthSnapshotNvme', [$disk, [], 'fixture']);
     $command = "nvme smart-log '/dev/nvme0n1' 2>/dev/null";
     $results[] = [$entry === pmssStorageHealthParseNvmeOutput(
         "temperature : 42 C\nmedia_errors : 0\n", $disk, null, 'fixture'),
-        $GLOBALS['events'][0] === ['nvme', (string) ($metadata['kname'] ?? ''), $command],
-        $GLOBALS['events'][1] === [$command, 20]];
+        $events[0] === ['nvme', (string) ($metadata['kname'] ?? ''), $command],
+        $events[1] === [$command, 20]];
 }
 echo json_encode($results);
 PHP;

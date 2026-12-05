@@ -66,7 +66,7 @@ PHP;
     /** Intercept scripts/lib/storageBenchmark/fio.php acquisition and parsing; no files or commands run. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkFioCaptureFixture', ['observe']).'require_once '
+        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkFioCaptureFixture', ['observe', 'operationObserve']).'require_once '
             .var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function pmssCreatePrivateTempFile($prefix) { return observe(['allocate', $prefix], '/fixture/fio.json', 'allocate'); }
 function runCommand($command, $verbose) { return observe(['execute', $command, $verbose], $GLOBALS['rc'], 'execute'); }
@@ -77,9 +77,8 @@ function pmssJsonDecodeAssoc($payload) { observe(['decode', $payload], null, 'de
 function fioObserve($payload, $rc = 0) {
     $GLOBALS['payload'] = $payload;
     $GLOBALS['rc'] = $rc;
-    $GLOBALS['events'] = [];
     $job = ['name' => 'fixture', 'rw' => 'read', 'iodepth' => 1, 'numjobs' => 1, 'direct' => 1];
-    return [fioRun('/fixture/data', 4096, 1, $job), $GLOBALS['events']];
+    return operationObserve(__NAMESPACE__.'\\fioRun', ['/fixture/data', 4096, 1, $job]);
 }
 \set_error_handler(static function ($level, $message) { throw new \ErrorException($message, 0, $level); });
 $valid = '{"jobs":[{"read":{"iops":2}}]}';

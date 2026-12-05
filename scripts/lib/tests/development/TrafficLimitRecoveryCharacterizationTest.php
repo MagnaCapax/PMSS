@@ -10,7 +10,7 @@ class TrafficLimitRecoveryCharacterizationTest extends TestCase
 {
     public function testCooldownUsesTheSameAgeBoundaryForBothAssertionSources(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('TrafficCooldownFixture', ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('TrafficCooldownFixture', ['observe', 'operationObserve']).<<<'PHP'
 function pmssTrafficLimitMarkerPathIsSafe($path) { return observe('safe', $GLOBALS['safe']); }
 function pmssPathExistsOrLink($path) { return observe('exists', $GLOBALS['marker']); }
 function pmssTrafficLimitThrottleFilePath($user, $root) { return observe(['path', $user, $root], $GLOBALS['path'], 'path'); }
@@ -52,9 +52,8 @@ PHP;
 $results = [];
 foreach ($cases as $case) {
     foreach ($case as $key => $value) $GLOBALS[$key] = $value;
-    $GLOBALS['events'] = [];
-    $result = pmssTrafficLimitThrottleReconcileWithoutUsage('fixtur01', '/fixture/marker', 100, '/fixture/home');
-    $results[] = [$result, $GLOBALS['events']];
+    $results[] = operationObserve(__NAMESPACE__.'\\pmssTrafficLimitThrottleReconcileWithoutUsage',
+        ['fixtur01', '/fixture/marker', 100, '/fixture/home']);
 }
 echo json_encode($results);
 PHP;
@@ -63,7 +62,7 @@ PHP;
 
     public function testCooldownLiftRetainsTwoAttemptsAndSecondResult(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('TrafficLiftFixture', ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('TrafficLiftFixture', ['observe', 'operationObserve']).<<<'PHP'
 function pmssTrafficLimitMarkerRemove($user, $path) { return observe(['remove', $user, $path], $GLOBALS['remove'], 'remove'); }
 function pmssTrafficLimitLog($user, $message) { observe(['log', $user, $message], null, 'log'); }
 function pmssTrafficLimitThrottleApply(...$args) { observe(['apply', $args], null, 'apply'); return array_shift($GLOBALS['attempts']); }
@@ -81,9 +80,9 @@ PHP;
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as [$remove, $first, $second]) {
-    $GLOBALS['remove'] = $remove; $GLOBALS['attempts'] = [$first, $second]; $GLOBALS['events'] = [];
-    $result = pmssTrafficLimitThrottleLiftAfterCooldown('fixtur01', '/fixture/marker', 'fixture reason', '/fixture/home');
-    $results[] = [$result, $GLOBALS['events']];
+    $GLOBALS['remove'] = $remove; $GLOBALS['attempts'] = [$first, $second];
+    $results[] = operationObserve(__NAMESPACE__.'\\pmssTrafficLimitThrottleLiftAfterCooldown',
+        ['fixtur01', '/fixture/marker', 'fixture reason', '/fixture/home']);
 }
 echo json_encode($results);
 PHP;
@@ -92,7 +91,7 @@ PHP;
 
     public function testApplyRetainsActionResultsAndFailureMessages(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('TrafficApplyFixture', ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('TrafficApplyFixture', ['observe', 'operationObserve']).<<<'PHP'
 function pmssTrafficLimitThrottleFilePath($user, $root) { return observe(['path', $user, $root], $GLOBALS['path'], 'path'); }
 function pmssTrafficLimitThrottleFileWrite($path, $cap, &$error) { observe(['write', $path, $cap, $error], null, 'write'); $error = $GLOBALS['error']; return $GLOBALS['ok']; }
 function pmssTrafficLimitThrottleFileRemove($path, &$error) { observe(['remove', $path, $error], null, 'remove'); $error = $GLOBALS['error']; return $GLOBALS['ok']; }
@@ -114,9 +113,8 @@ PHP;
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as [$path, $enable, $ok, $error]) {
-    $GLOBALS['path'] = $path; $GLOBALS['ok'] = $ok; $GLOBALS['error'] = $error; $GLOBALS['events'] = [];
-    $result = pmssTrafficLimitThrottleApply('fixtur01', 25, $enable, '/fixture/home');
-    $results[] = [$result, $GLOBALS['events']];
+    $GLOBALS['path'] = $path; $GLOBALS['ok'] = $ok; $GLOBALS['error'] = $error;
+    $results[] = operationObserve(__NAMESPACE__.'\\pmssTrafficLimitThrottleApply', ['fixtur01', 25, $enable, '/fixture/home']);
 }
 echo json_encode($results);
 PHP;

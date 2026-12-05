@@ -85,7 +85,7 @@ class StorageHealthProbeTargetSafetyTest extends TestCase
     /** Intercept scripts/lib/storageHealth/smart.php and nvme.php acquisition boundaries. */
     private function observe(string $backend, array $paths, bool $readable = true, bool $available = true): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('StorageProbeTargetFixture', ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('StorageProbeTargetFixture', ['observe', 'operationObserve']).<<<'PHP'
 function is_readable($path) { return observe(['readable', $path], $GLOBALS['readable'], 'readable'); }
 function pmssCommandPath($name) { return observe(['lookup', $name], $GLOBALS['available'] ? '/fixture/'.$name : '', 'lookup'); }
 function pmssStorageHealthProbeCommand($kind, $name, $command) {
@@ -107,12 +107,8 @@ set_error_handler(static function ($level, $message) { throw new \RuntimeExcepti
 $GLOBALS['output'] = $backend === 'smart' ? "SMART Health Status: PASSED\n" : "temperature : 42 C\n";
 $probe = __NAMESPACE__.'\\pmssStorageHealthSnapshot'.ucfirst($backend);
 $rows = [];
-foreach ($paths as $path) {
-    // Reset each trace so a prior successful probe cannot conceal a later acquisition.
-    $GLOBALS['events'] = [];
-    $entry = $probe(['path' => $path, 'kname' => 'nvme0n1'], [], 'fixture');
-    $rows[] = [$entry, $GLOBALS['events']];
-}
+// Reset each trace so a prior successful probe cannot conceal a later acquisition.
+foreach ($paths as $path) $rows[] = operationObserve($probe, [['path' => $path, 'kname' => 'nvme0n1'], [], 'fixture']);
 echo json_encode($rows);
 PHP
         );

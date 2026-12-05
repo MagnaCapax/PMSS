@@ -22,7 +22,7 @@ class UserSliceMemswWriteSafetyTest extends TestCase
                 $cases[] = [$file, $value, true];
             }
         }
-        $script = 'namespace MemswWriteInputFixture; require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('MemswWriteInputFixture', ['operationObserve']).<<<'PHP'
 use function pmssTestingMemoryStreamCreate;
 // Intercept every process operation; accepted inputs use memory streams only.
 function proc_open($command, $descriptor, &$pipes) {
@@ -38,10 +38,7 @@ PHP;
         $script .= '$cases = '.var_export($cases, true).';';
         $script .= <<<'PHP'
 $rows = [];
-foreach ($cases as [$file, $value, $accepted]) {
-    $GLOBALS['events'] = [];
-    $rows[] = [pmssUserSliceMemswWrite($file, $value), $GLOBALS['events']];
-}
+foreach ($cases as [$file, $value, $accepted]) $rows[] = operationObserve(__NAMESPACE__.'\\pmssUserSliceMemswWrite', [$file, $value]);
 echo json_encode($rows);
 PHP;
         $rows = $this->pmssRunInlinePhpJson($script);

@@ -31,12 +31,11 @@ $capture = \pmssTestingTextContainerCapture('/fixture/device', static function (
     set_error_handler(static function ($severity, $message): void { throw new \RuntimeException($message); });
     try {
         foreach ($cases as [$disk, $safe]) {
-            $GLOBALS['events'] = [];
-            $entry = pmssStorageHealthSnapshotSmart($disk, [], 'fixture');
+            [$entry, $events] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthSnapshotSmart', [$disk, [], 'fixture']);
             $expected = \pmssStorageHealthEntryFinalize(
                 \pmssStorageHealthDeviceEntryBuild('smart', $safe, 'fixture', 1),
                 ['device_unreadable'], 'device unreadable');
-            $rows[] = [$entry === $expected, $GLOBALS['events'] === []];
+            $rows[] = [$entry === $expected, $events === []];
         }
         $untouched = is_resource($stream) && ftell($stream) === 0
             && $values['stringable']->calls === 0 && $values['exception']->calls === 0 && $values['error']->calls === 0;
@@ -64,8 +63,7 @@ foreach ([false, true, 0, 1, 1.5, NAN, INF, -INF, '', '/fixture/device', " /fixt
 }
 $rows = [];
 foreach ($disks as $disk) {
-    $GLOBALS['events'] = [];
-    $entry = pmssStorageHealthSnapshotSmart($disk, [], 'fixture');
+    [$entry, $observed] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthSnapshotSmart', [$disk, [], 'fixture']);
     $path = (string) $disk['path'];
     if ($path === '' || strpos($path, '-') === 0) {
         $expected = \pmssStorageHealthEntryFinalize(
@@ -78,7 +76,7 @@ foreach ($disks as $disk) {
             ['probe', 'smart', (string) ($disk['kname'] ?? ''), $command], ['capture', $command, 25]];
         $expected = \pmssStorageHealthParseSmartctlOutput("SMART Health Status: PASSED\n\n", $disk, null, 'fixture');
     }
-    $rows[] = [$entry === $expected, $GLOBALS['events'] === $events];
+    $rows[] = [$entry === $expected, $observed === $events];
 }
 echo json_encode($rows);
 PHP;
@@ -88,7 +86,7 @@ PHP;
     /** Intercept scripts/lib/storageHealth/smart.php filesystem and probe boundaries. */
     private function fixtureScript(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('SmartInventorySafetyFixture', ['observe']).'require_once '.
+        $script = \PMSS\Testing\ProcessFixture\source('SmartInventorySafetyFixture', ['observe', 'operationObserve']).'require_once '.
             var_export($this->pmssRepoPath('scripts/lib/storageHealth.php'), true).'; require_once '.
             var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';';
         $script .= <<<'PHP'
