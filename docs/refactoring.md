@@ -771,6 +771,13 @@ creation before preallocation or fio runs. A name collision fails without
 touching the existing entry. Normal and shutdown cleanup compare device and
 inode before unlinking, so a replaced path is left alone. Successful benchmark
 jobs and their report format remain unchanged.
+The file controller rejects nonpositive requested sizes and runtimes before free
+space probes, reservation or preallocation, retaining the existing size/runtime
+diagnostics. This enforces the CLI and fio work bounds before filesystem mutation;
+positive sizes retain the 80% free-space cap, command order, summary and cleanup.
+`StorageBenchmarkFileBoundsSafetyTest` intercepts all host operations for boundary
+and compatibility cases; execution belongs on testing machines, with changed-file
+PHP syntax checks on the devbox.
 Reservation and inode-checked cleanup reject empty or NUL-containing paths before
 filesystem calls, retaining their null/false failure results. Reservation closes
 its stream in `finally` if metadata inspection throws, preserving the original

@@ -52,6 +52,9 @@ function storageBenchmarkSignalExitInstall(): void
 
 function storageBenchmarkRunFileTests(string $targetDir, string $jsonLog, string $runTs, string $label, string $runId, string $mntDev, string $fs, int $requested, int $runtime): array
 {
+    // Reject unusable work before probes, reservation or potentially large preallocation.
+    if ($requested <= 0) storageBenchmarkFail("Insufficient free space.\n");
+    if ($runtime <= 0) storageBenchmarkFail("Error: --runtime must be a positive integer.\n");
     $free = (int) storageBenchmarkRequireCommandField('df -PB1 '.escapeshellarg($targetDir).' | awk '.escapeshellarg('NR==2 {print $4}'), 'free space', true);
     $use = (int) min($requested, floor($free * 0.8));
     if ($use <= 0) storageBenchmarkFail("Insufficient free space.\n");
