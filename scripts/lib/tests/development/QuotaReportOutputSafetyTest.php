@@ -2,20 +2,17 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Text boundaries in scripts/lib/quota/snapshotReport.php; no quota commands run. */
 class QuotaReportOutputSafetyTest extends TestCase
 {
     public function testCorruptReportsFailWhileTextAndTimeoutContractsRemainIntact(): void
     {
-        $script = <<<'PHP'
-namespace QuotaReportOutputSafetyFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('QuotaReportOutputSafetyFixture', ['observe']).<<<'PHP'
 function microtime($asFloat) { return array_shift($GLOBALS['clock']); }
 function pmssLockChildClosePrefix() { return 'fixture-close-fds; '; }
-function pmssCommandCapture($command, $timeout) {
-    $GLOBALS['events'][] = [$command, $timeout];
-    return $GLOBALS['response'];
-}
+function pmssCommandCapture($command, $timeout) { return observe([$command, $timeout], $GLOBALS['response'], 'capture'); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/snapshotReport.php',
             'QuotaReportOutputSafetyFixture');

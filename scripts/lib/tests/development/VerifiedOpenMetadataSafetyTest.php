@@ -3,6 +3,7 @@ namespace PMSS\Tests;
 
 /** Verify rejected regular-file acquisition clears metadata before cleanup in both filesystem copies. */
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once __DIR__.'/../../runtime/filesystemStream.php';
 require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssSupport/localFilesystem.php';
 
@@ -36,16 +37,16 @@ class VerifiedOpenMetadataSafetyTest extends TestCase
     /** Intercept metadata and cleanup faults; all acquired streams are private memory handles. */
     private function observeAcquisition(string $prefix, array $cases): array
     {
-        $script = 'namespace VerifiedOpenMetadataFixture; require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.str_replace('__PREFIX__', $prefix, <<<'PHP'
-use function pmssTestingMemoryStreamCreate, pmssTestingOperationCapture, pmssTestingStreamLeaksClose;
-function clearstatcache($clear, $path) { $GLOBALS['events'][] = 'cache'; }
-function lstat($path) { $GLOBALS['events'][] = 'lstat'; return $GLOBALS['snapshot']; }
+        $script = \PMSS\Testing\ProcessFixture\source('VerifiedOpenMetadataFixture', ['observe']).str_replace('__PREFIX__', $prefix, <<<'PHP'
+use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
+function clearstatcache($clear, $path) { observe('cache'); }
+function lstat($path) { return observe('lstat', $GLOBALS['snapshot']); }
 function fopen($path, $mode) {
-    $GLOBALS['events'][] = ['open', $path, $mode];
+    observe(['open', $path, $mode], null, 'open');
     return $GLOBALS['stream'] = pmssTestingMemoryStreamCreate();
 }
 function fclose($handle) {
-    $GLOBALS['events'][] = ['close', $GLOBALS['metadata']];
+    observe(['close', $GLOBALS['metadata']], null, 'close');
     if ($GLOBALS['cleanup'] === 'false') return false;
     \fclose($handle);
     if ($GLOBALS['cleanupFault'] !== null) throw $GLOBALS['cleanupFault'];
@@ -53,7 +54,7 @@ function fclose($handle) {
 }
 function __PREFIX__FilesystemPathHasNulByte($path) { return strpos($path, "\0") !== false; }
 function __PREFIX__LockFileHandleMatchesPath($handle, $path, $entry, &$metadata) {
-    $GLOBALS['events'][] = 'match';
+    observe('match');
     $metadata = ['dev' => 1, 'ino' => 2];
     if ($GLOBALS['matchFault'] !== null) throw $GLOBALS['matchFault'];
     return $GLOBALS['match'];

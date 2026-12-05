@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Raw acquisition guards run before any filesystem call, even with supplied metadata. */
 class RegularFileAcquisitionSafetyTest extends TestCase
@@ -9,21 +10,15 @@ class RegularFileAcquisitionSafetyTest extends TestCase
     public function testInvalidPathsSkipAcquisitionAndValidPathsKeepTheirBytes(): void
     {
         // Only memory streams are opened; record the original path at each boundary.
-        $script = 'namespace RegularFileAcquisitionFixture; require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('RegularFileAcquisitionFixture', ['observe']).<<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
-function clearstatcache($clear, $path) { $GLOBALS['events'][] = ['cache', $clear, $path]; }
-function lstat($path) {
-    $GLOBALS['events'][] = ['lstat', $path];
-    return $GLOBALS['snapshot'];
-}
+function clearstatcache($clear, $path) { observe(['cache', $clear, $path], null, 'cache'); }
+function lstat($path) { return observe(['lstat', $path], $GLOBALS['snapshot'], 'lstat'); }
 function fopen($path, $mode) {
-    $GLOBALS['events'][] = ['open', $path, $mode];
+    observe(['open', $path, $mode], null, 'open');
     return $GLOBALS['handle'] = pmssTestingMemoryStreamCreate();
 }
-function fstat($handle) {
-    $GLOBALS['events'][] = ['fstat'];
-    return $GLOBALS['snapshot'];
-}
+function fstat($handle) { return observe(['fstat'], $GLOBALS['snapshot'], 'fstat'); }
 PHP;
         // Exercise the real path predicate and inode matcher through the existing facade.
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php',

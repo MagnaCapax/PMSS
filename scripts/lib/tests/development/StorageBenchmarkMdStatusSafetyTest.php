@@ -3,20 +3,18 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 class StorageBenchmarkMdStatusSafetyTest extends TestCase
 {
     /** Load the inspector in isolation; no command, sysfs read or device probe runs. */
     private function fixtureScript(): string
     {
-        $script = "namespace BenchmarkMdStatusFixture;\nrequire_once ".
+        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkMdStatusFixture', ['observe']).'require_once '.
             var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).";\n";
         $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';';
         $script .= <<<'PHP'
-function file_get_contents($path) {
-    $GLOBALS['reads'][] = $path;
-    return $GLOBALS['metadata'][basename($path)];
-}
+function file_get_contents($path) { return observe($path, $GLOBALS['metadata'][basename($path)], 'read'); }
 function is_dir($path) { return true; }
 function file_exists($path) { return false; }
 $resolve = static function () {
@@ -43,8 +41,8 @@ try {
         $baseline = ['rotational' => "0\n", 'array_state' => "clean\n", 'level' => $level, 'degraded' => '0'];
         foreach (\pmssTestingFieldMutations($baseline, array_keys($baseline), $values) as [$field, $metadata]) {
             $GLOBALS['metadata'] = $metadata;
-            $GLOBALS['reads'] = [];
-            $rows[] = [$resolve(), $GLOBALS['reads']];
+            $GLOBALS['events'] = [];
+            $rows[] = [$resolve(), $GLOBALS['events']];
         }
     }
     $stillOpen = is_resource($stream);
@@ -81,8 +79,8 @@ foreach (['raid10', 'raid0', 'linear'] as $level) {
             'array_state' => "clean\n", 'level' => $level."\n", 'degraded' => $degraded],
             ['array_state', 'level'], [false, '', ' ', "\n", "\t\r\n", " \t\n \r"]) as [, $metadata]) {
             $GLOBALS['metadata'] = $metadata;
-            $GLOBALS['reads'] = [];
-            $cases[] = [$resolve(), $GLOBALS['reads']];
+            $GLOBALS['events'] = [];
+            $cases[] = [$resolve(), $GLOBALS['events']];
         }
     }
 }

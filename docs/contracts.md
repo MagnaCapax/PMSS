@@ -2756,6 +2756,9 @@ second include. Selection, substitutions and strict mode stay with callers.
   qBittorrent read and cleanup fixtures use the same observer, with explicit true
   results where required and the existing case fault map for throwable identity.
   Operation shims, arguments, state changes, cleanup order and assertions stay local.
+  Verified-file acquisition, quota report and benchmark metadata/capture fixtures
+  use the same observer; acquisitions still record before opening memory streams,
+  and dedicated matcher/cleanup faults retain their existing timing.
 - Stream-close fixtures share `pmssTestingMemoryStreamClose()` for event recording,
   native release, throwable identity and boolean results. Its default tuple event
   and successful result stay compatible; callers retain scalar/index events,

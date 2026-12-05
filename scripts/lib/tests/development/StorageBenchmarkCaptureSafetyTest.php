@@ -16,9 +16,7 @@ foreach ([null, false, true, '0', '0suffix', '', 0.0, 0.5, -0.5, 1, -1, 124,
     $captures[] = ['rc' => $status, 'stdout' => '1048576'];
 }
 // Text conversion must never run, even for an object with a plausible representation.
-$text = new class {
-    public function __toString() { return '1048576'; }
-};
+$text = \pmssTestingStringableValue('1048576');
 foreach ([null, false, true, 1048576, 1048576.0, INF, NAN, [], ['1048576'], new \stdClass(), $text] as $output) {
     $captures[] = ['rc' => 0, 'stdout' => $output];
 }
@@ -93,7 +91,8 @@ PHP;
     /** Intercept scripts/lib/storageBenchmark.php captures and load its device-size consumer. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkCaptureFixture', ['observe', 'caseKinds']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkCaptureFixture', ['observe', 'caseKinds'])
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function pmssCommandCapture($command, $timeout) {
     observe([$command, $timeout], null, 'capture');
     return $GLOBALS['capture'];
