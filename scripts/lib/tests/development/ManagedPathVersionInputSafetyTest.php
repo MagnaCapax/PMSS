@@ -10,19 +10,17 @@ class ManagedPathVersionInputSafetyTest extends TestCase
     /** Keep every read and publication in memory, retaining the real marker controller. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('ManagedVersionInputFixture', ['observe']).<<<'PHP'
+        return \PMSS\Testing\ProcessFixture\source('ManagedVersionInputFixture', ['observe', 'operationObserve']).<<<'PHP'
 function file_get_contents($path) { return observe(['read', $path], $GLOBALS['contents'], 'read'); }
 function pmssWriteManagedPathFile(...$args) { return observe(['write', $args], $GLOBALS['writeResult'], 'write'); }
 function collect($path, $contents, $writeResult = true, $readFailure = null, $writeFailure = null) {
-    $GLOBALS['events'] = [];
     $GLOBALS['contents'] = $contents;
     $GLOBALS['faults'] = ['read' => $readFailure, 'write' => $writeFailure];
     $GLOBALS['writeResult'] = $writeResult;
     $logs = [];
     $logger = static function ($line) use (&$logs) { $logs[] = $line; };
-    [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssWriteCompletedVersionMarker',
-        [$path, '/fixture/version.completed', $logger]);
-    $events = $GLOBALS['events'];
+    [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
+        [__NAMESPACE__.'\\pmssWriteCompletedVersionMarker', [$path, '/fixture/version.completed', $logger]]);
     // Closures cannot be serialized; assert exact callback forwarding before projecting it.
     foreach ($events as &$event) {
         if ($event[0] === 'write') $event[1][3] = $event[1][3] === $logger;

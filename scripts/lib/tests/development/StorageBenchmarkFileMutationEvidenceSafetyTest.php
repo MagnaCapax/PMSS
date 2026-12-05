@@ -70,11 +70,10 @@ foreach ($GLOBALS['signals'] as $name => $signal) {
     foreach ($malformed as $registered) {
         $GLOBALS['selectedSignal'] = $signal;
         $GLOBALS['registered'] = $registered;
-        $GLOBALS['events'] = [];
         $GLOBALS['shutdown'] = null;
-        [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\storageBenchmarkRunFileTests',
-            ['/fixture', '/fixture/log', 'stamp', 'label', 'id', '/dev/fixture', 'ext4', 500, 30]);
-        $before = $GLOBALS['events'];
+        [[$result, $caught], $before] = operationObserve('pmssTestingOperationCapture',
+            [__NAMESPACE__.'\\storageBenchmarkRunFileTests',
+                ['/fixture', '/fixture/log', 'stamp', 'label', 'id', '/dev/fixture', 'ext4', 500, 30]]);
         if ($GLOBALS['shutdown'] !== null) ($GLOBALS['shutdown'])();
         $rows[] = [$result, $caught !== null && get_class($caught) === 'RuntimeException'
             && $caught->getMessage() === 'Unable to install benchmark signal handler for '.$name,
@@ -118,11 +117,10 @@ PHP;
         $script = $this->fixture().<<<'PHP'
 $rows = [];
 foreach ([new \RuntimeException('cleanup'), new \Error('cleanup')] as $fault) {
-    $GLOBALS['events'] = [];
     $GLOBALS['faults'] = ['unlink' => $fault];
-    [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\storageBenchmarkFileCleanup',
-        ['/fixture/data', ['dev' => 7, 'ino' => 19]]);
-    $rows[] = [$result, $caught === $fault, $GLOBALS['events']];
+    [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
+        [__NAMESPACE__.'\\storageBenchmarkFileCleanup', ['/fixture/data', ['dev' => 7, 'ino' => 19]]]);
+    $rows[] = [$result, $caught === $fault, $events];
 }
 echo json_encode($rows);
 PHP;

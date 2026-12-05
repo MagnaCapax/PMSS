@@ -37,7 +37,7 @@ class VerifiedOpenMetadataSafetyTest extends TestCase
     /** Intercept metadata and cleanup faults; all acquired streams are private memory handles. */
     private function observeAcquisition(string $prefix, array $cases): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('VerifiedOpenMetadataFixture', ['observe']).str_replace('__PREFIX__', $prefix, <<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('VerifiedOpenMetadataFixture', ['observe', 'operationObserve']).str_replace('__PREFIX__', $prefix, <<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
 function clearstatcache($clear, $path) { observe('cache'); }
 function lstat($path) { return observe('lstat', $GLOBALS['snapshot']); }
@@ -67,18 +67,18 @@ PHP
 $results = [];
 $GLOBALS['snapshot'] = ['mode' => 0100644, 'dev' => 1, 'ino' => 2];
 foreach ($cases as [$match, $cleanup, $supplied]) {
-    $GLOBALS['events'] = []; $GLOBALS['stream'] = null;
+    $GLOBALS['stream'] = null;
     $GLOBALS['metadata'] = ['stale' => true];
     $GLOBALS['match'] = $match; $GLOBALS['cleanup'] = $cleanup;
     $GLOBALS['matchFault'] = is_string($match) ? new $match('match failure') : null;
     $GLOBALS['cleanupFault'] = in_array($cleanup, ['RuntimeException', 'Error'], true)
         ? new $cleanup('cleanup failure') : null;
-    [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\__OPENER__',
-        ['/fixture/state', $supplied ? $GLOBALS['snapshot'] : null, &$GLOBALS['metadata']]);
+    [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
+        [__NAMESPACE__.'\\__OPENER__', ['/fixture/state', $supplied ? $GLOBALS['snapshot'] : null, &$GLOBALS['metadata']]]);
     $fault = $caught === null ? null : ($caught === $GLOBALS['cleanupFault'] ? 'cleanup' : 'match');
     $expectedFault = $fault === null ? null : $GLOBALS[$fault.'Fault'];
     $results[] = [is_resource($result) && $result === $GLOBALS['stream'], $result === false,
-        is_resource($GLOBALS['stream']), $GLOBALS['metadata'], $fault, $caught === $expectedFault, $GLOBALS['events']];
+        is_resource($GLOBALS['stream']), $GLOBALS['metadata'], $fault, $caught === $expectedFault, $events];
     // Successful transfers and simulated false closes remain live until after observation.
     pmssTestingStreamLeaksClose([$GLOBALS['stream']]);
 }

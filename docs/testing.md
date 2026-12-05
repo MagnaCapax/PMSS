@@ -116,6 +116,9 @@ Boundary fixtures import `ProcessFixture\operationObserve()` to reset the event
 trace and return `[result, events]` for one operation. Arguments, defaults and
 aggregate observations stay with callers; exceptions propagate unchanged.
 `LogStreamMetadataSafetyTest` pins reset, ordering, results and fault identity.
+Marker, verified-open, access-log, stream-close and benchmark signal fixtures
+compose it around `pmssTestingOperationCapture()` for `[[result, throwable], events]`.
+Reference outputs and observations before shutdown retries remain caller-owned.
 
 Torrent-client operation fixtures use `TestCase::pmssMakeCallbacks($results,
 $events)` for callbacks that return a fixed value and, when an event array is

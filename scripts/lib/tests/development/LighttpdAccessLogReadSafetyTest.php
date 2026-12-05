@@ -70,7 +70,7 @@ class LighttpdAccessLogReadSafetyTest extends TestCase
     /** Intercept scripts/lib/lighttpd/accessLog.php with private memory streams and fixed eligibility. */
     private function observe(array $cases): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('AccessLogReadFixture', ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('AccessLogReadFixture', ['observe', 'operationObserve']).<<<'PHP'
 function pmssUserFilePathIsSafe($path) { return true; }
 function pmssRegularFilePathIsReadable($path) { return true; }
 function lstat($path) { return ['mode' => 0100600]; }
@@ -103,12 +103,13 @@ PHP;
         $script .= '$cases = '.var_export($cases, true).';$line = '.var_export(self::LINE, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case) {
-    $GLOBALS['case'] = $case; $GLOBALS['events'] = []; $GLOBALS['line'] = $line;
+    $GLOBALS['case'] = $case; $GLOBALS['line'] = $line;
     $kind = $case['kind'] ?? null; $failure = $kind === null ? null : new $kind('read failure');
     $GLOBALS['faults'] = [($case['fault'] ?? '') => $failure];
-    [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\pmssLighttpdAccessLogTrimFile',
-        ['/fixture/access.log', $case['threshold'] ?? 1024, array_key_exists('cap', $case) ? $case['cap'] : 86400, 1800000000]);
-    $rows[] = [$result, $GLOBALS['events'], $GLOBALS['contents'], is_resource($GLOBALS['handle']), $failure !== null && $caught === $failure];
+    [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
+        [__NAMESPACE__.'\pmssLighttpdAccessLogTrimFile',
+            ['/fixture/access.log', $case['threshold'] ?? 1024, array_key_exists('cap', $case) ? $case['cap'] : 86400, 1800000000]]);
+    $rows[] = [$result, $events, $GLOBALS['contents'], is_resource($GLOBALS['handle']), $failure !== null && $caught === $failure];
 }
 echo json_encode($rows);
 PHP;

@@ -50,11 +50,10 @@ foreach ($GLOBALS['signals'] as $name => $signal) {
     foreach ([null, new \RuntimeException('fixture'), new \Error('fixture')] as $failure) {
         $GLOBALS['failedSignal'] = $signal;
         $GLOBALS['failure'] = $failure;
-        $GLOBALS['events'] = [];
         $GLOBALS['shutdown'] = null;
-        [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\storageBenchmarkRunFileTests',
-            ['/fixture', '/fixture/log', 'stamp', 'label', 'id', '/dev/fixture', 'ext4', 500, 30]);
-        $before = $GLOBALS['events'];
+        [[$result, $caught], $before] = operationObserve('pmssTestingOperationCapture',
+            [__NAMESPACE__.'\\storageBenchmarkRunFileTests',
+                ['/fixture', '/fixture/log', 'stamp', 'label', 'id', '/dev/fixture', 'ext4', 500, 30]]);
         if ($GLOBALS['shutdown'] !== null) ($GLOBALS['shutdown'])();
         $rows[] = [$name, $result, $caught !== null && ($failure === null
             ? get_class($caught) === 'RuntimeException'

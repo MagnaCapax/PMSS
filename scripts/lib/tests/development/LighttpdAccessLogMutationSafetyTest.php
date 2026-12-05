@@ -72,7 +72,7 @@ class LighttpdAccessLogMutationSafetyTest extends TestCase
     /** Substitute every path probe and use only memory streams for native mutations. */
     private function observe(array $cases): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('AccessLogMutationFixture', ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('AccessLogMutationFixture', ['observe', 'operationObserve']).<<<'PHP'
 function pmssUserFilePathIsSafe($path) { return true; }
 function pmssRegularFilePathIsReadable($path) { return true; }
 function lstat($path) {
@@ -105,12 +105,12 @@ PHP;
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case) {
-    $GLOBALS['case'] = $case; $GLOBALS['events'] = []; $GLOBALS['handle'] = null; $GLOBALS['contents'] = null;
+    $GLOBALS['case'] = $case; $GLOBALS['handle'] = null; $GLOBALS['contents'] = null;
     $kind = $case['kind'] ?? null; $failure = $kind === null ? null : new $kind('mutation failure');
     $GLOBALS['faults'] = [($case['fault'] ?? '') => $failure];
-    [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\pmssLighttpdAccessLogTrimFile',
-        ['/fixture/access.log', empty($case['age']) ? 64 : 1024, 86400, 1800000000]);
-    $rows[] = [$result, $GLOBALS['events'], $GLOBALS['contents'], is_resource($GLOBALS['handle']), $failure !== null && $caught === $failure];
+    [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
+        [__NAMESPACE__.'\pmssLighttpdAccessLogTrimFile', ['/fixture/access.log', empty($case['age']) ? 64 : 1024, 86400, 1800000000]]);
+    $rows[] = [$result, $events, $GLOBALS['contents'], is_resource($GLOBALS['handle']), $failure !== null && $caught === $failure];
 }
 echo json_encode($rows);
 PHP;

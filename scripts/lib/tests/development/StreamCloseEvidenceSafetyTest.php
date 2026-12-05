@@ -19,9 +19,8 @@ echo json_encode(\pmssTestingTextContainerCapture('true', static function ($cont
         $GLOBALS['closeResult'] = $value;
         $GLOBALS['faults'] = [];
         foreach ($operations as $operation) {
-            $GLOBALS['events'] = [];
-            [$result, $caught] = pmssTestingOperationCapture($operation[0], $operation[1]);
-            $rows[] = [$result, $caught === null, $GLOBALS['events'], is_resource($GLOBALS['handle'])];
+            [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture', $operation);
+            $rows[] = [$result, $caught === null, $events, is_resource($GLOBALS['handle'])];
         }
     }
     return $rows;
@@ -46,9 +45,8 @@ foreach ([new \RuntimeException('close fault'), new \Error('close fault')] as $f
     $GLOBALS['closeResult'] = true;
     $GLOBALS['faults'] = ['close' => $failure];
     foreach ($operations as $operation) {
-        $GLOBALS['events'] = [];
-        [$result, $caught] = pmssTestingOperationCapture($operation[0], $operation[1]);
-        $rows[] = [$result, $caught === $failure, $GLOBALS['events'], is_resource($GLOBALS['handle'])];
+        [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture', $operation);
+        $rows[] = [$result, $caught === $failure, $events, is_resource($GLOBALS['handle'])];
     }
 }
 echo json_encode($rows);
@@ -78,7 +76,7 @@ PHP;
     /** Intercept all three modules' filesystem boundaries; only private memory streams open. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('StreamCloseEvidenceFixture', ['observe']).'require_once '
+        $script = \PMSS\Testing\ProcessFixture\source('StreamCloseEvidenceFixture', ['observe', 'operationObserve']).'require_once '
             .var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function is_link($path) { return false; }
 function is_file($path) { return true; }
