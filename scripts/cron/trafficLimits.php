@@ -116,35 +116,4 @@ foreach($users AS $thisUser) {
 }
 
 // Rebuild both UID marks and FireQOS classes when the hourly desired caps drift.
-if (pmssCommandPath('fireqos') !== '') {
-    $desired = array_map(static function (array $user): ?int { return $user['cap']; }, networkFireqosUserCaps($networkConfig, $users));
-    $fireqosPath = pmssResolvePathFromEnv('PMSS_FIREQOS_CONFIG_PATH', '/etc/seedbox/config/fireqos.conf');
-    $contents = @file_get_contents($fireqosPath);
-    $rendered = $contents === false ? null : networkFireqosRenderedUserCaps($contents);
-    if (networkFireqosNeedsApply($desired, $rendered)) {
-        $changes = [];
-        foreach ($desired as $user => $cap) {
-            if ($rendered === null || !array_key_exists($user, $rendered)) {
-                $changes[] = $user.': added';
-            } elseif ($rendered[$user] !== $cap) {
-                $changes[] = $user.': '.($rendered[$user] ?? 'none').'->'.($cap ?? 'none');
-            }
-        }
-        foreach ($rendered ?? [] as $user => $cap) {
-            if (!array_key_exists($user, $desired)) {
-                $changes[] = $user.': removed';
-            }
-        }
-        if ($rendered === null) {
-            $changes[] = 'users group missing or unreadable';
-        }
-        echo pmssLogFormatTimestampedLine('FireQOS drift: '.implode(', ', $changes));
-        $output = [];
-        $rc = 1;
-        exec('timeout --kill-after=30 300 /scripts/util/setupNetwork.php >> /var/log/pmss/setupNetwork.log 2>&1', $output, $rc);
-        echo pmssLogFormatTimestampedLine("setupNetwork exit {$rc}");
-        $contents = @file_get_contents($fireqosPath);
-        $verified = $contents === false ? null : networkFireqosRenderedUserCaps($contents);
-        echo pmssLogFormatTimestampedLine(networkFireqosNeedsApply($desired, $verified) ? 'verify mismatch' : 'verify ok');
-    }
-}
+networkFireqosReconcile($networkConfig, $users);

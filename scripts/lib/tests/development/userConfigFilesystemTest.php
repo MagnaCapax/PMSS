@@ -175,7 +175,7 @@ class UserConfigFilesystemTest extends TestCase
         $this->pmssAssertRepoFileContainsAllStrings('scripts/cron/trafficLimits.php', ["pmssDirEnsureExists('/var/run/pmss/trafficLimits', 0700)"]);
         $this->pmssAssertRepoFileContainsAllStrings('scripts/cron/systemStatsLog.php', ['pmssDirEnsureExists($logDir, 0700);']);
         $this->pmssAssertRepoFileContainsAllStrings('scripts/cron/checkRtorrent.php', ['pmssDirEnsureExists($stateDir, 0700)']);
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/network/fireqos.php', ['pmssDirEnsureExists(dirname($logPath), 0700)']);
+        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/network/fireqosApply.php', ['pmssDirEnsureExists(dirname($logPath), 0700)']);
         $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/wireguard.php', ['pmssDirEnsureExists($configDir, 0700);']);
     }
 

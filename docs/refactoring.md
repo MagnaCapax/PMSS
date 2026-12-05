@@ -1,5 +1,17 @@
 # Refactoring Guidelines
 
+FireQOS (ADR 0366) keeps its stable public include and acquisition helpers in
+`network/fireqos.php`. `fireqosRender.php` owns template projection, applied-cap
+decoding and drift descriptions; `fireqosApply.php` owns publication and activation;
+`fireqosReconcile.php` owns the hourly rebuild and verification previously embedded
+in the traffic-limit cron. One ordered account traversal builds parent matches and
+leaf classes; one ordered key union describes additions, changes and removals.
+The hourly before/after observations share one decoder. Characterization locks
+complete rendered bytes, replacement cascading, localnet-before-cap acquisition,
+failure gates, command bytes, diagnostics and verification order. Root marker
+authority, ownership checks, modes and legacy loose comparison stay unchanged.
+Execution belongs on testing machines; devbox checks changed-file PHP syntax only.
+
 Traffic OUTPUT acquisition rejects NUL-containing rows and non-scalar capture
 values before string coercion or MARK filtering can hide corrupt evidence.
 Malformed capture containers use the same unavailable result and warning as an
