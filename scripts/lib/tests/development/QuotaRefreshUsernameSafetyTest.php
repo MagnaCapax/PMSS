@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 class QuotaRefreshUsernameSafetyTest extends TestCase
 {
@@ -18,15 +19,10 @@ class QuotaRefreshUsernameSafetyTest extends TestCase
         $script .= '$users = '.var_export($users, true).';';
         $script .= <<<'PHP'
 $results = [];
-foreach ($users as $user) {
-    $GLOBALS['events'] = [];
-    $results[] = [pmssQuotaSnapshotRefreshUser($user, $log), $GLOBALS['events']];
-}
+foreach ($users as $user) $results[] = operationObserve(__NAMESPACE__.'\\pmssQuotaSnapshotRefreshUser', [$user, $log]);
 // Invalid names must not stop the sweep or prevent the next valid account's refresh.
-$GLOBALS['events'] = [];
-$remaining = pmssQuotaSweepRun(array_merge($users, ['fixtur01']),
-    static function ($user) use ($log) { return pmssQuotaSnapshotRefreshUser($user, $log); }, $log);
-echo json_encode([$results, $remaining, $GLOBALS['events']]);
+echo json_encode(array_merge([$results], operationObserve('pmssQuotaSweepRun', [array_merge($users, ['fixtur01']),
+    static function ($user) use ($log) { return pmssQuotaSnapshotRefreshUser($user, $log); }, $log])));
 PHP;
         // One fixed diagnostic must not echo control bytes or use a malformed account-log path.
         $refusal = ['log', 'Refusing quota refresh: invalid username'];
@@ -45,8 +41,7 @@ $results = [];
 foreach (['fixtur01', 'fixtur99', 'qatst001'] as $user) {
     foreach ([0, 1] as $rc) {
         $GLOBALS['rc'] = $rc;
-        $GLOBALS['events'] = [];
-        $results[] = [pmssQuotaSnapshotRefreshUser($user, $log), $GLOBALS['events']];
+        $results[] = operationObserve(__NAMESPACE__.'\\pmssQuotaSnapshotRefreshUser', [$user, $log]);
     }
 }
 echo json_encode($results);
@@ -62,8 +57,7 @@ PHP;
     private function fixture(): string
     {
         // The real include supplies validation and pure transforms; namespace shims own all I/O.
-        $script = <<<'PHP'
-namespace QuotaRefreshUsernameFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('QuotaRefreshUsernameFixture', ['operationObserve']).<<<'PHP'
 function realpath($path) { $GLOBALS['events'][] = ['home', $path]; return $path; }
 function pmssReadRegularFileContents($path) { $GLOBALS['events'][] = ['read', $path]; return ''; }
 function pmssQuotaReportCapture($command) {

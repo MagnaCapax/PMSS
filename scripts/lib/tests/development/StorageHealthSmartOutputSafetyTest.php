@@ -10,7 +10,7 @@ class StorageHealthSmartOutputSafetyTest extends TestCase
     public function testCorruptOutputUsesUnavailableResultAndValidTextKeepsItsContract(): void
     {
         // No real device, command lookup, lock or process is used by this fixture.
-        $script = \PMSS\Testing\ProcessFixture\source('SmartOutputSafetyFixture', ['observe']).'require_once '.
+        $script = \PMSS\Testing\ProcessFixture\source('SmartOutputSafetyFixture', ['observe', 'operationObserve']).'require_once '.
             var_export($this->pmssRepoPath('scripts/lib/storageHealth.php'), true).';';
         $script .= <<<'PHP'
 function is_readable($path) { return observe(['readable', $path], true, 'readable'); }
@@ -46,9 +46,8 @@ foreach (['', " \t\r\n", $passed, "SMART Health Status: FAILED\n", "Device is in
 $rows = [];
 foreach ($cases as $index => [$stdout, $stderr]) {
     foreach ([0, 1, 2, 4, 8, 16, 32, 64, 128, 124, 75] as $rc) {
-        $GLOBALS['events'] = [];
         $GLOBALS['response'] = ['rc' => $rc, 'stdout' => $stdout, 'stderr' => $stderr];
-        $entry = pmssStorageHealthSnapshotSmart($disk, $last, $stamp);
+        [$entry, $observed] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthSnapshotSmart', [$disk, $last, $stamp]);
         if ($index < $invalidCount + 4) {
             $locked = $rc === 75;
             $expected = \pmssStorageHealthEntryFinalize(
@@ -62,7 +61,7 @@ foreach ($cases as $index => [$stdout, $stderr]) {
                 array_merge($expected['flags'], ['smartctl_timeout']));
         }
         $rows['output case '.$index.', exit '.$rc] = ['snapshot contract' => $entry === $expected,
-            'command and timeout contract' => $GLOBALS['events'] === $events];
+            'command and timeout contract' => $observed === $events];
     }
 }
 echo json_encode($rows);

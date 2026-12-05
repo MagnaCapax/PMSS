@@ -56,7 +56,7 @@ class StorageHealthReportPathSafetyTest extends TestCase
     /** Intercept scripts/lib/storageHealth/report.php reads and diagnostics through existing fixtures. */
     private function observe(array $arguments, bool $exists): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('StorageHealthReportPathFixture', ['observe'])
+        $script = \PMSS\Testing\ProcessFixture\source('StorageHealthReportPathFixture', ['observe', 'operationObserve'])
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function is_file($path) { return observe(['file', $path], $GLOBALS['exists'], 'file'); }
 function pmssStorageHealthReadLastEntries($path) { return observe(['read', $path], [], 'read'); }
@@ -70,10 +70,9 @@ $rows = [];
 set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
 try {
     foreach ($arguments as $options) {
-        $GLOBALS['events'] = [];
-        [$result, $output] = \pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssStorageHealthReportMain',
-            [array_merge(['storageHealth.php'], $options)]);
-        $rows[] = [$result, $output, $GLOBALS['events']];
+        [$captured, $events] = operationObserve('pmssTestingStdoutCapture',
+            [__NAMESPACE__.'\\pmssStorageHealthReportMain', [array_merge(['storageHealth.php'], $options)]]);
+        $rows[] = array_merge($captured, [$events]);
     }
 } finally {
     restore_error_handler();

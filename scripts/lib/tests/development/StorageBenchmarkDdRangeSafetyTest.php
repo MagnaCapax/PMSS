@@ -10,7 +10,7 @@ class StorageBenchmarkDdRangeSafetyTest extends TestCase
     /** Capture command bytes and supply a summary entirely within the fixture. */
     private function observe(array $cases): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkDdRangeFixture', ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkDdRangeFixture', ['observe', 'operationObserve']).<<<'PHP'
 function runCommand($command, $verbose) { return observe([$command, $verbose], 0, 'execute'); }
 PHP;
         $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';';
@@ -20,12 +20,11 @@ PHP;
         $script .= <<<'PHP'
 $rows = [];
 foreach ($cases as [$count, $skip]) {
-    $GLOBALS['events'] = [];
     // A prior successful command must not turn a refused request into a measurement.
     $GLOBALS['PMSS_LAST_COMMAND_OUTPUT'] = ['stdout' => "1048576 bytes copied, 0.5 s, 2.1 MB/s\n", 'stderr' => ''];
     $before = $GLOBALS['PMSS_LAST_COMMAND_OUTPUT'];
-    $result = storageBenchmarkDdSeqread('/dev/fixture', $count, $skip);
-    $rows[] = [$result, $GLOBALS['events'], $before === $GLOBALS['PMSS_LAST_COMMAND_OUTPUT']];
+    $rows[] = array_merge(operationObserve(__NAMESPACE__.'\\storageBenchmarkDdSeqread', ['/dev/fixture', $count, $skip]),
+        [$before === $GLOBALS['PMSS_LAST_COMMAND_OUTPUT']]);
 }
 echo json_encode($rows);
 PHP;

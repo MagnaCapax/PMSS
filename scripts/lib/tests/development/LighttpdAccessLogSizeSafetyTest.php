@@ -74,7 +74,7 @@ class LighttpdAccessLogSizeSafetyTest extends TestCase
     /** Intercept scripts/lib/lighttpd/accessLog.php using private memory streams and no host paths. */
     private function observe(array $cases): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('AccessLogSizeFixture', ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('AccessLogSizeFixture', ['observe', 'operationObserve']).<<<'PHP'
 function pmssUserFilePathIsSafe($path) { return true; }
 function pmssRegularFilePathIsReadable($path) { return true; }
 function lstat($path) { return ['mode' => 0100600]; }
@@ -100,14 +100,13 @@ $rows = [];
 foreach ($cases as $case) {
     $GLOBALS['phase'] = $case['phase'] ?? '';
     $GLOBALS['size'] = array_key_exists('size', $case) ? $case['size'] : 0;
-    $GLOBALS['events'] = [];
     $kind = $case['kind'] ?? null;
     $failure = $kind === null ? null : new $kind('size failure');
     $GLOBALS['faults'] = ['size' => $failure];
     $age = !empty($case['age']);
-    [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\pmssLighttpdAccessLogTrimFile',
-        ['/fixture/access.log', $age || $GLOBALS['phase'] === 'skip' ? 1024 : 64, $age ? 86400 : null, 1800000000]);
-    $rows[] = [$result, $GLOBALS['events'], is_resource($GLOBALS['handle']), $failure !== null && $caught === $failure];
+    [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture', [__NAMESPACE__.'\pmssLighttpdAccessLogTrimFile',
+        ['/fixture/access.log', $age || $GLOBALS['phase'] === 'skip' ? 1024 : 64, $age ? 86400 : null, 1800000000]]);
+    $rows[] = [$result, $events, is_resource($GLOBALS['handle']), $failure !== null && $caught === $failure];
 }
 echo json_encode($rows);
 PHP;

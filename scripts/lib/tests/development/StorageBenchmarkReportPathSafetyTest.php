@@ -42,7 +42,7 @@ class StorageBenchmarkReportPathSafetyTest extends TestCase
     /** Intercept scripts/lib/storageBenchmark/report.php probes and diagnostics without host I/O. */
     private function observe(array $paths, bool $exists): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkReportPathFixture', ['observe']).'require_once '
+        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkReportPathFixture', ['observe', 'operationObserve']).'require_once '
             .var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function is_file($path) { return observe(['file', $path], $GLOBALS['exists'], 'file'); }
 function pmssJsonLineFileRead($path) { return observe(['read', $path], [], 'read'); }
@@ -56,9 +56,8 @@ $rows = [];
 set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
 try {
     foreach ($paths as $path) {
-        $GLOBALS['events'] = [];
-        [$result, $output] = \pmssTestingStdoutCapture(__NAMESPACE__.'\\storageBenchmarkShowLast', [$path]);
-        $rows[] = [$result, $output, $GLOBALS['events']];
+        [$captured, $events] = operationObserve('pmssTestingStdoutCapture', [__NAMESPACE__.'\\storageBenchmarkShowLast', [$path]]);
+        $rows[] = array_merge($captured, [$events]);
     }
 } finally {
     restore_error_handler();

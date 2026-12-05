@@ -90,17 +90,17 @@ PHP;
     /** Intercept scripts/lib/storageBenchmark/fio.php lifetime operations; native unlink never runs. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkFioCleanupResultFixture', ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkFioCleanupResultFixture', ['observe', 'operationObserve']).<<<'PHP'
 function pmssCreatePrivateTempFile($prefix) { return observe('allocate', '/fixture/fio.json'); }
 function runCommand($command, $verbose) { return observe('execute', $GLOBALS['rc'], 'execute'); }
 function file_get_contents($path) { return observe('read', $GLOBALS['payload'], 'read'); }
 function unlink($path) { return observe('unlink', $GLOBALS['removed'], 'unlink'); }
 function fioObserve($removed, $rc, $payload, $expectedFault = null) {
     $GLOBALS['removed'] = $removed; $GLOBALS['rc'] = $rc; $GLOBALS['payload'] = $payload;
-    $GLOBALS['events'] = [];
     $job = ['name' => 'fixture', 'rw' => 'read', 'iodepth' => 1, 'numjobs' => 1, 'direct' => 1];
-    [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\fioRun', ['/fixture/data', 4096, 1, $job]);
-    return [$result, $caught === null ? null : $caught === $expectedFault, $GLOBALS['events']];
+    [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
+        [__NAMESPACE__.'\\fioRun', ['/fixture/data', 4096, 1, $job]]);
+    return [$result, $caught === null ? null : $caught === $expectedFault, $events];
 }
 $valid = '{"jobs":[{"read":{"iops":2}}]}';
 PHP;

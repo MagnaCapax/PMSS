@@ -10,7 +10,7 @@ class StorageBenchmarkDdSummarySafetyTest extends TestCase
     /** Load scripts/lib/storageBenchmark/device.php without reading devices or starting dd. */
     private function observe(array $cases): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkDdSummaryFixture', ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkDdSummaryFixture', ['observe', 'operationObserve']).<<<'PHP'
 function runCommand($command, $verbose) {
     [$rc, $stdout, $stderr] = observe([$command, $verbose], $GLOBALS['capture'], 'execute');
     $GLOBALS['PMSS_LAST_COMMAND_OUTPUT'] = ['stdout' => $stdout, 'stderr' => $stderr];
@@ -24,10 +24,8 @@ PHP;
 $rows = [];
 foreach ($cases as $capture) {
     $GLOBALS['capture'] = $capture;
-    $GLOBALS['events'] = [];
-    $dd = storageBenchmarkDdSeqread('/dev/fixture', 2, 3);
-    $rows[] = [$dd, storageBenchmarkDdResultEntry(['device' => '/dev/fixture'], 'fixture-dd', 2, 3, $dd),
-        $GLOBALS['events']];
+    [$dd, $events] = operationObserve(__NAMESPACE__.'\\storageBenchmarkDdSeqread', ['/dev/fixture', 2, 3]);
+    $rows[] = [$dd, storageBenchmarkDdResultEntry(['device' => '/dev/fixture'], 'fixture-dd', 2, 3, $dd), $events];
 }
 echo json_encode($rows);
 PHP;

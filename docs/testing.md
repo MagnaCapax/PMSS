@@ -223,6 +223,9 @@ RAID status and activity fixtures use `pmssTestingTextContainerCapture()` to
 observe stream ownership and conversion counts before shared cleanup. Home-device,
 benchmark capture and dpkg recovery fixtures use `operationObserve()` for trace
 reset and result pairing; capturing a throwable inside it retains the partial trace.
+Quota refresh, dd range/summary and SMART output fixtures share that observation
+boundary too. Fio cleanup and access-log size fixtures compose raw fault capture;
+saved-report path fixtures compose stdout capture, retaining their original row shapes.
 
 Atomic-publication fixtures share `pmssInlinePhpAtomicPublicationShims()` and
 parameterize only the existing temporary-file failure label.
