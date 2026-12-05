@@ -40,8 +40,10 @@ function fioRun(string $file, int $size, int $runtime, array $job): array
         $opts = ['--name='.escapeshellarg($job['name']), '--filename='.escapeshellarg($file), '--size='.$size, '--time_based=1', '--runtime='.(int) ($job['runtime'] ?? $runtime), '--rw='.escapeshellarg($job['rw']), '--ioengine=libaio', '--iodepth='.(int) $job['iodepth'], '--numjobs='.(int) $job['numjobs'], '--direct='.(int) $job['direct'], '--group_reporting=1']; if (isset($job['bs'])) $opts[] = '--bs='.escapeshellarg($job['bs']); if (isset($job['bssplit'])) $opts[] = '--bssplit='.escapeshellarg($job['bssplit']); if (isset($job['rwmixread'])) $opts[] = '--rwmixread='.(int) $job['rwmixread']; if (!empty($job['readonly'])) $opts[] = '--readonly'; $rc = runCommand('fio --output-format=json --output '.escapeshellarg($json).' '.implode(' ', $opts), true); $payload = @file_get_contents($json);
     } finally {
         // Release the private output even when quoting, execution, or reading throws.
-        @unlink($json);
+        $removed = @unlink($json);
     }
+    // A measurement is complete only after native success confirms private-output removal.
+    if ($removed !== true) return ['ok' => false, 'error' => 'fio failed'];
     // Require acquired text before normalization or decoding can coerce a corrupt read result.
     if ($rc !== 0 || !is_string($payload) || trim($payload) === '') return ['ok' => false, 'error' => 'fio failed'];
     $payload = pmssJsonDecodeAssoc($payload);
