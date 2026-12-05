@@ -1,6 +1,6 @@
 <?php
 /** Characterize storage report selection and shared finding status without host probes.
- * Covers scripts/lib/storageHealth/reportModel.php, deviceMetrics.php and raidParse.php.
+ * Covers scripts/lib/storageHealth/reportModel.php, deviceProbe.php and raidParse.php.
  */
 namespace PMSS\Tests;
 
@@ -9,6 +9,28 @@ require_once dirname(__DIR__, 2).'/storageHealth/reportModel.php';
 
 final class StorageHealthReportModelCharacterizationTest extends TestCase
 {
+    public function testRecordModelLoadsWithoutAcquisitionAndPreservesOrderedStatusFields(): void
+    {
+        $output = $this->pmssRunRepoInlinePhpRequire('scripts/lib/storageHealth/reportModel.php', <<<'PHP'
+$rows = [];
+foreach ([[], ['standby', 'standby'], ['health_not_ok'], ['new_finding'], ['degraded', 'standby']] as $flags) {
+    $rows[] = pmssStorageHealthEntryFinalize(
+        pmssStorageHealthDeviceEntryBuild('smart', ['path' => '/fixture/device'], 'fixture', 1), $flags);
+}
+echo json_encode([$rows, function_exists('pmssCommandCapture'), function_exists('pmssStorageHealthSnapshotSmart')]);
+PHP
+        );
+        $base = ['timestamp' => 'fixture', 'kind' => 'smart', 'device' => '/fixture/device',
+            'kname' => '', 'model' => '', 'serial' => '', 'rota' => 1, 'size' => ''];
+        $this->assertSame([[
+            $base + ['flags' => [], 'severity' => 'ok', 'ok' => true],
+            $base + ['flags' => ['standby'], 'severity' => 'ok', 'ok' => true],
+            $base + ['flags' => ['health_not_ok'], 'severity' => 'fail', 'ok' => false],
+            $base + ['flags' => ['new_finding'], 'severity' => 'warn', 'ok' => false],
+            $base + ['flags' => ['degraded', 'standby'], 'severity' => 'fail', 'ok' => false],
+        ], false, false], json_decode($output, true));
+    }
+
     public function testMetadataClassificationLeavesTheInputUntouched(): void
     {
         foreach ([

@@ -5,7 +5,7 @@ require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/storageHealth.php';
 
-/** Inventory boundary coverage for scripts/lib/storageHealth/nvme.php. */
+/** Inventory boundary coverage for scripts/lib/storageHealth/deviceProbe.php. */
 class StorageHealthNvmePathSafetyTest extends TestCase
 {
     public function testMalformedPathValuesReturnUnavailableBeforeCommandLookup(): void
@@ -13,7 +13,7 @@ class StorageHealthNvmePathSafetyTest extends TestCase
         $script = 'namespace NvmePathValueFixture; require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function pmssCommandPath($command) { throw new \RuntimeException('Unexpected command lookup'); }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/nvme.php',
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/deviceProbe.php',
             'NvmePathValueFixture');
         $script .= <<<'PHP'
 // Objects are outside the inventory contract, even when they could supply a path.
@@ -55,7 +55,7 @@ function pmssCommandCapture($command, $timeout) {
     return observe([$command, $timeout], ['rc' => 0, 'stdout' => "temperature : 42 C\nmedia_errors : 0\n"], 'capture');
 }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/nvme.php',
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/deviceProbe.php',
             'NvmeMetadataValueFixture');
         $script .= <<<'PHP'
 $rows = [[]];

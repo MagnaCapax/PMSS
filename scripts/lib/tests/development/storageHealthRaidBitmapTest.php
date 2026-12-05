@@ -8,7 +8,7 @@ require_once dirname(__DIR__, 2).'/motd/health.php';
 /**
  * Bitmap acquisition, interpretation and findings stay on their existing boundaries:
  * scripts/lib/storageHealth/raid.php, scripts/lib/storageHealth/raidParse.php,
- * scripts/lib/storageHealth/deviceMetrics.php and scripts/lib/storageHealth/reportTable.php.
+ * scripts/lib/storageHealth/reportModel.php and scripts/lib/storageHealth/reportTable.php.
  */
 final class StorageHealthRaidBitmapTest extends TestCase
 {

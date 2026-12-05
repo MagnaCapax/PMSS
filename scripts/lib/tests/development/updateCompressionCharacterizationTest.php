@@ -459,7 +459,7 @@ class UpdateCompressionCharacterizationTest extends TestCase
         $this->pmssAssertRepoFileNotContainsString('scripts/lib/storageHealth.php', "'exec'", 'storageHealth.php should stop requiring the removed exec.php module');
         // The intermediate one-call wrapper was folded away too: probes now call the shared
         // pmssCommandCapture() directly. Pin that end state, not the retired wrapper name.
-        foreach (['common.php', 'nvme.php', 'smart.php'] as $probeFile) {
+        foreach (['common.php', 'deviceProbe.php'] as $probeFile) {
             $this->pmssAssertRepoFileNotContainsString('scripts/lib/storageHealth/'.$probeFile, $symbol.'(', 'storageHealth/'.$probeFile.' should call pmssCommandCapture() directly, not the retired '.$symbol.'() wrapper');
         }
         $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/storageHealth/common.php', ['pmssCommandCapture(']);

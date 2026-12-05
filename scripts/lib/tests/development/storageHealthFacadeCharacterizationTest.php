@@ -70,9 +70,34 @@ final class StorageHealthFacadeCharacterizationTest extends TestCase
 
     public function testFacadeLoadsSnapshotBackendEntrypoints(): void
     {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/storageHealth.php', ["storageHealth/nvme.php", "storageHealth/raid.php"], ['function pmssStorageHealthSnapshotNvme(', 'function pmssStorageHealthSnapshotRaid(']);
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/storageHealth/nvme.php', ['function pmssStorageHealthSnapshotNvme(']);
+        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/storageHealth.php', ["storageHealth/deviceProbe.php", "storageHealth/raid.php"], ['function pmssStorageHealthSnapshotNvme(', 'function pmssStorageHealthSnapshotRaid(']);
+        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/storageHealth/deviceProbe.php', ['function pmssStorageHealthSnapshotSmart(', 'function pmssStorageHealthSnapshotNvme(']);
         $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/storageHealth/raid.php', ['function pmssStorageHealthSnapshotRaid(']);
+    }
+
+    public function testPureDeviceParsingKeepsCompleteRecordsWithoutLoadingProbes(): void
+    {
+        $output = $this->pmssRunRepoInlinePhpRequire('scripts/lib/storageHealth/deviceParse.php', <<<'PHP'
+$disk = ['path' => '/fixture/device', 'kname' => 'fixture'];
+echo json_encode([
+    pmssStorageHealthParseSmartctlOutput('Device is in STANDBY', $disk, null, 'fixture'),
+    pmssStorageHealthParseNvmeOutput('unknown output', $disk, null, 'fixture'),
+    function_exists('pmssStorageHealthSnapshotSmart'), function_exists('pmssStorageHealthSnapshotNvme'),
+]);
+PHP
+        );
+        $base = ['timestamp' => 'fixture', 'kind' => 'smart', 'device' => '/fixture/device',
+            'kname' => 'fixture', 'model' => '', 'serial' => '', 'rota' => 1, 'size' => ''];
+        $this->assertSame([
+            $base + ['metrics' => ['health' => 'STANDBY', 'reallocated' => null, 'pending' => null,
+                'udma_crc' => null, 'temp_c' => null, 'power_on_hours' => null, 'link_errors' => null],
+                'flags' => ['standby'], 'severity' => 'ok', 'ok' => true],
+            array_replace($base, ['kind' => 'nvme', 'rota' => 0]) + ['metrics' => [
+                'critical_warnings' => null, 'temperature' => null, 'media_errors' => null,
+                'num_err_log_entries' => null, 'percentage_used' => null],
+                'flags' => [], 'severity' => 'ok', 'ok' => true],
+            false, false,
+        ], json_decode($output, true));
     }
 
     public function testReportKeepsMixedKindEncounterOrder(): void

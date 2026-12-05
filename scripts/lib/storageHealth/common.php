@@ -7,7 +7,7 @@
  */
 
 require_once __DIR__.'/../runtime.php';
-require_once __DIR__.'/deviceMetrics.php';
+require_once __DIR__.'/reportModel.php';
 
 /**
  * Parse the common `lsblk -dn` disk inventory format used by storage tools.

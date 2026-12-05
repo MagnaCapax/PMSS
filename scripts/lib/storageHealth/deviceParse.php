@@ -1,7 +1,8 @@
 <?php
-/** Pure SMART/NVMe text parsing and device findings. @license GPL-3.0-only */
+/** Pure SMART/NVMe parsing, ordered metric rules and counter-growth findings. @license GPL-3.0-only */
 
-require_once __DIR__.'/deviceMetrics.php';
+require_once dirname(__DIR__).'/runtime/environment.php';
+require_once __DIR__.'/reportModel.php';
 
 /**
  * Parse smartctl output into a stable metric set.
@@ -79,4 +80,45 @@ function pmssStorageHealthParseNvmeOutput(string $out, array $disk, ?array $prev
             'critical_warnings' => [1 => 'nvme_critical_warning'], 'temperature' => [70 => 'hot_nvme'],
             'percentage_used' => [95 => 'wearout_critical', 80 => 'wearout_high'],
         ]), pmssStorageHealthMetricIncreaseFlags($metrics, $previous, ['media_errors' => 'media_errors_increase', 'num_err_log_entries' => 'err_log_increase'])));
+}
+
+/** Return findings only for integer counters that grew since the last snapshot. */
+function pmssStorageHealthMetricIncreaseFlags(array $metrics, ?array $previous, array $metricFlags): array
+{
+    $flags = [];
+    foreach ($metricFlags as $metric => $flag) {
+        $current = $metrics[$metric] ?? null;
+        $old = $previous[$metric] ?? null;
+        if (!is_int($current) || !is_int($old) || $current <= $old) continue;
+        $flags[] = $flag;
+    }
+    return $flags;
+}
+
+/** Apply ordered counter patterns; callers choose lines or one whole-output chunk. */
+function pmssStorageHealthMetricsParse(array $chunks, array $patterns, array $metrics): array
+{
+    foreach ($chunks as $chunk) {
+        foreach ($patterns as $pattern => $targets) {
+            if (preg_match($pattern, $chunk, $matches) !== 1) continue;
+            // Oversized probe counters are unavailable, never saturated measurements.
+            $value = pmssUnsignedDecimalIntParse($matches[1]);
+            foreach ($targets as $target) $metrics[$target] = $value;
+        }
+    }
+    return $metrics;
+}
+
+/** Select the first reached threshold per metric, retaining rule and flag order. */
+function pmssStorageHealthMetricThresholdFlags(array $metrics, array $rules): array
+{
+    $flags = [];
+    foreach ($rules as $metric => $thresholds) {
+        foreach ($thresholds as $threshold => $flag) {
+            if (($metrics[$metric] ?? 0) < $threshold) continue;
+            $flags[] = $flag;
+            break;
+        }
+    }
+    return $flags;
 }

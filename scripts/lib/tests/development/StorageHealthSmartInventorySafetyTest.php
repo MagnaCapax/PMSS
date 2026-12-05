@@ -83,7 +83,7 @@ PHP;
         $this->assertSame(array_fill(0, 24, [true, true]), $this->pmssRunInlinePhpJson($script));
     }
 
-    /** Intercept scripts/lib/storageHealth/smart.php filesystem and probe boundaries. */
+    /** Intercept scripts/lib/storageHealth/deviceProbe.php filesystem and probe boundaries. */
     private function fixtureScript(): string
     {
         $script = \PMSS\Testing\ProcessFixture\source('SmartInventorySafetyFixture', ['observe', 'operationObserve']).'require_once '.
@@ -99,7 +99,7 @@ function pmssCommandCapture($command, $timeout) {
     return observe(['capture', $command, $timeout], ['rc' => 0, 'stdout' => "SMART Health Status: PASSED\n", 'stderr' => ''], 'capture');
 }
 PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/smart.php',
+        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/deviceProbe.php',
             'SmartInventorySafetyFixture');
     }
 }

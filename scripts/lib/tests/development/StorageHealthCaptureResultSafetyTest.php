@@ -30,8 +30,8 @@ function snapshots($disk) {
         pmssStorageHealthSnapshotRaid('fixture', '/fixture/mdstat'), $GLOBALS['events']];
 }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/smart.php',
-            'StorageHealthCaptureResultFixture', ['nvme.php', 'raid.php']);
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/deviceProbe.php',
+            'StorageHealthCaptureResultFixture', ['raid.php']);
         $script .= <<<'PHP'
 set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
 $disk = ['path' => '/dev/nvme0n1', 'kname' => 'nvme0n1'];

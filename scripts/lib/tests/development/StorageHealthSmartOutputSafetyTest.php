@@ -4,7 +4,7 @@ namespace PMSS\Tests;
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../../testing/processFixture.php';
 
-/** Corrupt text at scripts/lib/storageHealth/smart.php must never prove device health. */
+/** Corrupt text at scripts/lib/storageHealth/deviceProbe.php must never prove device health. */
 class StorageHealthSmartOutputSafetyTest extends TestCase
 {
     public function testCorruptOutputUsesUnavailableResultAndValidTextKeepsItsContract(): void
@@ -20,7 +20,7 @@ function pmssStorageHealthProbeCommand($kind, $name, $command) {
 }
 function pmssCommandCapture($command, $timeout) { return observe(['capture', $command, $timeout], $GLOBALS['response'], 'capture'); }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/smart.php',
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/deviceProbe.php',
             'SmartOutputSafetyFixture');
         $script .= <<<'PHP'
 $disk = ['path' => "/dev/fixture disk's data", 'kname' => 'sdq', 'model' => 'Fixture', 'rota' => 1];

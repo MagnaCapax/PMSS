@@ -129,7 +129,7 @@ function pmssStorageHealthParseNvmeOutput($out, $disk, $previous, $timestamp) {
     return \pmssStorageHealthParseNvmeOutput($out, $disk, $previous, $timestamp);
 }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/nvme.php',
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/deviceProbe.php',
             'NvmeProbeOutputFixture');
         $script .= <<<'PHP'
 $disk = ['path' => '/dev/nvme0n1', 'kname' => 'nvme0n1'];

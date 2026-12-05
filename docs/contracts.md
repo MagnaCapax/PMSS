@@ -466,6 +466,13 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   per metric, highest applicable wear tier first. Successful snapshot commands,
   eligibility, history typing, field order and flag order remain stable.
   Pure parsing and finding helpers load independently of the runtime facade.
+  `deviceProbe.php` owns both device acquisition entrypoints and inventory type
+  checks; `deviceParse.php` owns text parsing, thresholds and counter growth.
+  The pure `reportModel.php` owns record metadata, finding status and report
+  selection. Callers keep using `storageHealth.php`; public function names,
+  return shapes, probe order and payload bytes remain unchanged. Internal device
+  modules are replaced as part of the full scripts-tree update, with no legacy
+  module copies retained (ADR 0364).
   NVMe snapshots parse stdout only after a zero command exit status. Failed,
   locked, and timed-out probes return the existing `null` unavailable result,
   including when they captured partial metrics; empty or NUL-containing successful

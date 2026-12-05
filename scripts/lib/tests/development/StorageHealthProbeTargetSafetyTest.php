@@ -82,7 +82,7 @@ class StorageHealthProbeTargetSafetyTest extends TestCase
         ];
     }
 
-    /** Intercept scripts/lib/storageHealth/smart.php and nvme.php acquisition boundaries. */
+    /** Intercept scripts/lib/storageHealth/deviceProbe.php acquisition boundaries. */
     private function observe(string $backend, array $paths, bool $readable = true, bool $available = true): array
     {
         $script = \PMSS\Testing\ProcessFixture\source('StorageProbeTargetFixture', ['observe', 'operationObserve']).<<<'PHP'
@@ -96,7 +96,7 @@ function pmssCommandCapture($command, $timeout) {
 }
 PHP;
         // Production parsers load normally; only acquisition operations are replaced.
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/'.$backend.'.php',
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/deviceProbe.php',
             'StorageProbeTargetFixture');
         $script .= '$paths = '.var_export($paths, true).';';
         $script .= '$GLOBALS["readable"] = '.var_export($readable, true).';';
