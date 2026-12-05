@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once __DIR__.'/../../runtime/filesystemStream.php';
 
 /** Check scripts/lib/runtime/filesystemStream.php without opening filesystem paths. */
@@ -38,17 +39,15 @@ class FileOpenUmaskInputSafetyTest extends TestCase
     /** Isolate opener faults and process-mask observations with memory streams only. */
     private function observeOpens(array $cases): array
     {
-        $script = 'namespace FileOpenUmaskFixture; require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
-use function pmssTestingMemoryStreamCreate, pmssTestingOperationCapture, pmssTestingStreamLeaksClose;
+        $script = \PMSS\Testing\ProcessFixture\source('FileOpenUmaskFixture', ['observe']).<<<'PHP'
+use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
 function umask($mask) {
-    $previous = $GLOBALS['mask'];
-    $GLOBALS['events'][] = ['umask', $mask];
+    $previous = observe(['umask', $mask], $GLOBALS['mask'], 'umask');
     $GLOBALS['mask'] = $mask;
     return $previous;
 }
 function fopen($path, $mode) {
-    $GLOBALS['events'][] = ['open', $path, $mode, $GLOBALS['mask']];
-    if ($GLOBALS['failure'] !== null) throw $GLOBALS['failure'];
+    observe(['open', $path, $mode, $GLOBALS['mask']], null, 'open');
     if ($GLOBALS['outcome'] === 'false') return false;
     return $GLOBALS['stream'] = pmssTestingMemoryStreamCreate();
 }
@@ -61,11 +60,11 @@ foreach ($cases as [$path, $mode, $outcome]) {
     $GLOBALS['mask'] = 0022;
     $GLOBALS['stream'] = null;
     $GLOBALS['outcome'] = $outcome;
-    $GLOBALS['failure'] = $outcome === 'RuntimeException' || $outcome === 'Error' ? new $outcome('open failure') : null;
+    $GLOBALS['faults'] = ['open' => $outcome === 'RuntimeException' || $outcome === 'Error' ? new $outcome('open failure') : null];
     [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssFileOpenWithUmask', [$path, $mode, 0077]);
     $live = is_resource($GLOBALS['stream']);
     $results[] = [is_resource($result) ? null : $result,
-        $live && $result === $GLOBALS['stream'], $caught === $GLOBALS['failure'], $GLOBALS['mask'], $GLOBALS['events']];
+        $live && $result === $GLOBALS['stream'], $caught === $GLOBALS['faults']['open'], $GLOBALS['mask'], $GLOBALS['events']];
     pmssTestingStreamLeaksClose([$GLOBALS['stream']]);
 }
 echo json_encode($results);

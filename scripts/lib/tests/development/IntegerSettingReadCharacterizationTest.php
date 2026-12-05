@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/user/integerSetting.php';
 
 /** Locks integerSetting.php, integerSettingRead.php and integerSettingValue.php without host I/O. */
@@ -9,14 +10,11 @@ class IntegerSettingReadCharacterizationTest extends TestCase
 {
     public function testReadersRetainDefaultsParserInputsAndObservationOrder(): void
     {
-        $script = 'namespace IntegerSettingReadFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
-use function pmssTestingOperationCapture;
-function clearstatcache($real, $path) { $GLOBALS['events'][] = ['clear', $real, $path]; }
-function lstat($path) { $GLOBALS['events'][] = ['stat', $path]; return $GLOBALS['present'] ? [] : false; }
+        $script = \PMSS\Testing\ProcessFixture\source('IntegerSettingReadFixture', ['observe', 'fault']).<<<'PHP'
+function clearstatcache($real, $path) { observe(['clear', $real, $path], null, 'clear'); }
+function lstat($path) { return observe(['stat', $path], $GLOBALS['present'] ? [] : false, 'stat'); }
 function pmssReadRegularFileContentsVerified($path, $owner, $max) {
-    $GLOBALS['events'][] = ['read', $path, $owner, $max];
-    if ($GLOBALS['stage'] === 'read') throw $GLOBALS['failure'];
-    return $GLOBALS['contents'];
+    return observe(['read', $path, $owner, $max], $GLOBALS['contents'], 'read');
 }
 PHP;
         // Export by reflection so the same behavior lock runs against the original facade too.
@@ -55,18 +53,18 @@ PHP;
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as [$nullable, $present, $contents, $parsed, $default, $stage, $errorType]) {
-    $GLOBALS['present'] = $present; $GLOBALS['contents'] = $contents; $GLOBALS['stage'] = $stage;
+    $GLOBALS['present'] = $present; $GLOBALS['contents'] = $contents;
     $GLOBALS['events'] = [];
-    $GLOBALS['failure'] = $errorType ? new \Error('fixture fault') : new \RuntimeException('fixture fault');
+    $GLOBALS['faults'] = [$stage => $errorType ? new \Error('fixture fault') : new \RuntimeException('fixture fault')];
     $parser = static function ($raw, &$error) use ($parsed) {
         $GLOBALS['events'][] = ['parse', $raw, $error];
         $error = 'parser diagnostic';
-        if ($GLOBALS['stage'] === 'parse') throw $GLOBALS['failure'];
+        fault('parse');
         return $parsed;
     };
     [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.($nullable
         ? 'pmssIntegerSettingFileReadOrNull' : 'pmssIntegerSettingFileRead'), ['/fixture/limit', $parser, $default]);
-    $results[] = [$result, $caught === $GLOBALS['failure'], $GLOBALS['events']];
+    $results[] = [$result, $caught === $GLOBALS['faults'][$stage], $GLOBALS['events']];
 }
 echo json_encode($results);
 PHP;

@@ -17,7 +17,7 @@ class ManagedPathBackupCloseSafetyTest extends TestCase
         foreach (\pmssTestingFieldMutations(['size' => 7, 'mode' => 0100640], ['size', 'mode'],
             [null, false, true, '7', 7.0, [], ['invalid']]) as [, $snapshot]) $snapshots[] = [$snapshot, false];
         $snapshots[] = [['size' => -1, 'mode' => 0100640], false];
-        $script = \PMSS\Testing\ProcessFixture\source('ManagedBackupCloseFixture', ['releaseThenObserve']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('ManagedBackupCloseFixture', ['observe', 'releaseThenObserve']).<<<'PHP'
 // Acquisition and copying are isolated; only real memory streams are opened.
 function pmssManagedPathIsSafe($path, $label, $logger) { return true; }
 function clearstatcache($all, $path) {}
@@ -35,19 +35,17 @@ function fopen($path, $mode) {
 }
 function fstat($handle) { return $GLOBALS['snapshot']; }
 function stream_copy_to_stream($source, $target) {
-    $GLOBALS['events'][] = 'copy';
-    return $GLOBALS['snapshot']['size'];
+    return observe('copy', $GLOBALS['snapshot']['size']);
 }
 function fclose($handle) {
     $role = $handle === $GLOBALS['handles']['target'] ? 'target' : 'source';
     return releaseThenObserve('close-'.$role, $handle, $GLOBALS[$role.'Closed']);
 }
-function chmod($path, $mode) { $GLOBALS['events'][] = ['chmod', $mode]; return true; }
-function unlink($path) { $GLOBALS['events'][] = ['unlink', $path]; return true; }
+function chmod($path, $mode) { return observe(['chmod', $mode], true, 'chmod'); }
+function unlink($path) { return observe(['unlink', $path], true, 'unlink'); }
 function date($format) { return 'stamp'; }
 function pmssWriteManagedPathFile($path, $contents, $label, $logger, $owner, $group, $mode, $failure) {
-    $GLOBALS['events'][] = ['write', $path, $contents, $mode];
-    return true;
+    return observe(['write', $path, $contents, $mode], true, 'write');
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/managedPathBackup.php', 'ManagedBackupCloseFixture');

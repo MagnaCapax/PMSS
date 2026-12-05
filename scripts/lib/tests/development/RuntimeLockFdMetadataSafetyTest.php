@@ -4,7 +4,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../../runtime.php';
-require_once __DIR__.'/../../testing/filesystem.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 class RuntimeLockFdMetadataSafetyTest extends TestCase
 {
@@ -88,30 +88,25 @@ PHP;
     /** Intercept scripts/lib/runtime/locks.php observations; no proc reads or descriptor closes run. */
     private function fixture(): string
     {
-        $script = 'namespace RuntimeLockFdMetadataFixture; require '
+        $script = \PMSS\Testing\ProcessFixture\source('RuntimeLockFdMetadataFixture', ['observe']).'require '
             .var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
+            .'require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
             .'$GLOBALS["invalidValues"] = '.var_export($this->invalidValues(), true).';'.<<<'PHP'
 $GLOBALS['stream'] = \fopen('php://memory', 'w+');
 function invalidSnapshots() {
-    $values = array_merge($GLOBALS['invalidValues'], [$GLOBALS['stream'], new \stdClass(), new class {
-        public function __toString() { throw new \RuntimeException('Unexpected metadata conversion'); }
-    }]);
+    $values = array_merge($GLOBALS['invalidValues'], [$GLOBALS['stream'], new \stdClass(),
+        \pmssTestingStringableValue('', new \RuntimeException('Unexpected metadata conversion'))]);
     $snapshots = [false, null, [], ['dev' => 7], ['ino' => 19]];
-    foreach (['dev', 'ino'] as $field) foreach ($values as $value) {
-        $snapshot = ['dev' => 7, 'ino' => 19];
-        $snapshot[$field] = $value;
-        $snapshots[] = $snapshot;
-    }
+    foreach (\pmssTestingFieldMutations(['dev' => 7, 'ino' => 19], ['dev', 'ino'], $values) as [, $snapshot]) $snapshots[] = $snapshot;
     return $snapshots;
 }
-function is_dir($path) { $GLOBALS['events'][] = 'directory'; return true; }
-function fstat($handle) { $GLOBALS['events'][] = 'handle'; return $GLOBALS['handleStat']; }
-function pmssDirectoryEntriesRead($path) { $GLOBALS['events'][] = 'scan'; return $GLOBALS['entries']; }
+function is_dir($path) { return observe('directory', true); }
+function fstat($handle) { return observe('handle', $GLOBALS['handleStat']); }
+function pmssDirectoryEntriesRead($path) { return observe('scan', $GLOBALS['entries']); }
 function stat($path) {
     $entry = basename($path);
-    $GLOBALS['events'][] = $entry;
     // The leading-zero alias exercises deduplication after numeric descriptor conversion.
-    return in_array($entry, ['3', '03', '9'], true) ? $GLOBALS['handleStat'] : $GLOBALS['candidateStat'];
+    return observe($entry, in_array($entry, ['3', '03', '9'], true) ? $GLOBALS['handleStat'] : $GLOBALS['candidateStat']);
 }
 \set_error_handler(static function ($level, $message) { throw new \ErrorException($message, 0, $level); });
 PHP;

@@ -1079,7 +1079,10 @@ Root-cleanup discovery, access-log readers, managed-file refresh and relay clean
 fixtures share `ProcessFixture\observe()` and `fault()` for event recording and
 selected throwable dispatch. Keep event-field projection and relay close-fault
 precedence in local adapters; case matrices, throwable identity, event order and
-stream-lifetime assertions remain explicit. Tests execute on testing machines;
+stream-lifetime assertions remain explicit. Boot, integer-setting, umask, lock
+metadata and backup fixtures use the same observer; parser diagnostic mutation
+still precedes its fault. Lock snapshots reuse ordered field substitutions and
+the shared string-conversion trap. Tests execute on testing machines;
 devbox verification checks changed-file PHP syntax only.
 WebUI marker readers select a callable and argument list before capture, without
 a dispatch callback. Fault matrices, ownership observations and assertions stay local.
