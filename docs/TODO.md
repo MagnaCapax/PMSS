@@ -193,6 +193,14 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   bootstrap and other modules, plus small wrappers around shared test primitives.
   No substantial independent consolidation arc was identified. No runtime
   extraction was made: source similarity cannot establish delivery ordering.
+  A further filename/content pass identified 3,521 tracked source files below
+  the scan's 1,000,000-byte cap, including extensionless PHP/shebang commands.
+  Four-line windows of at least 150 bytes, with variable names normalized,
+  covered 1,079 runtime/development files after bundled-code and test/harness
+  exclusions; only this facade group matched in three or more files. Check
+  filename extensions separately from content prefixes and compare every window
+  offset: combined end-anchored matching and strided token windows can miss files
+  or copies. The architectural stop remains; runtime LOC and concepts deltas are 0.
 
 ## Recently Completed
 
