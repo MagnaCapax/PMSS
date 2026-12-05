@@ -1216,6 +1216,9 @@ Quota report/header recovery, media-stack port and user-creation rollback fixtur
 use the same parent-derived batches; port observations project only their existing
 asserted fields. Short-header and user-creation inputs are embedded directly too;
 short-header cases retain compact JSON and native float metadata in the inline argument.
+Backup-close, verified-open metadata, traffic-marker/cooldown and version-source
+fixtures expand their input combinations in the parent alongside expected records.
+Children consume those ordered inputs without duplicating the scenario catalogs.
 
 Process and monitoring fixtures use `TestCase::pmssWriteFiles()` for ordered
 file trees and `pmssWriteSymlinks()` for executable, namespace and descriptor links. The shared

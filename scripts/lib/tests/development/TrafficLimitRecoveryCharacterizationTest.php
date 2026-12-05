@@ -70,22 +70,23 @@ function pmssTrafficLimitThrottleApply(...$args) { observe(['apply', $args], nul
 function sleep($seconds) { observe(['sleep', $seconds], null, 'sleep'); }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssTrafficLimitThrottleLiftAfterCooldown', 'TrafficLiftFixture');
-        $script .= <<<'PHP'
+        $cases = $expected = [];
+        foreach ([false, true] as $remove) foreach ([false, true] as $first) foreach ([false, true] as $second) {
+            $cases[] = [$remove, $first, $second];
+            $events = [['remove', 'fixtur01', '/fixture/marker']];
+            if ($remove) $events = array_merge($events, [['log', 'fixtur01', 'fixture reason'],
+                ['apply', ['fixtur01', 0, false, '/fixture/home']], ['sleep', 1], ['apply', ['fixtur01', 0, false, '/fixture/home']]]);
+            $expected[] = [$remove && $second, $events];
+        }
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
-foreach ([false, true] as $remove) foreach ([false, true] as $first) foreach ([false, true] as $second) {
+foreach ($cases as [$remove, $first, $second]) {
     $GLOBALS['remove'] = $remove; $GLOBALS['attempts'] = [$first, $second]; $GLOBALS['events'] = [];
     $result = pmssTrafficLimitThrottleLiftAfterCooldown('fixtur01', '/fixture/marker', 'fixture reason', '/fixture/home');
     $results[] = [$result, $GLOBALS['events']];
 }
 echo json_encode($results);
 PHP;
-        $expected = [];
-        foreach ([false, true] as $remove) foreach ([false, true] as $first) foreach ([false, true] as $second) {
-            $events = [['remove', 'fixtur01', '/fixture/marker']];
-            if ($remove) $events = array_merge($events, [['log', 'fixtur01', 'fixture reason'],
-                ['apply', ['fixtur01', 0, false, '/fixture/home']], ['sleep', 1], ['apply', ['fixtur01', 0, false, '/fixture/home']]]);
-            $expected[] = [$remove && $second, $events];
-        }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 

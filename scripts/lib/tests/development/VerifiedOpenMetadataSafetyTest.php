@@ -11,12 +11,12 @@ class VerifiedOpenMetadataSafetyTest extends TestCase
 {
     public function testMetadataTransfersOnlyWithVerifiedStreams(): void
     {
-        $cases = [[true, 'ok'], [false, 'ok'], [false, 'false'],
+        $cases = $expected = [];
+        foreach ([[true, 'ok'], [false, 'ok'], [false, 'false'],
             [false, 'RuntimeException'], [false, 'Error'], ['RuntimeException', 'ok'],
-            ['Error', 'ok'], ['RuntimeException', 'Error'], ['Error', 'RuntimeException']];
-        $expected = [];
-        foreach ($cases as [$match, $cleanup]) {
+            ['Error', 'ok'], ['RuntimeException', 'Error'], ['Error', 'RuntimeException']] as [$match, $cleanup]) {
             foreach ([false, true] as $supplied) {
+                $cases[] = [$match, $cleanup, $supplied];
                 $success = $match === true;
                 $events = $supplied ? [] : ['cache', 'lstat'];
                 $events[] = ['open', '/fixture/state', 'rbn'];
@@ -66,23 +66,21 @@ PHP
         $script .= '$cases = '.var_export($cases, true).';'.str_replace('__OPENER__', $prefix.'RegularFileOpenVerified', <<<'PHP'
 $results = [];
 $GLOBALS['snapshot'] = ['mode' => 0100644, 'dev' => 1, 'ino' => 2];
-foreach ($cases as [$match, $cleanup]) {
-    foreach ([false, true] as $supplied) {
-        $GLOBALS['events'] = []; $GLOBALS['stream'] = null;
-        $GLOBALS['metadata'] = ['stale' => true];
-        $GLOBALS['match'] = $match; $GLOBALS['cleanup'] = $cleanup;
-        $GLOBALS['matchFault'] = is_string($match) ? new $match('match failure') : null;
-        $GLOBALS['cleanupFault'] = in_array($cleanup, ['RuntimeException', 'Error'], true)
-            ? new $cleanup('cleanup failure') : null;
-        [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\__OPENER__',
-            ['/fixture/state', $supplied ? $GLOBALS['snapshot'] : null, &$GLOBALS['metadata']]);
-        $fault = $caught === null ? null : ($caught === $GLOBALS['cleanupFault'] ? 'cleanup' : 'match');
-        $expectedFault = $fault === null ? null : $GLOBALS[$fault.'Fault'];
-        $results[] = [is_resource($result) && $result === $GLOBALS['stream'], $result === false,
-            is_resource($GLOBALS['stream']), $GLOBALS['metadata'], $fault, $caught === $expectedFault, $GLOBALS['events']];
-        // Successful transfers and simulated false closes remain live until after observation.
-        pmssTestingStreamLeaksClose([$GLOBALS['stream']]);
-    }
+foreach ($cases as [$match, $cleanup, $supplied]) {
+    $GLOBALS['events'] = []; $GLOBALS['stream'] = null;
+    $GLOBALS['metadata'] = ['stale' => true];
+    $GLOBALS['match'] = $match; $GLOBALS['cleanup'] = $cleanup;
+    $GLOBALS['matchFault'] = is_string($match) ? new $match('match failure') : null;
+    $GLOBALS['cleanupFault'] = in_array($cleanup, ['RuntimeException', 'Error'], true)
+        ? new $cleanup('cleanup failure') : null;
+    [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\__OPENER__',
+        ['/fixture/state', $supplied ? $GLOBALS['snapshot'] : null, &$GLOBALS['metadata']]);
+    $fault = $caught === null ? null : ($caught === $GLOBALS['cleanupFault'] ? 'cleanup' : 'match');
+    $expectedFault = $fault === null ? null : $GLOBALS[$fault.'Fault'];
+    $results[] = [is_resource($result) && $result === $GLOBALS['stream'], $result === false,
+        is_resource($GLOBALS['stream']), $GLOBALS['metadata'], $fault, $caught === $expectedFault, $GLOBALS['events']];
+    // Successful transfers and simulated false closes remain live until after observation.
+    pmssTestingStreamLeaksClose([$GLOBALS['stream']]);
 }
 echo json_encode($results);
 PHP

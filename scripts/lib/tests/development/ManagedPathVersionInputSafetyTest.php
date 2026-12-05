@@ -34,59 +34,57 @@ PHP;
 
     public function testMalformedSourcesNeverPublishCompletion(): void
     {
-        $script = $this->fixture().$this->pmssInlinePhpLibraryInNamespace(
-            'scripts/lib/update/managedPath.php', 'ManagedVersionInputFixture');
-        $script .= <<<'PHP'
-$rows = [];
-foreach (['', "\0", "\0/fixture/version", "/fixture/ver\0sion", "/fixture/version\0"] as $path) {
-    $rows[] = collect($path, 'must not be read');
-}
-foreach ([false, '', " \t\r\n", "\0", "\0git/main", "git/ma\0in", "git/main\0", "git/main\n\0"] as $contents) {
-    $rows[] = collect('/fixture/version', $contents);
-}
-echo json_encode($rows);
-PHP;
-        $expected = [];
+        $cases = $expected = [];
         $warning = '[WARN] Cannot write completed version marker: version file missing or empty at ';
         foreach (['', "\0", "\0/fixture/version", "/fixture/ver\0sion", "/fixture/version\0"] as $path) {
+            $cases[] = [$path, 'must not be read'];
             $expected[] = [false, [], [$warning.$path], true];
         }
-        for ($case = 0; $case < 8; $case++) {
+        foreach ([false, '', " \t\r\n", "\0", "\0git/main", "git/ma\0in", "git/main\0", "git/main\n\0"] as $contents) {
+            $cases[] = ['/fixture/version', $contents];
             $expected[] = [false, [['read', '/fixture/version']], [$warning.'/fixture/version'], true];
         }
+        $script = $this->fixture().$this->pmssInlinePhpLibraryInNamespace(
+            'scripts/lib/update/managedPath.php', 'ManagedVersionInputFixture');
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+$rows = [];
+foreach ($cases as $case) $rows[] = collect(...$case);
+echo json_encode($rows);
+PHP;
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 
     public function testValidSourcesRetainBytesWriteResultsAndThrowables(): void
     {
-        $script = $this->fixture().$this->pmssInlinePhpLibraryInNamespace(
-            'scripts/lib/update/managedPath.php', 'ManagedVersionInputFixture');
-        $script .= <<<'PHP'
-$rows = [];
-foreach (['/fixture/version', 'version', '/fixture/with spaces', "/fixture/quote'", '/fixture/line'."\n"] as $path) {
-    foreach ([true, false] as $writeResult) $rows[] = collect($path, " \tgit/main\r\n", $writeResult);
-}
-foreach (['0', "release:fixture\nsecond-line"] as $contents) $rows[] = collect('/fixture/version', $contents);
-foreach ([new \RuntimeException('fixture'), new \Error('fixture')] as $failure) {
-    $rows[] = collect('/fixture/version', 'git/main', true, $failure);
-    $rows[] = collect('/fixture/version', 'git/main', true, null, $failure);
-}
-echo json_encode($rows);
-PHP;
-        $expected = [];
+        $cases = $expected = [];
         $write = static function (string $contents): array {
             return ['write', ['/fixture/version.completed', $contents."\n", 'completed version marker', true, null, null, 0644]];
         };
         foreach (['/fixture/version', 'version', '/fixture/with spaces', "/fixture/quote'", "/fixture/line\n"] as $path) {
-            foreach ([true, false] as $result) $expected[] = [$result, [['read', $path], $write('git/main')], [], true];
+            foreach ([true, false] as $result) {
+                $cases[] = [$path, " \tgit/main\r\n", $result];
+                $expected[] = [$result, [['read', $path], $write('git/main')], [], true];
+            }
         }
         foreach (['0', "release:fixture\nsecond-line"] as $contents) {
+            $cases[] = ['/fixture/version', $contents];
             $expected[] = [true, [['read', '/fixture/version'], $write($contents)], [], true];
         }
         for ($kind = 0; $kind < 2; $kind++) {
             $expected[] = [null, [['read', '/fixture/version']], [], true];
             $expected[] = [null, [['read', '/fixture/version'], $write('git/main')], [], true];
         }
+        $script = $this->fixture().$this->pmssInlinePhpLibraryInNamespace(
+            'scripts/lib/update/managedPath.php', 'ManagedVersionInputFixture');
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+$rows = [];
+foreach ($cases as $case) $rows[] = collect(...$case);
+foreach ([new \RuntimeException('fixture'), new \Error('fixture')] as $failure) {
+    $rows[] = collect('/fixture/version', 'git/main', true, $failure);
+    $rows[] = collect('/fixture/version', 'git/main', true, null, $failure);
+}
+echo json_encode($rows);
+PHP;
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

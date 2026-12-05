@@ -18,20 +18,10 @@ function chmod($path, $mode) { return observe(['chmod', $path, $mode], $GLOBALS[
 function pmssTrafficLimitLog($user, $message) { observe(['log', $user, $message], null, 'log'); }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssTrafficLimitMarkerTouch', 'TrafficMarkerFixture');
-        $script .= <<<'PHP'
-$results = [];
-foreach ([false, true] as $safe) foreach ([false, true] as $written) foreach ([false, true] as $mode) {
-    foreach ([null, 0, 25] as $cap) {
-        $GLOBALS['safe'] = $safe; $GLOBALS['written'] = $written; $GLOBALS['mode'] = $mode; $GLOBALS['events'] = [];
-        $result = pmssTrafficLimitMarkerTouch('fixtur01', '/fixture/marker', $cap);
-        $results[] = [$result, $GLOBALS['events']];
-    }
-}
-echo json_encode($results);
-PHP;
-        $expected = [];
+        $cases = $expected = [];
         foreach ([false, true] as $safe) foreach ([false, true] as $written) foreach ([false, true] as $mode) {
             foreach ([null, 0, 25] as $cap) {
+                $cases[] = [$safe, $written, $mode, $cap];
                 $events = ['safe'];
                 if (!$safe) $events[] = ['log', 'fixtur01', 'traffic throttle marker path unsafe (/fixture/marker)'];
                 else {
@@ -45,6 +35,15 @@ PHP;
                 $expected[] = [$safe && $written, $events];
             }
         }
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+$results = [];
+foreach ($cases as [$safe, $written, $mode, $cap]) {
+    $GLOBALS['safe'] = $safe; $GLOBALS['written'] = $written; $GLOBALS['mode'] = $mode; $GLOBALS['events'] = [];
+    $result = pmssTrafficLimitMarkerTouch('fixtur01', '/fixture/marker', $cap);
+    $results[] = [$result, $GLOBALS['events']];
+}
+echo json_encode($results);
+PHP;
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 
