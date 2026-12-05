@@ -216,6 +216,22 @@ files, but does not establish guiv dependency closure or helper-version ordering
 The audit stops at that delivery prerequisite; matching cleanup syntax does not
 authorize changing fault precedence, retry counts or child-termination policy.
 
+The 2026-12-05 recheck inventoried 3,589 tracked language-suffix or interpreter-
+shebang source paths. After bundled-directory exclusions, nine-line comparisons
+covered 2,239 files, normalized PHP-function comparisons covered 2,151 files,
+and 35-token runtime PHP comparisons covered 1,001 files. Scope vendor exclusions
+to actual directories: excluding every path containing `rutorrent` also hides
+first-party `scripts/lib/rutorrent/config.php` and matching test names.
+
+These heuristic matches do not establish interchangeable behavior. The repeated
+legacy group-loader branches in `statsHelpers.php`, `storageHealthNotice.php`
+and `webCgroupMemoryStatus.php` still need helper-version delivery ordering;
+`PanelFacadeLoaderCompatibilityTest` explicitly preserves the absent batch API
+with an older loader. The three-way argv-quoting match includes the frozen
+`scripts/lib/tests/common/TestCase.php` and customer-local support code, so it
+cannot supply an eligible consolidation arc either. No runtime extraction was
+made; runtime LOC and concepts deltas remained zero.
+
 ## 6. Preserve dpkg Baseline
 Before altering anything under `scripts/lib/update/dpkg`, review the full capture
 workflow documented in [`docs/dpkg-baseline.md`](./dpkg-baseline.md). The
