@@ -10,6 +10,7 @@ require_once __DIR__.'/logging.php';
 require_once __DIR__.'/runtime/commands.php';
 require_once __DIR__.'/diskSpace.php';
 require_once __DIR__.'/../runtime.php';
+require_once __DIR__.'/filesystemStat.php';
 
 pmssConstantDefaultsDefine(['PMSS_HOME_INODE_DENSITY_WARN_BYTES' => 256 * 1024]);
 
@@ -73,42 +74,6 @@ function pmssUpdateStep2PreflightChecks(?callable $logger = null, ?array $diskPa
 }
 
 /**
- * Parse the `stat -f -c "%S %b %c"` output needed for inode density checks.
- *
- * @return array{block_size:int,blocks:int,inodes:int}|null
- */
-function pmssFilesystemStatLineParse(string $line): ?array
-{
-    if (($parts = pmssConfigLineColumns($line, 3, [])) === []) {
-        return null;
-    }
-
-    // Decode together, retaining the positive-counter policy and ordered field names.
-    $values = pmssUnsignedDecimalIntFieldsParse(array_combine(['block_size', 'blocks', 'inodes'], array_slice($parts, 0, 3)));
-    return $values !== null && min($values) > 0 ? $values : null;
-}
-
-/** Return bytes-per-inode for a parsed filesystem stat row. */
-function pmssFilesystemBytesPerInode(array $stats): ?float
-{
-    foreach (['block_size', 'blocks', 'inodes'] as $key) {
-        if (($value = pmssFiniteNonNegativeFloat($stats[$key] ?? null)) === null || $value <= 0.0) {
-            return null;
-        }
-    }
-
-    $density = ((float) $stats['block_size'] * (float) $stats['blocks']) / (float) $stats['inodes'];
-    // Finite operands can still overflow or underflow during arithmetic.
-    return is_finite($density) && $density > 0.0 ? $density : null;
-}
-
-/** Format a bytes-per-inode value for concise operator logs. */
-function pmssFilesystemBytesPerInodeFormat(float $bytes): string
-{
-    return pmssFormatBytes($bytes, 1, 1).' per inode';
-}
-
-/**
  * Emit a warning when /home has too few inodes for modern shared workloads.
  */
 function pmssHomeInodeDensityCheck(
@@ -132,8 +97,10 @@ function pmssHomeInodeDensityCheck(
         return;
     }
 
-    $stdout = trim((string) (($GLOBALS['PMSS_LAST_COMMAND_OUTPUT']['stdout'] ?? '')));
-    $line = strtok($stdout, "\r\n");
+    $stdout = $GLOBALS['PMSS_LAST_COMMAND_OUTPUT']['stdout'] ?? null;
+    // Validate the entire capture before trimming or selecting its first line.
+    $line = is_string($stdout) && !pmssFilesystemPathHasNulByte($stdout)
+        ? strtok(trim($stdout), "\r\n") : false;
     $stats = pmssFilesystemStatLineParse(is_string($line) ? $line : '');
     $bytesPerInode = $stats !== null ? pmssFilesystemBytesPerInode($stats) : null;
     $roundedBytesPerInode = $bytesPerInode !== null ? round($bytesPerInode) : null;
