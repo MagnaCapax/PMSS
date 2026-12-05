@@ -227,16 +227,22 @@ Keep the canonical installer/update details under `docs/install.md` and
   using its checked single-file API (#1254). Missing, linked or unreadable siblings
   still leave the whole group unavailable; no new delivered dependency is required
   (ADR 0322).
-  The 2026-12-05 DRY recheck inventoried 5,320 tracked regular files and selected
-  3,618 source paths, including extensionless commands and bundled code. Five-line
-  normalized windows and a separate 40-token pass over 1,061 non-test PHP paths
-  confirmed this three-facade fallback. ADR 0322 deliberately retains it until
-  delivery guarantees the shared loader first; `PanelFacadeLoaderCompatibilityTest`
-  also checks that the batch API remains absent with a legacy loader. Extraction
-  therefore stops at the delivery prerequisite, rather than defining that API
-  inside a facade. No runtime extraction was made; runtime LOC and concepts
-  deltas remain 0. Syntax checks do not apply to this documentation-only change;
-  execution tests remain on the testing VM and CI.
+  The latest 2026-12-05 DRY recheck inventoried 5,330 tracked paths and selected
+  3,637 source paths by extension, PHP prefix or shebang, including extensionless
+  commands and bundled code. Function-body and three-, four- and six-line passes
+  normalized variables; additional passes normalized literals and compared similar
+  function bodies. These are candidate searches, not equivalence proofs. The
+  three-facade fallback remains governed by ADR 0322's delivery prerequisite;
+  `PanelFacadeLoaderCompatibilityTest` also checks that the batch API remains
+  absent with a legacy loader. Shorter matches include recursive-iterator setup
+  shared by ownership inspection, manifest generation, fixture copying and snapshot
+  link validation, not a shared operation; the bootstrap must stay self-contained.
+  Five boot, locale and account-I/O fixtures repeat checked child execution and JSON
+  decoding. The existing JSON runner does not retain their explicit exit-status
+  assertion and captured-stderr diagnostic; the common harness is protected in this
+  run. No runtime extraction was made; runtime LOC and concepts deltas remain 0.
+  Syntax checks do not apply to this documentation-only change; execution tests
+  remain on the testing VM and CI.
 - **etc/skel/www/configureTorrentClientsVersion.php** owns switch-lock acquisition
   until a successful return transfers the stream to its caller. A thrown `flock()`
   closes the stream; busy locks still close before the unchanged refusal is built.
