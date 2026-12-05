@@ -528,8 +528,11 @@ Keep the canonical installer/update details under `docs/install.md` and
   `StorageBenchmarkTextInputSafetyTest` intercepts quoting and all probe I/O;
   execution belongs on testing machines, with changed-file PHP lint on the devbox.
   Command-field reads require a native zero exit status and string stdout before
-  trimming or numeric validation. Malformed capture fields retain the unavailable
-  result; valid text, positive integer bounds and device-size reads stay unchanged.
+  trimming or numeric validation. Non-text or NUL-containing stderr also makes
+  the observation unavailable, even alongside plausible stdout. Ordinary text
+  diagnostics and the missing/null stderr fallback retain their handling.
+  Malformed capture fields retain the unavailable result; valid text, positive
+  integer bounds and device-size reads stay unchanged.
   `StorageBenchmarkCaptureSafetyTest` covers these boundaries with intercepted
   captures, without launching commands or reading devices.
 

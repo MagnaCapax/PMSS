@@ -58,6 +58,10 @@ function storageBenchmarkCommandFieldRead(string $command, bool $positiveInt = f
     $result = pmssCommandCapture($command, 30);
     // Require the capture contract before casts can turn corrupt observations into usable fields.
     if (($result['rc'] ?? null) !== 0 || !is_string($result['stdout'] ?? null)) return null;
+    // Ignored diagnostics must not hide corrupt capture bytes behind plausible stdout.
+    // Retain the existing missing/null diagnostic fallback without converting other values.
+    $stderr = $result['stderr'] ?? '';
+    if (!is_string($stderr) || pmssFilesystemPathHasNulByte($stderr)) return null;
     $raw = $result['stdout'];
     $value = trim($raw);
     if (pmssFilesystemPathHasNulByte($raw)

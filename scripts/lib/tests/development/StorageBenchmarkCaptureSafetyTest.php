@@ -53,6 +53,46 @@ PHP;
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 
+    public function testMalformedDiagnosticsCannotCertifyPlausibleStdoutOrInvokeConversion(): void
+    {
+        $script = $this->fixture().<<<'PHP'
+echo json_encode(\pmssTestingTextContainerCapture('diagnostic', static function ($containers) {
+    $values = array_merge([false, true, 0, 1, -1, 1.5, INF, NAN], array_values($containers));
+    $rows = [];
+    foreach ($values as $stderr) $rows[] = captureObserve(['rc' => 0, 'stdout' => '1048576', 'stderr' => $stderr]);
+    return $rows;
+}));
+PHP;
+        $this->assertSame([array_fill(0, 17, [null, null, null, $this->captureEvents()]), true, false, 0, 0, 0],
+            $this->pmssRunInlinePhpJson($script));
+    }
+
+    public function testNulDiagnosticsCannotHideBehindValidStdout(): void
+    {
+        $script = $this->fixture().<<<'PHP'
+$rows = [];
+foreach (["\0", "\0warning", "warning\0", "war\0ning", "warning\0suffix", " \0warning\0\n"] as $stderr) {
+    $rows[] = captureObserve(['rc' => 0, 'stdout' => '1048576', 'stderr' => $stderr]);
+}
+echo json_encode($rows);
+PHP;
+        $this->assertSame(array_fill(0, 6, [null, null, null, $this->captureEvents()]),
+            $this->pmssRunInlinePhpJson($script));
+    }
+
+    public function testTextAndNullDiagnosticsRetainSuccessfulFieldAndDeviceSize(): void
+    {
+        $script = $this->fixture().<<<'PHP'
+$rows = [];
+foreach ([null, '', 'diagnostic', " \t\r\n", "warning\nnext"] as $stderr) {
+    $rows[] = captureObserve(['rc' => 0, 'stdout' => " \t001048576\r\n", 'stderr' => $stderr]);
+}
+echo json_encode($rows);
+PHP;
+        $this->assertSame(array_fill(0, 5, ['001048576', '001048576', 1048576, $this->captureEvents()]),
+            $this->pmssRunInlinePhpJson($script));
+    }
+
     public function testCaptureThrowablesPropagateUnchanged(): void
     {
         $script = $this->fixture().<<<'PHP'
