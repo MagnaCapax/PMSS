@@ -37,22 +37,27 @@ function pmssIopingProbeOutput(?string $target, bool $keep = false): ?string
     // lock; that produces empty output -> null -> callers report the existing 'na'
     // sentinel for that tick (a skipped probe under contention is correct).
     $result = pmssCommandCapture($command, PMSS_IOPING_PROBE_TIMEOUT);
-    $rc = (int) ($result['rc'] ?? 1);
+    // Only native status evidence may certify success or a censored timeout sample.
+    if (!is_array($result) || !is_int($result['rc'] ?? null)) return null;
+    $rc = $result['rc'];
     // Killed at the hard timeout (124 TERM, 137 KILL): a request was still pending past the work time, so the
     // disk took at least the timeout to answer. Keep the samples that completed and add that wait as one censored
     // sample, so the slowest moments read slow instead of missing (ADR 0274). Only sample lines are returned, so
     // average-based callers still get null.
     if ($rc === 124 || $rc === 137) {
         $lines = [];
-        foreach (pmssIopingSamplesMsFromOutput((string) ($result['stdout'] ?? '')) as $ms) $lines[] = 'time='.sprintf('%.6F', $ms).' ms';
+        // Unusable stdout cannot supply samples, but the native timeout still proves the wait.
+        $samples = is_string($result['stdout'] ?? null) ? pmssIopingSamplesMsFromOutput($result['stdout']) : [];
+        foreach ($samples as $ms) $lines[] = 'time='.sprintf('%.6F', $ms).' ms';
         $lines[] = 'censored time='.(PMSS_IOPING_PROBE_TIMEOUT * 1000).' ms';
         return implode("\n", $lines);
     }
     // Any other failure (no ioping, flock skip 75, bad target) is not a measurement.
     if ($rc !== 0) return null;
-    $out = $result['stdout'] !== '' ? $result['stdout'] : $result['stderr'];
+    if (!is_string($result['stdout'] ?? null)) return null;
+    $out = $result['stdout'] !== '' ? $result['stdout'] : ($result['stderr'] ?? null);
     // Reject corrupt capture bytes before trim() can hide edge terminators.
-    if (strpos($out, "\0") !== false) return null;
+    if (!is_string($out) || strpos($out, "\0") !== false) return null;
     $out = trim($out);
     return $out === '' ? null : $out;
 }

@@ -8,6 +8,15 @@ PMSS splits tests into two tiers:
 including repeated definitions and false, zero, empty-string, null and array overrides.
 Defaults stay at each caller's load point; the standalone bootstrap remains self-contained.
 
+`IopingCaptureSafetyTest` intercepts command lookup and capture to verify native
+integer exit statuses and string-only measurement fields. Malformed statuses
+cannot certify success or a timeout; non-text stdout cannot supply samples.
+Native timeout statuses retain the censored 60000 ms sample even when stdout is
+unusable (ADR 0274). Successful stream precedence, ignored fields, command bytes
+and latency wrappers retain their contracts without object conversion or resource
+consumption. Execute these fixtures only on a testing machine; devbox verification
+checks changed-file PHP syntax.
+
 `UserProcHeldBlocksTest` verifies that negative block counts on selected descriptors
 retain the unknown result before inode deduplication, within one process or across
 processes. Valid duplicate counters remain excluded from the sum, including zero
