@@ -196,18 +196,18 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   content prefixes and compare every window offset; extension-only selection
   omits extensionless commands. The architectural stop remains: no runtime
   extraction, with runtime LOC and concepts deltas both 0.
-  The latest 2026-12-05 pass scanned 3,616 tracked source paths using extension,
-  PHP-prefix and shebang checks, excluding non-files before reading. Eight-line
-  windows (230-byte minimum, variable/declaration-name normalization) yielded
-  five overlapping groups with three first-party files, all in these facades.
-  A separate pass parsed 3,012 function declarations embedded in development
-  test heredocs. Its three normalized body groups of at least 25 tokens spanning
-  three files were stream adapters: customer cleanup already delegates to
-  `pmssTestingMemoryStreamClose()`, access-log close snapshots are small local
-  adapters, and open-stream adapters include the cooling-period
-  `QuotaBoundaryInputSafetyTest.php`. These are not an eligible runtime arc.
-  No extraction was made; runtime LOC and concepts deltas remain 0. ADR 0022's
-  delivery prerequisite remains the architectural stop.
+  The latest 2026-12-05 pass scanned 3,621 tracked source paths using extension,
+  PHP-prefix and shebang checks. Six-significant-line windows (170-byte minimum,
+  variable/declaration-name normalization) yielded five overlapping groups across
+  three first-party files, all in these facades. Complete-body comparisons scanned
+  15,877 PHP function declarations; three-copy cross-file matches of at least 120
+  normalized bytes were bundled code. A 45-token pass over 2,190 non-bundled paths
+  examined embedded function-bearing fixture programs; literal normalization
+  matched imports, scenario adapters and the known customer delivery boundaries.
+  The five stderr/exit-status/JSON callers documented in `testing.md` need the
+  frozen common harness: `pmssRunInlinePhpJson()` drops their separate diagnostic
+  and explicit exit-status assertion. No extraction was made; runtime LOC and
+  concepts deltas remain 0. ADR 0022's delivery prerequisite remains unresolved.
 
 ## Recently Completed
 
