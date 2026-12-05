@@ -61,7 +61,9 @@ function pmssLighttpdAccessLogTrimFile(string $path, int $thresholdBytes, ?int $
     }
 
     $pathStat = @lstat($path);
-    if (!is_array($pathStat) || (($pathStat['mode'] ?? 0) & 0170000) !== 0100000) {
+    // Only native file-type metadata may authorize opening a destructive target.
+    if (!is_array($pathStat) || !is_int($pathStat['mode'] ?? null)
+        || ($pathStat['mode'] & 0170000) !== 0100000) {
         return ['status' => 'skip', 'reason' => 'not_regular_file'];
     }
 
@@ -71,7 +73,8 @@ function pmssLighttpdAccessLogTrimFile(string $path, int $thresholdBytes, ?int $
     $sizeBefore = null;
     $aged = false;
     try {
-        if (!@flock($handle, LOCK_EX | LOCK_NB)) {
+        // Each mutation requires native success evidence from the preceding operation.
+        if (@flock($handle, LOCK_EX | LOCK_NB) !== true) {
             $result = ['status' => 'skip', 'reason' => 'lock_busy'];
         } else {
             $handleStat = null;
@@ -84,9 +87,9 @@ function pmssLighttpdAccessLogTrimFile(string $path, int $thresholdBytes, ?int $
             } elseif (($sizeBefore = $handleStat['size']) <= $thresholdBytes
                 && !($aged = pmssLighttpdAccessLogIsStale($handle, $handleStat, $maxAgeSeconds, $now))) {
                 $result = ['status' => 'skip', 'reason' => 'below_threshold', 'sizeBefore' => $sizeBefore];
-            } elseif (!@ftruncate($handle, 0)) {
+            } elseif (@ftruncate($handle, 0) !== true) {
                 $result = ['status' => 'error', 'reason' => 'truncate_failed', 'sizeBefore' => $sizeBefore];
-            } elseif (!@fflush($handle)) {
+            } elseif (@fflush($handle) !== true) {
                 $result = ['status' => 'error', 'reason' => 'flush_failed', 'sizeBefore' => $sizeBefore];
             } else {
                 $result = ['status' => 'trimmed', 'sizeBefore' => $sizeBefore] + ($aged ? ['reason' => 'age'] : []);
