@@ -4,7 +4,7 @@
 require_once __DIR__.'/../torrentClients/projection.php';
 require_once __DIR__.'/../runtime/filesystem.php';
 require_once __DIR__.'/../user/identity.php';
-require_once __DIR__.'/../user/watchdogTimeout.php';
+require_once __DIR__.'/watchdogConfig.php';
 
 /** Match an account link to one published static socket build. */
 function pmssLighttpdTransmissionSelected(
@@ -57,8 +57,6 @@ function pmssLighttpdTransmissionRouteConverge(string $user, string $home): void
     // so a swapped link, hard link or FIFO can neither redirect nor stall this root watchdog.
     $config = (string) pmssReadRegularFileContentsVerified($path, 0, 1048576);
     if ($config === '' || !pmssLighttpdTransmissionRouteStale($user, pmssLighttpdTransmissionSelected($user, $home), $config)) return;
-    $result = pmssUserWatchdogCommandRun(
-        pmssBuildCommand('/scripts/util/userConfigLighttpd.php', [$user]), 60, $user, 'lighttpd'
-    );
+    $result = pmssLighttpdWatchdogConfigRefresh($user);
     if ($result['timed_out'] || $result['rc'] !== 0) return;
 }

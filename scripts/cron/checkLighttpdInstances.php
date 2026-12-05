@@ -72,9 +72,7 @@ foreach($users AS $thisUser) {
 
     if (!file_exists($configPath) && is_dir($homeDir)) {
         echo "Config missing for user: {$thisUser} — generating\n";
-        $result = pmssUserWatchdogCommandRun(
-            pmssBuildCommand('/scripts/util/userConfigLighttpd.php', [$thisUser]), 60, $thisUser, 'lighttpd'
-        );
+        $result = pmssLighttpdWatchdogConfigRefresh($thisUser);
         if ($result['timed_out']) continue;
         pmssUserLog($thisUser, 'lighttpd config generated (missing config detected)');
     }
@@ -88,9 +86,7 @@ foreach($users AS $thisUser) {
     // A successful customer Docker install requests one managed proxy rebuild.
     $dockerProxyRefresh = $homeDir.'/.lighttpd/.dockerClientProxyRefresh';
     if (is_file($dockerProxyRefresh) && !is_link($dockerProxyRefresh)) {
-        $refresh = pmssUserWatchdogCommandRun(
-            pmssBuildCommand('/scripts/util/userConfigLighttpd.php', [$thisUser]), 60, $thisUser, 'lighttpd'
-        );
+        $refresh = pmssLighttpdWatchdogConfigRefresh($thisUser);
         if ($refresh['timed_out']) continue;
         if ($refresh['rc'] === 0) {
             @unlink($dockerProxyRefresh);
@@ -100,9 +96,7 @@ foreach($users AS $thisUser) {
     $nginxRecoveryAction = (string) ($nginxRecoveryActions[$thisUser] ?? '');
     if ($nginxRecoveryAction === 'reconfigure') {
         echo "Persistent nginx upstream 502s remain for user: {$thisUser}; regenerating lighttpd config before restart.\n";
-        $reconfigure = pmssUserWatchdogCommandRun(
-            pmssBuildCommand('/scripts/util/userConfigLighttpd.php', [$thisUser]), 60, $thisUser, 'lighttpd'
-        );
+        $reconfigure = pmssLighttpdWatchdogConfigRefresh($thisUser);
         if ($reconfigure['timed_out']) continue;
         pmssUserLog($thisUser, 'lighttpd config regeneration requested (persistent nginx upstream 502)');
         if ($reconfigure['rc'] !== 0) {

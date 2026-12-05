@@ -69,7 +69,7 @@ PHP;
             $this->assertTrue(pmssUserWatchdogBackoffActive('fixtur01', 'lighttpd'));
         });
         $source = $this->pmssReadRepoFile('scripts/cron/checkLighttpdInstances.php');
-        $this->assertSame(3, substr_count($source, "60, \$thisUser, 'lighttpd'"));
+        $this->assertSame(3, substr_count($source, 'pmssLighttpdWatchdogConfigRefresh($thisUser)'));
     }
 
     public function testBackoffSkipsCommandCallable(): void

@@ -3,6 +3,7 @@
 
 require_once __DIR__.'/userFileWrite.php';
 require_once __DIR__.'/../user/watchdog.php';
+require_once __DIR__.'/watchdogConfig.php';
 
 /** Accept only one exact custom.d fragment named by a failed syntax check. */
 function pmssLighttpdWatchdogCustomConfigFailure(string $home, array $result): ?string
@@ -57,9 +58,7 @@ function pmssLighttpdWatchdogCustomConfigRecover(string $username, string $home,
     if ($result['rc'] !== 0 && !$result['timed_out']
         && (!file_exists($home.'/.lighttpd/custom') || !is_dir($home.'/.lighttpd/custom.d'))) {
         @unlink($statePath);
-        $repair = pmssUserWatchdogCommandRun(
-            pmssBuildCommand('/scripts/util/userConfigLighttpd.php', ['--strict', $username]), 60, $username, 'lighttpd'
-        );
+        $repair = pmssLighttpdWatchdogConfigRefresh($username, true);
         clearstatcache();
         $repaired = $repair['rc'] === 0 && !$repair['timed_out']
             && is_file($home.'/.lighttpd/custom') && is_dir($home.'/.lighttpd/custom.d');

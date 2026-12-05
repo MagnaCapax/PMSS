@@ -209,7 +209,7 @@ function pmssAccountPathRun($user, $home, $paths, $command, $input, $seconds, &$
     return $rc === 0;
 }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/watchdogCustomConfig.php', 'CustomConfigFixture', ['userDirectoriesPrepare.php']);
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/watchdogCustomConfig.php', 'CustomConfigFixture', ['watchdogConfig.php', 'userDirectoriesPrepare.php']);
         $script .= <<<'PHP'
 [$root, $scenario] = json_decode(getenv('PMSS_TEST_CUSTOM_RECOVERY'), true);
 $home = $root.'/homes/fixtur01';

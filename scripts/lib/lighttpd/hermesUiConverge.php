@@ -2,7 +2,7 @@
 /** Reconcile the panel mount and retire obsolete port-C routes without running account code. */
 
 require_once __DIR__.'/../runtime/filesystem.php';
-require_once __DIR__.'/../user/watchdogTimeout.php';
+require_once __DIR__.'/watchdogConfig.php';
 
 function pmssHermesUiConverge(string $user, string $home): void
 {
@@ -19,9 +19,7 @@ function pmssHermesUiConverge(string $user, string $home): void
         ? (string) @file_get_contents($nginxPath, false, null, 0, 1048576) : '';
     $lighttpdHasRoute = strpos($lighttpd, '^/user-'.$user.'/hermes/') !== false;
     if ($ready !== $lighttpdHasRoute) {
-        $result = pmssUserWatchdogCommandRun(
-            pmssBuildCommand('/scripts/util/userConfigLighttpd.php', [$user]), 60, $user, 'lighttpd'
-        );
+        $result = pmssLighttpdWatchdogConfigRefresh($user);
         if ($result['timed_out'] || $result['rc'] !== 0) return;
     }
     $panel = (string) pmssReadRegularFileContentsVerified('/etc/nginx/users/'.$user, 0, 1048576);

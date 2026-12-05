@@ -29,8 +29,8 @@ function pmssCommandPipedCapture($shell, $command, $seconds, $limit, $log) {
 function runStep($label, $command) { $GLOBALS['nginx'][] = $command; return 0; }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/watchdogTimeout.php', 'LighttpdRouteDeadlineFixture');
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/hermesUiConverge.php',
-            'LighttpdRouteDeadlineFixture', ['transmissionProxy.php']);
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/watchdogConfig.php',
+            'LighttpdRouteDeadlineFixture', ['hermesUiConverge.php', 'transmissionProxy.php']);
         $script .= <<<'PHP'
 $rows = [];
 foreach (['hermes', 'transmission', 'chain'] as $route) {
@@ -70,6 +70,6 @@ PHP;
             }
         }
         $source = $this->pmssReadRepoFile('scripts/cron/checkLighttpdInstances.php');
-        $this->assertSame(3, substr_count($source, "60, \$thisUser, 'lighttpd'"));
+        $this->assertSame(3, substr_count($source, 'pmssLighttpdWatchdogConfigRefresh($thisUser)'));
     }
 }

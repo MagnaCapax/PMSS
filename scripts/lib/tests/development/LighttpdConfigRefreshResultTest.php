@@ -75,9 +75,9 @@ class LighttpdConfigRefreshResultTest extends TestCase
     {
         $this->pmssAssertRepoFileContainsString('scripts/lib/update/users/http.php',
             "'/scripts/util/userConfigLighttpd.php --strict %s'");
-        foreach (['scripts/recreateUser.php', 'scripts/lib/lighttpd/hermesUiConverge.php',
-            'scripts/lib/lighttpd/transmissionProxy.php', 'scripts/cron/checkLighttpdInstances.php'] as $path) {
-            $this->pmssAssertRepoFileContainsAndOmitsStrings($path, ['/scripts/util/userConfigLighttpd.php'], ['--strict']);
+        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/recreateUser.php', ['/scripts/util/userConfigLighttpd.php'], ['--strict']);
+        foreach (['scripts/lib/lighttpd/hermesUiConverge.php', 'scripts/lib/lighttpd/transmissionProxy.php', 'scripts/cron/checkLighttpdInstances.php'] as $path) {
+            $this->pmssAssertRepoFileContainsAndOmitsStrings($path, ['pmssLighttpdWatchdogConfigRefresh('], ['--strict', ', true)']);
         }
     }
 

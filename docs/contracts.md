@@ -1794,6 +1794,7 @@ Automation often invokes these utilities; below are expected inputs and effects.
 
 - scripts/cron/checkLighttpdInstances.php [<user>]
   - Hermes and Transmission route reconciliation check the shared account lighttpd backoff before work. Their lighttpd config regeneration uses the same 60-second watchdog deadline as missing-config and Docker-proxy refreshes; a timeout records the 15-minute backoff and stops that repair, including Hermes' subsequent nginx work (ADR 0035, Refs #1309).
+  - All six watchdog config refreshes share `lighttpd/watchdogConfig.php`; callers retain their result handling, and only missing-include recovery requests strict results.
   - Socket-health boundary: the existing `lighttpd/watchdogSocketProbe.php`
     include retains every public helper and overrideable constant. Connection
     probes and post-restart listener verification share the same retry cadence;
