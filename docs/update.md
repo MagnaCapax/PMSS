@@ -133,6 +133,15 @@ Every run emits structured events to `/var/log/pmss-update.jsonl`, making it eas
 to audit which spec was applied, whether the run was dry, and if phase 2 was
 invoked.
 
+Runtime lock descriptor discovery requires native integer device/inode fields
+from both the held stream and each descriptor snapshot before exporting child
+closures (ADR 0049). Unusable handle metadata clears the exported list without
+scanning; unusable descriptor metadata skips that entry and continues. Valid
+identities retain sorted, unique descriptors and the existing shell prefix;
+the caller keeps its stream. `RuntimeLockFdMetadataSafetyTest` intercepts the
+observations with a memory stream. It runs on testing machines; devbox checks
+only changed-file PHP syntax.
+
 Before staging, `update.php` logs the installed-version → fetched-version
 transition. When both sides expose an orderable date and an unpinned target would
 move backwards, the run exits with a clear refusal. If either side is

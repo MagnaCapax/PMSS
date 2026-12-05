@@ -53,7 +53,7 @@ function pmssCronLockAcquire(string $name, ?callable $onBusy = null, ?callable $
 function pmssCronLockSkipLog(string $message): void { echo pmssLogFormatTimestampedLine($message); }
 
 /**
- * Resolve numeric fd entries that reference an acquired lock handle.
+ * Resolve numeric fd entries using matching native integer device/inode metadata.
  *
  * @return array<int, int>
  */
@@ -61,7 +61,7 @@ function pmssLockHandleFdList($handle, string $fdRoot = '/proc/self/fd'): array
 {
     if (!pmssStreamHandleIsOpen($handle) || $fdRoot === '' || pmssFilesystemPathHasNulByte($fdRoot) || !is_dir($fdRoot)) return [];
     $handleStat = @fstat($handle);
-    if (!is_array($handleStat) || !isset($handleStat['dev'], $handleStat['ino'])) return [];
+    if (!is_array($handleStat) || !is_int($handleStat['dev'] ?? null) || !is_int($handleStat['ino'] ?? null)) return [];
 
     $fds = [];
     foreach (pmssDirectoryEntriesRead($fdRoot) ?: [] as $entry) {
@@ -70,9 +70,8 @@ function pmssLockHandleFdList($handle, string $fdRoot = '/proc/self/fd'): array
         if ($fd <= 2) continue;
         $fdStat = @stat(rtrim($fdRoot, '/').'/'.$entry);
         if (is_array($fdStat)
-            && isset($fdStat['dev'], $fdStat['ino'])
-            && (int) $fdStat['dev'] === (int) $handleStat['dev']
-            && (int) $fdStat['ino'] === (int) $handleStat['ino']) {
+            && is_int($fdStat['dev'] ?? null) && is_int($fdStat['ino'] ?? null)
+            && pmssFilesystemStatSameInode($fdStat, $handleStat)) {
             $fds[] = $fd;
         }
     }
