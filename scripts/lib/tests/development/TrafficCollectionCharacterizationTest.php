@@ -15,6 +15,7 @@ final class TrafficCollectionCharacterizationTest extends TestCase
             [[' ', ''], 0, 0, null, ['iptables OUTPUT counter listing returned no usable rows; counters were not reset.']],
             [['header', ' MARK removed', 'row', ''], 0, 0, "header\nrow\n", []],
             [['header', 0, false, 'row'], 0, 3, "header\n0\n\nrow", ['Failed to zero iptables OUTPUT counters after collection (rc=3).']],
+            [['header', null, true, 1.5, 'row'], 0, 0, "header\n\n1\n1.5\nrow", []],
         ] as [$rows, $listRc, $resetRc, $expected, $warnings]) {
             $commands = $messages = [];
             $result = \pmssTrafficCollectOutputUsage(
@@ -28,6 +29,36 @@ final class TrafficCollectionCharacterizationTest extends TestCase
             $this->assertSame([$expected, $warnings], [$result, $messages]);
             $this->assertSame($expected === null ? ['/sbin/iptables -nvx -L OUTPUT']
                 : ['/sbin/iptables -nvx -L OUTPUT', '/sbin/iptables -Z OUTPUT'], $commands);
+        }
+    }
+
+    public function testCorruptCapturesCannotAuthorizeCounterReset(): void
+    {
+        $object = new class {
+            public function __toString(): string { throw new \RuntimeException('Corrupt rows must not be coerced'); }
+        };
+        foreach ([
+            ["\0header"], ["header\0"], ["hea\0der"], ['header', "\0"],
+            ['header', " MARK corrupt\0"], ['header', []], ['header', ['row']],
+            ['header', $object], ['header', new \stdClass()], null, false, 'header',
+        ] as $rows) {
+            foreach ([0, 4] as $listRc) {
+                $commands = $messages = [];
+                $result = \pmssTrafficCollectOutputUsage(
+                    // Leave the reference untyped to simulate a malformed capture container too.
+                    static function (string $command, &$output, int &$rc) use ($rows, $listRc, &$commands): void {
+                        $commands[] = $command;
+                        $output = $rows;
+                        $rc = $listRc;
+                    },
+                    static function (string $message) use (&$messages): void { $messages[] = $message; }
+                );
+                $this->assertSame(null, $result);
+                $this->assertSame(['/sbin/iptables -nvx -L OUTPUT'], $commands);
+                $this->assertSame([$listRc === 0
+                    ? 'iptables OUTPUT counter listing returned no usable rows; counters were not reset.'
+                    : 'Failed to list iptables OUTPUT counters before reset (rc=4).'], $messages);
+            }
         }
     }
 

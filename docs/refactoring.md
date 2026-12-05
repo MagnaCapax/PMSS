@@ -1,5 +1,13 @@
 # Refactoring Guidelines
 
+Traffic OUTPUT acquisition rejects NUL-containing rows and non-scalar capture
+values before string coercion or MARK filtering can hide corrupt evidence.
+Malformed capture containers use the same unavailable result and warning as an
+empty listing, without resetting counters. Valid captures, legacy scalar/null
+coercions, command order and list-failure precedence stay unchanged (ADR 0365).
+`TrafficCollectionCharacterizationTest` covers these boundaries with an injected
+executor; tests run on testing machines, with changed-file PHP syntax checks here.
+
 Access-log trim completion requires a native nonnegative final pathname size.
 Failed or malformed observations return `stat_failed` through the existing error
 result instead of becoming a fabricated zero-byte success. Size and age selection,

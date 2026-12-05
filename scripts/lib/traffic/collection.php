@@ -32,9 +32,14 @@ function pmssTrafficCollectOutputUsage(?callable $executor = null, ?callable $lo
         return null;
     }
 
-    $usage = implode("\n", array_filter(array_map('strval', $listOutput), static function (string $line): bool {
+    // Validate the entire capture before coercion or MARK filtering can hide corrupt evidence.
+    $listOutputValid = is_array($listOutput) && array_filter($listOutput, static function ($line): bool {
+        return (!is_scalar($line) && $line !== null)
+            || (is_string($line) && strpos($line, "\0") !== false);
+    }) === [];
+    $usage = $listOutputValid ? implode("\n", array_filter(array_map('strval', $listOutput), static function (string $line): bool {
         return strpos($line, ' MARK ') === false;
-    }));
+    })) : '';
     if (trim($usage) === '') {
         pmssTrafficCollectWarn($logger, 'iptables OUTPUT counter listing returned no usable rows; counters were not reset.');
         return null;
