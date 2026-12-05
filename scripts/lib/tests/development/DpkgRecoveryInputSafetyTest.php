@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 class DpkgRecoveryInputSafetyTest extends TestCase
 {
@@ -80,10 +81,9 @@ class DpkgRecoveryInputSafetyTest extends TestCase
     /** Run the real parser or recovery flow with every reachable system command intercepted. */
     private function fixture($status, bool $recover = false, ?int $queryRc = 0): array
     {
-        $script = <<<'PHP'
-namespace DpkgRecoveryInputFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('DpkgRecoveryInputFixture', ['observe']).<<<'PHP'
 function exec($command, &$output, &$rc) {
-    $GLOBALS['events'][] = ['query', $command];
+    observe(['query', $command], null, 'query');
     $output = explode("\n", (string) $GLOBALS['status']);
     if ($GLOBALS['queryRc'] === null) return false;
     $rc = $GLOBALS['queryRc'];
@@ -92,10 +92,7 @@ function exec($command, &$output, &$rc) {
 function aptCmd($arguments) { return 'apt-get '.$arguments; }
 function dpkgCmd($arguments) { return 'dpkg '.$arguments; }
 function pmssSystemdRuntimeAvailable() { return false; }
-function runStep($description, $command) {
-    $GLOBALS['events'][] = ['step', $description, $command];
-    return 0;
-}
+function runStep($description, $command) { return observe(['step', $description, $command], 0, 'step'); }
 PHP;
         // Library includes define helpers only; command execution stays in this namespace.
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/dpkgRecovery.php', 'DpkgRecoveryInputFixture');

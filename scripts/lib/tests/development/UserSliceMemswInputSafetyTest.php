@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once __DIR__.'/../../cgroup/userSliceMemsw.php';
 
@@ -57,7 +58,7 @@ class UserSliceMemswInputSafetyTest extends TestCase
         $source = $this->pmssReadRepoFile('scripts/cron/cgroupUserSliceMemswApply.php');
         $start = strpos($source, '$DRY_RUN =');
         $this->assertTrue($start !== false);
-        $script = 'namespace MemswLimitInputFixture; require_once '.
+        $script = \PMSS\Testing\ProcessFixture\source('MemswLimitInputFixture', ['observe']).'require_once '.
             var_export($this->pmssRepoPath('scripts/lib/cgroup/userSliceMemsw.php'), true).';';
         $script .= <<<'PHP'
 // Intercept every host observation and write while preserving the real CLI exits.
@@ -69,19 +70,9 @@ function pmssReadSystemdProperties($unit, $names) {
     $target = getenv('PMSS_TEST_MEMSW_TARGET');
     return ['MemoryMax' => $target === false ? '4096' : json_decode($target, true)];
 }
-function file_get_contents($path) {
-    $file = basename($path);
-    $GLOBALS['events'][] = ['read', $file];
-    return $GLOBALS['limits'][$file] ?? '';
-}
-function pmssUserSliceMemswWrite($file, $value) {
-    $GLOBALS['events'][] = ['write', $file, $value];
-    return false;
-}
-function pmssCliReturnWithStderr($message, $code) {
-    $GLOBALS['events'][] = ['error', $message, $code];
-    return $code;
-}
+function file_get_contents($path) { return observe(['read', basename($path)], $GLOBALS['limits'][basename($path)] ?? '', 'read'); }
+function pmssUserSliceMemswWrite($file, $value) { return observe(['write', $file, $value], false, 'write'); }
+function pmssCliReturnWithStderr($message, $code) { return observe(['error', $message, $code], $code, 'error'); }
 register_shutdown_function(static function () { echo json_encode($GLOBALS['events']); });
 $argv = [];
 PHP;

@@ -2759,6 +2759,9 @@ second include. Selection, substitutions and strict mode stay with callers.
   Verified-file acquisition, quota report and benchmark metadata/capture fixtures
   use the same observer; acquisitions still record before opening memory streams,
   and dedicated matcher/cleanup faults retain their existing timing.
+  Journal selection, completion-marker, memsw preflight and dpkg input fixtures
+  also share it. Completion-marker read/write faults use the existing keyed fault
+  map; command output arguments and pre-close observations remain caller-owned.
 - Stream-close fixtures share `pmssTestingMemoryStreamClose()` for event recording,
   native release, throwable identity and boolean results. Its default tuple event
   and successful result stay compatible; callers retain scalar/index events,

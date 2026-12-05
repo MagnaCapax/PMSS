@@ -3,29 +3,20 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 class ManagedPathVersionInputSafetyTest extends TestCase
 {
     /** Keep every read and publication in memory, retaining the real marker controller. */
     private function fixture(): string
     {
-        return 'namespace ManagedVersionInputFixture; require_once '
-            .var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
-function file_get_contents($path) {
-    $GLOBALS['events'][] = ['read', $path];
-    if ($GLOBALS['readFailure'] !== null) throw $GLOBALS['readFailure'];
-    return $GLOBALS['contents'];
-}
-function pmssWriteManagedPathFile(...$args) {
-    $GLOBALS['events'][] = ['write', $args];
-    if ($GLOBALS['writeFailure'] !== null) throw $GLOBALS['writeFailure'];
-    return $GLOBALS['writeResult'];
-}
+        return \PMSS\Testing\ProcessFixture\source('ManagedVersionInputFixture', ['observe']).<<<'PHP'
+function file_get_contents($path) { return observe(['read', $path], $GLOBALS['contents'], 'read'); }
+function pmssWriteManagedPathFile(...$args) { return observe(['write', $args], $GLOBALS['writeResult'], 'write'); }
 function collect($path, $contents, $writeResult = true, $readFailure = null, $writeFailure = null) {
     $GLOBALS['events'] = [];
     $GLOBALS['contents'] = $contents;
-    $GLOBALS['readFailure'] = $readFailure;
-    $GLOBALS['writeFailure'] = $writeFailure;
+    $GLOBALS['faults'] = ['read' => $readFailure, 'write' => $writeFailure];
     $GLOBALS['writeResult'] = $writeResult;
     $logs = [];
     $logger = static function ($line) use (&$logs) { $logs[] = $line; };

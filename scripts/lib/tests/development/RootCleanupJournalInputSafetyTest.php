@@ -3,18 +3,15 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 class RootCleanupJournalInputSafetyTest extends TestCase
 {
     /** Intercept scripts/lib/rootCleanup/collect.php machine-ID acquisition, preserving raw bytes. */
     private function fixture(array $inputs): array
     {
-        $script = <<<'PHP'
-namespace RootCleanupJournalInputFixture;
-function file_get_contents($path) {
-    $GLOBALS['events'][] = ['read', $path];
-    return $GLOBALS['raw'];
-}
+        $script = \PMSS\Testing\ProcessFixture\source('RootCleanupJournalInputFixture', ['observe']).<<<'PHP'
+function file_get_contents($path) { return observe(['read', $path], $GLOBALS['raw'], 'read'); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rootCleanup/collect.php',
             'RootCleanupJournalInputFixture');

@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once __DIR__.'/../../cgroup/userSliceMemsw.php';
 
@@ -71,20 +72,18 @@ class UserSliceMemswUsageInputSafetyTest extends TestCase
         $source = $this->pmssReadRepoFile('scripts/cron/cgroupUserSliceMemswApply.php');
         $start = strpos($source, '$DRY_RUN =');
         $this->assertTrue($start !== false);
-        $script = 'namespace MemswUsageInputFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('MemswUsageInputFixture', ['observe']).'require_once '.
+            var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 // No host account, systemd, sysfs or process operations may escape this fixture.
 function posix_geteuid() { return 0; }
 function is_file($path) { return true; }
 function pmssReadSystemdProperties($unit, $names) { return ['MemoryMax' => getenv('PMSS_TEST_MEMSW_TARGET') ?: '4096']; }
 function date($format) { return 'fixture-time'; }
 function file_get_contents($path) {
-    $GLOBALS['events'][] = ['read', basename($path)];
-    return basename($path) === 'memory.stat' ? json_decode(getenv('PMSS_TEST_MEMSW_USAGE'), true) : '8192';
+    return observe(['read', basename($path)],
+        basename($path) === 'memory.stat' ? json_decode(getenv('PMSS_TEST_MEMSW_USAGE'), true) : '8192', 'read');
 }
-function pmssUserSliceMemswWrite($file, $value) {
-    $GLOBALS['events'][] = ['write', basename($file), $value];
-    return true;
-}
+function pmssUserSliceMemswWrite($file, $value) { return observe(['write', basename($file), $value], true, 'write'); }
 function pmssCliReturnWithStderr($message, $code) {
     throw new \LogicException('Unexpected preflight refusal');
 }
