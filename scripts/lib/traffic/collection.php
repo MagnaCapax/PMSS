@@ -6,8 +6,10 @@ function pmssTrafficParseOutputRule(string $line): ?array
 {
     $columns = pmssObservedLineColumns($line, 11);
     $ownerIndex = array_search('owner', $columns, true);
-    if ($columns === [] || !ctype_digit($columns[1]) || $columns[2] !== 'ACCEPT' || $ownerIndex === false || $ownerIndex < 1 || !isset($columns[$ownerIndex + 3]) || $columns[$ownerIndex + 1] !== 'UID' || $columns[$ownerIndex + 2] !== 'match' || !ctype_digit($columns[$ownerIndex + 3])) return null;
-    return ['bytes' => (int) $columns[1], 'destination' => $columns[$ownerIndex - 1], 'uid' => (int) $columns[$ownerIndex + 3]];
+    if ($columns === [] || $columns[2] !== 'ACCEPT' || $ownerIndex === false || $ownerIndex < 1 || !isset($columns[$ownerIndex + 3]) || $columns[$ownerIndex + 1] !== 'UID' || $columns[$ownerIndex + 2] !== 'match') return null;
+    // Digit-only observations must fit an integer before they can name an account or byte count.
+    $values = pmssUnsignedDecimalIntFieldsParse(['bytes' => $columns[1], 'uid' => $columns[$ownerIndex + 3]]);
+    return $values === null ? null : ['bytes' => $values['bytes'], 'destination' => $columns[$ownerIndex - 1], 'uid' => $values['uid']];
 }
 
 /** Emit an optional traffic collection warning. */
@@ -64,7 +66,9 @@ function pmssTrafficParseOutputUsage(string $usage, array $localnets): array
     $localnetLookup = array_fill_keys(array_filter($localnets, 'is_string'), true);
     foreach (pmssConfigTextLines($usage, []) as $trimmed) {
         if (strpos($trimmed, 'Chain OUTPUT (') === 0) {
-            preg_match('/,\s*([0-9]+)\s+bytes\)/', $trimmed, $matches) === 1 && $traffic['unmatched'] = (int) $matches[1];
+            // An unrepresentable header is unavailable, just like an unrecognized header.
+            if (preg_match('/,\s*([0-9]+)\s+bytes\)/', $trimmed, $matches) === 1
+                && ($bytes = pmssUnsignedDecimalIntParse($matches[1])) !== null) $traffic['unmatched'] = $bytes;
             continue;
         }
         $rule = pmssTrafficParseOutputRule($trimmed);

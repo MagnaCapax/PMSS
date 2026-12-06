@@ -57,6 +57,17 @@ corrupt text before resetting counters, with unchanged commands and diagnostics.
 `TrafficParserInputSafetyTest` covers both parser boundaries; execution belongs
 on the testing machine, with changed-file PHP syntax checks on the devbox.
 
+Rule byte counts, owner UIDs and unmatched header byte counts also require exact
+unsigned decimals representable as PHP integers before conversion. Oversized
+rules retain the malformed-rule `null` result and are omitted from both buckets;
+oversized headers retain the unrecognized-header behavior, leaving the previous
+usable header or initial zero intact. This prevents saturated counts and account
+keys without changing representable values, leading zeroes, field order, bucket
+selection or duplicate-rule aggregation. `TrafficParserIntegerSafetyTest` covers
+these boundaries without commands or filesystem probes. Collection and reset
+behavior are unchanged; tests run on the testing machine, with changed-file PHP
+syntax checks on the devbox.
+
 ## References
 
 - [Traffic report boundaries](0157-traffic-report-model-and-output-boundaries.md)
