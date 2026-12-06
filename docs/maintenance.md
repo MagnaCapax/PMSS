@@ -94,6 +94,13 @@ retain their offsets, 1024-byte cap, whitespace and incomplete-line handling
 (ADR 0126). `LiveStatsTailCompletionSafetyTest` intercepts every host probe and
 uses memory streams. Tests run on the testing machine; devbox checks PHP syntax.
 
+The runtime blocking stream writer requires each reported write count to fit
+the remaining buffer before advancing its offset. Oversized counts use the
+existing `false` result; full writes, partial retries, empty payloads and caller
+stream ownership retain their behavior (ADR 0167).
+`RuntimeStreamWriteCountSafetyTest` injects progress results with memory streams;
+execution stays on testing machines, with changed-file PHP syntax checks here.
+
 Storage benchmark `fioRun()` releases its private JSON output file in `finally`,
 including when command construction, execution, or output reading throws. The
 original throwable propagates; normal metrics and failure results are unchanged.
