@@ -10,7 +10,8 @@ function networkFireqosReconcile(array $networkConfig, array $users): void
     // The pre-apply and post-apply observations must decode unknown state identically.
     $readCaps = static function () use ($fireqosPath): ?array {
         $contents = @file_get_contents($fireqosPath);
-        return $contents === false ? null : networkFireqosRenderedUserCaps($contents);
+        // Only acquired text can certify applied caps; malformed reads remain unknown.
+        return is_string($contents) ? networkFireqosRenderedUserCaps($contents) : null;
     };
     $rendered = $readCaps();
     if (!networkFireqosNeedsApply($desired, $rendered)) return;

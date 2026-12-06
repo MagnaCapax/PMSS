@@ -21,6 +21,8 @@ function networkFireqosConfigRender(string $template, array $networkConfig, arra
 /** Read the user leaf caps from one rendered users group; null means no group. */
 function networkFireqosRenderedUserCaps(string $config): ?array
 {
+    // Check the whole observation before trimming or accepting an early users group.
+    if (pmssFilesystemPathHasNulByte($config)) return null;
     $inside = false;
     $caps = [];
     foreach (pmssConfigTextLines($config, []) as $line) {

@@ -12,6 +12,14 @@ failure gates, command bytes, diagnostics and verification order. Root marker
 authority, ownership checks, modes and legacy loose comparison stay unchanged.
 Execution belongs on testing machines; devbox checks changed-file PHP syntax only.
 
+FireQOS applied-cap observations require a string read and reject NUL bytes in
+the whole policy before line trimming or selecting an early users group. Invalid
+observations retain the existing unknown-state result both before rebuilding and
+when verifying afterward. Valid policies retain first-group selection, duplicate
+cap precedence, loose convergence comparison, command bytes and diagnostics.
+`NetworkFireqosAppliedEvidenceSafetyTest` intercepts reads and rebuild execution;
+tests run on testing machines, with changed-file PHP syntax checks on the devbox.
+
 Traffic OUTPUT acquisition rejects NUL-containing rows and non-scalar capture
 values before string coercion or MARK filtering can hide corrupt evidence.
 Malformed capture containers use the same unavailable result and warning as an
