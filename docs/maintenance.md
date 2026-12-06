@@ -23,6 +23,14 @@ comments, flush filtering, command bytes and failure logging stay unchanged.
 `NetworkIptablesRawInputSafetyTest` covers both boundaries with intercepted
 execution and logging; it runs only on the testing machine.
 
+FireQOS UID output and stored throttle caps use the shared decimal parser's raw
+byte check before whitespace normalization (ADR 0366). NUL-containing UID output
+skips the account; a corrupt cap retains the configured fallback. Valid decimal
+values, whitespace, command bytes, verified root-marker reads and account order
+stay unchanged. `NetworkFireqosAcquisitionInputSafetyTest` intercepts account and
+marker probes; execution stays on the testing machine, with changed-file PHP
+syntax checks on the devbox.
+
 ## 1. Run The Tests
 ```
 php scripts/lib/tests/development/Runner.php

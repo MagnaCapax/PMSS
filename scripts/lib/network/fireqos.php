@@ -19,8 +19,8 @@ function networkFireqosUserCaps(array $networkConfig, array $users): array
         if (!pmssValidateUsername($username)) {
             continue;
         }
-        $uid = trim((string) @shell_exec('id -u '.escapeshellarg($username).' 2>/dev/null'));
-        $uid = pmssUnsignedDecimalIntParse($uid);
+        // Validate raw bytes before whitespace normalization can erase NUL corruption.
+        $uid = pmssUnsignedDecimalIntParse((string) @shell_exec('id -u '.escapeshellarg($username).' 2>/dev/null'), true);
         if ($uid === null) {
             continue;
         }
@@ -30,7 +30,7 @@ function networkFireqosUserCaps(array $networkConfig, array $users): array
         if (is_file($markerPath)) {
             // The root runtime marker carries the cap trafficLimits.php chose; an empty marker
             // (written before the cap was recorded there) means the default cap.
-            $stored = pmssUnsignedDecimalIntParse(trim((string) pmssReadRegularFileContentsVerified($markerPath, pmssTestModeEnabled() ? null : 0, 32)));
+            $stored = pmssUnsignedDecimalIntParse((string) pmssReadRegularFileContentsVerified($markerPath, pmssTestModeEnabled() ? null : 0, 32), true);
             $capMbit = ($stored !== null && $stored > 0) ? $stored : $defaultCapMbit;
         }
         $caps[$username] = ['uid' => $uid, 'cap' => $capMbit];
