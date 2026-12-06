@@ -28,6 +28,13 @@ Keep the canonical installer/update details under `docs/install.md` and
    documented in [`docs/update.md`](./update.md#phase-2--scriptsutilupdate-step2php).
 
 ## Key Modules
+- **scripts/lib/cgroup/bonusCpuWeight.php** rejects NUL-containing systemctl
+  observations before selecting slice properties. The existing unknown-state
+  result prevents CPU-weight writes even when the corruption is in an ignored
+  or superseded property. Valid output retains duplicate-property precedence,
+  nullable weights and active-state selection. `CgroupBonusCpuWeightApplyTest`
+  covers these boundaries; tests run on the testing machine, with changed-file
+  PHP syntax checks on the devbox.
 - **scripts/lib/cgroup/ResourceSizing.php** owns pure account memory and weight
   arithmetic without loading CLI, policy or host interfaces. The cgroup Manager
   inherits the existing sizing API; bonus CPU weights and slice-health expectations

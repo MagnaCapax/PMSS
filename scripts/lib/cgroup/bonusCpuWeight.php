@@ -45,6 +45,8 @@ function pmssCpuApplyBonusWeight(int $baseWeight, int $bonusPct, int $max = PMSS
  */
 function pmssBonusCpuSliceStateParse(string $output): ?array
 {
+    // Ignored or superseded properties cannot hide corrupt evidence before a slice write.
+    if (pmssFilesystemPathHasNulByte($output)) return null;
     $props = iterator_to_array(pmssConfigAssignments(pmssTextLines($output)));
     if (!array_key_exists('ActiveState', $props)) return null;
     $weight = $props['CPUWeight'] ?? '';

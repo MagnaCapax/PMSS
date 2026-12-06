@@ -59,6 +59,42 @@ class CgroupBonusCpuWeightApplyTest extends TestCase
         $this->assertSame(null, \pmssBonusCpuSliceStateParse("Failed to get properties: Access denied"));
     }
 
+    public function testSliceStateRejectsNulAnywhereInTheObservation(): void
+    {
+        $valid = "ActiveState=active\nCPUWeight=300\n";
+        foreach ([
+            "\0".$valid, $valid."\0", "Ignored=\0\n".$valid, $valid."Ignored=\0\n",
+            "ActiveState=active\0\nCPUWeight=300\n",
+            "ActiveState=active\nCPUWeight=3\0"."00\n",
+            "ActiveState=inactive\0\nCPUWeight=300\n",
+            "ActiveState=inactive\0\n".$valid,
+            "CPUWeight=3\0\n".$valid,
+        ] as $raw) {
+            // Check both line endings, including corrupt fields a later duplicate would hide.
+            foreach ([$raw, str_replace("\n", "\r\n", $raw)] as $output) {
+                $this->assertSame(null, \pmssBonusCpuSliceStateParse($output), bin2hex($output));
+            }
+        }
+    }
+
+    public function testSliceStateKeepsTextPropertyContracts(): void
+    {
+        foreach ([
+            ['', null],
+            ["CPUWeight=300\n", null],
+            ["ActiveState=active\n", ['active' => true, 'weight' => null]],
+            ["ActiveState=active\r\nCPUWeight=00042\r\n", ['active' => true, 'weight' => 42]],
+            ["ActiveState=failed\nCPUWeight=0\n", ['active' => false, 'weight' => 0]],
+            ["Ignored=value=with=equals\nActiveState=active\nCPUWeight=99999\n", ['active' => true, 'weight' => 99999]],
+            ["ActiveState=active\nCPUWeight=100000\n", ['active' => true, 'weight' => null]],
+            // Preserve last-property precedence, including an unknown final weight.
+            ["ActiveState=inactive\nCPUWeight=42\nActiveState=active\nCPUWeight=300\n", ['active' => true, 'weight' => 300]],
+            ["ActiveState=active\nCPUWeight=300\nCPUWeight=[not set]\n", ['active' => true, 'weight' => null]],
+        ] as [$output, $expected]) {
+            $this->assertSame($expected, \pmssBonusCpuSliceStateParse($output), bin2hex($output));
+        }
+    }
+
     public function testCronSourceContracts(): void
     {
         $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/cron/cgroupBonusCpuWeightApply.php', [
