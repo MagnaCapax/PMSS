@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 class LiveStatsReadTextSafetyTest extends TestCase
 {
@@ -48,32 +49,26 @@ PHP;
     /** Intercept scripts/lib/liveStats.php reads; only the tail's private memory stream is opened. */
     private function fixture(): string
     {
-        $script = 'namespace LiveStatsReadTextFixture; require_once '
+        $script = \PMSS\Testing\ProcessFixture\source('LiveStatsReadTextFixture', ['operationObserve']).'require_once '
             .var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function is_link($path) { return false; }
 function is_file($path) { return true; }
 function pmssRegularFileOpenVerified($path) { return $GLOBALS['tailStream'] = \fopen('php://temp', 'w+'); }
 function fstat($handle) { return ['size' => 2048]; }
 function fseek($handle, $offset) { return 0; }
-function stream_get_contents($handle, $length) {
-    $GLOBALS['events'][] = ['tail', $length];
-    return $GLOBALS['payload'];
-}
-function fclose($handle) { $GLOBALS['events'][] = 'close'; return \fclose($handle); }
-function file_get_contents($path) {
-    $GLOBALS['events'][] = ['ring', $path];
-    return $GLOBALS['payload'];
-}
+function stream_get_contents($handle, $length) { return \PMSS\Testing\ProcessFixture\observe(['tail', $length], $GLOBALS['payload'], 'tail'); }
+function fclose($handle) { \PMSS\Testing\ProcessFixture\observe('close'); return \fclose($handle); }
+function file_get_contents($path) { return \PMSS\Testing\ProcessFixture\observe(['ring', $path], $GLOBALS['payload'], 'ring'); }
 function pmssJsonDecodeAssoc($payload) {
-    $GLOBALS['events'][] = ['decode', $payload];
+    \PMSS\Testing\ProcessFixture\observe(['decode', $payload], null, 'decode');
     return \pmssJsonDecodeAssoc($payload);
 }
 function observe($payload) {
     $GLOBALS['payload'] = $payload;
-    $GLOBALS['events'] = [];
-    $tail = pmssLiveStatsLastLine('/fixture/log');
-    $ring = pmssLiveStatsRingRead('/fixture/ring.json');
-    return [$tail, $ring, $GLOBALS['events'], is_resource($GLOBALS['tailStream'])];
+    [$values, $events] = operationObserve(static function () {
+        return [pmssLiveStatsLastLine('/fixture/log'), pmssLiveStatsRingRead('/fixture/ring.json')];
+    });
+    return array_merge($values, [$events, is_resource($GLOBALS['tailStream'])]);
 }
 \set_error_handler(static function ($level, $message) { throw new \ErrorException($message, 0, $level); });
 PHP;

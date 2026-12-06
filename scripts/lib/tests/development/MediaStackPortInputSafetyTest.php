@@ -10,7 +10,7 @@ final class MediaStackPortInputSafetyTest extends TestCase
     /** Intercept every observation and refuse accidental reservation or publication. */
     private function observe(array $cases): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('MediaStackPortInputFixture', ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('MediaStackPortInputFixture', ['observe', 'operationObserve']).<<<'PHP'
 function realpath($path) { return observe(['realpath', $path], $path, 'realpath'); }
 function filesize($path) {
     return observe(['filesize', $path], $GLOBALS['content'] === null ? false : strlen($GLOBALS['content']), 'filesize');
@@ -28,12 +28,11 @@ PHP;
 set_error_handler(static function ($severity, $message) { throw new \RuntimeException($message); });
 $results = [];
 foreach ($cases as [$operation, $home, $app, $content, $relative]) {
-    $GLOBALS['events'] = []; $GLOBALS['content'] = $content;
+    $GLOBALS['content'] = $content;
     $definition = pmssMediaStackPortDefinitions()[$app];
     if ($relative !== null) $definition['path'] = $relative;
-    $result = $operation === 'ensure' ? pmssMediaStackPortsEnsure('fixtur01', $home)
-        : pmssMediaStackConfiguredPortRead($home, $definition);
-    $results[] = [$result, $GLOBALS['events']];
+    $results[] = $operation === 'ensure' ? operationObserve(__NAMESPACE__.'\\pmssMediaStackPortsEnsure', ['fixtur01', $home])
+        : operationObserve(__NAMESPACE__.'\\pmssMediaStackConfiguredPortRead', [$home, $definition]);
 }
 echo json_encode($results);
 PHP;

@@ -2818,6 +2818,8 @@ second include. Selection, substitutions and strict mode stay with callers.
   qBittorrent read and cleanup fixtures use the same observer, with explicit true
   results where required and the existing case fault map for throwable identity.
   Operation shims, arguments, state changes, cleanup order and assertions stay local.
+  Root-cleanup, catalogue, live-stat, aggregate-memory, host-stat and media-port
+  fixtures share `operationObserve()` for per-invocation trace reset and pairing.
   Verified-file acquisition, quota report and benchmark metadata/capture fixtures
   use the same observer; acquisitions still record before opening memory streams,
   and dedicated matcher/cleanup faults retain their existing timing.

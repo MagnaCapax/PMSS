@@ -3,22 +3,22 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 class RootCleanupPathBytesSafetyTest extends TestCase
 {
     /** Intercept scripts/lib/rootCleanup/collect.php path, metadata and command boundaries. */
     private function fixture(string $body): array
     {
-        $script = <<<'PHP'
-namespace RootCleanupPathBytesFixture;
-function is_file($path) { $GLOBALS['events'][] = ['file', $path]; return $GLOBALS['file']; }
-function is_dir($path) { $GLOBALS['events'][] = ['directory', $path]; return $GLOBALS['directory']; }
-function filesize($path) { $GLOBALS['events'][] = ['size', $path]; return $GLOBALS['size']; }
-function shell_exec($command) { $GLOBALS['events'][] = ['command', $command]; return $GLOBALS['output']; }
+        $script = \PMSS\Testing\ProcessFixture\source('RootCleanupPathBytesFixture', ['observe', 'operationObserve']).<<<'PHP'
+function is_file($path) { return observe(['file', $path], $GLOBALS['file'], 'file'); }
+function is_dir($path) { return observe(['directory', $path], $GLOBALS['directory'], 'directory'); }
+function filesize($path) { return observe(['size', $path], $GLOBALS['size'], 'size'); }
+function shell_exec($command) { return observe(['command', $command], $GLOBALS['output'], 'command'); }
 function measure($path, $file = false, $directory = true, $size = false, $output = null) {
     $GLOBALS['file'] = $file; $GLOBALS['directory'] = $directory;
-    $GLOBALS['size'] = $size; $GLOBALS['output'] = $output; $GLOBALS['events'] = [];
-    return [pmssSafeRootCleanupPathBytes($path), $GLOBALS['events']];
+    $GLOBALS['size'] = $size; $GLOBALS['output'] = $output;
+    return operationObserve(__NAMESPACE__.'\\pmssSafeRootCleanupPathBytes', [$path]);
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rootCleanup/collect.php',

@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/update/systemPrep/systemdSliceAggregate.php';
 
 class SystemdSliceAggregateArithmeticSafetyTest extends TestCase
@@ -47,15 +48,14 @@ class SystemdSliceAggregateArithmeticSafetyTest extends TestCase
         $load = $this->pmssInlinePhpLibraryInNamespace(
             'scripts/lib/update/systemPrep/systemdSliceAggregate.php', 'AggregateArithmeticFixture'
         );
-        $rows = $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace AggregateArithmeticFixture;
+        $rows = $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('AggregateArithmeticFixture', ['observe', 'operationObserve']).<<<'PHP'
 // Every observation and write stays in memory; no host paths or systemd are used.
 function is_file($path) { return true; }
 function file_get_contents($path) { return "[Slice]\nMemoryMax=%%USER_SLICE_AGGREGATE_MEMORY_MAX%%M\n"; }
 function pmssBalloonHeldMiB() { return $GLOBALS['balloon']; }
-function pmssMinFreeMiB() { $GLOBALS['events'][] = 'minFree'; return 1024; }
+function pmssMinFreeMiB() { return observe('minFree', 1024); }
 function pmssRefreshManagedPathFile($path, $body, $label, $log, $options, &$ready) {
-    $GLOBALS['events'][] = ['write', $path, $body];
+    observe(['write', $path, $body], null, 'write');
     $ready = true;
 }
 PHP
@@ -66,11 +66,10 @@ foreach ([[PHP_INT_MAX, 1], [PHP_INT_MAX - 1, 2], [1, PHP_INT_MAX],
     [PHP_INT_MAX, 0], [PHP_INT_MAX - 1024, 1024], [0, PHP_INT_MAX],
     [14288, 10288], [24576, 0], [2048, 0]] as [$total, $balloon]) {
     $GLOBALS['balloon'] = $balloon;
-    $GLOBALS['events'] = [];
     $logs = [];
-    $ok = pmssSystemdUserSliceAggregateInstall('/systemd/user-.slice.d', '/config', $total, 'v1',
-        static function ($line) use (&$logs) { $logs[] = $line; });
-    $rows[] = [$ok, $GLOBALS['events'], $logs];
+    [$ok, $events] = operationObserve(__NAMESPACE__.'\\pmssSystemdUserSliceAggregateInstall',
+        ['/systemd/user-.slice.d', '/config', $total, 'v1', static function ($line) use (&$logs) { $logs[] = $line; }]);
+    $rows[] = [$ok, $events, $logs];
 }
 echo json_encode($rows);
 PHP

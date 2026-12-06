@@ -2,21 +2,20 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Exercise projection read boundaries without accessing the installed catalog. */
 final class TorrentClientsProjectionReadSafetyTest extends TestCase
 {
     private function fixture(string $body): array
     {
-        $script = <<<'PHP'
-namespace ProjectionReadSafetyFixture;
-function is_file($path) { $GLOBALS['events'][] = ['file', $path]; return $GLOBALS['file'] ?? true; }
+        $script = \PMSS\Testing\ProcessFixture\source('ProjectionReadSafetyFixture', ['observe', 'operationObserve']).<<<'PHP'
+function is_file($path) { return observe(['file', $path], $GLOBALS['file'] ?? true, 'file'); }
 function is_link($path) { return $GLOBALS['link'] ?? false; }
 function is_readable($path) { return $GLOBALS['readable'] ?? true; }
 function filesize($path) { return $GLOBALS['size'] ?? false; }
 function file_get_contents($path, $include = false, $context = null, $offset = 0, $length = null) {
-    $GLOBALS['events'][] = ['read', $path, $include, $context, $offset, $length];
-    $raw = $GLOBALS['raw'];
+    $raw = observe(['read', $path, $include, $context, $offset, $length], $GLOBALS['raw'], 'read');
     return is_string($raw) && $length !== null ? substr($raw, $offset, $length) : $raw;
 }
 PHP;
@@ -30,10 +29,11 @@ PHP;
         $actual = $this->fixture(<<<'PHP'
 $results = [];
 foreach (['', null, false, 123, [], new \stdClass(), "\0/catalog", "/cat\0alog", "/catalog\0"] as $path) {
-    $GLOBALS['events'] = [];
-    $results[] = [pmssConfigureTorrentClientProjectionRead($path),
-        pmssConfigureTorrentClientVersionsAvailable($path), pmssConfigureTorrentClientVersionsRead($path),
-        pmssConfigureTorrentClientNotInstalledRead($path), $GLOBALS['events']];
+    [$values, $events] = operationObserve(static function () use ($path) {
+        return [pmssConfigureTorrentClientProjectionRead($path), pmssConfigureTorrentClientVersionsAvailable($path),
+            pmssConfigureTorrentClientVersionsRead($path), pmssConfigureTorrentClientNotInstalledRead($path)];
+    });
+    $results[] = array_merge($values, [$events]);
 }
 echo json_encode($results);
 PHP
@@ -52,12 +52,11 @@ foreach ([false, 0, 65536, 65537] as $size) {
     foreach ([65535, 65536, 65537, 131072] as $bytes) {
         foreach (['pmssConfigureTorrentClientProjectionRead', 'pmssConfigureTorrentClientVersionsAvailable',
             'pmssConfigureTorrentClientVersionsRead', 'pmssConfigureTorrentClientNotInstalledRead'] as $reader) {
-            $GLOBALS['events'] = [];
             $GLOBALS['size'] = $size;
             // Whitespace padding keeps the JSON valid on both sides of the byte boundary.
             $GLOBALS['raw'] = $base.str_repeat(' ', $bytes - strlen($base));
-            $read = __NAMESPACE__.'\\'.$reader;
-            $results[] = [$size, $bytes, $reader, $read('/fixture/catalog '), $GLOBALS['events']];
+            $results[] = array_merge([$size, $bytes, $reader],
+                operationObserve(__NAMESPACE__.'\\'.$reader, ['/fixture/catalog ']));
         }
     }
 }

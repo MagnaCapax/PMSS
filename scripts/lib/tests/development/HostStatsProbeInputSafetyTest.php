@@ -83,7 +83,7 @@ class HostStatsProbeInputSafetyTest extends TestCase
     /** Intercept scripts/lib/systemStats/observe.php acquisition; retain real path guards and parsers. */
     private function observe(array $cases): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('HostStatsProbeInputFixture', ['observe']);
+        $script = \PMSS\Testing\ProcessFixture\source('HostStatsProbeInputFixture', ['observe', 'operationObserve']);
         $script .= 'require '.var_export(dirname(__DIR__, 2).'/systemStats.php', true).';'.<<<'PHP'
 function pmssTestModeEnabled() { return observe(['mode'], $GLOBALS['case']['mode'] ?? false); }
 function is_dir($path) { return observe(['directory', $path], $GLOBALS['case']['directory'] ?? true); }
@@ -99,10 +99,9 @@ PHP;
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case) {
-    $GLOBALS['case'] = $case; $GLOBALS['events'] = [];
-    $value = $case['kind'] === 'latency' ? pmssSystemStatsIopingMs($case['path'])
-        : pmssSystemStatsJbd2HomeRead('/fixture/mounts', '/fixture/sys', '/fixture/journal');
-    $rows[] = [$value, $GLOBALS['events']];
+    $GLOBALS['case'] = $case;
+    $rows[] = $case['kind'] === 'latency' ? operationObserve(__NAMESPACE__.'\\pmssSystemStatsIopingMs', [$case['path']])
+        : operationObserve(__NAMESPACE__.'\\pmssSystemStatsJbd2HomeRead', ['/fixture/mounts', '/fixture/sys', '/fixture/journal']);
 }
 echo json_encode($rows);
 PHP;
