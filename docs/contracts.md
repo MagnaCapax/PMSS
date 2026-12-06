@@ -522,6 +522,14 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   `StorageHealthReportTableCharacterizationTest` lock these contracts; execution
   stays on testing machines.
 
+- `pmssStorageHealthSnapshotSpace()` requires native integer device IDs from
+  both `/home` and `/` before their inequality can authorize a `/home` space
+  probe. Missing or malformed native stat metadata and injected IDs retain the
+  existing `home_not_separate_mount` warning with empty metrics; later mounts
+  remain eligible. Valid integer IDs, probe order, command bytes and payloads
+  stay unchanged. `StorageHealthSpaceDeviceEvidenceSafetyTest` intercepts native
+  stat and capture operations; execution belongs on testing machines.
+
 - `pmssStorageHealthSpaceParse()` accepts `stat` counters only when each fits
   a PHP integer and the usable-block sum and both byte products fit as well.
   Unrepresentable samples return `null`; the snapshot retains its existing

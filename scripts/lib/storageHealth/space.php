@@ -69,12 +69,17 @@ function pmssStorageHealthSnapshotSpace(string $timestamp, array $mounts = ['/ho
     $capture = $capture ?? 'pmssCommandCapture';
     $deviceId = $deviceId ?? static function (string $path): ?int {
         $stat = @stat($path);
-        return is_array($stat) ? (int) $stat['dev'] : null;
+        return is_array($stat) && is_int($stat['dev'] ?? null) ? $stat['dev'] : null;
     };
     $entries = [];
     foreach ($mounts as $mount) {
         $metrics = null;
-        if ($mount === '/home' && $deviceId('/home') === $deviceId('/')) {
+        if ($mount === '/home') {
+            $homeDevice = $deviceId('/home');
+            $rootDevice = $deviceId('/');
+        }
+        // Unknown identities cannot prove /home is separate from the root filesystem.
+        if ($mount === '/home' && (!is_int($homeDevice) || !is_int($rootDevice) || $homeDevice === $rootDevice)) {
             $flag = 'home_not_separate_mount';
         } else {
             // Shell quoting cannot make an option into an operand or accept NUL bytes.
