@@ -3,7 +3,6 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/StorageBenchmarkFioTestCase.php';
-require_once __DIR__.'/../../testing/inputFixture.php';
 
 class StorageBenchmarkRequiredOptionsSafetyTest extends StorageBenchmarkFioTestCase
 {

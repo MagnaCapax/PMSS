@@ -2,10 +2,9 @@
 /** Verify fio output acquisition types and unchanged decoding with intercepted storage probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/StorageBenchmarkFioTestCase.php';
 
-class StorageBenchmarkFioCaptureSafetyTest extends TestCase
+class StorageBenchmarkFioCaptureSafetyTest extends StorageBenchmarkFioTestCase
 {
     public function testNonTextReadsCannotReachNormalizationOrDecoding(): void
     {
@@ -53,14 +52,12 @@ PHP;
     /** Pin result, command bytes and cleanup order independently of capture validation. */
     private function expected(?string $error, array $parsing = []): array
     {
-        $result = $error !== null ? ['ok' => false, 'error' => $error] : ['ok' => true, 'result' => [
-            'read_bw_MBps' => 0, 'write_bw_MBps' => 0, 'read_iops' => 2, 'write_iops' => 0,
-            'read_p95_ms' => 0, 'write_p95_ms' => 0, 'raw' => ['jobs' => [['read' => ['iops' => 2]]]]]];
         $command = "fio --output-format=json --output '/fixture/fio.json' --name='fixture'"
             ." --filename='/fixture/data' --size=4096 --time_based=1 --runtime=1 --rw='read'"
             .' --ioengine=libaio --iodepth=1 --numjobs=1 --direct=1 --group_reporting=1';
-        return [$result, array_merge([['allocate', 'fio-'], ['execute', $command, true],
-            ['read', '/fixture/fio.json'], ['unlink', '/fixture/fio.json']], $parsing)];
+        $events = array_merge([['allocate', 'fio-'], ['execute', $command, true],
+            ['read', '/fixture/fio.json'], ['unlink', '/fixture/fio.json']], $parsing);
+        return $error !== null ? [['ok' => false, 'error' => $error], $events] : $this->pmssFioSuccess($events);
     }
 
     /** Intercept scripts/lib/storageBenchmark/fio.php acquisition and parsing; no files or commands run. */

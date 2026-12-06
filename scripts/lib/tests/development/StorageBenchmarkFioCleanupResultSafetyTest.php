@@ -2,10 +2,9 @@
 /** Verify fio cleanup completion and throwable precedence without file or process acquisition. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/StorageBenchmarkFioTestCase.php';
 
-class StorageBenchmarkFioCleanupResultSafetyTest extends TestCase
+class StorageBenchmarkFioCleanupResultSafetyTest extends StorageBenchmarkFioTestCase
 {
     public function testFailedOrMalformedRemovalResultsCannotPublishMeasurements(): void
     {
@@ -31,9 +30,7 @@ PHP;
 echo json_encode([fioObserve(true, 0, $valid), fioObserve(true, 1, $valid),
     fioObserve(true, 0, false), fioObserve(true, 0, '{')]);
 PHP;
-        $success = ['ok' => true, 'result' => ['read_bw_MBps' => 0, 'write_bw_MBps' => 0,
-            'read_iops' => 2, 'write_iops' => 0, 'read_p95_ms' => 0, 'write_p95_ms' => 0,
-            'raw' => ['jobs' => [['read' => ['iops' => 2]]]]]];
+        [$success] = $this->pmssFioSuccess([]);
         $expected = [];
         foreach ([$success, ['ok' => false, 'error' => 'fio failed'],
             ['ok' => false, 'error' => 'fio failed'], ['ok' => false, 'error' => 'invalid fio JSON']] as $result) {
