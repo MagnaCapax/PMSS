@@ -3,15 +3,15 @@
 namespace PMSS\Tests;
 
 require_once dirname(__DIR__, 2).'/traffic.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 
 final class TrafficParserInputSafetyTest extends TestCase
 {
     public function testRuleRejectsCorruptionBeforeColumnNormalization(): void
     {
         $rule = $this->rule('0.0.0.0/0');
-        foreach (["\0".$rule, $rule."\0", " \0".$rule."\t", $rule."\0 ignored",
-            str_replace('1001', "1001\0", $rule), str_replace('ACCEPT', "AC\0CEPT", $rule),
-            str_replace('0.0.0.0/0', "0.0.0.0/0\0", $rule), "\0"] as $invalid) {
+        foreach (array_merge(iterator_to_array(\pmssTestingNulInsertions($rule)),
+            [" \0".$rule."\t", $rule."\0 ignored", str_replace('0.0.0.0/0', "0.0.0.0/0\0", $rule), "\0"]) as $invalid) {
             $this->assertSame(null, \pmssTrafficParseOutputRule($invalid));
         }
     }
@@ -20,10 +20,8 @@ final class TrafficParserInputSafetyTest extends TestCase
     {
         $usage = $this->listing();
         // Corruption in an otherwise ignored row invalidates the observation too.
-        foreach (["\0".$usage, $usage."\0", "ignored\0\n".$usage, $usage."\n MARK \0",
-            str_replace('77 bytes', "77 bytes\0", $usage),
-            str_replace('owner UID', "owner\0 UID", $usage),
-            str_replace("\n", "\0\n", $usage), "\0"] as $invalid) {
+        foreach (array_merge(iterator_to_array(\pmssTestingNulInsertions($usage)),
+            ["ignored\0\n".$usage, $usage."\n MARK \0", str_replace("\n", "\0\n", $usage), "\0"]) as $invalid) {
             $this->assertSame(['traffic' => [], 'local' => [], 'unmatched' => 0],
                 \pmssTrafficParseOutputUsage($invalid, ['192.0.2.0/24']));
         }

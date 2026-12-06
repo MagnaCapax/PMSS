@@ -664,6 +664,8 @@ Fixtures that exit use `pmssTestingStdoutShutdownCapture()` from the same module
 it releases the output buffer at shutdown before rendering the caller's report.
 Memory-stream fixtures reuse `testing/filesystem.php`'s constructor, seeded-content
 and leak-cleanup helpers; closed-stream inputs use `testing/inputFixture.php`.
+Traffic and storage NUL-refusal fixtures use that module's `pmssTestingNulInsertions()`
+for every byte boundary, retaining explicit compound corruption and ignored-text cases.
 `CustomerAppProcessCleanupSafetyTest`, `CustomerContextDiscoverySafetyTest` and
 `CustomerPanelLogTailCleanupSafetyTest` already delegate their `fclose()` adapters
 to `pmssTestingMemoryStreamClose()`. Keep case selection local: resource release,

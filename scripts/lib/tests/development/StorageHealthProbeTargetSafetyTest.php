@@ -4,6 +4,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/storageHealth.php';
 
 class StorageHealthProbeTargetSafetyTest extends TestCase
@@ -11,8 +12,8 @@ class StorageHealthProbeTargetSafetyTest extends TestCase
     public function testEmptyAndNulTargetsCannotReachFilesystemOrProbeAcquisition(): void
     {
         // Readability is stubbed true so the guard must reject raw bytes itself.
-        $paths = ['', "\0", "\0/dev/nvme0n1", "/dev/nvme0n1\0", "/dev/nvme0\0n1",
-            "/dev/\0nvme0n1", "/dev/nvme0n1\0ignored", " \0/dev/nvme0n1\0 "];
+        $paths = array_merge(iterator_to_array(\pmssTestingNulInsertions('/dev/nvme0n1')),
+            ['', "\0", "/dev/nvme0n1\0ignored", " \0/dev/nvme0n1\0 "]);
         foreach (['smart', 'nvme'] as $backend) {
             $expected = [];
             foreach ($paths as $path) $expected[] = [$this->unavailable($backend, $path), []];

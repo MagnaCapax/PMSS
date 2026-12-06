@@ -4,6 +4,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/storageHealth/common.php';
 
 class StorageHealthInventoryInputSafetyTest extends TestCase
@@ -11,15 +12,8 @@ class StorageHealthInventoryInputSafetyTest extends TestCase
     public function testNulInventoryReturnsNoDevicesBeforeNormalization(): void
     {
         $row = 'sda disk 1 FixtureModel FIXTURESER 1T';
-        foreach ([
-            "\0".$row, $row."\0", " \t\0".$row."\0\t ",
-            "sd\0a disk 1 FixtureModel FIXTURESER 1T",
-            "sda di\0sk 1 FixtureModel FIXTURESER 1T",
-            "sda disk 1 Fixture\0Model FIXTURESER 1T",
-            "sda disk 1 FixtureModel FIXTURE\0SER 1T",
-            "sda disk 1 FixtureModel FIXTURESER 1\0T",
-            "\0", " \0 \r\n",
-        ] as $corrupt) {
+        foreach (array_merge(iterator_to_array(\pmssTestingNulInsertions($row)),
+            [" \t\0".$row."\0\t ", "\0", " \0 \r\n"]) as $corrupt) {
             // An intact neighbouring row cannot certify a corrupt command observation.
             $this->assertSame([[], []], [\pmssStorageHealthDiskInventoryFromLsblk($corrupt),
                 \pmssStorageHealthDiskInventoryFromLsblk($row."\n".$corrupt."\n".$row)]);
