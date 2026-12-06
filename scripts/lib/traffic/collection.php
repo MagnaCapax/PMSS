@@ -4,7 +4,7 @@
 /** Parse one iptables OUTPUT rule line into bytes, destination, and UID. */
 function pmssTrafficParseOutputRule(string $line): ?array
 {
-    $columns = pmssConfigLineColumns($line, 11, []);
+    $columns = pmssObservedLineColumns($line, 11);
     $ownerIndex = array_search('owner', $columns, true);
     if ($columns === [] || !ctype_digit($columns[1]) || $columns[2] !== 'ACCEPT' || $ownerIndex === false || $ownerIndex < 1 || !isset($columns[$ownerIndex + 3]) || $columns[$ownerIndex + 1] !== 'UID' || $columns[$ownerIndex + 2] !== 'match' || !ctype_digit($columns[$ownerIndex + 3])) return null;
     return ['bytes' => (int) $columns[1], 'destination' => $columns[$ownerIndex - 1], 'uid' => (int) $columns[$ownerIndex + 3]];
@@ -59,6 +59,8 @@ function pmssTrafficCollectOutputUsage(?callable $executor = null, ?callable $lo
 function pmssTrafficParseOutputUsage(string $usage, array $localnets): array
 {
     $traffic = ['traffic' => [], 'local' => [], 'unmatched' => 0];
+    // Direct callers must refuse corrupt captures before line trimming hides NULs.
+    if (strpos($usage, "\0") !== false) return $traffic;
     $localnetLookup = array_fill_keys(array_filter($localnets, 'is_string'), true);
     foreach (pmssConfigTextLines($usage, []) as $trimmed) {
         if (strpos($trimmed, 'Chain OUTPUT (') === 0) {

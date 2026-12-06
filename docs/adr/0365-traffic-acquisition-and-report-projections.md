@@ -45,6 +45,18 @@ refusals, faults and decoded counters. `TrafficReportProjectionCharacterizationT
 locks numeric projection, sorting, rate periods/scaling and summary text. Tests
 run on the testing machine; devbox checks changed-file PHP syntax only.
 
+## Safety follow-up: raw parser observations
+
+The public OUTPUT rule parser uses the existing observed-column guard, and the
+whole-listing parser refuses NUL-containing captures before splitting or trimming
+lines. Direct callers therefore cannot turn corrupt observations into usable
+rules or partial totals. Refusal retains the existing null rule or empty-bucket,
+zero-unmatched result. Valid whitespace, owner fields, duplicate-rule aggregation,
+bucket selection and header totals retain their behavior. Collection still rejects
+corrupt text before resetting counters, with unchanged commands and diagnostics.
+`TrafficParserInputSafetyTest` covers both parser boundaries; execution belongs
+on the testing machine, with changed-file PHP syntax checks on the devbox.
+
 ## References
 
 - [Traffic report boundaries](0157-traffic-report-model-and-output-boundaries.md)
