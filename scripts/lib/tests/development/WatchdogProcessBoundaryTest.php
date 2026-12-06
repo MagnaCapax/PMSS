@@ -63,7 +63,7 @@ class WatchdogProcessBoundaryTest extends TestCase
             // Removing the process stat file changes the fixture directory's mtime.
             touch($proc.'/77', 1234567890);
             clearstatcache();
-            $this->assertSame(1234567890, pmssUserWatchdogProcStartTime($proc, '77'));
+            $this->assertSame(1234567890.0, pmssUserWatchdogProcStartTime($proc, '77'));
         }
     }
 
@@ -78,7 +78,7 @@ class WatchdogProcessBoundaryTest extends TestCase
             ["\f1000", '100'], ["\t\n1000", '100'],
         ] as [$boot, $ticks]) {
             $proc = $this->procFixture($boot, $ticks);
-            $this->assertSame(1234567890, pmssUserWatchdogProcStartTime($proc, '77'));
+            $this->assertSame(1234567890.0, pmssUserWatchdogProcStartTime($proc, '77'));
         }
     }
 
@@ -92,7 +92,7 @@ class WatchdogProcessBoundaryTest extends TestCase
             ['0', (string) PHP_INT_MAX, intdiv(PHP_INT_MAX, 100)],
         ] as [$boot, $ticks, $expected]) {
             $proc = $this->procFixture($boot, $ticks);
-            $this->assertSame($expected, pmssUserWatchdogProcStartTime($proc, '77'));
+            $this->assertSame((float) $expected, pmssUserWatchdogProcStartTime($proc, '77'));
         }
     }
 
@@ -107,7 +107,7 @@ class WatchdogProcessBoundaryTest extends TestCase
                 $this->pmssWriteFile($proc.'/'.$target, $corrupt);
                 touch($proc.'/77', 1234567890);
                 clearstatcache();
-                $this->assertSame(1234567890, pmssUserWatchdogProcStartTime($proc, '77'), $target);
+                $this->assertSame(1234567890.0, pmssUserWatchdogProcStartTime($proc, '77'), $target);
             }
         }
     }
@@ -131,63 +131,24 @@ class WatchdogProcessBoundaryTest extends TestCase
             // Keep a complete, valid numeric tail so only the header decides the fallback.
             $this->pmssWriteFile($proc.'/77/stat', $header.$tail);
             clearstatcache();
-            $this->assertSame($expected, pmssUserWatchdogProcStartTime($proc, '77'), $header);
+            $this->assertSame((float) $expected, pmssUserWatchdogProcStartTime($proc, '77'), $header);
         }
     }
 
-    /** Boot fraction .81 plus 100.50 s of ticks: the whole-second reading is 1794000100, the true start 1794000101.31. */
-    public function testExactStartKeepsTheBootFractionTheWholeSecondReadingDrops(): void
-    {
-        $proc = $this->procFixture('1794000000', '10050');
-        $this->pmssWriteFile($proc.'/uptime', "5000.00 9000.00\n");
-        $now = 1794000000.81 + 5000.0;
-        $this->assertSame(1794000100, pmssUserWatchdogProcStartTime($proc, '77'));
-        $exact = pmssUserWatchdogProcStartTimeExact($proc, '77', $now);
-        $this->assertTrue($exact !== null && abs($exact - 1794000101.31) < 0.001, var_export($exact, true));
-    }
-
-    /** No exact start is certified unless uptime, boot time and stat agree; callers then keep the whole-second reading. */
-    public function testExactStartIsRefusedWhenTheKernelFilesDisagree(): void
-    {
-        $now = 1794000000.81 + 5000.0;
-        foreach ([
-            ['uptime' => null], ['uptime' => ''], ['uptime' => "garbage\n"], ['uptime' => "-5000.00 1\n"],
-            ['uptime' => "5000.00\0 9000.00\n"],
-            // Boot time implied by uptime lies minutes away from btime (a virtualised /proc or a clock step).
-            ['uptime' => "4000.00 9000.00\n"], ['uptime' => "6000.00 9000.00\n"],
-            ['uptime' => "5000.00 9000.00\n", 'stat' => 'garbage'], ['uptime' => "5000.00 9000.00\n", 'pid' => '999'],
-            ['uptime' => "5000.00 9000.00\n", 'pid' => '../77'],
-        ] as $case) {
-            $proc = $this->procFixture('1794000000', '10050');
-            if (($case['uptime'] ?? null) !== null) {
-                $this->pmssWriteFile($proc.'/uptime', $case['uptime']);
-            }
-            if (isset($case['stat'])) {
-                $this->pmssWriteFile($proc.'/77/stat', $case['stat']);
-            }
-            $this->assertSame(null, pmssUserWatchdogProcStartTimeExact($proc, $case['pid'] ?? '77', $now), json_encode($case));
-        }
-    }
-
-    /** The oldest process decides, and one process without an exact start leaves the whole answer on the whole-second reading. */
-    public function testOldestExactStartAcrossProcesses(): void
+    /** btime drops the boot's fraction (.81 here); wall clock minus uptime keeps it, so the start is not read early. */
+    public function testStartKeepsTheBootFractionFromUptime(): void
     {
         $proc = $this->procFixture('1794000000', '10050');
         $this->pmssWriteFile($proc.'/uptime', sprintf("%.2f 1.00\n", microtime(true) - 1794000000.81));
-        $fields = implode(' ', array_merge(['S'], array_fill(0, 18, '0'), ['9050']));
-        $this->pmssWriteFile($proc.'/78/stat', '78 (demo worker) '.$fields."\n");
-        $binDir = $this->pmssMakeLineOutputStub('pgrep', ['77', '78'], 'watchdog-exact-bin-');
-        $this->pmssWithPathPrefix($binDir, function () use ($proc): void {
-            $this->assertSame(1794000090, pmssUserWatchdogProcessStartTime('fixtur01', 'demo', $proc, $exact));
-            $this->assertTrue($exact !== null && abs($exact - 1794000091.31) < 0.05, var_export($exact, true));
-            // Unparseable stat for one pid: no exact start for the group, the whole-second reading still answers.
-            $this->pmssWriteFile($proc.'/78/stat', 'garbage');
-            touch($proc.'/78', 1794000500);
-            clearstatcache();
-            $this->assertSame(1794000100, pmssUserWatchdogProcessStartTime('fixtur01', 'demo', $proc, $exact));
-            $this->assertSame(null, $exact);
-        });
+        $start = pmssUserWatchdogProcStartTime($proc, '77');
+        $this->assertTrue(abs($start - 1794000101.31) < 0.05, var_export($start, true));
+        // An uptime that does not parse, or puts the boot outside btime's second, keeps the btime reading.
+        foreach (["garbage\n", "5000.00 1.00\n"] as $uptime) {
+            $this->pmssWriteFile($proc.'/uptime', $uptime);
+            $this->assertSame(1794000100.0, pmssUserWatchdogProcStartTime($proc, '77'), $uptime);
+        }
     }
+
     /** Field 22 follows nineteen fields after the parenthesised command name. */
     private function procFixture(string $boot, string $ticks): string
     {

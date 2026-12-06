@@ -33,12 +33,12 @@ function pmssLighttpdWatchdogSocketPaths(string $homeDir, string $configPath): a
     }, range(0, min($maxProcs, $minProcs > 0 ? $minProcs : $maxProcs) - 1));
 }
 
-/** The files whose change makes the running lighttpd stale: main config, custom, custom.d fragments, and custom.d itself. */
-function pmssLighttpdWatchedConfigPaths(string $homeDir, string $configPath): array
+function pmssLighttpdNewestConfigMtime(string $homeDir, string $configPath): ?float
 {
+    $newest = null;
     $lighttpdDir = rtrim($homeDir, '/').'/.lighttpd';
     $paths = array_merge([$configPath, $lighttpdDir.'/custom'], glob($lighttpdDir.'/custom.d/*.conf') ?: []);
-    $paths = array_values(array_filter($paths, 'pmssRegularFilePathIsReadable'));
+    $paths = array_filter($paths, 'pmssRegularFilePathIsReadable');
 
     // Removing a fragment cannot raise the surviving files' maximum mtime.
     // Watch the directory itself so the watchdog sees deletions too. (Refs #874)
@@ -47,80 +47,28 @@ function pmssLighttpdWatchedConfigPaths(string $homeDir, string $configPath): ar
         $paths[] = $customDir;
     }
 
-    return $paths;
-}
-
-function pmssLighttpdNewestConfigMtime(string $homeDir, string $configPath): ?int
-{
-    $newest = null;
-    foreach (pmssLighttpdWatchedConfigPaths($homeDir, $configPath) as $path) {
+    // filemtime() drops the fraction that orders a write against a restart in the same second; find keeps it. (Refs #1241)
+    @exec('find -P '.implode(' ', array_map('escapeshellarg', $paths))." -maxdepth 0 -printf '%T@\\n' 2>/dev/null", $out, $rc);
+    if ($paths !== [] && $rc === 0 && count($out) === count($paths) && preg_grep('/\A\d+\.\d+\z/', $out) === $out) return max(array_map('floatval', $out));
+    foreach ($paths as $path) {
         $mtime = @filemtime($path);
         if (is_int($mtime)) {
-            $newest = $newest === null ? $mtime : max($newest, $mtime);
+            // Without the fraction the write may lie anywhere in its second: count its end, so no restart is skipped.
+            $newest = $newest === null ? $mtime + 1 : max($newest, $mtime + 1);
         }
     }
 
     return $newest;
 }
 
-/**
- * Newest mtime of the watched files with its fraction (PHP's filemtime() drops it), read in one find call.
- * Null when it cannot be read exactly, so the caller keeps the whole-second answer.
- */
-function pmssLighttpdNewestConfigMtimeExact(string $homeDir, string $configPath): ?float
-{
-    $paths = pmssLighttpdWatchedConfigPaths($homeDir, $configPath);
-    foreach ($paths as $path) {
-        // Absolute only: find would read a leading '-', '!' or '(' as an expression, and NUL breaks the shell word.
-        if ($path[0] !== '/' || strpos($path, "\0") !== false) return null;
-    }
-    if ($paths === []) return null;
-
-    $output = [];
-    $rc = 1;
-    @exec('find -P '.implode(' ', array_map('escapeshellarg', $paths))." -maxdepth 0 -printf '%T@\\n' 2>/dev/null", $output, $rc);
-    if ($rc !== 0 || count($output) !== count($paths)) return null;
-
-    $newest = null;
-    foreach ($output as $line) {
-        if (preg_match('/\A\d+\.\d+\z/', $line) !== 1) return null;
-        $newest = max($newest ?? 0.0, (float) $line);
-    }
-
-    return $newest;
-}
-
-/**
- * True when a watched config file changed after the running process started.
- * $processStartTime is the whole-second start; $exactStartTime, when the caller has it, is the same start with its
- * fraction. Whole seconds decide unless the newest file and the start share a second: only then is the files'
- * fraction read ($exactMtime, default pmssLighttpdNewestConfigMtimeExact). Any missing fraction keeps the
- * whole-second rule, so a restart is never skipped for want of precision.
- *
- * @param null|callable(string,string):?float $exactMtime
- */
-function pmssLighttpdConfigNewerThanProcess(string $homeDir, string $configPath, ?int $processStartTime, ?float $exactStartTime = null, ?callable $exactMtime = null): bool
+function pmssLighttpdConfigNewerThanProcess(string $homeDir, string $configPath, ?float $processStartTime): bool
 {
     if ($processStartTime === null) {
         return false;
     }
 
     $configMtime = pmssLighttpdNewestConfigMtime($homeDir, $configPath);
-    if ($configMtime === null) {
-        return false;
-    }
-    $wholeSecondAnswer = $configMtime > $processStartTime;
-    if ($exactStartTime === null) {
-        return $wholeSecondAnswer;
-    }
-    $startSecond = (int) floor($exactStartTime);
-    if ($configMtime !== $startSecond) {
-        // Different seconds: the second alone decides, in either direction.
-        return $configMtime > $startSecond;
-    }
-
-    $exactMtimeValue = ($exactMtime ?? 'pmssLighttpdNewestConfigMtimeExact')($homeDir, $configPath);
-    return $exactMtimeValue === null ? $wholeSecondAnswer : $exactMtimeValue > $exactStartTime;
+    return $configMtime !== null && $configMtime > $processStartTime;
 }
 
 /** Prepare runtime paths; report the failed prerequisite without repairing refused links. */

@@ -585,12 +585,12 @@ PHP;
             'stat' => "cpu  1 2 3\nbtime 1794000000\nprocesses 9\n", '1403/stat' => "1403 (light tpd) x) {$tail} 0\n",
         ], 0777);
         touch($proc.'/1403', 1794128578);
-        $this->assertSame(1794000123, pmssUserWatchdogProcStartTime($proc, '1403'));
+        $this->assertSame(1794000123.0, pmssUserWatchdogProcStartTime($proc, '1403'));
 
         // Unparseable stat keeps the old inode-time reading; a missing process or a non-numeric pid is unknown.
         $this->pmssWriteFile($proc.'/77/stat', 'garbage', 0777);
         touch($proc.'/77', 1794000500);
-        $this->assertSame(1794000500, pmssUserWatchdogProcStartTime($proc, '77'));
+        $this->assertSame(1794000500.0, pmssUserWatchdogProcStartTime($proc, '77'));
         $this->assertSame(null, pmssUserWatchdogProcStartTime($proc, '999'));
         $this->assertSame(null, pmssUserWatchdogProcStartTime($proc, '../1403'));
     }
