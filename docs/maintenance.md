@@ -91,6 +91,14 @@ including when command construction, execution, or output reading throws. The
 original throwable propagates; normal metrics and failure results are unchanged.
 `StorageBenchSecurityTest` injects these failures without executing storage probes.
 
+The file-backed benchmark controller also rejects empty, leading-dash and
+CR/LF/NUL-containing targets before free-space probing, reservation or
+preallocation, using the CLI's existing unsafe-target diagnostic. Valid target
+bytes, numeric-bound failure precedence and the allocation/cleanup sequence stay
+unchanged. `StorageBenchmarkFileBoundsSafetyTest` intercepts the controller's
+operations; tests run on the testing machine, with changed-file PHP syntax checks
+on the devbox.
+
 The read-only dd benchmark requires text in both captured streams before selecting
 or parsing its summary. Malformed capture values return the existing unavailable
 measurement with the original exit status, without scalar or object conversion.

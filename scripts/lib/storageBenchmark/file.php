@@ -55,6 +55,11 @@ function storageBenchmarkRunFileTests(string $targetDir, string $jsonLog, string
     // Reject unusable work before probes, reservation or potentially large preallocation.
     if ($requested <= 0) storageBenchmarkFail("Insufficient free space.\n");
     if ($runtime <= 0) storageBenchmarkFail("Error: --runtime must be a positive integer.\n");
+    // Keep direct callers behind the CLI's raw target guard before df or preallocation.
+    // Shell quoting cannot prevent a leading dash from becoming a df option.
+    if ($targetDir === '' || $targetDir[0] === '-' || preg_match('/[\r\n\0]/', $targetDir) === 1) {
+        storageBenchmarkFail("Error: unsafe target directory: {$targetDir}\n");
+    }
     $free = (int) storageBenchmarkRequireCommandField('df -PB1 '.escapeshellarg($targetDir).' | awk '.escapeshellarg('NR==2 {print $4}'), 'free space', true);
     $use = (int) min($requested, floor($free * 0.8));
     if ($use <= 0) storageBenchmarkFail("Insufficient free space.\n");

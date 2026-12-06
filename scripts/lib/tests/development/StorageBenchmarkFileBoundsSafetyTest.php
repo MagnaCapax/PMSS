@@ -8,6 +8,39 @@ require_once dirname(__DIR__, 2).'/storageBenchmark/file.php';
 
 class StorageBenchmarkFileBoundsSafetyTest extends TestCase
 {
+    public function testMalformedTargetsStopBeforeProbingOrReservation(): void
+    {
+        $targets = ['', '-', '--', '--help', '--output=fixture', '-fixture/',
+            "\0", "\0/fixture", "/fixture\0", "/fix\0ture", "fixture\rpath", "fixture\npath"];
+        $script = $this->fixture().'$targets = '.var_export($targets, true).';'.<<<'PHP'
+$rows = [];
+foreach ($targets as $target) $rows[] = fileObserve(500, 30, $target);
+echo json_encode($rows);
+PHP;
+        $expected = [];
+        foreach ($targets as $target) $expected[] = [null, "Error: unsafe target directory: {$target}\n", []];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+    }
+
+    public function testValidTargetsKeepFreeSpaceCommandBytes(): void
+    {
+        $targets = ['/fixture', '/fixture/', '/', 'relative mount', './-fixture',
+            'fixture/-nested', '/-fixture', "fixture'path", ' spaced fixture '];
+        $script = $this->fixture().'$targets = '.var_export($targets, true).';'.<<<'PHP'
+// Stop at the first intercepted probe so later work cannot hide altered command bytes.
+$GLOBALS['faults'] = ['free' => new \RuntimeException('fixture free stop')];
+$rows = [];
+foreach ($targets as $target) $rows[] = fileObserve(500, 30, $target);
+echo json_encode($rows);
+PHP;
+        $expected = [];
+        foreach ($targets as $target) {
+            $expected[] = [null, 'fixture free stop', [['free',
+                'df -PB1 '.escapeshellarg($target)." | awk 'NR==2 {print $4}'", 'free space', true]]];
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+    }
+
     public function testNonpositiveWorkStopsBeforeProbingOrReservation(): void
     {
         $script = $this->fixture().<<<'PHP'
@@ -81,10 +114,10 @@ function storageBenchmarkFioJobsRun($log, $path, $size, $runtime, $jobs, $base, 
         [1, 2, 3, 4, 5, 6])];
 }
 function storageBenchmarkFileCleanup($path, $identity) { return observe(['cleanup', $path, $identity], true, 'cleanup'); }
-function fileObserve($size, $runtime) {
+function fileObserve($size, $runtime, $target = '/fixture') {
     [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
         [__NAMESPACE__.'\\storageBenchmarkRunFileTests',
-            ['/fixture', '/fixture/events.jsonl', 'stamp', 'label', 'id', '/dev/fixture', 'ext4', $size, $runtime]]);
+            [$target, '/fixture/events.jsonl', 'stamp', 'label', 'id', '/dev/fixture', 'ext4', $size, $runtime]]);
     return [$result, $caught === null ? null : $caught->getMessage(), $events];
 }
 \set_error_handler(static function ($level, $message) { throw new \ErrorException($message, 0, $level); });
