@@ -237,6 +237,14 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   `metricsLog.php`, `resourceLog.php` and `trafficIngressLog.php` already call
   `pmssEnsureSafeDir()`; modes, diagnostics, ingress lock and metrics-only chmod remain caller policies.
   No extraction was made; delivery/bootstrap prerequisites remain. Runtime LOC and concepts deltas: 0.
+  A further 2026-12-06 pass scanned 3,560 tracked extension-selected source files,
+  then checked PHP prefixes and shebangs for runtime candidates (1,079 paths).
+  Forty-token comparisons over 1,025 first-party PHP sources also found shared
+  pipe-closing fragments in `pmssHermesRuntime.php`; unlike the three account
+  capture helpers above, its failure path reaps without terminating the child.
+  Preserve that policy as well as delivery closure. Fixture comparisons matched
+  scenario scaffolding and existing shared assertions, not a confirmed extraction.
+  No code changed; runtime LOC and concepts deltas remain 0.
 
 ## Recently Completed
 
