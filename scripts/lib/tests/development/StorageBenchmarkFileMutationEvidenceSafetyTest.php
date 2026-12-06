@@ -15,7 +15,7 @@ class StorageBenchmarkFileMutationEvidenceSafetyTest extends TestCase
     /** Intercept every operation; exported guards retain their real implementation. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkFileMutationEvidenceFixture', ['observe', 'operationObserve']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkFileMutationEvidenceFixture', ['observe', 'operationObserve', 'caseKinds']).<<<'PHP'
 function clearstatcache($clear, $path) { observe('clear'); }
 function lstat($path) { return observe('current', $GLOBALS['current']); }
 function unlink($path) { return observe('unlink', $GLOBALS['removed']); }
@@ -116,11 +116,10 @@ PHP;
     {
         $script = $this->fixture().<<<'PHP'
 $rows = [];
-foreach ([new \RuntimeException('cleanup'), new \Error('cleanup')] as $fault) {
-    $GLOBALS['faults'] = ['unlink' => $fault];
+foreach (caseKinds(['unlink' => 'cleanup']) as $type) {
     [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
         [__NAMESPACE__.'\\storageBenchmarkFileCleanup', ['/fixture/data', ['dev' => 7, 'ino' => 19]]]);
-    $rows[] = [$result, $caught === $fault, $events];
+    $rows[] = [$result, $caught === $GLOBALS['faults']['unlink'], $events];
 }
 echo json_encode($rows);
 PHP;

@@ -41,12 +41,11 @@ PHP;
     {
         $script = $this->fixture().<<<'PHP'
 $rows = [];
-foreach ([new \RuntimeException('close fault'), new \Error('close fault')] as $failure) {
+foreach (caseKinds(['close' => 'close fault']) as $type) {
     $GLOBALS['closeResult'] = true;
-    $GLOBALS['faults'] = ['close' => $failure];
     foreach ($operations as $operation) {
         [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture', $operation);
-        $rows[] = [$result, $caught === $failure, $events, is_resource($GLOBALS['handle'])];
+        $rows[] = [$result, $caught === $GLOBALS['faults']['close'], $events, is_resource($GLOBALS['handle'])];
     }
 }
 echo json_encode($rows);
@@ -76,7 +75,7 @@ PHP;
     /** Intercept all three modules' filesystem boundaries; only private memory streams open. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('StreamCloseEvidenceFixture', ['observe', 'operationObserve']).'require_once '
+        $script = \PMSS\Testing\ProcessFixture\source('StreamCloseEvidenceFixture', ['observe', 'operationObserve', 'caseKinds', 'releaseThenObserve']).'require_once '
             .var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function is_link($path) { return false; }
 function is_file($path) { return true; }
@@ -96,7 +95,7 @@ function pmssLockFileHandleMatchesPath($handle, $path, $stat, &$opened) {
 function ftruncate($handle, $size) { return observe('truncate', true); }
 function fflush($handle) { return observe('flush', true); }
 // Release the real fixture handle before returning malformed evidence or throwing a close fault.
-function fclose($handle) { \fclose($handle); return observe('close', $GLOBALS['closeResult']); }
+function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS['closeResult']); }
 function clearstatcache($clear, $path) { observe('cache'); }
 function filesize($path) { return observe('size', 0); }
 set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });

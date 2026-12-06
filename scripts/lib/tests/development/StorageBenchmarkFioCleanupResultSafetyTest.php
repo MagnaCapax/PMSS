@@ -44,10 +44,9 @@ PHP;
         $script = $this->fixture().<<<'PHP'
 $rows = [];
 foreach (['execute', 'read'] as $stage) {
-    foreach ([new \RuntimeException('original'), new \Error('original')] as $fault) {
-        $GLOBALS['faults'] = [$stage => $fault];
+    foreach (caseKinds([$stage => 'original']) as $type) {
         foreach ([false, true] as $removed) {
-            $rows[] = fioObserve($removed, 0, $valid, $fault);
+            $rows[] = fioObserve($removed, 0, $valid, $GLOBALS['faults'][$stage]);
         }
     }
 }
@@ -67,10 +66,9 @@ PHP;
         $script = $this->fixture().<<<'PHP'
 $rows = [];
 foreach ([null, 'execute', 'read'] as $stage) {
-    foreach ([new \RuntimeException('cleanup'), new \Error('cleanup')] as $cleanup) {
-        $GLOBALS['faults'] = ['unlink' => $cleanup];
+    foreach (caseKinds(['unlink' => 'cleanup']) as $type) {
         if ($stage !== null) $GLOBALS['faults'][$stage] = new \RuntimeException('original');
-        $rows[] = fioObserve(false, 0, $valid, $cleanup);
+        $rows[] = fioObserve(false, 0, $valid, $GLOBALS['faults']['unlink']);
     }
 }
 echo json_encode($rows);
@@ -87,7 +85,7 @@ PHP;
     /** Intercept scripts/lib/storageBenchmark/fio.php lifetime operations; native unlink never runs. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkFioCleanupResultFixture', ['observe', 'operationObserve']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkFioCleanupResultFixture', ['observe', 'operationObserve', 'caseKinds']).<<<'PHP'
 function pmssCreatePrivateTempFile($prefix) { return observe('allocate', '/fixture/fio.json'); }
 function runCommand($command, $verbose) { return observe('execute', $GLOBALS['rc'], 'execute'); }
 function file_get_contents($path) { return observe('read', $GLOBALS['payload'], 'read'); }

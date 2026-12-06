@@ -1104,6 +1104,9 @@ scenario selection, first-attempt fault policy, output records and assertions
 local; observe leaked handles before shared fixture cleanup closes them.
 Use `source()` for namespace/import setup and `caseKinds()` for keyed exception/error
 resets; select imports explicitly when a fixture retains local adapters.
+Fio cleanup/quoting, benchmark removal and stream-close fixtures use these resets;
+reservation metadata and close faults share `observe()` / `releaseThenObserve()`.
+Keep throwable identity, paired-case order and post-release observations explicit.
 Compound cases share `caseFaultKeys()` for ordinary outcomes and refusal markers;
 callers retain any unavailable-operation markers and throwable-identity projections.
 Import the shared observer directly when a local wrapper only forwards its result.

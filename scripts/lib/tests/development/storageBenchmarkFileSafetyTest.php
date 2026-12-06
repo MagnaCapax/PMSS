@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/runtime.php';
 require_once dirname(__DIR__, 2).'/storageBenchmark/file.php';
 
@@ -83,19 +84,13 @@ PHP;
     public function testReservationClosesItsStreamWhenMetadataInspectionThrows(): void
     {
         // Intercept native I/O in a child namespace; never allocate or run a benchmark.
-        $script = 'namespace BenchmarkFileLifetimeFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'
+        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkFileLifetimeFixture', ['observe', 'releaseThenObserve'])
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'.<<<'PHP'
-use function pmssTestingOperationCapture;
 function fopen($path, $mode) { return $GLOBALS['handle'] = \pmssTestingMemoryStreamCreate(); }
-function fstat($handle) {
-    if ($GLOBALS['failure'] !== null) throw $GLOBALS['failure'];
-    return $GLOBALS['metadata'];
-}
+function fstat($handle) { return observe('metadata', $GLOBALS['metadata']); }
 function fclose($handle) {
     $GLOBALS['closes']++;
-    \fclose($handle);
-    if ($GLOBALS['closeResult'] instanceof \Throwable) throw $GLOBALS['closeResult'];
-    return $GLOBALS['closeResult'];
+    return releaseThenObserve('close', $handle, $GLOBALS['closeResult']);
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark/file.php', 'BenchmarkFileLifetimeFixture');
@@ -107,7 +102,7 @@ foreach ([true, false, new \RuntimeException('close failure'), new \Error('close
     foreach ([new \RuntimeException('metadata failure'), new \Error('metadata failure'), null] as $failure) {
         foreach ([false, ['dev' => 7, 'ino' => 19]] as $metadata) {
             $GLOBALS['closeResult'] = $closeResult;
-            $GLOBALS['failure'] = $failure;
+            $GLOBALS['faults'] = ['metadata' => $failure, 'close' => $closeResult instanceof \Throwable ? $closeResult : null];
             $GLOBALS['metadata'] = $metadata;
             $GLOBALS['closes'] = 0;
             [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\storageBenchmarkFileReserve',
