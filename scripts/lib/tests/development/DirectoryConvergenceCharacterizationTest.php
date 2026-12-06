@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/user/directories.php';
 
 /** Lock directories.php, directoryManaged.php and directoryAccount.php without host mutations. */
@@ -10,8 +11,7 @@ class DirectoryConvergenceCharacterizationTest extends TestCase
     /** Export the actual implementation beside memory-only filesystem and account probes. */
     private function runFixture(array $options): array
     {
-        $script = 'namespace DirectoryConvergenceFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
-use function pmssTestingOperationCapture;
+        $script = \PMSS\Testing\ProcessFixture\source('DirectoryConvergenceFixture', ['operationObserve']).<<<'PHP'
 function function_exists($name) { return strpos($name, 'posix_') === 0 || \function_exists($name); }
 function posix_geteuid() { return $GLOBALS['options']['root'] ? 0 : 99; }
 function posix_getpwnam($name) { $GLOBALS['events'][] = ['user', $name]; return ['uid' => $GLOBALS['options']['wantedUid'] ?? 0, 'gid' => 41]; }
@@ -46,12 +46,11 @@ PHP;
             'function_exists'), 'DirectoryConvergenceFixture');
         $script .= <<<'PHP'
 $GLOBALS['options'] = json_decode(getenv('PMSS_TEST_DIRECTORY_OPTIONS'), true);
-$GLOBALS['events'] = [];
 $GLOBALS['failure'] = $GLOBALS['options']['throwGroup'] === 'error' ? new \Error('group fault') : new \RuntimeException('group fault');
-[$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssEnsureDir',
+[[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture', [__NAMESPACE__.'\\pmssEnsureDir',
     [$GLOBALS['options']['path'] ?? '/fixture/leaf', 0755, 'fixtur01', 'fixtur02',
-        static function ($message) { $GLOBALS['events'][] = ['log', $message]; }, 0751]);
-echo json_encode([$result, $GLOBALS['events'], $caught !== null && $caught === $GLOBALS['failure']]);
+        static function ($message) { $GLOBALS['events'][] = ['log', $message]; }, 0751]]);
+echo json_encode([$result, $events, $caught !== null && $caught === $GLOBALS['failure']]);
 PHP;
         return $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_DIRECTORY_OPTIONS' => json_encode($options + [
             'root' => true, 'mode' => 0700, 'uid' => 77, 'gid' => 88,

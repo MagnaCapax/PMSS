@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once __DIR__.'/../../cgroup/directBandwidth.php';
 
 class CgroupBandwidthTest extends TestCase
@@ -53,8 +54,7 @@ class CgroupBandwidthTest extends TestCase
 
     private function observe(array $cases): array
     {
-        $script = <<<'PHP'
-namespace CgroupBandwidthFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('CgroupBandwidthFixture', ['operationObserve']).<<<'PHP'
 function pmssCgroupDirectWritableFileTarget($path) { $GLOBALS['events'][] = 'target'; return $GLOBALS['case']['target'] ?? true; }
 function file_get_contents($path) { $GLOBALS['events'][] = 'read'; return $GLOBALS['case']['raw'] ?? "8:1 999\n8:0 100"; }
 function file_put_contents($path, $value) { $GLOBALS['events'][] = ['write', $value]; return $GLOBALS['case']['bytes'] ?? strlen($value); }
@@ -65,10 +65,10 @@ PHP;
         $script .= <<<'PHP'
 $rows = [];
 foreach ($cases as $case) {
-    $GLOBALS['case'] = $case; $GLOBALS['events'] = [];
-    $result = pmssCgroupBandwidthWriteThrottle($case['path'] ?? '/sys/fs/cgroup/blkio/user.slice/user-1001.slice/blkio.throttle.read_bps_device',
-        $case['device'] ?? '8:0', $case['rate'] ?? 5000000, $case['dry'] ?? false);
-    $rows[] = [$result, $GLOBALS['events']];
+    $GLOBALS['case'] = $case;
+    $rows[] = operationObserve(__NAMESPACE__.'\\pmssCgroupBandwidthWriteThrottle',
+        [$case['path'] ?? '/sys/fs/cgroup/blkio/user.slice/user-1001.slice/blkio.throttle.read_bps_device',
+            $case['device'] ?? '8:0', $case['rate'] ?? 5000000, $case['dry'] ?? false]);
 }
 echo json_encode($rows);
 PHP;
@@ -82,9 +82,8 @@ PHP;
             '/sys/fs/cgroup/blkio/user.slice/user-0.slice/blkio.throttle.read_bps_device',
             '/sys/fs/cgroup/blkio/user.slice/user-1001.slice/blkio.throttle.read_iops_device',
             '/sys/fs/cgroup/blkio/user.slice/user-1001.slice/../blkio.throttle.read_bps_device'] as $path) $cases[] = ['path' => $path];
-        foreach ($this->observe($cases) as $row) {
-            $this->assertSame([['ok' => false, 'reason' => 'invalid-target', 'cur' => null], []], $row);
-        }
+        $this->assertSame(array_fill(0, count($cases), [['ok' => false, 'reason' => 'invalid-target', 'cur' => null], []]),
+            $this->observe($cases));
     }
 
     public function testIdempotenceDryRunAndExactWriteResults(): void

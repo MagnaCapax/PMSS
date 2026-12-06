@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
 class RootCleanupLogMetadataSafetyTest extends TestCase
@@ -10,7 +11,8 @@ class RootCleanupLogMetadataSafetyTest extends TestCase
     /** Intercept scripts/lib/rootCleanup/collect.php filesystem and iterator boundaries. */
     private function fixture(string $body): array
     {
-        $script = 'namespace RootCleanupLogMetadataFixture;'.\pmssTestingDirectoryIteratorSource('$rows', <<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('RootCleanupLogMetadataFixture', ['operationObserve'])
+            .\pmssTestingDirectoryIteratorSource('$rows', <<<'PHP'
 $rows = [];
 foreach (array_keys($GLOBALS['files']) as $path) $rows[] = new FileInfo($path);
 PHP
@@ -39,10 +41,9 @@ class FileInfo {
 }
 function collect($kind, $fields) {
     $path = $kind === 'atop' ? '/var/log/atop/atop_fixture' : '/var/log/fixture.log.1';
-    $GLOBALS['files'] = [$path => $fields]; $GLOBALS['events'] = [];
-    $result = $kind === 'atop' ? pmssSafeRootCleanupCollectAtopLogs(1, 100000)
-        : pmssSafeRootCleanupCollectRotatedLogs(1, 100000);
-    return [$result, $GLOBALS['events'], $path];
+    $GLOBALS['files'] = [$path => $fields];
+    return array_merge(operationObserve(__NAMESPACE__.'\\'.($kind === 'atop'
+        ? 'pmssSafeRootCleanupCollectAtopLogs' : 'pmssSafeRootCleanupCollectRotatedLogs'), [1, 100000]), [$path]);
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rootCleanup/collect.php',
@@ -93,8 +94,7 @@ $rows = [];
 foreach (['mtime', 'size'] as $field) {
     $bad = ['mtime' => 1, 'size' => 5]; $bad[$field] = new \RuntimeException('fixture metadata unavailable');
     $GLOBALS['files'] = ['/var/log/fixture.log.1' => $bad, '/var/log/fixture.log.2' => ['mtime' => 1, 'size' => 9]];
-    $GLOBALS['events'] = [];
-    $rows[] = pmssSafeRootCleanupCollectRotatedLogs(1, 100000);
+    $rows[] = operationObserve(__NAMESPACE__.'\\pmssSafeRootCleanupCollectRotatedLogs', [1, 100000])[0];
 }
 echo json_encode($rows);
 PHP

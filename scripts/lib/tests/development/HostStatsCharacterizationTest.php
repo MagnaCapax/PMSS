@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/systemStats.php';
 require_once dirname(__DIR__, 2).'/diskIostat.php';
 
@@ -10,8 +11,7 @@ class HostStatsCharacterizationTest extends TestCase
 {
     public function testCollectionKeepsProbeOrderMemoryDefaultsAndIopingGate(): void
     {
-        $script = <<<'PHP'
-namespace HostStatsCollectionFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('HostStatsCollectionFixture', ['operationObserve']).<<<'PHP'
 function pmssTestModeEnabled() { return true; }
 function pmssReadRegularFileContents($path) {
     $GLOBALS['events'][] = $path;
@@ -30,8 +30,7 @@ PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/systemStats.php', 'HostStatsCollectionFixture');
         $script .= <<<'PHP'
 [$GLOBALS['memory'], $GLOBALS['ioping']] = json_decode(getenv('PMSS_TEST_HOST_COLLECTION'), true);
-$GLOBALS['events'] = [];
-echo json_encode([pmssSystemStatsCollect(), $GLOBALS['events']]);
+echo json_encode(operationObserve(__NAMESPACE__.'\\pmssSystemStatsCollect'));
 PHP;
         foreach ([
             [[], false, ['0K', '0K', '0K', '0K', '0K', '0K']],
@@ -74,7 +73,8 @@ PHP;
 
     public function testInjectedIostatRunnerKeepsPublicationAndExceptionBoundaries(): void
     {
-        $script = 'namespace HostStatsRunnerFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('HostStatsRunnerFixture', ['operationObserve'])
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 class RuntimeException extends \RuntimeException {}
 function pmssDiskIostatDiscoverDevices() { $GLOBALS['events'][] = 'discover'; return []; }
 function pmssDiskIostatSampleDevices($devices) { $GLOBALS['events'][] = 'sample'; return $devices; }
@@ -96,15 +96,14 @@ PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/diskIostat.php', 'HostStatsRunnerFixture');
         $script .= <<<'PHP'
 [$mode, $GLOBALS['writeOk']] = json_decode(getenv('PMSS_TEST_HOST_RUNNER'), true);
-$GLOBALS['events'] = [];
-[$observed, $output] = \pmssTestingStdoutCapture('pmssTestingOperationMessageCapture',
+[[$observed, $output], $events] = operationObserve('pmssTestingStdoutCapture', ['pmssTestingOperationMessageCapture',
     [__NAMESPACE__.'\\pmssDiskIostatMain', [static function ($command) use ($mode) {
         $GLOBALS['events'][] = ['run', $command];
         if ($mode === 'exception') throw new RuntimeException('runner failed');
         if ($mode === 'error') throw new \Error('runner error');
         return $mode === 'empty' ? '' : 'fixture-raw';
-    }], \Error::class]);
-echo json_encode([$observed[1] ?? $observed[0], $output, $GLOBALS['events']]);
+    }], \Error::class]]);
+echo json_encode([$observed[1] ?? $observed[0], $output, $events]);
 PHP;
         $initial = ['discover', 'sample', 'command', ['run', 'fixture-iostat']];
         $parsed = array_merge($initial, [['parse', 'fixture-raw', 1]]);

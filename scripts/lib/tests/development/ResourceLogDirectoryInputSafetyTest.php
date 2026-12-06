@@ -15,14 +15,12 @@ $rows = [];
 foreach (['', "\0", "\0/fixture/resources", "/fixture/resources\0", "/fixture/re\0sources",
     "/fixture/resources\0suffix", " \0 ", "\0\0"] as $directory) {
     foreach (['fixtur01', 'www-data'] as $user) {
-        $GLOBALS['events'] = [];
-        $stats = new resourceStatistics(['resource_dir' => $directory]);
-        $rows[] = [pmssResourceLogFilePath($directory, $user), $stats->getData($user, 1), $GLOBALS['events']];
+        $rows[] = operationObserve(__NAMESPACE__.'\\readDirectory', [$directory, $user, 1]);
     }
 }
 echo json_encode($rows);
 PHP;
-        $this->assertSame(array_fill(0, 16, [null, '', []]), $this->pmssRunInlinePhpJson($script));
+        $this->assertSame(array_fill(0, 16, [[null, ''], []]), $this->pmssRunInlinePhpJson($script));
     }
 
     public function testUsableDirectoriesKeepPathsAndTailCommandBytes(): void
@@ -33,9 +31,7 @@ PHP;
 $rows = [];
 foreach ($directories as $directory) {
     foreach (['fixtur01', 'www-data'] as $user) {
-        $GLOBALS['events'] = [];
-        $stats = new resourceStatistics(['resource_dir' => $directory]);
-        $rows[] = [pmssResourceLogFilePath($directory, $user), $stats->getData($user, 2), $GLOBALS['events']];
+        $rows[] = operationObserve(__NAMESPACE__.'\\readDirectory', [$directory, $user, 2]);
     }
 }
 echo json_encode($rows);
@@ -44,7 +40,7 @@ PHP;
         foreach ($directories as $directory) {
             foreach (['fixtur01', 'www-data'] as $user) {
                 $path = rtrim($directory, '/').'/'.$user;
-                $expected[] = [$path, 'sample', [
+                $expected[] = [[$path, 'sample'], [
                     ['safe', $path, false, true], ['safe', $path, false, true], ['command', 'tail'],
                     ['capture', \pmssCommandArgvShellQuote(['/fixture/tail', '-n', '2', $path]), 5],
                 ]];
@@ -60,16 +56,14 @@ PHP;
 $GLOBALS['safe'] = false;
 $rows = [];
 foreach ($directories as $directory) {
-    $GLOBALS['events'] = [];
-    $stats = new resourceStatistics(['resource_dir' => $directory]);
-    $rows[] = [pmssResourceLogFilePath($directory, 'fixtur01'), $stats->getData('fixtur01', 1), $GLOBALS['events']];
+    $rows[] = operationObserve(__NAMESPACE__.'\\readDirectory', [$directory, 'fixtur01', 1]);
 }
 echo json_encode($rows);
 PHP;
         $expected = [];
         foreach ($directories as $directory) {
             $path = rtrim($directory, '/').'/fixtur01';
-            $expected[] = [null, '', [['safe', $path, false, true], ['safe', $path, false, true]]];
+            $expected[] = [[null, ''], [['safe', $path, false, true], ['safe', $path, false, true]]];
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
@@ -77,7 +71,7 @@ PHP;
     /** Intercept scripts/lib/resources.php path probes, command lookup and capture without host I/O. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('ResourceLogDirectoryInputFixture', ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('ResourceLogDirectoryInputFixture', ['observe', 'operationObserve']).<<<'PHP'
 function pmssPathTargetIsSafe($path, $directory, $parent) {
     return observe(['safe', $path, $directory, $parent], $GLOBALS['safe'], 'safe');
 }
@@ -86,6 +80,11 @@ function pmssCommandPath($command) {
 }
 function pmssCommandCapture($command, $timeout) {
     return observe(['capture', $command, $timeout], ['rc' => 0, 'stdout' => " sample\n"], 'capture');
+}
+// Keep construction and both reader calls inside the shared observation boundary.
+function readDirectory($directory, $user, $limit) {
+    $stats = new resourceStatistics(['resource_dir' => $directory]);
+    return [pmssResourceLogFilePath($directory, $user), $stats->getData($user, $limit)];
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/resources.php', 'ResourceLogDirectoryInputFixture');
