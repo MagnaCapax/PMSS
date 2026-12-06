@@ -51,10 +51,14 @@ function pmssStorageHealthHomeRaidActivity(?string $mountsPath = null, ?array $r
 
     $degradedNotice = null;
     foreach ($raidEntries ?? pmssStorageHealthSnapshotRaid(date('c')) as $entry) {
-        if ((string) ($entry['array'] ?? '') !== $homeArray) {
+        // Supplied snapshots cannot select an array through container or object coercion.
+        if (!is_array($entry) || !is_string($entry['array'] ?? null) || $entry['array'] !== $homeArray) {
             continue;
         }
-        $summary = pmssStorageHealthRaidActivitySummaryParse(trim((string) ($entry['resync'] ?? '')));
+        $activityLine = $entry['resync'] ?? '';
+        // Unusable activity cannot hide an independently observed degraded flag.
+        $activityLine = is_string($activityLine) && strpos($activityLine, "\0") === false ? trim($activityLine) : '';
+        $summary = pmssStorageHealthRaidActivitySummaryParse($activityLine);
         if ($summary['operation'] !== '') {
             return $summary + ['array' => $homeArray];
         }

@@ -84,10 +84,13 @@ if (!function_exists('pmssStorageHealthHomeRaidActivity')) {
         $raidEntries = $raidEntries ?? pmssStorageHealthSnapshotRaid(date('c'));
         $degradedNotice = null;
         foreach ($raidEntries as $entry) {
-            if ((string) ($entry['array'] ?? '') !== $homeArray) {
+            // Supplied snapshots cannot select an array through container or object coercion.
+            if (!is_array($entry) || !is_string($entry['array'] ?? null) || $entry['array'] !== $homeArray) {
                 continue;
             }
-            $activityLine = trim((string) ($entry['resync'] ?? ''));
+            $activityLine = $entry['resync'] ?? '';
+            // Unusable activity cannot hide an independently observed degraded flag.
+            $activityLine = is_string($activityLine) && strpos($activityLine, "\0") === false ? trim($activityLine) : '';
             if ($activityLine !== '') {
                 $summary = pmssStorageHealthRaidActivitySummaryParse($activityLine);
                 if ($summary['operation'] !== '') {

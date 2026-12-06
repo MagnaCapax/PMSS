@@ -67,6 +67,16 @@ retain field order, duplicate activity flags, overflow handling and missing-memb
 precedence. `StorageHealthRaidTextSafetyTest` covers direct parsing and the
 fallback with sysfs reads disabled; execution stays on the testing machine.
 
+Both operator and customer-local home-activity readers require supplied rows to
+be arrays with string array names and string, NUL-free activity text before
+activity selection or trimming. Missing/null or malformed activity text uses the
+empty-activity fallback without object conversion or stream consumption, retaining
+independently observed degradation. Malformed rows or array names are omitted;
+valid rows, first-activity precedence and payload order remain unchanged.
+`StorageHealthHomeActivityInputSafetyTest` exercises both delivery trees with
+intercepted mount observations; execution stays on the testing machine, with
+changed-file PHP syntax checks on the devbox.
+
 ## References
 
 - [mdadm detail output](https://github.com/md-raid-utilities/mdadm/blob/main/Detail.c)
