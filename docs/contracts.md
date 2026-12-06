@@ -312,6 +312,12 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   return `false` without consuming other resource types; empty payloads retain
   their no-I/O `true` result. The support wrapper retains its contextual
   `RuntimeException` on failure and reads timeout metadata only from live streams.
+  Both the operator writer and `pmssSupportLocalStreamWriteAll()` require native
+  positive integer progress bounded by the remaining buffer before offset
+  arithmetic. Impossible counts retain the `false` failure result without
+  flushing or closing the caller's stream. `RuntimeStreamWriteCountSafetyTest`
+  exercises the same malformed, oversized and valid partial-write cases against
+  both independently loaded copies on the testing machine.
 
 - `pmssWriteManagedPathFileWithBackup()` leaves an existing managed file intact
   when its timestamped backup cannot be created. The backup helper accepts a

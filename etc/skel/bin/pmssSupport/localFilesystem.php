@@ -88,7 +88,8 @@ function pmssSupportLocalStreamWriteAll($handle, string $payload): bool
         // A wrapper may close the stream during a partial write; recheck before retrying.
         if (!pmssSupportLocalStreamHandleIsOpen($handle)) return false;
         $written = @fwrite($handle, substr($payload, $offset));
-        if (!is_int($written) || $written < 1) return false;
+        // Impossible progress cannot certify completion or enter offset arithmetic.
+        if (!is_int($written) || $written < 1 || $written > $length - $offset) return false;
     }
     return true;
 }

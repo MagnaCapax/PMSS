@@ -1,5 +1,5 @@
 <?php
-/** Verify bounded write progress in scripts/lib/runtime/filesystemStream.php using memory streams. */
+/** Verify bounded progress in scripts/lib/runtime/filesystemStream.php and etc/skel/bin/pmssSupport/localFilesystem.php. */
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
@@ -9,7 +9,7 @@ class RuntimeStreamWriteCountSafetyTest extends TestCase
 {
     public function testMalformedOrOversizedProgressStopsBeforeAnotherWrite(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $script = <<<'PHP'
 $rows = [];
 $handle = \pmssTestingMemoryStreamCreate();
 try {
@@ -17,7 +17,7 @@ try {
         '1', '7', [], [1], new \stdClass(), $handle, 8, PHP_INT_MAX] as $count) {
         foreach ([[], [2]] as $prefix) {
             $GLOBALS['results'] = array_merge($prefix, [$count]);
-            [$result, $events] = operationObserve(__NAMESPACE__.'\\pmssStreamWriteAll', [$handle, 'payload']);
+            [$result, $events] = operationObserve($writer, [$handle, 'payload']);
             $rows[] = [$result, $events, is_resource($handle)];
         }
     }
@@ -26,10 +26,10 @@ try {
 }
 echo json_encode($rows);
 PHP;
-        $this->assertSame(array_merge(...array_fill(0, 19, [
+        $this->assertWritersSame(array_merge(...array_fill(0, 19, [
             [false, [['write', 'payload']], true],
             [false, [['write', 'payload'], ['write', 'yload']], true],
-        ])), $this->pmssRunInlinePhpJson($script));
+        ])), $script);
     }
 
     public function testValidProgressKeepsExactSuffixesAndCallerOwnedStream(): void
@@ -41,13 +41,13 @@ PHP;
             ["a\0b", [1, 2], ["a\0b", "\0b"]],
             ['', [], []], ['0', [1], ['0']],
         ];
-        $script = $this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
+        $script = '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 $handle = \pmssTestingMemoryStreamCreate();
 try {
     foreach ($cases as [$payload, $counts]) {
         $GLOBALS['results'] = $counts;
-        [$result, $events] = operationObserve(__NAMESPACE__.'\\pmssStreamWriteAll', [$handle, $payload]);
+        [$result, $events] = operationObserve($writer, [$handle, $payload]);
         $rows[] = [$result, $events, is_resource($handle), $GLOBALS['results']];
     }
 } finally {
@@ -61,33 +61,41 @@ PHP;
                 return ['write', $bytes];
             }, $requests), true, []];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+        $this->assertWritersSame($expected, $script);
     }
 
     public function testProgressIsBoundedByTheRemainderRatherThanTheOriginalLength(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $script = <<<'PHP'
 $rows = [];
 $handle = \pmssTestingMemoryStreamCreate();
 try {
     foreach ([[1, 7], [2, 6], [6, 2]] as $counts) {
         $GLOBALS['results'] = $counts;
-        $rows[] = operationObserve(__NAMESPACE__.'\\pmssStreamWriteAll', [$handle, 'payload']);
+        $rows[] = operationObserve($writer, [$handle, 'payload']);
     }
 } finally {
     fclose($handle);
 }
 echo json_encode($rows);
 PHP;
-        $this->assertSame([
+        $this->assertWritersSame([
             [false, [['write', 'payload'], ['write', 'ayload']]],
             [false, [['write', 'payload'], ['write', 'yload']]],
             [false, [['write', 'payload'], ['write', 'd']]],
-        ], $this->pmssRunInlinePhpJson($script));
+        ], $script);
+    }
+
+    /** Exercise both independently delivered implementations with identical assertions. */
+    private function assertWritersSame(array $expected, string $script): void
+    {
+        foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
+            $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture($prefix).$script), $prefix);
+        }
     }
 
     /** Intercept only fwrite; real memory streams retain native handle checks and caller cleanup. */
-    private function fixture(): string
+    private function fixture(string $prefix): string
     {
         return \PMSS\Testing\ProcessFixture\source('RuntimeStreamWriteCountFixture', ['observe', 'operationObserve'])
             .<<<'PHP'
@@ -96,6 +104,9 @@ function fwrite($handle, $bytes) {
     return observe(['write', $bytes], array_shift($GLOBALS['results']), 'write');
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemStream.php', 'RuntimeStreamWriteCountFixture');
+            .$this->pmssInlinePhpLibraryInNamespace($prefix === 'pmss'
+                ? 'scripts/lib/runtime/filesystemStream.php' : 'etc/skel/bin/pmssSupport/localFilesystem.php',
+                'RuntimeStreamWriteCountFixture')
+            .'$writer = '.var_export('RuntimeStreamWriteCountFixture\\'.$prefix.'StreamWriteAll', true).';';
     }
 }
