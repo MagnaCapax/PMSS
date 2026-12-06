@@ -6,6 +6,19 @@ Hermeticity & Determinism
 - Introduce `PMSS_TEST_MODE=1` toggle to disable jitter/sleeps and force temp paths for any long-running routines.
 - Ensure all tests use per-run temp directories; avoid cross-test state via env seeding.
 
+Cleanup Fixture Consolidation
+- Before consolidating configured-fault assertions, characterize an earlier fault
+  followed by a configured cleanup fault that is never reached. The comparison
+  must still reject the earlier throwable. Nine cleanup fixtures currently compare
+  against the last configured fault; `RootStageImmutableCleanupSafetyTest` is one
+  example. `operationTrace()` in `scripts/lib/testing/processFixtureCapture.php`
+  instead compares against the last observed fault, so it is not interchangeable.
+- Preserve strict throwable identity, ordinary null results, combined-fault
+  precedence, pre-cleanup leak observations and ordered events in any shared
+  projection. Keep the existing assertions until that contract is characterized
+  on the testing machine. The 2026-12-06 DRY audit made no extraction; runtime LOC
+  and concepts deltas were both zero.
+
 Update Flow Smoke
 - Add a dev-safe smoke script that runs `scripts/update.php --dry-run` with hermetic env and temp paths; assert JSON events and step ordering.
 - Validate that no filesystem mutation occurs in `--dry-run` mode; capture logs under `/tmp/pmss-tests-root/`.
