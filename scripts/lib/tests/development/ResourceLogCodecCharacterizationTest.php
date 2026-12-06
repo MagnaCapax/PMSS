@@ -3,6 +3,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/resources/log.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 
 /** Lock resource text records independently of their collection and report consumers. */
 class ResourceLogCodecCharacterizationTest extends TestCase
@@ -65,12 +66,9 @@ class ResourceLogCodecCharacterizationTest extends TestCase
     public function testEveryConsumedPositionStillRejectsInvalidNumbers(): void
     {
         foreach ([5, 7, 9] as $count) {
-            for ($offset = 0; $offset < $count; $offset++) {
-                foreach (['-1', '+1', '1.0', '1e2', 'invalid', str_repeat('9', 400)] as $invalid) {
-                    $parts = array_fill(0, $count, '1');
-                    $parts[$offset] = $invalid;
-                    $this->assertSame(false, \pmssResourceLogLineParse('2026-01-02 03:04:05 '.implode(' ', $parts)));
-                }
+            foreach (\pmssTestingFieldMutations(array_fill(0, $count, '1'), range(0, $count - 1),
+                ['-1', '+1', '1.0', '1e2', 'invalid', str_repeat('9', 400)]) as [, $parts]) {
+                $this->assertSame(false, \pmssResourceLogLineParse('2026-01-02 03:04:05 '.implode(' ', $parts)));
             }
         }
         foreach (['', 'invalid-date 03:04:05 1 2 3 4 5', '2026-01-02 03:04:05 1 2 3 4',

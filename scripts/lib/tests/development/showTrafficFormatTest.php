@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once dirname(__DIR__, 3).'/showTraffic.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 
 class ShowTrafficFormatTest extends TestCase
 {
@@ -92,13 +93,12 @@ class ShowTrafficFormatTest extends TestCase
     {
         $raw = ['month' => 10, 'week' => 7, 'day' => 1, 'hour' => 1, '15min' => 1];
         foreach (array_keys($raw) as $key) {
-            foreach ([INF, -INF, NAN, '1e309', '-1e309'] as $value) {
-                $this->assertSame(null, \pmssShowTrafficRawCounters(['raw' => array_replace($raw, [$key => $value])]));
+            foreach (\pmssTestingFieldMutations($raw, [$key], [INF, -INF, NAN, '1e309', '-1e309']) as [, $counters]) {
+                $this->assertSame(null, \pmssShowTrafficRawCounters(['raw' => $counters]));
             }
             // Keep finite signed values and numeric spellings; this is not a new range policy.
-            foreach ([PHP_FLOAT_MAX, -PHP_FLOAT_MAX, '-2.5', '1e3', ' 12'] as $value) {
-                $expected = array_map('floatval', array_replace($raw, [$key => $value]));
-                $this->assertSame($expected, \pmssShowTrafficRawCounters(['raw' => array_replace($raw, [$key => $value])]));
+            foreach (\pmssTestingFieldMutations($raw, [$key], [PHP_FLOAT_MAX, -PHP_FLOAT_MAX, '-2.5', '1e3', ' 12']) as [, $counters]) {
+                $this->assertSame(array_map('floatval', $counters), \pmssShowTrafficRawCounters(['raw' => $counters]));
             }
         }
     }

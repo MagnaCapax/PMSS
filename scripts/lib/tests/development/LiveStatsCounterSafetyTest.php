@@ -39,9 +39,7 @@ class LiveStatsCounterSafetyTest extends TestCase
 
     public function testCpuRetainsExactLimitsPaddingAndIgnoredGuestFields(): void
     {
-        foreach (range(0, 7) as $index) {
-            $cpu = array_fill(0, 8, '0');
-            $cpu[$index] = '000'.PHP_INT_MAX;
+        foreach (\pmssTestingFieldMutations(array_fill(0, 8, '0'), range(0, 7), ['000'.PHP_INT_MAX]) as [$index, $cpu]) {
             $result = $this->parseCounters(['cpu' => $cpu]);
             $this->pmssAssertArraySubsetSame(['total' => PHP_INT_MAX, 'busy' => in_array($index, [3, 4], true) ? 0 : PHP_INT_MAX,
                 'steal' => $index === 7 ? PHP_INT_MAX : 0], $result);

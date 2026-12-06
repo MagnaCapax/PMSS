@@ -3,6 +3,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/resources/show.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 
 class ResourceReportSafetyWakeupProbe
 {
@@ -93,9 +94,7 @@ class resourceReportSafetyTest extends TestCase
         $payload = array_fill_keys($metrics, ['raw' => $this->pmssBuildWindowValues(1)]);
         foreach ($metrics as $metric) {
             foreach ([false, true, 0, 1.5, 'bad', new \stdClass()] as $invalid) {
-                foreach ([$invalid, ['raw' => $invalid]] as $container) {
-                    $data = $payload;
-                    $data[$metric] = $container;
+                foreach (\pmssTestingFieldMutations($payload, [$metric], [$invalid, ['raw' => $invalid]]) as [, $data]) {
                     $this->assertSame(null, \pmssResourceStoredPayloadWindowValue($data, $metric, 'day'));
                     $this->assertSame(null, \pmssResourceStoredPayloadWindowMetrics($data, 'day'));
                 }
@@ -112,9 +111,7 @@ class resourceReportSafetyTest extends TestCase
             // Reports consume every metric container, but only memory's average window.
             $containers = [$probe];
             if ($metric !== 'tasks') $containers[] = ['raw' => $probe];
-            foreach ($containers as $container) {
-                $data = $payload;
-                $data[$metric] = $container;
+            foreach (\pmssTestingFieldMutations($payload, [$metric], $containers) as [, $data]) {
                 $this->pmssWriteSerializedFixture($this->statsDir.'/fixtur01', $data);
                 $report = \pmssResourceBuildReport($this->statsDir, ['fixtur01']);
                 $this->pmssAssertArraySubsetSame([

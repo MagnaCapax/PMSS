@@ -4,6 +4,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/user/iopsLimit.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 
 final class IopsLimitInputSafetyTest extends TestCase
 {
@@ -11,14 +12,11 @@ final class IopsLimitInputSafetyTest extends TestCase
     {
         // Serialized objects decode to incomplete objects, which must never receive array offsets.
         $invalid = [null, false, true, 123, 1.5, '', 'month', new \stdClass(), (object) ['month' => 900]];
+        $baseline = array_fill_keys(['io_read_ops', 'io_write_ops'], ['raw' => ['month' => 12.6]]);
         foreach (['io_read_ops', 'io_write_ops'] as $direction) {
             foreach ($invalid as $container) {
-                foreach ([$container, ['raw' => $container]] as $counter) {
-                    $data = [
-                        'io_read_ops' => ['raw' => ['month' => 12.6]],
-                        'io_write_ops' => ['raw' => ['month' => 12.6]],
-                    ];
-                    $data[$direction] = $counter;
+                foreach (\pmssTestingFieldMutations($baseline, [$direction],
+                    [$container, ['raw' => $container]]) as [, $data]) {
                     $path = $this->pmssWriteTempFile('iops-container-', serialize($data));
                     $this->assertSame(13, \pmssReadUserMonthlyIopsUsage($path));
                 }
