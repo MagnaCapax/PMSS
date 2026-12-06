@@ -63,7 +63,7 @@ class StorageHealthInventoryInputSafetyTest extends TestCase
 set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
 $row = 'sda disk 1 FixtureModel FIXTURESER 1T';
 $object = \pmssTestingStringableValue('', new \RuntimeException('Unexpected conversion'));
-$stream = fopen('php://memory', 'r+');
+$stream = \pmssTestingMemoryStreamCreate();
 $badFields = [null, false, true, 0, 0.0, [], $object, $stream];
 $cases = [null, false, true, 0, 0.0, 'result', $object, $stream, [],
     ['rc' => 0], ['stdout' => $row]];

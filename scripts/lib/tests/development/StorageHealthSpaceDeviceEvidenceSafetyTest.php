@@ -11,6 +11,7 @@ class StorageHealthSpaceDeviceEvidenceSafetyTest extends TestCase
     private function fixture(): string
     {
         return \PMSS\Testing\ProcessFixture\source('StorageSpaceDeviceEvidenceFixture', ['observe', 'operationObserve'])
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/space.php', 'StorageSpaceDeviceEvidenceFixture')
             .<<<'PHP'
 function stat($path) { return observe(['stat', $path], $GLOBALS['stats'][$path], 'stat'); }
@@ -27,10 +28,8 @@ $root = ['timestamp' => 'fixture-time', 'kind' => 'fs', 'device' => '/',
     ]];
 $rootCapture = ["stat -f -c '%S %b %f %a %c %d' '/'", 15];
 $homeCapture = ["stat -f -c '%S %b %f %a %c %d' '/home'", 15];
-$stream = fopen('php://memory', 'w+');
-$object = new class {
-    public function __toString() { throw new \RuntimeException('Unexpected conversion'); }
-};
+$stream = \pmssTestingMemoryStreamCreate();
+$object = \pmssTestingStringableValue('', new \RuntimeException('Unexpected conversion'));
 // Surface notices even on paths whose native warnings are normally suppressed.
 set_error_handler(static function ($severity, $message) { throw new \RuntimeException($message); });
 $invalidIds = [null, false, true, 0.0, 1.5, '0', '7', [], $object, $stream];

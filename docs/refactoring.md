@@ -1082,6 +1082,9 @@ Invalid stream fixtures share `pmssTestingInvalidStreamValues()` in
 inputs. Callers retain scalar variations, additional live streams/processes and
 non-consumption assertions. Resource-reader and fio fixtures reuse that module's
 counted conversion objects and memory-stream builders; fault scenarios stay local.
+Traffic collection, custom-config diagnostics and mount-identity fixtures reuse
+the counted conversion trap too. Inventory capture and bounded stream-write fixtures
+share memory-stream construction; input matrices, position checks and cleanup stay local.
 Ten text-container fixtures share `pmssTestingTextContainerCapture()` for input
 construction, pre-close resource observation, native cleanup and conversion counts.
 Callbacks retain case matrices, warning-handler restoration, stream-position checks

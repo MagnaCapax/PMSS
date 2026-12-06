@@ -38,14 +38,10 @@ class LighttpdCustomConfigEvidenceSafetyTest extends TestCase
 
     public function testMalformedStreamsCannotConvertValuesOrConsumeResources(): void
     {
-        $stream = fopen('php://memory', 'w+');
+        $stream = \pmssTestingMemoryStreamCreate($this->capture()['stderr']);
         $context = stream_context_create();
-        $text = new class {
-            public function __toString() { throw new \RuntimeException('Unexpected diagnostic conversion'); }
-        };
+        $text = \pmssTestingStringableValue('', new \RuntimeException('Unexpected diagnostic conversion'));
         try {
-            fwrite($stream, $this->capture()['stderr']);
-            rewind($stream);
             foreach ([null, false, true, 0, 1.5, [], [self::PATH], new \stdClass(),
                 $text, $stream, $context] as $value) {
                 // Keep a valid attribution in the other stream; malformed evidence still refuses it.

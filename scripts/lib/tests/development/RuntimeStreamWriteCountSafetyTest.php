@@ -11,7 +11,7 @@ class RuntimeStreamWriteCountSafetyTest extends TestCase
     {
         $script = $this->fixture().<<<'PHP'
 $rows = [];
-$handle = fopen('php://memory', 'w+');
+$handle = \pmssTestingMemoryStreamCreate();
 try {
     foreach ([null, false, true, 0, -1, PHP_INT_MIN, 0.0, 1.0, 1.5, INF, NAN,
         '1', '7', [], [1], new \stdClass(), $handle, 8, PHP_INT_MAX] as $count) {
@@ -43,7 +43,7 @@ PHP;
         ];
         $script = $this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
-$handle = fopen('php://memory', 'w+');
+$handle = \pmssTestingMemoryStreamCreate();
 try {
     foreach ($cases as [$payload, $counts]) {
         $GLOBALS['results'] = $counts;
@@ -68,7 +68,7 @@ PHP;
     {
         $script = $this->fixture().<<<'PHP'
 $rows = [];
-$handle = fopen('php://memory', 'w+');
+$handle = \pmssTestingMemoryStreamCreate();
 try {
     foreach ([[1, 7], [2, 6], [6, 2]] as $counts) {
         $GLOBALS['results'] = $counts;

@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once dirname(__DIR__, 2).'/traffic.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 
 final class TrafficCollectionCharacterizationTest extends TestCase
 {
@@ -34,9 +35,7 @@ final class TrafficCollectionCharacterizationTest extends TestCase
 
     public function testCorruptCapturesCannotAuthorizeCounterReset(): void
     {
-        $object = new class {
-            public function __toString(): string { throw new \RuntimeException('Corrupt rows must not be coerced'); }
-        };
+        $object = \pmssTestingStringableValue('', new \RuntimeException('Corrupt rows must not be coerced'));
         foreach ([
             ["\0header"], ["header\0"], ["hea\0der"], ['header', "\0"],
             ['header', " MARK corrupt\0"], ['header', []], ['header', ['row']],
