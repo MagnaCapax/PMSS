@@ -2,7 +2,7 @@
 /** Pure host-pool steering, loaded by dynamicIopsAllocation.php. @license GPL-3.0-only */
 
 /** Build the ordered allocation record from validated settings before account facts and variants. */
-function pmssDynamicIopsPool(array $settings, array $pressure, ?float $passive, ?float $benchmark): ?array
+function pmssDynamicIopsPool(array $settings, array $pressure, ?float $passive, ?float $benchmark, ?float $classFloor = null): ?array
 {
     $blend = pmssFiniteNonNegativeFloat($pressure['blend'] ?? null);
     if ($blend !== null && $blend > 100) $blend = null;
@@ -25,8 +25,9 @@ function pmssDynamicIopsPool(array $settings, array $pressure, ?float $passive, 
     $multiplier = $steer === 'probe' ? ($pressure['probe_multiplier'] ?? $settings['probeStartLo']) : $multiplier;
     $passive = pmssFiniteNonNegativeFloat($passive);
     $benchmark = pmssFiniteNonNegativeFloat($benchmark);
-    // A cached fio figure can exceed real disk IOPS a thousandfold; a cap needs the measured ceiling.
-    $host = $passive ?? 0.0;
+    // A cached fio figure can exceed real disk IOPS a thousandfold; a cap needs the measured ceiling, but never below the
+    // storage-class floor: a near-idle week measures almost nothing (ADR 0367, #1361). No ceiling keeps missing-ceiling.
+    $host = $passive !== null && $passive > 0 ? max($passive, $classFloor ?? 0.0) : ($passive ?? 0.0);
     $pool = $host * $multiplier;
     if (!is_finite($pool) || $pool >= PHP_INT_MAX) return null;
     $iowait = pmssFiniteNonNegativeFloat($pressure['iowait_blend'] ?? null);

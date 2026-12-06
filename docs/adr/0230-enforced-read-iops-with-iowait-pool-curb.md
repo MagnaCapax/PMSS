@@ -5,6 +5,7 @@ Category: architecture
 
 ## Status
 The "lone reader stays at its own share" property is replaced by [ADR 0256](0256-read-caps-are-work-conserving.md).
+Pool sizing "from the published ceiling alone" is amended by [ADR 0367](0367-read-pool-never-sizes-below-the-storage-class-floor.md) (Proposed): never below the storage-class floor.
 Accepted 2026-11-05: read caps are enforced in production. Enabling them host by host
 was an implementation choice, superseded by ADR 0231 (enforced by default) and ADR 0233
 (no host-local policy).

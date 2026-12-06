@@ -42,6 +42,24 @@ class DynamicIopsEnforceTest extends TestCase
         $this->assertSame('missing-ceiling', $missing['fallback']);
     }
 
+    public function testNearZeroCeilingIsRaisedToTheStorageClassFloor(): void
+    {
+        // #1361: a near-idle week published 0.37 reads/s, which pinned every account at the 20 floor on idle NVMe.
+        $nvme = ['blend' => 15, 'iowait_blend' => 10, 'media' => 'nvme'];
+        $low = \pmssDynamicIopsAllocate($this->users(), $this->policy(), $nvme, 0.37, null, null, false);
+        $this->pmssAssertArraySubsetSame(['passive_read_iops' => 0.37, 'host_read_iops' => 750.0, 'pool' => 1500.0, 'fallback' => null], $low);
+        $ssd = \pmssDynamicIopsAllocate($this->users(), $this->policy(), ['media' => 'ssd'] + $nvme, 3.0, null, null, false);
+        $this->assertSame(500.0, $ssd['host_read_iops']);
+        $high = \pmssDynamicIopsAllocate($this->users(), $this->policy(), $nvme, 5000.0, null, null, false);
+        $this->assertSame(5000.0, $high['host_read_iops'], 'a ceiling above the floor is used as measured');
+        $configured = $this->policy(); $configured['cgroup']['readIopsClassFloors'] = ['nvme' => 2000];
+        $this->assertSame(2000.0, \pmssDynamicIopsAllocate($this->users(), $configured, $nvme, 0.37, null, null, false)['host_read_iops']);
+        foreach ([null, 0.0] as $none) {
+            $missing = \pmssDynamicIopsAllocate($this->users(), $this->policy(), $nvme, $none, null, null, false);
+            $this->pmssAssertArraySubsetSame(['host_read_iops' => 0.0, 'fallback' => 'missing-ceiling'], $missing);
+        }
+    }
+
     public function testMissingOrInvalidIowaitDoesNotSelectFallback(): void
     {
         foreach ([null, -1, 101, INF, NAN, [], 'bad'] as $wait) {

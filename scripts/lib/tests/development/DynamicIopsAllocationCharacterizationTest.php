@@ -65,7 +65,7 @@ class DynamicIopsAllocationCharacterizationTest extends TestCase
             $actual = \pmssDynamicIopsAllocate([
                 'fixtur01' => ['source' => array_replace($source, $case['source'] ?? []), 'weight' => 100],
                 'fixtur02' => ['source' => $source, 'weight' => 100],
-            ], [], $pressure, $passive, null, 'hdd', true, null, $case['rates'] ?? null);
+            ], ['cgroup' => ['readIopsClassFloors' => ['ssd' => 1]]], $pressure, $passive, null, 'hdd', true, null, $case['rates'] ?? null);   // ssd floor off for latency-band: ADR 0367 has its own test
             $this->assertSame(json_encode($expected, JSON_PRESERVE_ZERO_FRACTION),
                 json_encode($actual, JSON_PRESERVE_ZERO_FRACTION), $label);
         }

@@ -18,7 +18,9 @@ function pmssDynamicIopsAllocate(array $users, array $policy, array $pressure, ?
 {
     $settings = pmssDynamicIopsSettings($policy);
     if ($settings === null) return null;
-    $result = pmssDynamicIopsPool($settings, $pressure, $passive, $benchmark);
+    $media = is_string($pressure['media'] ?? null) && $pressure['media'] !== '' ? $pressure['media'] : null;
+    $classFloor = $media !== null && $settings['mode'] === 'enforce' ? (float) pmssCgroupPolicyReadIopsClassFloor($media, $policy) : null;
+    $result = pmssDynamicIopsPool($settings, $pressure, $passive, $benchmark, $classFloor);
     if ($result === null) return null;
     $pool = $result['pool'];
     $weightSum = pmssCgroupPolicyUserIoWeightSum(array_column($users, 'source'), $policy);
