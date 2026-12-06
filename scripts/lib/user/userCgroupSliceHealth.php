@@ -9,7 +9,7 @@
 require_once __DIR__.'/userConfigCli.php';
 require_once __DIR__.'/userConfigStore.php';
 require_once __DIR__.'/userCgroupSliceDropinRepair.php';
-require_once dirname(__DIR__).'/cgroup/Manager.php';
+require_once dirname(__DIR__).'/cgroup/ResourceSizing.php';
 
 /**
  * Return the expected MemoryMax bytes for a stored user plan.
@@ -21,7 +21,7 @@ function pmssUserCgroupSliceExpectedMemoryMaxBytes(array $payload, ?int $totalMe
         return 0;
     }
 
-    $memory = \PMSS\Cgroup\Manager::computeMemoryProperties(
+    $memory = \PMSS\Cgroup\ResourceSizing::computeMemoryProperties(
         $memoryHighMiB,
         null,
         $totalMemMiB ?? pmssProcMeminfoTotalMiBRead()

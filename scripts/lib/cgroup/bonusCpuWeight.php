@@ -12,7 +12,7 @@
  */
 
 require_once __DIR__.'/policy.php';
-require_once __DIR__.'/Manager.php';
+require_once __DIR__.'/ResourceSizing.php';
 
 const PMSS_CPU_WEIGHT_MAX = 10000; // systemd CPUWeight upper bound.
 
@@ -27,7 +27,7 @@ function pmssBonusCpuBaseWeight(array $config): ?int
         return null;
     }
     // userConfig passes ramMiB as --memory-high; Manager floors it at 250 MiB before deriving the weight.
-    return \PMSS\Cgroup\Manager::calculateWeightFromMemory(max(250, $ramMiB));
+    return \PMSS\Cgroup\ResourceSizing::calculateWeightFromMemory(max(250, $ramMiB));
 }
 
 /** Raise a base CPU weight by a bonus percent; never below the base, never above systemd's maximum. */

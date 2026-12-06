@@ -3,6 +3,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../../cgroup/bonusCpuWeight.php';
+require_once __DIR__.'/../../cgroup/Manager.php'; // Compare with the preserved CLI sizing API explicitly.
 
 /**
  * Hermetic tests for the Free Bonus Disk -> CPU priority helpers used by

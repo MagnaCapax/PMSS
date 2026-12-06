@@ -28,6 +28,13 @@ Keep the canonical installer/update details under `docs/install.md` and
    documented in [`docs/update.md`](./update.md#phase-2--scriptsutilupdate-step2php).
 
 ## Key Modules
+- **scripts/lib/cgroup/ResourceSizing.php** owns pure account memory and weight
+  arithmetic without loading CLI, policy or host interfaces. The cgroup Manager
+  inherits the existing sizing API; bonus CPU weights and slice-health expectations
+  use the same implementation directly (ADR 0369). Explicit and derived scalar properties
+  share one ordered projection. Characterization locks property types/order,
+  memory bounds, quota sentinels, legacy casts and standalone loading; tests run
+  on the testing machine, with changed-file PHP syntax checks on the devbox.
 - **scripts/lib/lighttpd/watchdogCustomConfig.php** requires a native nonzero
   integer parse status, an explicit false timeout and NUL-free text in both
   capture streams before a diagnostic may select a customer fragment. Empty or
