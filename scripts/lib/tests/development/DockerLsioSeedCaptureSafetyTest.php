@@ -9,7 +9,7 @@ class DockerLsioSeedCaptureSafetyTest extends TestCase
 {
     public function testCaptureContractsAndOwnedResourceCleanup(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('DockerLsioSeedCaptureFixture').<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('DockerLsioSeedCaptureFixture', ['caseKinds', 'launchRecord', 'observe', 'operationTrace', 'processOpen', 'release']).<<<'PHP'
 function pmssDockerInstallLsioShellCommand($command) { return implode(' ', array_map('escapeshellarg', $command)); }
 function proc_open($command, $spec, &$pipes) {
     launchRecord([$command, $spec], false);
@@ -67,10 +67,8 @@ $rows = [];
 foreach ($cases as [$case, $keys]) foreach (caseKinds($keys, $keys !== []) as $kind) {
     $GLOBALS['case'] = $case;
     $GLOBALS['input'] = null;
-    [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssDockerLsioSeedCapture',
-        [['docker', 'exec', 'fixture-app', 'two words'], $case === 'empty-input' ? '' : "fixture-input\n"]);
-    $rows[] = [$result, $caught === $GLOBALS['lastFault'], $live, $GLOBALS['events'],
-        $GLOBALS['launch'], $GLOBALS['input']];
+    $rows[] = array_merge(operationTrace(__NAMESPACE__.'\\pmssDockerLsioSeedCapture',
+        [['docker', 'exec', 'fixture-app', 'two words'], $case === 'empty-input' ? '' : "fixture-input\n"]), [$GLOBALS['launch'], $GLOBALS['input']]);
 }
 echo json_encode($rows);
 PHP;

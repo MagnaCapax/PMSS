@@ -9,7 +9,7 @@ class ToggleAppQuiCommandCleanupSafetyTest extends TestCase
 {
     public function testCapturePreservesResultsAndCleansUpOwnedResourcesOnThrowables(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('ToggleQuiCommandFixture');
+        $script = \PMSS\Testing\ProcessFixture\source('ToggleQuiCommandFixture', ['caseKinds', 'fault', 'launchRecord', 'observe', 'operationTrace', 'processOpen', 'release']);
         $script .= <<<'PHP'
 function proc_open($command, $spec, &$pipes) {
     launchRecord([$command, $spec]);
@@ -39,10 +39,8 @@ $rows = [];
 foreach (json_decode(getenv('PMSS_TEST_QUI_COMMAND_CLEANUP'), true) as [$case, $keys]) foreach (caseKinds($keys, $keys !== []) as $kind) {
     $GLOBALS['case'] = $case;
     $GLOBALS['input'] = null;
-    [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssToggleAppQuiAccountCommand',
-        ['/fixture/qui binary', '/fixture/qui config', 'fixtur01', 'fixture-service-secret', 'create-user']);
-    $rows[] = [$result, $caught === $GLOBALS['lastFault'], $live, $GLOBALS['events'],
-        $GLOBALS['launch'], $GLOBALS['input']];
+    $rows[] = array_merge(operationTrace(__NAMESPACE__.'\\pmssToggleAppQuiAccountCommand',
+        ['/fixture/qui binary', '/fixture/qui config', 'fixtur01', 'fixture-service-secret', 'create-user']), [$GLOBALS['launch'], $GLOBALS['input']]);
 }
 echo json_encode($rows);
 PHP;

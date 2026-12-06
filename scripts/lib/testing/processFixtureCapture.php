@@ -23,6 +23,21 @@ function operationCaptureAndClose(callable $operation, array $arguments = []): a
     return $captured;
 }
 
+/** Report strict last-fault identity, pre-cleanup leaks and ordered events after native cleanup. */
+function operationTrace(callable $operation, array $arguments = []): array
+{
+    [$result, $caught, $live] = operationCaptureAndClose($operation, $arguments);
+    return [$result, $caught === $GLOBALS['lastFault'], $live, $GLOBALS['events']];
+}
+
+/** Report messages and injected-fault identity, permitting operation-created faults when none was injected. */
+function operationMessageTrace(callable $operation, array $arguments, ?\Throwable $expectedFault): array
+{
+    [$result, $caught, $live] = operationCaptureAndClose($operation, $arguments);
+    return [$result, $caught === null ? null : $caught->getMessage(),
+        $expectedFault === null || $caught === $expectedFault, $live, $GLOBALS['events']];
+}
+
 /** Observe every fake resource before fixture-only cleanup can hide a leak. */
 function resourcesLive(): bool
 {

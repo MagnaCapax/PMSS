@@ -9,7 +9,7 @@ class WelcomeSupportCommandCleanupSafetyTest extends TestCase
 {
     public function testEveryOwnedCleanupStageIsAttemptedAfterIoFaults(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('WelcomeSupportCommandFixture').<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('WelcomeSupportCommandFixture', ['caseKinds', 'launchRecord', 'observe', 'operationTrace', 'processOpen', 'releaseThenObserve']).<<<'PHP'
 function proc_open($command, $descriptor, &$pipes) {
     launchRecord([$command, $descriptor]);
     if ($GLOBALS['case'] === 'launch-false') return false;
@@ -80,10 +80,8 @@ foreach ($cases as [$case, $keys]) foreach (caseKinds($keys, $keys !== []) as $k
     $GLOBALS['case'] = $case;
     $GLOBALS['reads'] = [];
     $GLOBALS['input'] = null;
-    [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssWelcomeHomeSupportPikkumiesRun',
-        ['/fixture/pikkumies', ['ask', 'two words'], "fixture request\n", 20]);
-    $rows[] = [$result, $caught === $GLOBALS['lastFault'], $live, $GLOBALS['events'],
-        $GLOBALS['launch'], $GLOBALS['input'], $GLOBALS['reads']];
+    $rows[] = array_merge(operationTrace(__NAMESPACE__.'\\pmssWelcomeHomeSupportPikkumiesRun',
+        ['/fixture/pikkumies', ['ask', 'two words'], "fixture request\n", 20]), [$GLOBALS['launch'], $GLOBALS['input'], $GLOBALS['reads']]);
 }
 echo json_encode($rows);
 PHP;

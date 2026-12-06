@@ -9,7 +9,7 @@ class RtorrentPortReservationCleanupSafetyTest extends TestCase
 {
     public function testExclusiveReservationsRollBackAfterCloseAndReadabilityFaults(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RtorrentPortReservationCleanupFixture', ['caseKinds', 'observe', 'operationCaptureAndClose', 'pipeOpen', 'releaseThenObserve']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('RtorrentPortReservationCleanupFixture', ['caseKinds', 'observe', 'operationMessageTrace', 'pipeOpen', 'releaseThenObserve']).<<<'PHP'
 class RuntimeException extends \RuntimeException {}
 function pmssPathTargetIsSafe($path, $absolute) { return true; }
 function pmssDirEnsureExists($path, $mode) { return true; }
@@ -79,12 +79,8 @@ foreach (caseKinds($phase === '' ? [] : [$phase], $phase !== '', ' failure') as 
     $GLOBALS['removed'] = [];
     $GLOBALS['open'] = null;
     if ($cleanupType !== '') $GLOBALS['faults']['unlink'] = new $cleanupType('unlink failure');
-    [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssRtorrentPortReserve',
-        ['/fixture/ports', 'scgi', 4000, 4000]);
-    $expectedFault = $GLOBALS['faults']['unlink'] ?? $GLOBALS['faults'][$phase] ?? null;
-    $rows[] = [$result, $caught === null ? null : $caught->getMessage(),
-        $expectedFault === null || $caught === $expectedFault, $live,
-        $GLOBALS['events'], $GLOBALS['open'], $GLOBALS['removed']];
+    $rows[] = array_merge(operationMessageTrace(__NAMESPACE__.'\\pmssRtorrentPortReserve',
+        ['/fixture/ports', 'scgi', 4000, 4000], $GLOBALS['faults']['unlink'] ?? $GLOBALS['faults'][$phase] ?? null), [$GLOBALS['open'], $GLOBALS['removed']]);
 }
 echo json_encode($rows);
 PHP;

@@ -9,7 +9,7 @@ class SupportSnapshotCleanupSafetyTest extends TestCase
 {
     public function testIncompleteSnapshotRemovalSurvivesCloseFailures(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('SupportSnapshotCleanupFixture').<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('SupportSnapshotCleanupFixture', ['caseKinds', 'observe', 'operationMessageTrace', 'pipeOpen', 'releaseThenObserve']).<<<'PHP'
 class RuntimeException extends \RuntimeException {}
 // Isolate account paths, modes and ownership from the host filesystem.
 function is_dir($path) { return true; }
@@ -78,12 +78,9 @@ foreach (caseKinds($phase === '' ? [] : [$phase], $phase !== '', ' failure') as 
     if ($closeType !== '') $GLOBALS['faults']['close'] = new $closeType('close failure');
     $GLOBALS['removed'] = [];
     $GLOBALS['open'] = $GLOBALS['write'] = null;
-    [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssSupportSnapshotWrite',
-        [['home' => '/fixture/fixtur01', 'body' => "snapshot bytes\n"], ['snapshotDirectory' => '.support/requests']]);
-    $expectedThrowable = $GLOBALS['faults']['close'] ?? $GLOBALS['faults'][$phase] ?? null;
-    $results[] = [$result, $caught === null ? null : $caught->getMessage(),
-        $expectedThrowable === null || $caught === $expectedThrowable, $live,
-        $GLOBALS['events'], $GLOBALS['removed'], $GLOBALS['open'], $GLOBALS['write']];
+    $results[] = array_merge(operationMessageTrace(__NAMESPACE__.'\\pmssSupportSnapshotWrite',
+        [['home' => '/fixture/fixtur01', 'body' => "snapshot bytes\n"], ['snapshotDirectory' => '.support/requests']],
+        $GLOBALS['faults']['close'] ?? $GLOBALS['faults'][$phase] ?? null), [$GLOBALS['removed'], $GLOBALS['open'], $GLOBALS['write']]);
 }
 echo json_encode($results);
 PHP;

@@ -10,7 +10,7 @@ class AccountAgentCommandCleanupSafetyTest extends TestCase
 {
     public function testCommandFaultsAttemptEveryOwnedCleanupStage(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('AccountAgentCommandCleanupFixture').<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('AccountAgentCommandCleanupFixture', ['caseKinds', 'launchRecord', 'observe', 'operationTrace', 'processOpen', 'release']).<<<'PHP'
 function proc_open($command, $descriptor, &$pipes, $cwd, $env) {
     launchRecord([$command, $descriptor, $cwd, $env], false);
     if ($GLOBALS['case'] === 'launch-failed') return false;
@@ -54,9 +54,8 @@ PHP;
 $rows = [];
 foreach ($cases as [$case, $keys]) foreach (caseKinds($keys, $keys !== []) as $kind) {
     $GLOBALS['case'] = $case;
-    [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssAgentRun',
-        [['fixture-command', 'two words'], ['PMSS_FIXTURE' => 'yes']]);
-    $rows[] = [$result, $caught === $GLOBALS['lastFault'], $live, $GLOBALS['events'], $GLOBALS['launch']];
+    $rows[] = array_merge(operationTrace(__NAMESPACE__.'\\pmssAgentRun',
+        [['fixture-command', 'two words'], ['PMSS_FIXTURE' => 'yes']]), [$GLOBALS['launch']]);
 }
 echo json_encode($rows);
 PHP;

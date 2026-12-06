@@ -9,7 +9,7 @@ class SupportSendmailCleanupSafetyTest extends TestCase
 {
     public function testPipeValidationAndCloseFailuresStillReapTheProcess(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('SupportSendmailCleanupFixture', ['caseKinds', 'launchRecord', 'observe', 'operationCaptureAndClose', 'pipeOpen', 'processOpen', 'releaseThenObserve']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('SupportSendmailCleanupFixture', ['caseKinds', 'launchRecord', 'observe', 'operationMessageTrace', 'pipeOpen', 'processOpen', 'releaseThenObserve']).<<<'PHP'
 class RuntimeException extends \RuntimeException {}
 function proc_open($command, $spec, &$pipes) {
     launchRecord([$command, $spec]);
@@ -90,12 +90,9 @@ foreach (caseKinds($phase === '' ? [] : [$phase], $phase !== '', ' failure') as 
     $GLOBALS['launch'] = $GLOBALS['write'] = null;
     $GLOBALS['checks'] = 0;
     if ($reapType !== '') $GLOBALS['faults']['reap'] = new $reapType('reap failure');
-    [, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssSupportMailSendViaSendmail',
-        ['/fixture/send mail', ['from' => 'sender@example.invalid', 'to' => 'support@example.invalid', 'data' => "message\n"]]);
-    $expectedFault = $GLOBALS['faults']['reap'] ?? $GLOBALS['faults'][$phase] ?? null;
-    $rows[] = [$caught === null ? null : $caught->getMessage(),
-        $expectedFault === null || $caught === $expectedFault, $live,
-        $GLOBALS['events'], $GLOBALS['launch'], $GLOBALS['write']];
+    $rows[] = array_merge(array_slice(operationMessageTrace(__NAMESPACE__.'\\pmssSupportMailSendViaSendmail',
+        ['/fixture/send mail', ['from' => 'sender@example.invalid', 'to' => 'support@example.invalid', 'data' => "message\n"]],
+        $GLOBALS['faults']['reap'] ?? $GLOBALS['faults'][$phase] ?? null), 1), [$GLOBALS['launch'], $GLOBALS['write']]);
 }
 echo json_encode($rows);
 PHP;
