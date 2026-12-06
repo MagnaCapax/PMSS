@@ -19,7 +19,7 @@ final class PortManagerScanCompletionSafetyTest extends TestCase
                 $cases[] = ['normal', $failAt, $class];
             }
         }
-        $script = \PMSS\Testing\ProcessFixture\source('PortManagerScanCompletionFixture', ['observeNumbered']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('PortManagerScanCompletionFixture', ['observeNumbered', 'operationObserve']).<<<'PHP'
 // Every host boundary is synthetic; no directory, reservation or socket is opened.
 function boundary($stage) {
     $GLOBALS['observed'][] = $GLOBALS['complete'];
@@ -53,13 +53,13 @@ foreach ($cases as [$mode, $failAt, $class]) {
     // Reusing true models a caller that already completed an earlier scan.
     $GLOBALS['complete'] = true;
     $GLOBALS['mode'] = $mode;
-    $GLOBALS['events'] = []; $GLOBALS['observed'] = [];
+    $GLOBALS['observed'] = [];
     $GLOBALS['failure'] = $class === null ? null : new $class('fixture scan fault');
     $GLOBALS['faults'] = [$failAt => $GLOBALS['failure']];
-    [$ports, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssPortManagerUsedPorts',
-        ['/fixture/managed/', '/fixture/legacy/', &$GLOBALS['complete']]);
+    [[$ports, $caught], $events] = operationObserve('pmssTestingOperationCapture',
+        [__NAMESPACE__.'\\pmssPortManagerUsedPorts', ['/fixture/managed/', '/fixture/legacy/', &$GLOBALS['complete']]]);
     $results[] = [$ports, $GLOBALS['complete'],
-        $caught === $GLOBALS['failure'], $GLOBALS['events'], $GLOBALS['observed']];
+        $caught === $GLOBALS['failure'], $events, $GLOBALS['observed']];
 }
 echo json_encode($results);
 PHP;

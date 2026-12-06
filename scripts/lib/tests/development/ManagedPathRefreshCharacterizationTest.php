@@ -9,7 +9,7 @@ class ManagedPathRefreshCharacterizationTest extends TestCase
 {
     public function testRefreshAndInstallOutcomeMatrix(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('ManagedRefreshFixture', ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('ManagedRefreshFixture', ['observe', 'operationObserve']).<<<'PHP'
 function record($event, $result) { return observe($event, $result, $event[0]); }
 function pmssReadRegularFileContents($path) { return record(['read', $path], $GLOBALS['existing']); }
 function pmssDirEnsureExists($path, $mode) { return record(['ensure', $path, $mode], $GLOBALS['case'] !== 'mkdir-failed'); }
@@ -29,7 +29,6 @@ foreach (['missing', 'changed', 'identical', 'empty', 'mkdir-failed', 'unsafe-di
     'unsafe-target', 'write-failed', 'owned', 'null-options', 'quiet', 'install', 'install-identical',
     'install-override', 'identical-unsafe', 'identical-log-error', 'read-error', 'ensure-error', 'atomic-error', 'log-error'] as $case) {
     $GLOBALS['case'] = $case;
-    $GLOBALS['events'] = [];
     $GLOBALS['existing'] = in_array($case, ['identical', 'install-identical', 'identical-unsafe', 'identical-log-error'], true) ? $bytes : ($case === 'missing' ? null : 'old');
     $GLOBALS['fault'] = $case === 'identical-log-error' ? 'log' : (substr($case, -6) === '-error' ? substr($case, 0, -6) : '');
     $GLOBALS['error'] = new \RuntimeException('fixture');
@@ -43,9 +42,10 @@ foreach (['missing', 'changed', 'identical', 'empty', 'mkdir-failed', 'unsafe-di
     $ready = true;
     $install = strpos($case, 'install') === 0;
     if ($install) $current = $case === 'install-override' ? ['successMessage' => 'custom', 'mode' => 0600] : [];
-    [$value, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\'.($install ? 'pmssInstallManagedPathFile' : 'pmssRefreshManagedPathFile'),
-        ['/fixture/config', $bytes, 'fixture', $logger, $current, &$ready]);
-    $rows[$case] = [$value, $ready, $caught === null ? null : $caught === $GLOBALS['error'], $GLOBALS['events']];
+    [[$value, $caught], $events] = operationObserve('pmssTestingOperationCapture',
+        [__NAMESPACE__.'\\'.($install ? 'pmssInstallManagedPathFile' : 'pmssRefreshManagedPathFile'),
+            ['/fixture/config', $bytes, 'fixture', $logger, $current, &$ready]]);
+    $rows[$case] = [$value, $ready, $caught === null ? null : $caught === $GLOBALS['error'], $events];
     $bytes = "value\0\n";
 }
 echo json_encode($rows);

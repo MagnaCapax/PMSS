@@ -10,7 +10,7 @@ class IntegerSettingReadCharacterizationTest extends TestCase
 {
     public function testReadersRetainDefaultsParserInputsAndObservationOrder(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('IntegerSettingReadFixture', ['observe', 'fault']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('IntegerSettingReadFixture', ['observe', 'fault', 'operationObserve']).<<<'PHP'
 function clearstatcache($real, $path) { observe(['clear', $real, $path], null, 'clear'); }
 function lstat($path) { return observe(['stat', $path], $GLOBALS['present'] ? [] : false, 'stat'); }
 function pmssReadRegularFileContentsVerified($path, $owner, $max) {
@@ -54,7 +54,6 @@ PHP;
 $results = [];
 foreach ($cases as [$nullable, $present, $contents, $parsed, $default, $stage, $errorType]) {
     $GLOBALS['present'] = $present; $GLOBALS['contents'] = $contents;
-    $GLOBALS['events'] = [];
     $GLOBALS['faults'] = [$stage => $errorType ? new \Error('fixture fault') : new \RuntimeException('fixture fault')];
     $parser = static function ($raw, &$error) use ($parsed) {
         $GLOBALS['events'][] = ['parse', $raw, $error];
@@ -62,9 +61,9 @@ foreach ($cases as [$nullable, $present, $contents, $parsed, $default, $stage, $
         fault('parse');
         return $parsed;
     };
-    [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.($nullable
-        ? 'pmssIntegerSettingFileReadOrNull' : 'pmssIntegerSettingFileRead'), ['/fixture/limit', $parser, $default]);
-    $results[] = [$result, $caught === $GLOBALS['faults'][$stage], $GLOBALS['events']];
+    [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture', [__NAMESPACE__.'\\'.($nullable
+        ? 'pmssIntegerSettingFileReadOrNull' : 'pmssIntegerSettingFileRead'), ['/fixture/limit', $parser, $default]]);
+    $results[] = [$result, $caught === $GLOBALS['faults'][$stage], $events];
 }
 echo json_encode($results);
 PHP;

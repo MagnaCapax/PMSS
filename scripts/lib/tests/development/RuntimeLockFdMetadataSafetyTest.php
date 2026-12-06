@@ -79,17 +79,16 @@ PHP;
     /** Intercept scripts/lib/runtime/locks.php observations; no proc reads or descriptor closes run. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RuntimeLockFdMetadataFixture', ['observe']).'require '
+        $script = \PMSS\Testing\ProcessFixture\source('RuntimeLockFdMetadataFixture', ['observe', 'operationObserve']).'require '
             .var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
             .'require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
             .'$GLOBALS["invalidValues"] = '.var_export($this->invalidValues(), true).';'.<<<'PHP'
 $GLOBALS['stream'] = \fopen('php://memory', 'w+');
 // Keep environment projection, trace and caller ownership in one observation.
 function closureObserve() {
-    $GLOBALS['events'] = [];
-    pmssLockHandleExportChildCloseFds($GLOBALS['stream']);
+    [, $events] = operationObserve(__NAMESPACE__.'\\pmssLockHandleExportChildCloseFds', [$GLOBALS['stream']]);
     return [getenv('PMSS_UPDATE_LOCK_FDS'), pmssLockChildClosePrefix(),
-        $GLOBALS['events'], is_resource($GLOBALS['stream'])];
+        $events, is_resource($GLOBALS['stream'])];
 }
 function invalidSnapshots() {
     $values = array_merge($GLOBALS['invalidValues'], [$GLOBALS['stream'], new \stdClass(),
