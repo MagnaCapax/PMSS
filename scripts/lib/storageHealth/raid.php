@@ -35,8 +35,9 @@ function pmssStorageHealthSnapshotRaid(string $timestamp, string $mdstatPath = '
         return [];
     }
     $mdstat = @file_get_contents($mdstatPath);
+    // Require observed text before typed helpers can coerce values or invoke conversion hooks.
     // Corrupt proc text must not become plausible arrays after line trimming.
-    if ($mdstat === false || pmssFilesystemPathHasNulByte($mdstat)) {
+    if (!is_string($mdstat) || pmssFilesystemPathHasNulByte($mdstat)) {
         return [];
     }
     $entries = pmssStorageHealthRaidEntriesParse($mdstat, $timestamp);

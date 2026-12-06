@@ -1,5 +1,13 @@
 # Refactoring Guidelines
 
+RAID inventory acquisition requires a string before passing an mdstat read to
+typed helpers. Non-text observations retain the empty snapshot without invoking
+conversion hooks, consuming streams, parsing arrays or launching detail probes.
+Valid text, read failures, NUL refusal and bitmap findings retain their contracts
+(ADR 0265). `StorageHealthCaptureResultSafetyTest` covers the type boundary and
+unchanged text forwarding; tests run on testing machines, with changed-file PHP
+syntax checks on the devbox.
+
 FireQOS (ADR 0366) keeps its stable public include and acquisition helpers in
 `network/fireqos.php`. `fireqosRender.php` owns template projection, applied-cap
 decoding and drift descriptions; `fireqosApply.php` owns publication and activation;

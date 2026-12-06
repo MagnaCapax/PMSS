@@ -4,9 +4,50 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../storageHealth.php';
 
 class StorageHealthCaptureResultSafetyTest extends TestCase
 {
+    public function testRaidInventoryRequiresTextBeforeParsingOrProbing(): void
+    {
+        $script = \PMSS\Testing\ProcessFixture\source('StorageHealthRaidReadFixture', ['observe', 'operationObserve'])
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageHealth.php'), true).';'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
+function file_get_contents($path) { return observe(['read', $path], $GLOBALS['raw'], 'read'); }
+function pmssStorageHealthRaidEntriesParse($raw, $timestamp) { return observe(['parse', $raw, $timestamp], [], 'parse'); }
+function snapshotObserve($raw) {
+    $GLOBALS['raw'] = $raw;
+    return operationObserve(__NAMESPACE__.'\\pmssStorageHealthSnapshotRaid', ['fixture', '/fixture/mdstat']);
+}
+set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
+PHP;
+        $script .= \pmssTestingFunctionExport('pmssStorageHealthSnapshotRaid', 'StorageHealthRaidReadFixture');
+        $script .= <<<'PHP'
+$row = "md1 : active raid1 sda1[0] [2/2] [UU]\n";
+$malformed = \pmssTestingTextContainerCapture($row, static function ($containers) {
+    $rows = [];
+    foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], array_values($containers)) as $raw) {
+        $rows[] = snapshotObserve($raw);
+    }
+    return $rows;
+});
+$texts = [];
+foreach ([$row, " \t".$row, str_replace("\n", "\r\n", $row), '', " \t\r\n"] as $raw) {
+    $texts[] = snapshotObserve($raw);
+}
+echo json_encode([$malformed, $texts]);
+PHP;
+        $read = [['read', '/fixture/mdstat']];
+        $texts = [];
+        $row = "md1 : active raid1 sda1[0] [2/2] [UU]\n";
+        // Text reaches the parser unchanged; malformed observations never reach it or its device probes.
+        foreach ([$row, " \t".$row, str_replace("\n", "\r\n", $row), '', " \t\r\n"] as $raw) {
+            $texts[] = [[], array_merge($read, [['parse', $raw, 'fixture']])];
+        }
+        $this->assertSame([[array_fill(0, 18, [[], $read]), true, false, 0, 0, 0], $texts],
+            $this->pmssRunInlinePhpJson($script));
+    }
+
     public function testMalformedResultsStayUnavailableAndValidResultsKeepTheirContracts(): void
     {
         $script = \PMSS\Testing\ProcessFixture\source('StorageHealthCaptureResultFixture', ['observe', 'operationObserve']).'require_once '.
