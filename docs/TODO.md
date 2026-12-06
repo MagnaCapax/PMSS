@@ -226,17 +226,17 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   frozen common harness: `pmssRunInlinePhpJson()` drops their separate diagnostic
   and explicit exit-status assertion. No extraction was made; runtime LOC and
   concepts deltas remain 0. ADR 0022's delivery prerequisite remains unresolved.
-  A further 2026-12-05 scan covered 3,624 tracked source paths, including
-  extensionless PHP and shebang commands, and counted 15,908 PHP function
-  declarations. Complete-body comparisons normalizing variables, identifiers
-  and literals excluded bundled/test directories and customer-local support
-  helpers, reporting no three-copy group of at least 180 normalized bytes.
-  Shorter token matches in
+  The 2026-12-06 recheck inventoried 3,558 source paths by extension, PHP prefix
+  or shebang, including bundled code and extensionless commands. Five-line
+  windows (135-byte minimum, variable normalization) over 1,074 first-party
+  non-test paths found seven overlapping groups: these fallbacks and the
+  recursive iterator setup above. Eight-line windows (180-byte minimum) found
+  five groups, all in these facades. Runtime function bodies of at least 45
+  tokens, normalizing variables, identifiers and literals, had no three-copy
+  cross-file group. These thresholds do not prove equivalence. Prior matches in
   `metricsLog.php`, `resourceLog.php` and `trafficIngressLog.php` already call
-  `pmssEnsureSafeDir()`: their modes, diagnostics, ingress lock and metrics-only
-  chmod remain caller policies. These matches did not establish a substantial
-  extraction arc. The confirmed three-facade fallback still requires the
-  delivery prerequisite above; runtime LOC and concepts deltas remain 0.
+  `pmssEnsureSafeDir()`; modes, diagnostics, ingress lock and metrics-only chmod remain caller policies.
+  No extraction was made; delivery/bootstrap prerequisites remain. Runtime LOC and concepts deltas: 0.
 
 ## Recently Completed
 
