@@ -17,13 +17,11 @@ $text = \pmssTestingStringableValue($summary);
 $rows = [];
 try {
     foreach ([0, 1, 124] as $rc) {
-        foreach (['stdout', 'stderr'] as $field) {
-            // Validate selected and ignored streams, including alongside a plausible peer summary.
-            foreach (['', $summary] as $peer) {
-                foreach ([false, true, 0, 1, 1.5, INF, NAN, [], [$summary], new \stdClass(), $text, $stream, $closed] as $value) {
-                    $other = $field === 'stdout' ? 'stderr' : 'stdout';
-                    $rows[] = observeCapture(['rc' => $rc, $field => $value, $other => $peer]);
-                }
+        // Validate selected and ignored streams, including alongside a plausible peer summary.
+        foreach (['', $summary] as $peer) {
+            foreach (\pmssTestingFieldMutations(['rc' => $rc, 'stdout' => $peer, 'stderr' => $peer], ['stdout', 'stderr'],
+                [false, true, 0, 1, 1.5, INF, NAN, [], [$summary], new \stdClass(), $text, $stream, $closed]) as [, $capture]) {
+                $rows[] = observeCapture($capture);
             }
         }
     }
@@ -69,12 +67,10 @@ PHP;
         $script = $this->fixture().<<<'PHP'
 $rows = [];
 foreach ([0, 1, 124] as $rc) {
-    foreach (['stdout', 'stderr'] as $field) {
-        foreach (["\0", "\0".$summary, $summary."\0", "diagnostic\0suffix",
-            " \0".$summary."\0\n"] as $raw) {
-            $other = $field === 'stdout' ? 'stderr' : 'stdout';
-            $rows[] = observeCapture(['rc' => $rc, $field => $raw, $other => $summary]);
-        }
+    foreach (\pmssTestingFieldMutations(['rc' => $rc, 'stdout' => $summary, 'stderr' => $summary],
+        ['stdout', 'stderr'], ["\0", "\0".$summary, $summary."\0", "diagnostic\0suffix",
+            " \0".$summary."\0\n"]) as [, $capture]) {
+        $rows[] = observeCapture($capture);
     }
 }
 echo json_encode($rows);

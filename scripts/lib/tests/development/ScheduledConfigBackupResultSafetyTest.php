@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/user/scheduledConfigBackup.php';
 
 /** Boundary coverage for scripts/lib/user/scheduledConfigBackupCommand.php. */
@@ -10,18 +11,16 @@ class ScheduledConfigBackupResultSafetyTest extends TestCase
     public function testConsumedContainersUseInvalidOutputWithoutConversionWarnings(): void
     {
         $this->pmssAssertNoPhpWarnings(function (): void {
-            foreach (['ok', 'message', 'bytes', 'path', 'keptCount', 'deletedCount'] as $field) {
-                foreach ([[], ['private fixture value'], new \stdClass(), (object) ['nested' => true]] as $value) {
-                    foreach ([0, 1, 124] as $rc) {
-                        $payload = [$field => $value] + ['ok' => true];
-                        $this->assertSame([
-                            'ok' => false, 'message' => 'scheduled backup helper returned invalid output: helper failed',
-                            'bytes' => 0, 'path' => '',
-                        ], \pmssScheduledConfigBackupCustomerResult([
-                            'rc' => $rc, 'stdout' => "ignored line\n".json_encode($payload)."\n \n",
-                            'stderr' => " helper\n failed\t",
-                        ]));
-                    }
+            foreach (\pmssTestingFieldMutations(['ok' => true], ['ok', 'message', 'bytes', 'path', 'keptCount', 'deletedCount'],
+                [[], ['private fixture value'], new \stdClass(), (object) ['nested' => true]]) as [, $payload]) {
+                foreach ([0, 1, 124] as $rc) {
+                    $this->assertSame([
+                        'ok' => false, 'message' => 'scheduled backup helper returned invalid output: helper failed',
+                        'bytes' => 0, 'path' => '',
+                    ], \pmssScheduledConfigBackupCustomerResult([
+                        'rc' => $rc, 'stdout' => "ignored line\n".json_encode($payload)."\n \n",
+                        'stderr' => " helper\n failed\t",
+                    ]));
                 }
             }
         });

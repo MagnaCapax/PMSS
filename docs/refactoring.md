@@ -1093,6 +1093,11 @@ metadata mutations. Callers retain native or synthetic baselines, type modes,
 substitution fields, unavailable-case names, observation order and assertions;
 the history fixture applies mutations only to its rotated source.
 
+Storage-history metadata, dd capture streams, SCGI queue counters, access-log
+metadata and scheduled-backup result fixtures use `pmssTestingFieldMutations()`
+for one-field substitutions. Baselines, malformed values, missing-field cases,
+resource observations and assertions stay local; production code is unchanged.
+
 Account-command, staged-file and web-root recovery fault fixtures import the
 existing `processFixture.php` case, capture and memory-stream primitives. Keep
 scenario selection, first-attempt fault policy, output records and assertions

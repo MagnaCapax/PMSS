@@ -46,14 +46,11 @@ class RtorrentScgiQueueObservationSafetyTest extends TestCase
             $this->assertSame(false, \rtorrentScgiSocketQueueSaturated($snapshot));
         }
         // The decoder returns native integers; every other type is unavailable evidence.
-        foreach ([null, false, true, -1, 1.0, 1.5, INF, NAN, '', '1', '01', '1tail',
+        foreach (\pmssTestingFieldMutations(['recvQ' => 1, 'sendQ' => 1], ['recvQ', 'sendQ'],
+            [null, false, true, -1, 1.0, 1.5, INF, NAN, '', '1', '01', '1tail',
             '+1', '-1', '1e2', PHP_INT_MAX.'0', "\0001", "1\0", [], [1], new \stdClass(),
-        ] as $value) {
-            foreach (['recvQ', 'sendQ'] as $field) {
-                $snapshot = ['recvQ' => 1, 'sendQ' => 1];
-                $snapshot[$field] = $value;
-                $this->assertSame(false, \rtorrentScgiSocketQueueSaturated($snapshot), $field);
-            }
+        ]) as [$field, $snapshot]) {
+            $this->assertSame(false, \rtorrentScgiSocketQueueSaturated($snapshot), $field);
         }
     }
 

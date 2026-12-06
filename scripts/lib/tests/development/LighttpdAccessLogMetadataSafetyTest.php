@@ -4,6 +4,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/inputFixture.php';
 
 class LighttpdAccessLogMetadataSafetyTest extends TestCase
 {
@@ -31,9 +32,8 @@ PHP;
     {
         $cases = []; $expected = [];
         foreach (['size', 'nlink'] as $key) {
-            foreach ([null, false, true, '128', '1', 128.5, 1.0, INF, -INF, NAN, -1, [], [1]] as $value) {
-                $stat = ['size' => 128, 'nlink' => 1, 'mtime' => 1];
-                $stat[$key] = $value;
+            foreach (\pmssTestingFieldMutations(['size' => 128, 'nlink' => 1, 'mtime' => 1], [$key],
+                [null, false, true, '128', '1', 128.5, 1.0, INF, -INF, NAN, -1, [], [1]]) as [, $stat]) {
                 $cases[] = [$stat, 64, 86400];
                 $expected[] = [['status' => 'skip', 'reason' => $key === 'size' ? 'path_changed' : 'multiple_links'],
                     ['open', 'lock', 'identity', 'close'], 'custom log entry', false];

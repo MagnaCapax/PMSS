@@ -14,19 +14,16 @@ class StorageHealthHistoryMetadataSafetyTest extends TestCase
         $script = $this->fixture().'$fields = '.var_export(self::FIELDS, true).';'.<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('metadata', static function ($containers) use ($fields) {
     $rows = [];
-    foreach ($fields as $field) {
-        foreach ($containers as $value) {
-            $first = ['kind' => 'smart', 'device' => '/dev/fixture0', 'timestamp' => '2025-01-01'];
-            $later = ['kind' => 'raid', 'array' => 'md0', 'timestamp' => '2025-01-02'];
-            $bad = array_replace($first, [$field => $value]);
-            // Both an existing key and a new key refuse corrupt metadata.
-            $GLOBALS['entries'] = [$first, $bad, array_replace($bad, ['device' => '/dev/fixture1']), $later];
-            [$history, $events] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthReadLastEntries', ['/fixture/history.jsonl']);
-            $rows[] = [$history === ['smart::/dev/fixture0' => $first, 'raid::md0' => $later],
-                $events === [['read', '/fixture/history.jsonl']],
-                \pmssStorageHealthReportModelBuild($history, null, false) === [
-                    'groups' => ['smart' => [$first], 'raid' => [$later], 'fs' => []], 'timestamp' => '2025-01-02']];
-        }
+    $first = ['kind' => 'smart', 'device' => '/dev/fixture0', 'timestamp' => '2025-01-01'];
+    $later = ['kind' => 'raid', 'array' => 'md0', 'timestamp' => '2025-01-02'];
+    foreach (\pmssTestingFieldMutations($first, $fields, $containers) as [, $bad]) {
+        // Both an existing key and a new key refuse corrupt metadata.
+        $GLOBALS['entries'] = [$first, $bad, array_replace($bad, ['device' => '/dev/fixture1']), $later];
+        [$history, $events] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthReadLastEntries', ['/fixture/history.jsonl']);
+        $rows[] = [$history === ['smart::/dev/fixture0' => $first, 'raid::md0' => $later],
+            $events === [['read', '/fixture/history.jsonl']],
+            \pmssStorageHealthReportModelBuild($history, null, false) === [
+                'groups' => ['smart' => [$first], 'raid' => [$later], 'fs' => []], 'timestamp' => '2025-01-02']];
     }
     return $rows;
 }));
@@ -63,10 +60,9 @@ PHP;
     {
         $script = $this->fixture().'$fields = '.var_export(self::FIELDS, true).';'.<<<'PHP'
 $rows = [];
-foreach ($fields as $field) {
-    $first = ['kind' => 'raid', 'array' => 'md0', 'timestamp' => '2025-01-01'];
-    $bad = array_replace($first, [$field => []]);
-    $last = $first + ['severity' => 'warn', 'detail' => 'fixture detail'];
+$first = ['kind' => 'raid', 'array' => 'md0', 'timestamp' => '2025-01-01'];
+$last = $first + ['severity' => 'warn', 'detail' => 'fixture detail'];
+foreach (\pmssTestingFieldMutations($first, $fields, [[]]) as [, $bad]) {
     $GLOBALS['entries'] = [$first, $bad, $last];
     $rows[] = pmssStorageHealthReadLastEntries('/fixture/history.jsonl') === ['raid::md0' => $last];
 }
