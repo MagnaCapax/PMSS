@@ -42,10 +42,10 @@ class StorageHealthSnapshotSmartFailureTest extends TestCase
             [],
             ['kind' => null, 'device' => null, 'array' => 'md1'],
             ['kind' => 7, 'device' => false],
-            ['kind' => 'nvme', 'device' => '/dev/nvme0n1', 'array' => []],
+            ['kind' => 'nvme', 'device' => '/dev/nvme0n1', 'extension' => []],
             ['kind' => 'smart', 'device' => '/dev/sda', 'metrics' => ['pending' => 1]],
         ];
-        // Rejected records must not overwrite literal "Array" keys or emit warnings.
+        // Rejected keys and report metadata must not replace valid history or emit warnings.
         $invalid = [
             ['kind' => [], 'device' => 'global'],
             ['kind' => (object) ['bad' => 'kind'], 'device' => 'global'],
@@ -53,6 +53,8 @@ class StorageHealthSnapshotSmartFailureTest extends TestCase
             ['kind' => 'smart', 'device' => (object) ['bad' => 'device']],
             ['kind' => 'raid', 'array' => []],
             ['kind' => 'raid', 'device' => null, 'array' => (object) ['bad' => 'array']],
+            ['kind' => 'nvme', 'device' => '/dev/nvme0n1', 'array' => []],
+            ['kind' => 'nvme', 'device' => '/dev/nvme1n1', 'array' => []],
         ];
         $this->pmssAppendFixtureLines($path, array_merge($entries, $invalid));
         $this->assertSame([
