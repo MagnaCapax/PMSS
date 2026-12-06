@@ -3,6 +3,29 @@
 
 require_once __DIR__.'/filesystem.php';
 
+/** Build in-memory iterator shims in the caller's namespace, retaining its imports and observation code. */
+function pmssTestingDirectoryIteratorSource(string $entries, string $open = '', string $wrap = ''): string
+{
+    return str_replace(['@open@', '@entries@', '@wrap@'], [$open, $entries, $wrap], <<<'PHP'
+class FilesystemIterator { const SKIP_DOTS = \FilesystemIterator::SKIP_DOTS; }
+class RecursiveDirectoryIterator extends \ArrayIterator {
+    public function __construct($path, $flags) {
+        @open@
+        parent::__construct(@entries@);
+    }
+}
+class RecursiveIteratorIterator extends \IteratorIterator {
+    const LEAVES_ONLY = \RecursiveIteratorIterator::LEAVES_ONLY;
+    const CATCH_GET_CHILD = \RecursiveIteratorIterator::CATCH_GET_CHILD;
+    public function __construct($iterator, $mode, $flags) {
+        @wrap@
+        parent::__construct($iterator);
+    }
+}
+PHP
+    );
+}
+
 /** Yield ordered one-field substitutions without converting objects, resources or malformed values. */
 function pmssTestingFieldMutations(array $baseline, array $fields, array $values): \Generator
 {

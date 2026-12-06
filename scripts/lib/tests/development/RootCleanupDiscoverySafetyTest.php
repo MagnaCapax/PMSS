@@ -4,33 +4,20 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/inputFixture.php';
 
 class RootCleanupDiscoverySafetyTest extends TestCase
 {
     /** Intercept scripts/lib/rootCleanup/collect.php at its directory and entry boundaries. */
     private function fixture(string $body): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RootCleanupDiscoveryFixture', ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('RootCleanupDiscoveryFixture', ['observe'])
+            .\pmssTestingDirectoryIteratorSource("[new FileInfo('first'), new FileInfo('second')]",
+                "observe('open'); \$GLOBALS['arguments'][] = [\$path, \$flags];",
+                "observe('wrap'); \$GLOBALS['arguments'][] = [\$mode, \$flags];").<<<'PHP'
 function is_dir($path) { return observe('directory', $GLOBALS['directory']); }
 function pmssSafeRootCleanupIsRotatedLog($path) { return observe('rotated', true); }
 function pmssSafeRootCleanupIsDeletableFile($path) { return observe('guard', true); }
-class FilesystemIterator { const SKIP_DOTS = \FilesystemIterator::SKIP_DOTS; }
-class RecursiveDirectoryIterator extends \ArrayIterator {
-    public function __construct($path, $flags) {
-        observe('open');
-        $GLOBALS['arguments'][] = [$path, $flags];
-        parent::__construct([new FileInfo('first'), new FileInfo('second')]);
-    }
-}
-class RecursiveIteratorIterator extends \IteratorIterator {
-    const LEAVES_ONLY = \RecursiveIteratorIterator::LEAVES_ONLY;
-    const CATCH_GET_CHILD = \RecursiveIteratorIterator::CATCH_GET_CHILD;
-    public function __construct($iterator, $mode, $flags) {
-        observe('wrap');
-        $GLOBALS['arguments'][] = [$mode, $flags];
-        parent::__construct($iterator);
-    }
-}
 class FileInfo {
     private $name;
     public function __construct($name) { $this->name = $name; }

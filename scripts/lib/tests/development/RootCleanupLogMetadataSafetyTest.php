@@ -3,14 +3,18 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/inputFixture.php';
 
 class RootCleanupLogMetadataSafetyTest extends TestCase
 {
     /** Intercept scripts/lib/rootCleanup/collect.php filesystem and iterator boundaries. */
     private function fixture(string $body): array
     {
-        $script = <<<'PHP'
-namespace RootCleanupLogMetadataFixture;
+        $script = 'namespace RootCleanupLogMetadataFixture;'.\pmssTestingDirectoryIteratorSource('$rows', <<<'PHP'
+$rows = [];
+foreach (array_keys($GLOBALS['files']) as $path) $rows[] = new FileInfo($path);
+PHP
+        ).<<<'PHP'
 function record($event, $value) { $GLOBALS['events'][] = $event; return $value; }
 function is_dir($path) { return record('directory', true); }
 function glob($pattern) { return record('glob', array_keys($GLOBALS['files'])); }
@@ -20,19 +24,6 @@ function filesize($path) { return record('size', $GLOBALS['files'][$path]['size'
 function realpath($path) { return record('realpath', $GLOBALS['files'][$path]['real'] ?? $path); }
 function pmssSafeRootCleanupIsRotatedLog($path) { return record('rotated', true); }
 function pmssSafeRootCleanupIsDeletableFile($path) { return record('guard', $GLOBALS['files'][$path]['allowed'] ?? true); }
-class FilesystemIterator { const SKIP_DOTS = \FilesystemIterator::SKIP_DOTS; }
-class RecursiveDirectoryIterator extends \ArrayIterator {
-    public function __construct($path, $flags) {
-        $rows = [];
-        foreach (array_keys($GLOBALS['files']) as $path) $rows[] = new FileInfo($path);
-        parent::__construct($rows);
-    }
-}
-class RecursiveIteratorIterator extends \IteratorIterator {
-    const LEAVES_ONLY = \RecursiveIteratorIterator::LEAVES_ONLY;
-    const CATCH_GET_CHILD = \RecursiveIteratorIterator::CATCH_GET_CHILD;
-    public function __construct($iterator, $mode, $flags) { parent::__construct($iterator); }
-}
 class FileInfo {
     private $path;
     public function __construct($path) { $this->path = $path; }
