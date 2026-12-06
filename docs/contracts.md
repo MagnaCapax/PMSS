@@ -505,6 +505,12 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   order and later valid replacements retain their handling.
   `StorageHealthHistoryTimestampSafetyTest` covers ingestion and report selection
   with intercepted JSONL traversal; execution stays on testing machines.
+  The same guard covers top-level report text metadata: severity, disk name/size/model
+  and RAID array/level/state/detail/operation/message. A malformed array field is
+  refused even when a device field supplies the history key. Scalar/null metadata,
+  missing fields and unconsumed extension fields retain their existing handling.
+  `StorageHealthHistoryMetadataSafetyTest` covers refusal before replacement,
+  continued traversal and later valid recovery without host probes.
   SMART/NVMe inventory checks share scalar/null metadata handling before any
   conversions or probes. Device finalization deduplicates flags; RAID status
   derivation preserves repeated activity flags and existing payload key order.
