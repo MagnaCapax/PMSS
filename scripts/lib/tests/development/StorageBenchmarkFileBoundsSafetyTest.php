@@ -120,7 +120,7 @@ function fileObserve($size, $runtime, $target = '/fixture') {
             [$target, '/fixture/events.jsonl', 'stamp', 'label', 'id', '/dev/fixture', 'ext4', $size, $runtime]]);
     return [$result, $caught === null ? null : $caught->getMessage(), $events];
 }
-\set_error_handler(static function ($level, $message) { throw new \ErrorException($message, 0, $level); });
+\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP;
         return $script.\pmssTestingFunctionExports(['storageBenchmarkRunFileTests'], 'BenchmarkFileBoundsFixture');
     }

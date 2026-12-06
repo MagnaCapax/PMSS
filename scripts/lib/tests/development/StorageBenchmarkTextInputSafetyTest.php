@@ -11,7 +11,7 @@ class StorageBenchmarkTextInputSafetyTest extends StorageBenchmarkFioTestCase
         $script = $this->fixture().<<<'PHP'
 $stream = pmssTestingMemoryStreamCreate();
 $closed = pmssTestingClosedMemoryStreamCreate();
-set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
+\PMSS\Testing\ProcessFixture\warningsThrow();
 $rows = [];
 try {
     // Arrays, non-convertible objects and both live and closed streams are unusable text.

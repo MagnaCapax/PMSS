@@ -77,7 +77,7 @@ function fioObserve($payload, $rc = 0) {
     $job = ['name' => 'fixture', 'rw' => 'read', 'iodepth' => 1, 'numjobs' => 1, 'direct' => 1];
     return operationObserve(__NAMESPACE__.'\\fioRun', ['/fixture/data', 4096, 1, $job]);
 }
-\set_error_handler(static function ($level, $message) { throw new \ErrorException($message, 0, $level); });
+\PMSS\Testing\ProcessFixture\warningsThrow();
 $valid = '{"jobs":[{"read":{"iops":2}}]}';
 PHP;
         return $script.'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'

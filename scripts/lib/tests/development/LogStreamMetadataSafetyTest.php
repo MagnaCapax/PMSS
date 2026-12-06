@@ -88,7 +88,7 @@ PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/log.php',
             'LogStreamMetadataFixture', ['log/append.php']);
         return $script.<<<'PHP'
-set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
+\PMSS\Testing\ProcessFixture\warningsThrow();
 $valid = ['dev' => 1, 'ino' => 2];
 PHP;
     }

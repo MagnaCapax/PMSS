@@ -19,7 +19,7 @@ function snapshotObserve($raw) {
     $GLOBALS['raw'] = $raw;
     return operationObserve(__NAMESPACE__.'\\pmssStorageHealthSnapshotRaid', ['fixture', '/fixture/mdstat']);
 }
-set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
+\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP;
         $script .= \pmssTestingFunctionExport('pmssStorageHealthSnapshotRaid', 'StorageHealthRaidReadFixture');
         $script .= <<<'PHP'
@@ -73,7 +73,7 @@ PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/deviceProbe.php',
             'StorageHealthCaptureResultFixture', ['raid.php']);
         $script .= <<<'PHP'
-set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
+\PMSS\Testing\ProcessFixture\warningsThrow();
 $disk = ['path' => '/dev/nvme0n1', 'kname' => 'nvme0n1'];
 $mdstat = "md1 : active raid1 sda1[0] [2/2] [UU]\nmd2 : active raid1 sdb1[0] [2/2] [UU]\n".
     "md0 : active raid0 sdc1[0] sdd1[1]\n";

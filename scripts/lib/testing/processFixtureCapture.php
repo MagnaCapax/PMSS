@@ -12,6 +12,24 @@ function operationObserve(callable $operation, array $arguments = []): array
     return [$operation(...$arguments), $GLOBALS['events']];
 }
 
+/** Promote every reported warning, including suppressed ones; callers retain handler restoration. */
+function warningsThrow(): void
+{
+    \set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
+}
+
+/** Define the child-local JSONL reader with read-before-callback tracing and ordered in-memory entries. */
+function jsonLineEntriesSource(): string
+{
+    return <<<'PHP'
+function pmssJsonLineFileEach($path, $handler) {
+    observe(['read', $path]);
+    foreach ($GLOBALS['entries'] as $entry) $handler($entry);
+    return true;
+}
+PHP;
+}
+
 /** Forward arguments (including references), capturing faults and leaks before caller-owned cleanup. */
 function operationCapture(callable $operation, array $arguments = []): array { return \array_merge(pmssTestingOperationCapture($operation, $arguments), [resourcesLive()]); }
 

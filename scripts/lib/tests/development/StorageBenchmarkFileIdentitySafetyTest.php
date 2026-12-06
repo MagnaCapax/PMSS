@@ -26,7 +26,7 @@ function pmssFilesystemStatSameInode($left, $right) {
     return \pmssFilesystemStatSameInode($left, $right);
 }
 function unlink($path) { return observe('unlink', true); }
-\set_error_handler(static function ($level, $message) { throw new \ErrorException($message, 0, $level); });
+\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP;
         return $script.$this->pmssInlinePhpLibraryInNamespace(
             'scripts/lib/storageBenchmark/file.php', 'BenchmarkFileIdentityFixture');

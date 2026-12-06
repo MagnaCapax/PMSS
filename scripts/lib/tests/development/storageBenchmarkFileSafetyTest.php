@@ -42,7 +42,7 @@ class StorageBenchmarkFileSafetyTest extends TestCase
         // All filesystem operations are intercepted; only memory streams are opened.
         $script = "namespace BenchmarkFileSnapshotFixture;\nrequire_once ".
             var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).";\n"
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';';
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/processFixtureCapture.php', true).';';
         $script .= <<<'PHP'
 function fopen($path, $mode) { return $GLOBALS['handle'] = \pmssTestingMemoryStreamCreate(); }
 function fstat($handle) { return $GLOBALS['snapshot']; }
@@ -51,7 +51,7 @@ function clearstatcache($clear, $path) {}
 function lstat($path) { return $GLOBALS['snapshot']; }
 function unlink($path) { ++$GLOBALS['unlinks']; return true; }
 // A partial fstat result must not emit an undefined-key warning either.
-\set_error_handler(static function ($level, $message) { throw new \ErrorException($message, 0, $level); });
+\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark/file.php', 'BenchmarkFileSnapshotFixture');
         $script .= '$snapshots = '.var_export($snapshots, true).';'.<<<'PHP'

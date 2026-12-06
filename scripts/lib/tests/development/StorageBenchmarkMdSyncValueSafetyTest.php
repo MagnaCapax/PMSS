@@ -12,7 +12,7 @@ class StorageBenchmarkMdSyncValueSafetyTest extends TestCase
     public function testNonTextReadsSkipConversionAndContinueScanning(): void
     {
         $script = $this->fixture().<<<'PHP'
-\set_error_handler(static function ($level, $message) { throw new \ErrorException($message, 0, $level); });
+\PMSS\Testing\ProcessFixture\warningsThrow();
 echo json_encode(\pmssTestingTextContainerCapture('resync', static function ($containers) use ($first, $second, $third) {
     $values = array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], array_values($containers));
     $rows = [];

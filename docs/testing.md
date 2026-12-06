@@ -270,18 +270,13 @@ Quota refresh, dd range/summary and SMART output fixtures share that observation
 boundary too. Fio cleanup and access-log size fixtures compose raw fault capture;
 saved-report path fixtures compose stdout capture, retaining their original row shapes.
 
-The 2026-12-06 DRY audit counted 3,568 tracked source paths by extension, PHP
-prefix or shebang. Comparing PHP function bodies, including embedded fixture
-fragments, found four matching 27-token JSONL reader shims in
-`StorageHealthHistoryFiniteBytesSafetyTest`, `StorageHealthHistoryMetadataSafetyTest`,
-`StorageHealthHistoryNestedSafetyTest` and `StorageHealthHistoryTimestampSafetyTest`.
-The finite-byte fixture is protected by this run's cooling period, so the complete
-four-caller extraction is deferred. Preserve read-event timing, ordered handler
-calls, the true result and warning promotion when consolidating after that freeze.
-Short close-adapter matches already call `pmssTestingMemoryStreamClose()`;
-matching argument-quoting bodies cross the customer delivery boundary and the
-protected common test harness. No code was extracted; runtime LOC and concepts
-deltas are zero. Test execution remains on the testing machine and CI.
+Storage-history fixtures share `ProcessFixture\jsonLineEntriesSource()` from
+`testing/processFixtureCapture.php` for child-local JSONL interception. It retains
+read-event timing, ordered callbacks and the true result. Storage observations
+share `ProcessFixture\warningsThrow()` for unconditional warning promotion to
+`ErrorException`, including suppressed warnings; handler installation order and
+restoration remain caller-owned. Case matrices, assertions and cooling-period
+fixtures stay local. Test execution remains on the testing machine and CI.
 
 Atomic-publication fixtures share `pmssInlinePhpAtomicPublicationShims()` and
 parameterize only the existing temporary-file failure label.

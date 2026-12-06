@@ -107,7 +107,7 @@ function check($capture, $rc = 0) {
     return operationObserve(__NAMESPACE__.'\\pmssHomeInodeDensityCheck',
         [static function ($message) { observe(['log', $message], null, 'log'); }, '/fixture/home', 262144])[1];
 }
-\set_error_handler(static function ($level, $message) { throw new \ErrorException($message, 0, $level); });
+\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP;
         return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/filesystem.php',
             'HomeInodeCaptureFixture', ['filesystemStat.php']);

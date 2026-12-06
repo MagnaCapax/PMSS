@@ -130,7 +130,7 @@ function captureObserve($capture) {
         storageBenchmarkCommandFieldRead('fixture command', true),
         storageBenchmarkDeviceSizeBytesRead('/dev/fixture')]; });
 }
-\set_error_handler(static function ($level, $message) { throw new \ErrorException($message, 0, $level); });
+\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP;
         return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php',
             'BenchmarkCaptureFixture', ['storageBenchmark/device.php']);

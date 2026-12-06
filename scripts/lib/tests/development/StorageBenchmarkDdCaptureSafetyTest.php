@@ -121,7 +121,7 @@ function observeCapture($capture) {
     [$dd, $events] = operationObserve(__NAMESPACE__.'\\storageBenchmarkDdSeqread', ['/dev/fixture', 2, 3]);
     return [$dd, storageBenchmarkDdResultEntry(['device' => '/dev/fixture'], 'fixture-dd', 2, 3, $dd), $events];
 }
-\set_error_handler(static function ($level, $message) { throw new \ErrorException($message, 0, $level); });
+\PMSS\Testing\ProcessFixture\warningsThrow();
 $summary = '2097152 bytes copied, 0.5 s, 2.1 MB/s';
 PHP;
         return $script.'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'

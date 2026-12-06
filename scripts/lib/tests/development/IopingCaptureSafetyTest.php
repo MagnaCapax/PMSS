@@ -116,7 +116,7 @@ function captureObserve($capture) {
     return operationObserve(static function () { return [pmssIopingProbeOutput('/fixture/data'),
         pmssIopingAverageMs('/fixture/data'), pmssIopingMedianMs('/fixture/data')]; });
 }
-\set_error_handler(static function ($level, $message) { throw new \ErrorException($message, 0, $level); });
+\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP;
         $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/runtime.php', true).';';
         return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/ioping.php', 'IopingCaptureSafetyFixture');

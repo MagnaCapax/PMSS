@@ -12,7 +12,7 @@ class StorageBenchmarkRequiredOptionsSafetyTest extends StorageBenchmarkFioTestC
 $rows = [];
 $keys = ['name', 'rw', 'iodepth', 'numjobs', 'direct'];
 // Convert undefined-key warnings to failures, even on the PHP 7.3 baseline.
-set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
+\PMSS\Testing\ProcessFixture\warningsThrow();
 try {
     for ($mask = 1; $mask < (1 << count($keys)); ++$mask) {
         $incomplete = $job;

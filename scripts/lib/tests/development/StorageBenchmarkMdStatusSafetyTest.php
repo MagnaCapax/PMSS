@@ -31,7 +31,7 @@ PHP;
     public function testNonTextSysfsReadsCannotCertifyRotationOrMdStatus(): void
     {
         $script = $this->fixtureScript().<<<'PHP'
-\set_error_handler(static function ($level, $message) { throw new \ErrorException($message, 0, $level); });
+\PMSS\Testing\ProcessFixture\warningsThrow();
 echo json_encode(\pmssTestingTextContainerCapture('0', static function ($containers) use ($resolve) {
     // false is a native read failure; its raid0/linear missing-counter policy is covered separately.
     $values = array_merge([null, true, 0, 1, -1, 1.5, INF, NAN], array_values($containers));

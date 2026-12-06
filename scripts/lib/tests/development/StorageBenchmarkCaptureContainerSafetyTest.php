@@ -92,7 +92,7 @@ function captureObserve($capture, $rc) {
     return [$field, $positive, $size, $dd,
         storageBenchmarkDdResultEntry(['device' => '/dev/fixture'], 'fixture-dd', 2, 3, $dd), $GLOBALS['events']];
 }
-set_error_handler(static function ($level, $message) { throw new \ErrorException($message, 0, $level); });
+\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP;
         return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php',
             'BenchmarkCaptureContainerFixture', ['storageBenchmark/device.php']);

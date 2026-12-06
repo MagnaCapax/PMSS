@@ -103,14 +103,8 @@ PHP;
     {
         $script = \PMSS\Testing\ProcessFixture\source('StorageHistoryNestedFixture', ['observe', 'operationObserve'])
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageHealth/reportRows.php'), true).';'.<<<'PHP'
-function pmssJsonLineFileEach($path, $handler) {
-    observe(['read', $path]);
-    foreach ($GLOBALS['entries'] as $entry) $handler($entry);
-    return true;
-}
-set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
-PHP;
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageHealth/reportRows.php'), true).';'
+            .\PMSS\Testing\ProcessFixture\jsonLineEntriesSource().'\PMSS\Testing\ProcessFixture\warningsThrow();';
         return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/common.php', 'StorageHistoryNestedFixture');
     }
 }

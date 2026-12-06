@@ -67,7 +67,7 @@ PHP;
         $script .= '$arguments = '.var_export($arguments, true).'; $GLOBALS["exists"] = '.var_export($exists, true).';';
         $script .= <<<'PHP'
 $rows = [];
-set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
+\PMSS\Testing\ProcessFixture\warningsThrow();
 try {
     foreach ($arguments as $options) {
         [$captured, $events] = operationObserve('pmssTestingStdoutCapture',

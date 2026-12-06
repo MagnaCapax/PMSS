@@ -60,7 +60,7 @@ class StorageHealthInventoryInputSafetyTest extends TestCase
     public function testCommandReaderRejectsMalformedCaptureFieldsWithoutConversions(): void
     {
         $script = $this->fixture().<<<'PHP'
-set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
+\PMSS\Testing\ProcessFixture\warningsThrow();
 $row = 'sda disk 1 FixtureModel FIXTURESER 1T';
 $object = \pmssTestingStringableValue('', new \RuntimeException('Unexpected conversion'));
 $stream = \pmssTestingMemoryStreamCreate();

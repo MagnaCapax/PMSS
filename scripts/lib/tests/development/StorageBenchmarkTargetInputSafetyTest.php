@@ -78,7 +78,7 @@ PHP;
         $script .= <<<'PHP'
 $rows = [];
 // Surface notices as failures, including accidental indexing of an empty target.
-set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
+\PMSS\Testing\ProcessFixture\warningsThrow();
 foreach ($cases as $case) {
     $GLOBALS['case'] = $case;
     [[$result, $error], $events] = operationObserve('pmssTestingOperationMessageCapture',

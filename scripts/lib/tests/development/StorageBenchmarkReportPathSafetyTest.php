@@ -53,7 +53,7 @@ PHP;
         $script .= '$paths = '.var_export($paths, true).'; $GLOBALS["exists"] = '.var_export($exists, true).';';
         $script .= <<<'PHP'
 $rows = [];
-set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
+\PMSS\Testing\ProcessFixture\warningsThrow();
 try {
     foreach ($paths as $path) {
         [$captured, $events] = operationObserve('pmssTestingStdoutCapture', [__NAMESPACE__.'\\storageBenchmarkShowLast', [$path]]);
