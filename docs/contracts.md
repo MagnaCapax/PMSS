@@ -295,6 +295,8 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
 
 - `pmssRegularFileOpenVerified()` rejects empty and NUL-containing paths before
   metadata lookup or open, including when a caller supplies a regular-file snapshot.
+  Observed and supplied snapshots require a native integer mode before bitwise
+  file-type checks or opening; malformed modes retain the `false` result.
   Rejection returns `false` and clears the output metadata. Valid paths retain
   their exact bytes, nonblocking open, inode verification and stream ownership.
   `RegularFileAcquisitionSafetyTest` covers these boundaries on the testing machine.

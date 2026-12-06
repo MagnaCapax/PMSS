@@ -32,7 +32,9 @@ function pmssRegularFileOpenVerified(string $path, ?array $pathStat = null, ?arr
         clearstatcache(true, $path);
         $pathStat = @lstat($path);
     }
-    if (!is_array($pathStat) || (($pathStat['mode'] ?? 0) & 0170000) !== 0100000) return false;
+    // Native stat modes are integers; malformed snapshots must not reach bitwise coercion or open.
+    if (!is_array($pathStat) || !is_int($pathStat['mode'] ?? null)
+        || ($pathStat['mode'] & 0170000) !== 0100000) return false;
     $handle = @fopen($path, 'rbn');
     if (!pmssStreamHandleIsOpen($handle)) return false;
     $verified = false;
