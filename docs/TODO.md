@@ -16,6 +16,24 @@ Active work items are tracked in GitHub issues to avoid duplication between this
 
 ## Code Quality Audits
 
+- [ ] Establish customer-helper delivery before sharing atomic private-file
+  publication across `etc/skel/www/configureFileWrite.php::pmssConfigureFileWrite()`,
+  `etc/skel/www/toggleAppRuntime.php::pmssToggleAppPrivateWrite()` and
+  `etc/skel/bin/pikkumiesHermesAuth.php::pmssPikkumiesHermesWrite()`.
+  All three create a temporary file, require mode 0600 and a complete write,
+  rename it into place and unlink it on ordinary failure. Their surrounding
+  policies differ: Configure requires an existing parent, uses `LOCK_EX` and
+  rechecks the target symlink before rename; toggle apps create missing parents
+  and check parent/target links before creating the temporary file; Hermes
+  checks the base link before mkdir and the credential target before rename.
+  Preserve those checks and their order. The skeleton inventory lists all three
+  files but cannot prove a shared helper reaches both bin and panel consumers
+  before their callers. Resolve [ADR 0022](adr/0022-guiv-delivered-customer-files-must-be-self-contained.md)
+  delivery ordering; an operator include cannot serve the panel under
+  [ADR 0016](adr/0016-customer-php-tree-separation-from-operator-scripts.md).
+  The 2026-12-06 whole-tree DRY audit identified this pattern through normalized
+  function comparisons and stopped at that prerequisite without changing runtime
+  code. Runtime LOC and concepts deltas remain 0.
 - [ ] Establish customer-helper delivery before sharing qBittorrent PBKDF2
   generation across `scripts/lib/user/qbittorrent.php`,
   `etc/skel/www/qbittorrent.php` and `etc/skel/bin/dockerInstallLsioTorrent.php`.
