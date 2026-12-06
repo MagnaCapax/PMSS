@@ -28,6 +28,13 @@ Keep the canonical installer/update details under `docs/install.md` and
    documented in [`docs/update.md`](./update.md#phase-2--scriptsutilupdate-step2php).
 
 ## Key Modules
+- **scripts/lib/runtime/commandPipes.php** requires a native nonnegative readiness
+  count bounded by the selected stream count, and string read results before
+  concatenation or mirroring. Malformed observations use the existing stream-failure
+  result, retaining captured bytes, optional diagnostics and caller-owned streams.
+  Valid polling, empty reads, binary payloads, buffer tails and mirroring remain
+  unchanged. `RuntimeCommandPipeObservationSafetyTest` intercepts observations with
+  memory streams; execution stays on testing machines, with changed-file PHP lint here.
 - **scripts/lib/cgroup/bonusCpuWeight.php** rejects NUL-containing systemctl
   observations before selecting slice properties. The existing unknown-state
   result prevents CPU-weight writes even when the corruption is in an ignored

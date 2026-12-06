@@ -52,15 +52,16 @@ function pmssCommandOutputPipesDrain(array $pipes, int $timeoutSec, float $start
 
         $write = $except = [];
         $ready = stream_select($read, $write, $except, 0, 200000);
-        if ($ready === false) {
+        // Only a native readiness count can authorize reads from the selected streams.
+        if (!is_int($ready) || $ready < 0 || $ready > count($read)) {
             $streamFailed = true;
             break;
         }
 
         foreach ($read as $stream) {
             $chunk = fread($stream, 8192);
-            // A failed read is terminal like a failed select; an empty read may be transient.
-            if ($chunk === false) { $streamFailed = true; break 2; }
+            // Failed or malformed reads cannot enter concatenation or mirroring; empty text may be transient.
+            if (!is_string($chunk)) { $streamFailed = true; break 2; }
             if ($chunk === '') {
                 continue;
             }
