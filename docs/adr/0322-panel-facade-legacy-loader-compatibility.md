@@ -50,14 +50,14 @@ checks on changed files. This does not repair the external delivery ordering.
 
 ## DRY audit evidence (2026-12-06)
 
-A recheck at `a7aed6a7c` inventoried 5,340 tracked regular files and selected
-3,653 source paths by extension, PHP prefix or shebang, including extensionless
-commands and bundled code. Across 1,074 paths outside bundled and testing trees,
-eight-significant-line windows of at least 230 bytes, normalizing whitespace and
-variable names, produced four overlapping three-file groups, all in this fallback.
-Earlier shorter windows also matched recursive iterator construction; token
-windows matched account UID checks and child-process cleanup across delivery boundaries.
-These are candidates, not an equivalence or delivery proof. No extraction was made.
+A recheck at `ea71eb926` selected 3,672 source paths from 5,344 tracked regular files
+by extension, PHP prefix or shebang. Across 1,075 non-bundled, non-test paths,
+eight-significant-line windows of at least 200 bytes, normalizing variable names,
+produced five overlapping three-file groups, all in this fallback. Comparing bodies
+across 2,284 non-bundled PHP-bearing files found no three-file group of at least
+35 tokens after normalizing variables, identifiers and literals. Five-line windows
+also matched three cleanup fixtures already using shared `caseKinds()` and
+`operationMessageTrace()` helpers; their fault scenarios differ. No extraction was made.
 `PanelFacadeLoaderCompatibilityTest` explicitly expects the batch API to remain
 absent with the legacy loader, so defining it in a facade would change that contract.
 The delivery prerequisite above remains unresolved; runtime LOC and concepts
