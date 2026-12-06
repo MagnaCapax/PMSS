@@ -31,6 +31,13 @@ stay unchanged. `NetworkFireqosAcquisitionInputSafetyTest` intercepts account an
 marker probes; execution stays on the testing machine, with changed-file PHP
 syntax checks on the devbox.
 
+Storage-health history refuses nonfinite filesystem free-byte values before
+they can replace a usable record. The shared finite-number parser also rejects
+numeric strings whose float conversion overflows. Finite numbers, boolean
+arithmetic, null defaults and unconsumed metrics keep their existing handling.
+`StorageHealthHistoryFiniteBytesSafetyTest` covers retained history, later recovery,
+and raw JSON exponent overflow; execute it only on the testing machine.
+
 ## 1. Run The Tests
 ```
 php scripts/lib/tests/development/Runner.php

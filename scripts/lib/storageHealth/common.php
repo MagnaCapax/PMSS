@@ -74,9 +74,9 @@ function pmssStorageHealthReadLastEntries(string $path): array
         foreach ($textFields as $field) {
             if (isset($metrics[$field]) && !is_scalar($metrics[$field])) return;
         }
-        // Boolean operands retain legacy arithmetic; other nonnumeric values cannot be divided.
+        // Boolean operands retain legacy arithmetic; numeric overflow cannot certify free space.
         if ($kind === 'fs' && isset($metrics['free_bytes'])
-            && !is_bool($metrics['free_bytes']) && !is_numeric($metrics['free_bytes'])) return;
+            && !is_bool($metrics['free_bytes']) && pmssFiniteFloat($metrics['free_bytes']) === null) return;
         $last[(string) $kind.'::'.(string) $device] = $entry;
     });
     return $last;
