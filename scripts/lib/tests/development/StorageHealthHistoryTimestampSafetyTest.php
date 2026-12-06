@@ -12,10 +12,9 @@ class StorageHealthHistoryTimestampSafetyTest extends TestCase
         $script = $this->fixture().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('timestamp', static function ($containers) {
     $rows = [];
-    foreach ($containers as $timestamp) {
-        $first = ['kind' => 'smart', 'device' => '/dev/fixture0', 'timestamp' => '2025-01-01'];
-        $later = ['kind' => 'raid', 'array' => 'md0', 'timestamp' => '2025-01-02'];
-        $bad = array_replace($first, ['timestamp' => $timestamp]);
+    $first = ['kind' => 'smart', 'device' => '/dev/fixture0', 'timestamp' => '2025-01-01'];
+    $later = ['kind' => 'raid', 'array' => 'md0', 'timestamp' => '2025-01-02'];
+    foreach (\pmssTestingFieldMutations($first, ['timestamp'], $containers) as [, $bad]) {
         $GLOBALS['entries'] = [$first, $bad, array_replace($bad, ['device' => '/dev/fixture1']), $later];
         [$history, $events] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthReadLastEntries', ['/fixture/history.jsonl']);
         $expected = ['smart::/dev/fixture0' => $first, 'raid::md0' => $later];

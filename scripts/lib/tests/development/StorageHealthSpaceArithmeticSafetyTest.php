@@ -11,12 +11,10 @@ class StorageHealthSpaceArithmeticSafetyTest extends TestCase
     public function testEveryCounterRejectsUnrepresentableDecimals(): void
     {
         // Exercise each field independently, including zero-padded overflow values.
-        foreach ([substr((string) PHP_INT_MAX, 0, -1).'8', PHP_INT_MAX.'0',
-            '000'.PHP_INT_MAX.'0', str_repeat('9', 80)] as $overflow) {
-            foreach (\pmssTestingFieldMutations(['4096', '1000', '200', '100', '1000', '900'],
-                range(0, 5), [$overflow]) as [$field, $fields]) {
-                $this->assertSame(null, \pmssStorageHealthSpaceParse(implode(' ', $fields)."\n"), 'field '.$field);
-            }
+        foreach (\pmssTestingFieldMutations(['4096', '1000', '200', '100', '1000', '900'], range(0, 5),
+            [substr((string) PHP_INT_MAX, 0, -1).'8', PHP_INT_MAX.'0',
+                '000'.PHP_INT_MAX.'0', str_repeat('9', 80)]) as [$field, $fields]) {
+            $this->assertSame(null, \pmssStorageHealthSpaceParse(implode(' ', $fields)."\n"), 'field '.$field);
         }
     }
 

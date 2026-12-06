@@ -79,9 +79,8 @@ class StorageHealthSpaceResultSafetyTest extends TestCase
     public function testSuccessfulCaptureKeepsMetricsWithoutRequiringUnusedFields(): void
     {
         $results = [['rc' => 0, 'stdout' => self::STAT_OK]];
-        foreach ([null, '', 'diagnostic text', " \t\r\n", "warning\nnext"] as $stderr) {
-            $results[] = ['rc' => 0, 'stdout' => self::STAT_OK, 'stderr' => $stderr];
-        }
+        foreach (\pmssTestingFieldMutations(['rc' => 0, 'stdout' => self::STAT_OK], ['stderr'],
+            [null, '', 'diagnostic text', " \t\r\n", "warning\nnext"]) as [, $result]) $results[] = $result;
         foreach ($results as $result) {
             $calls = [];
             $capture = static function (string $command, int $timeout) use ($result, &$calls): array {

@@ -35,11 +35,7 @@ echo json_encode(\pmssTestingTextContainerCapture('nested', static function ($co
     return $rows;
 }));
 PHP;
-        $expected = [];
-        for ($case = 0; $case < 63; ++$case) {
-            $expected[] = [true, true];
-            $expected[] = true;
-        }
+        $expected = array_merge(...array_fill(0, 63, [[true, true], true]));
         $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
     }
 

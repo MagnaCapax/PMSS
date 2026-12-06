@@ -33,11 +33,7 @@ foreach ($values as $value) {
 }
 echo json_encode($rows);
 PHP;
-        $expected = [];
-        for ($case = 0; $case < 11; ++$case) {
-            $expected[] = [true, true];
-            $expected[] = true;
-        }
+        $expected = array_merge(...array_fill(0, 11, [[true, true], true]));
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 
