@@ -18,6 +18,10 @@ function pmssLighttpdWatchdogNginxActionsRead(string $logPath, string $statePath
     $handle = pmssRegularFileOpenVerified($logPath, null, $logStat);
     if ($handle === false) return array();
     try {
+        // Only a native nonnegative size can establish the first-run cursor or detect truncation.
+        if (!is_int($logStat['size'] ?? null) || $logStat['size'] < 0) {
+            return array();
+        }
         $state = pmssJsonFileReadAssoc($statePath, true);
         $firstRun = !is_array($state) || !isset($state['offset'], $state['device'], $state['inode']);
         $sameFile = !$firstRun

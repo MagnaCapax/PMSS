@@ -1475,6 +1475,12 @@ Normal cursor bytes, partial-line retries, and recovery decisions are unchanged;
 Failed reads, partial-line rewind failures, and unavailable cursor positions
 leave the prior state untouched so a later run can retry the same evidence.
 Complete lines before a partial final line still advance the cursor normally.
+Opened-log sizes must be native nonnegative integers before state loading or
+cursor selection. Missing or malformed sizes return no actions and close the
+stream without consuming saved state. Valid first-run baselines, empty logs,
+rotation handling and recovery thresholds remain unchanged.
+`LighttpdNginxReaderCloseSafetyTest` covers this metadata boundary with memory
+streams; execution stays on the testing machine, with changed-file PHP lint here.
 
 Counter-state updates release their lock even when reading prior state or
 calculating deltas throws, as well as when persistence throws. The original

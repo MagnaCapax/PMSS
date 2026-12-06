@@ -8,6 +8,21 @@ require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 
 class LighttpdNginxReaderCloseSafetyTest extends TestCase
 {
+    /** Invalid log sizes cannot reach state loading, cursor selection or recovery decisions. */
+    public function testMalformedLogSizesPreserveStateAndCloseBeforeReading(): void
+    {
+        $cases = [];
+        foreach (['failure', 'healthy', 'partial', 'baseline', 'rotation', 'empty', 'escalation'] as $mode) {
+            foreach ([null, false, true, -1, PHP_INT_MIN, 0.0, 1.5, INF, NAN, '', '0', '12', [], [1]] as $value) {
+                $cases[] = [$mode, true, [], null, ['size' => $value]];
+            }
+            $cases[] = [$mode, true, [], null, ['size-absent' => true]];
+        }
+        foreach ($this->observe($cases) as [$result, $identity, $live, $events, $published]) {
+            $this->assertSame([[], true, false, ['close'], []], [$result, $identity, $live, $events, $published]);
+        }
+    }
+
     /** Malformed stream results cannot authorize publication, even after valid failure evidence. */
     public function testMalformedReadEofAndPositionResultsPreserveStateAndCloseTheStream(): void
     {
@@ -85,7 +100,8 @@ class LighttpdNginxReaderCloseSafetyTest extends TestCase
 function pmssRegularFilePathIsReadable($path) { return true; }
 function pmssPathTargetIsSafe($path, $links, $missing) { return true; }
 function pmssRegularFileOpenVerified($path, $entry, &$metadata) {
-    $metadata = ['dev' => 1, 'ino' => 2, 'size' => strlen($GLOBALS['text'])];
+    $metadata = ['dev' => 1, 'ino' => 2, 'size' => result('size', strlen($GLOBALS['text']))];
+    if (isset($GLOBALS['results']['size-absent'])) unset($metadata['size']);
     return $GLOBALS['handles'][] = \pmssTestingMemoryStreamCreate($GLOBALS['text']);
 }
 function pmssJsonFileReadAssoc($path, $safe) { return observe('state', $GLOBALS['state']); }
