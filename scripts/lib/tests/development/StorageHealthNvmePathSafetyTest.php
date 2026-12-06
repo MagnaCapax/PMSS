@@ -25,11 +25,11 @@ $capture = \pmssTestingTextContainerCapture('/dev/nvme0n1', static function ($va
     });
     try {
         foreach ($values as $value) {
-            foreach (['path', 'kname', 'model', 'serial', 'rota', 'size'] as $field) {
+            foreach (\pmssTestingFieldMutations(['path' => '/dev/nvme0n1'],
+                ['path', 'kname', 'model', 'serial', 'rota', 'size'], [$value]) as [$field, $disk]) {
                 // Optional nulls remain valid; only the required path refuses null.
                 if ($field !== 'path' && $value === null) continue;
-                $results[] = pmssStorageHealthSnapshotNvme(
-                    array_replace(['path' => '/dev/nvme0n1'], [$field => $value]), [], 'fixture');
+                $results[] = pmssStorageHealthSnapshotNvme($disk, [], 'fixture');
             }
         }
         $results[] = pmssStorageHealthSnapshotNvme([], [], 'fixture');

@@ -11,15 +11,13 @@ class StorageBenchmarkCaptureSafetyTest extends TestCase
     {
         $script = $this->fixture().<<<'PHP'
 $captures = [[], ['rc' => 0], ['stdout' => '1048576']];
-foreach ([null, false, true, '0', '0suffix', '', 0.0, 0.5, -0.5, 1, -1, 124,
-    [], [0], new \stdClass()] as $status) {
-    $captures[] = ['rc' => $status, 'stdout' => '1048576'];
-}
+foreach (\pmssTestingFieldMutations(['rc' => 0, 'stdout' => '1048576'], ['rc'],
+    [null, false, true, '0', '0suffix', '', 0.0, 0.5, -0.5, 1, -1, 124,
+        [], [0], new \stdClass()]) as [, $capture]) $captures[] = $capture;
 // Text conversion must never run, even for an object with a plausible representation.
 $text = \pmssTestingStringableValue('1048576');
-foreach ([null, false, true, 1048576, 1048576.0, INF, NAN, [], ['1048576'], new \stdClass(), $text] as $output) {
-    $captures[] = ['rc' => 0, 'stdout' => $output];
-}
+foreach (\pmssTestingFieldMutations(['rc' => 0, 'stdout' => '1048576'], ['stdout'],
+    [null, false, true, 1048576, 1048576.0, INF, NAN, [], ['1048576'], new \stdClass(), $text]) as [, $capture]) $captures[] = $capture;
 $rows = [];
 foreach ($captures as $capture) $rows[] = captureObserve($capture);
 echo json_encode($rows);

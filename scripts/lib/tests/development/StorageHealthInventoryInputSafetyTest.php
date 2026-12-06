@@ -73,10 +73,9 @@ $stream = fopen('php://memory', 'r+');
 $badFields = [null, false, true, 0, 0.0, [], $object, $stream];
 $cases = [null, false, true, 0, 0.0, 'result', $object, $stream, [],
     ['rc' => 0], ['stdout' => $row]];
-foreach ([null, false, true, 0.0, 0.5, -0.5, '0', 'success', '', [], $object, $stream] as $status) {
-    $cases[] = ['rc' => $status, 'stdout' => $row];
-}
-foreach ($badFields as $output) $cases[] = ['rc' => 0, 'stdout' => $output];
+foreach (\pmssTestingFieldMutations(['rc' => 0, 'stdout' => $row], ['rc'],
+    [null, false, true, 0.0, 0.5, -0.5, '0', 'success', '', [], $object, $stream]) as [, $capture]) $cases[] = $capture;
+foreach (\pmssTestingFieldMutations(['rc' => 0, 'stdout' => $row], ['stdout'], $badFields) as [, $capture]) $cases[] = $capture;
 $rows = [];
 foreach ($cases as $result) {
     [$inventory, $events] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthDiskInventoryRead');

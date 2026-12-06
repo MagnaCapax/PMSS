@@ -24,16 +24,13 @@ class StorageHealthSpaceResultSafetyTest extends TestCase
         $object = \pmssTestingStringableValue('', new \RuntimeException('Unexpected conversion'));
         $results = [null, false, true, 0, 0.0, '', 'result', $object, [],
             ['rc' => 0], ['stdout' => self::STAT_OK]];
-        foreach ([null, false, true, 0.0, -0.5, '0', 'success', '', [], $object] as $status) {
-            $results[] = ['rc' => $status, 'stdout' => self::STAT_OK];
-        }
-        foreach ([null, false, true, 0, 1.5, [], $object] as $output) {
-            $results[] = ['rc' => 0, 'stdout' => $output];
-        }
+        foreach (\pmssTestingFieldMutations(['rc' => 0, 'stdout' => self::STAT_OK], ['rc'],
+            [null, false, true, 0.0, -0.5, '0', 'success', '', [], $object]) as [, $result]) $results[] = $result;
+        foreach (\pmssTestingFieldMutations(['rc' => 0, 'stdout' => self::STAT_OK], ['stdout'],
+            [null, false, true, 0, 1.5, [], $object]) as [, $result]) $results[] = $result;
         // Ordinary failed or timed-out probes cannot certify even valid partial text.
-        foreach ([1, 75, 124, 137, -1] as $status) {
-            $results[] = ['rc' => $status, 'stdout' => self::STAT_OK];
-        }
+        foreach (\pmssTestingFieldMutations(['rc' => 0, 'stdout' => self::STAT_OK], ['rc'],
+            [1, 75, 124, 137, -1]) as [, $result]) $results[] = $result;
 
         foreach ($results as $index => $result) {
             $calls = [];

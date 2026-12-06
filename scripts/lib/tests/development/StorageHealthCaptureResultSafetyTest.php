@@ -45,10 +45,9 @@ $stream = fopen('php://memory', 'r+');
 $badFields = [null, false, true, 0, 1.5, [], $object, $stream];
 $cases = [null, false, true, 0, 1.5, 'result', $object, $stream, [],
     ['rc' => 0], ['stdout' => $text, 'stderr' => '']];
-foreach ([null, false, true, 0.0, -0.5, '0', 'success', '', [], $object, $stream] as $status) {
-    $cases[] = array_replace($success, ['rc' => $status]);
-}
-foreach ($badFields as $output) $cases[] = array_replace($success, ['stdout' => $output]);
+foreach (\pmssTestingFieldMutations($success, ['rc'],
+    [null, false, true, 0.0, -0.5, '0', 'success', '', [], $object, $stream]) as [, $response]) $cases[] = $response;
+foreach (\pmssTestingFieldMutations($success, ['stdout'], $badFields) as [, $response]) $cases[] = $response;
 $unavailable = \pmssStorageHealthEntryFinalize(\pmssStorageHealthDeviceEntryBuild('smart', $disk, 'fixture', 1),
     ['smartctl_empty'], 'smartctl produced no output');
 $raidBase = \pmssStorageHealthRaidEntriesParse($mdstat, 'fixture');
@@ -66,7 +65,7 @@ foreach ($cases as $index => $response) {
 }
 // SMART consumes stderr; the other backends must not require unused fields.
 $stderrCases = [['rc' => 0, 'stdout' => $text]];
-foreach ($badFields as $output) $stderrCases[] = array_replace($success, ['stderr' => $output]);
+foreach (\pmssTestingFieldMutations($success, ['stderr'], $badFields) as [, $response]) $stderrCases[] = $response;
 foreach ($stderrCases as $index => $response) {
     [$smart, $nvme, $raid, $events] = snapshots($disk);
     $rows['stderr '.$index] = [$smart === $unavailable,
