@@ -7,7 +7,8 @@ require_once __DIR__.'/../common/TestCase.php';
  * End-to-end removal journeys for the erasedata plugin. Each case runs the shipped scripts the way
  * rTorrent and its scheduler do: the on-erase writer command (as plugins/erasedata/init.php builds it
  * for rTorrent 0.16, one printf per file path), then fin.sh, then the real update.php worker, against
- * fixture data. Every case prints a transcript ([CASE UCnn] lines) that acceptance records keep.
+ * fixture data. rTorrent is a scripted stand-in (fixtures/erasedataRtorrentStub.php): an empty library unless
+ * a case supplies answers. Every case prints a transcript ([CASE UCnn] lines) that acceptance records keep.
  */
 class RutorrentErasedataRemovalJourneysTest extends TestCase
 {
@@ -22,7 +23,7 @@ class RutorrentErasedataRemovalJourneysTest extends TestCase
         $log = $this->work($tree);
         $this->say('UC01', 'multi-file torrent removed with data', $d, $event, $log);
         $this->assertSame(['other/keep.bin'], $this->files($d));
-        $this->assertSame('', $log);
+        $this->assertSame("erasedata: aa0001.list done; kept 0 shared file(s)\n", $log);
     }
 
     /** A single-file torrent: the base path is the file itself. */
@@ -34,7 +35,7 @@ class RutorrentErasedataRemovalJourneysTest extends TestCase
         $log = $this->work($tree);
         $this->say('UC02', 'single-file torrent removed with data', $d, $event, $log);
         $this->assertSame(['other/keep.bin'], $this->files($d));
-        $this->assertSame('', $log);
+        $this->assertSame("erasedata: aa0002.list done; kept 0 shared file(s)\n", $log);
     }
 
     /** A file name carrying a line break and an absolute path must not delete that path. */
@@ -122,7 +123,9 @@ class RutorrentErasedataRemovalJourneysTest extends TestCase
         $log = $this->work($tree);
         $this->say('UC09', 'one malformed and one ordinary removal in the same worker pass', $d, $bad, $log);
         $this->assertSame(['T/a.bin', 'other.txt'], $this->files($d));
-        $this->assertMatches('/refused list bad009\.list: file line outside the base path\n$/', $log);
+        // One line per list; the worker reads the lists in directory order, so compare them sorted.
+        $this->assertSame(["erasedata: ok0009.list done; kept 0 shared file(s)",
+            'erasedata: refused list bad009.list: file line outside the base path'], $this->sortedLines($log));
         $this->assertSame($d."/U/c.bin\n".$d."/U\n1\n1\n", $good['list']);
     }
 
@@ -161,7 +164,8 @@ class RutorrentErasedataRemovalJourneysTest extends TestCase
         $second = $this->work($tree);
         $this->say('UC12', 'worker run twice after one removal', $d, $event, $first.$second);
         $this->assertSame(['other/keep.bin'], $this->files($d));
-        $this->assertSame('', $first.$second);
+        $this->assertSame("erasedata: aa0012.list done; kept 0 shared file(s)\n", $first);
+        $this->assertSame('', $second);
     }
 
     /** A list entry that is itself a symlink: the link is removed, the file it points to stays. */
@@ -177,18 +181,149 @@ class RutorrentErasedataRemovalJourneysTest extends TestCase
         $this->assertFalse(is_link($d.'/T/link.bin'));
     }
 
+    /** A second loaded torrent on the same save path keeps its file; the rest of the first is removed. */
+    public function testUC14CrossSeedOnTheSameSavePathKeepsTheSharedFile(): void
+    {
+        [$tree, $d] = $this->fixture();
+        $this->put($d.'/T/a.bin', 'a'); $this->put($d.'/T/b.bin', 'b');
+        $event = $this->erase($tree, [$d.'/T/a.bin', $d.'/T/b.bin'], $d.'/T', '1', '1', '114', 'aa0014');
+        $log = $this->work($tree, false, $this->twin($d.'/T', ['a.bin' => 1, 'c.bin' => 3]));
+        $this->say('UC14', 'cross-seed on the same save path, one file shared', $d, $event, $log);
+        $this->assertSame(['T/a.bin'], $this->files($d));
+        $this->assertSame("erasedata: aa0014.list done; kept 1 shared file(s)\n", $log);
+    }
+
+    /** rTorrent not answering ends the pass and keeps the list; the next pass removes the data. */
+    public function testUC15RtorrentNotAnsweringKeepsTheListAndTheDataUntilItDoes(): void
+    {
+        [$tree, $d] = $this->fixture();
+        $this->put($d.'/T/a.bin', 'a');
+        $event = $this->erase($tree, [$d.'/T/a.bin'], $d.'/T', '1', '1', '115', 'aa0015');
+        $log = $this->work($tree, false, [['fault' => true]]);
+        $this->say('UC15', 'rTorrent does not answer during the pass', $d, $event, $log);
+        $this->assertSame(['T/a.bin'], $this->files($d));
+        $this->assertTrue(file_exists($tree.'/settings/erasedata/aa0015.list'), 'the list stays queued');
+        $this->assertSame("erasedata: aa0015.list deferred; cannot tell which files are still used\n", $log);
+        $next = $this->work($tree);
+        $this->assertSame([], $this->files($d));
+        $this->assertSame("erasedata: aa0015.list done; kept 0 shared file(s)\n", $next);
+    }
+
+    /** Forced deletion with a shared file falls back to the listed files: the folder and the twin's file stay. */
+    public function testUC16ForcedDeletionFallsBackWhenAFileIsShared(): void
+    {
+        [$tree, $d] = $this->fixture();
+        $this->put($d.'/T/a.bin', 'a'); $this->put($d.'/T/b.bin', 'b'); $this->put($d.'/T/unlisted.txt', 'u');
+        $event = $this->erase($tree, [$d.'/T/a.bin', $d.'/T/b.bin'], $d.'/T', '1', '2', '116', 'aa0016');
+        $log = $this->work($tree, true, $this->twin($d.'/T', ['a.bin' => 1, 'c.bin' => 3]));
+        $this->say('UC16', 'forced deletion enabled, one file shared with a loaded torrent', $d, $event, $log);
+        $this->assertSame(['T/a.bin', 'T/unlisted.txt'], $this->files($d));
+        $this->assertSame("erasedata: aa0016.list done; kept 1 shared file(s)\n", $log);
+    }
+
+    /** Forced deletion with nothing shared removes the folder, and a symlink inside it is removed, not followed. */
+    public function testUC17ForcedDeletionRemovesTheFolderWithoutFollowingSymlinks(): void
+    {
+        [$tree, $d] = $this->fixture();
+        $this->put($d.'/T/a.bin', 'a'); $this->put($d.'/T/unlisted.txt', 'u'); $this->put($d.'/elsewhere/precious.db', 'precious');
+        symlink($d.'/elsewhere', $d.'/T/link');
+        $event = $this->erase($tree, [$d.'/T/a.bin'], $d.'/T', '1', '2', '117', 'aa0017');
+        $log = $this->work($tree, true);
+        $this->say('UC17', 'forced deletion, nothing shared, a symlink to another folder inside', $d, $event, $log);
+        $this->assertSame(['elsewhere/precious.db'], $this->files($d));
+        $this->assertFalse(file_exists($d.'/T'));
+        $this->assertSame("erasedata: aa0017.list done; kept 0 shared file(s)\n", $log);
+    }
+
+    /** A list whose hash is loaded again (the removal was undone) is dropped and its data is kept. */
+    public function testUC18ListOfAReloadedTorrentIsWithdrawnAndTheDataKept(): void
+    {
+        [$tree, $d] = $this->fixture();
+        $hash = str_repeat('ab', 20);
+        $this->put($d.'/T/a.bin', 'a');
+        $event = $this->erase($tree, [$d.'/T/a.bin'], $d.'/T', '1', '1', '118', $hash);
+        $log = $this->work($tree, false, [[strtoupper($hash), $d.'/T', '1', '1']]);
+        $this->say('UC18', 'the same hash is loaded again before the worker runs', $d, $event, $log);
+        $this->assertSame(['T/a.bin'], $this->files($d));
+        $this->assertFalse(file_exists($tree.'/settings/erasedata/'.$hash.'.list'), 'the list is retired');
+        $this->assertSame("erasedata: $hash.list withdrawn; download is loaded again, data kept\n", $log);
+    }
+
+    /** A pass that cannot decide stops at the first list: the other list is not touched and nothing is logged for it. */
+    public function testUC19UndecidedListEndsThePassBeforeTheNextList(): void
+    {
+        [$tree, $d] = $this->fixture();
+        $this->put($d.'/T/a.bin', 'a'); $this->put($d.'/U/c.bin', 'c');
+        $first = $this->erase($tree, [$d.'/T/a.bin'], $d.'/T', '1', '1', '119', 'aa0019');
+        $this->erase($tree, [$d.'/U/c.bin'], $d.'/U', '1', '1', '120', 'bb0019');
+        $log = $this->work($tree, false, [['fault' => true]]);
+        $this->say('UC19', 'two queued removals while rTorrent does not answer', $d, $first, $log);
+        $this->assertSame(['T/a.bin', 'U/c.bin'], $this->files($d));
+        $this->assertSame(1, count($this->sortedLines($log)), 'the pass stops after one undecided list');
+        $this->assertMatches('/^erasedata: (aa|bb)0019\.list deferred; cannot tell which files are still used\n$/', $log);
+        $this->assertTrue(file_exists($tree.'/settings/erasedata/aa0019.list') && file_exists($tree.'/settings/erasedata/bb0019.list'));
+    }
+
+    /** A list that stays queued is reported once, not on every 15 s pass; the marker goes away with the list. */
+    public function testUC20QueuedListIsReportedOnceNotOnEveryPass(): void
+    {
+        [$tree, $d] = $this->fixture();
+        $this->put($d.'/T/a.bin', 'a');
+        $event = $this->erase($tree, [$d.'/T/a.bin'], $d.'/T', '1', '1', '121', 'aa0020');
+        $first = $this->work($tree, false, [['fault' => true]]);
+        $second = $this->work($tree, false, [['fault' => true]]);
+        $third = $this->work($tree);
+        $this->say('UC20', 'rTorrent silent for two passes, then back', $d, $event, $first.$second.$third);
+        $this->assertSame("erasedata: aa0020.list deferred; cannot tell which files are still used\n", $first);
+        $this->assertSame('', $second, 'the same state is not logged again');
+        $this->assertSame("erasedata: aa0020.list done; kept 0 shared file(s)\n", $third);
+        $this->assertSame([], $this->files($d));
+        $this->assertFalse(file_exists($tree.'/settings/erasedata/aa0020.list.noted'), 'the marker leaves with the list');
+    }
+
+    /**
+     * rTorrent's answers for one other loaded torrent whose files sit under $directory: the
+     * download row, its file size string, then the path of every file whose size matches a one-byte list file.
+     *
+     * @param array<string,int> $files file name => size in bytes
+     * @return array<int,array<int,string>>
+     */
+    private function twin(string $directory, array $files): array
+    {
+        $hash = str_repeat('B', 40);
+        $sizes = '';
+        $paths = [];
+        foreach ($files as $name => $size) {
+            $sizes .= $size.'/';
+            if ($size === 1) {
+                $paths[] = $name;
+            }
+        }
+        return [[$hash, $directory, (string) count($files), (string) array_sum($files)], [$hash, $sizes], $paths];
+    }
+
+    /** @return string[] the non-empty lines of a log, sorted */
+    private function sortedLines(string $log): array
+    {
+        $lines = array_values(array_filter(explode("\n", $log), 'strlen'));
+        sort($lines);
+        return $lines;
+    }
+
     /** @return array{0:string,1:string} worker tree and a fresh data directory */
     private function fixture(): array
     {
         $tree = $this->tempDir;
         $this->pmssEnsureDir($tree.'/plugins/erasedata');
         $this->pmssEnsureDir($tree.'/settings/erasedata');
-        foreach (['update.php', 'listGuard.php', 'fin.sh'] as $file) {
+        foreach (['update.php', 'listGuard.php', 'shared.php', 'fin.sh'] as $file) {
             $source = $this->pmssRepoPath('etc/skel/www/rutorrent/plugins/erasedata/'.$file);
-            // listGuard.php is absent before the change; the worker then fails to start, which the cases show.
+            // A file that is absent before the change is replaced by an empty script; the worker then fails, which the cases show.
             $this->put($tree.'/plugins/erasedata/'.$file, is_file($source) ? (string) file_get_contents($source) : '<?php');
         }
         chmod($tree.'/plugins/erasedata/fin.sh', 0755);
+        // rTorrent is scripted: an empty library unless a case passes answers to work().
+        $this->put($tree.'/php/xmlrpc.php', $this->pmssReadRepoFile('scripts/lib/tests/fixtures/erasedataRtorrentStub.php'));
         // Stub of the ruTorrent helpers update.php requires; everything else is the shipped worker.
         $this->put($tree.'/php/util.php', <<<'PHP'
 <?php
@@ -224,12 +359,16 @@ PHP);
             'tmpLeft' => file_exists($profile.'/'.$pid.'.tmp')];
     }
 
-    /** One scheduler pass of the real worker; returns what it logged. */
-    private function work(string $tree, bool $force = false): string
+    /**
+     * One scheduler pass of the real worker; returns what it logged.
+     *
+     * @param array $rpc the answers rTorrent gives, one per request in order (see the stub); none means an empty library
+     */
+    private function work(string $tree, bool $force = false, array $rpc = []): string
     {
         $log = $tree.'/worker.log';
         @unlink($log);
-        $env = ['ERASEDATA_SETTINGS' => $tree.'/settings', 'ERASEDATA_LOG' => $log];
+        $env = ['ERASEDATA_SETTINGS' => $tree.'/settings', 'ERASEDATA_LOG' => $log, 'ERASEDATA_RPC' => json_encode($rpc)];
         if ($force) {
             $env['ERASEDATA_FORCE'] = '1';
         }

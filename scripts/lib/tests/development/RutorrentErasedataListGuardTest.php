@@ -24,10 +24,10 @@ class RutorrentErasedataListGuardTest extends TestCase
         $run = $this->runWorker([
             $d.'/T/a.bin', $d.'/T/sub/b.bin', $d.'/T', '1', '1',
         ]);
-        $this->assertSame('', $run['log']);
+        $this->assertSame("erasedata: h.list done; kept 0 shared file(s)\n", $run['log']);
         $this->assertFalse(file_exists($d.'/T'), 'multi-file torrent folder is removed');
         $run = $this->runWorker([$d.'/single.iso', $d.'/single.iso', '0', '1']);
-        $this->assertSame('', $run['log']);
+        $this->assertSame("erasedata: h.list done; kept 0 shared file(s)\n", $run['log']);
         $this->assertFalse(file_exists($d.'/single.iso'));
         $this->assertTrue(file_exists($d.'/bystander.txt'));
         $this->assertFalse($run['listLeft'], 'the worker still removes the processed list');
@@ -119,11 +119,13 @@ class RutorrentErasedataListGuardTest extends TestCase
         $tree = $this->tempDir;
         $this->pmssEnsureDir($tree.'/plugins/erasedata');
         $this->pmssEnsureDir($tree.'/settings/erasedata');
-        foreach (['update.php', 'listGuard.php', 'fin.sh'] as $file) {
+        foreach (['update.php', 'listGuard.php', 'shared.php', 'fin.sh'] as $file) {
             $source = $this->pmssRepoPath('etc/skel/www/rutorrent/plugins/erasedata/'.$file);
             $this->pmssWriteFile($tree.'/plugins/erasedata/'.$file, (string) file_get_contents($source));
         }
         chmod($tree.'/plugins/erasedata/fin.sh', 0755);
+        // rTorrent is a scripted stand-in with nothing loaded; a refused list never reaches it.
+        $this->pmssWriteFile($tree.'/php/xmlrpc.php', $this->pmssReadRepoFile('scripts/lib/tests/fixtures/erasedataRtorrentStub.php'));
         $this->pmssWriteFile($tree.'/php/util.php', <<<'PHP'
 <?php
 function getPluginConf($name) { return '$enableForceDeletion = false; $erasedebug_enabled = false;'; }

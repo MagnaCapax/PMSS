@@ -781,6 +781,39 @@ The updater and watchdog obtain the twelve part names from the operator-side
 its existing index/loader-before-parts order; updater delivery keeps parts before
 the loader. Customer PHP continues loading only its delivered local helpers.
 
+The same manifest delivers ruTorrent erasedata's `listGuard.php` and `shared.php`
+before `update.php`, so existing accounts receive the shared-file deletion fix
+through the account writer and ADR 0207 root-stage fallback. These remain managed
+application files under ADR 0041; customer state and plugin configuration are
+outside these entries. The delivery characterization pins the three files in that
+order. The list reader (`listGuard.php`) verifies a queued list first; the matcher
+then decides which verified lines may be removed, and does not establish the
+provenance of a queued legacy list.
+
+Erasedata snapshots all loaded downloads, including stopped or closed ones, then
+compares file sizes before requesting matching paths in batches of 256. It keeps
+names another download reaches through the same inode; a separate hard-link name
+can still be removed safely. Incomplete RPC replies, stale size inventories or
+ambiguous filenames retain the list and stop the pass; a list that fails the
+reader's checks is refused and retired as before, and a file that cannot be
+unlinked is counted on the list's outcome line without keeping the list. rTorrent
+is asked only when a verified list needs the answer. A list whose hash is loaded
+again is withdrawn and its data kept. Lists have no expiry that
+authorizes deletion. Forced deletion falls back to listed files when sharing or
+a loaded directory below the base is detected; recursive deletion never follows
+symlinks. The account scheduler writes one outcome per list to
+`~/.rutorrent.errors.log`, with reserved memory for fatal-error reporting. A list
+that stays queued is retried every 15 seconds but reported only when its state
+first appears or changes; a `<hash>.list.noted` marker beside it holds the last
+reported state and is removed with the list.
+
+`ErasedataMatcherTest` uses private file/link fixtures and stubbed RPC replies.
+Run it only on a testing machine. Before delivery, verify ordinary and forced
+removal with shared and disjoint data, a stopped closed twin, hard-linked and
+symlinked twins, quote/backslash/ampersand names, three queued removals, RPC loss
+mid-pass, a forged base, and a restart with a large session. After an update,
+check that the three plugin files reached an already-provisioned account.
+
 After the shared per-user environment pass, provisioning, recreation and updates
 read back `www/mediaStack.php` and `www/userMediaStackPanel.php`. Both must be safe
 regular files, match the current skeleton byte-for-byte and parse as PHP. Reads

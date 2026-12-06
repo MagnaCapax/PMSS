@@ -184,8 +184,9 @@ PHP;
         'www/statsLive.php',
         'www/rutorrent/php/settings.php',
         'www/rutorrent/plugins/theme/conf.php',
-        // The erasedata worker requires its list guard, so that file arrives first.
+        // The erasedata worker requires its list guard and its shared-file matcher, so those arrive first.
         'www/rutorrent/plugins/erasedata/listGuard.php',
+        'www/rutorrent/plugins/erasedata/shared.php',
         'www/rutorrent/plugins/erasedata/update.php',
         'www/rutorrent/plugins/erasedata/fin.sh',
         'www/rutorrent/plugins/erasedata/action.php',
