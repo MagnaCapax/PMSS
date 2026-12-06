@@ -100,6 +100,27 @@ extraction rather than replacing those observations or adding another harness
 owner. The 2026-12-04 DRY audit left these five callers intact; runtime LOC and
 concepts deltas were both zero.
 
+The 2026-12-06 whole-tree DRY audit inventoried 5,319 tracked regular files and
+3,557 source files selected by extension, PHP prefix or shebang, including bundled
+code. Normalized function and block comparisons identified similar rotated-log
+traversals, but their observation contracts differ:
+
+| Reader under `scripts/lib/cgroup/` | Retained observation contract |
+| --- | --- |
+| `dynamicIopsShadow.php` | Read the last 65,536 bytes; discard the leading cut line and final partial line. Require single-link regular path metadata; decode serialized iostat records or JSON benchmark records at the caller. |
+| `ioCeilingHistory.php` | Stream the last 16 MiB in chunks of at most 8,192 bytes; discard incomplete records and the first cut day. Regular hard-linked files remain accepted. |
+| `iopsCensus.php` | Read a whole file of at most 16 MiB; reject oversized files, single-link violations and length changes. Decode only newline-completed JSON records. |
+
+These readers already share verified inode acquisition through
+`pmssRegularFileOpenVerified()`. `DynamicIopsShadowTest`, `IoCeilingTest`,
+`IoCeilingHistorySafetyTest` and `CgroupIoPlacementTest` retain their distinct
+partial-record, rotation, budget and acquisition assertions. A common rotation
+loop alone does not establish interchangeable readers; further extraction needs
+an explicit design preserving these policies and their failure/probe order.
+The audit stopped at that boundary without runtime or harness changes; cumulative
+runtime LOC and concepts deltas are both zero. Fixtures remain unexecuted on the
+devbox and belong on the testing machine and CI.
+
 Uniform observations use strict batches with `array_fill()`; repeated ordered pairs
 use `array_merge(...array_fill())`. Tail, PID, RAID-activity and signal cases share
 parent-owned inputs; expected counts and widths stay independent of returned rows.
