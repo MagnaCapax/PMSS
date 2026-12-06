@@ -24,9 +24,7 @@ class LiveStatsObservationInputSafetyTest extends TestCase
         $this->assertSame(self::COUNTERS, \pmssLiveStatsNodeCountersParse(...self::INPUTS));
         foreach (self::INPUTS as $field => $raw) {
             foreach (\pmssTestingNulInsertions($raw) as $offset => $corrupt) {
-                $inputs = self::INPUTS;
-                $inputs[$field] = $corrupt;
-                $this->assertSame(null, \pmssLiveStatsNodeCountersParse(...$inputs),
+                $this->assertSame(null, \pmssLiveStatsNodeCountersParse(...array_replace(self::INPUTS, [$field => $corrupt])),
                     'field '.$field.' offset '.$offset);
             }
         }
@@ -57,15 +55,13 @@ class LiveStatsObservationInputSafetyTest extends TestCase
             // Even the last counted field and ignored guest/network fields need whole tokens.
             foreach (\pmssTestingFieldMutations($values, array_keys($values),
                 ['-1', '+1', '1.5', '1e3', '1junk', 'junk', '0x10']) as [$index, $mutated]) {
-                $inputs = self::INPUTS;
-                $inputs[$field] = $prefix.implode(' ', $mutated)."\n";
+                $inputs = array_replace(self::INPUTS, [$field => $prefix.implode(' ', $mutated)."\n"]);
                 $this->assertSame(null, \pmssLiveStatsNodeCountersParse(...$inputs), $field.':'.$index.':'.$mutated[$index]);
             }
         }
         foreach (['MemTotal: 1000', 'MemAvailable: 400'] as $prefix) {
             foreach (['.5 kB', 'e3 kB', ' kBjunk', ' kB extra', ' kB 1'] as $suffix) {
-                $inputs = self::INPUTS;
-                $inputs[1] = str_replace($prefix.' kB', $prefix.$suffix, $inputs[1]);
+                $inputs = array_replace(self::INPUTS, [1 => str_replace($prefix.' kB', $prefix.$suffix, self::INPUTS[1])]);
                 $this->assertSame(null, \pmssLiveStatsNodeCountersParse(...$inputs), $prefix.$suffix);
             }
         }
@@ -75,9 +71,7 @@ class LiveStatsObservationInputSafetyTest extends TestCase
     {
         foreach ([0 => "cpu 100 0 100\n800 100 0 0 0\n", 1 => "MemTotal:\n1000 kB\nMemAvailable: 400 kB\n",
             2 => "eth0: 7000 1 0 0 0 0 0 0\n3000 1 0 0 0 0 0 0\n"] as $field => $row) {
-            $inputs = self::INPUTS;
-            $inputs[$field] = $row;
-            $this->assertSame(null, \pmssLiveStatsNodeCountersParse(...$inputs), 'field '.$field);
+            $this->assertSame(null, \pmssLiveStatsNodeCountersParse(...array_replace(self::INPUTS, [$field => $row])), 'field '.$field);
         }
     }
 

@@ -12,6 +12,7 @@ class RootCleanupLogMetadataSafetyTest extends TestCase
     private function fixture(string $body): array
     {
         $script = \PMSS\Testing\ProcessFixture\source('RootCleanupLogMetadataFixture', ['operationObserve'])
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
             .\pmssTestingDirectoryIteratorSource('$rows', <<<'PHP'
 $rows = [];
 foreach (array_keys($GLOBALS['files']) as $path) $rows[] = new FileInfo($path);
@@ -91,8 +92,8 @@ PHP
     {
         $rows = $this->fixture(<<<'PHP'
 $rows = [];
-foreach (['mtime', 'size'] as $field) {
-    $bad = ['mtime' => 1, 'size' => 5]; $bad[$field] = new \RuntimeException('fixture metadata unavailable');
+foreach (\pmssTestingFieldMutations(['mtime' => 1, 'size' => 5], ['mtime', 'size'],
+    [new \RuntimeException('fixture metadata unavailable')]) as [, $bad]) {
     $GLOBALS['files'] = ['/var/log/fixture.log.1' => $bad, '/var/log/fixture.log.2' => ['mtime' => 1, 'size' => 9]];
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssSafeRootCleanupCollectRotatedLogs', [1, 100000])[0];
 }

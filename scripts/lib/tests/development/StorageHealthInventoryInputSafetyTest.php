@@ -78,9 +78,9 @@ foreach ($cases as $result) {
 // stderr is unused: even non-string diagnostics cannot invalidate a valid inventory.
 $disk = ['path' => '/dev/sda', 'kname' => 'sda', 'rota' => 1,
     'model' => 'FixtureModel', 'serial' => 'FIXTURESER', 'size' => '1T'];
-foreach (array_merge([['rc' => 0, 'stdout' => $row]], array_map(static function ($stderr) use ($row) {
-    return ['rc' => 0, 'stdout' => $row, 'stderr' => $stderr];
-}, $badFields)) as $result) {
+$cases = [['rc' => 0, 'stdout' => $row]];
+foreach (\pmssTestingFieldMutations($cases[0], ['stderr'], $badFields) as [, $capture]) $cases[] = $capture;
+foreach ($cases as $result) {
     [$inventory, $events] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthDiskInventoryRead');
     $rows[] = [$inventory === [$disk], $events === [['lsblk -dn -o KNAME,TYPE,ROTA,MODEL,SERIAL,SIZE', 30]]];
 }

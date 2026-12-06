@@ -4,6 +4,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/inputFixture.php';
 
 class RegularFileSnapshotIdentitySafetyTest extends TestCase
 {
@@ -17,9 +18,8 @@ class RegularFileSnapshotIdentitySafetyTest extends TestCase
             $missing = $snapshot;
             unset($missing[$field]);
             $snapshots[] = $missing;
-            foreach ([null, false, true, 0.0, 1.0, 1.5, INF, NAN, '1', '33188', '', [], [1], new \stdClass()] as $value) {
-                $snapshots[] = array_replace($snapshot, [$field => $value]);
-            }
+            foreach (\pmssTestingFieldMutations($snapshot, [$field],
+                [null, false, true, 0.0, 1.0, 1.5, INF, NAN, '1', '33188', '', [], [1], new \stdClass()]) as [, $invalid]) $snapshots[] = $invalid;
         }
         foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
             $results = $this->observeSnapshots($prefix, $snapshots);

@@ -53,10 +53,10 @@ PHP;
         $script = $this->fixture().<<<'PHP'
 $rows = [];
 $value = pmssTestingStringableValue('fixture');
-foreach (['name', 'rw', 'bs', 'bssplit'] as $key) {
+foreach (\pmssTestingFieldMutations($job, ['name', 'rw', 'bs', 'bssplit'], [$value]) as [, $options]) {
     foreach (caseKinds(['quote' => 'quoting fault']) as $type) {
         [[, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-            [__NAMESPACE__.'\\fioRun', ['/fixture/data', 4096, 1, array_replace($job, [$key => $value])]]);
+            [__NAMESPACE__.'\\fioRun', ['/fixture/data', 4096, 1, $options]]);
         $rows[] = [$caught === $GLOBALS['faults']['quote'], $events];
     }
 }
