@@ -30,6 +30,8 @@ function pmssTrafficCollectOutputUsage(?callable $executor = null, ?callable $lo
     $listRc = 1;
     $executor('/sbin/iptables -nvx -L OUTPUT', $listOutput, $listRc);
     if ($listRc !== 0) {
+        // Failure diagnostics must not coerce malformed statuses or invoke object hooks.
+        $listRc = is_scalar($listRc) || $listRc === null ? $listRc : 'invalid';
         pmssTrafficCollectWarn($logger, "Failed to list iptables OUTPUT counters before reset (rc={$listRc}).");
         return null;
     }
@@ -51,6 +53,8 @@ function pmssTrafficCollectOutputUsage(?callable $executor = null, ?callable $lo
     $resetRc = 1;
     $executor('/sbin/iptables -Z OUTPUT', $resetOutput, $resetRc);
     if ($resetRc !== 0) {
+        // Keep the collected sample available even when the reset status is malformed.
+        $resetRc = is_scalar($resetRc) || $resetRc === null ? $resetRc : 'invalid';
         pmssTrafficCollectWarn($logger, "Failed to zero iptables OUTPUT counters after collection (rc={$resetRc}).");
     }
 

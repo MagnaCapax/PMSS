@@ -68,6 +68,15 @@ these boundaries without commands or filesystem probes. Collection and reset
 behavior are unchanged; tests run on the testing machine, with changed-file PHP
 syntax checks on the devbox.
 
+Failure diagnostics classify non-scalar, non-null command statuses as `invalid`
+before interpolation. Malformed statuses cannot invoke conversion hooks or
+interrupt the existing failure path, even without a logger. A list failure still
+prevents reset; a reset failure still returns the collected sample. Scalar/null
+diagnostic bytes, strict integer-zero success, command order and executor/logger
+exception propagation remain unchanged. `TrafficCollectionStatusSafetyTest`
+covers both boundaries with injected commands, warning promotion, conversion
+traps and resource-liveness checks; execution stays on the testing machine.
+
 ## References
 
 - [Traffic report boundaries](0157-traffic-report-model-and-output-boundaries.md)
