@@ -22,7 +22,7 @@ $rows = [];
 foreach ($captures as $capture) $rows[] = captureObserve($capture);
 echo json_encode($rows);
 PHP;
-        $this->assertSame(array_fill(0, 29, [null, null, null, $this->captureEvents()]),
+        $this->assertSame(array_fill(0, 29, [[null, null, null], $this->captureEvents()]),
             $this->pmssRunInlinePhpJson($script));
     }
 
@@ -47,7 +47,7 @@ foreach ($cases as $case) $rows[] = captureObserve(['rc' => 0, 'stdout' => $case
 echo json_encode($rows);
 PHP;
         $expected = [];
-        foreach ($cases as $case) $expected[] = [$case[1], $case[2], $case[3], $this->captureEvents()];
+        foreach ($cases as $case) $expected[] = [[$case[1], $case[2], $case[3]], $this->captureEvents()];
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 
@@ -61,7 +61,7 @@ echo json_encode(\pmssTestingTextContainerCapture('diagnostic', static function 
     return $rows;
 }));
 PHP;
-        $this->assertSame([array_fill(0, 17, [null, null, null, $this->captureEvents()]), true, false, 0, 0, 0],
+        $this->assertSame([array_fill(0, 17, [[null, null, null], $this->captureEvents()]), true, false, 0, 0, 0],
             $this->pmssRunInlinePhpJson($script));
     }
 
@@ -74,7 +74,7 @@ foreach (["\0", "\0warning", "warning\0", "war\0ning", "warning\0suffix", " \0wa
 }
 echo json_encode($rows);
 PHP;
-        $this->assertSame(array_fill(0, 6, [null, null, null, $this->captureEvents()]),
+        $this->assertSame(array_fill(0, 6, [[null, null, null], $this->captureEvents()]),
             $this->pmssRunInlinePhpJson($script));
     }
 
@@ -87,7 +87,7 @@ foreach ([null, '', 'diagnostic', " \t\r\n", "warning\nnext"] as $stderr) {
 }
 echo json_encode($rows);
 PHP;
-        $this->assertSame(array_fill(0, 5, ['001048576', '001048576', 1048576, $this->captureEvents()]),
+        $this->assertSame(array_fill(0, 5, [['001048576', '001048576', 1048576], $this->captureEvents()]),
             $this->pmssRunInlinePhpJson($script));
     }
 
@@ -126,10 +126,9 @@ function pmssCommandCapture($command, $timeout) {
 // Every capture case observes the same readers and command order.
 function captureObserve($capture) {
     $GLOBALS['capture'] = $capture;
-    $GLOBALS['events'] = [];
-    return [storageBenchmarkCommandFieldRead('fixture command'),
+    return operationObserve(static function () { return [storageBenchmarkCommandFieldRead('fixture command'),
         storageBenchmarkCommandFieldRead('fixture command', true),
-        storageBenchmarkDeviceSizeBytesRead('/dev/fixture'), $GLOBALS['events']];
+        storageBenchmarkDeviceSizeBytesRead('/dev/fixture')]; });
 }
 \set_error_handler(static function ($level, $message) { throw new \ErrorException($message, 0, $level); });
 PHP;

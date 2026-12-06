@@ -91,7 +91,7 @@ PHP;
     /** Load scripts/lib/update/filesystem.php and its stat module with every host operation intercepted. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('HomeInodeCaptureFixture', ['observe']).'require_once '
+        $script = \PMSS\Testing\ProcessFixture\source('HomeInodeCaptureFixture', ['observe', 'operationObserve']).'require_once '
             .var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function is_dir($path) { return observe(['directory', $path], true, 'directory'); }
 function pmssBuildCommand($binary, $args) { return observe(['build', $binary, $args], 'fixture-stat', 'build'); }
@@ -104,9 +104,8 @@ function pmssLogJson($payload) { observe(['json', $payload], null, 'json'); }
 function check($capture, $rc = 0) {
     $GLOBALS['capture'] = $capture;
     $GLOBALS['rc'] = $rc;
-    $GLOBALS['events'] = [];
-    pmssHomeInodeDensityCheck(static function ($message) { observe(['log', $message], null, 'log'); }, '/fixture/home', 262144);
-    return $GLOBALS['events'];
+    return operationObserve(__NAMESPACE__.'\\pmssHomeInodeDensityCheck',
+        [static function ($message) { observe(['log', $message], null, 'log'); }, '/fixture/home', 262144])[1];
 }
 \set_error_handler(static function ($level, $message) { throw new \ErrorException($message, 0, $level); });
 PHP;

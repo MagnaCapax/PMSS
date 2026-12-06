@@ -3,31 +3,25 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 class RootCleanupSpaceObservationSafetyTest extends TestCase
 {
     /** Intercept every filesystem operation; retain the real percentage calculation and removal loop. */
     private function fixture(string $body): array
     {
-        $script = <<<'PHP'
-namespace RootCleanupSpaceObservationFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('RootCleanupSpaceObservationFixture', ['observe', 'operationObserve']).<<<'PHP'
 function disk_free_space($path) {
-    $GLOBALS['events'][] = ['space', $path];
+    observe(['space', $path], null, 'space');
     if ($GLOBALS['samples'] === []) throw new \RuntimeException('Unexpected space read');
     return array_shift($GLOBALS['samples']);
 }
 function filemtime($path) { return $GLOBALS['mtimes'][$path]; }
-function pmssSafeRootCleanupIsDeletableFile($path) {
-    $GLOBALS['events'][] = ['guard', $path];
-    return $path !== ($GLOBALS['denied'] ?? null);
-}
-function unlink($path) {
-    $GLOBALS['events'][] = ['unlink', $path];
-    return $path !== ($GLOBALS['unlinkFailure'] ?? null);
-}
+function pmssSafeRootCleanupIsDeletableFile($path) { return observe(['guard', $path], $path !== ($GLOBALS['denied'] ?? null), 'guard'); }
+function unlink($path) { return observe(['unlink', $path], $path !== ($GLOBALS['unlinkFailure'] ?? null), 'unlink'); }
 // Freeze timestamp rendering so warning assertions do not depend on the host timezone.
 function date($format, $time) { return 'fixture-time'; }
-function pmssCliReturnWithStderr($message, $rc) { $GLOBALS['events'][] = ['warning', $message, $rc]; }
+function pmssCliReturnWithStderr($message, $rc) { observe(['warning', $message, $rc], null, 'warning'); }
 // The input order differs from age order, exposing any change to oldest-first removal.
 $GLOBALS['mtimes'] = ['/var/log/auth.log.1' => 30, '/var/log/wtmp.1' => 10, '/var/log/users.log.1' => 20];
 $security = ['/var/log/auth.log.1' => 10, '/var/log/wtmp.1' => 20, '/var/log/users.log.1' => 30];
@@ -44,9 +38,9 @@ PHP;
 $rows = [];
 foreach ([false, null, true, '', '0', '500', [], new \stdClass(), -1, -1.0,
     INF, -INF, NAN, (float) PHP_INT_MAX, PHP_INT_MAX] as $sample) {
-    $GLOBALS['samples'] = [$sample, 0]; $GLOBALS['events'] = [];
-    $removed = pmssSafeRootCleanupApplySecurityLogs($security, 90, 10000);
-    $rows[] = [$removed, $GLOBALS['events'], count($GLOBALS['samples'])];
+    $GLOBALS['samples'] = [$sample, 0];
+    [$removed, $events] = operationObserve(__NAMESPACE__.'\\pmssSafeRootCleanupApplySecurityLogs', [$security, 90, 10000]);
+    $rows[] = [$removed, $events, count($GLOBALS['samples'])];
 }
 echo json_encode($rows);
 PHP
@@ -64,8 +58,8 @@ PHP
         $rows = $this->fixture($body.<<<'PHP'
 $rows = [];
 foreach ($cases as [$sample, $floor, $total, $percent]) {
-    $GLOBALS['samples'] = [$sample]; $GLOBALS['events'] = [];
-    $rows[] = [pmssSafeRootCleanupApplySecurityLogs(['/var/log/auth.log.1' => 10], $floor, $total), $GLOBALS['events']];
+    $GLOBALS['samples'] = [$sample];
+    $rows[] = operationObserve(__NAMESPACE__.'\\pmssSafeRootCleanupApplySecurityLogs', [['/var/log/auth.log.1' => 10], $floor, $total]);
 }
 echo json_encode($rows);
 PHP
@@ -84,8 +78,9 @@ PHP
         $rows = $this->fixture(<<<'PHP'
 $rows = [];
 foreach ([false, -1, INF, NAN, (float) PHP_INT_MAX] as $sample) {
-    $GLOBALS['samples'] = [500, $sample, 0]; $GLOBALS['events'] = [];
-    $rows[] = [pmssSafeRootCleanupApplySecurityLogs($security, 90, 10000), $GLOBALS['events'], count($GLOBALS['samples'])];
+    $GLOBALS['samples'] = [500, $sample, 0];
+    [$removed, $events] = operationObserve(__NAMESPACE__.'\\pmssSafeRootCleanupApplySecurityLogs', [$security, 90, 10000]);
+    $rows[] = [$removed, $events, count($GLOBALS['samples'])];
 }
 echo json_encode($rows);
 PHP
@@ -98,9 +93,9 @@ PHP
     public function testValidObservationsRetainPathAndUnlinkGuardsInOldestFirstOrder(): void
     {
         $rows = $this->fixture(<<<'PHP'
-$GLOBALS['samples'] = [500, 500, 500]; $GLOBALS['events'] = [];
+$GLOBALS['samples'] = [500, 500, 500];
 $GLOBALS['denied'] = '/var/log/wtmp.1'; $GLOBALS['unlinkFailure'] = '/var/log/users.log.1';
-echo json_encode([pmssSafeRootCleanupApplySecurityLogs($security, 90, 10000), $GLOBALS['events']]);
+echo json_encode(operationObserve(__NAMESPACE__.'\\pmssSafeRootCleanupApplySecurityLogs', [$security, 90, 10000]));
 PHP
         );
         $events = [['space', '/'], ['guard', '/var/log/wtmp.1'], ['space', '/'],

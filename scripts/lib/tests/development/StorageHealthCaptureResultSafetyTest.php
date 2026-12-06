@@ -9,7 +9,7 @@ class StorageHealthCaptureResultSafetyTest extends TestCase
 {
     public function testMalformedResultsStayUnavailableAndValidResultsKeepTheirContracts(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('StorageHealthCaptureResultFixture', ['observe']).'require_once '.
+        $script = \PMSS\Testing\ProcessFixture\source('StorageHealthCaptureResultFixture', ['observe', 'operationObserve']).'require_once '.
             var_export($this->pmssRepoPath('scripts/lib/storageHealth.php'), true).';require_once '.
             var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';';
         $script .= <<<'PHP'
@@ -25,9 +25,8 @@ function pmssCommandCapture($command, $timeout) {
 }
 /** Probe in the same order for each capture case; assertions remain outside this adapter. */
 function snapshots($disk) {
-    $GLOBALS['events'] = [];
     return [pmssStorageHealthSnapshotSmart($disk, [], 'fixture'), pmssStorageHealthSnapshotNvme($disk, [], 'fixture'),
-        pmssStorageHealthSnapshotRaid('fixture', '/fixture/mdstat'), $GLOBALS['events']];
+        pmssStorageHealthSnapshotRaid('fixture', '/fixture/mdstat')];
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/deviceProbe.php',
@@ -58,7 +57,7 @@ $commands = [["smartctl -n standby -H -A -i '/dev/nvme0n1'", 25],
     ["LC_ALL=C mdadm --detail '/dev/md1'", 30], ["LC_ALL=C mdadm --detail '/dev/md2'", 30]];
 $rows = [];
 foreach ($cases as $index => $response) {
-    [$smart, $nvme, $raid, $events] = snapshots($disk);
+    [[$smart, $nvme, $raid], $events] = operationObserve(__NAMESPACE__.'\\snapshots', [$disk]);
     $rows['malformed '.$index] = [$smart === $unavailable, $nvme === null,
         $raid === [\pmssStorageHealthRaidBitmapApply($raidBase[0], null), $raidSuccess, $stripe],
         $events === $commands];
@@ -67,7 +66,7 @@ foreach ($cases as $index => $response) {
 $stderrCases = [['rc' => 0, 'stdout' => $text]];
 foreach (\pmssTestingFieldMutations($success, ['stderr'], $badFields) as [, $response]) $stderrCases[] = $response;
 foreach ($stderrCases as $index => $response) {
-    [$smart, $nvme, $raid, $events] = snapshots($disk);
+    [[$smart, $nvme, $raid], $events] = operationObserve(__NAMESPACE__.'\\snapshots', [$disk]);
     $rows['stderr '.$index] = [$smart === $unavailable,
         $nvme === \pmssStorageHealthParseNvmeOutput($text, $disk, null, 'fixture'),
         $raid === [\pmssStorageHealthRaidBitmapApply($raidBase[0], true), $raidSuccess, $stripe],
@@ -76,7 +75,7 @@ foreach ($stderrCases as $index => $response) {
 // SMART nonzero bitmask results remain usable; NVMe and RAID still require zero.
 foreach ([0, 1, 2, 4, 8, 16, 32, 64, 128, 124, 75, 137, -1] as $rc) {
     $response = array_replace($success, ['rc' => $rc]);
-    [$smart, $nvme, $raid, $events] = snapshots($disk);
+    [[$smart, $nvme, $raid], $events] = operationObserve(__NAMESPACE__.'\\snapshots', [$disk]);
     $expected = \pmssStorageHealthParseSmartctlOutput($text."\n", $disk, null, 'fixture');
     if ($rc === 124) $expected = \pmssStorageHealthEntryFinalize($expected,
         array_merge($expected['flags'], ['smartctl_timeout']));

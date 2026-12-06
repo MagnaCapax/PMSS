@@ -4,6 +4,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/diskIostat.php';
+require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 
 class DiskIostatDeviceArgumentSafetyTest extends TestCase
 {
@@ -27,11 +28,11 @@ class DiskIostatDeviceArgumentSafetyTest extends TestCase
 
     public function testOptionShapedDevicesFailBeforeBinaryLookupOrQuoting(): void
     {
-        $script = 'namespace DiskIostatDeviceArgumentFixture; require_once '
+        $script = \PMSS\Testing\ProcessFixture\source('DiskIostatDeviceArgumentFixture', ['observe', 'operationObserve']).'require_once '
             .var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 class RuntimeException extends \RuntimeException {}
-function pmssCommandPath($name) { $GLOBALS['events'][] = ['lookup', $name]; return '/fixture/iostat'; }
-function escapeshellarg($value) { $GLOBALS['events'][] = ['quote', $value]; return \escapeshellarg($value); }
+function pmssCommandPath($name) { return observe(['lookup', $name], '/fixture/iostat', 'lookup'); }
+function escapeshellarg($value) { observe(['quote', $value], null, 'quote'); return \escapeshellarg($value); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/diskIostat/devices.php', 'DiskIostatDeviceArgumentFixture');
         $script .= <<<'PHP'
@@ -40,10 +41,9 @@ foreach (['-', '--', '--help', '-V', '-x', '-123', '-disk.name', '--disk_name'] 
     foreach (['', '/fixture/iostat'] as $binary) {
         // A valid prefix must not cause any command preparation before the bad entry is checked.
         foreach ([[$device], ['sda', $device], [$device, 'sda']] as $devices) {
-            $GLOBALS['events'] = [];
-            [$result, $error] = \pmssTestingOperationMessageCapture(__NAMESPACE__.'\\pmssDiskIostatBuildCommand',
-                [$devices, $binary], \RuntimeException::class);
-            $results[] = [pmssDiskIostatDeviceNameIsSafe($device), $error ?? $result, $GLOBALS['events']];
+            [[$result, $error], $events] = operationObserve('pmssTestingOperationMessageCapture',
+                [__NAMESPACE__.'\\pmssDiskIostatBuildCommand', [$devices, $binary], \RuntimeException::class]);
+            $results[] = [pmssDiskIostatDeviceNameIsSafe($device), $error ?? $result, $events];
         }
     }
 }
