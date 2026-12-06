@@ -86,7 +86,7 @@ function ftruncate($handle, $size) { $result = mutationResult('truncate'); retur
 function fflush($handle) { $result = mutationResult('flush'); return $result === true ? \fflush($handle) : $result; }
 function clearstatcache(...$args) { observe('cache'); }
 function filesize($path) { return observe('size', 0); }
-\set_error_handler(static function ($level, $message) { throw new \ErrorException($message, 0, $level); });
+\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/accessLog.php', 'AccessLogMutationFixture');
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'

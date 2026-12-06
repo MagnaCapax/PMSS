@@ -86,7 +86,7 @@ function fflush($handle) { observe('flush'); return $GLOBALS['phase'] !== 'flush
 function fclose($handle) { \fclose($handle); return observe('close', $GLOBALS['phase'] !== 'close'); }
 function clearstatcache(...$args) { observe(array_merge(['cache'], $args), null, 'cache'); }
 function filesize($path) { return observe(['size', $path], $GLOBALS['size'], 'size'); }
-\set_error_handler(static function ($level, $message) { throw new \ErrorException($message, 0, $level); });
+\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/accessLog.php', 'AccessLogSizeFixture');
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'

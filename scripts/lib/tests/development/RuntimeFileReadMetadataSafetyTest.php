@@ -97,7 +97,7 @@ function readObserve($size, $limit = 16, $close = true, $bytes = 'data') {
     return [$value, $metadata['size'] ?? null, $metadata === $GLOBALS['stat'],
         $GLOBALS['events'], $live, $caught === null];
 }
-set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
+\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP;
         return $script.$this->pmssInlinePhpLibraryInNamespace(
             'scripts/lib/runtime/filesystemRead.php', 'RuntimeReadMetadataFixture');

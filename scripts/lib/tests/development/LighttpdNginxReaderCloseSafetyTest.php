@@ -81,7 +81,7 @@ class LighttpdNginxReaderCloseSafetyTest extends TestCase
     private function observe(array $cases): array
     {
         $script = \PMSS\Testing\ProcessFixture\source('NginxReaderCloseFixture',
-            ['caseStart', 'observe', 'releaseThenObserve', 'operationCaptureAndClose']).<<<'PHP'
+            ['caseStart', 'observe', 'releaseThenObserve', 'operationTrace']).<<<'PHP'
 function pmssRegularFilePathIsReadable($path) { return true; }
 function pmssPathTargetIsSafe($path, $links, $missing) { return true; }
 function pmssRegularFileOpenVerified($path, $entry, &$metadata) {
@@ -108,7 +108,7 @@ function pmssAtomicJsonFileWrite($path, $state, $mode) {
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/watchdogNginxLogReader.php', 'NginxReaderCloseFixture');
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
-set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
+\PMSS\Testing\ProcessFixture\warningsThrow();
 $rows = [];
 foreach ($cases as $case) {
     [$mode, $closeResult, $faults, $kind] = $case;
@@ -122,9 +122,8 @@ foreach ($cases as $case) {
         'users' => ['fixtur01' => ['failureCycles' => 2, 'recoveryStage' => $mode === 'escalation' ? 1 : 0]]];
     $GLOBALS['published'] = [];
     $GLOBALS['closeResult'] = $closeResult;
-    [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\pmssLighttpdWatchdogNginxActionsRead',
-        ['/fixture/access.log', '/fixture/state.json', [25000 => 'fixtur01']]);
-    $rows[] = [$result, $caught === $GLOBALS['lastFault'], $live, $GLOBALS['events'], $GLOBALS['published'], strlen($line)];
+    $rows[] = array_merge(operationTrace(__NAMESPACE__.'\pmssLighttpdWatchdogNginxActionsRead',
+        ['/fixture/access.log', '/fixture/state.json', [25000 => 'fixtur01']]), [$GLOBALS['published'], strlen($line)]);
 }
 restore_error_handler();
 echo json_encode($rows);

@@ -98,7 +98,7 @@ function fflush($handle) { return observe('flush', true); }
 function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS['closeResult']); }
 function clearstatcache($clear, $path) { observe('cache'); }
 function filesize($path) { return observe('size', 0); }
-set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
+\PMSS\Testing\ProcessFixture\warningsThrow();
 $operations = [
     [__NAMESPACE__.'\\storageBenchmarkFileReserve', ['/fixture/reserved.dat']],
     [__NAMESPACE__.'\\pmssLiveStatsLastLine', ['/fixture/resources.log']],

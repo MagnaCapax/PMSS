@@ -70,7 +70,7 @@ function observe($payload) {
     });
     return array_merge($values, [$events, is_resource($GLOBALS['tailStream'])]);
 }
-\set_error_handler(static function ($level, $message) { throw new \ErrorException($message, 0, $level); });
+\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP;
         return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/liveStats.php', 'LiveStatsReadTextFixture');
     }
