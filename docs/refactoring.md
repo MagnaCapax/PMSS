@@ -1184,6 +1184,15 @@ bytes before closing. These matches do not establish a substantial runtime arc
 or resolve the customer delivery prerequisite. No extraction was made; cumulative
 runtime LOC and concepts deltas remain zero. Tests stay on the testing machine.
 
+The recheck at `feda8b0f2` compared normalized function bodies across 2,170
+non-bundled PHP paths and six-line windows across 1,072 non-test source paths,
+including extensionless PHP and shebang commands. Five matching windows above
+180 normalized bytes all selected the same three panel-loader fallbacks.
+Literal-normalized function groups above that threshold selected development
+tests only. These fingerprints do not prove semantic equivalence or resolve
+ADR 0322's helper-version delivery prerequisite; the architectural stop rule
+ended the run without extraction. Runtime LOC and concepts deltas remain zero.
+
 Warning-free input fixtures share `pmssAssertNoPhpWarnings()` for PHP error-handler
 installation, capture and restoration. Keep malformed inputs and expected values
 at the callers. Every captured warning fails the shared empty-capture assertion;
