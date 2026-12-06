@@ -40,21 +40,6 @@ final class CgroupIopsLimitApplySafetyTest extends TestCase
         }
     }
 
-    public function testMajorMinorResolverMapsAPartitionToItsDisk(): void
-    {
-        // /home on a partition (/dev/nvme0n1p4) has no /sys/block/<partition>/dev; the throttle needs the disk's token.
-        $read = static function (string $path): string { return ['/sys/block/nvme0n1/dev' => "259:0\n", '/sys/block/sda/dev' => "8:0\n"][$path] ?? ''; };
-        $globbed = [];
-        $glob = static function (string $pattern) use (&$globbed) { $globbed[] = $pattern;
-            return $pattern === '/sys/block/*/nvme0n1p4/partition' ? ['/sys/block/nvme0n1/nvme0n1p4/partition'] : []; };
-        $this->assertSame('259:0', \pmssCgroupPolicyDeviceMajorMinorResolve('/dev/nvme0n1p4', $read, $glob));
-        $this->assertSame('8:0', \pmssCgroupPolicyDeviceMajorMinorResolve('/dev/sda', $read, $glob), 'a whole disk keeps its own token');
-        $two = static function (string $pattern): array { return ['/sys/block/a/x/partition', '/sys/block/b/x/partition']; };
-        $this->assertSame(null, \pmssCgroupPolicyDeviceMajorMinorResolve('/dev/x', $read, $two), 'an ambiguous parent is not guessed');
-        $this->assertSame(null, \pmssCgroupPolicyDeviceMajorMinorResolve('/dev/sd*', $read, $glob), 'a glob character never reaches glob()');
-        $this->assertSame(false, in_array('/sys/block/*/sd*/partition', $globbed, true));
-    }
-
     public function testCronSourceSafetyContracts(): void
     {
         $this->pmssAssertRepoFileContainsOrderedStrings('scripts/cron/cgroupIopsLimitApply.php', [

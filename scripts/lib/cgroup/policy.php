@@ -85,14 +85,14 @@ function pmssCgroupPolicyMountBfqActive(string $mountPath = '/home', ?string $so
     return $complete ? false : null;
 }
 
-/** Resolve major:minor from /sys/block; a partition resolves to its disk, since blkio throttle rules attach to a disk queue. */
-function pmssCgroupPolicyDeviceMajorMinorResolve(string $devicePath, ?callable $reader = null, ?callable $globber = null): ?string
+/** Resolve a block device's kernel major:minor token from /sys/block. */
+function pmssCgroupPolicyDeviceMajorMinorResolve(string $devicePath, ?callable $reader = null): ?string
 {
     if (!pmssCgroupPolicyDeviceTargetIsSafe($devicePath)) return null;
-    $reader = $reader ?? static function (string $path): string { return trim((string) @file_get_contents($path)); };
-    $name = basename($devicePath); $parents = preg_match('/\A[A-Za-z0-9._+-]+\z/', $name) === 1 ? ($globber ?? 'glob')('/sys/block/*/'.$name.'/partition') : [];
-    if (is_array($parents) && count($parents) === 1) $name = basename(dirname(dirname($parents[0])));
-    $majorMinor = trim((string) $reader('/sys/block/'.$name.'/dev'));
+    if ($reader === null) {
+        $reader = function (string $path): string { return trim((string) @file_get_contents($path)); };
+    }
+    $majorMinor = trim((string) $reader('/sys/block/'.basename($devicePath).'/dev'));
     return pmssCgroupPolicyMajorMinorIsValid($majorMinor) ? $majorMinor : null;
 }
 
