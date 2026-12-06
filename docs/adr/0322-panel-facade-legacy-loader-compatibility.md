@@ -48,6 +48,19 @@ siblings, absent APIs, batch refusal and the saved-data Welcome Memory card.
 Test execution stays on testing machines; devbox verification uses PHP syntax
 checks on changed files. This does not repair the external delivery ordering.
 
+## DRY audit evidence (2026-12-06)
+
+A whole-tree scan inventoried 3,635 tracked source paths by extension, PHP prefix
+or shebang. Normalized eight-line windows of at least 200 bytes found this
+three-facade fallback as the only group outside bundled and testing paths.
+Shorter windows also matched recursive iterator construction; token windows
+matched account UID checks and child-process cleanup across delivery boundaries.
+These are candidates, not an equivalence or delivery proof. No extraction was made.
+`PanelFacadeLoaderCompatibilityTest` explicitly expects the batch API to remain
+absent with the legacy loader, so defining it in a facade would change that contract.
+The delivery prerequisite above remains unresolved; runtime LOC and concepts
+deltas are both zero. Tests remain on the testing machine.
+
 ## References
 
 - #1254
