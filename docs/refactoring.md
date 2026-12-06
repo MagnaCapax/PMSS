@@ -1169,20 +1169,20 @@ they are explicitly preserved. `IndexRemoteFramesFailoverTest` deliberately open
 an unclosed payload buffer and checks the resulting buffer balance. The audit
 stopped without a code change; runtime LOC and concepts deltas were both zero.
 
-The 2026-12-05 recheck inventoried 5,318 tracked regular files and scanned 3,616
-source paths selected by extension, PHP prefix or shebang, including extensionless
-commands and bundled code. Six significant-line windows (150-byte minimum),
-normalizing variables and function declaration names, found five groups with at
-least three non-overlapping first-party runtime occurrences after excluding
-bundled and testing paths. Four overlap the three customer-facade loader fallbacks;
-the other crosses media-stack handler boundaries rather than identifying a
-standalone shared operation. Separate PHP token scans included 554 embedded
-fixture programs; normalized matches also include data tables and local adapters.
-These heuristics do not prove behavioral equivalence. [ADR 0322](adr/0322-panel-facade-legacy-loader-compatibility.md)
-deliberately keeps each facade's complete-group preflight local until delivery
-guarantees the shared loader first; `PanelFacadeLoaderCompatibilityTest` covers
-legacy/current loading and refusal behavior. No extraction was made: runtime LOC
-and concepts deltas remain zero. Test execution stays on the testing machine.
+The 2026-12-06 recheck inventoried 3,557 source paths by extension, PHP prefix or
+shebang, including extensionless commands and bundled code. Eight-line windows
+(200-byte minimum, variable normalization) matched the three panel loader fallbacks.
+[ADR 0322](adr/0322-panel-facade-legacy-loader-compatibility.md) retains their local
+preflight until helper-version delivery is guaranteed; `PanelFacadeLoaderCompatibilityTest`
+covers legacy/current loading and refusal. Complete-body comparisons found no
+three-copy function group of at least 45 tokens after normalizing variables,
+identifiers and literals across non-bundled, non-test PHP-bearing paths.
+Comparing 566 embedded function-bearing fixture fragments found two exact
+three-file groups of at least 25 tokens: customer close adapters already delegate
+to `pmssTestingMemoryStreamClose()`, while lighttpd adapters snapshot surviving
+bytes before closing. These matches do not establish a substantial runtime arc
+or resolve the customer delivery prerequisite. No extraction was made; cumulative
+runtime LOC and concepts deltas remain zero. Tests stay on the testing machine.
 
 Warning-free input fixtures share `pmssAssertNoPhpWarnings()` for PHP error-handler
 installation, capture and restoration. Keep malformed inputs and expected values
