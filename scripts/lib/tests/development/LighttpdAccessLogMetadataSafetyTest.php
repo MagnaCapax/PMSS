@@ -3,7 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/lighttpdAccessLogFixture.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
 class LighttpdAccessLogMetadataSafetyTest extends TestCase
@@ -99,31 +99,7 @@ PHP;
     /** Intercept scripts/lib/lighttpd/accessLog.php; every acquired stream is private memory. */
     private function observe(array $cases): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('AccessLogMetadataFixture', ['observe', 'operationObserve']).<<<'PHP'
-// Eligibility checks stay fixed so only opened-inode metadata controls the decision.
-function pmssUserFilePathIsSafe($path) { return true; }
-function pmssRegularFilePathIsReadable($path) { return true; }
-function lstat($path) { return ['mode' => 0100600]; }
-function fopen($path, $mode) {
-    observe('open');
-    return $GLOBALS['handle'] = \pmssTestingMemoryStreamCreate($GLOBALS['line']);
-}
-function flock($handle, $operation) { return observe('lock', true); }
-function pmssLockFileHandleMatchesPath($handle, $path, $stat, &$opened) {
-    observe('identity'); $opened = $GLOBALS['stat']; return true;
-}
-function fseek($handle, $offset) { observe('seek'); return \fseek($handle, $offset); }
-function fgets($handle, $limit) { observe('read'); return \fgets($handle, $limit); }
-function ftruncate($handle, $size) { observe('truncate'); return \ftruncate($handle, $size); }
-function fflush($handle) { observe('flush'); return \fflush($handle); }
-function fclose($handle) {
-    // Capture surviving bytes before closure to detect accidental destructive work on skips.
-    \rewind($handle); $GLOBALS['contents'] = \stream_get_contents($handle);
-    observe('close'); return \fclose($handle);
-}
-function clearstatcache(...$args) {}
-function filesize($path) { return 0; }
-PHP;
+        $script = \PMSS\Testing\LighttpdAccessLogFixture\source('AccessLogMetadataFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/accessLog.php', 'AccessLogMetadataFixture');
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];

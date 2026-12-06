@@ -3,7 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/lighttpdAccessLogFixture.php';
 
 class LighttpdAccessLogSizeSafetyTest extends TestCase
 {
@@ -74,14 +74,8 @@ class LighttpdAccessLogSizeSafetyTest extends TestCase
     /** Intercept scripts/lib/lighttpd/accessLog.php using private memory streams and no host paths. */
     private function observe(array $cases): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('AccessLogSizeFixture', ['observe', 'operationObserve']).<<<'PHP'
-function pmssUserFilePathIsSafe($path) { return true; }
-function pmssRegularFilePathIsReadable($path) { return true; }
-function lstat($path) { return ['mode' => 0100600]; }
-function fopen($path, $mode) {
-    observe('open');
-    return $GLOBALS['handle'] = \pmssTestingMemoryStreamCreate(str_repeat('x', 128));
-}
+        $script = \PMSS\Testing\LighttpdAccessLogFixture\source('AccessLogSizeFixture',
+            ['flock', 'pmssLockFileHandleMatchesPath', 'fseek', 'fgets', 'ftruncate', 'fflush', 'fclose', 'clearstatcache', 'filesize']).<<<'PHP'
 function flock($handle, $operation) { return observe('lock', $GLOBALS['phase'] !== 'lock'); }
 function pmssLockFileHandleMatchesPath($handle, $path, $stat, &$opened) {
     $opened = ['size' => 128, 'nlink' => 1, 'mtime' => 1];

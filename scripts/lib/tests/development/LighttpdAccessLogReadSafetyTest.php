@@ -3,7 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/lighttpdAccessLogFixture.php';
 
 class LighttpdAccessLogReadSafetyTest extends TestCase
 {
@@ -70,18 +70,7 @@ class LighttpdAccessLogReadSafetyTest extends TestCase
     /** Intercept scripts/lib/lighttpd/accessLog.php with private memory streams and fixed eligibility. */
     private function observe(array $cases): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('AccessLogReadFixture', ['observe', 'operationObserve']).<<<'PHP'
-function pmssUserFilePathIsSafe($path) { return true; }
-function pmssRegularFilePathIsReadable($path) { return true; }
-function lstat($path) { return ['mode' => 0100600]; }
-function fopen($path, $mode) {
-    observe('open');
-    return $GLOBALS['handle'] = \pmssTestingMemoryStreamCreate($GLOBALS['line']);
-}
-function flock($handle, $operation) { return observe('lock', true); }
-function pmssLockFileHandleMatchesPath($handle, $path, $stat, &$opened) {
-    observe('identity'); $opened = ['size' => 128, 'nlink' => 1, 'mtime' => 1]; return true;
-}
+        $script = \PMSS\Testing\LighttpdAccessLogFixture\source('AccessLogReadFixture', ['fseek', 'fgets']).<<<'PHP'
 function fseek($handle, $offset) {
     observe('seek');
     return array_key_exists('seek', $GLOBALS['case']) ? $GLOBALS['case']['seek'] : \fseek($handle, $offset);
@@ -90,14 +79,6 @@ function fgets($handle, $limit) {
     observe('read');
     return array_key_exists('read', $GLOBALS['case']) ? $GLOBALS['case']['read'] : \fgets($handle, $limit);
 }
-function ftruncate($handle, $size) { observe('truncate'); return \ftruncate($handle, $size); }
-function fflush($handle) { observe('flush'); return \fflush($handle); }
-function fclose($handle) {
-    \rewind($handle); $GLOBALS['contents'] = \stream_get_contents($handle);
-    observe('close'); return \fclose($handle);
-}
-function clearstatcache(...$args) {}
-function filesize($path) { return 0; }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/accessLog.php', 'AccessLogReadFixture');
         $script .= '$cases = '.var_export($cases, true).';$line = '.var_export(self::LINE, true).';'.<<<'PHP'

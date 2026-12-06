@@ -147,6 +147,12 @@ Traffic account fixtures pass exit-code references through the argument array;
 blkio defaults retain omitted arguments. Benchmark target message capture composes
 inside trace capture, while inode and ioping fixtures retain ordered multi-call observations.
 
+Access-log metadata, read, mutation and final-size fixtures share namespace-local
+memory-stream shims from `testing/lighttpdAccessLogFixture.php`. The existing function
+exporter defines these shims beside the intercepted library; function imports alone
+do not intercept calls compiled in that library's separate eval. Caller-selected
+overrides retain their fault boundaries, close ordering, case matrices and assertions.
+
 Torrent-client operation fixtures use `TestCase::pmssMakeCallbacks($results,
 $events)` for callbacks that return a fixed value and, when an event array is
 passed, append their operation name to it. Results remain explicit, including

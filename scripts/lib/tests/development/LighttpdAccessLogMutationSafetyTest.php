@@ -3,7 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/lighttpdAccessLogFixture.php';
 
 class LighttpdAccessLogMutationSafetyTest extends TestCase
 {
@@ -72,31 +72,18 @@ class LighttpdAccessLogMutationSafetyTest extends TestCase
     /** Substitute every path probe and use only memory streams for native mutations. */
     private function observe(array $cases): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('AccessLogMutationFixture', ['observe', 'operationObserve']).<<<'PHP'
-function pmssUserFilePathIsSafe($path) { return true; }
-function pmssRegularFilePathIsReadable($path) { return true; }
+        $script = \PMSS\Testing\LighttpdAccessLogFixture\source('AccessLogMutationFixture',
+            ['lstat', 'flock', 'ftruncate', 'fflush', 'clearstatcache', 'filesize']).<<<'PHP'
 function lstat($path) {
     observe('stat'); return ['mode' => array_key_exists('mode', $GLOBALS['case']) ? $GLOBALS['case']['mode'] : 0100600];
-}
-function fopen($path, $mode) {
-    observe('open'); return $GLOBALS['handle'] = \pmssTestingMemoryStreamCreate(str_repeat('x', 128));
 }
 function mutationResult($phase) {
     observe($phase, null, $phase);
     return ($GLOBALS['case']['phase'] ?? '') === $phase ? $GLOBALS['case']['value'] : true;
 }
 function flock($handle, $operation) { return mutationResult('lock'); }
-function pmssLockFileHandleMatchesPath($handle, $path, $stat, &$opened) {
-    observe('identity'); $opened = ['size' => 128, 'nlink' => 1, 'mtime' => 1]; return true;
-}
-function fseek($handle, $offset) { observe('seek'); return \fseek($handle, $offset); }
-function fgets($handle, $limit) { observe('read'); return \fgets($handle, $limit); }
 function ftruncate($handle, $size) { $result = mutationResult('truncate'); return $result === true ? \ftruncate($handle, $size) : $result; }
 function fflush($handle) { $result = mutationResult('flush'); return $result === true ? \fflush($handle) : $result; }
-function fclose($handle) {
-    \rewind($handle); $GLOBALS['contents'] = \stream_get_contents($handle);
-    observe('close'); return \fclose($handle);
-}
 function clearstatcache(...$args) { observe('cache'); }
 function filesize($path) { return observe('size', 0); }
 \set_error_handler(static function ($level, $message) { throw new \ErrorException($message, 0, $level); });
