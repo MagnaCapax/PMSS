@@ -63,6 +63,20 @@ function pmssStorageHealthReadLastEntries(string $path): array
         foreach (['timestamp', 'severity', 'kname', 'size', 'model', 'array', 'level', 'state', 'detail', 'operation', 'message'] as $field) {
             if (isset($entry[$field]) && !is_scalar($entry[$field])) return;
         }
+        // Validate only nested fields the table consumes; unused extension data stays intact.
+        if (in_array($kind, ['smart', 'nvme', 'fs'], true) && is_array($entry['flags'] ?? null)) {
+            foreach ($entry['flags'] as $flag) {
+                if ($flag !== null && !is_scalar($flag)) return;
+            }
+        }
+        $metrics = is_array($entry['metrics'] ?? null) ? $entry['metrics'] : [];
+        $textFields = $kind === 'fs' ? ['free_percent', 'inode_free_percent'] : ($kind === 'smart' ? ['health'] : []);
+        foreach ($textFields as $field) {
+            if (isset($metrics[$field]) && !is_scalar($metrics[$field])) return;
+        }
+        // Boolean operands retain legacy arithmetic; other nonnumeric values cannot be divided.
+        if ($kind === 'fs' && isset($metrics['free_bytes'])
+            && !is_bool($metrics['free_bytes']) && !is_numeric($metrics['free_bytes'])) return;
         $last[(string) $kind.'::'.(string) $device] = $entry;
     });
     return $last;

@@ -511,6 +511,13 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   missing fields and unconsumed extension fields retain their existing handling.
   `StorageHealthHistoryMetadataSafetyTest` covers refusal before replacement,
   continued traversal and later valid recovery without host probes.
+  Nested report values receive the same protection before replacing history:
+  SMART health text, filesystem percentage text and displayed flag elements
+  reject non-null containers. Filesystem free bytes require numeric or boolean
+  operands before division. Missing/null values, scalar text, numeric strings,
+  ignored containers and unconsumed extension data retain their handling.
+  `StorageHealthHistoryNestedSafetyTest` covers retained records, later recovery,
+  exact table cells and traversal without filesystem or device probes.
   SMART/NVMe inventory checks share scalar/null metadata handling before any
   conversions or probes. Device finalization deduplicates flags; RAID status
   derivation preserves repeated activity flags and existing payload key order.
