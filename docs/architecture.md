@@ -245,6 +245,13 @@ Keep the canonical installer/update details under `docs/install.md` and
   across `install-media-stack.sh`, including checksum acquisition. Both installers
   can re-execute a downloaded temporary script; extracting a sibling shell library
   needs delivery guarantees for that standalone path before callers depend on it.
+  A further token-window comparison distinguishes child cleanup contracts:
+  `pmssDockerLsioSeedCapture()` and `pmssAgentRun()` close two pipes, then attempt
+  termination and reaping; `pmssToggleAppQuiAccountCommand()` closes three pipes
+  before the same child cleanup. `pmssHermesStart()` closes three pipes and reaps
+  without termination. Their nested `finally` blocks preserve cleanup after a
+  close throws; a shared implementation must retain both pipe ownership and
+  the caller's termination policy, not infer equivalence from matching windows.
   No runtime extraction was made; runtime LOC and concepts deltas remain 0.
   Syntax checks do not apply to this documentation-only change; execution tests
   remain on the testing VM and CI.
