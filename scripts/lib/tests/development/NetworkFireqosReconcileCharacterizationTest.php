@@ -4,7 +4,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/network/fireqos.php';
-require_once dirname(__DIR__, 2).'/testing/filesystem.php';
+require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 
 class NetworkFireqosReconcileCharacterizationTest extends TestCase
 {
@@ -17,27 +17,26 @@ class NetworkFireqosReconcileCharacterizationTest extends TestCase
 
     private function reconcile(bool $binary, array $reads, int $rc = 0): array
     {
-        $script = 'namespace FireqosReconcileFixture; require '.var_export($this->pmssRepoPath('scripts/lib/network/fireqos.php'), true).';';
+        $script = \PMSS\Testing\ProcessFixture\source('FireqosReconcileFixture', ['observe', 'operationObserve'])
+            .'require '.var_export($this->pmssRepoPath('scripts/lib/network/fireqos.php'), true).';'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';';
         $script .= <<<'PHP'
 $GLOBALS['case'] = json_decode(getenv('PMSS_TEST_FIREQOS_CASE'), true);
-$GLOBALS['trace'] = [];
-function pmssCommandPath($binary) { $GLOBALS['trace'][] = ['binary', $binary]; return $GLOBALS['case']['binary'] ? '/fixture/fireqos' : ''; }
+function pmssCommandPath($binary) { return observe(['binary', $binary], $GLOBALS['case']['binary'] ? '/fixture/fireqos' : '', 'binary'); }
 function networkFireqosUserCaps($config, $users) {
-    $GLOBALS['trace'][] = ['caps', $config, $users];
-    return ['fixtur02' => ['uid' => 1002, 'cap' => null], 'fixtur01' => ['uid' => 1001, 'cap' => 25]];
+    return observe(['caps', $config, $users], ['fixtur02' => ['uid' => 1002, 'cap' => null], 'fixtur01' => ['uid' => 1001, 'cap' => 25]], 'caps');
 }
-function pmssResolvePathFromEnv($key, $default) { $GLOBALS['trace'][] = ['path', $key, $default]; return '/fixture/policy'; }
-function file_get_contents($path) { $GLOBALS['trace'][] = ['read', $path]; return array_shift($GLOBALS['case']['reads']); }
+function pmssResolvePathFromEnv($key, $default) { return observe(['path', $key, $default], '/fixture/policy', 'path'); }
+function file_get_contents($path) { return observe(['read', $path], array_shift($GLOBALS['case']['reads']), 'read'); }
 function pmssLogFormatTimestampedLine($message) { return $message."\n"; }
-function exec($command, &$output, &$rc) { $GLOBALS['trace'][] = ['exec', $command]; $rc = $GLOBALS['case']['rc']; }
+function exec($command, &$output, &$rc) { observe(['exec', $command], null, 'exec'); $rc = $GLOBALS['case']['rc']; }
 PHP;
         $script .= \pmssTestingFunctionExports(['networkFireqosReconcile', 'networkFireqosCapChanges',
             'networkFireqosRenderedUserCaps', 'networkFireqosNeedsApply'], 'FireqosReconcileFixture');
         $script .= <<<'PHP'
-ob_start();
-networkFireqosReconcile(['throttle' => ['max' => 90]], ['fixtur01', 'fixtur02']);
-$output = ob_get_clean();
-echo json_encode([$output, $GLOBALS['trace'], $GLOBALS['case']['reads']]);
+[$captured, $events] = operationObserve('pmssTestingStdoutCapture',
+    [__NAMESPACE__.'\\networkFireqosReconcile', [['throttle' => ['max' => 90]], ['fixtur01', 'fixtur02']]]);
+echo json_encode([$captured[1], $events, $GLOBALS['case']['reads']]);
 PHP;
         return $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_FIREQOS_CASE' => json_encode(
             ['binary' => $binary, 'reads' => $reads, 'rc' => $rc])]);

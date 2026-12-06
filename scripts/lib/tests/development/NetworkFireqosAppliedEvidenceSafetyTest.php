@@ -83,7 +83,8 @@ PHP;
     {
         $script = \PMSS\Testing\ProcessFixture\source('FireqosAppliedEvidenceFixture', ['observe', 'operationObserve'])
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/network/fireqos.php'), true).';'
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';';
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';';
         $script .= <<<'PHP'
 function pmssCommandPath($binary) { return '/fixture/fireqos'; }
 function networkFireqosUserCaps($config, $users) { return ['fixtur01' => ['uid' => 1001, 'cap' => 25]]; }
@@ -97,12 +98,9 @@ function exec($command, &$output, &$rc) { observe(['exec', $command], null, 'exe
 function pmssLogFormatTimestampedLine($message) { return $message."\n"; }
 function reconcileObserve(array $reads): array {
     $GLOBALS['reads'] = $reads;
-    return operationObserve(static function () {
-        ob_start();
-        try { networkFireqosReconcile([], ['fixtur01']); }
-        finally { $output = ob_get_clean(); }
-        return $output;
-    });
+    [$captured, $events] = operationObserve('pmssTestingStdoutCapture',
+        [__NAMESPACE__.'\\networkFireqosReconcile', [[], ['fixtur01']]]);
+    return [$captured[1], $events];
 }
 set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
 $valid = "class group users\nclass fixtur01 ceil 25Mbit\nclass group end\n";

@@ -4,33 +4,28 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/network/fireqos.php';
-require_once dirname(__DIR__, 2).'/testing/filesystem.php';
+require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 
 class NetworkFireqosRenderCharacterizationTest extends TestCase
 {
     private function render(array $case): array
     {
-        $script = 'namespace FireqosRenderFixture;';
+        $script = \PMSS\Testing\ProcessFixture\source('FireqosRenderFixture', ['observe', 'operationObserve']);
         $script .= <<<'PHP'
 $GLOBALS['case'] = json_decode(getenv('PMSS_TEST_FIREQOS_CASE'), true);
-$GLOBALS['trace'] = [];
-function pmssResolvePathFromEnv($key, $default) { $GLOBALS['trace'][] = ['path', $key, $default]; return '/fixture/template'; }
-function is_file($path) { $GLOBALS['trace'][] = ['file', $path]; return $GLOBALS['case']['exists']; }
-function file_get_contents($path) { $GLOBALS['trace'][] = ['read', $path]; return $GLOBALS['case']['template']; }
-function networkFireqosUserCaps($config, $users) { $GLOBALS['trace'][] = ['caps', $config, $users]; return $GLOBALS['case']['caps']; }
+function pmssResolvePathFromEnv($key, $default) { return observe(['path', $key, $default], '/fixture/template', 'path'); }
+function is_file($path) { return observe(['file', $path], $GLOBALS['case']['exists'], 'file'); }
+function file_get_contents($path) { return observe(['read', $path], $GLOBALS['case']['template'], 'read'); }
+function networkFireqosUserCaps($config, $users) { return observe(['caps', $config, $users], $GLOBALS['case']['caps'], 'caps'); }
 class Localnet {
-    public function __toString() { $GLOBALS['trace'][] = ['localnet']; return '192.0.2.0/24'; }
+    public function __toString() { return observe(['localnet'], '192.0.2.0/24', 'localnet'); }
 }
 PHP;
-        // Exporting the entry point also characterizes its pre-split implementation.
-        $names = ['networkBuildFireqosConfig'];
-        if (function_exists('networkFireqosConfigRender')) $names[] = 'networkFireqosConfigRender';
-        $script .= \pmssTestingFunctionExports($names, 'FireqosRenderFixture');
+        $script .= \pmssTestingFunctionExports(['networkBuildFireqosConfig', 'networkFireqosConfigRender'], 'FireqosRenderFixture');
         $script .= <<<'PHP'
 $case = $GLOBALS['case'];
 $localnets = $case['localnets'] === null ? [new Localnet()] : $case['localnets'];
-$bytes = networkBuildFireqosConfig($case['config'], ['fixtur01', 'fixtur02'], $localnets);
-echo json_encode([$bytes, $GLOBALS['trace']]);
+echo json_encode(operationObserve(__NAMESPACE__.'\\networkBuildFireqosConfig', [$case['config'], ['fixtur01', 'fixtur02'], $localnets]));
 PHP;
         return $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_FIREQOS_CASE' => json_encode($case)]);
     }

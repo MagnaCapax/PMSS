@@ -137,6 +137,9 @@ Boundary fixtures import `ProcessFixture\operationObserve()` to reset the event
 trace and return `[result, events]` for one operation. Arguments, defaults and
 aggregate observations stay with callers; exceptions propagate unchanged.
 `LogStreamMetadataSafetyTest` pins reset, ordering, results and fault identity.
+FireQOS fixtures compose trace capture with shared stdout and exception snapshots;
+traffic collection captures the original acquisition throwable. Case matrices,
+strict traces, diagnostic bytes and throwable identity remain caller-owned.
 Marker, verified-open, access-log, stream-close and benchmark signal fixtures
 compose it around `pmssTestingOperationCapture()` for `[[result, throwable], events]`.
 Reference outputs and observations before shutdown retries remain caller-owned.

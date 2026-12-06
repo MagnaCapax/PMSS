@@ -67,17 +67,16 @@ final class TrafficCollectionCharacterizationTest extends TestCase
         foreach ([1, 2] as $throwAt) {
             $commands = [];
             $fault = new \RuntimeException('fixture acquisition fault');
-            try {
-                \pmssTrafficCollectOutputUsage(static function (string $command, array &$output, int &$rc) use ($throwAt, $fault, &$commands): void {
+            [$result, $error] = \pmssTestingOperationCapture('pmssTrafficCollectOutputUsage', [
+                static function (string $command, array &$output, int &$rc) use ($throwAt, $fault, &$commands): void {
                     $commands[] = $command;
                     if (count($commands) === $throwAt) throw $fault;
                     $output = ['header'];
                     $rc = 0;
-                });
-                $this->assertTrue(false, 'Expected acquisition fault');
-            } catch (\RuntimeException $error) {
-                $this->assertSame($fault, $error);
-            }
+                },
+            ]);
+            $this->assertSame(null, $result);
+            $this->assertSame($fault, $error);
             $this->assertSame($throwAt, count($commands));
         }
     }

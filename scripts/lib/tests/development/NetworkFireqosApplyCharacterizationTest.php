@@ -4,40 +4,36 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/network/fireqos.php';
-require_once dirname(__DIR__, 2).'/testing/filesystem.php';
+require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 
 class NetworkFireqosApplyCharacterizationTest extends TestCase
 {
     private function apply(string $mode): array
     {
-        $script = 'namespace FireqosApplyFixture;';
+        $script = \PMSS\Testing\ProcessFixture\source('FireqosApplyFixture', ['observe', 'operationObserve']);
         $script .= <<<'PHP'
 $GLOBALS['mode'] = getenv('PMSS_TEST_FIREQOS_MODE');
-$GLOBALS['trace'] = [];
 function pmssResolvePathFromEnv($key, $default) { return $key === 'PMSS_FIREQOS_CONFIG_PATH' ? '/fixture/config/policy' : '/fixture/log/output'; }
 function pmssDirEnsureExists($path, $mode) {
-    $GLOBALS['trace'][] = ['dir', $path, $mode];
-    return $GLOBALS['mode'] !== ($mode === 0755 ? 'config-dir' : 'log-dir');
+    return observe(['dir', $path, $mode], $GLOBALS['mode'] !== ($mode === 0755 ? 'config-dir' : 'log-dir'), 'dir');
 }
-function pmssAtomicWriteFile($path, $bytes, $mode) { $GLOBALS['trace'][] = ['write', $path, $bytes, $mode]; return $GLOBALS['mode'] !== 'write'; }
-function pmssCommandPath($binary) { $GLOBALS['trace'][] = ['binary', $binary]; return $GLOBALS['mode'] === 'missing' ? '' : '/fixture/fireqos'; }
-function logMessage($message) { $GLOBALS['trace'][] = ['log', $message]; }
+function pmssAtomicWriteFile($path, $bytes, $mode) { return observe(['write', $path, $bytes, $mode], $GLOBALS['mode'] !== 'write', 'write'); }
+function pmssCommandPath($binary) { return observe(['binary', $binary], $GLOBALS['mode'] === 'missing' ? '' : '/fixture/fireqos', 'binary'); }
+function logMessage($message) { observe(['log', $message], null, 'log'); }
 function exec($command, &$output, &$rc) {
-    $GLOBALS['trace'][] = ['exec', $command];
+    observe(['exec', $command], null, 'exec');
     if ($GLOBALS['mode'] === 'throw') throw new \RuntimeException('activation');
     $rc = in_array($GLOBALS['mode'], ['failed', 'rename'], true) ? 7 : 0;
 }
 function pmssLogFormatTimestampedLine($message, $format, $separator) { return 'STAMP'.$separator.$message; }
-function file_put_contents($path, $bytes, $flags) { $GLOBALS['trace'][] = ['append', $path, $bytes, $flags]; return false; }
-function rename($from, $to) { $GLOBALS['trace'][] = ['rename', $from, $to]; return $GLOBALS['mode'] !== 'rename'; }
-function unlink($path) { $GLOBALS['trace'][] = ['unlink', $path]; return false; }
+function file_put_contents($path, $bytes, $flags) { return observe(['append', $path, $bytes, $flags], false, 'append'); }
+function rename($from, $to) { return observe(['rename', $from, $to], $GLOBALS['mode'] !== 'rename', 'rename'); }
+function unlink($path) { return observe(['unlink', $path], false, 'unlink'); }
 PHP;
         $script .= \pmssTestingFunctionExport('networkApplyFireqos', 'FireqosApplyFixture');
         $script .= <<<'PHP'
-$error = null;
-try { $result = networkApplyFireqos("POLICY\n"); }
-catch (\Throwable $caught) { $result = null; $error = [get_class($caught), $caught->getMessage()]; }
-echo json_encode([$result, $error, $GLOBALS['trace']]);
+[$captured, $events] = operationObserve('pmssTestingOperationSnapshot', [__NAMESPACE__.'\\networkApplyFireqos', ["POLICY\n"]]);
+echo json_encode(array_merge($captured, [$events]));
 PHP;
         return $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_FIREQOS_MODE' => $mode]);
     }
