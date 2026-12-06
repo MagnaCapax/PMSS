@@ -11,9 +11,9 @@ function pmssStorageHealthHomeArrayResolve(?string $mountsPath = null): ?string
     if (!is_array($mounts = @file($mountsPath, FILE_IGNORE_NEW_LINES))) {
         return null;
     }
-    // Check the whole observation before normalization or selecting an early /home row.
+    // Require text throughout before normalization or selecting an early /home row.
     foreach ($mounts as $line) {
-        if (pmssFilesystemPathHasNulByte($line)) {
+        if (!is_string($line) || pmssFilesystemPathHasNulByte($line)) {
             return null;
         }
     }
@@ -26,7 +26,12 @@ function pmssStorageHealthHomeArrayResolve(?string $mountsPath = null): ?string
         if (pmssFilesystemPathHasNulByte($source)) {
             return null;
         }
-        return preg_match('#/(md\d+)$#', @realpath($source) ?: $source, $matches) === 1 ? $matches[1] : null;
+        $canonical = @realpath($source);
+        // A failed lookup keeps the direct-md fallback; malformed observations cannot name an array.
+        if ($canonical !== false && (!is_string($canonical) || pmssFilesystemPathHasNulByte($canonical))) {
+            return null;
+        }
+        return preg_match('#/(md\d+)$#', $canonical ?: $source, $matches) === 1 ? $matches[1] : null;
     }
     return null;
 }

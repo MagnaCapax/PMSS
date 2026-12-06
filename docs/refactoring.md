@@ -8,6 +8,15 @@ Valid text, read failures, NUL refusal and bitmap findings retain their contract
 unchanged text forwarding; tests run on testing machines, with changed-file PHP
 syntax checks on the devbox.
 
+Home-array resolution requires string mount-table rows before normalization or
+selection, including rows after the first `/home` entry. Canonical-path observations
+must be strings without NUL bytes or the existing `false` lookup failure; malformed
+observations retain the unavailable `null` result without conversion hooks or
+stream consumption. Direct-md fallback, escaped spaces, first-home selection and
+valid canonical paths keep their contracts. `StorageHealthHomeArrayObservationSafetyTest`
+intercepts both filesystem reads; execution stays on the testing machine, with
+changed-file PHP syntax checks on the devbox.
+
 FireQOS (ADR 0366) keeps its stable public include and acquisition helpers in
 `network/fireqos.php`. `fireqosRender.php` owns template projection, applied-cap
 decoding and drift descriptions; `fireqosApply.php` owns publication and activation;
