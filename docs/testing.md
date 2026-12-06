@@ -4,6 +4,15 @@ PMSS splits tests into two tiers:
 - Development: `php scripts/lib/tests/development/Runner.php` — hermetic, fast, no network/system mutation.
 - Production: `php scripts/lib/tests/production/Runner.php` — read-only probes on live hosts after provisioning.
 
+`RegularFileSnapshotIdentitySafetyTest` exercises the runtime regular-file opener
+in `scripts/lib/runtime/filesystemStream.php` and its customer-local support copy
+in `etc/skel/bin/pmssSupport/localFilesystem.php`. Observed and supplied snapshots
+must contain native integer mode, device and inode fields before opening. Missing
+or malformed identity fields cannot certify acquisition by comparing equal to
+equally malformed handle metadata. Memory-only fixtures preserve native integer
+extremes, output metadata, open arguments and caller ownership (ADR 0167).
+Execute these fixtures only on a testing machine; devbox checks changed-file PHP syntax.
+
 `UpdateStep2ErrorHandlingPolicyWiringTest` covers shared runtime constant defaults,
 including repeated definitions and false, zero, empty-string, null and array overrides.
 Defaults stay at each caller's load point; the standalone bootstrap remains self-contained.

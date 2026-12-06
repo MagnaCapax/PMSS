@@ -58,7 +58,10 @@ function pmssSupportLocalRegularFileOpenVerified(string $path, ?array $pathStat 
         clearstatcache(true, $path);
         $pathStat = @lstat($path);
     }
-    if (!is_array($pathStat) || (($pathStat['mode'] ?? 0) & 0170000) !== 0100000) return false;
+    // Native stat identity fields are integers; absent fields can otherwise compare equal as null.
+    if (!is_array($pathStat) || !is_int($pathStat['mode'] ?? null)
+        || !is_int($pathStat['dev'] ?? null) || !is_int($pathStat['ino'] ?? null)
+        || ($pathStat['mode'] & 0170000) !== 0100000) return false;
     $handle = @fopen($path, 'rbn');
     if (!pmssSupportLocalStreamHandleIsOpen($handle)) return false;
     $verified = false;
