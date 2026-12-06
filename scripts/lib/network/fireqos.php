@@ -19,8 +19,10 @@ function networkFireqosUserCaps(array $networkConfig, array $users): array
         if (!pmssValidateUsername($username)) {
             continue;
         }
-        // Validate raw bytes before whitespace normalization can erase NUL corruption.
-        $uid = pmssUnsignedDecimalIntParse((string) @shell_exec('id -u '.escapeshellarg($username).' 2>/dev/null'), true);
+        // Only observed text can supply a UID; casts can invoke hooks or invent numeric evidence.
+        // Decimal parsing still rejects raw NUL bytes before whitespace normalization.
+        $uidText = @shell_exec('id -u '.escapeshellarg($username).' 2>/dev/null');
+        $uid = is_string($uidText) ? pmssUnsignedDecimalIntParse($uidText, true) : null;
         if ($uid === null) {
             continue;
         }
@@ -30,7 +32,9 @@ function networkFireqosUserCaps(array $networkConfig, array $users): array
         if (is_file($markerPath)) {
             // The root runtime marker carries the cap trafficLimits.php chose; an empty marker
             // (written before the cap was recorded there) means the default cap.
-            $stored = pmssUnsignedDecimalIntParse((string) pmssReadRegularFileContentsVerified($markerPath, pmssTestModeEnabled() ? null : 0, 32), true);
+            // Non-text observations use that same fallback without conversion hooks.
+            $capText = pmssReadRegularFileContentsVerified($markerPath, pmssTestModeEnabled() ? null : 0, 32);
+            $stored = is_string($capText) ? pmssUnsignedDecimalIntParse($capText, true) : null;
             $capMbit = ($stored !== null && $stored > 0) ? $stored : $defaultCapMbit;
         }
         $caps[$username] = ['uid' => $uid, 'cap' => $capMbit];

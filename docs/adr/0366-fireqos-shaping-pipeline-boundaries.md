@@ -49,6 +49,14 @@ There is one implementation of each responsibility, with no alternate mode.
   activation failures, diagnostics and post-rebuild verification. Tests execute on
   testing machines; local verification checks changed-file PHP syntax only.
 
+UID command output and verified cap-marker contents are checked as text before
+decimal parsing. Non-text observations cannot invoke conversion hooks or invent
+a numeric UID/cap: they retain the skipped-account or configured-cap fallback.
+Native command/read failures, valid text, raw NUL rejection, integer bounds,
+root-owner verification, read limits and later-account processing stay unchanged.
+`NetworkFireqosObservationTypeSafetyTest` intercepts these boundaries and checks
+non-consumption of objects and streams; its execution belongs on the testing VM.
+
 ## Security Review
 
 The upstream tutorial identifies FireQOS configurations as shell scripts. A
