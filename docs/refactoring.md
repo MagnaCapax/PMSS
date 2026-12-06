@@ -1221,6 +1221,18 @@ tests only. These fingerprints do not prove semantic equivalence or resolve
 ADR 0322's helper-version delivery prerequisite; the architectural stop rule
 ended the run without extraction. Runtime LOC and concepts deltas remain zero.
 
+The recheck at `aaea2db5d` inventoried 3,574 tracked source paths, including
+extensionless commands and bundled code. Seven-line runtime windows (170-byte
+minimum, variable normalization) again selected the three panel-loader fallbacks;
+five-line windows above 140 bytes found no three-file group in the additional
+non-`.php` first-party sources. Short token windows also matched account selectors
+and process cleanup across delivery boundaries, without establishing equivalent
+policies. ADR 0322 still requires independent facade delivery. A fixture-report
+extraction into `testing/processFixture.php` would select 179 development test
+files by direct include references, exceeding this lane's 100-file test-scope
+limit. No extraction was made: the architectural stop applies, protected and
+cooling-period files stay untouched, and runtime LOC and concepts deltas are zero.
+
 Warning-free input fixtures share `pmssAssertNoPhpWarnings()` for PHP error-handler
 installation, capture and restoration. Keep malformed inputs and expected values
 at the callers. Every captured warning fails the shared empty-capture assertion;
