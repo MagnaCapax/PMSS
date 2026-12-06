@@ -226,6 +226,12 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   through unchanged; the caller's umask is restored on success, failed opens,
   exceptions and errors. Successful streams remain caller-owned.
 - `pmssReadRegularFileContentsVerified()` returns `null` for a `PHP_INT_MAX` byte limit, whose one-byte overread would overflow the stream length; valid bounded reads retain their content and metadata contract.
+  Bounded reads require a native nonnegative opened-inode size within the limit
+  before consuming the stream. Both read policies require literal `true` from
+  closure before returning contents or metadata; malformed evidence retains the
+  existing `null` result. Unbounded pseudo-file reads retain their size-independent
+  behavior. `RuntimeFileReadMetadataSafetyTest` covers these boundaries with memory
+  streams; execution stays on the testing machine.
 - `pmssHostnameRead()` returns the caller's unmodified default for empty or
   NUL-containing paths before file I/O, failed reads, and NUL-containing contents.
   Ordinary contents retain trimming and caller-owned hostname validation.

@@ -22,14 +22,16 @@ function pmssRegularFileRead(string $path, ?int $requiredUid = null, ?int $maxBy
     try {
         if (!pmssUserFileStatIsSingleRegular($opened)
             || ($requiredUid !== null && ($opened['uid'] ?? null) !== $requiredUid)
-            || ($maxBytes !== null && ($opened['size'] ?? PHP_INT_MAX) > $maxBytes)) return null;
+            // Only native nonnegative sizes can establish a bounded read's length.
+            || ($maxBytes !== null && (!is_int($opened['size'] ?? null)
+                || $opened['size'] < 0 || $opened['size'] > $maxBytes))) return null;
         $contents = $maxBytes === null ? @stream_get_contents($handle) : @stream_get_contents($handle, $maxBytes + 1);
         if (!is_string($contents) || ($maxBytes !== null && (strlen($contents) > $maxBytes || strlen($contents) !== $opened['size']))) return null;
     } finally {
         $closed = @fclose($handle);
     }
     // A failed close cannot certify contents or publish an opened-inode snapshot.
-    if (!$closed) return null;
+    if ($closed !== true) return null;
     $metadata = $opened;
     return $contents;
 }
