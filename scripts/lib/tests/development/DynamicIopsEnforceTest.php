@@ -54,10 +54,13 @@ class DynamicIopsEnforceTest extends TestCase
         $this->assertSame(5000.0, $high['host_read_iops'], 'a ceiling above the floor is used as measured');
         $configured = $this->policy(); $configured['cgroup']['readIopsClassFloors'] = ['nvme' => 2000];
         $this->assertSame(2000.0, \pmssDynamicIopsAllocate($this->users(), $configured, $nvme, 0.37, null, null, false)['host_read_iops']);
-        foreach ([null, 0.0] as $none) {
+        // With media set, missing or invalid evidence must stay missing-ceiling: the floor never enforces on no measurement.
+        foreach ([null, 0.0, NAN, INF, -1.0] as $none) {
             $missing = \pmssDynamicIopsAllocate($this->users(), $this->policy(), $nvme, $none, null, null, false);
             $this->pmssAssertArraySubsetSame(['host_read_iops' => 0.0, 'fallback' => 'missing-ceiling'], $missing);
         }
+        $odd = \pmssDynamicIopsAllocate($this->users(), $this->policy(), ['media' => 'tape'] + $nvme, 0.37, null, null, false);
+        $this->assertSame(0.37, $odd['host_read_iops'], 'an unknown media gets no floor');
     }
 
     public function testMissingOrInvalidIowaitDoesNotSelectFallback(): void

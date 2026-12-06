@@ -273,17 +273,17 @@ and the [logging field map/read commands](observability/logging.md#io-sharing-ob
 caps in the existing IOPS cron; since [ADR 0231](adr/0231-read-caps-enforced-by-default-and-contention-without-cap-stall.md)
 that is the shipped default on every host, with placement on. Running account
 tasks reach the capped slice at the next user-manager restart or reboot; verify
-membership before judging a host. The local policy can tune or stop it:
-
-```php
-<?php
-return ['cgroup' => ['dynamicIops' => ['mode' => 'off']]];
-```
+membership before judging a host. The shipped mode is `auto`
+([ADR 0271](adr/0271-read-caps-follow-the-kernel.md)): enforce on a kernel 6.12 or
+newer with the cgroup v1 memory and blkio throttle controllers, off otherwise.
+There is no host-local policy ([ADR 0233](adr/0233-no-host-local-cgroup-policy.md)).
 
 A host still set to the removed `shadow` mode enforces.
 
-The pool comes from the published read ceiling only; enforce ignores benchmark
-figures. Caps cut the reads that ceiling measures, so while the mode is
+The pool comes from the published read ceiling, but when that ceiling is above
+zero it never sizes below the class floor of the `/home` media
+([ADR 0367](adr/0367-read-pool-never-sizes-below-the-storage-class-floor.md));
+enforce ignores benchmark figures. Caps cut the reads that ceiling measures, so while the mode is
 `enforce` the published read IOPS may rise but never falls below the value kept
 in the 0600 `/var/lib/pmss/io-ceiling-anchor.json`. The cache then records
 `read_iops_anchored: true` and the anchor's original day. The first run anchors
