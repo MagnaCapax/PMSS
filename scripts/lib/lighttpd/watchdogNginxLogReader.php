@@ -39,6 +39,10 @@ function pmssLighttpdWatchdogNginxActionsRead(string $logPath, string $statePath
         $eventsByPort = array();
         $partialLine = false;
         while (($line = @fgets($handle)) !== false) {
+            // Only nonempty text proves read progress; malformed observations cannot consume state.
+            if (!is_string($line) || $line === '') {
+                return array();
+            }
             if (substr($line, -1) !== "\n") {
                 // Preserve the incomplete line for the next run only if rewind succeeds.
                 if (@fseek($handle, -strlen($line), SEEK_CUR) !== 0) {
@@ -61,11 +65,11 @@ function pmssLighttpdWatchdogNginxActionsRead(string $logPath, string $statePath
             }
         }
         // A read error is not EOF: do not publish a cursor past unprocessed lines.
-        if (!$partialLine && !feof($handle)) {
+        if (!$partialLine && feof($handle) !== true) {
             return array();
         }
         $newOffset = @ftell($handle);
-        if (!is_int($newOffset)) {
+        if (!is_int($newOffset) || $newOffset < 0) {
             return array();
         }
     } finally {

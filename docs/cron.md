@@ -78,7 +78,10 @@ append logs to `/var/log/pmss/<script>.log`. Highlights include:
   state, saving its cursor or returning actions. A failed close leaves the prior
   state available for the next run and returns no actions. Successful reads,
   partial-line handling and first-run baselining retain their behavior (ADR 0009).
-  `LighttpdNginxReaderCloseSafetyTest` covers closure results and fault precedence
+  Reads must supply nonempty text, EOF must be an explicit boolean true, and
+  the final cursor must be a nonnegative integer. Malformed observations close
+  the stream and return no actions without publishing state.
+  `LighttpdNginxReaderCloseSafetyTest` covers stream results and fault precedence
   with memory streams; tests execute on the testing VM, with changed-file PHP
   syntax checks on the devbox.
 - `lighttpdAccessLogTrim.php` – Truncate `~/.lighttpd/access.log` in place once

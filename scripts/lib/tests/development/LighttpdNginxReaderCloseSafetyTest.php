@@ -1,5 +1,5 @@
 <?php
-/** Guard nginx watchdog cursor publication and recovery actions after log-stream closure failures. */
+/** Guard nginx watchdog cursor publication and recovery actions after stream observation failures. */
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
@@ -8,6 +8,24 @@ require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 
 class LighttpdNginxReaderCloseSafetyTest extends TestCase
 {
+    /** Malformed stream results cannot authorize publication, even after valid failure evidence. */
+    public function testMalformedReadEofAndPositionResultsPreserveStateAndCloseTheStream(): void
+    {
+        $cases = [];
+        foreach ([
+            'read' => [null, true, 0, 1, 1.5, '', [], ['line']],
+            'eof' => [null, false, 0, 1, 1.5, '', '1', [], ['eof']],
+            'tell' => [null, false, true, -1, -PHP_INT_MAX, 0.0, 1.5, '0', [], [1]],
+        ] as $phase => $values) {
+            foreach ($values as $value) $cases[] = ['failure', true, [], null, [$phase => $value]];
+        }
+        foreach ($this->observe($cases) as [$result, $identity, $live, $events, $published]) {
+            $this->assertSame([[], true, false, [], 'close'],
+                [$result, $identity, $live, $published, end($events)]);
+            $this->assertFalse(in_array('advance', $events, true));
+        }
+    }
+
     /** A failed close must preserve the cursor even at either recovery threshold or first-run EOF. */
     public function testFailedClosureCannotPublishStateOrReturnRecoveryActions(): void
     {
@@ -71,8 +89,12 @@ function pmssRegularFileOpenVerified($path, $entry, &$metadata) {
     return $GLOBALS['handles'][] = \pmssTestingMemoryStreamCreate($GLOBALS['text']);
 }
 function pmssJsonFileReadAssoc($path, $safe) { return observe('state', $GLOBALS['state']); }
-function fgets($handle) { observe('read'); return \fgets($handle); }
-function ftell($handle) { return observe('tell', \ftell($handle)); }
+function result($phase, $native) {
+    return array_key_exists($phase, $GLOBALS['results']) ? $GLOBALS['results'][$phase] : $native;
+}
+function fgets($handle) { observe('read'); return result('read', \fgets($handle)); }
+function feof($handle) { return result('eof', \feof($handle)); }
+function ftell($handle) { return observe('tell', result('tell', \ftell($handle))); }
 function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS['closeResult']); }
 function pmssLighttpdWatchdogNginxStateAdvance($state, $events, $users) {
     observe('advance');
@@ -88,8 +110,10 @@ PHP;
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
 $rows = [];
-foreach ($cases as [$mode, $closeResult, $faults, $kind]) {
+foreach ($cases as $case) {
+    [$mode, $closeResult, $faults, $kind] = $case;
     caseStart($faults, $kind);
+    $GLOBALS['results'] = $case[4] ?? [];
     $line = 'fixture pmss_status="502" pmss_upstream_addr="127.0.0.1:25000"'
         .' pmss_upstream_status="502" pmss_upstream_header_time="'.($mode === 'healthy' ? '0.003' : '-')."\"\n";
     $GLOBALS['text'] = $mode === 'empty' ? '' : $line.($mode === 'partial' ? 'incomplete' : '');
