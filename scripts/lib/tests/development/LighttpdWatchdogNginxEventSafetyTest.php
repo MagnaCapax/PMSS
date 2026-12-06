@@ -4,6 +4,7 @@ namespace PMSS\Tests;
 
 require_once dirname(__DIR__, 2).'/lighttpd/watchdogNginxLog.php';
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 
 class LighttpdWatchdogNginxEventSafetyTest extends TestCase
 {
@@ -41,8 +42,8 @@ class LighttpdWatchdogNginxEventSafetyTest extends TestCase
         foreach (['-', '0', '0.003'] as $headerTime) {
             $line = $this->line($headerTime);
             // Cover the prefix, every suffix field and both record edges.
-            for ($offset = 0; $offset <= strlen($line); $offset++) {
-                $this->assertIgnored(substr($line, 0, $offset)."\0".substr($line, $offset));
+            foreach (\pmssTestingNulInsertions($line) as $corrupt) {
+                $this->assertIgnored($corrupt);
             }
         }
     }

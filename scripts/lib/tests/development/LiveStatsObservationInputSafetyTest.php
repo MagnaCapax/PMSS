@@ -4,6 +4,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/liveStats.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 
 class LiveStatsObservationInputSafetyTest extends TestCase
 {
@@ -22,9 +23,9 @@ class LiveStatsObservationInputSafetyTest extends TestCase
     {
         $this->assertSame(self::COUNTERS, \pmssLiveStatsNodeCountersParse(...self::INPUTS));
         foreach (self::INPUTS as $field => $raw) {
-            for ($offset = 0; $offset <= strlen($raw); $offset++) {
+            foreach (\pmssTestingNulInsertions($raw) as $offset => $corrupt) {
                 $inputs = self::INPUTS;
-                $inputs[$field] = substr($raw, 0, $offset)."\0".substr($raw, $offset);
+                $inputs[$field] = $corrupt;
                 $this->assertSame(null, \pmssLiveStatsNodeCountersParse(...$inputs),
                     'field '.$field.' offset '.$offset);
             }
@@ -54,12 +55,11 @@ class LiveStatsObservationInputSafetyTest extends TestCase
             2 => [' eth0: ', '7000 1 0 0 0 0 0 0 3000 1 0 0 0 0 0 0']] as $field => [$prefix, $row]) {
             $values = explode(' ', $row);
             // Even the last counted field and ignored guest/network fields need whole tokens.
-            foreach (array_keys($values) as $index) {
-                foreach (['-1', '+1', '1.5', '1e3', '1junk', 'junk', '0x10'] as $invalid) {
-                    $inputs = self::INPUTS;
-                    $inputs[$field] = $prefix.implode(' ', array_replace($values, [$index => $invalid]))."\n";
-                    $this->assertSame(null, \pmssLiveStatsNodeCountersParse(...$inputs), $field.':'.$index.':'.$invalid);
-                }
+            foreach (\pmssTestingFieldMutations($values, array_keys($values),
+                ['-1', '+1', '1.5', '1e3', '1junk', 'junk', '0x10']) as [$index, $mutated]) {
+                $inputs = self::INPUTS;
+                $inputs[$field] = $prefix.implode(' ', $mutated)."\n";
+                $this->assertSame(null, \pmssLiveStatsNodeCountersParse(...$inputs), $field.':'.$index.':'.$mutated[$index]);
             }
         }
         foreach (['MemTotal: 1000', 'MemAvailable: 400'] as $prefix) {
@@ -107,8 +107,7 @@ class LiveStatsObservationInputSafetyTest extends TestCase
         $now = strtotime($timestamp);
         foreach ([$timestamp.': 123', " \t".$timestamp.": 000123 \r\n"] as $line) {
             $this->assertSame(123, \pmssLiveStatsTraffic($line, $now));
-            for ($offset = 0; $offset <= strlen($line); $offset++) {
-                $corrupt = substr($line, 0, $offset)."\0".substr($line, $offset);
+            foreach (\pmssTestingNulInsertions($line) as $offset => $corrupt) {
                 $this->assertSame(0, \pmssLiveStatsTraffic($corrupt, $now), 'offset '.$offset);
             }
         }

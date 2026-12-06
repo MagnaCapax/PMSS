@@ -230,6 +230,10 @@ stream positions, refusal assertions and live-stream cleanup at the callers.
 Process-row, SCGI queue and storage capture/space refusal matrices share those
 conversion objects while retaining their original values, case order and assertions.
 Storage inventory and raw-column refusals use the same conversion objects.
+Live-stat, sysfs-limit, host-path, pipe-channel and lighttpd evidence fixtures use
+`pmssTestingFieldMutations()` for one-field substitutions. Live-stat and nginx-log
+fixtures use `pmssTestingNulInsertions()` at every byte boundary. Keep each suite's
+value order, complete refusal assertions, diagnostics and resource checks local.
 Space-result cases keep their fixed root entry in a constant, retaining exact
 payload comparisons independently of production parsing.
 History, pinned-artifact and version-marker acquisition cases compare result, throwable

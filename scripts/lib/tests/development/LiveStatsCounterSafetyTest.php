@@ -3,6 +3,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/liveStats.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 
 /** Counter boundaries in liveStats.php use text fixtures only; no host probes. */
 class LiveStatsCounterSafetyTest extends TestCase
@@ -24,9 +25,8 @@ class LiveStatsCounterSafetyTest extends TestCase
     {
         $overflow = substr((string) PHP_INT_MAX, 0, -1).'8'; // Both supported integer widths end in 7.
         foreach (range(0, 7) as $index) {
-            foreach ([$overflow, '000'.$overflow, (string) PHP_INT_MAX.'0'] as $raw) {
-                $cpu = array_fill(0, 8, '0');
-                $cpu[$index] = $raw;
+            foreach (\pmssTestingFieldMutations(array_fill(0, 8, '0'), [$index],
+                [$overflow, '000'.$overflow, (string) PHP_INT_MAX.'0']) as [, $cpu]) {
                 $this->assertSame(null, $this->parseCounters(['cpu' => $cpu]), 'oversized tick '.$index);
             }
             // Both summands fit individually, including when the maximum is last.
@@ -58,15 +58,13 @@ class LiveStatsCounterSafetyTest extends TestCase
     public function testMemoryAndNetworkRejectOversizedCountersAndByteConversions(): void
     {
         $overflow = substr((string) PHP_INT_MAX, 0, -1).'8';
-        foreach (['total', 'available', 'rx', 'tx'] as $field) {
-            foreach ([$overflow, '000'.$overflow, (string) PHP_INT_MAX.'0', str_repeat('9', 400)] as $raw) {
-                $this->assertSame(null, $this->parseCounters([$field => $raw]), $field);
-            }
+        foreach (\pmssTestingFieldMutations([], ['total', 'available', 'rx', 'tx'],
+            [$overflow, '000'.$overflow, (string) PHP_INT_MAX.'0', str_repeat('9', 400)]) as [$field, $overrides]) {
+            $this->assertSame(null, $this->parseCounters($overrides), $field);
         }
-        foreach (['total', 'available'] as $field) {
-            foreach ([(string) (intdiv(PHP_INT_MAX, 1024) + 1), (string) PHP_INT_MAX] as $raw) {
-                $this->assertSame(null, $this->parseCounters([$field => $raw]), $field.' byte overflow');
-            }
+        foreach (\pmssTestingFieldMutations([], ['total', 'available'],
+            [(string) (intdiv(PHP_INT_MAX, 1024) + 1), (string) PHP_INT_MAX]) as [$field, $overrides]) {
+            $this->assertSame(null, $this->parseCounters($overrides), $field.' byte overflow');
         }
     }
 

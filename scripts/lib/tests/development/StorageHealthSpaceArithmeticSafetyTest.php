@@ -4,6 +4,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/storageHealth/space.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 
 class StorageHealthSpaceArithmeticSafetyTest extends TestCase
 {
@@ -12,9 +13,8 @@ class StorageHealthSpaceArithmeticSafetyTest extends TestCase
         // Exercise each field independently, including zero-padded overflow values.
         foreach ([substr((string) PHP_INT_MAX, 0, -1).'8', PHP_INT_MAX.'0',
             '000'.PHP_INT_MAX.'0', str_repeat('9', 80)] as $overflow) {
-            for ($field = 0; $field < 6; $field++) {
-                $fields = ['4096', '1000', '200', '100', '1000', '900'];
-                $fields[$field] = $overflow;
+            foreach (\pmssTestingFieldMutations(['4096', '1000', '200', '100', '1000', '900'],
+                range(0, 5), [$overflow]) as [$field, $fields]) {
                 $this->assertSame(null, \pmssStorageHealthSpaceParse(implode(' ', $fields)."\n"), 'field '.$field);
             }
         }

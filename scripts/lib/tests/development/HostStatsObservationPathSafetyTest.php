@@ -5,6 +5,7 @@ namespace PMSS\Tests;
 require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/diskIostat.php';
 require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 
 class HostStatsObservationPathSafetyTest extends TestCase
 {
@@ -74,9 +75,8 @@ class HostStatsObservationPathSafetyTest extends TestCase
         $cases = [];
         foreach ($this->unusablePaths() as $path) {
             // Every argument is checked before mountinfo, including later path failures.
-            foreach ([0, 1, 2] as $index) {
-                $paths = ['/fixture/mountinfo', '/fixture/sys', '/fixture/journal'];
-                $paths[$index] = $path;
+            foreach (\pmssTestingFieldMutations(['/fixture/mountinfo', '/fixture/sys', '/fixture/journal'],
+                [0, 1, 2], [$path]) as [, $paths]) {
                 $cases[] = ['kind' => 'journal', 'paths' => $paths];
             }
         }

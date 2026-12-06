@@ -78,19 +78,17 @@ $argv = [];
 PHP;
         $script .= 'eval('.var_export('declare(strict_types=1); namespace MemswLimitInputFixture;'.
             substr($source, $start), true).');';
-        foreach (['memory.limit_in_bytes', 'memory.memsw.limit_in_bytes'] as $file) {
-            foreach ([false, '', '0', '4096junk', '4096.5', "4096\0", (string) PHP_INT_MAX.'0'] as $raw) {
-                $limits = array_fill_keys(['memory.limit_in_bytes', 'memory.memsw.limit_in_bytes'], '8192');
-                $limits[$file] = $raw;
-                $result = $this->pmssExecInlinePhp($script, ['PMSS_TEST_MEMSW_LIMITS' => json_encode($limits)]);
-                $this->assertSame(1, $result['rc'], $result['output']);
-                $memory = $file === 'memory.limit_in_bytes' ? 0 : 8192;
-                $memsw = $file === 'memory.memsw.limit_in_bytes' ? 0 : 8192;
-                $this->assertSame([
-                    ['read', 'memory.limit_in_bytes'], ['read', 'memory.memsw.limit_in_bytes'],
-                    ['error', "ERROR: unreadable user.slice MemoryMax or limits (target=4096 memory=$memory memsw=$memsw)\n", 1],
-                ], json_decode($result['output'], true));
-            }
+        $files = ['memory.limit_in_bytes', 'memory.memsw.limit_in_bytes'];
+        foreach (\pmssTestingFieldMutations(array_fill_keys($files, '8192'), $files,
+            [false, '', '0', '4096junk', '4096.5', "4096\0", (string) PHP_INT_MAX.'0']) as [$file, $limits]) {
+            $result = $this->pmssExecInlinePhp($script, ['PMSS_TEST_MEMSW_LIMITS' => json_encode($limits)]);
+            $this->assertSame(1, $result['rc'], $result['output']);
+            $memory = $file === 'memory.limit_in_bytes' ? 0 : 8192;
+            $memsw = $file === 'memory.memsw.limit_in_bytes' ? 0 : 8192;
+            $this->assertSame([
+                ['read', 'memory.limit_in_bytes'], ['read', 'memory.memsw.limit_in_bytes'],
+                ['error', "ERROR: unreadable user.slice MemoryMax or limits (target=4096 memory=$memory memsw=$memsw)\n", 1],
+            ], json_decode($result['output'], true));
         }
         // Bypass the shared reader's capture guard to exercise the target parser's own boundary.
         foreach (['', "\0infinity", "infinity\0", "inf\0inity", "\0 4096", "4096\0", "40\0".'96'] as $raw) {

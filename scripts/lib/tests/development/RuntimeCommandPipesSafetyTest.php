@@ -66,10 +66,8 @@ PHP;
         rewind($valid);
         try {
             foreach ($invalidHandles as $invalid) {
-                foreach ([1, 2] as $index) {
+                foreach (\pmssTestingFieldMutations([1 => $valid, 2 => $valid], [1, 2], [$invalid]) as [, $pipes]) {
                     foreach (['', 'stream_select failed'] as $diagnostic) {
-                        $pipes = [1 => $valid, 2 => $valid];
-                        $pipes[$index] = $invalid;
                         $this->pmssAssertNoPhpWarnings(function () use ($pipes, $diagnostic): void {
                             $this->assertSame(
                                 ['stdout' => '', 'stderr' => $diagnostic, 'timed_out' => false],
