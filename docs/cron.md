@@ -136,6 +136,11 @@ append logs to `/var/log/pmss/<script>.log`. Highlights include:
   read only when it is its own mount). An hourly `--space-only` run records just
   those two entries, so a filling array shows up hours before accounts get
   ENOSPC; `storageHealth.php` lists them under "Filesystem space".
+  Space captures with non-text or NUL-containing stderr produce the existing
+  `space_unreadable` warning and leave later mounts eligible for collection.
+  Ordinary diagnostic text and absent/null stderr retain successful metrics.
+  `StorageHealthSpaceResultSafetyTest` covers these boundaries with injected
+  captures on the testing machine; devbox verification checks changed-file PHP syntax.
 - `homeOwnerScan.php` – Daily account-home ownership scan (ADR 0359). After a per-host start offset of up
   to 3 h it walks owner, mode and type metadata of every home at `ionice -c3 nice -n19` and reports entries
   owned by neither the account nor its subordinate ids (root included, except the exact root-owned paths

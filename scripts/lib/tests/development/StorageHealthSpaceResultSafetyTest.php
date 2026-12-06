@@ -31,6 +31,12 @@ class StorageHealthSpaceResultSafetyTest extends TestCase
         // Ordinary failed or timed-out probes cannot certify even valid partial text.
         foreach (\pmssTestingFieldMutations(['rc' => 0, 'stdout' => self::STAT_OK], ['rc'],
             [1, 75, 124, 137, -1]) as [, $result]) $results[] = $result;
+        foreach (\pmssTestingFieldMutations(['rc' => 0, 'stdout' => self::STAT_OK], ['stderr'],
+            [false, true, 0, 1, -1, 1.5, INF, NAN, [], ['diagnostic'], $object]) as [, $result]) $results[] = $result;
+        // Check every byte boundary, including NULs whitespace normalization could hide.
+        foreach (\pmssTestingNulInsertions("warning\n") as $stderr) {
+            $results[] = ['rc' => 0, 'stdout' => self::STAT_OK, 'stderr' => $stderr];
+        }
 
         foreach ($results as $index => $result) {
             $calls = [];
@@ -48,12 +54,35 @@ class StorageHealthSpaceResultSafetyTest extends TestCase
                 ["stat -f -c '%S %b %f %a %c %d' '/'", 15],
             ]], [$entries[0], $entries[1], $calls], 'result '.$index);
         }
+        $this->assertSame(0, $object->calls);
+    }
+
+    public function testDiagnosticContainersRemainUnconvertedAndStreamsStayOpen(): void
+    {
+        $observed = \pmssTestingTextContainerCapture('diagnostic', static function (array $values): array {
+            $rows = [];
+            foreach ($values as $stderr) {
+                // Injected captures keep both stream inputs and every mount independent of the host.
+                $capture = static function (string $command, int $timeout) use ($stderr): array {
+                    return ['rc' => 0, 'stdout' => self::STAT_OK, 'stderr' => $stderr];
+                };
+                $rows[] = \pmssStorageHealthSnapshotSpace('fixture-time', ['/'], $capture);
+            }
+            return $rows;
+        });
+        $this->assertSame([array_fill(0, 9, [[
+            'timestamp' => 'fixture-time', 'kind' => 'fs', 'device' => '/',
+            'severity' => 'warn', 'flags' => ['space_unreadable'], 'metrics' => [],
+        ]]), true, false, 0, 0, 0], $observed);
     }
 
     public function testSuccessfulCaptureKeepsMetricsWithoutRequiringUnusedFields(): void
     {
-        foreach ([['rc' => 0, 'stdout' => self::STAT_OK],
-            ['rc' => 0, 'stdout' => self::STAT_OK, 'stderr' => 'diagnostic text']] as $result) {
+        $results = [['rc' => 0, 'stdout' => self::STAT_OK]];
+        foreach ([null, '', 'diagnostic text', " \t\r\n", "warning\nnext"] as $stderr) {
+            $results[] = ['rc' => 0, 'stdout' => self::STAT_OK, 'stderr' => $stderr];
+        }
+        foreach ($results as $result) {
             $calls = [];
             $capture = static function (string $command, int $timeout) use ($result, &$calls): array {
                 $calls[] = [$command, $timeout];

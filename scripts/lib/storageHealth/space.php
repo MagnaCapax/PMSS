@@ -87,7 +87,11 @@ function pmssStorageHealthSnapshotSpace(string $timestamp, array $mounts = ['/ho
                 ? $capture('stat -f -c '.escapeshellarg('%S %b %f %a %c %d').' '.escapeshellarg($mount), 15)
                 : ['rc' => 1];
             // Only the capture contract's integer success and text can certify space.
+            // Corrupt diagnostics invalidate the observation even alongside plausible stdout.
+            // Preserve missing/null stderr as empty text without converting other values.
+            $stderr = is_array($result) ? ($result['stderr'] ?? '') : '';
             $metrics = is_array($result) && ($result['rc'] ?? null) === 0 && is_string($result['stdout'] ?? null)
+                && is_string($stderr) && !pmssFilesystemPathHasNulByte($stderr)
                 ? pmssStorageHealthSpaceParse($result['stdout']) : null;
             $flag = $metrics === null ? 'space_unreadable' : 'low_free_space';
         }
