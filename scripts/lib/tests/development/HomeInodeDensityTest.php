@@ -3,6 +3,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/update/filesystem.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 
 class HomeInodeDensityTest extends TestCase
 {
@@ -42,9 +43,7 @@ class HomeInodeDensityTest extends TestCase
     {
         $tooLarge = substr((string) PHP_INT_MAX, 0, -1).'8';
         foreach ([$tooLarge, '000'.$tooLarge, PHP_INT_MAX.'0', str_repeat('9', 400)] as $value) {
-            foreach ([0, 1, 2] as $index) {
-                $parts = ['4096', '1024', '128'];
-                $parts[$index] = $value;
+            foreach (\pmssTestingFieldMutations(['4096', '1024', '128'], [0, 1, 2], [$value]) as [, $parts]) {
                 $this->assertSame(null, \pmssFilesystemStatLineParse(implode(' ', $parts)));
             }
         }

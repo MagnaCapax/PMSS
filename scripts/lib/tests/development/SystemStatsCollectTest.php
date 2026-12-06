@@ -3,6 +3,7 @@ namespace PMSS\Tests;
 
 require_once dirname(__DIR__, 2).'/systemStats.php';
 require_once dirname(__DIR__, 2).'/systemStats/hostPressure.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 
 class SystemStatsCollectTest extends TestCase
 {
@@ -26,9 +27,7 @@ class SystemStatsCollectTest extends TestCase
 
         foreach ([PHP_INT_MAX.'0', '000'.PHP_INT_MAX.'0', str_repeat('9', 100)] as $value) {
             // A CPU sample is indivisible; row-based summaries retain their valid siblings.
-            foreach (range(0, 4) as $index) {
-                $counters = ['1', '2', '3', '4', '5'];
-                $counters[$index] = $value;
+            foreach (\pmssTestingFieldMutations(['1', '2', '3', '4', '5'], range(0, 4), [$value]) as [, $counters]) {
                 $this->assertSame([], \pmssSystemStatsCpuCountersFromRaw('cpu '.implode(' ', $counters)));
             }
             $this->assertSame(['sdb' => 123], \pmssSystemStatsDiskIoTimeFromRaw(

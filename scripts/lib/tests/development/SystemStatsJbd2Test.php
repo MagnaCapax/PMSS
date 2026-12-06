@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once dirname(__DIR__, 2).'/systemStats.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 
 /** Hermetic coverage of the `jbd2_home` stats-log field: parser, /home resolution and log placement. */
 class SystemStatsJbd2Test extends TestCase
@@ -181,9 +182,8 @@ class SystemStatsJbd2Test extends TestCase
         $this->pmssAssertNoPhpWarnings(function () use ($paths): void {
             foreach ($paths as $index => $path) {
                 // Check leading, embedded and trailing corruption for every filesystem boundary.
-                foreach (["\0".$path, $path."\0/extra", $path."\0"] as $invalid) {
-                    $arguments = $paths;
-                    $arguments[$index] = $invalid;
+                foreach (\pmssTestingFieldMutations($paths, [$index],
+                    ["\0".$path, $path."\0/extra", $path."\0"]) as [, $arguments]) {
                     $this->assertSame('na', \pmssSystemStatsJbd2HomeRead(...$arguments));
                 }
             }

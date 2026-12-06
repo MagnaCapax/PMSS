@@ -3,6 +3,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/update/apps/pythonVenv.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 
 class PythonVenvHelperTest extends TestCase
 {
@@ -211,12 +212,9 @@ class PythonVenvHelperTest extends TestCase
         ];
         // Exercise both fields before, inside, and after text, including bytes trim removes.
         foreach (["\0", "\t", "\n", "\r", "\x0B", "\x1F", "\x7F"] as $byte) {
-            foreach ([0, 1] as $field) {
-                foreach ([$byte.'package', 'pack'.$byte.'age', 'package'.$byte] as $value) {
-                    $step = ['Installing package', 'package'];
-                    $step[$field] = $value;
-                    $cases[] = [['Installing valid package', 'package'], $step];
-                }
+            foreach (\pmssTestingFieldMutations(['Installing package', 'package'], [0, 1],
+                [$byte.'package', 'pack'.$byte.'age', 'package'.$byte]) as [, $step]) {
+                $cases[] = [['Installing valid package', 'package'], $step];
             }
         }
         foreach ($cases as $installSteps) {

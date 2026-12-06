@@ -3,6 +3,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../../cgroup/dynamicIopsShadow.php';
+require_once __DIR__.'/../../testing/inputFixture.php';
 require_once __DIR__.'/DynamicIopsEnforceFixture.php';
 
 /** ADR 0238 expectations use synthetic counts, clock and identity; no live probes. */
@@ -142,15 +143,11 @@ class DynamicIopsProbeTest extends TestCase
     /** scripts/lib/cgroup/dynamicIopsProbe.php must reject signed state before arithmetic. */
     public function testNegativeEpochsRestartTheProbeWithoutOverflow(): void
     {
-        foreach (['block_start', 'last_time'] as $field) {
-            foreach ([-1, -3600, PHP_INT_MIN] as $value) {
-                $saved = $this->state(4.0);
-                $saved[$field] = $value;
-                $saved['pairs'] = [0.1];
-                $row = \pmssDynamicIopsProbeCycle($saved, \pmssDynamicIopsSettings([]), [1 => 100], 1800000000, '', false);
-                $this->pmssAssertArraySubsetSame(['lo' => 5.0, 'pairs' => [],
-                    'block_work' => null, 'last_time' => 1800000000], $row['state']);
-            }
+        foreach (\pmssTestingFieldMutations(array_replace($this->state(4.0), ['pairs' => [0.1]]),
+            ['block_start', 'last_time'], [-1, -3600, PHP_INT_MIN]) as [, $saved]) {
+            $row = \pmssDynamicIopsProbeCycle($saved, \pmssDynamicIopsSettings([]), [1 => 100], 1800000000, '', false);
+            $this->pmssAssertArraySubsetSame(['lo' => 5.0, 'pairs' => [],
+                'block_work' => null, 'last_time' => 1800000000], $row['state']);
         }
     }
 
