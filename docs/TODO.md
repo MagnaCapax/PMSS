@@ -226,25 +226,23 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   frozen common harness: `pmssRunInlinePhpJson()` drops their separate diagnostic
   and explicit exit-status assertion. No extraction was made; runtime LOC and
   concepts deltas remain 0. ADR 0022's delivery prerequisite remains unresolved.
-  The 2026-12-06 recheck inventoried 3,558 source paths by extension, PHP prefix
-  or shebang, including bundled code and extensionless commands. Five-line
-  windows (135-byte minimum, variable normalization) over 1,074 first-party
-  non-test paths found seven overlapping groups: these fallbacks and the
-  recursive iterator setup above. Eight-line windows (180-byte minimum) found
-  five groups, all in these facades. Runtime function bodies of at least 45
-  tokens, normalizing variables, identifiers and literals, had no three-copy
-  cross-file group. These thresholds do not prove equivalence. Prior matches in
-  `metricsLog.php`, `resourceLog.php` and `trafficIngressLog.php` already call
-  `pmssEnsureSafeDir()`; modes, diagnostics, ingress lock and metrics-only chmod remain caller policies.
-  No extraction was made; delivery/bootstrap prerequisites remain. Runtime LOC and concepts deltas: 0.
-  A further 2026-12-06 pass scanned 3,560 tracked extension-selected source files,
-  then checked PHP prefixes and shebangs for runtime candidates (1,079 paths).
-  Forty-token comparisons over 1,025 first-party PHP sources also found shared
-  pipe-closing fragments in `pmssHermesRuntime.php`; unlike the three account
-  capture helpers above, its failure path reaps without terminating the child.
-  Preserve that policy as well as delivery closure. Fixture comparisons matched
-  scenario scaffolding and existing shared assertions, not a confirmed extraction.
-  No code changed; runtime LOC and concepts deltas remain 0.
+  The latest 2026-12-06 recheck inventoried 3,653 tracked source paths by extension,
+  PHP prefix or shebang, including bundled code and extensionless commands.
+  Six-significant-line windows (180-byte minimum, variable/declaration/literal
+  normalization) over 1,078 first-party non-test paths found four groups: three
+  import-list shapes and this fallback. The account commands have different
+  dependency lists and already share `pmssStdoutHeartbeatStartForStdout()`;
+  normalizing import paths does not establish duplicated implementations.
+  Eight-line windows without literal normalization found five overlapping groups,
+  all in these facades. Complete-body comparisons over 2,191 first-party PHP-bearing
+  paths found no three-file group of at least 220 normalized bytes after variable,
+  identifier and literal normalization. These heuristics do not prove equivalence.
+  Earlier shorter windows matched recursive iterator setup; token comparisons
+  found `pmssHermesRuntime.php` pipe closing, whose failure path reaps without
+  terminating. Prior log-directory matches already call `pmssEnsureSafeDir()`;
+  modes, diagnostics, ingress locking and metrics-only chmod remain caller policies.
+  No extraction was made; delivery/bootstrap prerequisites remain unresolved.
+  Runtime LOC and concepts deltas: 0. Tests remain on the testing machine.
 
 ## Recently Completed
 
