@@ -417,6 +417,13 @@ open until the next run.
   - `php /scripts/util/userConfigCgroup.php USER --apply --defaults`
   - Policy `mounts` entries are applied as per-device IO limits/weights when their backing devices can be resolved.
 - update-step2 checks the live per-user `MemoryMax` against the stored `ramMiB` plan before marking a user refreshed; if the live cap is lower than the canonical plan, it reruns the same `userConfigCgroup.php --apply` command to restore the slice policy.
+  Slice-health planning passes live values directly to the shared text parser,
+  retaining its unreadable result for non-string observations without conversion
+  hooks. Stored or derived memory expectations that cannot fit an integer byte
+  count use the existing zero expectation and `missing_ram_baseline` result.
+  Valid sizing and refresh commands remain unchanged.
+  `UserCgroupSliceHealthInputSafetyTest` covers these boundaries without host
+  probes; execution stays on the testing machine, with changed-file PHP lint here.
 - update-step2 systemd preparation backs up per-UID `90-pmss-user.conf` and `99-pmss.conf` files, then renames them to `40-pmss-user-legacy.conf` and `41-pmss-legacy.conf`. Their contents remain lower-priority defaults, so canonical `50-*` property files win after reload. The scan includes orphaned UIDs and reloads once after the batch; unsafe targets or occupied destinations are logged and retained. The host-wide `user-.slice.d/99-pmss.conf` shadow is unchanged (ADR 0160).
 - Per-user maintenance also repairs bare sub-MiB `MemoryMax=<N>` values with a matching suffixed `MemoryLimit=<N>M` sibling by appending the PMSS MiB suffix before reloading systemd. This repair applies to renamed defaults too.
 - Cron refresh reapplies explicit io.latency/io.cost user knobs:

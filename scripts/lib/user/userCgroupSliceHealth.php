@@ -17,7 +17,9 @@ require_once dirname(__DIR__).'/cgroup/ResourceSizing.php';
 function pmssUserCgroupSliceExpectedMemoryMaxBytes(array $payload, ?int $totalMemMiB = null): int
 {
     $memoryHighMiB = pmssNumericInt($payload['ramMiB'] ?? null) ?? 0;
-    if ($memoryHighMiB <= 0) {
+    // Reject unrepresentable byte counts before sizing arithmetic or host reads.
+    $maxMemoryMiB = intdiv(PHP_INT_MAX, 1048576);
+    if ($memoryHighMiB <= 0 || $memoryHighMiB > $maxMemoryMiB) {
         return 0;
     }
 
@@ -27,7 +29,8 @@ function pmssUserCgroupSliceExpectedMemoryMaxBytes(array $payload, ?int $totalMe
         $totalMemMiB ?? pmssProcMeminfoTotalMiBRead()
     );
 
-    return (int) $memory['memoryMaxMiB'] * 1048576;
+    // The derived burst allowance can overflow even when MemoryHigh fits.
+    return $memory['memoryMaxMiB'] <= $maxMemoryMiB ? $memory['memoryMaxMiB'] * 1048576 : 0;
 }
 
 /**
@@ -53,7 +56,8 @@ function pmssUserCgroupSliceMemoryRefreshPlan(
     }
 
     $properties = $properties ?? pmssReadUserSlicePropertiesByUsername($username, ['MemoryMax']);
-    $current = pmssSystemdPropertyTrailingInt((string) ($properties['MemoryMax'] ?? ''));
+    // Keep the parser's native-text guard; coercion can invoke object conversion hooks.
+    $current = pmssSystemdPropertyTrailingInt($properties['MemoryMax'] ?? '');
     if ($current === null) {
         return ['needed' => false, 'reason' => 'memory_max_unset_or_unreadable', 'expectedMemoryMaxBytes' => $expected, 'currentMemoryMaxBytes' => null];
     }
