@@ -54,7 +54,9 @@ function pmssFilesystemStatSameInode(array $left, array $right): bool { return (
 /** True for lstat/fstat data describing a regular file with exactly one name. */
 function pmssUserFileStatIsSingleRegular($stat): bool
 {
-    return is_array($stat) && (($stat['mode'] ?? 0) & 0170000) === 0100000 && ($stat['nlink'] ?? 0) === 1;
+    // Only native stat modes can establish a file type without coercion or bitwise faults.
+    return is_array($stat) && is_int($stat['mode'] ?? null)
+        && ($stat['mode'] & 0170000) === 0100000 && ($stat['nlink'] ?? 0) === 1;
 }
 
 /** Confirm an opened stream still points at a path or supplied path snapshot. */

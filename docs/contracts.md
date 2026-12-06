@@ -291,6 +291,14 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   prefixes, paths and modes remain unchanged. `PrivateTempAcquisitionSafetyTest`
   injects acquisition faults without filesystem writes on the testing machine.
 
+- `pmssUserFileStatIsSingleRegular()` and its customer-local support copy require
+  a native integer mode before applying the file-type mask. Missing or malformed
+  modes return `false` without numeric coercion, conversion hooks or bitwise
+  faults. Native integer file types, permission bits and the strict single-link
+  requirement retain their behavior. `RegularFileStatModeSafetyTest` exercises
+  both copies and their readers' refusal and cleanup paths with memory streams;
+  execution belongs on the testing machine, with changed-file PHP syntax checks here.
+
 - `pmssLockFileHandleMatchesPath($handle, string $path, ?array $pathStat=null, ?array &$handleStat=null): bool`
   confirms matching device/inode metadata; supplied path snapshots can reuse
   returned handle metadata. Invalid/closed handles and unreadable metadata return false.

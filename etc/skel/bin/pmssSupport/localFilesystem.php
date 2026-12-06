@@ -19,7 +19,9 @@ function pmssSupportLocalFilesystemStatSameInode(array $left, array $right): boo
 /** Local copy of scripts/lib/runtime/filesystem.php::pmssUserFileStatIsSingleRegular; preserve its guards and behavior. */
 function pmssSupportLocalUserFileStatIsSingleRegular($stat): bool
 {
-    return is_array($stat) && (($stat['mode'] ?? 0) & 0170000) === 0100000 && ($stat['nlink'] ?? 0) === 1;
+    // Only native stat modes can establish a file type without coercion or bitwise faults.
+    return is_array($stat) && is_int($stat['mode'] ?? null)
+        && ($stat['mode'] & 0170000) === 0100000 && ($stat['nlink'] ?? 0) === 1;
 }
 
 /** Local copy of scripts/lib/runtime/filesystem.php::pmssLockFileHandleMatchesPath; preserve its guards and behavior. */
