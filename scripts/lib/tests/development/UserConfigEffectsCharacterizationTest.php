@@ -3,13 +3,14 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/user/userConfigRuntime.php';
 
 class UserConfigEffectsCharacterizationTest extends TestCase
 {
     public function testServiceCommandsAndNonfatalCgroupFailureKeepTheirOrder(): void
     {
-        $script = 'namespace UserConfigServicesFixture; require_once '
+        $script = \PMSS\Testing\ProcessFixture\source('UserConfigServicesFixture', ['operationObserve']).'require_once '
             .var_export(dirname(__DIR__, 2).'/user/userConfigCli.php', true).';';
         $script .= <<<'PHP'
 function pmssUserDockerEnabled($user, $store) { $GLOBALS['events'][] = 'docker'; return $GLOBALS['docker']; }
@@ -26,10 +27,10 @@ PHP;
 $rows = [];
 foreach ([[false, false, 0, null], [false, true, 0, 0], [true, false, 0, 'INFINITY'],
     [true, true, 7, 125], [false, false, 7, '']] as [$GLOBALS['docker'], $GLOBALS['linger'], $GLOBALS['rc'], $quota]) {
-    $GLOBALS['events'] = []; $user = ['name' => 'fixtur01', 'memory' => 512];
+    $user = ['name' => 'fixtur01', 'memory' => 512];
     if ($quota !== null) $user['cpuQuotaPercent'] = $quota;
-    [, $output] = \pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssUserConfigApplyCgroupAndDocker', [$user, null]);
-    $rows[] = [$output, $GLOBALS['events']];
+    [[, $output], $events] = operationObserve('pmssTestingStdoutCapture', [__NAMESPACE__.'\\pmssUserConfigApplyCgroupAndDocker', [$user, null]]);
+    $rows[] = [$output, $events];
 }
 echo json_encode($rows);
 PHP;
@@ -56,7 +57,7 @@ PHP;
 
     public function testLimitsRemainFailSoftAndDoNotWriteAfterPreparationFailure(): void
     {
-        $script = 'namespace UserConfigLimitsFixture; require_once '
+        $script = \PMSS\Testing\ProcessFixture\source('UserConfigLimitsFixture', ['operationObserve']).'require_once '
             .var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function fwrite($handle, $message) { $GLOBALS['stderr'] .= $message; return strlen($message); }
 function pmssAddUserBonusQuotaPersist($user, $home) { $GLOBALS['events'][] = 'bonus'; return $GLOBALS['case'] !== 'bonus'; }
@@ -79,11 +80,11 @@ PHP;
         $script .= <<<'PHP'
 $rows = [];
 foreach (['absent', 'null', 'zero', 'bonus', 'targets', 'directory', 'persist', 'throw'] as $GLOBALS['case']) {
-    $GLOBALS['events'] = []; $GLOBALS['stderr'] = ''; $user = ['name' => 'fixtur01'];
+    $GLOBALS['stderr'] = ''; $user = ['name' => 'fixtur01'];
     if ($GLOBALS['case'] !== 'absent') $user['iopsLimit'] = $GLOBALS['case'] === 'null' ? null : 0;
-    [, $error] = \pmssTestingOperationMessageCapture(__NAMESPACE__.'\\pmssUserConfigLimitsApply',
-        [$user, '/fixture/home/fixtur01'], \RuntimeException::class);
-    $rows[$GLOBALS['case']] = [$GLOBALS['events'], $GLOBALS['stderr'], $error];
+    [[, $error], $events] = operationObserve('pmssTestingOperationMessageCapture', [__NAMESPACE__.'\\pmssUserConfigLimitsApply',
+        [$user, '/fixture/home/fixtur01'], \RuntimeException::class]);
+    $rows[$GLOBALS['case']] = [$events, $GLOBALS['stderr'], $error];
 }
 echo json_encode($rows);
 PHP;

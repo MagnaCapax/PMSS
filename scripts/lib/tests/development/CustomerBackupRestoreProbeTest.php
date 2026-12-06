@@ -2,14 +2,14 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Exercise restore's process observation with in-memory handles and recorded reads. */
 class CustomerBackupRestoreProbeTest extends TestCase
 {
     public function testProcessScanClosesOnReturnsAndPreservesReadExceptions(): void
     {
-        $script = 'namespace RestoreProcessProbeFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
-use function pmssTestingOperationCapture;
+        $script = \PMSS\Testing\ProcessFixture\source('RestoreProcessProbeFixture', ['operationObserve']).<<<'PHP'
 function function_exists($name) { return $name === 'posix_geteuid' && $GLOBALS['case'] !== 'no-posix'; }
 function posix_geteuid() { return 1000; }
 function failAt($stage) {
@@ -42,12 +42,11 @@ foreach ([new \RuntimeException('fixture failure'), new \Error('fixture failure'
     foreach (['no-posix', 'open', 'empty', 'match', 'other-uid', 'other-command', 'unreadable', 'enumerate', 'status', 'comm'] as $case) {
         $GLOBALS['case'] = $case;
         $GLOBALS['failure'] = $failure;
-        $GLOBALS['events'] = [];
         $GLOBALS['entries'] = $case === 'empty' ? ['.', '..', 'self'] : ['self', '123', '456'];
         $GLOBALS['handle'] = null;
-        [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssCustomerBackupRestoreRtorrentProcRunning',
-            ['/fixture/proc/']);
-        $results[] = [$case, $result, $caught === $failure, is_resource($GLOBALS['handle']), $GLOBALS['events']];
+        [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
+            [__NAMESPACE__.'\\pmssCustomerBackupRestoreRtorrentProcRunning', ['/fixture/proc/']]);
+        $results[] = [$case, $result, $caught === $failure, is_resource($GLOBALS['handle']), $events];
     }
 }
 echo json_encode($results);

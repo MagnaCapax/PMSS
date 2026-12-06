@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Lock directApply.php's set/clear results and I/O order using memory-only sysfs observations. */
 class CgroupDirectThrottleCharacterizationTest extends TestCase
@@ -9,8 +10,7 @@ class CgroupDirectThrottleCharacterizationTest extends TestCase
     private function observe(array $cases): array
     {
         // Pure fixture helpers stay global; only runtime exports need the local I/O shims.
-        $script = 'namespace CgroupDirectThrottleFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
-use function pmssTestingOperationSnapshot;
+        $script = \PMSS\Testing\ProcessFixture\source('CgroupDirectThrottleFixture', ['operationObserve']).<<<'PHP'
 function is_file($path) { $GLOBALS['events'][] = 'file'; return $GLOBALS['state']['exists'] ?? true; }
 function is_writable($path) { $GLOBALS['events'][] = 'writable'; return $GLOBALS['state']['writable'] ?? true; }
 function file_get_contents($path) {
@@ -30,13 +30,13 @@ PHP;
         $script .= <<<'PHP'
 $observed = [];
 foreach ($cases as $case) {
-    $GLOBALS['state'] = $case; $GLOBALS['events'] = [];
+    $GLOBALS['state'] = $case;
     $path = $case['path'] ?? '/sys/fs/cgroup/blkio/user.slice/user-1001.slice/blkio.throttle.read_iops_device';
     $device = $case['device'] ?? '8:0'; $dry = $case['dry'] ?? false;
-    [$result, $error] = pmssTestingOperationSnapshot(__NAMESPACE__.'\\'.(($case['clear'] ?? false)
+    [[$result, $error], $events] = operationObserve('pmssTestingOperationSnapshot', [__NAMESPACE__.'\\'.(($case['clear'] ?? false)
         ? 'pmssIopsClearThrottle' : 'pmssIopsWriteThrottle'), ($case['clear'] ?? false)
-        ? [$path, $device, $dry] : [$path, $device, $case['iops'] ?? 200, $dry]);
-    $observed[] = [$error ?? $result, $GLOBALS['events']];
+        ? [$path, $device, $dry] : [$path, $device, $case['iops'] ?? 200, $dry]]);
+    $observed[] = [$error ?? $result, $events];
 }
 echo json_encode($observed);
 PHP;

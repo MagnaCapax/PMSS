@@ -2834,6 +2834,9 @@ second include. Selection, substitutions and strict mode stay with callers.
   Journal selection, completion-marker, memsw preflight and dpkg input fixtures
   also share it. Completion-marker read/write faults use the existing keyed fault
   map; command output arguments and pre-close observations remain caller-owned.
+  Restore, readiness, throttle, reconfiguration and watchdog fixtures compose it
+  with their existing stdout or throwable capture; resource observations and
+  ordered traces remain in each scenario.
 - Stream-close fixtures share `pmssTestingMemoryStreamClose()` for event recording,
   native release, throwable identity and boolean results. Its default tuple event
   and successful result stay compatible; callers retain scalar/index events,

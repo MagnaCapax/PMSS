@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/user/watchdog.php';
 
 /** Freeze watchdog records and dispatch order without starting account services. */
@@ -56,8 +57,7 @@ class UserWatchdogBoundariesCharacterizationTest extends TestCase
 
     public function testDispatchKeepsObservationCallbacksGatesAndOutputInOrder(): void
     {
-        $script = <<<'PHP'
-namespace UserWatchdogDispatchFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('UserWatchdogDispatchFixture', ['operationObserve']).<<<'PHP'
 function pmssValidateUsername($name) { return $name === 'fixture'; }
 function pmssUserWatchdogProcessRunning($user, $service) { $GLOBALS['events'][] = 'probe'; return false; }
 function pmssUserWatchdogBackoffActive($user, $service) { $GLOBALS['events'][] = 'backoff'; return $GLOBALS['case']['backoff']; }
@@ -73,12 +73,11 @@ PHP;
 $results = [];
 foreach ([[], ['running' => true], ['backoff' => true], ['allowed' => false], ['record' => false], ['empty' => true], ['discover' => true]] as $case) {
     $GLOBALS['case'] = $case + ['running' => false, 'backoff' => false, 'allowed' => true, 'record' => true, 'empty' => false];
-    $GLOBALS['events'] = [];
     $command = static function ($user) { $GLOBALS['events'][] = ['build', $user]; return $GLOBALS['case']['empty'] ? '' : 'start'; };
-    [$states, $output] = pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssUserWatchdogEnsureServices',
+    [[$states, $output], $events] = operationObserve(__NAMESPACE__.'\\pmssTestingStdoutCapture', [__NAMESPACE__.'\\pmssUserWatchdogEnsureServices',
         ['fixture', [[], pmssUserWatchdogServiceSpec('demo', $command, 'requested', 'Demo')],
-            !empty($case['discover']) ? [] : ['demo' => $GLOBALS['case']['running']]]);
-    $results[] = [$states, $output, $GLOBALS['events']];
+            !empty($case['discover']) ? [] : ['demo' => $GLOBALS['case']['running']]]]);
+    $results[] = [$states, $output, $events];
 }
 echo json_encode($results);
 PHP;
