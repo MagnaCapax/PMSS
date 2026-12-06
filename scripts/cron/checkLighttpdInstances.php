@@ -112,11 +112,13 @@ foreach($users AS $thisUser) {
     $socketPaths = pmssLighttpdWatchdogSocketPaths($homeDir, $configPath);
     $socketError = pmssLighttpdWatchdogSocketRestartRequired($thisUser, $homeDir, $socketPaths, $phpCgiRunning);
     $lighttpdRunningBeforeRestart = pmssUserWatchdogProcessRunning($thisUser, 'lighttpd');
+    $lighttpdExactStart = null;
     $lighttpdStartTime = $lighttpdRunningBeforeRestart
-        ? pmssUserWatchdogProcessStartTime($thisUser, 'lighttpd')
+        ? pmssUserWatchdogProcessStartTime($thisUser, 'lighttpd', '/proc', $lighttpdExactStart)
         : null;
+    // The exact start settles a config written in the very second lighttpd started (false restart after our own restart).
     $configChangedAfterStart = $lighttpdRunningBeforeRestart
-        && pmssLighttpdConfigNewerThanProcess($homeDir, $configPath, $lighttpdStartTime);
+        && pmssLighttpdConfigNewerThanProcess($homeDir, $configPath, $lighttpdStartTime, $lighttpdExactStart);
     if ($configChangedAfterStart) {
         echo "lighttpd config newer than running process, for user: {$thisUser}. Restarting lighttpd instances.\n";
         pmssUserLog($thisUser, 'lighttpd restart requested (config newer than process)');

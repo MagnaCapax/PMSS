@@ -109,4 +109,85 @@ class LighttpdConfigFreshnessTest extends TestCase
 
         $this->assertFalse(\pmssLighttpdConfigNewerThanProcess($this->home, $mainConfig, 150));
     }
+
+    /** A fixed sub-second reading for the watched files, with a call counter. */
+    private function exactReader(?float $value, int &$calls): callable
+    {
+        return static function (string $home, string $config) use ($value, &$calls): ?float {
+            $calls++;
+            return $value;
+        };
+    }
+
+    /** Config on disk with whole-second mtime 1794000101; the second holds the process start 1794000101.31. */
+    private function sameSecondConfig(): string
+    {
+        $mainConfig = $this->writeConfigFile('.lighttpd.conf', 'main', 1794000101);
+        touch($this->home.'/.lighttpd/custom.d', 1);
+        clearstatcache();
+
+        return $mainConfig;
+    }
+
+    /** A boot fraction of .81 made every whole-second start read up to 0.81 s early: a config written just before the restart looked newer. */
+    public function testConfigWrittenBeforeTheExactStartInTheSameSecondIsNotNewer(): void
+    {
+        $mainConfig = $this->sameSecondConfig();
+        $calls = 0;
+        // The truncated start is 1794000100; the exact one is 1794000101.31; the config was written at .11.
+        $this->assertFalse(\pmssLighttpdConfigNewerThanProcess($this->home, $mainConfig, 1794000100, 1794000101.31, $this->exactReader(1794000101.11, $calls)));
+        $this->assertSame(1, $calls);
+    }
+
+    public function testConfigWrittenAfterTheExactStartInTheSameSecondIsNewer(): void
+    {
+        $mainConfig = $this->sameSecondConfig();
+        $calls = 0;
+        $this->assertTrue(\pmssLighttpdConfigNewerThanProcess($this->home, $mainConfig, 1794000100, 1794000101.31, $this->exactReader(1794000101.61, $calls)));
+        // A fragment rewritten after the start inside the start's own second (Refs #1241) is caught now, not only in a later second.
+        $this->assertTrue(\pmssLighttpdConfigNewerThanProcess($this->home, $mainConfig, 1794000101, 1794000101.31, $this->exactReader(1794000101.95, $calls)));
+        $this->assertFalse(\pmssLighttpdConfigNewerThanProcess($this->home, $mainConfig, 1794000101, 1794000101.31, $this->exactReader(1794000101.05, $calls)));
+    }
+
+    public function testSubSecondReadingIsOnlyAskedForWhenTheSecondsTie(): void
+    {
+        $mainConfig = $this->sameSecondConfig();
+        $calls = 0;
+        $reader = $this->exactReader(1794000101.11, $calls);
+        $this->assertTrue(\pmssLighttpdConfigNewerThanProcess($this->home, $mainConfig, 1794000099, 1794000100.9, $reader));
+        $this->assertFalse(\pmssLighttpdConfigNewerThanProcess($this->home, $mainConfig, 1794000102, 1794000102.2, $reader));
+        $this->assertSame(0, $calls);
+    }
+
+    public function testWithoutASubSecondReadingTheWholeSecondRuleStays(): void
+    {
+        $mainConfig = $this->sameSecondConfig();
+        $calls = 0;
+        // No exact start: today's rule, config second 101 is newer than start second 100.
+        $this->assertTrue(\pmssLighttpdConfigNewerThanProcess($this->home, $mainConfig, 1794000100));
+        $this->assertTrue(\pmssLighttpdConfigNewerThanProcess($this->home, $mainConfig, 1794000100, null, $this->exactReader(1794000101.11, $calls)));
+        $this->assertFalse(\pmssLighttpdConfigNewerThanProcess($this->home, $mainConfig, 1794000101));
+        // Exact start known but the files' fractions are not: the same fallback, never a skipped restart.
+        $this->assertTrue(\pmssLighttpdConfigNewerThanProcess($this->home, $mainConfig, 1794000100, 1794000101.31, $this->exactReader(null, $calls)));
+        $this->assertSame(1, $calls);
+    }
+
+    public function testExactMtimeReadsTheFractionTheFilesystemHolds(): void
+    {
+        $mainConfig = $this->writeConfigFile('.lighttpd.conf', 'main', 1794000090);
+        $fragment = $this->writeConfigFile('.lighttpd/custom.d/pmss-openclaw.conf', 'oc', 1794000090);
+        // PHP's touch() takes whole seconds only; coreutils sets the fraction.
+        foreach ([$fragment => '@1794000101.25', $this->home.'/.lighttpd/custom.d' => '@1794000100.5'] as $path => $stamp) {
+            exec('touch -d '.escapeshellarg($stamp).' -- '.escapeshellarg($path), $ignored, $rc);
+            if ($rc !== 0) {
+                throw new SkipTest('touch -d unavailable');
+            }
+        }
+        clearstatcache();
+
+        $exact = \pmssLighttpdNewestConfigMtimeExact($this->home, $mainConfig);
+        $this->assertTrue($exact !== null && abs($exact - 1794000101.25) < 0.001, 'newest fraction read back: '.var_export($exact, true));
+        // No watched file at all gives no reading.
+        $this->assertSame(null, \pmssLighttpdNewestConfigMtimeExact($this->home.'/missing', $this->home.'/missing/.lighttpd.conf'));
+    }
 }

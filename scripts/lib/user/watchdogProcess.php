@@ -78,20 +78,30 @@ function pmssUserWatchdogLockAcquire(string $path)
     return $handle;
 }
 
-/** Return the oldest start time (Unix seconds) among exact process-name matches. */
-function pmssUserWatchdogProcessStartTime(string $username, string $processName, string $procRoot = '/proc'): ?int
+/**
+ * Return the oldest start time (Unix seconds) among exact process-name matches. $exactStart receives the same
+ * oldest start with its fraction, or null unless every matched process has one (see pmssUserWatchdogProcStartTimeExact).
+ */
+function pmssUserWatchdogProcessStartTime(string $username, string $processName, string $procRoot = '/proc', ?float &$exactStart = null): ?int
 {
+    $exactStart = null;
     $pids = pmssUserWatchdogProcessPids($username, $processName, array('exact' => true), $exitCode);
     if ($exitCode !== 0 || $pids === array()) {
         return null;
     }
 
     $oldest = null;
+    $exactOldest = null;
+    $allExact = true;
     $procRoot = rtrim($procRoot, '/');
     foreach ($pids as $pid) {
         $start = pmssUserWatchdogProcStartTime($procRoot, (string) $pid);
         if ($start !== null) $oldest = $oldest === null ? $start : min($oldest, $start);
+        $exact = pmssUserWatchdogProcStartTimeExact($procRoot, (string) $pid);
+        if ($exact === null) $allExact = false;
+        else $exactOldest = $exactOldest === null ? $exact : min($exactOldest, $exact);
     }
+    $exactStart = $allExact ? $exactOldest : null;
 
     return $oldest;
 }
@@ -104,6 +114,35 @@ function pmssUserWatchdogProcessStartTime(string $username, string $processName,
  * when the stat files cannot be parsed.
  */
 function pmssUserWatchdogProcStartTime(string $procRoot, string $pid): ?int
+{
+    $parts = pmssUserWatchdogProcStartParts($procRoot, $pid);
+    // Unrepresentable kernel fields or sums retain the existing inode-time fallback.
+    if ($parts !== null && ($start = pmssIntAdd($parts[0], intdiv($parts[1], 100))) !== null) return $start;
+    if (strpos($procRoot, "\0") !== false || (pmssUnsignedDecimalIntParse($pid) ?? 0) < 1) return null;
+    $mtime = @filemtime($procRoot.'/'.$pid);
+    return is_int($mtime) ? $mtime : null;
+}
+
+/**
+ * Start time of one process with its fraction. The whole-second reading above drops the fraction of the boot time
+ * (btime is truncated), so on a host that booted at X.81 every start reads up to 0.81 s early and a config written
+ * just before the process was started looked newer than it. Boot time here is the wall clock minus /proc/uptime
+ * ($now defaults to microtime(true); tests inject it). Null, so the caller keeps the whole-second reading, when
+ * stat, btime or uptime cannot be parsed or disagree: an uptime that puts the boot more than 2 s from btime is not
+ * this kernel's clock (virtualised /proc, a clock step).
+ */
+function pmssUserWatchdogProcStartTimeExact(string $procRoot, string $pid, ?float $now = null): ?float
+{
+    $parts = pmssUserWatchdogProcStartParts($procRoot, $pid);
+    $uptimeRaw = $parts === null ? '' : (string) @file_get_contents($procRoot.'/uptime');
+    $now = $now ?? microtime(true);
+    if ($parts === null || strpos($uptimeRaw, "\0") !== false || preg_match('/\A(\d+\.\d+)[ \t]/', $uptimeRaw, $m) !== 1) return null;
+    $bootExact = $now - (float) $m[1];
+    return abs($bootExact - $parts[0]) < 2.0 ? $bootExact + $parts[1] / 100 : null;
+}
+
+/** @return array{0:int,1:int}|null Boot time (whole seconds) and process start in clock ticks (stat field 22, USER_HZ 100). */
+function pmssUserWatchdogProcStartParts(string $procRoot, string $pid): ?array
 {
     // Decode the requested PID once, rejecting malformed paths and identifiers before filesystem I/O.
     if (strpos($procRoot, "\0") !== false || ($requestedPid = pmssUnsignedDecimalIntParse($pid) ?? 0) < 1) return null;
@@ -119,11 +158,7 @@ function pmssUserWatchdogProcStartTime(string $procRoot, string $pid): ?int
     // Field 3 must follow ") "; fields after the command put field 22 at index 19.
     $fields = $close === false || substr($stat, $close, 2) !== ') ' ? array() : pmssConfigLineColumns(substr($stat, $close + 1), 0, []);
     $ticks = isset($fields[19]) ? pmssUnsignedDecimalIntParse($fields[19]) : null;
-    $seconds = $ticks === null ? null : intdiv($ticks, 100);
-    // Unrepresentable kernel fields or sums retain the existing inode-time fallback.
-    if (($start = pmssIntAdd($boot, $seconds)) !== null) return $start;
-    $mtime = @filemtime($procRoot.'/'.$pid);
-    return is_int($mtime) ? $mtime : null;
+    return $boot === null || $ticks === null ? null : array($boot, $ticks);
 }
 
 /**
