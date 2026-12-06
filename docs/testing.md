@@ -130,6 +130,22 @@ The audit stopped at that boundary without runtime or harness changes; cumulativ
 runtime LOC and concepts deltas are both zero. Fixtures remain unexecuted on the
 devbox and belong on the testing machine and CI.
 
+Static duplication candidates need source review after fingerprinting. A follow-up
+at `535f8101d` inspected 5,362 tracked regular files, including 4,239 UTF-8 files
+without NUL bytes; extension, PHP-marker and shebang selection found 3,576 source
+paths. Complete-body comparisons across 2,513 PHP-bearing files found five
+three-file groups of at least 30 normalized tokens, all bundled ruTorrent code.
+A near-match pass using sets of ten-token windows grouped
+`pmssQbittorrentFrontendLegacyKeys()`, `pmssQbittorrentLegacyKeys()` and
+`pmssSeedboxSystemServiceSpecs()` at similarity 1.00 after literal normalization.
+The first two are migration maps; the third is an unrelated service catalog.
+Literal normalization erases their domains, while set comparison discards entry
+multiplicity. Matching shapes do not establish three copies of shared logic.
+Text windows also matched dpkg baselines and imports, which describe independent
+inputs and dependencies. The facade delivery prerequisite in ADR 0322 and the
+frozen common-harness boundary above remain unresolved; no extraction was made.
+Cumulative runtime LOC and concepts deltas remain zero.
+
 Uniform observations use strict batches with `array_fill()`; repeated ordered pairs
 use `array_merge(...array_fill())`. Tail, PID, RAID-activity and signal cases share
 parent-owned inputs; expected counts and widths stay independent of returned rows.
