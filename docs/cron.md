@@ -74,6 +74,13 @@ append logs to `/var/log/pmss/<script>.log`. Highlights include:
   the SCGI accept queue is saturated for consecutive watchdog runs and the
   process is not in uninterruptible I/O sleep.
 - `checkLighttpdInstances.php` – Confirm each user’s lighttpd/php-cgi pair and probe the php-cgi sockets that should exist immediately after startup. An `ECONNREFUSED` probe does not count as a failure when strict `ss -xln` evidence shows enough live account socket listeners on different indices; other socket-probe failures must persist across consecutive watchdog runs before the stack is restarted. After a restart, the same bounded listener-coverage reader verifies that php-cgi returned and emits a distinct `restart_attempted_still_down` or `restart_attempted_unverified` signal without triggering another restart. The same three-cycle gate consumes newly appended nginx upstream evidence: a response header clears the state (including application-level 502s), while repeated no-header 502s restart lighttpd once and regenerate its managed config only if the transport failure continues.
+  The nginx reader requires successful stream closure before advancing recovery
+  state, saving its cursor or returning actions. A failed close leaves the prior
+  state available for the next run and returns no actions. Successful reads,
+  partial-line handling and first-run baselining retain their behavior (ADR 0009).
+  `LighttpdNginxReaderCloseSafetyTest` covers closure results and fault precedence
+  with memory streams; tests execute on the testing VM, with changed-file PHP
+  syntax checks on the devbox.
 - `lighttpdAccessLogTrim.php` – Truncate `~/.lighttpd/access.log` in place once
   it exceeds 100 MiB so long-lived reverse-proxied web UIs do not silently
   consume user quota, or once its oldest entry is older than 30 days so visitor

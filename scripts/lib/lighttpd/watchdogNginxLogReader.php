@@ -70,10 +70,13 @@ function pmssLighttpdWatchdogNginxActionsRead(string $logPath, string $statePath
         }
     } finally {
         // Cover metadata, state loading, and parsing failures as well as early returns.
+        $closed = false;
         if (pmssStreamHandleIsOpen($handle)) {
-            @fclose($handle);
+            $closed = @fclose($handle);
         }
     }
+    // An incomplete stream lifetime cannot authorize recovery or consume the saved cursor.
+    if ($closed !== true) return array();
 
     $events = array();
     foreach ($eventsByPort as $portEvents) {

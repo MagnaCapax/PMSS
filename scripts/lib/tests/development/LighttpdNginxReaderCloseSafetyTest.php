@@ -1,0 +1,110 @@
+<?php
+/** Guard nginx watchdog cursor publication and recovery actions after log-stream closure failures. */
+namespace PMSS\Tests;
+
+require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/lighttpd/watchdogNginxLogReader.php';
+require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+
+class LighttpdNginxReaderCloseSafetyTest extends TestCase
+{
+    /** A failed close must preserve the cursor even at either recovery threshold or first-run EOF. */
+    public function testFailedClosureCannotPublishStateOrReturnRecoveryActions(): void
+    {
+        $cases = [];
+        foreach (['failure', 'healthy', 'partial', 'baseline', 'rotation', 'empty', 'escalation'] as $mode) {
+            foreach ([false, null, 0, 1, '1'] as $close) $cases[] = [$mode, $close, [], null];
+        }
+        foreach ($this->observe($cases) as $row) {
+            [$result, $identity, $live, $events, $published] = $row;
+            $this->assertSame([[], true, false, [], 'close'],
+                [$result, $identity, $live, $published, end($events)]);
+            $this->assertFalse(in_array('advance', $events, true));
+        }
+    }
+
+    /** Valid completion retains restart/escalation decisions, healthy resets and partial-line cursors. */
+    public function testSuccessfulClosureKeepsActionsAndPersistedFieldOrder(): void
+    {
+        $modes = ['failure', 'healthy', 'partial', 'baseline', 'rotation', 'empty', 'escalation'];
+        $rows = $this->observe(array_map(static function ($mode) { return [$mode, true, [], null]; }, $modes));
+        foreach ($modes as $index => $mode) {
+            [$result, $identity, $live, $events, $published, $lineLength] = $rows[$index];
+            $action = $mode === 'escalation' ? 'reconfigure'
+                : (in_array($mode, ['failure', 'partial', 'rotation'], true) ? 'restart' : null);
+            $stage = $action === 'reconfigure' ? 2 : ($action === 'restart' ? 1 : 0);
+            $this->assertSame($action === null ? [] : ['fixtur01' => $action], $result);
+            $this->assertSame([true, false, ['close', 'advance', 'write']],
+                [$identity, $live, array_slice($events, -3)]);
+            $this->assertSame([['/fixture/state.json', ['device' => 1, 'inode' => 2,
+                'offset' => $mode === 'empty' ? 0 : $lineLength,
+                'users' => ['fixtur01' => ['failureCycles' => $mode === 'empty' ? 2 : 0,
+                    'recoveryStage' => $stage]]], 0600]], $published);
+        }
+    }
+
+    /** Both throwable families retain identity; close faults supersede earlier faults as in finally. */
+    public function testReadAndCloseFaultsRetainCleanupAndThrowablePrecedence(): void
+    {
+        $cases = [];
+        foreach ([\RuntimeException::class, \Error::class] as $kind) {
+            foreach ([['state'], ['read'], ['tell'], ['close'], ['read', 'close']] as $faults) {
+                foreach ([true, false] as $close) $cases[] = ['failure', $close, $faults, $kind];
+            }
+        }
+        foreach ($this->observe($cases) as $row) {
+            [$result, $identity, $live, $events, $published] = $row;
+            $this->assertSame([null, true, false, [], 'close'],
+                [$result, $identity, $live, $published, end($events)]);
+        }
+    }
+
+    /** Intercept scripts/lib/lighttpd/watchdogNginxLogReader.php without log paths or service operations. */
+    private function observe(array $cases): array
+    {
+        $script = \PMSS\Testing\ProcessFixture\source('NginxReaderCloseFixture',
+            ['caseStart', 'observe', 'releaseThenObserve', 'operationCaptureAndClose']).<<<'PHP'
+function pmssRegularFilePathIsReadable($path) { return true; }
+function pmssPathTargetIsSafe($path, $links, $missing) { return true; }
+function pmssRegularFileOpenVerified($path, $entry, &$metadata) {
+    $metadata = ['dev' => 1, 'ino' => 2, 'size' => strlen($GLOBALS['text'])];
+    return $GLOBALS['handles'][] = \pmssTestingMemoryStreamCreate($GLOBALS['text']);
+}
+function pmssJsonFileReadAssoc($path, $safe) { return observe('state', $GLOBALS['state']); }
+function fgets($handle) { observe('read'); return \fgets($handle); }
+function ftell($handle) { return observe('tell', \ftell($handle)); }
+function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS['closeResult']); }
+function pmssLighttpdWatchdogNginxStateAdvance($state, $events, $users) {
+    observe('advance');
+    return \pmssLighttpdWatchdogNginxStateAdvance($state, $events, $users);
+}
+function pmssAtomicJsonFileWrite($path, $state, $mode) {
+    observe('write');
+    $GLOBALS['published'][] = [$path, $state, $mode];
+    return true;
+}
+PHP;
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/watchdogNginxLogReader.php', 'NginxReaderCloseFixture');
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
+$rows = [];
+foreach ($cases as [$mode, $closeResult, $faults, $kind]) {
+    caseStart($faults, $kind);
+    $line = 'fixture pmss_status="502" pmss_upstream_addr="127.0.0.1:25000"'
+        .' pmss_upstream_status="502" pmss_upstream_header_time="'.($mode === 'healthy' ? '0.003' : '-')."\"\n";
+    $GLOBALS['text'] = $mode === 'empty' ? '' : $line.($mode === 'partial' ? 'incomplete' : '');
+    $GLOBALS['state'] = $mode === 'baseline' ? null : ['device' => 1,
+        'inode' => $mode === 'rotation' ? 99 : 2, 'offset' => 0,
+        'users' => ['fixtur01' => ['failureCycles' => 2, 'recoveryStage' => $mode === 'escalation' ? 1 : 0]]];
+    $GLOBALS['published'] = [];
+    $GLOBALS['closeResult'] = $closeResult;
+    [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\pmssLighttpdWatchdogNginxActionsRead',
+        ['/fixture/access.log', '/fixture/state.json', [25000 => 'fixtur01']]);
+    $rows[] = [$result, $caught === $GLOBALS['lastFault'], $live, $GLOBALS['events'], $GLOBALS['published'], strlen($line)];
+}
+restore_error_handler();
+echo json_encode($rows);
+PHP;
+        return $this->pmssRunInlinePhpJson($script);
+    }
+}
