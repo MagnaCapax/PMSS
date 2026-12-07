@@ -41,14 +41,13 @@ function rtorrentProcessResetSessionDirectory($home, $user, $log) {
 PHP;
         $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/user/identity.php'), true).';';
         $script .= 'eval('.var_export('namespace RtorrentSessionResetCliFixture;'.$source, true).');';
-        $script .= <<<'PHP'
-$GLOBALS['case'] = json_decode(getenv('PMSS_TEST_SESSION_CLI'), true);
+        $script .= '$GLOBALS["case"] = '.var_export($case, true).';'.<<<'PHP'
 $GLOBALS['uid'] = $GLOBALS['case']['uid'] ?? 0;
 $GLOBALS['events'] = $GLOBALS['messages'] = [];
 $rc = pmssRtorrentSessionResetCli($GLOBALS['case']['argv'] ?? ['script', 'fixtur01']);
 echo json_encode([$rc, $GLOBALS['events'], $GLOBALS['messages']]);
 PHP;
-        return $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_SESSION_CLI' => json_encode($case)]);
+        return $this->pmssRunInlinePhpJson($script);
     }
 
     public function testInvalidArgumentsNeverReachAccountLookup(): void

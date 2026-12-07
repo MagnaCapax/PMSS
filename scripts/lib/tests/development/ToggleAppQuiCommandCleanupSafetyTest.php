@@ -9,8 +9,7 @@ class ToggleAppQuiCommandCleanupSafetyTest extends TestCase
 {
     public function testCapturePreservesResultsAndCleansUpOwnedResourcesOnThrowables(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('ToggleQuiCommandFixture', ['caseKinds', 'fault', 'launchRecord', 'observe', 'operationTrace', 'processOpen', 'release']);
-        $script .= <<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('ToggleQuiCommandFixture', ['caseKinds', 'fault', 'launchRecord', 'observe', 'operationTrace', 'processOpen', 'release']).<<<'PHP'
 function proc_open($command, $spec, &$pipes) {
     launchRecord([$command, $spec]);
     if ($GLOBALS['case'] === 'open-false') return false;
@@ -34,9 +33,9 @@ function proc_terminate($process) { return observe('terminate', $GLOBALS['case']
 function proc_close($process) { return release('reap', $process, $GLOBALS['case'] === 'exit-failed' ? 9 : 0); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/www/toggleAppRuntime.php', 'ToggleQuiCommandFixture');
-        $script .= <<<'PHP'
+        $observe = <<<'PHP'
 $rows = [];
-foreach (json_decode(getenv('PMSS_TEST_QUI_COMMAND_CLEANUP'), true) as [$case, $keys]) foreach (caseKinds($keys, $keys !== []) as $kind) {
+foreach ($cases as [$case, $keys]) foreach (caseKinds($keys, $keys !== []) as $kind) {
     $GLOBALS['case'] = $case;
     $GLOBALS['input'] = null;
     $rows[] = array_merge(operationTrace(__NAMESPACE__.'\\pmssToggleAppQuiAccountCommand',
@@ -84,6 +83,6 @@ PHP;
             $input = in_array('write', $events, true) ? "fixture-service-secret\n" : null;
             array_push($expected, ...array_fill(0, $keys === [] ? 1 : 2, [$result, true, false, $events, $launch, $input]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_QUI_COMMAND_CLEANUP' => json_encode($cases)]));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script.'$cases = '.var_export($cases, true).';'.$observe));
     }
 }

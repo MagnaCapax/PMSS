@@ -300,9 +300,9 @@ function fclose($handle) {
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/recovery.php', 'QuotaHeaderStreamFixture');
-        $script .= <<<'PHP'
+        $observe = <<<'PHP'
 $results = [];
-foreach (json_decode(getenv('PMSS_TEST_QUOTA_HEADER_CASES'), true) as [$type, $header, $fault, $expected]) {
+foreach ($cases as [$type, $header, $fault]) {
     $GLOBALS['fault'] = $fault;
     $GLOBALS['header'] = $header;
     $GLOBALS['failure'] = $fault === 'exception' ? new \RuntimeException('read failure')
@@ -333,16 +333,15 @@ PHP;
             ['group', '', 'missing', false],
             ['project', '', 'ok', false],
         ];
-        $results = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_QUOTA_HEADER_CASES' => json_encode($cases)]);
-        $this->assertSame(count($cases), count($results));
-        foreach ($cases as $index => [$type, $header, $fault, $expected]) {
+        $rows = [];
+        foreach ($cases as [$type, $header, $fault, $expected]) {
             $events = $type === 'project' || $fault === 'missing' ? [] : [['open', 'rb']];
             if ($events !== [] && $fault !== 'open-false') {
                 $events[] = ['read', 8];
                 $events[] = ['close'];
             }
-            $this->assertSame([$expected, in_array($fault, ['exception', 'error'], true), false, $events],
-                $results[$index], 'quota header case '.$index);
+            $rows[] = [$expected, in_array($fault, ['exception', 'error'], true), false, $events];
         }
+        $this->assertSame($rows, $this->pmssRunInlinePhpJson($script.'$cases = '.var_export($cases, true).';'.$observe));
     }
 }

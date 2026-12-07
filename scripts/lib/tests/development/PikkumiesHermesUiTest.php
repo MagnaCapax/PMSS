@@ -63,9 +63,9 @@ function is_executable($path) { return true; }
 function pmssAgentReservedPort($path) { $GLOBALS['portReads']++; return null; }
 FIXTURE;
         $script .= \pmssTestingFunctionExport('pmssPikkumiesHermesStart', 'PikkumiesPanelUrlFixture');
-        $script .= <<<'FIXTURE'
+        $observe = <<<'FIXTURE'
 $answers = [];
-foreach (json_decode(getenv('PMSS_TEST_PIKKUMIES_URLS'), true) as $url) {
+foreach ($urls as $url) {
     $GLOBALS['portReads'] = 0;
     $answers[] = [pmssPikkumiesHermesStart(['home' => '/home/fixtur01', 'binary' => '/fixture/pikkumies', 'port' => '/fixture/port'], $url), $GLOBALS['portReads']];
 }
@@ -79,9 +79,9 @@ FIXTURE;
             'https://node.example.com/user-fixtur01/pikkumies-hermes',
             'https://node.example.com:845/user-fixtur01/pikkumies-hermes/',
             'https://node.example.com/user-fixtur01/pikkumies-hermes/?next=/'];
-        $results = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_PIKKUMIES_URLS' => json_encode($urls)]);
-        $this->assertSame([false, 1], $results[0], 'only the exact panel URL proceeds to the reservation lookup');
-        foreach (array_slice($results, 1) as $result) $this->assertSame([false, 0], $result);
+        // Only the exact panel URL proceeds to the reservation lookup.
+        $this->assertSame(array_merge([[false, 1]], array_fill(0, count($urls) - 1, [false, 0])),
+            $this->pmssRunInlinePhpJson($script.'$urls = '.var_export($urls, true).';'.$observe));
     }
     public function testRotationStopsRecordedChildBeforeReadingInvalidCredentials(): void
     {
