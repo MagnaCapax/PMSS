@@ -1743,6 +1743,14 @@ Per-user guide address reconciliation derives the embedded private key's public
 key and updates only the matching assigned peer; unmatched guides remain unchanged.
 Service hostnames in guides require a root-owned billing ID entry.
 
+Key-derivation consolidation retains the credential-transport prerequisite in
+[`docs/refactoring.md`](refactoring.md). Server and client derivation currently
+pass private key material through shell command text to `pmssCommandCapture()`;
+moving those helpers alone would preserve that transport. Review transport and
+characterize overrides, validation, diagnostics, modes and cleanup before
+restructuring it. Source inspection does not establish deployed cross-account
+visibility of process arguments.
+
 Peer-state internals retain the existing `state.php` and `peers.php` includes
 (ADR 0268). `peerConfig.php` owns block parsing and peer text rendering;
 `peerAssignment.php` owns pin reservation and address allocation. Configured
