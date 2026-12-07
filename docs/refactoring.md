@@ -1275,6 +1275,21 @@ confirmed that extraction still requires the unresolved delivery guarantee.
 The architectural stop applies: no extraction, runtime LOC delta 0 and concepts
 delta 0. Only this audit record changed; tests remain on CI/the testing VM.
 
+The recheck at `3d51f1e99` inventoried 5,387 tracked paths and 3,691 source paths
+by extension, PHP prefix or PHP/shell shebang. Complete-body comparisons across
+2,706 PHP-bearing paths examined 16,183 function declarations, balancing string
+interpolation braces. At a 35-token minimum, variable/identifier/literal
+normalization found five three-file groups, all in bundled ruTorrent code.
+Shorter runtime comparisons also matched three distinct regex predicates and
+app-stop callbacks already using a shared helper; these are not a common policy.
+Four-line windows across 1,077 non-test, non-bundled sources (105-byte minimum,
+variable/literal normalization) found 26 groups, including imports and page markup.
+Reading the three panel facades and `PanelFacadeLoaderCompatibilityTest`
+reconfirmed ADR 0322's unresolved delivery prerequisite. The architectural stop
+applies: no extraction, runtime LOC delta 0 and concepts delta 0. These thresholds
+do not exclude other duplication. Only this record changed; no PHP/shell syntax
+checks or deleted-symbol searches apply, and tests remain on CI/the testing VM.
+
 Warning-free input fixtures share `pmssAssertNoPhpWarnings()` for PHP error-handler
 installation, capture and restoration. Keep malformed inputs and expected values
 at the callers. Every captured warning fails the shared empty-capture assertion;
