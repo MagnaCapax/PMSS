@@ -11,7 +11,7 @@ class HostStatsCharacterizationTest extends TestCase
 {
     public function testCollectionKeepsProbeOrderMemoryDefaultsAndIopingGate(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('HostStatsCollectionFixture', ['operationObserve']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('HostStatsCollectionFixture', ['observe', 'operationObserve']).<<<'PHP'
 function pmssTestModeEnabled() { return true; }
 function pmssReadRegularFileContents($path) {
     $GLOBALS['events'][] = $path;
@@ -20,12 +20,12 @@ function pmssReadRegularFileContents($path) {
     return '1.00 2.50 0 1/2 3';
 }
 function usleep($usec) { $GLOBALS['events'][] = $usec; }
-function pmssProcMeminfoFieldsRead() { $GLOBALS['events'][] = 'memory'; return $GLOBALS['memory']; }
-function pmssCommandPath($name) { $GLOBALS['events'][] = $name; return $GLOBALS['ioping'] ? '/fixture/ioping' : ''; }
-function pmssSystemStatsIopingMs($path) { $GLOBALS['events'][] = $path; return '1.2ms'; }
-function pmssSystemStatsTopMemoryProcesses() { $GLOBALS['events'][] = 'ps'; return 'cron:1K'; }
-function pmssSystemStatsPsiRead($path) { $GLOBALS['events'][] = $path; return 'na'; }
-function pmssSystemStatsJbd2HomeRead() { $GLOBALS['events'][] = 'jbd2'; return 'na'; }
+function pmssProcMeminfoFieldsRead() { return observe('memory', $GLOBALS['memory']); }
+function pmssCommandPath($name) { return observe($name, $GLOBALS['ioping'] ? '/fixture/ioping' : ''); }
+function pmssSystemStatsIopingMs($path) { return observe($path, '1.2ms'); }
+function pmssSystemStatsTopMemoryProcesses() { return observe('ps', 'cron:1K'); }
+function pmssSystemStatsPsiRead($path) { return observe($path, 'na'); }
+function pmssSystemStatsJbd2HomeRead() { return observe('jbd2', 'na'); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/systemStats.php', 'HostStatsCollectionFixture');
         $script .= <<<'PHP'
@@ -73,12 +73,12 @@ PHP;
 
     public function testInjectedIostatRunnerKeepsPublicationAndExceptionBoundaries(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('HostStatsRunnerFixture', ['operationObserve'])
+        $script = \PMSS\Testing\ProcessFixture\source('HostStatsRunnerFixture', ['observe', 'operationObserve'])
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 class RuntimeException extends \RuntimeException {}
-function pmssDiskIostatDiscoverDevices() { $GLOBALS['events'][] = 'discover'; return []; }
-function pmssDiskIostatSampleDevices($devices) { $GLOBALS['events'][] = 'sample'; return $devices; }
-function pmssDiskIostatBuildCommand($devices) { $GLOBALS['events'][] = 'command'; return 'fixture-iostat'; }
+function pmssDiskIostatDiscoverDevices() { return observe('discover', []); }
+function pmssDiskIostatSampleDevices($devices) { return observe('sample', $devices); }
+function pmssDiskIostatBuildCommand($devices) { return observe('command', 'fixture-iostat'); }
 function pmssDiskIostatParseLatestSample($raw, $count) {
     $GLOBALS['events'][] = ['parse', $raw, $count];
     if ($raw === '') throw new RuntimeException('empty sample');
@@ -86,11 +86,8 @@ function pmssDiskIostatParseLatestSample($raw, $count) {
 }
 function pmssPathTargetIsSafe($path, $directory, $missing) { return true; }
 function date($format) { return 'fixture-time'; }
-function pmssFileWriteComplete($path, $content, $flags) {
-    $GLOBALS['events'][] = ['write', $path, $content, $flags];
-    return $GLOBALS['writeOk'];
-}
-function copy($source, $target) { $GLOBALS['events'][] = ['copy', $source, $target]; return true; }
+function pmssFileWriteComplete($path, $content, $flags) { return observe(['write', $path, $content, $flags], $GLOBALS['writeOk'], 'write'); }
+function copy($source, $target) { return observe(['copy', $source, $target], true, 'copy'); }
 PHP;
         // Every observation and write is intercepted; no host probe or managed file is touched.
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/diskIostat.php', 'HostStatsRunnerFixture');

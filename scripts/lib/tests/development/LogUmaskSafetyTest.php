@@ -11,8 +11,8 @@ class LogUmaskSafetyTest extends TestCase
     public function testLogOperationsRestoreUmaskAndPreserveOutcomes(): void
     {
         $script = \PMSS\Testing\ProcessFixture\source('LogUmaskFixture', ['caseKinds']).<<<'PHP'
-function observe($stage, array $request = []) {
-    return \PMSS\Testing\ProcessFixture\observe([$stage, \umask(), $request], null, $stage);
+function observe($stage, array $request = [], $result = null) {
+    return \PMSS\Testing\ProcessFixture\observe([$stage, \umask(), $request], $result, $stage);
 }
 function umask($mask = null) {
     if ($mask === null) return \umask();
@@ -42,12 +42,11 @@ function fclose($stream) {
     return \pmssTestingMemoryStreamClose($stream, $GLOBALS['events'], $GLOBALS['faults']['close'] ?? null,
         $GLOBALS['stage'] !== 'close-false', ['close', \umask(), []]);
 }
-function date($format) { observe('format', [$format]); return 'stamp'; }
+function date($format) { return observe('format', [$format], 'stamp'); }
 function pmssFileWriteComplete($path, $bytes, $flags) {
-    observe('write', [$path, $bytes, $flags]);
-    return $GLOBALS['stage'] !== 'write-false';
+    return observe('write', [$path, $bytes, $flags], $GLOBALS['stage'] !== 'write-false');
 }
-function chmod($path, $mode) { observe('chmod', [$path, $mode]); return true; }
+function chmod($path, $mode) { return observe('chmod', [$path, $mode], true); }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssFileOpenWithUmask', 'LogUmaskFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/log.php', 'LogUmaskFixture', ['log/text.php', 'log/json.php', 'log/append.php', 'log/jsonFiles.php']);

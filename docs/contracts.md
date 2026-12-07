@@ -2839,6 +2839,9 @@ second include. Selection, substitutions and strict mode stay with callers.
   recording; tuple events pass their operation name as the scalar fault key.
   qBittorrent read and cleanup fixtures use the same observer, with explicit true
   results where required and the existing case fault map for throwable identity.
+  Benchmark capture, access-log mutation, log-umask and host-stat shims return
+  pure values through that observer; acquisition and native mutation stay after
+  fault dispatch. Benchmark workload fixtures share the message-capture projection.
   Operation shims, arguments, state changes, cleanup order and assertions stay local.
   Root-cleanup, catalogue, live-stat, aggregate-memory, host-stat and media-port
   fixtures share `operationObserve()` for per-invocation trace reset and pairing.

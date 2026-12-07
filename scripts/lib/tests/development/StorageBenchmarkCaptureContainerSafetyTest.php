@@ -72,7 +72,7 @@ PHP;
     /** Load scripts/lib/storageBenchmark.php and device.php beside command shims; no host probes run. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkCaptureContainerFixture', ['observe']).'require_once '
+        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkCaptureContainerFixture', ['observe', 'operationObserve']).'require_once '
             .var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function pmssCommandCapture($command, $timeout) {
     return observe([$command, $timeout], $GLOBALS['capture'], 'capture');
@@ -84,13 +84,13 @@ function runCommand($command, $verbose) {
 function captureObserve($capture, $rc) {
     $GLOBALS['capture'] = $capture;
     $GLOBALS['commandRc'] = $rc;
-    $GLOBALS['events'] = [];
-    $field = storageBenchmarkCommandFieldRead('fixture command');
-    $positive = storageBenchmarkCommandFieldRead('fixture command', true);
-    $size = storageBenchmarkDeviceSizeBytesRead('/dev/fixture');
-    $dd = storageBenchmarkDdSeqread('/dev/fixture', 2, 3);
-    return [$field, $positive, $size, $dd,
-        storageBenchmarkDdResultEntry(['device' => '/dev/fixture'], 'fixture-dd', 2, 3, $dd), $GLOBALS['events']];
+    [$result, $events] = operationObserve(static function () {
+        return [storageBenchmarkCommandFieldRead('fixture command'),
+            storageBenchmarkCommandFieldRead('fixture command', true),
+            storageBenchmarkDeviceSizeBytesRead('/dev/fixture'), $dd = storageBenchmarkDdSeqread('/dev/fixture', 2, 3),
+            storageBenchmarkDdResultEntry(['device' => '/dev/fixture'], 'fixture-dd', 2, 3, $dd)];
+    });
+    return array_merge($result, [$events]);
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP;

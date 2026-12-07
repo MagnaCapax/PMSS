@@ -94,7 +94,8 @@ PHP;
     /** Substitute every host operation; no files, shutdown hooks, signals or commands are used. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkFileBoundsFixture', ['observe', 'operationObserve']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkFileBoundsFixture', ['observe', 'operationObserve'])
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function storageBenchmarkFail($message) { throw new \RuntimeException($message); }
 function storageBenchmarkRequireCommandField($command, $label, $positive) {
     return observe(['free', $command, $label, $positive], '1000', 'free');
@@ -115,10 +116,10 @@ function storageBenchmarkFioJobsRun($log, $path, $size, $runtime, $jobs, $base, 
 }
 function storageBenchmarkFileCleanup($path, $identity) { return observe(['cleanup', $path, $identity], true, 'cleanup'); }
 function fileObserve($size, $runtime, $target = '/fixture') {
-    [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
+    [$captured, $events] = operationObserve('pmssTestingOperationMessageCapture',
         [__NAMESPACE__.'\\storageBenchmarkRunFileTests',
             [$target, '/fixture/events.jsonl', 'stamp', 'label', 'id', '/dev/fixture', 'ext4', $size, $runtime]]);
-    return [$result, $caught === null ? null : $caught->getMessage(), $events];
+    return array_merge($captured, [$events]);
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP;

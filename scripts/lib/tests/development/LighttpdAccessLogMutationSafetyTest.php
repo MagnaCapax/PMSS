@@ -75,11 +75,10 @@ class LighttpdAccessLogMutationSafetyTest extends TestCase
         $script = \PMSS\Testing\LighttpdAccessLogFixture\source('AccessLogMutationFixture',
             ['lstat', 'flock', 'ftruncate', 'fflush', 'clearstatcache', 'filesize']).<<<'PHP'
 function lstat($path) {
-    observe('stat'); return ['mode' => array_key_exists('mode', $GLOBALS['case']) ? $GLOBALS['case']['mode'] : 0100600];
+    return observe('stat', ['mode' => array_key_exists('mode', $GLOBALS['case']) ? $GLOBALS['case']['mode'] : 0100600]);
 }
 function mutationResult($phase) {
-    observe($phase, null, $phase);
-    return ($GLOBALS['case']['phase'] ?? '') === $phase ? $GLOBALS['case']['value'] : true;
+    return observe($phase, ($GLOBALS['case']['phase'] ?? '') === $phase ? $GLOBALS['case']['value'] : true, $phase);
 }
 function flock($handle, $operation) { return mutationResult('lock'); }
 function ftruncate($handle, $size) { $result = mutationResult('truncate'); return $result === true ? \ftruncate($handle, $size) : $result; }
