@@ -1725,3 +1725,18 @@ example, a proposed
 `pmssEnsureXyzBlacklist()` sibling to `pmssEnsureAlgifAeadBlacklist()` and
 `pmssEnsureDirtyFragBlacklist()` should become a registry entry behind one
 shared blacklist helper instead of a third near-duplicate function.
+
+A subsequent bounded survey examined CLI parsing, agent diagnostics, resource
+aggregation, MOTD generation, application installers, AI launchers and web-server
+configuration generation beyond the supplied recent-file list. The resource
+accumulator already shares window/day accumulation; the AI launcher already
+dispatches providers through shared state/decision interfaces while retaining
+provider-specific precedence. Merely moving these owners would not establish
+fewer runtime concepts. The large `filemanager.php` identifies itself as upstream
+Tiny File Manager and remains outside structural-refactor scope. The survey did
+not establish a safe, complete net-negative arc within 20 files/2,000 changed
+lines; the uncertainty stop rule ended target selection. Runtime LOC delta and
+concepts delta are both 0, so the simplification objective remains unmet. No
+behavior lock was added, and runtime, tests, cooling-period files and protected
+harness paths remain unchanged. Documentation-only diff review and whitespace
+checks apply; execution stays with the testing VM/CI.
