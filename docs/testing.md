@@ -158,6 +158,21 @@ inputs and dependencies. The facade delivery prerequisite in ADR 0322 and the
 frozen common-harness boundary above remain unresolved; no extraction was made.
 Cumulative runtime LOC and concepts deltas remain zero.
 
+The DRY recheck at `5b6fe77f7` inventoried 5,386 tracked paths and 3,598 source
+paths by source extension, PHP prefix or shebang. Variable-normalized function
+bodies across 2,221 non-bundled `.php` files found one three-file group of at
+least 25 tokens: argv quoting in `runtime/commandShell.php`, customer-local
+`etc/skel/bin/pmssSupport/localProcess.php` and the protected
+`tests/common/TestCase.php`. ADR 0260 deliberately keeps support dependencies
+inside the account tree; the third copy cannot be edited in a frozen-harness run.
+Broader body-shape comparisons across 1,023 runtime PHP-bearing paths found no
+three-copy group of at least 40 tokens, including within a single file.
+These thresholds do not exclude other duplication. Source review of the three
+panel facades and `PanelFacadeLoaderCompatibilityTest` also confirmed ADR 0322's
+delivery prerequisite and absent-batch-API contract. The architectural stop applies:
+no extraction, runtime LOC delta 0 and concepts delta 0. No PHP or shell files
+changed; test execution stays on the testing machine and CI.
+
 Uniform observations use strict batches with `array_fill()`; repeated ordered pairs
 use `array_merge(...array_fill())`. Tail, PID, RAID-activity and signal cases share
 parent-owned inputs; expected counts and widths stay independent of returned rows.
