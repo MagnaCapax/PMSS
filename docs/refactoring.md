@@ -1245,6 +1245,16 @@ retains the absent-batch-API contract for older loaders. The architectural stop
 rule applies: no extraction, runtime LOC delta 0 and concepts delta 0. No runtime,
 cooling-period or protected harness files changed; tests remain on the testing VM.
 
+The recheck at `96a77d8e3` inventoried 3,681 source paths from 5,376 tracked
+paths by extension, PHP prefix or shebang. Six-significant-line windows across
+1,139 paths outside tests and known bundled trees (140-byte minimum, variable
+normalization) found seven overlapping three-file groups, all in the same panel
+loader fallbacks. Reading the three facades, ADR 0322 and
+`PanelFacadeLoaderCompatibilityTest` confirmed the unresolved delivery prerequisite
+and the legacy loader's absent-batch-API contract. The architectural stop applies;
+no extraction was made. Runtime LOC and concepts deltas are zero. Only this audit
+record changed; no PHP or shell syntax checks apply, and tests stay on CI/the VM.
+
 Warning-free input fixtures share `pmssAssertNoPhpWarnings()` for PHP error-handler
 installation, capture and restoration. Keep malformed inputs and expected values
 at the callers. Every captured warning fails the shared empty-capture assertion;
