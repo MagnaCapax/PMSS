@@ -1377,6 +1377,8 @@ Managed-backup, rebuild-probe and opened-permission fixtures compare complete
 batches without manual row cursors. Memsw write and cleanup-age fixtures build
 expected batches from parent-owned inputs; fault families, cutoff extremes,
 resource observations and operation order remain explicit.
+Permission and private-workspace fixtures share parent-owned phase catalogs;
+direct-throttle cases batch isolated observations, and kernel snapshots share one traversal.
 
 Process and monitoring fixtures use `TestCase::pmssWriteFiles()` for ordered
 file trees and `pmssWriteSymlinks()` for executable, namespace and descriptor links. The shared

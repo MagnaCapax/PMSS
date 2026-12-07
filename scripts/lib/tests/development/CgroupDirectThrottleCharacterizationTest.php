@@ -64,45 +64,48 @@ PHP;
 
     public function testSetMatchesAnyExactLineAndKeepsTheCapturedState(): void
     {
-        foreach ([" 8:1 900\n8:0 200\n", "8:0 bad\n 8:0 200 ", "8:0 100\n8:0 200"] as $raw) {
-            $this->assertSame([[['ok' => true, 'reason' => 'already-set', 'cur' => trim($raw)],
-                ['file', 'writable', 'read']]], $this->observe([['raw' => $raw, 'dry' => true]]));
+        $cases = $expected = [];
+        foreach ([" 8:1 900\n8:0 200\n" => 'already-set', "8:0 bad\n 8:0 200 " => 'already-set',
+            "8:0 100\n8:0 200" => 'already-set', '8:0 0200' => 'dry-run'] as $raw => $reason) {
+            // Numerically equivalent text is still a write in set mode.
+            $cases[] = ['raw' => $raw, 'dry' => true];
+            $expected[] = [['ok' => true, 'reason' => $reason, 'cur' => trim($raw)], ['file', 'writable', 'read']];
         }
-        // Numerically equivalent text is still a write in set mode.
-        $this->assertSame([[['ok' => true, 'reason' => 'dry-run', 'cur' => '8:0 0200'],
-            ['file', 'writable', 'read']]], $this->observe([['raw' => '8:0 0200', 'dry' => true]]));
+        $this->assertSame($expected, $this->observe($cases));
     }
 
     public function testClearUsesTheFirstParsedRecordAndTreatsZeroAsPresent(): void
     {
-        foreach (['', '8:1 100', "8:0 bad\n8:0 100", '8:0 100 extra', "8:0 10\0 0", '8:0 '.str_repeat('9', 30)] as $raw) {
-            $this->assertSame([[['ok' => true, 'reason' => 'already-clear', 'cur' => trim($raw)], ['file', 'read']]],
-                $this->observe([['clear' => true, 'raw' => $raw]]));
+        $cases = $expected = [];
+        foreach (['already-clear' => ['', '8:1 100', "8:0 bad\n8:0 100", '8:0 100 extra', "8:0 10\0 0", '8:0 '.str_repeat('9', 30)],
+            'written' => ['8:0 0', "8:0 100\0"]] as $reason => $values) {
+            foreach ($values as $raw) {
+                $cases[] = ['clear' => true, 'raw' => $raw];
+                $expected[] = [['ok' => true, 'reason' => $reason, 'cur' => trim($raw)],
+                    array_merge(['file', 'read'], $reason === 'written' ? ['writable', ['write', '8:0 0']] : [])];
+            }
         }
-        foreach (['8:0 0', "8:0 100\0"] as $raw) {
-            $this->assertSame([[['ok' => true, 'reason' => 'written', 'cur' => trim($raw)],
-                ['file', 'read', 'writable', ['write', '8:0 0']]]], $this->observe([['clear' => true, 'raw' => $raw]]));
-        }
+        $this->assertSame($expected, $this->observe($cases));
     }
 
     public function testDryRunWriteResultsAndThrowablesKeepTheirBoundaries(): void
     {
+        $cases = $expected = [];
         foreach ([false, true] as $clear) {
             $reads = $clear ? ['file', 'read'] : ['file', 'writable', 'read'];
             $writes = array_merge($reads, $clear ? ['writable'] : [], [['write', $clear ? '8:0 0' : '8:0 200']]);
-            $this->assertSame([[['ok' => true, 'reason' => 'dry-run', 'cur' => '8:0 100'], $reads]],
-                $this->observe([['clear' => $clear, 'dry' => true, 'writable' => $clear ? false : true]]));
+            $cases[] = ['clear' => $clear, 'dry' => true, 'writable' => !$clear];
+            $expected[] = [['ok' => true, 'reason' => 'dry-run', 'cur' => '8:0 100'], $reads];
             foreach ([0, 1, 7] as $bytes) {
-                $this->assertSame([[['ok' => true, 'reason' => 'written', 'cur' => '8:0 100'], $writes]],
-                    $this->observe([['clear' => $clear, 'writeResult' => $bytes]]));
+                $cases[] = ['clear' => $clear, 'writeResult' => $bytes];
+                $expected[] = [['ok' => true, 'reason' => 'written', 'cur' => '8:0 100'], $writes];
             }
-            $this->assertSame([[['ok' => false, 'reason' => 'write-failed', 'cur' => '8:0 100'], $writes]],
-                $this->observe([['clear' => $clear, 'writeResult' => false]]));
-            $this->assertSame([[['RuntimeException', 'fixture read'], $reads]],
-                $this->observe([['clear' => $clear, 'throwRead' => true]]));
-            $this->assertSame([[['Error', 'fixture write'], $writes]],
-                $this->observe([['clear' => $clear, 'throwWrite' => true]]));
+            array_push($cases, ['clear' => $clear, 'writeResult' => false],
+                ['clear' => $clear, 'throwRead' => true], ['clear' => $clear, 'throwWrite' => true]);
+            array_push($expected, [['ok' => false, 'reason' => 'write-failed', 'cur' => '8:0 100'], $writes],
+                [['RuntimeException', 'fixture read'], $reads], [['Error', 'fixture write'], $writes]);
         }
+        $this->assertSame($expected, $this->observe($cases));
     }
 
     public function testUidFailuresRetainTheirWarningAndErrorCount(): void

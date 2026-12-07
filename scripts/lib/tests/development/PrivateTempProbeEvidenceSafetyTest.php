@@ -13,7 +13,7 @@ class PrivateTempProbeEvidenceSafetyTest extends TestCase
         $script = $this->fixture().<<<'PHP'
 $rows = [];
 $values = [null, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1', 'true', [], [true], new \stdClass()];
-foreach (['base-dir', 'base-write', 'file-link', 'file-type', 'create-link', 'directory-link', 'directory-type'] as $phase) {
+foreach ($phases as $phase) {
     foreach ($values as $value) $rows[] = probeObserve($phase, $value);
 }
 echo json_encode($rows);
@@ -28,21 +28,21 @@ PHP;
     {
         $script = $this->fixture().<<<'PHP'
 $rows = [];
-foreach (['base-dir', 'base-write', 'file-link', 'file-type', 'create-link', 'directory-link', 'directory-type'] as $phase) {
+foreach ($phases as $phase) {
     $rows[] = probeObserve($phase, strpos($phase, 'link') !== false);
 }
 echo json_encode($rows);
 PHP;
-        $this->assertSame($this->refusals(), $this->pmssRunInlinePhpJson($script));
+        $this->assertSame(array_values($this->refusals()), $this->pmssRunInlinePhpJson($script));
     }
 
     /** Exercise each positive gate through its caller, including repeated directory validation. */
     public function testNativeSuccessPreservesPathsModesCommandsAndProbeOrder(): void
     {
         $script = $this->fixture().<<<'PHP'
-echo json_encode([probeObserve('base-dir', true), probeObserve('base-write', true),
-    probeObserve('file-link', false), probeObserve('file-type', true), probeObserve('create-link', false),
-    probeObserve('directory-link', false), probeObserve('directory-type', true)]);
+$rows = [];
+foreach ($phases as $phase) $rows[] = probeObserve($phase, strpos($phase, 'link') === false);
+echo json_encode($rows);
 PHP;
         $base = ['base-real', 'base-dir', 'base-write'];
         $file = array_merge($base, ['allocate', 'file-link', 'candidate-real', 'file-type']);
@@ -63,13 +63,13 @@ PHP;
         $base = ['base-real', 'base-dir', 'base-write'];
         $file = array_merge($base, ['allocate', 'file-link', 'candidate-real', 'file-type']);
         return [
-            [null, 'file', ['base-real', 'base-dir']],
-            [null, 'file', $base],
-            [null, null, array_merge($base, ['allocate', 'file-link', 'cleanup-check', 'unlink'])],
-            [null, null, array_merge($file, ['cleanup-check', 'unlink'])],
-            [null, null, array_merge($file, ['unlink', ['mkdir', 0700], 'create-link', 'rmdir'])],
-            [1, 'file', array_merge($base, ['directory-link', 'log'])],
-            [1, 'file', array_merge($base, ['directory-link', 'candidate-real', 'directory-type', 'log'])],
+            'base-dir' => [null, 'file', ['base-real', 'base-dir']],
+            'base-write' => [null, 'file', $base],
+            'file-link' => [null, null, array_merge($base, ['allocate', 'file-link', 'cleanup-check', 'unlink'])],
+            'file-type' => [null, null, array_merge($file, ['cleanup-check', 'unlink'])],
+            'create-link' => [null, null, array_merge($file, ['unlink', ['mkdir', 0700], 'create-link', 'rmdir'])],
+            'directory-link' => [1, 'file', array_merge($base, ['directory-link', 'log'])],
+            'directory-type' => [1, 'file', array_merge($base, ['directory-link', 'candidate-real', 'directory-type', 'log'])],
         ];
     }
 
@@ -113,6 +113,7 @@ function probeObserve($phase, $value) {
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemTemp.php', 'PrivateTempProbeFixture');
+        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemTemp.php', 'PrivateTempProbeFixture')
+            .'$phases = '.var_export(array_keys($this->refusals()), true).';';
     }
 }

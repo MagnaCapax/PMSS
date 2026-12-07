@@ -10,7 +10,7 @@ class PrivateTempRemovalStatusSafetyTest extends TestCase
 {
     public function testMalformedStatusesCannotCertifySuccessfulCleanup(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame([array_fill(0, 15, [1, $this->events('custom')]), true, 0], $this->fixture(<<<'PHP'
 $stream = \pmssTestingMemoryStreamCreate('fixture');
 $rows = [];
 try {
@@ -22,9 +22,8 @@ try {
     \fclose($stream);
 }
 echo json_encode([$rows, $live, $position]);
-PHP;
-        $this->assertSame([array_fill(0, 15, [1, $this->events('custom')]), true, 0],
-            $this->pmssRunInlinePhpJson($script));
+PHP
+        ));
     }
 
     public function testIntegerStatusesKeepTheirValuesAndCommandBytes(): void
@@ -36,17 +35,20 @@ PHP;
                 $expected[] = [$status, $this->events($mode)];
             }
         }
-        $script = $this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
+        $this->assertSame($expected, $this->fixture('$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$status, $mode]) $rows[] = removalObserve($status, $mode);
 echo json_encode($rows);
-PHP;
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP
+        ));
     }
 
     public function testScopeRefusalAndMissingDefaultExecutorKeepFailureHandling(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $validate = $this->events('custom')[0];
+        $this->assertSame([[1, [$validate]], [1, [$validate]], [1, [$validate,
+            ['log', '[WARN] Unable to remove private temporary directory; runStep unavailable']]],
+            [0, $this->events('custom')]], $this->fixture(<<<'PHP'
 $GLOBALS['canonical'] = null;
 $rows = [removalObserve(0), removalObserve(0, 'default')];
 $GLOBALS['canonical'] = '/fixture/pmss-temp-token';
@@ -55,16 +57,14 @@ $rows[] = removalObserve(0, 'default');
 // An explicit runner does not depend on the default executor being loaded.
 $rows[] = removalObserve(0);
 echo json_encode($rows);
-PHP;
-        $validate = $this->events('custom')[0];
-        $this->assertSame([[1, [$validate]], [1, [$validate]], [1, [$validate,
-            ['log', '[WARN] Unable to remove private temporary directory; runStep unavailable']]],
-            [0, $this->events('custom')]], $this->pmssRunInlinePhpJson($script));
+PHP
+        ));
     }
 
     public function testExecutorExceptionsAndErrorsPropagateWithoutRetry(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_merge(array_fill(0, 2, [null, true, $this->events('custom')]),
+            array_fill(0, 2, [null, true, $this->events('default')])), $this->fixture(<<<'PHP'
 $rows = [];
 foreach (['custom', 'default'] as $mode) {
     foreach ([\RuntimeException::class, \Error::class] as $kind) {
@@ -74,9 +74,8 @@ foreach (['custom', 'default'] as $mode) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_merge(array_fill(0, 2, [null, true, $this->events('custom')]),
-            array_fill(0, 2, [null, true, $this->events('default')])), $this->pmssRunInlinePhpJson($script));
+PHP
+        ));
     }
 
     /** Expected validation and exactly one executor call, including shell quoting. */
@@ -87,7 +86,7 @@ PHP;
     }
 
     /** Export scripts/lib/runtime/filesystemTemp.php cleanup with isolated validation and executors. */
-    private function fixture(): string
+    private function fixture(string $body): array
     {
         $script = \PMSS\Testing\ProcessFixture\source('PrivateTempRemovalStatusFixture', ['observe', 'operationObserve']).<<<'PHP'
 function pmssPrivateTempDirRealpath($path, $prefix, $logger) {
@@ -115,6 +114,7 @@ $GLOBALS['available'] = true;
 $GLOBALS['failure'] = null;
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP;
-        return $script.\pmssTestingFunctionExports(['pmssRemovePrivateTempDir'], 'PrivateTempRemovalStatusFixture');
+        return $this->pmssRunInlinePhpJson($script
+            .\pmssTestingFunctionExports(['pmssRemovePrivateTempDir'], 'PrivateTempRemovalStatusFixture').$body);
     }
 }

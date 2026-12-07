@@ -9,7 +9,7 @@ class UserPermissionsStreamSafetyTest extends TestCase
 {
     public function testOpenedMetadataRepairsCloseStreamsAcrossEveryInspectionBoundary(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('PermissionsStreamFixture').<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('PermissionsStreamFixture', ['caseFailures']).<<<'PHP'
 // Only php://temp is opened; all filesystem observations and mutations are stubs.
 function pmssUserFileOpenVerified($path, $mode) {
     $GLOBALS['events'][] = ['open', $path, $mode];
@@ -31,41 +31,35 @@ function pmssUserPermissionsFailed($command) { $GLOBALS['events'][] = ['failed']
 function fclose($handle) { $GLOBALS['events'][] = ['close']; return \fclose($handle); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/permissionsApply.php', 'PermissionsStreamFixture');
-        $script .= <<<'PHP'
+        $observe = <<<'PHP'
 $results = [];
-foreach (['mode', 'group'] as $repair) {
-    $action = $repair === 'mode' ? 'chmod' : 'chgrp';
+foreach ($inputs as $repair => $cases) {
     $operation = __NAMESPACE__.'\\'.($repair === 'mode' ? 'pmssUserPermissionsOpenedModeSet' : 'pmssUserPermissionsOpenedGroupSet');
     $arguments = ['fixtur01', '/home/fixtur01', '/fixture/state', $repair === 'mode' ? 0640 : 'fixture-group', 7];
-    // Both exception families must retain identity and stop before subsequent operations.
-    foreach (['stat', 'realpath', 'descriptor', 'readlink', $action] as $phase) {
-        foreach (caseKinds([$phase => $phase]) as $type) {
-            $GLOBALS['case'] = 'success';
-            [, $caught] = \pmssTestingOperationCapture($operation, $arguments);
+    foreach ($cases as $case => $phase) {
+        foreach (caseFailures($case, $phase) as $failure) {
+            [$result, $caught] = \pmssTestingOperationCapture($operation, $arguments);
             $closed = !is_resource($GLOBALS['handle']);
             if (!$closed) \fclose($GLOBALS['handle']); // Clean a leak only after observing it.
-            $results[] = [$repair, $phase, $caught === $GLOBALS['faults'][$phase], $closed, $GLOBALS['events']];
+            $results[] = [$phase === null ? $result : $caught === $failure, $closed, $GLOBALS['events']];
         }
-    }
-    foreach (['missing', 'invalid', 'owner', 'outside', 'failed', 'success'] as $case) {
-        caseStart([], null);
-        $GLOBALS['case'] = $case;
-        $result = $operation(...$arguments);
-        $results[] = [$repair, $case, $result, !is_resource($GLOBALS['handle']), $GLOBALS['events']];
     }
 }
 echo json_encode($results);
 PHP;
-        $expected = [];
+        $inputs = $expected = [];
         foreach (['mode', 'group'] as $repair) {
             $action = $repair === 'mode' ? 'chmod' : 'chgrp';
             $open = [['open', '/fixture/state', 'rbn']];
             $checks = [['stat'], ['realpath'], ['descriptor'], ['readlink'], [$action]];
+            // Both throwable families share the same parent-owned phase order as the expected traces.
             foreach (array_column($checks, 0) as $position => $phase) {
+                $inputs[$repair][$phase] = $phase;
                 $trace = array_merge($open, array_slice($checks, 0, $position + 1), [['close']]);
-                array_push($expected, ...array_fill(0, 2, [$repair, $phase, true, true, $trace]));
+                array_push($expected, ...array_fill(0, 2, [true, true, $trace]));
             }
             foreach (['missing', 'invalid', 'owner', 'outside', 'failed', 'success'] as $case) {
+                $inputs[$repair][$case] = null;
                 $trace = $open;
                 if ($case !== 'missing') {
                     $trace = array_merge($trace, array_slice($checks, 0,
@@ -74,9 +68,9 @@ PHP;
                 if (in_array($case, ['missing', 'invalid', 'owner', 'outside'], true)) $trace[] = ['log'];
                 if ($case === 'failed') $trace[] = ['failed'];
                 if ($case !== 'missing') $trace[] = ['close'];
-                $expected[] = [$repair, $case, $case === 'success', true, $trace];
+                $expected[] = [$case === 'success', true, $trace];
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script.'$inputs = '.var_export($inputs, true).';'.$observe));
     }
 }

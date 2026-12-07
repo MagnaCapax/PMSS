@@ -28,18 +28,15 @@ PHP;
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/update/systemPrep/kernelPin.php'), true).';'
             .'function logmsg($message) {}'
             .\pmssTestingFunctionExports(['pmssDetectDistro', 'pmssPinnedKernelState'], 'KernelPinStateFixture')
-            .'$root = '.var_export($dir, true).';'
-            .'$GLOBALS["queries"] = $GLOBALS["spaces"] = []; $first = pmssPinnedKernelState();'
-            .'putenv("PMSS_KERNEL_PIN_HOLD_PATH=".$root."/missing");'
-            .'putenv("PMSS_KERNEL_PIN_DKMS_PATH=".$root."/missing");'
-            .'$second = pmssPinnedKernelState();'
-            .'putenv("PMSS_KERNEL_PIN_HOLD_PATH=".$root."/empty-hold");'
-            .'putenv("PMSS_KERNEL_PIN_DKMS_PATH=".$root."/not-a-directory");'
-            .'$third = pmssPinnedKernelState();'
-            .'putenv("PMSS_KERNEL_PIN_ROOT_PATH=/");'
-            .'putenv("PMSS_KERNEL_PIN_DKMS_PATH=".$root."/wireguard-only");'
-            .'$fourth = pmssPinnedKernelState();'
-            .'echo json_encode([$first, $second, $third, $fourth, $GLOBALS["spaces"], $GLOBALS["queries"]]);', [
+            .'$GLOBALS["queries"] = $GLOBALS["spaces"] = $rows = [];'
+            .'foreach ('.var_export([[],
+                ['PMSS_KERNEL_PIN_HOLD_PATH' => $dir.'/missing', 'PMSS_KERNEL_PIN_DKMS_PATH' => $dir.'/missing'],
+                ['PMSS_KERNEL_PIN_HOLD_PATH' => $dir.'/empty-hold', 'PMSS_KERNEL_PIN_DKMS_PATH' => $dir.'/not-a-directory'],
+                ['PMSS_KERNEL_PIN_ROOT_PATH' => '/', 'PMSS_KERNEL_PIN_DKMS_PATH' => $dir.'/wireguard-only'],
+            ], true).' as $overrides) {'
+            .'foreach ($overrides as $key => $value) putenv($key."=".$value);'
+            .'$rows[] = pmssPinnedKernelState(); }'
+            .'echo json_encode(array_merge($rows, [$GLOBALS["spaces"], $GLOBALS["queries"]]));', [
                 'PMSS_OS_RELEASE_PATH' => $dir.'/os-release', 'PMSS_KERNEL_PIN_BOOT_PATH' => $dir,
                 'PMSS_KERNEL_PIN_ROOT_PATH' => $dir.'/root', 'PMSS_KERNEL_PIN_HOLD_PATH' => $dir.'/hold',
                 'PMSS_KERNEL_PIN_DKMS_PATH' => $dir.'/dkms',
