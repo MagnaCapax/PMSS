@@ -1373,6 +1373,10 @@ short-header cases retain compact JSON and native float metadata in the inline a
 Backup-close, verified-open metadata, traffic-marker/cooldown and version-source
 fixtures expand their input combinations in the parent alongside expected records.
 Children consume those ordered inputs without duplicating the scenario catalogs.
+Managed-backup, rebuild-probe and opened-permission fixtures compare complete
+batches without manual row cursors. Memsw write and cleanup-age fixtures build
+expected batches from parent-owned inputs; fault families, cutoff extremes,
+resource observations and operation order remain explicit.
 
 Process and monitoring fixtures use `TestCase::pmssWriteFiles()` for ordered
 file trees and `pmssWriteSymlinks()` for executable, namespace and descriptor links. The shared

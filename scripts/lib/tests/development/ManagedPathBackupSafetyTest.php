@@ -55,14 +55,9 @@ function unlink($path) {
 PHP;
         $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';';
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/managedPath.php', 'ManagedBackupFixture', ['managedPathWrite.php', 'managedPathBackup.php']);
-        $script .= <<<'PHP'
+        $observe = <<<'PHP'
 $results = [];
-$cases = ['success', 'source-unavailable', 'mismatch', 'target-unavailable', 'stat-failed',
-    'copy-failed', 'short-copy', 'close-failed', 'mode-failed', 'entry-missing', 'entry-fifo',
-    'entry-symlink', 'entry-directory', 'inode-changed', 'device-changed', 'fifo-substituted'];
-$phases = ['entry-stat', 'open-source', 'match', 'open-target', 'stat', 'copy', 'close-target', 'close-source', 'chmod'];
-foreach (array_merge($cases, $phases) as $case) {
-    $phase = in_array($case, $phases, true) ? $case : null;
+foreach ($inputs as $case => $phase) {
     foreach (caseFailures($case, $phase) as $failure) {
         $GLOBALS['opens'] = []; $GLOBALS['mode'] = null;
         $GLOBALS['unlinks'] = [];
@@ -77,7 +72,6 @@ foreach (array_merge($cases, $phases) as $case) {
 }
 echo json_encode($results);
 PHP;
-        $results = $this->pmssRunInlinePhpJson($script);
         $trace = ['entry-stat', 'open-source', 'match', 'open-target', 'stat', 'copy', 'close-target', 'close-source', 'chmod'];
         $backup = '/fixture/managed.conf.pmss-backup-stamp';
         $openWarning = '[WARN] Unable to open fixture config for backup at /fixture/managed.conf';
@@ -108,18 +102,19 @@ PHP;
             if (in_array($phase, ['stat', 'copy', 'close-target', 'close-source', 'chmod'], true)) $events[] = 'unlink';
             $cases[$phase] = [null, $events, []];
         }
-        $index = 0;
+        $inputs = $expectedRows = [];
         foreach ($cases as $case => [$expected, $events, $logs]) {
+            $inputs[$case] = $expected === null ? $case : null;
             $opens = [];
             foreach (['source' => ['/fixture/managed.conf', 'rbn'], 'target' => [$backup, 'xb']] as $role => $args) {
                 if (in_array('open-'.$role, $events, true) && $case !== 'open-'.$role) $opens[] = $args;
             }
             $mode = in_array('chmod', $events, true) ? 0640 : null;
             $unlinks = in_array('unlink', $events, true) ? [$backup] : [];
-            for ($kind = 0; $kind < ($expected === null ? 2 : 1); $kind++) {
-                $this->assertSame([$case, $expected, true, 0, $events, $logs, $opens, $mode, $unlinks], $results[$index++], $case);
-            }
+            array_push($expectedRows, ...array_fill(0, $expected === null ? 2 : 1,
+                [$case, $expected, true, 0, $events, $logs, $opens, $mode, $unlinks]));
         }
-        $this->assertSame($index, count($results));
+        $this->assertSame($expectedRows, $this->pmssRunInlinePhpJson(
+            $script.'$inputs = '.var_export($inputs, true).';'.$observe));
     }
 }

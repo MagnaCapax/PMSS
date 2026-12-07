@@ -37,12 +37,9 @@ PHP;
         $script .= \pmssTestingFunctionExport('pmssFileOpenWithUmask', 'RecreateProbeFixture');
         $script .= \pmssTestingFunctionExport('pmssRecreateRequireWritableDirectories', 'RecreateProbeFixture',
             ['Throwable' => '\\Throwable', 'RuntimeException' => '\\RuntimeException']);
-        $script .= <<<'PHP'
+        $observe = <<<'PHP'
 $results = [];
-$cases = ['success', 'missing', 'linked', 'open-failed', 'write-failed', 'write-short',
-    'flush-failed', 'close-failed', 'unlink-failed'];
-foreach (array_merge($cases, ['open', 'write', 'flush', 'close', 'unlink']) as $case) {
-    $phase = in_array($case, $cases, true) ? null : $case;
+foreach ($inputs as $case => $phase) {
     foreach (caseFailures($case, $phase) as $failure) {
         $GLOBALS['opens'] = []; $GLOBALS['payloads'] = []; $GLOBALS['unlinks'] = [];
         $GLOBALS['exists'] = false;
@@ -59,12 +56,12 @@ foreach (array_merge($cases, ['open', 'write', 'flush', 'close', 'unlink']) as $
 }
 echo json_encode($results);
 PHP;
-        $results = $this->pmssRunInlinePhpJson($script);
         $trace = ['directory', 'link', 'random', 'open', 'write', 'flush', 'close', 'unlink'];
-        $index = 0;
+        $inputs = $expected = [];
         foreach (['success', 'missing', 'linked', 'open-failed', 'write-failed', 'write-short',
             'flush-failed', 'close-failed', 'unlink-failed', 'open', 'write', 'flush', 'close', 'unlink'] as $case) {
             $throws = in_array($case, ['open', 'write', 'flush', 'close', 'unlink'], true);
+            $inputs[$case] = $throws ? $case : null;
             $success = $case === 'success';
             $events = $trace;
             if ($case === 'missing') $events = ['directory'];
@@ -82,12 +79,10 @@ PHP;
                 if (in_array('unlink', $events, true)) $unlinks[] = $path;
             }
             $message = $success ? null : ($throws ? $case : 'Rebuild write pre-flight failed for /fixture/first');
-            for ($kind = 0; $kind < ($throws ? 2 : 1); $kind++) {
-                $this->assertSame([$case, $success || $throws, $message, false,
-                    in_array($case, ['unlink', 'unlink-failed'], true), 0022, $events, $opens, $payloads, $unlinks],
-                    $results[$index++], $case);
-            }
+            array_push($expected, ...array_fill(0, $throws ? 2 : 1, [$case, $success || $throws, $message, false,
+                in_array($case, ['unlink', 'unlink-failed'], true), 0022, $events, $opens, $payloads, $unlinks]));
         }
-        $this->assertSame($index, count($results));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            $script.'$inputs = '.var_export($inputs, true).';'.$observe));
     }
 }

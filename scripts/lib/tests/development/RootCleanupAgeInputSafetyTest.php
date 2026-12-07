@@ -61,31 +61,29 @@ PHP
     /** Keep inclusive cutoffs, zero retention, pre-epoch stamps and both integer extremes. */
     public function testExactCutoffsRetainCandidatesAndProbeOrder(): void
     {
-        $rows = $this->fixture(<<<'PHP'
-$rows = [];
-$maxDays = intdiv(PHP_INT_MAX, 86400);
-foreach (['rotated', 'atop'] as $kind) {
-    foreach ([[1, 100000, 13600], [0, 0, 0], [1, 0, -86400],
-        [0, PHP_INT_MIN, PHP_INT_MIN], [1, PHP_INT_MIN + 86400, PHP_INT_MIN],
-        [0, PHP_INT_MAX, PHP_INT_MAX], [$maxDays, PHP_INT_MAX, PHP_INT_MAX - $maxDays * 86400]] as [$days, $now, $cutoff]) {
-        foreach (array_unique([$cutoff, $cutoff === PHP_INT_MIN ? $cutoff : $cutoff - 1,
-            $cutoff === PHP_INT_MAX ? $cutoff : $cutoff + 1]) as $mtime) {
-            [$result, $events] = collect($kind, $days, $now, $mtime);
-            $rows[] = [$kind, $mtime <= $cutoff, $result, $events];
+        $cases = $expected = [];
+        $maxDays = intdiv(PHP_INT_MAX, 86400);
+        foreach (['rotated', 'atop'] as $kind) {
+            $path = $kind === 'atop' ? '/var/log/atop/atop_fixture' : '/var/log/fixture.log.1';
+            $prefix = $kind === 'atop' ? ['glob', 'file', 'mtime']
+                : ['directory', 'open', 'file', 'rotated', 'mtime'];
+            foreach ([[1, 100000, 13600], [0, 0, 0], [1, 0, -86400],
+                [0, PHP_INT_MIN, PHP_INT_MIN], [1, PHP_INT_MIN + 86400, PHP_INT_MIN],
+                [0, PHP_INT_MAX, PHP_INT_MAX], [$maxDays, PHP_INT_MAX, PHP_INT_MAX - $maxDays * 86400]] as [$days, $now, $cutoff]) {
+                foreach (array_unique([$cutoff, $cutoff === PHP_INT_MIN ? $cutoff : $cutoff - 1,
+                    $cutoff === PHP_INT_MAX ? $cutoff : $cutoff + 1]) as $mtime) {
+                    $cases[] = [$kind, $days, $now, $mtime];
+                    $eligible = $mtime <= $cutoff;
+                    $expected[] = [$eligible ? [$path => 9] : [], $eligible
+                        ? array_merge($prefix, [$kind === 'atop' ? 'realpath' : 'guard', 'size']) : $prefix];
+                }
+            }
         }
-    }
-}
+        $this->assertSame($expected, $this->fixture('$cases = '.var_export($cases, true).';'.<<<'PHP'
+$rows = [];
+foreach ($cases as [$kind, $days, $now, $mtime]) $rows[] = collect($kind, $days, $now, $mtime);
 echo json_encode($rows);
 PHP
-        );
-        $this->assertSame(36, count($rows));
-        foreach ($rows as [$kind, $eligible, $result, $events]) {
-            $path = $kind === 'atop' ? '/var/log/atop/atop_fixture' : '/var/log/fixture.log.1';
-            $expectedEvents = $kind === 'atop' ? ['glob', 'file', 'mtime']
-                : ['directory', 'open', 'file', 'rotated', 'mtime'];
-            if ($eligible) $expectedEvents = array_merge($expectedEvents,
-                [$kind === 'atop' ? 'realpath' : 'guard', 'size']);
-            $this->assertSame([$eligible ? [$path => 9] : [], $expectedEvents], [$result, $events]);
-        }
+        ));
     }
 }

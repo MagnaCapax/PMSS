@@ -41,18 +41,23 @@ $rows = [];
 foreach ($cases as [$file, $value, $accepted]) $rows[] = operationObserve(__NAMESPACE__.'\\pmssUserSliceMemswWrite', [$file, $value]);
 echo json_encode($rows);
 PHP;
-        $rows = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(count($cases), count($rows));
-        foreach ($cases as $index => [$file, $value, $accepted]) {
-            $label = json_encode([$file, $value]);
+        $expected = [];
+        foreach ($cases as [$file, $value, $accepted]) {
             $events = $accepted ? [['open', 'timeout --kill-after=5s 30s tee '.escapeshellarg($file)],
                 ['write', $value."\n"], 'close', 'reap'] : [];
-            $this->assertSame([$accepted, $events], $rows[$index], $label);
+            $expected[] = [$accepted, $events];
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 
     public function testWriteFailuresStillCloseStdinAndReapTheChild(): void
     {
+        $cases = ['success' => [], 'short' => [], 'zero' => [], 'write-false' => [],
+            'close-false' => [], 'exit-failure' => [], 'exit-unknown' => [],
+            'launch-false' => [], 'launch-throw' => ['launch'],
+            'write-throw' => ['write'], 'close-throw' => ['close'], 'reap-throw' => ['reap'],
+            'write-close-throw' => ['write', 'close'], 'write-reap-throw' => ['write', 'reap'],
+            'close-reap-throw' => ['close', 'reap'], 'all-throw' => ['write', 'close', 'reap']];
         $script = \PMSS\Testing\ProcessFixture\source('MemswWriteFixture', ['caseKinds', 'releaseThenObserve']).<<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
 // Memory streams stand in for both handles; no command or sysfs write runs.
@@ -81,13 +86,7 @@ function proc_close($handle) {
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/userSliceMemsw.php', 'MemswWriteFixture');
-        $script .= <<<'PHP'
-$cases = ['success' => [], 'short' => [], 'zero' => [], 'write-false' => [],
-    'close-false' => [], 'exit-failure' => [], 'exit-unknown' => [],
-    'launch-false' => [], 'launch-throw' => ['launch'],
-    'write-throw' => ['write'], 'close-throw' => ['close'], 'reap-throw' => ['reap'],
-    'write-close-throw' => ['write', 'close'], 'write-reap-throw' => ['write', 'reap'],
-    'close-reap-throw' => ['close', 'reap'], 'all-throw' => ['write', 'close', 'reap']];
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case => $stages) {
     foreach (caseKinds($stages) as $faultType) {
@@ -96,7 +95,7 @@ foreach ($cases as $case => $stages) {
         [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserSliceMemswWrite', ['/fixture/memory limit', '-1']);
         // The last failing cleanup stage owns throwable precedence.
         $expectedFault = $stages === [] ? null : $GLOBALS['faults'][end($stages)];
-        $rows[] = [$case, $faultType, $result, $caught === $expectedFault,
+        $rows[] = [$result, $caught === $expectedFault,
             $GLOBALS['events'], $GLOBALS['launch'], $GLOBALS['input'],
             is_resource($GLOBALS['pipe']), is_resource($GLOBALS['process'])];
         pmssTestingStreamLeaksClose([$GLOBALS['pipe'], $GLOBALS['process']]);
@@ -104,19 +103,15 @@ foreach ($cases as $case => $stages) {
 }
 echo json_encode($rows);
 PHP;
-        $rows = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(32, count($rows));
-        foreach ($rows as [$case, $faultType, $result, $sameFault, $events, $launch, $input, $pipeLive, $childLive]) {
-            $label = $case.':'.$faultType;
+        $expected = [];
+        foreach ($cases as $case => $stages) {
             $launched = strpos($case, 'launch-') !== 0;
-            $thrown = strpos($case, 'throw') !== false;
-            $this->assertSame($thrown ? null : $case === 'success', $result, $label);
-            $this->assertTrue($sameFault, $label);
-            $this->assertSame($launched ? ['open', 'write', 'close', 'reap'] : ['open'], $events, $label);
-            $this->assertSame(['timeout --kill-after=5s 30s tee '.escapeshellarg('/fixture/memory limit'),
-                [0 => ['pipe', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']]], $launch, $label);
-            $this->assertSame($launched ? "-1\n" : null, $input, $label);
-            $this->assertSame([false, false], [$pipeLive, $childLive], $label);
+            array_push($expected, ...array_fill(0, 2, [$stages !== [] ? null : $case === 'success', true,
+                $launched ? ['open', 'write', 'close', 'reap'] : ['open'],
+                ['timeout --kill-after=5s 30s tee '.escapeshellarg('/fixture/memory limit'),
+                    [0 => ['pipe', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']]],
+                $launched ? "-1\n" : null, false, false]));
         }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

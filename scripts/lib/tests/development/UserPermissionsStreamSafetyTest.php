@@ -56,17 +56,14 @@ foreach (['mode', 'group'] as $repair) {
 }
 echo json_encode($results);
 PHP;
-        $results = $this->pmssRunInlinePhpJson($script);
-        $index = 0;
+        $expected = [];
         foreach (['mode', 'group'] as $repair) {
             $action = $repair === 'mode' ? 'chmod' : 'chgrp';
             $open = [['open', '/fixture/state', 'rbn']];
             $checks = [['stat'], ['realpath'], ['descriptor'], ['readlink'], [$action]];
             foreach (array_column($checks, 0) as $position => $phase) {
-                for ($kind = 0; $kind < 2; $kind++) {
-                    $trace = array_merge($open, array_slice($checks, 0, $position + 1), [['close']]);
-                    $this->assertSame([$repair, $phase, true, true, $trace], $results[$index++]);
-                }
+                $trace = array_merge($open, array_slice($checks, 0, $position + 1), [['close']]);
+                array_push($expected, ...array_fill(0, 2, [$repair, $phase, true, true, $trace]));
             }
             foreach (['missing', 'invalid', 'owner', 'outside', 'failed', 'success'] as $case) {
                 $trace = $open;
@@ -77,9 +74,9 @@ PHP;
                 if (in_array($case, ['missing', 'invalid', 'owner', 'outside'], true)) $trace[] = ['log'];
                 if ($case === 'failed') $trace[] = ['failed'];
                 if ($case !== 'missing') $trace[] = ['close'];
-                $this->assertSame([$repair, $case, $case === 'success', true, $trace], $results[$index++]);
+                $expected[] = [$repair, $case, $case === 'success', true, $trace];
             }
         }
-        $this->assertSame($index, count($results));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }
