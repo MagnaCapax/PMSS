@@ -77,6 +77,14 @@ valid rows, first-activity precedence and payload order remain unchanged.
 intercepted mount observations; execution stays on the testing machine, with
 changed-file PHP syntax checks on the devbox.
 
+The customer-local mount reader independently rejects NUL-containing paths,
+non-text or NUL-containing rows anywhere in the table, and malformed canonical
+lookup results before selecting an array. Unavailable observations return `null`;
+valid paths, first-home selection, escaped spaces and direct-md fallback remain
+unchanged. `CustomerStorageHealthMountInputSafetyTest` intercepts both filesystem
+boundaries without operator-library dependencies in customer code (ADR 0016).
+Tests execute on the testing machine; the devbox checks changed-file PHP syntax.
+
 ## References
 
 - [mdadm detail output](https://github.com/md-raid-utilities/mdadm/blob/main/Detail.c)

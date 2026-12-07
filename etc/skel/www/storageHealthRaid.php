@@ -6,15 +6,31 @@ if (!function_exists('pmssStorageHealthHomeArrayResolve')) {
     function pmssStorageHealthHomeArrayResolve(?string $mountsPath = null): ?string
     {
         $mountsPath = ($mountsPath !== null && $mountsPath !== '') ? $mountsPath : '/proc/mounts';
+        // Reject corrupt paths before PHP's version-dependent filesystem handling.
+        if (strpos($mountsPath, "\0") !== false) {
+            return null;
+        }
         if (!is_array($mounts = @file($mountsPath, FILE_IGNORE_NEW_LINES))) {
             return null;
+        }
+        // Validate the whole observation before an early /home row can select an array.
+        foreach ($mounts as $line) {
+            if (!is_string($line) || strpos($line, "\0") !== false) {
+                return null;
+            }
         }
         foreach ($mounts as $line) {
             $fields = preg_split('/\s+/', trim($line));
             if (!is_array($fields) || count($fields) < 2 || str_replace('\\040', ' ', (string) $fields[1]) !== '/home') {
                 continue;
             }
-            $resolvedPath = @realpath($mountSource = str_replace('\\040', ' ', (string) $fields[0])) ?: $mountSource;
+            $mountSource = str_replace('\\040', ' ', (string) $fields[0]);
+            $canonical = @realpath($mountSource);
+            // Only a failed lookup permits fallback; malformed evidence cannot name an array.
+            if ($canonical !== false && (!is_string($canonical) || strpos($canonical, "\0") !== false)) {
+                return null;
+            }
+            $resolvedPath = $canonical ?: $mountSource;
             return preg_match('#/(md\d+)$#', $resolvedPath, $matches) === 1 ? $matches[1] : null;
         }
         return null;
