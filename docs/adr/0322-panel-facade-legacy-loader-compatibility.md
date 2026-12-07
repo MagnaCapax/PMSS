@@ -75,6 +75,16 @@ normalization. This audit does not rule out duplication outside those thresholds
 The delivery prerequisite remains unresolved; the architectural stop rule applies.
 No extraction was made: runtime LOC delta 0 and concepts delta 0.
 
+The recheck at `51c90e919` inventoried 3,669 source paths from 5,379 tracked
+paths and examined 16,135 function declarations across 2,526 PHP-bearing paths.
+Complete-body comparisons of at least 25 tokens, normalizing variables,
+identifiers and literals, found no three-file group outside bundled/test trees.
+Six-line comparisons also matched account-command and configuration-module
+include lists; these imports are not duplicated operations. Source review of
+the three facades and their compatibility fixture reconfirmed the delivery
+prerequisite above. Apply the architectural stop rule: no runtime extraction,
+runtime LOC delta 0 and concepts delta 0. Tests remain on the testing machine.
+
 ## References
 
 - #1254
