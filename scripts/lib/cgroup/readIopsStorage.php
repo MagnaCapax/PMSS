@@ -123,7 +123,12 @@ function pmssCgroupPolicyDeviceMajorMinorResolve(string $devicePath, ?callable $
     if (!pmssCgroupPolicyDeviceTargetIsSafe($devicePath)) return null;
     $reader = $reader ?? static function (string $path) { return @file_get_contents($path); };
     $name = basename($devicePath); $parents = preg_match('/\A[A-Za-z0-9._+-]+\z/', $name) === 1 ? ($globber ?? 'glob')('/sys/block/*/'.$name.'/partition') : [];
-    if (is_array($parents) && count($parents) === 1) $name = basename(dirname(dirname($parents[0])));
+    if (is_array($parents) && count($parents) === 1) {
+        $parent = $parents[0] ?? null;
+        // Only intact discovered text can select the disk whose throttle token is read.
+        if (!is_string($parent) || $parent === '' || strpos($parent, "\0") !== false) return null;
+        $name = basename(dirname(dirname($parent)));
+    }
     $raw = $reader('/sys/block/'.$name.'/dev');
     // Normalization must not turn a corrupt sysfs observation into a write token.
     if (!is_string($raw) || strpos($raw, "\0") !== false) return null;

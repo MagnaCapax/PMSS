@@ -52,6 +52,13 @@ partition-to-disk mapping and scheduler selection remain unchanged.
 `CgroupDeviceObservationSafetyTest` intercepts commands, sysfs and topology probes;
 execution belongs on testing machines, with changed-file PHP syntax checks here.
 
+Partition discovery requires a nonempty, NUL-free string at the singleton
+result's native list index before deriving the parent disk or reading its token.
+Malformed singleton results use the existing unavailable `null` result; valid mapping
+and empty, failed or ambiguous discovery keep their existing fallback behavior.
+`CgroupPartitionDiscoverySafetyTest` intercepts discovery and both default and
+injected reads; execution belongs on testing machines, with changed-file PHP lint here.
+
 ## Extension Status Matrix (#121)
 
 Current state for the cgroup policy extension TODOs:
