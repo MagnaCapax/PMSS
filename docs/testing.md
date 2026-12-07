@@ -17,6 +17,14 @@ Execute these fixtures only on a testing machine; devbox checks changed-file PHP
 including repeated definitions and false, zero, empty-string, null and array overrides.
 Defaults stay at each caller's load point; the standalone bootstrap remains self-contained.
 
+`LighttpdNginxCursorInputSafetyTest` checks saved nginx watchdog device, inode and
+offset fields before integer coercion. Complete cursors with non-integer fields
+return no actions, close the log and leave saved state untouched without seeking
+or reading. Native cursors retain offset clamping, rotation and truncation handling;
+missing/null cursors retain first-run baselining. Memory-stream fixtures intercept
+state reads and publication; execute only on testing machines, with changed-file
+PHP syntax checks on the devbox.
+
 `IopingCaptureSafetyTest` intercepts command lookup and capture to verify native
 integer exit statuses and string-only measurement fields. Malformed statuses
 cannot certify success or a timeout; non-text stdout cannot supply samples.

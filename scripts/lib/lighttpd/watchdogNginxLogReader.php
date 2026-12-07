@@ -24,6 +24,12 @@ function pmssLighttpdWatchdogNginxActionsRead(string $logPath, string $statePath
         }
         $state = pmssJsonFileReadAssoc($statePath, true);
         $firstRun = !is_array($state) || !isset($state['offset'], $state['device'], $state['inode']);
+        // Saved cursors use native integers; malformed fields cannot establish identity or a seek position.
+        if (!$firstRun) {
+            foreach (array('device', 'inode', 'offset') as $field) {
+                if (!is_int($state[$field])) return array();
+            }
+        }
         $sameFile = !$firstRun
             && (int) $state['device'] === (int) $logStat['dev']
             && (int) $state['inode'] === (int) $logStat['ino'];
