@@ -29,6 +29,13 @@ function pmssLighttpdWatchdogNginxActionsRead(string $logPath, string $statePath
             foreach (array('device', 'inode', 'offset') as $field) {
                 if (!is_int($state[$field])) return array();
             }
+            // Corrupt saved counters cannot become prior recovery evidence through integer casts.
+            foreach (is_array($state['users'] ?? null) ? $state['users'] : array() as $previous) {
+                if (!is_array($previous)) continue;
+                foreach (array('failureCycles', 'recoveryStage') as $field) {
+                    if (isset($previous[$field]) && !is_int($previous[$field])) return array();
+                }
+            }
         }
         $sameFile = !$firstRun
             && (int) $state['device'] === (int) $logStat['dev']

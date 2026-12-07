@@ -1,5 +1,5 @@
 <?php
-/** Guard saved nginx watchdog cursor fields before identity comparison and seeking. */
+/** Guard saved nginx watchdog cursor and recovery fields before coercion and seeking. */
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
@@ -12,14 +12,44 @@ class LighttpdNginxCursorInputSafetyTest extends TestCase
     public function testMalformedCursorFieldsCloseWithoutSeekingReadingOrPublishing(): void
     {
         $cases = [];
-        foreach (['device', 'inode', 'offset'] as $field) {
-            foreach ([false, true, 0.0, 1.5, INF, NAN, '', '0', '1', "1\0", [], [1], ['value' => 1]] as $value) {
+        foreach (['device', 'inode', 'offset', 'failureCycles', 'recoveryStage'] as $field) {
+            foreach ([false, true, 0.0, 1.5, INF, NAN, '', '0', '1', '2garbage', "1\0", [], [1], ['value' => 1]] as $value) {
                 $cases[] = [$field, $value];
             }
             foreach (['object', 'resource'] as $kind) $cases[] = [$field, null, $kind];
         }
         foreach ($this->observe($cases) as $index => $row) {
             $this->assertSame([[], ['state', 'close'], [], false], $row, 'case '.$index);
+        }
+    }
+
+    /** Native counters retain clamping and escalation; missing/null fields retain zero defaults. */
+    public function testNativeAndIncompleteRecoveryCountersKeepTheirDecisions(): void
+    {
+        $cases = [
+            [['failureCycles', 0], [1, 0, null]], [['failureCycles', 1], [2, 0, null]],
+            [['failureCycles', 2], [0, 1, 'restart']], [['failureCycles', -1], [1, 0, null]],
+            [['failureCycles', PHP_INT_MAX], [0, 1, 'restart']],
+            [['failureCycles', PHP_INT_MIN], [1, 0, null]],
+            [['failureCycles', null], [1, 0, null]], [['failureCycles', 0, 'missing'], [1, 0, null]],
+            [['recoveryStage', -1], [0, 1, 'restart']], [['recoveryStage', 0], [0, 1, 'restart']],
+            [['recoveryStage', 1], [0, 2, 'reconfigure']], [['recoveryStage', 2], [0, 2, null]],
+            [['recoveryStage', PHP_INT_MAX], [0, 2, null]],
+            [['recoveryStage', PHP_INT_MIN], [0, 1, 'restart']],
+            [['recoveryStage', null], [0, 1, 'restart']], [['recoveryStage', 0, 'missing'], [0, 1, 'restart']],
+            // First-run baselining discards old recovery data before it can matter.
+            [['failureCycles', '2garbage', 'missing-cursor'], [0, 0, null]],
+            [['recoveryStage', [], 'missing-cursor'], [0, 0, null]],
+        ];
+        foreach ($this->observe(array_column($cases, 0)) as $index => [$actions, $events, $published, $live]) {
+            [$cycles, $stage, $action] = $cases[$index][1];
+            $this->assertSame($action === null ? [] : ['fixtur01' => $action], $actions, 'case '.$index);
+            $this->assertSame(['close', 'write'], array_slice($events, -2));
+            $this->assertFalse($live);
+            $this->assertSame([['/fixture/state.json', ['device' => 1, 'inode' => 2,
+                'offset' => strlen($this->line()), 'users' => ['fixtur01' => [
+                    'failureCycles' => $cycles, 'recoveryStage' => $stage,
+                ]]], 0600]], $published);
         }
     }
 
@@ -84,14 +114,18 @@ foreach ($cases as $case) {
     $kind = $case[2] ?? '';
     $GLOBALS['state'] = ['device' => 1, 'inode' => 2, 'offset' => 0,
         'users' => ['fixtur01' => ['failureCycles' => 2, 'recoveryStage' => 0]]];
-    $GLOBALS['state'][$field] = $value;
+    $target =& $GLOBALS['state'];
+    if (in_array($field, ['failureCycles', 'recoveryStage'], true)) $target =& $GLOBALS['state']['users']['fixtur01'];
+    $target[$field] = $value;
     $extra = null;
-    if ($kind === 'object') $GLOBALS['state'][$field] = new class {
+    if ($kind === 'object') $target[$field] = new class {
         public function __toString() { throw new \RuntimeException('cursor conversion'); }
     };
-    if ($kind === 'resource') $GLOBALS['state'][$field] = $extra = \pmssTestingMemoryStreamCreate('cursor');
-    if ($kind === 'end') $GLOBALS['state'][$field] = strlen($GLOBALS['text']);
-    if ($kind === 'missing') unset($GLOBALS['state'][$field]);
+    if ($kind === 'resource') $target[$field] = $extra = \pmssTestingMemoryStreamCreate('cursor');
+    if ($kind === 'end') $target[$field] = strlen($GLOBALS['text']);
+    if ($kind === 'missing') unset($target[$field]);
+    unset($target);
+    if ($kind === 'missing-cursor') unset($GLOBALS['state']['offset']);
     if ($kind === 'absent-state') $GLOBALS['state'] = null;
     $GLOBALS['published'] = [];
     [$result, $events] = operationObserve(__NAMESPACE__.'\pmssLighttpdWatchdogNginxActionsRead',
