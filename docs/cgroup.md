@@ -44,6 +44,14 @@ Ordinary whitespace, scalar policy conversions, property order and weight bounds
 remain unchanged. `CgroupPolicyTextInputSafetyTest` covers these pure boundaries;
 execution belongs on testing machines, with changed-file PHP syntax checks here.
 
+Device discovery also checks mount paths, mount-source observations and sysfs
+major:minor records for NUL bytes before trimming. Non-text command/read results
+retain the existing unavailable result; explicit BFQ sources use the same raw-byte
+guard before topology discovery. Valid whitespace normalization, command bytes,
+partition-to-disk mapping and scheduler selection remain unchanged.
+`CgroupDeviceObservationSafetyTest` intercepts commands, sysfs and topology probes;
+execution belongs on testing machines, with changed-file PHP syntax checks here.
+
 ## Extension Status Matrix (#121)
 
 Current state for the cgroup policy extension TODOs:

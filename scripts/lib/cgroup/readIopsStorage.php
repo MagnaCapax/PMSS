@@ -59,16 +59,20 @@ function pmssCgroupPolicyDeviceTargetIsSafe(string $device): bool { return pmssP
 /** Resolve a mount source with the shared findmnt command shape. */
 function pmssCgroupPolicyMountSourceResolve(string $mountPath, ?callable $runner = null): string
 {
+    // Check raw bytes before trim() can hide corruption in the command target.
+    if (strpos($mountPath, "\0") !== false) return '';
     $mountPath = trim($mountPath);
     if ($mountPath === '' || preg_match('/[\r\n\0]/', $mountPath) === 1) return '';
     $findmnt = 'findmnt';
     if ($runner === null) {
-        $runner = function (string $command): string { return trim((string) @shell_exec($command)); };
+        $runner = function (string $command) { return @shell_exec($command); };
         $findmnt = pmssCommandPath('findmnt');
         if ($findmnt === '') return '';
     }
     $target = $mountPath === '/home' ? '/home' : escapeshellarg($mountPath);
-    return trim((string) $runner(($findmnt === 'findmnt' ? $findmnt : escapeshellarg($findmnt)).' -no SOURCE '.$target.' 2>/dev/null'));
+    $source = $runner(($findmnt === 'findmnt' ? $findmnt : escapeshellarg($findmnt)).' -no SOURCE '.$target.' 2>/dev/null');
+    // Only intact acquired text can identify the device receiving IO policy.
+    return is_string($source) && strpos($source, "\0") === false ? trim($source) : '';
 }
 
 /** Accept only complete kernel major:minor tokens, without trailing line breaks, before writes. */
@@ -90,7 +94,10 @@ function pmssCgroupPolicyMajorMinorIsValid(string $majorMinor): bool { return pr
  */
 function pmssCgroupPolicyMountBfqActive(string $mountPath = '/home', ?string $source = null, string $sysBlock = '/sys/block'): ?bool
 {
-    $device = basename(trim($source ?? pmssCgroupPolicyMountSourceResolve($mountPath)));
+    $source = $source ?? pmssCgroupPolicyMountSourceResolve($mountPath);
+    // Explicit sources must obey the same raw-byte guard as findmnt observations.
+    if (strpos($source, "\0") !== false) return null;
+    $device = basename(trim($source));
     if ($device === '' || preg_match('/^[A-Za-z0-9_-]+$/', $device) !== 1) return null;
 
     $topology = pmssBlockDeviceLeaves($device, $sysBlock, static function (string $pattern) { return @glob($pattern); });
@@ -114,9 +121,12 @@ function pmssCgroupPolicyMountBfqActive(string $mountPath = '/home', ?string $so
 function pmssCgroupPolicyDeviceMajorMinorResolve(string $devicePath, ?callable $reader = null, ?callable $globber = null): ?string
 {
     if (!pmssCgroupPolicyDeviceTargetIsSafe($devicePath)) return null;
-    $reader = $reader ?? static function (string $path): string { return trim((string) @file_get_contents($path)); };
+    $reader = $reader ?? static function (string $path) { return @file_get_contents($path); };
     $name = basename($devicePath); $parents = preg_match('/\A[A-Za-z0-9._+-]+\z/', $name) === 1 ? ($globber ?? 'glob')('/sys/block/*/'.$name.'/partition') : [];
     if (is_array($parents) && count($parents) === 1) $name = basename(dirname(dirname($parents[0])));
-    $majorMinor = trim((string) $reader('/sys/block/'.$name.'/dev'));
+    $raw = $reader('/sys/block/'.$name.'/dev');
+    // Normalization must not turn a corrupt sysfs observation into a write token.
+    if (!is_string($raw) || strpos($raw, "\0") !== false) return null;
+    $majorMinor = trim($raw);
     return pmssCgroupPolicyMajorMinorIsValid($majorMinor) ? $majorMinor : null;
 }
