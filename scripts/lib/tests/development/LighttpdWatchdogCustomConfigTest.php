@@ -210,8 +210,7 @@ function pmssAccountPathRun($user, $home, $paths, $command, $input, $seconds, &$
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/watchdogCustomConfig.php', 'CustomConfigFixture', ['watchdogConfig.php', 'userDirectoriesPrepare.php']);
-        $script .= <<<'PHP'
-[$root, $scenario] = json_decode(getenv('PMSS_TEST_CUSTOM_RECOVERY'), true);
+        $script .= '[$root, $scenario] = '.var_export([$root, $scenario], true).';'.<<<'PHP'
 $home = $root.'/homes/fixtur01';
 mkdir($home.'/.lighttpd/custom.d', 0700, true);
 mkdir($home.'/www', 0700);
@@ -291,6 +290,6 @@ $data = ['results' => $results, 'counts' => $counts, 'sourceExists' => file_exis
 if ($scenario === 'recover' && $backup !== null) { rename($backup, $source); $data['restored'] = file_get_contents($source); }
 echo json_encode($data);
 PHP;
-        return $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_CUSTOM_RECOVERY' => json_encode([$root, $scenario])]);
+        return $this->pmssRunInlinePhpJson($script);
     }
 }

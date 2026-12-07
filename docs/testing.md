@@ -172,6 +172,8 @@ encoders and decoders. Case matrices, CLI exits, dry-run arguments, ordered trac
 and assertions stay at their existing boundaries.
 Log, snapshot, rTorrent marker/report, Deluge throttle and rootless Docker fixtures
 embed parent-owned inputs the same way, including binary paths and payloads.
+Fio paths, Docker config read/write faults and MTU versions, nginx fragment recovery
+scenarios and snapshot-close paths also embed their inputs directly.
 Snapshot environment overrides and Docker package-change flags remain explicit
 because runtime code reads them; isolated children retain umask and cache checks.
 Strict results, fault identity, traces, launch fields and resource observations remain checked. Switch-lock

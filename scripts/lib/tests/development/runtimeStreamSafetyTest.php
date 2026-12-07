@@ -77,8 +77,8 @@ $originalMask = umask($mask);
 $stream = null;
 try {
     [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssRunSnapshotLogTask',
-        ['snapshot-test.php', 'PMSS_TEST_SNAPSHOT_UNUSED',
-            getenv('PMSS_TEST_SNAPSHOT_LOG'), static function ($handle) use (&$stream, $callbackFailure): int {
+        ['snapshot-test.php', 'PMSS_TEST_SNAPSHOT_UNUSED', $path,
+            static function ($handle) use (&$stream, $callbackFailure): int {
                 $stream = $handle;
                 pmssSnapshotWriteLine($handle, 'snapshot');
                 if ($callbackFailure !== null) {
@@ -88,7 +88,7 @@ try {
             }]);
     echo json_encode([$result, $caught === ($GLOBALS['closeFailure'] ?? $callbackFailure),
         umask(), $GLOBALS['closeCalls'], is_resource($stream),
-        file_get_contents(getenv('PMSS_TEST_SNAPSHOT_LOG'))]);
+        file_get_contents($path)]);
 } finally {
     umask($originalMask);
 }
@@ -101,9 +101,9 @@ PHP;
                     $this->assertSame([
                         $closeType === '' && $callbackType === '' ? 7 : null,
                         true, $mask, 1, false, "snapshot\n",
-                    ], $this->pmssRunInlinePhpJson($script.'[$closeType, $callbackType, $mask] = '
-                        .var_export([$closeType, $callbackType, $mask], true).';'.$observe,
-                        ['PMSS_TEST_SNAPSHOT_LOG' => $path, 'PMSS_TEST_SNAPSHOT_UNUSED' => '']));
+                    ], $this->pmssRunInlinePhpJson($script.'[$closeType, $callbackType, $mask, $path] = '
+                        .var_export([$closeType, $callbackType, $mask, $path], true).';'.$observe,
+                        ['PMSS_TEST_SNAPSHOT_UNUSED' => '']));
                 }
             }
         }

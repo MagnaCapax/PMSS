@@ -173,18 +173,17 @@ class UserDockerCgroupDriverTest extends TestCase
         mkdir($store.'/containerd', 0755, true);
 
         // Inject a scan failure without relying on runner permissions.
-        $script = <<<'PHP'
-namespace RootlessDockerStoreScanFixture;
+        $script = 'namespace RootlessDockerStoreScanFixture;'.<<<'PHP'
 function pmssDirectoryEntriesRead(string $path) {
-    if ($path === getenv('PMSS_TEST_DOCKER_STORE').'/containerd') return false;
+    if ($path === $GLOBALS['store'].'/containerd') return false;
     return \pmssDirectoryEntriesRead($path);
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/rootlessDockerConfig.php', 'RootlessDockerStoreScanFixture', ['rootlessDockerStore.php']);
-        $script .= <<<'PHP'
-echo json_encode(['exists' => pmssUserRootlessDockerStoreExists(getenv('PMSS_TEST_DOCKER_STORE'))]);
+        $script .= '$GLOBALS["store"] = '.var_export($store, true).';'.<<<'PHP'
+echo json_encode(['exists' => pmssUserRootlessDockerStoreExists($GLOBALS['store'])]);
 PHP;
-        $result = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_DOCKER_STORE' => $store]);
+        $result = $this->pmssRunInlinePhpJson($script);
         $this->assertTrue($result['exists']);
     }
 
@@ -255,23 +254,21 @@ PHP;
         $this->pmssWriteFile($path, '{"keep":true}');
 
         // Inject a read failure independently of the runner's privileges.
-        $script = <<<'PHP'
-namespace RootlessDockerConfigReadFixture;
+        $script = 'namespace RootlessDockerConfigReadFixture;'.<<<'PHP'
 function pmssReadRegularFileContentsVerified($path, ...$args) {
-    if ($path === getenv('PMSS_TEST_DOCKER_CONFIG_PATH')) return null;
+    if ($path === $GLOBALS['path']) return null;
     return \pmssReadRegularFileContentsVerified($path, ...$args);
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/rootlessDockerConfig.php', 'RootlessDockerConfigReadFixture');
-        $script .= <<<'PHP'
-$path = getenv('PMSS_TEST_DOCKER_CONFIG_PATH');
+        $script .= '$path = '.var_export($path, true).';'.<<<'PHP'
 $result = pmssUserRootlessDockerConfigConverge('fixtur01', dirname(dirname(dirname($path))), 0, 0, [
     'create_when_missing' => true, 'invalid_json_as_empty' => true,
 ]);
 echo json_encode(['result' => $result, 'bytes' => \file_get_contents($path),
     'temporaryFiles' => glob(dirname($path).'/.daemon.json.*')]);
 PHP;
-        $result = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_DOCKER_CONFIG_PATH' => $path]);
+        $result = $this->pmssRunInlinePhpJson($script);
 
         $this->pmssAssertArraySubsetSame(['ok' => false, 'changed' => false, 'reason' => 'read_failed'], $result['result']);
         $this->pmssAssertArraySubsetSame(['bytes' => '{"keep":true}', 'temporaryFiles' => []], $result);
@@ -354,17 +351,13 @@ PHP;
     public function testRootlessDockerConfigFailedPublicationPreservesExistingFile(): void
     {
         $root = $this->pmssMakeTempDir('pmss-rootless-docker-short-write-');
-        $script = <<<'PHP'
-namespace RootlessDockerConfigWriteFixture;
-PHP;
+        $script = 'namespace RootlessDockerConfigWriteFixture;';
         $script .= $this->pmssInlinePhpAtomicPublicationShims('temp');
         $script .= \pmssTestingFunctionExport('pmssFileOpenWithUmask', 'RootlessDockerConfigWriteFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/userFileWrite.php', 'RootlessDockerConfigWriteFixture', \PMSS_USER_FILE_MODULES);
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/rootlessDockerConfig.php', 'RootlessDockerConfigWriteFixture');
-        $script .= <<<'PHP'
-$GLOBALS['mode'] = getenv('PMSS_TEST_WRITE_FAILURE');
+        $observe = '$path = '.var_export($root.'/daemon.json', true).';'.<<<'PHP'
 $GLOBALS['tempCalls'] = 0;
-$path = getenv('PMSS_TEST_DOCKER_CONFIG_ROOT').'/daemon.json';
 \file_put_contents($path, '{"keep":true}');
 $reason = null;
 $result = pmssUserRootlessDockerConfigWrite($path, '{"exec-opts":[]}', 0, 0, $reason);
@@ -372,9 +365,7 @@ echo json_encode(['result' => $result, 'reason' => $reason, 'bytes' => \file_get
     'temporaryFiles' => glob($path.'.pmss-tmp-*')]);
 PHP;
         foreach (['short', 'zero', 'false', 'temp', 'chmod', 'rename'] as $mode) {
-            $result = $this->pmssRunInlinePhpJson($script, [
-                'PMSS_TEST_DOCKER_CONFIG_ROOT' => $root, 'PMSS_TEST_WRITE_FAILURE' => $mode,
-            ]);
+            $result = $this->pmssRunInlinePhpJson($script.'$GLOBALS["mode"] = '.var_export($mode, true).';'.$observe);
             $this->assertFalse($result['result'], $mode);
             $this->pmssAssertArraySubsetSame(['reason' => 'write_failed',
                 'bytes' => '{"keep":true}', 'temporaryFiles' => []], $result, $mode.': ');

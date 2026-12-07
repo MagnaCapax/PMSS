@@ -12,43 +12,42 @@ class RootlessDockerBridgeMtuTest extends TestCase
 
     public function testCgroupfsDaemonConfigLogsLossyJsonAndLeavesFileUnchanged(): void
     {
-        $script = <<<'PHP'
-namespace RootlessDockerStartFixture;
+        $home = $this->pmssMakeTempDir('pmss-rootless-docker-mtu-');
+        $script = 'namespace RootlessDockerStartFixture;'.<<<'PHP'
 function pmssCgroupModeWithDefault($default) { return 'v2'; }
 function pmssUserLog($user, $message) { $GLOBALS['logs'][] = $message; }
 PHP;
         $script .= "\nrequire_once ".var_export($this->pmssRepoPath('scripts/lib/user/rootlessDockerConfig.php'), true).";\n";
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/docker/start.php', 'RootlessDockerStartFixture');
-        $script .= <<<'PHP'
+        $script .= '$GLOBALS["home"] = '.var_export($home, true).';'.<<<'PHP'
 $GLOBALS['logs'] = [];
-userDockerEnsureCgroupfsDaemonConfig('fixtur01', getenv('PMSS_TEST_HOME'), getmyuid(), getmygid());
+userDockerEnsureCgroupfsDaemonConfig('fixtur01', $GLOBALS['home'], getmyuid(), getmygid());
 echo json_encode($GLOBALS['logs']);
 PHP;
 
-        $home = $this->pmssMakeTempDir('pmss-rootless-docker-mtu-');
         $path = $this->pmssWriteRelativeFile($home, '.config/docker/daemon.json', self::LOSSY_DAEMON_JSON);
-        $logs = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_HOME' => $home]);
+        $logs = $this->pmssRunInlinePhpJson($script);
         $this->assertSame(['[WARN] userDocker: daemon.json has an empty or numeric-key object PMSS cannot rewrite safely; leaving it unchanged'], $logs);
         $this->assertSame(self::LOSSY_DAEMON_JSON, file_get_contents($path));
 
         $this->pmssWriteFile($path, "{}\n");
-        $logs = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_HOME' => $home]);
+        $logs = $this->pmssRunInlinePhpJson($script);
         $this->assertSame(['userDocker: updated ~/.config/docker/daemon.json for cgroup v2 rootless Docker'], $logs);
         $this->assertSame(['native.cgroupdriver=cgroupfs'], $this->pmssReadJsonArrayFile($home.'/.config/docker/daemon.json', [])['exec-opts']);
     }
 
     public function testDockerDependenciesGateMtuOnEngineAndLogLossyJson(): void
     {
-        $script = <<<'PHP'
-namespace RootlessDockerDependenciesFixture;
+        $home = $this->pmssMakeTempDir('pmss-rootless-docker-mtu-');
+        $script = 'namespace RootlessDockerDependenciesFixture;'.<<<'PHP'
 function pmssUserLog($user, $message) { $GLOBALS['logs'][] = $message; }
 function pmssDistroVersionFromEnv() { return 12; }
-function pmssUserAccountLookup($user) { return ['uid' => getmyuid(), 'gid' => getmygid(), 'dir' => getenv('PMSS_TEST_HOME')]; }
-function pmssPackageVersion($package) { return $package === 'docker-ce' ? getenv('PMSS_TEST_DOCKER_CE') : ''; }
+function pmssUserAccountLookup($user) { return ['uid' => getmyuid(), 'gid' => getmygid(), 'dir' => $GLOBALS['home']]; }
+function pmssPackageVersion($package) { return $package === 'docker-ce' ? $GLOBALS['version'] : ''; }
 function is_executable($path) { return false; }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/users/docker.php', 'RootlessDockerDependenciesFixture', ['dockerCommands.php', 'dockerDependencies.php']);
-        $script .= <<<'PHP'
+        $observe = '$GLOBALS["home"] = '.var_export($home, true).';'.<<<'PHP'
 $GLOBALS['logs'] = [];
 pmssEnsureDockerDependencies('fixtur01');
 echo json_encode(array_values(array_filter($GLOBALS['logs'], static function ($line) {
@@ -56,17 +55,15 @@ echo json_encode(array_values(array_filter($GLOBALS['logs'], static function ($l
 })));
 PHP;
 
-        $home = $this->pmssMakeTempDir('pmss-rootless-docker-mtu-');
         $path = $this->pmssWriteRelativeFile($home, '.config/docker/daemon.json', self::LOSSY_DAEMON_JSON);
-        $env = ['PMSS_TEST_HOME' => $home, 'PMSS_TEST_DOCKER_CE' => '5:26.1.4-1~debian.10~buster'];
         $this->assertSame(['[WARN] daemon.json has an empty or numeric-key object PMSS cannot rewrite safely; left unchanged'],
-            $this->pmssRunInlinePhpJson($script, $env));
+            $this->pmssRunInlinePhpJson($script.'$GLOBALS["version"] = "5:26.1.4-1~debian.10~buster";'.$observe));
         $this->assertSame(self::LOSSY_DAEMON_JSON, file_get_contents($path));
 
         $complete = '{"exec-opts": ["native.cgroupdriver=cgroupfs"]}';
         foreach (['5:23.0.6-1~debian.12~bookworm' => false, '' => false, '5:24.0.0-1~debian.12~bookworm' => true, '29.0.1' => true] as $version => $applies) {
             $this->pmssWriteFile($path, $complete);
-            $logs = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_DOCKER_CE' => $version] + $env);
+            $logs = $this->pmssRunInlinePhpJson($script.'$GLOBALS["version"] = '.var_export($version, true).';'.$observe);
             $this->assertSame($applies, isset($this->pmssReadJsonArrayFile($home.'/.config/docker/daemon.json', [])['default-network-opts']), 'docker-ce '.$version);
             $this->assertSame($applies ? ['[INFO] Configured Docker MTU 65520 for new networks (next daemon start; existing networks and the default bridge keep theirs)'] : [],
                 $logs, 'docker-ce '.$version);
