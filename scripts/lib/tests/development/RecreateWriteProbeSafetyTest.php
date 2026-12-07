@@ -34,8 +34,7 @@ function unlink($path) {
     return $removed;
 }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssFileOpenWithUmask', 'RecreateProbeFixture');
-        $script .= \pmssTestingFunctionExport('pmssRecreateRequireWritableDirectories', 'RecreateProbeFixture',
+        $script .= \pmssTestingFunctionExports(['pmssFileOpenWithUmask', 'pmssRecreateRequireWritableDirectories'], 'RecreateProbeFixture',
             ['Throwable' => '\\Throwable', 'RuntimeException' => '\\RuntimeException']);
         $observe = <<<'PHP'
 $results = [];

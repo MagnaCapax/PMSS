@@ -100,7 +100,8 @@ function pmssAtomicJsonFileWrite($path, $state, $mode) {
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/watchdogNginxLogReader.php', 'NginxCursorFixture');
-        $script .= '$cases = '.var_export($cases, true).';$GLOBALS["text"] = '.var_export($this->line(), true).';'.<<<'PHP'
+        $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
+            .'$cases = '.var_export($cases, true).';$GLOBALS["text"] = '.var_export($this->line(), true).';'.<<<'PHP'
 \PMSS\Testing\ProcessFixture\warningsThrow();
 $rows = [];
 foreach ($cases as $case) {
@@ -112,9 +113,7 @@ foreach ($cases as $case) {
     if (in_array($field, ['failureCycles', 'recoveryStage'], true)) $target =& $GLOBALS['state']['users']['fixtur01'];
     $target[$field] = $value;
     $extra = null;
-    if ($kind === 'object') $target[$field] = new class {
-        public function __toString() { throw new \RuntimeException('cursor conversion'); }
-    };
+    if ($kind === 'object') $target[$field] = \pmssTestingStringableValue('', new \RuntimeException('cursor conversion'));
     if ($kind === 'resource') $target[$field] = $extra = \pmssTestingMemoryStreamCreate('cursor');
     if ($kind === 'end') $target[$field] = strlen($GLOBALS['text']);
     if ($kind === 'missing') unset($target[$field]);

@@ -24,15 +24,12 @@ class StorageHealthSpaceResultSafetyTest extends TestCase
         $object = \pmssTestingStringableValue('', new \RuntimeException('Unexpected conversion'));
         $results = [null, false, true, 0, 0.0, '', 'result', $object, [],
             ['rc' => 0], ['stdout' => self::STAT_OK]];
-        foreach (\pmssTestingFieldMutations(['rc' => 0, 'stdout' => self::STAT_OK], ['rc'],
-            [null, false, true, 0.0, -0.5, '0', 'success', '', [], $object]) as [, $result]) $results[] = $result;
-        foreach (\pmssTestingFieldMutations(['rc' => 0, 'stdout' => self::STAT_OK], ['stdout'],
-            [null, false, true, 0, 1.5, [], $object]) as [, $result]) $results[] = $result;
         // Ordinary failed or timed-out probes cannot certify even valid partial text.
-        foreach (\pmssTestingFieldMutations(['rc' => 0, 'stdout' => self::STAT_OK], ['rc'],
-            [1, 75, 124, 137, -1]) as [, $result]) $results[] = $result;
-        foreach (\pmssTestingFieldMutations(['rc' => 0, 'stdout' => self::STAT_OK], ['stderr'],
-            [false, true, 0, 1, -1, 1.5, INF, NAN, [], ['diagnostic'], $object]) as [, $result]) $results[] = $result;
+        foreach ([['rc', [null, false, true, 0.0, -0.5, '0', 'success', '', [], $object]],
+            ['stdout', [null, false, true, 0, 1.5, [], $object]], ['rc', [1, 75, 124, 137, -1]],
+            ['stderr', [false, true, 0, 1, -1, 1.5, INF, NAN, [], ['diagnostic'], $object]]] as [$field, $values]) {
+            foreach (\pmssTestingFieldMutations(['rc' => 0, 'stdout' => self::STAT_OK], [$field], $values) as [, $result]) $results[] = $result;
+        }
         // Check every byte boundary, including NULs whitespace normalization could hide.
         foreach (\pmssTestingNulInsertions("warning\n") as $stderr) {
             $results[] = ['rc' => 0, 'stdout' => self::STAT_OK, 'stderr' => $stderr];

@@ -10,7 +10,7 @@ class HermesStartCleanupSafetyTest extends TestCase
 {
     public function testLaunchFaultsAttemptAllPipeClosesAndReaping(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('HermesStartCleanupFixture', ['caseKinds', 'launchRecord', 'observe', 'operationCaptureAndClose', 'processOpen', 'release']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('HermesStartCleanupFixture', ['caseKinds', 'launchRecord', 'observe', 'operationMessageTrace', 'processOpen', 'release']).<<<'PHP'
 class RuntimeException extends \RuntimeException {}
 function is_file($path) { return true; }
 function is_link($path) { return false; }
@@ -82,10 +82,9 @@ $rows = [];
 foreach ($cases as [$case, $keys]) foreach (caseKinds($keys, $keys !== []) as $kind) {
     $GLOBALS['case'] = $case;
     $GLOBALS['writes'] = [];
-    [, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssHermesStart', [$paths]);
-    $rows[] = [$caught === null ? null : $caught->getMessage(),
-        $GLOBALS['lastFault'] === null || $caught === $GLOBALS['lastFault'], $live,
-        $GLOBALS['events'], $GLOBALS['writes'], $GLOBALS['launch']];
+    $trace = operationMessageTrace(__NAMESPACE__.'\\pmssHermesStart', [$paths],
+        $keys === [] ? null : $GLOBALS['faults'][end($keys)]);
+    $rows[] = array_merge(array_slice($trace, 1), [$GLOBALS['writes'], $GLOBALS['launch']]);
 }
 echo json_encode($rows);
 PHP;

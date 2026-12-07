@@ -319,6 +319,10 @@ fixtures use `pmssTestingNulInsertions()` at every byte boundary. Keep each suit
 value order, complete refusal assertions, diagnostics and resource checks local.
 Space-result cases keep their fixed root entry in a constant, retaining exact
 payload comparisons independently of production parsing.
+Storage capture cases share ordered field/value catalogs; nginx cursor conversion
+traps reuse the input helper. Rebuild probes batch function exports, while Hermes
+launch observations use `operationMessageTrace()` with the expected injected fault.
+Case order, payload assertions and pre-cleanup resource observations stay explicit.
 History, pinned-artifact and version-marker acquisition cases compare result, throwable
 identity, leak count, event trace and nonblocking modes in one strict observation tuple.
 Space fixtures likewise batch payload and probe observations, retaining their refusal
