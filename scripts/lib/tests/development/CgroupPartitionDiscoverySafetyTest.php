@@ -52,6 +52,52 @@ PHP;
         $this->assertSame(array_fill(0, 6, [null, $this->discoveryEvents()]), $this->pmssRunInlinePhpJson($script));
     }
 
+    /** A plausible disk basename is insufficient when discovery returns an unrelated path. */
+    public function testPathsOutsideTheRequestedLookupStopBeforeReading(): void
+    {
+        $paths = [
+            '/other/block/sda/sda1/partition', 'sys/block/sda/sda1/partition',
+            '/sys/block/sda/sdb1/partition', '/sys/block/sda/sda1/dev',
+            '/sys/block/sda/sda1/partition/extra', '/sys/block/sda/extra/sda1/partition',
+            '/sys/block/./sda1/partition', '/sys/block/../sda1/partition',
+            '/sys/block//sda1/partition', '/sys/block/sda//sda1/partition',
+            '/sys//block/sda/sda1/partition', '/sys/block/sda/sda1/partition/',
+            '/sys/block/sd*/sda1/partition', '/sys/block/sd?/sda1/partition',
+            '/sys/block/sd[ab]/sda1/partition', '/sys/block/sd a/sda1/partition',
+            "\n/sys/block/sda/sda1/partition", "/sys/block/sda/sda1/partition\n",
+            "/sys/block/sda/sda1/partition\r", "/sys/block/sd\na/sda1/partition",
+        ];
+        $script = $this->fixture().'$paths = '.var_export($paths, true).';'.<<<'PHP'
+$rows = [];
+foreach ($paths as $path) {
+    foreach ([false, true] as $injected) $rows[] = resolveObserve([$path], $injected);
+}
+echo json_encode($rows);
+PHP;
+        $this->assertSame(array_fill(0, count($paths) * 2, [null, $this->discoveryEvents()]),
+            $this->pmssRunInlinePhpJson($script));
+    }
+
+    /** Complete sysfs paths retain the same token reads for supported disk-name punctuation. */
+    public function testValidParentNamesRetainTheirReadTargets(): void
+    {
+        $names = ['sda', 'nvme0n1', 'md0', 'dm-0', 'disk_0', 'disk.0', '.disk', 'disk+0', 'disk!0'];
+        $script = $this->fixture().'$names = '.var_export($names, true).';'.<<<'PHP'
+$rows = [];
+foreach ($names as $name) {
+    foreach ([false, true] as $injected) $rows[] = resolveObserve(['/sys/block/'.$name.'/sda1/partition'], $injected);
+}
+echo json_encode($rows);
+PHP;
+        $expected = [];
+        foreach ($names as $name) {
+            foreach ([false, true] as $injected) {
+                $expected[] = ['8:0', array_merge($this->discoveryEvents(), [['read', '/sys/block/'.$name.'/dev']])];
+            }
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+    }
+
     /** Retain partition mapping and legacy whole-device fallback for absent or ambiguous parents. */
     public function testValidDiscoveryRetainsReadTargetsAndNormalization(): void
     {

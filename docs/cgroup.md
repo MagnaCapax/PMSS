@@ -54,6 +54,9 @@ execution belongs on testing machines, with changed-file PHP syntax checks here.
 
 Partition discovery requires a nonempty, NUL-free string at the singleton
 result's native list index before deriving the parent disk or reading its token.
+The complete path must match `/sys/block/<disk>/<requested-device>/partition`,
+with a plain disk name other than `.` or `..`. Unrelated roots, partition names,
+suffixes and extra path components cannot redirect the token read.
 Malformed singleton results use the existing unavailable `null` result; valid mapping
 and empty, failed or ambiguous discovery keep their existing fallback behavior.
 `CgroupPartitionDiscoverySafetyTest` intercepts discovery and both default and

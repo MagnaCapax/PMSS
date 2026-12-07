@@ -127,7 +127,10 @@ function pmssCgroupPolicyDeviceMajorMinorResolve(string $devicePath, ?callable $
         $parent = $parents[0] ?? null;
         // Only intact discovered text can select the disk whose throttle token is read.
         if (!is_string($parent) || $parent === '' || strpos($parent, "\0") !== false) return null;
-        $name = basename(dirname(dirname($parent)));
+        // A singleton must match the requested sysfs lookup before it can select a disk.
+        if (preg_match('~\A/sys/block/([A-Za-z0-9._!+-]+)/'.preg_quote($name, '~').'/partition\z~', $parent, $match) !== 1
+            || $match[1] === '.' || $match[1] === '..') return null;
+        $name = $match[1];
     }
     $raw = $reader('/sys/block/'.$name.'/dev');
     // Normalization must not turn a corrupt sysfs observation into a write token.
