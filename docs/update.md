@@ -484,6 +484,15 @@ instead of injecting ad-hoc installs elsewhere in the run.
 
 ### Step Error Classification
 
+Private temporary-directory acquisition in `runtime/filesystemTemp.php` requires
+native `true` results from candidate removal, directory creation and permission
+setting before proceeding. Only confirmed creation authorizes empty-directory
+cleanup; malformed results retain the existing null result and guarded file
+cleanup. Native boolean results, private modes, scope checks and throwable
+cleanup remain unchanged. `PrivateTempMutationEvidenceSafetyTest` intercepts
+these operations without filesystem mutations; tests run on the testing machine,
+with changed-file PHP syntax checks on the devbox.
+
 The Debian 12 PECL-ssh2 compatibility repairs retain the
 `opensslSsh2Compat.php` loader. Its modules separate package queries, libssl
 convergence, OpenSSH repair policy and service observation/validation. Heal and

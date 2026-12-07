@@ -47,9 +47,10 @@ function pmssCreatePrivateTempDir(string $prefix): ?string
     $directoryCreated = false;
     $retained = false;
     try {
-        if (!@unlink($path) || !($directoryCreated = @mkdir($path, 0700))) return null;
+        // Only native mutation success authorizes the next stage or directory cleanup.
+        if (@unlink($path) !== true || !($directoryCreated = @mkdir($path, 0700) === true)) return null;
         // Do not hand a caller a workspace whose private mode could not be set.
-        if (is_link($path) || !@chmod($path, 0700)) return null;
+        if (is_link($path) || @chmod($path, 0700) !== true) return null;
         if (pmssPrivateTempDirRealpath($path, $prefix) === null) return null;
         $retained = true;
         return $path;
