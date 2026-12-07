@@ -22,19 +22,26 @@ function pmssBlockDeviceLeaves(string $device, string $root, ?callable $globber 
         if (!is_dir($path)) {
             $partitions = $globber($root.'/*/'.$name.'/partition');
             if (!is_array($partitions) || count($partitions) !== 1) { $complete = false; return; }
-            $walk(basename(dirname(dirname($partitions[0]))), $depth + 1);
+            $partition = $partitions[0] ?? null;
+            // Validate discovered bytes before dirname can hide corruption or coerce a value.
+            if (!is_string($partition) || $partition === '' || strpos($partition, "\0") !== false) { $complete = false; return; }
+            $walk(basename(dirname(dirname($partition))), $depth + 1);
             return;
         }
         $slaves = $globber($path.'/slaves/*');
         if (!is_array($slaves)) { $complete = false; return; }
         if ($slaves !== []) {
-            foreach ($slaves as $slave) $walk(basename($slave), $depth + 1);
+            foreach ($slaves as $slave) {
+                // A failed branch must not erase valid siblings or authorize a fabricated leaf.
+                if (!is_string($slave) || $slave === '' || strpos($slave, "\0") !== false) { $complete = false; continue; }
+                $walk(basename($slave), $depth + 1);
+            }
             return;
         }
         // Class/block partitions are symlinks; sys/block fixtures may be paths.
         if (is_file($path.'/partition')) {
             $real = realpath($path);
-            if ($real === false) { $complete = false; return; }
+            if (!is_string($real) || $real === '' || strpos($real, "\0") !== false) { $complete = false; return; }
             $name = basename(dirname($real));
             if ($name === '.' || $name === '..' || preg_match('/\A[A-Za-z0-9._+-]+\z/', $name) !== 1
                 || !is_dir($root.'/'.$name)) { $complete = false; return; }

@@ -1329,6 +1329,14 @@ iptables helpers:
 
 ## Resource Statistics
 
+- `pmssBlockDeviceLeaves()` requires nonempty, NUL-free string observations
+  before parsing partition matches, slave entries or canonical partition paths.
+  Malformed observations mark topology incomplete without invoking conversion
+  hooks or probing a derived device. Valid sibling leaves remain available;
+  traversal order, deduplication, depth limits and caller fallback policy stay
+  unchanged. `BlockDeviceLeavesObservationSafetyTest` intercepts filesystem
+  boundaries; tests run on the testing machine, with changed-file PHP lint here.
+
 - `pmssBlockDeviceLeaves()` retains its injected globber and unsuppressed default
   `'glob'` callable. The five suppressed callbacks in cgroup policy, read-IOPS
   storage classification, scheduler drift, iostat discovery and resource device
