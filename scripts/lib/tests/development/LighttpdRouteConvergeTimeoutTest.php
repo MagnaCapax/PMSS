@@ -9,6 +9,19 @@ class LighttpdRouteConvergeTimeoutTest extends TestCase
     public function testRouteRepairsShareDeadlineFailuresAndBackoff(): void
     {
         $runtime = $this->pmssMakeTempDir('pmss-route-deadline-', 0700);
+        $cases = $expected = [];
+        foreach (['hermes', 'transmission', 'chain'] as $route) {
+            foreach (['success', 'failure', 'timeout', 'timeout-zero', 'matched', 'backoff', 'bad-user', 'bad-home'] as $case) {
+                $cases[] = [$route, $case];
+                $skipped = in_array($case, ['matched', 'backoff', 'bad-user', 'bad-home'], true);
+                $timedOut = $case === 'timeout' || $case === 'timeout-zero';
+                $count = $skipped ? 0 : ($route === 'chain' && !$timedOut ? 2 : 1);
+                $expected[$route][$case] = [array_fill(0, $count,
+                    ["/scripts/util/userConfigLighttpd.php 'fixtur01'", 60, 1048576, true]),
+                    $route !== 'transmission' && in_array($case, ['success', 'matched'], true) ? 2 : 0,
+                    $timedOut || $case === 'backoff'];
+            }
+        }
         $script = 'namespace LighttpdRouteDeadlineFixture; $GLOBALS["runtime"] = '.var_export($runtime, true).';'.<<<'PHP'
 function pmssRuntimeDir() { return $GLOBALS['runtime']; }
 function time() { return 2000000000; }
@@ -30,40 +43,26 @@ PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/watchdogTimeout.php', 'LighttpdRouteDeadlineFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/watchdogConfig.php',
             'LighttpdRouteDeadlineFixture', ['hermesUiConverge.php', 'transmissionProxy.php']);
-        $script .= <<<'PHP'
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
-foreach (['hermes', 'transmission', 'chain'] as $route) {
-    foreach (['success', 'failure', 'timeout', 'timeout-zero', 'matched', 'backoff', 'bad-user', 'bad-home'] as $case) {
-        $marker = pmssUserWatchdogBackoffPath('fixtur01', 'lighttpd');
-        if (\is_file($marker)) \unlink($marker);
-        if ($case === 'backoff') pmssUserWatchdogBackoffRecord('fixtur01', 'lighttpd');
-        $GLOBALS['commands'] = $GLOBALS['nginx'] = [];
-        $GLOBALS['reply'] = ['rc' => $case === 'failure' ? 7 : ($case === 'timeout' ? 124 : 0),
-            'timed_out' => $case === 'timeout' || $case === 'timeout-zero'];
-        // No published selection: existing routes must be removed by a rebuild.
-        $GLOBALS['config'] = $case === 'matched' ? 'fixture' : '"^/user-fixtur01/hermes/" "^/user-fixtur01/transmission/"';
-        $user = $case === 'bad-user' ? '../fixtur01' : 'fixtur01';
-        $home = $case === 'bad-home' ? '/home/fixtur02' : '/home/fixtur01';
-        if ($route !== 'transmission') pmssHermesUiConverge($user, $home);
-        if ($route !== 'hermes') pmssLighttpdTransmissionRouteConverge($user, $home);
-        $rows[$route][$case] = [$GLOBALS['commands'], count($GLOBALS['nginx']),
-            pmssUserWatchdogBackoffActive('fixtur01', 'lighttpd')];
-    }
+foreach ($cases as [$route, $case]) {
+    $marker = pmssUserWatchdogBackoffPath('fixtur01', 'lighttpd');
+    if (\is_file($marker)) \unlink($marker);
+    if ($case === 'backoff') pmssUserWatchdogBackoffRecord('fixtur01', 'lighttpd');
+    $GLOBALS['commands'] = $GLOBALS['nginx'] = [];
+    $GLOBALS['reply'] = ['rc' => $case === 'failure' ? 7 : ($case === 'timeout' ? 124 : 0),
+        'timed_out' => $case === 'timeout' || $case === 'timeout-zero'];
+    // No published selection: existing routes must be removed by a rebuild.
+    $GLOBALS['config'] = $case === 'matched' ? 'fixture' : '"^/user-fixtur01/hermes/" "^/user-fixtur01/transmission/"';
+    $user = $case === 'bad-user' ? '../fixtur01' : 'fixtur01';
+    $home = $case === 'bad-home' ? '/home/fixtur02' : '/home/fixtur01';
+    if ($route !== 'transmission') pmssHermesUiConverge($user, $home);
+    if ($route !== 'hermes') pmssLighttpdTransmissionRouteConverge($user, $home);
+    $rows[$route][$case] = [$GLOBALS['commands'], count($GLOBALS['nginx']),
+        pmssUserWatchdogBackoffActive('fixtur01', 'lighttpd')];
 }
 echo json_encode($rows);
 PHP;
-        $expected = [];
-        foreach (['hermes', 'transmission', 'chain'] as $route) {
-            foreach (['success', 'failure', 'timeout', 'timeout-zero', 'matched', 'backoff', 'bad-user', 'bad-home'] as $case) {
-                $skipped = in_array($case, ['matched', 'backoff', 'bad-user', 'bad-home'], true);
-                $timedOut = $case === 'timeout' || $case === 'timeout-zero';
-                $count = $skipped ? 0 : ($route === 'chain' && !$timedOut ? 2 : 1);
-                $expected[$route][$case] = [array_fill(0, $count,
-                    ["/scripts/util/userConfigLighttpd.php 'fixtur01'", 60, 1048576, true]),
-                    $route !== 'transmission' && in_array($case, ['success', 'matched'], true) ? 2 : 0,
-                    $timedOut || $case === 'backoff'];
-            }
-        }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
         $source = $this->pmssReadRepoFile('scripts/cron/checkLighttpdInstances.php');
         $this->assertSame(3, substr_count($source, 'pmssLighttpdWatchdogConfigRefresh($thisUser)'));

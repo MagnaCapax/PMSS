@@ -21,11 +21,11 @@ namespace RootlessDockerVerifiedReadFixture;
 function pmssLockFilePathIsSafe($path) { return true; }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/rootlessDockerConfig.php', 'RootlessDockerVerifiedReadFixture');
-        $script .= <<<'PHP'
+        $script .= '$home = '.var_export($home, true).';'.<<<'PHP'
 $uid = (int) posix_geteuid();
-echo json_encode(pmssUserRootlessDockerConfigConverge('fixtur01', getenv('PMSS_TEST_HOME'), $uid, 0, ['create_when_missing' => true, 'invalid_json_as_empty' => true]));
+echo json_encode(pmssUserRootlessDockerConfigConverge('fixtur01', $home, $uid, 0, ['create_when_missing' => true, 'invalid_json_as_empty' => true]));
 PHP;
-        return $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_HOME' => $home]);
+        return $this->pmssRunInlinePhpJson($script);
     }
 
     private function configHome(): string

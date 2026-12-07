@@ -93,14 +93,12 @@ function runCommand($command, $verbose, $logger) {
 PHP;
         $script .= $this->pmssInlinePhpFileWriteCompleteShim();
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/network/iptables.php', 'IptablesWriteFixture', ['restoreRules.php']);
-        $script .= <<<'PHP'
-$GLOBALS['mode'] = getenv('PMSS_TEST_IPTABLES_WRITE');
+        $script .= '[$GLOBALS["mode"], $output] = '.var_export([$mode, $target === 'output'], true).';'.<<<'PHP'
 $GLOBALS['throwable'] = $GLOBALS['mode'] === 'commandError'
     ? new \Error($GLOBALS['mode']) : new \RuntimeException($GLOBALS['mode']);
 $GLOBALS['path'] = null;
 $GLOBALS['commands'] = $GLOBALS['logs'] = [];
 $GLOBALS['bytes'] = $GLOBALS['permissions'] = null;
-$output = getenv('PMSS_TEST_IPTABLES_TARGET') === 'output';
 [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.($output
     ? 'networkReplaceOutputRulesAtomically' : 'networkApplyIptablesAtomically'), $output
     ? [['-A OUTPUT -d 127.0.0.0/8 -j ACCEPT', '-A OUTPUT ! -d 10.0.0.0/8 -m owner --uid-owner 1001 -j MARK --set-mark 1001']]
@@ -113,6 +111,6 @@ echo json_encode(['result' => $result, 'exception' => $caught === null ? null : 
 // Keep the fixture hermetic even if a regression leaks its temporary file.
 @unlink($GLOBALS['path']);
 PHP;
-        return $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_IPTABLES_WRITE' => $mode, 'PMSS_TEST_IPTABLES_TARGET' => $target]);
+        return $this->pmssRunInlinePhpJson($script);
     }
 }

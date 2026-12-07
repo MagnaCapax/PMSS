@@ -29,18 +29,18 @@ PHP;
 
     public function testIntegerStatusesKeepTheirValuesAndCommandBytes(): void
     {
-        $statuses = [0, 1, 23, 126, 255, -1, PHP_INT_MIN, PHP_INT_MAX];
-        $script = $this->fixture().'$statuses = '.var_export($statuses, true).';'.<<<'PHP'
+        $cases = $expected = [];
+        foreach ([0, 1, 23, 126, 255, -1, PHP_INT_MIN, PHP_INT_MAX] as $status) {
+            foreach (['custom', 'default'] as $mode) {
+                $cases[] = [$status, $mode];
+                $expected[] = [$status, $this->events($mode)];
+            }
+        }
+        $script = $this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
-foreach ($statuses as $status) {
-    foreach (['custom', 'default'] as $mode) $rows[] = removalObserve($status, $mode);
-}
+foreach ($cases as [$status, $mode]) $rows[] = removalObserve($status, $mode);
 echo json_encode($rows);
 PHP;
-        $expected = [];
-        foreach ($statuses as $status) {
-            foreach (['custom', 'default'] as $mode) $expected[] = [$status, $this->events($mode)];
-        }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 
