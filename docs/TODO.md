@@ -16,6 +16,15 @@ Active work items are tracked in GitHub issues to avoid duplication between this
 
 ## Code Quality Audits
 
+- [ ] Establish a complete process-diagnostic simplification arc before extracting
+  the repeated stderr cleanup in `scripts/lib/lighttpd/accountPath.php` and
+  `scripts/lib/lighttpd/rootStagePublish.php`. `StderrCaptureSafetyTest` already
+  covers both callers' diagnostic failures and descriptor closure; preserve the
+  separate stdin, timeout and failure-stage contracts in [contracts.md](contracts.md).
+  The operator-library survey found this shared fragment but did not establish a
+  substantial subsystem reduction. The uncertainty stop rule ended selection:
+  runtime LOC delta 0, concepts delta 0, no new behavior lock. The net-negative
+  objective remains unmet; runtime, tests and protected harness paths are unchanged.
 - [ ] Preserve report-selection policies before sharing the two parsers in
   `scripts/lib/diskIostat/sample.php`. Disk fields select the first `grp1` row
   after the last Device header and throw on a missing header/row; CPU fields
