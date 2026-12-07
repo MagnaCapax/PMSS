@@ -37,6 +37,13 @@ Policy integer projections share `pmssNumericInt()` in `scripts/lib/runtime/valu
 It retains PHP's numeric acceptance and native cast; callers retain positivity,
 floors, caps and defaults. Exact unsigned counters keep their stricter parser.
 
+BFQ kernel-weight reads and IO policy values reject raw NUL bytes before
+whitespace normalization. Corrupt weights retain the unreadable `null` result;
+corrupt policy fields are omitted independently, preserving valid siblings.
+Ordinary whitespace, scalar policy conversions, property order and weight bounds
+remain unchanged. `CgroupPolicyTextInputSafetyTest` covers these pure boundaries;
+execution belongs on testing machines, with changed-file PHP syntax checks here.
+
 ## Extension Status Matrix (#121)
 
 Current state for the cgroup policy extension TODOs:

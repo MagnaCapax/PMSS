@@ -20,6 +20,8 @@ function pmssCgroupPolicyIoPairSpecs(bool $includeWeight = true): array
 function pmssCgroupPolicyPositiveValue(array $source, string $key, bool $numeric): ?string
 {
     if (!is_scalar($source[$key] ?? null)) return null;
+    // Reject corrupt policy bytes before trimming can conceal them in a property value.
+    if (is_string($source[$key]) && strpos($source[$key], "\0") !== false) return null;
     if ($numeric) return ($value = pmssCgroupPolicyPositiveIntSetting($source[$key])) !== null ? (string) $value : null;
     $value = trim((string) $source[$key]);
     return $value === '' ? null : $value;

@@ -59,7 +59,9 @@ function pmssBfqUserWeight(array $json): int
 /** Parse one kernel bfq.weight sysfs payload without silently coercing errors. */
 function pmssBfqKernelWeightParse($raw): ?int
 {
-    if (!is_string($raw) || ($value = trim($raw)) === '' || preg_match('/^\d+$/', $value) !== 1) {
+    // Whitespace normalization must not turn a corrupt kernel observation into a weight.
+    if (!is_string($raw) || strpos($raw, "\0") !== false
+        || ($value = trim($raw)) === '' || preg_match('/^\d+$/', $value) !== 1) {
         return null;
     }
 
