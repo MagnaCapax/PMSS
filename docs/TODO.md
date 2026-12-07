@@ -16,6 +16,14 @@ Active work items are tracked in GitHub issues to avoid duplication between this
 
 ## Code Quality Audits
 
+- [ ] Resolve the FireQOS security-ratchet baseline under operator direction.
+  CI run 47724426389 has one failure: `AccountPathOperationStaticTest` rejects
+  `scripts/lib/network/fireqos.php:24`. The legacy baseline still fingerprints
+  the old line 25; commits c8fcb9fc4 and da64729fb hardened raw UID acquisition
+  and parsing without refreshing that entry. All five acquisition input-safety
+  and observation-type tests passed. The strict CI task forbids changing
+  security assertions; retain the runtime guards documented in
+  [ADR 0366](adr/0366-fireqos-shaping-pipeline-boundaries.md).
 - [ ] Establish customer-helper delivery before sharing atomic private-file
   publication across `etc/skel/www/configureFileWrite.php::pmssConfigureFileWrite()`,
   `etc/skel/www/toggleAppRuntime.php::pmssToggleAppPrivateWrite()` and
