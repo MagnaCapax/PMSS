@@ -63,6 +63,18 @@ absent with the legacy loader, so defining it in a facade would change that cont
 The delivery prerequisite above remains unresolved; runtime LOC and concepts
 deltas are both zero. Tests remain on the testing machine.
 
+The recheck at `f5a177cc9` inventoried 3,586 source paths and compared
+variable-normalized five-significant-line windows across 1,075 non-bundled,
+non-test paths (110-byte minimum). Twelve repeated windows also selected iterator
+construction and customer-local process cleanup. Iterator callers copy fixtures,
+inspect ownership, build manifests or validate standalone bootstrap snapshots;
+their shared constructor does not establish interchangeable traversal policies.
+Complete-body comparisons across 1,022 runtime PHP-bearing paths found no
+three-file group of at least 35 tokens after variable, identifier and literal
+normalization. This audit does not rule out duplication outside those thresholds.
+The delivery prerequisite remains unresolved; the architectural stop rule applies.
+No extraction was made: runtime LOC delta 0 and concepts delta 0.
+
 ## References
 
 - #1254
