@@ -290,6 +290,12 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   Successful calls transfer ownership to the caller. Existing null results,
   prefixes, paths and modes remain unchanged. `PrivateTempAcquisitionSafetyTest`
   injects acquisition faults without filesystem writes on the testing machine.
+  Canonical base/file/directory observations must be nonempty NUL-free strings
+  before further path probes, ownership transfer or recursive removal. Malformed
+  observations retain null/failure results, existing diagnostics and guarded
+  candidate cleanup without invoking conversion hooks. Valid scope checks and
+  removal commands remain unchanged. `PrivateTempCanonicalInputSafetyTest`
+  intercepts these boundaries; execution stays on the testing machine.
 
 - `pmssUserFileStatIsSingleRegular()` and its customer-local support copy require
   a native integer mode before applying the file-type mask. Missing or malformed

@@ -6,7 +6,9 @@ function pmssPrivateTempBaseDirRealpath(?string $path = null): ?string
     $path = $path ?? sys_get_temp_dir();
     if ($path === '' || pmssFilesystemPathHasNulByte($path)) return null;
     $real = realpath($path);
-    if ($real === false || $real === DIRECTORY_SEPARATOR || !is_dir($real) || !is_writable($real)) return null;
+    // Only canonical text can establish a base before filesystem probes or allocation.
+    if (!is_string($real) || $real === '' || pmssFilesystemPathHasNulByte($real)
+        || $real === DIRECTORY_SEPARATOR || !is_dir($real) || !is_writable($real)) return null;
     return rtrim($real, DIRECTORY_SEPARATOR);
 }
 // Match the entire prefix: $ also accepts a position before a final newline.
@@ -23,7 +25,9 @@ function pmssCreatePrivateTempFile(string $prefix): ?string
         if (is_link($path)) return null;
         $real = realpath($path);
         $basePrefix = $base.DIRECTORY_SEPARATOR;
-        if ($real === false || !is_file($real) || strpos($real, $basePrefix) !== 0 || strpos(basename($real), $prefix) !== 0) {
+        // Malformed canonical observations cannot transfer ownership; retain guarded candidate cleanup.
+        if (!is_string($real) || $real === '' || pmssFilesystemPathHasNulByte($real)
+            || !is_file($real) || strpos($real, $basePrefix) !== 0 || strpos(basename($real), $prefix) !== 0) {
             return null;
         }
         $retained = true;
@@ -64,7 +68,9 @@ function pmssPrivateTempDirRealpath(string $path, string $prefix, ?callable $log
     if (!pmssPrivateTempPrefixIsSafe($prefix)) { $log('[WARN] Refusing temporary directory cleanup for unsafe prefix'); return null; }
     if (pmssFilesystemPathHasNulByte($path)) { $log('[WARN] Refusing temporary directory cleanup for unsafe path'); return null; }
     $base = pmssPrivateTempBaseDirRealpath(); $real = $path !== '' && !is_link($path) ? realpath($path) : false;
-    if ($base === null || $real === false || !is_dir($real)) { $log('[WARN] Refusing temporary directory cleanup for unresolved path: '.$path); return null; }
+    // Refuse malformed evidence before path conversion or a recursive removal can be authorized.
+    if ($base === null || !is_string($real) || $real === '' || pmssFilesystemPathHasNulByte($real)
+        || !is_dir($real)) { $log('[WARN] Refusing temporary directory cleanup for unresolved path: '.$path); return null; }
     // tempnam() creates direct children; a matching nested name is not our workspace.
     if (dirname($real) !== $base || strpos(basename($real), $prefix) !== 0) { $log('[WARN] Refusing temporary directory cleanup outside PMSS temp scope: '.$real); return null; }
     return $real;
