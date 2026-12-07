@@ -5,13 +5,14 @@ namespace PMSS\Tests;
 require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/user/userCgroupSliceHealth.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
+require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 
 class UserCgroupSliceHealthInputSafetyTest extends TestCase
 {
     public function testNonTextPropertiesRemainUnreadableWithoutConversions(): void
     {
         // Warnings and string hooks must not escape the unavailable observation path.
-        set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
+        \PMSS\Testing\ProcessFixture\warningsThrow();
         try {
             $observed = \pmssTestingTextContainerCapture('1048576', function ($containers): bool {
                 foreach (array_merge([null, false, true, 0, 1048576, 1048576.0, INF, NAN], array_values($containers)) as $raw) {

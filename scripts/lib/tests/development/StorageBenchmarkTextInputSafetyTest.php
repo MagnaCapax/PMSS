@@ -99,11 +99,10 @@ PHP;
     {
         return $this->pmssFioFixture('BenchmarkTextInputFixture',
             <<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseKinds, fault};
+use function PMSS\Testing\ProcessFixture\{caseKinds, observe};
 function escapeshellarg($value) {
-    $GLOBALS['events'][] = 'quote';
     // Inject at the quoting boundary: PHP 7.3 cannot throw from __toString() itself.
-    if (is_object($value)) fault('quote');
+    observe('quote', null, is_object($value) ? 'quote' : '');
     return \escapeshellarg($value);
 }
 PHP,

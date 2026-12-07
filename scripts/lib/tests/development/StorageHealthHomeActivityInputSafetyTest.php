@@ -93,6 +93,7 @@ PHP;
         $script = 'namespace StorageHomeActivityInputFixture;'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageHealth/common.php'), true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/processFixture.php'), true).';'
             .'require_once '.var_export($this->pmssRepoPath('etc/skel/www/storageHealthRaidDisplay.php'), true).';'.<<<'PHP'
 function file($path, $flags) {
     if ($path !== '/fixture/mounts' || $flags !== FILE_IGNORE_NEW_LINES) throw new \RuntimeException('Unexpected mount read');
@@ -100,7 +101,7 @@ function file($path, $flags) {
 }
 function realpath($path) { return false; }
 function pmssCustomerFileRead($path, $allowProc) { throw new \RuntimeException('Unexpected snapshot read'); }
-set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
+\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP;
         return $script.$this->pmssInlinePhpLibraryInNamespace($path, 'StorageHomeActivityInputFixture');
     }

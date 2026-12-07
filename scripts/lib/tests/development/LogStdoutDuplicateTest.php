@@ -2,14 +2,15 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 /** A cron job whose output is appended to its own log file must not get each Logger line twice. */
 class LogStdoutDuplicateTest extends TestCase
 {
     public function testMissingAndScalarStreamConstantsReturnFalse(): void
     {
-        $script = <<<'PHP'
-set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
+        $script = 'require_once '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+\PMSS\Testing\ProcessFixture\warningsThrow();
 $results = [];
 foreach (['', 'PMSS_TEST_UNDEFINED_LOG_STREAM', 'PHP_INT_MAX', 'PHP_VERSION'] as $stream) {
     $results[] = pmssLogStreamIsFile($stream, '/dev/null');
@@ -24,7 +25,8 @@ PHP;
     {
         // Only child streams are closed; the suite's own output remains available.
         foreach (['STDOUT' => 'STDERR', 'STDERR' => 'STDOUT'] as $stream => $reportStream) {
-            $script = 'set_error_handler(static function ($severity, $message) { throw new \\ErrorException($message, 0, $severity); });'
+            $script = 'require_once '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'
+                .'\\PMSS\\Testing\\ProcessFixture\\warningsThrow();'
                 .'fclose('.$stream.'); fwrite('.$reportStream.', json_encode([pmssLogStreamIsFile('
                 .var_export($stream, true).", '/dev/null')]));";
             $this->assertSame([false], $this->pmssRunInlinePhpRequireJson(
@@ -54,32 +56,25 @@ PHP;
     public function testOnlyCompleteMatchingMetadataSuppressesConsoleMirroring(): void
     {
         // Intercept both observations; no stream or path is modified by these faults.
-        $script = <<<'PHP'
-namespace LogStreamIdentityFixture;
-function fstat($handle) { $GLOBALS['events'][] = 'stream'; return $GLOBALS['open']; }
-function stat($path) { $GLOBALS['events'][] = $path; return $GLOBALS['file']; }
+        $script = \PMSS\Testing\ProcessFixture\source('LogStreamIdentityFixture', ['observe', 'operationObserve', 'warningsThrow']).<<<'PHP'
+function fstat($handle) { return observe('stream', $GLOBALS['open']); }
+function stat($path) { return observe($path, $GLOBALS['file']); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/log.php',
             'LogStreamIdentityFixture', ['log/append.php']);
         $script .= <<<'PHP'
-set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
+warningsThrow();
 $valid = ['dev' => 1, 'ino' => 2];
-$results = [];
+$pairs = $results = [];
 foreach ([false, [], ['dev' => 1], ['ino' => 2], ['dev' => null, 'ino' => 2],
     ['dev' => 1, 'ino' => null]] as $invalid) {
-    foreach ([[$invalid, $valid], [$valid, $invalid], [$invalid, $invalid]] as $pair) {
-        [$GLOBALS['open'], $GLOBALS['file']] = $pair;
-        $GLOBALS['events'] = [];
-        $results[] = [pmssLogStreamIsFile('STDOUT', '/unused/log'), $GLOBALS['events']];
-    }
+    array_push($pairs, [$invalid, $valid], [$valid, $invalid], [$invalid, $invalid]);
 }
 // Complete observations retain strict comparison, device zero and the zero-inode refusal.
-foreach ([[$valid, $valid], [$valid, ['dev' => 3, 'ino' => 2]],
+foreach (array_merge($pairs, [[$valid, $valid], [$valid, ['dev' => 3, 'ino' => 2]],
     [$valid, ['dev' => 1, 'ino' => 3]], [['dev' => 1, 'ino' => 0], ['dev' => 1, 'ino' => 0]],
-    [['dev' => 0, 'ino' => 2], ['dev' => 0, 'ino' => 2]], [$valid, ['dev' => '1', 'ino' => 2]]] as $pair) {
-    [$GLOBALS['open'], $GLOBALS['file']] = $pair;
-    $GLOBALS['events'] = [];
-    $results[] = [pmssLogStreamIsFile('STDOUT', '/unused/log'), $GLOBALS['events']];
+    [['dev' => 0, 'ino' => 2], ['dev' => 0, 'ino' => 2]], [$valid, ['dev' => '1', 'ino' => 2]]]) as [$GLOBALS['open'], $GLOBALS['file']]) {
+    $results[] = operationObserve(__NAMESPACE__.'\\pmssLogStreamIsFile', ['STDOUT', '/unused/log']);
 }
 echo json_encode($results);
 PHP;

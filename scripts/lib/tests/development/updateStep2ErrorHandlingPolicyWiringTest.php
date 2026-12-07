@@ -3,13 +3,14 @@ namespace PMSS\Tests;
 
 require_once dirname(__DIR__, 2).'/update/runtime/stepPolicy.php';
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 
 class UpdateStep2ErrorHandlingPolicyWiringTest extends TestCase
 {
     /** scripts/lib/runtime/config.php preserves operator overrides rather than testing their truthiness. */
     public function testConstantDefaultsPreserveValuesTypesAndRepeatedDefinitions(): void
     {
-        set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
+        \PMSS\Testing\ProcessFixture\warningsThrow();
         try {
             \pmssConstantDefaultsDefine([]);
             foreach ([false, 0, 0.0, '', null, 'fixture', [], ['nested' => true]] as $index => $value) {
