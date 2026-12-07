@@ -294,6 +294,10 @@ readability success permits a read. Scan failures retain the unavailable result;
 valid scan order, first-busy selection and idle decisions stay unchanged (ADR 0273).
 StorageBenchmarkMdSyncDiscoverySafetyTest intercepts discovery and reads on the
 testing machine; devbox checks changed-file PHP syntax only.
+`StorageBenchmarkMdSyncFaultSafetyTest` additionally characterizes exception and
+error identity at each discovery/read boundary and through the idle preflight.
+An acquisition throwable stops later probes and prevents publication of a partial
+idle record; completed idle and busy observations retain the existing record schema.
 
 Storage benchmark modes already share fio/dd execution in
 `scripts/lib/storageBenchmark/jobs.php`. Their parameter schemas, read-only flags
