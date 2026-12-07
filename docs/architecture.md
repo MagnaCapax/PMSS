@@ -300,6 +300,21 @@ Keep the canonical installer/update details under `docs/install.md` and
   their different regular expressions enforce different contracts, not one policy.
   The facade delivery prerequisite remains unresolved (ADR 0322), so the
   architectural stop rule applies; no shared runtime dependency was introduced.
+  The recheck at `1df65e775` inventoried 5,387 tracked paths and selected 3,597
+  source paths by PHP/shell/JavaScript extension, PHP prefix or PHP/shell shebang.
+  Variable-normalized twelve-significant-line windows found five overlapping
+  three-file matches outside bundled code and protected harness paths: customer
+  command cleanup and these facade fallbacks. Six-line runtime comparisons,
+  including repeated windows within one file (150-byte minimum), selected only
+  the facades. Five-line comparisons additionally normalizing quoted literals
+  selected data catalogs, filemanager markup and standalone installer downloads.
+  Runtime function-body comparisons above nineteen normalized tokens found no
+  three-file group after variable, identifier and literal normalization.
+  Reading the facades, ADR 0322 and `PanelFacadeLoaderCompatibilityTest`
+  reconfirmed the delivery prerequisite and legacy absent-batch-API contract.
+  The architectural stop applies; no extraction was made. Runtime LOC delta 0;
+  concepts delta 0. Only this record changed; no PHP/shell syntax checks or
+  deleted-symbol searches apply, and tests remain on CI/the testing VM.
 - **etc/skel/www/configureTorrentClientsVersion.php** owns switch-lock acquisition
   until a successful return transfers the stream to its caller. A thrown `flock()`
   closes the stream; busy locks still close before the unchanged refusal is built.
