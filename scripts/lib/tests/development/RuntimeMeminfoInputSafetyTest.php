@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/runtime.php';
 
 /** File-boundary coverage for scripts/lib/runtime/filesystemHost.php without host probes. */
@@ -10,18 +11,9 @@ class RuntimeMeminfoInputSafetyTest extends TestCase
     public function testNulRowsCannotSupplyOrOverwriteMemoryCounters(): void
     {
         $path = $this->pmssMakeTempFile('pmss-meminfo-input-');
-        foreach ([
-            'leading' => "\0MemTotal: 1048576 kB",
-            'field name' => "Mem\0Total: 1048576 kB",
-            'after colon' => "MemTotal:\0 1048576 kB",
-            'before value' => "MemTotal: \0".'1048576 kB',
-            'inside value' => "MemTotal: 1048\0".'576 kB',
-            'after value' => "MemTotal: 1048576\0 kB",
-            'before unit' => "MemTotal: 1048576 \0kB",
-            'inside unit' => "MemTotal: 1048576 k\0B",
-            'trailing' => "MemTotal: 1048576 kB\0",
+        foreach (array_merge(iterator_to_array(\pmssTestingNulInsertions('MemTotal: 1048576 kB')), [
             'after extra whitespace' => "MemTotal: 1048576 kB \t\0\t",
-        ] as $label => $row) {
+        ]) as $label => $row) {
             foreach ([
                 [$row, [], 0],
                 ["MemTotal: 2048 kB\n".$row, ['MemTotal' => 2048], 2],

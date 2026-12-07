@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/runtime.php';
 
 /** Exercise latency parsing without executing a probe or reading host metrics. */
@@ -44,19 +45,11 @@ class IopingOutputSafetyTest extends TestCase
     public function testNulCorruptionRejectsTheWholeOutputBeforeParsing(): void
     {
         $raw = "time=1 ms\ntime=3 ms\n".$this->summary('4.5 ms');
-        foreach ([
-            'leading' => "\0".$raw,
-            'trailing' => $raw."\0",
-            'between samples' => str_replace("\ntime=3", "\n\0time=3", $raw),
-            'inside sample' => str_replace('time=1', "time=1\0", $raw),
-            'inside average' => str_replace('4.5', "4.\0".'5', $raw),
-            'after average' => str_replace('4.5 ms', "4.5 ms\0", $raw),
+        foreach (array_merge(iterator_to_array(\pmssTestingNulInsertions($raw)), [
             'unparsed summary field' => $raw."\0 ms",
-            'unrelated line' => $raw."\nother\0data\n",
-            'only NUL' => "\0",
-        ] as $label => $invalid) {
-            $this->assertSame(null, \pmssIopingAverageMsFromOutput($invalid), $label);
-            $this->assertSame([], \pmssIopingSamplesMsFromOutput($invalid), $label);
+            'unrelated line' => $raw."\nother\0data\n", 'only NUL' => "\0",
+        ]) as $label => $invalid) {
+            $this->assertSame([null, []], [\pmssIopingAverageMsFromOutput($invalid), \pmssIopingSamplesMsFromOutput($invalid)], (string) $label);
         }
     }
 
@@ -124,8 +117,8 @@ PHP;
             $cases[] = ['rc' => $rc, 'stdout' => $output."\0", 'stderr' => ''];
             $expected[] = ['censored time=60000 ms', null, 60000.0];
         }
-        foreach (["\0".$output, $output."\0", " \0\n".$output,
-            str_replace('time=1', "time=1\0", $output), $output."\nother\0data"] as $invalid) {
+        foreach (array_merge(iterator_to_array(\pmssTestingNulInsertions($output)), [
+            " \0\n".$output, $output."\nother\0data"]) as $invalid) {
             foreach ([['stdout' => $invalid, 'stderr' => $output],
                 ['stdout' => '', 'stderr' => $invalid]] as $capture) {
                 $cases[] = ['rc' => 0] + $capture;

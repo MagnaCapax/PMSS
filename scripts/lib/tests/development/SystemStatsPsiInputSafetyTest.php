@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/systemStats.php';
 require_once dirname(__DIR__, 2).'/diskIostat.php';
 
@@ -12,15 +13,11 @@ class SystemStatsPsiInputSafetyTest extends TestCase
     {
         $raw = "some avg10=1.23 avg60=4.56 avg300=7.89 total=123\n"
             ."full avg10=0.12 avg60=0.34 avg300=0.567 total=456\n";
-        foreach ([
-            "\0".$raw,
-            $raw."\0",
+        foreach (array_merge(iterator_to_array(\pmssTestingNulInsertions($raw)), [
             str_replace('some ', "some \0 ", $raw),
-            str_replace('avg300=0.567', "avg300=0.\0".'567', $raw),
-            str_replace('avg10=1.23', "avg10=1.23\0", $raw),
             str_replace('total=123', "total=123 \0", $raw),
             $raw."other payload\0\n",
-        ] as $invalid) {
+        ]) as $invalid) {
             // Check other fields too: corruption must not become a partial trusted sample.
             foreach (['some', 'full'] as $row) {
                 foreach (['avg10', 'avg60', 'avg300', 'total'] as $field) {

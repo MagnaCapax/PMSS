@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/mdadmCheckarray.php';
 
 class MdadmCheckarrayObservationSafetyTest extends TestCase
@@ -22,10 +23,10 @@ class MdadmCheckarrayObservationSafetyTest extends TestCase
         // Even valid sysfs state must not salvage array selection from a corrupt read.
         $this->pmssWriteRelativeFile($this->fixtureRoot, 'sys/block/md0/md/degraded', "0\n", 0700);
         $this->pmssWriteRelativeFile($this->fixtureRoot, 'sys/block/md1/md/degraded', "1\n", 0700);
-        foreach (["\0", " \t\0\r\n", "\0".$healthy, $healthy."\0", " \0".$healthy."\0 ",
-            "md\0".substr($healthy, 2), str_replace('[UU]', "[U\0U]", $healthy),
+        foreach (array_merge(iterator_to_array(\pmssTestingNulInsertions($healthy)), [
+            "\0", " \t\0\r\n", " \0".$healthy."\0 ",
             $healthy."unused devices: <none>\0\n", $healthy."\0\n".$degraded,
-            $degraded.$healthy."\0"] as $raw) {
+            $degraded.$healthy."\0"]) as $raw) {
             $path = $this->pmssWriteRelativeFile($this->fixtureRoot, 'mdstat', $raw, 0700);
             $this->assertSame([
                 'fallback_all' => true, 'reason' => 'mdstat_unreadable',
