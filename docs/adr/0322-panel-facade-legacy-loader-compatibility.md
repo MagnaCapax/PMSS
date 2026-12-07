@@ -85,6 +85,18 @@ the three facades and their compatibility fixture reconfirmed the delivery
 prerequisite above. Apply the architectural stop rule: no runtime extraction,
 runtime LOC delta 0 and concepts delta 0. Tests remain on the testing machine.
 
+The recheck at `17d460adf` inventoried 3,689 source paths from 5,386 tracked
+paths by source extension, PHP prefix or shebang, including bundled code.
+Six-significant-line windows (140-byte minimum, variable normalization) across
+1,102 paths outside test and bundled trees found seven overlapping three-file
+groups, all in these facade fallbacks. Runtime function-body comparisons found
+no three-file group of at least 25 tokens after variable, identifier and literal
+normalization. These thresholds do not exclude other duplication. Reading the
+facades, the customer statistics contract and `PanelFacadeLoaderCompatibilityTest`
+confirmed the unresolved delivery prerequisite and the legacy absent-batch-API
+contract. The architectural stop applies: no extraction, runtime LOC delta 0 and
+concepts delta 0. No PHP or shell files changed; tests remain on CI/the testing VM.
+
 ## References
 
 - #1254
