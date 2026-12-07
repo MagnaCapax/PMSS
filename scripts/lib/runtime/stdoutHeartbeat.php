@@ -40,8 +40,8 @@ function pmssStdoutHeartbeatStart(int $intervalSeconds = 5): ?int
     try {
         register_shutdown_function('pmssStdoutHeartbeatStop');
         $status = proc_get_status($process);
-        // Reap an unobservable or already-exited child rather than reporting a PID.
-        if (!is_array($status) || !is_int($status['pid'] ?? null) || $status['pid'] < 1 || empty($status['running'])) {
+        // Only native running evidence may retain the child; malformed status must still reap it.
+        if (!is_array($status) || !is_int($status['pid'] ?? null) || $status['pid'] < 1 || ($status['running'] ?? null) !== true) {
             return null;
         }
         $retained = true;
