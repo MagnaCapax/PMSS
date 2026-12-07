@@ -48,16 +48,16 @@ siblings, absent APIs, batch refusal and the saved-data Welcome Memory card.
 Test execution stays on testing machines; devbox verification uses PHP syntax
 checks on changed files. This does not repair the external delivery ordering.
 
-## DRY audit evidence (2026-12-06)
+## DRY audit evidence (2026-12-07)
 
-A recheck at `ea71eb926` selected 3,672 source paths from 5,344 tracked regular files
-by extension, PHP prefix or shebang. Across 1,075 non-bundled, non-test paths,
-eight-significant-line windows of at least 200 bytes, normalizing variable names,
-produced five overlapping three-file groups, all in this fallback. Comparing bodies
-across 2,284 non-bundled PHP-bearing files found no three-file group of at least
-35 tokens after normalizing variables, identifiers and literals. Five-line windows
-also matched three cleanup fixtures already using shared `caseKinds()` and
-`operationMessageTrace()` helpers; their fault scenarios differ. No extraction was made.
+A recheck at `1d468764a` selected 3,659 source paths from 5,369 tracked paths
+by extension, PHP prefix or shebang; 2,506 paths have the PHP extension.
+Across 1,074 non-bundled, non-test paths, six-significant-line windows (140-byte minimum,
+variables/declaration names normalized) found seven overlapping three-file groups, all in this fallback. Comparing 15,248 function
+declarations in 2,226 non-bundled PHP-bearing files found no three-file body group
+of at least 100 bytes after variable or additional literal normalization. Shorter
+argv-quoting matches span operator, customer-local and protected common-harness code,
+not three eligible runtime callers. No extraction was made.
 `PanelFacadeLoaderCompatibilityTest` explicitly expects the batch API to remain
 absent with the legacy loader, so defining it in a facade would change that contract.
 The delivery prerequisite above remains unresolved; runtime LOC and concepts
