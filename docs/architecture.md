@@ -276,6 +276,17 @@ Keep the canonical installer/update details under `docs/install.md` and
   policy. The audit stops at the existing harness and delivery prerequisites.
   No runtime extraction was made: runtime LOC and concepts deltas remain 0. No
   PHP/shell syntax checks apply; execution tests remain on the testing VM and CI.
+  The follow-up at `339d78331` inventoried 5,379 tracked paths and 3,589 source
+  paths by extension, PHP prefix or PHP/shell shebang. Variable-normalized
+  five-significant-line windows across 1,070 selected runtime sources found
+  twelve overlapping three-file groups; additionally normalizing quoted strings
+  in four-line windows found 113 groups, including declarations and data layouts.
+  A function-token pass across 2,228 selected PHP files found no three-file
+  group of at least 40 tokens with variable normalization. Shorter literal-normalized
+  matches include package membership, systemd unit names and memory-limit units:
+  their different regular expressions enforce different contracts, not one policy.
+  The facade delivery prerequisite remains unresolved (ADR 0322), so the
+  architectural stop rule applies; no shared runtime dependency was introduced.
 - **etc/skel/www/configureTorrentClientsVersion.php** owns switch-lock acquisition
   until a successful return transfers the stream to its caller. A thrown `flock()`
   closes the stream; busy locks still close before the unchanged refusal is built.
