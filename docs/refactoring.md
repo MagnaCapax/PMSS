@@ -1255,6 +1255,18 @@ and the legacy loader's absent-batch-API contract. The architectural stop applie
 no extraction was made. Runtime LOC and concepts deltas are zero. Only this audit
 record changed; no PHP or shell syntax checks apply, and tests stay on CI/the VM.
 
+The recheck at `a33dd9163` inventoried 3,589 source paths from 5,378 tracked
+paths by extension, PHP prefix or shebang. Six-significant-line windows across
+1,077 paths outside tests and known bundled trees (140-byte minimum, variable
+normalization) found seven overlapping three-file groups, all in the same panel
+loader fallbacks. Comparing 4,015 function declarations in non-test, non-bundled
+`.php` files found no three-file body group of at least 35 tokens after variable
+and literal normalization. These thresholds do not exclude other duplication.
+Reading the three facades, ADR 0322 and `PanelFacadeLoaderCompatibilityTest`
+confirmed that extraction still requires the unresolved delivery guarantee.
+The architectural stop applies: no extraction, runtime LOC delta 0 and concepts
+delta 0. Only this audit record changed; tests remain on CI/the testing VM.
+
 Warning-free input fixtures share `pmssAssertNoPhpWarnings()` for PHP error-handler
 installation, capture and restoration. Keep malformed inputs and expected values
 at the callers. Every captured warning fails the shared empty-capture assertion;
