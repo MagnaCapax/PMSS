@@ -26,9 +26,11 @@ function pmssRestartUserLogWrite(array $record, string $path = '/var/log/pmss/re
         if (!is_array($opened) || !is_array($linked) || ($linked['mode'] & 0170000) !== 0100000
             || !pmssFilesystemStatSameInode($opened, $linked)) return false;
         if ($created && (!@chmod($path, 0640) || !@chgrp($path, 'adm'))) return false;
-        return flock($handle, LOCK_EX)
+        $written = flock($handle, LOCK_EX)
             && fwrite($handle, $json."\n") === strlen($json) + 1 && fflush($handle);
     } finally {
-        fclose($handle);
+        $closed = fclose($handle);
     }
+    // Buffered audit output is complete only after native success confirms closure.
+    return $written && $closed === true;
 }
