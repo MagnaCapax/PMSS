@@ -247,20 +247,20 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   frozen common harness: `pmssRunInlinePhpJson()` drops their separate diagnostic
   and explicit exit-status assertion. No extraction was made; runtime LOC and
   concepts deltas remain 0. ADR 0022's delivery prerequisite remains unresolved.
-  The latest 2026-12-07 recheck at `f4d67c5ae` inventoried 3,669 source paths by
-  extension, PHP prefix or shebang. Four-significant-line windows (120-byte minimum,
-  variable/declaration-name normalization) across 1,076 paths outside tests and
-  named bundled trees found seven three-file groups: five in these facades and
-  two in recursive iterator setup. The latter span standalone `update.php`,
-  `update/rootOwnedTree.php` and `update/apps/pikkumiesAgentboard.php`: their
-  symlink, ownership and manifest policies remain distinct. Comparing 2,950 PHP
-  function bodies using variable/literal-normalized six-token shingles selected
-  86 cross-file pairs at Jaccard similarity >= 0.42 with 15 shared shingles.
+  The latest 2026-12-07 recheck at `c716fc924` inventoried 3,689 source paths
+  from 5,384 tracked paths by extension, PHP prefix or PHP/shell shebang.
+  Complete-body comparisons examined 16,165 function declarations, normalizing
+  variables, then literals and identifiers; no three-file group of at least
+  20 tokens remained outside bundled/test trees. Four-significant-line windows
+  (100-byte minimum, variable normalization) found 14 overlapping three-file
+  groups outside those trees, including these facades, iterator setup and child
+  cleanup. Literal-normalized 40/65-token windows across 1,018 runtime PHP-bearing
+  files also matched data/import tables and checks with different policies.
   These thresholds neither prove equivalence nor exclude other duplication.
-  Source review of the facades and `PanelFacadeLoaderCompatibilityTest` confirmed
-  complete-group preflight and the absent-batch-API contract with older loaders.
-  The architectural stop applies: ADR 0322's delivery prerequisite remains
-  unresolved. No extraction was made; runtime LOC and concepts deltas: 0.
+  Source review of the three facades, ADR 0322 and
+  `PanelFacadeLoaderCompatibilityTest` reconfirmed the unresolved delivery
+  prerequisite and the legacy loader's absent-batch-API contract. The architectural
+  stop applies: no extraction, runtime LOC delta 0 and concepts delta 0.
   No executable files changed; tests remain on CI/the testing machine.
 
 ## Recently Completed
