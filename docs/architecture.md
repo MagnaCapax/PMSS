@@ -472,6 +472,12 @@ Keep the canonical installer/update details under `docs/install.md` and
   Template normalization dispatches directly from the legacy catalog and shares
   one duplicate gate (ADR 0247).
 - **scripts/lib/blockDeviceLeaves.php** – One bounded sysfs topology walk supplies backing leaf disks to BFQ policy and `/home` iostat selection, and visits backing nodes for cgroup storage-class detection. Callers retain their own response to incomplete topology.
+  BFQ scheduler reads in `cgroup/readIopsStorage.php` require NUL-free text before
+  matching the active elevator. Malformed reads use the existing unknown-topology
+  path; a valid BFQ sibling still establishes activity. Valid scheduler text,
+  any-leaf selection and unreadable-file handling remain unchanged.
+  `CgroupBfqSchedulerInputSafetyTest` intercepts topology and scheduler probes;
+  execution stays on the testing machine, with changed-file PHP syntax checks here.
 - **scripts/lib/cgroup/readIopsPolicy.php** – Derived read-IOPS policy loads the runtime value helpers directly; passive ceiling computation remains in `cgroup/ioCeiling.php`.
 - **scripts/lib/cgroup/dynamicIopsAllocation.php** retains cohort and quota
   allocation behind the existing policy include. `dynamicIopsPool.php` owns pure

@@ -97,7 +97,9 @@ function pmssCgroupPolicyMountBfqActive(string $mountPath = '/home', ?string $so
     $complete = $topology['complete'];
     foreach ($topology['leaves'] as $target) {
         $schedFile = $sysBlock.'/'.$target.'/queue/scheduler';
-        if (!is_readable($schedFile) || ($scheduler = @file_get_contents($schedFile)) === false) {
+        // Only intact acquired text can establish whether a leaf runs BFQ.
+        if (!is_readable($schedFile) || !is_string($scheduler = @file_get_contents($schedFile))
+            || strpos($scheduler, "\0") !== false) {
             $complete = false;
             continue;
         }
