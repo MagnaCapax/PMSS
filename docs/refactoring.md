@@ -1333,6 +1333,9 @@ Backup-close, web-root rollback/copy/restore and paired build-probe fixtures use
 these batches without separate row indexes or count assertions. Build read cases
 and path-dependent launch expectations stay parent-owned; copy/path inputs are
 embedded directly rather than encoded through fixture-only environment keys.
+The rTorrent launch, process inspection/readiness, watchdog transition and session
+preflight fixtures also embed parent-owned cases with `var_export()`, retaining
+child isolation, default overlays, virtual clocks, exit capture and ordered traces.
 Quota report/header recovery, media-stack port and user-creation rollback fixtures
 use the same parent-derived batches; port observations project only their existing
 asserted fields. Short-header and user-creation inputs are embedded directly too;

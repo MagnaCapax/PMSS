@@ -41,15 +41,14 @@ function rtorrentProcessStart($user, $callback, $marker) { record('start', $user
 function rtorrentProcessRestart($user, $pids, $executors, $callback, $debug) { record('restart', $user, $pids, $executors, $debug); return 1; }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/watchdogScgi.php', 'RtorrentTransitionFixture');
-        $script .= <<<'PHP'
-$GLOBALS['case'] = json_decode(getenv('PMSS_TEST_TRANSITION'), true);
+        $script .= '$GLOBALS["case"] = '.var_export($case, true).';'.<<<'PHP'
 $GLOBALS['events'] = [];
 $result = pmssCheckRtorrentHandleAliveProcess('fixtur01', [77], [
     'unresponsive' => 'unresponsive', 'acceptQueueWedge' => 'wedge', 'startMarker' => 'started',
 ], static function () {}, false, 120, 3);
 echo json_encode([$result, $GLOBALS['events']]);
 PHP;
-        return $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_TRANSITION' => json_encode($case)]);
+        return $this->pmssRunInlinePhpJson($script);
     }
 
     public function testHealthyAndDisappearedProcessesKeepEarlyReturnOrder(): void
@@ -125,12 +124,7 @@ function is_file($path) { return true; }
 function unlink($path) { $GLOBALS['removed'][] = $path; return true; }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/watchdogState.php', 'RtorrentResolvedFixture');
-        $script .= <<<'PHP'
-[$present, $executor, $state] = json_decode(getenv('PMSS_TEST_RESOLVED'), true);
-$GLOBALS['removed'] = [];
-rtorrentProcessClearResolvedWatchdogState($state, $present, $executor);
-echo json_encode($GLOBALS['removed']);
-PHP;
+        $script .= '$GLOBALS["removed"] = [];';
         $keys = ['missing', 'acceptQueueWedge', 'startMarker', 'startFailure', 'sessionReset', 'escalation'];
         foreach ([
             [false, false, ['missing', 'acceptQueueWedge']],
@@ -140,9 +134,10 @@ PHP;
         ] as [$present, $executor, $expected]) {
             foreach ([array_combine($keys, $keys), ['missing' => null, 'escalation' => 'escalation'], []] as $state) {
                 $removed = array_values(array_filter($expected, static function ($key) use ($state): bool { return isset($state[$key]); }));
-                $this->assertSame($removed, $this->pmssRunInlinePhpJson($script, [
-                    'PMSS_TEST_RESOLVED' => json_encode([$present, $executor, $state]),
-                ]));
+                $this->assertSame($removed, $this->pmssRunInlinePhpJson(
+                    $script.'rtorrentProcessClearResolvedWatchdogState(...'.var_export([$state, $present, $executor], true)
+                        .'); echo json_encode($GLOBALS["removed"]);'
+                ));
             }
         }
     }

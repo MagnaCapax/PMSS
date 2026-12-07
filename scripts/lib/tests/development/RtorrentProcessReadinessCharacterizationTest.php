@@ -19,8 +19,7 @@ PHP;
         $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';';
         $script .= \pmssTestingFunctionExports(['rtorrentProcessPidParse', 'rtorrentProcessNormalizePids', 'rtorrentProcessWaitForStablePids',
             'rtorrentProcessRecentReboot', 'rtorrentProcessStaggerDelay'], 'RtorrentReadinessFixture');
-        $script .= <<<'PHP'
-$GLOBALS['case'] = json_decode(getenv('PMSS_TEST_PROCESS_READINESS'), true);
+        $script .= '$GLOBALS["case"] = '.var_export($case, true).';'.<<<'PHP'
 $GLOBALS['now'] = 100.0;
 [[$result, $error], $events] = operationObserve('pmssTestingOperationSnapshot', [static function (array $case) {
     if ($case['action'] === 'stable') {
@@ -36,7 +35,7 @@ $GLOBALS['now'] = 100.0;
 }, [$GLOBALS['case']]]);
 echo json_encode([$error ?? $result, $events]);
 PHP;
-        return $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_PROCESS_READINESS' => json_encode($case)]);
+        return $this->pmssRunInlinePhpJson($script);
     }
 
     public function testStartupAndSurvivalKeepProbeAndSleepOrder(): void

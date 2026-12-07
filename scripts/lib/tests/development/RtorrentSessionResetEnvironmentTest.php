@@ -41,10 +41,10 @@ PHP;
         $script .= \pmssTestingFunctionExport('pmssPathExistsOrLink', 'RtorrentSessionEnvironmentFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/sessionResetPreflight.php',
             'RtorrentSessionEnvironmentFixture', ['watchdogMissing.php']);
-        $script .= <<<'PHP'
-$GLOBALS['case'] = json_decode(getenv('PMSS_TEST_SESSION_ENVIRONMENT'), true);
+        $script .= '$GLOBALS["case"] = '.var_export($case + ['space' => [1048576, 1048576]], true)
+            .';$missing = '.var_export($missing, true).';'.<<<'PHP'
 $GLOBALS['events'] = $GLOBALS['spacePaths'] = $GLOBALS['messages'] = $GLOBALS['commands'] = $GLOBALS['backoff'] = $GLOBALS['accountLog'] = [];
-if (getenv('PMSS_TEST_SESSION_MISSING') === '1') {
+if ($missing) {
     pmssCheckRtorrentHandleMissingProcess('fixtur01', '/home/fixtur01', false, [], [
         'unresponsive' => 'unresponsive', 'startMarker' => 'started', 'startFailure' => 'failure',
         'sessionReset' => 'reset', 'escalation' => 'escalation',
@@ -55,10 +55,7 @@ if (getenv('PMSS_TEST_SESSION_MISSING') === '1') {
 }
 echo json_encode([$ready, $GLOBALS['events'], $GLOBALS['spacePaths'], $GLOBALS['messages'], $GLOBALS['commands'], $GLOBALS['backoff'], $GLOBALS['accountLog']]);
 PHP;
-        return $this->pmssRunInlinePhpJson($script, [
-            'PMSS_TEST_SESSION_ENVIRONMENT' => json_encode($case + ['space' => [1048576, 1048576]]),
-            'PMSS_TEST_SESSION_MISSING' => $missing ? '1' : '0',
-        ]);
+        return $this->pmssRunInlinePhpJson($script);
     }
 
     public function testUnavailableOrFullStorageNeverLaunchesAccountProbe(): void

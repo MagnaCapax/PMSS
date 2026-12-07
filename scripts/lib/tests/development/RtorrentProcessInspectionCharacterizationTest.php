@@ -23,8 +23,7 @@ PHP;
             'rtorrentProcessStatesFromPsLines', 'rtorrentProcessExecutorPidsFromPsLines', 'rtorrentProcessPsOutput',
             'rtorrentProcessExecutorPids', 'rtorrentProcessSnapshot', 'rtorrentProcessStatesForPids'],
             'function_exists'), 'RtorrentInspectionFixture');
-        $script .= <<<'PHP'
-$GLOBALS['case'] = json_decode(getenv('PMSS_TEST_PROCESS_PROBE'), true);
+        $script .= '$GLOBALS["case"] = '.var_export($case, true).';'.<<<'PHP'
 $GLOBALS['commands'] = [];
 $rc = 77;
 $output = ['untouched'];
@@ -38,7 +37,7 @@ $output = ['untouched'];
 });
 echo json_encode([$error ?? $result, $rc, $output, $GLOBALS['commands']]);
 PHP;
-        return $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_PROCESS_PROBE' => json_encode($case)]);
+        return $this->pmssRunInlinePhpJson($script);
     }
 
     public function testExecutorClassificationKeepsDuplicatesCaseRulesAndRawRows(): void

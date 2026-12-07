@@ -15,8 +15,8 @@ final class RtorrentLaunchFailureTest extends TestCase
         $source = preg_replace('/^\h*require_once [^\n]+;\n/m', '', $source);
         // Record every exit status; the shutdown function still prints the result.
         $source = preg_replace('/\bexit\(/', 'fixtureExit(', $source);
-        $script = <<<'PHP'
-namespace RtorrentLaunchFixture;
+        $script = 'namespace RtorrentLaunchFixture;$GLOBALS["case"] = '
+            .var_export($case + ['count' => 0, 'command' => [], 'polls' => [[], []]], true).';'.<<<'PHP'
 // Account and filesystem operations never leave this in-memory fixture.
 function logmsg($message) { $GLOBALS['result']['messages'][] = $message; }
 function pmssUsernameNormalizeIfValid($user) { return $user; }
@@ -71,16 +71,13 @@ function rtorrentCustomConfigQuarantine(...$args) {
     return '/home/fixtur01/.rtorrent.rc.custom.broken-fixture';
 }
 // Marker bytes and config presence are observable without touching real accounts.
-$GLOBALS['case'] = json_decode(getenv('PMSS_TEST_RT_LAUNCH'), true);
 $GLOBALS['result'] = ['count' => $GLOBALS['case']['count'], 'custom' => true, 'quarantines' => 0, 'launches' => 0, 'messages' => [], 'exit' => null, 'exported' => 0, 'exportedBeforeLaunch' => false];
 register_shutdown_function(function () { echo json_encode($GLOBALS['result']); });
 $argc = 2;
 $argv = ['startRtorrent', 'fixtur01'];
 PHP;
         $script .= 'eval('.var_export('namespace RtorrentLaunchFixture;'.$source, true).');';
-        return $this->pmssRunInlinePhpJson($script, [
-            'PMSS_TEST_RT_LAUNCH' => json_encode($case + ['count' => 0, 'command' => [], 'polls' => [[], []]]),
-        ]);
+        return $this->pmssRunInlinePhpJson($script);
     }
 
     /** Repeated environmental failures must preserve a counter already near its limit. */
