@@ -113,6 +113,20 @@ delta 0. No runtime, cooling-period or protected harness files changed; test
 execution remains on the testing VM/CI. These scan thresholds do not exclude
 other duplication.
 
+The recheck at `eff685946` inventoried 5,387 tracked paths and 3,599 source or
+PHP-bearing candidates, including extensionless commands and bundled sources.
+Whole-function comparisons outside bundled trees examined 4,126 runtime and
+11,208 test declarations, counting interpolated-string opening tokens when
+balancing braces. At a 30-token minimum, variable normalization and additional
+identifier/literal normalization found no three-file runtime group. Four-line
+windows across 1,089 non-test, non-bundled source paths (110-byte minimum,
+variable normalization) found seven repeated groups: iterator setup and these
+facade fallbacks. Source review and `PanelFacadeLoaderCompatibilityTest`
+reconfirmed the delivery prerequisite above. The architectural stop applies;
+no extraction was made. Runtime LOC delta 0; concepts delta 0. No runtime,
+cooling-period or protected harness files changed. These thresholds do not
+exclude other duplication; tests remain on CI/the testing VM.
+
 ## References
 
 - #1254
