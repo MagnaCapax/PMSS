@@ -38,7 +38,7 @@ PHP;
             $cases[] = [$case, [], $normal, null];
         }
         // Fail before and after release, including combined faults and both throwable families.
-        $faultTraces = [
+        foreach ([
             [['write'], ['open', 'write', 'close-0', 'close-1', 'terminate', 'reap']],
             [['close-0-1-before'], ['open', 'write', 'close-0', 'close-0', 'close-1', 'terminate', 'reap']],
             [['close-0-1-after'], ['open', 'write', 'close-0', 'close-1', 'terminate', 'reap']],
@@ -52,8 +52,7 @@ PHP;
             [['read', 'reap-1-after'], $readFault],
             [['write', 'close-0-1-after', 'close-1-1-after', 'terminate', 'reap-1-after'],
                 ['open', 'write', 'close-0', 'close-1', 'terminate', 'reap']],
-        ];
-        foreach ($faultTraces as [$keys, $events]) $cases[] = ['fault', $keys, $events, null];
+        ] as [$keys, $events]) $cases[] = ['fault', $keys, $events, null];
         $cases[] = ['terminate-failed', ['read'], $readFault, null];
         $launch = ["'docker' 'exec' 'fixture-app' 'two words'", [
             0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']]];

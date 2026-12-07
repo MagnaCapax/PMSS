@@ -30,7 +30,7 @@ PHP;
             ['read-failed', [], $normal, [7, '']],
             ['launch-failed', [], ['open'], [1, 'Could not launch command']]];
         // Each stage fails before or after releasing its resource; combined faults check precedence.
-        $faultTraces = [
+        foreach ([
             [['close-0-1-before'], ['open', 'close-0', 'close-0', 'close-1', 'terminate', 'reap']],
             [['close-0-1-after'], ['open', 'close-0', 'close-1', 'terminate', 'reap']],
             [['read'], $readFault],
@@ -43,8 +43,7 @@ PHP;
             [['read', 'reap-1-after'], $readFault],
             [['read', 'close-1-1-after', 'terminate', 'reap-1-after'], $readFault],
             [['close-0-1-before', 'close-0-2-after'], ['open', 'close-0', 'close-0', 'close-1', 'terminate', 'reap']],
-        ];
-        foreach ($faultTraces as [$keys, $events]) $cases[] = ['fault', $keys, $events, null];
+        ] as [$keys, $events]) $cases[] = ['fault', $keys, $events, null];
         $cases[] = ['terminate-failed', ['read'], $readFault, null];
         $launch = ["'fixture-command' 'two words' 2>&1", [0 => ['pipe', 'r'], 1 => ['pipe', 'w']], null, ['PMSS_FIXTURE' => 'yes']];
         $expected = [];

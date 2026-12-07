@@ -50,7 +50,7 @@ PHP;
             ['launch-false', [], ['open'], [-1, '']],
         ];
         // Both throwable families cover every I/O/cleanup boundary and later-fault precedence.
-        $faultTraces = [
+        foreach ([
             [['open'], ['open']],
             [['write'], $writeFault],
             [['close-0'], $writeFault],
@@ -61,8 +61,7 @@ PHP;
             [['reap'], $normal],
             [['write', 'close-0', 'close-1', 'close-2', 'reap'], $writeFault],
             [['read-1', 'close-1'], $readFault],
-        ];
-        foreach ($faultTraces as [$keys, $events]) $cases[] = ['fault', $keys, $events, null];
+        ] as [$keys, $events]) $cases[] = ['fault', $keys, $events, null];
         $expected = [];
         $launch = ["timeout --kill-after=5s 20 '/fixture/pikkumies' 'ask' 'two words'",
             [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']]];

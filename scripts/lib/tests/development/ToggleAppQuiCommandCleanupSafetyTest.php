@@ -33,16 +33,6 @@ function proc_terminate($process) { return observe('terminate', $GLOBALS['case']
 function proc_close($process) { return release('reap', $process, $GLOBALS['case'] === 'exit-failed' ? 9 : 0); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/www/toggleAppRuntime.php', 'ToggleQuiCommandFixture');
-        $observe = <<<'PHP'
-$rows = [];
-foreach ($cases as [$case, $keys]) foreach (caseKinds($keys, $keys !== []) as $kind) {
-    $GLOBALS['case'] = $case;
-    $GLOBALS['input'] = null;
-    $rows[] = array_merge(operationTrace(__NAMESPACE__.'\\pmssToggleAppQuiAccountCommand',
-        ['/fixture/qui binary', '/fixture/qui config', 'fixtur01', 'fixture-service-secret', 'create-user']), [$GLOBALS['launch'], $GLOBALS['input']]);
-}
-echo json_encode($rows);
-PHP;
         $normal = ['open', 'write', 'close-0', 'read-1', 'read-2', 'close-1', 'close-2', 'reap'];
         $output = "stdout\0\nstderr\n";
         $cases = [['success', [], $normal, [true, $output]],
@@ -54,7 +44,8 @@ PHP;
         }
         $writeFault = ['open', 'write', 'close-0', 'close-1', 'close-2', 'terminate', 'reap'];
         $readFault = ['open', 'write', 'close-0', 'read-1', 'read-2', 'close-1', 'close-2', 'terminate', 'reap'];
-        $faultTraces = [
+        // Exercise exceptions and errors before/after release, including later-fault precedence.
+        foreach ([
             [['open'], ['open']],
             [['write'], $writeFault],
             [['close-0-1-before'], ['open', 'write', 'close-0', 'close-0', 'close-1', 'close-2', 'terminate', 'reap']],
@@ -71,9 +62,7 @@ PHP;
             [['read-2', 'terminate'], $readFault],
             [['read-2', 'reap-1-after'], $readFault],
             [['write', 'close-0-1-after', 'close-1-1-after', 'close-2-1-after', 'terminate', 'reap-1-after'], $writeFault],
-        ];
-        // Exercise exceptions and errors before/after release, including later-fault precedence.
-        foreach ($faultTraces as [$keys, $events]) $cases[] = ['fault', $keys, $events, null];
+        ] as [$keys, $events]) $cases[] = ['fault', $keys, $events, null];
         $cases[] = ['terminate-false', ['read-2'], $readFault, null];
         $launch = ["'/fixture/qui binary' 'create-user' --config-dir '/fixture/qui config' --username 'fixtur01'",
             [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']]];
@@ -83,6 +72,16 @@ PHP;
             $input = in_array('write', $events, true) ? "fixture-service-secret\n" : null;
             array_push($expected, ...array_fill(0, $keys === [] ? 1 : 2, [$result, true, false, $events, $launch, $input]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script.'$cases = '.var_export($cases, true).';'.$observe));
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+$rows = [];
+foreach ($cases as [$case, $keys]) foreach (caseKinds($keys, $keys !== []) as $kind) {
+    $GLOBALS['case'] = $case;
+    $GLOBALS['input'] = null;
+    $rows[] = array_merge(operationTrace(__NAMESPACE__.'\\pmssToggleAppQuiAccountCommand',
+        ['/fixture/qui binary', '/fixture/qui config', 'fixtur01', 'fixture-service-secret', 'create-user']), [$GLOBALS['launch'], $GLOBALS['input']]);
+}
+echo json_encode($rows);
+PHP;
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }
