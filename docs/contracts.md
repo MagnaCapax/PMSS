@@ -2518,6 +2518,15 @@ customer UID, audit result shape, live-client refusal and disk precheck remain.
   one ordered default table. Legacy aliases, numeric coercion, sorted keys,
   canonical precedence, low-memory Docker policy, ownership and modes retain
   their existing contracts. Helpers are internal to the store's include.
+  Locking limitation: `setValue()` reads and mutates the current record inside
+  `update()`'s per-user lock, but `setSuspended()` and `setMovedUntil()` read
+  before calling `persist()` or `set()`. Those whole-record writes preserve
+  only `VALUE_KEYS` from the subsequently locked read; another writer's changes
+  to other fields between the two reads can be overwritten. Moving these
+  setters onto an atomic mutation path changes concurrent behavior and needs
+  separate characterization of interleaving and display-cache publication.
+  The architectural simplification audit stopped at this boundary without
+  changing runtime code or claiming a LOC/concepts reduction.
 
 - `scripts/lib/userLifecycle.php` remains the shared lifecycle load point.
   Its audit, web-root, and service modules retain the existing function API
