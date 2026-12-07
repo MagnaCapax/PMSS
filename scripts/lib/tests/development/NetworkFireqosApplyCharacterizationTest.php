@@ -11,8 +11,7 @@ class NetworkFireqosApplyCharacterizationTest extends TestCase
     private function apply(string $mode): array
     {
         $script = \PMSS\Testing\ProcessFixture\source('FireqosApplyFixture', ['observe', 'operationObserve']);
-        $script .= <<<'PHP'
-$GLOBALS['mode'] = getenv('PMSS_TEST_FIREQOS_MODE');
+        $script .= '$GLOBALS["mode"] = '.var_export($mode, true).';'.<<<'PHP'
 function pmssResolvePathFromEnv($key, $default) { return $key === 'PMSS_FIREQOS_CONFIG_PATH' ? '/fixture/config/policy' : '/fixture/log/output'; }
 function pmssDirEnsureExists($path, $mode) {
     return observe(['dir', $path, $mode], $GLOBALS['mode'] !== ($mode === 0755 ? 'config-dir' : 'log-dir'), 'dir');
@@ -35,7 +34,7 @@ PHP;
 [$captured, $events] = operationObserve('pmssTestingOperationSnapshot', [__NAMESPACE__.'\\networkApplyFireqos', ["POLICY\n"]]);
 echo json_encode(array_merge($captured, [$events]));
 PHP;
-        return $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_FIREQOS_MODE' => $mode]);
+        return $this->pmssRunInlinePhpJson($script);
     }
 
     public function testEveryPublicationAndActivationBoundary(): void

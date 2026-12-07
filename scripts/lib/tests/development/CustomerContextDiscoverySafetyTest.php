@@ -32,7 +32,7 @@ function fclose($handle) {
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/customerContext/files.php', 'CustomerContextDiscoveryFixture');
-        $script .= <<<'PHP'
+        $script .= '$root = '.var_export($root, true).';'.<<<'PHP'
 $discovery = new class {
     use PmssCustomerContextFiles { shebangPhpFiles as public discover; }
 };
@@ -40,7 +40,7 @@ $results = [];
 foreach (['valid', 'read-false', 'open-false', 'open-throw', 'read-throw', 'close-throw', 'read-close-throw'] as $case) {
     foreach (caseKinds(['read' => 'read/open fault', 'close' => 'close fault'], strpos($case, 'throw') !== false) as $kind) {
         $GLOBALS['case'] = $case;
-        [$result, $caught, $live] = pmssTestingStreamOperationCapture([$discovery, 'discover'], $GLOBALS['handles'], [getenv('PMSS_TEST_DISCOVERY_ROOT')]);
+        [$result, $caught, $live] = pmssTestingStreamOperationCapture([$discovery, 'discover'], $GLOBALS['handles'], [$root]);
         $expectedFailure = in_array($case, ['close-throw', 'read-close-throw'], true)
             ? $GLOBALS['faults']['close'] : $GLOBALS['faults']['read'];
         $results[] = [$case, $result, $caught === $expectedFailure, (bool) $live, $GLOBALS['events']];
@@ -48,7 +48,7 @@ foreach (['valid', 'read-false', 'open-false', 'open-throw', 'read-throw', 'clos
 }
 echo json_encode($results);
 PHP;
-        $results = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_DISCOVERY_ROOT' => $root]);
+        $results = $this->pmssRunInlinePhpJson($script);
         $this->assertSame(11, count($results));
         foreach ($results as [$case, $result, $sameFailure, $live, $events]) {
             $expectedEvents = [['open', 'command', 'r']];

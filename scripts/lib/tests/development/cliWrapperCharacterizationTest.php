@@ -70,13 +70,13 @@ function fclose($handle) {
 }
 PHP;
         $script .= "require {$runtime};".$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/cli.php', 'CliPrefixFixture');
-        $script .= <<<'PHP'
-$GLOBALS['prefixCase'] = getenv('PMSS_TEST_CLI_PREFIX_CASE');
+        $script .= '$root = '.var_export($root, true).';';
+        $observe = <<<'PHP'
 $GLOBALS['prefixEvents'] = [];
 $GLOBALS['prefixFailure'] = $GLOBALS['prefixCase'] === 'exception' ? new \RuntimeException('prefix read failed')
     : ($GLOBALS['prefixCase'] === 'error' ? new \Error('prefix read failed') : null);
 [, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssRequireCliEntrypointScript',
-    [getenv('PMSS_TEST_CLI_PREFIX_ROOT'), 'target.php']);
+    [$root, 'target.php']);
 echo json_encode([$GLOBALS['prefixEvents'], is_resource($GLOBALS['prefixHandle']),
     $caught === $GLOBALS['prefixFailure']]);
 PHP;
@@ -87,10 +87,8 @@ PHP;
                 $events[] = 'close';
             }
             if ($case !== 'exception' && $case !== 'error') $events[] = 'target';
-            $this->assertSame([$events, false, true], $this->pmssRunInlinePhpJson($script, [
-                'PMSS_TEST_CLI_PREFIX_CASE' => $case,
-                'PMSS_TEST_CLI_PREFIX_ROOT' => $root,
-            ]), $case);
+            $this->assertSame([$events, false, true], $this->pmssRunInlinePhpJson(
+                $script.'$GLOBALS["prefixCase"] = '.var_export($case, true).';'.$observe), $case);
         }
     }
 

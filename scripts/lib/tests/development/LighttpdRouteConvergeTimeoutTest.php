@@ -9,9 +9,8 @@ class LighttpdRouteConvergeTimeoutTest extends TestCase
     public function testRouteRepairsShareDeadlineFailuresAndBackoff(): void
     {
         $runtime = $this->pmssMakeTempDir('pmss-route-deadline-', 0700);
-        $script = <<<'PHP'
-namespace LighttpdRouteDeadlineFixture;
-function pmssRuntimeDir() { return getenv('PMSS_TEST_ROUTE_RUNTIME'); }
+        $script = 'namespace LighttpdRouteDeadlineFixture; $GLOBALS["runtime"] = '.var_export($runtime, true).';'.<<<'PHP'
+function pmssRuntimeDir() { return $GLOBALS['runtime']; }
 function time() { return 2000000000; }
 function pmssEnvFlagEnabled($key) { return false; }
 function pmssLockChildClosePrefix() { return ''; }
@@ -65,7 +64,7 @@ PHP;
                     $timedOut || $case === 'backoff'];
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_ROUTE_RUNTIME' => $runtime]));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
         $source = $this->pmssReadRepoFile('scripts/cron/checkLighttpdInstances.php');
         $this->assertSame(3, substr_count($source, 'pmssLighttpdWatchdogConfigRefresh($thisUser)'));
     }

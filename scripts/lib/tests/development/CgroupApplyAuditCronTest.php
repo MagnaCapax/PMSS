@@ -8,7 +8,8 @@ class CgroupApplyAuditCronTest extends TestCase
 {
     private function cycle(string $cron, string $mode, array $args = []): array
     {
-        $script = 'namespace CgroupAuditCronFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
+        $script = 'namespace CgroupAuditCronFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'
+            .'$GLOBALS["mode"] = '.var_export($mode, true).';$argv = '.var_export($args, true).';'.<<<'PHP'
 function pmssCgroupDirectRequireRuntime($message) {}
 function pmssCgroupPolicyLoad() { return ['cgroup' => ['dynamicIops' => ['mode' => 'off']]]; }
 function pmssCgroupPolicyMountBfqActive($mount) { return true; }
@@ -51,9 +52,7 @@ function pmssCgroupDirectFinishCycle($dryRun, $total, $written, $skipped, $error
 function openlog(...$args) {}
 function syslog(...$args) {}
 function closelog() {}
-$GLOBALS['mode'] = getenv('PMSS_TEST_AUDIT_MODE');
 $GLOBALS['writes'] = $GLOBALS['audits'] = []; $GLOBALS['summary'] = null;
-$argv = json_decode(getenv('PMSS_TEST_AUDIT_ARGS'), true);
 \pmssTestingStdoutShutdownCapture(static function () { return json_encode([$GLOBALS['audits'], $GLOBALS['writes'], $GLOBALS['summary']]); });
 PHP;
         // The real writer lives in the library; run it in this namespace so its I/O stays in the fixture.
@@ -64,8 +63,7 @@ PHP;
         $source = substr($source, strpos($source, '<?php') + 5);
         $source = str_replace(['declare(strict_types=1);', '__DIR__'], ['', var_export($this->pmssRepoPath('scripts/cron'), true)], $source);
         $script .= 'eval('.var_export('namespace CgroupAuditCronFixture;'.$source, true).');';
-        $result = $this->pmssExecInlinePhp($script, ['PMSS_TEST_AUDIT_MODE' => $mode,
-            'PMSS_TEST_AUDIT_ARGS' => json_encode($args), 'PMSS_DRY_RUN' => '0'], '2>/dev/null');
+        $result = $this->pmssExecInlinePhp($script, ['PMSS_DRY_RUN' => '0'], '2>/dev/null');
         return array_merge($this->pmssDecodeJsonArray($result['output']), [$result['rc']]);
     }
 

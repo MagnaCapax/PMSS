@@ -54,15 +54,16 @@ function pmssRunSnapshotLogTask($script, $env, $path, $callback) {
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directApply.php', 'CgroupAuditFaultFixture');
-        $script .= <<<'PHP'
-$GLOBALS['calls'] = 0; $GLOBALS['warnings'] = []; $GLOBALS['mode'] = getenv('PMSS_TEST_AUDIT_MODE');
+        $observe = <<<'PHP'
+$GLOBALS['calls'] = 0; $GLOBALS['warnings'] = [];
 $ok = pmssCgroupDirectAudit('fixture', 1000, 'bfq_weight', 100, 125, 'cgroupBfqWeightApply.php');
 echo json_encode([$ok, $GLOBALS['calls'], $GLOBALS['warnings']]);
 PHP;
         foreach (['rc', 'short', 'exception', 'error'] as $mode) {
-            $this->assertSame([false, 1, ['cgroup-apply audit log failed']], $this->pmssRunInlinePhpJson($script,
-                ['PMSS_TEST_AUDIT_MODE' => $mode, 'PMSS_DRY_RUN' => '0']));
+            $this->assertSame([false, 1, ['cgroup-apply audit log failed']], $this->pmssRunInlinePhpJson(
+                $script.'$GLOBALS["mode"] = '.var_export($mode, true).';'.$observe, ['PMSS_DRY_RUN' => '0']));
         }
-        $this->assertSame([true, 0, []], $this->pmssRunInlinePhpJson($script, ['PMSS_DRY_RUN' => '1']));
+        $this->assertSame([true, 0, []], $this->pmssRunInlinePhpJson(
+            $script.'$GLOBALS["mode"] = false;'.$observe, ['PMSS_DRY_RUN' => '1']));
     }
 }
