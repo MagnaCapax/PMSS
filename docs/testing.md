@@ -170,6 +170,10 @@ Process-polling, socket-health, memsw input and transfer opt-out fixtures embed
 parent-owned values with `var_export()` rather than fixture-only environment
 encoders and decoders. Case matrices, CLI exits, dry-run arguments, ordered traces
 and assertions stay at their existing boundaries.
+Log, snapshot, rTorrent marker/report, Deluge throttle and rootless Docker fixtures
+embed parent-owned inputs the same way, including binary paths and payloads.
+Snapshot environment overrides and Docker package-change flags remain explicit
+because runtime code reads them; isolated children retain umask and cache checks.
 Strict results, fault identity, traces, launch fields and resource observations remain checked. Switch-lock
 fixtures compare strict outcome tuples before JSON transport and check the fixed-size
 boolean batch; configuration locks group result, ownership, path and notice checks.

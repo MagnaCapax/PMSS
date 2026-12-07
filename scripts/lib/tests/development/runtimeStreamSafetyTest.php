@@ -69,8 +69,7 @@ function fclose($handle) {
 }
 PHP;
         $script .= "require {$runtime};".$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/snapshot.php', 'SnapshotCloseFixture');
-        $script .= <<<'PHP'
-[$closeType, $callbackType, $mask] = json_decode(getenv('PMSS_TEST_SNAPSHOT_CLOSE'), true);
+        $observe = <<<'PHP'
 $GLOBALS['closeFailure'] = $closeType === '' ? null : new $closeType('close failure');
 $callbackFailure = $callbackType === '' ? null : new $callbackType('callback failure');
 $GLOBALS['closeCalls'] = 0;
@@ -102,11 +101,9 @@ PHP;
                     $this->assertSame([
                         $closeType === '' && $callbackType === '' ? 7 : null,
                         true, $mask, 1, false, "snapshot\n",
-                    ], $this->pmssRunInlinePhpJson($script, [
-                        'PMSS_TEST_SNAPSHOT_CLOSE' => json_encode([$closeType, $callbackType, $mask]),
-                        'PMSS_TEST_SNAPSHOT_LOG' => $path,
-                        'PMSS_TEST_SNAPSHOT_UNUSED' => '',
-                    ]));
+                    ], $this->pmssRunInlinePhpJson($script.'[$closeType, $callbackType, $mask] = '
+                        .var_export([$closeType, $callbackType, $mask], true).';'.$observe,
+                        ['PMSS_TEST_SNAPSHOT_LOG' => $path, 'PMSS_TEST_SNAPSHOT_UNUSED' => '']));
                 }
             }
         }
@@ -118,11 +115,9 @@ PHP;
         $runtime = var_export(dirname(__DIR__, 2).'/runtime.php', true);
         $script = 'namespace SnapshotPathFixture; function posix_geteuid() { return 0; }';
         $script .= "require {$runtime};".$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/snapshot.php', 'SnapshotPathFixture');
-        $script .= <<<'PHP'
-$root = getenv('PMSS_TEST_SNAPSHOT_ROOT');
-$path = base64_decode(getenv('PMSS_TEST_SNAPSHOT_PATH'));
+        $observe = <<<'PHP'
 putenv('PMSS_TEST_SNAPSHOT_OVERRIDE');
-if (getenv('PMSS_TEST_SNAPSHOT_USE_OVERRIDE') === '1') {
+if ($override === '1') {
     putenv('PMSS_TEST_SNAPSHOT_OVERRIDE='.$path);
     $path = $root.'/unused.log';
 }
@@ -147,22 +142,16 @@ PHP;
             $root."/missing/snapshot\0.log", $root."/missing\0/snapshot.log"] as $invalid) {
             $this->pmssWriteFile($path, "previous snapshot\n");
             $this->assertSame([1, false, 0027, "previous snapshot\n", false, false],
-                $this->pmssRunInlinePhpJson($script, [
-                    'PMSS_TEST_SNAPSHOT_ROOT' => $root,
-                    'PMSS_TEST_SNAPSHOT_PATH' => base64_encode($invalid),
-                    'PMSS_TEST_SNAPSHOT_USE_OVERRIDE' => '0',
-                ]));
+                $this->pmssRunInlinePhpJson($script.'[$root, $path, $override] = '
+                    .var_export([$root, $invalid, '0'], true).';'.$observe));
         }
         // Defaults and env overrides keep append bytes, callback status, and slash normalization.
         foreach (['0', '1'] as $override) {
             foreach ([$path, $path.'/'] as $valid) {
                 $this->pmssWriteFile($path, "previous snapshot\n");
                 $this->assertSame([7, true, 0027, "previous snapshot\nnew snapshot\n", false, false],
-                    $this->pmssRunInlinePhpJson($script, [
-                        'PMSS_TEST_SNAPSHOT_ROOT' => $root,
-                        'PMSS_TEST_SNAPSHOT_PATH' => base64_encode($valid),
-                        'PMSS_TEST_SNAPSHOT_USE_OVERRIDE' => $override,
-                    ]));
+                    $this->pmssRunInlinePhpJson($script.'[$root, $path, $override] = '
+                        .var_export([$root, $valid, $override], true).';'.$observe));
             }
         }
     }
@@ -251,8 +240,7 @@ function fwrite($handle, $bytes) {
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemStream.php', 'SnapshotWriteFixture', ['snapshot.php']);
-        $script .= <<<'PHP'
-[$mode, $line, $GLOBALS['limits']] = json_decode(getenv('PMSS_TEST_SNAPSHOT_WRITE'), true);
+        $observe = <<<'PHP'
 $GLOBALS['requests'] = [];
 $handle = fopen('php://memory', 'w+');
 try {
@@ -276,9 +264,8 @@ PHP;
         ] as [$line, $limits, $expected, $requests]) {
             foreach (['stream', 'snapshot'] as $mode) {
                 $result = $mode === 'stream' ? $expected === $line."\n" : null;
-                $this->assertSame([$result, $expected, $requests, true], $this->pmssRunInlinePhpJson($script, [
-                    'PMSS_TEST_SNAPSHOT_WRITE' => json_encode([$mode, $line, $limits]),
-                ]));
+                $this->assertSame([$result, $expected, $requests, true], $this->pmssRunInlinePhpJson(
+                    $script.'[$mode, $line, $GLOBALS["limits"]] = '.var_export([$mode, $line, $limits], true).';'.$observe));
             }
         }
     }

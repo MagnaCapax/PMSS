@@ -18,8 +18,7 @@ function fgets($handle) {
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/log.php', 'LogReadFixture', ['log/text.php', 'log/json.php', 'log/append.php', 'log/jsonFiles.php']);
-        $script .= <<<'PHP'
-[$path, $GLOBALS['failAt']] = json_decode(getenv('PMSS_TEST_LOG_READ'), true);
+        $observe = <<<'PHP'
 $GLOBALS['reads'] = 0;
 $seen = [];
 $result = pmssJsonLineFileEach($path, static function (array $entry) use (&$seen): void {
@@ -50,9 +49,8 @@ PHP;
             $this->pmssWriteFile($path, $contents);
             $this->assertSame([$success, $entries, $entries,
                 $entries === [] ? null : $entries[count($entries) - 1], true],
-                $this->pmssRunInlinePhpJson($script, [
-                    'PMSS_TEST_LOG_READ' => json_encode([$path, $failAt]),
-                ]));
+                $this->pmssRunInlinePhpJson($script.'[$path, $GLOBALS["failAt"]] = '
+                    .var_export([$path, $failAt], true).';'.$observe));
             $this->assertSame($contents, file_get_contents($path));
         }
     }
@@ -63,8 +61,7 @@ PHP;
         $script = 'namespace LogAppendFixture;'.$this->pmssInlinePhpLimitedWriteShims().$this->pmssInlinePhpFileWriteCompleteShim();
         $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';';
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/log.php', 'LogAppendFixture', ['log/text.php', 'log/json.php', 'log/append.php', 'log/jsonFiles.php']);
-        $script .= <<<'PHP'
-[$path, $kind, $GLOBALS['limit']] = json_decode(getenv('PMSS_TEST_LOG_APPEND'), true);
+        $observe = <<<'PHP'
 $GLOBALS['requests'] = [];
 if ($kind === 'mirror') {
     $GLOBALS['fallback'] = $path.'.fallback';
@@ -90,17 +87,15 @@ PHP;
                 $bytes = $limit === false ? '' : ($limit === null ? $line : substr($line, 0, $limit));
                 $this->assertSame([$complete, 'previous'.PHP_EOL.$bytes,
                     $kind === 'text' && $complete ? 0644 : 0600,
-                    [[$path, $line, FILE_APPEND | LOCK_EX]]], $this->pmssRunInlinePhpJson($script, [
-                        'PMSS_TEST_LOG_APPEND' => json_encode([$path, $kind, $limit]),
-                    ]));
+                    [[$path, $line, FILE_APPEND | LOCK_EX]]], $this->pmssRunInlinePhpJson(
+                        $script.'[$path, $kind, $GLOBALS["limit"]] = '.var_export([$path, $kind, $limit], true).';'.$observe));
             }
         }
         foreach ([false, 0, 1] as $limit) {
             $this->pmssWriteFile($path, 'previous'.PHP_EOL);
             $this->pmssWriteFile($path.'.fallback', '');
-            [$output, $fallback, $requests] = $this->pmssRunInlinePhpJson($script, [
-                'PMSS_TEST_LOG_APPEND' => json_encode([$path, 'mirror', $limit]),
-            ]);
+            [$output, $fallback, $requests] = $this->pmssRunInlinePhpJson(
+                $script.'[$path, $kind, $GLOBALS["limit"]] = '.var_export([$path, 'mirror', $limit], true).';'.$observe);
             $this->assertSame('ready'.PHP_EOL, $output);
             $this->assertSame(2, count($requests));
             $this->assertSame($path, $requests[0][0]);

@@ -63,8 +63,7 @@ class rtorrentWatchdogDecisionTest extends TestCase
         // Inject write results in a child process without touching live marker files.
         $script = 'namespace WatchdogStateWriteFixture;'.$this->pmssInlinePhpLimitedWriteShims().$this->pmssInlinePhpFileWriteCompleteShim();
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/watchdogState.php', 'WatchdogStateWriteFixture', ['watchdogEscalation.php']);
-        $script .= <<<'PHP'
-[$path, $payload, $GLOBALS['limit'], $escalation] = json_decode(getenv('PMSS_TEST_STATE_WRITE'), true);
+        $observe = <<<'PHP'
 $GLOBALS['requests'] = [];
 $result = $escalation
     ? rtorrentProcessWriteEscalationState($path, 'fixtur01', 6, 900)
@@ -79,9 +78,8 @@ PHP;
                 $bytes = $limit === false ? 'prior marker' : ($limit === null ? $payload : substr($payload, 0, $limit));
                 $complete = $limit !== false && ($limit === null || $limit >= strlen($payload));
                 $this->assertSame([$complete, $bytes, [[$path, $payload, LOCK_EX]]],
-                    $this->pmssRunInlinePhpJson($script, [
-                        'PMSS_TEST_STATE_WRITE' => json_encode([$path, $payload, $limit, $escalation]),
-                    ]));
+                    $this->pmssRunInlinePhpJson($script.'[$path, $payload, $GLOBALS["limit"], $escalation] = '
+                        .var_export([$path, $payload, $limit, $escalation], true).';'.$observe));
             }
         }
     }
@@ -353,8 +351,7 @@ PHP;
         $script = 'namespace WatchdogReportWriteFixture;'.$this->pmssInlinePhpLimitedWriteShims().$this->pmssInlinePhpFileWriteCompleteShim();
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/watchdog.php', 'WatchdogReportWriteFixture');
         $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';';
-        $script .= <<<'PHP'
-[$path, $changes, $GLOBALS['limit']] = json_decode(getenv('PMSS_TEST_REPORT_WRITE'), true);
+        $observe = <<<'PHP'
 $GLOBALS['requests'] = [];
 [$result, $output] = \pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssCheckRtorrentPublishChangedConfigReport', [$changes, $path, false]);
 echo json_encode([$result, file_get_contents($path),
@@ -369,9 +366,8 @@ PHP;
                 $complete = $limit !== false && ($limit === null || $limit >= strlen($payload));
                 // Retain void return, one unflagged write, original bytes and no retry/cleanup.
                 $this->assertSame([null, $bytes, !$complete, [[$path, $payload, 0]]],
-                    $this->pmssRunInlinePhpJson($script, [
-                        'PMSS_TEST_REPORT_WRITE' => json_encode([$path, $changes, $limit]),
-                    ]));
+                    $this->pmssRunInlinePhpJson($script.'[$path, $changes, $GLOBALS["limit"]] = '
+                        .var_export([$path, $changes, $limit], true).';'.$observe));
             }
         }
     }

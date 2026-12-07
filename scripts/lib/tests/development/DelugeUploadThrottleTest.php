@@ -37,9 +37,9 @@ function pmssLogStatus($level, $message, $rc) { $GLOBALS['events'][] = ['log', $
 PHP;
         $script .= \pmssTestingFunctionExports(['pmssDelugeApplyUploadThrottle', 'pmssDelugeUploadThrottleNeedsUpdate',
             'pmssDelugeUploadThrottleRecordWrite', 'pmssDelugeUploadThrottleRecordPath', 'pmssDelugeUploadThrottleAppliedRead'], 'DelugeThrottleFixture');
-        $script .= <<<'PHP'
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
-foreach (json_decode(getenv('PMSS_TEST_DELUGE_THROTTLE'), true) as $GLOBALS['case']) {
+foreach ($cases as $GLOBALS['case']) {
     $GLOBALS['raw'] = $GLOBALS['case']['raw']; $GLOBALS['applied'] = $GLOBALS['case']['applied']; $GLOBALS['events'] = [];
     $user = $GLOBALS['case']['user'] ?? 'fixtur01';
     $needed = pmssDelugeUploadThrottleNeedsUpdate($user);
@@ -51,7 +51,7 @@ foreach (json_decode(getenv('PMSS_TEST_DELUGE_THROTTLE'), true) as $GLOBALS['cas
 }
 echo json_encode($results);
 PHP;
-        return $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_DELUGE_THROTTLE' => json_encode($cases)]);
+        return $this->pmssRunInlinePhpJson($script);
     }
 
     private function config($value): string

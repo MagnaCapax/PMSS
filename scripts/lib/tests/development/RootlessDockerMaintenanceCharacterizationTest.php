@@ -40,12 +40,11 @@ function pmssReplaceAccountFile(...$args) { $GLOBALS['effects'][] = ['write', $a
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/rootlessDockerConfig.php',
             'RootlessDockerConfigCharacterization', ['rootlessDockerPolicy.php']);
-        $script .= <<<'PHP'
+        $observe = <<<'PHP'
 $results = [];
-foreach (json_decode(getenv('PMSS_TEST_DOCKER_CASES'), true) as $case) {
-    $GLOBALS['case'] = $case;
+foreach ($cases as $GLOBALS['case']) {
     $GLOBALS['effects'] = [];
-    $result = pmssUserRootlessDockerConfigConverge('fixtur01', '/srv/pmss-fixture', 1234, 1235, $case['policy']);
+    $result = pmssUserRootlessDockerConfigConverge('fixtur01', '/srv/pmss-fixture', 1234, 1235, $GLOBALS['case']['policy']);
     $results[] = [$result, $GLOBALS['effects']];
 }
 echo json_encode($results);
@@ -80,7 +79,7 @@ PHP;
         ];
         $input = [];
         foreach ($cases as $case) $input[] = ['exists' => $case[0], 'raw' => $case[1], 'policy' => $case[2]] + ($case[5] ?? []);
-        $actual = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_DOCKER_CASES' => json_encode($input)]);
+        $actual = $this->pmssRunInlinePhpJson($script.'$cases = '.var_export($input, true).';'.$observe);
         $path = '/srv/pmss-fixture/.config/docker/daemon.json';
         foreach ($cases as $index => $case) {
             $expected = array_replace([
@@ -185,16 +184,17 @@ PHP;
     {
         $script = <<<'PHP'
 namespace RootlessDockerFuseCharacterization;
-function is_file($path) { return getenv('PMSS_TEST_FUSE_MODE') !== 'missing'; }
-function is_executable($path) { return getenv('PMSS_TEST_FUSE_MODE') !== 'second' || strpos($path, '/usr/local/') === 0; }
-function exec($command, &$out, &$rc) { $GLOBALS['calls'][] = $command; $rc = getenv('PMSS_TEST_FUSE_MODE') === 'failed' ? 1 : 0; }
+function is_file($path) { return $GLOBALS['mode'] !== 'missing'; }
+function is_executable($path) { return $GLOBALS['mode'] !== 'second' || strpos($path, '/usr/local/') === 0; }
+function exec($command, &$out, &$rc) { $GLOBALS['calls'][] = $command; $rc = $GLOBALS['mode'] === 'failed' ? 1 : 0; }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/users/dockerDependencies.php', 'RootlessDockerFuseCharacterization');
-        $script .= '$GLOBALS["calls"] = []; echo json_encode([pmssUserDockerFuseOverlayfsState(), pmssUserDockerFuseOverlayfsState(), $GLOBALS["calls"]]);';
+        $observe = '$GLOBALS["calls"] = []; echo json_encode([pmssUserDockerFuseOverlayfsState(), pmssUserDockerFuseOverlayfsState(), $GLOBALS["calls"]]);';
         foreach (['missing' => [false, null], 'failed' => [false, '/usr/bin/fuse-overlayfs'], 'second' => [true, '/usr/local/bin/fuse-overlayfs']] as $mode => $case) {
             $state = ['available' => $case[0], 'path' => $case[1]];
             $calls = $case[1] === null ? [] : [escapeshellarg($case[1]).' --version >/dev/null 2>&1'];
-            $this->assertSame([$state, $state, $calls], $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_FUSE_MODE' => $mode]), $mode);
+            $this->assertSame([$state, $state, $calls],
+                $this->pmssRunInlinePhpJson($script.'$GLOBALS["mode"] = '.var_export($mode, true).';'.$observe), $mode);
         }
     }
 }
