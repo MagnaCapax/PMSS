@@ -10,6 +10,8 @@ class CustomerAppProcessCleanupSafetyTest extends TestCase
 {
     public function testNativeHeaderInspectionClosesBeforeScanningOrRethrowing(): void
     {
+        $cases = ['native', 'script', 'env', 'empty', 'short', 'missing', 'open-false', 'read-false',
+            'read-throw', 'close-throw', 'read-close-throw'];
         // Export only the reader; memory streams and synthetic proc results avoid host observations.
         $script = \PMSS\Testing\ProcessFixture\source('CustomerAppHeaderFixture', ['caseKinds']).<<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingMemoryStreamClose, pmssTestingStreamOperationCapture;
@@ -35,10 +37,9 @@ function fclose($handle) {
 function glob($pattern, $flags) { $GLOBALS['events'][] = ['scan', $pattern, $flags]; return []; }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssCustomerNativePidsRead', 'CustomerAppHeaderFixture');
-        $script .= <<<'PHP'
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
-foreach (['native', 'script', 'env', 'empty', 'short', 'missing', 'open-false', 'read-false',
-    'read-throw', 'close-throw', 'read-close-throw'] as $case) {
+foreach ($cases as $case) {
     foreach (caseKinds(['read' => 'read fault', 'close' => 'close fault'], strpos($case, 'throw') !== false) as $kind) {
         $GLOBALS['case'] = $case;
         [$result, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssCustomerNativePidsRead', $GLOBALS['handles'], [['/fixture/app'], '/fixture/proc', 1001]);
@@ -49,9 +50,8 @@ foreach (['native', 'script', 'env', 'empty', 'short', 'missing', 'open-false', 
 }
 echo json_encode($results);
 PHP;
-        $results = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(14, count($results));
-        foreach ($results as [$case, $result, $sameFailure, $live, $events]) {
+        $rows = [];
+        foreach ($cases as $case) {
             $expected = [['resolve', '/fixture/app']];
             if ($case !== 'missing') $expected[] = ['open', '/fixture/app', 'rb'];
             if (!in_array($case, ['missing', 'open-false'], true)) {
@@ -61,13 +61,16 @@ PHP;
             if (in_array($case, ['script', 'env'], true)) $expected[] = ['resolve', '/usr/bin/python3'];
             $throws = strpos($case, 'throw') !== false;
             if (!$throws) $expected[] = ['scan', '/fixture/proc/*', GLOB_ONLYDIR];
-            $this->assertSame([$throws ? null : [], true, false, $expected],
-                [$result, $sameFailure, $live, $events], $case);
+            array_push($rows, ...array_fill(0, $throws ? 2 : 1, [$case, $throws ? null : [], true, false, $expected]));
         }
+        $this->assertSame($rows, $this->pmssRunInlinePhpJson($script));
     }
 
     public function testToggleLockClosesAfterAcquisitionLaunchAndUnlockFaults(): void
     {
+        $cases = ['system', 'selected', 'selected-false', 'no-directory', 'open-false', 'busy', 'unlock-false',
+            'open-throw', 'lock-throw', 'launch-throw', 'selected-throw', 'unlock-throw', 'close-throw',
+            'launch-unlock-throw', 'unlock-close-throw', 'launch-close-throw'];
         // Deluge uses the same lock lifetime without loading qBittorrent configuration helpers.
         $script = \PMSS\Testing\ProcessFixture\source('CustomerAppLockFixture', ['caseKinds']).<<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingMemoryStreamClose, pmssTestingStreamOperationCapture;
@@ -96,11 +99,9 @@ function fclose($handle) {
 }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssCustomerTorrentClientToggleStart', 'CustomerAppLockFixture');
-        $script .= <<<'PHP'
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
-foreach (['system', 'selected', 'selected-false', 'no-directory', 'open-false', 'busy', 'unlock-false',
-    'open-throw', 'lock-throw', 'launch-throw', 'selected-throw', 'unlock-throw', 'close-throw',
-    'launch-unlock-throw', 'unlock-close-throw', 'launch-close-throw'] as $case) {
+foreach ($cases as $case) {
     foreach (caseKinds(['operation' => 'operation fault', 'unlock' => 'unlock fault', 'close' => 'close fault'], strpos($case, 'throw') !== false) as $kind) {
         $GLOBALS['case'] = $case;
         $system = static function (): void {
@@ -120,9 +121,8 @@ foreach (['system', 'selected', 'selected-false', 'no-directory', 'open-false', 
 }
 echo json_encode($results);
 PHP;
-        $results = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(25, count($results));
-        foreach ($results as [$case, $result, $sameFailure, $live, $events]) {
+        $rows = [];
+        foreach ($cases as $case) {
             $expected = [];
             if ($case !== 'no-directory') $expected[] = ['open', '/fixture/.config/pmss/torrentClients/deluge.lock', 'ce'];
             if (!in_array($case, ['no-directory', 'open-false', 'open-throw'], true)) $expected[] = ['lock', LOCK_EX | LOCK_NB];
@@ -137,8 +137,9 @@ PHP;
             }
             $expectedResult = strpos($case, 'throw') !== false ? null
                 : !in_array($case, ['open-false', 'busy', 'selected-false'], true);
-            $this->assertSame([$expectedResult, true, false, $expected],
-                [$result, $sameFailure, $live, $events], $case);
+            array_push($rows, ...array_fill(0, strpos($case, 'throw') !== false ? 2 : 1,
+                [$case, $expectedResult, true, false, $expected]));
         }
+        $this->assertSame($rows, $this->pmssRunInlinePhpJson($script));
     }
 }

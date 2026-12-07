@@ -45,15 +45,13 @@ PHP
     public function testUsableSelectorsKeepTheirProbeOrderAndCommandBytes(): void
     {
         $paths = ['/var/tmp/fixture', 'fixture', './-fixture', '../-fixture', '/var/tmp/-fixture'];
-        $rows = $this->fixture('$paths = '.var_export($paths, true).';'.<<<'PHP'
+        $this->assertSame(array_map(function ($path) { return [42, $this->directoryEvents($path)]; }, $paths),
+            $this->fixture('$paths = '.var_export($paths, true).';'.<<<'PHP'
 $rows = [];
 foreach ($paths as $path) $rows[] = measure($path, false, true, false, "42\tfixture\n");
 echo json_encode($rows);
 PHP
-        );
-        foreach ($paths as $index => $path) {
-            $this->assertSame([42, $this->directoryEvents($path)], $rows[$index]);
-        }
+        ));
     }
 
     /** A file disappearing after classification cannot fall through to a directory command. */
@@ -73,14 +71,14 @@ PHP
     /** Integer zero and the platform limit remain valid native file-size observations. */
     public function testValidFileSizesKeepTheirValuesAndReadOrder(): void
     {
-        $rows = $this->fixture(<<<'PHP'
+        $sizes = [0, 42, PHP_INT_MAX];
+        $this->assertSame(array_map(static function ($size) {
+            return [$size, [['file', '/var/tmp/fixture'], ['size', '/var/tmp/fixture']]];
+        }, $sizes), $this->fixture('$sizes = '.var_export($sizes, true).';'.<<<'PHP'
 echo json_encode(array_map(static function ($size) { return measure('/var/tmp/fixture', true, false, $size); },
-    [0, 42, PHP_INT_MAX]));
+    $sizes));
 PHP
-        );
-        foreach ([0, 42, PHP_INT_MAX] as $index => $size) {
-            $this->assertSame([$size, [['file', '/var/tmp/fixture'], ['size', '/var/tmp/fixture']]], $rows[$index]);
-        }
+        ));
     }
 
     /** Corruption anywhere in the observation and unrepresentable counts cannot certify bytes. */
@@ -104,15 +102,14 @@ PHP
     {
         $cases = [["0\tfixture\n", 0], ["42\tfixture\n", 42], ["00042\tfixture\n", 42],
             [" 42 \tfixture\n", 42], [PHP_INT_MAX."\tfixture\n", PHP_INT_MAX]];
-        $rows = $this->fixture('$cases = '.var_export($cases, true).';'.<<<'PHP'
+        $this->assertSame(array_map(function ($case) {
+            return [$case[1], $this->directoryEvents("/var/tmp/fixture'quoted")];
+        }, $cases), $this->fixture('$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$output, $expected]) $rows[] = measure("/var/tmp/fixture'quoted", false, true, false, $output);
 echo json_encode($rows);
 PHP
-        );
-        foreach ($cases as $index => [$output, $expected]) {
-            $this->assertSame([$expected, $this->directoryEvents("/var/tmp/fixture'quoted")], $rows[$index]);
-        }
+        ));
     }
 
     /** Missing paths keep the zero fallback and never acquire a child command. */

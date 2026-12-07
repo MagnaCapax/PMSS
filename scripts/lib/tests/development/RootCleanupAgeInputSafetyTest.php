@@ -43,19 +43,19 @@ PHP;
     /** Reversed retention and overflowing multiplication/subtraction stop before discovery. */
     public function testUnusableAgeInputsSkipAllFilesystemOperations(): void
     {
-        $rows = $this->fixture(<<<'PHP'
+        $cases = [[-1, 100000], [-2, 100000], [PHP_INT_MIN, 100000],
+            [PHP_INT_MAX, 100000], [intdiv(PHP_INT_MAX, 86400) + 1, PHP_INT_MAX],
+            [1, PHP_INT_MIN], [1, PHP_INT_MIN + 86399]];
+        $this->assertSame(array_fill(0, 2 * count($cases), [[], []]), $this->fixture('$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach (['rotated', 'atop'] as $kind) {
-    foreach ([[-1, 100000], [-2, 100000], [PHP_INT_MIN, 100000],
-        [PHP_INT_MAX, 100000], [intdiv(PHP_INT_MAX, 86400) + 1, PHP_INT_MAX],
-        [1, PHP_INT_MIN], [1, PHP_INT_MIN + 86399]] as [$days, $now]) {
+    foreach ($cases as [$days, $now]) {
         $rows[] = collect($kind, $days, $now);
     }
 }
 echo json_encode($rows);
 PHP
-        );
-        $this->assertSame(array_fill(0, 14, [[], []]), $rows);
+        ));
     }
 
     /** Keep inclusive cutoffs, zero retention, pre-epoch stamps and both integer extremes. */

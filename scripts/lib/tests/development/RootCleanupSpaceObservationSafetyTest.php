@@ -54,8 +54,14 @@ PHP
         $cases = [[0, 90, 10000, 100], [0.0, 90, 10000, 100], [500, 90, 10000, 95],
             [500.9, 90, 10000, 95], [1000.0, 90, 10000, 90], [1049.0, 90, 10000, 90],
             [1051.0, 90, 10000, 89], [1000, 91, 10000, 90], [0, 90, 0, 0], [10000.0, 90, 10000, 0]];
-        $body = '$cases = '.var_export($cases, true).';';
-        $rows = $this->fixture($body.<<<'PHP'
+        $expected = [];
+        foreach ($cases as [$sample, $floor, $total, $percent]) {
+            $allowed = $percent >= $floor;
+            $events = [['space', '/']];
+            if ($allowed) $events = array_merge($events, $this->removalEvents('/var/log/auth.log.1', 10, $percent, $floor));
+            $expected[] = [$allowed ? ['/var/log/auth.log.1' => [10, 30]] : [], $events];
+        }
+        $this->assertSame($expected, $this->fixture('$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$sample, $floor, $total, $percent]) {
     $GLOBALS['samples'] = [$sample];
@@ -63,13 +69,7 @@ foreach ($cases as [$sample, $floor, $total, $percent]) {
 }
 echo json_encode($rows);
 PHP
-        );
-        foreach ($cases as $index => [$sample, $floor, $total, $percent]) {
-            $allowed = $percent >= $floor;
-            $events = [['space', '/']];
-            if ($allowed) $events = array_merge($events, $this->removalEvents('/var/log/auth.log.1', 10, $percent, $floor));
-            $this->assertSame([$allowed ? ['/var/log/auth.log.1' => [10, 30]] : [], $events], $rows[$index]);
-        }
+        ));
     }
 
     /** Each removal needs a fresh usable observation; later samples cannot rescue a failed read. */
