@@ -68,8 +68,10 @@ function pmssLockFileHandleMatchesPath($handle, string $path, ?array $pathStat =
     $handleStat = is_array($observedHandleStat) ? $observedHandleStat : null;
     if ($handleStat === null || !is_array($pathStat)) return false;
     if (!$validateLockPath) return pmssFilesystemStatSameInode($handleStat, $pathStat);
-    return isset($handleStat['dev'], $handleStat['ino'], $pathStat['dev'], $pathStat['ino'])
-        && (int) $handleStat['dev'] === (int) $pathStat['dev'] && (int) $handleStat['ino'] === (int) $pathStat['ino'];
+    // Native identities must establish the match; casts can make corrupt observations agree.
+    return is_int($handleStat['dev'] ?? null) && is_int($handleStat['ino'] ?? null)
+        && is_int($pathStat['dev'] ?? null) && is_int($pathStat['ino'] ?? null)
+        && pmssFilesystemStatSameInode($handleStat, $pathStat);
 }
 
 require_once __DIR__.'/filesystemTemp.php';
