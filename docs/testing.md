@@ -285,11 +285,13 @@ reset and result pairing; capturing a throwable inside it retains the partial tr
 Quota refresh, dd range/summary and SMART output fixtures share that observation
 boundary too. Fio cleanup and access-log size fixtures compose raw fault capture;
 saved-report path fixtures compose stdout capture, retaining their original row shapes.
+Pipe-read and observation fixtures pass nested capture callables and arguments directly;
+snapshot acquisition retains metadata references and caller-owned stream cleanup.
 
 Storage-history fixtures share `ProcessFixture\jsonLineEntriesSource()` from
 `testing/processFixtureCapture.php` for child-local JSONL interception. It retains
-read-event timing, ordered callbacks and the true result. Storage observations
-share `ProcessFixture\warningsThrow()` for unconditional warning promotion to
+read-event timing, ordered callbacks and the true result. Storage, FireQOS and
+descriptor-lock observations share `ProcessFixture\warningsThrow()` for unconditional warning promotion to
 `ErrorException`, including suppressed warnings; handler installation order and
 restoration remain caller-owned. Case matrices, assertions and cooling-period
 fixtures stay local. Test execution remains on the testing machine and CI.

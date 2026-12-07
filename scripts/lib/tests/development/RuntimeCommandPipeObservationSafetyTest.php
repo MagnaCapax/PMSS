@@ -10,7 +10,7 @@ class RuntimeCommandPipeObservationSafetyTest extends TestCase
 {
     public function testMalformedObservationsRetainCapturedBytesAndCallerOwnership(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('CommandPipeObservationFixture', ['observe', 'operationObserve'])
+        $script = \PMSS\Testing\ProcessFixture\source('CommandPipeObservationFixture', ['observe'])
             .'require '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
             .'require '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
             .'require '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'.<<<'PHP'
@@ -54,9 +54,8 @@ $observed = \pmssTestingTextContainerCapture('1', static function ($containers, 
                     if ($diagnostic !== '') $stderr .= "\n".$diagnostic;
                     $events = ['select', ['read', 1, 8192], 'select', ['read', 2, 8192], 'select'];
                     if ($field === 'chunk') $events[] = ['read', $slot, 8192];
-                    [$actual, $mirrored] = \pmssTestingStdoutCapture(static function () use ($pipes, $limit, $mirror, $diagnostic) {
-                        return operationObserve(__NAMESPACE__.'\\pmssCommandOutputPipesDrain', [$pipes, 10, 100.0, $limit, $mirror, $diagnostic]);
-                    });
+                    [$actual, $mirrored] = \pmssTestingStdoutCapture('PMSS\\Testing\\ProcessFixture\\operationObserve',
+                        [__NAMESPACE__.'\\pmssCommandOutputPipesDrain', [$pipes, 10, 100.0, $limit, $mirror, $diagnostic]]);
                     $expected = [['stdout' => $stdout, 'stderr' => $stderr, 'timed_out' => false], $events];
                     if ($actual !== $expected || $mirrored !== ($mirror ? $GLOBALS['text'][1] : '')
                         || $GLOBALS['mirroredError'] !== ($mirror ? $GLOBALS['text'][2] : '')

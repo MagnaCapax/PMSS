@@ -21,15 +21,12 @@ class RegularFileSnapshotIdentitySafetyTest extends TestCase
             foreach (\pmssTestingFieldMutations($snapshot, [$field],
                 [null, false, true, 0.0, 1.0, 1.5, INF, NAN, '1', '33188', '', [], [1], new \stdClass()]) as [, $invalid]) $snapshots[] = $invalid;
         }
+        // Rejection clears stale metadata without reaching fopen or fstat.
+        $expected = array_merge(...array_fill(0, count($snapshots), [
+            [true, false, null, ['cache', 'lstat']], [true, false, null, []],
+        ]));
         foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
-            $results = $this->observeSnapshots($prefix, $snapshots);
-            // Rejection clears stale metadata without reaching fopen or fstat.
-            $expected = [];
-            foreach ($snapshots as $ignored) {
-                $expected[] = [true, false, null, ['cache', 'lstat']];
-                $expected[] = [true, false, null, []];
-            }
-            $this->assertSame($expected, $results, $prefix.' malformed snapshots');
+            $this->assertSame($expected, $this->observeSnapshots($prefix, $snapshots), $prefix.' malformed snapshots');
         }
     }
 
@@ -59,7 +56,7 @@ class RegularFileSnapshotIdentitySafetyTest extends TestCase
     private function observeSnapshots(string $prefix, array $snapshots): array
     {
         $namespace = 'RegularFileSnapshotIdentityFixture';
-        $script = \PMSS\Testing\ProcessFixture\source($namespace, ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source($namespace, ['observe', 'operationObserve']).<<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
 function clearstatcache($clear, $path) { observe('cache'); }
 function lstat($path) { return observe('lstat', $GLOBALS['snapshot']); }
@@ -79,12 +76,13 @@ foreach ($snapshots as $snapshot) {
     $GLOBALS['snapshot'] = $snapshot;
     // Cover both observed and explicitly supplied snapshots with the same evidence.
     foreach ([false, true] as $supplied) {
-        $GLOBALS['events'] = []; $GLOBALS['handle'] = null;
+        $GLOBALS['handle'] = null;
         $metadata = ['stale' => true];
         try {
-            $result = __OPENER__('/fixture/state', $supplied ? $snapshot : null, $metadata);
+            [$result, $events] = operationObserve(__NAMESPACE__.'\\__OPENER__',
+                ['/fixture/state', $supplied ? $snapshot : null, &$metadata]);
             $results[] = [$result === false, is_resource($result) && $result === $GLOBALS['handle'],
-                $metadata, $GLOBALS['events']];
+                $metadata, $events];
         } finally {
             // Successful acquisition transfers ownership; only the fixture closes its stream.
             pmssTestingStreamLeaksClose([$GLOBALS['handle']]);

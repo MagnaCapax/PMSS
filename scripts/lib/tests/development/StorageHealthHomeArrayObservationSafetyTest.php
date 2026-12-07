@@ -109,7 +109,7 @@ PHP;
 function file($path, $flags) { return observe(['read', $path, $flags], $GLOBALS['mounts'], 'read'); }
 function realpath($path) { return observe(['canonical', $path], $GLOBALS['canonical'], 'canonical'); }
 $canonical = false;
-set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
+\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP;
         return $script.$this->pmssInlinePhpLibraryInNamespace(
             'scripts/lib/storageHealth/raidHome.php', 'StorageHomeArrayObservationFixture');

@@ -76,7 +76,7 @@ function capsObserve($uid, $cap) {
     return operationObserve(__NAMESPACE__.'\\networkFireqosUserCaps',
         [['throttle' => ['max' => 90]], ['fixtur01', 'fixtur02']]);
 }
-set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
+\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP;
         return $script.\pmssTestingFunctionExport('networkFireqosUserCaps', 'FireqosObservationTypeFixture');
     }

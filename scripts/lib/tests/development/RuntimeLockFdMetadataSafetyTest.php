@@ -40,11 +40,10 @@ foreach (invalidSnapshots() as $snapshot) foreach ([false, true] as $keepMatch) 
 \fclose($GLOBALS['stream']);
 echo json_encode($rows);
 PHP;
-        $expected = [];
-        for ($index = 0; $index < $this->snapshotCount(); ++$index) {
-            $expected[] = [false, '', ['directory', 'handle', 'scan', '5'], true];
-            $expected[] = ['3', 'exec 3>&-; ', ['directory', 'handle', 'scan', '5', '3'], true];
-        }
+        $expected = array_merge(...array_fill(0, $this->snapshotCount(), [
+            [false, '', ['directory', 'handle', 'scan', '5'], true],
+            ['3', 'exec 3>&-; ', ['directory', 'handle', 'scan', '5', '3'], true],
+        ]));
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 
@@ -105,7 +104,7 @@ function stat($path) {
     // The leading-zero alias exercises deduplication after numeric descriptor conversion.
     return observe($entry, in_array($entry, ['3', '03', '9'], true) ? $GLOBALS['handleStat'] : $GLOBALS['candidateStat']);
 }
-\set_error_handler(static function ($level, $message) { throw new \ErrorException($message, 0, $level); });
+\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP;
         return $script.\pmssTestingFunctionExports(['pmssLockHandleFdList',
             'pmssLockHandleExportChildCloseFds', 'pmssLockChildClosePrefix'], 'RuntimeLockFdMetadataFixture');

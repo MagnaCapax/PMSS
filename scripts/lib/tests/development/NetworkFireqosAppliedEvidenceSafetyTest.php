@@ -102,7 +102,7 @@ function reconcileObserve(array $reads): array {
         [__NAMESPACE__.'\\networkFireqosReconcile', [[], ['fixtur01']]]);
     return [$captured[1], $events];
 }
-set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
+\PMSS\Testing\ProcessFixture\warningsThrow();
 $valid = "class group users\nclass fixtur01 ceil 25Mbit\nclass group end\n";
 PHP;
         return $script.\pmssTestingFunctionExports(['networkFireqosReconcile'], 'FireqosAppliedEvidenceFixture');

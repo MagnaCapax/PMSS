@@ -63,10 +63,9 @@ foreach ($cases as $case) {
     $GLOBALS['pipes'] = [1 => \pmssTestingMemoryStreamCreate(), 2 => \pmssTestingMemoryStreamCreate()];
     $GLOBALS['steps'] = $case['steps']; $GLOBALS['eof'] = [1 => false, 2 => false];
     $GLOBALS['selects'] = 0; $GLOBALS['reads'] = []; $GLOBALS['mirroredError'] = '';
-    [$observation, $mirroredOutput] = \pmssTestingStdoutCapture(static function () use ($case): array {
-        return \pmssTestingOperationMessageCapture(__NAMESPACE__.'\\pmssCommandOutputPipesDrain',
-            [$GLOBALS['pipes'], $case['timeout'], 100.0, $case['limit'], $case['mirror'], $case['diagnostic']]);
-    });
+    [$observation, $mirroredOutput] = \pmssTestingStdoutCapture('pmssTestingOperationMessageCapture',
+        [__NAMESPACE__.'\\pmssCommandOutputPipesDrain',
+            [$GLOBALS['pipes'], $case['timeout'], 100.0, $case['limit'], $case['mirror'], $case['diagnostic']]]);
     // Draining borrows the streams; observe ownership before shared fixture cleanup.
     $live = \pmssTestingStreamLeaksClose($GLOBALS['pipes']);
     $results[] = [$observation, $GLOBALS['selects'], $GLOBALS['reads'], $live,

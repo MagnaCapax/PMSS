@@ -86,7 +86,7 @@ function pmssTestModeEnabled() { return $GLOBALS['testMode']; }
 function pmssReadRegularFileContentsVerified($path, $owner, $limit) {
     return observe(['read', $path, $owner, $limit], $GLOBALS['storedCap'], 'read');
 }
-set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
+\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/network/fireqos.php', 'FireqosAcquisitionInputFixture');
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
