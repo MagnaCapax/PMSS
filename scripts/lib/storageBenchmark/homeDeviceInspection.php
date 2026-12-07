@@ -27,7 +27,8 @@ function storageBenchmarkHomeDeviceResolve(
         return $entry + ['ok' => false, 'error' => 'unsafe or unavailable mount device'];
     }
 
-    if (!($deviceCheck ?: 'storageBenchmarkDeviceIsReadableBlock')($path)) return $entry + ['ok' => false, 'error' => 'mount device is not a readable block device'];
+    // Only native success authorizes further device and sysfs inspection.
+    if (($deviceCheck ?: 'storageBenchmarkDeviceIsReadableBlock')($path) !== true) return $entry + ['ok' => false, 'error' => 'mount device is not a readable block device'];
 
     $canonical = ($canonicalPath ?: 'realpath')($path);
     if (!is_string($canonical) || !storageBenchmarkDevicePathIsSafe($canonical)) {
@@ -41,7 +42,10 @@ function storageBenchmarkHomeDeviceResolve(
     $entry['rota'] = !is_string($rotational) || pmssFilesystemPathHasNulByte($rotational)
         || !in_array(trim($rotational), ['0', '1'], true) ? null : (int) trim($rotational);
     $entry['size'] = $size;
-    if (is_dir($sysfsDevice.'/md')) {
+    $mdDirectory = is_dir($sysfsDevice.'/md');
+    // Unknown directory evidence cannot certify either a plain disk or an md array.
+    if (!is_bool($mdDirectory)) return $entry + ['ok' => false, 'error' => 'unable to read md array status'];
+    if ($mdDirectory) {
         $state = @file_get_contents($sysfsDevice.'/md/array_state');
         $level = @file_get_contents($sysfsDevice.'/md/level');
         $degradedPath = $sysfsDevice.'/md/degraded';
@@ -52,7 +56,8 @@ function storageBenchmarkHomeDeviceResolve(
                 return $entry + ['ok' => false, 'error' => 'unable to read md array status'];
             }
         }
-        if ($degraded === false && !file_exists($degradedPath) && $level !== false
+        // The nonredundant fallback requires native evidence that the counter is absent.
+        if ($degraded === false && file_exists($degradedPath) === false && $level !== false
             && in_array(trim($level), ['raid0', 'linear'], true)) {
             $degraded = '0';
         }

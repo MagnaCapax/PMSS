@@ -318,6 +318,16 @@ paths retain their command bytes; an explicit mount device still leaves the
 target unused. `StorageBenchmarkHomeDeviceInputSafetyTest` covers refusals and
 compatibility through intercepted probes on the testing machine.
 
+Mounted-device inspection requires native `true` from the readable-block probe
+and a native boolean from md-directory detection. Malformed results retain the
+existing device or md-status failure without authorizing further inspection.
+The RAID0/linear missing-counter fallback requires native `false` from the
+counter existence probe. Native boolean results, present counters, observation
+order and result fields remain unchanged (ADR 0189).
+`StorageBenchmarkHomeDeviceEvidenceSafetyTest` covers refusals and compatibility
+without host probes; tests run on the testing machine, with changed-file PHP
+syntax checks on the devbox.
+
 Fio execution requires the job's `name`, `rw`, `iodepth`, `numjobs` and `direct`
 keys before allocating output or constructing a command. Missing keys return
 the existing `fio failed` result without probes or undefined-key warnings.
