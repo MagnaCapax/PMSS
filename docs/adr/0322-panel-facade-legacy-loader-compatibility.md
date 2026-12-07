@@ -97,6 +97,22 @@ confirmed the unresolved delivery prerequisite and the legacy absent-batch-API
 contract. The architectural stop applies: no extraction, runtime LOC delta 0 and
 concepts delta 0. No PHP or shell files changed; tests remain on CI/the testing VM.
 
+The recheck at `005a31c84` inventoried 3,672 source paths from 5,386 tracked
+paths by extension, PHP prefix or shebang. Variable-normalized four-significant-line
+windows (90-byte minimum) across 1,058 non-bundled, non-test paths found 17
+overlapping three-file matches. Besides these facades, matches selected iterator
+construction, frontend action setup, process cleanup and path-segment setup;
+short shared setup does not establish interchangeable caller policies.
+Whole-function comparisons across 2,206 non-bundled PHP files found one
+variable-normalized three-file group above 100 bytes: argv quoting across the
+operator library, customer-local support and protected common test harness.
+Reading these facades and `PanelFacadeLoaderCompatibilityTest` reconfirmed the
+unresolved delivery prerequisite and legacy absent-batch-API contract. The
+architectural stop applies: no extraction, runtime LOC delta 0 and concepts
+delta 0. No runtime, cooling-period or protected harness files changed; test
+execution remains on the testing VM/CI. These scan thresholds do not exclude
+other duplication.
+
 ## References
 
 - #1254
