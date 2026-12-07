@@ -65,9 +65,9 @@ function pmssLighttpdWatchdogClearSocketFailure($user) { $GLOBALS['trace'][] = [
 PHP;
         $script .= 'require '.var_export($this->pmssRepoPath('scripts/lib/lighttpd/watchdogSocketProbe.php'), true).';';
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/watchdogSocketHealth.php', 'SocketHealthFixture');
-        $script .= <<<'PHP'
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
-foreach (json_decode(getenv('PMSS_TEST_SOCKET_CASES'), true) as $name => $case) {
+foreach ($cases as $name => $case) {
     [$running, $paths, $GLOBALS['probes'], $GLOBALS['listeners'], $GLOBALS['failure']] = $case;
     $GLOBALS['trace'] = [];
     [$restart, $output] = pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssLighttpdWatchdogSocketRestartRequired',
@@ -76,7 +76,7 @@ foreach (json_decode(getenv('PMSS_TEST_SOCKET_CASES'), true) as $name => $case) 
 }
 echo json_encode($results);
 PHP;
-        $results = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_SOCKET_CASES' => json_encode($cases)]);
+        $results = $this->pmssRunInlinePhpJson($script);
         foreach ($cases as $name => $case) $this->assertSame($case[5], $results[$name], $name);
     }
 

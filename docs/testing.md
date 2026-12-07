@@ -162,6 +162,10 @@ row batches directly. Signal-registration fixtures derive their complete batch f
 signal order and three failure kinds. Build-probe, profile, memsw, restart-lock and backup-part
 cleanup fixtures derive complete expected batches from parent-owned case matrices;
 scenario labels stay in those matrices, and paired build probes reuse one expected batch.
+Process-polling, socket-health, memsw input and transfer opt-out fixtures embed
+parent-owned values with `var_export()` rather than fixture-only environment
+encoders and decoders. Case matrices, CLI exits, dry-run arguments, ordered traces
+and assertions stay at their existing boundaries.
 Strict results, fault identity, traces, launch fields and resource observations remain checked. Switch-lock
 fixtures compare strict outcome tuples before JSON transport and check the fixed-size
 boolean batch; configuration locks group result, ownership, path and notice checks.

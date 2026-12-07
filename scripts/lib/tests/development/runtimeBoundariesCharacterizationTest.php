@@ -72,8 +72,8 @@ class RuntimeBoundariesCharacterizationTest extends TestCase
                 .var_export(dirname(__DIR__, 2).'/runtime/commandPipes.php', true).';'
                 .$this->pmssInlinePhpLibraryInNamespace(
                 'scripts/lib/runtime/commandProcess.php', 'RuntimeProcessCharacterization');
-            $script .= <<<'PHP'
-$GLOBALS['case'] = json_decode(getenv('PMSS_TEST_PROCESS_CASE'), true);
+            $script .= '$GLOBALS["case"] = '.var_export(['inherited' => $inherited, 'timeout' => $timeout,
+                'statuses' => $statuses, 'times' => $times, 'drain_timeout' => $drainTimeout], true).';'.<<<'PHP'
 $GLOBALS['trace'] = [];
 $result = pmssCommandProcessCapture('fixture-command', 'fixture-command', $GLOBALS['case']['timeout'],
     0, false, '', 1, false, '', null, null, $GLOBALS['case']['inherited']);
@@ -82,9 +82,7 @@ PHP;
             $expected = ['rc' => $rc, 'stdout' => $inherited ? '' : 'out', 'stderr' => $inherited ? '' : 'err',
                 'timed_out' => $timedOut, 'launch_failed' => false, 'pipe_failed' => false];
             $trace = array_merge([['open', $inherited]], $inherited ? [] : [['drain']], $tail);
-            $this->assertSame([$expected, $trace], $this->pmssRunInlinePhpJson($script,
-                ['PMSS_TEST_PROCESS_CASE' => json_encode(['inherited' => $inherited, 'timeout' => $timeout,
-                    'statuses' => $statuses, 'times' => $times, 'drain_timeout' => $drainTimeout])]));
+            $this->assertSame([$expected, $trace], $this->pmssRunInlinePhpJson($script));
         }
     }
 }

@@ -62,26 +62,23 @@ class UserSliceMemswInputSafetyTest extends TestCase
             var_export($this->pmssRepoPath('scripts/lib/cgroup/userSliceMemsw.php'), true).';';
         $script .= <<<'PHP'
 // Intercept every host observation and write while preserving the real CLI exits.
-$GLOBALS['limits'] = json_decode(getenv('PMSS_TEST_MEMSW_LIMITS'), true);
 $GLOBALS['events'] = [];
 function posix_geteuid() { return 0; }
 function is_file($path) { return true; }
-function pmssReadSystemdProperties($unit, $names) {
-    $target = getenv('PMSS_TEST_MEMSW_TARGET');
-    return ['MemoryMax' => $target === false ? '4096' : json_decode($target, true)];
-}
+function pmssReadSystemdProperties($unit, $names) { return ['MemoryMax' => $GLOBALS['target']]; }
 function file_get_contents($path) { return observe(['read', basename($path)], $GLOBALS['limits'][basename($path)] ?? '', 'read'); }
 function pmssUserSliceMemswWrite($file, $value) { return observe(['write', $file, $value], false, 'write'); }
 function pmssCliReturnWithStderr($message, $code) { return observe(['error', $message, $code], $code, 'error'); }
 register_shutdown_function(static function () { echo json_encode($GLOBALS['events']); });
 $argv = [];
 PHP;
-        $script .= 'eval('.var_export('declare(strict_types=1); namespace MemswLimitInputFixture;'.
+        $run = 'eval('.var_export('declare(strict_types=1); namespace MemswLimitInputFixture;'.
             substr($source, $start), true).');';
         $files = ['memory.limit_in_bytes', 'memory.memsw.limit_in_bytes'];
         foreach (\pmssTestingFieldMutations(array_fill_keys($files, '8192'), $files,
             [false, '', '0', '4096junk', '4096.5', "4096\0", (string) PHP_INT_MAX.'0']) as [$file, $limits]) {
-            $result = $this->pmssExecInlinePhp($script, ['PMSS_TEST_MEMSW_LIMITS' => json_encode($limits)]);
+            $result = $this->pmssExecInlinePhp($script.'$GLOBALS["limits"] = '.var_export($limits, true).';'
+                .'$GLOBALS["target"] = "4096";'.$run);
             $this->assertSame(1, $result['rc'], $result['output']);
             $memory = $file === 'memory.limit_in_bytes' ? 0 : 8192;
             $memsw = $file === 'memory.memsw.limit_in_bytes' ? 0 : 8192;
@@ -93,9 +90,8 @@ PHP;
         // Bypass the shared reader's capture guard to exercise the target parser's own boundary.
         foreach (['', "\0infinity", "infinity\0", "inf\0inity", "\0 4096", "4096\0", "40\0".'96'] as $raw) {
             $limits = array_fill_keys(['memory.limit_in_bytes', 'memory.memsw.limit_in_bytes'], '8192');
-            $result = $this->pmssExecInlinePhp($script, [
-                'PMSS_TEST_MEMSW_LIMITS' => json_encode($limits), 'PMSS_TEST_MEMSW_TARGET' => json_encode($raw),
-            ]);
+            $result = $this->pmssExecInlinePhp($script.'$GLOBALS["limits"] = '.var_export($limits, true).';'
+                .'$GLOBALS["target"] = '.var_export($raw, true).';'.$run);
             $this->assertSame(1, $result['rc'], $result['output']);
             $this->assertSame([
                 ['read', 'memory.limit_in_bytes'], ['read', 'memory.memsw.limit_in_bytes'],

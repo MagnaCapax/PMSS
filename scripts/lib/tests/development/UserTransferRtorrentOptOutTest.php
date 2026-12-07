@@ -65,18 +65,16 @@ function is_file($path) {
 }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssUserTransferRequestRtorrentRestart', 'TransferRtorrentOptOutFixture');
-        $script .= <<<'PHP'
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
-foreach (json_decode(getenv('PMSS_TEST_TRANSFER_OPTOUT'), true) as [$home, $dryRun]) {
+foreach ($cases as [$home, $dryRun]) {
     $GLOBALS['events'] = []; $GLOBALS['dryRun'] = $dryRun;
     pmssUserTransferRequestRtorrentRestart($home, 'fixtur01');
     $rows[] = $GLOBALS['events'];
 }
 echo json_encode($rows);
 PHP;
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, [
-            'PMSS_TEST_TRANSFER_OPTOUT' => json_encode($cases),
-        ]));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
         foreach ($cases as [$home]) {
             if (is_link($home.'/.rtorrentDisable') || is_file($home.'/.rtorrentDisable')) {
                 $this->assertSame('pending', file_get_contents($home.'/www/.rtorrentRestart'));

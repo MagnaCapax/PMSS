@@ -77,11 +77,11 @@ class UserSliceMemswUsageInputSafetyTest extends TestCase
 // No host account, systemd, sysfs or process operations may escape this fixture.
 function posix_geteuid() { return 0; }
 function is_file($path) { return true; }
-function pmssReadSystemdProperties($unit, $names) { return ['MemoryMax' => getenv('PMSS_TEST_MEMSW_TARGET') ?: '4096']; }
+function pmssReadSystemdProperties($unit, $names) { return ['MemoryMax' => $GLOBALS['target']]; }
 function date($format) { return 'fixture-time'; }
 function file_get_contents($path) {
     return observe(['read', basename($path)],
-        basename($path) === 'memory.stat' ? json_decode(getenv('PMSS_TEST_MEMSW_USAGE'), true) : '8192', 'read');
+        basename($path) === 'memory.stat' ? $GLOBALS['usage'] : '8192', 'read');
 }
 function pmssUserSliceMemswWrite($file, $value) { return observe(['write', basename($file), $value], true, 'write'); }
 function pmssCliReturnWithStderr($message, $code) {
@@ -89,20 +89,17 @@ function pmssCliReturnWithStderr($message, $code) {
 }
 $GLOBALS['events'] = [];
 \pmssTestingStdoutShutdownCapture(static function ($output) { return json_encode([$GLOBALS['events'], $output]); });
-$argv = getenv('PMSS_TEST_MEMSW_DRY_RUN') === '1' ? ['--dry-run'] : [];
 PHP;
         $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/cgroup/userSliceMemsw.php'), true).';';
-        $script .= 'eval('.var_export('declare(strict_types=1); namespace MemswUsageInputFixture;'.
+        $run = '$argv = $dryRun === "1" ? ["--dry-run"] : []; eval('.var_export('declare(strict_types=1); namespace MemswUsageInputFixture;'.
             substr($source, $start), true).');';
         foreach ([false, "\0total_rss 5000\n", "total_rss 5000\0\n", "total_shmem 5000\0\n",
             "total_swap 5000\0\n", "total_rss 5000\ncache 0\0\n",
             "total_rss -5000\n", "total_shmem 5e3\n", "total_swap 5000bytes\n",
             "total_rss\n", "total_shmem\t5000\n", "total_swap 5000 \ntotal_swap 1\n"] as $raw) {
             foreach (['0', '1'] as $dryRun) {
-                $result = $this->pmssExecInlinePhp($script, [
-                    'PMSS_TEST_MEMSW_USAGE' => json_encode($raw), 'PMSS_TEST_MEMSW_DRY_RUN' => $dryRun,
-                    'PMSS_TEST_MEMSW_TARGET' => '4096',
-                ]);
+                $result = $this->pmssExecInlinePhp($script.'[$GLOBALS["usage"], $GLOBALS["target"], $dryRun] = '
+                    .var_export([$raw, '4096', $dryRun], true).';'.$run);
                 $this->assertSame(0, $result['rc'], $result['output']);
                 $this->assertSame([
                     [['read', 'memory.limit_in_bytes'], ['read', 'memory.memsw.limit_in_bytes'], ['read', 'memory.stat']],
@@ -123,10 +120,8 @@ PHP;
                     if ($dryRun === '0') $events[] = ['write', $file, $value];
                     $output .= ($dryRun === '1' ? '[DRY-RUN]' : 'fixture-time')." user.slice $file: 8192 -> $value\n";
                 }
-                $result = $this->pmssExecInlinePhp($script, [
-                    'PMSS_TEST_MEMSW_USAGE' => json_encode($raw), 'PMSS_TEST_MEMSW_DRY_RUN' => $dryRun,
-                    'PMSS_TEST_MEMSW_TARGET' => $target,
-                ]);
+                $result = $this->pmssExecInlinePhp($script.'[$GLOBALS["usage"], $GLOBALS["target"], $dryRun] = '
+                    .var_export([$raw, $target, $dryRun], true).';'.$run);
                 $this->assertSame(0, $result['rc'], $result['output']);
                 $this->assertSame([$events, $output], json_decode($result['output'], true));
             }
