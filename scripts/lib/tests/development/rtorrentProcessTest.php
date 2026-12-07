@@ -180,6 +180,7 @@ class RtorrentProcessTest extends TestCase
 
     public function testFailureCountStateRequiresCompleteWrite(): void
     {
+        $stateFile = $this->tempDir.'/failed-write.count';
         $script = <<<'PHP'
 namespace WatchdogCountWriteFixture;
 function pmssFileWriteComplete($path, $data, $flags = 0) {
@@ -188,14 +189,13 @@ function pmssFileWriteComplete($path, $data, $flags = 0) {
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/watchdogState.php', 'WatchdogCountWriteFixture');
-        $script .= <<<'PHP'
+        $script .= '$stateFile = '.var_export($stateFile, true).';'.<<<'PHP'
 $GLOBALS['writes'] = [];
-$result = rtorrentProcessCheckFailureCountState(getenv('PMSS_TEST_STATE_FILE'), 1);
+$result = rtorrentProcessCheckFailureCountState($stateFile, 1);
 echo json_encode([$result, $GLOBALS['writes']]);
 PHP;
-        $stateFile = $this->tempDir.'/failed-write.count';
         $this->assertSame([['action' => 'wait', 'count' => 0], [['1', LOCK_EX]]],
-            $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_STATE_FILE' => $stateFile]));
+            $this->pmssRunInlinePhpJson($script));
         $this->assertFalse(file_exists($stateFile));
     }
 

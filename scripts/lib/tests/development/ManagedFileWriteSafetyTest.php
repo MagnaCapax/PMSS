@@ -293,12 +293,10 @@ PHP
         $script .= $this->pmssInlinePhpAtomicPublicationShims('temp');
         $script .= \pmssTestingFunctionExport('pmssFileOpenWithUmask', 'AtomicJsonWriteFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/userFileWrite.php', 'AtomicJsonWriteFixture', \PMSS_USER_FILE_MODULES);
-        $script .= <<<'PHP'
-$GLOBALS['mode'] = getenv('PMSS_TEST_STATUS_MODE');
+        $script .= '[$GLOBALS["mode"], $path] = '.var_export([$mode, $root.'/status.json'], true).';'.<<<'PHP'
 $GLOBALS['tempCalls'] = 0;
 $GLOBALS['throwable'] = $GLOBALS['mode'] === 'writeError'
     ? new \Error($GLOBALS['mode']) : new \RuntimeException($GLOBALS['mode']);
-$path = getenv('PMSS_TEST_STATUS_ROOT').'/status.json';
 \file_put_contents($path, 'previous snapshot');
 $status = ['state' => $GLOBALS['mode'] === 'encoding' ? "\xff" : 'healthy'];
 [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssAtomicJsonFileWrite', [$path, $status, 0644]);
@@ -309,9 +307,6 @@ echo json_encode(['result' => $result, 'exception' => $exception, 'sameThrowable
     'bytes' => \file_get_contents($path), 'permissions' => fileperms($path) & 0777,
     'temporaryFiles' => glob($path.'.pmss-tmp-*'), 'tempCalls' => $GLOBALS['tempCalls']]);
 PHP;
-        return $this->pmssRunInlinePhpJson($script, [
-            'PMSS_TEST_STATUS_MODE' => $mode,
-            'PMSS_TEST_STATUS_ROOT' => $root,
-        ]);
+        return $this->pmssRunInlinePhpJson($script);
     }
 }

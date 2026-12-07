@@ -24,26 +24,20 @@ class LighttpdAccessLogCronJourneyTest extends TestCase
     /** @return array{rc:int,output:string} */
     private function pmssRunCron(array $users, int $threshold = 104857600): array
     {
-        $script = <<<'PHP'
-$fx = getenv('PMSS_TEST_FX');
-$path = getenv('PMSS_TEST_CRON');
+        $script = '[$fx, $path, $threshold, $users] = '.var_export([$this->tempDir,
+            $this->pmssRepoPath('scripts/cron/lighttpdAccessLogTrim.php'), $threshold, explode(',', implode(',', $users))], true).';'.<<<'PHP'
 @mkdir($fx.'/log', 0700, true);
-define('PMSS_LIGHTTPD_ACCESS_LOG_THRESHOLD_BYTES', (int) getenv('PMSS_TEST_THRESHOLD'));
+define('PMSS_LIGHTTPD_ACCESS_LOG_THRESHOLD_BYTES', $threshold);
 $code = (string) file_get_contents($path);
 $code = substr($code, strpos($code, '<?php') + 5);
 $code = str_replace(
     ['new Logger(__FILE__)', '__DIR__', '/home/{$thisUser}/', 'pmssManagedHomeUsersList()'],
-    ["new Logger('lighttpdAccessLogTrim.php', '".$fx."/log', '".$fx."/log')", var_export(dirname($path), true), $fx.'/home/{$thisUser}/', "explode(',', getenv('PMSS_TEST_USERS'))"],
+    ["new Logger('lighttpdAccessLogTrim.php', '".$fx."/log', '".$fx."/log')", var_export(dirname($path), true), $fx.'/home/{$thisUser}/', var_export($users, true)],
     $code
 );
 eval($code);
 PHP;
-        $run = $this->pmssExecInlinePhp($script, [
-            'PMSS_TEST_FX' => $this->tempDir,
-            'PMSS_TEST_CRON' => $this->pmssRepoPath('scripts/cron/lighttpdAccessLogTrim.php'),
-            'PMSS_TEST_THRESHOLD' => (string) $threshold,
-            'PMSS_TEST_USERS' => implode(',', $users),
-        ]);
+        $run = $this->pmssExecInlinePhp($script);
         return ['rc' => $run['rc'], 'output' => $run['output']];
     }
 

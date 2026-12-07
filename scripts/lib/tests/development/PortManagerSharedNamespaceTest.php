@@ -99,19 +99,17 @@ PHP;
         $script = 'namespace PortManagerScanFixture; require_once '.var_export($this->pmssRepoPath('scripts/lib/portManager.php'), true).';';
         $script .= <<<'PHP'
 function glob($pattern) {
-    return strpos($pattern, getenv('PMSS_TEST_SCAN_FAIL_ROOT').'/') === 0 ? false : \glob($pattern);
+    return strpos($pattern, $GLOBALS['failRoot'].'/') === 0 ? false : \glob($pattern);
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/portManager/state.php', 'PortManagerScanFixture');
-        $script .= '$complete = null; $used = pmssPortManagerUsedPorts('.var_export($managed, true).', '.var_export($legacy, true).', $complete);';
-        $script .= 'echo json_encode(["complete" => $complete, "used" => $used]);';
+        $observe = '$complete = null; $used = pmssPortManagerUsedPorts('.var_export($managed, true).', '.var_export($legacy, true).', $complete);';
+        $observe .= 'echo json_encode(["complete" => $complete, "used" => $used]);';
 
-        foreach ([$managed, $legacy] as $failRoot) {
-            $result = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_SCAN_FAIL_ROOT' => $failRoot]);
-            $this->assertSame(['complete' => false, 'used' => []], $result);
+        foreach ([[$managed, false], [$legacy, false], ['none', true]] as [$failRoot, $complete]) {
+            $result = $this->pmssRunInlinePhpJson($script.'$GLOBALS["failRoot"] = '.var_export($failRoot, true).';'.$observe);
+            $this->assertSame(['complete' => $complete, 'used' => []], $result);
         }
-        $result = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_SCAN_FAIL_ROOT' => 'none']);
-        $this->assertSame(['complete' => true, 'used' => []], $result);
     }
 
     public function testAssignServicePortAdoptsAvailablePreferredPort(): void

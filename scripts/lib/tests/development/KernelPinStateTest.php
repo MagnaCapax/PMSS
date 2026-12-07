@@ -28,15 +28,16 @@ PHP;
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/update/systemPrep/kernelPin.php'), true).';'
             .'function logmsg($message) {}'
             .\pmssTestingFunctionExports(['pmssDetectDistro', 'pmssPinnedKernelState'], 'KernelPinStateFixture')
+            .'$root = '.var_export($dir, true).';'
             .'$GLOBALS["queries"] = $GLOBALS["spaces"] = []; $first = pmssPinnedKernelState();'
-            .'putenv("PMSS_KERNEL_PIN_HOLD_PATH=".getenv("PMSS_KERNEL_PIN_BOOT_PATH")."/missing");'
-            .'putenv("PMSS_KERNEL_PIN_DKMS_PATH=".getenv("PMSS_KERNEL_PIN_BOOT_PATH")."/missing");'
+            .'putenv("PMSS_KERNEL_PIN_HOLD_PATH=".$root."/missing");'
+            .'putenv("PMSS_KERNEL_PIN_DKMS_PATH=".$root."/missing");'
             .'$second = pmssPinnedKernelState();'
-            .'putenv("PMSS_KERNEL_PIN_HOLD_PATH=".getenv("PMSS_KERNEL_PIN_BOOT_PATH")."/empty-hold");'
-            .'putenv("PMSS_KERNEL_PIN_DKMS_PATH=".getenv("PMSS_KERNEL_PIN_BOOT_PATH")."/not-a-directory");'
+            .'putenv("PMSS_KERNEL_PIN_HOLD_PATH=".$root."/empty-hold");'
+            .'putenv("PMSS_KERNEL_PIN_DKMS_PATH=".$root."/not-a-directory");'
             .'$third = pmssPinnedKernelState();'
             .'putenv("PMSS_KERNEL_PIN_ROOT_PATH=/");'
-            .'putenv("PMSS_KERNEL_PIN_DKMS_PATH=".getenv("PMSS_KERNEL_PIN_BOOT_PATH")."/wireguard-only");'
+            .'putenv("PMSS_KERNEL_PIN_DKMS_PATH=".$root."/wireguard-only");'
             .'$fourth = pmssPinnedKernelState();'
             .'echo json_encode([$first, $second, $third, $fourth, $GLOBALS["spaces"], $GLOBALS["queries"]]);', [
                 'PMSS_OS_RELEASE_PATH' => $dir.'/os-release', 'PMSS_KERNEL_PIN_BOOT_PATH' => $dir,
