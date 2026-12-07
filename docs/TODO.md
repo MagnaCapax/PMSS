@@ -16,6 +16,15 @@ Active work items are tracked in GitHub issues to avoid duplication between this
 
 ## Code Quality Audits
 
+- [ ] Preserve report-selection policies before sharing the two parsers in
+  `scripts/lib/diskIostat/sample.php`. Disk fields select the first `grp1` row
+  after the last Device header and throw on a missing header/row; CPU fields
+  select the first nonblank row after the last avg-cpu header and return nullable
+  fields when the report is incomplete. Both reject NUL-containing captures.
+  A shared header scanner must retain these distinctions and demonstrate a
+  complete net-negative arc; merely parameterizing both loops does not prove
+  fewer concepts. The bounded decomposition survey stopped without runtime
+  changes or a new behavior lock: runtime LOC delta 0, concepts delta 0.
 - [ ] Resolve the FireQOS security-ratchet baseline under operator direction.
   CI run 47737414980 confirms the failure from run 47724426389:
   `AccountPathOperationStaticTest` rejects
