@@ -243,17 +243,15 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   frozen common harness: `pmssRunInlinePhpJson()` drops their separate diagnostic
   and explicit exit-status assertion. No extraction was made; runtime LOC and
   concepts deltas remain 0. ADR 0022's delivery prerequisite remains unresolved.
-  The latest 2026-12-07 recheck inventoried 3,658 source paths from 5,366 tracked
-  regular files: 3,645 by extension and 13 additional PHP-prefix/shebang paths.
+  The latest 2026-12-07 recheck inventoried 3,667 source paths from 5,374 tracked
+  regular files: 3,654 by extension and 13 additional PHP-prefix/shebang paths.
   Six-significant-line windows (180-byte minimum, variable/declaration-name
-  normalization) over 1,074 first-party non-test paths found five overlapping
-  three-file groups, all in these facades. Shorter windows also matched the
-  customer terminate/reap copies covered by ADR 0022 above. PHP token comparisons
-  covered 2,202 first-party PHP-bearing paths, including embedded fixture programs;
-  reviewed short matches included assertion methods and adapters already calling
-  shared `observe()`, `releaseThenObserve()` and memory-stream helpers. Literal-
-  normalized line windows also matched imports and fixture setup; these heuristics
-  do not prove equivalent behavior or justify changing independently delivered files.
+  normalization) over 1,080 first-party non-test paths found six overlapping
+  three-file groups, all in these facades. Source review confirmed complete-group
+  preflight before ordered single-file loading. The legacy-loader scenario in
+  `PanelFacadeLoaderCompatibilityTest` still requires the batch API to remain
+  absent; introducing it from a facade would change that observed contract.
+  These scan thresholds do not prove the absence of other semantic duplication.
   The architectural stop rule ended the audit without an extraction: ADR 0322's
   helper-version delivery prerequisite remains unresolved. Runtime LOC and concepts
   deltas: 0. No executable files changed; tests remain on the testing machine.
