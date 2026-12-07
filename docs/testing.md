@@ -251,6 +251,21 @@ Pass sibling and helper modules relative to the first library's directory in the
 ordered third argument instead of repeating namespace loads; each retains its own `__DIR__`.
 Once a split is present in the baseline, list its modules explicitly rather than
 retaining existence guards or function-source slicing for the former unsplit layout.
+
+Refactor selection must also inspect existing source-location dependencies:
+`QbittorrentWatchdogPortsTest` slices `pmssPortManagerRequestServicePort()` from
+`scripts/lib/portManager/selection.php` to intercept socket availability. A move
+must preserve that interception and its rejected-preference reservation checks.
+Report consolidation has separate behavior locks: `showTrafficFormatTest` checks
+distinct external-account counts with duplicate inputs, while
+`QuotaSnapshotOverageTest` checks that a later filesystem failure suppresses all
+aggregate hard-limit diagnostics. Similar output envelopes do not establish
+interchangeable aggregation or diagnostic timing.
+The architectural survey stopped under the uncertainty rule without runtime
+changes or a new behavior lock: runtime LOC delta 0, concepts delta 0. The
+net-negative objective remains unmet. This documentation records inspected
+constraints, not a completed simplification; tests remain on the testing VM/CI.
+
 Result/throwable fixtures call the global `pmssTestingOperationCapture()` from
 `scripts/lib/testing/filesystem.php`; it returns the result and original throwable
 without closing resources. Its optional argument array retains explicit references.
