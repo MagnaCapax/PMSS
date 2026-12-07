@@ -951,6 +951,14 @@ file callers and directory conversion use the same acquisition path. The same
 fixture covers this first probe, cleanup refusals and cleanup-fault precedence;
 successful paths and ordinary symlink refusals retain their existing results.
 
+Private temporary directory removal requires a native integer status from a
+custom command runner; missing or malformed results return failure (`1`) rather
+than becoming successful cleanup through a cast. Integer statuses, scoped command
+bytes, validation order, default `runStep()` handling and thrown faults retain
+their behavior (ADR 0004). `PrivateTempRemovalStatusSafetyTest` intercepts validation
+and execution without removing files; tests run on the testing machine, with
+changed-file PHP syntax checks on the devbox.
+
 For any optimization/refactor touching existing CLI/API output, follow this
 minimal loop before merge:
 

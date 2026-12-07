@@ -83,7 +83,11 @@ function pmssRemovePrivateTempDir(string $path, string $prefix, string $descript
     $real = pmssPrivateTempDirRealpath($path, $prefix, $logger);
     if ($real === null) return 1;
     $command = 'rm -rf '.escapeshellarg($real);
-    if ($runner !== null) return (int) $runner($description, $command);
+    if ($runner !== null) {
+        $rc = $runner($description, $command);
+        // A missing or malformed status must not become successful cleanup through an integer cast.
+        return is_int($rc) ? $rc : 1;
+    }
     if (!function_exists('runStep')) {
         $log = $logger ?: 'logMessage';
         $log('[WARN] Unable to remove private temporary directory; runStep unavailable');
