@@ -226,23 +226,20 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   frozen common harness: `pmssRunInlinePhpJson()` drops their separate diagnostic
   and explicit exit-status assertion. No extraction was made; runtime LOC and
   concepts deltas remain 0. ADR 0022's delivery prerequisite remains unresolved.
-  The latest 2026-12-06 recheck inventoried 3,653 tracked source paths by extension,
-  PHP prefix or shebang, including bundled code and extensionless commands.
-  Six-significant-line windows (180-byte minimum, variable/declaration/literal
-  normalization) over 1,078 first-party non-test paths found four groups: three
-  import-list shapes and this fallback. The account commands have different
-  dependency lists and already share `pmssStdoutHeartbeatStartForStdout()`;
-  normalizing import paths does not establish duplicated implementations.
-  Eight-line windows without literal normalization found five overlapping groups,
-  all in these facades. Complete-body comparisons over 2,191 first-party PHP-bearing
-  paths found no three-file group of at least 220 normalized bytes after variable,
-  identifier and literal normalization. These heuristics do not prove equivalence.
-  Earlier shorter windows matched recursive iterator setup; token comparisons
-  found `pmssHermesRuntime.php` pipe closing, whose failure path reaps without
-  terminating. Prior log-directory matches already call `pmssEnsureSafeDir()`;
-  modes, diagnostics, ingress locking and metrics-only chmod remain caller policies.
-  No extraction was made; delivery/bootstrap prerequisites remain unresolved.
-  Runtime LOC and concepts deltas: 0. Tests remain on the testing machine.
+  The latest 2026-12-07 recheck inventoried 3,658 source paths from 5,366 tracked
+  regular files: 3,645 by extension and 13 additional PHP-prefix/shebang paths.
+  Six-significant-line windows (180-byte minimum, variable/declaration-name
+  normalization) over 1,074 first-party non-test paths found five overlapping
+  three-file groups, all in these facades. Shorter windows also matched the
+  customer terminate/reap copies covered by ADR 0022 above. PHP token comparisons
+  covered 2,202 first-party PHP-bearing paths, including embedded fixture programs;
+  reviewed short matches included assertion methods and adapters already calling
+  shared `observe()`, `releaseThenObserve()` and memory-stream helpers. Literal-
+  normalized line windows also matched imports and fixture setup; these heuristics
+  do not prove equivalent behavior or justify changing independently delivered files.
+  The architectural stop rule ended the audit without an extraction: ADR 0322's
+  helper-version delivery prerequisite remains unresolved. Runtime LOC and concepts
+  deltas: 0. No executable files changed; tests remain on the testing machine.
 
 ## Recently Completed
 
