@@ -30,8 +30,12 @@ function storageBenchmarkMdSyncBusy(string $sysBlockRoot): ?string
 {
     // Corrupt paths must retain the scan-failure result before glob() sees them.
     if (pmssFilesystemPathHasNulByte($sysBlockRoot)) return null;
-    foreach (glob(rtrim($sysBlockRoot, '/').'/md*/md/sync_action') ?: [] as $file) {
-        $raw = is_readable($file) ? file_get_contents($file) : false;
+    $files = glob(rtrim($sysBlockRoot, '/').'/md*/md/sync_action');
+    // Only native discovery lists and intact paths may reach filesystem probes.
+    if (!is_array($files)) return null;
+    foreach ($files as $file) {
+        if (!is_string($file) || $file === '' || pmssFilesystemPathHasNulByte($file)) continue;
+        $raw = is_readable($file) === true ? file_get_contents($file) : false;
         // Require acquired text before byte checks or trim() can coerce corrupt metadata into an activity.
         if (!is_string($raw) || pmssFilesystemPathHasNulByte($raw)) continue;
         $action = trim($raw);

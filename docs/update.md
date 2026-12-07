@@ -288,6 +288,13 @@ conversions and optional-null defaults retain their probe arguments and payloads
 (ADR 0173). `StorageHealthSmartInventorySafetyTest` covers refusals and compatibility
 through intercepted operations on the testing machine; devbox checks PHP syntax only.
 
+Storage benchmark RAID activity discovery requires an array of paths and skips
+empty, non-text or NUL-containing entries before filesystem probes. Only native
+readability success permits a read. Scan failures retain the unavailable result;
+valid scan order, first-busy selection and idle decisions stay unchanged (ADR 0273).
+StorageBenchmarkMdSyncDiscoverySafetyTest intercepts discovery and reads on the
+testing machine; devbox checks changed-file PHP syntax only.
+
 Storage benchmark modes already share fio/dd execution in
 `scripts/lib/storageBenchmark/jobs.php`. Their parameter schemas, read-only flags
 and result presentation remain mode-specific; file reservation and inode-checked
