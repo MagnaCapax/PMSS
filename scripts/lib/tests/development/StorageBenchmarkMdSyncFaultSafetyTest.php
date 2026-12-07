@@ -35,9 +35,10 @@ class StorageBenchmarkMdSyncFaultSafetyTest extends TestCase
     /** Native idle/busy results still publish one complete record with the existing schema. */
     public function testCompletedPreflightRetainsIdleAndAllBusyActivityRecords(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $actions = ['idle', 'resync', 'recover', 'check', 'repair', 'reshape'];
+        $script = $this->fixture().'$actions = '.var_export($actions, true).';'.<<<'PHP'
 $rows = [];
-foreach (['idle', 'resync', 'recover', 'check', 'repair', 'reshape'] as $action) {
+foreach ($actions as $action) {
     caseStart([], null);
     $GLOBALS['action'] = $action;
     $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkIdlePreflight',
@@ -46,7 +47,7 @@ foreach (['idle', 'resync', 'recover', 'check', 'repair', 'reshape'] as $action)
 echo json_encode($rows);
 PHP;
         $expected = [];
-        foreach (['idle', 'resync', 'recover', 'check', 'repair', 'reshape'] as $action) {
+        foreach ($actions as $action) {
             $idle = $action === 'idle';
             $entry = ['run_id' => 'fixture', 'test' => 'preflight-idle', 'ok' => $idle,
                 'ioping_avg_ms' => 2.5, 'iostat_util_pct' => 12.5];
@@ -64,8 +65,7 @@ PHP;
             .var_export($preflight, true).';'.<<<'PHP'
 $rows = [];
 foreach ($phases as $phase) {
-    foreach ([\RuntimeException::class, \Error::class] as $kind) {
-        caseStart([$phase => 'observation fault'], $kind);
+    foreach (caseKinds([$phase => 'observation fault']) as $kind) {
         $GLOBALS['action'] = 'resync';
         $function = $preflight ? 'storageBenchmarkIdlePreflight' : 'storageBenchmarkMdSyncBusy';
         $arguments = $preflight ? ['/fixture/evidence.jsonl', ['run_id' => 'fixture'], '/fixture/target', 100, 85]
@@ -102,7 +102,7 @@ PHP;
     private function fixture(): string
     {
         return \PMSS\Testing\ProcessFixture\source('BenchmarkMdSyncFaultFixture',
-            ['caseStart', 'observe', 'operationObserve']).<<<'PHP'
+            ['caseStart', 'caseKinds', 'observe', 'operationObserve']).<<<'PHP'
 function glob($pattern) {
     return observe(['glob', $pattern], ['/fixture/sys/block/md0/md/sync_action',
         '/fixture/sys/block/md1/md/sync_action', '/fixture/sys/block/md2/md/sync_action'], 'glob');

@@ -8,11 +8,13 @@ require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 
 class LighttpdNginxReaderCloseSafetyTest extends TestCase
 {
+    private const MODES = ['failure', 'healthy', 'partial', 'baseline', 'rotation', 'empty', 'escalation'];
+
     /** Invalid log sizes cannot reach state loading, cursor selection or recovery decisions. */
     public function testMalformedLogSizesPreserveStateAndCloseBeforeReading(): void
     {
         $cases = [];
-        foreach (['failure', 'healthy', 'partial', 'baseline', 'rotation', 'empty', 'escalation'] as $mode) {
+        foreach (self::MODES as $mode) {
             foreach ([null, false, true, -1, PHP_INT_MIN, 0.0, 1.5, INF, NAN, '', '0', '12', [], [1]] as $value) {
                 $cases[] = [$mode, true, [], null, ['size' => $value]];
             }
@@ -44,7 +46,7 @@ class LighttpdNginxReaderCloseSafetyTest extends TestCase
     public function testFailedClosureCannotPublishStateOrReturnRecoveryActions(): void
     {
         $cases = [];
-        foreach (['failure', 'healthy', 'partial', 'baseline', 'rotation', 'empty', 'escalation'] as $mode) {
+        foreach (self::MODES as $mode) {
             foreach ([false, null, 0, 1, '1'] as $close) $cases[] = [$mode, $close, [], null];
         }
         $this->assertSame(array_fill(0, count($cases), [[], true, false, [], 'close', false]),
@@ -57,10 +59,8 @@ class LighttpdNginxReaderCloseSafetyTest extends TestCase
     /** Valid completion retains restart/escalation decisions, healthy resets and partial-line cursors. */
     public function testSuccessfulClosureKeepsActionsAndPersistedFieldOrder(): void
     {
-        $modes = ['failure', 'healthy', 'partial', 'baseline', 'rotation', 'empty', 'escalation'];
-        $rows = $this->observe(array_map(static function ($mode) { return [$mode, true, [], null]; }, $modes));
-        foreach ($modes as $index => $mode) {
-            [$result, $identity, $live, $events, $published, $lineLength] = $rows[$index];
+        $rows = $this->observe(array_map(static function ($mode) { return [$mode, true, [], null]; }, self::MODES));
+        foreach (array_combine(self::MODES, $rows) as $mode => [$result, $identity, $live, $events, $published, $lineLength]) {
             $action = $mode === 'escalation' ? 'reconfigure'
                 : (in_array($mode, ['failure', 'partial', 'rotation'], true) ? 'restart' : null);
             $stage = $action === 'reconfigure' ? 2 : ($action === 'restart' ? 1 : 0);

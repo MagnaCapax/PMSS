@@ -8,7 +8,8 @@ class RuntimeForkDiagnosticsCounterSafetyTest extends TestCase
 {
     public function testMemoryCountersRejectOverflowWithoutDiscardingValidSiblings(): void
     {
-        $load = $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandDiagnostics.php', 'ForkCounterFixture', ['values.php']);
+        $fields = ['MemAvailable' => 'avail', 'MemTotal' => 'total', 'SwapFree' => 'swap_free',
+            'SwapTotal' => 'swap_total', 'Committed_AS' => 'committed', 'CommitLimit' => 'commit_limit'];
         $rows = $this->pmssRunInlinePhpJson(<<<'PHP'
 namespace ForkCounterFixture;
 // Intercept all host observations; the test reads no real proc or cgroup files.
@@ -20,8 +21,8 @@ function file_get_contents($path, $includePath, $context, $offset, $length) {
 }
 function pmssCgroupSelfPath() { return ''; }
 PHP
-            .$load.<<<'PHP'
-$fields = ['MemAvailable', 'MemTotal', 'SwapFree', 'SwapTotal', 'Committed_AS', 'CommitLimit'];
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandDiagnostics.php', 'ForkCounterFixture', ['values.php'])
+            .'$fields = '.var_export(array_keys($fields), true).';'.<<<'PHP'
 $firstOverflow = PHP_INT_SIZE === 8 ? '9223372036854775808' : '2147483648';
 $cases = ['valid' => '2048', 'zero' => '0', 'padded' => '00002048',
     'maximum' => (string) PHP_INT_MAX, 'padded-maximum' => '000'.PHP_INT_MAX,
@@ -49,8 +50,6 @@ echo json_encode($rows);
 PHP
         );
 
-        $fields = ['MemAvailable' => 'avail', 'MemTotal' => 'total', 'SwapFree' => 'swap_free',
-            'SwapTotal' => 'swap_total', 'Committed_AS' => 'committed', 'CommitLimit' => 'commit_limit'];
         $valid = ['valid' => '2.0MiB', 'zero' => '0.0MiB', 'padded' => '2.0MiB',
             'maximum' => sprintf('%0.1fMiB', PHP_INT_MAX / 1024.0),
             'padded-maximum' => sprintf('%0.1fMiB', PHP_INT_MAX / 1024.0)];

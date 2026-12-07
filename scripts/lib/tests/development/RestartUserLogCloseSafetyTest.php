@@ -40,16 +40,17 @@ PHP;
     /** Earlier refusals still close once; lock/short-write failures skip later output stages. */
     public function testEarlierFailuresRemainFailuresRegardlessOfCloseResult(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $phases = ['stat', 'chmod', 'chgrp', 'lock', 'write', 'flush'];
+        $script = $this->fixture().'$phases = '.var_export($phases, true).';'.<<<'PHP'
 $rows = [];
-foreach (['stat', 'chmod', 'chgrp', 'lock', 'write', 'flush'] as $phase) {
+foreach ($phases as $phase) {
     foreach ([false, true] as $closed) $rows[] = auditObserve($closed, true, $phase);
 }
 echo json_encode($rows);
 PHP;
         $prefix = ['open'];
         $expected = [];
-        foreach (['stat', 'chmod', 'chgrp', 'lock', 'write', 'flush'] as $phase) {
+        foreach ($phases as $phase) {
             $prefix[] = $phase;
             foreach ([false, true] as $closed) $expected[] = [false, true, false, array_merge($prefix, ['close'])];
         }

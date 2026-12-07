@@ -6,13 +6,14 @@ require_once __DIR__.'/../../testing/StorageBenchmarkFioTestCase.php';
 
 class StorageBenchmarkFioFloatCastSafetyTest extends StorageBenchmarkFioTestCase
 {
+    private const OPTIONS = ['runtime', 'iodepth', 'numjobs', 'direct', 'rwmixread'];
+
     public function testOutOfRangeNativeFloatsFailBeforeAnySideEffect(): void
     {
-        $cases = [];
         $upper = -(float) PHP_INT_MIN;
-        foreach (\pmssTestingFieldMutations([], ['runtime', 'iodepth', 'numjobs', 'direct', 'rwmixread'],
+        $cases = array_column(iterator_to_array(\pmssTestingFieldMutations([], self::OPTIONS,
             [$upper, $upper + 4096.0, $upper * 2.0, PHP_FLOAT_MAX,
-                (float) PHP_INT_MIN - 4096.0, (float) PHP_INT_MIN * 2.0, -PHP_FLOAT_MAX]) as [, $options]) $cases[] = $options;
+                (float) PHP_INT_MIN - 4096.0, (float) PHP_INT_MIN * 2.0, -PHP_FLOAT_MAX])), 1);
         $this->assertSame(array_fill(0, count($cases), [['ok' => false, 'error' => 'fio failed'], []]),
             $this->observe($cases));
     }
@@ -20,7 +21,7 @@ class StorageBenchmarkFioFloatCastSafetyTest extends StorageBenchmarkFioTestCase
     public function testRepresentableFloatsKeepTruncationCommandsMetricsAndCleanup(): void
     {
         $floats = []; $integers = [];
-        foreach (\pmssTestingFieldMutations([], ['runtime', 'iodepth', 'numjobs', 'direct', 'rwmixread'],
+        foreach (\pmssTestingFieldMutations([], self::OPTIONS,
             [0.0, -0.0, 0.9, -0.9, 1.0, 1.9, -1.9,
                 -(float) PHP_INT_MIN - 4096.0, (float) PHP_INT_MIN]) as [$key, $options]) {
             $value = $options[$key];
@@ -40,7 +41,7 @@ class StorageBenchmarkFioFloatCastSafetyTest extends StorageBenchmarkFioTestCase
     public function testIntegerLimitsAndLegacyScalarConversionsRemainAvailable(): void
     {
         $cases = [];
-        foreach (['runtime', 'iodepth', 'numjobs', 'direct', 'rwmixread'] as $key) {
+        foreach (self::OPTIONS as $key) {
             // Text conversion remains distinct from native float conversion, including at the limit.
             foreach (\pmssTestingFieldMutations([], [$key],
                 [PHP_INT_MAX, (string) PHP_INT_MAX, ' 7 ', '7e0', '7suffix', true, null]) as [, $options]) $cases[] = $options;
@@ -55,17 +56,16 @@ class StorageBenchmarkFioFloatCastSafetyTest extends StorageBenchmarkFioTestCase
     /** Intercept scripts/lib/storageBenchmark/fio.php to observe refusals before quoting or allocation. */
     private function observe(array $cases): array
     {
-        $script = $this->pmssFioFixture('BenchmarkFioFloatCastFixture', <<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssFioFixture('BenchmarkFioFloatCastFixture', <<<'PHP'
 function escapeshellarg($value) { $GLOBALS['events'][] = ['quote', $value]; return \escapeshellarg($value); }
 PHP
-        );
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+        ).'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $options) {
     $rows[] = fioObserve('/fixture/data', 4096, 3, array_replace($job, $options));
 }
 echo json_encode($rows);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP
+        );
     }
 }
