@@ -108,8 +108,7 @@ PHP;
             'scripts/lib/lighttpd/accessLog.php',
             'LighttpdAccessLogTrimFixture'
         );
-        $script .= <<<'PHP'
-$path = getenv('PMSS_TEST_ACCESS_LOG_PATH');
+        $script .= '$path = '.var_export($this->pmssMakeTempPath('pmss-lighttpd-access-log-io-'), true).';'.<<<'PHP'
 $results = [];
 foreach (['open-false', 'lock-false', 'identity-false', 'truncate-false', 'flush-false',
     'close-false', 'normal', 'lock-throw', 'identity-throw', 'truncate-throw',
@@ -135,9 +134,7 @@ foreach (['open-false', 'lock-false', 'identity-false', 'truncate-false', 'flush
 echo json_encode($results);
 PHP;
 
-        $results = $this->pmssRunInlinePhpJson($script, [
-            'PMSS_TEST_ACCESS_LOG_PATH' => $this->pmssMakeTempPath('pmss-lighttpd-access-log-io-'),
-        ]);
+        $results = $this->pmssRunInlinePhpJson($script);
         foreach ($results as $case => $result) {
             $throws = strpos($case, '-throw-') !== false;
             $openFails = strpos($case, 'open-false-') === 0;

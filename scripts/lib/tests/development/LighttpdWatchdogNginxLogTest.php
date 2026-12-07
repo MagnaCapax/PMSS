@@ -41,8 +41,7 @@ function fclose($handle) { $GLOBALS['closes']++; return \fclose($handle); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemStream.php', 'NginxReadFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/watchdogNginxLogReader.php', 'NginxReadFixture');
-        $script .= <<<'PHP'
-[$logPath, $statePath] = json_decode(getenv('PMSS_TEST_NGINX_READ'), true);
+        $script .= '[$logPath, $statePath] = '.var_export([$logPath, $statePath], true).';'.<<<'PHP'
 $original = file_get_contents($statePath);
 $logLine = file_get_contents($logPath);
 $results = [];
@@ -67,9 +66,7 @@ foreach (['stat', 'path-stat', 'state', 'seek', 'read', 'parse', 'tell', 'open-f
 file_put_contents($logPath, $logLine);
 echo json_encode($results);
 PHP;
-        $results = $this->pmssRunInlinePhpJson($script, [
-            'PMSS_TEST_NGINX_READ' => json_encode([$logPath, $statePath]),
-        ]);
+        $results = $this->pmssRunInlinePhpJson($script);
         $this->assertSame(26, count($results));
         foreach ($results as $case => $result) {
             // Snapshot failures now precede acquisition, so no stream needs closing.

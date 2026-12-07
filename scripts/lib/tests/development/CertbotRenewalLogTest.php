@@ -114,8 +114,7 @@ function file_get_contents($path, $includePath = false, $context = null, $offset
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/certbotRenewal.php', 'CertbotBoundedReadFixture');
-        $script .= <<<'PHP'
-[$path, $GLOBALS['mode'], $budget] = json_decode(getenv('PMSS_TEST_CERTBOT_BOUND'), true);
+        $observe = <<<'PHP'
 $GLOBALS['stats'] = 0;
 $GLOBALS['reads'] = [];
 $GLOBALS['failure'] = $GLOBALS['mode'] === 'read-error'
@@ -131,16 +130,14 @@ PHP;
             $throws = in_array($mode, ['read-exception', 'read-error'], true);
             $expected = $throws ? null : \pmssCertbotRenewalSummaryFromLog($mode === 'read-false' ? '' : $log);
             $this->assertSame([$expected, $throws, 1, [[false, null, 0, strlen($log)]]],
-                $this->pmssRunInlinePhpJson($script, [
-                    'PMSS_TEST_CERTBOT_BOUND' => json_encode([$path, $mode, strlen($log)]),
-                ]));
+                $this->pmssRunInlinePhpJson($script.'[$path, $GLOBALS["mode"], $budget] = '
+                    .var_export([$path, $mode, strlen($log)], true).';'.$observe));
         }
         // Invalid budgets must reach neither file-size nor data reads.
         foreach ([0, -1, PHP_INT_MIN] as $budget) {
             $this->assertSame([\pmssCertbotRenewalSummaryFromLog(''), false, 0, []],
-                $this->pmssRunInlinePhpJson($script, [
-                    'PMSS_TEST_CERTBOT_BOUND' => json_encode([$path, 'stat-false', $budget]),
-                ]));
+                $this->pmssRunInlinePhpJson($script.'[$path, $GLOBALS["mode"], $budget] = '
+                    .var_export([$path, 'stat-false', $budget], true).';'.$observe));
         }
     }
 
@@ -166,8 +163,7 @@ function stream_get_contents($handle, $length = -1) {
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/certbotRenewal.php', 'CertbotTailFixture');
-        $script .= <<<'PHP'
-[$GLOBALS['path'], $GLOBALS['mode']] = json_decode(getenv('PMSS_TEST_CERTBOT_TAIL'), true);
+        $observe = <<<'PHP'
 $GLOBALS['failure'] = strpos($GLOBALS['mode'], 'error') !== false
     ? new \Error('injected failure') : new \RuntimeException('injected failure');
 [$summary, $error] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssCertbotRenewalSummaryFromFile', [$GLOBALS['path'], 30]);
@@ -184,7 +180,8 @@ PHP;
                 $mode === 'seek-false' || $mode === 'read-false' ? '' : substr($log, -30)
             );
             $this->assertSame([$expected, $throws, true, strpos($mode, 'seek-') === 0 ? null : 30],
-                $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_CERTBOT_TAIL' => json_encode([$path, $mode])]));
+                $this->pmssRunInlinePhpJson($script.'[$GLOBALS["path"], $GLOBALS["mode"]] = '
+                    .var_export([$path, $mode], true).';'.$observe));
         }
     }
 }

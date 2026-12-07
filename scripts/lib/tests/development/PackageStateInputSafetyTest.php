@@ -169,8 +169,8 @@ function file_get_contents($path) {
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/packageState.php', 'PackageStateInputFixture');
-        $script .= '$GLOBALS["state"] = json_decode(getenv("PMSS_TEST_PACKAGE_STATE"), true); $GLOBALS["events"] = [];'
+        $script .= '$GLOBALS["state"] = '.var_export($state, true).'; $GLOBALS["events"] = [];'
             .$body.'echo json_encode([$results, $GLOBALS["events"]]);';
-        return $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_PACKAGE_STATE' => json_encode($state)]);
+        return $this->pmssRunInlinePhpJson($script);
     }
 }

@@ -115,8 +115,7 @@ function stream_get_contents($handle, $length = -1) {
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/liveStats.php', 'LiveStatsTailGrowthFixture');
-        $script .= <<<'PHP'
-[$GLOBALS['path'], $GLOBALS['append']] = json_decode(getenv('PMSS_TEST_LIVE_TAIL_GROWTH'), true);
+        $observe = <<<'PHP'
 $result = pmssLiveStatsLastLine($GLOBALS['path']);
 echo json_encode([$result, $GLOBALS['length'], !is_resource($GLOBALS['handle'])]);
 PHP;
@@ -133,9 +132,8 @@ PHP;
             ["first\n", str_repeat('x', 1017)."\nnew\n", str_repeat('x', 1017)],
         ] as [$content, $append, $expected]) {
             $this->pmssWriteFile($path, $content);
-            $this->assertSame([$expected, 1024, true], $this->pmssRunInlinePhpJson($script, [
-                'PMSS_TEST_LIVE_TAIL_GROWTH' => json_encode([$path, $append]),
-            ]));
+            $this->assertSame([$expected, 1024, true], $this->pmssRunInlinePhpJson(
+                $script.'[$GLOBALS["path"], $GLOBALS["append"]] = '.var_export([$path, $append], true).';'.$observe));
         }
     }
 
@@ -181,18 +179,13 @@ PHP;
         $script .= "require {$runtime};".$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'LiveStatsTailFixture');
         $script .= 'require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';';
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemStream.php', 'LiveStatsTailFixture', ['../liveStats.php']);
-        $script .= <<<'PHP'
-$GLOBALS['operation'] = getenv('PMSS_TEST_LIVE_TAIL_OPERATION');
-$type = getenv('PMSS_TEST_LIVE_TAIL_THROWABLE');
+        $script .= '[$GLOBALS["operation"], $type] = '.var_export([$operation, $type], true).';'.<<<'PHP'
 $GLOBALS['failure'] = $type === '' ? null : new $type('tail failure');
 $GLOBALS['stats'] = $GLOBALS['seeks'] = $GLOBALS['reads'] = $GLOBALS['closes'] = 0;
 [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssLiveStatsLastLine', ['/unused/log']);
 echo json_encode([$result, $caught === $GLOBALS['failure'], $GLOBALS['closes'],
     is_resource($GLOBALS['stream']), $GLOBALS['seeks'], $GLOBALS['reads']]);
 PHP;
-        return $this->pmssRunInlinePhpJson($script, [
-            'PMSS_TEST_LIVE_TAIL_OPERATION' => $operation,
-            'PMSS_TEST_LIVE_TAIL_THROWABLE' => $type,
-        ]);
+        return $this->pmssRunInlinePhpJson($script);
     }
 }

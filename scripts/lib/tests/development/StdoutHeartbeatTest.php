@@ -42,8 +42,7 @@ function proc_close($process) { ++$GLOBALS['closed']; return \proc_close($proces
 PHP;
         $script .= \pmssTestingFunctionExport('pmssProcessTerminateAndClose', 'HeartbeatStatusFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/stdoutHeartbeat.php', 'HeartbeatStatusFixture');
-        $script .= <<<'PHP'
-[$GLOBALS['parent'], $GLOBALS['status']] = json_decode(getenv('PMSS_TEST_HEARTBEAT_STATUS'), true);
+        $observe = <<<'PHP'
 $GLOBALS['opened'] = $GLOBALS['stopped'] = $GLOBALS['closed'] = 0;
 $pid = pmssStdoutHeartbeatStart();
 $published = isset($GLOBALS['PMSS_STDOUT_HEARTBEAT_PROCESS']);
@@ -53,20 +52,17 @@ echo json_encode([$pid, $published, $GLOBALS['opened'], $GLOBALS['stopped'], $GL
 PHP;
         $running = ['pid' => 42, 'running' => true];
         foreach ([null, false, 0, -1, '1234', 1.5] as $parent) {
-            $this->assertSame([null, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script, [
-                'PMSS_TEST_HEARTBEAT_STATUS' => json_encode([$parent, $running]),
-            ]));
+            $this->assertSame([null, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
+                $script.'[$GLOBALS["parent"], $GLOBALS["status"]] = '.var_export([$parent, $running], true).';'.$observe));
         }
         foreach ([false, [], ['pid' => 0, 'running' => true], ['pid' => -1, 'running' => true],
             ['pid' => '42', 'running' => true], ['pid' => 42], ['pid' => 42, 'running' => false], $running] as $status) {
             $success = $status === $running;
-            $this->assertSame([$success ? 42 : null, $success, 1, 1, 1], $this->pmssRunInlinePhpJson($script, [
-                'PMSS_TEST_HEARTBEAT_STATUS' => json_encode([1234, $status]),
-            ]));
+            $this->assertSame([$success ? 42 : null, $success, 1, 1, 1], $this->pmssRunInlinePhpJson(
+                $script.'[$GLOBALS["parent"], $GLOBALS["status"]] = '.var_export([1234, $status], true).';'.$observe));
         }
-        $this->assertSame([42, true, 1, 1, 1], $this->pmssRunInlinePhpJson($script, [
-            'PMSS_TEST_HEARTBEAT_STATUS' => json_encode([1, $running]),
-        ]));
+        $this->assertSame([42, true, 1, 1, 1], $this->pmssRunInlinePhpJson(
+            $script.'[$GLOBALS["parent"], $GLOBALS["status"]] = '.var_export([1, $running], true).';'.$observe));
     }
 
     /** A corrupted global must not close or signal an unrelated resource. */
