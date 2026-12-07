@@ -31,10 +31,8 @@ class StorageBenchmarkFioFloatCastSafetyTest extends StorageBenchmarkFioTestCase
         }
         $expected = $this->observe($integers);
         foreach ($expected as [$result, $events]) {
-            $this->assertTrue($result['ok']);
-            $this->assertSame(2, $result['result']['read_iops']);
-            $this->assertSame('allocate', $events[0]);
-            $this->assertSame(['read', 'unlink'], array_slice($events, -2));
+            $this->assertSame([true, 2, 'allocate', ['read', 'unlink']],
+                [$result['ok'], $result['result']['read_iops'], $events[0], array_slice($events, -2)]);
         }
         $this->assertSame($expected, $this->observe($floats));
     }
@@ -49,9 +47,8 @@ class StorageBenchmarkFioFloatCastSafetyTest extends StorageBenchmarkFioTestCase
             if ($key !== 'runtime') $cases[] = [$key => PHP_INT_MIN];
         }
         foreach ($this->observe($cases) as [$result, $events]) {
-            $this->assertTrue($result['ok']);
-            $this->assertSame('allocate', $events[0]);
-            $this->assertSame(['read', 'unlink'], array_slice($events, -2));
+            $this->assertSame([true, 'allocate', ['read', 'unlink']],
+                [$result['ok'], $events[0], array_slice($events, -2)]);
         }
     }
 

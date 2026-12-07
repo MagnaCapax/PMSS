@@ -64,13 +64,12 @@ class LighttpdNginxReaderCloseSafetyTest extends TestCase
             $action = $mode === 'escalation' ? 'reconfigure'
                 : (in_array($mode, ['failure', 'partial', 'rotation'], true) ? 'restart' : null);
             $stage = $action === 'reconfigure' ? 2 : ($action === 'restart' ? 1 : 0);
-            $this->assertSame($action === null ? [] : ['fixtur01' => $action], $result);
-            $this->assertSame([true, false, ['close', 'advance', 'write']],
-                [$identity, $live, array_slice($events, -3)]);
-            $this->assertSame([['/fixture/state.json', ['device' => 1, 'inode' => 2,
-                'offset' => $mode === 'empty' ? 0 : $lineLength,
-                'users' => ['fixtur01' => ['failureCycles' => $mode === 'empty' ? 2 : 0,
-                    'recoveryStage' => $stage]]], 0600]], $published);
+            $this->assertSame([$action === null ? [] : ['fixtur01' => $action], true, false,
+                ['close', 'advance', 'write'], [['/fixture/state.json', ['device' => 1, 'inode' => 2,
+                    'offset' => $mode === 'empty' ? 0 : $lineLength,
+                    'users' => ['fixtur01' => ['failureCycles' => $mode === 'empty' ? 2 : 0,
+                        'recoveryStage' => $stage]]], 0600]]],
+                [$result, $identity, $live, array_slice($events, -3), $published], $mode);
         }
     }
 

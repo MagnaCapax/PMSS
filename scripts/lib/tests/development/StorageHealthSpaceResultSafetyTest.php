@@ -46,13 +46,13 @@ class StorageHealthSpaceResultSafetyTest extends TestCase
             };
             // Neither mount needs device-ID lookup, keeping every case independent of the host.
             $entries = \pmssStorageHealthSnapshotSpace('fixture-time', ['/fixture/mount', '/'], $capture);
-            $this->assertSame([[
+            $this->assertSame([[[
                 'timestamp' => 'fixture-time', 'kind' => 'fs', 'device' => '/fixture/mount',
                 'severity' => 'warn', 'flags' => ['space_unreadable'], 'metrics' => [],
-            ], self::ROOT_ENTRY, [
+            ], self::ROOT_ENTRY], [
                 ["stat -f -c '%S %b %f %a %c %d' '/fixture/mount'", 15],
                 ["stat -f -c '%S %b %f %a %c %d' '/'", 15],
-            ]], [$entries[0], $entries[1], $calls], 'result '.$index);
+            ]], [$entries, $calls], 'result '.$index);
         }
         $this->assertSame(0, $object->calls);
     }

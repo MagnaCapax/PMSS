@@ -41,13 +41,11 @@ class LighttpdNginxCursorInputSafetyTest extends TestCase
         ];
         foreach ($this->observe(array_column($cases, 0)) as $index => [$actions, $events, $published, $live]) {
             [$cycles, $stage, $action] = $cases[$index][1];
-            $this->assertSame($action === null ? [] : ['fixtur01' => $action], $actions, 'case '.$index);
-            $this->assertSame(['close', 'write'], array_slice($events, -2));
-            $this->assertFalse($live);
-            $this->assertSame([['/fixture/state.json', ['device' => 1, 'inode' => 2,
-                'offset' => strlen($this->line()), 'users' => ['fixtur01' => [
-                    'failureCycles' => $cycles, 'recoveryStage' => $stage,
-                ]]], 0600]], $published);
+            $this->assertSame([$action === null ? [] : ['fixtur01' => $action], ['close', 'write'], false,
+                [['/fixture/state.json', ['device' => 1, 'inode' => 2,
+                    'offset' => strlen($this->line()), 'users' => ['fixtur01' => [
+                        'failureCycles' => $cycles, 'recoveryStage' => $stage,
+                    ]]], 0600]]], [$actions, array_slice($events, -2), $live, $published], 'case '.$index);
         }
     }
 
@@ -64,15 +62,13 @@ class LighttpdNginxCursorInputSafetyTest extends TestCase
             $baseline = $index >= 9;
             $atEnd = $index === 8;
             $restart = !$baseline && !$atEnd;
-            $this->assertSame($restart ? ['fixtur01' => 'restart'] : [], $actions, 'case '.$index);
-            $this->assertFalse($live);
-            $this->assertSame('state', $events[0]);
-            $this->assertSame(['close', 'write'], array_slice($events, -2));
-            $this->assertSame(['seek', $baseline || $atEnd ? strlen($this->line()) : 0], $events[1]);
-            $this->assertSame([['/fixture/state.json', ['device' => 1, 'inode' => 2,
-                'offset' => strlen($this->line()), 'users' => ['fixtur01' => [
-                    'failureCycles' => $atEnd ? 2 : 0, 'recoveryStage' => $restart ? 1 : 0,
-                ]]], 0600]], $published);
+            $this->assertSame([$restart ? ['fixtur01' => 'restart'] : [], false, 'state', ['close', 'write'],
+                ['seek', $baseline || $atEnd ? strlen($this->line()) : 0],
+                [['/fixture/state.json', ['device' => 1, 'inode' => 2,
+                    'offset' => strlen($this->line()), 'users' => ['fixtur01' => [
+                        'failureCycles' => $atEnd ? 2 : 0, 'recoveryStage' => $restart ? 1 : 0,
+                    ]]], 0600]]],
+                [$actions, $live, $events[0], array_slice($events, -2), $events[1], $published], 'case '.$index);
         }
     }
 
