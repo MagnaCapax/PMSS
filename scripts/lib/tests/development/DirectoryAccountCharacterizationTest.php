@@ -23,15 +23,14 @@ function pmssAccountPathRun($user, $home, $paths, $command) {
 }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssAccountDirectoryEnsure', 'DirectoryAccountFixture');
-        $script .= <<<'PHP'
-$GLOBALS['options'] = json_decode(getenv('PMSS_TEST_ACCOUNT_DIRECTORY'), true);
+        $script .= '$GLOBALS["options"] = '.var_export($options + [
+            'existing' => false, 'success' => true, 'path' => '/fixture/one/two', 'mode' => 0755,
+        ], true).';'.<<<'PHP'
 echo json_encode(operationObserve(__NAMESPACE__.'\\pmssAccountDirectoryEnsure',
     ['fixtur01', '/fixture/', $GLOBALS['options']['path'], $GLOBALS['options']['mode'], 0751,
         static function ($message) { observe(['log', $message], null, 'log'); }]));
 PHP;
-        return $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_ACCOUNT_DIRECTORY' => json_encode($options + [
-            'existing' => false, 'success' => true, 'path' => '/fixture/one/two', 'mode' => 0755,
-        ])]);
+        return $this->pmssRunInlinePhpJson($script);
     }
 
     public function testNestedCommandsKeepParentsBeforeLeafAndTheirExactModes(): void

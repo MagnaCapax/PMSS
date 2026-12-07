@@ -30,9 +30,9 @@ PHP;
             'ScgiPathInputFixture', ['queue.php']);
         $paths = ['', "\0", "\0/fixture/scgi.socket", "/fixture/scgi\0.socket", "/fixture/scgi.socket\0",
             '/fixture/scgi.socket', 'relative.socket', '/fixture/slot name.socket', "/fixture/scgi.socket\n"];
-        $script .= <<<'PHP'
+        $script .= '$paths = '.var_export($paths, true).';'.<<<'PHP'
 $results = [];
-foreach (json_decode(getenv('PMSS_TEST_SCGI_PATHS'), true) as $path) {
+foreach ($paths as $path) {
     $GLOBALS['path'] = $path;
     $GLOBALS['events'] = [];
     $sent = rtorrentScgiSend($path, "request\0bytes", 7);
@@ -41,7 +41,7 @@ foreach (json_decode(getenv('PMSS_TEST_SCGI_PATHS'), true) as $path) {
 }
 echo json_encode($results);
 PHP;
-        $results = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_SCGI_PATHS' => json_encode($paths)]);
+        $results = $this->pmssRunInlinePhpJson($script);
         $this->assertSame(count($paths), count($results));
         foreach ($paths as $index => $path) {
             $invalid = $path === '' || strpos($path, "\0") !== false;

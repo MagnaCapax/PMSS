@@ -38,8 +38,10 @@ PHP;
         // The same public-API trace can characterize the unsplit implementation on the testing VM.
         $script .= \pmssTestingFunctionExports(array_filter(['pmssEnsureDir', 'pmssDirectoryManagedEnsure'],
             'function_exists'), 'DirectoryConvergenceFixture');
-        $script .= <<<'PHP'
-$GLOBALS['options'] = json_decode(getenv('PMSS_TEST_DIRECTORY_OPTIONS'), true);
+        $script .= '$GLOBALS["options"] = '.var_export($options + [
+            'root' => true, 'mode' => 0700, 'uid' => 77, 'gid' => 88,
+            'chmod' => true, 'chown' => true, 'chgrp' => true, 'throwGroup' => '',
+        ], true).';'.<<<'PHP'
 $GLOBALS['failure'] = $GLOBALS['options']['throwGroup'] === 'error' ? new \Error('group fault') : new \RuntimeException('group fault');
 $GLOBALS['faults'] = ['chgrp' => empty($GLOBALS['options']['throwGroup']) ? null : $GLOBALS['failure']];
 [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture', [__NAMESPACE__.'\\pmssEnsureDir',
@@ -47,10 +49,7 @@ $GLOBALS['faults'] = ['chgrp' => empty($GLOBALS['options']['throwGroup']) ? null
         static function ($message) { observe(['log', $message], null, 'log'); }, 0751]]);
 echo json_encode([$result, $events, $caught !== null && $caught === $GLOBALS['failure']]);
 PHP;
-        return $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_DIRECTORY_OPTIONS' => json_encode($options + [
-            'root' => true, 'mode' => 0700, 'uid' => 77, 'gid' => 88,
-            'chmod' => true, 'chown' => true, 'chgrp' => true, 'throwGroup' => '',
-        ])]);
+        return $this->pmssRunInlinePhpJson($script);
     }
 
     public function testMetadataReadsAndRepairsKeepOrderAndOneOwnershipNote(): void

@@ -10,9 +10,8 @@ class NetworkFireqosRenderCharacterizationTest extends TestCase
 {
     private function render(array $case): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('FireqosRenderFixture', ['observe', 'operationObserve']);
-        $script .= <<<'PHP'
-$GLOBALS['case'] = json_decode(getenv('PMSS_TEST_FIREQOS_CASE'), true);
+        $script = \PMSS\Testing\ProcessFixture\source('FireqosRenderFixture', ['observe', 'operationObserve'])
+            .'$GLOBALS["case"] = '.var_export($case, true).';'.<<<'PHP'
 function pmssResolvePathFromEnv($key, $default) { return observe(['path', $key, $default], '/fixture/template', 'path'); }
 function is_file($path) { return observe(['file', $path], $GLOBALS['case']['exists'], 'file'); }
 function file_get_contents($path) { return observe(['read', $path], $GLOBALS['case']['template'], 'read'); }
@@ -27,7 +26,7 @@ $case = $GLOBALS['case'];
 $localnets = $case['localnets'] === null ? [new Localnet()] : $case['localnets'];
 echo json_encode(operationObserve(__NAMESPACE__.'\\networkBuildFireqosConfig', [$case['config'], ['fixtur01', 'fixtur02'], $localnets]));
 PHP;
-        return $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_FIREQOS_CASE' => json_encode($case)]);
+        return $this->pmssRunInlinePhpJson($script);
     }
 
     public function testFullBytesAndAcquisitionOrder(): void
