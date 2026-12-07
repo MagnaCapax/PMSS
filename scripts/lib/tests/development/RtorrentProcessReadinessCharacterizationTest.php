@@ -10,11 +10,11 @@ final class RtorrentProcessReadinessCharacterizationTest extends TestCase
 {
     private function readinessTrace(array $case): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RtorrentReadinessFixture', ['operationObserve']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('RtorrentReadinessFixture', ['observe', 'operationObserve']).<<<'PHP'
 function microtime($asFloat) { return $GLOBALS['now']; }
-function usleep($micros) { $GLOBALS['events'][] = ['sleep', $micros]; $GLOBALS['now'] += $micros / 1000000; }
-function file_get_contents($path) { $GLOBALS['events'][] = ['read', $path]; return $GLOBALS['case']['uptime']; }
-function crc32($user) { $GLOBALS['events'][] = ['hash', $user]; return $GLOBALS['case']['hash']; }
+function usleep($micros) { observe(['sleep', $micros], null, 'sleep'); $GLOBALS['now'] += $micros / 1000000; }
+function file_get_contents($path) { return observe(['read', $path], $GLOBALS['case']['uptime'], 'read'); }
+function crc32($user) { return observe(['hash', $user], $GLOBALS['case']['hash'], 'hash'); }
 PHP;
         $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';';
         $script .= \pmssTestingFunctionExports(['rtorrentProcessPidParse', 'rtorrentProcessNormalizePids', 'rtorrentProcessWaitForStablePids',
@@ -26,7 +26,7 @@ $GLOBALS['now'] = 100.0;
     if ($case['action'] === 'stable') {
         return rtorrentProcessWaitForStablePids(static function () {
             $pids = array_shift($GLOBALS['case']['samples']);
-            $GLOBALS['events'][] = ['pids', $pids];
+            observe(['pids', $pids], null, 'pids');
             if ($pids === 'throw') throw new \RuntimeException('provider failure');
             return $pids;
         }, $case['startup'], $case['stability'], $case['poll']);

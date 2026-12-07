@@ -9,14 +9,14 @@ class CustomerBackupRestoreProbeTest extends TestCase
 {
     public function testProcessScanClosesOnReturnsAndPreservesReadExceptions(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RestoreProcessProbeFixture', ['operationObserve']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('RestoreProcessProbeFixture', ['observe', 'operationObserve']).<<<'PHP'
 function function_exists($name) { return $name === 'posix_geteuid' && $GLOBALS['case'] !== 'no-posix'; }
 function posix_geteuid() { return 1000; }
 function failAt($stage) {
     if ($GLOBALS['case'] === $stage) throw $GLOBALS['failure'];
 }
 function opendir($path) {
-    $GLOBALS['events'][] = ['open', $path];
+    observe(['open', $path], null, 'open');
     return $GLOBALS['case'] === 'open' ? false : ($GLOBALS['handle'] = \pmssTestingMemoryStreamCreate());
 }
 function readdir($handle) {
@@ -24,7 +24,7 @@ function readdir($handle) {
     return array_shift($GLOBALS['entries']) ?? false;
 }
 function pmssCustomerFileRead($path, $safe) {
-    $GLOBALS['events'][] = ['read', $path, $safe];
+    observe(['read', $path, $safe], null, 'read');
     $kind = basename($path);
     failAt($kind);
     if ($GLOBALS['case'] === 'unreadable') return null;

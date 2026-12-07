@@ -10,19 +10,11 @@ class CgroupDirectThrottleCharacterizationTest extends TestCase
     private function observe(array $cases): array
     {
         // Pure fixture helpers stay global; only runtime exports need the local I/O shims.
-        $script = \PMSS\Testing\ProcessFixture\source('CgroupDirectThrottleFixture', ['operationObserve']).<<<'PHP'
-function is_file($path) { $GLOBALS['events'][] = 'file'; return $GLOBALS['state']['exists'] ?? true; }
-function is_writable($path) { $GLOBALS['events'][] = 'writable'; return $GLOBALS['state']['writable'] ?? true; }
-function file_get_contents($path) {
-    $GLOBALS['events'][] = 'read';
-    if ($GLOBALS['state']['throwRead'] ?? false) throw new \RuntimeException('fixture read');
-    return $GLOBALS['state']['raw'] ?? '8:0 100';
-}
-function file_put_contents($path, $value) {
-    $GLOBALS['events'][] = ['write', $value];
-    if ($GLOBALS['state']['throwWrite'] ?? false) throw new \Error('fixture write');
-    return $GLOBALS['state']['writeResult'] ?? strlen($value);
-}
+        $script = \PMSS\Testing\ProcessFixture\source('CgroupDirectThrottleFixture', ['observe', 'operationObserve']).<<<'PHP'
+function is_file($path) { return observe('file', $GLOBALS['state']['exists'] ?? true); }
+function is_writable($path) { return observe('writable', $GLOBALS['state']['writable'] ?? true); }
+function file_get_contents($path) { return observe('read', $GLOBALS['state']['raw'] ?? '8:0 100'); }
+function file_put_contents($path, $value) { return observe(['write', $value], $GLOBALS['state']['writeResult'] ?? strlen($value), 'write'); }
 PHP;
         $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/cgroup/policy.php'), true).';';
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directApply.php', 'CgroupDirectThrottleFixture');
@@ -31,6 +23,8 @@ PHP;
 $observed = [];
 foreach ($cases as $case) {
     $GLOBALS['state'] = $case;
+    $GLOBALS['faults'] = ['read' => !empty($case['throwRead']) ? new \RuntimeException('fixture read') : null,
+        'write' => !empty($case['throwWrite']) ? new \Error('fixture write') : null];
     $path = $case['path'] ?? '/sys/fs/cgroup/blkio/user.slice/user-1001.slice/blkio.throttle.read_iops_device';
     $device = $case['device'] ?? '8:0'; $dry = $case['dry'] ?? false;
     [[$result, $error], $events] = operationObserve('pmssTestingOperationSnapshot', [__NAMESPACE__.'\\'.(($case['clear'] ?? false)

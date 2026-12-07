@@ -10,16 +10,16 @@ class UserConfigEffectsCharacterizationTest extends TestCase
 {
     public function testServiceCommandsAndNonfatalCgroupFailureKeepTheirOrder(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('UserConfigServicesFixture', ['operationObserve']).'require_once '
+        $script = \PMSS\Testing\ProcessFixture\source('UserConfigServicesFixture', ['observe', 'operationObserve']).'require_once '
             .var_export(dirname(__DIR__, 2).'/user/userConfigCli.php', true).';';
         $script .= <<<'PHP'
-function pmssUserDockerEnabled($user, $store) { $GLOBALS['events'][] = 'docker'; return $GLOBALS['docker']; }
-function pmssUserLingerEnabled($user, $store) { $GLOBALS['events'][] = 'linger'; return $GLOBALS['linger']; }
+function pmssUserDockerEnabled($user, $store) { return observe('docker', $GLOBALS['docker']); }
+function pmssUserLingerEnabled($user, $store) { return observe('linger', $GLOBALS['linger']); }
 function runStep($label, $command) {
-    $GLOBALS['events'][] = [$label, $command]; return $label === 'Configuring cgroups' ? $GLOBALS['rc'] : 0;
+    return observe([$label, $command], $label === 'Configuring cgroups' ? $GLOBALS['rc'] : 0, 'step');
 }
-function pmssUserConfigCgroupApplyFailureLog($user, $rc) { $GLOBALS['events'][] = ['failure', $user, $rc]; }
-function pmssLogStatus($status, $message) { $GLOBALS['events'][] = [$status, $message]; }
+function pmssUserConfigCgroupApplyFailureLog($user, $rc) { observe(['failure', $user, $rc], null, 'failure'); }
+function pmssLogStatus($status, $message) { observe([$status, $message], null, 'status'); }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssUserConfigApplyCgroupAndDocker', 'UserConfigServicesFixture');
         $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';';
@@ -57,20 +57,19 @@ PHP;
 
     public function testLimitsRemainFailSoftAndDoNotWriteAfterPreparationFailure(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('UserConfigLimitsFixture', ['operationObserve']).'require_once '
+        $script = \PMSS\Testing\ProcessFixture\source('UserConfigLimitsFixture', ['observe', 'operationObserve']).'require_once '
             .var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function fwrite($handle, $message) { $GLOBALS['stderr'] .= $message; return strlen($message); }
-function pmssAddUserBonusQuotaPersist($user, $home) { $GLOBALS['events'][] = 'bonus'; return $GLOBALS['case'] !== 'bonus'; }
-function userApplyTrafficLimit($user) { $GLOBALS['events'][] = 'traffic'; }
+function pmssAddUserBonusQuotaPersist($user, $home) { return observe('bonus', $GLOBALS['case'] !== 'bonus'); }
+function userApplyTrafficLimit($user) { observe('traffic'); }
 function pmssIopsLimitTargetModes($user, $root) {
-    $GLOBALS['events'][] = ['targets', $user, $root];
-    return $GLOBALS['case'] === 'targets' ? [] : ['/fixture/runtime/limit' => 0600];
+    return observe(['targets', $user, $root], $GLOBALS['case'] === 'targets' ? [] : ['/fixture/runtime/limit' => 0600], 'targets');
 }
 function pmssIntegerSettingStorageDirEnsure($dir, $mode) {
-    $GLOBALS['events'][] = ['directory', $dir, $mode]; return $GLOBALS['case'] !== 'directory';
+    return observe(['directory', $dir, $mode], $GLOBALS['case'] !== 'directory', 'directory');
 }
 function pmssIntegerSettingTargetModesPersist($targets, $limit, &$error, $invalid) {
-    $GLOBALS['events'][] = ['persist', $limit, $invalid];
+    observe(['persist', $limit, $invalid], null, 'persist');
     if ($GLOBALS['case'] === 'throw') throw new \RuntimeException('fixture write');
     if ($GLOBALS['case'] === 'persist') { $error = 'fixture failure'; return false; }
     return true;
@@ -110,11 +109,10 @@ PHP;
         $start = strpos($source, '$port = (int)');
         $end = strpos($source, 'echo "Changing ruTorrent config', $start);
         $this->assertTrue($start !== false && $end !== false);
-        $script = <<<'PHP'
-namespace UserConfigPortFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('UserConfigPortFixture', ['observe']).<<<'PHP'
 function fwrite($handle, $message) { $GLOBALS['stderr'] .= $message; return strlen($message); }
 class Store {
-    function persist($user, $payload) { $GLOBALS['events'][] = [$user, $payload]; return $GLOBALS['success']; }
+    function persist($user, $payload) { return observe([$user, $payload], $GLOBALS['success'], 'persist'); }
 }
 PHP;
         $script .= '$code = '.var_export('namespace UserConfigPortFixture;'.substr($source, $start, $end - $start), true).';';

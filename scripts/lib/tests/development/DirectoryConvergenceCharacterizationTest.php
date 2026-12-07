@@ -11,34 +11,28 @@ class DirectoryConvergenceCharacterizationTest extends TestCase
     /** Export the actual implementation beside memory-only filesystem and account probes. */
     private function runFixture(array $options): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('DirectoryConvergenceFixture', ['operationObserve']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('DirectoryConvergenceFixture', ['observe', 'operationObserve']).<<<'PHP'
 function function_exists($name) { return strpos($name, 'posix_') === 0 || \function_exists($name); }
 function posix_geteuid() { return $GLOBALS['options']['root'] ? 0 : 99; }
-function posix_getpwnam($name) { $GLOBALS['events'][] = ['user', $name]; return ['uid' => $GLOBALS['options']['wantedUid'] ?? 0, 'gid' => 41]; }
-function posix_getgrnam($name) { $GLOBALS['events'][] = ['group', $name]; return ['gid' => 44]; }
-function posix_getpwuid($uid) { $GLOBALS['events'][] = ['account', $uid]; return ['name' => 'fixtur01']; }
+function posix_getpwnam($name) { return observe(['user', $name], ['uid' => $GLOBALS['options']['wantedUid'] ?? 0, 'gid' => 41], 'user'); }
+function posix_getgrnam($name) { return observe(['group', $name], ['gid' => 44], 'group'); }
+function posix_getpwuid($uid) { return observe(['account', $uid], ['name' => 'fixtur01'], 'account'); }
 function is_link($path) { return $path === ($GLOBALS['options']['link'] ?? null); }
 function is_dir($path) { return $path === '/fixture' || $path === '/fixture/leaf'; }
 function file_exists($path) { return is_dir($path); }
 function lstat($path) {
-    $GLOBALS['events'][] = ['stat', $path];
-    return ['uid' => $path === '/fixture' ? ($GLOBALS['options']['ancestorUid'] ?? 0) : 0, 'mode' => 0040755];
+    return observe(['stat', $path], ['uid' => $path === '/fixture' ? ($GLOBALS['options']['ancestorUid'] ?? 0) : 0, 'mode' => 0040755], 'stat');
 }
-function fileperms($path) { $GLOBALS['events'][] = ['mode', $path]; return $GLOBALS['options']['mode']; }
-function fileowner($path) { $GLOBALS['events'][] = ['uid', $path]; return $GLOBALS['options']['uid']; }
-function filegroup($path) { $GLOBALS['events'][] = ['gid', $path]; return $GLOBALS['options']['gid']; }
-function clearstatcache($all, $path) { $GLOBALS['events'][] = ['clear', $path]; }
-function chmod($path, $mode) { $GLOBALS['events'][] = ['chmod', $path, $mode]; return $GLOBALS['options']['chmod']; }
-function chown($path, $uid) { $GLOBALS['events'][] = ['chown', $path, $uid]; return $GLOBALS['options']['chown']; }
-function chgrp($path, $gid) {
-    $GLOBALS['events'][] = ['chgrp', $path, $gid];
-    if (!empty($GLOBALS['options']['throwGroup'])) throw $GLOBALS['failure'];
-    return $GLOBALS['options']['chgrp'];
-}
+function fileperms($path) { return observe(['mode', $path], $GLOBALS['options']['mode'], 'mode'); }
+function fileowner($path) { return observe(['uid', $path], $GLOBALS['options']['uid'], 'uid'); }
+function filegroup($path) { return observe(['gid', $path], $GLOBALS['options']['gid'], 'gid'); }
+function clearstatcache($all, $path) { observe(['clear', $path], null, 'clear'); }
+function chmod($path, $mode) { return observe(['chmod', $path, $mode], $GLOBALS['options']['chmod'], 'chmod'); }
+function chown($path, $uid) { return observe(['chown', $path, $uid], $GLOBALS['options']['chown'], 'chown'); }
+function chgrp($path, $gid) { return observe(['chgrp', $path, $gid], $GLOBALS['options']['chgrp'], 'chgrp'); }
 function mkdir($path, $mode) { throw new \RuntimeException('unexpected creation'); }
 function pmssAccountDirectoryEnsure(...$arguments) {
-    $GLOBALS['events'][] = ['delegate', array_slice($arguments, 0, 5)];
-    return false;
+    return observe(['delegate', array_slice($arguments, 0, 5)], false, 'delegate');
 }
 PHP;
         // The same public-API trace can characterize the unsplit implementation on the testing VM.
@@ -47,9 +41,10 @@ PHP;
         $script .= <<<'PHP'
 $GLOBALS['options'] = json_decode(getenv('PMSS_TEST_DIRECTORY_OPTIONS'), true);
 $GLOBALS['failure'] = $GLOBALS['options']['throwGroup'] === 'error' ? new \Error('group fault') : new \RuntimeException('group fault');
+$GLOBALS['faults'] = ['chgrp' => empty($GLOBALS['options']['throwGroup']) ? null : $GLOBALS['failure']];
 [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture', [__NAMESPACE__.'\\pmssEnsureDir',
     [$GLOBALS['options']['path'] ?? '/fixture/leaf', 0755, 'fixtur01', 'fixtur02',
-        static function ($message) { $GLOBALS['events'][] = ['log', $message]; }, 0751]]);
+        static function ($message) { observe(['log', $message], null, 'log'); }, 0751]]);
 echo json_encode([$result, $events, $caught !== null && $caught === $GLOBALS['failure']]);
 PHP;
         return $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_DIRECTORY_OPTIONS' => json_encode($options + [
