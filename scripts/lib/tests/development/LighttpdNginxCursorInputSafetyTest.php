@@ -18,9 +18,7 @@ class LighttpdNginxCursorInputSafetyTest extends TestCase
             }
             foreach (['object', 'resource'] as $kind) $cases[] = [$field, null, $kind];
         }
-        foreach ($this->observe($cases) as $index => $row) {
-            $this->assertSame([[], ['state', 'close'], [], false], $row, 'case '.$index);
-        }
+        $this->assertSame(array_fill(0, count($cases), [[], ['state', 'close'], [], false]), $this->observe($cases));
     }
 
     /** Native counters retain clamping and escalation; missing/null fields retain zero defaults. */

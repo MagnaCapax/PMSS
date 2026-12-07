@@ -18,9 +18,8 @@ class LighttpdNginxReaderCloseSafetyTest extends TestCase
             }
             $cases[] = [$mode, true, [], null, ['size-absent' => true]];
         }
-        foreach ($this->observe($cases) as [$result, $identity, $live, $events, $published]) {
-            $this->assertSame([[], true, false, ['close'], []], [$result, $identity, $live, $events, $published]);
-        }
+        $this->assertSame(array_fill(0, count($cases), [[], true, false, ['close'], []]),
+            array_map(static function ($row) { return array_slice($row, 0, 5); }, $this->observe($cases)));
     }
 
     /** Malformed stream results cannot authorize publication, even after valid failure evidence. */
@@ -34,11 +33,11 @@ class LighttpdNginxReaderCloseSafetyTest extends TestCase
         ] as $phase => $values) {
             foreach ($values as $value) $cases[] = ['failure', true, [], null, [$phase => $value]];
         }
-        foreach ($this->observe($cases) as [$result, $identity, $live, $events, $published]) {
-            $this->assertSame([[], true, false, [], 'close'],
-                [$result, $identity, $live, $published, end($events)]);
-            $this->assertFalse(in_array('advance', $events, true));
-        }
+        $this->assertSame(array_fill(0, count($cases), [[], true, false, [], 'close', false]),
+            array_map(static function ($row) {
+                [$result, $identity, $live, $events, $published] = $row;
+                return [$result, $identity, $live, $published, end($events), in_array('advance', $events, true)];
+            }, $this->observe($cases)));
     }
 
     /** A failed close must preserve the cursor even at either recovery threshold or first-run EOF. */
@@ -48,12 +47,11 @@ class LighttpdNginxReaderCloseSafetyTest extends TestCase
         foreach (['failure', 'healthy', 'partial', 'baseline', 'rotation', 'empty', 'escalation'] as $mode) {
             foreach ([false, null, 0, 1, '1'] as $close) $cases[] = [$mode, $close, [], null];
         }
-        foreach ($this->observe($cases) as $row) {
-            [$result, $identity, $live, $events, $published] = $row;
-            $this->assertSame([[], true, false, [], 'close'],
-                [$result, $identity, $live, $published, end($events)]);
-            $this->assertFalse(in_array('advance', $events, true));
-        }
+        $this->assertSame(array_fill(0, count($cases), [[], true, false, [], 'close', false]),
+            array_map(static function ($row) {
+                [$result, $identity, $live, $events, $published] = $row;
+                return [$result, $identity, $live, $published, end($events), in_array('advance', $events, true)];
+            }, $this->observe($cases)));
     }
 
     /** Valid completion retains restart/escalation decisions, healthy resets and partial-line cursors. */
@@ -85,11 +83,11 @@ class LighttpdNginxReaderCloseSafetyTest extends TestCase
                 foreach ([true, false] as $close) $cases[] = ['failure', $close, $faults, $kind];
             }
         }
-        foreach ($this->observe($cases) as $row) {
-            [$result, $identity, $live, $events, $published] = $row;
-            $this->assertSame([null, true, false, [], 'close'],
-                [$result, $identity, $live, $published, end($events)]);
-        }
+        $this->assertSame(array_fill(0, count($cases), [null, true, false, [], 'close']),
+            array_map(static function ($row) {
+                [$result, $identity, $live, $events, $published] = $row;
+                return [$result, $identity, $live, $published, end($events)];
+            }, $this->observe($cases)));
     }
 
     /** Intercept scripts/lib/lighttpd/watchdogNginxLogReader.php without log paths or service operations. */

@@ -46,9 +46,8 @@ PHP;
             $cases[] = ['path' => $path, 'clear' => true];
         }
         $cases[] = ['device' => "8:0\n", 'clear' => true];
-        foreach ($this->observe($cases) as $row) {
-            $this->assertSame([['ok' => false, 'reason' => 'invalid-target', 'cur' => null], []], $row);
-        }
+        $this->assertSame(array_fill(0, count($cases), [['ok' => false, 'reason' => 'invalid-target', 'cur' => null], []]),
+            $this->observe($cases));
     }
 
     public function testMissingAndUnwritableFilesRetainDifferentModePolicies(): void

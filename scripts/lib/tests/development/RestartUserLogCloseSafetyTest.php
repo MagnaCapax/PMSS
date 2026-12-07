@@ -17,11 +17,11 @@ foreach ([false, null, 0, 1, 0.0, 1.0, '', '1', 'true', [], [true], new \stdClas
 }
 echo json_encode($rows);
 PHP;
-        foreach ($this->pmssRunInlinePhpJson($script) as [$result, $identity, $live, $events, $payloads]) {
-            $this->assertSame([false, true, false], [$result, $identity, $live]);
-            $this->assertSame(['lock', 'write', 'flush', 'close'], array_slice($events, -4));
-            $this->assertSame(["{\"user\":\"fixtur01\",\"outcome\":\"success\"}\n"], $payloads);
-        }
+        $this->assertSame(array_fill(0, 24, [false, true, false, ['lock', 'write', 'flush', 'close'],
+            ["{\"user\":\"fixtur01\",\"outcome\":\"success\"}\n"]]), array_map(static function ($row) {
+                [$result, $identity, $live, $events, $payloads] = $row;
+                return [$result, $identity, $live, array_slice($events, -4), $payloads];
+            }, $this->pmssRunInlinePhpJson($script)));
     }
 
     /** Successful existing/new logs retain exact JSON bytes and the creation-only permission work. */
@@ -30,13 +30,11 @@ PHP;
         $script = $this->fixture().<<<'PHP'
 echo json_encode([auditObserve(true, false), auditObserve(true, true)]);
 PHP;
-        foreach ($this->pmssRunInlinePhpJson($script) as $index => [$result, $identity, $live, $events, $payloads]) {
-            $expected = ['open', 'stat'];
-            if ($index === 1) $expected = array_merge($expected, ['chmod', 'chgrp']);
-            $this->assertSame([true, true, false, array_merge($expected, ['lock', 'write', 'flush', 'close'])],
-                [$result, $identity, $live, $events]);
-            $this->assertSame(["{\"user\":\"fixtur01\",\"outcome\":\"success\"}\n"], $payloads);
-        }
+        $payloads = ["{\"user\":\"fixtur01\",\"outcome\":\"success\"}\n"];
+        $this->assertSame([
+            [true, true, false, ['open', 'stat', 'lock', 'write', 'flush', 'close'], $payloads],
+            [true, true, false, ['open', 'stat', 'chmod', 'chgrp', 'lock', 'write', 'flush', 'close'], $payloads],
+        ], $this->pmssRunInlinePhpJson($script));
     }
 
     /** Earlier refusals still close once; lock/short-write failures skip later output stages. */
@@ -53,11 +51,10 @@ PHP;
         $expected = [];
         foreach (['stat', 'chmod', 'chgrp', 'lock', 'write', 'flush'] as $phase) {
             $prefix[] = $phase;
-            foreach ([false, true] as $closed) $expected[] = array_merge($prefix, ['close']);
+            foreach ([false, true] as $closed) $expected[] = [false, true, false, array_merge($prefix, ['close'])];
         }
-        foreach ($this->pmssRunInlinePhpJson($script) as $index => [$result, $identity, $live, $events]) {
-            $this->assertSame([false, true, false, $expected[$index]], [$result, $identity, $live, $events]);
-        }
+        $this->assertSame($expected,
+            array_map(static function ($row) { return array_slice($row, 0, 4); }, $this->pmssRunInlinePhpJson($script)));
     }
 
     /** Original throwables propagate; close throwables retain PHP's normal finally precedence. */
@@ -74,9 +71,10 @@ foreach (['stat', 'chmod', 'chgrp', 'lock', 'write', 'flush', 'close'] as $phase
 }
 echo json_encode($rows);
 PHP;
-        foreach ($this->pmssRunInlinePhpJson($script) as [$result, $identity, $live, $events]) {
-            $this->assertSame([null, true, false, 'close'], [$result, $identity, $live, end($events)]);
-        }
+        $this->assertSame(array_fill(0, 28, [null, true, false, 'close']), array_map(static function ($row) {
+            [$result, $identity, $live, $events] = $row;
+            return [$result, $identity, $live, end($events)];
+        }, $this->pmssRunInlinePhpJson($script)));
     }
 
     /** Intercept scripts/lib/user/restartLog.php; native close releases only fixture-owned memory. */

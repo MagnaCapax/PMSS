@@ -9,6 +9,7 @@ class CustomerBackupRestoreProbeTest extends TestCase
 {
     public function testProcessScanClosesOnReturnsAndPreservesReadExceptions(): void
     {
+        $cases = ['no-posix', 'open', 'empty', 'match', 'other-uid', 'other-command', 'unreadable', 'enumerate', 'status', 'comm'];
         $script = \PMSS\Testing\ProcessFixture\source('RestoreProcessProbeFixture', ['observe', 'operationObserve']).<<<'PHP'
 function function_exists($name) { return $name === 'posix_geteuid' && $GLOBALS['case'] !== 'no-posix'; }
 function posix_geteuid() { return 1000; }
@@ -36,10 +37,10 @@ function closedir($handle) {
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/www/scriptsIncRestore.php', 'RestoreProcessProbeFixture');
-        $script .= <<<'PHP'
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ([new \RuntimeException('fixture failure'), new \Error('fixture failure')] as $failure) {
-    foreach (['no-posix', 'open', 'empty', 'match', 'other-uid', 'other-command', 'unreadable', 'enumerate', 'status', 'comm'] as $case) {
+    foreach ($cases as $case) {
         $GLOBALS['case'] = $case;
         $GLOBALS['failure'] = $failure;
         $GLOBALS['entries'] = $case === 'empty' ? ['.', '..', 'self'] : ['self', '123', '456'];
@@ -51,11 +52,9 @@ foreach ([new \RuntimeException('fixture failure'), new \Error('fixture failure'
 }
 echo json_encode($results);
 PHP;
-        foreach ($this->pmssRunInlinePhpJson($script) as [$case, $result, $caught, $open, $events]) {
+        $rows = [];
+        foreach ($cases as $case) {
             $throws = in_array($case, ['enumerate', 'status', 'comm'], true);
-            $this->assertSame($throws ? null : $case === 'match', $result, $case);
-            $this->assertSame($throws, $caught, $case);
-            $this->assertFalse($open, $case);
             $expected = $case === 'no-posix' ? [] : [['open', '/fixture/proc/']];
             if (!in_array($case, ['no-posix', 'open'], true)) {
                 foreach (in_array($case, ['empty', 'enumerate'], true) ? [] : ['123', '456'] as $pid) {
@@ -66,7 +65,8 @@ PHP;
                 }
                 $expected[] = ['close'];
             }
-            $this->assertSame($expected, $events, $case);
+            $rows[] = [$case, $throws ? null : $case === 'match', $throws, false, $expected];
         }
+        $this->assertSame(array_merge($rows, $rows), $this->pmssRunInlinePhpJson($script));
     }
 }
