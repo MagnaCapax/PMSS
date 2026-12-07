@@ -1233,6 +1233,18 @@ files by direct include references, exceeding this lane's 100-file test-scope
 limit. No extraction was made: the architectural stop applies, protected and
 cooling-period files stay untouched, and runtime LOC and concepts deltas are zero.
 
+The 2026-12-07 recheck at `e84e6c00d` inventoried 3,671 tracked source files by
+extension, PHP prefix or shebang. Six-significant-line windows across 1,119
+non-bundled, non-test files (140-byte minimum, variable normalization) found six
+overlapping three-file groups, all in the same panel-loader fallbacks. Function
+body comparisons across 2,200 non-bundled PHP-bearing files found no three-file
+group of at least 35 tokens after normalizing variables, identifiers and literals.
+Reading the three facades and ADR 0322 confirmed that shared loading still needs
+the delivery guarantee specified there; `PanelFacadeLoaderCompatibilityTest`
+retains the absent-batch-API contract for older loaders. The architectural stop
+rule applies: no extraction, runtime LOC delta 0 and concepts delta 0. No runtime,
+cooling-period or protected harness files changed; tests remain on the testing VM.
+
 Warning-free input fixtures share `pmssAssertNoPhpWarnings()` for PHP error-handler
 installation, capture and restoration. Keep malformed inputs and expected values
 at the callers. Every captured warning fails the shared empty-capture assertion;
