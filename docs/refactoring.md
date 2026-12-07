@@ -1620,6 +1620,19 @@ When a helper pattern reaches three similar implementations, extract the shared
 shape before shipping the third clone. The third implementation is the refactor
 trigger, not proof that a duplicated pattern should persist.
 
+WireGuard key derivation needs a credential-transport review before structural
+consolidation. `wgEnsureKeys()` in `scripts/lib/wireguard.php` and
+`wgDerivePublicKey()` in `scripts/lib/wireguard/guides.php` place private keys
+in shell pipeline text passed through `wgKeyMaterialResolve()` to
+`pmssCommandCapture()`. That capture helper embeds the text in a `bash -c`
+argument, then the process helper passes it to `proc_open()`. Quoting preserves
+shell argument boundaries but does not remove private material from process
+arguments. Source inspection alone does not establish cross-account visibility
+on deployed hosts. A code move would retain this transport; changing it requires
+security-focused characterization of private input, overrides, validation,
+diagnostics, modes and cleanup. The architectural simplification audit stopped
+on this boundary without modifying runtime code or claiming a LOC reduction.
+
 Unsigned decimal values that must fit a PHP integer use
 `pmssUnsignedDecimalIntParse()` from the runtime value module. It rejects raw
 whitespace, signs, non-digits, and overflow before casting, while accepting zero
