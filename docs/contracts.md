@@ -2218,6 +2218,15 @@ Automation often invokes these utilities; below are expected inputs and effects.
     without changing counters, exit codes, cap values or path validators.
   - Dynamic IOPS and apply logs use daily/3650/50M compressed rotation with
     delaycompress and create 0600, per ADR 0044's September amendment.
+  - Characterization interception: `CgroupApplyAuditCronTest::cycle()` evaluates
+    the library suffix beginning at `function pmssIopsWriteThrottle` and the
+    selected cron body inside `CgroupAuditCronFixture`. Its filesystem, writer
+    and audit replacements are namespace-local. Extracting either source body
+    into a normally included module requires adapting that interception first;
+    moving unchanged statements alone does not preserve the fixture boundary.
+    The 2026-12-07 decompose run retained these sources because the fixture was
+    in its cooling period. No runtime refactor or new behavior lock was landed;
+    runtime LOC delta 0 and concepts delta 0 leave that run's goal incomplete.
 
 - scripts/lib/agentDiagnostics/catalog.php
   - Static `io_sharing` commands report mode, local-policy presence, log age,
