@@ -105,6 +105,10 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   shared-helper scope rules. Preserve the set/clear distinctions in
   [ADR 0249](adr/0249-direct-cgroup-enforcement-boundaries.md), and demonstrate
   negative runtime LOC and concepts deltas for the complete replacement flow.
+  `CgroupApplyAuditCronTest.php` also extracts the throttle implementation from
+  the literal `function pmssIopsWriteThrottle` position in `directApply.php`;
+  retaining the public include alone does not preserve this interception seam.
+  The 2026-12-07 audit rechecked both dependencies without moving runtime code.
 - [ ] Resolve storage-benchmark result classification before unifying live and
   saved report flows. `storageBenchmarkRunFileTests()` in
   `scripts/lib/storageBenchmark/file.php` persists the mount device in `device`,
