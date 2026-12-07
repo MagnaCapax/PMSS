@@ -682,6 +682,8 @@ leak observation precedes explicit memory-stream cleanup. These helpers are used
 only by tests. Shared primitives are imported; runtime functions retain local I/O shims.
 Parent-owned stream, cleanup and input-boundary cases are embedded with `var_export()`
 rather than private JSON environment channels; child processes retain their I/O interception.
+Creation, dashboard-start, Docker launch/report, BFQ and FireQOS fixtures embed
+their parent-owned inputs likewise; runtime environment overrides remain explicit.
 Command, port-reservation and sendmail cleanup fixtures expand throwable families
 with `caseKinds()` at execution, keeping one parent scenario and paired expected rows.
 Stream fixtures likewise require `scripts/lib/testing/filesystem.php` and import

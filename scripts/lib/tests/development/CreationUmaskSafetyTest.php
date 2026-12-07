@@ -61,9 +61,9 @@ PHP;
         $script .= \pmssTestingFunctionExport('pmssSupportLocalFileOpenWithUmask', 'CreationUmaskFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/directories.php', 'CreationUmaskFixture', ['directoryManaged.php']);
         $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/diagnostics.php', 'CreationUmaskFixture');
-        $script .= <<<'PHP'
+        $observe = <<<'PHP'
 $results = [];
-foreach (json_decode(getenv('PMSS_TEST_CREATION_UMASK'), true) as [$kind, $initial, $boundary, $fault]) {
+foreach ($cases as [$kind, $initial, $boundary, $fault]) {
     $GLOBALS['boundary'] = $boundary; $GLOBALS['fault'] = $fault;
     caseStart([$boundary => 'creation fault'], ['exception' => \RuntimeException::class, 'error' => \Error::class][$fault] ?? null);
     $GLOBALS['failure'] = $GLOBALS['faults'][$boundary];
@@ -127,8 +127,6 @@ PHP;
                 }
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, [
-            'PMSS_TEST_CREATION_UMASK' => json_encode($cases),
-        ]));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script.'$cases = '.var_export($cases, true).';'.$observe));
     }
 }

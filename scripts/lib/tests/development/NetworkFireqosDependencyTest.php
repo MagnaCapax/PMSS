@@ -24,8 +24,7 @@ class NetworkFireqosDependencyTest extends TestCase
 function logMessage(string $message, array $context = []): void { $GLOBALS['logs'][] = $message; }
 PHP;
         $script .= 'require '.var_export($this->pmssRepoPath('scripts/lib/network/fireqos.php'), true).';';
-        $script .= <<<'PHP'
-putenv('PATH='.getenv('PMSS_TEST_EMPTY_PATH'));
+        $script .= 'putenv('.var_export('PATH='.$emptyPath, true).');'.<<<'PHP'
 $GLOBALS['logs'] = [];
 $config = "interface eth0\nrate 1000\n";
 $result = networkApplyFireqos($config);
@@ -34,7 +33,6 @@ echo json_encode(['result' => $result, 'logs' => $GLOBALS['logs'],
 PHP;
         $result = $this->pmssRunInlinePhpJson($script, [
             'PMSS_TEST_MODE' => '1',
-            'PMSS_TEST_EMPTY_PATH' => $emptyPath,
             'PMSS_FIREQOS_CONFIG_PATH' => $root.'/fireqos.conf',
             'PMSS_FIREQOS_LOG_PATH' => $root.'/fireqos.log',
         ]);

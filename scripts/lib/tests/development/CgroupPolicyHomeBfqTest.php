@@ -190,12 +190,10 @@ namespace CgroupPolicySlaveScanFixture;
 function glob($pattern) { return false; }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/readIopsStorage.php', 'CgroupPolicySlaveScanFixture');
-        $script .= <<<'PHP'
-echo json_encode(['active' => pmssCgroupPolicyMountBfqActive('/home', '/dev/vda', getenv('PMSS_TEST_BFQ_SYS_BLOCK'))]);
+        $script .= '$root = '.var_export($root, true).';'.<<<'PHP'
+echo json_encode(['active' => pmssCgroupPolicyMountBfqActive('/home', '/dev/vda', $root)]);
 PHP;
-        $this->assertSame(['active' => null], $this->pmssRunInlinePhpJson($script, [
-            'PMSS_TEST_BFQ_SYS_BLOCK' => $root,
-        ]));
+        $this->assertSame(['active' => null], $this->pmssRunInlinePhpJson($script));
     }
 
     public function testMissingMemberSchedulerKeepsInactiveResultUndeterminable(): void
@@ -223,12 +221,10 @@ function file_get_contents($path) {
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/readIopsStorage.php', 'CgroupPolicySchedulerReadFixture');
-        $script .= <<<'PHP'
-echo json_encode(['active' => pmssCgroupPolicyMountBfqActive('/home', '/dev/md1', getenv('PMSS_TEST_BFQ_SYS_BLOCK'))]);
+        $script .= '$root = '.var_export($root, true).';'.<<<'PHP'
+echo json_encode(['active' => pmssCgroupPolicyMountBfqActive('/home', '/dev/md1', $root)]);
 PHP;
-        $this->assertSame(['active' => null], $this->pmssRunInlinePhpJson($script, [
-            'PMSS_TEST_BFQ_SYS_BLOCK' => $root,
-        ]));
+        $this->assertSame(['active' => null], $this->pmssRunInlinePhpJson($script));
     }
 
     /** Path-shaped junk in the mount source must never escape /sys/block. */

@@ -43,9 +43,9 @@ PHP;
         $script .= \pmssTestingFunctionExports(['pmssHermesStartCommand', 'pmssHermesStart'], 'HermesStartCleanupFixture');
         $paths = \pmssHermesPaths('/fixture/fixtur01');
         $script .= '$paths = '.var_export($paths, true).';';
-        $script .= <<<'PHP'
+        $observe = <<<'PHP'
 $rows = [];
-foreach (json_decode(getenv('PMSS_TEST_HERMES_START_CLEANUP'), true) as [$case, $keys]) foreach (caseKinds($keys, $keys !== []) as $kind) {
+foreach ($cases as [$case, $keys]) foreach (caseKinds($keys, $keys !== []) as $kind) {
     $GLOBALS['case'] = $case;
     $GLOBALS['writes'] = [];
     [, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssHermesStart', [$paths]);
@@ -90,6 +90,6 @@ PHP;
                 ? [[$paths['pid'], "12345\n"], [$paths['port'], "24000\n"]] : [];
             array_push($expected, ...array_fill(0, $keys === [] ? 1 : 2, [$message, true, false, $events, $writes, $launch]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_HERMES_START_CLEANUP' => json_encode($cases)]));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script.'$cases = '.var_export($cases, true).';'.$observe));
     }
 }

@@ -65,9 +65,8 @@ function is_readable($path) { return $GLOBALS['kind'] !== 'home'; }
 function is_file($path) { return true; }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/agentDiagnostics/dockerDaemonConfig.php', 'DockerConfigOwnershipFixture');
-        $script .= <<<'PHP'
+        $script .= '$home = '.var_export($home, true).';'.<<<'PHP'
 $result = [];
-$home = getenv('PMSS_TEST_DOCKER_HOME');
 // Directory stats simulate account ownership; the real file has a different UID.
 $GLOBALS['uid'] = \fileowner($home) + 1;
 foreach (['directory', 'file', 'home'] as $kind) {
@@ -77,7 +76,7 @@ foreach (['directory', 'file', 'home'] as $kind) {
 echo json_encode($result);
 PHP;
         $this->assertSame(['config_dir_foreign_owner', 'unchecked', 'unchecked'],
-            $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_DOCKER_HOME' => $home]));
+            $this->pmssRunInlinePhpJson($script));
         $this->assertSame('{}', file_get_contents($path));
     }
 

@@ -16,8 +16,7 @@ function userDockerCollectPids($user, $debug, &$checkOk) { $checkOk = $GLOBALS['
 function pmssUserLog($user, $message) { $GLOBALS['userLogs'][] = $user.': '.$message; }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/docker/watchdog.php', 'DockerLaunchFixture');
-        $script .= <<<'PHP'
-[$root, $ticks, $setup, $preFiles] = json_decode(getenv('PMSS_TEST_DOCKER_LAUNCH'), true);
+        $script .= '[$root, $ticks, $setup, $preFiles] = '.var_export([$root, $ticks, $setup, $preFiles], true).';'.<<<'PHP'
 mkdir($root.'/runtime', 0700);
 putenv('PMSS_RUNTIME_DIR='.$root.'/runtime');
 foreach ($preFiles as $name => $body) file_put_contents($root.'/runtime/'.$name, $body);
@@ -41,7 +40,7 @@ $pre = [];
 foreach ($preFiles as $name => $body) $pre[$name] = file_get_contents($root.'/runtime/'.$name);
 echo json_encode([$results, $files, $modes, $pre]);
 PHP;
-        return $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_DOCKER_LAUNCH' => json_encode([$root, $ticks, $setup, $preFiles])]);
+        return $this->pmssRunInlinePhpJson($script);
     }
 
     public function testFirstLaunchAfterBootIsSilentAndLeavesAMarker(): void
