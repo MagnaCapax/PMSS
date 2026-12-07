@@ -49,10 +49,9 @@ PHP;
                 .'$GLOBALS["events"] = []; $GLOBALS["writeOk"] = '.var_export($writeOk, true).';'
                 .'pmssPinnedKernelBootPrepare('.var_export($dir, true).', '.var_export($dir.'/grub', true).', static function ($message) {});'
                 .'echo json_encode($GLOBALS["events"]);');
-            $this->assertSame(['write', $dir.'/grub', ["GRUB_DEFAULT='1>2'",
-                'GRUB_CMDLINE_LINUX_DEFAULT="quiet lsm='.self::DEFAULTS.',bpf"'], 'grub'], $result[0]);
-            $this->assertSame($writeOk ? 2 : 1, count($result));
-            if ($writeOk) $this->assertSame(['update-grub', $dir.'/grub', ''], $result[1]);
+            $this->assertSame(array_merge([['write', $dir.'/grub', ["GRUB_DEFAULT='1>2'",
+                'GRUB_CMDLINE_LINUX_DEFAULT="quiet lsm='.self::DEFAULTS.',bpf"'], 'grub']],
+                $writeOk ? [['update-grub', $dir.'/grub', '']] : []), $result);
         }
     }
 

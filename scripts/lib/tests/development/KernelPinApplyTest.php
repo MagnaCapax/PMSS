@@ -44,11 +44,11 @@ PHP;
     public function testVerifiedPinIsPassedToInstallerAndArtifactsAreChecked(): void
     {
         $result = $this->apply([]);
-        $this->pmssAssertArraySubsetSame([0 => [
+        $this->assertSame([[
             ['default', '/fixture/default/grub'],
             ['install', ['kernel '.PMSS_KERNEL_PIN_RELEASE, PMSS_KERNEL_PIN_URL, PMSS_KERNEL_PIN_SHA256]],
             ['prepare', '/fixture/boot', '/fixture/default/grub'],
-        ], 1 => [], 2 => ['/fixture/boot/vmlinuz-'.PMSS_KERNEL_PIN_RELEASE,
+        ], [], ['/fixture/boot/vmlinuz-'.PMSS_KERNEL_PIN_RELEASE,
             '/fixture/boot/initrd.img-'.PMSS_KERNEL_PIN_RELEASE, '/fixture/boot/grub/grub.cfg']], $result);
     }
 

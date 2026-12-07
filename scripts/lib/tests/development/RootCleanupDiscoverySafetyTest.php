@@ -46,16 +46,13 @@ PHP;
         $rows = $this->fixture(<<<'PHP'
 $rows = [];
 foreach (['open', 'wrap'] as $phase) {
-    foreach (['\RuntimeException', '\UnexpectedValueException'] as $kind) $rows[] = collect($phase, $kind);
+    foreach (['\RuntimeException', '\UnexpectedValueException'] as $kind) $rows[] = array_slice(collect($phase, $kind), 0, 3);
 }
 echo json_encode($rows);
 PHP
         );
-        $this->assertSame(4, count($rows));
-        foreach ($rows as $index => [$result, $caught, $events]) {
-            $this->assertSame([[], null, $index < 2 ? ['directory', 'open'] : ['directory', 'open', 'wrap']],
-                [$result, $caught, $events]);
-        }
+        $this->assertSame(array_merge(array_fill(0, 2, [[], null, ['directory', 'open']]),
+            array_fill(0, 2, [[], null, ['directory', 'open', 'wrap']])), $rows);
     }
 
     public function testEntryFailuresSkipOnlyTheAffectedLog(): void
@@ -63,15 +60,15 @@ PHP
         $rows = $this->fixture(<<<'PHP'
 $rows = [];
 foreach (['first-file', 'first-path', 'first-mtime', 'first-size'] as $phase) {
-    foreach (['\RuntimeException', '\UnexpectedValueException'] as $kind) $rows[] = collect($phase, $kind);
+    foreach (['\RuntimeException', '\UnexpectedValueException'] as $kind) {
+        [$result, $caught, $events] = collect($phase, $kind);
+        $rows[] = [$result, $caught, end($events)];
+    }
 }
 echo json_encode($rows);
 PHP
         );
-        $this->assertSame(8, count($rows));
-        foreach ($rows as [$result, $caught, $events]) {
-            $this->assertSame([['/var/log/second.log.1' => 9], null, 'second-size'], [$result, $caught, end($events)]);
-        }
+        $this->assertSame(array_fill(0, 8, [['/var/log/second.log.1' => 9], null, 'second-size']), $rows);
     }
 
     public function testSuccessfulDiscoveryKeepsOrderAndNonFollowingIteratorFlags(): void
@@ -100,9 +97,9 @@ PHP
     public function testMissingDirectoryAndNonFilesKeepTheirEarlyRefusals(): void
     {
         $rows = $this->fixture("echo json_encode([collect('', '\\RuntimeException', false), collect('', '\\RuntimeException', true, false)]);");
-        $this->assertSame([[], null, ['directory'], []], $rows[0]);
-        $this->assertSame([[], null, ['directory', 'open', 'wrap', 'first-file', 'second-file'],
-            [['/var/log', \FilesystemIterator::SKIP_DOTS],
-                [\RecursiveIteratorIterator::LEAVES_ONLY, \RecursiveIteratorIterator::CATCH_GET_CHILD]]], $rows[1]);
+        $this->assertSame([[[], null, ['directory'], []],
+            [[], null, ['directory', 'open', 'wrap', 'first-file', 'second-file'],
+                [['/var/log', \FilesystemIterator::SKIP_DOTS],
+                    [\RecursiveIteratorIterator::LEAVES_ONLY, \RecursiveIteratorIterator::CATCH_GET_CHILD]]]], $rows);
     }
 }

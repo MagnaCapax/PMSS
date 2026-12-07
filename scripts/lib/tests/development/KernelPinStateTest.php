@@ -52,10 +52,10 @@ PHP;
         $this->pmssAssertArraySubsetSame(['hold' => null, 'dkms' => []], $result[1]);
         $this->pmssAssertArraySubsetSame(['hold' => '', 'dkms' => null], $result[2]);
         $this->assertSame(['wireguard'], $result[3]['dkms']);
-        $this->assertSame(array_merge(array_merge(...array_fill(0, 3, [$dir, $dir.'/root'])), [$dir, '/']), $result[4]);
-        $this->assertSame(array_merge(...array_fill(0, 4, [
-            ['status', PMSS_KERNEL_PIN_PACKAGE], ['version', PMSS_KERNEL_PIN_PACKAGE],
-        ])), $result[5]);
+        $this->assertSame([array_merge(array_merge(...array_fill(0, 3, [$dir, $dir.'/root'])), [$dir, '/']),
+            array_merge(...array_fill(0, 4, [
+                ['status', PMSS_KERNEL_PIN_PACKAGE], ['version', PMSS_KERNEL_PIN_PACKAGE],
+            ]))], array_slice($result, 4));
     }
 
     public function testMissingBpfPlannerRefusesWithoutAnInstaller(): void

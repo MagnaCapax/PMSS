@@ -39,9 +39,8 @@ class RutorrentSafeJsonEncodeTest extends TestCase
 
     public function testValidUtf8KeepsTodaysBytesIncludingAFourByteEmoji(): void
     {
-        $rows = $this->encode([['a' => "caf\xc3\xa9", 'n' => 3], "\xf0\x9f\x98\x80"]);
-        $this->assertSame('{"a":"caf\u00e9","n":3}', $rows[0]);
-        $this->assertSame('"\ud83d\ude00"', $rows[1]);
+        $this->assertSame(['{"a":"caf\u00e9","n":3}', '"\ud83d\ude00"'],
+            $this->encode([['a' => "caf\xc3\xa9", 'n' => 3], "\xf0\x9f\x98\x80"]));
     }
 
     public function testAStrayByteStillBecomesAnUnderscoreNotAReplacementCharacter(): void
