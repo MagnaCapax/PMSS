@@ -252,7 +252,7 @@ class CgroupBfqWeightApplyTest extends TestCase
                 ],
             ]);
         // The bonus comes from the per-user store record (ADR 0213), shared with the CPU-priority cron.
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/cgroup/policy.php', [
+        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/cgroup/bfqPolicy.php', [
             'function pmssUserBonusPercentFromConfig(array $config): int',
             '$value <= PMSS_BFQ_FALLBACK_MAX_BONUS_PERCENT',
             'return pmssBfqApplyBonusWeight($base, pmssUserBonusPercentFromConfig($json));',

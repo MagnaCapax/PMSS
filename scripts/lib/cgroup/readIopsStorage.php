@@ -1,6 +1,7 @@
 <?php
-/** Host storage observations for legacy read-IOPS policy. @license GPL-3.0-only */
+/** Host device resolution and storage observations for cgroup policy. @license GPL-3.0-only */
 require_once __DIR__.'/../blockDeviceLeaves.php';
+require_once __DIR__.'/../runtime.php';
 
 /** Extract a safe block device name from a /dev path. */
 function pmssCgroupPolicyBlockDeviceName(string $devicePath): ?string
@@ -50,4 +51,70 @@ function pmssCgroupPolicyHomeStorageClassResolve(string $devicePath, string $sys
             elseif (trim($rotational) === '0' && $class === null) $class = 'ssd';
         });
     return $class;
+}
+
+/** Keep systemd IO property device targets to plain block-device paths. */
+function pmssCgroupPolicyDeviceTargetIsSafe(string $device): bool { return pmssPathAbsoluteStringIsSafe($device, ['allowTrailingSlash' => false, 'allowWhitespace' => false, 'requiredPrefix' => '/dev/']); }
+
+/** Resolve a mount source with the shared findmnt command shape. */
+function pmssCgroupPolicyMountSourceResolve(string $mountPath, ?callable $runner = null): string
+{
+    $mountPath = trim($mountPath);
+    if ($mountPath === '' || preg_match('/[\r\n\0]/', $mountPath) === 1) return '';
+    $findmnt = 'findmnt';
+    if ($runner === null) {
+        $runner = function (string $command): string { return trim((string) @shell_exec($command)); };
+        $findmnt = pmssCommandPath('findmnt');
+        if ($findmnt === '') return '';
+    }
+    $target = $mountPath === '/home' ? '/home' : escapeshellarg($mountPath);
+    return trim((string) $runner(($findmnt === 'findmnt' ? $findmnt : escapeshellarg($findmnt)).' -no SOURCE '.$target.' 2>/dev/null'));
+}
+
+/** Accept only complete kernel major:minor tokens, without trailing line breaks, before writes. */
+function pmssCgroupPolicyMajorMinorIsValid(string $majorMinor): bool { return preg_match('/^[0-9]+:[0-9]+\z/', $majorMinor) === 1; }
+
+/**
+ * Is BFQ the active elevator governing the I/O of the device backing $mountPath?
+ *
+ * Per-user blkio.bfq.weight values only take effect when BFQ is the scheduler on
+ * the device the I/O actually goes to, so "BFQ is active somewhere" is not the
+ * question worth asking — a boot disk running BFQ says nothing about /home.
+ *
+ * md and dm devices report scheduler "none" by design (a stacking driver has no
+ * elevator of its own), so for a stacked device the MEMBERS carry the scheduler
+ * and are checked instead.
+ *
+ * @return bool|null true/false when determinable, null when the topology cannot be
+ *                   read — callers fall back rather than treat unknown as failure.
+ */
+function pmssCgroupPolicyMountBfqActive(string $mountPath = '/home', ?string $source = null, string $sysBlock = '/sys/block'): ?bool
+{
+    $device = basename(trim($source ?? pmssCgroupPolicyMountSourceResolve($mountPath)));
+    if ($device === '' || preg_match('/^[A-Za-z0-9_-]+$/', $device) !== 1) return null;
+
+    $topology = pmssBlockDeviceLeaves($device, $sysBlock, static function (string $pattern) { return @glob($pattern); });
+    $complete = $topology['complete'];
+    foreach ($topology['leaves'] as $target) {
+        $schedFile = $sysBlock.'/'.$target.'/queue/scheduler';
+        if (!is_readable($schedFile) || ($scheduler = @file_get_contents($schedFile)) === false) {
+            $complete = false;
+            continue;
+        }
+        if (preg_match('/\[bfq\]/', $scheduler) === 1) return true;
+    }
+
+    // A failed member read cannot prove the whole backing topology lacks BFQ.
+    return $complete ? false : null;
+}
+
+/** Resolve major:minor from /sys/block; a partition resolves to its disk, since blkio throttle rules attach to a disk queue. */
+function pmssCgroupPolicyDeviceMajorMinorResolve(string $devicePath, ?callable $reader = null, ?callable $globber = null): ?string
+{
+    if (!pmssCgroupPolicyDeviceTargetIsSafe($devicePath)) return null;
+    $reader = $reader ?? static function (string $path): string { return trim((string) @file_get_contents($path)); };
+    $name = basename($devicePath); $parents = preg_match('/\A[A-Za-z0-9._+-]+\z/', $name) === 1 ? ($globber ?? 'glob')('/sys/block/*/'.$name.'/partition') : [];
+    if (is_array($parents) && count($parents) === 1) $name = basename(dirname(dirname($parents[0])));
+    $majorMinor = trim((string) $reader('/sys/block/'.$name.'/dev'));
+    return pmssCgroupPolicyMajorMinorIsValid($majorMinor) ? $majorMinor : null;
 }

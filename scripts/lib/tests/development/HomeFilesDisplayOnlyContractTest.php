@@ -135,7 +135,7 @@ class HomeFilesDisplayOnlyContractTest extends TestCase
     public function testSettingReadersUseRootStores(): void
     {
         $readers = [
-            'scripts/lib/cgroup/policy.php' => "\$config['bonusPercent']",
+            'scripts/lib/cgroup/bfqPolicy.php' => "\$config['bonusPercent']",
             'scripts/cron/cgroupBonusCpuWeightApply.php' => 'pmssUserBonusPercentFromConfig($json)',
             'scripts/cron/trafficLimits.php' => 'pmssTrafficLimitRootStateRead($thisUser, $userConfigStore)',
             'scripts/lib/user/traffic.php' => "getInt(\$username, 'uploadThrottleKib')",

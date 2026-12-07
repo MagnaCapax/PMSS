@@ -9,15 +9,8 @@
  * @author PMSS Team
  */
 
-require_once __DIR__.'/../runtime.php';
+require_once __DIR__.'/ioPolicy.php';
 require_once __DIR__.'/readIopsStorage.php';
-
-/** Return a positive integer setting or null without coercing invalid policy. */
-function pmssCgroupPolicyPositiveIntSetting($value): ?int
-{
-    $integer = pmssNumericInt($value);
-    return $integer !== null && $integer > 0 ? $integer : null;
-}
 
 /** Return read-IOPS floors keyed by storage class. */
 function pmssCgroupPolicyReadIopsClassFloors(array $policy): array
@@ -124,12 +117,11 @@ function pmssCgroupPolicyDerivedReadIopsCap(
 
     $floor = pmssCgroupPolicyReadIopsClassFloor($storageClass, $policy);
     $tierCeiling = pmssCgroupPolicyReadIopsTierCeiling($source, $policy);
-    if ($hostMaxReadIops === null || $weightSum <= 0 || $tierCeiling === null) {
-        return $tierCeiling === null ? $floor : pmssCgroupPolicyReadIopsClamp($floor, $floor, $tierCeiling);
+    $candidate = $floor;
+    if ($hostMaxReadIops !== null && $weightSum > 0 && $tierCeiling !== null) {
+        $share = pmssCgroupPolicyUserIoWeight($source, $policy) / $weightSum;
+        $oversell = pmssFiniteNonNegativeFloat($policy['cgroup']['assignMax']['iops'] ?? null);
+        $candidate = (int) floor(max(0.0, $hostMaxReadIops) * ($oversell !== null && $oversell > 0 ? $oversell : 2.0) * $share);
     }
-
-    $share = pmssCgroupPolicyUserIoWeight($source, $policy) / $weightSum;
-    $oversell = pmssFiniteNonNegativeFloat($policy['cgroup']['assignMax']['iops'] ?? null);
-    return pmssCgroupPolicyReadIopsClamp(
-        (int) floor(max(0.0, $hostMaxReadIops) * ($oversell !== null && $oversell > 0 ? $oversell : 2.0) * $share), $floor, $tierCeiling);
+    return $tierCeiling === null ? $floor : pmssCgroupPolicyReadIopsClamp($candidate, $floor, $tierCeiling);
 }

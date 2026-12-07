@@ -2146,6 +2146,20 @@ Automation often invokes these utilities; below are expected inputs and effects.
     validation. Missing/malformed fields are omitted independently. Root
     injection for tests and billing's existing schema remain unchanged.
 
+- scripts/lib/cgroup/policy.php
+  - The existing include and public helper names remain stable. `bfqPolicy.php`
+    owns BFQ sizing/bonus arithmetic and kernel decoding; `ioPolicy.php` owns
+    scalar normalization and ordered IO-property rendering. Read-cap policy
+    consumes that same normalizer, without owning the renderer's dependency.
+    `readIopsStorage.php` owns host device discovery and storage observations.
+  - Unreadable and failed scheduler reads share the same unknown-topology path.
+    Derived read caps use one candidate and final floor/ceiling projection for
+    measured and unavailable host capacity. Guard order, any-leaf BFQ selection,
+    numeric/text distinctions, skipped-key ordering and public results remain
+    unchanged. `CgroupPolicyCharacterizationTest` locks these policy results;
+    existing topology fault fixtures follow the moved implementation. Tests run
+    on testing machines; devbox checks changed-file PHP syntax only.
+
 - scripts/lib/cgroup/dynamicIopsPolicy.php / dynamicIopsAllocation.php / dynamicIopsShadow.php
   - Host-pool steering lives in `dynamicIopsPool.php`; account allocation fills
     the existing ordered record. Proposed/counterfactual charging, water filling

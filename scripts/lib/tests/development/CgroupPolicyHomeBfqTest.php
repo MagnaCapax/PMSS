@@ -189,7 +189,7 @@ class CgroupPolicyHomeBfqTest extends TestCase
 namespace CgroupPolicySlaveScanFixture;
 function glob($pattern) { return false; }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/policy.php', 'CgroupPolicySlaveScanFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/readIopsStorage.php', 'CgroupPolicySlaveScanFixture');
         $script .= <<<'PHP'
 echo json_encode(['active' => pmssCgroupPolicyMountBfqActive('/home', '/dev/vda', getenv('PMSS_TEST_BFQ_SYS_BLOCK'))]);
 PHP;
@@ -222,7 +222,7 @@ function file_get_contents($path) {
     return strpos($path, '/sdb/') !== false ? false : \file_get_contents($path);
 }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/policy.php', 'CgroupPolicySchedulerReadFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/readIopsStorage.php', 'CgroupPolicySchedulerReadFixture');
         $script .= <<<'PHP'
 echo json_encode(['active' => pmssCgroupPolicyMountBfqActive('/home', '/dev/md1', getenv('PMSS_TEST_BFQ_SYS_BLOCK'))]);
 PHP;
