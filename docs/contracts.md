@@ -296,6 +296,11 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   candidate cleanup without invoking conversion hooks. Valid scope checks and
   removal commands remain unchanged. `PrivateTempCanonicalInputSafetyTest`
   intercepts these boundaries; execution stays on the testing machine.
+  Type/writability probes require native `true`, and symlink probes require
+  native `false`, before allocation, ownership transfer or recursive removal.
+  Malformed probe results retain guarded candidate cleanup and the existing
+  null/failure results. Native boolean results and operation order are unchanged.
+  `PrivateTempProbeEvidenceSafetyTest` intercepts these observations without host I/O.
 
 - `pmssUserFileStatIsSingleRegular()` and its customer-local support copy require
   a native integer mode before applying the file-type mask. Missing or malformed
