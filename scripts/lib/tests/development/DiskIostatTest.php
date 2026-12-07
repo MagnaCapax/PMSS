@@ -28,15 +28,14 @@ namespace DiskIostatIopingFixture;
 function pmssSystemStatsIopingMs($path) { return $GLOBALS['latency']; }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/diskIostat/observe.php', 'DiskIostatIopingFixture');
-        $script .= <<<'PHP'
-$GLOBALS['latency'] = getenv('PMSS_TEST_IOPING_LATENCY');
+        $observe = <<<'PHP'
 echo json_encode(['value' => pmssDiskIostatReadIopingHomeMs()], JSON_PRESERVE_ZERO_FRACTION);
 PHP;
         foreach (['0ms' => 0.0, '0.2ms' => 0.2, '12.34ms' => 12.34] as $raw => $expected) {
-            $this->assertSame(['value' => $expected], $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_IOPING_LATENCY' => $raw]));
+            $this->assertSame(['value' => $expected], $this->pmssRunInlinePhpJson($script.'$GLOBALS["latency"] = '.var_export($raw, true).';'.$observe));
         }
         foreach (['na', '1..2ms', '.5ms', '12badms', "1ms\n", '1ms extra', str_repeat('9', 400).'ms'] as $raw) {
-            $this->assertSame(['value' => null], $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_IOPING_LATENCY' => $raw]));
+            $this->assertSame(['value' => null], $this->pmssRunInlinePhpJson($script.'$GLOBALS["latency"] = '.var_export($raw, true).';'.$observe));
         }
     }
 
@@ -177,17 +176,14 @@ namespace DiskIostatSlaveScanFixture;
 function glob($pattern) { return false; }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/diskIostat/devices.php', 'DiskIostatSlaveScanFixture');
-        $script .= <<<'PHP'
-[$class, $source, $devRoot] = json_decode(getenv('PMSS_TEST_IOSTAT_TOPOLOGY'), true);
+        $script .= '[$class, $source, $devRoot] = '.var_export([$class, $root.'/dev/md0', $root.'/dev'], true).';'.<<<'PHP'
 $runner = static function () use ($source): string { return $source; };
 echo json_encode([
     pmssDiskIostatHomeDevices(['md0'], $class, $runner, $devRoot),
     pmssDiskIostatSampleDevices(['md0', 'sda'], $class, $runner, $devRoot),
 ]);
 PHP;
-        $this->assertSame([null, ['md0', 'sda']], $this->pmssRunInlinePhpJson($script, [
-            'PMSS_TEST_IOSTAT_TOPOLOGY' => json_encode([$class, $root.'/dev/md0', $root.'/dev']),
-        ]));
+        $this->assertSame([null, ['md0', 'sda']], $this->pmssRunInlinePhpJson($script));
     }
 
     public function testDiscoverDevicesMatchesSharedDataDeviceFilter(): void
@@ -265,8 +261,7 @@ function copy($source, $destination) { $GLOBALS['copies']++; return true; }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/diskIostat.php', 'DiskIostatCaptureFixture', ['diskIostat/observe.php']);
         $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';';
-        $script .= <<<'PHP'
-$GLOBALS['captureResult'] = json_decode(getenv('PMSS_TEST_IOSTAT_CAPTURE'), true);
+        $observe = <<<'PHP'
 $GLOBALS['captures'] = $GLOBALS['parsed'] = $GLOBALS['writes'] = [];
 $GLOBALS['copies'] = 0;
 echo json_encode(array_merge(\pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssDiskIostatMain'),
@@ -286,7 +281,7 @@ PHP;
                     [PMSS_DISK_IOSTAT_HISTORY_RAW_LOG, FILE_APPEND],
                 ] : [],
                 $success ? 1 : 0,
-            ], $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_IOSTAT_CAPTURE' => json_encode($result)]));
+            ], $this->pmssRunInlinePhpJson($script.'$GLOBALS["captureResult"] = '.var_export($result, true).';'.$observe));
         }
     }
 
@@ -399,8 +394,7 @@ function file_put_contents($path, $data, $flags = 0) {
 PHP;
         $script .= $this->pmssInlinePhpFileWriteCompleteShim();
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/diskIostat.php', 'DiskIostatWriteFixture');
-        $script .= <<<'PHP'
-[$paths, $GLOBALS['shortIndex']] = json_decode(getenv('PMSS_TEST_IOSTAT_WRITES'), true);
+        $observe = <<<'PHP'
 $GLOBALS['writeIndex'] = 0;
 $ok = pmssDiskIostatWriteSnapshotFiles($paths[0], ['time' => 1], 'raw', $paths[1], $paths[2]);
 echo json_encode([$ok, $GLOBALS['writeIndex'], array_map('file_exists', $paths)]);
@@ -411,7 +405,7 @@ PHP;
             $expectedCalls = $shortIndex < 0 ? 3 : $shortIndex + 1;
             $this->assertSame([$shortIndex < 0, $expectedCalls, array_map(static function (int $index) use ($expectedCalls): bool {
                 return $index < $expectedCalls;
-            }, [0, 1, 2])], $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_IOSTAT_WRITES' => json_encode([$paths, $shortIndex])]));
+            }, [0, 1, 2])], $this->pmssRunInlinePhpJson($script.'[$paths, $GLOBALS["shortIndex"]] = '.var_export([$paths, $shortIndex], true).';'.$observe));
         }
     }
 

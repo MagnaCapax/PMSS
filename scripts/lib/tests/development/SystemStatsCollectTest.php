@@ -289,8 +289,7 @@ class SystemStatsCollectTest extends TestCase
         // Inject only the write result; keep path checks and append bytes real.
         $script = 'namespace SystemStatsAppendFixture;'.$this->pmssInlinePhpLimitedWriteShims().$this->pmssInlinePhpFileWriteCompleteShim();
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/systemStats/log.php', 'SystemStatsAppendFixture');
-        $script .= <<<'PHP'
-[$path, $GLOBALS['limit']] = json_decode(getenv('PMSS_TEST_STATS_APPEND'), true);
+        $observe = <<<'PHP'
 $result = pmssSystemStatsAppendLogLine($path, "ready\r\n");
 echo json_encode([$result, file_get_contents($path)]);
 PHP;
@@ -299,7 +298,7 @@ PHP;
             $this->pmssWriteFile($path, "prior\n");
             $record = $limit === false ? '' : substr("ready\n", 0, $limit === null ? 6 : $limit);
             $this->assertSame([$limit === null || $limit === 6, "prior\n".$record],
-                $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_STATS_APPEND' => json_encode([$path, $limit])]));
+                $this->pmssRunInlinePhpJson($script.'[$path, $GLOBALS["limit"]] = '.var_export([$path, $limit], true).';'.$observe));
         }
     }
 
@@ -343,16 +342,14 @@ function pmssDirEnsureExists($path, $mode) {
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/systemStats/log.php', 'SystemStatsParentSwapFixture');
-        $script .= <<<'PHP'
-[$path, $GLOBALS['redirect']] = json_decode(getenv('PMSS_TEST_STATS_PARENT_SWAP'), true);
+        $observe = <<<'PHP'
 echo json_encode([pmssSystemStatsAppendLogLine($path, 'blocked'), file_get_contents($GLOBALS['redirect'].'/stats.log')]);
 PHP;
         $root = $this->pmssMakeTempDir('pmss-stats-parent-swap-');
         $this->pmssEnsureDir($root.'/parent', 0755);
         $this->pmssWriteFile($root.'/redirect/stats.log', "prior\n");
-        $this->assertSame([false, "prior\n"], $this->pmssRunInlinePhpJson($script, [
-            'PMSS_TEST_STATS_PARENT_SWAP' => json_encode([$root.'/parent/stats.log', $root.'/redirect']),
-        ]));
+        $this->assertSame([false, "prior\n"], $this->pmssRunInlinePhpJson($script
+            .'[$path, $GLOBALS["redirect"]] = '.var_export([$root.'/parent/stats.log', $root.'/redirect'], true).';'.$observe));
         $this->assertFalse(file_exists($root.'/parent-old/stats.log'));
     }
 

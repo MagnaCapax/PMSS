@@ -35,17 +35,15 @@ function file_get_contents($path) {
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/dynamicIopsContention.php', 'ContentionPathFixture');
-        $script .= <<<'PHP'
-[$path, $GLOBALS['raw']] = json_decode(getenv('PMSS_TEST_CONTENTION_READ'), true);
+        $observe = <<<'PHP'
 $GLOBALS['reads'] = [];
 echo json_encode([pmssPsiFullAvg300($path), pmssBlkioReadCount($path, '8:0'), $GLOBALS['reads']], JSON_PRESERVE_ZERO_FRACTION);
 PHP;
         $raw = "full avg10=0.00 avg60=0.00 avg300=42.50 total=1\n8:0 Read 1200\n";
         foreach (['', "\0", "\0/fixture/pressure", "/fixture/pressure\0", "/fixture/pressure\0suffix",
             "/fixture/dir\0/pressure", " \0 "] as $path) {
-            $this->assertSame([null, null, []], $this->pmssRunInlinePhpJson($script, [
-                'PMSS_TEST_CONTENTION_READ' => json_encode([$path, $raw]),
-            ]));
+            $this->assertSame([null, null, []], $this->pmssRunInlinePhpJson($script
+                .'[$path, $GLOBALS["raw"]] = '.var_export([$path, $raw], true).';'.$observe));
         }
         // Accepted filenames are passed verbatim, including relative paths and whitespace.
         foreach (['/fixture/pressure', 'relative-pressure', ' /fixture/pressure ', '/fixture/path with spaces', ' '] as $path) {
@@ -58,9 +56,8 @@ PHP;
                 ["some avg300=5.00\n8:0 Write 9\n", null, null],
                 ["full avg300=150.00\n8:0 Read ".PHP_INT_MAX."0\n", null, null],
             ] as [$contents, $psi, $count]) {
-                $this->assertSame([$psi, $count, [$path, $path]], $this->pmssRunInlinePhpJson($script, [
-                    'PMSS_TEST_CONTENTION_READ' => json_encode([$path, $contents]),
-                ]));
+                $this->assertSame([$psi, $count, [$path, $path]], $this->pmssRunInlinePhpJson($script
+                    .'[$path, $GLOBALS["raw"]] = '.var_export([$path, $contents], true).';'.$observe));
             }
         }
     }
@@ -192,11 +189,11 @@ PHP;
         $script = <<<'PHP'
 namespace ContentionDemandFixture;
 function pmssCgroupDirectUserUidOrError($user, &$errors) { return 1001; }
-function pmssCgroupDirectUserSliceDir($uid) { return getenv('PMSS_TEST_CONTENTION_ROOT').'/slice'; }
+function pmssCgroupDirectUserSliceDir($uid) { return $GLOBALS['root'].'/slice'; }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/dynamicIopsContention.php', 'ContentionDemandFixture');
-        $script .= <<<'PHP'
-$root = getenv('PMSS_TEST_CONTENTION_ROOT'); $state = $root.'/state/contention.json';
+        $script .= '$root = '.var_export($root, true).';'.<<<'PHP'
+$state = $root.'/state/contention.json';
 $users = ['fixture' => []];
 // No unified hierarchy: save counts so the next cycle has a baseline.
 $first = pmssDynamicIopsContentionObserve($users, '8:0', 1000, false, $state, $root.'/absent', $root.'/host');
@@ -213,7 +210,7 @@ echo json_encode([$first, $savedFirst, $second, $savedSecond, $preview, $afterPr
     pmssJsonFileReadAssoc($state, true), fileperms($state) & 0777], JSON_PRESERVE_ZERO_FRACTION);
 PHP;
         [$first, $savedFirst, $second, $savedSecond, $preview, $afterPreview, $third, $savedThird, $mode] =
-            $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_CONTENTION_ROOT' => $root]);
+            $this->pmssRunInlinePhpJson($script);
         $this->pmssAssertArraySubsetSame(['current' => null, 'rates' => ['fixture' => null],
             'wants_more' => ['fixture' => false]], $first);
         $this->pmssAssertArraySubsetSame(['time' => 1000, 'counts' => [1001 => 1000], 'held' => [], 'rows' => []], $savedFirst);

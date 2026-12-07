@@ -28,8 +28,7 @@ function pmssSystemStatsPsiRead($path) { return observe($path, 'na'); }
 function pmssSystemStatsJbd2HomeRead() { return observe('jbd2', 'na'); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/systemStats.php', 'HostStatsCollectionFixture');
-        $script .= <<<'PHP'
-[$GLOBALS['memory'], $GLOBALS['ioping']] = json_decode(getenv('PMSS_TEST_HOST_COLLECTION'), true);
+        $observe = <<<'PHP'
 echo json_encode(operationObserve(__NAMESPACE__.'\\pmssSystemStatsCollect'));
 PHP;
         foreach ([
@@ -46,9 +45,8 @@ PHP;
             // The journal read is the last probe, after every pre-existing one.
             $events = array_merge(['/proc/stat', '/proc/diskstats', 50000, '/proc/stat', '/proc/diskstats', 'memory', 'ioping', '/proc/loadavg'],
                 $ioping ? ['/', '/home'] : [], ['ps', '/proc/pressure/io', '/proc/pressure/memory', 'jbd2']);
-            $this->assertSame([$expected, $events], $this->pmssRunInlinePhpJson($script, [
-                'PMSS_TEST_HOST_COLLECTION' => json_encode([$memory, $ioping]),
-            ]));
+            $this->assertSame([$expected, $events], $this->pmssRunInlinePhpJson($script
+                .'[$GLOBALS["memory"], $GLOBALS["ioping"]] = '.var_export([$memory, $ioping], true).';'.$observe));
         }
     }
 
@@ -91,8 +89,7 @@ function copy($source, $target) { return observe(['copy', $source, $target], tru
 PHP;
         // Every observation and write is intercepted; no host probe or managed file is touched.
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/diskIostat.php', 'HostStatsRunnerFixture');
-        $script .= <<<'PHP'
-[$mode, $GLOBALS['writeOk']] = json_decode(getenv('PMSS_TEST_HOST_RUNNER'), true);
+        $observe = <<<'PHP'
 [[$observed, $output], $events] = operationObserve('pmssTestingStdoutCapture', ['pmssTestingOperationMessageCapture',
     [__NAMESPACE__.'\\pmssDiskIostatMain', [static function ($command) use ($mode) {
         $GLOBALS['events'][] = ['run', $command];
@@ -116,9 +113,8 @@ PHP;
             ['exception', true, 0, "runner failed\n", $initial],
             ['error', true, 'runner error', '', $initial],
         ] as [$mode, $writeOk, $result, $output, $events]) {
-            $this->assertSame([$result, $output, $events], $this->pmssRunInlinePhpJson($script, [
-                'PMSS_TEST_HOST_RUNNER' => json_encode([$mode, $writeOk]),
-            ]));
+            $this->assertSame([$result, $output, $events], $this->pmssRunInlinePhpJson($script
+                .'[$mode, $GLOBALS["writeOk"]] = '.var_export([$mode, $writeOk], true).';'.$observe));
         }
     }
 
