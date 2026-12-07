@@ -197,6 +197,19 @@ Keep the canonical installer/update details under `docs/install.md` and
   legacy line rendering and checked append. `diskIostat/observe.php` appends
   supplemental observations to the pure iostat fields; its facade retains
   checked publication and one runner invocation path (ADRs 0162 and 0226).
+  `diskIostat/sample.php` retains distinct report-selection contracts: disk
+  fields use the first `grp1` row after the last Device header and throw when
+  that header or row is absent; CPU fields use the first nonempty row after
+  the last avg-cpu header and return nullable fields for invalid counters.
+  Both reject NUL-containing captures before selecting any report. A shared
+  scanner must preserve these different row predicates and failure results.
+  The bounded decompose survey inspected these paths alongside resource
+  accumulation, config backups, tracker cleanup, dynamic IOPS, web configuration
+  and transfer orchestration. It established no safe, complete net-negative arc
+  within 20 files/2,000 changed lines and stopped under the uncertainty rule.
+  Runtime LOC delta and concepts delta are both 0; no new behavior lock was
+  added, so the simplification objective remains unmet. Runtime and tests stay
+  unchanged; test execution remains on the testing machine/CI.
 - **scripts/lib/userTransfer/** keeps metadata interpretation behind the existing
   transfer includes. `sessionBencode.php` owns pure session decoding,
   `qbittorrentCategoryPreservation.php` owns category probes and preservation
