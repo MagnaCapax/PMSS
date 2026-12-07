@@ -248,34 +248,34 @@ Keep the canonical installer/update details under `docs/install.md` and
   using its checked single-file API (#1254). Missing, linked or unreadable siblings
   still leave the whole group unavailable; no new delivered dependency is required
   (ADR 0322).
-  The latest 2026-12-06 DRY recheck inventoried 5,342 tracked paths and selected
-  3,635 source paths by extension, PHP prefix or shebang, including extensionless
-  commands and bundled code. Function-body and four- and six-line passes
-  normalized variables; additional passes normalized literals, compared similar
-  function bodies and counted repeated blocks within individual files.
-  These are candidate searches, not equivalence proofs. The
-  three-facade fallback remains governed by ADR 0322's delivery prerequisite;
-  `PanelFacadeLoaderCompatibilityTest` also checks that the batch API remains
-  absent with a legacy loader. Shorter matches include recursive-iterator setup
-  shared by ownership inspection, manifest generation, fixture copying and snapshot
-  link validation, not a shared operation; the bootstrap must stay self-contained.
+  The 2026-12-07 DRY recheck inventoried 5,369 tracked paths: 2,506 PHP files
+  and 3,579 sources selected by PHP/shell/JavaScript extension, PHP prefix or
+  PHP/shell shebang. Three- and six-line runtime passes and four- and five-line
+  fixture passes normalized variables; further passes normalized strings and compared
+  45-token PHP windows. Runtime grouping excluded ruTorrent, `_lib`, vendor and
+  test trees; the whole-tree function pass retained them. Repeated ruTorrent login
+  methods remain upstream code outside the permitted refactoring scope.
+  Candidate matches do not establish equivalence. ADR 0322's delivery prerequisite
+  still governs the three facades; `PanelFacadeLoaderCompatibilityTest` requires
+  the batch API to remain absent with a legacy loader. Recursive-iterator setup
+  matches ownership inspection, manifest generation, fixture copying and snapshot
+  link validation, not a shared operation; the bootstrap remains self-contained.
   Five boot, locale and account-I/O fixtures repeat checked child execution and JSON
-  decoding. The existing JSON runner does not retain their explicit exit-status
-  assertion and captured-stderr diagnostic; the common harness is protected in this
-  run. Installer download fallbacks also repeat within `install-ai-tools.sh` and
-  across `install-media-stack.sh`, including checksum acquisition. Both installers
-  can re-execute a downloaded temporary script; extracting a sibling shell library
-  needs delivery guarantees for that standalone path before callers depend on it.
-  A further token-window comparison distinguishes child cleanup contracts:
+  decoding. `pmssRunInlinePhpJson()` lacks their exit-status assertion and captured
+  stderr diagnostic; extending the common harness is prohibited in this run.
+  Native-process matches retain the identity policies and ADR 0016 boundary above.
+  Installer download and checksum fallbacks repeat within `install-ai-tools.sh` and
+  `install-media-stack.sh`; both can re-execute downloaded temporary scripts, so
+  a sibling shell library needs delivery guarantees for that standalone path.
+  Token-window matches also distinguish child cleanup contracts:
   `pmssDockerLsioSeedCapture()` and `pmssAgentRun()` close two pipes, then attempt
   termination and reaping; `pmssToggleAppQuiAccountCommand()` closes three pipes
   before the same child cleanup. `pmssHermesStart()` closes three pipes and reaps
-  without termination. Their nested `finally` blocks preserve cleanup after a
-  close throws; a shared implementation must retain both pipe ownership and
-  the caller's termination policy, not infer equivalence from matching windows.
-  No runtime extraction was made; runtime LOC and concepts deltas remain 0.
-  Syntax checks do not apply to this documentation-only change; execution tests
-  remain on the testing VM and CI.
+  without termination. Nested `finally` blocks preserve cleanup after a close
+  throws; any shared implementation must retain pipe ownership and termination
+  policy. The audit stops at the existing harness and delivery prerequisites.
+  No runtime extraction was made: runtime LOC and concepts deltas remain 0. No
+  PHP/shell syntax checks apply; execution tests remain on the testing VM and CI.
 - **etc/skel/www/configureTorrentClientsVersion.php** owns switch-lock acquisition
   until a successful return transfers the stream to its caller. A thrown `flock()`
   closes the stream; busy locks still close before the unchanged refusal is built.
