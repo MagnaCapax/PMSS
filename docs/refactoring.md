@@ -1696,6 +1696,24 @@ The sysctl swap-device probe rejects NUL bytes and dot path components before
 reading sysfs. Valid device names retain their rotational checks; malformed
 names return the existing slow-device result.
 
+The 2026-12-07 decompose survey also inspected storage-health reporting and
+acquisition, traffic/resource aggregation, MOTD, quota snapshots, service setup,
+and the larger provisioning and panel entrypoints beyond the recent-file list.
+It did not establish a substantial, behavior-preserving reduction within the
+20-file/2,000-line budget. The 2,163-line bootstrap retains its standalone
+recovery contract; the 552-line phase-2 entrypoint explicitly retains its
+one-caller web-stack step (`updateCompressionCharacterizationTest`). Resource
+codec/live-reader loading must remain independent of aggregation classes
+(`ResourceLogCodecCharacterizationTest`). SMART combines both capture streams
+and annotates timeouts, whereas NVMe requires successful stdout; sharing their
+acquisition policy would change these contracts. Customer helper moves also
+need their existing delivery preflight preserved. These observations do not
+prove that no further simplification exists. The uncertainty stop rule ended
+this survey without runtime edits or a new behavior lock: cumulative runtime
+LOC delta 0, concepts delta 0. The net-negative objective remains unmet; existing
+tests and the protected harness remain unchanged. No PHP/shell syntax checks
+apply to this documentation-only record; test execution stays on the testing VM.
+
 ### Third-Instance Refactor Trigger
 
 When code review identifies that a proposed function has the same API shape as
