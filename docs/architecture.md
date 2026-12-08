@@ -250,6 +250,10 @@ Keep the canonical installer/update details under `docs/install.md` and
   and tile projection. **userMediaStackPanel.php** projects installed-state
   observations after its existing reads. Both keep their delivery boundaries,
   output contracts and action policies (ADR 0203).
+  Panel decomposition must also preserve source-based behavior locks:
+  `PanelBackgroundStartSessionTest` reads the launch command from this helper;
+  `RestartUserTest` and `AppsCatalogTest` check its local recovery-helper load.
+  A file move alone does not establish equivalent behavior or helper delivery.
 - **etc/skel/www/appsRuntime.php** and **userMediaStackPanel.php** close their
   log-tail streams in `finally`, including when seek or read throws. Existing
   paths, limits, fallback results, whitespace and HTML escaping stay intact.
