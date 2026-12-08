@@ -85,7 +85,7 @@ final class IoPriorityAccountDemoteTest extends TestCase
             $readOverride ?? function (int $tid) use (&$classes, &$read) { $read[] = $tid; return $classes[$tid] ?? null; },
             function (int $tid) use (&$classes, &$set): bool { $set[] = $tid; $classes[$tid] = self::BEST_EFFORT; return true; },
             $this->tempDir.'/proc',
-            function (string $line) use (&$log): void { $log[] = $line; },
+            $this->pmssMakeArrayLogger($log),
             $max,
             $seconds,
             $clock ?? self::ticking()
@@ -175,7 +175,7 @@ final class IoPriorityAccountDemoteTest extends TestCase
                 }
                 return null;
             },
-            static function (int $tid): bool { return true; },
+            self::pmssMakeCallbacks(['set' => true])['set'],
             false
         );
         $this->pmssAssertArraySubsetSame(['unread' => 1, 'realtime' => 0], $result);
@@ -245,7 +245,7 @@ final class IoPriorityAccountDemoteTest extends TestCase
         // 9202: the setter fails because the task ended.
         $result = \pmssIoPriorityAccountDemoteRun(
             $this->tempDir.'/proc',
-            static function (int $tid) { return self::REALTIME; },
+            self::pmssMakeCallbacks(['read' => self::REALTIME])['read'],
             static function (int $tid) use ($gone): bool {
                 if ($tid === 9202) {
                     @unlink($gone);
@@ -328,10 +328,10 @@ final class IoPriorityAccountDemoteTest extends TestCase
         $this->task(4300, 4300, self::status(2000));
         $log = [];
         $rc = \pmssIoPriorityAccountDemoteUpdateStep(
-            static function (int $tid) { return self::REALTIME; },
-            static function (int $tid): bool { return false; },
+            self::pmssMakeCallbacks(['read' => self::REALTIME])['read'],
+            self::pmssMakeCallbacks(['set' => false])['set'],
             $this->tempDir.'/proc',
-            function (string $line) use (&$log): void { $log[] = $line; },
+            $this->pmssMakeArrayLogger($log),
             100,
             120.0
         );
@@ -346,10 +346,10 @@ final class IoPriorityAccountDemoteTest extends TestCase
         $this->task(4350, 4350, self::status(2000));
         $log = [];
         $rc = \pmssIoPriorityAccountDemoteUpdateStep(
-            static function (int $tid) { return null; },
-            static function (int $tid): bool { return true; },
+            self::pmssMakeCallbacks(['read' => null])['read'],
+            self::pmssMakeCallbacks(['set' => true])['set'],
             $this->tempDir.'/proc',
-            function (string $line) use (&$log): void { $log[] = $line; },
+            $this->pmssMakeArrayLogger($log),
             100,
             120.0
         );

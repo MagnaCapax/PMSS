@@ -43,7 +43,7 @@ final class DockerTorrentClientProxyTest extends TestCase
         $fixture = $this->inspectFixture('transmission', '9091');
         $this->assertSame(9091, \pmssLighttpdDockerClientPortFromInspect($fixture, 'transmission'));
         $this->assertSame(9091, \pmssLighttpdDockerClientPort('customer', 'transmission',
-            static function () use ($fixture): string { return json_encode($fixture); }));
+            self::pmssMakeCallbacks(['inspect' => json_encode($fixture)])['inspect']));
         $stopped = $fixture;
         $stopped['State']['Running'] = false;
         $this->assertSame(null, \pmssLighttpdDockerClientPortFromInspect($stopped, 'transmission'));
@@ -56,7 +56,7 @@ final class DockerTorrentClientProxyTest extends TestCase
         $wrongName = $fixture;
         $wrongName['Name'] = '/other';
         $this->assertSame(null, \pmssLighttpdDockerClientPortFromInspect($wrongName, 'transmission'));
-        $this->assertSame(null, \pmssLighttpdDockerClientPort('bad/user', 'transmission', static function (): string { return '{}'; }));
+        $this->assertSame(null, \pmssLighttpdDockerClientPort('bad/user', 'transmission', self::pmssMakeCallbacks(['inspect' => '{}'])['inspect']));
     }
 
     public function testDockerFragmentsUsePanelGateAndClientPaths(): void
@@ -77,7 +77,7 @@ final class DockerTorrentClientProxyTest extends TestCase
         }
         $this->assertSame(23001, \pmssLighttpdDockerClientPortFromInspect($fixture, 'qbittorrent'));
         $this->assertSame(23001, \pmssLighttpdDockerClientPort('customer', 'qbittorrent',
-            static function () use ($fixture): string { return json_encode($fixture); }));
+            self::pmssMakeCallbacks(['inspect' => json_encode($fixture)])['inspect']));
         foreach (['wildcard', 'label', 'stopped', 'name', 'multiple'] as $case) {
             $invalid = $fixture;
             if ($case === 'wildcard') $invalid['NetworkSettings']['Ports']['8080/tcp'][0]['HostIp'] = '0.0.0.0';

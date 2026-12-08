@@ -19,7 +19,7 @@ class HomeOwnerScanTest extends TestCase
 
     private function idle(): callable
     {
-        return static function (string $cmd, int $t): array { return ['rc' => 0, 'stdout' => '', 'stderr' => '']; };
+        return self::pmssMakeCallbacks(['capture' => ['rc' => 0, 'stdout' => '', 'stderr' => '']])['capture'];
     }
 
     public function testOwnerCommandIsBoundedIdleClassAndQuotesTheHome(): void
@@ -137,9 +137,9 @@ class HomeOwnerScanTest extends TestCase
     private function runFixture(string $root, array $state, callable $now, ?callable $capture = null, ?string $only = null, array $extra = []): array
     {
         $accounts = ['acct' => $this->account(), 'zero' => $this->account(null)];
-        $quiet = static function (): array { return ['avg60' => 1.5, 'total' => 1000000]; };
+        $fixed = self::pmssMakeCallbacks(['psi' => ['avg60' => 1.5, 'total' => 1000000], 'inodes' => 9000, 'sleep' => null]);
         return \pmssHomeOwnerScanRun($extra + ['root' => $root, 'now' => $now, 'state' => $state, 'allowed' => \pmssHomeOwnerScanRootPaths(), 'only' => $only,
-            'psi' => $quiet, 'inodes' => static function (): int { return 9000; }, 'sleep' => static function (int $seconds): void {},
+            'psi' => $fixed['psi'], 'inodes' => $fixed['inodes'], 'sleep' => $fixed['sleep'],
             'account' => static function (string $name) use ($accounts): ?array { return $accounts[$name] ?? null; },
             'capture' => $capture ?? static function (string $cmd, int $t): array {
                 return ['rc' => 0, 'stdout' => strpos($cmd, 'getcap') === false ? "o\t0\t0\t644\tf\tevil\0" : '', 'stderr' => ''];
@@ -153,7 +153,7 @@ class HomeOwnerScanTest extends TestCase
 
     public function testRunNamesOrphanSymlinkAndUidZeroHomesAndSkipsSystemEntries(): void
     {
-        $out = $this->runFixture($this->homeFixture(), ['homes' => []], static function (): int { return 1000000; });
+        $out = $this->runFixture($this->homeFixture(), ['homes' => []], self::pmssMakeCallbacks(['now' => 1000000])['now']);
         $classes = [];
         foreach ($out['events'] as $event) {
             $classes[$event['home']][] = $event['class'];
@@ -168,11 +168,11 @@ class HomeOwnerScanTest extends TestCase
     public function testSecondRunReportsNothingNewAndHealedFindingsGoToResolvedHistory(): void
     {
         $root = $this->homeFixture();
-        $first = $this->runFixture($root, ['homes' => []], static function (): int { return 1000; });
+        $first = $this->runFixture($root, ['homes' => []], self::pmssMakeCallbacks(['now' => 1000])['now']);
         $state = $this->stateAfter(['homes' => [], 'resolved' => []], $first, 1000);
-        $again = $this->runFixture($root, $state, static function (): int { return 2000; });
+        $again = $this->runFixture($root, $state, self::pmssMakeCallbacks(['now' => 2000])['now']);
         $this->assertSame([0, 0, 0, false, []], [$again['counts']['new'], $again['counts']['changed'], $again['counts']['resolved'], $again['counts']['first_run'], $again['events']]);
-        $healed = $this->runFixture($root, $state, static function (): int { return 3000; }, $this->idle());
+        $healed = $this->runFixture($root, $state, self::pmssMakeCallbacks(['now' => 3000])['now'], $this->idle());
         $this->assertSame(2, $healed['counts']['resolved']);
         $this->assertSame(['home_owner_resolved'], array_values(array_unique(array_column($healed['events'], 'event'))));
         $this->assertSame(['acct', 'zero'], array_column($healed['resolved'], 'account'));
@@ -206,9 +206,9 @@ class HomeOwnerScanTest extends TestCase
     public function testIncompleteWalkKeepsTheOldScanTimeAndMakesTheSummaryPartial(): void
     {
         $root = $this->homeFixture();
-        $slow = static function (string $cmd, int $t): array { return ['rc' => 124, 'stdout' => '', 'stderr' => '']; };
+        $slow = self::pmssMakeCallbacks(['capture' => ['rc' => 124, 'stdout' => '', 'stderr' => '']])['capture'];
         $state = ['homes' => ['acct' => ['scanned_at' => 77, 'known' => []]]];
-        $out = $this->runFixture($root, $state, static function (): int { return 90000; }, $slow, 'acct');
+        $out = $this->runFixture($root, $state, self::pmssMakeCallbacks(['now' => 90000])['now'], $slow, 'acct');
         $this->assertSame([77, false], [$out['homes']['acct']['scanned_at'], $out['homes']['acct']['complete']]);
         $summary = \pmssHomeOwnerScanSummary($this->stateAfter($state + ['resolved' => []], $out, 90000), 90000);
         $this->assertSame(['partial', 1, 89923], [$summary['status'], $summary['homes_incomplete'], $summary['oldest_scan_age_seconds']]);
@@ -296,7 +296,7 @@ class HomeOwnerScanTest extends TestCase
         $walks = 0;
         $capture = static function (string $cmd, int $t) use (&$walks): array { $walks++; return ['rc' => 0, 'stdout' => '', 'stderr' => '']; };
         $out = $this->runFixture($this->homeFixture(), ['homes' => []], static function () use (&$tick): int { return 1000 + $tick; }, $capture, null, [
-            'psi' => static function (): array { return ['avg60' => 50.0, 'total' => 0.0]; }, 'budget' => 1000,
+            'psi' => self::pmssMakeCallbacks(['psi' => ['avg60' => 50.0, 'total' => 0.0]])['psi'], 'budget' => 1000,
             'sleep' => static function (int $seconds) use (&$tick): void { $tick += $seconds; }]);
         $this->assertSame([0, 2, 2, 'io-pressure'], [$walks, $out['counts']['scanned'], $out['counts']['deferred'], $out['counts']['skipped_reason']], 'orphans are recorded, accounts are not walked');
         $this->assertTrue($out['counts']['waited_seconds'] >= 300);
@@ -306,8 +306,8 @@ class HomeOwnerScanTest extends TestCase
 
     public function testPreRepairRecordIgnoresThePressureGate(): void
     {
-        $out = $this->runFixture($this->homeFixture(), ['homes' => []], static function (): int { return 1000; }, null, 'acct', [
-            'psi' => static function (): array { return ['avg60' => 99.0, 'total' => 0.0]; }, 'psi_max' => null]);
+        $out = $this->runFixture($this->homeFixture(), ['homes' => []], self::pmssMakeCallbacks(['now' => 1000])['now'], null, 'acct', [
+            'psi' => self::pmssMakeCallbacks(['psi' => ['avg60' => 99.0, 'total' => 0.0]])['psi'], 'psi_max' => null]);
         $this->assertSame([1, 0, 0, null], [$out['counts']['scanned'], $out['counts']['deferred'], $out['counts']['waited_seconds'], $out['counts']['psi_full_avg60_max']]);
     }
 
@@ -320,14 +320,14 @@ class HomeOwnerScanTest extends TestCase
         // acct costs two walks (owner, capability) and zero one: 300 s; 2 of the 3 directory homes were walked.
         $this->assertSame([300, 300, 9000, 20.0, 2.0, 2.0, 1.0], [$out['counts']['runtime_seconds'], $out['counts']['walk_seconds'], $out['counts']['home_inodes_used'],
             $out['counts']['entries_per_second_estimate'], $out['counts']['psi_full_avg60_start'], $out['counts']['psi_full_avg60_end'], $out['counts']['psi_full_pct_over_run']]);
-        $single = $this->runFixture($this->homeFixture(), ['homes' => []], static function (): int { return 1000; }, null, 'acct');
+        $single = $this->runFixture($this->homeFixture(), ['homes' => []], self::pmssMakeCallbacks(['now' => 1000])['now'], null, 'acct');
         $this->assertSame(null, $single['counts']['home_inodes_used'], 'the inode read is only for full runs');
     }
 
     public function testSummaryHoldsNoFindingDetailBeyondTheReaderFieldsAndSkipsTheRootPath(): void
     {
         $root = $this->homeFixture();
-        $out = $this->runFixture($root, ['homes' => []], static function (): int { return 5000; }, null, 'acct');
+        $out = $this->runFixture($root, ['homes' => []], self::pmssMakeCallbacks(['now' => 5000])['now'], null, 'acct');
         $summary = \pmssHomeOwnerScanSummary($this->stateAfter(['homes' => [], 'resolved' => []], $out, 5000), 5000);
         $this->assertFalse(strpos(json_encode($summary), $root) !== false, 'the summary never carries the host home root');
         $this->assertSame([['account' => 'acct', 'path_rel' => 'evil', 'owner_uid' => 0, 'kind' => 'root-owned', 'first_seen' => gmdate('c', 5000)]], $summary['findings']);
@@ -371,12 +371,12 @@ class HomeOwnerScanTest extends TestCase
     {
         $cap = ['filecap|bin/magic' => ['fp' => '1000:0:0:f:cap_net_raw=ep', 'first_seen' => 100, 'uid' => 1000, 'class' => 'filecap', 'path' => 'bin/magic']];
         $state = ['homes' => ['acct' => ['scanned_at' => 100, 'complete' => true, 'truncated' => false, 'known' => $cap]]];
-        $record = $this->runFixture($this->homeFixture(), $state, static function (): int { return 5000; }, $this->idle(), 'acct',
+        $record = $this->runFixture($this->homeFixture(), $state, self::pmssMakeCallbacks(['now' => 5000])['now'], $this->idle(), 'acct',
             ['options' => ['caps' => false, 'prefix' => ''], 'psi_max' => null]);
         $this->assertSame([[], ['filecap|bin/magic']], [$record['resolved'], array_keys($record['homes']['acct']['known'])], 'the record skips the capability pass, so the capability stays known');
-        $full = $this->runFixture($this->homeFixture(), $state, static function (): int { return 6000; }, $this->idle(), 'acct');
+        $full = $this->runFixture($this->homeFixture(), $state, self::pmssMakeCallbacks(['now' => 6000])['now'], $this->idle(), 'acct');
         $this->assertSame(['acct'], array_column($full['resolved'], 'account'), 'a capability pass that ran and found nothing resolves it');
-        $unavailable = $this->runFixture($this->homeFixture(), $state, static function (): int { return 7000; }, static function (string $cmd, int $t): array {
+        $unavailable = $this->runFixture($this->homeFixture(), $state, self::pmssMakeCallbacks(['now' => 7000])['now'], static function (string $cmd, int $t): array {
             return ['rc' => strpos($cmd, 'getcap') === false ? 0 : 127, 'stdout' => '', 'stderr' => ''];
         }, 'acct');
         $this->assertSame([[], 'unavailable'], [$unavailable['resolved'], $unavailable['caps']], 'a missing getcap proves nothing either');
@@ -443,14 +443,14 @@ class HomeOwnerScanTest extends TestCase
             'known' => ['root-owned|evil' => ['fp' => '0:0:644:f', 'first_seen' => 123, 'uid' => 0, 'class' => 'root-owned', 'path' => 'evil']]];
         $extra = ['saved' => static function (string $name) use ($savedNow): ?array { return $name === 'acct' ? $savedNow : null; },
             'flush' => static function (array $part) use (&$parts): bool { $parts[] = $part; return true; }];
-        $out = $this->runFixture($this->homeFixture(), ['homes' => []], static function (): int { return 5000; }, null, null, $extra);
+        $out = $this->runFixture($this->homeFixture(), ['homes' => []], self::pmssMakeCallbacks(['now' => 5000])['now'], null, null, $extra);
         $this->assertSame([[], [], []], [$out['homes'], $out['events'], $out['resolved']], 'saved homes are not carried to the final commit');
         $this->assertSame(['acct', 'linked', 'orphan', 'zero'], array_map(static function (array $p): string { return (string) array_key_first($p['homes']); }, $parts));
         $acct = $parts[0];
         $this->assertSame([false, 123], [$acct['full'], $acct['homes']['acct']['known']['root-owned|evil']['first_seen']], 'the record taken since the run began is the baseline, so evil is not new again');
         $this->assertSame([], array_filter($acct['events'], static function (array $e): bool { return $e['event'] === 'home_owner_new'; }));
-        $failing = $this->runFixture($this->homeFixture(), ['homes' => []], static function (): int { return 5000; }, null, null,
-            ['flush' => static function (array $part): bool { return false; }]);
+        $failing = $this->runFixture($this->homeFixture(), ['homes' => []], self::pmssMakeCallbacks(['now' => 5000])['now'], null, null,
+            self::pmssMakeCallbacks(['flush' => false]));
         $this->assertSame(['acct', 'linked', 'orphan', 'zero'], array_keys($failing['homes']), 'a home that could not be saved is left for the final commit');
     }
 
@@ -460,7 +460,7 @@ class HomeOwnerScanTest extends TestCase
             throw new SkipTest('root is needed to create root-owned files; the QA VM lane runs this');
         }
         $dir = $this->pmssMakeTempDir('pmss-home-owner-commit-').'/ownership-scan';
-        $out = $this->runFixture($this->homeFixture(), ['homes' => []], static function (): int { return 7000; });
+        $out = $this->runFixture($this->homeFixture(), ['homes' => []], self::pmssMakeCallbacks(['now' => 7000])['now']);
         $this->assertTrue(\pmssHomeOwnerScanCommit($dir, $out, 7000));
         foreach (['summary.json' => 0600, 'state.json' => 0600, 'events.jsonl' => 0600] as $file => $mode) {
             $this->assertSame($mode, fileperms($dir.'/'.$file) & 0777, $file);

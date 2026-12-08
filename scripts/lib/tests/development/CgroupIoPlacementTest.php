@@ -18,7 +18,7 @@ final class CgroupIoPlacementTest extends TestCase
     public function testOnlyExplicitBooleanOptInOnV1InstallsTheDefault(): void
     {
         [$root, $directory, $path] = $this->fixture();
-        $log = static function (string $message): void {};
+        $log = self::pmssMakeCallbacks(['log' => null])['log'];
         $this->pmssWithEnv(['PMSS_CONFIG_DIR' => $root, 'PMSS_DRY_RUN' => '0'], function () use ($directory, $path, $log): void {
             foreach ([false, null, 0, 1, 'true', 'false'] as $value) {
                 $this->assertTrue(\pmssCgroupIoPlacementConfigure(['cgroup' => ['ioSlicePlacement' => $value]], 'v1', $directory, $log));
@@ -41,7 +41,7 @@ final class CgroupIoPlacementTest extends TestCase
     {
         [$root, $directory, $path] = $this->fixture();
         $this->pmssWithEnv(['PMSS_CONFIG_DIR' => $root, 'PMSS_DRY_RUN' => '1'], function () use ($directory, $path): void {
-            $log = static function (string $message): void {};
+            $log = self::pmssMakeCallbacks(['log' => null])['log'];
             $this->assertTrue(\pmssCgroupIoPlacementConfigure(['cgroup' => ['ioSlicePlacement' => true]], 'v1', $directory, $log));
             $this->assertFalse(is_dir($directory));
             $this->pmssWriteFile($path, 'keep');
@@ -54,7 +54,7 @@ final class CgroupIoPlacementTest extends TestCase
     {
         [$root, $directory, $path] = $this->fixture();
         $this->pmssWithEnv(['PMSS_CONFIG_DIR' => $root, 'PMSS_DRY_RUN' => '0'], function () use ($root, $directory, $path): void {
-            $log = static function (string $message): void {};
+            $log = self::pmssMakeCallbacks(['log' => null])['log'];
             $enabled = ['cgroup' => ['ioSlicePlacement' => true]];
             $this->pmssWriteFile($root.'/untouched', 'keep');
             mkdir($directory);

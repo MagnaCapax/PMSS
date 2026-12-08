@@ -44,7 +44,7 @@ class CgroupBandwidthTest extends TestCase
             \pmssCgroupBandwidthPlan($json, $policy, '9:0', $resolve));
         $this->assertSame(['/dev/sda'], $devices);
         $this->assertSame([['read', '9:0', 5000000], ['write', '', 10000000]],
-            \pmssCgroupBandwidthPlan($json, $policy, '9:0', static function () { return null; }));
+            \pmssCgroupBandwidthPlan($json, $policy, '9:0', self::pmssMakeCallbacks(['resolve' => null])['resolve']));
         foreach ([[], ['IOReadBW' => ''], ['IOReadBW' => '/home:0'], ['IOWriteBW' => '/home:bad']] as $empty) {
             $this->assertSame([], \pmssCgroupBandwidthPlan($empty, $policy, '9:0', $resolve));
         }
