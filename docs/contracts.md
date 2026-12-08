@@ -1841,6 +1841,11 @@ trust checks, commands, diagnostics and failure behavior are preserved.
   - `pmssEnsureArrRootExecutionBlocked()` occupies `/root/.config/<App>` with a mode-0444 regular FILE, which makes the app's data directory un-creatable so a root launch aborts during logger init, before it binds. A leftover config DIRECTORY is moved to `<App>.pmss-disabled-<UTC>` and never deleted (an absent config is the first-run condition that regenerates `AuthenticationMethod=None` / `BindAddress=*`, so deleting it is security-negative). Refuses symlinked paths and never clobbers an existing backup. `/opt` is untouched: customers keep full use of the shared install. Root has no legitimate ARR instance, so this PREVENTS the launch rather than limiting its blast radius.
 
 - arrRootGuard.php (`scripts/lib/`)
+  - The stable facade loads `arrRootGuard/catalog.php` for executable classification
+    and `arrRootGuard/proc.php` for read-only UID/socket observations. Standard
+    locations and consumer installs share the same anchored path matcher. Scan
+    order, finding field order, predicate bytes, audit messages and signal-group
+    leadership are locked by the three `RootGuard*CharacterizationTest` fixtures.
   - `PMSS_ROOT_GUARD_APP_INSTALL_ROOTS` is the one catalog for known consumer executable roots (the ARR family, qBittorrent, Deluge, Transmission, Jellyfin, SABnzbd, rTorrent, and Syncthing); `PMSS_ROOT_GUARD_ARR_DEFAULT_PORTS` is the one ARR listener catalog. `pmssRootGuardAuditAndKill()` selects known executable paths by real uid 0 or, for ARR paths, a default listener proven through `/proc/<pid>/fd` plus `/proc/net/tcp{,6}` inode matching. It kills only catalogued applications and signals the process group when the pid leads it (ADR 0035). A uid-0 executable outside standard system paths is reported as alert-only; customer-home copies and look-alike paths are not selected. Selection is exe-path plus uid/default-port, never a cmdline match. Called from `scripts/cron/mediaStackInstancesCheck.php` (root, every 2 minutes); findings emit `###PMSS_ROOT_GUARD_ALERT` and make the cron exit non-zero, while a clean run is silent.
 
 - deluge.php
