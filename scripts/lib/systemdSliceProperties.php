@@ -12,8 +12,18 @@ function pmssReadSystemdProperties(string $unit, array $propertyNames): array
     $exitCode = 1;
     $result = @exec(pmssBuildSystemdShowCommand($unit, $propertyNames), $lines, $exitCode);
     // A failed query may emit partial properties; none establish a usable snapshot.
+    $usable = is_string($result) && $exitCode === 0 && is_array($lines);
+    if ($usable) {
+        foreach ($lines as $line) {
+            // Validate every row before implode can coerce values or invoke conversion hooks.
+            if (!is_string($line)) {
+                $usable = false;
+                break;
+            }
+        }
+    }
     return pmssParseSystemdPropertyOutput($propertyNames,
-        $result !== false && $exitCode === 0 ? implode("\n", $lines) : '');
+        $usable ? implode("\n", $lines) : '');
 }
 
 /** @param array<string, string> $fieldMap @param array<string, int> $defaults @return array<string, int>|null */

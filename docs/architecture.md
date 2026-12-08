@@ -36,6 +36,11 @@ Keep the canonical installer/update details under `docs/install.md` and
   Resource-list fields share an ordered decoder catalog, preserving distinct
   numeric rules, field types and observation order. Boundary and projection
   characterization tests run on the testing machine; devbox checks syntax only.
+  Acquisition requires a string execution result, a native zero exit status and
+  an array of string rows before joining the capture. Malformed observations
+  retain the empty requested-property map without conversion hooks or partial
+  snapshots. `SystemdPropertyCaptureSafetyTest` covers this boundary with an
+  intercepted executor; valid captures retain filtering, order and precedence.
 - **scripts/lib/runtime/commandPipes.php** requires a native nonnegative readiness
   count bounded by the selected stream count, and string read results before
   concatenation or mirroring. Malformed observations use the existing stream-failure
