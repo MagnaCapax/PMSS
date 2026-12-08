@@ -139,6 +139,21 @@ no extraction, runtime LOC delta 0 and concepts delta 0. These thresholds do
 not exclude other duplication. No PHP or shell files changed, so syntax checks
 and deleted-symbol searches do not apply; tests remain on CI/the testing VM.
 
+The 2026-12-08 recheck at `4a6b8498c` inventoried 5,390 tracked paths and
+3,601 source paths by extension, PHP prefix or PHP/shell shebang. Six-line
+significant windows (120-byte minimum, variable normalization) across 1,059
+paths outside test and known bundled trees found seven overlapping three-file
+groups, all in these facade fallbacks. Whole-function comparisons across 2,539
+PHP-bearing paths examined 16,229 declarations, balancing interpolation braces.
+At a 35-token minimum, variable/identifier/literal normalization found five
+three-file groups, all in bundled ruTorrent code. These thresholds do not exclude
+other duplication. Reading the three facades, the customer statistics contract
+and `PanelFacadeLoaderCompatibilityTest` confirmed the unresolved delivery
+prerequisite and the legacy absent-batch-API contract. The architectural stop
+applies: no extraction, runtime LOC delta 0 and concepts delta 0. No runtime,
+cooling-period or protected harness files changed. No PHP/shell syntax checks or
+deleted-symbol searches apply; tests remain on CI/the testing VM.
+
 ## References
 
 - #1254
