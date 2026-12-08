@@ -213,6 +213,11 @@ cannot authorize a boot-tuning restart or certify BFQ health (ADR 0315). Valid
 observations, whitespace normalization and explicit-source precedence stay unchanged.
 `SchedulerDriftTest` covers these boundaries with private sysfs fixtures; execution
 stays on testing machines, with changed-file PHP syntax checks on the devbox.
+Scheduler reads also require a string before parsing or normalization. Non-text
+observations retain the unknown result without conversion hooks or stream
+consumption, including after a valid leaf established health or drift.
+`SchedulerDriftObservationSafetyTest` intercepts topology and reads to cover this
+boundary, early refusal, device filtering and unchanged valid-text selection.
 
 Aggregate user-slice memory sizing divides before rounding and caps the watermark
 operand at the percentage reserve before scaling, preserving the ADR 0296 formula

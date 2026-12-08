@@ -35,8 +35,8 @@ function pmssCgroupPolicyMountDriftedLeaves(string $mountPath = '/home', ?string
     foreach ($topology['leaves'] as $leaf) {
         if (preg_match(PMSS_BFQ_DEVICE_CLASS_RE, $leaf) !== 1) continue;
         $scheduler = @file_get_contents($sysBlock.'/'.$leaf.'/queue/scheduler');
-        // An empty or corrupt observation proves neither drift nor an active BFQ scheduler.
-        if ($scheduler === false || strpos($scheduler, "\0") !== false || trim($scheduler) === '') return null;
+        // Only intact text can establish drift; malformed reads must not invoke conversion hooks.
+        if (!is_string($scheduler) || strpos($scheduler, "\0") !== false || trim($scheduler) === '') return null;
         if (preg_match('/\[bfq\]/', $scheduler) !== 1) $drifted[] = $leaf;
     }
     return $drifted;
