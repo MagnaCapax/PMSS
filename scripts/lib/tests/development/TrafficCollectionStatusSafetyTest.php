@@ -63,7 +63,7 @@ final class TrafficCollectionStatusSafetyTest extends TestCase
                 $output = ['header', ' MARK removed', 'row'];
                 $rc = count($commands) === $failedAt ? $status : 0;
             },
-            $logging ? static function (string $message) use (&$messages): void { $messages[] = $message; } : null
+            $logging ? $this->pmssMakeArrayLogger($messages) : null
         );
         return [$usage, $messages, $commands];
     }

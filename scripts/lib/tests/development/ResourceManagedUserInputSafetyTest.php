@@ -20,7 +20,7 @@ class ResourceManagedUserInputSafetyTest extends TestCase
                 $this->pmssAssertNoPhpWarnings(function () use ($entry, &$resolved): void {
                     $this->assertSame(['fixtur01' => 1001, 'fixtur02' => 1002], \pmssResourceLogManagedUserUids(
                         [],
-                        static function () use ($entry): array { return ['fixtur01', $entry, 'fixtur02']; },
+                        self::pmssMakeCallbacks(['users' => ['fixtur01', $entry, 'fixtur02']])['users'],
                         static function (string $user) use (&$resolved): int {
                             $resolved[] = $user;
                             return $user === 'fixtur01' ? 1001 : 1002;
@@ -64,12 +64,9 @@ class ResourceManagedUserInputSafetyTest extends TestCase
     public function testResolverResultsRetainStrictPositiveIntegerFiltering(): void
     {
         foreach ([null, false, true, 0, -1, '1001', 1001.0, [], new \stdClass(), 1001, PHP_INT_MAX] as $uid) {
+            $probes = self::pmssMakeCallbacks(['users' => ['fixtur01'], 'uid' => $uid]);
             $this->assertSame(is_int($uid) && $uid > 0 ? ['fixtur01' => $uid] : [],
-                \pmssResourceLogManagedUserUids(
-                    [],
-                    static function (): array { return ['fixtur01']; },
-                    static function () use ($uid) { return $uid; }
-                ));
+                \pmssResourceLogManagedUserUids([], $probes['users'], $probes['uid']));
         }
     }
 }

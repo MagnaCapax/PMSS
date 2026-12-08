@@ -25,7 +25,7 @@ final class TrafficCollectionCharacterizationTest extends TestCase
                     $output = count($commands) === 1 ? $rows : ['reset output is ignored'];
                     $rc = count($commands) === 1 ? $listRc : $resetRc;
                 },
-                static function (string $message) use (&$messages): void { $messages[] = $message; }
+                $this->pmssMakeArrayLogger($messages)
             );
             $this->assertSame([$expected, $warnings], [$result, $messages]);
             $this->assertSame($expected === null ? ['/sbin/iptables -nvx -L OUTPUT']
@@ -50,7 +50,7 @@ final class TrafficCollectionCharacterizationTest extends TestCase
                         $output = $rows;
                         $rc = $listRc;
                     },
-                    static function (string $message) use (&$messages): void { $messages[] = $message; }
+                    $this->pmssMakeArrayLogger($messages)
                 );
                 $this->assertSame(null, $result);
                 $this->assertSame(['/sbin/iptables -nvx -L OUTPUT'], $commands);

@@ -31,11 +31,10 @@ final class AccountIntegrityReportCharacterizationTest extends TestCase
                 'passwd_path' => $root.'/passwd', 'user_log_dir' => $root.'/users',
                 'shared_logs' => ['checkGui'], 'shared_log_dir' => $root.'/shared',
                 'auth_logs' => [$root.'/auth.log'], 'ownership_path' => $root.'/ownership.json',
-                'now' => 1578009600, 'clock' => static function (): float { return 0.0; },
-                'consistency' => static function (): array {
-                    return ['passwd_only' => ['bad name', 'fixtur04', 'fixtur04'], 'home_only' => ['fixtur05', 'bad!name']];
-                },
-            ]);
+                'now' => 1578009600,
+            ] + self::pmssMakeCallbacks(['clock' => 0.0, 'consistency' => [
+                'passwd_only' => ['bad name', 'fixtur04', 'fixtur04'], 'home_only' => ['fixtur05', 'bad!name'],
+            ]]));
         } finally {
             date_default_timezone_set($zone);
         }
@@ -56,9 +55,8 @@ final class AccountIntegrityReportCharacterizationTest extends TestCase
                 'passwd_path' => $root.'/absent', 'user_log_dir' => $root.'/absent-users',
                 'shared_log_dir' => $root.'/absent-shared', 'shared_logs' => ['checkGui'],
                 'auth_logs' => [$root.'/absent-auth'], 'ownership_path' => $root.'/absent-summary',
-                'clock' => static function (): float { return 0.0; },
                 'consistency' => static function () use ($kind, &$calls): array { $calls++; throw new $kind('fixture'); },
-            ]);
+            ] + self::pmssMakeCallbacks(['clock' => 0.0]));
             $this->assertSame(1, $calls);
             $this->pmssAssertArraySubsetSame(['uid0_nonroot' => null, 'low_uid_home' => null,
                 'passwd_only' => null, 'home_only' => null, 'ownership_scan' => null,

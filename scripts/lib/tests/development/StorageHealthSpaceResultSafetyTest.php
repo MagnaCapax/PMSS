@@ -60,10 +60,9 @@ class StorageHealthSpaceResultSafetyTest extends TestCase
             $rows = [];
             foreach ($values as $stderr) {
                 // Injected captures keep both stream inputs and every mount independent of the host.
-                $capture = static function (string $command, int $timeout) use ($stderr): array {
-                    return ['rc' => 0, 'stdout' => self::STAT_OK, 'stderr' => $stderr];
-                };
-                $rows[] = \pmssStorageHealthSnapshotSpace('fixture-time', ['/'], $capture);
+                $rows[] = \pmssStorageHealthSnapshotSpace('fixture-time', ['/'], self::pmssMakeCallbacks([
+                    'capture' => ['rc' => 0, 'stdout' => self::STAT_OK, 'stderr' => $stderr],
+                ])['capture']);
             }
             return $rows;
         });
