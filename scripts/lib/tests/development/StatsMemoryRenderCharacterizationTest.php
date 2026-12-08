@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/statsHelpers.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/webCgroupMemoryStatus.php';
 
@@ -14,17 +15,13 @@ final class StatsMemoryRenderCharacterizationTest extends TestCase
         $pressure = $overrides + ['available' => true, 'usage_text' => '1 GiB / 2 GiB', 'status' => 'LOW',
             'throttle_events' => null, 'pressure_some_avg10' => null, 'pressure_full_avg10' => null,
             'memory_high' => null, 'message' => ''];
-        [, $html] = $this->pmssCaptureStdout(static function () use ($pressure): void {
-            \pmssStatsMemoryPressureRender($pressure);
-        });
+        [, $html] = \pmssTestingStdoutCapture('pmssStatsMemoryPressureRender', [$pressure]);
         return trim(preg_replace('/>\s+</', '><', $html));
     }
 
     public function testUnavailableStateNeedsNoOptionalFields(): void
     {
-        [, $html] = $this->pmssCaptureStdout(static function (): void {
-            \pmssStatsMemoryPressureRender(['available' => false]);
-        });
+        [, $html] = \pmssTestingStdoutCapture('pmssStatsMemoryPressureRender', [['available' => false]]);
         $this->assertSame('<div class="stats-block"><h6>Memory pressure</h6>'
             .'<pre>Memory pressure data is unavailable for this account.</pre></div>', trim($html));
     }

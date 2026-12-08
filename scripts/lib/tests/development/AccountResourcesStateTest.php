@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/statsHelpers.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/statsAccountResources.php';
 require_once __DIR__.'/../../user/planDisplay.php';
@@ -84,7 +85,7 @@ class AccountResourcesStateTest extends TestCase
             chdir($home.'/www');
             try {
                 $state = \pmssAccountResourcesStateRead(['status' => 'THROTTLED']);
-                [, $html] = $this->pmssCaptureStdout(static function (): void { \pmssAccountResourcesRender(['status' => 'THROTTLED']); });
+                [, $html] = \pmssTestingStdoutCapture('pmssAccountResourcesRender', [['status' => 'THROTTLED']]);
             } finally { chdir($cwd); }
             $this->assertSame($kind === 'valid' ? $plan : null, $state['plan'], $kind);
             $this->pmssAssertArraySubsetSame(['cpuQuotaPercent' => 150, 'ramMiB' => 1536, 'billingServiceId' => 42], $state['config']);

@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/cli/optionParser.php';
 
 class CliHelperTest extends TestCase
@@ -101,9 +102,8 @@ class CliHelperTest extends TestCase
 
     public function testParseCliTokensOrHelpEmitsHelpAndReturnsNull(): void
     {
-        list($parsed, $output) = $this->pmssCaptureStdout(static function () {
-            return \pmssParseCliTokensOrHelp(['script.php', '--help'], "Usage: script.php\n");
-        });
+        list($parsed, $output) = \pmssTestingStdoutCapture('pmssParseCliTokensOrHelp',
+            [['script.php', '--help'], "Usage: script.php\n"]);
         $this->assertSame(null, $parsed);
         $this->assertEquals("Usage: script.php\n", $output);
         $this->assertSame(['options' => ['json' => true], 'arguments' => []], \pmssParseCliTokensOrHelp(['script.php', '--json'], ''));

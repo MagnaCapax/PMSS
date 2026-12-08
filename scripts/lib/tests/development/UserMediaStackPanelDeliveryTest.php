@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/update.php';
 require_once dirname(__DIR__, 2).'/update/users.php';
 
@@ -56,9 +57,7 @@ class UserMediaStackPanelDeliveryTest extends TestCase
         foreach (['mediaStack.php', 'userMediaStackPanel.php'] as $file) {
             $current = file_get_contents($this->home.'/www/'.$file);
             $this->writePair($file, '<?php function sensitiveFixtureText( {');
-            [$ok, $output] = $this->pmssCaptureStdout(function (): bool {
-                return \pmssUserMediaStackPanelDeliveryCheck($this->context());
-            });
+            [$ok, $output] = \pmssTestingStdoutCapture('pmssUserMediaStackPanelDeliveryCheck', [$this->context()]);
             $this->assertFalse($ok);
             $this->assertStringContainsString('invalid PHP syntax', $output);
             $this->assertStringNotContainsString('sensitiveFixtureText', $output);
@@ -130,9 +129,7 @@ PHP;
 
     private function check(): bool
     {
-        [$ok] = $this->pmssCaptureStdout(function (): bool {
-            return \pmssUserMediaStackPanelDeliveryCheck($this->context());
-        });
+        [$ok] = \pmssTestingStdoutCapture('pmssUserMediaStackPanelDeliveryCheck', [$this->context()]);
         return $ok;
     }
 }
