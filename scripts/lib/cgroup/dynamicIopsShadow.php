@@ -27,10 +27,11 @@ function pmssDynamicIopsTailLines(string $path): array
         $lines = explode("\n", $raw);
         if ($offset > 0) array_shift($lines);
         array_pop($lines); // A growing log's final partial record is never evidence.
-        return $lines;
     } finally {
-        fclose($handle);
+        $closed = fclose($handle);
     }
+    // A failed close leaves this acquisition incomplete; do not use its records.
+    return $closed === true ? $lines : [];
 }
 
 /** Decode the existing serialized iostat records without instantiating classes. */

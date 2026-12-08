@@ -309,6 +309,9 @@ The dynamic IOPS log-tail reader requires a native nonnegative size from the
 verified open stream before calculating its 64 KiB tail offset. Missing or
 malformed sizes return no records and close the acquired stream without seeking
 or reading. Valid sizes retain the existing tail limit and partial-record rules.
+Records are returned only after a native successful close; failed or malformed
+close results discard the acquired records. Throwables retain their propagation
+and normal cleanup precedence.
 `DynamicIopsTailMetadataSafetyTest` covers these boundaries with memory streams;
 execution stays on testing machines, with changed-file PHP syntax checks here.
 

@@ -50,6 +50,29 @@ PHP;
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().$script));
     }
 
+    /** Closure must confirm acquisition before either full or bounded tails become evidence. */
+    public function testFailedAndMalformedCloseResultsDiscardReadRecords(): void
+    {
+        $script = <<<'PHP'
+$rows = [];
+foreach ([0, 65537] as $size) {
+    $GLOBALS['opened'] = ['size' => $size];
+    $GLOBALS['bytes'] = "one\ntwo\npartial";
+    foreach ([false, null, 0, 1, -1, 0.0, 1.0, 1.5, INF, NAN, '', '1', 'true', [], [true], new \stdClass()] as $closed) {
+        $GLOBALS['closed'] = $closed;
+        $rows[] = runTail();
+    }
+}
+echo json_encode($rows);
+PHP;
+        $expected = [];
+        foreach ([0, 1] as $offset) {
+            $expected = array_merge($expected, array_fill(0, 16,
+                [[], true, ['open', ['seek', $offset], ['read', 65536], 'close'], 0]));
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().$script));
+    }
+
     public function testRefusedSeeksAndThrowablesStillReleaseTheStream(): void
     {
         $script = <<<'PHP'
@@ -60,6 +83,7 @@ foreach ([-1, false, '0'] as $status) {
     $rows[] = runTail();
 }
 unset($GLOBALS['seekStatus']);
+$GLOBALS['closed'] = false;
 foreach (['seek', 'read', 'close'] as $phase) {
     foreach ([new \RuntimeException($phase), new \Error($phase)] as $failure) {
         $GLOBALS['opened'] = ['size' => 0];
@@ -96,7 +120,10 @@ function stream_get_contents($handle, $length) {
     observe(['read', $length], null, 'read');
     return \stream_get_contents($handle, $length);
 }
-function fclose($handle) { \fclose($handle); return observe('close', true); }
+function fclose($handle) {
+    \fclose($handle);
+    return observe('close', array_key_exists('closed', $GLOBALS) ? $GLOBALS['closed'] : true);
+}
 function runTail(array $faults = [], $expectedFailure = null): array {
     $GLOBALS['events'] = $GLOBALS['handles'] = [];
     $GLOBALS['faults'] = $faults;
