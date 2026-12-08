@@ -124,6 +124,15 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
 
 ## Runtime Execution & Profiling
 
+- `pmssCgroupSelfEntries()` in `scripts/lib/runtime/system.php` requires NUL-free
+  string rows from the membership-file read before normalization. Any non-string
+  or NUL-containing row invalidates the snapshot, returning `[]`; the diagnostic
+  selector `pmssCgroupSelfPath()` then returns `''`. Conversion hooks and streams
+  are not consumed. Valid rows retain controller filtering, whitespace trimming,
+  slash normalization, first hierarchy-zero selection and last-entry fallback;
+  ordinary malformed text rows remain skipped. `RuntimeCgroupMembershipInputSafetyTest`
+  intercepts file reads; execution belongs on testing machines.
+
 - `scripts/lib/user/directories.php` retains `pmssEnsureDir()`,
   `pmssEnsureUserHomeDir()` and `pmssAccountDirectoryEnsure()` through its loaded
   account and managed-directory modules (ADR 0258). Validation and ancestor
