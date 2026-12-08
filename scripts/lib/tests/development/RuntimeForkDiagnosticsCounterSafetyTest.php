@@ -10,6 +10,15 @@ class RuntimeForkDiagnosticsCounterSafetyTest extends TestCase
     {
         $fields = ['MemAvailable' => 'avail', 'MemTotal' => 'total', 'SwapFree' => 'swap_free',
             'SwapTotal' => 'swap_total', 'Committed_AS' => 'committed', 'CommitLimit' => 'commit_limit'];
+        $firstOverflow = PHP_INT_SIZE === 8 ? '9223372036854775808' : '2147483648';
+        $maximum = sprintf('%0.1fMiB', PHP_INT_MAX / 1024.0);
+        // One ordered catalog owns raw inputs and their independently specified memory text.
+        $cases = ['valid' => ['2048', '2.0MiB'], 'zero' => ['0', '0.0MiB'], 'padded' => ['00002048', '2.0MiB'],
+            'maximum' => [(string) PHP_INT_MAX, $maximum], 'padded-maximum' => ['000'.PHP_INT_MAX, $maximum],
+            'first-overflow' => [$firstOverflow, null], 'overflow' => [PHP_INT_MAX.'0', null],
+            'long' => [str_repeat('9', 1000), null], 'padded-overflow' => ['000'.$firstOverflow, null],
+            'negative' => ['-1', null], 'signed' => ['+1', null], 'fraction' => ['1.5', null],
+            'exponent' => ['1e3', null], 'empty' => ['', null], 'all-overflow' => [$firstOverflow, null]];
         $rows = $this->pmssRunInlinePhpJson(<<<'PHP'
 namespace ForkCounterFixture;
 // Intercept all host observations; the test reads no real proc or cgroup files.
@@ -22,16 +31,9 @@ function file_get_contents($path, $includePath, $context, $offset, $length) {
 function pmssCgroupSelfPath() { return ''; }
 PHP
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandDiagnostics.php', 'ForkCounterFixture', ['values.php'])
-            .'$fields = '.var_export(array_keys($fields), true).';'.<<<'PHP'
-$firstOverflow = PHP_INT_SIZE === 8 ? '9223372036854775808' : '2147483648';
-$cases = ['valid' => '2048', 'zero' => '0', 'padded' => '00002048',
-    'maximum' => (string) PHP_INT_MAX, 'padded-maximum' => '000'.PHP_INT_MAX,
-    'first-overflow' => $firstOverflow, 'overflow' => PHP_INT_MAX.'0',
-    'long' => str_repeat('9', 1000), 'padded-overflow' => '000'.$firstOverflow,
-    'negative' => '-1', 'signed' => '+1', 'fraction' => '1.5', 'exponent' => '1e3', 'empty' => '',
-    'all-overflow' => $firstOverflow];
+            .'$fields = '.var_export(array_keys($fields), true).';$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
-foreach ($cases as $case => $raw) {
+foreach ($cases as $case => [$raw]) {
     foreach ($fields as $field) {
         $GLOBALS['meminfo'] = '';
         // Reverse input order so the assertions also lock the output catalog order.
@@ -43,26 +45,24 @@ foreach ($cases as $case => $raw) {
         $logs = [];
         pmssDumpForkDiagnostics('counter-fixture', static function ($line) use (&$logs) { $logs[] = $line; });
         // Discard only the identity line, whose process metadata is unrelated to parsing.
-        $rows[] = [$case, $field, array_slice($logs, 1), $GLOBALS['reads']];
+        $rows[] = [array_slice($logs, 1), $GLOBALS['reads']];
     }
 }
 echo json_encode($rows);
 PHP
         );
 
-        $valid = ['valid' => '2.0MiB', 'zero' => '0.0MiB', 'padded' => '2.0MiB',
-            'maximum' => sprintf('%0.1fMiB', PHP_INT_MAX / 1024.0),
-            'padded-maximum' => sprintf('%0.1fMiB', PHP_INT_MAX / 1024.0)];
-        $this->assertSame(90, count($rows));
-        foreach ($rows as [$case, $field, $logs, $reads]) {
+        $expectedRows = [];
+        foreach ($cases as $case => [, $formatted]) foreach (array_keys($fields) as $field) {
             $expected = ['[FORK] diag: kernel procs=n/a pid_max=n/a threads_max=n/a loadavg=n/a'];
             $values = [];
             foreach ($fields as $key => $label) {
-                if ($case === 'all-overflow' || ($key === $field && !isset($valid[$case]))) continue;
-                $values[] = $label.'='.($key === $field ? $valid[$case] : '1.0MiB');
+                if ($case === 'all-overflow' || ($key === $field && $formatted === null)) continue;
+                $values[] = $label.'='.($key === $field ? $formatted : '1.0MiB');
             }
             if ($values !== []) $expected[] = '[FORK] diag: mem '.implode(' ', $values);
-            $this->assertSame([$expected, [['/proc/meminfo', 0, 16384]]], [$logs, $reads], $case.':'.$field);
+            $expectedRows[] = [$expected, [['/proc/meminfo', 0, 16384]]];
         }
+        $this->assertSame($expectedRows, $rows);
     }
 }

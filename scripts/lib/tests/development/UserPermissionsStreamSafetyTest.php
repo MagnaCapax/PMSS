@@ -13,7 +13,7 @@ class UserPermissionsStreamSafetyTest extends TestCase
 // Only php://temp is opened; all filesystem observations and mutations are stubs.
 function pmssUserFileOpenVerified($path, $mode) {
     $GLOBALS['events'][] = ['open', $path, $mode];
-    return $GLOBALS['handle'] = $GLOBALS['case'] === 'missing' ? null : \fopen('php://temp', 'w+');
+    return $GLOBALS['handles'][] = $GLOBALS['case'] === 'missing' ? null : \fopen('php://temp', 'w+');
 }
 function inspect($phase, $result) { return \PMSS\Testing\ProcessFixture\observe([$phase], $result, $phase); }
 function pmssStreamHandleIsOpen($handle) { return is_resource($handle); }
@@ -38,10 +38,8 @@ foreach ($inputs as $repair => $cases) {
     $arguments = ['fixtur01', '/home/fixtur01', '/fixture/state', $repair === 'mode' ? 0640 : 'fixture-group', 7];
     foreach ($cases as $case => $phase) {
         foreach (caseFailures($case, $phase) as $failure) {
-            [$result, $caught] = \pmssTestingOperationCapture($operation, $arguments);
-            $closed = !is_resource($GLOBALS['handle']);
-            if (!$closed) \fclose($GLOBALS['handle']); // Clean a leak only after observing it.
-            $results[] = [$phase === null ? $result : $caught === $failure, $closed, $GLOBALS['events']];
+            [$result, $caught, $live] = \pmssTestingStreamOperationCapture($operation, $GLOBALS['handles'], $arguments);
+            $results[] = [$phase === null ? $result : $caught === $failure, !$live, $GLOBALS['events']];
         }
     }
 }

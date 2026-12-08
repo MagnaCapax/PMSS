@@ -69,47 +69,42 @@ $cases = [null, false, true, 0, 0.0, 'result', $object, $stream, [],
     ['rc' => 0], ['stdout' => $row]];
 foreach (['rc' => [null, false, true, 0.0, 0.5, -0.5, '0', 'success', '', [], $object, $stream], 'stdout' => $badFields] as $field => $values)
     foreach (\pmssTestingFieldMutations(['rc' => 0, 'stdout' => $row], [$field], $values) as [, $capture]) $cases[] = $capture;
+// stderr is unused: even non-string diagnostics cannot invalidate a valid inventory.
+$cases[] = ['rc' => 0, 'stdout' => $row];
+foreach (\pmssTestingFieldMutations(['rc' => 0, 'stdout' => $row], ['stderr'], $badFields) as [, $capture]) $cases[] = $capture;
 $rows = [];
 foreach ($cases as $result) {
-    [$inventory, $events] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthDiskInventoryRead');
-    $rows[] = [$inventory === [], $events === [['lsblk -dn -o KNAME,TYPE,ROTA,MODEL,SERIAL,SIZE', 30]]];
-}
-// stderr is unused: even non-string diagnostics cannot invalidate a valid inventory.
-$disk = ['path' => '/dev/sda', 'kname' => 'sda', 'rota' => 1,
-    'model' => 'FixtureModel', 'serial' => 'FIXTURESER', 'size' => '1T'];
-$cases = [['rc' => 0, 'stdout' => $row]];
-foreach (\pmssTestingFieldMutations($cases[0], ['stderr'], $badFields) as [, $capture]) $cases[] = $capture;
-foreach ($cases as $result) {
-    [$inventory, $events] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthDiskInventoryRead');
-    $rows[] = [$inventory === [$disk], $events === [['lsblk -dn -o KNAME,TYPE,ROTA,MODEL,SERIAL,SIZE', 30]]];
+    $rows[] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthDiskInventoryRead');
 }
 fclose($stream);
 restore_error_handler();
 echo json_encode($rows);
 PHP;
-        $this->assertSame(array_fill(0, 40, [true, true]), $this->pmssRunInlinePhpJson($script));
+        $disk = ['path' => '/dev/sda', 'kname' => 'sda', 'rota' => 1,
+            'model' => 'FixtureModel', 'serial' => 'FIXTURESER', 'size' => '1T'];
+        $events = [['lsblk -dn -o KNAME,TYPE,ROTA,MODEL,SERIAL,SIZE', 30]];
+        $this->assertSame(array_merge(array_fill(0, 31, [[], $events]), array_fill(0, 9, [[$disk], $events])),
+            $this->pmssRunInlinePhpJson($script));
     }
 
     public function testCommandReaderKeepsFailureResultsAndExactCaptureArguments(): void
     {
         $script = $this->fixture().<<<'PHP'
 $row = 'sda disk 1 FixtureModel FIXTURESER 1T';
-$GLOBALS['events'] = [];
 $entries = [];
 // A successful process can still return corrupt data; failed partial data stays unavailable.
 foreach ([[0, $row], [0, "\0".$row], [0, $row."\0"], [0, ''],
     [1, $row], [75, $row], [124, $row]] as [$rc, $stdout]) {
     $GLOBALS['result'] = ['rc' => $rc, 'stdout' => $stdout, 'stderr' => 'fixture diagnostic'];
-    $entries[] = pmssStorageHealthDiskInventoryRead();
+    $entries[] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthDiskInventoryRead');
 }
-echo json_encode([$entries, $GLOBALS['events']]);
+echo json_encode($entries);
 PHP;
         $disk = ['path' => '/dev/sda', 'kname' => 'sda', 'rota' => 1,
             'model' => 'FixtureModel', 'serial' => 'FIXTURESER', 'size' => '1T'];
-        $this->assertSame([
-            [[$disk], [], [], [], [], [], []],
-            array_fill(0, 7, ['lsblk -dn -o KNAME,TYPE,ROTA,MODEL,SERIAL,SIZE', 30]),
-        ], $this->pmssRunInlinePhpJson($script));
+        $events = [['lsblk -dn -o KNAME,TYPE,ROTA,MODEL,SERIAL,SIZE', 30]];
+        $this->assertSame(array_merge([[[$disk], $events]], array_fill(0, 6, [[], $events])),
+            $this->pmssRunInlinePhpJson($script));
     }
 
     /** Share scripts/lib/storageHealth/common.php capture interception without device or command access. */

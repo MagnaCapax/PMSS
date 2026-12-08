@@ -36,11 +36,7 @@ foreach ([false, " Node.Example.Test\r\n", '', "node\0.example.test"] as $conten
 echo json_encode($rows);
 PHP;
         // Intercept the read boundary so even a rejected empty path cannot touch the host.
-        $expected = [];
-        for ($case = 0; $case < 5; $case++) {
-            $expected[] = ['', []];
-            $expected[] = [' fallback.example.test ', []];
-        }
+        $expected = array_merge(...array_fill(0, 5, [['', []], [' fallback.example.test ', []]]));
         foreach ([' fallback.example.test ', 'Node.Example.Test', '', ' fallback.example.test '] as $value) {
             $expected[] = [$value, ['/fixture/hostname']];
         }
