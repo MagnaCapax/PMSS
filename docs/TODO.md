@@ -165,6 +165,15 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   Its direct spawn tests also lock quoting, startup failures and NUL rejection.
   Review that characterized contract before retiring the branch; two inline
   production subclasses do not establish that the inherited contract is unused.
+  The 2026-12-08 broader subsystem survey also found distinct aggregation policies:
+  `resources/accumulator.php` excludes the first observed calendar day from daily
+  totals, whereas `traffic/processor.php` includes every sample at or after the
+  month threshold. Resource RAM-hours additionally depend on the preceding sample
+  interval. `ResourceStatsAccumulatorTest::testPersistedPayloadByteSnapshots()`
+  and `testDailyResultsSkipFirstDaySamples()` already lock the resource policy.
+  Sharing traversal alone does not remove these concepts. The uncertainty stop
+  rule ended this survey without runtime edits or a new behavior lock: runtime
+  LOC delta 0, concepts delta 0; the net-negative objective remains unmet.
 - [ ] Audit string matching patterns across codebase for truncation bugs and typos. Found `.rtorrentexecut` typo (missing 'e') in process.php; similar issues may exist in other `strpos()`, `preg_match()`, or filename pattern checks. Check process name matching, config file patterns, and path validations.
 - [ ] Before extracting new required helpers from `etc/skel/www/welcome.php` or
   `userMediaStackPanel.php`, establish delivery closure against the external
