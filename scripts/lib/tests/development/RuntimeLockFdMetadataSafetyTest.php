@@ -82,7 +82,7 @@ PHP;
             .var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
             .'require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
             .'$GLOBALS["invalidValues"] = '.var_export($this->invalidValues(), true).';'.<<<'PHP'
-$GLOBALS['stream'] = \fopen('php://memory', 'w+');
+$GLOBALS['stream'] = \pmssTestingMemoryStreamCreate();
 // Keep environment projection, trace and caller ownership in one observation.
 function closureObserve() {
     [, $events] = operationObserve(__NAMESPACE__.'\\pmssLockHandleExportChildCloseFds', [$GLOBALS['stream']]);

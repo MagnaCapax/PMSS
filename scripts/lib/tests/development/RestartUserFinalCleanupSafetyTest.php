@@ -29,7 +29,7 @@ function pmssRestartUserRun($argc, $user, &$record, &$locks) {
     $GLOBALS['arguments'] = [$argc, $user];
     $GLOBALS['events'][] = 'run';
     if (in_array($GLOBALS['mode'], ['refused', 'invalid'], true)) return ['account refused', 1];
-    foreach (['restart', 'recreate'] as $name) $locks[$name] = $GLOBALS['handles'][$name] = \fopen('php://memory', 'w+');
+    foreach (['restart', 'recreate'] as $name) $locks[$name] = $GLOBALS['handles'][$name] = \pmssTestingMemoryStreamCreate();
     if ($GLOBALS['mode'] === 'body') throw $GLOBALS['bodyFault'];
     $record['outcome'] = 'success';
     return ['restart completed', 0];

@@ -15,7 +15,7 @@ class LighttpdAccessLogAgeSafetyTest extends TestCase
     /** Exercise the bounded reader with a private stream positioned after its first line. */
     private function stale(string $line, int $mtime, ?int $cap = self::CAP, int $size = 128): bool
     {
-        $handle = fopen('php://memory', 'w+');
+        $handle = \pmssTestingMemoryStreamCreate();
         try {
             fwrite($handle, $line."\n");
             return \pmssLighttpdAccessLogIsStale($handle, ['size' => $size, 'mtime' => $mtime], $cap, self::NOW);
@@ -59,7 +59,7 @@ class LighttpdAccessLogAgeSafetyTest extends TestCase
             // An old valid entry still wins over a recent mtime.
             $this->assertTrue($this->stale('['.$stamp.']', self::NOW), $stamp);
         }
-        $handle = fopen('php://memory', 'w+');
+        $handle = \pmssTestingMemoryStreamCreate();
         try {
             fwrite($handle, "[01/Jan/2026:00:00:00 +0000]\n");
             $stat = ['size' => 128, 'mtime' => 1];

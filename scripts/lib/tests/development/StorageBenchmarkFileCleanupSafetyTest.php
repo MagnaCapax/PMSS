@@ -17,7 +17,7 @@ function random_bytes($length) { return str_repeat('a', $length); }
 function fopen($path, $mode) {
     observe('reserve');
     $GLOBALS['present'] = true;
-    return \fopen('php://memory', 'w+');
+    return \pmssTestingMemoryStreamCreate();
 }
 function fstat($handle) { return ['dev' => 7, 'ino' => 19]; }
 function clearstatcache($clear, $path) { observe('cleanup'); }

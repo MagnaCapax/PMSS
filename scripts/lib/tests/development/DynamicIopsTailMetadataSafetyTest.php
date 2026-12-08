@@ -105,7 +105,7 @@ PHP;
     /** Intercept acquisition and metadata; native I/O touches private memory streams only. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('DynamicIopsTailMetadataFixture', ['observe']).<<<'PHP'
+        return \PMSS\Testing\ProcessFixture\source('DynamicIopsTailMetadataFixture', ['observe', 'releaseThenObserve']).<<<'PHP'
 function pmssPathTargetIsSafe(...$args) { return true; }
 function lstat($path) { return ['mode' => 0100600, 'nlink' => 1]; }
 function pmssRegularFileOpenVerified($path, $stat, &$opened) {
@@ -121,8 +121,7 @@ function stream_get_contents($handle, $length) {
     return \stream_get_contents($handle, $length);
 }
 function fclose($handle) {
-    \fclose($handle);
-    return observe('close', array_key_exists('closed', $GLOBALS) ? $GLOBALS['closed'] : true);
+    return releaseThenObserve('close', $handle, array_key_exists('closed', $GLOBALS) ? $GLOBALS['closed'] : true);
 }
 function runTail(array $faults = [], $expectedFailure = null): array {
     $GLOBALS['events'] = $GLOBALS['handles'] = [];
