@@ -217,6 +217,10 @@ because runtime code reads them; isolated children retain umask and cache checks
 Strict results, fault identity, traces, launch fields and resource observations remain checked. Switch-lock
 fixtures compare strict outcome tuples before JSON transport and check the fixed-size
 boolean batch; configuration locks group result, ownership, path and notice checks.
+Directory-assurance, root-guard signal, port-scan and fio bounds fixtures keep
+scenario inputs beside expected outcomes in parent-owned matrices. SCGI cleanup
+also derives fault phases from its parent catalog without echoing case labels;
+complete ordered batches retain every result, fault identity and resource check.
 
 Boundary fixtures import `ProcessFixture\operationObserve()` to reset the event
 trace and return `[result, events]` for one operation. Arguments, defaults and

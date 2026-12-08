@@ -49,23 +49,22 @@ PHP;
     /** Preserve existing-directory, creation, race and failure results with caller-selected modes. */
     public function testNativeBooleansRetainShortCircuitOrderPathsAndModes(): void
     {
-        $script = $this->fixture().<<<'PHP'
-$rows = [];
-foreach ([0700, 0750, 0755, 0777] as $mode) {
-    foreach ([[true, false, false], [false, true, false], [false, false, true],
-        [false, false, false]] as [$first, $created, $last]) {
-        $rows[] = ensureObserve([$first, $last], $created, ' relative directory/ ', $mode);
-    }
-}
-echo json_encode($rows);
-PHP;
-        $expected = [];
+        $inputs = $expected = [];
         foreach ([0700, 0750, 0755, 0777] as $mode) {
             $probe = ['probe', ' relative directory/ '];
             $mkdir = ['mkdir', ' relative directory/ ', $mode, true];
+            array_push($inputs, [[true, false], false, $mode], [[false, false], true, $mode],
+                [[false, true], false, $mode], [[false, false], false, $mode]);
             array_push($expected, [true, [$probe]], [true, [$probe, $mkdir]],
                 [true, [$probe, $mkdir, $probe]], [false, [$probe, $mkdir, $probe]]);
         }
+        $script = $this->fixture().'$inputs = '.var_export($inputs, true).';'.<<<'PHP'
+$rows = [];
+foreach ($inputs as [$presence, $created, $mode]) {
+    $rows[] = ensureObserve($presence, $created, ' relative directory/ ', $mode);
+}
+echo json_encode($rows);
+PHP;
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 

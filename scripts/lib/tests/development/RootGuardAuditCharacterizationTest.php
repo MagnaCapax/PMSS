@@ -66,28 +66,25 @@ PHP;
     /** Strict identity authorizes the negative PID; all other observations retain direct-PID signaling. */
     public function testSignalLeadershipGateAndBooleanResult(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
-$rows = [];
-foreach ([true, false] as $hasPgid) {
-    foreach ([201, 202, '201', 201.0, false, null] as $pgid) {
-        foreach ([true, false, 1, 0] as $result) {
-            $events = [];
-            $rows[] = [pmssRootGuardSignal(201, 9), $events];
-        }
-    }
-}
-echo json_encode($rows);
-PHP;
-        $expected = [];
+        $cases = $expected = [];
         foreach ([true, false] as $hasPgid) {
             foreach ([201, 202, '201', 201.0, false, null] as $pgid) {
                 foreach ([true, false, 1, 0] as $result) {
+                    $cases[] = [$hasPgid, $pgid, $result];
                     $events = $hasPgid ? [['pgid', 201]] : [];
                     $events[] = ['kill', $hasPgid && $pgid === 201 ? -201 : 201, 9];
                     $expected[] = [(bool) $result, $events];
                 }
             }
         }
+        $script = $this->fixtureScript().'$cases = '.var_export($cases, true).';'.<<<'PHP'
+$rows = [];
+foreach ($cases as [$hasPgid, $pgid, $result]) {
+    $events = [];
+    $rows[] = [pmssRootGuardSignal(201, 9), $events];
+}
+echo json_encode($rows);
+PHP;
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 

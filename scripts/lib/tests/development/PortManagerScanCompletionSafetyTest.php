@@ -9,10 +9,26 @@ final class PortManagerScanCompletionSafetyTest extends TestCase
 {
     public function testCompletionRequiresBothNamespaceScansToFinish(): void
     {
+        $legacyEvents = ['root-legacy', 'link-legacy', 'glob-legacy', 'root-legacy', 'link-legacy',
+            'decode-legacy-26000', 'decode-legacy-28000'];
+        $managedEvents = ['root-managed', 'link-managed', 'glob-managed', 'root-managed', 'link-managed',
+            'decode-managed-a', 'decode-managed-b', 'decode-managed-c'];
+        $allEvents = array_merge($legacyEvents, $managedEvents);
+        // Numeric JSON keys are decoded back into integer port keys by the shared runner.
+        $plans = [
+            'normal' => [[26000 => true, 28000 => true, 24000 => true], true, $allEvents],
+            'empty' => [[], true, array_merge(array_slice($legacyEvents, 0, 5), array_slice($managedEvents, 0, 5))],
+            'missing-legacy' => [[24000 => true, 26000 => true], true,
+                array_merge(['root-legacy', 'exists-legacy'], $managedEvents)],
+            'missing-managed' => [[26000 => true, 28000 => true], false,
+                array_merge($legacyEvents, ['root-managed'])],
+            'failed-legacy' => [[24000 => true, 26000 => true], false,
+                array_merge(array_slice($legacyEvents, 0, 3), $managedEvents)],
+            'failed-managed' => [[26000 => true, 28000 => true], false,
+                array_merge($legacyEvents, array_slice($managedEvents, 0, 3))],
+        ];
         $cases = [];
-        foreach (['normal', 'empty', 'missing-legacy', 'missing-managed', 'failed-legacy', 'failed-managed'] as $mode) {
-            $cases[] = [$mode, 0, null];
-        }
+        foreach (array_keys($plans) as $mode) $cases[] = [$mode, 0, null];
         // Cover each root check, recheck, glob and decoder in both namespaces.
         foreach (['RuntimeException', 'Error'] as $class) {
             foreach ([1, 3, 4, 6, 7, 8, 10, 11, 13, 14, 15] as $failAt) {
@@ -63,24 +79,6 @@ foreach ($cases as [$mode, $failAt, $class]) {
 }
 echo json_encode($results);
 PHP;
-        $legacyEvents = ['root-legacy', 'link-legacy', 'glob-legacy', 'root-legacy', 'link-legacy',
-            'decode-legacy-26000', 'decode-legacy-28000'];
-        $managedEvents = ['root-managed', 'link-managed', 'glob-managed', 'root-managed', 'link-managed',
-            'decode-managed-a', 'decode-managed-b', 'decode-managed-c'];
-        $allEvents = array_merge($legacyEvents, $managedEvents);
-        // Numeric JSON keys are decoded back into integer port keys by the shared runner.
-        $plans = [
-            'normal' => [[26000 => true, 28000 => true, 24000 => true], true, $allEvents],
-            'empty' => [[], true, array_merge(array_slice($legacyEvents, 0, 5), array_slice($managedEvents, 0, 5))],
-            'missing-legacy' => [[24000 => true, 26000 => true], true,
-                array_merge(['root-legacy', 'exists-legacy'], $managedEvents)],
-            'missing-managed' => [[26000 => true, 28000 => true], false,
-                array_merge($legacyEvents, ['root-managed'])],
-            'failed-legacy' => [[24000 => true, 26000 => true], false,
-                array_merge(array_slice($legacyEvents, 0, 3), $managedEvents)],
-            'failed-managed' => [[26000 => true, 28000 => true], false,
-                array_merge($legacyEvents, array_slice($managedEvents, 0, 3))],
-        ];
         $expected = [];
         foreach ($cases as [$mode, $failAt]) {
             [$ports, $complete, $events] = $failAt > 0

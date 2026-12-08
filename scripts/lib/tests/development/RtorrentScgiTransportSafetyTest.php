@@ -100,20 +100,20 @@ PHP;
             $trace = array_merge($prefix, $read);
             $cases[$phase] = [null, array_merge(array_slice($trace, 0, array_search($phase, $trace, true) + 1), ['close'])];
         }
-        $rows = [];
+        $inputs = $rows = [];
         foreach ($cases as $case => [$expected, $events]) {
+            $inputs[$case] = $expected === null ? $case : null;
             $args = [];
             if (in_array('open', $events, true)) $args['open'] = ['unix:///fixture/scgi.socket', 0, 7];
             if (in_array('timeout', $events, true)) $args['timeout'] = 7;
             if (in_array('write', $events, true)) $args['request'] = "request\0bytes";
             if (in_array('read', $events, true)) $args['lengths'] = array_fill(0, count(array_keys($events, 'read', true)), 4096);
-            array_push($rows, ...array_fill(0, $expected === null ? 2 : 1, [$case, $expected, true, true, $events, $args]));
+            array_push($rows, ...array_fill(0, $expected === null ? 2 : 1, [$expected, true, true, $events, $args]));
         }
-        $this->assertSame($rows, $this->pmssRunInlinePhpJson($script.'$cases = '.var_export(array_keys($cases), true).';'.<<<'PHP'
+        $this->assertSame($rows, $this->pmssRunInlinePhpJson($script.'$inputs = '.var_export($inputs, true).';'.<<<'PHP'
 $results = [];
-foreach ($cases as $case) {
+foreach ($inputs as $case => $phase) {
     // Exercise both Throwable families at every operation after socket acquisition.
-    $phase = in_array($case, ['timeout', 'write', 'eof', 'read', 'meta'], true) ? $case : null;
     foreach (caseFailures($case, $phase) as $failure) {
         $GLOBALS['args'] = [];
         $GLOBALS['reads'] = 0;
@@ -124,7 +124,7 @@ foreach ($cases as $case) {
         [$result, $caught, $live] = \pmssTestingStreamOperationCapture(__NAMESPACE__.'\\rtorrentScgiSend',
             $GLOBALS['handles'], [$case === 'empty-path' ? '' : '/fixture/scgi.socket',
                 $case === 'empty-request' ? '' : "request\0bytes", $case === 'invalid-timeout' ? 0 : 7]);
-        $results[] = [$case, $result, $caught === $failure, !$live, $GLOBALS['events'], $GLOBALS['args']];
+        $results[] = [$result, $caught === $failure, !$live, $GLOBALS['events'], $GLOBALS['args']];
     }
 }
 echo json_encode($results);

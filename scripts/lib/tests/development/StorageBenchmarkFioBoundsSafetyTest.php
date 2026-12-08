@@ -39,14 +39,12 @@ class StorageBenchmarkFioBoundsSafetyTest extends StorageBenchmarkFioTestCase
 
     public function testPositiveBoundsKeepCommandsMetricsAndCleanup(): void
     {
-        $cases = [[1, 1, []], [4096, 3, ['runtime' => null]], [PHP_INT_MAX, PHP_INT_MAX, []],
-            [4096, 3, ['runtime' => ' 7 ']], [4096, 3, ['runtime' => 7.9]],
-            [4096, 3, ['runtime' => '7e0']], [4096, 3, ['runtime' => true]],
-            [4096, 3, ['runtime' => '7suffix']]];
+        $cases = [[1, 1, [], 1], [4096, 3, ['runtime' => null], 3], [PHP_INT_MAX, PHP_INT_MAX, [], PHP_INT_MAX],
+            [4096, 3, ['runtime' => ' 7 '], 7], [4096, 3, ['runtime' => 7.9], 7],
+            [4096, 3, ['runtime' => '7e0'], 7], [4096, 3, ['runtime' => true], 1],
+            [4096, 3, ['runtime' => '7suffix'], 7]];
         $expected = [];
-        foreach ([1, 3, PHP_INT_MAX, 7, 7, 7, 1, 7] as $index => $runtime) {
-            $expected[] = $this->expectedSuccess($cases[$index][0], $runtime);
-        }
+        foreach ($cases as [$size, , , $runtime]) $expected[] = $this->expectedSuccess($size, $runtime);
         $this->assertSame($expected, $this->observe($cases));
     }
 
