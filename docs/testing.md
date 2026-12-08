@@ -74,6 +74,25 @@ first busy array, valid text normalization and the raid0/linear missing-counter
 fallback. Execute these fixtures only on a testing machine; devbox verification
 checks changed-file PHP syntax.
 
+## Direct blkio writer characterization boundary
+
+The 2026-12-08 decomposition survey compared `cgroup/directApply.php` with
+`cgroup/directBandwidth.php`. Similar throttle lifecycles retain different
+contracts: IOPS setting matches any exact device/value line, while bandwidth
+compares the first parsed device record. Bandwidth rejects failed reads,
+symlink targets and incomplete writes and checks the environment dry-run flag;
+the IOPS lifecycle retains its existing read coercion, explicit dry-run argument
+and false-only write-failure check. Clearing is exposed only for IOPS.
+[ADR 0345](adr/0345-opt-in-direct-account-bandwidth-caps.md) also preserves their
+separate target allowlists. `CgroupBandwidthTest` covers bandwidth refusals and
+write decisions; it does not establish a comparative behavior lock for all these
+differences. A shared implementation was not established as a safe reduction.
+
+The uncertainty stop ended the survey without runtime or test edits: runtime
+LOC delta 0, concepts delta 0, no new behavior lock. The net-negative objective
+remains unmet. Verification was documentation diff/whitespace review; test
+execution remains on the testing machine/CI.
+
 ## Local Testing Scripts
 Utility scripts under `scripts/testing/` orchestrate common checks:
 - `test-php.sh` — PHP syntax lint, customer-tree checks, panel render harness, and development suite.
