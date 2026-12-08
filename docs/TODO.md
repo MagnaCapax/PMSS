@@ -138,6 +138,12 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   the literal `function pmssIopsWriteThrottle` position in `directApply.php`;
   retaining the public include alone does not preserve this interception seam.
   The 2026-12-07 audit rechecked both dependencies without moving runtime code.
+  The 2026-12-08 recheck confirmed that `DynamicIopsEnforceCycleTest` and
+  `DynamicIopsProbeTest` both use the shared fixture; its helper evaluates only
+  explicitly listed modules in the interception namespace. The devbox lane
+  excludes shared test-helper edits, so extraction remains blocked on that
+  prerequisite. Runtime LOC delta 0, concepts delta 0, no new behavior lock;
+  the simplification objective remains unmet. Tests remain on the testing VM/CI.
 - [ ] Resolve storage-benchmark result classification before unifying live and
   saved report flows. `storageBenchmarkRunFileTests()` in
   `scripts/lib/storageBenchmark/file.php` persists the mount device in `device`,
