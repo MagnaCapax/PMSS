@@ -170,6 +170,20 @@ cooling-period or protected harness files changed. No PHP/shell syntax checks or
 deleted-symbol searches apply; tests remain on CI/the testing VM. These scan
 thresholds do not exclude other duplication.
 
+The recheck at `6d08ad06b` inventoried 5,398 tracked paths and 3,608 sources
+selected by PHP/shell/JavaScript/Lua extension, PHP prefix or PHP/shell shebang.
+Whole-function comparisons across 2,534 PHP files (45-token minimum, variables
+and declaration names normalized) found two three-or-more-copy groups, both
+in bundled ruTorrent login methods. Six-significant-line comparisons across
+1,073 non-test, non-bundled sources (135-byte minimum, variable normalization)
+found eight overlapping groups, all in these three facade fallbacks. Reading
+the facades, customer statistics contract and compatibility test reconfirmed
+the delivery prerequisite and absent-batch-API contract. The architectural stop
+applies; no extraction was made. Runtime LOC delta 0; concepts delta 0. These
+thresholds do not exclude other duplication. No PHP/shell files or symbols
+changed; syntax checks and deleted-symbol searches do not apply. Tests remain
+on CI/the testing VM.
+
 ## References
 
 - #1254
