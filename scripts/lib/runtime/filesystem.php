@@ -59,10 +59,21 @@ function pmssFileWriteComplete(string $path, string $content, int $flags = 0, ?c
 }
 /** Treat a dangling symlink as an occupied path, unlike file_exists(). */
 function pmssPathExistsOrLink(string $path): bool { return file_exists($path) || is_link($path); }
-function pmssRegularFilePathIsReadable(string $path): bool { return $path !== '' && !pmssFilesystemPathHasNulByte($path) && is_file($path) && !is_link($path); }
+function pmssRegularFilePathIsReadable(string $path): bool
+{
+    // Only native file and non-link evidence can authorize callers to read or clean up a path.
+    return $path !== '' && !pmssFilesystemPathHasNulByte($path)
+        && is_file($path) === true && is_link($path) === false;
+}
 
 /** Lock and other write targets must be plain files; refuse symlinks and device paths. */
-function pmssLockFilePathIsSafe(string $path): bool { return $path !== '' && !pmssFilesystemPathHasNulByte($path) && !is_link($path) && (!file_exists($path) || is_file($path)); }
+function pmssLockFilePathIsSafe(string $path): bool
+{
+    if ($path === '' || pmssFilesystemPathHasNulByte($path) || is_link($path) !== false) return false;
+    $exists = file_exists($path);
+    // An unknown observation proves neither an absent target nor an existing regular file.
+    return $exists === false || ($exists === true && is_file($path) === true);
+}
 
 /** Compare inode snapshots strictly; callers retain metadata validation and all I/O. */
 function pmssFilesystemStatSameInode(array $left, array $right): bool { return ($left['dev'] ?? null) === ($right['dev'] ?? null) && ($left['ino'] ?? null) === ($right['ino'] ?? null); }

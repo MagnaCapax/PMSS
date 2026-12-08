@@ -404,6 +404,11 @@ Keep the canonical installer/update details under `docs/install.md` and
   temporary workspaces, stream writes, file reads, and host values. Its sibling
   modules keep those responsibilities separate. Bounded and unbounded readers
   share one checked-open lifetime and the existing inode matcher (ADR 0167).
+  Regular-file and lock-target path predicates require native boolean type,
+  symlink and existence observations. Malformed probes retain the false result;
+  native results preserve path bytes, short-circuit order and absent-lock support.
+  `RuntimePathProbeEvidenceSafetyTest` intercepts these probes without host I/O;
+  execution stays on the testing machine, with changed-file PHP syntax checks here.
   Contents and opened-inode metadata are returned only after successful stream
   closure; a failed close retains the null read-failure result and null metadata.
   Read and close throwables retain PHP's `finally` precedence. Valid bytes,
