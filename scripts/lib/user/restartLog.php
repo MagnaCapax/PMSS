@@ -10,11 +10,15 @@ function pmssRestartUserLogWrite(array $record, string $path = '/var/log/pmss/re
     if (!is_string($json)) return false;
 
     $dir = dirname($path);
-    if (is_link($dir) || (!is_dir($dir) && !@mkdir($dir, 0755, true))
+    if (is_link($dir) || (!is_dir($dir) && @mkdir($dir, 0755, true) !== true)
         || !pmssPathSegmentsAreSafe($path, true)
         || is_link($path) || (file_exists($path) && !is_file($path))) return false;
-    if ($path === '/var/log/pmss/restartUser.log'
-        && (fileowner($dir) !== 0 || (fileperms($dir) & 0022) !== 0)) return false;
+    if ($path === '/var/log/pmss/restartUser.log') {
+        if (fileowner($dir) !== 0) return false;
+        $permissions = fileperms($dir);
+        // A failed lookup must not become a zero writable-bit mask and authorize an append.
+        if (!is_int($permissions) || ($permissions & 0022) !== 0) return false;
+    }
 
     $created = !file_exists($path);
     $handle = pmssFileOpenWithUmask($path, 'ab', 0137);
@@ -29,7 +33,8 @@ function pmssRestartUserLogWrite(array $record, string $path = '/var/log/pmss/re
             || !is_int($opened['dev'] ?? null) || !is_int($opened['ino'] ?? null)
             || !is_int($linked['dev'] ?? null) || !is_int($linked['ino'] ?? null)
             || !pmssFilesystemStatSameInode($opened, $linked)) return false;
-        if ($created && (!@chmod($path, 0640) || !@chgrp($path, 'adm'))) return false;
+        // Creation and permission changes require native success before audit output starts.
+        if ($created && (@chmod($path, 0640) !== true || @chgrp($path, 'adm') !== true)) return false;
         // Only native success authorizes the append and confirms buffered output.
         $written = flock($handle, LOCK_EX) === true
             && fwrite($handle, $json."\n") === strlen($json) + 1 && fflush($handle) === true;

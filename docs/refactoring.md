@@ -815,6 +815,14 @@ records that cannot be encoded as JSON before creating a directory or opening
 the log. Valid records retain their existing JSON Lines bytes and append result.
 It also rejects CR/LF bytes, dot segments, and symlinked ancestors before
 directory creation, and rechecks the path after a new parent is created.
+The default audit directory requires a native integer permission observation
+before testing writable bits; failed or malformed observations return `false`
+before opening the log. Directory creation and new-log mode/group changes require
+native `true` results. Existing ownership, mode and group policies, custom-path
+handling, JSON Lines bytes and successful operation order stay unchanged.
+`RestartUserLogPermissionSafetyTest` intercepts filesystem operations and uses
+memory streams to cover refusals, successful writes and throwable cleanup.
+Execution stays on the testing machine; devbox checks changed-file PHP syntax only.
 
 The file-backed storage benchmark reserves its random output name with exclusive
 creation before preallocation or fio runs. A name collision fails without
