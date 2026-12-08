@@ -26,10 +26,8 @@ final class AccountPathSymlinkProofTest extends TestCase
             $this->assertFalse($called, 'Symlink must be rejected before the callback');
             $this->assertSame('outside sentinel', file_get_contents($outside));
             clearstatcache(true, $outside);
-            $after = stat($outside);
-            foreach (['dev', 'ino', 'uid', 'gid', 'mode', 'size', 'mtime', 'ctime', 'nlink'] as $field) {
-                $this->assertSame($before[$field], $after[$field], $field);
-            }
+            $this->pmssAssertArraySubsetSame(array_intersect_key($before,
+                array_flip(['dev', 'ino', 'uid', 'gid', 'mode', 'size', 'mtime', 'ctime', 'nlink'])), stat($outside));
         }
         $this->assertTrue(\pmssInodeSafeRewriteRegularFile($home, $home.'/regular', static function ($raw) { return $raw.' updated'; }));
         $this->assertSame('inside updated', file_get_contents($home.'/regular'));
@@ -59,11 +57,9 @@ final class AccountPathSymlinkProofTest extends TestCase
         clearstatcache();
         $after = stat($target);
         $this->assertSame(0, $after['mode'] & 04000, 'Bare chown must reach the outside target inode');
-        foreach (['dev', 'ino', 'uid', 'gid'] as $field) $this->assertSame($before[$field], $after[$field]);
-        $linkAfter = lstat($link);
-        foreach (['dev', 'ino', 'uid', 'gid', 'mode', 'size', 'mtime', 'ctime', 'nlink'] as $field) {
-            $this->assertSame($linkBefore[$field], $linkAfter[$field], 'Link '.$field);
-        }
+        $this->pmssAssertArraySubsetSame(array_intersect_key($before, array_flip(['dev', 'ino', 'uid', 'gid'])), $after);
+        $this->pmssAssertArraySubsetSame(array_intersect_key($linkBefore,
+            array_flip(['dev', 'ino', 'uid', 'gid', 'mode', 'size', 'mtime', 'ctime', 'nlink'])), lstat($link), 'Link ');
         $this->assertSame('sentinel', file_get_contents($target));
     }
 }

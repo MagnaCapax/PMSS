@@ -31,8 +31,7 @@ class UserRootArtifactPermissionsTest extends TestCase
         [$allowed, $logs] = $this->decide($path, $before);
 
         $this->assertFalse($allowed);
-        $this->assertSame($before['uid'], lstat($path)['uid']);
-        $this->assertSame($before['mode'], lstat($path)['mode']);
+        $this->pmssAssertArraySubsetSame(['uid' => $before['uid'], 'mode' => $before['mode']], lstat($path));
         $this->assertSame("123\n", file_get_contents($path));
         $this->assertSame(1, count($logs));
         $this->assertStringContainsAllStrings([
@@ -124,8 +123,7 @@ class UserRootArtifactPermissionsTest extends TestCase
 
         $this->assertFalse($allowed);
         $this->assertTrue(is_link($path));
-        $this->assertSame($before['mode'], lstat($target)['mode']);
-        $this->assertSame($before['uid'], lstat($target)['uid']);
+        $this->pmssAssertArraySubsetSame(['mode' => $before['mode'], 'uid' => $before['uid']], lstat($target));
         $this->assertSame(1, count($logs));
         $this->assertStringContainsAllStrings(['.billingClientId', 'left as-is'], $logs[0]);
     }

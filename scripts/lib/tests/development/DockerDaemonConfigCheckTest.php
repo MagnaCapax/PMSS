@@ -35,9 +35,8 @@ final class DockerDaemonConfigCheckTest extends TestCase
             // Reads may update atime; all mutation-relevant metadata stays identical.
             foreach ([$home, dirname($path), $path] as $index => $entry) {
                 clearstatcache(true, $entry);
-                foreach (['ino', 'mode', 'nlink', 'uid', 'gid', 'size', 'mtime', 'ctime'] as $key) {
-                    $this->assertSame($before[$index][$key], lstat($entry)[$key]);
-                }
+                $this->pmssAssertArraySubsetSame(array_intersect_key($before[$index],
+                    array_flip(['ino', 'mode', 'nlink', 'uid', 'gid', 'size', 'mtime', 'ctime'])), lstat($entry));
             }
         }
     }

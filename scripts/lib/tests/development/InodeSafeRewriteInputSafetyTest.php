@@ -50,10 +50,8 @@ PHP;
             $this->assertSame($before, $seen);
             $this->assertSame($replacement, file_get_contents($path));
             clearstatcache(true, $path);
-            $after = stat($path);
-            foreach (['dev', 'ino', 'uid', 'gid', 'mode'] as $field) {
-                $this->assertSame($identity[$field], $after[$field], $field);
-            }
+            $this->pmssAssertArraySubsetSame(array_intersect_key($identity,
+                array_flip(['dev', 'ino', 'uid', 'gid', 'mode'])), stat($path));
         }
     }
 

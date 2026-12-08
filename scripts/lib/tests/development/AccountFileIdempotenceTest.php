@@ -24,8 +24,7 @@ class AccountFileIdempotenceTest extends TestCase
 
             $this->assertTrue(\pmssReplaceAccountFile($owner, $home, $path, $content, 0640));
             clearstatcache();
-            $this->assertSame($before['ino'], fileinode($path));
-            $this->assertSame(100, filemtime($path));
+            $this->assertSame([$before['ino'], 100], [fileinode($path), filemtime($path)]);
             $this->assertSame(110, filemtime($home));
             $this->assertSame($content, file_get_contents($path));
             $this->assertSame([], glob($home.'/config.pmss-tmp-*'));
@@ -73,8 +72,7 @@ class AccountFileIdempotenceTest extends TestCase
         $this->assertFalse(\pmssReplaceAccountFile($this->pmssCurrentOwner(), $this->tempDir, $path, 'kept', 01000));
         $this->assertFalse(\pmssReplaceAccountFile('fixtur-missing-99', $this->tempDir, $path, 'kept', 0640));
         clearstatcache();
-        $this->assertSame(100, filemtime($path));
-        $this->assertSame(0640, fileperms($path) & 07777);
+        $this->assertSame([100, 0640], [filemtime($path), fileperms($path) & 07777]);
     }
 
     public function testIdenticalBytesCannotBypassLinkedTargetChecks(): void
