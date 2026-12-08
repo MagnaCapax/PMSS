@@ -259,6 +259,14 @@ Isolated fixtures share `pmssTestingStdoutCapture()` from `testing/outputFixture
 for callable/argument capture without environment changes. It returns `[result, output]`
 and releases its buffer on throws; shutdown captures remain explicit for `exit()`.
 
+`pmssRunInlinePhpJson()` decodes stdout through the `shell_exec()` runner; it
+does not check the child exit status. Keep explicit status assertions when using
+`pmssExecInlinePhpWithTempStderr()` before JSON decoding, as in
+`LocaleBaselineCharacterizationTest` and `IoPriorityAccountTasksCharacterizationTest`.
+Valid JSON alone cannot prove successful process completion. The compression
+survey retained those checks and the protected harness; no safe 5–15-target arc
+was established before the uncertainty stop. Runtime LOC and concepts delta: 0.
+
 Child-process fault-injection tests use `pmssInlinePhpLibraryInNamespace()` to
 load a library behind namespace-local shims, preserving its `__DIR__` includes.
 Define shims before loading; keep prerequisite imports and assertions in callers.
