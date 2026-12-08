@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/lighttpd/userFileWrite.php';
 
 /** Ownership policy in scripts/lib/lighttpd/userFileReplace.php; no host metadata is changed. */
@@ -9,8 +10,7 @@ class UserFileOwnershipFallbackTest extends TestCase
 {
     public function testFreshPortMarkersInheritParentOwnershipBeforePublication(): void
     {
-        $script = <<<'PHP'
-namespace UserFileOwnershipFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('UserFileOwnershipFixture', ['observe']).<<<'PHP'
 // Synthetic entries distinguish the directory's metadata from existing file metadata.
 function pmssManagedAccountHomePath($path) { return $GLOBALS['managed']; }
 function posix_geteuid() { return $GLOBALS['uid']; }
@@ -19,18 +19,9 @@ function pmssPathExistsOrLink($path) { return $GLOBALS['occupied']; }
 function stat($path) {
     return $path === '/fixture' ? $GLOBALS['parent'] : $GLOBALS['existing'];
 }
-function chmod($path, $mode) {
-    $GLOBALS['events'][] = ['mode', $path, $mode];
-    return $GLOBALS['failure'] !== 'mode';
-}
-function chown($path, $owner) {
-    $GLOBALS['events'][] = ['owner', $path, $owner];
-    return $GLOBALS['failure'] !== 'owner';
-}
-function chgrp($path, $group) {
-    $GLOBALS['events'][] = ['group', $path, $group];
-    return $GLOBALS['failure'] !== 'group';
-}
+function chmod($path, $mode) { return observe(['mode', $path, $mode], $GLOBALS['failure'] !== 'mode', 'mode'); }
+function chown($path, $owner) { return observe(['owner', $path, $owner], $GLOBALS['failure'] !== 'owner', 'owner'); }
+function chgrp($path, $group) { return observe(['group', $path, $group], $GLOBALS['failure'] !== 'group', 'group'); }
 function pmssUserFileOpenedPathIs($path) { return $path === '/proc/self/fd/73'; }
 // Existing writer safety/cleanup has separate integration coverage; intercept publication here.
 function pmssReplaceUserFile($path, $content, $prepare) {
@@ -43,7 +34,7 @@ function pmssAccountHomeIdentity($path) { return ['/fixture/fixtur01', 'fixtur01
 function posix_getpwnam($user) { return ['uid' => 1201, 'gid' => 1301]; }
 function lstat($path) { return false; }
 function pmssReplaceAccountFile($user, $home, $path, $content, $mode, $legacy) {
-    $GLOBALS['events'][] = ['account', $user, $home, $path, $mode, $legacy];
+    observe(['account', $user, $home, $path, $mode, $legacy], null, 'account');
     $GLOBALS['bytes'] = $content;
     return $GLOBALS['published'] = true;
 }

@@ -3,6 +3,7 @@ namespace PMSS\Tests;
 
 /** Characterize durable web-root migration ordering, rollback and diagnostics. */
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/update/users/webRoot.php';
 
 class WebRootMigrationFlowCharacterizationTest extends TestCase
@@ -12,8 +13,7 @@ class WebRootMigrationFlowCharacterizationTest extends TestCase
         // Implementation: scripts/lib/update/users/webRootMigration.php.
         // Account guards stay in scripts/lib/update/users/webRootAccount.php and
         // scripts/lib/update/users/webRootMutation.php; all operations below are intercepted.
-        $script = <<<'PHP'
-namespace WebRootMigrationFlowFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('WebRootMigrationFlowFixture', ['observe']).<<<'PHP'
 function pmssUserWebRootMigrationRelativeTarget($home, $source, $target) {
     return $GLOBALS['mode'] === 'unsafe' ? null : '../durable/state';
 }
@@ -25,30 +25,26 @@ function pmssUserWebRootMigrationDestinationConflict($target, $relative, $source
     return $GLOBALS['mode'] === 'conflict' ? 'fixture conflict' : null;
 }
 function pmssUserWebRootMigrationPrepareParent($user, $home, $parent, $logger) {
-    $GLOBALS['events'][] = ['prepare', $parent];
-    return $GLOBALS['mode'] !== 'prepare-false';
+    return observe(['prepare', $parent], $GLOBALS['mode'] !== 'prepare-false', 'prepare');
 }
 function pmssPathExistsOrLink($path) {
-    $GLOBALS['events'][] = ['exists', $path];
-    return $path === '/fixture/home/www/state' && $GLOBALS['mode'] === 'source-race';
+    return observe(['exists', $path], $path === '/fixture/home/www/state' && $GLOBALS['mode'] === 'source-race', 'exists');
 }
 function pmssUserWebRootMigrationSnapshot($path, $identity) {
-    $GLOBALS['events'][] = ['snapshot', $path, $identity];
+    observe(['snapshot', $path, $identity], null, 'snapshot');
     if ($path === '/fixture/home/www/state') return $GLOBALS['mode'] === 'before-null' ? null : ['snapshot'];
     if (in_array($GLOBALS['mode'], ['snapshot-null', 'verify-rollback-false'], true)) return null;
     return $GLOBALS['mode'] === 'snapshot-mismatch' ? ['changed'] : ['snapshot'];
 }
 function pmssUserWebRootMigrationRenameAsAccount($user, $home, $source, $target) {
-    $GLOBALS['events'][] = ['rename', $user, $home, $source, $target];
-    return $target === '/fixture/home/durable/state' ? $GLOBALS['mode'] !== 'move-false'
-        : !in_array($GLOBALS['mode'], ['rollback-false', 'verify-rollback-false'], true);
+    return observe(['rename', $user, $home, $source, $target], $target === '/fixture/home/durable/state'
+        ? $GLOBALS['mode'] !== 'move-false' : !in_array($GLOBALS['mode'], ['rollback-false', 'verify-rollback-false'], true), 'rename');
 }
 function pmssUserWebRootMigrationRun($user, $home, $paths, $command) {
-    $GLOBALS['events'][] = ['run', $user, $home, $paths, $command];
-    return !in_array($GLOBALS['mode'], ['link-false', 'rollback-false'], true);
+    return observe(['run', $user, $home, $paths, $command], !in_array($GLOBALS['mode'], ['link-false', 'rollback-false'], true), 'run');
 }
 function pmssUserWebRootMigrationLog($user, $logger, $message) {
-    $GLOBALS['events'][] = ['log', $user, $message];
+    observe(['log', $user, $message], null, 'log');
 }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssUserMigrateWebRootPath', 'WebRootMigrationFlowFixture');

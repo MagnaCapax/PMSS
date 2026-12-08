@@ -54,10 +54,10 @@ class CgroupBandwidthTest extends TestCase
 
     private function observe(array $cases): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('CgroupBandwidthFixture', ['operationObserve']).<<<'PHP'
-function pmssCgroupDirectWritableFileTarget($path) { $GLOBALS['events'][] = 'target'; return $GLOBALS['case']['target'] ?? true; }
-function file_get_contents($path) { $GLOBALS['events'][] = 'read'; return $GLOBALS['case']['raw'] ?? "8:1 999\n8:0 100"; }
-function file_put_contents($path, $value) { $GLOBALS['events'][] = ['write', $value]; return $GLOBALS['case']['bytes'] ?? strlen($value); }
+        $script = \PMSS\Testing\ProcessFixture\source('CgroupBandwidthFixture', ['observe', 'operationObserve']).<<<'PHP'
+function pmssCgroupDirectWritableFileTarget($path) { return observe('target', $GLOBALS['case']['target'] ?? true); }
+function file_get_contents($path) { return observe('read', $GLOBALS['case']['raw'] ?? "8:1 999\n8:0 100"); }
+function file_put_contents($path, $value) { return observe(['write', $value], $GLOBALS['case']['bytes'] ?? strlen($value), 'write'); }
 PHP;
         $script .= $this->pmssInlinePhpFileWriteCompleteShim();
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directBandwidth.php', 'CgroupBandwidthFixture');

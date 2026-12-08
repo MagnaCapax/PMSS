@@ -57,28 +57,22 @@ PHP;
     private function fixture(): string
     {
         // The real include supplies validation and pure transforms; namespace shims own all I/O.
-        $script = \PMSS\Testing\ProcessFixture\source('QuotaRefreshUsernameFixture', ['operationObserve']).<<<'PHP'
-function realpath($path) { $GLOBALS['events'][] = ['home', $path]; return $path; }
-function pmssReadRegularFileContents($path) { $GLOBALS['events'][] = ['read', $path]; return ''; }
+        $script = \PMSS\Testing\ProcessFixture\source('QuotaRefreshUsernameFixture', ['observe', 'operationObserve']).<<<'PHP'
+function realpath($path) { return observe(['home', $path], $path, 'home'); }
+function pmssReadRegularFileContents($path) { return observe(['read', $path], '', 'read'); }
 function pmssQuotaReportCapture($command) {
-    $GLOBALS['events'][] = ['probe', $command];
-    return ['rc' => $GLOBALS['rc'], 'lines' => ['Disk quotas for user fixtur01 (uid 1000):'], 'timed_out' => false];
+    return observe(['probe', $command], ['rc' => $GLOBALS['rc'],
+        'lines' => ['Disk quotas for user fixtur01 (uid 1000):'], 'timed_out' => false], 'probe');
 }
-function pmssQuotaSnapshotAggregateReport($user, $report) {
-    $GLOBALS['events'][] = ['aggregate', $user]; return $report;
-}
-function pmssQuotaRootCopyWrite($user, $content) {
-    $GLOBALS['events'][] = ['root', $user, $content]; return true;
-}
-function pmssQuotaSnapshotWrite($path, $content) {
-    $GLOBALS['events'][] = ['display', $path, $content]; return true;
-}
+function pmssQuotaSnapshotAggregateReport($user, $report) { return observe(['aggregate', $user], $report, 'aggregate'); }
+function pmssQuotaRootCopyWrite($user, $content) { return observe(['root', $user, $content], true, 'root'); }
+function pmssQuotaSnapshotWrite($path, $content) { return observe(['display', $path, $content], true, 'display'); }
 function pmssUserLifecycleContextLog($domain, $action, $user, $context) {
-    $GLOBALS['events'][] = ['event', $domain, $action, $user, $context];
+    observe(['event', $domain, $action, $user, $context], null, 'event');
 }
-function pmssUserLog($user, $message) { $GLOBALS['events'][] = ['userlog', $user, $message]; }
+function pmssUserLog($user, $message) { observe(['userlog', $user, $message], null, 'userlog'); }
 $GLOBALS['rc'] = 0;
-$log = static function ($message) { $GLOBALS['events'][] = ['log', $message]; };
+$log = static function ($message) { observe(['log', $message], null, 'log'); };
 PHP;
         return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/snapshotRefresh.php',
             'QuotaRefreshUsernameFixture');
