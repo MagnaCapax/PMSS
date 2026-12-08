@@ -485,6 +485,15 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
 
 ## Logging & JSON Events
 
+- `pmssRestartUserLogWrite()` requires native integer device and inode fields
+  in both open-handle and pathname snapshots, and a native regular-file mode
+  in the pathname snapshot, before permission changes, locking or appending.
+  Missing or malformed evidence retains the existing `false` result and closes
+  the acquired stream. Valid signed integer identities, JSON bytes, creation-only
+  permission work and cleanup order remain unchanged.
+  `RestartUserLogMetadataSafetyTest` covers these boundaries with memory streams;
+  execution stays on testing machines, with changed-file PHP syntax checks here.
+
 - `pmssLogStreamIsFile()` rejects empty or NUL-containing destination paths
   before metadata probes. It requires non-null device and inode fields in both
   observations before identifying the console stream with the log file, so an

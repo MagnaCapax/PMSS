@@ -23,7 +23,11 @@ function pmssRestartUserLogWrite(array $record, string $path = '/var/log/pmss/re
         clearstatcache(true, $path);
         $opened = fstat($handle);
         $linked = @lstat($path);
-        if (!is_array($opened) || !is_array($linked) || ($linked['mode'] & 0170000) !== 0100000
+        // Matching absent or coerced metadata cannot establish the append target's identity.
+        if (!is_array($opened) || !is_array($linked) || !is_int($linked['mode'] ?? null)
+            || ($linked['mode'] & 0170000) !== 0100000
+            || !is_int($opened['dev'] ?? null) || !is_int($opened['ino'] ?? null)
+            || !is_int($linked['dev'] ?? null) || !is_int($linked['ino'] ?? null)
             || !pmssFilesystemStatSameInode($opened, $linked)) return false;
         if ($created && (!@chmod($path, 0640) || !@chgrp($path, 'adm'))) return false;
         $written = flock($handle, LOCK_EX)
