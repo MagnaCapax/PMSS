@@ -7,6 +7,27 @@ require_once __DIR__.'/../../testing/processFixture.php';
 
 class RestartUserLogCloseSafetyTest extends TestCase
 {
+    /** Lock refusal skips output; flush refusal cannot certify a completed audit record. */
+    public function testMalformedLockAndFlushResultsCannotReportSuccess(): void
+    {
+        $script = $this->fixture().<<<'PHP'
+$rows = [];
+foreach (['lock', 'flush'] as $phase) {
+    foreach ([false, null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '1', 'true', [], [true], new \stdClass()] as $status) {
+        foreach ([false, true] as $created) {
+            [$result, $identity, $live, $events, $payloads] = auditObserve(true, $created, '', true, [$phase => $status]);
+            $rows[] = [$result, $identity, $live, array_slice($events, $created ? 4 : 2), count($payloads)];
+        }
+    }
+}
+echo json_encode($rows);
+PHP;
+        $this->assertSame(array_merge(
+            array_fill(0, 32, [false, true, false, ['lock', 'close'], 0]),
+            array_fill(0, 32, [false, true, false, ['lock', 'write', 'flush', 'close'], 1])
+        ), $this->pmssRunInlinePhpJson($script));
+    }
+
     /** Truthy substitutes for a native close result cannot certify audit completion. */
     public function testMalformedCloseResultsCannotReportSuccess(): void
     {
@@ -97,17 +118,22 @@ function lstat($path) { return metadata(); }
 function metadata() { return ['mode' => 0100640, 'dev' => 1, 'ino' => 2]; }
 function chmod($path, $mode) { return observe('chmod', $GLOBALS['falseAt'] !== 'chmod'); }
 function chgrp($path, $group) { return observe('chgrp', $GLOBALS['falseAt'] !== 'chgrp'); }
-function flock($handle, $mode) { return observe('lock', $GLOBALS['falseAt'] !== 'lock'); }
+function flock($handle, $mode) {
+    return observe('lock', array_key_exists('lock', $GLOBALS['statuses']) ? $GLOBALS['statuses']['lock'] : $GLOBALS['falseAt'] !== 'lock');
+}
 function fwrite($handle, $bytes) {
     $GLOBALS['payloads'][] = $bytes;
     return observe('write', strlen($bytes) - ($GLOBALS['falseAt'] === 'write' ? 1 : 0));
 }
-function fflush($handle) { return observe('flush', $GLOBALS['falseAt'] !== 'flush'); }
+function fflush($handle) {
+    return observe('flush', array_key_exists('flush', $GLOBALS['statuses']) ? $GLOBALS['statuses']['flush'] : $GLOBALS['falseAt'] !== 'flush');
+}
 function fclose($handle) { \fclose($handle); return observe('close', $GLOBALS['closed']); }
-function auditObserve($closed, $created, $falseAt = '', $reset = true) {
+function auditObserve($closed, $created, $falseAt = '', $reset = true, array $statuses = []) {
     if ($reset) caseStart([], null);
     $GLOBALS['closed'] = $closed; $GLOBALS['created'] = $created;
     $GLOBALS['falseAt'] = $falseAt; $GLOBALS['payloads'] = [];
+    $GLOBALS['statuses'] = $statuses;
     return array_merge(operationTrace(__NAMESPACE__.'\\pmssRestartUserLogWrite',
         [['user' => 'fixtur01', 'outcome' => 'success'], '/fixture/restart.log']), [$GLOBALS['payloads']]);
 }

@@ -17,6 +17,14 @@ Long-running PMSS operations should emit structured logs for traceability.
 - Updater `runStep()` and profiling helpers already write JSON lines to `/var/log/pmss-update.jsonl`.
 - Other scripts should align to these fields when emitting JSON for consistency.
 
+The restart audit writer in `scripts/lib/user/restartLog.php` requires native
+`true` results from locking, flushing and closing. A malformed lock result skips
+the append; a malformed flush or close result retains the existing `false`
+completion result. Native success/failure, JSONL bytes, operation order and
+throwable cleanup remain unchanged. `RestartUserLogCloseSafetyTest` covers these
+boundaries with memory streams; tests run on the testing machine, with changed-file
+PHP syntax checks on the devbox.
+
 ## Storage
 - Text logs: `/var/log/pmss/*.log`
 - JSON events: `/var/log/pmss-update.jsonl`

@@ -30,8 +30,9 @@ function pmssRestartUserLogWrite(array $record, string $path = '/var/log/pmss/re
             || !is_int($linked['dev'] ?? null) || !is_int($linked['ino'] ?? null)
             || !pmssFilesystemStatSameInode($opened, $linked)) return false;
         if ($created && (!@chmod($path, 0640) || !@chgrp($path, 'adm'))) return false;
-        $written = flock($handle, LOCK_EX)
-            && fwrite($handle, $json."\n") === strlen($json) + 1 && fflush($handle);
+        // Only native success authorizes the append and confirms buffered output.
+        $written = flock($handle, LOCK_EX) === true
+            && fwrite($handle, $json."\n") === strlen($json) + 1 && fflush($handle) === true;
     } finally {
         $closed = fclose($handle);
     }
