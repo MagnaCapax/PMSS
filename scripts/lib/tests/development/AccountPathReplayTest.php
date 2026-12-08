@@ -36,8 +36,7 @@ final class AccountPathReplayTest extends TestCase
             ['unreviewed', 'Needs inspection', 1], ['false positive', '', 1], ['invented', 'Reason', 1]] as [$kind, $reason, $count]) {
             [$lines, $unreviewed] = AccountPathRatchet\report($result, ['review' => ['classification' => $kind, 'reason' => $reason]]);
             $this->assertSame($count, $unreviewed);
-            $this->assertSame('Commits scanned: 104', $lines[0]);
-            $this->assertSame('Commits flagged: 1', $lines[1]);
+            $this->pmssAssertArraySubsetSame([0 => 'Commits scanned: 104', 1 => 'Commits flagged: 1'], $lines);
         }
         $this->assertSame(1, AccountPathRatchet\report($result, [])[1]);
         foreach (['invalid', ['classification' => 'false positive'],

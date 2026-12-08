@@ -26,9 +26,8 @@ class HermesRelayCleanupSafetyTest extends TestCase
             if ($operation === 'login') $cases = array_merge($cases, ['read-false', 'short-write', 'empty-read']);
             foreach ($cases as $case) {
                 $row = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_RELAY' => json_encode([$case, '', '', false])]);
-                $this->assertSame(true, $row['sameFailure'], $operation.': '.$case);
-                $this->assertSame($operation === 'connect' && $case === 'success', $row['live'], $operation.': '.$case);
-                $this->assertSame($this->expectedResult($operation, $case), $row['result'], $operation.': '.$case);
+                $this->pmssAssertArraySubsetSame(['sameFailure' => true, 'live' => $operation === 'connect' && $case === 'success',
+                    'result' => $this->expectedResult($operation, $case)], $row, $operation.': '.$case);
                 if ($case === 'success') $this->assertSame($traces[$operation], $row['events']);
                 if ($operation === 'claim' && $case !== 'success' && $case !== 'unlink-false') {
                     $this->assertFalse(in_array('unlink', $row['events'], true), 'failed inspection must not spend a token');
@@ -59,8 +58,8 @@ class HermesRelayCleanupSafetyTest extends TestCase
                         // A close fault prevents later token unlinking from being reached.
                         if ($closeFault && in_array('close', $trace, true)) $trace = array_slice($trace, 0, array_search('close', $trace, true) + 1);
                         if (in_array('open', $trace, true) && !in_array($phase, ['open', 'close', 'unlink'], true)) $trace[] = 'close';
-                        $this->assertSame([null, true, false, $trace],
-                            [$row['result'], $row['sameFailure'], $row['live'], $row['events']], $operation.': '.$phase.': '.$kind);
+                        $this->pmssAssertArraySubsetSame(['result' => null, 'sameFailure' => true, 'live' => false,
+                            'events' => $trace], $row, $operation.': '.$phase.': '.$kind);
                     }
                 }
             }

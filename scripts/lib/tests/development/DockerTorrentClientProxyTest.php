@@ -30,10 +30,11 @@ final class DockerTorrentClientProxyTest extends TestCase
             'mkdirPaths' => ['/srv/customer/docker/transmission/config', '/srv/customer/downloads', '/srv/customer/watch'],
         ], $spec);
         $command = \pmssDockerInstallLsioDockerRunCommand('transmission', '23001', 'UTC', $spec);
-        $this->assertSame('pmss.client=transmission', $command[array_search('--label', $command, true) + 1]);
-        $this->assertSame('127.0.0.1:23001:9091', $command[array_search('-p', $command, true) + 1]);
+        foreach (['--label' => 'pmss.client=transmission', '-p' => '127.0.0.1:23001:9091',
+            '--env-file' => $spec['credentialFile']] as $flag => $expected) {
+            $this->assertSame($expected, $command[array_search($flag, $command, true) + 1]);
+        }
         $this->assertSame('lscr.io/linuxserver/transmission:4.1.3-r0-ls365@sha256:55aaeedf9fc354d34136387e15ee0ba4679096f20398dd2875867e5cd5cf8be5', end($command));
-        $this->assertSame($spec['credentialFile'], $command[array_search('--env-file', $command, true) + 1]);
         $this->assertFalse(in_array('USER=', $command, true));
         $this->assertFalse(in_array('PASS=', $command, true));
     }

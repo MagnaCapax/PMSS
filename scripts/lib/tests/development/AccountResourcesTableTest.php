@@ -44,13 +44,9 @@ class AccountResourcesTableTest extends TestCase
             $state['bonus'] = $bonus;
             $state['quota']['total'] = 1800 * 1073741824;
             $rows = \pmssAccountResourcesRowsBuild($state);
-            foreach ($rows as $row) {
-                $this->assertSame('—', $row['plan']);
-                $this->assertSame('—', $row['extra']);
-            }
+            foreach ($rows as $row) $this->pmssAssertArraySubsetSame(['plan' => '—', 'extra' => '—'], $row);
             $expected = ($bonus['unit'] ?? '') === 'percent' && ($bonus['value'] ?? 0) > 0 ? '+'.$bonus['value'].'%' : '—';
-            $this->assertSame($expected, $rows[0]['bonus']);
-            $this->assertSame('1.76 TiB', $rows[0]['total']);
+            $this->pmssAssertArraySubsetSame(['bonus' => $expected, 'total' => '1.76 TiB'], $rows[0]);
         }
         foreach ([[false, 0, '—'], [true, 0, 'Unlimited'], [false, 10, '—'], [true, 10, '10 GiB'], [true, 3000, '2.93 TiB']] as [$known, $total, $expected]) {
             $state['traffic'] = ['limitKnown' => $known, 'limitGiB' => $total, 'bonusGiB' => 0, 'effectiveLimitGiB' => $total];
@@ -65,8 +61,7 @@ class AccountResourcesTableTest extends TestCase
             $state = $this->state();
             $state['plan'][$key]['plan'] += $key === 'disk' ? 1000 : 1;
             $row = \pmssAccountResourcesRowsBuild($state)[$index];
-            $this->assertSame('—', $row['plan'], $key);
-            $this->assertSame('—', $row['extra'], $key);
+            $this->pmssAssertArraySubsetSame(['plan' => '—', 'extra' => '—'], $row, $key);
             if ($key === 'disk') $this->assertSame('—', $row['bonus']);
             $this->assertTrue($row['total'] !== '—');
         }
@@ -118,8 +113,8 @@ class AccountResourcesTableTest extends TestCase
                 $state['plan']['bonus']['pct'] = $pct;
                 $rows = \pmssAccountResourcesRowsBuild($state);
                 foreach ([4 => \pmssCpuApplyBonusWeight($base, $pct), 5 => \pmssBfqApplyBonusWeight($base, $pct)] as $index => $expected) {
-                    $this->assertSame((string) $expected, $rows[$index]['total']);
-                    $this->assertSame($expected >= ($index === 4 ? 10000 : 1000) ? 'Maximum' : '', $rows[$index]['status']);
+                    $this->pmssAssertArraySubsetSame(['total' => (string) $expected,
+                        'status' => $expected >= ($index === 4 ? 10000 : 1000) ? 'Maximum' : ''], $rows[$index]);
                 }
             }
         }

@@ -63,10 +63,8 @@ PHP;
             [$entry] = $this->entry(array_replace($this->properties(), [
                 'MemoryHigh' => $memory, 'CPUQuota' => $quota, 'CPUQuotaPerSecUSec' => $perSecond,
             ]));
-            $this->assertSame($expectedMemory, $entry['memory_high']);
-            $this->assertSame($expectedQuota, $entry['cpu_quota_percent']);
-            $this->assertSame(0, $entry['io_weight']);
-            $this->assertSame(0, $entry['disk_burst_gib']);
+            $this->pmssAssertArraySubsetSame(['memory_high' => $expectedMemory, 'cpu_quota_percent' => $expectedQuota,
+                'io_weight' => 0, 'disk_burst_gib' => 0], $entry);
         }
     }
 }
