@@ -129,6 +129,12 @@ This section is intended to be copy-pasteable for end users.
 
 ## Developer Notes
 
+- Before splitting guide provisioning, read the credential-transport prerequisite
+  in [the refactoring guide](./refactoring.md). Bootstrap recovery and address
+  synchronization both derive public keys through shell command text containing
+  private material; structural consolidation requires a security-focused behavior
+  lock for that boundary. Source inspection alone does not establish visibility
+  of those process arguments to other accounts on deployed hosts.
 - The WireGuard installer is covered by hermetic tests in
   `scripts/lib/tests/development/WireGuardInstallerTest.php`. These tests seed
   behaviour via environment overrides such as `PMSS_WG_DNS_IP` (mock DNS
