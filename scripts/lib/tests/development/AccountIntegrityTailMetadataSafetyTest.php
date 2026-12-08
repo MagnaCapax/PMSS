@@ -70,6 +70,33 @@ PHP;
             $this->pmssRunInlinePhpJson($script));
     }
 
+    /** Timestamp observations must not invent freshness through scalar or container conversion. */
+    public function testMtimeTypesRetainNativeTimestampsAndFailedLookupFallback(): void
+    {
+        $script = $this->fixture().<<<'PHP'
+$rows = [];
+foreach ([null, true, 0.0, 1.0, 1.5, INF, -INF, NAN, '', '0', '123', [], [123], new \stdClass(),
+    false, 0, -1, 123, PHP_INT_MIN, PHP_INT_MAX] as $mtime) {
+    $GLOBALS['mtime'] = $mtime;
+    $rows[] = runTail(['size' => 5], "keep\n", 5);
+    $rows[] = runTail(['size' => 13], "discard\nkeep\n", 7);
+}
+echo json_encode($rows);
+PHP;
+        $expected = [];
+        // Negative native timestamps remain valid, and only native false retains the legacy zero.
+        foreach (array_merge(array_fill(0, 14, null), [0, 0, -1, 123, PHP_INT_MIN, PHP_INT_MAX]) as $mtime) {
+            foreach ([false, true] as $truncated) {
+                $events = ['link', 'file', 'open', 'stat'];
+                if ($truncated) $events[] = 'seek';
+                $result = $mtime === null ? null : ['text' => "keep\n", 'truncated' => $truncated, 'mtime' => $mtime];
+                $expected[] = [$result, true, 0, array_merge($events, ['read', 'close', 'mtime']),
+                    $truncated ? [6] : [], [$truncated ? 7 : 5]];
+            }
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+    }
+
     /** Intercept scripts/lib/accountIntegrity/logs.php; only private memory streams perform native I/O. */
     private function fixture(): string
     {
@@ -94,7 +121,7 @@ function stream_get_contents($handle, $length) {
     return observe('read', \stream_get_contents($handle, min($length, max(1, strlen($GLOBALS['content'])))));
 }
 function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS['closed']); }
-function filemtime($path) { return observe('mtime', 123); }
+function filemtime($path) { return observe('mtime', array_key_exists('mtime', $GLOBALS) ? $GLOBALS['mtime'] : 123); }
 function runTail($metadata, string $content, int $limit, bool $closed = true, $failure = null): array {
     caseStart([], null);
     $GLOBALS['faults'] = $failure === null ? [] : ['close' => $failure];

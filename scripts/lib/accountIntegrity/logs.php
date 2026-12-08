@@ -41,7 +41,10 @@ function pmssAccountIntegrityTailRead(string $path, int $maxBytes): ?array
         $newline = strpos($text, "\n");
         $text = $newline === false ? '' : substr($text, $newline + 1);
     }
-    return ['text' => $text, 'truncated' => $offset > 0, 'mtime' => (int) @filemtime($path)];
+    $mtime = @filemtime($path);
+    // Only native timestamps establish freshness; preserve the failed-lookup zero fallback.
+    if ($mtime !== false && !is_int($mtime)) return null;
+    return ['text' => $text, 'truncated' => $offset > 0, 'mtime' => $mtime === false ? 0 : $mtime];
 }
 
 /** Epoch of a "Y-m-d H:i:s" stamp in the PHP default timezone, or null. */
