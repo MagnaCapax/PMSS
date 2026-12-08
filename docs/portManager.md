@@ -19,6 +19,21 @@ slots and rejects candidates already bound on loopback or any IPv4 interface.
 Assignments are guarded by a shared lock to avoid concurrent collisions and
 mirrored to the shared user logs when available.
 
+Library allocation and preference reconciliation retain different transaction
+sequences. `pmssPortManagerAssignServicePort()` returns a valid existing
+assignment before scanning reservations, even if a different preferred port was
+supplied. `pmssPortManagerRequestServicePort()` first calls that allocator, then
+takes a second transaction for a different, in-range preference and re-reads the
+assignment under that lock. A reserved or unavailable preferred port retains the
+current assignment; an incomplete reservation scan or failed replacement write
+returns null. The current assignment is never released before replacement.
+
+CLI reporting also has distinct lock boundaries: assignment prints and audits
+after its transaction returns, while release reports inside the locked callback.
+Read-only view reports malformed stored ports without the mutation failure audit.
+These are behavior boundaries for future consolidation, alongside the shared
+transaction and reservation traversal described in [ADR 0183](adr/0183-service-port-assignment-transaction-boundary.md).
+
 The customer-run `install-media-stack.sh` cannot access this root-owned store.
 Root-side lighttpd convergence therefore reserves SABnzbd, Radarr, Prowlarr,
 Sonarr, Autobrr, Jellyfin, and OpenClaw ports and publishes user-readable
