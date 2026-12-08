@@ -26,11 +26,11 @@ boundaries with memory streams; tests run on the testing machine, with changed-f
 PHP syntax checks on the devbox.
 
 Snapshot logging in `scripts/lib/runtime/snapshot.php` requires native `true`
-from an available serialization lock before invoking the collection callback.
-False or malformed lock results retain status 1, close the stream without
-collecting or flushing a snapshot, and restore the caller's umask. Native
-boolean results and the existing fallback when locking is unavailable are
-unchanged. `RuntimeSnapshotCompletionSafetyTest` covers these boundaries with
+from private-mode enforcement and an available serialization lock before invoking
+the collection callback. False or malformed mode or lock results retain status 1,
+close the stream without collecting or flushing a snapshot, and restore the
+caller's umask. Native boolean results and the existing fallback when locking is
+unavailable are unchanged. `RuntimeSnapshotCompletionSafetyTest` covers these boundaries with
 memory streams; execution stays on the testing machine, with changed-file PHP
 syntax checks on the devbox.
 

@@ -29,8 +29,8 @@ function pmssRunSnapshotLogTask(string $scriptName, string $envKey, string $defa
         if (!pmssLockFileHandleMatchesPath($handle, $logPath)) {
             return 1;
         }
-        // Do not collect a snapshot when the log's private mode cannot be enforced.
-        if (!@chmod($logPath, 0600)) {
+        // Only native success confirms the log's private mode before collection.
+        if (@chmod($logPath, 0600) !== true) {
             return 1;
         }
         // Only native success establishes serialization; malformed observations cannot authorize collection.
