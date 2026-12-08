@@ -39,12 +39,12 @@ class AiToolsLauncherBundleCharacterizationTest extends TestCase
             $function = 'pmssAi'.$provider.'Decision';
             foreach ([[], ['--model=own']] as $args) $expected[] = $function($args, $env, $state);
         }
-        $script = 'require '.var_export($path, true).'; $out = [];'
+        $script = '$out = [];'
             .'foreach (["Codex", "Claude", "Gemini"] as $provider) {'
             .'$function = "pmssAi".$provider."Decision"; foreach ([[], ["--model=own"]] as $args)'
             .'$out[] = $function($args, '.var_export($env, true).', '.var_export($state, true).'); }'
             .'echo json_encode($out);';
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+        $this->assertSame($expected, $this->pmssRunInlinePhpRequireJson($path, $script));
     }
 
     public function testEveryPartParticipatesInConvergenceAndIncompleteSourcesRefuse(): void

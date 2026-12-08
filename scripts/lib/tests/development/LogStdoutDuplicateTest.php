@@ -17,8 +17,8 @@ foreach (['', 'PMSS_TEST_UNDEFINED_LOG_STREAM', 'PHP_INT_MAX', 'PHP_VERSION'] as
 }
 echo json_encode($results);
 PHP;
-        $this->assertSame([false, false, false, false], $this->pmssRunInlinePhpRequireJson(
-            dirname(__DIR__, 2).'/log.php', $script, [], '2>&1'));
+        $this->assertSame([false, false, false, false],
+            $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/log.php', $script, [], '2>&1'));
     }
 
     public function testClosedStandardStreamsReturnFalse(): void
@@ -29,8 +29,7 @@ PHP;
                 .'\\PMSS\\Testing\\ProcessFixture\\warningsThrow();'
                 .'fclose('.$stream.'); fwrite('.$reportStream.', json_encode([pmssLogStreamIsFile('
                 .var_export($stream, true).", '/dev/null')]));";
-            $this->assertSame([false], $this->pmssRunInlinePhpRequireJson(
-                dirname(__DIR__, 2).'/log.php', $script, [], '2>&1'));
+            $this->assertSame([false], $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/log.php', $script, [], '2>&1'));
         }
     }
 

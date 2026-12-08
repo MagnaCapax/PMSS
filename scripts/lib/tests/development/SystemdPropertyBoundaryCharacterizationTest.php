@@ -9,7 +9,7 @@ final class SystemdPropertyBoundaryCharacterizationTest extends TestCase
     /** Exercise the legacy include so the value locks also characterize the unsplit library. */
     private function properties(string $script): array
     {
-        return $this->pmssRunInlinePhpJson('require '.var_export(dirname(__DIR__, 2).'/systemdSliceProperties.php', true).';'.$script);
+        return $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/systemdSliceProperties.php', $script);
     }
 
     public function testCounterDefaultsShareTheSuccessPathWithoutMaskingOverflow(): void
@@ -67,9 +67,7 @@ PHP
 
     public function testPureIncludeExportsAllDecodersWithoutAccountOrRuntimeBootstrap(): void
     {
-        $module = dirname(__DIR__, 2).'/runtime/systemdProperties.php';
-        $script = 'require '.var_export($module, true).';';
-        $script .= <<<'PHP'
+        $script = <<<'PHP'
 echo json_encode([
     array_map('function_exists', ['pmssParseSystemdPropertyOutput', 'pmssBuildSystemdShowCommand',
         'pmssMapSystemdIntProperties', 'pmssSystemdPropertyTrailingInt', 'pmssSystemdTimeSpanUsec', 'pmssSystemdCpuQuotaPercent']),
@@ -80,32 +78,31 @@ echo json_encode([
 ]);
 PHP;
         $this->assertSame([[true, true, true, true, true, true], false, false, false,
-            ['CPUQuota' => '150%'], ['tasks' => 4], 150], $this->pmssRunInlinePhpJson($script));
+            ['CPUQuota' => '150%'], ['tasks' => 4], 150],
+            $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/runtime/systemdProperties.php', $script));
     }
 
     public function testLighttpdPlannerLoadsItsQuotaDecoderDirectly(): void
     {
-        $module = dirname(__DIR__, 2).'/lighttpd/resourcePlan.php';
-        $script = 'require '.var_export($module, true).';';
-        $script .= <<<'PHP'
+        $script = <<<'PHP'
 echo json_encode([
     pmssExtractCpuQuotaPercent(['CPUQuotaPerSecUSec' => '2500ms'], ['cpuQuotaPercent' => 500]),
     pmssExtractCpuQuotaPercent(['CPUQuota' => '85%'], ['cpuQuotaPercent' => 300]),
     function_exists('pmssReadSystemdProperties'), function_exists('pmssUserAccountLookup'),
 ]);
 PHP;
-        $this->assertSame([250, 300, false, false], $this->pmssRunInlinePhpJson($script));
+        $this->assertSame([250, 300, false, false],
+            $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/lighttpd/resourcePlan.php', $script));
     }
 
     public function testCgroupPlannerLoadsQueryConstructionWithoutAccountAcquisition(): void
     {
-        $script = 'require '.var_export(dirname(__DIR__, 2).'/cgroup/plan.php', true).';';
-        $script .= <<<'PHP'
+        $script = <<<'PHP'
 echo json_encode([function_exists('PMSS\\Cgroup\\pmssCgroupCliFinishPlan'),
     function_exists('pmssReadSystemdProperties'), function_exists('pmssUserAccountLookup'),
     pmssBuildSystemdShowCommand('user-1001.slice', ['MemoryHigh'])]);
 PHP;
         $this->assertSame([true, false, false, "systemctl show 'user-1001.slice' -p 'MemoryHigh' 2>/dev/null"],
-            $this->pmssRunInlinePhpJson($script));
+            $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/cgroup/plan.php', $script));
     }
 }

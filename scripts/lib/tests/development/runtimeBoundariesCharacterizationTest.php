@@ -9,8 +9,7 @@ class RuntimeBoundariesCharacterizationTest extends TestCase
 {
     public function testEnvironmentAloneExportsEveryResponsibilityWithoutOutput(): void
     {
-        $script = 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'
-            .'[, $output] = pmssTestingStdoutCapture(static function () { require_once '.var_export(dirname(__DIR__, 2).'/runtime/environment.php', true).'; }); echo json_encode([$output, '
+        $script = '[, $output] = pmssTestingStdoutCapture(static function () { require_once '.var_export(dirname(__DIR__, 2).'/runtime/environment.php', true).'; }); echo json_encode([$output, '
             .'pmssLogDir(), pmssRuntimeDir(), pmssStateDir(), pmssBuildCommand("printf", ["a b", "0"]), '
             .'pmssUnsignedDecimalIntParse("00012"), pmssParseSizeToBytes("1.5 MiB"), '
             .'array_map("pmssIntAdd", [0, PHP_INT_MAX, PHP_INT_MAX, PHP_INT_MIN, PHP_INT_MIN, PHP_INT_MAX, null, 0], '
@@ -19,8 +18,9 @@ class RuntimeBoundariesCharacterizationTest extends TestCase
             .'pmssIopingSamplesMsFromOutput("time=250 us"), function_exists("pmssCommandPath")]);';
         $this->assertSame(['', '/var/log/pmss', '/var/run/pmss', '/var/lib/pmss', "printf 'a b' '0'",
             12, 1572864, [0, PHP_INT_MAX, null, PHP_INT_MIN, null, -1, null, null],
-            [1 => ['a', 'b'], 2 => ['0']], [0.25], true], $this->pmssRunInlinePhpJson($script,
-                ['PMSS_LOG_DIR' => '', 'PMSS_RUNTIME_DIR' => '', 'PMSS_STATE_DIR' => '']));
+            [1 => ['a', 'b'], 2 => ['0']], [0.25], true], $this->pmssRunRepoInlinePhpRequireJson(
+                'scripts/lib/testing/outputFixture.php', $script,
+                ['PMSS_LOG_DIR' => '', 'PMSS_RUNTIME_DIR' => '', 'PMSS_STATE_DIR' => ''], '2>/dev/null', true));
     }
 
     public function testByteFormattingKeepsPromotionRoundingAndMinimumUnits(): void
