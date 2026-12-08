@@ -16,6 +16,17 @@ Active work items are tracked in GitHub issues to avoid duplication between this
 
 ## Code Quality Audits
 
+- [ ] Before decomposing `scripts/util/update-step2.php`, account for its
+  source-location locks: `updateCompressionCharacterizationTest` requires inline
+  web-stack ownership; `UpdateStep2FinalPermissionsTest` pins command bytes,
+  transition markers and final ownership-check placement;
+  `UpdateStep2ProfilingCoverageTest::phaseSource()` expands only the existing
+  package-phase module for its batch count/order snapshot. Relocating blocks
+  requires preserving those behavioral assertions and updating source lookups
+  together, without changing the protected harness. The 2026-12-08 survey did
+  not establish a safe, complete net-negative arc within 20 files/2,000 lines;
+  the uncertainty stop rule ended selection. Runtime LOC delta 0, concepts
+  delta 0, no new behavior lock; the simplification objective remains unmet.
 - [ ] Establish a complete process-diagnostic simplification arc before extracting
   the repeated stderr cleanup in `scripts/lib/lighttpd/accountPath.php` and
   `scripts/lib/lighttpd/rootStagePublish.php`. `StderrCaptureSafetyTest` already
