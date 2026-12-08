@@ -184,6 +184,22 @@ thresholds do not exclude other duplication. No PHP/shell files or symbols
 changed; syntax checks and deleted-symbol searches do not apply. Tests remain
 on CI/the testing VM.
 
+The recheck at `843c3edc0` inventoried 5,399 tracked paths using NUL-delimited
+Git output and skipped two non-file entries. Extension, PHP-prefix and language
+shebang selection found 3,689 source paths, including bundled and extensionless
+sources. Six-significant-line windows across 1,081 non-test, non-bundled paths
+(140-byte minimum, variable normalization) found six overlapping three-file
+groups, all in these facade fallbacks. PHP tokenization examined 16,206 function
+declarations across 2,546 PHP-bearing paths; complete-body comparisons outside
+test and bundled trees found no three-file group of at least 35 tokens after
+variable, identifier and literal normalization. These thresholds do not exclude
+other duplication. Reading the three facades and the compatibility fixture
+reconfirmed the delivery prerequisite and legacy absent-batch-API contract.
+The architectural stop applies: no extraction, runtime LOC delta 0 and concepts
+delta 0. No runtime, cooling-period or protected harness files changed. No PHP
+or shell syntax checks or deleted-symbol searches apply; tests remain on CI/the
+testing VM. The consolidation objective remains unmet.
+
 ## References
 
 - #1254
