@@ -127,6 +127,18 @@ no extraction was made. Runtime LOC delta 0; concepts delta 0. No runtime,
 cooling-period or protected harness files changed. These thresholds do not
 exclude other duplication; tests remain on CI/the testing VM.
 
+The recheck at `b6a1230c2` inventoried 5,388 tracked paths and identified 3,600
+source paths by extension, PHP prefix or language shebang, including bundled
+and extensionless sources. Six-significant-line windows (140-byte minimum,
+variable normalization) across 1,075 paths outside test and known bundled trees
+found eight overlapping three-file groups, all in these facade fallbacks.
+Reading all three facades, the customer statistics contract and
+`PanelFacadeLoaderCompatibilityTest` reconfirmed the delivery prerequisite and
+the legacy loader's absent-batch-API contract. The architectural stop applies:
+no extraction, runtime LOC delta 0 and concepts delta 0. These thresholds do
+not exclude other duplication. No PHP or shell files changed, so syntax checks
+and deleted-symbol searches do not apply; tests remain on CI/the testing VM.
+
 ## References
 
 - #1254
