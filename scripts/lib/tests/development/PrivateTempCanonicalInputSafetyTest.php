@@ -93,14 +93,13 @@ function pmssRegularFilePathIsReadable($path) { return observe('cleanup-check', 
 function unlink($path) { return observe('unlink', true); }
 function runCase($mode, $canonical) {
     $GLOBALS['mode'] = $mode; $GLOBALS['canonical'] = $canonical;
-    return operationObserve(static function () use ($mode) {
-        $logger = static function ($message) { observe('log'); };
-        if ($mode === 'base') return pmssPrivateTempBaseDirRealpath();
-        if ($mode === 'file') return pmssCreatePrivateTempFile('pmss-temp-');
-        if ($mode === 'directory') return pmssPrivateTempDirRealpath('/fixture/pmss-temp-token', 'pmss-temp-', $logger);
-        return pmssRemovePrivateTempDir('/fixture/pmss-temp-token', 'pmss-temp-', 'fixture removal', $logger,
-            static function ($description, $command) { return observe(['run', $description, $command], 0); });
-    });
+    $logger = static function ($message) { observe('log'); };
+    [$function, $arguments] = [
+        'base' => ['pmssPrivateTempBaseDirRealpath', []], 'file' => ['pmssCreatePrivateTempFile', ['pmss-temp-']],
+        'directory' => ['pmssPrivateTempDirRealpath', ['/fixture/pmss-temp-token', 'pmss-temp-', $logger]],
+    ][$mode] ?? ['pmssRemovePrivateTempDir', ['/fixture/pmss-temp-token', 'pmss-temp-', 'fixture removal', $logger,
+        static function ($description, $command) { return observe(['run', $description, $command], 0); }]];
+    return operationObserve(__NAMESPACE__.'\\'.$function, $arguments);
 }
 PHP;
         return $script.$this->pmssInlinePhpLibraryInNamespace(

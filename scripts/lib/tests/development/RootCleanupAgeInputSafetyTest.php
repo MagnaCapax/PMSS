@@ -11,9 +11,8 @@ class RootCleanupAgeInputSafetyTest extends TestCase
     /** Intercept scripts/lib/rootCleanup/collect.php discovery and metadata reads. */
     private function fixture(string $body): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RootCleanupAgeInputFixture', ['operationObserve'])
+        $script = \PMSS\Testing\ProcessFixture\source('RootCleanupAgeInputFixture', ['observe', 'operationObserve'])
             .\pmssTestingDirectoryIteratorSource('[new FileInfo()]', "observe('open', null);").<<<'PHP'
-function observe($event, $value) { $GLOBALS['events'][] = $event; return $value; }
 function is_dir($path) { return observe('directory', true); }
 function glob($pattern) { return observe('glob', [$GLOBALS['path']]); }
 function is_file($path) { return observe('file', true); }

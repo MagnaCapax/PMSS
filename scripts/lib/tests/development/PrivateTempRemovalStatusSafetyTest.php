@@ -67,10 +67,9 @@ PHP
             array_fill(0, 2, [null, true, $this->events('default')])), $this->fixture(<<<'PHP'
 $rows = [];
 foreach (['custom', 'default'] as $mode) {
-    foreach ([\RuntimeException::class, \Error::class] as $kind) {
-        $GLOBALS['failure'] = new $kind('fixture execution fault');
+    foreach (caseKinds(['execute' => 'fixture execution fault']) as $kind) {
         [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\removalObserve', [0, $mode]);
-        $rows[] = [$result, $caught === $GLOBALS['failure'], $GLOBALS['events']];
+        $rows[] = [$result, $caught === $GLOBALS['faults']['execute'], $GLOBALS['events']];
     }
 }
 echo json_encode($rows);
@@ -88,7 +87,7 @@ PHP
     /** Export scripts/lib/runtime/filesystemTemp.php cleanup with isolated validation and executors. */
     private function fixture(string $body): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('PrivateTempRemovalStatusFixture', ['observe', 'operationObserve']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('PrivateTempRemovalStatusFixture', ['caseKinds', 'observe', 'operationObserve']).<<<'PHP'
 function pmssPrivateTempDirRealpath($path, $prefix, $logger) {
     return observe(['validate', $path, $prefix], $GLOBALS['canonical'], 'validate');
 }
@@ -96,22 +95,19 @@ function function_exists($name) { return $GLOBALS['available']; }
 function logMessage($message) { observe(['log', $message], null, 'log'); }
 function runStep($description, $command) { return execute('default', $description, $command); }
 function execute($mode, $description, $command) {
-    observe([$mode, $description, $command], null, 'execute');
-    if ($GLOBALS['failure'] !== null) throw $GLOBALS['failure'];
-    return $GLOBALS['status'];
+    return observe([$mode, $description, $command], $GLOBALS['status'], 'execute');
 }
 function removalObserve($status, $mode = 'custom') {
     $GLOBALS['status'] = $status;
     return operationObserve(__NAMESPACE__.'\\pmssRemovePrivateTempDir',
         ['/fixture/pmss-temp-token', 'pmss-temp-', 'fixture removal',
-            static function ($message) { logMessage($message); },
+            __NAMESPACE__.'\\logMessage',
             $mode === 'default' ? null : static function ($description, $command) {
                 return execute('custom', $description, $command);
             }]);
 }
 $GLOBALS['canonical'] = '/fixture/pmss-temp-token';
 $GLOBALS['available'] = true;
-$GLOBALS['failure'] = null;
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP;
         return $this->pmssRunInlinePhpJson($script

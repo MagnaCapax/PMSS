@@ -64,12 +64,12 @@ PHP;
         $script = $this->fixture().'$phases = '.var_export($phases, true).';$preflight = '
             .var_export($preflight, true).';'.<<<'PHP'
 $rows = [];
+$function = $preflight ? 'storageBenchmarkIdlePreflight' : 'storageBenchmarkMdSyncBusy';
+$arguments = $preflight ? ['/fixture/evidence.jsonl', ['run_id' => 'fixture'], '/fixture/target', 100, 85]
+    : ['/fixture/sys/block///'];
 foreach ($phases as $phase) {
     foreach (caseKinds([$phase => 'observation fault']) as $kind) {
         $GLOBALS['action'] = 'resync';
-        $function = $preflight ? 'storageBenchmarkIdlePreflight' : 'storageBenchmarkMdSyncBusy';
-        $arguments = $preflight ? ['/fixture/evidence.jsonl', ['run_id' => 'fixture'], '/fixture/target', 100, 85]
-            : ['/fixture/sys/block///'];
         [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
             [__NAMESPACE__.'\\'.$function, $arguments]);
         $rows[] = [$result, $caught === $GLOBALS['faults'][$phase], $events];

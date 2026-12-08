@@ -101,14 +101,14 @@ function logMessage($message) { observe('log'); }
 function probeObserve($phase, $value) {
     $GLOBALS['phase'] = $phase; $GLOBALS['value'] = $value; $GLOBALS['node'] = 'file';
     $GLOBALS['mode'] = strpos($phase, 'directory-') === 0 ? 'remove' : ($phase === 'create-link' ? 'create' : 'file');
-    [$result, $events] = operationObserve(static function () {
-        if ($GLOBALS['mode'] === 'file') return pmssCreatePrivateTempFile('pmss-temp-');
-        if ($GLOBALS['mode'] === 'create') return pmssCreatePrivateTempDir('pmss-temp-');
-        return pmssRemovePrivateTempDir('/fixture/pmss-temp-token', 'pmss-temp-', 'fixture removal',
+    $function = $GLOBALS['mode'] === 'file' ? 'pmssCreatePrivateTempFile'
+        : ($GLOBALS['mode'] === 'create' ? 'pmssCreatePrivateTempDir' : 'pmssRemovePrivateTempDir');
+    $arguments = $GLOBALS['mode'] !== 'remove' ? ['pmss-temp-']
+        : ['/fixture/pmss-temp-token', 'pmss-temp-', 'fixture removal',
             __NAMESPACE__.'\\logMessage', static function ($description, $command) {
                 return observe(['run', $description, $command], 0, 'run');
-            });
-    });
+            }];
+    [$result, $events] = operationObserve(__NAMESPACE__.'\\'.$function, $arguments);
     return [$result, $GLOBALS['node'], $events];
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
