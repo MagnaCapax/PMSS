@@ -173,6 +173,21 @@ delivery prerequisite and absent-batch-API contract. The architectural stop appl
 no extraction, runtime LOC delta 0 and concepts delta 0. No PHP or shell files
 changed; test execution stays on the testing machine and CI.
 
+The 2026-12-08 recheck at `3f39118a0` inventoried 5,389 tracked paths and
+selected 3,601 source paths by extension, PHP prefix or interpreter shebang,
+including bundled sources and extensionless commands. Six-significant-line
+windows across 1,073 non-test, non-bundled paths (140-byte minimum, variable
+normalization) found seven overlapping three-file groups, all in the panel
+loader fallbacks. Runtime function-body comparisons examined 4,005 declarations;
+variable, identifier and literal normalization found no three-file group of at
+least 35 tokens. These thresholds do not exclude other duplication. Reading the
+facades and `PanelFacadeLoaderCompatibilityTest` reconfirmed
+[ADR 0322's delivery prerequisite](adr/0322-panel-facade-legacy-loader-compatibility.md)
+and the legacy loader's absent-batch-API contract. The architectural stop applies:
+no extraction, runtime LOC delta 0 and concepts delta 0. Only this audit record
+changed; no PHP/Bash syntax checks or deleted-symbol searches apply. Tests remain
+on the testing VM/CI; cooling-period and protected harness files stay untouched.
+
 Uniform observations use strict batches with `array_fill()`; repeated ordered pairs
 use `array_merge(...array_fill())`. Tail, PID, RAID-activity and signal cases share
 parent-owned inputs; expected counts and widths stay independent of returned rows.
