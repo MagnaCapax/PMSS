@@ -265,14 +265,14 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   frozen common harness: `pmssRunInlinePhpJson()` drops their separate diagnostic
   and explicit exit-status assertion. No extraction was made; runtime LOC and
   concepts deltas remain 0. ADR 0022's delivery prerequisite remains unresolved.
-  The latest 2026-12-08 recheck at `80a9015c9` selected 3,599 source candidates
-  from 5,389 tracked paths by source extension, PHP prefix or PHP/shell shebang.
-  Seven-significant-line windows across 1,071 non-test, non-bundled sources
-  (170-byte minimum, variable normalization) found six overlapping matches,
-  all in these three facades. Shorter-window and normalized-function surveys
-  also examined runtime and development-test sources. Reviewed matches included
-  include lists, data tables, small wrappers and fixture adapters already using
-  shared helpers; no other safe, complete consolidation arc was established.
+  The latest 2026-12-08 recheck at `8adce0451` selected 3,681 source candidates
+  from 5,391 tracked paths by source extension, PHP prefix or language shebang,
+  including extensionless commands and bundled sources. Six-significant-line
+  windows across 1,111 non-test, non-bundled candidates (140-byte minimum,
+  variable normalization) found seven overlapping matches, all in these three
+  facades. Shorter line/token windows also matched help assembly, data tables,
+  iterator setup, process selectors and cleanup across delivery boundaries;
+  these similarities did not establish another safe, complete consolidation arc.
   Reading the facades, ADR 0322 and the compatibility fixture reconfirmed the
   unresolved delivery prerequisite and legacy absent-batch-API contract.
   These heuristic thresholds do not exclude other duplication. The architectural
