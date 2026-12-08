@@ -55,10 +55,12 @@ function networkSetupFirewallCommands(array $monitoringCommands, bool $dropPriva
         '-A INPUT -i ##IFACE## -p tcp --dport 8112 -j DROP',
         '-A INPUT -i tun+ -j ACCEPT',
         '-A INPUT -i wg+ -j ACCEPT',
-        // Block peer-to-peer overlay forwarding before permitting overlay egress.
+        // FORWARD defaults to DROP (restoreRules.php): overlays reach only the uplink, never each other.
+        // The explicit overlay-to-overlay drops stay so a policy revert cannot reopen the path.
         '-A FORWARD -i tun+ -o tun+ -j DROP',
-        '-A FORWARD -i tun+ -j ACCEPT',
-        '-A FORWARD -i tun+ -o ##IFACE## -m state --state RELATED,ESTABLISHED -j ACCEPT',
+        '-A FORWARD -i tun+ -o wg+ -j DROP',
+        '-A FORWARD -i wg+ -o tun+ -j DROP',
+        '-A FORWARD -i tun+ -o ##IFACE## -j ACCEPT',
         '-A FORWARD -i ##IFACE## -o tun+ -m state --state RELATED,ESTABLISHED -j ACCEPT',
         '-A FORWARD -i wg0 -o wg0 -j DROP',
         '-A FORWARD -i wg+ -o ##IFACE## -j ACCEPT',

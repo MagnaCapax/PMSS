@@ -21,8 +21,9 @@ function networkIptablesRuleSetsApply(array $tables, bool $outputOnly = false): 
     foreach ($tables as $table => $commands) {
         if (!$commands && !$outputOnly) continue;
         // Full transactions declare policies; --noflush transactions must leave other chains alone.
+        // FORWARD defaults to DROP: only the explicit accepts of the setup rule list forward (ADR 0370).
         $chains = $outputOnly ? ['-F OUTPUT'] : ($table === 'filter'
-            ? [':INPUT ACCEPT [0:0]', ':FORWARD ACCEPT [0:0]', ':OUTPUT ACCEPT [0:0]']
+            ? [':INPUT ACCEPT [0:0]', ':FORWARD DROP [0:0]', ':OUTPUT ACCEPT [0:0]']
             : [':PREROUTING ACCEPT [0:0]', ':INPUT ACCEPT [0:0]', ':OUTPUT ACCEPT [0:0]', ':POSTROUTING ACCEPT [0:0]']);
         $data .= implode("\n", array_merge(['*'.$table], $chains, array_values($commands), ['COMMIT']))."\n";
     }

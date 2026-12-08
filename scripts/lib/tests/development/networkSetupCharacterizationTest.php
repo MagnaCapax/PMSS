@@ -32,8 +32,9 @@ class NetworkSetupCharacterizationTest extends TestCase
 -A INPUT -i tun+ -j ACCEPT
 -A INPUT -i wg+ -j ACCEPT
 -A FORWARD -i tun+ -o tun+ -j DROP
--A FORWARD -i tun+ -j ACCEPT
--A FORWARD -i tun+ -o ##IFACE## -m state --state RELATED,ESTABLISHED -j ACCEPT
+-A FORWARD -i tun+ -o wg+ -j DROP
+-A FORWARD -i wg+ -o tun+ -j DROP
+-A FORWARD -i tun+ -o ##IFACE## -j ACCEPT
 -A FORWARD -i ##IFACE## -o tun+ -m state --state RELATED,ESTABLISHED -j ACCEPT
 -A FORWARD -i wg0 -o wg0 -j DROP
 -A FORWARD -i wg+ -o ##IFACE## -j ACCEPT
@@ -49,6 +50,25 @@ RULES;
             $this->assertSame(['-A POSTROUTING -s 10.8.0.0/24 -o ##LINK## -j MASQUERADE',
                 '-A POSTROUTING -s 10.90.90.0/24 -o ##LINK## -j MASQUERADE'], $commands['nat']);
         }
+    }
+
+    public function testOverlaysReachOnlyTheUplinkAndNeverEachOther(): void
+    {
+        $forward = array_values(array_filter(\networkSetupFirewallCommands([])['filter'], static function (string $rule): bool {
+            return strpos($rule, '-A FORWARD ') === 0;
+        }));
+        // Every overlay pairing is dropped before any accept, so a policy revert cannot reopen it.
+        $this->assertSame(['-A FORWARD -i tun+ -o tun+ -j DROP', '-A FORWARD -i tun+ -o wg+ -j DROP',
+            '-A FORWARD -i wg+ -o tun+ -j DROP'], array_slice($forward, 0, 3));
+        $this->assertTrue(in_array('-A FORWARD -i wg0 -o wg0 -j DROP', $forward, true));
+        foreach ($forward as $rule) {
+            // An accept leaves only through a named output interface: no overlay can send anywhere else.
+            if (substr($rule, -9) === '-j ACCEPT') {
+                $this->assertMatches('/ -o (##IFACE##|tun\+|wg\+) /', $rule.' ', 'unscoped FORWARD accept: '.$rule);
+            }
+        }
+        $this->assertTrue(in_array('-A FORWARD -i tun+ -o ##IFACE## -j ACCEPT', $forward, true));
+        $this->assertFalse(in_array('-A FORWARD -i tun+ -j ACCEPT', $forward, true));
     }
 
     public function testUplinkSelectionProbeOrderAndDiagnosticsStayExact(): void

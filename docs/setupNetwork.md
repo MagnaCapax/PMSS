@@ -12,7 +12,7 @@ There are no command line arguments; simply run:
 
 Actions performed include:
 - installing iptables monitoring rules
-- enabling forwarding and NAT for VPN tunnels
+- enabling forwarding and NAT for VPN tunnels (FORWARD defaults to DROP; VPN peers reach only the uplink, never each other, ADR 0370)
 - filtering bogon networks (see `dropPrivateSources` below)
 - generating a FireQOS configuration for user bandwidth limits
 

@@ -12,7 +12,7 @@ class NetworkIptablesCharacterizationTest extends TestCase
         foreach ([
             [[], [], [], $flushes, []],
             [['-A INPUT -i ##IFACE## -j ACCEPT'], ['-A POSTROUTING -j MASQUERADE', '-t nat -A OUTPUT -j ACCEPT'], ['##IFACE##' => 'eth0'],
-                array_merge($flushes, ['-A INPUT -i eth0 -j ACCEPT', '-t nat -A POSTROUTING -j MASQUERADE', '-t nat -A OUTPUT -j ACCEPT']), []],
+                array_merge($flushes, ['-A INPUT -i eth0 -j ACCEPT', '-t nat -A POSTROUTING -j MASQUERADE', '-t nat -A OUTPUT -j ACCEPT', '-P FORWARD DROP']), []],
             [['unsafe'], [], [], [], ['rejected unsafe rendered iptables rule: unsafe']],
             [['-A INPUT -j ACCEPT'], [], ['token' => null], [], ['rejected non-string iptables replacement']],
             [[['bad']], [], [], [], ['rejected non-string iptables rule: array']],
@@ -37,7 +37,7 @@ PHP;
     {
         foreach ([
             [[], [], null],
-            [['-A OUTPUT -j ACCEPT'], [], "*filter\n:INPUT ACCEPT [0:0]\n:FORWARD ACCEPT [0:0]\n:OUTPUT ACCEPT [0:0]\n-A OUTPUT -j ACCEPT\nCOMMIT\n"],
+            [['-A OUTPUT -j ACCEPT'], [], "*filter\n:INPUT ACCEPT [0:0]\n:FORWARD DROP [0:0]\n:OUTPUT ACCEPT [0:0]\n-A OUTPUT -j ACCEPT\nCOMMIT\n"],
             [[], ['-A POSTROUTING -j MASQUERADE'], "*nat\n:PREROUTING ACCEPT [0:0]\n:INPUT ACCEPT [0:0]\n:OUTPUT ACCEPT [0:0]\n:POSTROUTING ACCEPT [0:0]\n-A POSTROUTING -j MASQUERADE\nCOMMIT\n"],
         ] as [$filter, $nat, $expected]) {
             $script = <<<'PHP'

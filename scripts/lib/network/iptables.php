@@ -69,4 +69,8 @@ function networkApplyIptablesFallback(array $filterCommands, array $natCommands,
             networkRunIptables($table === 'nat' && strpos($cmd, '-t nat') !== 0 ? '-t nat '.$cmd : $cmd);
         }
     }
+    // The atomic restore declares FORWARD DROP; flushing alone would keep the old policy.
+    if ($renderedSets['filter'] !== []) {
+        networkRunIptables('-P FORWARD DROP');
+    }
 }

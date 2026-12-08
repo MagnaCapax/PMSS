@@ -10,7 +10,7 @@ class NetworkRestoreTransactionCharacterizationTest extends TestCase
 {
     public function testTransactionModesRetainEmptyRulesOrderingAndFailureResults(): void
     {
-        $filter = "*filter\n:INPUT ACCEPT [0:0]\n:FORWARD ACCEPT [0:0]\n:OUTPUT ACCEPT [0:0]\n";
+        $filter = "*filter\n:INPUT ACCEPT [0:0]\n:FORWARD DROP [0:0]\n:OUTPUT ACCEPT [0:0]\n";
         $nat = "*nat\n:PREROUTING ACCEPT [0:0]\n:INPUT ACCEPT [0:0]\n:OUTPUT ACCEPT [0:0]\n:POSTROUTING ACCEPT [0:0]\n";
         foreach ([
             [false, [], [], null],
@@ -49,7 +49,7 @@ class NetworkRestoreTransactionCharacterizationTest extends TestCase
                 $this->transaction(true, [$bad], []));
         }
         // Full-table application continues to accept other chains and explicit NAT prefixes verbatim.
-        $this->assertSame([true, [['restore', "*filter\n:INPUT ACCEPT [0:0]\n:FORWARD ACCEPT [0:0]\n:OUTPUT ACCEPT [0:0]\n-A INPUT -j DROP\nCOMMIT\n".
+        $this->assertSame([true, [['restore', "*filter\n:INPUT ACCEPT [0:0]\n:FORWARD DROP [0:0]\n:OUTPUT ACCEPT [0:0]\n-A INPUT -j DROP\nCOMMIT\n".
             "*nat\n:PREROUTING ACCEPT [0:0]\n:INPUT ACCEPT [0:0]\n:OUTPUT ACCEPT [0:0]\n:POSTROUTING ACCEPT [0:0]\n-t nat -A OUTPUT -j ACCEPT\nCOMMIT\n", false]]],
             $this->transaction(false, ['-A INPUT -j DROP'], ['-t nat -A OUTPUT -j ACCEPT']));
     }

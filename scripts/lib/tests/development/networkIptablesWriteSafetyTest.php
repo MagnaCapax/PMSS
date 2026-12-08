@@ -35,7 +35,7 @@ class NetworkIptablesWriteSafetyTest extends TestCase
                 'result' => $mode === 'success', 'exception' => null, 'exists' => false, 'logs' => [],
                 'permissions' => 0600,
             ], $result);
-            $this->assertSame("*filter\n:INPUT ACCEPT [0:0]\n:FORWARD ACCEPT [0:0]\n:OUTPUT ACCEPT [0:0]\n".
+            $this->assertSame("*filter\n:INPUT ACCEPT [0:0]\n:FORWARD DROP [0:0]\n:OUTPUT ACCEPT [0:0]\n".
                 "-A OUTPUT -j ACCEPT\nCOMMIT\n*nat\n:PREROUTING ACCEPT [0:0]\n:INPUT ACCEPT [0:0]\n".
                 ":OUTPUT ACCEPT [0:0]\n:POSTROUTING ACCEPT [0:0]\n-A POSTROUTING -j MASQUERADE\nCOMMIT\n",
                 $result['bytes']);
