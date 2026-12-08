@@ -21,9 +21,8 @@ PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/resourcesListModel.php', 'ResourcePropertyFixture');
         $script .= '$GLOBALS["calls"] = []; $props = '.var_export($properties, true).';';
         $script .= <<<'PHP'
-$entry = pmssUserResourcesListEntryBuild('fixtur01', ['uid' => 1001], $props,
-    ['quota' => 20, 'quotaBurst' => 0, 'suspended' => true]);
-echo json_encode([$entry, $GLOBALS['calls']]);
+echo json_encode([pmssUserResourcesListEntryBuild('fixtur01', ['uid' => 1001], $props,
+    ['quota' => 20, 'quotaBurst' => 0, 'suspended' => true]), $GLOBALS['calls']]);
 PHP;
         return $this->pmssRunInlinePhpJson($script);
     }

@@ -34,12 +34,9 @@ class CliHelperTest extends TestCase
     public function testCliOptionHelperPrefersLongThenShort(): void
     {
         $parsed = \pmssParseCliTokens(['script.php', '--user=fixtur01', '-l', '50']);
-        $value = \pmssCliOption($parsed, 'limit', 'l');
-        $this->assertEquals('50', $value);
-        $fallback = \pmssCliOption($parsed, 'user', 'u');
-        $this->assertEquals('fixtur01', $fallback);
-        $defaulted = \pmssCliOption($parsed, 'missing', 'm', 'fallback');
-        $this->assertEquals('fallback', $defaulted);
+        $this->assertEquals('50', \pmssCliOption($parsed, 'limit', 'l'));
+        $this->assertEquals('fixtur01', \pmssCliOption($parsed, 'user', 'u'));
+        $this->assertEquals('fallback', \pmssCliOption($parsed, 'missing', 'm', 'fallback'));
         $parsed = \pmssParseCliTokens(['script.php', '--json=0', '-p']);
         foreach ([['json', null], ['pretty', 'p']] as $case) {
             $this->assertTrue(\pmssCliOptionPresent($parsed, $case[0], $case[1]));

@@ -28,11 +28,10 @@ final class StatsMemoryRenderCharacterizationTest extends TestCase
 
     public function testBasicCardKeepsItsMarkupAndOrder(): void
     {
-        $expected = '<div class="stats-block"><h6>Memory pressure</h6>'
+        $this->assertSame('<div class="stats-block"><h6>Memory pressure</h6>'
             .'<div class="info-line"><span class="label">Memory usage:</span><span class="value">1 GiB / 2 GiB</span></div>'
             .'<div class="info-line"><span class="label">Memory pressure:</span><span class="value"><span class="status low">LOW</span></span></div>'
-            .'<div class="info-line"><span class="label">Pressure avg10:</span><span class="value">some n/a / full n/a</span></div></div>';
-        $this->assertSame($expected, $this->render());
+            .'<div class="info-line"><span class="label">Pressure avg10:</span><span class="value">some n/a / full n/a</span></div></div>', $this->render());
     }
 
     public function testOptionalRowsPreserveZeroAndDoNotConfuseNullWithZero(): void

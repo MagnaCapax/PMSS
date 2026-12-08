@@ -49,14 +49,12 @@ $tables = ['/fixture/net/tcp' => [
 ], '/fixture/net/tcp6' => ['0: 00000000000000000000000000000000:1EC6 0:0 0A 0 0 0 0 0 401']];
 echo json_encode([pmssRootGuardScan('/fixture/proc', '/opt', '/fixture/net'), $events]);
 PHP;
-        [$found, $events] = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame([
+        $this->assertSame([[
             101 => ['app' => 'Radarr', 'uid' => 0, 'exe' => '/opt/Radarr/app', 'action' => 'kill', 'predicate' => 'uid0,default_port'],
             102 => ['app' => 'Radarr', 'uid' => 1046, 'exe' => '/opt/Radarr/app', 'action' => 'kill', 'predicate' => 'default_port'],
             104 => ['app' => null, 'uid' => 0, 'exe' => '/fixture/unknown', 'action' => 'alert', 'predicate' => 'uid0'],
             108 => ['app' => 'qBittorrent', 'uid' => 0, 'exe' => '/usr/bin/qbittorrent-nox', 'action' => 'kill', 'predicate' => 'uid0'],
-        ], $found);
-        $this->assertSame([
+        ], [
             'table /fixture/net/tcp', 'table /fixture/net/tcp6', 'glob /fixture/proc/[0-9]*',
             'link /fixture/proc/101/exe', 'read /fixture/proc/101/status', 'glob /fixture/proc/101/fd/*', 'link /fixture/proc/101/fd/3',
             'link /fixture/proc/102/exe', 'read /fixture/proc/102/status', 'glob /fixture/proc/102/fd/*', 'link /fixture/proc/102/fd/3',
@@ -66,7 +64,7 @@ PHP;
             'link /fixture/proc/106/exe', 'read /fixture/proc/106/status', 'link /fixture/proc/107/exe',
             'link /fixture/proc/108/exe', 'read /fixture/proc/108/status',
             'link /fixture/proc/109/exe', 'read /fixture/proc/109/status',
-        ], $events);
+        ]], $this->pmssRunInlinePhpJson($script));
     }
 
     public function testMissingTablesSkipDescriptorReadsAndMissingProcListIsEmpty(): void
