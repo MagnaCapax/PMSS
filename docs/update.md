@@ -152,6 +152,17 @@ rollback, pin the target explicitly, e.g. `release:2026-01-21` or
 
 ## Phase 2 – `scripts/util/update-step2.php`
 
+Decomposition must preserve the entrypoint's source-based behavior locks as well
+as runtime order. `UpdateStep2ProfilingCoverageTest.php` expands the package phase
+at its call site before checking ordered profiling markers;
+`UpdateStep2DpkgRecoveryOrderTest.php` checks preflight and early recovery order.
+`UpdateStep2WebRefreshGuardTest.php` and
+`webStackSystemdHelperWiringTest.php` also inspect the web-stack definition and
+system-account cleanup in the entrypoint. Moving these responsibilities requires
+updating the affected tests' source acquisition while retaining their assertions;
+a file split alone does not demonstrate equivalent behavior. Tests execute on
+the testing machine, with changed-file syntax checks on the devbox.
+
 Quota mount configuration adds journaled-quota options and `commit=60` only to
 fstab entries whose filesystem type is `ext4`. Other types are left untouched
 by those two policies and produce a warning that PMSS per-user quota is not
