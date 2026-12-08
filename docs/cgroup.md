@@ -305,6 +305,13 @@ There is no host-local policy ([ADR 0233](adr/0233-no-host-local-cgroup-policy.m
 
 A host still set to the removed `shadow` mode enforces.
 
+The dynamic IOPS log-tail reader requires a native nonnegative size from the
+verified open stream before calculating its 64 KiB tail offset. Missing or
+malformed sizes return no records and close the acquired stream without seeking
+or reading. Valid sizes retain the existing tail limit and partial-record rules.
+`DynamicIopsTailMetadataSafetyTest` covers these boundaries with memory streams;
+execution stays on testing machines, with changed-file PHP syntax checks here.
+
 The pool comes from the published read ceiling, but when that ceiling is above
 zero it never sizes below the class floor of the `/home` media
 ([ADR 0367](adr/0367-read-pool-never-sizes-below-the-storage-class-floor.md));

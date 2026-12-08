@@ -18,6 +18,8 @@ function pmssDynamicIopsTailLines(string $path): array
     $handle = pmssRegularFileOpenVerified($path, $stat, $opened);
     if ($handle === false) return [];
     try {
+        // Only native nonnegative sizes can establish the bounded log-tail offset.
+        if (!is_int($opened['size'] ?? null) || $opened['size'] < 0) return [];
         $offset = max(0, $opened['size'] - 65536);
         if (fseek($handle, $offset) !== 0) return [];
         $raw = stream_get_contents($handle, 65536);
