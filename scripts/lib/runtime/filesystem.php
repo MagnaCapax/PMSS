@@ -15,7 +15,17 @@
  * directory sweep, so a caller must request 0700 for those paths. A caller that needs a mode on
  * an existing directory calls chmod() itself and checks the result.
  */
-function pmssDirEnsureExists(string $path, int $mode = 0755): bool { return $path !== '' && !pmssFilesystemPathHasNulByte($path) && (is_dir($path) || @mkdir($path, $mode, true) || is_dir($path)); }
+function pmssDirEnsureExists(string $path, int $mode = 0755): bool
+{
+    if ($path === '' || pmssFilesystemPathHasNulByte($path)) return false;
+    $exists = is_dir($path);
+    // Only native false authorizes creation; malformed probes cannot establish absence or success.
+    if ($exists !== false) return $exists === true;
+    $created = @mkdir($path, $mode, true);
+    if ($created !== false) return $created === true;
+    // A competing creator may win the race; retain the final native directory check.
+    return is_dir($path) === true;
+}
 
 /**
  * Read directory children, preserving scandir ordering, keys, and failure state.

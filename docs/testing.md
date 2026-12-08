@@ -4,6 +4,14 @@ PMSS splits tests into two tiers:
 - Development: `php scripts/lib/tests/development/Runner.php` — hermetic, fast, no network/system mutation.
 - Production: `php scripts/lib/tests/production/Runner.php` — read-only probes on live hosts after provisioning.
 
+`RuntimeDirectoryEnsureSafetyTest` intercepts `is_dir()` and `mkdir()` for
+`pmssDirEnsureExists()` in `scripts/lib/runtime/filesystem.php`. Only native
+false permits creation or the post-failure race check; only native true proves
+existence or creation. Malformed observations return false. Native results retain
+short-circuit ordering, recursive creation, caller-selected modes and literal paths;
+existing directories receive no permission changes. Faults propagate unchanged.
+Execute these fixtures only on a testing machine; devbox checks changed-file PHP syntax.
+
 `RegularFileSnapshotIdentitySafetyTest` exercises the runtime regular-file opener
 in `scripts/lib/runtime/filesystemStream.php` and its customer-local support copy
 in `etc/skel/bin/pmssSupport/localFilesystem.php`. Observed and supplied snapshots
