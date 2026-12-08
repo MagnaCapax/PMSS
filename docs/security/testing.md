@@ -83,6 +83,17 @@ Verify pipe-count differences, close-before-reap ordering, already-reaped handle
 and later-cleanup throwable precedence on a testing machine. Passing those
 fixtures does not establish the external panel allowlist or helper delivery order.
 
+The 2026-12-08 whole-tree DRY survey inventoried 3,612 source files and compared
+four-significant-line windows across 1,073 runtime candidates outside tests and
+known bundled trees. Literal-normalized comparisons again selected these cleanup
+blocks. The existing customer-support `pmssSupportLocalProcessPipesClose()` and
+operator `pmssProcessPipesClose()` retry live streams and propagate the first
+close throwable; these callers' nested `finally` blocks instead retain later
+cleanup-fault precedence. Neither helper is an interchangeable replacement.
+The architectural stop rule ended extraction; runtime LOC and concepts deltas
+remain zero. Syntax checks do not apply to this documentation-only record;
+execution remains on CI/the testing VM.
+
 ## Production Probes (read-only)
 - Validate presence/versions of binaries and services.
 - Confirm repo sources and apt metadata hashes when safe.
