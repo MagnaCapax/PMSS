@@ -200,6 +200,22 @@ delta 0. No runtime, cooling-period or protected harness files changed. No PHP
 or shell syntax checks or deleted-symbol searches apply; tests remain on CI/the
 testing VM. The consolidation objective remains unmet.
 
+The recheck at `b926154bf` inventoried 5,406 tracked paths and 3,708 source
+candidates by source extension, PHP prefix or shebang, including bundled and
+extensionless sources. Six-significant-line windows across 1,090 non-test,
+non-bundled sources (140-byte minimum, variable/literal normalization) found nine
+overlapping three-file groups: include lists, static error-page markup and these
+facade fallbacks. Whole-function and shorter token comparisons of runtime PHP
+also examined process, path, metadata and cleanup patterns; similar setup does
+not establish equivalent policies or a safe cohesive extraction. Reading the
+three facades, customer statistics contract and compatibility fixture reconfirmed
+the delivery prerequisite and legacy absent-batch-API contract. The architectural
+stop applies: no extraction, runtime LOC delta 0 and concepts delta 0. The
+consolidation objective remains unmet; these thresholds do not exclude other
+duplication. No runtime, cooling-period or protected harness files changed.
+No PHP/shell syntax checks or deleted-symbol searches apply; tests remain on
+CI/the testing VM.
+
 ## References
 
 - #1254
