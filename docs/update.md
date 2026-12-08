@@ -380,6 +380,12 @@ were recorded. The result-classification prerequisite in [Code Quality Audits](T
 tracks this existing stdout contract, locked by
 `StorageBenchmarkShowLastTest::testShowLastCharacterizesFileRowsWithMountDeviceMetadata()`.
 Resolve that behavior separately before unifying live and saved presentation.
+Numeric decoding also has distinct contracts: `fioRun()` rejects the complete
+measurement for invalid unsigned bandwidth, negative/nonfinite IOPS or invalid
+present latency percentiles. Saved-report `storageBenchmarkMetricFloat()` instead
+defaults unavailable/nonfinite fields to zero and accepts finite signed values
+and trimmed numeric strings (`StorageBenchmarkShowLastTest`). Sharing field names
+does not make these decoders interchangeable; retain both policies in any split.
 
 Base system preparation retains `systemPrep.php` as its include (ADR 0267).
 Temporary-mount policy, boot-tuning installation, locale/timezone convergence
