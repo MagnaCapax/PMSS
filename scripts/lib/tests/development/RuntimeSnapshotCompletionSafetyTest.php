@@ -7,6 +7,20 @@ require_once __DIR__.'/../../testing/processFixture.php';
 
 class RuntimeSnapshotCompletionSafetyTest extends TestCase
 {
+    /** A failed or malformed lock must close without collecting or flushing a snapshot. */
+    public function testInvalidLockResultsSkipCollectionAndRestoreUmask(): void
+    {
+        $script = $this->fixture().<<<'PHP'
+$rows = [];
+foreach ([false, null, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '1', 'true', [], [true], new \stdClass()] as $status) {
+    $rows[] = snapshotObserve(0, false, ['lock' => $status]);
+}
+echo json_encode($rows);
+PHP;
+        $this->assertSame(array_fill(0, 15, $this->row(1, ['open', 'close'], '')),
+            $this->pmssRunInlinePhpJson($script));
+    }
+
     /** Neither failed nor malformed completion observations can certify success. */
     public function testInvalidFlushAndCloseResultsReturnFailure(): void
     {
@@ -105,7 +119,7 @@ function pmssLockFilePathIsSafe(...$args) { return true; }
 function pmssDirEnsureExists(...$args) { return true; }
 function pmssLockFileHandleMatchesPath(...$args) { return true; }
 function chmod(...$args) { return true; }
-function flock(...$args) { return true; }
+function flock(...$args) { return array_key_exists('lock', $GLOBALS['statuses']) ? $GLOBALS['statuses']['lock'] : true; }
 function fopen(...$args) { return observe('open', $GLOBALS['handles'][] = \pmssTestingMemoryStreamCreate()); }
 function fflush($handle) { return observe('flush', array_key_exists('flush', $GLOBALS['statuses']) ? $GLOBALS['statuses']['flush'] : true); }
 function fclose($handle) {

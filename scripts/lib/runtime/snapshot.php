@@ -33,8 +33,8 @@ function pmssRunSnapshotLogTask(string $scriptName, string $envKey, string $defa
         if (!@chmod($logPath, 0600)) {
             return 1;
         }
-        // Never collect or append a snapshot after its serialization lock failed.
-        if (function_exists('flock') && !@flock($handle, LOCK_EX)) {
+        // Only native success establishes serialization; malformed observations cannot authorize collection.
+        if (function_exists('flock') && @flock($handle, LOCK_EX) !== true) {
             return 1;
         }
         $result = (int) $callback($handle, $timestamp);
