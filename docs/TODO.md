@@ -265,21 +265,20 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   frozen common harness: `pmssRunInlinePhpJson()` drops their separate diagnostic
   and explicit exit-status assertion. No extraction was made; runtime LOC and
   concepts deltas remain 0. ADR 0022's delivery prerequisite remains unresolved.
-  The latest 2026-12-07 recheck at `6e2ec9332` selected 3,676 source paths
-  from 5,386 tracked paths by source extension, PHP prefix or script shebang.
-  Complete-body comparisons examined 16,184 function declarations, normalizing
-  variables, identifiers and literals. Across 1,019 PHP-bearing paths outside
-  bundled/test trees, the only three-file group of at least 15 tokens contained
-  19-token regex wrappers: package-held lookup, systemd unit-column matching and
-  MemoryLimit-unit evidence. Their regex boundaries and flags differ; replacing
-  them with a generic wrapper would not consolidate equivalent domain logic.
-  Five-significant-line windows (110-byte minimum, variable normalization) found
-  11 overlapping three-file groups: these facades, customer child cleanup and
-  iterator setup. Source review confirmed their existing delivery/bootstrap
-  boundaries and the compatibility fixture's absent-batch-API contract (ADR 0322).
-  These thresholds neither prove equivalence nor exclude other duplication.
-  The architectural stop applies: no extraction, runtime LOC delta 0 and concepts
-  delta 0. No executable files changed; tests remain on CI/the testing machine.
+  The latest 2026-12-08 recheck at `80a9015c9` selected 3,599 source candidates
+  from 5,389 tracked paths by source extension, PHP prefix or PHP/shell shebang.
+  Seven-significant-line windows across 1,071 non-test, non-bundled sources
+  (170-byte minimum, variable normalization) found six overlapping matches,
+  all in these three facades. Shorter-window and normalized-function surveys
+  also examined runtime and development-test sources. Reviewed matches included
+  include lists, data tables, small wrappers and fixture adapters already using
+  shared helpers; no other safe, complete consolidation arc was established.
+  Reading the facades, ADR 0322 and the compatibility fixture reconfirmed the
+  unresolved delivery prerequisite and legacy absent-batch-API contract.
+  These heuristic thresholds do not exclude other duplication. The architectural
+  stop applies: no extraction, runtime LOC delta 0 and concepts delta 0; the DRY
+  objective remains unmet. No executable, cooling-period or protected harness
+  files changed; tests remain on CI/the testing machine.
 
 ## Recently Completed
 
