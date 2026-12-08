@@ -3,6 +3,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
+require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/runtime.php';
 
 /** Hostname file-boundary coverage for scripts/lib/runtime/filesystemHost.php. */
@@ -10,28 +11,22 @@ class RuntimeHostnameInputSafetyTest extends TestCase
 {
     public function testUnusablePathsReturnBeforeFileIo(): void
     {
-        $script = <<<'PHP'
-namespace RuntimeHostnamePathFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('RuntimeHostnamePathFixture', ['observe', 'operationObserve']).<<<'PHP'
 function pmssFilesystemPathHasNulByte($path) { return strpos($path, "\0") !== false; }
-function file_get_contents($path) {
-    $GLOBALS['reads'][] = $path;
-    return $GLOBALS['contents'];
-}
+function file_get_contents($path) { return observe($path, $GLOBALS['contents']); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemHost.php', 'RuntimeHostnamePathFixture');
         $script .= <<<'PHP'
 $rows = [];
 foreach (['', "\0", "\0/fixture/hostname", "/fixture/hostname\0", "/fixture/host\0name"] as $path) {
     foreach (['', ' fallback.example.test '] as $default) {
-        $GLOBALS['reads'] = [];
         $GLOBALS['contents'] = 'must not be read';
-        $rows[] = [pmssHostnameRead($default, $path), $GLOBALS['reads']];
+        $rows[] = operationObserve(__NAMESPACE__.'\\pmssHostnameRead', [$default, $path]);
     }
 }
 foreach ([false, " Node.Example.Test\r\n", '', "node\0.example.test"] as $contents) {
-    $GLOBALS['reads'] = [];
     $GLOBALS['contents'] = $contents;
-    $rows[] = [pmssHostnameRead(' fallback.example.test ', '/fixture/hostname'), $GLOBALS['reads']];
+    $rows[] = operationObserve(__NAMESPACE__.'\\pmssHostnameRead', [' fallback.example.test ', '/fixture/hostname']);
 }
 echo json_encode($rows);
 PHP;

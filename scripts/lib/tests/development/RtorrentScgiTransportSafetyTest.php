@@ -10,17 +10,15 @@ class RtorrentScgiTransportSafetyTest extends TestCase
     public function testMalformedPathsStopBeforeFilesystemSocketAndQueueProbes(): void
     {
         $runtime = var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true);
-        $script = <<<'PHP'
-namespace ScgiPathInputFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('ScgiPathInputFixture', ['observe']).<<<'PHP'
 // Record every system boundary; these fixtures never inspect or connect to a host socket.
-function file_exists($path) { $GLOBALS['events'][] = ['exists', $path]; return true; }
-function filetype($path) { $GLOBALS['events'][] = ['type', $path]; return 'socket'; }
+function file_exists($path) { return observe(['exists', $path], true, 'exists'); }
+function filetype($path) { return observe(['type', $path], 'socket', 'type'); }
 function fsockopen($endpoint, $port, &$errno, &$errstr, $timeout) {
-    $GLOBALS['events'][] = ['open', $endpoint, $port, $timeout];
-    return false;
+    return observe(['open', $endpoint, $port, $timeout], false, 'open');
 }
 function exec($command, &$output, &$rc) {
-    $GLOBALS['events'][] = ['exec', $command];
+    observe(['exec', $command], null, 'exec');
     $output = ['u_str LISTEN 1 2 '.$GLOBALS['path'].' 12345 * 0'];
     $rc = 0;
 }

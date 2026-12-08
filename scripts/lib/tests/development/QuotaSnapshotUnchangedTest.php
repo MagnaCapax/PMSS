@@ -3,14 +3,14 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 class QuotaSnapshotUnchangedTest extends TestCase
 {
     /** Intercept publication and metadata while executing the real snapshot facade. */
     private function writeObserve(array $scenario = []): array
     {
-        $script = <<<'PHP'
-namespace QuotaUnchangedFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('QuotaUnchangedFixture', ['observe', 'operationObserve']).<<<'PHP'
 function pmssRootStageContext($path) { return $GLOBALS['case']['context'] ? ['/home', '/home/fixtur01', 'fixtur01'] : null; }
 function pmssResolvePathFromEnv($key, $default) { return $default; }
 function posix_getgrnam($group) { return ['gid' => 1020]; }
@@ -20,21 +20,21 @@ function pmssReadRegularFileContentsVerified($path, $uid, $limit, &$metadata) {
     $metadata = $GLOBALS['case']['metadata']; return $GLOBALS['case']['previous'];
 }
 function pmssRootStageFileWrite($path, $content, $group, $mode) {
-    $GLOBALS['events'][] = ['display', $path, $content, $group, $mode]; return $GLOBALS['case']['publish'];
+    return observe(['display', $path, $content, $group, $mode], $GLOBALS['case']['publish'], 'display');
 }
 function pmssEnsureSafeDir($path, $mode) { return $GLOBALS['case']['directory_ok']; }
 function lstat($path) { return $GLOBALS['case']['directory']; }
 function pmssWriteManagedFile($path, $content, $owner, $group, $mode) {
-    $GLOBALS['events'][] = ['stamp', $path, $content, $owner, $group, $mode]; return $GLOBALS['case']['stamp'];
+    return observe(['stamp', $path, $content, $owner, $group, $mode], $GLOBALS['case']['stamp'], 'stamp');
 }
 PHP;
         $scenario += ['context' => true, 'previous' => 'Disk quotas: unchanged', 'content' => 'Disk quotas: unchanged',
             'metadata' => ['mode' => 0100640, 'gid' => 1020], 'euid' => 0, 'publish' => true,
             'stamp' => true, 'directory_ok' => true, 'directory' => ['uid' => 0, 'mode' => 0040755], 'mode' => 0640];
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/quotaSnapshot.php', 'QuotaUnchangedFixture');
-        $script .= '$GLOBALS["case"] = '.var_export($scenario, true).'; $GLOBALS["events"] = [];'
-            .'$result = pmssQuotaSnapshotWrite("/home/fixtur01/.quota", $GLOBALS["case"]["content"], $GLOBALS["case"]["mode"]);'
-            .'echo json_encode([$result, $GLOBALS["events"]]);';
+        $script .= '$GLOBALS["case"] = '.var_export($scenario, true).';'
+            .'echo json_encode(operationObserve(__NAMESPACE__."\\\\pmssQuotaSnapshotWrite", '
+            .'["/home/fixtur01/.quota", $GLOBALS["case"]["content"], $GLOBALS["case"]["mode"]]));';
         return $this->pmssRunInlinePhpJson($script);
     }
 

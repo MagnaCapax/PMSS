@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/update/ioPriorityAccountDemote.php';
 
 final class IoPriorityAccountTasksCharacterizationTest extends TestCase
@@ -10,22 +11,18 @@ final class IoPriorityAccountTasksCharacterizationTest extends TestCase
     /** Exercise scripts/lib/update/ioPriorityAccountTasks.php with in-memory directory and command observations. */
     private function observe(string $helper, array $scenario): array
     {
-        $stubs = <<<'PHP'
-namespace PMSS\IoPriorityTasksFixture;
-function pmssDirectoryEntriesRead($path) {
-    $GLOBALS['events'][] = ['list', $path]; return $GLOBALS['scenario']['entries'];
-}
+        $script = \PMSS\Testing\ProcessFixture\source('PMSS\\IoPriorityTasksFixture', ['observe', 'operationObserve']).<<<'PHP'
+function pmssDirectoryEntriesRead($path) { return observe(['list', $path], $GLOBALS['scenario']['entries'], 'list'); }
 function exec($command, &$output, &$rc) {
-    $GLOBALS['events'][] = [$command, $output, $rc];
+    observe([$command, $output, $rc], null, 'exec');
     $output = $GLOBALS['scenario']['output']; $rc = $GLOBALS['scenario']['rc'];
 }
 PHP;
-        $script = 'require '.var_export($this->pmssRepoPath('scripts/lib/update/ioPriorityAccountDemote.php'), true).';'
-            .'eval('.var_export($stubs, true).');'
+        $script .= 'require '.var_export($this->pmssRepoPath('scripts/lib/update/ioPriorityAccountDemote.php'), true).';'
             .\pmssTestingFunctionExport($helper, 'PMSS\\IoPriorityTasksFixture')
-            .'$GLOBALS["events"] = []; $GLOBALS["scenario"] = '.var_export($scenario, true).';'
-            .'$value = \\PMSS\\IoPriorityTasksFixture\\'.$helper.'('.var_export($helper === 'pmssIoPriorityNumericEntries' ? '/fixture/proc' : 4000, true).');'
-            .'echo json_encode([$value, $GLOBALS["events"]]);';
+            .'$GLOBALS["scenario"] = '.var_export($scenario, true).';'
+            .'echo json_encode(operationObserve(__NAMESPACE__.'.var_export('\\'.$helper, true).', '
+            .'['.var_export($helper === 'pmssIoPriorityNumericEntries' ? '/fixture/proc' : 4000, true).']));';
         $run = $this->pmssExecInlinePhpWithTempStderr($script);
         $this->assertSame(0, $run['result']['rc'], $this->pmssReadFileOrEmpty($run['stderrPath']));
         return $this->pmssDecodeJsonArray($run['result']['output']);

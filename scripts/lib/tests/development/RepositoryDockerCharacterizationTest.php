@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 class RepositoryDockerCharacterizationTest extends TestCase
 {
@@ -62,29 +63,25 @@ class RepositoryDockerCharacterizationTest extends TestCase
 
     private function fixture(array $state): array
     {
-        $script = <<<'PHP'
-namespace RepositoryDockerFixture;
-function logmsg($message) { $GLOBALS['events'][] = ['log', $message]; }
+        $script = \PMSS\Testing\ProcessFixture\source('RepositoryDockerFixture', ['observe']).<<<'PHP'
+function logmsg($message) { observe(['log', $message], null, 'log'); }
 function pmssResolvePathFromEnv($key, $default) { return $key === 'PMSS_APT_KEYRING_DIR' ? '/keys' : $default; }
 function is_file($path) { return isset($GLOBALS['files'][$path]); }
 function is_dir($path) { return true; }
 function getenv($key) { return $GLOBALS['state']['codename'] ?? ''; }
 function pmssDistroVersionFromEnv() { return $GLOBALS['state']['version'] ?? 12; }
 function pmssDebianCodenameFromMajor($version) { return \pmssDebianCodenameFromMajor($version); }
-function shell_exec($command) { $GLOBALS['events'][] = ['architecture']; return $GLOBALS['state']['architecture'] ?? ''; }
-function runStep($description, $command) {
-    $GLOBALS['events'][] = ['step', $description, $command];
-    return $GLOBALS['state']['fetchRc'] ?? 0;
-}
+function shell_exec($command) { return observe(['architecture'], $GLOBALS['state']['architecture'] ?? '', 'architecture'); }
+function runStep($description, $command) { return observe(['step', $description, $command], $GLOBALS['state']['fetchRc'] ?? 0, 'step'); }
 function file_get_contents($path) { return $GLOBALS['files'][$path] ?? false; }
 function file_put_contents($path, $content) {
-    $GLOBALS['events'][] = ['write', $path, $content];
+    observe(['write', $path, $content], null, 'write');
     if (!empty($GLOBALS['state']['writeFailure'])) return false;
     $GLOBALS['files'][$path] = $content;
     return strlen($content);
 }
-function chmod($path, $mode) { $GLOBALS['events'][] = ['chmod', $path, $mode]; return true; }
-function unlink($path) { $GLOBALS['events'][] = ['unlink', $path]; unset($GLOBALS['files'][$path]); return true; }
+function chmod($path, $mode) { return observe(['chmod', $path, $mode], true, 'chmod'); }
+function unlink($path) { observe(['unlink', $path], null, 'unlink'); unset($GLOBALS['files'][$path]); return true; }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/repositories.php',
             'RepositoryDockerFixture', ['repositoryDocker.php']);
