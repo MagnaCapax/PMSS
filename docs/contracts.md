@@ -1336,6 +1336,12 @@ iptables helpers:
   traversal order, deduplication, depth limits and caller fallback policy stay
   unchanged. `BlockDeviceLeavesObservationSafetyTest` intercepts filesystem
   boundaries; tests run on the testing machine, with changed-file PHP lint here.
+  Partition matches must spell the requested root, one parent component, the
+  requested partition name and `/partition` suffix exactly; slave entries must
+  be direct children of the current node's `/slaves/` directory. Unrelated or
+  malformed scopes mark topology incomplete before derived probes or visits,
+  retaining valid siblings and literal root spelling.
+  `BlockDeviceLeavesDiscoveryScopeSafetyTest` covers these acquisition boundaries.
 
 - `pmssBlockDeviceLeaves()` retains its injected globber and unsuppressed default
   `'glob'` callable. The five suppressed callbacks in cgroup policy, read-IOPS

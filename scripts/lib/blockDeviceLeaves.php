@@ -25,7 +25,10 @@ function pmssBlockDeviceLeaves(string $device, string $root, ?callable $globber 
             $partition = $partitions[0] ?? null;
             // Validate discovered bytes before dirname can hide corruption or coerce a value.
             if (!is_string($partition) || $partition === '' || strpos($partition, "\0") !== false) { $complete = false; return; }
-            $walk(basename(dirname(dirname($partition))), $depth + 1);
+            $parent = basename(dirname(dirname($partition)));
+            // A plausible basename cannot establish that discovery matched this lookup.
+            if ($partition !== $root.'/'.$parent.'/'.$name.'/partition') { $complete = false; return; }
+            $walk($parent, $depth + 1);
             return;
         }
         $slaves = $globber($path.'/slaves/*');
@@ -34,7 +37,10 @@ function pmssBlockDeviceLeaves(string $device, string $root, ?callable $globber 
             foreach ($slaves as $slave) {
                 // A failed branch must not erase valid siblings or authorize a fabricated leaf.
                 if (!is_string($slave) || $slave === '' || strpos($slave, "\0") !== false) { $complete = false; continue; }
-                $walk(basename($slave), $depth + 1);
+                $child = basename($slave);
+                // Require a direct entry in this node's slave scan before visiting it.
+                if ($slave !== $path.'/slaves/'.$child) { $complete = false; continue; }
+                $walk($child, $depth + 1);
             }
             return;
         }
