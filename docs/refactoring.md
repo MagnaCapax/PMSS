@@ -1305,20 +1305,20 @@ confirmed that extraction still requires the unresolved delivery guarantee.
 The architectural stop applies: no extraction, runtime LOC delta 0 and concepts
 delta 0. Only this audit record changed; tests remain on CI/the testing VM.
 
-The recheck at `3d51f1e99` inventoried 5,387 tracked paths and 3,691 source paths
-by extension, PHP prefix or PHP/shell shebang. Complete-body comparisons across
-2,706 PHP-bearing paths examined 16,183 function declarations, balancing string
-interpolation braces. At a 35-token minimum, variable/identifier/literal
-normalization found five three-file groups, all in bundled ruTorrent code.
-Shorter runtime comparisons also matched three distinct regex predicates and
-app-stop callbacks already using a shared helper; these are not a common policy.
-Four-line windows across 1,077 non-test, non-bundled sources (105-byte minimum,
-variable/literal normalization) found 26 groups, including imports and page markup.
-Reading the three panel facades and `PanelFacadeLoaderCompatibilityTest`
-reconfirmed ADR 0322's unresolved delivery prerequisite. The architectural stop
-applies: no extraction, runtime LOC delta 0 and concepts delta 0. These thresholds
-do not exclude other duplication. Only this record changed; no PHP/shell syntax
-checks or deleted-symbol searches apply, and tests remain on CI/the testing VM.
+The 2026-12-08 recheck at `d8c938c1a` inventoried 3,602 tracked PHP/shell/JS paths.
+Ten-significant-line windows across 2,303 paths outside the scan's vendor exclusions
+(280-byte minimum, variable normalization) found three overlapping groups, all in
+the panel-loader fallbacks. Five-line windows across 1,110 runtime/support paths,
+including extensionless PHP and shell entrypoints, found 28 groups after variable
+and literal normalization (140-byte minimum). Complete runtime function bodies
+matched only three distinct 19-token regex predicates at an 18-token minimum
+after variable/identifier/literal normalization; their policies differ.
+Test-window matches also selected imports, scenario drivers and existing close adapters.
+Reading the facades and `PanelFacadeLoaderCompatibilityTest` reconfirmed ADR 0322's
+unresolved delivery prerequisite. The architectural stop applies: no extraction,
+runtime LOC delta 0 and concepts delta 0; the consolidation goal remains unmet.
+These thresholds do not exclude other duplication. Only this record changed;
+no PHP/shell syntax checks or deleted-symbol searches apply. Tests stay on CI/the VM.
 
 Warning-free input fixtures share `pmssAssertNoPhpWarnings()` for PHP error-handler
 installation, capture and restoration. Keep malformed inputs and expected values
