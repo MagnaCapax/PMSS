@@ -57,10 +57,9 @@ function flock($handle, $operation) {
     return in_array($GLOBALS['case'], ['ok', 'created'], true);
 }
 function fclose($handle) {
-    $GLOBALS['events'][] = ['close'];
-    \fclose($handle);
-    if (in_array($GLOBALS['case'], ['close-throw', 'lock-close-throw'], true)) throw $GLOBALS['faults']['close'];
-    return $GLOBALS['case'] !== 'close-false';
+    return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'],
+        in_array($GLOBALS['case'], ['close-throw', 'lock-close-throw'], true) ? $GLOBALS['faults']['close'] : null,
+        $GLOBALS['case'] !== 'close-false');
 }
 PHP;
         $script .= \pmssTestingFunctionExports(['pmssConfigureTorrentClientLockOpen', 'pmssConfigureTorrentClientOutOfSpace'], 'TorrentSwitchLockFixture');

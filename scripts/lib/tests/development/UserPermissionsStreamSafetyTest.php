@@ -28,7 +28,7 @@ function chmod($path, $mode) { return inspect('chmod', $GLOBALS['case'] !== 'fai
 function chgrp($path, $group) { return inspect('chgrp', $GLOBALS['case'] !== 'failed'); }
 function pmssUserLog($user, $message) { $GLOBALS['events'][] = ['log']; }
 function pmssUserPermissionsFailed($command) { $GLOBALS['events'][] = ['failed']; }
-function fclose($handle) { $GLOBALS['events'][] = ['close']; return \fclose($handle); }
+function fclose($handle) { return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events']); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/permissionsApply.php', 'PermissionsStreamFixture');
         $observe = <<<'PHP'

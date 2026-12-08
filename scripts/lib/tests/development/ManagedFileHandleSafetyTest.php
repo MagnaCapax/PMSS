@@ -33,7 +33,7 @@ function fopen($path, $mode) {
     return $GLOBALS['handle'] = $GLOBALS['case'] === 'open-failed' ? false : \pmssTestingMemoryStreamCreate();
 }
 function pmssPathExistsOrLink($path) { return false; }
-function fclose($handle) { $GLOBALS['events'][] = 'close'; return \fclose($handle); }
+function fclose($handle) { return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'], null, true, 'close'); }
 function unlink($path) { $GLOBALS['unlinks'][] = $path; return true; }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssFileOpenWithUmask', 'ManagedHandleFixture');

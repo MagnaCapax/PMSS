@@ -76,7 +76,7 @@ function fread($handle, $length) {
     return observe('read', $GLOBALS['chunks'][$GLOBALS['reads']++]);
 }
 function stream_get_meta_data($handle) { return observe('meta', ['timed_out' => $GLOBALS['case'] === 'timed-out']); }
-function fclose($handle) { $GLOBALS['events'][] = 'close'; return \fclose($handle); }
+function fclose($handle) { return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'], null, true, 'close'); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/scgi/transport.php', 'ScgiTransportFixture');
         $prefix = ['exists', 'type', 'open', 'timeout', 'write'];

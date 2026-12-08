@@ -25,10 +25,7 @@ function pmssLockHandleExportChildCloseFds($handle) {
     $GLOBALS['exports'][] = is_resource($handle) && $handle === $GLOBALS['handle'];
     \PMSS\Testing\ProcessFixture\fault('export');
 }
-function fclose($handle) {
-    $GLOBALS['events'][] = 'close';
-    return \fclose($handle);
-}
+function fclose($handle) { return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'], null, true, 'close'); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/watchdogProcess.php', 'WatchdogLockFixture');
         $script .= '$cases = '.var_export(array_keys($cases), true).';'.<<<'PHP'

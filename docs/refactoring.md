@@ -1238,6 +1238,10 @@ bytes before closing. These matches do not establish a substantial runtime arc
 or resolve the customer delivery prerequisite. No extraction was made; cumulative
 runtime LOC and concepts deltas remain zero. Tests stay on the testing machine.
 
+Watchdog, switch-lock, managed-handle, permission and SCGI close shims also use
+`pmssTestingMemoryStreamClose()`, retaining scalar/array event shapes, close-fault
+identity, false results and ownership observations before fixture teardown.
+
 The recheck at `feda8b0f2` compared normalized function bodies across 2,170
 non-bundled PHP paths and six-line windows across 1,072 non-test source paths,
 including extensionless PHP and shebang commands. Five matching windows above
