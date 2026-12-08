@@ -20,10 +20,12 @@ function proc_get_status($process) { return observe('status', $GLOBALS['status']
 function posix_getpgid($pid) { return observe(['pgid', $pid], $GLOBALS['pgid'], 'pgid'); }
 function posix_kill($pid, $signal) { return observe(['group', $pid, $signal], $GLOBALS['kill'], 'group'); }
 function proc_terminate($process, $signal) { return observe(['child', $signal], true, 'child'); }
+function microtime($asFloat) { throw new \RuntimeException('Invalid handle reached timeout clock'); }
 $missing = [];
 PHP;
         return $script.\pmssTestingFunctionExports(
-            ['pmssCommandProcessGroupLeaderPid', 'pmssCommandSignalChildOrGroup'], 'CommandGroupObservationFixture');
+            ['pmssCommandProcessGroupLeaderPid', 'pmssCommandSignalChildOrGroup', 'pmssCommandTimeoutTerminate'],
+            'CommandGroupObservationFixture');
     }
 
     public function testMalformedStatusCannotAuthorizeAGroupLookup(): void
@@ -68,6 +70,29 @@ $checks[] = \is_resource($stream) && \ftell($stream) === 0;
 echo json_encode($checks);
 PHP;
         $this->assertSame(array_fill(0, 13, true), $this->pmssRunInlinePhpJson($script));
+    }
+
+    /** Invalid handles must not authorize group signals, child signals, polling or ownership transfer. */
+    public function testSignalEntrypointsRejectNonProcessHandlesBeforeAnyOsOperation(): void
+    {
+        $script = $this->fixtureScript().<<<'PHP'
+$stream = \fopen('php://memory', 'w+');
+$closed = \fopen('php://memory', 'w+'); \fclose($closed);
+$checks = [];
+foreach ([null, false, true, 0, 41001, '41001', [], new \stdClass(),
+    $stream, \stream_context_create(), $closed] as $handle) {
+    foreach ([0, 41001] as $pid) foreach ([15, 9] as $signal) {
+        $events = [];
+        $checks[] = [pmssCommandSignalChildOrGroup($handle, $pid, $signal), $events] === [null, []];
+    }
+    $events = [];
+    $checks[] = [pmssCommandTimeoutTerminate($handle, 0), $events] === ['SIGTERM', []];
+}
+$checks[] = \is_resource($stream) && \ftell($stream) === 0;
+\fclose($stream);
+echo json_encode($checks);
+PHP;
+        $this->assertSame(array_fill(0, 56, true), $this->pmssRunInlinePhpJson($script));
     }
 
     public function testOnlyMatchingNativeGroupIdentityAuthorizesBothSignals(): void

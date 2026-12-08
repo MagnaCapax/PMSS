@@ -100,6 +100,8 @@ function pmssCommandProcessGroupLeaderPid($process): int
 /** Signal the child's whole process group when it owns one, otherwise just the child. */
 function pmssCommandSignalChildOrGroup($process, int $groupPid, int $signal): void
 {
+    // A supplied group PID cannot authorize signals without a live process handle.
+    if (!is_resource($process) || get_resource_type($process) !== 'process') return;
     if ($groupPid > 0 && @posix_kill(-$groupPid, $signal) === true) {
         return;
     }
@@ -109,7 +111,7 @@ function pmssCommandSignalChildOrGroup($process, int $groupPid, int $signal): vo
 
 function pmssCommandTimeoutTerminate($process, int $killAfterSeconds = PMSS_COMMAND_TIMEOUT_KILL_AFTER_DEFAULT): string
 {
-    if (!is_resource($process) || !function_exists('proc_terminate')) {
+    if (!is_resource($process) || get_resource_type($process) !== 'process' || !function_exists('proc_terminate')) {
         return 'SIGTERM';
     }
 

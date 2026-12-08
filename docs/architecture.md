@@ -382,7 +382,10 @@ Keep the canonical installer/update details under `docs/install.md` and
   inherited terminals keep their foreground group and empty capture buffers.
   Group leadership requires a process resource and a native positive integer PID;
   malformed observations skip group lookup. Only native signal success suppresses
-  direct-child fallback. `RuntimeCommandGroupObservationSafetyTest` intercepts
+  direct-child fallback. Both signal entrypoints require a live process resource;
+  invalid values, closed handles and other resource types skip signals and polling,
+  retaining the timeout helper's `SIGTERM` fallback and caller-owned streams.
+  `RuntimeCommandGroupObservationSafetyTest` intercepts
   process observations and both signal paths; execution stays on testing machines.
   Fork diagnostics close their process-scan directory even when enumeration
   throws, preserving the original exception and normal diagnostic output.
