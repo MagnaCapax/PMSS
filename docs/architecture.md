@@ -568,6 +568,13 @@ Keep the canonical installer/update details under `docs/install.md` and
   The account UI facade retains publication and preflight; simplified, Hermes
   and chooser routes share server framing, headers, origin checks, proxy bodies,
   offline locations and protocol fragments; policy stays explicit (ADR 0185).
+- **scripts/lib/stats/userStatsProcessor.php** shares statistics CLI dispatch.
+  Both concrete resource and traffic processors aggregate inline; batch runs
+  take the run-lock hook before discovery and validation. The base still defaults
+  to detached workers, whose dispatch and command bytes are explicitly covered
+  by `resourceStatsCliCharacterizationTest`. That retained contract is distinct
+  from the concrete processors' inline policy (ADR 0188); unused concrete paths
+  alone do not establish that the base worker API can be removed.
 - **scripts/lib/resources/log.php** – Resource-log entrypoint with one IO baseline
   invalidation path, using the same ordered IO fields for interval ceilings and
   group resets. `resources/counters.php` selects the hierarchy; `v1Billing.php`
