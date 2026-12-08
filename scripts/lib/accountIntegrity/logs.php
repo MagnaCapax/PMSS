@@ -27,7 +27,9 @@ function pmssAccountIntegrityTailRead(string $path, int $maxBytes): ?array
     if (is_link($path) || !is_file($path) || !($handle = @fopen($path, 'rb'))) return null;
     try {
         $stat = fstat($handle);
-        $size = is_array($stat) ? (int) $stat['size'] : 0;
+        // Malformed sizes cannot establish a tail offset; preserve the native false fallback.
+        if ($stat !== false && (!is_array($stat) || !is_int($stat['size'] ?? null) || $stat['size'] < 0)) return null;
+        $size = $stat === false ? 0 : $stat['size'];
         $offset = max(0, $size - $maxBytes);
         $text = ($offset === 0 || fseek($handle, $offset) === 0) ? stream_get_contents($handle, $maxBytes) : false;
     } finally {
