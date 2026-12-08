@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/user/moved.php';
 
 /** Exercise moved argument, persistence, predicate, and reversible lifecycle contracts. */
@@ -116,8 +117,7 @@ class UserMovedTest extends TestCase
 
     public function testStopsManagedAppsWithoutSignallingSshOrWritingHomeMarkers(): void
     {
-        $script = <<<'PHP'
-namespace MovedStopFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('MovedStopFixture', ['observe', 'operationObserve']).<<<'PHP'
 function rtorrentProcessKillManagedPids($user, $signal) { $GLOBALS['events'][] = ['rtorrent', $user, $signal]; }
 function pmssUserWatchdogTerminateProcesses($user, $names) { $GLOBALS['events'][] = ['processes', $names]; }
 function pmssToggleAppCatalogRead() { return [['watchdogProcess' => 'slskd']]; }
@@ -125,11 +125,11 @@ function pmssMediaStackWatchdogAppDefinitions() { return ['sonarr' => []]; }
 function pmssMediaStackWatchdogSessionRunning($user, $app) { return true; }
 function pmssBuildUserShellCommand($user, $command) { return 'account:'.$user.' '.$command; }
 function pmssUserLifecycleStep($action, $user, $step, $command, $dryRun) {
-    $GLOBALS['events'][] = [$step, $command]; return 0;
+    return observe([$step, $command], 0, 'step');
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/moved.php', 'MovedStopFixture');
-        $script .= '$GLOBALS["events"] = []; $rc = pmssUserMovedStopServices("mvdtst"); echo json_encode([$rc, $GLOBALS["events"]]);';
+        $script .= 'echo json_encode(operationObserve(__NAMESPACE__."\\\\pmssUserMovedStopServices", ["mvdtst"]));';
         [$rc, $events] = $this->pmssRunInlinePhpJson($script, [], '2>&1');
         $this->assertSame(0, $rc);
         $this->assertSame(['rtorrent', 'mvdtst', 9], $events[0]);

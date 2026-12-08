@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 class StorageBenchmarkCommandInputTest extends TestCase
 {
@@ -50,12 +51,11 @@ PHP;
     public function testFioRejectsMalformedArgumentsBeforeAllocatingOrExecuting(): void
     {
         // Stub every side effect: these cases must never launch fio or create a file.
-        $script = <<<'PHP'
-namespace BenchmarkCommandInputFixture;
-function pmssCreatePrivateTempFile($prefix) { $GLOBALS['events'][] = 'allocate'; return '/unused/fio.json'; }
-function runCommand($command, $verbose) { $GLOBALS['events'][] = 'execute'; return 0; }
-function file_get_contents($path) { $GLOBALS['events'][] = 'read'; return '{"jobs":[{}]}'; }
-function unlink($path) { $GLOBALS['events'][] = 'unlink'; return true; }
+        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkCommandInputFixture', ['observe', 'operationObserve']).<<<'PHP'
+function pmssCreatePrivateTempFile($prefix) { return observe('allocate', '/unused/fio.json'); }
+function runCommand($command, $verbose) { return observe('execute', 0); }
+function file_get_contents($path) { return observe('read', '{"jobs":[{}]}'); }
+function unlink($path) { return observe('unlink', true); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php',
             'BenchmarkCommandInputFixture', ['storageBenchmark/fio.php']);
@@ -64,13 +64,11 @@ $job = ['name' => 'fixture', 'rw' => 'read', 'bs' => '4k', 'bssplit' => '4k/100'
     'iodepth' => 1, 'numjobs' => 1, 'direct' => 1];
 $cases = [];
 foreach (['', "\0", "\0/unused/data", "/unused/data\0", "/unused/da\0ta", "/unused/data\0suffix"] as $path) {
-    $GLOBALS['events'] = [];
-    $cases[] = [fioRun($path, 4096, 1, $job), $GLOBALS['events']];
+    $cases[] = operationObserve(__NAMESPACE__.'\\fioRun', [$path, 4096, 1, $job]);
 }
 foreach (['name', 'rw', 'bs', 'bssplit'] as $key) {
     foreach (["\0", "\0".$job[$key], $job[$key]."\0", $job[$key]."\0suffix"] as $raw) {
-        $GLOBALS['events'] = [];
-        $cases[] = [fioRun('/unused/data', 4096, 1, array_replace($job, [$key => $raw])), $GLOBALS['events']];
+        $cases[] = operationObserve(__NAMESPACE__.'\\fioRun', ['/unused/data', 4096, 1, array_replace($job, [$key => $raw])]);
     }
 }
 echo json_encode($cases);
@@ -136,29 +134,25 @@ PHP;
 
     public function testValidFioArgumentsKeepCommandBytesMetricsAndCleanup(): void
     {
-        $script = <<<'PHP'
-namespace BenchmarkValidCommandFixture;
-function pmssCreatePrivateTempFile($prefix) { $GLOBALS['events'][] = $prefix; return '/unused/fio.json'; }
-function runCommand($command, $verbose) { $GLOBALS['events'][] = [$command, $verbose]; return 0; }
-function file_get_contents($path) { $GLOBALS['events'][] = ['read', $path]; return '{"jobs":[{"read":{"bw_bytes":1048576,"iops":2}}]}'; }
-function unlink($path) { $GLOBALS['events'][] = ['unlink', $path]; return true; }
+        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkValidCommandFixture', ['observe', 'operationObserve']).<<<'PHP'
+function pmssCreatePrivateTempFile($prefix) { return observe($prefix, '/unused/fio.json'); }
+function runCommand($command, $verbose) { return observe([$command, $verbose], 0, 'execute'); }
+function file_get_contents($path) { return observe(['read', $path], '{"jobs":[{"read":{"bw_bytes":1048576,"iops":2}}]}', 'read'); }
+function unlink($path) { return observe(['unlink', $path], true, 'unlink'); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php',
             'BenchmarkValidCommandFixture', ['storageBenchmark/fio.php']);
         $script .= <<<'PHP'
 $job = ['name' => 'fixture name', 'rw' => 'randrw', 'bs' => '4k', 'bssplit' => '4k/100',
     'rwmixread' => 95, 'iodepth' => 2, 'numjobs' => 3, 'direct' => 1, 'runtime' => 7, 'readonly' => true];
-$GLOBALS['events'] = [];
-$result = fioRun("relative file's data", 4096, 1, $job);
-$ordinary = [$result, $GLOBALS['events']];
+$ordinary = operationObserve(__NAMESPACE__.'\\fioRun', ["relative file's data", 4096, 1, $job]);
 // Integer casts retain legacy scalar conversions and optional-null fallback semantics.
 $coercions = [];
 foreach ([['runtime' => '7', 'iodepth' => ' 02 ', 'numjobs' => 3.9, 'direct' => true, 'rwmixread' => '095'],
     ['runtime' => null, 'iodepth' => 2.9, 'numjobs' => '03', 'direct' => '01', 'rwmixread' => 95.9],
     ['runtime' => '7e0', 'iodepth' => '2e0', 'numjobs' => '3e0', 'direct' => '1e0', 'rwmixread' => '9.5e1']] as $values) {
-    $GLOBALS['events'] = [];
-    $coerced = fioRun("relative file's data", 4096, 7, array_replace($job, $values));
-    $coercions[] = [$coerced, $GLOBALS['events']] === $ordinary;
+    $coercions[] = operationObserve(__NAMESPACE__.'\\fioRun',
+        ["relative file's data", 4096, 7, array_replace($job, $values)]) === $ordinary;
 }
 echo json_encode([$ordinary, $coercions]);
 PHP;
@@ -177,10 +171,9 @@ PHP;
     public function testDdRejectsMalformedPathsAndPreservesValidCommands(): void
     {
         // Capture commands and supply a successful summary without reading a device.
-        $script = <<<'PHP'
-namespace BenchmarkDdInputFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkDdInputFixture', ['observe', 'operationObserve']).<<<'PHP'
 function runCommand($command, $verbose) {
-    $GLOBALS['events'][] = [$command, $verbose];
+    observe([$command, $verbose], null, 'execute');
     $GLOBALS['PMSS_LAST_COMMAND_OUTPUT'] = ['stdout' => "1048576 bytes copied, 0.5 s, 2.1 MB/s\n", 'stderr' => ''];
     return 0;
 }
@@ -191,8 +184,7 @@ PHP;
 $cases = [];
 foreach (['', "\0", "\0/unused/data", "/unused/data\0", "/unused/da\0ta", "/unused/data\0suffix",
     '/dev/fixture', 'relative file', "relative file's data"] as $path) {
-    $GLOBALS['events'] = [];
-    $cases[] = [storageBenchmarkDdSeqread($path, 2, 3), $GLOBALS['events']];
+    $cases[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkDdSeqread', [$path, 2, 3]);
 }
 echo json_encode($cases);
 PHP;

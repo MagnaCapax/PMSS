@@ -14,7 +14,7 @@ final class IoPriorityAccountDemoteCheckpointCharacterizationTest extends TestCa
     /** Characterize the checkpoint controller in scripts/lib/update/ioPriorityAccountDemote.php. */
     private function observe(array $scenario = []): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('PMSS\\IoPriorityCheckpointFixture', ['observeNumbered', 'caseStart']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('PMSS\\IoPriorityCheckpointFixture', ['observeNumbered', 'caseStart', 'operationObserve']).<<<'PHP'
 function pmssStateDir() { return '/fixture/state'; }
 function pmssReadRegularFileContentsVerified($path, $owner, $limit) {
     return observeNumbered(['state', $path, $owner, $limit], $GLOBALS['scenario']['state'] ?? null);
@@ -32,9 +32,8 @@ PHP;
             .'$GLOBALS["scenario"] = '.var_export($scenario, true).'; $GLOBALS["result"] = '.var_export($result, true).';'
             .'caseStart(["fixture" => "checkpoint failure"], $GLOBALS["scenario"]["throwType"] ?? null);'
             .'$GLOBALS["faults"] = isset($GLOBALS["scenario"]["throwAt"]) ? [$GLOBALS["scenario"]["throwAt"] => $GLOBALS["faults"]["fixture"]] : [];'
-            .'$rc = \\PMSS\\IoPriorityCheckpointFixture\\pmssIoPriorityAccountDemoteUpdateStep(null, null, "/fixture/proc",'
-            .'static function ($line) { \\PMSS\\Testing\\ProcessFixture\\observeNumbered(["log", $line]); });'
-            .'echo json_encode([$rc, $GLOBALS["events"]]);';
+            .'echo json_encode(operationObserve(__NAMESPACE__."\\\\pmssIoPriorityAccountDemoteUpdateStep", [null, null, "/fixture/proc",'
+            .'static function ($line) { observeNumbered(["log", $line]); }]));';
         $run = $this->pmssExecInlinePhpWithTempStderr($script);
         $this->assertSame(0, $run['result']['rc'], $this->pmssReadFileOrEmpty($run['stderrPath']));
         return $this->pmssDecodeJsonArray($run['result']['output']);

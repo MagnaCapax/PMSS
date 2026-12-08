@@ -1172,6 +1172,9 @@ Resource-reader/tail, ioping-target, account-directory and network-transaction
 fixtures use `ProcessFixture\operationObserve()` for trace reset and result pairing.
 Multi-reader callbacks retain call order and pair their result tuple with the trace;
 scenario inputs, expected values, command bytes and refusal checks stay local.
+Benchmark commands, rTorrent transitions, account I/O checkpoints, moved-service
+stops and support diagnostics share that capture too. Numbered fault positions,
+compound lifecycle observations and expected traces remain with their scenarios.
 Tests execute on testing machines;
 devbox verification checks changed-file PHP syntax only.
 WebUI marker readers select a callable and argument list before capture, without
