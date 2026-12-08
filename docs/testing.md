@@ -276,6 +276,14 @@ distinct external-account counts with duplicate inputs, while
 `QuotaSnapshotOverageTest` checks that a later filesystem failure suppresses all
 aggregate hard-limit diagnostics. Similar output envelopes do not establish
 interchangeable aggregation or diagnostic timing.
+`UpdateCompressionCharacterizationTest` also pins the web-stack helper and
+lighttpd hardening block to `scripts/util/update-step2.php`; the inline lifecycle
+ownership is documented in `docs/update.md`.
+Statistics dispatch has a separate compatibility surface: both production
+processors select inline aggregation, but `resourceStatsCliCharacterizationTest`
+directly checks detached `spawnWorkers()` command bytes and startup failures.
+`scripts/lib/tests/common/TrafficTestCase.php` overrides that API as well.
+Inline production dispatch alone does not establish that the worker API is dead.
 The architectural survey stopped under the uncertainty rule without runtime
 changes or a new behavior lock: runtime LOC delta 0, concepts delta 0. The
 net-negative objective remains unmet. This documentation records inspected
