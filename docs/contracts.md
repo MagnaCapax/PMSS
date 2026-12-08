@@ -388,6 +388,14 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
     Writes are in-place: a write/flush failure after truncation cannot restore
     the previous contents. `RuntimeLockSafetyTest` injects each I/O failure.
 
+- Runtime availability probes require literal `true` from `is_executable()` in
+  `pmssCommandPath()` and `is_dir()` in `pmssSystemdRuntimeAvailable()`.
+  Malformed observations retain the unavailable empty-path/false results without
+  coercion or conversion hooks. Native booleans, lookup command bytes, path
+  normalization and probe order retain their contracts.
+  `RuntimeAvailabilityProbeSafetyTest` intercepts these probes with memory-only
+  inputs; execution stays on the testing machine, with changed-file PHP lint here.
+
 - `pmssProcessCloseExitCode($process, $lastStatus=null): int`
   - Closes only process resources; invalid, closed, and other resource types
     use the existing `-1` fallback without consuming or closing unrelated streams.
