@@ -418,6 +418,23 @@ checks in `DelugeAppTestCase`. Keep patch-specific source, expected bytes,
 return-value assertions, and log expectations in each named test; the shared
 harness only owns temporary file setup, patch invocation, and content reads.
 
+### Statistics dispatch characterization
+
+`resourceStatsCliCharacterizationTest` locks the shared
+`stats/userStatsProcessor.php` default detached-worker dispatch, argument quoting,
+startup-status reporting and NUL refusal. Its direct subclasses exercise a
+different contract from the two concrete statistics processors.
+`statsDispatchCharacterizationTest` locks their inline preparation, run-lock,
+validation and processing order, including shared comparison times across accounts.
+Both contracts matter when assessing removal of the shared dispatch branch;
+counting only concrete runtime subclasses does not establish that it is dead.
+
+The 2026-12-08 architectural survey stopped under the uncertainty rule without
+establishing a safe net-negative restructuring. Runtime LOC delta and concepts
+delta are both 0; no new behavior lock was added, and the simplification objective
+remains unmet. Runtime, tests, cooling-period files and protected harness paths
+remain unchanged. Execution stays on the testing machine/CI.
+
 ### Lint Opt-ins (safe defaults)
 - To run all lints locally without impacting dev hosts:
   - `PMSS_LINT_CAMEL=1 scripts/testing/test-all.sh`
