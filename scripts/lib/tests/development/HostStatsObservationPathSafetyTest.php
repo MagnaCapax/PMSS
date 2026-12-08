@@ -12,12 +12,13 @@ class HostStatsObservationPathSafetyTest extends TestCase
     private const PSI = "some avg10=0 avg300=4.25\nfull avg300=0.567\n";
     private const CONTENTION = ['psiSomeAvg300' => 4.25, 'procsBlocked' => 0,
         'dirtyKb' => 128, 'writebackKb' => 0, 'mdSyncActive' => true];
+    private const UNUSABLE_PATHS = ['', "\0", "\0/fixture/proc", "/fixture/pr\0oc", "/fixture/proc\0", "/fixture/proc\0ignored"];
 
     public function testUnusablePsiSelectorsNeverReachReadabilityOrContentProbes(): void
     {
         $cases = $expected = [];
         // Even a readable-looking fixture must not rescue a corrupt selector.
-        foreach ($this->unusablePaths() as $path) {
+        foreach (self::UNUSABLE_PATHS as $path) {
             foreach (['text', 'number'] as $kind) {
                 $cases[] = ['kind' => $kind, 'paths' => [$path]];
                 $expected[] = [$kind === 'text' ? 'na' : null, []];
@@ -48,7 +49,7 @@ class HostStatsObservationPathSafetyTest extends TestCase
     public function testUnusableProcRootsCannotSelectRootLevelFiles(): void
     {
         $cases = [];
-        foreach ($this->unusablePaths() as $path) $cases[] = ['kind' => 'contention', 'paths' => [$path]];
+        foreach (self::UNUSABLE_PATHS as $path) $cases[] = ['kind' => 'contention', 'paths' => [$path]];
         $this->assertSame(array_fill(0, count($cases), [array_fill_keys(array_keys(self::CONTENTION), null), []]),
             $this->observe($cases));
     }
@@ -73,7 +74,7 @@ class HostStatsObservationPathSafetyTest extends TestCase
     public function testAnyUnusableJournalSelectorRefusesBeforeTheFirstRead(): void
     {
         $cases = [];
-        foreach ($this->unusablePaths() as $path) {
+        foreach (self::UNUSABLE_PATHS as $path) {
             // Every argument is checked before mountinfo, including later path failures.
             foreach (\pmssTestingFieldMutations(['/fixture/mountinfo', '/fixture/sys', '/fixture/journal'],
                 [0, 1, 2], [$path]) as [, $paths]) {
@@ -95,11 +96,6 @@ class HostStatsObservationPathSafetyTest extends TestCase
         $expected[] = ['0/0/na/na/na/na/na/na/na', [['read', '/proc/self/mountinfo'],
             ['link', '/sys/dev/block/9:1'], ['scan', '/proc/fs/jbd2'], ['read', '/proc/fs/jbd2/md1-8/info']]];
         $this->assertSame($expected, $this->observe($cases));
-    }
-
-    private function unusablePaths(): array
-    {
-        return ['', "\0", "\0/fixture/proc", "/fixture/pr\0oc", "/fixture/proc\0", "/fixture/proc\0ignored"];
     }
 
     /** Intercept scripts/lib/systemStats/observe.php and scripts/lib/diskIostat/observe.php acquisition. */

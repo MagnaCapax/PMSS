@@ -7,6 +7,9 @@ require_once __DIR__.'/../../testing/processFixture.php';
 
 class StreamCloseEvidenceSafetyTest extends TestCase
 {
+    /** Pin destructive-work order independently of its result decoder. */
+    private const TRIM_EVENTS = ['open', 'lock', 'identity', 'truncate', 'flush', 'close'];
+
     public function testMalformedCloseResultsCannotCertifyAnyCompletion(): void
     {
         $script = $this->fixture().<<<'PHP'
@@ -30,7 +33,7 @@ PHP;
             [['dev' => 7, 'ino' => 19], true, ['open', 'stat', 'close'], false],
             ['latest', true, ['open', 'stat', ['seek', 0], ['read', 1024], 'close'], false],
             [['status' => 'trimmed', 'sizeBefore' => 128, 'sizeAfter' => 0], true,
-                array_merge($this->trimEvents(), ['cache', 'size']), false],
+                array_merge(self::TRIM_EVENTS, ['cache', 'size']), false],
         ];
         $rows = array_merge($success, ...array_fill(0, 23, $this->failures()));
         // Returned resources stay caller-owned, and plausible text objects must never be converted.
@@ -62,14 +65,8 @@ PHP;
         return [
             [null, true, ['open', 'stat', 'close'], false],
             [null, true, ['open', 'stat', ['seek', 0], ['read', 1024], 'close'], false],
-            [['status' => 'error', 'reason' => 'close_failed', 'sizeBefore' => 128], true, $this->trimEvents(), false],
+            [['status' => 'error', 'reason' => 'close_failed', 'sizeBefore' => 128], true, self::TRIM_EVENTS, false],
         ];
-    }
-
-    /** Pin destructive-work order independently of its result decoder. */
-    private function trimEvents(): array
-    {
-        return ['open', 'lock', 'identity', 'truncate', 'flush', 'close'];
     }
 
     /** Intercept all three modules' filesystem boundaries; only private memory streams open. */

@@ -7,6 +7,10 @@ require_once dirname(__DIR__, 2).'/pmssStats.php';
 
 class StatsRpcCharacterizationTest extends TestCase
 {
+    private const EMPTY_STATS = ['ok' => false, 'upload_rate' => null, 'download_rate' => null, 'upload_total' => null,
+        'download_total' => null, 'ratio' => null, 'torrent_total' => null, 'torrent_active' => null,
+        'torrent_seeding' => null, 'torrent_downloading' => null, 'torrent_stopped' => null];
+
     public function testEveryThrownProbePreservesOnlyEarlierResults(): void
     {
         // scripts/lib/stats/rtorrent.php remains reachable through stats/collect.php.
@@ -20,7 +24,7 @@ class StatsRpcCharacterizationTest extends TestCase
                     return $index < 4 ? [10, 20, 60, 30][$index] : array_fill(0, [6, 4, 2][$index - 4], ['hash']);
                 }, '/fixture/socket');
                 $this->assertSame(array_slice($this->calls(), 0, $failure + 1), $trace);
-                $expected = $this->emptyStats();
+                $expected = self::EMPTY_STATS;
                 foreach (array_slice(['upload_rate', 'download_rate', 'upload_total', 'download_total'], 0, min(4, $failure)) as $i => $key) {
                     $expected[$key] = (float) [10, 20, 60, 30][$i];
                 }
@@ -46,7 +50,7 @@ class StatsRpcCharacterizationTest extends TestCase
                 if ($index === $invalid) return false;
                 return $index < 4 ? [10, 20, 60, 30][$index] : array_fill(0, [6, 4, 2][$index - 4], ['hash']);
             }, '/fixture/socket');
-            $expected = array_replace($this->emptyStats(), ['ok' => true, 'upload_rate' => 10.0,
+            $expected = array_replace(self::EMPTY_STATS, ['ok' => true, 'upload_rate' => 10.0,
                 'download_rate' => 20.0, 'upload_total' => 60.0, 'download_total' => 30.0, 'ratio' => 2.0,
                 'torrent_total' => 6, 'torrent_active' => 4, 'torrent_seeding' => 2]);
             $expected[['torrent_total', 'torrent_active', 'torrent_seeding'][$invalid - 4]] = null;
@@ -55,13 +59,6 @@ class StatsRpcCharacterizationTest extends TestCase
             $this->assertSame($this->calls(), $trace);
             $this->assertSame($expected, $stats);
         }
-    }
-
-    private function emptyStats(): array
-    {
-        return ['ok' => false, 'upload_rate' => null, 'download_rate' => null, 'upload_total' => null,
-            'download_total' => null, 'ratio' => null, 'torrent_total' => null, 'torrent_active' => null,
-            'torrent_seeding' => null, 'torrent_downloading' => null, 'torrent_stopped' => null];
     }
 
     private function calls(): array

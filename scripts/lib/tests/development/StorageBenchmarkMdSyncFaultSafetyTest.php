@@ -8,6 +8,9 @@ require_once __DIR__.'/../../testing/processFixture.php';
 
 class StorageBenchmarkMdSyncFaultSafetyTest extends TestCase
 {
+    private const PREFLIGHT_EVENTS = [['latency', '/fixture/target'], ['util', '/var/run/pmss/iostat'],
+        ['root', 'PMSS_STORAGE_BENCHMARK_SYS_BLOCK_ROOT', '/sys/block']];
+
     /** A fault must retain its identity and stop discovery before any later observation. */
     public function testScanFaultsStopAtTheFailingObservation(): void
     {
@@ -24,7 +27,7 @@ class StorageBenchmarkMdSyncFaultSafetyTest extends TestCase
     {
         $phases = ['latency', 'util', 'root', 'glob', 'readable:md0', 'read:md0',
             'readable:md1', 'read:md1', 'readable:md2', 'read:md2'];
-        $events = array_merge($this->preflightEvents(), $this->scanEvents());
+        $events = array_merge(self::PREFLIGHT_EVENTS, $this->scanEvents());
         $expected = [];
         foreach ($phases as $index => $phase) {
             array_push($expected, ...array_fill(0, 2, [null, true, array_slice($events, 0, $index + 1)]));
@@ -52,7 +55,7 @@ PHP;
             $entry = ['run_id' => 'fixture', 'test' => 'preflight-idle', 'ok' => $idle,
                 'ioping_avg_ms' => 2.5, 'iostat_util_pct' => 12.5];
             if (!$idle) $entry['md_sync'] = 'md2 '.$action;
-            $expected[] = [$idle, array_merge($this->preflightEvents(), $this->scanEvents(),
+            $expected[] = [$idle, array_merge(self::PREFLIGHT_EVENTS, $this->scanEvents(),
                 [['append', '/fixture/evidence.jsonl', $entry]])];
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
@@ -90,12 +93,6 @@ PHP;
             $events[] = ['read', $path];
         }
         return $events;
-    }
-
-    private function preflightEvents(): array
-    {
-        return [['latency', '/fixture/target'], ['util', '/var/run/pmss/iostat'],
-            ['root', 'PMSS_STORAGE_BENCHMARK_SYS_BLOCK_ROOT', '/sys/block']];
     }
 
     /** Export scripts/lib/storageBenchmark.php scan/caller functions beside intercepted boundaries. */

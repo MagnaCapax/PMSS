@@ -9,6 +9,10 @@ require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 
 class UserCgroupSliceHealthInputSafetyTest extends TestCase
 {
+    /** Retain the full unavailable result, including the canonical expected byte count. */
+    private const UNREADABLE_PLAN = ['needed' => false, 'reason' => 'memory_max_unset_or_unreadable',
+        'expectedMemoryMaxBytes' => 1280 * 1048576, 'currentMemoryMaxBytes' => null];
+
     public function testNonTextPropertiesRemainUnreadableWithoutConversions(): void
     {
         // Warnings and string hooks must not escape the unavailable observation path.
@@ -16,7 +20,7 @@ class UserCgroupSliceHealthInputSafetyTest extends TestCase
         try {
             $observed = \pmssTestingTextContainerCapture('1048576', function ($containers): bool {
                 foreach (array_merge([null, false, true, 0, 1048576, 1048576.0, INF, NAN], array_values($containers)) as $raw) {
-                    $this->assertSame($this->unreadablePlan(), \pmssUserCgroupSliceMemoryRefreshPlan(
+                    $this->assertSame(self::UNREADABLE_PLAN, \pmssUserCgroupSliceMemoryRefreshPlan(
                         'fixtur01', ['ramMiB' => 1024], ['MemoryMax' => $raw], 16384
                     ));
                 }
@@ -32,11 +36,11 @@ class UserCgroupSliceHealthInputSafetyTest extends TestCase
     {
         foreach (array_merge(['', 'infinity', '[not set]', 'bad', '0'],
             iterator_to_array(\pmssTestingNulInsertions('1048576'))) as $raw) {
-            $this->assertSame($this->unreadablePlan(), \pmssUserCgroupSliceMemoryRefreshPlan(
+            $this->assertSame(self::UNREADABLE_PLAN, \pmssUserCgroupSliceMemoryRefreshPlan(
                 'fixtur01', ['ramMiB' => 1024], ['MemoryMax' => $raw], 16384
             ));
         }
-        $this->assertSame($this->unreadablePlan(), \pmssUserCgroupSliceMemoryRefreshPlan(
+        $this->assertSame(self::UNREADABLE_PLAN, \pmssUserCgroupSliceMemoryRefreshPlan(
             'fixtur01', ['ramMiB' => 1024], [], 16384
         ));
     }
@@ -81,12 +85,5 @@ class UserCgroupSliceHealthInputSafetyTest extends TestCase
             $this->assertSame($maxMiB * 1048576,
                 \pmssUserCgroupSliceExpectedMemoryMaxBytes(['ramMiB' => $ramMiB], $totalMiB));
         }
-    }
-
-    /** Retain the full unavailable result, including the canonical expected byte count. */
-    private function unreadablePlan(): array
-    {
-        return ['needed' => false, 'reason' => 'memory_max_unset_or_unreadable',
-            'expectedMemoryMaxBytes' => 1280 * 1048576, 'currentMemoryMaxBytes' => null];
     }
 }
