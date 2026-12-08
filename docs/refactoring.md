@@ -1803,3 +1803,17 @@ concepts delta are both 0, so the simplification objective remains unmet. No
 behavior lock was added, and runtime, tests, cooling-period files and protected
 harness paths remain unchanged. Documentation-only diff review and whitespace
 checks apply; execution stays with the testing VM/CI.
+
+The next 2026-12-08 survey at `6c8760d53` reviewed system-statistics parsing and
+publication, sysctl detection/rendering, systemd slice convergence, AI installer
+publication, traffic/resource processing, torrent-client catalog validation and
+nginx route generation. These paths already share ordered projections or retain
+distinct policies: for example, Gemini convergence checks directory metadata and
+refreshes stat caches, while Codex convergence permits omitted file-mode checks.
+The IOPS controller's fixed namespace-export fixture still has the prerequisite
+recorded in `docs/TODO.md`; moving its body behind an ordinary include would not
+preserve intercepted operations. No safe, substantial replacement was established
+within this run's constraints, so the uncertainty stop applies. Runtime LOC delta
+0; concepts delta 0; no behavior lock added. The net-negative objective remains
+unmet. Runtime, tests and the protected harness are unchanged; only documentation
+diff/whitespace review applies here, with test execution left to the testing lane.
