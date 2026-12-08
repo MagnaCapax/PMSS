@@ -31,6 +31,8 @@ final class TorrentClientsSwitchLockTest extends TestCase
 
     public function testAcquisitionFaultsCloseOnlyStreamsNotTransferredToTheCaller(): void
     {
+        $cases = ['ok', 'created', 'mkdir-false', 'link', 'open-false', 'quota', 'space', 'busy', 'close-false',
+            'open-throw', 'lock-throw', 'close-throw', 'lock-close-throw'];
         // In-memory handles keep fault coverage independent of accounts and live switch locks.
         $script = \PMSS\Testing\ProcessFixture\source('TorrentSwitchLockFixture', ['caseKinds']).<<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
@@ -63,10 +65,9 @@ function fclose($handle) {
 }
 PHP;
         $script .= \pmssTestingFunctionExports(['pmssConfigureTorrentClientLockOpen', 'pmssConfigureTorrentClientOutOfSpace'], 'TorrentSwitchLockFixture');
-        $script .= <<<'PHP'
+        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
-foreach (['ok', 'created', 'mkdir-false', 'link', 'open-false', 'quota', 'space', 'busy', 'close-false',
-    'open-throw', 'lock-throw', 'close-throw', 'lock-close-throw'] as $case) {
+foreach ($cases as $case) {
     foreach (caseKinds(['acquisition' => 'acquisition fault', 'close' => 'close fault']) as $kind) {
         $GLOBALS['case'] = $case; $GLOBALS['handle'] = null;
         [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssConfigureTorrentClientLockOpen',
@@ -76,16 +77,14 @@ foreach (['ok', 'created', 'mkdir-false', 'link', 'open-false', 'quota', 'space'
         $live = is_resource($GLOBALS['handle']);
         $transferred = is_array($result) && is_resource($result[0]) && $result[0] === $GLOBALS['handle'];
         pmssTestingStreamLeaksClose([$GLOBALS['handle']]);
-        $rows[] = [$case, $caught === $expectedFailure, $live, $transferred,
+        $rows[] = [$caught === $expectedFailure, $live, $transferred,
             is_array($result) ? $result[1] : null, $GLOBALS['events']];
     }
 }
 echo json_encode($rows);
 PHP;
-        $rows = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(26, count($rows));
-        foreach ($rows as $row) {
-            $case = $row[0];
+        $rows = [];
+        foreach ($cases as $case) {
             $success = in_array($case, ['ok', 'created'], true);
             $beforeOpen = in_array($case, ['mkdir-false', 'link'], true);
             $noStream = $beforeOpen || in_array($case, ['open-false', 'quota', 'space', 'open-throw'], true);
@@ -104,7 +103,8 @@ PHP;
                         ? 'Your account is out of disk space, so the switch could not start. Nothing was changed. Free some space and try again.'
                         : ($noStream ? 'The switch lock is unavailable.' : 'A rTorrent switch is already running.')];
             }
-            $this->pmssAssertArraySubsetSame([1 => true, $success, $success, $expectedRefusal, $expected], $row, $case.' ');
+            array_push($rows, ...array_fill(0, 2, [true, $success, $success, $expectedRefusal, $expected]));
         }
+        $this->assertSame($rows, $this->pmssRunInlinePhpJson($script));
     }
 }

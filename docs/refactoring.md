@@ -1424,6 +1424,9 @@ expected batches from parent-owned inputs; fault families, cutoff extremes,
 resource observations and operation order remain explicit.
 Permission and private-workspace fixtures share parent-owned phase catalogs;
 direct-throttle cases batch isolated observations, and kernel snapshots share one traversal.
+Managed-handle, torrent-lock and configuration-publication fixtures keep scenario
+catalogs in the parent and compare ordered batches without echoed case labels.
+Systemd timer matrices likewise compare complete batches, retaining exit checks.
 
 Process and monitoring fixtures use `TestCase::pmssWriteFiles()` for ordered
 file trees and `pmssWriteSymlinks()` for executable, namespace and descriptor links. The shared

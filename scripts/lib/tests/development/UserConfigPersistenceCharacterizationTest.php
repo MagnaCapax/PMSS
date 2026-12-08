@@ -21,22 +21,21 @@ function pmssJsonEncodePretty($payload) { $GLOBALS['calls'][] = ['encode', $payl
 function pmssWriteManagedFile(...$args) { $GLOBALS['calls'][] = ['write', $args]; return $GLOBALS['case'] !== 'write'; }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/userConfigPersistence.php', 'UserConfigPersistenceFixture');
-        $script .= <<<'PHP'
+        $observe = <<<'PHP'
 $results = [];
-foreach ([false, true] as $home) {
-    foreach (['success', 'directory', 'identity', 'unprivileged', 'existing', 'account-directory', 'encode', 'write'] as $case) {
-        $GLOBALS['calls'] = [];
-        $path = $home ? '/home/fixtur01/.config/pmss-user.json' : '/fixture/config/users/fixtur01.json';
-        $group = $home ? 'fixtur01' : 'root';
-        $result = pmssUserConfigJsonWrite($path, ['quota' => 5], 0640, 'root', $group);
-        $results[] = [$home, $case, $result, $GLOBALS['calls']];
-    }
+foreach ($inputs as [$home, $case]) {
+    $GLOBALS['calls'] = [];
+    $path = $home ? '/home/fixtur01/.config/pmss-user.json' : '/fixture/config/users/fixtur01.json';
+    $group = $home ? 'fixtur01' : 'root';
+    $result = pmssUserConfigJsonWrite($path, ['quota' => 5], 0640, 'root', $group);
+    $results[] = [$result, $GLOBALS['calls']];
 }
 echo json_encode($results);
 PHP;
-        $results = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(16, count($results));
-        foreach ($results as [$home, $case, $result, $calls]) {
+        $inputs = $results = [];
+        foreach ([false, true] as $home)
+        foreach (['success', 'directory', 'identity', 'unprivileged', 'existing', 'account-directory', 'encode', 'write'] as $case) {
+            $inputs[] = [$home, $case];
             $dir = $home ? '/home/fixtur01/.config' : '/fixture/config/users';
             $expected = $home ? [['context', $dir.'/.pmss-check'], ['identity', $dir.'/.pmss-check']]
                 : [['directory', [$dir, 0750]]];
@@ -51,8 +50,8 @@ PHP;
                         '{"quota":5}', 'root', $home ? 'fixtur01' : 'root', 0640]];
                 }
             }
-            $this->assertSame($prepared && !in_array($case, ['encode', 'write'], true), $result, $case);
-            $this->assertSame($expected, $calls, ($home ? 'home ' : 'canonical ').$case);
+            $results[] = [$prepared && !in_array($case, ['encode', 'write'], true), $expected];
         }
+        $this->assertSame($results, $this->pmssRunInlinePhpJson($script.'$inputs = '.var_export($inputs, true).';'.$observe));
     }
 }

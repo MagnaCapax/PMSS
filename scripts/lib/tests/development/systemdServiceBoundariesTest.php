@@ -72,13 +72,10 @@ PHP;
         $result = $this->pmssExecInlinePhp('require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.sprintf($source, var_export(dirname(__DIR__, 2).'/update/services/systemd.php', true)));
         $this->assertSame(0, $result['rc'], $result['output']);
         $rows = $this->pmssDecodeJsonArray($result['output'], $result['output']);
-        $this->assertSame(6, count($rows));
-        foreach ($rows as $row) {
-            $this->assertSame([
-                ['systemctl enable --now fstrim.timer || true', 'systemctl start --no-block fstrim.service || true'],
-                ['Enabling weekly TRIM timer (boundary)', 'Starting first TRIM run in the background (boundary)'], [],
-            ], $row);
-        }
+        $this->assertSame(array_fill(0, 6, [
+            ['systemctl enable --now fstrim.timer || true', 'systemctl start --no-block fstrim.service || true'],
+            ['Enabling weekly TRIM timer (boundary)', 'Starting first TRIM run in the background (boundary)'], [],
+        ]), $rows);
     }
 
     public function testServicePolicyCompletesBeforePackageAndSpoolCleanup(): void

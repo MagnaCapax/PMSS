@@ -12,6 +12,11 @@ class QbittorrentConfigLockCleanupSafetyTest extends TestCase
 {
     public function testCleanupPreservesReturnsOrderingAndThrowablePrecedence(): void
     {
+        $cases = ['ok' => [], 'false' => [], 'open-false' => [], 'busy' => [], 'unlock-false' => [], 'close-false' => [],
+            'lock' => ['lock'], 'work' => ['work'], 'unlock' => ['unlock'], 'close' => ['close'],
+            'work-unlock' => ['work', 'unlock'], 'unlock-close' => ['unlock', 'close'], 'work-close' => ['work', 'close'],
+            'notice' => ['notice'], 'retry' => [], 'refused' => [], 'missing' => [], 'resolve' => ['resolve'],
+            'start' => ['start'], 'held' => [], 'held-work' => ['work']];
         $script = \PMSS\Testing\ProcessFixture\source('QbittorrentLockFixture').<<<'PHP'
 function is_dir($path) { return true; }
 function is_link($path) { return substr($path, -8) === '/default'; }
@@ -52,17 +57,10 @@ PHP;
             'pmssTorrentClientResolverLaunch'], 'QbittorrentLockFixture', [
             "require_once __DIR__.'/configureTorrentClients.php';" => '',
         ]);
-        $script .= <<<'PHP'
+        $observe = <<<'PHP'
 $results = [];
-$cases = ['ok' => [], 'false' => [], 'open-false' => [], 'busy' => [], 'unlock-false' => [], 'close-false' => [],
-    'lock' => ['lock'], 'work' => ['work'], 'unlock' => ['unlock'], 'close' => ['close'],
-    'work-unlock' => ['work', 'unlock'], 'unlock-close' => ['unlock', 'close'], 'work-close' => ['work', 'close'],
-    'notice' => ['notice'], 'retry' => [], 'refused' => [], 'missing' => [], 'resolve' => ['resolve'],
-    'start' => ['start'], 'held' => [], 'held-work' => ['work']];
-foreach (['operator', 'customer', 'resolver'] as $target) {
+foreach ($inputs as $target => $cases) {
     foreach ($cases as $case => $stages) {
-        if ($case === 'retry' && $target !== 'operator') continue;
-        if (in_array($case, ['refused', 'missing', 'resolve', 'start', 'held', 'held-work'], true) && $target !== 'resolver') continue;
         foreach (caseKinds($stages, true, ' fault') as $kind) {
             $GLOBALS['target'] = $target; $GLOBALS['case'] = $case;
             $GLOBALS['opened'] = []; $GLOBALS['notices'] = [];
@@ -80,20 +78,21 @@ foreach (['operator', 'customer', 'resolver'] as $target) {
                     ['resolve' => __NAMESPACE__.'\resolve', 'launch' => $work]);
             });
             $expectedFailure = $stages === [] ? null : end($GLOBALS['faults']);
-            $results[] = [$target, $case, $result, $caught === $expectedFailure, $live,
-                $GLOBALS['events'], $GLOBALS['opened'], $GLOBALS['notices']];
+            $results[] = [$result, $caught === $expectedFailure, $live,
+                $GLOBALS['events'], $GLOBALS['opened'], count($GLOBALS['notices'])];
         }
     }
 }
 echo json_encode($results);
 PHP;
-        $results = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(98, count($results));
-        foreach ($results as [$target, $case, $result, $sameFailure, $live, $events, $opened, $notices]) {
+        $inputs = $results = [];
+        foreach (['operator', 'customer', 'resolver'] as $target)
+        foreach ($cases as $case => $stages) {
+            if ($case === 'retry' && $target !== 'operator') continue;
+            if (in_array($case, ['refused', 'missing', 'resolve', 'start', 'held', 'held-work'], true) && $target !== 'resolver') continue;
+            $inputs[$target][$case] = $stages;
             $held = strpos($case, 'held') === 0;
             $expected = $held ? [] : ['open'];
-            $throws = in_array($case, ['lock', 'work', 'unlock', 'close', 'work-unlock', 'unlock-close', 'work-close',
-                'notice', 'resolve', 'start', 'held-work'], true);
             if ($case === 'open-false') $expected[] = 'notice';
             else {
                 if (!$held) $expected[] = 'lock';
@@ -113,12 +112,12 @@ PHP;
                     $expected[] = 'close';
                 }
             }
-            $expectedResult = $throws ? null : (!in_array($case, ['false', 'open-false', 'refused', 'missing'], true)
+            $expectedResult = $stages !== [] ? null : (!in_array($case, ['false', 'open-false', 'refused', 'missing'], true)
                 && ($case !== 'busy' || $target === 'resolver'));
-            $this->assertSame([$expectedResult, true, false, $expected,
+            array_push($results, ...array_fill(0, 2, [$expectedResult, true, false, $expected,
                 $held ? [] : ['/fixture/home/.config/pmss/torrentClients/qbittorrent.lock', 'ce'],
-                in_array('notice', $expected, true) ? 1 : 0],
-                [$result, $sameFailure, $live, $events, $opened, count($notices)], $target.':'.$case);
+                in_array('notice', $expected, true) ? 1 : 0]));
         }
+        $this->assertSame($results, $this->pmssRunInlinePhpJson($script.'$inputs = '.var_export($inputs, true).';'.$observe));
     }
 }
