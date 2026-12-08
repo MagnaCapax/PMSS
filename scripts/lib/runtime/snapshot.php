@@ -4,7 +4,7 @@
 /** Resolve env log path, stamp time once, and run a snapshot callback. */
 function pmssRunSnapshotLogTask(string $scriptName, string $envKey, string $defaultLogPath, callable $callback): int
 {
-    $timestamp = date('Y-m-d\\TH:i:s'); $oldUmask = null; $handle = false;
+    $timestamp = date('Y-m-d\\TH:i:s'); $oldUmask = null; $handle = false; $result = 1;
     try {
         if (function_exists('posix_geteuid') && posix_geteuid() !== 0) {
             return pmssCliReturnWithStderr(basename($scriptName)." must be run as root.\n");
@@ -37,16 +37,20 @@ function pmssRunSnapshotLogTask(string $scriptName, string $envKey, string $defa
         if (function_exists('flock') && !@flock($handle, LOCK_EX)) {
             return 1;
         }
-        return (int) $callback($handle, $timestamp);
+        $result = (int) $callback($handle, $timestamp);
+        // A successful callback cannot certify buffered output that failed to flush.
+        // Callbacks that close their stream retain responsibility for its completion.
+        if ($result === 0 && pmssStreamHandleIsOpen($handle) && @fflush($handle) !== true) $result = 1;
     } finally {
         try {
-            // A callback may already have closed the stream, including before throwing.
-            if (pmssStreamHandleIsOpen($handle)) @fclose($handle);
+            // Skip callback-closed streams; a failed close only replaces a successful callback status.
+            if (pmssStreamHandleIsOpen($handle) && @fclose($handle) !== true && $result === 0) $result = 1;
         } finally {
             // Stream cleanup can throw too; always restore the caller's creation mask.
             if ($oldUmask !== null) umask($oldUmask);
         }
     }
+    return $result;
 }
 
 // Append one newline-terminated line to a snapshot log.

@@ -315,6 +315,14 @@ and normal cleanup precedence.
 `DynamicIopsTailMetadataSafetyTest` covers these boundaries with memory streams;
 execution stays on testing machines, with changed-file PHP syntax checks here.
 
+The enforce-cycle log uses `pmssRunSnapshotLogTask()` from
+`scripts/lib/runtime/snapshot.php`. A callback returning zero requires native
+successful flush and close results for a stream it leaves open; otherwise the
+task returns 1. Nonzero callback statuses retain precedence, and callbacks that
+close their own stream retain responsibility for completion. Throwable cleanup
+still restores the prior umask. `RuntimeSnapshotCompletionSafetyTest` covers
+these completion boundaries with intercepted I/O and memory streams on the testing machine.
+
 The pool comes from the published read ceiling, but when that ceiling is above
 zero it never sizes below the class floor of the `/home` media
 ([ADR 0367](adr/0367-read-pool-never-sizes-below-the-storage-class-floor.md));
