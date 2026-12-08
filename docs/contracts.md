@@ -391,6 +391,10 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
 
 - `pmssLockHandleWritePid($handle): bool`
   - Rewinds before truncating, preserving the previous PID if seeking fails.
+  - Its shared payload writer requires native `true` from seek, truncation and
+    flush; malformed observations return `false` before any later I/O stage.
+    `RuntimeLockPayloadEvidenceSafetyTest` covers these boundaries with memory
+    streams; execution stays on the testing machine, with changed-file PHP lint here.
   - Stops on failed seek, truncation, incomplete write, or flush and returns
     `false`; successful writes retain the decimal PID without a newline.
   - The caller retains ownership of the stream and its lock on every result.

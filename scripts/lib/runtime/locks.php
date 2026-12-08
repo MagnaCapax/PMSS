@@ -105,9 +105,9 @@ function pmssLockChildClosePrefix(): string
 function pmssLockHandleWritePayload($handle, string $payload): bool
 {
     if (!pmssStreamHandleIsOpen($handle)) return false;
-    // Preserve the previous contents when the stream cannot seek to its beginning.
-    if (!@rewind($handle) || !@ftruncate($handle, 0)) return false;
-    return @fwrite($handle, $payload) === strlen($payload) && @fflush($handle);
+    // Only native seek/truncation success may authorize destructive replacement and writing.
+    if (@rewind($handle) !== true || @ftruncate($handle, 0) !== true) return false;
+    return @fwrite($handle, $payload) === strlen($payload) && @fflush($handle) === true;
 }
 
 /** Record the current process id in an acquired lock handle. */
