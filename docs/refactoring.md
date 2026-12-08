@@ -1687,6 +1687,15 @@ security-focused characterization of private input, overrides, validation,
 diagnostics, modes and cleanup. The architectural simplification audit stopped
 on this boundary without modifying runtime code or claiming a LOC reduction.
 
+The guide-provisioning split also reaches this prerequisite: both
+`wgBootstrapUserGuide()` recovery and `wgSyncUserGuideAddresses()` derive a public
+key from an embedded private key. Separating text transforms, bootstrap recovery
+and address synchronization must retain that credential boundary in the behavior
+lock, including derivation failures before publication. The 2026-12-08 survey
+stopped before implementation under the architectural-issue rule. Runtime LOC
+delta and concepts delta are both 0; no new behavior lock was added, and the
+net-negative objective remains unmet. Test execution stays on the testing VM/CI.
+
 Unsigned decimal values that must fit a PHP integer use
 `pmssUnsignedDecimalIntParse()` from the runtime value module. It rejects raw
 whitespace, signs, non-digits, and overflow before casting, while accepting zero
