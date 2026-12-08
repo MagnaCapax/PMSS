@@ -1,5 +1,13 @@
 # Refactoring Guidelines
 
+Byte-size parsing checks the converted result after unit multiplication, so
+overflow in decimal conversion or scaling uses the existing unavailable `null`
+result. Finite sizes retain their unit grammar, whitespace handling, option
+policy and float values, including values above the native integer range.
+`RuntimeSizeInputSafetyTest` covers both overflow stages and large finite
+observations without host probes. Tests run on testing machines; devbox
+verification checks changed-file PHP syntax only.
+
 RAID inventory acquisition requires a string before passing an mdstat read to
 typed helpers. Non-text observations retain the empty snapshot without invoking
 conversion hooks, consuming streams, parsing arrays or launching detail probes.

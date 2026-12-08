@@ -32,6 +32,36 @@ class RuntimeSizeInputSafetyTest extends TestCase
         }
     }
 
+    /** Reject overflow in both decimal conversion and otherwise-finite unit multiplication. */
+    public function testByteParserRejectsNonFiniteMagnitudesInEveryMode(): void
+    {
+        $overflow = str_repeat('9', 400);
+        foreach ([$overflow, $overflow.' KiB', $overflow.'.5 MiB',
+            str_repeat('9', 308).' KiB', '1'.str_repeat('0', 300).' EiB',
+            " \t".$overflow."\r\n"] as $raw) {
+            foreach ([[false, false], [true, false], [false, true], [true, true]] as [$whole, $bare]) {
+                $this->assertSame(null, \pmssParseSizeToBytes($raw, $whole, $bare));
+            }
+        }
+        // Decimal fractions and bare suffixes retain their existing option gates.
+        $this->assertSame(null, \pmssParseSizeToBytes('1'.str_repeat('0', 300).'.5 EiB'));
+        $this->assertSame(null, \pmssParseSizeToBytes(str_repeat('9', 308).'Ki', true, true));
+    }
+
+    /** Finite floats remain supported above integer limits and with long zero prefixes. */
+    public function testByteParserRetainsLargeFiniteValuesWithoutAnIntegerCap(): void
+    {
+        foreach ([[false, false], [true, false], [false, true], [true, true]] as [$whole, $bare]) {
+            foreach (['1'.str_repeat('0', 300), str_repeat('9', 308), str_repeat('0', 400).'1'] as $raw) {
+                $this->assertSame((float) $raw, \pmssParseSizeToBytes($raw, $whole, $bare));
+            }
+            foreach (['1'.str_repeat('0', 290).' KiB', '1'.str_repeat('0', 280).' EiB'] as $raw) {
+                $bytes = \pmssParseSizeToBytes($raw, $whole, $bare);
+                $this->assertTrue($bytes !== null && is_finite($bytes) && $bytes > PHP_INT_MAX);
+            }
+        }
+    }
+
     public function testMiBParserRejectsNulBeforeEitherNumericConversionPath(): void
     {
         // Cover both suffix parsing and the permissive numeric fallback before trim.

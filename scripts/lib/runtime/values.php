@@ -59,7 +59,9 @@ function pmssParseSizeToBytes(string $value, bool $wholeNumberOnly = false, bool
     $suffixPattern = $allowBareBinarySuffix ? '(?:i?B?)?' : '(?:i?B)?';
     if (preg_match('/^('.$numberPattern.')\s*([KMGTPE]?)'.$suffixPattern.'$/i', $value, $matches) !== 1) return null;
     $powers = ['' => 0, 'K' => 1, 'M' => 2, 'G' => 3, 'T' => 4, 'P' => 5, 'E' => 6];
-    return (float) $matches[1] * pow(1024, $powers[strtoupper($matches[2])]);
+    $bytes = (float) $matches[1] * pow(1024, $powers[strtoupper($matches[2])]);
+    // Both decimal conversion and unit scaling can overflow; unavailable sizes stay nullable.
+    return is_finite($bytes) ? $bytes : null;
 }
 
 /** Preserve legacy MiB conversion and its nullable fallback for corrupt observations. */
