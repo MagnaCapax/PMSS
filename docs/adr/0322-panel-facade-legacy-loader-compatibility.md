@@ -154,6 +154,22 @@ applies: no extraction, runtime LOC delta 0 and concepts delta 0. No runtime,
 cooling-period or protected harness files changed. No PHP/shell syntax checks or
 deleted-symbol searches apply; tests remain on CI/the testing VM.
 
+The 2026-12-08 recheck at `2f152a7bd` inventoried 5,391 tracked paths and
+3,697 source/PHP-bearing candidates by extension, PHP content or language
+shebang. Excluding 1,354 bundled and 1,252 test/testing paths left 1,091
+paths for six-significant-line comparisons (140-byte minimum, variable
+normalization). All seven overlapping three-file groups selected these facade
+fallbacks. Separate 35- and 65-token window comparisons across 1,010 non-bundled,
+non-test/testing PHP files also selected short process, metadata and cleanup
+patterns or literal-map shapes; those matches do not establish interchangeable
+caller policies. Reading the three facades, the customer statistics contract
+and `PanelFacadeLoaderCompatibilityTest` reconfirmed the legacy loader's absent
+batch API contract and the unresolved shared-helper delivery prerequisite. The architectural
+stop applies: no extraction, runtime LOC delta 0 and concepts delta 0. No runtime,
+cooling-period or protected harness files changed. No PHP/shell syntax checks or
+deleted-symbol searches apply; tests remain on CI/the testing VM. These scan
+thresholds do not exclude other duplication.
+
 ## References
 
 - #1254
