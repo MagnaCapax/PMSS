@@ -39,6 +39,15 @@ The skeleton manifest alone cannot establish that ordering. The updater's
 and `userMediaStackPanel.php`; a split must extend readback and delivery tests
 to every required sibling. The prerequisite is tracked in [docs/TODO.md](TODO.md).
 
+A future split must also characterize the existing eager start, recovery and
+secure-action gate probes and their first-failure message precedence. Installed
+app detection accepts any catalog marker, whereas secure-action prerequisites
+require every marker; the Servarr recipes also retain their catalog order.
+The 2026-12-08 architectural survey identified these possible unification sites
+but stopped at the external delivery prerequisite above. Its draft split was
+removed: runtime LOC and concepts deltas are both zero, no new behavior lock
+was added, and the net-negative simplification objective remains unmet.
+
 ## Jellyfin Media Library Path
 
 PMSS keeps `/home` non-listable for tenant privacy. Jellyfin can traverse to
