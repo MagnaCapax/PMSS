@@ -59,8 +59,7 @@ class UserMediaStackPanelDeliveryTest extends TestCase
             $this->writePair($file, '<?php function sensitiveFixtureText( {');
             [$ok, $output] = \pmssTestingStdoutCapture('pmssUserMediaStackPanelDeliveryCheck', [$this->context()]);
             $this->assertFalse($ok);
-            $this->assertStringContainsString('invalid PHP syntax', $output);
-            $this->assertStringNotContainsString('sensitiveFixtureText', $output);
+            $this->assertStringContainsAndOmitsStrings(['invalid PHP syntax'], ['sensitiveFixtureText'], $output);
             $this->writePair($file, $current);
         }
     }

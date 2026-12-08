@@ -57,9 +57,8 @@ $rows = \pmssTestingTextContainerCapture('Ignored=99', static function ($contain
 });
 echo json_encode($rows);
 PHP;
-        [$checks, $stillOpen, $closedOpen, $stringCalls, $exceptionCalls, $errorCalls] = $this->pmssRunInlinePhpJson($script);
-        foreach ($checks as $name => $check) $this->assertSame([true, true], $check, $name);
-        $this->assertSame([true, false, 0, 0, 0], [$stillOpen, $closedOpen, $stringCalls, $exceptionCalls, $errorCalls]);
+        $rows = $this->pmssRunInlinePhpJson($script);
+        $this->assertSame([array_fill_keys(array_keys($rows[0]), [true, true]), true, false, 0, 0, 0], $rows);
     }
 
     public function testNativeCapturesKeepProjectionDefaultsOrderAndDuplicatePrecedence(): void

@@ -67,8 +67,8 @@ class NginxPublicListingPrivacyTest extends TestCase
             foreach (['http', 'https'] as $listener) {
                 foreach (['/', '/folder/', '/folder/deep/', '/user-fixtur01/', '/__pmss-ui-c-agentboard/'] as $uri) {
                     $body = $this->request($curl, $dir.'/'.$listener.'.sock', $uri);
-                    $this->assertStringContainsAllStrings(['<title>Index of '.$uri.'</title>', '<h2>Index of '.$uri.'</h2>'], $body);
-                    $this->assertStringNotContainsString('Index of /public-fixtur01/', $body);
+                    $this->assertStringContainsAndOmitsStrings(['<title>Index of '.$uri.'</title>', '<h2>Index of '.$uri.'</h2>'],
+                        ['Index of /public-fixtur01/'], $body);
                     $this->assertStringContainsAllStrings(['<a href="file.txt">/public-fixtur01/file.txt</a>',
                         '<code>/public-fixtur01'.$uri.'</code>', '<p></p>' => 'Upstream Accept-Encoding must be empty'], $body);
                 }

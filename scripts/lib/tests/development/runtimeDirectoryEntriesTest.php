@@ -37,8 +37,8 @@ class RuntimeDirectoryEntriesTest extends TestCase
         $this->pmssEnsureDir($directory.'/child', 0777);
         symlink($directory.'/missing', $directory.'/broken-link');
         $expected = array_diff(scandir($directory), ['.', '..']);
-        $this->assertSame($expected, pmssDirectoryEntriesRead($directory));
-        $this->assertSame($expected, pmssDirectoryEntriesRead($directory.'/'));
+        $this->assertSame([$expected, $expected],
+            [pmssDirectoryEntriesRead($directory), pmssDirectoryEntriesRead($directory.'/')]);
     }
 
     public function testDirectorySymlinkAndWhitespacePathRemainSupported(): void
@@ -47,8 +47,8 @@ class RuntimeDirectoryEntriesTest extends TestCase
         $this->pmssWriteFile($directory.'/ spaced /entry', 'fixture', 0777);
         symlink($directory.'/ spaced ', $directory.'/alias');
         $expected = array_diff(scandir($directory.'/ spaced '), ['.', '..']);
-        $this->assertSame($expected, pmssDirectoryEntriesRead($directory.'/ spaced '));
-        $this->assertSame($expected, pmssDirectoryEntriesRead($directory.'/alias'));
+        $this->assertSame([$expected, $expected],
+            [pmssDirectoryEntriesRead($directory.'/ spaced '), pmssDirectoryEntriesRead($directory.'/alias')]);
     }
 
     public function testMalformedChildrenRefuseTheWholeScanWithoutConversionOrConsumption(): void

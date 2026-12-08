@@ -77,8 +77,7 @@ final class TrackerCleanerChangeLogSafetyTest extends TestCase
     public function testBackupFailureResultKeepsVerboseShape(): void
     {
         $result = pmssTrackerCleanerBackupFailedResult('invalid_username', 'user=bad');
-        $this->assertFalse($result['ok']);
-        $this->assertSame('backup_failed', $result['stop_reason']);
+        $this->pmssAssertArraySubsetSame(['ok' => false, 'stop_reason' => 'backup_failed'], $result);
         $this->assertStringContainsAllStrings(['torrent_skip reason=invalid_username user=bad', 'run_stop reason=backup_failed'], $result['verbose_log']);
     }
 }
