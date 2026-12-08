@@ -1093,6 +1093,16 @@ callers retain file guards, schema checks, and missing/malformed-data fallbacks.
 
 ## Helper Extraction Rules
 
+Duplication fingerprints select candidates; they do not prove equivalence.
+For fixtures that assemble PHP strings, compare the embedded source before
+extracting the surrounding wrapper. Treating a heredoc as one normalized literal
+hides different shims, input traversal and result projections, as seen in
+`BlockDeviceLeavesInputSafetyTest`, `MediaStackBootInputSafetyTest`,
+`MediaStackPortInputSafetyTest` and `RootCleanupJournalInputSafetyTest`.
+Likewise, process-cleanup matches must retain pipe count, close order,
+terminate-versus-reap policy and throwable precedence. Similar syntax alone
+does not establish a shared operation.
+
 Median calculations retain their sorting, arithmetic and empty-input contracts.
 `runtime/ioping.php` sorts numerically and casts both middle samples before its
 overflow-aware average (ADR 0162). `storageBenchmark/report.php` uses default
