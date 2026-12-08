@@ -6,6 +6,7 @@
  */
 
 require_once __DIR__.'/../runtime.php';
+require_once __DIR__.'/../runtime/systemdProperties.php';
 
 function pmssClampMemoryLimit(int $memoryMiB): int
 {

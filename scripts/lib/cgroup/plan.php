@@ -4,7 +4,7 @@
  */
 namespace PMSS\Cgroup;
 
-require_once __DIR__.'/../systemdSliceProperties.php';
+require_once __DIR__.'/../runtime/systemdProperties.php';
 require_once __DIR__.'/../update/runtime/commands.php';
 
 /** Consume one plan without unpacking parallel property and write argument lists. */

@@ -28,6 +28,14 @@ Keep the canonical installer/update details under `docs/install.md` and
    documented in [`docs/update.md`](./update.md#phase-2--scriptsutilupdate-step2php).
 
 ## Key Modules
+- **scripts/lib/runtime/systemdProperties.php** owns pure `systemctl show` query
+  construction, capture decoding, integer projection, time spans and CPU quotas.
+  The existing `systemdSliceProperties.php` include retains host queries and
+  account lookup and exports every original helper. Cgroup planning uses the
+  pure include; lighttpd planning declares its decoder dependency directly.
+  Resource-list fields share an ordered decoder catalog, preserving distinct
+  numeric rules, field types and observation order. Boundary and projection
+  characterization tests run on the testing machine; devbox checks syntax only.
 - **scripts/lib/runtime/commandPipes.php** requires a native nonnegative readiness
   count bounded by the selected stream count, and string read results before
   concatenation or mirroring. Malformed observations use the existing stream-failure

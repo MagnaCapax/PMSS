@@ -30,19 +30,16 @@ function pmssUserResourcesListQuotaState(?array $userConfig, bool $suspended): a
 function pmssUserResourcesListEntryBuild(string $user, array $info, array $props, ?array $userConfig): array
 {
     $quotaState = pmssUserResourcesListQuotaState($userConfig, is_dir("/home/{$user}/www-disabled"));
-    return [
-        'user' => $user,
-        'uid' => $info['uid'],
-        'memory_high' => pmssSystemdPropertyTrailingInt($props['MemoryHigh']),
-        'memory_max' => pmssSystemdPropertyTrailingInt($props['MemoryMax']),
-        'cpu_weight' => pmssNumericInt($props['CPUWeight']),
-        'cpu_quota_percent' => pmssSystemdCpuQuotaPercent($props),
-        'io_weight' => pmssNumericInt($props['IOWeight']),
-        'io_read_bandwidth' => pmssSystemdPropertyTrailingInt($props['IOReadBandwidthMax']),
-        'io_write_bandwidth' => pmssSystemdPropertyTrailingInt($props['IOWriteBandwidthMax']),
-        'io_read_iops' => pmssSystemdPropertyTrailingInt($props['IOReadIOPSMax']),
-        'io_write_iops' => pmssSystemdPropertyTrailingInt($props['IOWriteIOPSMax']),
-    ] + array_diff_key($quotaState, ['suspended' => true]) + [
+    $entry = ['user' => $user, 'uid' => $info['uid']];
+    // Keep decoder policy and field order together; CPU quota consumes the complete snapshot.
+    foreach ([
+        'memory_high' => ['MemoryHigh', 'pmssSystemdPropertyTrailingInt'], 'memory_max' => ['MemoryMax', 'pmssSystemdPropertyTrailingInt'],
+        'cpu_weight' => ['CPUWeight', 'pmssNumericInt'], 'cpu_quota_percent' => [null, 'pmssSystemdCpuQuotaPercent'],
+        'io_weight' => ['IOWeight', 'pmssNumericInt'],
+        'io_read_bandwidth' => ['IOReadBandwidthMax', 'pmssSystemdPropertyTrailingInt'], 'io_write_bandwidth' => ['IOWriteBandwidthMax', 'pmssSystemdPropertyTrailingInt'],
+        'io_read_iops' => ['IOReadIOPSMax', 'pmssSystemdPropertyTrailingInt'], 'io_write_iops' => ['IOWriteIOPSMax', 'pmssSystemdPropertyTrailingInt'],
+    ] as $field => [$property, $decode]) $entry[$field] = $decode($property === null ? $props : $props[$property]);
+    return $entry + array_diff_key($quotaState, ['suspended' => true]) + [
         'network_limit_gib' => (($trafficLimitGiB = pmssTrafficLimitReadGiBFile(pmssIntegerSettingRuntimeUserPath('trafficLimits', $user))) > 0) ? $trafficLimitGiB : null,
         'network_used_gib' => round(pmssReadUserTrafficMonth(pmssTrafficStatsPath($user)) / 1024, 1),
         'process_max' => pmssSystemdPropertyTrailingInt($props['TasksMax']),
