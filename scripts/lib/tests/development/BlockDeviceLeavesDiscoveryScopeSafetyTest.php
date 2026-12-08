@@ -50,12 +50,10 @@ class BlockDeviceLeavesDiscoveryScopeSafetyTest extends TestCase
                 $paths = $expected = [];
                 foreach (['sda', 'nvme0n1', 'md0', 'dm-0', 'disk_0', 'disk.0', '.disk', 'disk+0'] as $name) {
                     $paths[] = $root.($phase === 'parent' ? '/'.$name.'/sda1/partition' : '/top0/slaves/'.$name);
+                    $leaves = $phase === 'parent' ? [$name] : ['left0', $name, 'right0'];
                     $events = $this->prefix($phase, $root);
-                    if ($phase === 'slave') $events = array_merge($events, $this->leaf('left0', $root));
-                    $events = array_merge($events, $this->leaf($name, $root));
-                    if ($phase === 'slave') $events = array_merge($events, $this->leaf('right0', $root));
-                    $expected[] = [['leaves' => $phase === 'parent' ? [$name] : ['left0', $name, 'right0'],
-                        'complete' => true], $events];
+                    foreach ($leaves as $leaf) $events = array_merge($events, $this->leaf($leaf, $root));
+                    $expected[] = [['leaves' => $leaves, 'complete' => true], $events];
                 }
                 $this->assertSame($expected, $this->walk($phase, $paths, $root));
             }

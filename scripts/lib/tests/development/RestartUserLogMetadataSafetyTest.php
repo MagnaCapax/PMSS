@@ -4,6 +4,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/inputFixture.php';
 
 class RestartUserLogMetadataSafetyTest extends TestCase
 {
@@ -11,11 +12,9 @@ class RestartUserLogMetadataSafetyTest extends TestCase
     public function testMalformedIdentityFieldsStopBeforeMutation(): void
     {
         $cases = [];
-        foreach (['dev', 'ino'] as $key) {
-            foreach ([null, false, true, '', '0', '1', 0.0, 1.0, 1.5, INF, -INF, NAN, [], [1]] as $value) {
-                $bad = array_replace($this->metadata(), [$key => $value]);
-                array_push($cases, [$bad, $this->metadata()], [$this->metadata(), $bad], [$bad, $bad]);
-            }
+        foreach (\pmssTestingFieldMutations($this->metadata(), ['dev', 'ino'],
+            [null, false, true, '', '0', '1', 0.0, 1.0, 1.5, INF, -INF, NAN, [], [1]]) as [, $bad]) {
+            array_push($cases, [$bad, $this->metadata()], [$this->metadata(), $bad], [$bad, $bad]);
         }
         $this->assertSame(array_fill(0, count($cases) * 2, $this->refused()), $this->observe($cases));
     }
@@ -35,9 +34,10 @@ class RestartUserLogMetadataSafetyTest extends TestCase
     public function testMalformedAndNonregularModesStopBeforeMutation(): void
     {
         $cases = [];
-        foreach ([null, false, true, '', (string) 0100640, (float) 0100640, 1.5, INF, NAN,
-            [], [0100640], 0040755, 0010600, 0120777] as $mode) {
-            $cases[] = [$this->metadata(), array_replace($this->metadata(), ['mode' => $mode])];
+        foreach (\pmssTestingFieldMutations($this->metadata(), ['mode'],
+            [null, false, true, '', (string) 0100640, (float) 0100640, 1.5, INF, NAN,
+                [], [0100640], 0040755, 0010600, 0120777]) as [, $bad]) {
+            $cases[] = [$this->metadata(), $bad];
         }
         $missing = $this->metadata(); unset($missing['mode']);
         $cases[] = [$this->metadata(), $missing];
@@ -67,10 +67,8 @@ PHP;
     public function testDifferentNativeIdentitiesRemainRefused(): void
     {
         $cases = [];
-        foreach (['dev', 'ino'] as $key) {
-            foreach ([-7, -1, 0, PHP_INT_MAX] as $value) {
-                $cases[] = [$this->metadata(), array_replace($this->metadata(), [$key => $value])];
-            }
+        foreach (\pmssTestingFieldMutations($this->metadata(), ['dev', 'ino'], [-7, -1, 0, PHP_INT_MAX]) as [, $bad]) {
+            $cases[] = [$this->metadata(), $bad];
         }
         $this->assertSame(array_fill(0, count($cases) * 2, $this->refused()), $this->observe($cases));
     }
@@ -82,9 +80,9 @@ PHP;
 echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
     \fwrite($stream, 'metadata'); \rewind($stream);
     $rows = [];
-    foreach ($containers as $value) foreach (['dev', 'ino', 'mode'] as $key) {
-        $bad = ['mode' => 0100640, 'dev' => 1, 'ino' => 2]; $bad[$key] = $value;
-        $rows[] = auditObserve($bad, $bad, true);
+    foreach ($containers as $value) {
+        foreach (\pmssTestingFieldMutations(['mode' => 0100640, 'dev' => 1, 'ino' => 2],
+            ['dev', 'ino', 'mode'], [$value]) as [, $bad]) $rows[] = auditObserve($bad, $bad, true);
     }
     return [$rows, \ftell($stream)];
 }));

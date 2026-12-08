@@ -14,7 +14,7 @@ class StorageBenchmarkMdSyncFaultSafetyTest extends TestCase
         $phases = ['glob', 'readable:md0', 'read:md0', 'readable:md1', 'read:md1', 'readable:md2', 'read:md2'];
         $expected = [];
         foreach ($phases as $index => $phase) {
-            foreach ([0, 1] as $_) $expected[] = [null, true, array_slice($this->scanEvents(), 0, $index + 1)];
+            array_push($expected, ...array_fill(0, 2, [null, true, array_slice($this->scanEvents(), 0, $index + 1)]));
         }
         $this->assertSame($expected, $this->observe($phases, false));
     }
@@ -27,7 +27,7 @@ class StorageBenchmarkMdSyncFaultSafetyTest extends TestCase
         $events = array_merge($this->preflightEvents(), $this->scanEvents());
         $expected = [];
         foreach ($phases as $index => $phase) {
-            foreach ([0, 1] as $_) $expected[] = [null, true, array_slice($events, 0, $index + 1)];
+            array_push($expected, ...array_fill(0, 2, [null, true, array_slice($events, 0, $index + 1)]));
         }
         $this->assertSame($expected, $this->observe($phases, true));
     }

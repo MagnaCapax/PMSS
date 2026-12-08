@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/user/userProcHeldBlocks.php';
 
 class UserProcHeldBlocksTest extends TestCase
@@ -65,8 +66,7 @@ class UserProcHeldBlocksTest extends TestCase
             // Fractions can select the wrong owner/device or silently truncate usage.
             $invalid = [(float) $value, $value + 0.5, (string) $value, $value.'.5',
                 '1e100', NAN, INF, -INF, null, false, [], ''];
-            foreach ($invalid as $index => $observation) {
-                $stat = array_replace($valid, [$field => $observation]);
+            foreach (\pmssTestingFieldMutations($valid, [$field], $invalid) as $index => [, $stat]) {
                 $this->assertSame(null, pmssUserProcHeldBlocks(1500, 7, $procRoot,
                     $this->statReader(['12345/3' => $stat])), $field.' case '.$index);
             }

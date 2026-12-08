@@ -91,9 +91,8 @@ echo json_encode($rows);
 PHP;
         $expected = [];
         foreach ($names as $name) {
-            foreach ([false, true] as $injected) {
-                $expected[] = ['8:0', array_merge($this->discoveryEvents(), [['read', '/sys/block/'.$name.'/dev']])];
-            }
+            array_push($expected, ...array_fill(0, 2,
+                ['8:0', array_merge($this->discoveryEvents(), [['read', '/sys/block/'.$name.'/dev']])]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
@@ -111,9 +110,7 @@ echo json_encode($rows);
 PHP;
         $expected = [];
         foreach (['/sys/block/sda/dev', '/sys/block/sda1/dev', '/sys/block/sda1/dev', '/sys/block/sda1/dev'] as $path) {
-            foreach ([false, true] as $injected) {
-                $expected[] = ['8:0', array_merge($this->discoveryEvents(), [['read', $path]])];
-            }
+            array_push($expected, ...array_fill(0, 2, ['8:0', array_merge($this->discoveryEvents(), [['read', $path]])]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }

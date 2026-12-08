@@ -743,6 +743,9 @@ classes. Entry construction and acquisition observations remain local, preservin
 fault order, constructor arguments and the existing assertions without host I/O.
 Traffic and storage NUL-refusal fixtures use that module's `pmssTestingNulInsertions()`
 for every byte boundary, retaining explicit compound corruption and ignored-text cases.
+Restart-audit and held-block metadata matrices reuse `pmssTestingFieldMutations()`;
+discovery and RAID fault expectations expand identical paired rows with `array_fill()`.
+Block-device visit expectations follow their caller-owned ordered leaf catalog.
 `CustomerAppProcessCleanupSafetyTest`, `CustomerContextDiscoverySafetyTest` and
 `CustomerPanelLogTailCleanupSafetyTest` already delegate their `fclose()` adapters
 to `pmssTestingMemoryStreamClose()`. Keep case selection local: resource release,
