@@ -82,13 +82,15 @@ function pmssCommandProcessGroupWrap(string $bash, int $timeoutSec): string
  */
 function pmssCommandProcessGroupLeaderPid($process): int
 {
-    if (!function_exists('posix_kill') || !function_exists('posix_getpgid')) {
+    if (!is_resource($process) || get_resource_type($process) !== 'process'
+        || !function_exists('posix_kill') || !function_exists('posix_getpgid')) {
         return 0;
     }
 
     $status = @proc_get_status($process);
-    $pid = is_array($status) ? (int) ($status['pid'] ?? 0) : 0;
-    if ($pid <= 0) {
+    $pid = is_array($status) ? ($status['pid'] ?? null) : null;
+    // Coerced observations cannot establish which process group a child owns.
+    if (!is_int($pid) || $pid <= 0) {
         return 0;
     }
 
@@ -98,7 +100,7 @@ function pmssCommandProcessGroupLeaderPid($process): int
 /** Signal the child's whole process group when it owns one, otherwise just the child. */
 function pmssCommandSignalChildOrGroup($process, int $groupPid, int $signal): void
 {
-    if ($groupPid > 0 && @posix_kill(-$groupPid, $signal)) {
+    if ($groupPid > 0 && @posix_kill(-$groupPid, $signal) === true) {
         return;
     }
 

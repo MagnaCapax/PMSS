@@ -380,6 +380,10 @@ Keep the canonical installer/update details under `docs/install.md` and
   `commandEnvironment.php` builds shell environments, and `commandDiagnostics.php`
   reports fork exhaustion. Only piped commands receive process-group wrapping;
   inherited terminals keep their foreground group and empty capture buffers.
+  Group leadership requires a process resource and a native positive integer PID;
+  malformed observations skip group lookup. Only native signal success suppresses
+  direct-child fallback. `RuntimeCommandGroupObservationSafetyTest` intercepts
+  process observations and both signal paths; execution stays on testing machines.
   Fork diagnostics close their process-scan directory even when enumeration
   throws, preserving the original exception and normal diagnostic output.
   Kernel reads reject NUL bytes before trimming and use the existing unavailable

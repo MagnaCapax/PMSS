@@ -1,0 +1,120 @@
+<?php
+/** Verify process-group identity and signal observations without launching or signaling processes. */
+namespace PMSS\Tests;
+
+require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../runtime/commandTimeout.php';
+
+final class RuntimeCommandGroupObservationSafetyTest extends TestCase
+{
+    /** Export the real gates beside intercepted OS calls and memory-stream process handles. */
+    private function fixtureScript(): string
+    {
+        $script = \PMSS\Testing\ProcessFixture\source('CommandGroupObservationFixture').<<<'PHP'
+function get_resource_type($handle) {
+    return $handle === ($GLOBALS['process'] ?? null) ? 'process' : \get_resource_type($handle);
+}
+function function_exists($name) { return !in_array($name, $GLOBALS['missing'], true); }
+function proc_get_status($process) { return observe('status', $GLOBALS['status']); }
+function posix_getpgid($pid) { return observe(['pgid', $pid], $GLOBALS['pgid'], 'pgid'); }
+function posix_kill($pid, $signal) { return observe(['group', $pid, $signal], $GLOBALS['kill'], 'group'); }
+function proc_terminate($process, $signal) { return observe(['child', $signal], true, 'child'); }
+$missing = [];
+PHP;
+        return $script.\pmssTestingFunctionExports(
+            ['pmssCommandProcessGroupLeaderPid', 'pmssCommandSignalChildOrGroup'], 'CommandGroupObservationFixture');
+    }
+
+    public function testMalformedStatusCannotAuthorizeAGroupLookup(): void
+    {
+        $script = $this->fixtureScript().<<<'PHP'
+$process = processOpen($pipes, []);
+$stream = \fopen('php://memory', 'w+');
+$closed = \fopen('php://memory', 'w+'); \fclose($closed);
+$cases = [null, false, true, 41001, '41001', [], new \stdClass(), $stream,
+    ['other' => 41001]];
+foreach ([null, false, true, 0, -1, '41001', '41001junk', 41001.0, INF, NAN,
+    [], new \stdClass(), $stream, $closed] as $pid) $cases[] = ['pid' => $pid];
+$checks = [];
+foreach ($cases as $status) {
+    $events = [];
+    $checks[] = [pmssCommandProcessGroupLeaderPid($process), $events] === [0, ['status']];
+}
+$checks[] = \ftell($stream) === 0;
+\fclose($stream); \fclose($process);
+echo json_encode($checks);
+PHP;
+        $this->assertSame(array_fill(0, 24, true), $this->pmssRunInlinePhpJson($script));
+    }
+
+    public function testInvalidHandlesAndUnavailableFunctionsSkipProcessObservation(): void
+    {
+        $script = $this->fixtureScript().<<<'PHP'
+$stream = \fopen('php://memory', 'w+');
+$closed = \fopen('php://memory', 'w+'); \fclose($closed);
+$checks = [];
+foreach ([null, false, true, 41001, '41001', [], new \stdClass(), $stream, $closed] as $handle) {
+    $events = [];
+    $checks[] = [pmssCommandProcessGroupLeaderPid($handle), $events] === [0, []];
+}
+$process = processOpen($pipes, []);
+foreach ([['posix_kill'], ['posix_getpgid'], ['posix_kill', 'posix_getpgid']] as $missing) {
+    $events = [];
+    $checks[] = [pmssCommandProcessGroupLeaderPid($process), $events] === [0, []];
+}
+$checks[] = \is_resource($stream) && \ftell($stream) === 0;
+\fclose($stream); \fclose($process);
+echo json_encode($checks);
+PHP;
+        $this->assertSame(array_fill(0, 13, true), $this->pmssRunInlinePhpJson($script));
+    }
+
+    public function testOnlyMatchingNativeGroupIdentityAuthorizesBothSignals(): void
+    {
+        $script = $this->fixtureScript().<<<'PHP'
+$process = processOpen($pipes, []);
+$status = ['pid' => 41001];
+$kill = true;
+$checks = [];
+foreach ([41001, 41002, 0, -1, false, null, true, '41001', 41001.0, [], new \stdClass()] as $pgid) {
+    foreach ([15, 9] as $signal) {
+        $events = [];
+        $pid = pmssCommandProcessGroupLeaderPid($process);
+        pmssCommandSignalChildOrGroup($process, $pid, $signal);
+        $expected = ['status', ['pgid', 41001], $pgid === 41001
+            ? ['group', -41001, $signal] : ['child', $signal]];
+        $checks[] = [$pid, $events] === [$pgid === 41001 ? 41001 : 0, $expected];
+    }
+}
+\fclose($process);
+echo json_encode($checks);
+PHP;
+        $this->assertSame(array_fill(0, 22, true), $this->pmssRunInlinePhpJson($script));
+    }
+
+    public function testOnlyNativeSignalSuccessSkipsDirectChildFallback(): void
+    {
+        $script = $this->fixtureScript().<<<'PHP'
+$process = processOpen($pipes, []);
+$checks = [];
+foreach ([true, false, null, 0, 1, '1', 'true', [], new \stdClass(), $process] as $kill) {
+    foreach ([15, 9] as $signal) {
+        $events = [];
+        pmssCommandSignalChildOrGroup($process, 41001, $signal);
+        $expected = [['group', -41001, $signal]];
+        if ($kill !== true) $expected[] = ['child', $signal];
+        $checks[] = $events === $expected;
+    }
+}
+foreach ([0, -1] as $pid) {
+    $events = [];
+    pmssCommandSignalChildOrGroup($process, $pid, 15);
+    $checks[] = $events === [['child', 15]];
+}
+\fclose($process);
+echo json_encode($checks);
+PHP;
+        $this->assertSame(array_fill(0, 22, true), $this->pmssRunInlinePhpJson($script));
+    }
+}
