@@ -281,6 +281,12 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
 
 - `pmssDirectoryEntriesRead(string $path): array|false` removes only `.` and `..`
   from a suppressed `scandir()`, preserving keys, order, and `false` on failure.
+  Every observed entry must be a nonempty string without NUL bytes or `/` before
+  filtering. A malformed entry refuses the entire scan as `false`, without
+  conversion hooks or partial child lists. Native filenames, including whitespace,
+  backslashes and duplicates, retain their literal bytes and keys.
+  `RuntimeDirectoryEntriesTest` covers intercepted observations and scan faults;
+  execution stays on the testing machine, with changed-file PHP syntax checks here.
   Callers own path/symlink validation and whether scan failures may be ignored.
 
 - Private temporary acquisition in `runtime/filesystemTemp.php` attempts cleanup

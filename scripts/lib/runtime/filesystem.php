@@ -28,7 +28,13 @@ function pmssDirectoryEntriesRead(string $path)
     // Invalid paths must keep the scan-failure result across PHP versions.
     if ($path === '' || pmssFilesystemPathHasNulByte($path)) return false;
     $entries = @scandir($path);
-    return is_array($entries) ? array_diff($entries, ['.', '..']) : false;
+    if (!is_array($entries)) return false;
+    // Validate the whole scan before conversion or exposing partial children to callers.
+    foreach ($entries as $entry) {
+        if (!is_string($entry) || $entry === '' || pmssFilesystemPathHasNulByte($entry)
+            || strpos($entry, '/') !== false) return false;
+    }
+    return array_diff($entries, ['.', '..']);
 }
 
 // NUL bytes make PHP filesystem calls version-dependent; reject them at the
