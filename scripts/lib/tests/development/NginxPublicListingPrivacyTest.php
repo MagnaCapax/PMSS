@@ -67,12 +67,10 @@ class NginxPublicListingPrivacyTest extends TestCase
             foreach (['http', 'https'] as $listener) {
                 foreach (['/', '/folder/', '/folder/deep/', '/user-fixtur01/', '/__pmss-ui-c-agentboard/'] as $uri) {
                     $body = $this->request($curl, $dir.'/'.$listener.'.sock', $uri);
-                    $this->assertStringContainsString('<title>Index of '.$uri.'</title>', $body);
-                    $this->assertStringContainsString('<h2>Index of '.$uri.'</h2>', $body);
+                    $this->assertStringContainsAllStrings(['<title>Index of '.$uri.'</title>', '<h2>Index of '.$uri.'</h2>'], $body);
                     $this->assertStringNotContainsString('Index of /public-fixtur01/', $body);
-                    $this->assertStringContainsString('<a href="file.txt">/public-fixtur01/file.txt</a>', $body);
-                    $this->assertStringContainsString('<code>/public-fixtur01'.$uri.'</code>', $body);
-                    $this->assertStringContainsString('<p></p>', $body, 'Upstream Accept-Encoding must be empty');
+                    $this->assertStringContainsAllStrings(['<a href="file.txt">/public-fixtur01/file.txt</a>',
+                        '<code>/public-fixtur01'.$uri.'</code>', '<p></p>' => 'Upstream Accept-Encoding must be empty'], $body);
                 }
                 $this->assertSame('Index of /public-fixtur01/', $this->request($curl, $dir.'/'.$listener.'.sock', '/plain'));
                 $this->assertSame($custom, $this->request($curl, $dir.'/'.$listener.'.sock', '/custom.html'));

@@ -11,7 +11,7 @@ class qbittorrentNewConfigPasswordLineTest extends TestCase
     private function renderedTemplate(): string
     {
         $template = $this->pmssReadRepoFile('etc/seedbox/config/template.qbittorrent.conf');
-        return str_replace(['##username', '##port', '##uploadThrottleLine'], ['alice', '29000', ''], $template);
+        return str_replace(['##username', '##port', '##uploadThrottleLine'], ['fixtur01', '29000', ''], $template);
     }
 
     public function testUserConfigAddsThePasswordLineBeforeWritingANewConfig(): void
@@ -28,8 +28,8 @@ class qbittorrentNewConfigPasswordLineTest extends TestCase
     {
         $config = pmssQbittorrentWebUiAuthForce($this->renderedTemplate());
         $this->assertSame(1, substr_count($config, 'WebUI\\Password_PBKDF2='), 'exactly one password line');
-        $this->assertStringContainsString('WebUI\\Password_PBKDF2='.pmssQbittorrentWebUiAuthSentinel(), $config);
-        $this->assertStringContainsString('WebUI\\LocalHostAuth=true', $config);
+        $this->assertStringContainsAllStrings(['WebUI\\Password_PBKDF2='.pmssQbittorrentWebUiAuthSentinel(),
+            'WebUI\\LocalHostAuth=true'], $config);
     }
 
     public function testAnAccountPasswordReplacesTheSentinel(): void

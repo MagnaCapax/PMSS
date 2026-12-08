@@ -101,9 +101,8 @@ class UserRootArtifactPermissionsTest extends TestCase
     {
         $source = $this->pmssReadRepoFile('scripts/lib/user/permissionsPolicy.php')
             .$this->pmssReadRepoFile('scripts/lib/user/permissions.php');
-        $this->assertStringContainsString('["/home/{$thisUser}/.billingId", 0640]', $source);
-        $this->assertStringContainsString('["/home/{$thisUser}/.notifyEmail", "root:{$thisUser}"]', $source);
         $this->assertStringContainsAllStrings([
+            '["/home/{$thisUser}/.billingId", 0640]', '["/home/{$thisUser}/.notifyEmail", "root:{$thisUser}"]',
             'foreach (pmssUserRootArtifactWriters($thisUser, $trafficPaths) as $artifactPath => $artifactWriter) {',
             "pmssUserPermissionsOpenedGroupSet(\$thisUser, \$homeDir, \$path, substr(\$owner, strpos(\$owner, ':') + 1), 0);",
             "&& (\$rootArtifactRepairable[\$path] ?? true);",

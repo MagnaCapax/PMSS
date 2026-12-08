@@ -10,16 +10,14 @@ class ErasedataActionTest extends TestCase
     {
         foreach (['GET', 'HEAD', 'PUT', 'DELETE', ''] as $method) {
             $result = $this->request(['hash' => [str_repeat('a', 40)], 'mode' => '1'], false, -1, $method);
-            $this->assertSame(405, $result['status']);
-            $this->assertSame([], $result['calls']);
+            $this->pmssAssertArraySubsetSame(['status' => 405, 'calls' => []], $result);
         }
     }
 
     public function testCrossSiteFormPostWithoutXhrHeaderIsRefused(): void
     {
         $result = $this->request(['hash' => [str_repeat('a', 40)], 'mode' => '1'], false, -1, 'POST', false);
-        $this->assertSame(403, $result['status']);
-        $this->assertSame([], $result['calls']);
+        $this->pmssAssertArraySubsetSame(['status' => 403, 'calls' => []], $result);
     }
 
     public function testEntireHashListIsValidatedBeforeRpc(): void
@@ -29,8 +27,7 @@ class ErasedataActionTest extends TestCase
             [str_repeat('a', 41)], [str_repeat('g', 40)], [$good."\n"], [$good."\0"],
             [$good, 'bad'], ['bad', $good], ['execute=touch /tmp/unwanted']] as $hashes) {
             $result = $this->request(['hash' => $hashes, 'mode' => '1']);
-            $this->assertSame(400, $result['status']);
-            $this->assertSame([], $result['calls']);
+            $this->pmssAssertArraySubsetSame(['status' => 400, 'calls' => []], $result);
         }
     }
 
@@ -38,8 +35,7 @@ class ErasedataActionTest extends TestCase
     {
         foreach ([null, '', '0', '3', '-1', '2 ', [], true] as $mode) {
             $result = $this->request(['hash' => [str_repeat('a', 40)], 'mode' => $mode]);
-            $this->assertSame(400, $result['status']);
-            $this->assertSame([], $result['calls']);
+            $this->pmssAssertArraySubsetSame(['status' => 400, 'calls' => []], $result);
         }
     }
 
@@ -50,11 +46,9 @@ class ErasedataActionTest extends TestCase
             foreach (['1', '2'] as $mode) {
                 $result = $this->request(['hash' => [$hash], 'mode' => $mode,
                     'cmd' => 'execute', 'filename' => "$(touch unwanted);\n"], $allowed);
-                $this->assertSame(200, $result['status']);
-                $this->assertSame(['error' => null], $result['body']);
-                $this->assertSame('application/json', $result['type']);
-                $this->assertSame(['erasedata'], $result['conf']);
-                $this->assertSame($this->commands(strtoupper($hash), $allowed ? $mode : '1'), $result['calls']);
+                $this->pmssAssertArraySubsetSame(['status' => 200, 'body' => ['error' => null],
+                    'type' => 'application/json', 'conf' => ['erasedata'],
+                    'calls' => $this->commands(strtoupper($hash), $allowed ? $mode : '1')], $result);
             }
         }
     }
@@ -63,9 +57,8 @@ class ErasedataActionTest extends TestCase
     {
         $hashes = [str_repeat('a', 40), str_repeat('b', 40)];
         $result = $this->request(['hash' => $hashes, 'mode' => '1']);
-        $this->assertSame(200, $result['status']);
-        $this->assertSame(array_merge($this->commands(strtoupper($hashes[0])),
-            $this->commands(strtoupper($hashes[1]))), $result['calls']);
+        $this->pmssAssertArraySubsetSame(['status' => 200, 'calls' => array_merge(
+            $this->commands(strtoupper($hashes[0])), $this->commands(strtoupper($hashes[1])))], $result);
     }
 
     public function testAnyFailedStepStopsBeforeLaterCommands(): void
@@ -75,9 +68,8 @@ class ErasedataActionTest extends TestCase
         // Includes a failed flag for either torrent, tied-file failure and erase failure.
         foreach (range(0, 5) as $failAt) {
             $result = $this->request(['hash' => $hashes, 'mode' => '1'], false, $failAt);
-            $this->assertSame(502, $result['status']);
-            $this->assertSame(['error' => 'Remove with data failed'], $result['body']);
-            $this->assertSame(array_slice($commands, 0, $failAt + 1), $result['calls']);
+            $this->pmssAssertArraySubsetSame(['status' => 502, 'body' => ['error' => 'Remove with data failed'],
+                'calls' => array_slice($commands, 0, $failAt + 1)], $result);
         }
     }
 
