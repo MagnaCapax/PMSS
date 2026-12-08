@@ -163,6 +163,13 @@ updating the affected tests' source acquisition while retaining their assertions
 a file split alone does not demonstrate equivalent behavior. Tests execute on
 the testing machine, with changed-file syntax checks on the devbox.
 
+`updateCompressionCharacterizationTest.php` additionally locks the inlined
+lighttpd hardening and MediaArea cleanup blocks, the entrypoint's
+`pmssConfigureWebStack()` definition, and the absence of the former
+`update/webStack.php` module. Ordered profiling coverage does not replace these
+source ownership assertions. A decomposition survey must account for both
+before selecting this entrypoint for a behavior-preserving split.
+
 Quota mount configuration adds journaled-quota options and `commit=60` only to
 fstab entries whose filesystem type is `ext4`. Other types are left untouched
 by those two policies and produce a warning that PMSS per-user quota is not
