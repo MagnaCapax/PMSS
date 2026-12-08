@@ -29,13 +29,11 @@ final class DockerDaemonConfigReportTest extends TestCase
             $this->assertSame('{}', file_get_contents($path));
         }
         foreach (['v1', 'unknown'] as $hierarchy) {
-            $report = \pmssDockerDaemonConfigReport([$accounts[0]], $hierarchy, $processes, 2000);
-            $this->assertSame([], $report['findings']);
-            $this->assertFalse($report['daemon_state_available']);
+            $this->pmssAssertArraySubsetSame(['findings' => [], 'daemon_state_available' => false],
+                \pmssDockerDaemonConfigReport([$accounts[0]], $hierarchy, $processes, 2000));
         }
-        $report = \pmssDockerDaemonConfigReport([$accounts[0]], 'v2', ['rc' => 2], 2000);
-        $this->assertFalse($report['daemon_state_available']);
-        $this->assertSame([], $report['findings']);
+        $this->pmssAssertArraySubsetSame(['daemon_state_available' => false, 'findings' => []],
+            \pmssDockerDaemonConfigReport([$accounts[0]], 'v2', ['rc' => 2], 2000));
         $this->assertSame(0, \pmssDockerDaemonConfigReport([], 'v1', null, 2000)['enumerated']);
     }
 

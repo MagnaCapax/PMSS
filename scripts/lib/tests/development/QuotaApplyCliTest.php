@@ -59,9 +59,8 @@ class QuotaApplyCliTest extends QuotaTestCase
         [$rc, $applied] = $this->runCli(['fixtur01', '1000']);
         $this->assertSame(0, $rc);
         $this->assertSame([['name' => 'fixtur01', 'quota' => 1000]], $applied);
-        $stored = $this->store()->get('fixtur01');
-        $this->assertSame([1000, 1250, 512, 4242, 'keep-me', true],
-            [$stored['quota'], $stored['quotaBurst'], $stored['ramMiB'], $stored['rtorrentPort'], $stored['customNote'], $stored['dockerEnabled']]);
+        $this->pmssAssertArraySubsetSame(['quota' => 1000, 'quotaBurst' => 1250, 'ramMiB' => 512,
+            'rtorrentPort' => 4242, 'customNote' => 'keep-me', 'dockerEnabled' => true], $this->store()->get('fixtur01'));
         // Odd GiB rounds like userConfig.php: round(101 * 1.25) = 126.
         $this->assertSame(0, $this->runCli(['fixtur01', '101'])[0]);
         $this->assertSame(126, $this->store()->get('fixtur01')['quotaBurst']);
@@ -82,8 +81,7 @@ class QuotaApplyCliTest extends QuotaTestCase
         $this->storeRecord();
         [$rc, $applied] = $this->runCli(['fixtur01', '1000'], false);
         $this->assertSame([1, 1], [$rc, count($applied)]);
-        $stored = $this->store()->get('fixtur01');
-        $this->assertSame([900, 1125], [$stored['quota'], $stored['quotaBurst']]);
+        $this->pmssAssertArraySubsetSame(['quota' => 900, 'quotaBurst' => 1125], $this->store()->get('fixtur01'));
     }
 
     public function testStoreWriteFailureIsExitThreeAfterTheApply(): void

@@ -61,8 +61,8 @@ class ResourceLogWriteFallbackTest extends TestCase
                 'blkio.bfq.io_service_bytes_recursive' => "8:0 Read 9000\n8:0 Write {$bytes}\n",
                 'blkio.bfq.io_serviced_recursive' => "8:0 Read 90\n8:0 Write {$ops}\n",
             ]);
-            $sample = \pmssResourceLogReadCountersV1(1000, $root);
-            $this->pmssAssertArraySubsetSame(['io_source' => 'bfq', 'io_write' => $bytes, 'io_write_ops' => $ops], $sample);
+            $this->pmssAssertArraySubsetSame(['io_source' => 'bfq', 'io_write' => $bytes, 'io_write_ops' => $ops],
+                \pmssResourceLogReadCountersV1(1000, $root));
         }
     }
 
@@ -83,19 +83,18 @@ class ResourceLogWriteFallbackTest extends TestCase
             'blkio.throttle.io_service_bytes' => "9:0 Write 900000\n",
             'blkio.throttle.io_serviced' => "9:0 Write 9000\n",
         ]);
-        $sample = \pmssResourceLogReadCountersV1(1000, $root);
-        $this->pmssAssertArraySubsetSame(['io_write' => 10000, 'io_write_ops' => 100, 'io_read' => 9000], $sample);
+        $this->pmssAssertArraySubsetSame(['io_write' => 10000, 'io_write_ops' => 100, 'io_read' => 9000],
+            \pmssResourceLogReadCountersV1(1000, $root));
     }
 
     public function testZeroThrottleBytesKeepBfqAndZeroThrottleOpsRemainValid(): void
     {
         $root = $this->root(['blkio.throttle.io_service_bytes_recursive' => "9:0 Read 123\n9:0 Write 0\n"]);
-        $sample = \pmssResourceLogReadCountersV1(1000, $root);
-        $this->pmssAssertArraySubsetSame(['io_source' => 'bfq', 'io_write' => 0], $sample);
+        $this->pmssAssertArraySubsetSame(['io_source' => 'bfq', 'io_write' => 0], \pmssResourceLogReadCountersV1(1000, $root));
         // A valid zero operation count is different from an unreadable operations file.
         $root = $this->root(['blkio.throttle.io_serviced_recursive' => "9:0 Read 456\n9:0 Write 0\n"]);
-        $sample = \pmssResourceLogReadCountersV1(1000, $root);
-        $this->pmssAssertArraySubsetSame(['io_source' => 'bfq-read-throttle-write', 'io_write' => 8000, 'io_write_ops' => 0], $sample);
+        $this->pmssAssertArraySubsetSame(['io_source' => 'bfq-read-throttle-write', 'io_write' => 8000, 'io_write_ops' => 0],
+            \pmssResourceLogReadCountersV1(1000, $root));
     }
 
     public function testSourceTransitionsReseedAndStableFallbackBooksOnlyGrowth(): void

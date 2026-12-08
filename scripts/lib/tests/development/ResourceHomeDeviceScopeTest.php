@@ -106,11 +106,11 @@ class ResourceHomeDeviceScopeTest extends TestCase
             $slice.'blkio.throttle.io_serviced_recursive' => "9:0 Write 9\n9:1 Write 2\n",
         ]);
         $home = ['9:1' => true, '8:0' => true, '8:16' => true];
-        $scoped = \pmssResourceV1ReadMetrics(1000, $root, [], $home);
-        $this->assertSame([8192, 1024, 2, 2, 'bfq-read-throttle-write', 'home-recursive'],
-            [$scoped['io_bytes_read'], $scoped['io_bytes_write'], $scoped['io_ops_read'], $scoped['io_ops_write'], $scoped['io_source'], $scoped['io_scope']]);
-        $all = \pmssResourceV1ReadMetrics(1000, $root, []);
-        $this->assertSame([252, 11, 'recursive'], [$all['io_ops_read'], $all['io_ops_write'], $all['io_scope']]);
+        $this->pmssAssertArraySubsetSame(['io_bytes_read' => 8192, 'io_bytes_write' => 1024,
+            'io_ops_read' => 2, 'io_ops_write' => 2, 'io_source' => 'bfq-read-throttle-write',
+            'io_scope' => 'home-recursive'], \pmssResourceV1ReadMetrics(1000, $root, [], $home));
+        $this->pmssAssertArraySubsetSame(['io_ops_read' => 252, 'io_ops_write' => 11,
+            'io_scope' => 'recursive'], \pmssResourceV1ReadMetrics(1000, $root, []));
         // Billing keeps the scope so a scope change reseeds; an injected fixture root keeps the all-device sum.
         $this->assertSame('recursive', \pmssResourceLogReadCountersV1(1000, $root)['io_scope'] ?? null);
         $this->assertSame(false, array_key_exists('io_scope', \pmssUserMetricsCollect(1000, $root)));

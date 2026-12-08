@@ -60,8 +60,8 @@ class QuotaFilesPerGiBTest extends QuotaTestCase
                 "setquota 'fixtur01' 104857600 131072000 {$expected[0]} {$expected[1]} -a",
                 implode("\n", $this->pmssProfileCommands())
             );
-            $state = \pmssUserResourcesListQuotaState(['quota' => 100], false);
-            $this->assertSame($expected, [$state['inode_quota'], $state['inode_burst']]);
+            $this->pmssAssertArraySubsetSame(['inode_quota' => $expected[0], 'inode_burst' => $expected[1]],
+                \pmssUserResourcesListQuotaState(['quota' => 100], false));
         }
         $this->assertTrue(\userApplyDiskQuota(['name' => '../evil', 'quota' => 100]) === false);
     }
