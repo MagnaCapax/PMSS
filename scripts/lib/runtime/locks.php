@@ -24,14 +24,14 @@ function pmssLockFileAcquire(string $path, bool $nonBlocking = false, string $mo
     $retained = false;
     try {
         if (!pmssLockFileHandleMatchesPath($handle, $path)) return false;
-        if (!@flock($handle, LOCK_EX | ($nonBlocking ? LOCK_NB : 0))) {
+        if (@flock($handle, LOCK_EX | ($nonBlocking ? LOCK_NB : 0)) !== true) {
             $busy = true;
             if ($closeOnBusy) return false;
         }
         $retained = true;
         return $handle;
     } finally {
-        // Ownership transfers only on return; failures must not retain a descriptor.
+        // Only native lock success (or explicit busy retention) transfers ownership on return.
         if (!$retained) @fclose($handle);
     }
 }

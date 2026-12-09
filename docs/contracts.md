@@ -383,6 +383,11 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   acquisition still transfers ownership to the caller, including the legacy
   open-but-busy result when `closeOnBusy=false`. `RuntimeLockSafetyTest` covers
   exception cleanup and ordinary creation, contention, and release behavior.
+  Acquisition requires native `true` from `flock()`; malformed observations use
+  the existing busy result and close the stream unless busy retention was
+  explicitly requested. `RuntimeLockAcquisitionEvidenceSafetyTest` covers this
+  gate, native booleans, lock flags and exception cleanup with memory streams
+  on the testing machine; devbox verification checks changed-file PHP syntax only.
 
 - `pmssRuntimeLockDir()` rejects empty normalized overrides and symlinked lock
   roots. An explicit override must be a directory after creation. The default
