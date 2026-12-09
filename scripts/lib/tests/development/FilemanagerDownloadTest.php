@@ -35,9 +35,10 @@ class FilemanagerDownloadTest extends TestCase
         return [$headers, (string) base64_decode($result['body'])];
     }
 
-    /** Assert every kind of range request against one implementation. */
-    private function assertRanges(string $function): void
+    /** Assert every kind of range request against the skeleton implementation. */
+    public function testSkeletonAnswersRangesExactly(): void
     {
+        $function = $this->functionSource($this->pmssReadRepoFile('etc/skel/www/filemanager.php'));
         $content = '';
         for ($i = 0; strlen($content) < 2500000; ++$i) $content .= $i.',';
         $size = strlen($content);
@@ -71,11 +72,6 @@ class FilemanagerDownloadTest extends TestCase
         }
         $empty = $this->pmssWriteFile($this->pmssMakeTempDir('pmss-fm-download-').'/empty', '');
         $this->assertSame('Zero byte file! Aborting download', $this->download($function, $empty, ['HTTP_RANGE' => 'bytes=0-'])[1]);
-    }
-
-    public function testSkeletonAnswersRangesExactly(): void
-    {
-        $this->assertRanges($this->functionSource($this->pmssReadRepoFile('etc/skel/www/filemanager.php')));
     }
 
     public function testRowsCarryTheSkeletonTextToEarlierCopies(): void

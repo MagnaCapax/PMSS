@@ -30,33 +30,28 @@ final class TorrentClientTermGraceBeforeKillTest extends TestCase
             array("pmssTorrentClientNativeStopWithGrace(\$user, 'qbittorrent')"), array("pmssTorrentClientNativeStop(\$user, 'qbittorrent', 9)"));
     }
 
-    /** Process table for the deluge-web case: pid 11 is deluged, pid 12 is deluge-web, both owned by the account. */
-    private function delugeIdentityOps(array &$alive, array &$signals, int $diesOnSignal): array
-    {
-        $names = array(11 => 'deluged', 12 => 'deluge-web');
-        return array(
-            'pids' => static function (string $user, string $name) use (&$alive): array { return array_keys($alive); },
-            'read' => static function (string $path) use ($names) {
-                if (substr($path, -5) === '/comm') return $names[(int) basename(dirname($path))]."\n";
-                return substr($path, -7) === '/status' ? "Uid:\t1000 1000 1000 1000\n" : false;
-            },
-            'exe' => static function (int $pid) use ($names): string { return '/home/.pmss/clients/deluge/2.1.1/bin/'.$names[$pid]; },
-            'signal' => static function (int $pid, int $value) use (&$alive, &$signals, $diesOnSignal): bool {
-                $signals[] = array($pid, $value);
-                if ($value === $diesOnSignal) unset($alive[$pid]);
-                return true;
-            },
-            'attempts' => 2,
-        ) + self::pmssMakeCallbacks(['account' => array('uid' => 1000), 'namespace' => 'mnt:[host]', 'pause' => null]);
-    }
-
     public function testDelugeWebStopTermsFirstKillsOnlyIfStillRunningAndNeverTouchesDeluged(): void
     {
         // deluge-web exits on SIGTERM: no SIGKILL. It ignores SIGTERM: SIGKILL follows. deluged (pid 11) is never signalled.
         foreach (array(15 => array(array(12, 15)), 9 => array(array(12, 15), array(12, 9))) as $diesOnSignal => $expected) {
             $alive = array(11 => true, 12 => true);
             $signals = array();
-            \pmssDelugeWebStopWithGrace('fixtur01', $this->delugeIdentityOps($alive, $signals, $diesOnSignal));
+            // Both processes belong to the account; only deluge-web may receive a signal.
+            $names = array(11 => 'deluged', 12 => 'deluge-web');
+            \pmssDelugeWebStopWithGrace('fixtur01', array(
+                'pids' => static function (string $user, string $name) use (&$alive): array { return array_keys($alive); },
+                'read' => static function (string $path) use ($names) {
+                    if (substr($path, -5) === '/comm') return $names[(int) basename(dirname($path))]."\n";
+                    return substr($path, -7) === '/status' ? "Uid:\t1000 1000 1000 1000\n" : false;
+                },
+                'exe' => static function (int $pid) use ($names): string { return '/home/.pmss/clients/deluge/2.1.1/bin/'.$names[$pid]; },
+                'signal' => static function (int $pid, int $value) use (&$alive, &$signals, $diesOnSignal): bool {
+                    $signals[] = array($pid, $value);
+                    if ($value === $diesOnSignal) unset($alive[$pid]);
+                    return true;
+                },
+                'attempts' => 2,
+            ) + self::pmssMakeCallbacks(['account' => array('uid' => 1000), 'namespace' => 'mnt:[host]', 'pause' => null]));
             $this->assertSame($expected, $signals, 'dies on '.$diesOnSignal);
             $this->assertSame(array(11), array_keys($alive));
         }

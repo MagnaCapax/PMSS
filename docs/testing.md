@@ -381,6 +381,9 @@ parent-owned case order makes echoed scenario labels unnecessary in complete bat
 `caseObserve()` reads the current scenario from `$GLOBALS['case']`, like the other
 process-fixture primitives. Import it directly for false/null outcomes and faults;
 keep adapters only when they add scenario-specific observations or policy.
+Single-caller apt-deadline, verified-open, Deluge-stop, download-range and transfer-path
+fixtures keep setup and matching at their scenarios, preserving child source bytes,
+closure references, first-match behavior and assertions without private forwarding methods.
 
 Malformed-input fixtures use `pmssTestingStringableValue()` and
 `pmssTestingClosedMemoryStreamCreate()` from `scripts/lib/testing/inputFixture.php`;

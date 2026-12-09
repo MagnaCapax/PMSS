@@ -41,16 +41,6 @@ class UserTransferCustomerPathCarrierTest extends TestCase
         return $matches[1];
     }
 
-    private function mainPassSkips(string $path, array $excludes): bool
-    {
-        foreach ($excludes as $exclude) {
-            if ($path === $exclude || strpos($path, $exclude.'/') === 0) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     public function testEveryCustomerPathTheMainPassSkipsIsCarriedByTheFinalPass(): void
     {
         $excludes = $this->mainPassExcludes();
@@ -59,9 +49,12 @@ class UserTransferCustomerPathCarrierTest extends TestCase
 
         $skipped = 0;
         foreach (self::CUSTOMER_PATHS as $path) {
-            if ($this->mainPassSkips($path, $excludes)) {
-                ++$skipped;
-                $this->assertTrue(in_array($path, $sources, true), 'Skipped by the main pass but not carried by the final pass: '.$path);
+            foreach ($excludes as $exclude) {
+                if ($path === $exclude || strpos($path, $exclude.'/') === 0) {
+                    ++$skipped;
+                    $this->assertTrue(in_array($path, $sources, true), 'Skipped by the main pass but not carried by the final pass: '.$path);
+                    break;
+                }
             }
         }
         $this->assertTrue($skipped >= 4, 'The main pass must skip the customer trees this test guards, got '.$skipped);
