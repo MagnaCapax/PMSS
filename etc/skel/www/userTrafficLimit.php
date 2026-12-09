@@ -91,7 +91,7 @@ if (!function_exists('pmssTrafficLimitStateRead')) {
         // #945 fairness clamp: keep the customer-facing display in lockstep with the
         // scripts display copy (scripts/lib/user/trafficLimit.php). ~/.bonusTraffic is
         // tenant-writable; bound the bonus this reader trusts from that file to the
-        // root-owned base, so editing the file cannot inflate the displayed cap. The
+        // base this reader reads, so the displayed bonus never exceeds that base. The
         // bonus the enforcer adds comes from the root-owned store and is not bounded
         // here. This is a duplicated definition (customer web context has restricted
         // includes) — both copies MUST carry the identical clamp.
