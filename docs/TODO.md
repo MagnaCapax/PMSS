@@ -16,6 +16,17 @@ Active work items are tracked in GitHub issues to avoid duplication between this
 
 ## Code Quality Audits
 
+- [ ] Establish a complete benchmark presentation simplification arc before
+  sharing saved-report and live-summary metric projections. In
+  `scripts/lib/storageBenchmark/report.php`, saved metrics normalize malformed
+  and nonfinite values to zero; `file.php` and `device.php` consume runner
+  results directly. `storageBenchmarkShowLastTest` locks saved-value fallbacks
+  and mixed-run output. Execution already shares the fio and dd sequences in
+  `jobs.php` ([ADR 0178](adr/0178-storage-benchmark-job-execution-boundary.md));
+  a further split alone does not establish fewer concepts. The 2026-12-09
+  survey stopped under the uncertainty rule without runtime or test edits.
+  Runtime LOC delta 0; concepts delta 0; no new behavior lock. The requested
+  net-negative outcome remains unmet; execution stays with the testing VM/CI.
 - [ ] Before decomposing `scripts/util/update-step2.php`, account for its
   source-location locks: `updateCompressionCharacterizationTest` requires inline
   web-stack ownership; `UpdateStep2FinalPermissionsTest` pins command bytes,
