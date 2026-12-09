@@ -48,6 +48,16 @@ http {
                                  'pmss_status="$status" pmss_upstream_addr="$upstream_addr" '
                                  'pmss_upstream_status="$upstream_status" '
                                  'pmss_upstream_header_time="$upstream_header_time"';
+        # Public-hostname blocks use this variant (#1368): same field positions
+        # and watchdog suffix as pmss_combined, but the request is logged as
+        # method + normalized URI + protocol (no query string, which can carry
+        # secrets) and the Referer is never recorded.
+        log_format pmss_combined_noargs '$remote_addr - $remote_user [$time_local] "$request_method $uri $server_protocol" '
+                                 '$status $body_bytes_sent "-" "$http_user_agent" '
+                                 'pmss_request_time="$request_time" '
+                                 'pmss_status="$status" pmss_upstream_addr="$upstream_addr" '
+                                 'pmss_upstream_status="$upstream_status" '
+                                 'pmss_upstream_header_time="$upstream_header_time"';
         # UI access records use the normalized path and omit query arguments.
         log_format pmss_ui_b_noargs '$remote_addr $request_method $uri $status';
         log_format pmss_ui_noargs '$remote_addr $request_method $uri $status';
