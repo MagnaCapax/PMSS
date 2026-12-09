@@ -144,6 +144,15 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   excludes shared test-helper edits, so extraction remains blocked on that
   prerequisite. Runtime LOC delta 0, concepts delta 0, no new behavior lock;
   the simplification objective remains unmet. Tests remain on the testing VM/CI.
+- [ ] Preserve the direct bandwidth/IOPS writer contracts when assessing a shared
+  apply-result dispatcher. `directBandwidth.php` requires a successful text read,
+  compares the first parsed device record, honors the environment dry-run flag
+  and requires a complete write. `directApply.php` retains different set/clear
+  probe ordering, exact-line set matching and non-false write acceptance under
+  ADR 0249. Similar audit/counter branches do not establish interchangeable
+  lifecycles. The 2026-12-09 bounded subsystem survey did not establish a complete
+  net-negative arc and stopped under the uncertainty rule: runtime LOC delta 0,
+  concepts delta 0, no new behavior lock. The simplification goal remains unmet.
 - [ ] Resolve storage-benchmark result classification before unifying live and
   saved report flows. `storageBenchmarkRunFileTests()` in
   `scripts/lib/storageBenchmark/file.php` persists the mount device in `device`,
