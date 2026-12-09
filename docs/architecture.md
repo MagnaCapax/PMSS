@@ -107,6 +107,9 @@ Keep the canonical installer/update details under `docs/install.md` and
   the validated requested PID when checking the process-stat header.
   Both size parsers reject NUL bytes before whitespace normalization, retaining
   their nullable failure result for corrupt quota and systemd size observations.
+  MiB parsing also rejects arrays, objects and resources before text conversion,
+  without warnings, conversion hooks or stream consumption; scalar and null
+  handling retain their existing behavior.
   Units, parser options, numeric acceptance and MiB rounding remain unchanged;
   `RuntimeSizeInputSafetyTest` covers these boundaries on the testing machine.
 - **scripts/lib/update/managedPath.php** retains the updater's managed-file include

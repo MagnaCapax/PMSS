@@ -67,6 +67,8 @@ function pmssParseSizeToBytes(string $value, bool $wholeNumberOnly = false, bool
 /** Preserve legacy MiB conversion and its nullable fallback for corrupt observations. */
 function pmssParseSizeToMiB($value): ?int
 {
+    // Malformed containers and resources must not warn, throw or invoke conversion hooks.
+    if ($value !== null && !is_scalar($value)) return null;
     $raw = (string) $value;
     if (strpos($raw, "\0") !== false) return null;
     $raw = trim($raw);

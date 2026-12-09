@@ -3,10 +3,36 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/runtime/values.php';
 
 class RuntimeSizeInputSafetyTest extends TestCase
 {
+    public function testMiBParserRejectsNonScalarsWithoutConversionOrConsumption(): void
+    {
+        $object = \pmssTestingStringableValue('1048576');
+        $stream = fopen('php://memory', 'w+');
+        $this->assertTrue(is_resource($stream));
+        fwrite($stream, '1048576');
+        rewind($stream);
+        // Make otherwise recoverable array conversion warnings fail this boundary check too.
+        set_error_handler(static function ($severity, $message, $file, $line): void {
+            throw new \ErrorException($message, 0, $severity, $file, $line);
+        });
+        try {
+            foreach ([[], [1048576], ['MemoryHigh' => '1M'], [[1048576]],
+                new \stdClass(), $object, $stream, stream_context_create()] as $raw) {
+                $this->assertSame(null, \pmssParseSizeToMiB($raw));
+            }
+            $this->assertSame(0, $object->calls);
+            $this->assertSame(0, ftell($stream));
+        } finally {
+            restore_error_handler();
+            fclose($stream);
+        }
+        $this->assertSame(null, \pmssParseSizeToMiB($stream));
+    }
+
     public function testByteParserRejectsNulBeforeWhitespaceNormalizationInEveryMode(): void
     {
         foreach (["\0".'1024', "1024\0", "10\0".'24', " \t\0"."1024\r\n",
