@@ -251,6 +251,20 @@ cooling-period or protected harness files changed. No PHP/shell files or symbols
 changed, so syntax checks and deleted-symbol searches do not apply. Tests remain
 on CI/the testing VM.
 
+The recheck at `acf1070b9` inventoried 3,673 source paths among 5,420 tracked
+paths by PHP/shell/JavaScript extensions, PHP prefixes and shebangs, including
+bundled code. Six-significant-line windows across 1,076 runtime/support paths
+outside tests, testing helpers and known bundled trees (140-byte minimum,
+variable normalization) found six overlapping three-file groups, all in these
+facade fallbacks. Reading the three facades and
+`PanelFacadeLoaderCompatibilityTest` reconfirmed the delivery prerequisite and
+legacy absent-batch-API contract. These fingerprints do not exclude other
+duplication. The architectural stop applies: no extraction, runtime LOC delta 0
+and concepts delta 0; consolidation remains unmet. No runtime, cooling-period
+or protected harness files changed. No PHP/shell files or symbols changed, so
+syntax checks and deleted-symbol searches do not apply. Tests remain on CI/the
+testing VM; the devbox lesson records this boundary separately.
+
 ## References
 
 - #1254
