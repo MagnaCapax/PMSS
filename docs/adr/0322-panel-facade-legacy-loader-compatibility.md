@@ -235,6 +235,22 @@ cooling-period or protected harness files changed. No PHP/shell files or symbols
 changed, so syntax checks and deleted-symbol searches do not apply. Tests remain
 on CI/the testing machine.
 
+The recheck at `ef018f75c` inventoried 3,628 source paths by PHP, shell,
+JavaScript, Perl and C extensions or PHP/shell prefixes, including bundled code
+and extensionless commands. Eight-significant-line windows (220-byte minimum,
+variable normalization) found 423 repeated windows in 55 distinct file sets;
+only these facade fallbacks formed a set with three first-party paths.
+Whole-function comparisons across 1,015 first-party runtime PHP files found no
+three-copy group at a 25-token minimum after variable, identifier and literal
+normalization, balancing interpolation braces. These thresholds do not exclude
+other duplication. Reading the three facades, customer statistics contract and
+`PanelFacadeLoaderCompatibilityTest` reconfirmed the delivery prerequisite and
+legacy absent-batch-API contract. The architectural stop applies: no extraction,
+runtime LOC delta 0 and concepts delta 0; consolidation remains unmet. No runtime,
+cooling-period or protected harness files changed. No PHP/shell files or symbols
+changed, so syntax checks and deleted-symbol searches do not apply. Tests remain
+on CI/the testing VM.
+
 ## References
 
 - #1254
