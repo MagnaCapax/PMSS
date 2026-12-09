@@ -1825,3 +1825,20 @@ within this run's constraints, so the uncertainty stop applies. Runtime LOC delt
 0; concepts delta 0; no behavior lock added. The net-negative objective remains
 unmet. Runtime, tests and the protected harness are unchanged; only documentation
 diff/whitespace review applies here, with test execution left to the testing lane.
+
+The 2026-12-09 architectural survey also inspected older orchestration and
+customer terminal code beyond the supplied candidate list. Kernel module
+hardening already uses an ordered registry; system-status probes already share
+system/component projection; diagnostic collection already has one recursive
+spec walker. `etc/skel/bin/userShowLimits` isolates failures in eight section
+builders and checks for root execution before those builders load account-owned
+panel PHP. Hoisting those loads during a split would change both boundaries.
+Tracker cleanup likewise separates in-memory mutation from verified backup and
+publication; a trackerless result is discarded by the run controller.
+These observations did not establish a substantial, behavior-preserving
+reduction within 20 files/2,000 changed lines. Target selection stopped under the
+uncertainty rule without runtime edits or a new behavior lock. Cumulative runtime
+LOC delta 0; concepts delta 0; the net-negative objective remains unmet. The
+documentation-only record requires diff/whitespace review; no changed PHP or
+shell files require syntax checks, and test execution remains with the testing
+VM/CI. Cooling-period files and protected harness paths remain unchanged.
