@@ -40,7 +40,8 @@ function pmssCgroupBandwidthWriteThrottle(string $path, string $device, int $rat
     }
     if (!pmssCgroupDirectWritableFileTarget($path)) return ['ok' => false, 'reason' => 'unwritable', 'cur' => null];
     $raw = @file_get_contents($path);
-    if ($raw === false) return ['ok' => false, 'reason' => 'unreadable', 'cur' => null];
+    // Unknown or corrupt state cannot authorize convergence, a preview, or a replacement cap.
+    if (!is_string($raw) || strpos($raw, "\0") !== false) return ['ok' => false, 'reason' => 'unreadable', 'cur' => null];
     $cur = trim($raw);
     if (pmssCgroupDirectDeviceValueParse($cur, $device) === $rate) return ['ok' => true, 'reason' => 'already-set', 'cur' => $cur];
     if ($dryRun || pmssEnvFlagEnabled('PMSS_DRY_RUN')) return ['ok' => true, 'reason' => 'dry-run', 'cur' => $cur];

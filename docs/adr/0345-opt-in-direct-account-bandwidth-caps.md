@@ -35,6 +35,10 @@ cycle. Unknown devices count as errors without falling back to `/home`.
 Rollback disables enforcement and explicitly clears the affected device caps.
 Actual throughput and placement need testing-host verification (ADR 0176).
 Hermetic parser, writer and cron tests run on the testing machine/CI only.
+Current-state reads require NUL-free strings before trimming or change detection;
+malformed observations use the existing `unreadable` result without previewing
+or writing a cap. `CgroupBandwidthReadSafetyTest` intercepts acquisition and
+writes, covering corrupt bytes, non-text values and unchanged valid-state handling.
 
 ## Security Review
 
