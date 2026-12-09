@@ -4,6 +4,13 @@ PMSS splits tests into two tiers:
 - Development: `php scripts/lib/tests/development/Runner.php` — hermetic, fast, no network/system mutation.
 - Production: `php scripts/lib/tests/production/Runner.php` — read-only probes on live hosts after provisioning.
 
+`RuntimeForkDiagnosticsEntrySafetyTest` intercepts directory reads in
+`scripts/lib/runtime/commandDiagnostics.php`. Non-text and NUL-corrupted entries
+discard partial process counts, close the directory once and retain `procs=n/a`
+without another read, object conversion or stream consumption. Native EOF, empty
+scans, digit names and ignored text retain their counts and diagnostic order.
+Execute these fixtures only on a testing machine; devbox checks changed-file PHP syntax.
+
 `RuntimeSizeInputSafetyTest` covers both MiB conversion paths in
 `scripts/lib/runtime/values.php`. Non-finite or out-of-range rounded results use
 the existing `null` fallback before integer casting. Exact decimal fixtures check

@@ -48,9 +48,9 @@ function pmssDumpForkDiagnostics(string $context, ?callable $logger = null): voi
         $count = 0;
         try {
             while (false !== ($entry = readdir($dir))) {
-                if ($entry !== '.' && $entry !== '..' && ctype_digit($entry)) {
-                    $count++;
-                }
+                // Corrupt entries cannot certify a complete count; retain the unavailable fallback.
+                if (!is_string($entry) || strpos($entry, "\0") !== false) { $count = null; break; }
+                if ($entry !== '.' && $entry !== '..' && ctype_digit($entry)) $count++;
             }
         } finally {
             // Diagnostics run under resource pressure; release the handle even on read errors.
