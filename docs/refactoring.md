@@ -1858,3 +1858,14 @@ LOC delta 0; concepts delta 0; the net-negative objective remains unmet. The
 documentation-only record requires diff/whitespace review; no changed PHP or
 shell files require syntax checks, and test execution remains with the testing
 VM/CI. Cooling-period files and protected harness paths remain unchanged.
+
+A further 2026-12-09 survey compared media-stack metadata beyond the recent
+changes. `mediaStackPorts.php` includes dashboard and torrent-client reservations;
+`mediaStackWatchdog.php` includes Cloudplow and preserves a different app order.
+They describe different populations, rather than duplicate interchangeable
+catalogs. The LSIO catalog already derives image and guide fields in one mapping;
+reformatting its snapshot alone would not remove a runtime concept. No safe,
+substantial net-negative arc was established, so the uncertainty stop applies.
+Runtime LOC delta 0; concepts delta 0; no behavior lock added; the simplification
+objective remains unmet. Only this record changed; runtime, cooling-period files
+and the protected harness remain untouched. Tests stay with the testing VM/CI.
