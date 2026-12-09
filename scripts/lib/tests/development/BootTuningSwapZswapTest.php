@@ -69,13 +69,7 @@ class BootTuningSwapZswapTest extends TestCase
         $this->assertSame(1, preg_match('/^sys_class_block=.*?^block_is_fast\(\) \{\n.*?^\}\n/ms', $body, $m), 'lookup function moved');
         $script = $this->pmssWriteFile($this->pmssMakeTempDir('pmss-boot-tuning-swap-').'/lookup.sh',
             $m[0]."\nif block_is_fast ".escapeshellarg($name)."; then echo 1; else echo 0; fi\n");
-        $root = $this->sysfsFixture();
-        return trim($this->pmssRunShellCommand('sh '.escapeshellarg($script), ['PMSS_SYSCTL_SYS_CLASS_BLOCK_PATH' => $root.'/class/block'], '2>&1'));
-    }
-
-    /** A sysfs-shaped tree: class/block entries are symlinks into devices/block, parents hold queue/. */
-    private function sysfsFixture(): string
-    {
+        // Class entries link into devices/block; parent queues carry rotational flags.
         $root = $this->pmssMakeTempDir('pmss-boot-tuning-sysfs-');
         // disk => [rotational flag, partitions]
         foreach (['sda' => ['0', ['sda5']], 'sdb' => ['1', ['sdb3']], 'sdc' => ['1', ['sdc1']], 'sdd' => ['0', ['sdd1']]] as $disk => [$rot, $parts]) {
@@ -95,7 +89,7 @@ class BootTuningSwapZswapTest extends TestCase
                 $this->link('../../'.$disk.'/'.$disk.'1', $root.'/devices/block/'.$md.'/slaves/'.$disk.'1');
             }
         }
-        return $root;
+        return trim($this->pmssRunShellCommand('sh '.escapeshellarg($script), ['PMSS_SYSCTL_SYS_CLASS_BLOCK_PATH' => $root.'/class/block'], '2>&1'));
     }
 
     private function link(string $target, string $path): void

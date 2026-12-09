@@ -71,19 +71,13 @@ PHP;
     private function assertCopiesSame(array $expected, string $script): void
     {
         foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
-            $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture($prefix).$script), $prefix);
-        }
-    }
-
-    /** Intercept acquisition and cleanup; exercise the real predicates and readers without host I/O. */
-    private function fixture(string $prefix): string
-    {
-        $namespace = 'RegularFileStatModeFixture';
-        $script = \PMSS\Testing\ProcessFixture\source($namespace, ['observe'])
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
-            .'$predicate = '.var_export($namespace.'\\'.$prefix.'UserFileStatIsSingleRegular', true).';'
-            .'$reader = '.var_export($namespace.'\\'.$prefix.'RegularFileRead', true).';';
-        $script .= str_replace('@prefix@', $prefix, <<<'PHP'
+            // Intercept acquisition and cleanup beside the shared assertions for both copies.
+            $namespace = 'RegularFileStatModeFixture';
+            $fixture = \PMSS\Testing\ProcessFixture\source($namespace, ['observe'])
+                .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
+                .'$predicate = '.var_export($namespace.'\\'.$prefix.'UserFileStatIsSingleRegular', true).';'
+                .'$reader = '.var_export($namespace.'\\'.$prefix.'RegularFileRead', true).';';
+            $fixture .= str_replace('@prefix@', $prefix, <<<'PHP'
 function invalidModes($containers) {
     return array_merge([null, false, true, 0.0, 33152.0, 1.5, INF, -INF, NAN, '',
         '33152', '0100600', "33152\0", '33152suffix'], array_values($containers));
@@ -110,8 +104,10 @@ function readObserve($reader, $mode, $atOpen) {
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-        );
-        return $script.\pmssTestingFunctionExports([$prefix.'UserFileStatIsSingleRegular',
-            $prefix.'FilesystemPathHasNulByte', $prefix.'RegularFileRead'], $namespace);
+            );
+            $fixture .= \pmssTestingFunctionExports([$prefix.'UserFileStatIsSingleRegular',
+                $prefix.'FilesystemPathHasNulByte', $prefix.'RegularFileRead'], $namespace);
+            $this->assertSame($expected, $this->pmssRunInlinePhpJson($fixture.$script), $prefix);
+        }
     }
 }

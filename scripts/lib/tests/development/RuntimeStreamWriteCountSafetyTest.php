@@ -90,23 +90,19 @@ PHP;
     private function assertWritersSame(array $expected, string $script): void
     {
         foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
-            $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture($prefix).$script), $prefix);
-        }
-    }
-
-    /** Intercept only fwrite; real memory streams retain native handle checks and caller cleanup. */
-    private function fixture(string $prefix): string
-    {
-        return \PMSS\Testing\ProcessFixture\source('RuntimeStreamWriteCountFixture', ['observe', 'operationObserve'])
-            .<<<'PHP'
+            // Intercept only fwrite; memory-stream checks and caller cleanup remain native.
+            $fixture = \PMSS\Testing\ProcessFixture\source('RuntimeStreamWriteCountFixture', ['observe', 'operationObserve'])
+                .<<<'PHP'
 function fwrite($handle, $bytes) {
     if ($GLOBALS['results'] === []) throw new \RuntimeException('Unexpected write retry');
     return observe(['write', $bytes], array_shift($GLOBALS['results']), 'write');
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace($prefix === 'pmss'
-                ? 'scripts/lib/runtime/filesystemStream.php' : 'etc/skel/bin/pmssSupport/localFilesystem.php',
-                'RuntimeStreamWriteCountFixture')
-            .'$writer = '.var_export('RuntimeStreamWriteCountFixture\\'.$prefix.'StreamWriteAll', true).';';
+                .$this->pmssInlinePhpLibraryInNamespace($prefix === 'pmss'
+                    ? 'scripts/lib/runtime/filesystemStream.php' : 'etc/skel/bin/pmssSupport/localFilesystem.php',
+                    'RuntimeStreamWriteCountFixture')
+                .'$writer = '.var_export('RuntimeStreamWriteCountFixture\\'.$prefix.'StreamWriteAll', true).';';
+            $this->assertSame($expected, $this->pmssRunInlinePhpJson($fixture.$script), $prefix);
+        }
     }
 }
