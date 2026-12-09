@@ -143,15 +143,12 @@ class RootCleanupCharacterizationTest extends TestCase
     }
 
     /** Security logs files for the last-tier tests: path => size, and path => mtime (oldest first by mtime). */
-    private function securityFixture(): array
-    {
-        return [
-            'files' => ['/var/log/auth.log.92.gz' => 300, '/var/log/auth.log.50.gz' => 300, '/var/log/wtmp.1' => 300,
-                '/var/log/auth.log.1' => 300, '/var/log/kern.log.1' => 20],
-            'mtimes' => ['/var/log/auth.log.92.gz' => 100, '/var/log/auth.log.50.gz' => 200, '/var/log/wtmp.1' => 250,
-                '/var/log/auth.log.1' => 300],
-        ];
-    }
+    private const SECURITY_FIXTURE = [
+        'files' => ['/var/log/auth.log.92.gz' => 300, '/var/log/auth.log.50.gz' => 300, '/var/log/wtmp.1' => 300,
+            '/var/log/auth.log.1' => 300, '/var/log/kern.log.1' => 20],
+        'mtimes' => ['/var/log/auth.log.92.gz' => 100, '/var/log/auth.log.50.gz' => 200, '/var/log/wtmp.1' => 250,
+            '/var/log/auth.log.1' => 300],
+    ];
 
     private function unlinked(array $result): array
     {
@@ -163,7 +160,7 @@ class RootCleanupCharacterizationTest extends TestCase
     /** Root stays under the floor after the other classes: security logs are not touched, only previewed. */
     public function testSecurityLogsSurviveWhenOtherClassesFreeEnough(): void
     {
-        $fixture = $this->securityFixture();
+        $fixture = self::SECURITY_FIXTURE;
         $options = ['extraFiles' => $fixture['files'], 'mtimes' => $fixture['mtimes']];
         $result = $this->cleanupRun(['--apply', '--quiet'], $options);
         $this->assertSame(['/var/log/syslog.1', '/var/log/kern.log.1', '/var/log/atop/atop_20260101'], $this->unlinked($result));
@@ -186,7 +183,7 @@ class RootCleanupCharacterizationTest extends TestCase
     /** Still above the floor after every other class: security logs go oldest first and stop once below it. */
     public function testSecurityLogsGoLastOldestFirstAndStopBelowTheFloor(): void
     {
-        $fixture = $this->securityFixture();
+        $fixture = self::SECURITY_FIXTURE;
         $result = $this->cleanupRun(['--apply', '--quiet'], ['extraFiles' => $fixture['files'], 'mtimes' => $fixture['mtimes'], 'freeAfter' => 500]);
         // Tier one in discovery order first, then the two oldest security logs; the two newest survive.
         $this->assertSame(['/var/log/syslog.1', '/var/log/kern.log.1', '/var/log/atop/atop_20260101',
@@ -224,7 +221,7 @@ class RootCleanupCharacterizationTest extends TestCase
     /** The floor never drops below 90 whatever --min-pct says, and a below-floor root never reaches the last tier. */
     public function testLowMinPctCannotPullSecurityLogsIntoTheFirstTier(): void
     {
-        $fixture = $this->securityFixture();
+        $fixture = self::SECURITY_FIXTURE;
         $result = $this->cleanupRun(['--apply', '--force', '--quiet', '--min-pct=0'],
             ['extraFiles' => $fixture['files'], 'mtimes' => $fixture['mtimes'], 'free' => 5000, 'freeAfter' => 5000]);
         $this->assertSame(['/var/log/syslog.1', '/var/log/kern.log.1', '/var/log/atop/atop_20260101'], $this->unlinked($result));
@@ -234,7 +231,7 @@ class RootCleanupCharacterizationTest extends TestCase
     /** The per-file gate still holds in the last tier: a path redirected after discovery is not unlinked. */
     public function testSecurityLogRedirectedAfterScanIsNotRemoved(): void
     {
-        $fixture = $this->securityFixture();
+        $fixture = self::SECURITY_FIXTURE;
         $redirect = array_fill_keys(array_keys($fixture['mtimes']), '/home/fixtur01/data');
         $result = $this->cleanupRun(['--apply', '--quiet'], ['extraFiles' => $fixture['files'], 'mtimes' => $fixture['mtimes'],
             'freeAfter' => 500, 'redirectAfterScan' => $redirect]);

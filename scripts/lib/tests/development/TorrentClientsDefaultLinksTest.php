@@ -7,12 +7,10 @@ require_once dirname(__DIR__, 2).'/torrentClients/userLinks.php';
 /** Default publication uses the same account command seam as version links. */
 final class TorrentClientsDefaultLinksTest extends TestCase
 {
-    private function rpcMarkers(): array
-    {
-        return ['php/settings.php' => \PMSS_RUTORRENT_RPC_SETTINGS_MARKER,
-            'plugins/httprpc/action.php' => \PMSS_RUTORRENT_RPC_HTTPRPC_MARKER,
-            'plugins/erasedata/init.php' => \PMSS_RUTORRENT_RPC_ERASEDATA_MARKER];
-    }
+    /** Delivered compatibility markers required before default publication. */
+    private const RPC_MARKERS = ['php/settings.php' => \PMSS_RUTORRENT_RPC_SETTINGS_MARKER,
+        'plugins/httprpc/action.php' => \PMSS_RUTORRENT_RPC_HTTPRPC_MARKER,
+        'plugins/erasedata/init.php' => \PMSS_RUTORRENT_RPC_ERASEDATA_MARKER];
 
     private function fixture(): array
     {
@@ -22,7 +20,7 @@ final class TorrentClientsDefaultLinksTest extends TestCase
         copy(dirname(__DIR__, 4).'/etc/seedbox/config/torrentClients.json', $catalog);
         $skeleton = $root.'/rc.custom';
         copy(dirname(__DIR__, 4).'/etc/skel/.rtorrent.rc.custom', $skeleton);
-        foreach ($this->rpcMarkers() as $file => $marker) {
+        foreach (self::RPC_MARKERS as $file => $marker) {
             $source = $this->pmssReadRepoFile('etc/skel/www/rutorrent/'.$file);
             // Use delivered bytes so a marker typo cannot make this a self-fulfilling fixture.
             $this->assertStringContainsString($marker, $source);
@@ -91,7 +89,7 @@ final class TorrentClientsDefaultLinksTest extends TestCase
 
     public function testEveryRpcPatchRequiresARegularReadableNonSymlinkFileWithItsMarker(): void
     {
-        foreach ($this->rpcMarkers() as $file => $marker) {
+        foreach (self::RPC_MARKERS as $file => $marker) {
             foreach (['unpatched', 'missing', 'symlink', 'dangling', 'directory', 'unreadable'] as $kind) {
                 [$home, $store, $ops] = $this->fixture();
                 $path = $home.'/www/rutorrent/'.$file;

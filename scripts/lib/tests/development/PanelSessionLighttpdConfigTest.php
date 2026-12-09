@@ -5,10 +5,8 @@ require_once dirname(__DIR__, 3).'/util/userConfigLighttpd.php';
 
 class PanelSessionLighttpdConfigTest extends TestCase
 {
-    private function resources(): array
-    {
-        return ['maxProcs' => 2, 'children' => 6];
-    }
+    /** Fixed worker limits for generated lighttpd configurations. */
+    private const RESOURCES = ['maxProcs' => 2, 'children' => 6];
 
     private function legacyRender(string $template, string $user = 'fixtur01'): string
     {
@@ -29,7 +27,7 @@ class PanelSessionLighttpdConfigTest extends TestCase
     private function render(string $template, array $panelSessionLogin = []): string
     {
         return \pmssLighttpdRenderUserConfig(
-            $template, 'fixtur01', 31234, 32345, 33456, $this->resources(), $panelSessionLogin
+            $template, 'fixtur01', 31234, 32345, 33456, self::RESOURCES, $panelSessionLogin
         );
     }
 
@@ -143,7 +141,7 @@ LIGHTTPD;
             31234,
             32345,
             33456,
-            $this->resources(),
+            self::RESOURCES,
             $options
         );
         $this->assertStringContainsString('magnet.attract-raw-url-to = ( "'.$gatePath.'" )', $rendered);

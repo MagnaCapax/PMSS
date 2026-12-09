@@ -30,7 +30,7 @@ class TorrentPortFrontendTest extends TestCase
 
     public function testApplySkeletonFilesKeepsCleanFrontendTogglesInCustomerTree(): void
     {
-        foreach ($this->frontendPortHelperCases() as $file => $forbidden) {
+        foreach (self::FRONTEND_PORT_HELPER_CASES as $file => $forbidden) {
             $source = $this->pmssReadRepoFile('etc/skel/www/'.$file);
             $this->pmssWriteRelativeFile($this->skelDir, 'www/'.$file, $source);
             \pmssUserApplySkeletonFiles($this->context());
@@ -56,7 +56,7 @@ class TorrentPortFrontendTest extends TestCase
 
     public function testShippedTorrentFrontendsOmitOperatorPortHelpers(): void
     {
-        foreach ($this->frontendPortHelperCases() as $file => $forbidden) {
+        foreach (self::FRONTEND_PORT_HELPER_CASES as $file => $forbidden) {
             $this->pmssAssertRepoFileContainsAndOmitsStrings(
                 'etc/skel/www/'.$file,
                 ["require_once __DIR__.'/scriptsInc.php';", 'pmssFrontendToggleAction(', 'static function ()'],
@@ -271,13 +271,11 @@ class TorrentPortFrontendTest extends TestCase
         $this->assertTrue(file_exists($outsidePath));
     }
 
-    private function frontendPortHelperCases(): array
-    {
-        return [
-            'deluge.php' => ['pmssDelugePortEnsureCurrentUser', '.delugePort.py'],
-            'qbittorrent.php' => ['pmssQbittorrentPortEnsureCurrentUser', '.qbittorrentPort.py'],
-        ];
-    }
+    /** Forbidden legacy helpers for each shipped frontend. */
+    private const FRONTEND_PORT_HELPER_CASES = [
+        'deluge.php' => ['pmssDelugePortEnsureCurrentUser', '.delugePort.py'],
+        'qbittorrent.php' => ['pmssQbittorrentPortEnsureCurrentUser', '.qbittorrentPort.py'],
+    ];
 
     private function context(): array { return $this->pmssUserHomeContext($this->homeRoot, $this->user); }
 
