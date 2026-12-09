@@ -142,6 +142,26 @@ class MediaStackWatchdogTest extends TestCase
         $this->assertFalse(file_exists($bare.'/.media-stack-status.json'));
     }
 
+    public function testSuspendedAccountIsObservedOffWithoutProbes(): void
+    {
+        // #1376: a suspended account's su probes are refused by PAM and logged
+        // as FAILED SU; its apps are observed as off and no probe is issued,
+        // while the status (and the relaunch latch) is still published.
+        $homeRoot = $this->pmssMakeTempDir('media-stack-watchdog-suspended-');
+        $home = $homeRoot.'/fixtur01';
+        $this->pmssWriteFiles($home, ['.config/jellyfin/config/network.xml' => '<NetworkConfiguration />',
+            '.config/sonarr/config.xml' => '<Config />']);
+        $this->assertTrue(@mkdir($home.'/www-disabled'));
+
+        $probes = 0;
+        $probe = function () use (&$probes) { $probes++; return true; };
+
+        $status = \pmssMediaStackWatchdogRunUser('fixtur01', $homeRoot, $probe);
+        $this->assertSame(0, $probes);
+        $this->assertSame('off', $status['apps']['sonarr']['state']);
+        $this->assertEquals($status, \pmssJsonFileReadAssoc($home.'/.media-stack-status.json', true));
+    }
+
     public function testSymlinkedAliasFileIsNotTrusted(): void
     {
         // The alias file is account-editable and read as root: a symlink must never be followed.
