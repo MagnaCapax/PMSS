@@ -332,6 +332,18 @@ Keep the canonical installer/update details under `docs/install.md` and
   The architectural stop applies; no extraction was made. Runtime LOC delta 0;
   concepts delta 0. Only this record changed; no PHP/shell syntax checks or
   deleted-symbol searches apply, and tests remain on CI/the testing VM.
+  The 2026-12-09 decomposition survey used runtime size rankings beyond the
+  supplied recent-commit list, reviewing welcome-page responsibilities, pinned installers,
+  diagnostic catalogs, critical-config backups, statistics processors, system
+  status, MOTD, RAID-check planning, iostat, account restart/configuration,
+  tracker cleanup, integer settings and cgroup CLI planning. The inspected
+  operator modules already separate responsibilities or retain distinct policies;
+  large customer-page splits still have the delivery prerequisite above.
+  No safe, complete net-negative arc was established within 20 files/2,000
+  changed lines. Selection stopped under the uncertainty rule, without runtime
+  edits or a new behavior lock: runtime LOC delta 0; concepts delta 0. The
+  simplification objective remains unmet. This documentation-only record needs
+  no changed-file PHP/shell checks; test execution stays on the testing VM/CI.
 - **etc/skel/www/configureTorrentClientsVersion.php** owns switch-lock acquisition
   until a successful return transfers the stream to its caller. A thrown `flock()`
   closes the stream; busy locks still close before the unchanged refusal is built.
