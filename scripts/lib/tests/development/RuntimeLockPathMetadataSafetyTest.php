@@ -24,7 +24,7 @@ echo json_encode([array_unique(array_map('json_encode', $rows)), count($rows)]);
 \fclose($GLOBALS['stream']);
 PHP;
         $expected = [false, true, ['safe', 'fstat', 'stat'], true, 0];
-        $this->assertSame([[json_encode($expected)], 3 * $this->snapshotCount()], $this->pmssRunInlinePhpJson($script));
+        $this->assertSame([[json_encode($expected)], 3 * self::SNAPSHOT_COUNT], $this->pmssRunInlinePhpJson($script));
     }
 
     public function testMalformedAcquisitionClosesBeforeLockingAndKeepsBusyFalse(): void
@@ -42,7 +42,7 @@ echo json_encode([array_unique(array_map('json_encode', $rows)), count($rows)]);
 \fclose($GLOBALS['stream']);
 PHP;
         $expected = [false, false, ['safe', 'open', 'safe', 'fstat', 'stat', 'close'], false];
-        $this->assertSame([[json_encode($expected)], $this->snapshotCount()], $this->pmssRunInlinePhpJson($script));
+        $this->assertSame([[json_encode($expected)], self::SNAPSHOT_COUNT], $this->pmssRunInlinePhpJson($script));
     }
 
     public function testNativeIdentitiesPreserveSignedExtremesMismatchesAndSuppliedSnapshotPolicy(): void
@@ -72,7 +72,7 @@ PHP;
     }
 
     /** Five incomplete records plus two identity-field mutations for every malformed value. */
-    private function snapshotCount(): int { return 5 + 2 * 20; }
+    private const SNAPSHOT_COUNT = 5 + 2 * 20;
 
     /** Export scripts/lib/runtime/filesystem.php and the real acquiring caller into intercepted I/O. */
     private function fixture(): string

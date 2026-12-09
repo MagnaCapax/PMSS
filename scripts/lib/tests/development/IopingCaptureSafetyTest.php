@@ -9,7 +9,7 @@ class IopingCaptureSafetyTest extends TestCase
 {
     public function testMalformedContainersStatusesAndConsumedFieldsRemainUnavailable(): void
     {
-        $output = $this->output();
+        $output = self::OUTPUT;
         $captures = [null, false, true, 0, 1.0, '0', 'capture', [], ['stdout' => $output], ['rc' => 0]];
         foreach ([null, false, true, '0', '0suffix', '124', '137oops', '', 0.0, 0.5, -0.5,
             124.0, 137.5, INF, NAN, [], [0]] as $status) {
@@ -33,13 +33,13 @@ foreach ($captures as $capture) $rows[] = captureObserve($capture);
 \fclose($stream);
 echo json_encode($rows);
 PHP;
-        $this->assertSame(array_fill(0, count($captures) + 12, [[null, null, null], $this->calls()]),
+        $this->assertSame(array_fill(0, count($captures) + 12, [[null, null, null], array_fill(0, 3, self::CALL)]),
             $this->pmssRunInlinePhpJson($script));
     }
 
     public function testNativeStatusesPreserveStreamPrecedenceAndCensoredTimeouts(): void
     {
-        $output = $this->output();
+        $output = self::OUTPUT;
         $valid = [$output, 4.5, 2.0];
         $censored = ['censored time=60000 ms', null, 60000.0];
         $cases = [
@@ -65,7 +65,7 @@ foreach ($cases as [$capture]) $rows[] = captureObserve($capture);
 echo json_encode($rows, JSON_PRESERVE_ZERO_FRACTION);
 PHP;
         $expected = [];
-        foreach ($cases as $case) $expected[] = [$case[1], $this->calls()];
+        foreach ($cases as $case) $expected[] = [$case[1], array_fill(0, 3, self::CALL)];
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 
@@ -94,12 +94,9 @@ PHP;
     }
 
     /** Pin the existing command and hard timeout independently of the capture decoder. */
-    private function calls(): array
-    {
-        return array_fill(0, 3, ["'/fixture/bin/ioping' '-c' '60' '-i' '0.1' '-w' '12' '-D' '/fixture/data'", 60]);
-    }
+    private const CALL = ["'/fixture/bin/ioping' '-c' '60' '-i' '0.1' '-w' '12' '-D' '/fixture/data'", 60];
 
-    private function output(): string { return "time=1 ms\ntime=3 ms\nmin/avg/max/mdev = 1 ms / 4.5 ms / 5 ms / 0 ms"; }
+    private const OUTPUT = "time=1 ms\ntime=3 ms\nmin/avg/max/mdev = 1 ms / 4.5 ms / 5 ms / 0 ms";
 
     /** Intercept scripts/lib/runtime/ioping.php lookup and capture; no host command or lock is used. */
     private function fixture(): string
