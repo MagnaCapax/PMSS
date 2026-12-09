@@ -753,6 +753,18 @@ applies (ADR 0159). Valid state text, per-type ordering and the successful
 intercepts command and header probes; execution stays on testing machines,
 with changed-file PHP syntax checks on the devbox.
 
+The 2026-12-09 decompose survey compared the quota state consumers across
+`quota/mount.php`, `quota/state.php`, `quota/recovery.php` and `quota/commands.php`.
+Remount deferral accepts enabled-type exit counts 1 or 2; enforcement verification
+compares that count with declared types and skips queries when none are declared.
+Recovery after failed quotaoff instead requires exit zero, explicit off rows for
+every declared type, no contradictory on rows and no NUL bytes. These decisions
+cannot share a command-success boolean; command acquisition is already shared.
+No safe, complete net-negative arc was established, so the uncertainty stop rule
+ended runtime work. Runtime LOC delta 0; concepts delta 0; no new behavior lock.
+The simplification objective remains unmet. This documentation-only record needs
+no PHP/shell syntax or deleted-symbol checks; tests remain with the testing VM/CI.
+
 Watchdog state projections share socket-failure results and escalation timestamp
 normalization, select recent-restart grace once, and consume single-use fields
 directly (ADRs 0209 and 0212). Marker guards, complete writes, thresholds, payload
