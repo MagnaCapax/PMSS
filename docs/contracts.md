@@ -1605,6 +1605,11 @@ iptables helpers:
   are characterized by `statsDispatchCharacterizationTest.php` and
   `resourceStatsCliCharacterizationTest.php`; concrete inline use alone does not
   establish that the detached interface is unused.
+  The base class also defaults inherited no-argument `runCli()` dispatch to
+  detached workers, forwarding discovered accounts without inline validation.
+  `testStatsProcessorCliKeepsUserAndSpawnContracts()` locks this distinction with
+  a direct base-class subclass; retaining only direct `spawnWorkers()` calls
+  would not preserve that inherited dispatch contract.
   The common `TrafficTestCase.php` harness also overrides `spawnWorkers()`.
   Retiring detached dispatch requires an explicit contract decision and migration
   plan; relocating it alone preserves the dispatch concepts and does not establish
