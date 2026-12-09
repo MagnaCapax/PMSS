@@ -332,6 +332,19 @@ Keep the canonical installer/update details under `docs/install.md` and
   The architectural stop applies; no extraction was made. Runtime LOC delta 0;
   concepts delta 0. Only this record changed; no PHP/shell syntax checks or
   deleted-symbol searches apply, and tests remain on CI/the testing VM.
+  The DRY recheck at `41d82ce4c` inventoried 5,416 tracked paths, skipping two
+  non-file entries, and identified 3,624 source candidates by extension, PHP
+  prefix or PHP/shell shebang. Six-significant-line windows across 1,089
+  runtime/support sources outside test trees, testing entrypoints and bundled
+  code (140-byte minimum, variable normalization) found six overlapping
+  three-file groups, all in these facade fallbacks. Complete-body comparisons
+  examined 3,585 named runtime/support functions with interpolation-aware brace
+  balancing; variable/literal normalization found no three-file group of at
+  least 35 tokens. These thresholds do not exclude other duplication. Reading
+  the facades, customer statistics contract and compatibility fixture confirmed
+  ADR 0322's unresolved delivery prerequisite. The architectural stop applies;
+  consolidation remains unmet, with runtime LOC delta 0 and concepts delta 0.
+  Only documentation changed; tests remain on CI/the testing machine.
   The 2026-12-09 decomposition survey used runtime size rankings beyond the
   supplied recent-commit list, reviewing welcome-page responsibilities, pinned installers,
   diagnostic catalogs, critical-config backups, statistics processors, system
