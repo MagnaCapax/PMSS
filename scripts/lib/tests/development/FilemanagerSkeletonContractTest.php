@@ -15,6 +15,28 @@ class FilemanagerSkeletonContractTest extends TestCase
         $this->pmssAssertStringNotContainsString('umask(0)', $source, 'upload folders keep the account umask');
     }
 
+    public function testExistingNameHandlersDoNotTrimNames(): void
+    {
+        // #1342: a name that begins or ends with a space names an existing entry;
+        // trimming it looks for a file that does not exist. View and the editor
+        // already pass false; download, AJAX save, rename (old name) and both
+        // chmod handlers must do the same, while names the user types stay trimmed.
+        $source = $this->pmssReadRepoFile('etc/skel/www/filemanager.php');
+        $this->assertSame(5, substr_count($source, '$file = fm_clean_path($file, false);'));
+        $this->assertSame(1, substr_count($source, '$old = fm_clean_path($old, false);'));
+        $this->assertSame(1, substr_count($source, '$dl = fm_clean_path($dl, false);'));
+        // The same rule covers every other read of an existing path: navigation,
+        // search and backup paths, delete, both copy sources, and unzip.
+        $this->assertSame(1, substr_count($source, '$p = fm_clean_path($p, false);'));
+        $this->assertSame(1, substr_count($source, "scan(fm_clean_path(\$_POST['path'], false)"));
+        $this->assertSame(1, substr_count($source, "\$relativeDirPath = fm_clean_path(\$_POST['path'], false);"));
+        $this->assertSame(1, substr_count($source, "fm_clean_path( \$_POST['del'], false )"));
+        $this->assertSame(2, substr_count($source, '$copy = fm_clean_path($copy, false);'));
+        $this->assertSame(1, substr_count($source, '$unzip = fm_clean_path($unzip, false);'));
+        $this->assertStringContainsAllStrings(['$new = fm_clean_path(strip_tags($new));',
+            '$new = str_replace( \'/\', \'\', fm_clean_path( strip_tags( $_POST[\'new\'] ) ) );'], $source);
+    }
+
     public function testChangingBranchesRequireSessionToken(): void
     {
         $source = $this->pmssReadRepoFile('etc/skel/www/filemanager.php');
