@@ -20,9 +20,9 @@ function pmssProcessCloseExitCode($process, $lastStatus = null): int
 {
     $observedExitCode = is_array($lastStatus) ? ($lastStatus['exitcode'] ?? null) : null;
     $fallbackExitCode = is_int($observedExitCode) && $observedExitCode >= 0 ? $observedExitCode : null;
-    // Other resource types must retain the missing-process fallback, not reach proc_close().
+    // Only process resources reach proc_close(); malformed results cannot certify an exit status.
     $rc = is_resource($process) && get_resource_type($process) === 'process' ? @proc_close($process) : -1;
-    return ($rc === -1 && $fallbackExitCode !== null) ? $fallbackExitCode : (int) $rc;
+    return ($rc === -1 && $fallbackExitCode !== null) ? $fallbackExitCode : (is_int($rc) ? $rc : -1);
 }
 
 // Inherited-stdio commands still report the same result shape as piped capture.

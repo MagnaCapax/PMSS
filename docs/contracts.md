@@ -419,6 +419,11 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
     use the existing `-1` fallback without consuming or closing unrelated streams.
   - A non-negative integer `exitcode` from the last observed status replaces
     only a `-1` close result. Native process exit codes retain precedence.
+  - Malformed close observations return `-1` without integer coercion or using
+    the last status to certify them. `RuntimeProcessCloseResultSafetyTest`
+    intercepts process closure with memory streams and covers native precedence,
+    malformed results, unconsumed input resources and original throwable identity.
+    Tests run on the testing machine; devbox checks changed-file PHP syntax only.
 
 - Failed command-pipe setup attempts pipe closure, optional child termination,
   and process reaping in that order, even if an earlier cleanup stage throws.
