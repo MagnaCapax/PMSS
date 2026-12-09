@@ -7,11 +7,9 @@ require_once __DIR__.'/../../cgroup/dynamicIopsShadow.php';
 /** Hermetic shadow allocation coverage; never invokes a live cron or controller. */
 class DynamicIopsShadowTest extends TestCase
 {
-    private function users(): array
-    {
-        return ['small' => ['source' => ['quota' => 1000, 'IOWeight' => 100, 'resourceIOPSReadMax' => 100000], 'weight' => 100],
-            'large' => ['source' => ['quota' => 32000, 'IOWeight' => 100, 'resourceIOPSReadMax' => 100000], 'weight' => 100]];
-    }
+    /** Independent baseline; scenarios copy it before mutating individual accounts. */
+    private const USERS = ['small' => ['source' => ['quota' => 1000, 'IOWeight' => 100, 'resourceIOPSReadMax' => 100000], 'weight' => 100],
+        'large' => ['source' => ['quota' => 32000, 'IOWeight' => 100, 'resourceIOPSReadMax' => 100000], 'weight' => 100]];
 
     private function allocate(array $users, $blend = 15.0, array $policy = [], ?float $passive = 3300.0): array
     {
@@ -108,7 +106,7 @@ class DynamicIopsShadowTest extends TestCase
     {
         $previous = null;
         foreach ([0, 5, 7.5, 10, 12.5, 15, 100] as $pressure) {
-            $result = $this->allocate($this->users(), $pressure);
+            $result = $this->allocate(self::USERS, $pressure);
             $rows = $result['variants']['1.0']['users'];
             $this->assertEquals(32, $rows['large']['share'] / $rows['small']['share']);
             $this->assertTrue(abs(array_sum(array_column($rows, 'proposed')) - $result['pool']) <= $result['pool'] * 0.05);
@@ -119,7 +117,7 @@ class DynamicIopsShadowTest extends TestCase
         $this->assertEquals(6400, $previous['large']['proposed']);
         $half = $result['variants']['0.5']['users'];
         $this->assertEquals(sqrt(32), $half['large']['share'] / $half['small']['share']);
-        $users = $this->users(); $users['small']['weight'] = 400;
+        $users = self::USERS; $users['small']['weight'] = 400;
         $this->assertTrue($this->allocate($users)['variants']['1.0']['users']['small']['share'] > $rows['small']['share']);
     }
 
@@ -134,7 +132,7 @@ class DynamicIopsShadowTest extends TestCase
 
     public function testFloorsCeilingsExplicitLimitsAndFractionalFloorCharge(): void
     {
-        $users = $this->users(); $users['small']['source']['resourceIOPSReadMin'] = 1000;
+        $users = self::USERS; $users['small']['source']['resourceIOPSReadMin'] = 1000;
         $result = $this->allocate($users);
         $this->assertEquals(1000, $result['variants']['1.0']['users']['small']['proposed']);
         $this->assertEquals(800, $result['variants']['1.0']['floor_lift']);
@@ -152,23 +150,23 @@ class DynamicIopsShadowTest extends TestCase
     public function testMissingInputsPreserveLegacyProposalsAndRejectOverflow(): void
     {
         foreach ([null, NAN, INF, -1, 101] as $pressure) {
-            $result = $this->allocate($this->users(), $pressure);
+            $result = $this->allocate(self::USERS, $pressure);
             $this->assertSame('missing-pressure', $result['fallback']);
             foreach ($result['variants']['1.0']['users'] as $row) $this->assertSame($row['legacy'], $row['proposed']);
         }
-        foreach ([null, 0.0, NAN, INF, -1.0] as $host) $this->assertSame('missing-ceiling', $this->allocate($this->users(), 15, [], $host)['fallback']);
+        foreach ([null, 0.0, NAN, INF, -1.0] as $host) $this->assertSame('missing-ceiling', $this->allocate(self::USERS, 15, [], $host)['fallback']);
         foreach ([null, 0, -1, [], INF] as $quota) {
-            $users = $this->users(); $users['small']['source']['quota'] = $quota;
+            $users = self::USERS; $users['small']['source']['quota'] = $quota;
             $result = $this->allocate($users);
             $this->assertSame('missing-quota-or-weight', $result['fallback']);
             foreach ($result['variants']['1.0']['users'] as $row) $this->assertSame($row['legacy'], $row['proposed']);
         }
-        $this->assertSame(null, \pmssDynamicIopsAllocate($this->users(), [], [], PHP_FLOAT_MAX, null, null, true));
-        $result = \pmssDynamicIopsAllocate($this->users(), [], ['blend' => 15], 100.0, 3300.0, null, false);
+        $this->assertSame(null, \pmssDynamicIopsAllocate(self::USERS, [], [], PHP_FLOAT_MAX, null, null, true));
+        $result = \pmssDynamicIopsAllocate(self::USERS, [], ['blend' => 15], 100.0, 3300.0, null, false);
         // Caps never size the pool from a benchmark figure.
         $this->assertEquals(100, $result['host_read_iops']);
         $this->assertSame(null, $result['variants']['1.0']['users']['small']['legacy']);
-        $stale = \pmssDynamicIopsAllocate($this->users(), [], ['blend' => 15], null, null, 'hdd', true, 3300.0);
+        $stale = \pmssDynamicIopsAllocate(self::USERS, [], ['blend' => 15], null, null, 'hdd', true, 3300.0);
         $this->assertSame('missing-ceiling', $stale['fallback']);
         $this->assertSame(3300, $stale['variants']['1.0']['users']['small']['proposed']);
     }

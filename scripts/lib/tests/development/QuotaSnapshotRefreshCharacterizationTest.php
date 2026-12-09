@@ -9,6 +9,7 @@ class QuotaSnapshotRefreshCharacterizationTest extends TestCase
     private const USER = 'fixtur01';
     private const HOME = '/home/fixtur01';
     private const PATH = '/home/fixtur01/.quota';
+    private const PROBE_TRACE = [['home', self::HOME], ['read', self::PATH], ['probe', "quota -u 'fixtur01' -v -s 2>&1"]];
     private const LINES = ['Disk quotas for user fixtur01 (uid 1000):', '  /dev/example 10 20 30 0 0 0'];
     private const CONTENT = "Disk quotas for user fixtur01 (uid 1000):\n  /dev/example 10K 20K 30K 0 0 0\n";
     private const FALLBACK = "Disk quotas for user fixtur01 (uid 0):\n"
@@ -66,11 +67,6 @@ PHP;
         return $this->pmssDecodeJsonArray($run['result']['output'], $run['result']['output']);
     }
 
-    private function probeTrace(): array
-    {
-        return [['home', self::HOME], ['read', self::PATH], ['probe', "quota -u 'fixtur01' -v -s 2>&1"]];
-    }
-
     /** Literal context and account-log pairs preserve message bytes and merge order. */
     private function eventTrace(string $action, string $status, string $message, array $context = [], ?string $userMessage = null): array
     {
@@ -97,7 +93,7 @@ PHP;
     public function testTimeoutDiscardsPartialOutputAndNeverAttemptsEitherWrite(): void
     {
         foreach ([124, 137] as $rc) {
-            $trace = array_merge($this->probeTrace(), [
+            $trace = array_merge(self::PROBE_TRACE, [
                 ['log', 'quota command for fixtur01 exceeded its 20s deadline and was killed'],
             ], $this->eventTrace('refresh', 'ERR', 'Quota command timed out',
                 ['rc' => $rc, 'timeout_seconds' => 20], 'quota refresh timed out after 20s'));
@@ -114,7 +110,7 @@ PHP;
         foreach ([-1, 0, 1] as $rc) {
             foreach ([true, false] as $rootWrite) {
                 foreach ([true, false] as $displayWrite) {
-                    $trace = array_merge($this->probeTrace(), [['root', self::USER, self::CONTENT]]);
+                    $trace = array_merge(self::PROBE_TRACE, [['root', self::USER, self::CONTENT]]);
                     if (!$rootWrite) $trace[] = ['log', 'quota root copy write failed for fixtur01'];
                     $trace[] = ['display', self::PATH, self::CONTENT];
                     if (!$displayWrite) $trace[] = ['log', 'quota snapshot write failed for fixtur01'];
@@ -135,7 +131,7 @@ PHP;
         foreach ([[2, self::LINES], [0, ['unrecognized output']], [1, []], [137, self::LINES]] as [$rc, $lines]) {
             foreach ([['Disk quotas: previous', false], ['bad old text', true], [null, false], ['', false]] as [$previous, $link]) {
                 foreach ([true, false] as $write) {
-                    $trace = array_merge($this->probeTrace(), [['log', "quota command failed for fixtur01 (exit {$rc})"]],
+                    $trace = array_merge(self::PROBE_TRACE, [['log', "quota command failed for fixtur01 (exit {$rc})"]],
                         $this->eventTrace('refresh', 'ERR', 'Quota command failed', ['rc' => $rc], "quota refresh failed (rc={$rc})"));
                     if ($previous !== 'Disk quotas: previous') {
                         $trace[] = ['link', self::PATH];
@@ -158,7 +154,7 @@ PHP;
 
     public function testExceptionsAndErrorsPropagateAtTheirOriginalBoundary(): void
     {
-        $trace = array_merge($this->probeTrace(), [['root', self::USER, self::CONTENT], ['display', self::PATH, self::CONTENT]],
+        $trace = array_merge(self::PROBE_TRACE, [['root', self::USER, self::CONTENT], ['display', self::PATH, self::CONTENT]],
             $this->eventTrace('refresh', 'OK', 'Quota refreshed'));
         foreach (['RuntimeException', 'Error'] as $class) {
             foreach ($trace as $index => $call) {
@@ -170,7 +166,7 @@ PHP;
 
     public function testTimeoutStopsTheIntegratedSweepWithItsOriginalRemainingCount(): void
     {
-        $trace = array_merge($this->probeTrace(), [
+        $trace = array_merge(self::PROBE_TRACE, [
             ['log', 'quota command for fixtur01 exceeded its 20s deadline and was killed'],
         ], $this->eventTrace('refresh', 'ERR', 'Quota command timed out',
             ['rc' => 124, 'timeout_seconds' => 20], 'quota refresh timed out after 20s'), [

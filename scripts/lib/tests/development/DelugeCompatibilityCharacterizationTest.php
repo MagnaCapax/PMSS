@@ -23,35 +23,32 @@ class DelugeCompatibilityCharacterizationTest extends DelugeAppTestCase
     }
 
     /** Original input, exact replacement, and the patch-specific dry-run label. */
-    private function patches(): array
-    {
-        return [
-            'pmssPatchDelugeCacheHitRatio' => [
-                "if blocks_read:\n    self.session_status['read_hit_ratio'] = (\n        self.session_status['disk.num_blocks_cache_hits'] / blocks_read\n    )\nelse:\n    self.session_status['read_hit_ratio'] = 0.0",
-                "if blocks_read:\n    try:\n        self.session_status['read_hit_ratio'] = (\n            self.session_status['disk.num_blocks_cache_hits'] / blocks_read\n        )\n    except KeyError:\n        self.session_status['read_hit_ratio'] = 0.0\nelse:\n    self.session_status['read_hit_ratio'] = 0.0\n",
-                'cache hit ratio',
-            ],
-            'pmssPatchDelugeFindCallerSignature' => [
-                "class Logging:\r\n    def findCaller(self, stack_info=False):  # compat\r\n        pass",
-                "class Logging:\n    def findCaller(self, stack_info=False, stacklevel=1):  # compat\n        pass\n",
-                'findCaller signature',
-            ],
-            'pmssPatchDelugeBindTextdomainCodeset' => [
-                "def setup():\n    gettext.bind_textdomain_codeset('deluge', 'UTF-8')",
-                "def setup():\n    if hasattr(gettext, 'bind_textdomain_codeset'):\n        gettext.bind_textdomain_codeset('deluge', 'UTF-8')\n",
-                'gettext codeset guard',
-            ],
-            'pmssPatchDelugeWebBasePathBytes' => [
-                "self.top_level.putChild(self.base.strip('/'), self.top_level)",
-                "self.top_level.putChild(self.base.strip('/').encode(), self.top_level)\n",
-                'WebUI base path bytes',
-            ],
-        ];
-    }
+    private const PATCHES = [
+        'pmssPatchDelugeCacheHitRatio' => [
+            "if blocks_read:\n    self.session_status['read_hit_ratio'] = (\n        self.session_status['disk.num_blocks_cache_hits'] / blocks_read\n    )\nelse:\n    self.session_status['read_hit_ratio'] = 0.0",
+            "if blocks_read:\n    try:\n        self.session_status['read_hit_ratio'] = (\n            self.session_status['disk.num_blocks_cache_hits'] / blocks_read\n        )\n    except KeyError:\n        self.session_status['read_hit_ratio'] = 0.0\nelse:\n    self.session_status['read_hit_ratio'] = 0.0\n",
+            'cache hit ratio',
+        ],
+        'pmssPatchDelugeFindCallerSignature' => [
+            "class Logging:\r\n    def findCaller(self, stack_info=False):  # compat\r\n        pass",
+            "class Logging:\n    def findCaller(self, stack_info=False, stacklevel=1):  # compat\n        pass\n",
+            'findCaller signature',
+        ],
+        'pmssPatchDelugeBindTextdomainCodeset' => [
+            "def setup():\n    gettext.bind_textdomain_codeset('deluge', 'UTF-8')",
+            "def setup():\n    if hasattr(gettext, 'bind_textdomain_codeset'):\n        gettext.bind_textdomain_codeset('deluge', 'UTF-8')\n",
+            'gettext codeset guard',
+        ],
+        'pmssPatchDelugeWebBasePathBytes' => [
+            "self.top_level.putChild(self.base.strip('/'), self.top_level)",
+            "self.top_level.putChild(self.base.strip('/').encode(), self.top_level)\n",
+            'WebUI base path bytes',
+        ],
+    ];
 
     public function testExactPatchBytesDryRunMessagesAndIdempotence(): void
     {
-        foreach ($this->patches() as $patch => [$source, $expected, $label]) {
+        foreach (self::PATCHES as $patch => [$source, $expected, $label]) {
             foreach ([true, false] as $dryRun) {
                 $path = $this->pmssWriteFile($this->tempDir.'/'.$patch.'.py', $source);
                 touch($path, 1000000000);
@@ -80,7 +77,7 @@ class DelugeCompatibilityCharacterizationTest extends DelugeAppTestCase
 
     public function testUnsupportedAndMalformedSourcesKeepBytesAndDiagnostics(): void
     {
-        foreach ($this->patches() as $patch => $unused) {
+        foreach (self::PATCHES as $patch => $unused) {
             foreach (['', "# unrelated\npass", "\r\n"] as $source) {
                 $this->logs = [];
                 [$result, $content] = $this->pmssDelugePatchFixtureApply('unsupported.py', $source, $patch);
@@ -104,7 +101,7 @@ class DelugeCompatibilityCharacterizationTest extends DelugeAppTestCase
 
     public function testMissingDirectoriesAndLinksAreRefusedWithoutLogging(): void
     {
-        foreach ($this->patches() as $patch => [$source]) {
+        foreach (self::PATCHES as $patch => [$source]) {
             $target = $this->pmssWriteFile($this->tempDir.'/'.$patch.'.py', $source);
             $link = $target.'.link';
             $this->assertTrue(symlink($target, $link));
@@ -121,7 +118,7 @@ class DelugeCompatibilityCharacterizationTest extends DelugeAppTestCase
 
     public function testDryRunLoggerFaultPreservesOriginalThrowableAndFile(): void
     {
-        foreach ($this->patches() as $patch => [$source]) {
+        foreach (self::PATCHES as $patch => [$source]) {
             foreach ([new \RuntimeException('fixture log fault'), new \Error('fixture log fault')] as $fault) {
                 $path = $this->pmssWriteFile($this->tempDir.'/fault.py', $source);
                 [, $caught] = \pmssTestingOperationCapture($patch,
@@ -155,10 +152,10 @@ class DelugeCompatibilityCharacterizationTest extends DelugeAppTestCase
                     '/usr/lib/python3*/dist-packages/deluge/'.$file,
                     '/usr/local/lib/python3*/dist-packages/deluge/'.$file];
                 if ($index === 3) $patterns[] = $root.'/deluge/*/lib/python3*/site-packages/deluge/ui/web/server.py';
-                $expected[] = [$patterns, array_keys($this->patches())[$index], true];
+                $expected[] = [$patterns, array_keys(self::PATCHES)[$index], true];
             }
             $this->assertSame($expected, self::$events);
-            $this->assertSame(array_keys($this->patches()), $this->logs);
+            $this->assertSame(array_keys(self::PATCHES), $this->logs);
             $this->assertSame("\t*** Deluge cache ratio guard ensured\n\t*** Deluge gettext Python 3.11 compatibility ensured\n", $output);
         });
     }

@@ -12,25 +12,22 @@ class LighttpdCustomConfigEvidenceSafetyTest extends TestCase
     private const PATH = self::HOME.'/.lighttpd/custom.d/fixture.conf';
 
     /** A normal failed account-UID syntax check, independent of any daemon. */
-    private function capture(): array
-    {
-        return ['rc' => 1, 'timed_out' => false, 'stdout' => '',
-            'stderr' => 'source: '.self::PATH.' line: 19 pos: 19 parser failed near here: ='];
-    }
+    private const CAPTURE = ['rc' => 1, 'timed_out' => false, 'stdout' => '',
+        'stderr' => 'source: '.self::PATH.' line: 19 pos: 19 parser failed near here: ='];
 
     public function testMalformedStatusesAndTimeoutsCannotSelectAFragment(): void
     {
-        foreach (\pmssTestingFieldMutations($this->capture(), ['rc'],
+        foreach (\pmssTestingFieldMutations(self::CAPTURE, ['rc'],
             [null, false, true, '0', '1', '1suffix', '', 0, 0.0, 1.0, 1.5, INF, NAN, [], [1], new \stdClass()]) as [, $capture]) {
             $this->assertSame(null, \pmssLighttpdWatchdogCustomConfigFailure(self::HOME, $capture));
         }
-        foreach (\pmssTestingFieldMutations($this->capture(), ['timed_out'],
+        foreach (\pmssTestingFieldMutations(self::CAPTURE, ['timed_out'],
             [null, true, 0, 1, '', '0', 'false', 0.0, [], new \stdClass()]) as [, $capture]) {
             $this->assertSame(null, \pmssLighttpdWatchdogCustomConfigFailure(self::HOME, $capture));
         }
         // Partial records cannot certify a completed parser invocation.
-        foreach (array_keys($this->capture()) as $key) {
-            $capture = $this->capture();
+        foreach (array_keys(self::CAPTURE) as $key) {
+            $capture = self::CAPTURE;
             unset($capture[$key]);
             $this->assertSame(null, \pmssLighttpdWatchdogCustomConfigFailure(self::HOME, $capture));
         }
@@ -38,14 +35,14 @@ class LighttpdCustomConfigEvidenceSafetyTest extends TestCase
 
     public function testMalformedStreamsCannotConvertValuesOrConsumeResources(): void
     {
-        $stream = \pmssTestingMemoryStreamCreate($this->capture()['stderr']);
+        $stream = \pmssTestingMemoryStreamCreate(self::CAPTURE['stderr']);
         $context = stream_context_create();
         $text = \pmssTestingStringableValue('', new \RuntimeException('Unexpected diagnostic conversion'));
         try {
             foreach ([null, false, true, 0, 1.5, [], [self::PATH], new \stdClass(),
                 $text, $stream, $context] as $value) {
                 // Keep a valid attribution in the other stream; malformed evidence still refuses it.
-                foreach (\pmssTestingFieldMutations(array_replace($this->capture(), ['stdout' => $this->capture()['stderr']]),
+                foreach (\pmssTestingFieldMutations(array_replace(self::CAPTURE, ['stdout' => self::CAPTURE['stderr']]),
                     ['stdout', 'stderr'], [$value]) as [, $capture]) {
                     $this->assertSame(null, \pmssLighttpdWatchdogCustomConfigFailure(self::HOME, $capture));
                 }
@@ -58,22 +55,22 @@ class LighttpdCustomConfigEvidenceSafetyTest extends TestCase
 
     public function testCorruptBytesAnywhereInEitherStreamCannotSupplyAttribution(): void
     {
-        $line = $this->capture()['stderr'];
+        $line = self::CAPTURE['stderr'];
         foreach (["\0".$line, $line."\0", $line."\nignored\0", "ignored\0\n".$line,
             "source: \0".self::PATH.' line: 19 pos: 19 parser failed', "\0"] as $output) {
-            foreach (\pmssTestingFieldMutations(array_replace($this->capture(), ['stdout' => $line]),
+            foreach (\pmssTestingFieldMutations(array_replace(self::CAPTURE, ['stdout' => $line]),
                 ['stdout', 'stderr'], [$output]) as [, $capture]) {
                 $this->assertSame(null, \pmssLighttpdWatchdogCustomConfigFailure(self::HOME, $capture));
             }
         }
         foreach (['', "\0".self::HOME, self::HOME."\0", "/home/fixt\0ur01", "\0"] as $home) {
-            $this->assertSame(null, \pmssLighttpdWatchdogCustomConfigFailure($home, $this->capture()));
+            $this->assertSame(null, \pmssLighttpdWatchdogCustomConfigFailure($home, self::CAPTURE));
         }
     }
 
     public function testNativeFailuresKeepStreamSelectionDuplicatesAndAmbiguityPolicy(): void
     {
-        $line = $this->capture()['stderr'];
+        $line = self::CAPTURE['stderr'];
         foreach ([1, 2, 255, -1] as $status) {
             foreach ([[$line, ''], ['', $line], [$line, $line], [$line."\n".$line, ''],
                 ["unrelated diagnostic\n".$line, ''], ['', $line."\r\n"]] as [$stderr, $stdout]) {
@@ -82,7 +79,7 @@ class LighttpdCustomConfigEvidenceSafetyTest extends TestCase
             }
         }
         // Valid text without one unique eligible fragment remains unattributed.
-        foreach (\pmssTestingFieldMutations($this->capture(), ['stderr'],
+        foreach (\pmssTestingFieldMutations(self::CAPTURE, ['stderr'],
             ['', 'Permission denied', str_replace(self::PATH, self::HOME.'/.lighttpd.conf', $line),
                 $line."\n".str_replace('fixture.conf', 'other.conf', $line)]) as [, $capture]) {
             $this->assertSame(null, \pmssLighttpdWatchdogCustomConfigFailure(self::HOME, $capture));
