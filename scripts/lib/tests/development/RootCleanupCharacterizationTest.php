@@ -198,9 +198,8 @@ class RootCleanupCharacterizationTest extends TestCase
         $this->assertStringContainsString('removed security log /var/log/auth.log.50.gz (300 bytes', $stderr[1]);
         $this->assertStringContainsString('root use 95% >= 90%', $stderr[0]);
         $entry = $this->jsonEntry($result);
-        $this->assertSame(['/var/log/auth.log.92.gz' => [300, 100], '/var/log/auth.log.50.gz' => [300, 200]], $entry['security_logs_removed']);
-        $this->assertSame(600, $entry['freed_bytes']['security_logs']);
-        $this->assertSame(89, $entry['root_use_pct_after']);
+        $this->assertSame([['/var/log/auth.log.92.gz' => [300, 100], '/var/log/auth.log.50.gz' => [300, 200]], 600, 89],
+            [$entry['security_logs_removed'], $entry['freed_bytes']['security_logs'], $entry['root_use_pct_after']]);
         $this->assertSame('security_logs_removed', array_keys($entry)[count($entry) - 1], 'additive key comes last');
     }
 

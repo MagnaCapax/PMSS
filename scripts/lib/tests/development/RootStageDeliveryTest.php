@@ -115,10 +115,9 @@ PHP
             if ($index >= 2) $this->assertSame(['1001', '/fixture/1001/file', 'panel'], $events[1]);
             $this->assertSame([[0, 0], [0, 0], [1, 0], [0, 1]][$index], $counts);
         }
-        $this->assertSame([], $result[0][2]);
-        $this->assertSame(['[user:1001] Root-stage delivery of /fixture/1001/file skipped: root reserve low'], $result[1][2]);
-        $this->assertSame(['[user:1001] Delivered /fixture/1001/file through the root stage (over quota)'], $result[2][2]);
-        $this->assertSame(['[user:1001] Root-stage delivery of /fixture/1001/file failed: stage=publish rc=23'], $result[3][2]);
+        $this->pmssAssertArraySubsetSame([0 => [], 1 => ['[user:1001] Root-stage delivery of /fixture/1001/file skipped: root reserve low'],
+            2 => ['[user:1001] Delivered /fixture/1001/file through the root stage (over quota)'],
+            3 => ['[user:1001] Root-stage delivery of /fixture/1001/file failed: stage=publish rc=23']], array_column($result, 2));
     }
 
     public function testCopyRoutesOnlyFailedEligibleWritesAndCountsResults(): void
@@ -152,10 +151,9 @@ PHP;
             $this->assertSame(in_array($index, [1, 3], true) ? 1 : 0, count($stageCalls));
             $this->assertSame($index === 1 ? [1, 0] : ($index === 3 ? [0, 1] : [0, 0]), $counts);
         }
-        $this->assertSame([], $result[0][2]);
-        $this->assertSame(["[user:1001] Delivered {$home}/file through the root stage (over quota)"], $result[1][2]);
-        $this->assertSame(["[user:1001] Failed to copy {$source} to {$home}/file"], $result[2][2]);
-        $this->assertSame(["[user:1001] Root-stage delivery of {$home}/file failed: stage=publish rc=23"], $result[3][2]);
+        $this->pmssAssertArraySubsetSame([0 => [], 1 => ["[user:1001] Delivered {$home}/file through the root stage (over quota)"],
+            2 => ["[user:1001] Failed to copy {$source} to {$home}/file"],
+            3 => ["[user:1001] Root-stage delivery of {$home}/file failed: stage=publish rc=23"]], array_column($result, 2));
         $this->assertStringContainsString('skipped: root reserve low', $result[4][2][0]);
     }
 

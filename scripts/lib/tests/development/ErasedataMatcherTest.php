@@ -122,8 +122,7 @@ for ($n = 0; $n < 3; $n++) {
 echo json_encode([array_keys($claimed), $firstCalls, array_column($GLOBALS['calls'], 'count')]);
 PHP
         );
-        $this->assertSame([$root.'/own'], $result[0]);
-        $this->assertSame([1, 1, 1, 256, 256, 1], $result[1]);
+        $this->pmssAssertArraySubsetSame([0 => [$root.'/own'], 1 => [1, 1, 1, 256, 256, 1]], $result);
         $this->assertSame(array_merge($result[1], [256, 256, 1, 256, 256, 1, 256, 256, 1]), $result[2]);
         // A one-file magnet can change size without changing its file count.
         $this->assertSame([$root.'/own' => true], $this->match($root, <<<'PHP'

@@ -26,9 +26,8 @@ class UpdateNetworkingTemplateTest extends TestCase
         $config = include $target;
         $this->assertTrue(is_array($config), 'Expected generated network config to return an array');
         $this->pmssAssertArraySubsetSame(['interface' => 'ens3', 'speed' => '1000'], $config);
-        $this->assertSame(false, $config['throttle']['progressiveThrottleEnabled']);
-        $this->assertSame(array('overagePercent' => 0, 'capMbit' => 100), $config['throttle']['overageStages'][0]);
-        $this->assertSame(80, $config['throttle']['limitSoft']);
+        $this->assertSame([false, array('overagePercent' => 0, 'capMbit' => 100), 80],
+            [$config['throttle']['progressiveThrottleEnabled'], $config['throttle']['overageStages'][0], $config['throttle']['limitSoft']]);
         $this->assertSame(array('Created default network configuration'), $messages);
     }
 

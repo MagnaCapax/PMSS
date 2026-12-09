@@ -129,7 +129,7 @@ class UserSliceSwapHeadroomTest extends TestCase
             \pmssUserSliceSwapHeadroomRead($file, $meminfo));
         [$file, $meminfo] = $this->fixtureFiles('250', $this->meminfo(1000000));
         $read = \pmssUserSliceSwapHeadroomRead($file, $meminfo);
-        $this->assertSame([976 * self::MIB, 100, 'userSliceSwapPercent 250 is above 100; using 100'], [$read['bytes'], $read['percent'], $read['note']]);
+        $this->pmssAssertArraySubsetSame(['bytes' => 976 * self::MIB, 'percent' => 100, 'note' => 'userSliceSwapPercent 250 is above 100; using 100'], $read);
     }
 
     public function testReadIgnoresAnOversizedOrLinkedFileWithANote(): void
@@ -143,7 +143,7 @@ class UserSliceSwapHeadroomTest extends TestCase
         $target = $this->pmssWriteFile(dirname($file).'/elsewhere', '0');
         $this->assertTrue(symlink($target, $file));
         $read = \pmssUserSliceSwapHeadroomRead($file, $meminfo);
-        $this->assertSame([488 * self::MIB, 50, $note], [$read['bytes'], $read['percent'], $read['note']]);
+        $this->pmssAssertArraySubsetSame(['bytes' => 488 * self::MIB, 'percent' => 50, 'note' => $note], $read);
         // A directory in its place is refused the same way; an absent file stays silent.
         [$file, $meminfo] = $this->fixtureFiles(null, $this->meminfo(1000000));
         $this->assertTrue(mkdir($file));
@@ -166,8 +166,7 @@ class UserSliceSwapHeadroomTest extends TestCase
         [$file, $meminfo] = $this->fixtureFiles('100', $this->meminfo(PHP_INT_MAX));
         $this->pmssWithEnv(['PMSS_USER_SLICE_SWAP_PERCENT_PATH' => $file, 'PMSS_USER_SLICE_SWAP_MEMINFO_PATH' => $meminfo], function (): void {
             $read = \pmssUserSliceSwapHeadroomRead();
-            $this->assertSame(PHP_INT_MAX, $read['swapTotal']);
-            $this->assertSame(9223372036853727232, $read['bytes']);
+            $this->pmssAssertArraySubsetSame(['swapTotal' => PHP_INT_MAX, 'bytes' => 9223372036853727232], $read);
         });
     }
 
@@ -243,8 +242,8 @@ class UserSliceSwapHeadroomTest extends TestCase
     {
         $limit = self::L + self::A;
         $held = \pmssUserSliceMemswPlan(self::L, self::L, self::UNLIMITED, $limit + 1, self::A);
-        $this->assertSame([], $held['writes']);
-        $this->assertSame("tenants hold ".($limit + 1)." bytes of anonymous memory plus swap, above the bound $limit: memsw limit not written", $held['note']);
+        $this->pmssAssertArraySubsetSame(['writes' => [],
+            'note' => "tenants hold ".($limit + 1)." bytes of anonymous memory plus swap, above the bound $limit: memsw limit not written"], $held);
         // At the new limit the write goes through, and above-the-bound-but-below-the-limit usage is allowed now.
         $this->assertSame(1, count(\pmssUserSliceMemswPlan(self::L, self::L, self::UNLIMITED, $limit, self::A)['writes']));
         $this->assertSame(1, count(\pmssUserSliceMemswPlan(self::L, self::L, self::UNLIMITED, self::L + 1, self::A)['writes']));
