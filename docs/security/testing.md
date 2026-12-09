@@ -83,14 +83,14 @@ Verify pipe-count differences, close-before-reap ordering, already-reaped handle
 and later-cleanup throwable precedence on a testing machine. Passing those
 fixtures does not establish the external panel allowlist or helper delivery order.
 
-The 2026-12-09 tracked-tree DRY survey inventoried 3,620 PHP, shell, JavaScript
-and prefix-detected source paths. Five-significant-line windows across 2,281
-paths outside selected bundled trees and the protected harness (110-byte minimum,
-variable normalization) found 35 three-or-more-file groups, including imports,
-fixture adapters, panel-loader fallbacks and these terminate/reap blocks.
-Reading the three cleanup callers, their fault fixtures, ADR 0022 and the existing
-`docs/TODO.md` prerequisite confirmed that the local skeleton manifest cannot
-establish external panel delivery closure. The existing customer-support
+The latest 2026-12-09 tracked-tree DRY survey inventoried 3,630 PHP, shell,
+JavaScript and prefix-detected source paths. Eight-significant-line windows across
+2,313 paths outside selected bundled trees (180-byte minimum, variable
+normalization) found five overlapping three-file groups in panel-loader fallbacks.
+Shorter token windows outside test and bundled trees also selected these
+terminate/reap blocks. Reading the three cleanup callers, the Hermes launcher,
+ADR 0022 and the existing `docs/TODO.md` prerequisite confirmed that the local
+skeleton manifest cannot establish external panel delivery closure. The existing customer-support
 `pmssSupportLocalProcessPipesClose()` and operator `pmssProcessPipesClose()`
 retry live streams and propagate the first
 close throwable; these callers' nested `finally` blocks instead retain later
