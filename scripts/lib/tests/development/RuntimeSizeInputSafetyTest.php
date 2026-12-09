@@ -87,4 +87,36 @@ class RuntimeSizeInputSafetyTest extends TestCase
             $this->assertSame($expected, \pmssParseSizeToMiB($raw));
         }
     }
+
+    public function testMiBParserRejectsNonFiniteAndFiniteOverflowOnBothPaths(): void
+    {
+        foreach (['1e400', '-1e400', '1e40', '-1e40', str_repeat('9', 400),
+            str_repeat('9', 400).'M', str_repeat('9', 30), str_repeat('9', 30).'G',
+            INF, -INF, NAN] as $raw) {
+            $this->assertSame(null, \pmssParseSizeToMiB($raw));
+        }
+    }
+
+    public function testMiBParserChecksExactIntegerBoundsBeforeCasting(): void
+    {
+        $upper = -(float) PHP_INT_MIN;
+        foreach ([$upper, $upper + 4096.0, -$upper - 4096.0] as $mib) {
+            // Exact decimal strings avoid PHP's default float-to-string precision loss.
+            $bytes = sprintf('%.0f', $mib * 1048576);
+            foreach ([$bytes, $bytes.'e0'] as $raw) $this->assertSame(null, \pmssParseSizeToMiB($raw));
+            if ($mib > 0) $this->assertSame(null, \pmssParseSizeToMiB(sprintf('%.0f', $mib).'M'));
+        }
+    }
+
+    public function testMiBParserRetainsRepresentableLargeAndNegativeResults(): void
+    {
+        $upper = -(float) PHP_INT_MIN;
+        foreach ([-$upper, -$upper + 4096.0, $upper - 4096.0] as $mib) {
+            $bytes = sprintf('%.0f', $mib * 1048576);
+            foreach ([$bytes, $bytes.'e0'] as $raw) $this->assertSame((int) $mib, \pmssParseSizeToMiB($raw));
+            if ($mib > 0) $this->assertSame((int) $mib, \pmssParseSizeToMiB(sprintf('%.0f', $mib).'M'));
+        }
+        // Byte magnitudes above the integer range remain valid when their MiB result fits.
+        $this->assertSame((int) ($upper / 1048576), \pmssParseSizeToMiB(sprintf('%.0f', $upper)));
+    }
 }

@@ -4,6 +4,14 @@ PMSS splits tests into two tiers:
 - Development: `php scripts/lib/tests/development/Runner.php` — hermetic, fast, no network/system mutation.
 - Production: `php scripts/lib/tests/production/Runner.php` — read-only probes on live hosts after provisioning.
 
+`RuntimeSizeInputSafetyTest` covers both MiB conversion paths in
+`scripts/lib/runtime/values.php`. Non-finite or out-of-range rounded results use
+the existing `null` fallback before integer casting. Exact decimal fixtures check
+the inclusive integer minimum, exclusive upper bound, finite overflow, and large
+byte counts whose MiB result still fits. Legacy grammar, sentinels, signed numeric
+fallback and ordinary rounding remain covered. Execute these fixtures only on a
+testing machine; devbox checks changed-file PHP syntax.
+
 `RuntimeDirectoryEnsureSafetyTest` intercepts `is_dir()` and `mkdir()` for
 `pmssDirEnsureExists()` in `scripts/lib/runtime/filesystem.php`. Only native
 false permits creation or the post-failure race check; only native true proves

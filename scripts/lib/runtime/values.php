@@ -71,7 +71,10 @@ function pmssParseSizeToMiB($value): ?int
     if (strpos($raw, "\0") !== false) return null;
     $raw = trim($raw);
     if ($raw === '' || $raw === 'infinity' || $raw === '0') return null;
-    if (preg_match('/^[0-9.]+\s*[KMG]?B?$/i', $raw) !== 1) return is_numeric($raw) ? (int) round(((float) $raw) / 1048576) : null;
-    $bytes = pmssParseSizeToBytes($raw);
-    return $bytes !== null ? (int) round($bytes / 1048576) : null;
+    $bytes = preg_match('/^[0-9.]+\s*[KMG]?B?$/i', $raw) !== 1
+        ? (is_numeric($raw) ? (float) $raw : null) : pmssParseSizeToBytes($raw);
+    if ($bytes === null) return null;
+    $mib = round($bytes / 1048576);
+    // Check after rounding; the float minimum gives an exact exclusive upper bound.
+    return is_finite($mib) && $mib >= PHP_INT_MIN && $mib < -(float) PHP_INT_MIN ? (int) $mib : null;
 }
