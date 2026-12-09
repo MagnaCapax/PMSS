@@ -31,6 +31,30 @@ class nginxUserLocationHeadersTest extends TestCase
         $this->assertSame(8, $proxied, 'Hermes, Pikkumies, Pikkumies Hermes, user, public, ~, webdav and deluge locations proxy to the account web server');
     }
 
+    public function testQbittorrentDialogQueryDropRendersOnceInsideExistingPrivateLocation(): void
+    {
+        $template = $this->pmssReadRepoFile('etc/seedbox/config/template.nginx-user');
+        foreach (['fixtur01', 'fixtur02'] as $user) {
+            // Match the generator's substitutions; keep nested if braces inside the location.
+            $rendered = strtr($template, ['##username' => $user, '##serverPort' => '15001']);
+            $this->assertSame(1, preg_match('/^location \/user-'.$user.'\/ \{(.*?)^\}/ms', $rendered, $matches));
+            $rule = 'if ($uri = /user-'.$user.'/qbittorrent/addtorrent.html) { set $args ""; }';
+            $this->assertSame(1, substr_count($rendered, $rule));
+            $this->assertSame(1, substr_count($matches[1], $rule));
+            $this->assertSame(1, substr_count($rendered, 'set $args'));
+            $this->assertSame(1, substr_count($rendered, '/qbittorrent/addtorrent.html'));
+            // The dialog keeps the existing upstream, hop/auth headers and connection/rate limits.
+            $this->assertStringContainsAllStrings([
+                'proxy_pass http://127.0.0.1:15001/user-'.$user.'/;',
+                'include /etc/nginx/proxy_params;',
+                'proxy_set_header Upgrade $http_upgrade;',
+                'limit_rate_after 1024m;',
+                'limit_rate 102400k;',
+                'limit_conn addr 16;',
+            ], $matches[1]);
+        }
+    }
+
     public function testWebdavRefusesScriptAndFrameRequestsBeforeProxying(): void
     {
         $body = $this->locations()['location /webdav-##username/'] ?? '';

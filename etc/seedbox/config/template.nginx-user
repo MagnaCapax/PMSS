@@ -105,6 +105,8 @@ location ^~ /user-##username/pikkumies-hermes/ {
 }
 
 location /user-##username/ {
+        # Browser-only dialog query: drop before lighttpd's parser (its control-character switch is server-wide).
+        if ($uri = /user-##username/qbittorrent/addtorrent.html) { set $args ""; }
         proxy_pass http://127.0.0.1:##serverPort/user-##username/;
         # A page here may not widen a service worker's scope over other paths on this host.
         proxy_hide_header Service-Worker-Allowed;

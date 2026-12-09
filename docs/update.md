@@ -954,6 +954,31 @@ Dry-run a release update to inspect logging only:
   pattern: one focused responsibility per file, concise docblocks, and reuse of
   the runtime helpers for logging.
 
+### qBittorrent shared add dialog (Refs #1357)
+
+The per-user nginx template clears the upstream query only for the exact
+`/user-<account>/qbittorrent/addtorrent.html` path inside the existing private
+location. The dialog reads its source list and search engines from the browser's
+address, which this internal change preserves. Lighttpd rejects encoded control
+characters before URL rules run; its parser switch is server-wide. This narrow
+transport exception to ADR 0009 avoids changing that parser or adding a location,
+app-port proxy or authentication rule. Normal updates regenerate existing account
+configs and activate them through the final validated nginx reload.
+
+The stock 8 KB request-line limit still bounds a shared dialog; larger batches
+need separate dialogs or direct POST. Front access-log queries and referrers are
+unchanged. Before rollout, on testing machines:
+
+- Run `nginx -t` for the rendered configuration on each supported Debian release.
+- Use a stub upstream retaining the real `proxy_params` include, loopback bind and
+  hop header. Confirm the newline query reaches it as a bare dialog path.
+- On an account without a parser override, compare unauthenticated single-source
+  and newline-source requests (both should challenge with 401); removing the
+  condition must reproduce lighttpd's 400. Confirm encoded controls on other
+  panel/public queries and in paths remain refused. After panel login, count two
+  files, two magnet links and two search results in shared adds, both in the panel
+  tab and at the direct path. Keep the app's separate login boundary.
+
 ### Interactive capture (development)
 
 To capture the full interactive run while keeping output visible, use `script`:
