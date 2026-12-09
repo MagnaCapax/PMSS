@@ -10,6 +10,13 @@ class StreamCloseEvidenceSafetyTest extends TestCase
     /** Pin destructive-work order independently of its result decoder. */
     private const TRIM_EVENTS = ['open', 'lock', 'identity', 'truncate', 'flush', 'close'];
 
+    /** Closure refusal retains each caller's failure shape and prevents final pathname observations. */
+    private const FAILURES = [
+        [null, true, ['open', 'stat', 'close'], false],
+        [null, true, ['open', 'stat', ['seek', 0], ['read', 1024], 'close'], false],
+        [['status' => 'error', 'reason' => 'close_failed', 'sizeBefore' => 128], true, self::TRIM_EVENTS, false],
+    ];
+
     public function testMalformedCloseResultsCannotCertifyAnyCompletion(): void
     {
         $script = $this->fixture().<<<'PHP'
@@ -35,7 +42,7 @@ PHP;
             [['status' => 'trimmed', 'sizeBefore' => 128, 'sizeAfter' => 0], true,
                 array_merge(self::TRIM_EVENTS, ['cache', 'size']), false],
         ];
-        $rows = array_merge($success, ...array_fill(0, 23, $this->failures()));
+        $rows = array_merge($success, ...array_fill(0, 23, self::FAILURES));
         // Returned resources stay caller-owned, and plausible text objects must never be converted.
         $this->assertSame([$rows, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
     }
@@ -53,20 +60,10 @@ foreach (caseKinds(['close' => 'close fault']) as $type) {
 }
 echo json_encode($rows);
 PHP;
-        $expected = $this->failures();
+        $expected = self::FAILURES;
         // A close throwable supersedes a result without becoming a synthesized close_failed record.
         $expected[2][0] = null;
         $this->assertSame(array_merge($expected, $expected), $this->pmssRunInlinePhpJson($script));
-    }
-
-    /** Closure refusal retains each caller's failure shape and prevents final pathname observations. */
-    private function failures(): array
-    {
-        return [
-            [null, true, ['open', 'stat', 'close'], false],
-            [null, true, ['open', 'stat', ['seek', 0], ['read', 1024], 'close'], false],
-            [['status' => 'error', 'reason' => 'close_failed', 'sizeBefore' => 128], true, self::TRIM_EVENTS, false],
-        ];
     }
 
     /** Intercept all three modules' filesystem boundaries; only private memory streams open. */

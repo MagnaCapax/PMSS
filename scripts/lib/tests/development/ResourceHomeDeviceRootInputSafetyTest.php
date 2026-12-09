@@ -7,6 +7,8 @@ require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 
 class ResourceHomeDeviceRootInputSafetyTest extends TestCase
 {
+    private const KEYS = ['9:1' => true, '8:0' => true];
+
     public function testUnusableRootsCannotReachMountOrTopologyProbes(): void
     {
         $cases = [];
@@ -23,7 +25,7 @@ class ResourceHomeDeviceRootInputSafetyTest extends TestCase
         foreach (['/sys/class/block', '/fixture/block', '/fixture/block///', 'relative', '/', '///', '0', ' '] as $root) {
             foreach ([false, true] as $runner) {
                 $cases[] = ['root' => $root, 'runner' => $runner];
-                $expected[] = [$this->keys(), $this->events(rtrim($root, '/'), $runner)];
+                $expected[] = [self::KEYS, $this->events(rtrim($root, '/'), $runner)];
             }
         }
         $this->assertSame($expected, $this->observe($cases));
@@ -34,20 +36,15 @@ class ResourceHomeDeviceRootInputSafetyTest extends TestCase
         // One child owns one fresh static cache; invalid requests remain refused after caching.
         $this->assertSame([
             [null, []],
-            [$this->keys(), $this->events('/fixture/block', false)],
-            [$this->keys(), $this->events('/sys/class/block', false)],
+            [self::KEYS, $this->events('/fixture/block', false)],
+            [self::KEYS, $this->events('/sys/class/block', false)],
             [null, []],
             [null, []],
-            [$this->keys(), []],
+            [self::KEYS, []],
         ], $this->observe([
             ['root' => ''], ['root' => '/fixture/block'], ['default' => true],
             ['root' => ''], ['root' => "/sys/class/block\0"], ['root' => '/sys/class/block'],
         ]));
-    }
-
-    private function keys(): array
-    {
-        return ['9:1' => true, '8:0' => true];
     }
 
     /** Expected mount, topology and device-key read order for a complete observation. */

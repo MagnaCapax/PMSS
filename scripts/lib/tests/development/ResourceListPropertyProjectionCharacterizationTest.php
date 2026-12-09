@@ -6,6 +6,12 @@ require_once __DIR__.'/../common/TestCase.php';
 
 final class ResourceListPropertyProjectionCharacterizationTest extends TestCase
 {
+    /** Different decoders deliberately retain different numeric acceptance rules. */
+    private const PROPERTIES = ['MemoryHigh' => '1073741824', 'MemoryMax' => 'infinity', 'CPUWeight' => '2.9',
+        'CPUQuota' => '250%', 'CPUQuotaPerSecUSec' => '600ms', 'CPUQuotaPeriodUSec' => '5s',
+        'IOWeight' => 0, 'IOReadBandwidthMax' => '8:0 1048576', 'IOWriteBandwidthMax' => '-12',
+        'IOReadIOPSMax' => '0', 'IOWriteIOPSMax' => '1e3', 'TasksMax' => 'infinity'];
+
     /** Replace host observations while executing the complete resourcesListModel.php projection. */
     private function entry(array $properties): array
     {
@@ -27,15 +33,6 @@ PHP;
         return $this->pmssRunInlinePhpJson($script);
     }
 
-    /** Different decoders deliberately retain different numeric acceptance rules. */
-    private function properties(): array
-    {
-        return ['MemoryHigh' => '1073741824', 'MemoryMax' => 'infinity', 'CPUWeight' => '2.9',
-            'CPUQuota' => '250%', 'CPUQuotaPerSecUSec' => '600ms', 'CPUQuotaPeriodUSec' => '5s',
-            'IOWeight' => 0, 'IOReadBandwidthMax' => '8:0 1048576', 'IOWriteBandwidthMax' => '-12',
-            'IOReadIOPSMax' => '0', 'IOWriteIOPSMax' => '1e3', 'TasksMax' => 'infinity'];
-    }
-
     public function testFullRowRetainsFieldTypesOrderAndHostObservationSequence(): void
     {
         $this->assertSame([
@@ -46,7 +43,7 @@ PHP;
                 'network_limit_gib' => 50, 'network_used_gib' => 12.5, 'process_max' => null, 'suspended' => true],
             [['directory', '/home/fixtur01/www-disabled'], ['quota', 20],
                 ['limit', 'trafficLimits/fixtur01'], ['traffic', 'traffic/fixtur01']],
-        ], $this->entry($this->properties()));
+        ], $this->entry(self::PROPERTIES));
     }
 
     public function testOrderedProjectionKeepsNullsZerosAndQuotaFallbackPolicy(): void
@@ -59,7 +56,7 @@ PHP;
             ['8:0 42', '0%', '1500ms', 42, null],
             ['9999999999999999', '85%', '1500ms', null, 85],
         ] as [$memory, $quota, $perSecond, $expectedMemory, $expectedQuota]) {
-            [$entry] = $this->entry(array_replace($this->properties(), [
+            [$entry] = $this->entry(array_replace(self::PROPERTIES, [
                 'MemoryHigh' => $memory, 'CPUQuota' => $quota, 'CPUQuotaPerSecUSec' => $perSecond,
             ]));
             $this->pmssAssertArraySubsetSame(['memory_high' => $expectedMemory, 'cpu_quota_percent' => $expectedQuota,

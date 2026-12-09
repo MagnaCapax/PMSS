@@ -6,6 +6,9 @@ require_once __DIR__.'/../common/TestCase.php';
 
 class StorageHealthHomeActivityInputSafetyTest extends TestCase
 {
+    /** Keep operator and customer readers independent while running the same boundary cases. */
+    private const SOURCES = ['scripts/lib/storageHealth/raidHome.php', 'etc/skel/www/storageHealthRaid.php'];
+
     public function testMalformedRowsAndTextCannotConvertObjectsOrConsumeStreams(): void
     {
         $body = <<<'PHP'
@@ -29,7 +32,7 @@ $observed = \pmssTestingTextContainerCapture('md1', static function ($containers
 });
 echo json_encode($observed);
 PHP;
-        foreach ($this->sources() as $path) {
+        foreach (self::SOURCES as $path) {
             $this->assertSame([[126, 0, 0], true, false, 0, 0, 0],
                 $this->pmssRunInlinePhpJson($this->fixture($path).$body), $path);
         }
@@ -51,7 +54,7 @@ foreach (\pmssTestingNulInsertions('recovery = 7.5% finish=60.0min speed=2000K/s
 }
 echo json_encode([count($results) > 0, !in_array(false, $results, true)]);
 PHP;
-        foreach ($this->sources() as $path) {
+        foreach (self::SOURCES as $path) {
             $this->assertSame([true, true], $this->pmssRunInlinePhpJson($this->fixture($path).$body), $path);
         }
     }
@@ -75,16 +78,10 @@ foreach ($cases as [$entries, $expected]) {
 }
 echo json_encode($results);
 PHP;
-        foreach ($this->sources() as $path) {
+        foreach (self::SOURCES as $path) {
             $this->assertSame(array_fill(0, 12, true),
                 $this->pmssRunInlinePhpJson($this->fixture($path).$body), $path);
         }
-    }
-
-    /** Keep operator and customer readers independent while running the same boundary cases. */
-    private function sources(): array
-    {
-        return ['scripts/lib/storageHealth/raidHome.php', 'etc/skel/www/storageHealthRaid.php'];
     }
 
     /** Only the mount reader and canonical lookup are intercepted; parsing uses the shipped helper. */
