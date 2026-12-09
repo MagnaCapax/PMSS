@@ -218,6 +218,23 @@ applies: no extraction, runtime LOC delta 0 and concepts delta 0; consolidation
 remains unmet. No runtime, cooling-period or protected harness files changed.
 No PHP/shell syntax checks or deleted-symbol searches apply; tests stay on CI/the VM.
 
+The recheck at `3110bab6f` inventoried 5,411 tracked paths and 3,699 source
+candidates by extension, PHP prefix or shebang, including bundled and
+extensionless sources. Five-significant-line windows across 1,079 paths outside
+test/testing and known bundled trees (100-byte minimum, variable/declaration-name
+normalization) matched these fallbacks alongside iterator, path-segment and
+process-cleanup setup. Whole-function comparisons covered 2,546 PHP files;
+a separate first-party PHP-bearing pass examined 15,403 declarations across
+2,266 files, balancing interpolation braces and normalizing variables,
+identifiers and literals at a 25-token minimum. These heuristics do not prove
+equivalent behavior or exclude other duplication. Reading the three facades and
+`PanelFacadeLoaderCompatibilityTest` reconfirmed the delivery prerequisite and
+legacy absent-batch-API contract. The architectural stop applies: no extraction,
+runtime LOC delta 0 and concepts delta 0; consolidation remains unmet. No runtime,
+cooling-period or protected harness files changed. No PHP/shell files or symbols
+changed, so syntax checks and deleted-symbol searches do not apply. Tests remain
+on CI/the testing machine.
+
 ## References
 
 - #1254
