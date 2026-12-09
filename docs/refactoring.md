@@ -1785,6 +1785,22 @@ LOC delta 0, concepts delta 0. The net-negative objective remains unmet; existin
 tests and the protected harness remain unchanged. No PHP/shell syntax checks
 apply to this documentation-only record; test execution stays on the testing VM.
 
+The 2026-12-09 whole-tree size survey additionally compared network-speed
+acquisition and resource counter readers. `network/linkSpeed.php` returns
+integer Mbit/s, bounds decimal observations, and suppresses host fallback when
+a sysfs fixture root is supplied. `motd/network.php` returns display strings,
+retains ethtool tokens, and falls back to the configured shaping rate when the
+result does not start with a digit. Their similar sysfs/ethtool sequence alone
+does not establish an interchangeable reader. Likewise, `resources/v1Counters.php`
+lets the first numeric row claim a requested field even when its value is
+unrepresentable or reaches the sentinel; the defensive memory-breakdown reader
+in `resources/counters.php` overwrites duplicate fields and casts digit strings
+directly. Unifying either pair needs those distinctions characterized first.
+No safe, substantial reduction was established within this run's scope; the
+uncertainty stop applies. Runtime LOC and concepts deltas are both 0, with no
+new behavior lock: the requested net-negative outcome remains unmet. This
+record changes documentation only; tests remain assigned to the testing VM.
+
 ### Third-Instance Refactor Trigger
 
 When code review identifies that a proposed function has the same API shape as
