@@ -42,19 +42,41 @@ function pmssRootStageContext(string $path): ?array
     return [$root, $home, $parts[0]];
 }
 
-/** Discard only old empty stage directories created under the trusted parent. */
+/**
+ * Discard old private stage directories created under the trusted parent: empty ones, and ones a
+ * killed publisher left holding only its staged `file` (PHP runs no `finally` on SIGTERM, SIGKILL or
+ * power loss, so the writer's own cleanup never ran).
+ *
+ * Trust boundary: the home root is root-owned and not group/other writable (checked above and kept
+ * at 0751 by update-step2), every stage is a root 0700 directory and the leftover must be a
+ * root-owned regular file with one link, so no account can create, swap or link anything on this
+ * path and the by-path unlink has no replaceable component. One fixed name is removed: no recursion,
+ * nothing is read from the file, and unlink/rmdir never follow a final symlink.
+ */
 function pmssRootStageSweep(string $root): void
 {
     $parent = @lstat($root);
     if (!is_array($parent) || ($parent['mode'] & 0170000) !== 0040000
         || $parent['uid'] !== 0 || ($parent['mode'] & 0022) !== 0) return;
+    $cutoff = time() - 3600;
     foreach (pmssDirectoryEntriesRead($root) ?: [] as $entry) {
         if (strpos($entry, '.pmss-root-stage-') !== 0) continue;
         $path = $root.'/'.$entry;
         $stat = @lstat($path);
         if (!is_array($stat) || ($stat['mode'] & 0177777) !== 0040700
-            || $stat['uid'] !== 0 || $stat['mtime'] > time() - 3600) continue;
-        if (pmssDirectoryEntriesRead($path) === []) @rmdir($path);
+            || $stat['uid'] !== 0 || $stat['mtime'] > $cutoff) continue;
+        $inside = pmssDirectoryEntriesRead($path);
+        if (!is_array($inside)) continue;
+        if (array_values($inside) === ['file']) {
+            // Only that one shape is reclaimed; a link, directory, foreign owner or fresh file is kept.
+            $file = $path.'/file';
+            $staged = @lstat($file);
+            if (!pmssUserFileStatIsSingleRegular($staged) || $staged['uid'] !== 0
+                || $staged['mtime'] > $cutoff || !@unlink($file)) continue;
+            error_log('Removed leftover staged file ('.$staged['size'].' bytes) from root stage '.$entry);
+        }
+        // rmdir refuses a directory that still holds an entry, so any other content stays.
+        @rmdir($path);
     }
 }
 

@@ -121,6 +121,78 @@ final class ManagedFileWriteSafetyTest extends TestCase
         foreach ([$nonempty, $fresh, $wrongMode] as $path) $this->assertTrue(is_dir($path));
     }
 
+    /** A publisher killed after staging leaves one `file`; only that exact aged root-owned shape is reclaimed. */
+    public function testRootStageSweepReclaimsOnlyAnAgedRootOwnedLeftoverFile(): void
+    {
+        $old = time() - 7200;
+        // A stage directory holding the given entries (null content = a subdirectory), each side back-dated unless fresh.
+        $stage = function (string $name, array $files, int $mode = 0700, bool $ageEntries = true, bool $ageDir = true) use ($old): string {
+            $dir = $this->pmssEnsureDir($this->tempDir.'/.pmss-root-stage-'.$name, $mode);
+            foreach ($files as $entry => $content) {
+                if ($content === null) {
+                    $this->pmssEnsureDir($dir.'/'.$entry);
+                } else {
+                    $this->pmssWriteFile($dir.'/'.$entry, $content);
+                }
+                if ($ageEntries) touch($dir.'/'.$entry, $old);
+            }
+            // Creating entries refreshed the directory time, so back-date it last.
+            if ($ageDir) touch($dir, $old);
+            return $dir;
+        };
+        $removed = [
+            'empty' => $stage('empty', []),
+            'leftover' => $stage('leftover', ['file' => 'staged-12']),
+        ];
+        $kept = [
+            'freshfile' => $stage('freshfile', ['file' => 'x'], 0700, false, true),
+            'freshdir' => $stage('freshdir', ['file' => 'x'], 0700, true, false),
+            'wrongmode' => $stage('wrongmode', ['file' => 'x'], 0755),
+            'extra' => $stage('extra', ['file' => 'x', 'extra' => 'y']),
+            'othername' => $stage('othername', ['other' => 'x']),
+            'dirfile' => $stage('dirfile', ['file' => null]),
+            'hardlink' => $stage('hardlink', ['file' => 'x']),
+            'foreignfile' => $stage('foreignfile', ['file' => 'x']),
+            'foreigndir' => $stage('foreigndir', ['file' => 'x']),
+            'symlink' => $stage('symlink', []),
+        ];
+        // A second name for the staged file gives it two links.
+        $this->assertTrue(link($kept['hardlink'].'/file', $this->tempDir.'/second-name'));
+        // The link target lies outside every stage; the link itself is back-dated, so only its type can keep it.
+        $outside = $this->pmssWriteFile($this->tempDir.'/outside-target', 'outside');
+        $this->assertTrue(symlink($outside, $kept['symlink'].'/file'));
+        $this->assertSame(0, $this->pmssExecArgvCommand(['touch', '-h', '-d', '@'.$old, $kept['symlink'].'/file'])['rc']);
+        touch($kept['symlink'], $old);
+
+        // The fixture runs unprivileged: the child reports uid 0 for every object but the two named foreign ones.
+        $script = <<<'PHP'
+namespace RootStageSweepFixture;
+function lstat($path) {
+    $stat = \lstat($path);
+    if (is_array($stat)) $stat['uid'] = in_array($path, $GLOBALS['foreign'], true) ? 1234 : 0;
+    return $stat;
+}
+function error_log($message) { $GLOBALS['log'][] = $message; return true; }
+PHP;
+        $script .= '$GLOBALS["foreign"] = '.var_export([$kept['foreignfile'].'/file', $kept['foreigndir']], true).'; $GLOBALS["log"] = [];';
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/rootStage.php', 'RootStageSweepFixture');
+        $script .= 'pmssRootStageSweep('.var_export($this->tempDir, true).'); pmssRootStageSweep('.var_export($this->tempDir, true).');'
+            .'echo json_encode($GLOBALS["log"]);';
+        $log = $this->pmssRunInlinePhpJson($script);
+
+        foreach ($removed as $label => $dir) $this->assertFalse(file_exists($dir), $label.' must be reclaimed');
+        foreach ($kept as $label => $dir) $this->assertTrue(is_dir($dir), $label.' must be kept');
+        foreach (['freshfile', 'freshdir', 'hardlink', 'foreignfile', 'foreigndir'] as $label) {
+            $this->assertSame('x', file_get_contents($kept[$label].'/file'), $label);
+        }
+        $this->assertSame('y', file_get_contents($kept['extra'].'/extra'));
+        $this->assertTrue(is_link($kept['symlink'].'/file'));
+        $this->assertSame('outside', file_get_contents($outside));
+        $this->assertTrue(is_dir($kept['dirfile'].'/file'));
+        // One log line, for the one removed file, naming the stage and size and nothing about any account.
+        $this->assertSame(['Removed leftover staged file (9 bytes) from root stage .pmss-root-stage-leftover'], $log);
+    }
+
     public function testEnsureSafeDirTightensAnExistingDirectoryMode(): void
     {
         $path = $this->pmssMakeTempDir('pmss-safe-dir-existing-', 0755);
