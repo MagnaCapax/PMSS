@@ -1356,6 +1356,21 @@ The architectural stop applies: no extraction, runtime LOC delta 0 and concepts
 delta 0; consolidation remains unmet. No PHP/shell files or symbols changed,
 so syntax checks and deleted-symbol searches do not apply. Tests stay on CI/the VM.
 
+The recheck at `a425a8327` inventoried 3,637 tracked source paths by PHP, shell
+and JavaScript extensions, PHP prefix or shebang. Variable-normalized five-line
+windows (110-byte minimum) across 1,070 paths outside bundled, test and testing
+support trees found nine three-file groups: eight overlapping panel-loader
+fallbacks and one iterator-construction window. Four-line windows (85-byte
+minimum) additionally selected customer command cleanup, whose distinct capture
+and cleanup contracts remain documented in `docs/contracts.md`. Six-line windows
+(160-byte minimum) across 1,183 development test files found one three-file
+fixture-setup match; this does not establish a substantial shared runtime arc.
+The facades and `PanelFacadeLoaderCompatibilityTest` still require ADR 0322's
+independent legacy loading. The architectural stop applies; no extraction was
+made, and consolidation remains unmet. Cumulative runtime LOC delta 0; concepts
+delta 0. Only this audit record changed: no PHP/shell syntax checks or deleted
+symbols apply, and test execution remains on the testing VM/CI.
+
 Warning-free input fixtures share `pmssAssertNoPhpWarnings()` for PHP error-handler
 installation, capture and restoration. Keep malformed inputs and expected values
 at the callers. Every captured warning fails the shared empty-capture assertion;
