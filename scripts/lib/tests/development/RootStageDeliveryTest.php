@@ -108,12 +108,11 @@ foreach ([[null, true], ['root reserve low', true], ['over quota', true], ['home
 echo json_encode($results);
 PHP
         );
-        foreach ($result as $index => [$ok, $events, $logs, $counts]) {
-            $this->assertSame([null, null, true, false][$index], $ok);
-            $this->assertSame(['1001', '/fixture/1001', 5], $events[0]);
-            $this->assertSame($index < 2 ? 1 : 2, count($events));
-            if ($index >= 2) $this->assertSame(['1001', '/fixture/1001/file', 'panel'], $events[1]);
-            $this->assertSame([[0, 0], [0, 0], [1, 0], [0, 1]][$index], $counts);
+        foreach ($result as $index => $row) {
+            $events = [['1001', '/fixture/1001', 5]];
+            if ($index >= 2) $events[] = ['1001', '/fixture/1001/file', 'panel'];
+            $this->pmssAssertArraySubsetSame([0 => [null, null, true, false][$index], 1 => $events,
+                3 => [[0, 0], [0, 0], [1, 0], [0, 1]][$index]], $row);
         }
         $this->pmssAssertArraySubsetSame([0 => [], 1 => ['[user:1001] Root-stage delivery of /fixture/1001/file skipped: root reserve low'],
             2 => ['[user:1001] Delivered /fixture/1001/file through the root stage (over quota)'],
@@ -143,13 +142,12 @@ foreach ([[true, null, true], [false, 'over quota', true], [false, null, true],
 echo json_encode($results);
 PHP;
         $result = $this->runFixture($script, ['PMSS_HOME_DIR' => $root]);
-        foreach ($result as $index => [$ok, $events, $logs, $stageCalls, $counts]) {
-            $this->assertSame($index < 2, $ok);
-            $this->assertSame(['1001', $home, $home.'/file', 'panel', 0755, true], $events[0]);
-            $this->assertSame($index === 0 ? 1 : 2, count($events));
-            if ($index > 0) $this->assertSame(['1001', $home, 5], $events[1]);
-            $this->assertSame(in_array($index, [1, 3], true) ? 1 : 0, count($stageCalls));
-            $this->assertSame($index === 1 ? [1, 0] : ($index === 3 ? [0, 1] : [0, 0]), $counts);
+        foreach ($result as $index => $row) {
+            $events = [['1001', $home, $home.'/file', 'panel', 0755, true]];
+            if ($index > 0) $events[] = ['1001', $home, 5];
+            $this->pmssAssertArraySubsetSame([0 => $index < 2, 1 => $events,
+                4 => $index === 1 ? [1, 0] : ($index === 3 ? [0, 1] : [0, 0])], $row);
+            $this->assertSame(in_array($index, [1, 3], true) ? 1 : 0, count($row[3]));
         }
         $this->pmssAssertArraySubsetSame([0 => [], 1 => ["[user:1001] Delivered {$home}/file through the root stage (over quota)"],
             2 => ["[user:1001] Failed to copy {$source} to {$home}/file"],

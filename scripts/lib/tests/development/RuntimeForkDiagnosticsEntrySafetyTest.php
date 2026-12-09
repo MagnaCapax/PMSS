@@ -25,11 +25,10 @@ PHP
         );
         $this->assertSame([true, false, 0, 0, 0], array_slice($result, 1));
         [$rows, $position] = $result[0];
-        $this->assertSame(0, $position);
-        $this->assertSame(50, count($rows));
-        foreach (array_chunk($rows, 2) as [$first, $partial]) {
-            $this->assertSame($this->expected('n/a', ['open', 'read', 'close', 'cgroup'], ['99']), $first);
-            $this->assertSame($this->expected('n/a', ['open', 'read', 'read', 'close', 'cgroup'], ['99']), $partial);
+        $this->assertSame([0, 50], [$position, count($rows)]);
+        foreach (array_chunk($rows, 2) as $pair) {
+            $this->assertSame([$this->expected('n/a', ['open', 'read', 'close', 'cgroup'], ['99']),
+                $this->expected('n/a', ['open', 'read', 'read', 'close', 'cgroup'], ['99'])], $pair);
         }
     }
 

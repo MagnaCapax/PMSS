@@ -52,9 +52,8 @@ class FilemanagerDownloadTest extends TestCase
             'bytes='.$last.'-'.$last => [$last, $last], 'Bytes= 5-9 ' => [5, 9],
         ] as $range => [$from, $to]) {
             [$headers, $body] = $this->download($function, $file, ['HTTP_RANGE' => $range]);
-            $this->assertSame('HTTP/1.1 206 Partial Content', $headers['status'] ?? null, $range);
-            $this->assertSame("bytes $from-$to/$size", $headers['Content-Range'] ?? null, $range);
-            $this->assertSame((string) ($to - $from + 1), $headers['Content-Length'] ?? null, $range);
+            $this->pmssAssertArraySubsetSame(['status' => 'HTTP/1.1 206 Partial Content',
+                'Content-Range' => "bytes $from-$to/$size", 'Content-Length' => (string) ($to - $from + 1)], $headers, $range);
             $this->assertTrue($body === substr($content, $from, $to - $from + 1), $range.': '.strlen($body).' bytes');
         }
         foreach (['bytes='.$size.'-', 'bytes=99999999-', 'bytes=-0'] as $range) {

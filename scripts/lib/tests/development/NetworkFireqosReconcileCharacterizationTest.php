@@ -50,12 +50,10 @@ PHP;
     [__NAMESPACE__.'\\networkFireqosReconcile', [['throttle' => ['max' => 90]], ['fixtur01', 'fixtur02']]]);
 echo json_encode([$captured[1], $events, $GLOBALS['case']['reads']]);
 PHP;
-            [$output, $trace, $remaining] = $this->pmssRunInlinePhpJson($script);
-            $this->assertSame($expected, $output);
+            $result = $this->pmssRunInlinePhpJson($script);
             $events = $binary ? $prefix : [['binary', 'fireqos']];
             if ($expected !== '') $events = array_merge($events, [['exec', $command], ['read', '/fixture/policy']]);
-            $this->assertSame($events, $trace);
-            $this->assertSame($binary ? [] : $reads, $remaining);
+            $this->pmssAssertArraySubsetSame([0 => $expected, 1 => $events, 2 => $binary ? [] : $reads], $result);
         }
     }
 

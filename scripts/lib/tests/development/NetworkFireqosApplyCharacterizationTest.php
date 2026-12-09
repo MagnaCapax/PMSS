@@ -39,7 +39,7 @@ PHP;
 [$captured, $events] = operationObserve('pmssTestingOperationSnapshot', [__NAMESPACE__.'\\networkApplyFireqos', ["POLICY\n"]]);
 echo json_encode(array_merge($captured, [$events]));
 PHP;
-            [$result, $error, $trace] = $this->pmssRunInlinePhpJson($script);
+            $result = $this->pmssRunInlinePhpJson($script);
             $expected = array_slice($prefix, 0, ['config-dir' => 1, 'log-dir' => 2, 'write' => 3][$mode] ?? 4);
             if ($mode === 'missing') $expected[] = ['log', '[WARN] fireqos binary not found; shaping policy rendered but NOT applied'];
             if (in_array($mode, ['success', 'failed', 'rename', 'throw'], true)) $expected[] = ['exec', $command];
@@ -49,9 +49,8 @@ PHP;
             }
             if ($mode === 'rename') $expected[] = ['unlink', $config];
             if ($mode === 'success') $expected[] = ['unlink', $config.'.failed'];
-            $this->assertSame($expected, $trace, $mode);
-            $this->assertSame($mode === 'throw' ? null : $mode === 'success', $result, $mode);
-            $this->assertSame($mode === 'throw' ? ['RuntimeException', 'activation'] : null, $error, $mode);
+            $this->pmssAssertArraySubsetSame([2 => $expected, 0 => $mode === 'throw' ? null : $mode === 'success',
+                1 => $mode === 'throw' ? ['RuntimeException', 'activation'] : null], $result, $mode);
         }
     }
 }
