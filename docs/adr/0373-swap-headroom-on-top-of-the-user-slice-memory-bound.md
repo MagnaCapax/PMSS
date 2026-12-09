@@ -117,11 +117,13 @@ value matching `-1` or digits, through `timeout ... tee`.
   headroom at 50, and hosts whose swap is on rotational disks swap slowly. Neither was
   measured. The per-host value is the control: lower it, or write `0`.
 - Hosts without swap, and hosts that write `0`, behave as under ADR 0298.
-- Not measured: swap far larger than RAM (every tested headroom was 3% to 15% of the RAM
-  bound; at 50% a host whose swap exceeds its RAM has a headroom close to the whole bound),
-  swap on rotational disks, bare-metal hosts under tenant load, kernel 7.3.4, and whether the
-  headroom removes the stall class discussed in #1384 (its cause is open). A rollout reads `memory.memsw.failcnt` as a rate over a window, with PSI and file
-  refault, before and after, on hosts where memory plus swap sat at the limit.
+- Not measured: swap far larger than RAM (the tested headrooms were 7% to 15% of the RAM
+  bound, on a guest with 975 MiB of swap; the swap size of the 16 GiB guest was not recorded;
+  at 50% a host whose swap exceeds its RAM has a headroom close to the whole bound), swap on
+  rotational disks, bare-metal hosts under tenant load, kernel 7.3.4, and whether the headroom
+  removes the stall class discussed in #1384 (its cause is open). A rollout reads
+  `memory.memsw.failcnt` as a rate over a window, with PSI and file refault, before and after,
+  on hosts where memory plus swap sat at the limit.
 - Delivery is `update.php` only (ADR 0272). The cron applies the new limit at its next tick
   after the update (at most five minutes).
 - Rollback: write `0` to `/etc/seedbox/config/userSliceSwapPercent` for one host (the next
