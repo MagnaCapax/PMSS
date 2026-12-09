@@ -1,7 +1,7 @@
 <?php
 /** Snapshot log primitives loaded by the shared runtime facade. */
 
-/** Resolve env log path, stamp time once, and run a snapshot callback. */
+/** Resolve env log path, stamp time once, and run a snapshot callback returning an integer exit code. */
 function pmssRunSnapshotLogTask(string $scriptName, string $envKey, string $defaultLogPath, callable $callback): int
 {
     $timestamp = date('Y-m-d\\TH:i:s'); $oldUmask = null; $handle = false; $result = 1;
@@ -37,7 +37,9 @@ function pmssRunSnapshotLogTask(string $scriptName, string $envKey, string $defa
         if (function_exists('flock') && @flock($handle, LOCK_EX) !== true) {
             return 1;
         }
-        $result = (int) $callback($handle, $timestamp);
+        $status = $callback($handle, $timestamp);
+        // Only an integer callback status can certify completion; coercion can turn failure into zero.
+        $result = is_int($status) ? $status : 1;
         // A successful callback cannot certify buffered output that failed to flush.
         // Callbacks that close their stream retain responsibility for its completion.
         if ($result === 0 && pmssStreamHandleIsOpen($handle) && @fflush($handle) !== true) $result = 1;
