@@ -42,6 +42,7 @@ class NginxPublicListingPrivacyTest extends TestCase
             'include /etc/nginx/proxy_params;' => 'proxy_set_header Host $host;',
             'include /etc/nginx/webdav_proxy_params;' => 'proxy_set_header Host $host;',
             'root /var/www/acme-challenge;' => 'root '.$dir.';',
+            'access_log /var/log/nginx/access.log' => 'access_log '.$dir.'/access.log',
         ]);
         $listing = '<title>Index of $uri</title><h2>Index of $uri</h2>'
             .'<a href="file.txt">/public-fixtur01/file.txt</a><code>$uri</code><p>$http_accept_encoding</p>';
@@ -55,9 +56,16 @@ class NginxPublicListingPrivacyTest extends TestCase
         foreach (['client_body', 'proxy', 'fastcgi', 'uwsgi', 'scgi'] as $temp) {
             $temps .= $temp.'_temp_path '.$dir.'/'.$temp.";\n";
         }
+        // Production assembles these servers under the main config, whose http
+        // block defines the pmss_* log formats (template.nginx-conf); the
+        // fixture must define them the same way or a server-level access_log
+        // format reference cannot resolve.
+        $mainConf = $this->pmssReadRepoFile('etc/seedbox/config/template.nginx-conf');
+        $this->assertTrue(preg_match_all('/log_format [^;]+;/s', $mainConf, $formatMatches) > 0);
+        $formats = implode("\n", $formatMatches[0])."\n";
         $config = "daemon off; master_process off;\npid ".$dir."/nginx.pid;\nlock_file ".$dir."/nginx.lock;\nerror_log stderr;\nevents {}\n"
             ."http { access_log off; limit_conn_zone \$binary_remote_addr zone=addr:1m;\n"
-            .$temps.$servers.$upstream."\n}\n";
+            .$formats.$temps.$servers.$upstream."\n}\n";
         $path = $this->pmssWriteFile($dir.'/nginx.conf', $config);
         $process = proc_open('exec '.escapeshellarg($nginx).' -p '.escapeshellarg($dir.'/').' -c '.escapeshellarg($path),
             [0 => ['file', '/dev/null', 'r'], 1 => ['file', $dir.'/stdout.log', 'w'], 2 => ['file', $dir.'/stderr.log', 'w']], $pipes);
