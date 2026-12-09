@@ -29,7 +29,7 @@ class HomeFilesDisplayOnlyContractTest extends TestCase
         'scripts/lib/user/planDisplay.php' => ['.planDisplay'],
         'scripts/lib/quota/snapshotRefresh.php' => ['.quota'],
         // Ownership inventory (ADR 0359): names the root-owned files to expect, reads no content.
-        'scripts/lib/user/homeOwnerScanPolicy.php' => ['.planDisplay', '.resourceData', '.throttle', '.torrentThrottle', '.iopsLimit'],
+        'scripts/lib/user/homeOwnerScanPolicy.php' => ['.planDisplay', '.resourceData', '.throttle', '.torrentThrottle', '.iopsLimit', '.media-stack-status.json', 'pmss-user.json'],
         // Compares the display copy only to skip rewriting identical content.
         'scripts/lib/quotaSnapshot.php' => ['.quota'],
         'scripts/lib/resources/processor.php' => ['.resourceData'],
