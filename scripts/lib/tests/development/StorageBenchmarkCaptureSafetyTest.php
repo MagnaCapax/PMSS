@@ -7,6 +7,9 @@ require_once __DIR__.'/../../testing/processFixture.php';
 
 class StorageBenchmarkCaptureSafetyTest extends TestCase
 {
+    /** Pin command bytes and timeout independently of the capture-field decoder. */
+    private const CAPTURE_EVENTS = [['fixture command', 30], ['fixture command', 30], ["blockdev --getsize64 '/dev/fixture'", 30]];
+
     public function testMalformedStatusesAndOutputTypesRemainUnavailableWithoutConversion(): void
     {
         $script = $this->fixture().<<<'PHP'
@@ -22,7 +25,7 @@ $rows = [];
 foreach ($captures as $capture) $rows[] = captureObserve($capture);
 echo json_encode($rows);
 PHP;
-        $this->assertSame(array_fill(0, 29, [[null, null, null], $this->captureEvents()]),
+        $this->assertSame(array_fill(0, 29, [[null, null, null], self::CAPTURE_EVENTS]),
             $this->pmssRunInlinePhpJson($script));
     }
 
@@ -47,7 +50,7 @@ foreach ($cases as $case) $rows[] = captureObserve(['rc' => 0, 'stdout' => $case
 echo json_encode($rows);
 PHP;
         $expected = [];
-        foreach ($cases as $case) $expected[] = [[$case[1], $case[2], $case[3]], $this->captureEvents()];
+        foreach ($cases as $case) $expected[] = [[$case[1], $case[2], $case[3]], self::CAPTURE_EVENTS];
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 
@@ -61,7 +64,7 @@ echo json_encode(\pmssTestingTextContainerCapture('diagnostic', static function 
     return $rows;
 }));
 PHP;
-        $this->assertSame([array_fill(0, 17, [[null, null, null], $this->captureEvents()]), true, false, 0, 0, 0],
+        $this->assertSame([array_fill(0, 17, [[null, null, null], self::CAPTURE_EVENTS]), true, false, 0, 0, 0],
             $this->pmssRunInlinePhpJson($script));
     }
 
@@ -74,7 +77,7 @@ foreach (["\0", "\0warning", "warning\0", "war\0ning", "warning\0suffix", " \0wa
 }
 echo json_encode($rows);
 PHP;
-        $this->assertSame(array_fill(0, 6, [[null, null, null], $this->captureEvents()]),
+        $this->assertSame(array_fill(0, 6, [[null, null, null], self::CAPTURE_EVENTS]),
             $this->pmssRunInlinePhpJson($script));
     }
 
@@ -87,7 +90,7 @@ foreach ([null, '', 'diagnostic', " \t\r\n", "warning\nnext"] as $stderr) {
 }
 echo json_encode($rows);
 PHP;
-        $this->assertSame(array_fill(0, 5, [['001048576', '001048576', 1048576], $this->captureEvents()]),
+        $this->assertSame(array_fill(0, 5, [['001048576', '001048576', 1048576], self::CAPTURE_EVENTS]),
             $this->pmssRunInlinePhpJson($script));
     }
 
@@ -106,12 +109,6 @@ echo json_encode($rows);
 PHP;
         $this->assertSame(array_fill(0, 4, [true, [['fixture command', 30]]]),
             $this->pmssRunInlinePhpJson($script));
-    }
-
-    /** Pin command bytes and timeout independently of the capture-field decoder. */
-    private function captureEvents(): array
-    {
-        return [['fixture command', 30], ['fixture command', 30], ["blockdev --getsize64 '/dev/fixture'", 30]];
     }
 
     /** Intercept scripts/lib/storageBenchmark.php captures and load its device-size consumer. */

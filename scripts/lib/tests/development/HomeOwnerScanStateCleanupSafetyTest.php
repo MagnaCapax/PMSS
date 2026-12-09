@@ -9,6 +9,13 @@ require_once __DIR__.'/../../user/homeOwnerScanState.php';
 
 class HomeOwnerScanStateCleanupSafetyTest extends TestCase
 {
+    /** Both entrypoints keep their original sequence, including encoding before short-circuit writes. */
+    private const TRACES = [
+        'commit' => ['directory', 'lock', 'read', 'merge', 'summary', 'encode-state', 'encode-summary',
+            'events', 'write-state', 'write-summary', 'close'],
+        'unknown' => ['directory', 'lock', 'read', 'summary', 'encode-summary', 'write-summary', 'close'],
+    ];
+
     /** Intercept scripts/lib/user/homeOwnerScanStateWrite.php without touching host state or locks. */
     private function results(array $cases): array
     {
@@ -55,20 +62,10 @@ PHP;
         return $this->pmssRunInlinePhpJson($script);
     }
 
-    /** Both entrypoints keep their original sequence, including encoding before short-circuit writes. */
-    private function traces(): array
-    {
-        return [
-            'commit' => ['directory', 'lock', 'read', 'merge', 'summary', 'encode-state', 'encode-summary',
-                'events', 'write-state', 'write-summary', 'close'],
-            'unknown' => ['directory', 'lock', 'read', 'summary', 'encode-summary', 'write-summary', 'close'],
-        ];
-    }
-
     public function testSuccessAndOrdinaryRefusalsKeepTheirResultsAndOrder(): void
     {
         $cases = $expected = [];
-        foreach ($this->traces() as $writer => $trace) {
+        foreach (self::TRACES as $writer => $trace) {
             $cases[] = [$writer, 'valid', []];
             $expected[] = [true, true, 0, $trace];
             foreach (['directory', 'lock', 'encode-state', 'encode-summary', 'events', 'write-state', 'write-summary', 'close'] as $phase) {
@@ -88,7 +85,7 @@ PHP;
     public function testThrowablesReleaseOwnedLocksAndCleanupFailuresKeepPrecedence(): void
     {
         $cases = $expected = [];
-        foreach ($this->traces() as $writer => $trace) {
+        foreach (self::TRACES as $writer => $trace) {
             foreach ($trace as $index => $phase) {
                 // Failures before acquisition own no handle; later faults may coincide with a close fault.
                 foreach ($index >= 2 && $phase !== 'close' ? [false, true] : [false] as $combined) {

@@ -7,6 +7,10 @@ require_once __DIR__.'/../../testing/processFixture.php';
 
 class HomeInodeDensityCaptureSafetyTest extends TestCase
 {
+    /** Pin the directory probe and stat command independently of the parser. */
+    private const PROBE_EVENTS = [['directory', '/fixture/home'], ['build', 'stat', ['-f', '-c', '%S %b %c', '/fixture/home']],
+        ['step', 'Inspecting home filesystem inode density', 'fixture-stat']];
+
     public function testNonTextCapturesKeepParseWarningWithoutConversion(): void
     {
         $script = $this->fixture().<<<'PHP'
@@ -45,7 +49,7 @@ $rows = [];
 foreach ($cases as $value) $rows[] = check(['stdout' => $value]);
 echo json_encode($rows);
 PHP;
-        $expected = array_merge($this->probeEvents(), [
+        $expected = array_merge(self::PROBE_EVENTS, [
             ['json', ['event' => 'home_inode_density', 'status' => 'ok', 'path' => '/fixture/home',
                 'block_size' => 4096, 'blocks' => 1024, 'inodes' => 128,
                 'bytes_per_inode' => 32768, 'threshold_bytes' => 262144]],
@@ -64,7 +68,7 @@ echo json_encode($rows);
 PHP;
         $expected = [];
         foreach ($statuses as $rc) {
-            $expected[] = array_merge($this->probeEvents(), [
+            $expected[] = array_merge(self::PROBE_EVENTS, [
                 ['log', '[WARN] Unable to inspect home inode density for /fixture/home (stat rc='.$rc.')'],
                 ['json', ['event' => 'home_inode_density', 'status' => 'warn', 'path' => '/fixture/home',
                     'reason' => 'stat_failed', 'rc' => $rc]],
@@ -76,16 +80,10 @@ PHP;
     /** Pin the existing warning and structured fallback independently of the parser. */
     private function parseFailure(): array
     {
-        return array_merge($this->probeEvents(), [
+        return array_merge(self::PROBE_EVENTS, [
             ['log', '[WARN] Unable to parse home inode density from stat output for /fixture/home'],
             ['json', ['event' => 'home_inode_density', 'status' => 'warn', 'path' => '/fixture/home', 'reason' => 'parse_failed']],
         ]);
-    }
-
-    private function probeEvents(): array
-    {
-        return [['directory', '/fixture/home'], ['build', 'stat', ['-f', '-c', '%S %b %c', '/fixture/home']],
-            ['step', 'Inspecting home filesystem inode density', 'fixture-stat']];
     }
 
     /** Load scripts/lib/update/filesystem.php and its stat module with every host operation intercepted. */

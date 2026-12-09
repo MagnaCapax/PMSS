@@ -6,6 +6,14 @@ require_once dirname(__DIR__, 3).'/util/safeRootCleanup.php';
 
 class RootCleanupCharacterizationTest extends TestCase
 {
+    /** Pin discovery order independently of cleanup results and apply-mode actions. */
+    private const DISCOVERY_TRACE = [['scan', '/var/log', \FilesystemIterator::SKIP_DOTS],
+        ['walk', \RecursiveIteratorIterator::LEAVES_ONLY, \RecursiveIteratorIterator::CATCH_GET_CHILD],
+        ['glob', '/var/log/atop/atop_*'], ['glob', '/var/tmp/mkinitramfs_*'],
+        ['command', "du -sb '/var/tmp/mkinitramfs_fixture' 2>/dev/null"],
+        ['command', "du -sb '/var/cache/apt/archives' 2>/dev/null"],
+        ['command', "du -sb '/var/log/journal' 2>/dev/null"]];
+
     /** Default discovery keeps its estimates and never reaches deletion or auditing. */
     public function testDefaultDryRunAndQuietOutput(): void
     {
@@ -13,7 +21,7 @@ class RootCleanupCharacterizationTest extends TestCase
         $this->pmssAssertArraySubsetSame(['rc' => 0, 'output' => "DRY-RUN — root use 95% (500B free). Freeable estimate:\n"
             .$this->byteTable(['apt_cache' => '1.0K', 'journald' => '100.0M', 'rotated_logs' => '20B',
                 'atop_logs' => '30B', 'distupgrade_tmp' => '50B', 'TOTAL' => '100.0M'])
-            ."Run with --apply to reclaim (whitelist-only).\n", 'trace' => $this->discoveryTrace()], $result);
+            ."Run with --apply to reclaim (whitelist-only).\n", 'trace' => self::DISCOVERY_TRACE], $result);
         $quiet = $this->cleanupRun(['--quiet']);
         $this->pmssAssertArraySubsetSame(['output' => '', 'trace' => $result['trace']], $quiet);
     }
@@ -44,7 +52,7 @@ class RootCleanupCharacterizationTest extends TestCase
             'root_use_pct_before' => 95, 'root_use_pct_after' => 80, 'freed_bytes' => $freed,
             'freed_total' => array_sum($freed), 'rotated_files_removed' => 1, 'atop_files_removed' => 1,
             'log_days' => 3, 'journal_mb' => 200];
-        $this->assertSame(array_merge($this->discoveryTrace(), [
+        $this->assertSame(array_merge(self::DISCOVERY_TRACE, [
             ['command', "du -sb '/var/cache/apt/archives' 2>/dev/null"],
             ['command', 'apt-get clean 2>/dev/null'],
             ['command', "du -sb '/var/cache/apt/archives' 2>/dev/null"],
@@ -258,16 +266,6 @@ class RootCleanupCharacterizationTest extends TestCase
     {
         foreach ($result['trace'] as $event) if ($event[0] === 'json') return $event[2];
         throw new \RuntimeException('Expected cleanup audit was not emitted');
-    }
-
-    private function discoveryTrace(): array
-    {
-        return [['scan', '/var/log', \FilesystemIterator::SKIP_DOTS],
-            ['walk', \RecursiveIteratorIterator::LEAVES_ONLY, \RecursiveIteratorIterator::CATCH_GET_CHILD],
-            ['glob', '/var/log/atop/atop_*'], ['glob', '/var/tmp/mkinitramfs_*'],
-            ['command', "du -sb '/var/tmp/mkinitramfs_fixture' 2>/dev/null"],
-            ['command', "du -sb '/var/cache/apt/archives' 2>/dev/null"],
-            ['command', "du -sb '/var/log/journal' 2>/dev/null"]];
     }
 
     /** Reflect the actual helpers into an isolated process with every host operation stubbed. */

@@ -8,6 +8,22 @@ require_once __DIR__.'/../../user/trafficLimit.php';
 
 final class TrafficGiBSettingCliTest extends TestCase
 {
+    /** Usage contracts for the two GiB-setting commands. @var array<string,array<string,string>> */
+    private const GIB_SETTING_DEFINITIONS = [
+        'traffic-limit' => [
+            'script' => 'userTrafficLimit.php',
+            'option' => 'limit',
+            'unitNote' => 'Limit unit is GiB (monthly quota).',
+            'removeNote' => 'Use 0 (or --unset) to remove a limit.',
+        ],
+        'bonus' => [
+            'script' => 'userBonusTraffic.php',
+            'option' => 'bonus',
+            'unitNote' => 'Bonus unit is GiB (monthly quota add-on).',
+            'removeNote' => 'Use 0 (or --unset) to remove the bonus.',
+        ],
+    ];
+
     public function testCliFallbackHelpersWorkWithoutUserLifecycleBootstrap(): void
     {
         $script = <<<'PHP'
@@ -37,7 +53,7 @@ PHP;
 
     public function testGiBSettingCliModesPreserveContracts(): void
     {
-        $definitions = $this->gibSettingDefinitions();
+        $definitions = self::GIB_SETTING_DEFINITIONS;
         $definition = $definitions['traffic-limit'];
         $trafficCases = [
             'traffic-limit show' => $this->gibSettingCliCase('traffic', $definition, ['--show'], "Traffic limit for fixtur01: 15 GiB\n", ['runtime' => "15GiB\n"], ['home' => null, 'runtime' => '15GiB']),
@@ -79,7 +95,7 @@ PHP;
 
     public function testUsageTextKeepsSupportedFormsAndNotes(): void
     {
-        foreach ($this->gibSettingDefinitions() as $definition) {
+        foreach (self::GIB_SETTING_DEFINITIONS as $definition) {
             $this->assertOrderedStrings(
                 array_values(array_filter($this->gibSettingUsageLines($definition), 'strlen')),
                 \pmssUserGiBSettingUsageText(
@@ -190,25 +206,6 @@ PHP;
 
         $this->assertFalse(file_exists($homeRoot.'/fixtur01/.trafficLimit'));
         $this->assertSame(array('traffic limit home artifact skipped: invalid runtime limit (invalid format)'), $logs);
-    }
-
-    /** @return array<string,array<string,string>> */
-    private function gibSettingDefinitions(): array
-    {
-        return [
-            'traffic-limit' => [
-                'script' => 'userTrafficLimit.php',
-                'option' => 'limit',
-                'unitNote' => 'Limit unit is GiB (monthly quota).',
-                'removeNote' => 'Use 0 (or --unset) to remove a limit.',
-            ],
-            'bonus' => [
-                'script' => 'userBonusTraffic.php',
-                'option' => 'bonus',
-                'unitNote' => 'Bonus unit is GiB (monthly quota add-on).',
-                'removeNote' => 'Use 0 (or --unset) to remove the bonus.',
-            ],
-        ];
     }
 
     /** @param array<string,string> $definition @return array<int,string> */
