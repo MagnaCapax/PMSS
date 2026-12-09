@@ -83,15 +83,22 @@ Verify pipe-count differences, close-before-reap ordering, already-reaped handle
 and later-cleanup throwable precedence on a testing machine. Passing those
 fixtures does not establish the external panel allowlist or helper delivery order.
 
-The 2026-12-08 whole-tree DRY survey inventoried 3,612 source files and compared
-four-significant-line windows across 1,073 runtime candidates outside tests and
-known bundled trees. Literal-normalized comparisons again selected these cleanup
-blocks. The existing customer-support `pmssSupportLocalProcessPipesClose()` and
-operator `pmssProcessPipesClose()` retry live streams and propagate the first
+The 2026-12-09 tracked-tree DRY survey inventoried 3,620 PHP, shell, JavaScript
+and prefix-detected source paths. Five-significant-line windows across 2,281
+paths outside selected bundled trees and the protected harness (110-byte minimum,
+variable normalization) found 35 three-or-more-file groups, including imports,
+fixture adapters, panel-loader fallbacks and these terminate/reap blocks.
+Reading the three cleanup callers, their fault fixtures, ADR 0022 and the existing
+`docs/TODO.md` prerequisite confirmed that the local skeleton manifest cannot
+establish external panel delivery closure. The existing customer-support
+`pmssSupportLocalProcessPipesClose()` and operator `pmssProcessPipesClose()`
+retry live streams and propagate the first
 close throwable; these callers' nested `finally` blocks instead retain later
 cleanup-fault precedence. Neither helper is an interchangeable replacement.
 The architectural stop rule ended extraction; runtime LOC and concepts deltas
-remain zero. Syntax checks do not apply to this documentation-only record;
+remain zero, and the consolidation objective remains unmet. The scan thresholds
+do not establish absence of other duplication. Syntax checks and deleted-symbol
+searches do not apply to this documentation-only record;
 execution remains on CI/the testing VM.
 
 ## Production Probes (read-only)
