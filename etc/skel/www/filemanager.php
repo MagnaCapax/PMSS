@@ -434,7 +434,7 @@ if (!isset($_GET['p']) && empty($_FILES)) {
 $p = isset($_GET['p']) ? $_GET['p'] : (isset($_POST['p']) ? $_POST['p'] : '');
 
 // clean path
-$p = fm_clean_path($p);
+$p = fm_clean_path($p, false);
 
 // for ajax request - save
 $input = file_get_contents('php://input');
@@ -475,7 +475,7 @@ if (isset($_POST['ajax']) && !FM_READONLY) {
             fm_redirect(FM_SELF_URL . '?p=');
         }
         $file = $_GET['edit'];
-        $file = fm_clean_path($file);
+        $file = fm_clean_path($file, false);
         $file = str_replace('/', '', $file);
         if ($file == '' || !is_file($path . '/' . $file)) {
             fm_set_msg('File not found', 'error');
@@ -498,7 +498,7 @@ if (isset($_POST['ajax']) && !FM_READONLY) {
     //search : get list of files from the current folder
     if(isset($_POST['type']) && $_POST['type']==="search") {
         $dir = FM_ROOT_PATH;
-        $response = scan(fm_clean_path($_POST['path']), $_POST['content']);
+        $response = scan(fm_clean_path($_POST['path'], false), $_POST['content']);
         echo fm_json($response);
         exit();
     }
@@ -509,7 +509,7 @@ if (isset($_POST['ajax']) && !FM_READONLY) {
         $fileName = $_POST['file'];
         $fullPath = FM_ROOT_PATH . '/';
         if (!empty($_POST['path'])) {
-            $relativeDirPath = fm_clean_path($_POST['path']);
+            $relativeDirPath = fm_clean_path($_POST['path'], false);
             $fullPath .= "{$relativeDirPath}/";
         }
         $date = date("dMy-His");
@@ -633,7 +633,7 @@ if (isset($_POST['ajax']) && !FM_READONLY) {
 // Delete file / folder
 if (isset($_POST['del']) && !FM_READONLY) {
     fm_action_required();
-    $del = str_replace( '/', '', fm_clean_path( $_POST['del'] ) );
+    $del = str_replace( '/', '', fm_clean_path( $_POST['del'], false ) );
     if ($del != '' && $del != '..' && $del != '.') {
         $path = FM_ROOT_PATH;
         if (FM_PATH != '') {
@@ -694,7 +694,7 @@ if (isset($_POST['copy'], $_POST['finish']) && !FM_READONLY) {
     fm_action_required();
     // from
     $copy = $_POST['copy'];
-    $copy = fm_clean_path($copy);
+    $copy = fm_clean_path($copy, false);
     // empty path
     if ($copy == '') {
         fm_set_msg('Source path not defined', 'error');
@@ -828,7 +828,7 @@ if (isset($_POST['ren'], $_POST['to']) && !FM_READONLY) {
     fm_action_required();
     // old name
     $old = $_POST['ren'];
-    $old = fm_clean_path($old);
+    $old = fm_clean_path($old, false);
     $old = str_replace('/', '', $old);
     // new name
     $new = $_POST['to'];
@@ -855,7 +855,7 @@ if (isset($_POST['ren'], $_POST['to']) && !FM_READONLY) {
 // Download
 if (isset($_GET['dl'])) {
     $dl = $_GET['dl'];
-    $dl = fm_clean_path($dl);
+    $dl = fm_clean_path($dl, false);
     $dl = str_replace('/', '', $dl);
     $path = FM_ROOT_PATH;
     if (FM_PATH != '') {
@@ -1034,7 +1034,7 @@ if (isset($_POST['group']) && (isset($_POST['zip']) || isset($_POST['tar'])) && 
 if (isset($_POST['unzip']) && !FM_READONLY) {
     fm_action_required();
     $unzip = $_POST['unzip'];
-    $unzip = fm_clean_path($unzip);
+    $unzip = fm_clean_path($unzip, false);
     $unzip = str_replace('/', '', $unzip);
     $isValid = false;
 
@@ -1105,7 +1105,7 @@ if (isset($_POST['chmod']) && !FM_READONLY && !FM_IS_WIN) {
     }
 
     $file = $_POST['chmod'];
-    $file = fm_clean_path($file);
+    $file = fm_clean_path($file, false);
     $file = str_replace('/', '', $file);
     if ($file == '' || (!is_file($path . '/' . $file) && !is_dir($path . '/' . $file))) {
         fm_set_msg('File not found', 'error');
@@ -1329,7 +1329,7 @@ if (isset($_POST['copy']) && !FM_READONLY) {
 // copy form
 if (isset($_GET['copy']) && !isset($_GET['finish']) && !FM_READONLY) {
     $copy = $_GET['copy'];
-    $copy = fm_clean_path($copy);
+    $copy = fm_clean_path($copy, false);
     if ($copy == '' || !file_exists(FM_ROOT_PATH . '/' . $copy)) {
         fm_set_msg('File not found', 'error');
         fm_redirect(FM_SELF_URL . '?p=' . urlencode(FM_PATH));
@@ -1835,7 +1835,7 @@ if (isset($_GET['edit'])) {
 // chmod (not for Windows)
 if (isset($_GET['chmod']) && !FM_READONLY && !FM_IS_WIN) {
     $file = $_GET['chmod'];
-    $file = fm_clean_path($file);
+    $file = fm_clean_path($file, false);
     $file = str_replace('/', '', $file);
     if ($file == '' || (!is_file($path . '/' . $file) && !is_dir($path . '/' . $file))) {
         fm_set_msg('File not found', 'error');
