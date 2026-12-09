@@ -191,6 +191,12 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   gate and stopped before extraction. `UserMediaStackPanelDeliveryTest` locks
   the existing pair, including its 262144-byte boundary; it does not prove that
   new required helpers can reach existing accounts through the external heal.
+  The 2026-12-09 broader survey reconfirmed this prerequisite after inspecting
+  operator installers, account configuration, systemd slices, diagnostics,
+  transfers and WireGuard guides. The guide split also reaches the existing
+  credential-transport prerequisite in `docs/refactoring.md`. No complete safe
+  net-negative arc was established before the architectural stop: runtime LOC
+  delta 0, concepts delta 0, no new behavior lock; the objective remains unmet.
   This also blocks splitting `scriptsIncActionJs.php`: [ADR 0099](adr/0099-scriptsinc-split-into-guiv-delivered-parts.md)
   requires new part names in both the external allowlist and sync list before
   loader dependencies change. `pmssUserPanelHelperFiles()` cannot prove either.
