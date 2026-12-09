@@ -60,8 +60,8 @@ final class TorrentClientsCatalogTest extends TestCase
             return $entry['isDefault'];
         }));
         // qBittorrent and Deluge retain system defaults; rTorrent and Transmission use store builds.
-        $this->assertSame(['qbittorrent', 'rtorrent', 'deluge', 'transmission'], array_column($defaults, 'client'));
-        $this->assertSame(['system', 'static', 'system', 'static'], array_column($defaults, 'kind'));
-        $this->assertSame(['system', '0.16.25', 'system', '4.1.3'], array_column($defaults, 'version'));
+        $this->assertSame([['qbittorrent', 'rtorrent', 'deluge', 'transmission'], ['system', 'static', 'system', 'static'],
+            ['system', '0.16.25', 'system', '4.1.3']],
+            [array_column($defaults, 'client'), array_column($defaults, 'kind'), array_column($defaults, 'version')]);
     }
 }

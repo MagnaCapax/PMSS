@@ -38,8 +38,7 @@ class IopingMedianInputSafetyTest extends TestCase
                 }
             }
             foreach (['stringable', 'exception', 'error'] as $key) $this->assertSame(0, $values[$key]->calls);
-            $this->assertSame(0, ftell($stream));
-            $this->assertTrue(is_resource($stream));
+            $this->assertSame([0, true], [ftell($stream), is_resource($stream)]);
         } finally {
             restore_error_handler();
             fclose($stream);

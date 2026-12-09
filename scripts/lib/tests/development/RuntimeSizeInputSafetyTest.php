@@ -24,8 +24,7 @@ class RuntimeSizeInputSafetyTest extends TestCase
                 new \stdClass(), $object, $stream, stream_context_create()] as $raw) {
                 $this->assertSame(null, \pmssParseSizeToMiB($raw));
             }
-            $this->assertSame(0, $object->calls);
-            $this->assertSame(0, ftell($stream));
+            $this->assertSame([0, 0], [$object->calls, ftell($stream)]);
         } finally {
             restore_error_handler();
             fclose($stream);

@@ -88,10 +88,8 @@ class ShowResourcesFormatTest extends TestCase
         $json = $this->pmssRunRepoPhpScript('scripts/showResources.php', ['--json', '--user=fixtur01'], ['PMSS_RUNTIME_DIR' => $runtimeDir]);
 
         $payload = $this->pmssDecodeJsonArray($json);
-        $this->assertEquals(6.0, $payload['users']['fixtur01']['memory']['current']);
-        $this->assertEquals(8.0, $payload['users']['fixtur01']['ram_hours']['month']);
-        $this->assertEquals(9.0, $payload['totals']['tasks']['current']);
-        $this->assertEquals([], $payload['missing']);
+        $this->assertEquals([6.0, 8.0, 9.0, []], [$payload['users']['fixtur01']['memory']['current'],
+            $payload['users']['fixtur01']['ram_hours']['month'], $payload['totals']['tasks']['current'], $payload['missing']]);
         $this->assertTrue(!isset($payload['users']['fixtur01']['ignored_field']));
     }
 
@@ -116,9 +114,8 @@ class ShowResourcesFormatTest extends TestCase
         $json = $this->pmssRunRepoPhpScript('scripts/showResources.php', ['--json', '--user=fixtur02'], ['PMSS_RUNTIME_DIR' => $runtimeDir]);
 
         $payload = $this->pmssDecodeJsonArray($json);
-        $this->assertEquals([], $payload['users']);
-        $this->assertEquals(0.0, $payload['totals']['memory']['current']);
-        $this->assertEquals(['fixtur02'], $payload['missing']);
+        $this->assertEquals([[], 0.0, ['fixtur02']],
+            [$payload['users'], $payload['totals']['memory']['current'], $payload['missing']]);
     }
 
     public function testJsonOutputReportsEncodingFailuresOnStderrOnly(): void

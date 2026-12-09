@@ -44,7 +44,7 @@ class MotdRenderTest extends TestCase
         $tpl = 'Host=%HOSTNAME% IP=%SERVER_IP% CPU=%SERVER_CPU% RAM=%SERVER_RAM% Storage=%SERVER_STORAGE% '
             ."Version=%PMSS_VERSION% Updated=%UPDATE_DATE% APT=%APT_LAST_UPDATE% Up=%UPTIME% "
             ."Kernel=%KERNEL_VERSION% Net=%NETWORK_SPEED% WG=%WIREGUARD_STATUS% OVPN=%OPENVPN_STATUS% Distro=%DISTRO%\n";
-        $model = array_merge(self::MODEL, [
+        $model = [
             'host'          => 'example-host',
             'ip'            => '192.0.2.10',
             'cpu'           => 'CPU',
@@ -60,7 +60,7 @@ class MotdRenderTest extends TestCase
             'ovpnStatus'    => 'inactive',
             'distro'        => 'Debian 12 (bookworm)',
             'storageWarn'   => '',
-        ]);
+        ];
 
         $out = \Motd::renderMotdTemplate($tpl, $model, false);
         $this->assertSame(
@@ -74,9 +74,7 @@ class MotdRenderTest extends TestCase
     public function testRenderMotdTemplateStripsLegacyRuntimeVersionLines(): void
     {
         $tpl = "Hello\nRuntime Version: %RUN_VERSION%\nWorld\n";
-        $model = self::MODEL;
-
-        $out = \Motd::renderMotdTemplate($tpl, $model, false);
+        $out = \Motd::renderMotdTemplate($tpl, self::MODEL, false);
         $this->pmssAssertStringNotContainsString('Runtime Version:', $out, 'Legacy runtime version line should be removed');
         $this->assertStringContainsAllStrings(["Hello\n", "\nWorld\n"], $out);
     }
@@ -84,12 +82,10 @@ class MotdRenderTest extends TestCase
     public function testRenderMotdTemplateAppliesColorToggleForBasics(): void
     {
         $tpl = "Host=%HOSTNAME% Kernel=%KERNEL_VERSION% Net=%NETWORK_SPEED%\n";
-        $model = self::MODEL;
-
-        $plain = \Motd::renderMotdTemplate($tpl, $model, false);
+        $plain = \Motd::renderMotdTemplate($tpl, self::MODEL, false);
         $this->pmssAssertStringNotContainsString("\e[", $plain, 'Plain render should not include ANSI escapes');
 
-        $colored = \Motd::renderMotdTemplate($tpl, $model, true);
+        $colored = \Motd::renderMotdTemplate($tpl, self::MODEL, true);
         $this->assertSame(
             "Host=\e[1;36mhost\e[0m Kernel=\e[34mkernel\e[0m Net=\e[32m1000Mb/s\e[0m\n",
             $colored

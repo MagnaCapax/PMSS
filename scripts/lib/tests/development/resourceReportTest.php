@@ -35,19 +35,15 @@ class ResourceReportTest extends TestCase
 
         $report = \pmssResourceBuildReport($this->statsDir, ['fixtur01', 'fixtur02']);
 
-        $this->assertEquals([], $report['missing']);
-        $this->assertEquals($expectedRows, $report['rows']);
-        $this->assertEquals(1011.0, $report['totals']['io_read']['month']);
-        $this->assertEquals(48.0, $report['totals']['io_write_ops']['hour']);
-        $this->assertEquals(771.0, $report['totals']['memory']['current']);
-        $this->assertEquals(80.0, $report['totals']['tasks']['current']);
+        $this->assertEquals([[], $expectedRows, 1011.0, 48.0, 771.0, 80.0],
+            [$report['missing'], $report['rows'], $report['totals']['io_read']['month'],
+                $report['totals']['io_write_ops']['hour'], $report['totals']['memory']['current'], $report['totals']['tasks']['current']]);
     }
 
     public function testBuildReportMarksMissingWhenStatsFileMissing(): void
     {
         $report = \pmssResourceBuildReport($this->statsDir, ['ghost']);
-        $this->assertEquals(['ghost'], $report['missing']);
-        $this->assertEquals([], $report['rows']);
+        $this->assertEquals([['ghost'], []], [$report['missing'], $report['rows']]);
     }
 
     public function testBuildReportMarksMissingWhenRequiredMetricMissing(): void
@@ -62,8 +58,7 @@ class ResourceReportTest extends TestCase
 
         $report = \pmssResourceBuildReport($this->statsDir, ['fixtur01']);
 
-        $this->assertEquals(['fixtur01'], $report['missing']);
-        $this->assertEquals([], $report['rows']);
+        $this->assertEquals([['fixtur01'], []], [$report['missing'], $report['rows']]);
     }
 
     public function testBuildReportDefaultsMissingOpsWindowsToZero(): void
@@ -78,12 +73,10 @@ class ResourceReportTest extends TestCase
 
         $report = \pmssResourceBuildReport($this->statsDir, ['fixtur01']);
 
-        $this->assertEquals([], $report['missing']);
-        $this->assertEquals(0.0, $report['rows']['fixtur01']['io_read_ops']['month']);
-        $this->assertEquals(0.0, $report['rows']['fixtur01']['io_write_ops']['hour']);
-        $this->assertEquals(5.0, $report['rows']['fixtur01']['memory']['current']);
-        $this->assertEquals(6.0, $report['rows']['fixtur01']['memory']['avg_month']);
-        $this->assertEquals(7.0, $report['rows']['fixtur01']['tasks']['current']);
+        $this->assertEquals([[], 0.0, 0.0, 5.0, 6.0, 7.0], [$report['missing'],
+            $report['rows']['fixtur01']['io_read_ops']['month'], $report['rows']['fixtur01']['io_write_ops']['hour'],
+            $report['rows']['fixtur01']['memory']['current'], $report['rows']['fixtur01']['memory']['avg_month'],
+            $report['rows']['fixtur01']['tasks']['current']]);
     }
 
     public function testBuildReportSnapshotSkipsInvalidUsersAndKeepsMissingSeparate(): void
