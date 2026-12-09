@@ -331,20 +331,19 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   frozen common harness: `pmssRunInlinePhpJson()` drops their separate diagnostic
   and explicit exit-status assertion. No extraction was made; runtime LOC and
   concepts deltas remain 0. ADR 0022's delivery prerequisite remains unresolved.
-  The latest 2026-12-08 recheck at `9be374a43` selected 3,696 source candidates
-  from 5,407 tracked paths by source extension, PHP prefix or language shebang,
-  including extensionless commands and bundled sources. Six-significant-line
-  windows across 1,081 non-test, non-bundled candidates (140-byte minimum,
-  variable/declaration-name normalization) found eight overlapping three-file
-  matches, all in these facades. Whole-function comparisons across 2,542 PHP
-  files found two variable-normalized groups of three or more bodies of at least
-  seven lines, both in bundled ruTorrent login methods. Reading the facades,
-  the customer statistics contract, [ADR 0322](adr/0322-panel-facade-legacy-loader-compatibility.md)
-  and the compatibility fixture reconfirmed the delivery prerequisite and absent-batch-API contract.
-  These heuristic thresholds do not exclude other duplication. The architectural
-  stop applies: no extraction, runtime LOC delta 0 and concepts delta 0; the DRY
-  objective remains unmet. No executable, cooling-period or protected harness
-  files changed; tests remain on CI/the testing machine.
+  The latest 2026-12-09 recheck started from tracked paths rather than recent
+  changes: seven-significant-line comparisons across 1,090 PHP/automation paths
+  (230-byte minimum) found two overlapping three-file groups in these loaders.
+  Function comparisons over the 2,560 tracked PHP paths found no three-file
+  runtime group of at least 35 tokens after variable normalization, including
+  a second pass normalizing literals. Token windows covered 1,033 PHP paths
+  outside excluded bundled/test trees; shorter matches also selected imports,
+  data tables, filesystem checks and process cleanup. Reading the facades and
+  [ADR 0322](adr/0322-panel-facade-legacy-loader-compatibility.md) reconfirmed the
+  unresolved delivery prerequisite. These thresholds do not exclude other
+  duplication. The architectural stop applies: runtime LOC delta 0; concepts
+  delta 0; the DRY objective remains unmet. No runtime, cooling-period or
+  protected harness files changed; tests remain on CI/the testing machine.
 
 ## Recently Completed
 
