@@ -93,9 +93,9 @@ function pmssCommandProcessCapture(string $bash, string $timeoutCommand, int $ti
             if (!isset($pipes[$index]) || !is_resource($pipes[$index])) { $pipeFailed = true; break; }
         }
         if (!$inheritTty && !$pipeFailed) {
-            $pipeFailed = !fclose($pipes[0]); // Failed stdin closure must not transfer child ownership to capture.
+            $pipeFailed = fclose($pipes[0]) !== true; // Only native close success may transfer child ownership to capture.
             foreach ([1, 2] as $index) {
-                if (!@stream_set_blocking($pipes[$index], false)) { $pipeFailed = true; break; }
+                if (@stream_set_blocking($pipes[$index], false) !== true) { $pipeFailed = true; break; }
             }
         }
         $pipeSetupComplete = !$pipeFailed;

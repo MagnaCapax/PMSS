@@ -519,6 +519,16 @@ instead of injecting ad-hoc installs elsewhere in the run.
 
 ### Step Error Classification
 
+Command-pipe setup in `runtime/commandProcess.php` requires native `true` from
+stdin closure and each nonblocking-mode request before capture takes ownership.
+Malformed observations use the existing pipe-failure result and ordered pipe
+closure, child termination and reaping; a stream with unconfirmed nonblocking
+mode never reaches output draining. Native boolean results, setup order,
+caller-selected failure status and successful captures retain their behavior.
+`RuntimeCommandSetupEvidenceSafetyTest` intercepts these operations with memory
+streams; tests run on the testing machine, with changed-file PHP syntax checks
+on the devbox. No live command or dry-run execution is performed here.
+
 Private temporary-directory acquisition in `runtime/filesystemTemp.php` requires
 native `true` results from candidate removal, directory creation and permission
 setting before proceeding. Only confirmed creation authorizes empty-directory
