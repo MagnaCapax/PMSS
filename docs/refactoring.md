@@ -1,5 +1,13 @@
 # Refactoring Guidelines
 
+Terminal detection requires native boolean evidence from the selected TTY probe.
+Malformed observations use the existing caller-selected unavailable fallback
+without conversion hooks, stream consumption or probing the lower-priority API.
+Native results, stream guards and `stream_isatty` before `posix_isatty` precedence
+remain unchanged. `RuntimeTtyProbeEvidenceSafetyTest` intercepts both probes with
+memory streams; tests run on testing machines, with changed-file PHP syntax
+checks on the devbox.
+
 Byte-size parsing checks the converted result after unit multiplication, so
 overflow in decimal conversion or scaling uses the existing unavailable `null`
 result. Finite sizes retain their unit grammar, whitespace handling, option

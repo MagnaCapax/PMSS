@@ -10,9 +10,15 @@ function pmssStreamIsTty($stream, bool $defaultWhenUnavailable = false): bool
 {
     // Native TTY probes require a stream; other live resources can throw despite @.
     if (!pmssStreamHandleIsOpen($stream)) return $defaultWhenUnavailable;
-    if (function_exists('stream_isatty')) return @stream_isatty($stream);
-    if (function_exists('posix_isatty')) return @posix_isatty($stream);
-    return $defaultWhenUnavailable;
+    if (function_exists('stream_isatty')) {
+        $tty = @stream_isatty($stream);
+    } elseif (function_exists('posix_isatty')) {
+        $tty = @posix_isatty($stream);
+    } else {
+        return $defaultWhenUnavailable;
+    }
+    // Unknown probe evidence must not authorize terminal-dependent behavior through coercion.
+    return is_bool($tty) ? $tty : $defaultWhenUnavailable;
 }
 
 function pmssStandardStreamsAreTty(): bool { return pmssStreamIsTty(STDIN) && pmssStreamIsTty(STDOUT) && pmssStreamIsTty(STDERR); }
