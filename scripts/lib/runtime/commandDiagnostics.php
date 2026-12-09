@@ -34,11 +34,11 @@ function pmssDumpForkDiagnostics(string $context, ?callable $logger = null): voi
             return null;
         }
         $data = @file_get_contents($path, false, null, 0, $maxBytes);
-        // Corrupt kernel bytes must not reach logs or disappear during trimming.
-        if ($data === false || strpos($data, "\0") !== false) {
+        // Only acquired text may reach parsing; reject corruption before trimming or coercion.
+        if (!is_string($data) || strpos($data, "\0") !== false) {
             return null;
         }
-        $data = trim((string) $data);
+        $data = trim($data);
         return $data !== '' ? $data : null;
     };
 

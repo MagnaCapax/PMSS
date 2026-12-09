@@ -243,6 +243,14 @@ field order and independent valid counters. `RuntimeForkDiagnosticsCounterSafety
 isolates all host reads and covers each memory field; execution stays on testing
 machines, with changed-file PHP syntax checks on the devbox.
 
+Fork-failure diagnostic reads require string observations before NUL checking,
+trimming or parsing. Non-text values use the existing unavailable result without
+object conversions or stream consumption; independent valid sources retain their
+logs, read order and byte limits. `RuntimeForkDiagnosticsInputSafetyTest` covers
+these observations at the kernel and cgroup process-list boundaries using memory
+streams and intercepted reads. Tests run only on testing machines; devbox checks
+changed-file PHP syntax.
+
 Repository maintenance retains its `repositories.php` and `apt.php` includes and
 public helpers while separating Docker/Sonarr prerequisites, source discovery
 and publication, release dispatch, and APT housekeeping (ADR 0295). Source-line

@@ -8,7 +8,8 @@ class RuntimeForkDiagnosticsInputSafetyTest extends TestCase
 {
     public function testCorruptKernelReadsRetainUnavailableResults(): void
     {
-        $load = $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandDiagnostics.php', 'ForkInputFixture', ['values.php']);
+        $load = 'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandDiagnostics.php', 'ForkInputFixture', ['values.php']);
         $results = $this->pmssRunInlinePhpJson(<<<'PHP'
 namespace ForkInputFixture;
 // Every observation is synthetic; neither /proc nor cgroups are read.
@@ -24,6 +25,7 @@ function pmssTextLines($raw) { return preg_split('/\r?\n/', $raw); }
 function pmssLogWhitespaceCollapse($raw) { return preg_replace('/\s+/', ' ', $raw); }
 PHP
             .$load.<<<'PHP'
+$capture = \pmssTestingTextContainerCapture('1048576', static function ($containers, $stream) {
 $valid = [
     '/proc/sys/kernel/pid_max' => " 32768\n",
     '/proc/sys/kernel/threads-max' => " 65536\n",
@@ -39,8 +41,14 @@ $valid = [
     '/sys/fs/cgroup//memory.events' => "oom 1\noom_kill 2\n",
 ];
 $results = [];
-foreach (['valid', 'leading', 'middle', 'trailing', 'only-nul', 'failed', 'empty', 'whitespace',
-    'memory-only', 'processes-only', 'events-only', 'pid-only'] as $case) {
+$malformed = ['nontext-null' => null, 'nontext-false' => false, 'nontext-true' => true,
+    'nontext-zero' => 0, 'nontext-positive' => 1, 'nontext-negative' => -1,
+    'nontext-float' => 1.5, 'nontext-inf' => INF, 'nontext-negative-inf' => -INF, 'nontext-nan' => NAN];
+foreach ($containers as $name => $value) $malformed['container-'.$name] = $value;
+$cases = array_merge(['valid', 'leading', 'middle', 'trailing', 'only-nul', 'failed', 'empty', 'whitespace',
+    'memory-only', 'processes-only', 'events-only', 'pid-only'], array_keys($malformed),
+    array_map(static function ($name) { return 'procs-'.$name; }, array_keys($malformed)));
+foreach ($cases as $case) {
     // Reset the diagnostic throttle so each case exercises the same reads.
     unset($GLOBALS['PMSS_LAST_FORK_DIAG_AT'], $GLOBALS['PMSS_LAST_FORK_DIAG_CONTEXT']);
     $GLOBALS['reads'] = $valid;
@@ -52,21 +60,30 @@ foreach (['valid', 'leading', 'middle', 'trailing', 'only-nul', 'failed', 'empty
         elseif ($case === 'failed') $raw = false;
         elseif ($case === 'empty') $raw = '';
         elseif ($case === 'whitespace') $raw = " \t\r\n";
+        elseif (array_key_exists($case, $malformed)) $raw = $malformed[$case];
     }
     unset($raw);
     // One corrupt source must not discard independent valid observations.
     $single = ['memory-only' => '/proc/meminfo', 'processes-only' => '/sys/fs/cgroup//cgroup.procs',
         'events-only' => '/sys/fs/cgroup//memory.events', 'pid-only' => '/proc/sys/kernel/pid_max'];
     if (isset($single[$case])) $GLOBALS['reads'][$single[$case]] .= "\0";
+    // Keep valid siblings while refusing a non-text process list at the later cgroup read.
+    if (strpos($case, 'procs-') === 0) $GLOBALS['reads']['/sys/fs/cgroup//cgroup.procs'] = $malformed[substr($case, 6)];
     $GLOBALS['limits'] = [];
     $logs = [];
     pmssDumpForkDiagnostics($case, static function ($line) use (&$logs) { $logs[] = $line; });
     // The first line has live PID/UID metadata, unrelated to input interpretation.
     $results[$case] = ['logs' => array_slice($logs, 1), 'limits' => $GLOBALS['limits']];
 }
-echo json_encode($results);
+return [$results, ftell($stream)];
+});
+echo json_encode($capture);
 PHP
         );
+        // No object conversion or consumption/closure of caller-owned streams may certify diagnostic text.
+        $this->assertSame([true, false, 0, 0, 0], array_slice($results, 1));
+        [$results, $position] = $results[0];
+        $this->assertSame(0, $position);
 
         $validLogs = [
             '[FORK] diag: kernel procs=n/a pid_max=32768 threads_max=65536 loadavg=0.01 0.02 0.03 1/2 3',
@@ -77,11 +94,12 @@ PHP
         $partialCases = ['memory-only', 'processes-only', 'events-only', 'pid-only'];
         $this->assertTrue(array_key_exists('valid', $results));
         foreach ($results as $case => $result) {
-            $expected = $case === 'valid' || in_array($case, $partialCases, true) ? $validLogs : [
+            $partial = in_array($case, $partialCases, true) || strpos($case, 'procs-') === 0;
+            $expected = $case === 'valid' || $partial ? $validLogs : [
                 '[FORK] diag: kernel procs=n/a pid_max=n/a threads_max=n/a loadavg=n/a',
             ];
             if ($case === 'memory-only') unset($expected[2]);
-            elseif ($case === 'processes-only') $expected[3] = str_replace(' procs=2', '', $expected[3]);
+            elseif ($case === 'processes-only' || strpos($case, 'procs-') === 0) $expected[3] = str_replace(' procs=2', '', $expected[3]);
             elseif ($case === 'events-only') $expected[3] = str_replace(' mem.events.oom=1 mem.events.oom_kill=2', '', $expected[3]);
             elseif ($case === 'pid-only') $expected[0] = str_replace('pid_max=32768', 'pid_max=n/a', $expected[0]);
             // Refusals must retain acquisition order and each bounded-read size.
@@ -97,7 +115,7 @@ PHP
                 '/sys/fs/cgroup//memory.max' => [0, 4096],
                 '/sys/fs/cgroup//memory.current' => [0, 4096],
                 '/sys/fs/cgroup//memory.events' => [0, 4096],
-            ] + ($case === 'valid' || in_array($case, $partialCases, true)
+            ] + ($case === 'valid' || $partial
                 ? ['/sys/fs/cgroup//cgroup.procs' => [0, 262144]] : [])], $result, $case);
         }
     }
