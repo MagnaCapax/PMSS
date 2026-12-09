@@ -77,12 +77,16 @@ function pmssMediaStackWatchdogSessionRunning(string $username, string $app, ?ca
 }
 
 /** Build one observation snapshot from the current and previous probes. */
-function pmssMediaStackWatchdogSnapshot(string $username, array $apps, array $previous = array(), ?callable $probe = null, string $home = ''): array
+function pmssMediaStackWatchdogSnapshot(string $username, array $apps, array $previous = array(), ?callable $probe = null, string $home = '', bool $suspended = false): array
 {
     $states = array();
     $previousApps = is_array($previous['apps'] ?? null) ? $previous['apps'] : array();
 
     foreach ($apps as $app => $definition) {
+        if ($suspended) {
+            $states[$app] = array('label' => $definition['label'], 'state' => 'off', 'consecutiveFailures' => 0);
+            continue;
+        }
         if ($home !== '' && is_file($home.'/.'.$app.'Disable')) {
             $states[$app] = array('label' => $definition['label'], 'state' => 'off', 'consecutiveFailures' => 0);
             continue;
@@ -156,6 +160,7 @@ function pmssMediaStackWatchdogRunUser(string $username, string $homeRoot = '/ho
     if (!is_dir($home) || !pmssMediaStackWatchdogAccountInstalled($home)) {
         return null;
     }
+
     $apps = pmssMediaStackWatchdogExpectedApps($home);
     $path = pmssMediaStackWatchdogStatusPath($home);
     if ($apps === array() || $path === '') {
@@ -163,7 +168,11 @@ function pmssMediaStackWatchdogRunUser(string $username, string $homeRoot = '/ho
     }
 
     $previous = pmssJsonFileReadAssoc($path, true) ?? array();
-    $status = pmssMediaStackWatchdogSnapshot($username, $apps, $previous, $probe, $home);
+    // Suspended accounts (the www-disabled marker, as in cron/checkGui.php)
+    // refuse every su probe, so their apps are observed as off without
+    // probing; the relaunch plan below still latches its suspended skip
+    // for the boot (#1376).
+    $status = pmssMediaStackWatchdogSnapshot($username, $apps, $previous, $probe, $home, file_exists($home.'/www-disabled'));
     // Latch first: the relaunch record is published with the snapshot, and only a successful write may launch.
     $boot = $boot ?? pmssMediaStackBootRelaunchContext();
     $plan = pmssMediaStackBootRelaunchPlan($username, $homeRoot, $previous, $apps, $boot);
