@@ -86,4 +86,23 @@ final class StatsMemoryRenderCharacterizationTest extends TestCase
             $this->assertStringNotContainsString('Fatal error', $result['stdout'].$result['stderr']);
         });
     }
+
+    public function testUpdatedPageRendersWithThePreMemoryCardHelperSet(): void
+    {
+        // #1380: the helper set from before the memory card existed — its facade
+        // loads every module it knows, but pmssStatsMemoryPressureRender is
+        // undefined. The page must render without the card, not hide behind the
+        // updating notice until update.php happens to run.
+        $this->pmssWithCustomerPanelRender(function (string $home, callable $render): void {
+            $facade = (string) file_get_contents($home.'/www/statsHelpers.php');
+            $this->assertStringContainsString("'statsMemoryRender.php', ", $facade);
+            $this->pmssWriteFile($home.'/www/statsHelpers.php', str_replace("'statsMemoryRender.php', ", '', $facade));
+            $this->assertTrue(@unlink($home.'/www/statsMemoryRender.php'));
+            $result = $render('stats.php', ['minBytes' => 1000, 'query' => '']);
+            $this->assertStringNotContainsString('The Info page is being updated on this server.', $result['stdout']);
+            $this->assertStringNotContainsString('<h6>Memory pressure</h6>', $result['stdout']);
+            $this->assertStringContainsString('Disk usage / Quota', $result['stdout']);
+            $this->assertStringNotContainsString('Fatal error', $result['stdout'].$result['stderr']);
+        });
+    }
 }
