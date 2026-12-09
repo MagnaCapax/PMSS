@@ -100,6 +100,11 @@ function pmssUserSliceMemswWrite(string $file, string $value): bool
     if (!is_resource($p)) {
         return false;
     }
+    // A launched child does not prove stdin was acquired; never write or close a non-stream.
+    if (!pmssStreamHandleIsOpen($pipes[0] ?? null)) {
+        pmssProcessTerminateAndClose($p);
+        return false;
+    }
     $input = $value."\n";
     try {
         $written = fwrite($pipes[0], $input) === strlen($input);
@@ -119,5 +124,6 @@ function pmssUserSliceMemswWrite(string $file, string $value): bool
             }
         }
     }
-    return $written && $closed && $rc === 0;
+    // Only the native close-success result can certify a completed sysfs write.
+    return $written && $closed === true && $rc === 0;
 }

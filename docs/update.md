@@ -241,6 +241,14 @@ missing-field defaults retain their current interpretation; raising and infinity
 rollback remain available (ADR 0298). `UserSliceMemswUsageInputSafetyTest` isolates
 all host I/O while checking the cron's live and dry-run refusal paths.
 
+The bounded sysfs writer requires an open stdin stream after launch. Missing,
+closed or non-stream stdin retains the false result after terminating and reaping
+the owned child, without attempting stream I/O. Only a native `true` close result
+can certify success. Valid command bytes, payload, timeout and cleanup order stay
+unchanged. `UserSliceMemswPipeEvidenceSafetyTest` intercepts process operations
+with memory streams; execution belongs on the testing machine, with changed-file
+PHP syntax checks on the devbox.
+
 Shared slice setup keeps host sizing, I/O directives, related drop-ins and live
 limit refresh in separate modules behind `systemdSlicesEnsure.php` (ADR 0192).
 The manager's descriptor and log-namespace files share one ordered publication
