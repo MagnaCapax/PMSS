@@ -11,13 +11,21 @@ class StorageBenchmarkMdSyncFaultSafetyTest extends TestCase
     private const PREFLIGHT_EVENTS = [['latency', '/fixture/target'], ['util', '/var/run/pmss/iostat'],
         ['root', 'PMSS_STORAGE_BENCHMARK_SYS_BLOCK_ROOT', '/sys/block']];
 
+    /** Pin ordered I/O independently of the discovery loop, including inactive earlier arrays. */
+    private const SCAN_EVENTS = [
+        ['glob', '/fixture/sys/block/md*/md/sync_action'],
+        ['readable', '/fixture/sys/block/md0/md/sync_action'], ['read', '/fixture/sys/block/md0/md/sync_action'],
+        ['readable', '/fixture/sys/block/md1/md/sync_action'], ['read', '/fixture/sys/block/md1/md/sync_action'],
+        ['readable', '/fixture/sys/block/md2/md/sync_action'], ['read', '/fixture/sys/block/md2/md/sync_action'],
+    ];
+
     /** A fault must retain its identity and stop discovery before any later observation. */
     public function testScanFaultsStopAtTheFailingObservation(): void
     {
         $phases = ['glob', 'readable:md0', 'read:md0', 'readable:md1', 'read:md1', 'readable:md2', 'read:md2'];
         $expected = [];
         foreach ($phases as $index => $phase) {
-            array_push($expected, ...array_fill(0, 2, [null, true, array_slice($this->scanEvents(), 0, $index + 1)]));
+            array_push($expected, ...array_fill(0, 2, [null, true, array_slice(self::SCAN_EVENTS, 0, $index + 1)]));
         }
         $this->assertSame($expected, $this->observe($phases, false));
     }
@@ -27,7 +35,7 @@ class StorageBenchmarkMdSyncFaultSafetyTest extends TestCase
     {
         $phases = ['latency', 'util', 'root', 'glob', 'readable:md0', 'read:md0',
             'readable:md1', 'read:md1', 'readable:md2', 'read:md2'];
-        $events = array_merge(self::PREFLIGHT_EVENTS, $this->scanEvents());
+        $events = array_merge(self::PREFLIGHT_EVENTS, self::SCAN_EVENTS);
         $expected = [];
         foreach ($phases as $index => $phase) {
             array_push($expected, ...array_fill(0, 2, [null, true, array_slice($events, 0, $index + 1)]));
@@ -55,7 +63,7 @@ PHP;
             $entry = ['run_id' => 'fixture', 'test' => 'preflight-idle', 'ok' => $idle,
                 'ioping_avg_ms' => 2.5, 'iostat_util_pct' => 12.5];
             if (!$idle) $entry['md_sync'] = 'md2 '.$action;
-            $expected[] = [$idle, array_merge(self::PREFLIGHT_EVENTS, $this->scanEvents(),
+            $expected[] = [$idle, array_merge(self::PREFLIGHT_EVENTS, self::SCAN_EVENTS,
                 [['append', '/fixture/evidence.jsonl', $entry]])];
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
@@ -81,18 +89,6 @@ foreach ($phases as $phase) {
 echo json_encode($rows);
 PHP;
         return $this->pmssRunInlinePhpJson($script);
-    }
-
-    /** Pin ordered I/O independently of the discovery loop, including inactive earlier arrays. */
-    private function scanEvents(): array
-    {
-        $events = [['glob', '/fixture/sys/block/md*/md/sync_action']];
-        foreach (['md0', 'md1', 'md2'] as $device) {
-            $path = '/fixture/sys/block/'.$device.'/md/sync_action';
-            $events[] = ['readable', $path];
-            $events[] = ['read', $path];
-        }
-        return $events;
     }
 
     /** Export scripts/lib/storageBenchmark.php scan/caller functions beside intercepted boundaries. */

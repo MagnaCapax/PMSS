@@ -11,6 +11,12 @@ class HomeInodeDensityCaptureSafetyTest extends TestCase
     private const PROBE_EVENTS = [['directory', '/fixture/home'], ['build', 'stat', ['-f', '-c', '%S %b %c', '/fixture/home']],
         ['step', 'Inspecting home filesystem inode density', 'fixture-stat']];
 
+    /** Pin the existing warning and structured fallback independently of the parser. */
+    private const PARSE_FAILURE_EVENTS = [
+        ['log', '[WARN] Unable to parse home inode density from stat output for /fixture/home'],
+        ['json', ['event' => 'home_inode_density', 'status' => 'warn', 'path' => '/fixture/home', 'reason' => 'parse_failed']],
+    ];
+
     public function testNonTextCapturesKeepParseWarningWithoutConversion(): void
     {
         $script = $this->fixture().<<<'PHP'
@@ -22,7 +28,7 @@ echo json_encode(\pmssTestingTextContainerCapture('4096 1024 128', static functi
     return $rows;
 }));
 PHP;
-        $this->assertSame([array_fill(0, 19, $this->parseFailure()), true, false, 0, 0, 0],
+        $this->assertSame([array_fill(0, 19, array_merge(self::PROBE_EVENTS, self::PARSE_FAILURE_EVENTS)), true, false, 0, 0, 0],
             $this->pmssRunInlinePhpJson($script));
     }
 
@@ -36,7 +42,7 @@ foreach (\pmssTestingNulInsertions($raw) as $value) {
 }
 echo json_encode($rows);
 PHP;
-        $this->assertSame(array_fill(0, strlen($raw) + 1, [null, $this->parseFailure()]),
+        $this->assertSame(array_fill(0, strlen($raw) + 1, [null, array_merge(self::PROBE_EVENTS, self::PARSE_FAILURE_EVENTS)]),
             $this->pmssRunInlinePhpJson($script));
     }
 
@@ -75,15 +81,6 @@ PHP;
             ]);
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
-    }
-
-    /** Pin the existing warning and structured fallback independently of the parser. */
-    private function parseFailure(): array
-    {
-        return array_merge(self::PROBE_EVENTS, [
-            ['log', '[WARN] Unable to parse home inode density from stat output for /fixture/home'],
-            ['json', ['event' => 'home_inode_density', 'status' => 'warn', 'path' => '/fixture/home', 'reason' => 'parse_failed']],
-        ]);
     }
 
     /** Load scripts/lib/update/filesystem.php and its stat module with every host operation intercepted. */

@@ -7,6 +7,19 @@ require_once __DIR__.'/../../testing/processFixture.php';
 
 class PrivateTempProbeEvidenceSafetyTest extends TestCase
 {
+    /** Pin refusal order and cleanup independently of the intercepted implementation. */
+    private const REFUSALS = [
+        'base-dir' => [null, 'file', ['base-real', 'base-dir']],
+        'base-write' => [null, 'file', ['base-real', 'base-dir', 'base-write']],
+        'file-link' => [null, null, ['base-real', 'base-dir', 'base-write', 'allocate', 'file-link', 'cleanup-check', 'unlink']],
+        'file-type' => [null, null, ['base-real', 'base-dir', 'base-write', 'allocate', 'file-link', 'candidate-real', 'file-type',
+            'cleanup-check', 'unlink']],
+        'create-link' => [null, null, ['base-real', 'base-dir', 'base-write', 'allocate', 'file-link', 'candidate-real', 'file-type',
+            'unlink', ['mkdir', 0700], 'create-link', 'rmdir']],
+        'directory-link' => [1, 'file', ['base-real', 'base-dir', 'base-write', 'directory-link', 'log']],
+        'directory-type' => [1, 'file', ['base-real', 'base-dir', 'base-write', 'directory-link', 'candidate-real', 'directory-type', 'log']],
+    ];
+
     /** Probe both truthy and falsy corruption; neither establishes filesystem evidence. */
     public function testMalformedProbesCannotAuthorizeAllocationOwnershipOrRemoval(): void
     {
@@ -19,7 +32,7 @@ foreach ($phases as $phase) {
 echo json_encode($rows);
 PHP;
         $expected = [];
-        foreach ($this->refusals() as $row) $expected = array_merge($expected, array_fill(0, 15, $row));
+        foreach (self::REFUSALS as $row) $expected = array_merge($expected, array_fill(0, 15, $row));
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 
@@ -33,7 +46,7 @@ foreach ($phases as $phase) {
 }
 echo json_encode($rows);
 PHP;
-        $this->assertSame(array_values($this->refusals()), $this->pmssRunInlinePhpJson($script));
+        $this->assertSame(array_values(self::REFUSALS), $this->pmssRunInlinePhpJson($script));
     }
 
     /** Exercise each positive gate through its caller, including repeated directory validation. */
@@ -55,22 +68,6 @@ PHP;
                 ['create-link', 'candidate-real', 'directory-type'])],
             $removed, $removed,
         ]), $this->pmssRunInlinePhpJson($script));
-    }
-
-    /** Pin refusal order and cleanup independently of the intercepted implementation. */
-    private function refusals(): array
-    {
-        $base = ['base-real', 'base-dir', 'base-write'];
-        $file = array_merge($base, ['allocate', 'file-link', 'candidate-real', 'file-type']);
-        return [
-            'base-dir' => [null, 'file', ['base-real', 'base-dir']],
-            'base-write' => [null, 'file', $base],
-            'file-link' => [null, null, array_merge($base, ['allocate', 'file-link', 'cleanup-check', 'unlink'])],
-            'file-type' => [null, null, array_merge($file, ['cleanup-check', 'unlink'])],
-            'create-link' => [null, null, array_merge($file, ['unlink', ['mkdir', 0700], 'create-link', 'rmdir'])],
-            'directory-link' => [1, 'file', array_merge($base, ['directory-link', 'log'])],
-            'directory-type' => [1, 'file', array_merge($base, ['directory-link', 'candidate-real', 'directory-type', 'log'])],
-        ];
     }
 
     /** Intercept scripts/lib/runtime/filesystemTemp.php; no host filesystem probes or mutations occur. */
@@ -114,6 +111,6 @@ function probeObserve($phase, $value) {
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP;
         return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemTemp.php', 'PrivateTempProbeFixture')
-            .'$phases = '.var_export(array_keys($this->refusals()), true).';';
+            .'$phases = '.var_export(array_keys(self::REFUSALS), true).';';
     }
 }

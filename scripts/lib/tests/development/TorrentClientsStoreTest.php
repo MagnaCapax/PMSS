@@ -9,20 +9,18 @@ require_once __DIR__.'/TorrentClientsTransmissionWebTest.php';
 
 final class TorrentClientsStoreTest extends TestCase
 {
-    private function entry(): array
-    {
-        return [
-            'client' => 'rtorrent', 'version' => '0.9.9', 'kind' => 'static',
-            'url' => ['https://example.invalid/rtorrent'], 'sha256' => str_repeat('a', 64),
-            'isDefault' => true, 'disabled' => false, 'compatFamily' => '0.9', 'cve' => [],
-        ];
-    }
+    /** Each scenario copies this catalog row before changing installation evidence. */
+    private const ENTRY = [
+        'client' => 'rtorrent', 'version' => '0.9.9', 'kind' => 'static',
+        'url' => ['https://example.invalid/rtorrent'], 'sha256' => 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        'isDefault' => true, 'disabled' => false, 'compatFamily' => '0.9', 'cve' => [],
+    ];
 
     public function testInsufficientSpaceSkipsWithoutDownloadOrAbort(): void
     {
         $root = $this->pmssMakeTempDir('pmss-clients-space-').'/store';
         $events = [];
-        $results = \pmssTorrentClientsStoreConverge([$this->entry()], [
+        $results = \pmssTorrentClientsStoreConverge([self::ENTRY], [
             'root' => $root,
             'install' => self::pmssMakeCallbacks(['download' => true], $events)['download'],
             'log' => $this->pmssMakeArrayLogger($events),
@@ -91,7 +89,7 @@ final class TorrentClientsStoreTest extends TestCase
             $root = $base.'/case-'.$index.'/store';
             $calls = [];
             // Stop at the install boundary; no download or daemon is needed.
-            $result = \pmssTorrentClientsStoreConverge([$this->entry()], ['root' => $root]
+            $result = \pmssTorrentClientsStoreConverge([self::ENTRY], ['root' => $root]
                 + self::pmssMakeCallbacks(['install' => false], $calls)
                 + self::pmssMakeCallbacks(['free' => $free, 'size' => $size, 'log' => null]));
             $this->assertSame(['rtorrent/0.9.9' => $attempt ? 'failed' : 'skipped-space'], $result);
@@ -104,7 +102,7 @@ final class TorrentClientsStoreTest extends TestCase
     {
         $root = $this->pmssMakeTempDir('pmss-clients-projection-');
         $binary = $this->pmssWriteRelativeFile($root, 'binary', 'shipped');
-        $entry = $this->entry();
+        $entry = self::ENTRY;
         $entry['kind'] = 'system';
         $entry['binary'] = $binary;
         $entry['version'] = 'system';
@@ -145,7 +143,7 @@ final class TorrentClientsStoreTest extends TestCase
         mkdir($root.'/outside');
         symlink($root.'/outside', $root.'/store');
         $calls = [];
-        $results = \pmssTorrentClientsStoreConverge([$this->entry()], ['root' => $root.'/store']
+        $results = \pmssTorrentClientsStoreConverge([self::ENTRY], ['root' => $root.'/store']
             + self::pmssMakeCallbacks(['install' => true], $calls)
             + self::pmssMakeCallbacks(['free' => 10 * 1024 * 1024 * 1024, 'size' => 0, 'log' => null]));
         $this->assertSame(['rtorrent/0.9.9' => 'failed'], $results);
@@ -163,7 +161,7 @@ final class TorrentClientsStoreTest extends TestCase
             [$store.'/rtorrent', 0775], [$store.'/rtorrent/0.9.9', 0777],
         ] as [$path, $mode]) {
             chmod($path, $mode);
-            $results = \pmssTorrentClientsStoreConverge([$this->entry()], ['root' => $store]
+            $results = \pmssTorrentClientsStoreConverge([self::ENTRY], ['root' => $store]
                 + self::pmssMakeCallbacks(['install' => true], $calls)
                 + self::pmssMakeCallbacks(['free' => 10 * 1024 * 1024 * 1024, 'size' => 0, 'log' => null]));
             $this->assertSame(['rtorrent/0.9.9' => 'failed'], $results);
@@ -178,7 +176,7 @@ final class TorrentClientsStoreTest extends TestCase
         $root = $this->pmssMakeTempDir('pmss-clients-install-');
         $store = $root.'/pmss/clients';
         $this->pmssWriteRelativeFile($store, 'rtorrent/old/rtorrent', 'older');
-        $entry = $this->entry();
+        $entry = self::ENTRY;
         $result = \pmssTorrentClientsStoreConverge([$entry], [
             'root' => $store,
             'install' => static function (array $item, string $binary): bool {
@@ -196,7 +194,7 @@ final class TorrentClientsStoreTest extends TestCase
         $root = $this->pmssMakeTempDir('pmss-clients-sweep-');
         $store = $root.'/pmss/clients';
         // A matching pin keeps the second run on the already-installed fast path.
-        $entry = $this->entry();
+        $entry = self::ENTRY;
         $entry['sha256'] = hash('sha256', 'newer');
         $ops = [
             'root' => $store,
