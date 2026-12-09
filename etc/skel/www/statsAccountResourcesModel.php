@@ -46,7 +46,13 @@ function pmssAccountResourcesRowsBuild(array $state): array
     $total = $disk['total'] ?? (isset($state['quota']['total']) ? $state['quota']['total'] / 1073741824 : null);
     $diskBonus = $disk === null ? null : $total - $disk['plan'] - $disk['extra'];
     $split = $disk !== null && $diskBonus >= 0;
-    $bonusText = $split ? '+'.pmssAccountResourcesAmountFormat($diskBonus, 'GiB').' (+'.$pct.'%)'
+    // The disk share is not the loyalty percentage (#1360): the backend applies
+    // a share of it to the quota (half, under the current policy), so the
+    // percent beside the GiB is derived from this row's own figures. $pct stays
+    // in use for the priority rows, which do apply it 1:1.
+    $diskPct = $split && $disk['plan'] > 0 ? $diskBonus / $disk['plan'] * 100 : null;
+    $diskPctText = $diskPct === null ? null : rtrim(rtrim(number_format($diskPct, 1, '.', ''), '0'), '.');
+    $bonusText = $split ? '+'.pmssAccountResourcesAmountFormat($diskBonus, 'GiB').' (+'.$diskPctText.'%)'
         : ($disk === null && $pct > 0 ? '+'.$pct.'%' : '—');
     $rows[] = $row('Storage', $disk, $total, 'GiB', $split, $bonusText,
         isset($state['quota']['used']) ? $state['quota']['used'] / 1073741824 : null, 90,
