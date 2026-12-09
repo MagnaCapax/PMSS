@@ -265,6 +265,25 @@ or protected harness files changed. No PHP/shell files or symbols changed, so
 syntax checks and deleted-symbol searches do not apply. Tests remain on CI/the
 testing VM; the devbox lesson records this boundary separately.
 
+The recheck at `8d23de966` inventoried 3,636 source paths by PHP, shell,
+JavaScript, Python and Perl extensions, PHP prefixes or shebangs. Five-line
+significant windows across 1,081 runtime/support paths (135-byte minimum,
+variable and string-literal normalization) found eight three-file groups:
+facade fallbacks, dependency imports and recursive-iterator construction.
+Shorter four-line windows also selected process cleanup and path traversal setup.
+The iterator consumers retain distinct ownership, manifest and standalone
+bootstrap validation policies. Import-only substitutions through the existing
+`pmssRequireRelativeFiles()` do not establish the substantial consolidation
+required by this run; profiling and callback tests also pin some direct imports.
+Reading these facades and `PanelFacadeLoaderCompatibilityTest` reconfirmed the
+delivery prerequisite and legacy absent-batch-API contract. The architectural
+stop applies: no extraction, runtime LOC delta 0 and concepts delta 0;
+consolidation remains unmet. These heuristic thresholds do not exclude other
+duplication. No runtime, cooling-period or protected harness files changed.
+Documentation diff/whitespace review applies; no PHP/shell files or symbols
+changed, so syntax checks and deleted-symbol searches do not apply. Tests remain
+on CI/the testing VM.
+
 ## References
 
 - #1254
