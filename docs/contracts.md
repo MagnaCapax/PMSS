@@ -486,6 +486,13 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
     timeout keeps its completed samples plus one censored 60000 ms sample, so
     it reads slow instead of null. `$keep` adds `-k` (reuse `ioping.tmp` in a
     directory target); the host statistics probe passes it (ADR 0274).
+- pmssIopingMedianMsFromSamples(array $values): ?float
+  - Requires every sample to be a finite numeric scalar before sorting; malformed
+    containers, nonnumeric values and non-finite conversions return `null` for
+    the whole set. Finite integers, floats and numeric strings retain numeric
+    ordering, odd/even rounding and overflow-safe averaging without mutating
+    the input. `IopingMedianInputSafetyTest` covers this boundary without probes;
+    execution stays on the testing machine, with changed-file PHP lint here.
 - pmssSystemStatsIopingMs(string $path): string
   - Formats the host-stats ioping latency as `<n.n>ms`, or `na` when the probe yields
     nothing. Under `PMSS_TEST_MODE` it returns `na` without launching ioping, so the

@@ -90,6 +90,10 @@ function pmssIopingSamplesMsFromOutput(string $output): array
 function pmssIopingMedianMsFromSamples(array $values): ?float
 {
     if (empty($values)) return null;
+    // Validate every sample before numeric sorting can coerce containers or publish a partial median.
+    foreach ($values as $value) {
+        if (pmssFiniteFloat($value) === null) return null;
+    }
     sort($values, SORT_NUMERIC);
     $count = count($values);
     $mid = (int) floor(($count - 1) / 2);
