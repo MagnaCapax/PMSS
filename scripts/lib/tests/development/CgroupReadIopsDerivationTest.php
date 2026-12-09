@@ -222,13 +222,13 @@ class CgroupReadIopsDerivationTest extends TestCase
 
     public function testDirectEnforcerDerivesReadOnlyWithoutUserConfigPersistence(): void
     {
-        $source = $this->pmssReadRepoFile('scripts/cron/cgroupIopsLimitApply.php');
+        $source = $this->pmssReadRepoFile('scripts/lib/cgroup/directIopsCycle.php');
         $this->assertOrderedStrings([
             '$readIops  = pmssIopsParseSpec($json[\'IOReadIOPS\']  ?? null);',
             'if (!$dynamicEnforce && $readIops === null) {',
             '$readIops = pmssCgroupPolicyDerivedReadIopsCap(',
-            '$limits = [$readIops, $writeIops];',
-            "['read', \$limits[0], pmssCgroupDirectUserBlkioFilePath(\$uid, 'blkio.throttle.read_iops_device')]",
+            "foreach (['read' => \$readIops, 'write' => \$writeIops] as \$dir => \$iops)",
+            'pmssIopsWriteThrottle(pmssCgroupDirectUserBlkioFilePath(',
         ], $source);
         $this->assertStringContainsAndOmitsStrings([], [
             'UserConfigStore',

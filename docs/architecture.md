@@ -28,6 +28,16 @@ Keep the canonical installer/update details under `docs/install.md` and
    documented in [`docs/update.md`](./update.md#phase-2--scriptsutilupdate-step2php).
 
 ## Key Modules
+- **scripts/cron/cgroupIopsLimitApply.php** retains strict CLI flag dispatch and
+  exit-status forwarding. `cgroup/directIopsCycle.php` owns the existing ordered
+  preflight, allocation, census, budget reconciliation and account write cycle.
+  `directThrottleApply.php` shares positive-cap reporting between IOPS and
+  bandwidth, and read-cap clearing between budget release and dynamic-off policy.
+  The low-level IOPS and bandwidth writers retain their separate validation,
+  read, dry-run and write contracts (ADRs 0249 and 0345). Recorded-cap ownership,
+  private audit sources, diagnostics and counter semantics remain covered by
+  memory-only characterization; tests run on the testing VM/CI, with changed-file
+  PHP syntax checks on the devbox.
 - **scripts/lib/runtime/systemdProperties.php** owns pure `systemctl show` query
   construction, capture decoding, integer projection, time spans and CPU quotas.
   The existing `systemdSliceProperties.php` include retains host queries and

@@ -1,7 +1,7 @@
 <?php
 /** Apply opt-in per-account cgroup-v1 bandwidth caps in the existing IOPS cycle. @license GPL-3.0-only */
 
-require_once __DIR__.'/directApply.php';
+require_once __DIR__.'/directThrottleApply.php';
 require_once __DIR__.'/policy.php';
 
 /** Parse a positive byte rate with systemd's decimal K/M/G/T suffixes, without overflow. */
@@ -54,16 +54,6 @@ function pmssCgroupBandwidthApply(string $user, int $uid, array $plan, bool $dry
     foreach ($plan as [$direction, $device, $rate]) {
         $path = pmssCgroupDirectUserBlkioFilePath($uid, 'blkio.throttle.'.$direction.'_bps_device');
         $result = pmssCgroupBandwidthWriteThrottle($path, $device, $rate, $dryRun);
-        if (!$result['ok']) {
-            $errors++;
-            syslog(LOG_WARNING, "$direction-bps $user uid=$uid: ".$result['reason']);
-        } elseif ($result['reason'] === 'written') {
-            $written++;
-            syslog(LOG_INFO, "$direction-bps $user uid=$uid: $device $rate");
-            pmssCgroupDirectAudit($user, $uid, $direction.'_bps',
-                pmssCgroupDirectDeviceValueParse($result['cur'], $device), $rate, __FILE__);
-        } elseif ($result['reason'] === 'dry-run') {
-            printf("[DRY-RUN] %-20s uid=%d %s-bps: %s %d\n", $user, $uid, $direction, $device, $rate);
-        }
+        pmssCgroupThrottleResultLog($result, $user, $uid, $direction, 'bps', $device, $rate, __FILE__, true, $written, $errors);
     }
 }

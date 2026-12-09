@@ -58,6 +58,12 @@ PHP;
         // The real writer lives in the library; run it in this namespace so its I/O stays in the fixture.
         $library = $this->pmssReadRepoFile('scripts/lib/cgroup/directApply.php');
         $script .= 'eval('.var_export('namespace CgroupAuditCronFixture;'.substr($library, (int) strpos($library, 'function pmssIopsWriteThrottle')), true).');';
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directThrottleApply.php', 'CgroupAuditCronFixture');
+        if ($cron === 'cgroupIopsLimitApply') {
+            $cycle = str_replace(['<?php', 'declare(strict_types=1);', '__DIR__'],
+                ['', '', var_export($this->pmssRepoPath('scripts/lib/cgroup'), true)], $this->pmssReadRepoFile('scripts/lib/cgroup/directIopsCycle.php'));
+            $script .= 'eval('.var_export('namespace CgroupAuditCronFixture;'.$cycle, true).');';
+        }
         $source = $this->pmssReadRepoFile('scripts/cron/'.$cron.'.php');
         // Preserve the cron body and exit paths; eval needs the file prologue removed.
         $source = substr($source, strpos($source, '<?php') + 5);

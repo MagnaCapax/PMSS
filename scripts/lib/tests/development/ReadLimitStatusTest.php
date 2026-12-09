@@ -73,7 +73,7 @@ class ReadLimitStatusTest extends TestCase
             'at least 3 days', 'Writes are not limited.',
         ], ['While the shared disk is busy', 'follows how busy the shared disk is'],
             \pmssReadLimitHtmlBuild(\pmssReadLimitStatusRead($root.'/budget', $now)));
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/cron/cgroupIopsLimitApply.php', [
+        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/lib/cgroup/directIopsCycle.php', [
             'pmssDynamicIopsShadowCycle(', "pmssReadLimitStatusPublish(\$budgetBound, [], time(), 'monthly-budget')",
         ], 'budget status is published after the dynamic cycle: ', 'budget status is published after the dynamic cycle: ');
     }
@@ -109,7 +109,7 @@ class ReadLimitStatusTest extends TestCase
 
     public function testCronAppliesSlicePrivacyBeforeTheV1OnlyExit(): void
     {
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/cron/cgroupIopsLimitApply.php', [
+        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/lib/cgroup/directIopsCycle.php', [
             'if (!$CENSUS) pmssCgroupDirectSlicePrivacyCycle(PMSS_IOPS_USERS_DIR, $DRY_RUN);',
             'pmssCgroupDirectRequireRuntime(',
         ], 'missing slice privacy step: ', 'slice privacy must run before the v1-only exit: ');

@@ -96,7 +96,7 @@ class IopsBudgetHoldTest extends TestCase
 
     public function testCapWriterAppliesTheBudgetCapBeforeTheClearBranch(): void
     {
-        $source = $this->pmssReadRepoFile('scripts/cron/cgroupIopsLimitApply.php');
+        $source = $this->pmssReadRepoFile('scripts/lib/cgroup/directIopsCycle.php');
         $this->assertOrderedStrings(['pmssIopsBudgetHeldReadCap(', 'Off leaves no dynamic read cap behind'],
             $source, 'budget cap must be set before the clear branch: ', 'budget cap must be set before the clear branch: ');
         $this->assertStringContainsString("'monthly-iops-budget'", $source, 'budget cap writes carry their own audit reason');
@@ -120,11 +120,14 @@ class IopsBudgetHoldTest extends TestCase
     public function testReleaseClearsOnlyTheRecordedCapAndKeepsTheRecordUntilItIsGone(): void
     {
         // UC05: with no other cap to write, a released account keeps the held cap unless the writer takes it back.
-        $source = $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/cron/cgroupIopsLimitApply.php', [
-            'pmssIopsBudgetCapRecordWrite((string) $user, $budgetCap)',
-            '$held === $recordedCap ? pmssIopsClearThrottle($releasePath, $majMin, $DRY_RUN)',
+        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/lib/cgroup/directThrottleApply.php', [
+            'if ($held !== $recordedCap) return true;', 'pmssIopsClearThrottle($path, $device, $dryRun)',
             "'monthly-iops-budget-release'",
-            'if ($recordedCap !== null && $released && !$DRY_RUN) pmssIntegerSettingFileRemove(',
+        ]);
+        $source = $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/cgroup/directIopsCycle.php', [
+            'pmssIopsBudgetCapRecordWrite((string) $user, $budgetCap)',
+            'pmssCgroupIopsReadClear($user, $releaseUid, $majMin, $DRY_RUN, $written, $errors, $recordedCap)',
+            'if ($released && !$DRY_RUN) pmssIntegerSettingFileRemove(',
         ]);
         $this->assertOrderedStrings(['pmssIopsBudgetHeldReadCap(', 'pmssIopsBudgetCapRecordRead(',
             'Off leaves no dynamic read cap behind'], $source,

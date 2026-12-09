@@ -8,7 +8,7 @@ require_once __DIR__.'/../../cgroup/policy.php';
 /**
  * Source-level guards for the direct cgroup-v1 IOPS writer.
  *
- * The cron script has root-only sysfs preflights at top level, so these tests
+ * The cron cycle has root-only sysfs preflights, so these tests
  * verify the safety-critical ordering without executing the live entrypoint.
  *
  * @license GPL-3.0-only
@@ -57,11 +57,11 @@ final class CgroupIopsLimitApplySafetyTest extends TestCase
 
     public function testCronSourceSafetyContracts(): void
     {
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/cron/cgroupIopsLimitApply.php', [
+        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/lib/cgroup/directIopsCycle.php', [
             'foreach ($userConfigs as $user => $json) {',
             'if (($uid = pmssCgroupDirectUserUidOrError($user, $errors)) === null) {',
-            '$limits = [$readIops, $writeIops];',
             '$sliceDir = pmssCgroupDirectUserSliceDir($uid);',
+            "foreach (['read' => \$readIops, 'write' => \$writeIops] as \$dir => \$iops)",
         ], 'missing IOPS passwd UID guard: ', 'IOPS UID guard must run before sysfs path assembly: ');
         // The facade owns the shared write lifecycle; pure spec policy has its own module.
         $this->pmssAssertRepoFileContainsOrderedStrings('scripts/lib/cgroup/directApply.php', [

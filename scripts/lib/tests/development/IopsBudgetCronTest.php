@@ -60,7 +60,7 @@ function pmssRunSnapshotLogTask($script, $env, $path, $callback) {
 }
 PHP;
         // Inline the production helpers so their file operations resolve to the intercepted namespace above.
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directApply.php', 'IopsBudgetCronFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directApply.php', 'IopsBudgetCronFixture', ['directThrottleApply.php']);
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/iopsLimit.php', 'IopsBudgetCronFixture');
         $script .= '$GLOBALS["options"] = '.var_export($options, true).'; $argv = '.var_export($args, true).';';
         $script .= <<<'PHP'
@@ -68,10 +68,10 @@ $GLOBALS['state'] = ['kernel' => $GLOBALS['options']['kernel'], 'files' => $GLOB
     'writes' => [], 'audits' => [], 'notices' => []];
 \pmssTestingStdoutShutdownCapture(static function () { return json_encode($GLOBALS['state']); });
 PHP;
-        $source = $this->pmssReadRepoFile('scripts/cron/cgroupIopsLimitApply.php');
+        $source = $this->pmssReadRepoFile('scripts/lib/cgroup/directIopsCycle.php');
         $source = substr($source, strpos($source, '<?php') + 5);
-        $source = str_replace(['declare(strict_types=1);', '__DIR__'], ['', var_export($this->pmssRepoPath('scripts/cron'), true)], $source);
-        $script .= 'eval('.var_export('namespace IopsBudgetCronFixture; use \\Throwable;'.$source, true).');';
+        $source = str_replace(['declare(strict_types=1);', '__DIR__'], ['', var_export($this->pmssRepoPath('scripts/lib/cgroup'), true)], $source);
+        $script .= 'eval('.var_export('namespace IopsBudgetCronFixture; use \\Throwable;'.$source.'exit(pmssCgroupIopsCycle(in_array("--dry-run", $argv ?? [], true), in_array("--census", $argv ?? [], true)));', true).');';
         return $this->pmssRunInlinePhpJson($script, ['PMSS_DRY_RUN' => '0']);
     }
 

@@ -1,0 +1,105 @@
+<?php
+/** Lock directThrottleApply.php reporting and read-clear traces without host I/O. */
+namespace PMSS\Tests;
+
+require_once __DIR__.'/../common/TestCase.php';
+
+class CgroupThrottleApplyCharacterizationTest extends TestCase
+{
+    private function observe(array $cases, bool $clear = false): array
+    {
+        $script = <<<'PHP'
+namespace CgroupThrottleApplyFixture;
+function syslog($level, $message) { $GLOBALS['events'][] = ['log', $level, $message]; }
+function pmssCgroupDirectAudit(...$args) { $GLOBALS['events'][] = array_merge(['audit'], $args); return false; }
+function is_file($path) { $GLOBALS['events'][] = 'file'; return $GLOBALS['case']['exists'] ?? true; }
+function file_get_contents($path) { $GLOBALS['events'][] = 'read'; return $GLOBALS['case']['held'] ?? '8:0 30'; }
+function pmssIopsClearThrottle($path, $device, $dry) {
+    $GLOBALS['events'][] = ['clear', $device, $dry]; return $GLOBALS['case']['result'];
+}
+PHP;
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directThrottleApply.php', 'CgroupThrottleApplyFixture');
+        $script .= '$cases = '.var_export($cases, true).'; $clear = '.var_export($clear, true).';';
+        $script .= <<<'PHP'
+$rows = [];
+foreach ($cases as $case) {
+    $GLOBALS['case'] = $case; $GLOBALS['events'] = []; $written = 7; $errors = 3;
+    ob_start();
+    if ($clear) {
+        $result = pmssCgroupIopsReadClear('fixtur01', 1001, '8:0', $case['dry'] ?? false,
+            $written, $errors, $case['recorded'] ?? null);
+    } else {
+        $result = pmssCgroupThrottleResultLog($case['result'], 'fixtur01', 1001, 'read', $case['unit'],
+            '8:0', 20, 'fixture-source', $case['preview'] ?? false, $written, $errors);
+    }
+    $rows[] = [$result, $written, $errors, $GLOBALS['events'], ob_get_clean()];
+}
+echo json_encode($rows);
+PHP;
+        return $this->pmssRunInlinePhpJson($script);
+    }
+
+    public function testBothUnitsRetainMessagesAuditsCountersAndPreviewBytes(): void
+    {
+        $cases = $expected = [];
+        foreach (['iops' => 'read', 'bps' => 'read-bps'] as $unit => $label) {
+            foreach (['write-failed', 'written', 'already-set', 'no-slice', 'dry-run'] as $reason) {
+                $cases[] = ['unit' => $unit, 'preview' => true,
+                    'result' => ['ok' => $reason !== 'write-failed', 'reason' => $reason, 'cur' => '8:0 10']];
+                $events = [];
+                if ($reason === 'write-failed') $events[] = ['log', LOG_WARNING, "read-$unit fixtur01 uid=1001: write-failed"];
+                if ($reason === 'written') $events = [
+                    ['log', LOG_INFO, "read-$unit fixtur01 uid=1001: 8:0 20"],
+                    ['audit', 'fixtur01', 1001, 'read_'.$unit, 10, 20, 'fixture-source'],
+                ];
+                $expected[] = [null, $reason === 'written' ? 8 : 7, $reason === 'write-failed' ? 4 : 3, $events,
+                    $reason === 'dry-run' ? '[DRY-RUN] '.str_pad('fixtur01', 20)." uid=1001 $label: 8:0 20\n" : ''];
+            }
+        }
+        // IOPS requires the CLI preview flag, whereas bandwidth also previews an environment-only dry run.
+        $cases[] = ['unit' => 'iops', 'result' => ['ok' => true, 'reason' => 'dry-run']];
+        $expected[] = [null, 7, 3, [], ''];
+        $this->assertSame($expected, $this->observe($cases));
+    }
+
+    public function testBudgetReleaseChecksOwnershipBeforeClearingAndKeepsTheRecordedAuditValue(): void
+    {
+        $written = ['ok' => true, 'reason' => 'written', 'cur' => '8:0 25'];
+        $this->assertSame([
+            [true, 7, 3, ['file'], ''],
+            [true, 7, 3, ['file', 'read'], ''],
+            [true, 8, 3, ['file', 'read', ['clear', '8:0', false],
+                ['audit', 'fixtur01', 1001, 'read_iops', 30, 0, 'monthly-iops-budget-release']], ''],
+            [true, 8, 3, [['clear', '8:0', false],
+                ['audit', 'fixtur01', 1001, 'read_iops', 25, 0, 'dynamic-iops-off']], ''],
+        ], $this->observe([
+            ['recorded' => 30, 'exists' => false], ['recorded' => 30, 'held' => '8:0 20'],
+            ['recorded' => 30, 'result' => $written], ['result' => $written],
+        ], true));
+    }
+
+    public function testClearFailuresAndNoOpsKeepCountersAndDiagnostics(): void
+    {
+        $cases = $expected = [];
+        foreach ([null, 30] as $recorded) {
+            foreach (['write-failed', 'already-clear', 'no-slice', 'dry-run'] as $reason) {
+                $failed = $reason === 'write-failed';
+                $cases[] = ['recorded' => $recorded, 'dry' => true, 'result' => ['ok' => !$failed, 'reason' => $reason]];
+                $events = $recorded === null ? [] : ['file', 'read'];
+                $events[] = ['clear', '8:0', true];
+                if ($failed) $events[] = ['log', LOG_WARNING,
+                    'read-iops '.($recorded === null ? 'clear' : 'budget release').' fixtur01 uid=1001: write-failed'];
+                $expected[] = [!$failed, 7, $failed ? 4 : 3, $events, ''];
+            }
+        }
+        $this->assertSame($expected, $this->observe($cases, true));
+    }
+
+    public function testCronRetainsStrictFlagDispatchAndExitStatus(): void
+    {
+        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/cron/cgroupIopsLimitApply.php', [
+            'declare(strict_types=1);', "require_once __DIR__.'/../lib/cgroup/directIopsCycle.php';",
+            "exit(pmssCgroupIopsCycle(in_array('--dry-run', \$argv ?? [], true), in_array('--census', \$argv ?? [], true)));",
+        ]);
+    }
+}
