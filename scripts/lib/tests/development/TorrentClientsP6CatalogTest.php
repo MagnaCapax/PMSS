@@ -7,13 +7,11 @@ require_once dirname(__DIR__, 4).'/etc/skel/www/torrentClientsResolve.php';
 
 final class TorrentClientsP6CatalogTest extends TestCase
 {
-    private function entry(): array
-    {
-        return ['client' => 'deluge', 'version' => '2.1.1', 'kind' => 'venv',
-            'url' => [], 'sha256' => '', 'compatFamily' => '2', 'cve' => [],
-            'disabled' => false, 'isDefault' => false,
-            'wheels' => [['file' => 'deluge-2.1.1-py3-none-any.whl', 'sha256' => str_repeat('a', 64)]]];
-    }
+    /** Fixed wheel manifest; each scenario mutates its own array copy. */
+    private const ENTRY = ['client' => 'deluge', 'version' => '2.1.1', 'kind' => 'venv',
+        'url' => [], 'sha256' => '', 'compatFamily' => '2', 'cve' => [],
+        'disabled' => false, 'isDefault' => false,
+        'wheels' => [['file' => 'deluge-2.1.1-py3-none-any.whl', 'sha256' => 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa']]];
 
     private function load(array $entry): array
     {
@@ -22,7 +20,7 @@ final class TorrentClientsP6CatalogTest extends TestCase
 
     public function testPinnedVenvAndCompatWindowLoad(): void
     {
-        $entry = $this->entry();
+        $entry = self::ENTRY;
         $this->assertSame([$entry], $this->load($entry));
         $entry['compatWindow'] = 'bullseye-cp37-310';
         $this->assertSame([$entry], $this->load($entry));
@@ -31,18 +29,18 @@ final class TorrentClientsP6CatalogTest extends TestCase
     public function testNonVenvAndMalformedWheelsReject(): void
     {
         foreach (['static', 'system'] as $kind) {
-            $entry = $this->entry(); $entry['kind'] = $kind;
+            $entry = self::ENTRY; $entry['kind'] = $kind;
             $this->assertSame([], $this->load($entry));
         }
         foreach (['../deluge.whl', 'deluge.zip'] as $file) {
-            $entry = $this->entry(); $entry['wheels'][0]['file'] = $file;
+            $entry = self::ENTRY; $entry['wheels'][0]['file'] = $file;
             $this->assertSame([], $this->load($entry));
         }
-        $entry = $this->entry(); $entry['wheels'][0]['sha256'] = 'bad';
+        $entry = self::ENTRY; $entry['wheels'][0]['sha256'] = 'bad';
         $this->assertSame([], $this->load($entry));
-        $entry = $this->entry(); $entry['wheels'][] = $entry['wheels'][0];
+        $entry = self::ENTRY; $entry['wheels'][] = $entry['wheels'][0];
         $this->assertSame([], $this->load($entry));
-        $entry = $this->entry(); $entry['compatWindow'] = 'other';
+        $entry = self::ENTRY; $entry['compatWindow'] = 'other';
         $this->assertSame([], $this->load($entry));
     }
 

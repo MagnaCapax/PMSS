@@ -67,13 +67,10 @@ PHP;
     }
 
     /** Scalar/container cases are shared; the child adds live resources and conversion traps. */
-    private function invalidValues(): array
-    {
-        return [null, false, true, '', '0', '7', '19', '7suffix', "7\0", 0.0, 7.0, INF, NAN, [], [7]];
-    }
+    private const INVALID_VALUES = [null, false, true, '', '0', '7', '19', '7suffix', "7\0", 0.0, 7.0, INF, NAN, [], [7]];
 
     /** Include failed snapshots, missing fields, and each invalid value in either identity field. */
-    private function snapshotCount(): int { return 5 + 2 * (count($this->invalidValues()) + 3); }
+    private function snapshotCount(): int { return 5 + 2 * (count(self::INVALID_VALUES) + 3); }
 
     /** Intercept scripts/lib/runtime/locks.php observations; no proc reads or descriptor closes run. */
     private function fixture(): string
@@ -81,7 +78,7 @@ PHP;
         $script = \PMSS\Testing\ProcessFixture\source('RuntimeLockFdMetadataFixture', ['observe', 'operationObserve']).'require '
             .var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
             .'require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
-            .'$GLOBALS["invalidValues"] = '.var_export($this->invalidValues(), true).';'.<<<'PHP'
+            .'$GLOBALS["invalidValues"] = '.var_export(self::INVALID_VALUES, true).';'.<<<'PHP'
 $GLOBALS['stream'] = \pmssTestingMemoryStreamCreate();
 // Keep environment projection, trace and caller ownership in one observation.
 function closureObserve() {

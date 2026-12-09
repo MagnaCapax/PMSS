@@ -12,11 +12,11 @@ class RestartUserLogMetadataSafetyTest extends TestCase
     public function testMalformedIdentityFieldsStopBeforeMutation(): void
     {
         $cases = [];
-        foreach (\pmssTestingFieldMutations($this->metadata(), ['dev', 'ino'],
+        foreach (\pmssTestingFieldMutations(self::METADATA, ['dev', 'ino'],
             [null, false, true, '', '0', '1', 0.0, 1.0, 1.5, INF, -INF, NAN, [], [1]]) as [, $bad]) {
-            array_push($cases, [$bad, $this->metadata()], [$this->metadata(), $bad], [$bad, $bad]);
+            array_push($cases, [$bad, self::METADATA], [self::METADATA, $bad], [$bad, $bad]);
         }
-        $this->assertSame(array_fill(0, count($cases) * 2, $this->refused()), $this->observe($cases));
+        $this->assertSame(array_fill(0, count($cases) * 2, self::REFUSED), $this->observe($cases));
     }
 
     /** Failed reads and incomplete records cannot compare equal through absent identity fields. */
@@ -25,23 +25,23 @@ class RestartUserLogMetadataSafetyTest extends TestCase
         $cases = [];
         foreach ([false, null, [], ['mode' => 0100640], ['mode' => 0100640, 'dev' => 1],
             ['mode' => 0100640, 'ino' => 2]] as $bad) {
-            array_push($cases, [$bad, $this->metadata()], [$this->metadata(), $bad], [$bad, $bad]);
+            array_push($cases, [$bad, self::METADATA], [self::METADATA, $bad], [$bad, $bad]);
         }
-        $this->assertSame(array_fill(0, count($cases) * 2, $this->refused()), $this->observe($cases));
+        $this->assertSame(array_fill(0, count($cases) * 2, self::REFUSED), $this->observe($cases));
     }
 
     /** Bitwise type inspection requires a native mode; nonregular entries remain refused. */
     public function testMalformedAndNonregularModesStopBeforeMutation(): void
     {
         $cases = [];
-        foreach (\pmssTestingFieldMutations($this->metadata(), ['mode'],
+        foreach (\pmssTestingFieldMutations(self::METADATA, ['mode'],
             [null, false, true, '', (string) 0100640, (float) 0100640, 1.5, INF, NAN,
                 [], [0100640], 0040755, 0010600, 0120777]) as [, $bad]) {
-            $cases[] = [$this->metadata(), $bad];
+            $cases[] = [self::METADATA, $bad];
         }
-        $missing = $this->metadata(); unset($missing['mode']);
-        $cases[] = [$this->metadata(), $missing];
-        $this->assertSame(array_fill(0, count($cases) * 2, $this->refused()), $this->observe($cases));
+        $missing = self::METADATA; unset($missing['mode']);
+        $cases[] = [self::METADATA, $missing];
+        $this->assertSame(array_fill(0, count($cases) * 2, self::REFUSED), $this->observe($cases));
     }
 
     /** Native integer identities, including zero and signed extremes, retain exact bytes and order. */
@@ -67,10 +67,10 @@ PHP;
     public function testDifferentNativeIdentitiesRemainRefused(): void
     {
         $cases = [];
-        foreach (\pmssTestingFieldMutations($this->metadata(), ['dev', 'ino'], [-7, -1, 0, PHP_INT_MAX]) as [, $bad]) {
-            $cases[] = [$this->metadata(), $bad];
+        foreach (\pmssTestingFieldMutations(self::METADATA, ['dev', 'ino'], [-7, -1, 0, PHP_INT_MAX]) as [, $bad]) {
+            $cases[] = [self::METADATA, $bad];
         }
-        $this->assertSame(array_fill(0, count($cases) * 2, $this->refused()), $this->observe($cases));
+        $this->assertSame(array_fill(0, count($cases) * 2, self::REFUSED), $this->observe($cases));
     }
 
     /** Container observations cannot invoke conversion hooks or consume caller-owned streams. */
@@ -87,12 +87,12 @@ echo json_encode(\pmssTestingTextContainerCapture('1', static function ($contain
     return [$rows, \ftell($stream)];
 }));
 PHP;
-        $this->assertSame([[array_fill(0, 27, $this->refused()), 0], true, false, 0, 0, 0],
+        $this->assertSame([[array_fill(0, 27, self::REFUSED), 0], true, false, 0, 0, 0],
             $this->pmssRunInlinePhpJson($script));
     }
 
-    private function metadata(): array { return ['mode' => 0100640, 'dev' => 1, 'ino' => 2]; }
-    private function refused(): array { return [false, ['open', 'fstat', 'lstat', 'close'], false, '']; }
+    private const METADATA = ['mode' => 0100640, 'dev' => 1, 'ino' => 2];
+    private const REFUSED = [false, ['open', 'fstat', 'lstat', 'close'], false, ''];
 
     /** Exercise both existing and newly created targets for each independent pair of observations. */
     private function observe(array $cases): array

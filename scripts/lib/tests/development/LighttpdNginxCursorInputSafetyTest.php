@@ -43,7 +43,7 @@ class LighttpdNginxCursorInputSafetyTest extends TestCase
             [$cycles, $stage, $action] = $cases[$index][1];
             $this->assertSame([$action === null ? [] : ['fixtur01' => $action], ['close', 'write'], false,
                 [['/fixture/state.json', ['device' => 1, 'inode' => 2,
-                    'offset' => strlen($this->line()), 'users' => ['fixtur01' => [
+                    'offset' => strlen(self::LINE), 'users' => ['fixtur01' => [
                         'failureCycles' => $cycles, 'recoveryStage' => $stage,
                     ]]], 0600]]], [$actions, array_slice($events, -2), $live, $published], 'case '.$index);
         }
@@ -63,9 +63,9 @@ class LighttpdNginxCursorInputSafetyTest extends TestCase
             $atEnd = $index === 8;
             $restart = !$baseline && !$atEnd;
             $this->assertSame([$restart ? ['fixtur01' => 'restart'] : [], false, 'state', ['close', 'write'],
-                ['seek', $baseline || $atEnd ? strlen($this->line()) : 0],
+                ['seek', $baseline || $atEnd ? strlen(self::LINE) : 0],
                 [['/fixture/state.json', ['device' => 1, 'inode' => 2,
-                    'offset' => strlen($this->line()), 'users' => ['fixtur01' => [
+                    'offset' => strlen(self::LINE), 'users' => ['fixtur01' => [
                         'failureCycles' => $atEnd ? 2 : 0, 'recoveryStage' => $restart ? 1 : 0,
                     ]]], 0600]]],
                 [$actions, $live, $events[0], array_slice($events, -2), $events[1], $published], 'case '.$index);
@@ -73,11 +73,8 @@ class LighttpdNginxCursorInputSafetyTest extends TestCase
     }
 
     /** One complete no-header failure advances an already pending recovery cycle. */
-    private function line(): string
-    {
-        return 'fixture pmss_status="502" pmss_upstream_addr="127.0.0.1:25000"'
-            .' pmss_upstream_status="502" pmss_upstream_header_time="-"'."\n";
-    }
+    private const LINE = 'fixture pmss_status="502" pmss_upstream_addr="127.0.0.1:25000"'
+        .' pmss_upstream_status="502" pmss_upstream_header_time="-"'."\n";
 
     /** Intercept scripts/lib/lighttpd/watchdogNginxLogReader.php using memory-only observations. */
     private function observe(array $cases): array
@@ -101,7 +98,7 @@ function pmssAtomicJsonFileWrite($path, $state, $mode) {
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/watchdogNginxLogReader.php', 'NginxCursorFixture');
         $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
-            .'$cases = '.var_export($cases, true).';$GLOBALS["text"] = '.var_export($this->line(), true).';'.<<<'PHP'
+            .'$cases = '.var_export($cases, true).';$GLOBALS["text"] = '.var_export(self::LINE, true).';'.<<<'PHP'
 \PMSS\Testing\ProcessFixture\warningsThrow();
 $rows = [];
 foreach ($cases as $case) {
