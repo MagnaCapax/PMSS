@@ -39,10 +39,13 @@ function pmssCommandOutputPipesDrain(array $pipes, int $timeoutSec, float $start
     // turn a partial launch/cleanup failure into a PHP stream-operation fatal.
     if (!pmssStreamHandleIsOpen($pipes[1] ?? null) || !pmssStreamHandleIsOpen($pipes[2] ?? null)) return ['stdout' => '', 'stderr' => $streamSelectError, 'timed_out' => false];
 
-    while (!feof($pipes[1]) || !feof($pipes[2])) {
+    while (true) {
         $read = [];
         foreach ([1, 2] as $index) {
-            if (!feof($pipes[$index])) {
+            $eof = feof($pipes[$index]);
+            // Only native EOF evidence can select or retire a channel; corruption uses stream failure.
+            if (!is_bool($eof)) { $streamFailed = true; break 2; }
+            if (!$eof) {
                 $read[] = $pipes[$index];
             }
         }

@@ -436,6 +436,11 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   successful capture, tail limits and mirroring retain their behavior. The caller
   retains ownership of both streams. `RuntimeCommandPipeReadSafetyTest` intercepts
   reads and readiness with memory streams; execution stays on the testing machine.
+  EOF observations must be native booleans before either channel is selected for
+  reading or considered complete. Malformed observations use the same stream-failure
+  result without another poll or read. `RuntimeCommandPipeEofSafetyTest` covers both
+  channels, retained bytes, tail limits, mirroring and native EOF combinations with
+  memory streams; execution stays on the testing machine.
 
 - Ready command capture also releases pipes and reaps its child when collection,
   polling or finalization throws. A still-open child uses the existing bounded
