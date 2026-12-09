@@ -342,6 +342,12 @@ ownership is documented in `docs/update.md`.
 Statistics dispatch has a separate compatibility surface: both production
 processors select inline aggregation, but `resourceStatsCliCharacterizationTest`
 directly checks detached `spawnWorkers()` command bytes and startup failures.
+Its `testStatsProcessorCliKeepsUserAndSpawnContracts()` also checks inherited
+no-argument `runCli()` through a direct base-class subclass: discovered accounts
+reach spawning without inline validation. Keeping direct `spawnWorkers()` calls
+while changing the inherited dispatch default would still break this behavior
+lock. Inspect both contracts before selecting execution-mode retirement as a
+decomposition target; the compatibility prerequisite is tracked in `docs/TODO.md`.
 `scripts/lib/tests/common/TrafficTestCase.php` overrides that API as well.
 Inline production dispatch alone does not establish that the worker API is dead.
 The architectural survey stopped under the uncertainty rule without runtime
