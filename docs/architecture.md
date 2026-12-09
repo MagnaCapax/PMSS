@@ -589,6 +589,15 @@ Keep the canonical installer/update details under `docs/install.md` and
   host-pool steering and curbing; ordered projection maps share charging, water
   filling and proposal generation. Bounded demand and its row annotations are
   built together, preserving payload order and enforcement policy (ADR 0280).
+  The 2026-12-09 simplification survey retained the two projection records:
+  explicit accounts contribute floor shortfall only to `would_be` charging,
+  and enforcement selects `would_be` bounded by a lower valid explicit cap.
+  `DynamicIopsAllocationCharacterizationTest` locks complete payloads, distinct
+  charged pools and mixed account keys; `DynamicIopsMonitoringTest` separately
+  locks independent floor charges. No further safe reduction was established;
+  the uncertainty stop left runtime LOC and concepts deltas at 0, with no new
+  behavior lock. The requested net-negative outcome remains unmet; tests stay
+  on the testing VM/CI.
 - **scripts/lib/cgroup/plan.php** – Finalizes the CLI's single plan after input
   and profile expansion: retain live properties, display, guard, build and apply
   ordered steps. `cliInput.php` owns actions and IO selectors; `ioPlan.php` owns
