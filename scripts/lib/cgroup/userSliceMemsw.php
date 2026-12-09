@@ -1,13 +1,16 @@
 <?php
 /**
- * Keep the memory+swap limit of user.slice equal to its memory limit on cgroup v1 (ADR 0298).
+ * Keep the memory+swap limit of user.slice at its memory limit plus a swap headroom on cgroup v1
+ * (ADR 0298 for the mechanism, ADR 0373 for the headroom).
  *
  * ADR 0296 bounds the tenants' memory with one MemoryMax on user.slice. On v1 systemd writes only
  * memory.limit_in_bytes, so the guest's own swap-out still lets a runaway tenant leave the slice's
  * RAM figure at the bound while its swapped part grows; the kernel then reclaims for minutes before
- * it kills. With memory.memsw.limit_in_bytes equal to the memory limit the kernel counts RAM plus
- * swap against the bound and kills at once (mm/memcontrol.c try_charge_memcg: a memsw overflow
- * reclaims without swap). systemd cannot express this on v1 (MemorySwapMax is v2 only).
+ * it kills. A finite memory.memsw.limit_in_bytes makes the kernel count RAM plus swap against it and
+ * kill once it is overflowed (mm/memcontrol.c try_charge_memcg: a memsw overflow reclaims without
+ * swap). systemd cannot express this on v1 (MemorySwapMax is v2 only). Swap is not part of the RAM,
+ * so the limit is the bound plus a headroom, not the bound: a swapped page does not use up room that
+ * a resident page needs (userSliceSwapHeadroom.php).
  *
  * @license GPL-3.0-only
  * @author PMSS Team
@@ -38,28 +41,33 @@ function pmssUserSliceMemswLimitParse(string $raw): int
 }
 
 /**
- * The ordered writes that bring the memory and memsw limits of user.slice to $target (bytes or -1), as
- * ['writes' => [[file, value], ...], 'note' => string|null]. The kernel refuses a memory limit above the
- * memsw limit, so a raise writes memsw first and a lowering writes memory first. A memsw limit below what
- * the tenants hold as anonymous memory plus swap would make the kernel purge all page cache for nothing
- * (it fails after that), so it is not written; the next run retries.
+ * The ordered writes that bring the memory limit of user.slice to $target (bytes or -1) and its memsw limit
+ * to $target plus $swapHeadroom bytes, as ['writes' => [[file, value], ...], 'note' => string|null]. An
+ * unlimited target keeps both unlimited; a headroom of 0 is the ADR 0298 rule (both limits equal). The
+ * kernel refuses a memory limit above the memsw limit, so memsw is written first when the current memory
+ * limit fits under the new memsw limit and memory first otherwise. A memsw limit below what the tenants
+ * hold as anonymous memory plus swap would make the kernel purge all page cache for nothing (it fails
+ * after that), so it is not written; the next run retries.
  */
-function pmssUserSliceMemswPlan(int $target, int $memory, int $memsw, int $anonPlusSwap): array
+function pmssUserSliceMemswPlan(int $target, int $memory, int $memsw, int $anonPlusSwap, int $swapHeadroom = 0): array
 {
     $unlimited = static function (int $v): int { return $v >= PMSS_USER_SLICE_MEMSW_UNLIMITED ? PHP_INT_MAX : $v; };
     $want = $target < 0 ? PHP_INT_MAX : $target;
+    // Swap rides on top of the RAM bound; a sum past the kernel's own "no limit" value is no limit.
+    $wantMemsw = $want === PHP_INT_MAX ? PHP_INT_MAX : $unlimited(pmssIntAdd($want, max(0, $swapHeadroom)) ?? PHP_INT_MAX);
     $memory = $unlimited($memory);
     $memsw = $unlimited($memsw);
     $text = static function (int $v): string { return $v === PHP_INT_MAX ? '-1' : (string) $v; };
     $setMemory = ['memory.limit_in_bytes', $text($want)];
-    $setMemsw = ['memory.memsw.limit_in_bytes', $text($want)];
+    $setMemsw = ['memory.memsw.limit_in_bytes', $text($wantMemsw)];
 
-    if ($want < $memsw && $anonPlusSwap > $want) {
-        return ['writes' => [], 'note' => "tenants hold $anonPlusSwap bytes of anonymous memory plus swap, above the bound $want: memsw limit not written"];
+    if ($wantMemsw < $memsw && $anonPlusSwap > $wantMemsw) {
+        return ['writes' => [], 'note' => "tenants hold $anonPlusSwap bytes of anonymous memory plus swap, above the bound $wantMemsw: memsw limit not written"];
     }
-    $writes = $want >= $memory ? [$setMemsw, $setMemory] : [$setMemory, $setMemsw];
-    $writes = array_values(array_filter($writes, static function (array $w) use ($memory, $memsw, $want): bool {
-        return ($w[0] === 'memory.limit_in_bytes' ? $memory : $memsw) !== $want;
+    $writes = $memory <= $wantMemsw ? [$setMemsw, $setMemory] : [$setMemory, $setMemsw];
+    // Each limit is compared with its own target: the memsw target is the memory target plus the headroom.
+    $writes = array_values(array_filter($writes, static function (array $w) use ($memory, $memsw, $want, $wantMemsw): bool {
+        return $w[0] === 'memory.limit_in_bytes' ? $memory !== $want : $memsw !== $wantMemsw;
     }));
     return ['writes' => $writes, 'note' => null];
 }

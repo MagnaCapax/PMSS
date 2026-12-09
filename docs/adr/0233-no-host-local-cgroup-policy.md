@@ -4,7 +4,8 @@ Date: 2026-11-06
 Category: architecture
 
 ## Status
-Accepted. Removes the host-local policy file added under ADR 0176.
+Accepted. Removes the host-local policy file added under ADR 0176. One setting is an exception to
+"no per-host opt-out": the swap share of ADR 0373, a single number in its own file.
 
 ## Context
 `pmssCgroupPolicyLoad` read `cgroup.policy.local.php` on top of the shipped policy and

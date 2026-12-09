@@ -91,6 +91,9 @@ $GLOBALS['events'] = [];
 \pmssTestingStdoutShutdownCapture(static function ($output) { return json_encode([$GLOBALS['events'], $output]); });
 PHP;
         $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/cgroup/userSliceMemsw.php'), true).';';
+        // The cron also reads the host's swap total (ADR 0373); pin it away so these plans keep headroom 0.
+        $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/cgroup/userSliceSwapHeadroom.php'), true)
+            .'; putenv("PMSS_USER_SLICE_SWAP_MEMINFO_PATH=/nonexistent/meminfo"); putenv("PMSS_USER_SLICE_SWAP_PERCENT_PATH=/nonexistent/percent");';
         $run = '$argv = $dryRun === "1" ? ["--dry-run"] : []; eval('.var_export('declare(strict_types=1); namespace MemswUsageInputFixture;'.
             substr($source, $start), true).');';
         foreach ([false, "\0total_rss 5000\n", "total_rss 5000\0\n", "total_shmem 5000\0\n",

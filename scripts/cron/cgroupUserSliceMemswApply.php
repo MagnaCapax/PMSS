@@ -1,10 +1,11 @@
 #!/usr/bin/env php
 <?php
 /**
- * Make the kernel count swap against the user.slice memory bound (cgroup v1, ADR 0298).
+ * Make the kernel count swap against a limit on top of the user.slice memory bound (cgroup v1, ADR 0298, ADR 0373).
  *
- * Copies systemd's MemoryMax for user.slice (ADR 0296) to memory.memsw.limit_in_bytes, writing
- * memory.limit_in_bytes too when systemd's own write was refused because the memsw limit was lower.
+ * Sets memory.memsw.limit_in_bytes to systemd's MemoryMax for user.slice (ADR 0296) plus a swap headroom:
+ * a percentage of the system's swap, 50 by default, from /etc/seedbox/config/userSliceSwapPercent (0 means
+ * none). Writes memory.limit_in_bytes too when systemd's own write was refused because the memsw limit was lower.
  * An absent memsw file (cgroup v2 host, kernel without the v1 memory controller) is not an error.
  * Runs at boot and every five minutes from root cron, and once after the slice step of update.php.
  * --dry-run prints the planned writes and writes nothing.
@@ -16,6 +17,7 @@
 declare(strict_types=1);
 
 require_once __DIR__.'/../lib/cgroup/userSliceMemsw.php';
+require_once __DIR__.'/../lib/cgroup/userSliceSwapHeadroom.php';
 require_once __DIR__.'/../lib/runtime/cli.php';
 
 $DRY_RUN = in_array('--dry-run', $argv ?? [], true);
@@ -37,9 +39,16 @@ if ($target === null || $memory <= 0 || $memsw <= 0) {
 }
 
 $memoryStat = @file_get_contents($cg.'/memory.stat');
+$swap = pmssUserSliceSwapHeadroomRead();
 // An unavailable usage observation cannot authorize a reclaiming memsw write.
 $plan = pmssUserSliceMemswPlan($target, $memory, $memsw,
-    $memoryStat === false ? PHP_INT_MAX : pmssUserSliceMemswAnonPlusSwap($memoryStat));
+    $memoryStat === false ? PHP_INT_MAX : pmssUserSliceMemswAnonPlusSwap($memoryStat), $swap['bytes']);
+if ($swap['note'] !== null) {
+    echo date('Y-m-d H:i:s').' '.$swap['note']."\n";
+}
+if ($plan['writes'] !== [] && $swap['bytes'] > 0) {
+    echo date('Y-m-d H:i:s')." swap headroom {$swap['bytes']} bytes = {$swap['percent']}% of {$swap['swapTotal']} bytes of swap\n";
+}
 if ($plan['note'] !== null) {
     echo date('Y-m-d H:i:s').' '.$plan['note']."\n";
 }

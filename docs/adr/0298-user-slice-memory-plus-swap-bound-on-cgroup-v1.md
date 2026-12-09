@@ -4,7 +4,9 @@ Date: 2026-11-19
 Category: architecture
 
 ## Status
-Accepted
+Accepted. The decision to set the memsw limit equal to the memory limit is superseded by
+[ADR 0373](0373-swap-headroom-on-top-of-the-user-slice-memory-bound.md), which adds a swap headroom;
+the writer, ordering, usage guard and rollback below stay.
 
 ## Context
 

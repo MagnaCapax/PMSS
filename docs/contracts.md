@@ -1286,6 +1286,31 @@ Sub-handlers:
   `UserSliceMemswProcessCleanupSafetyTest` covers exceptions and errors with memory
   streams on the testing machine; no live sysfs writes run on the devbox.
 
+- pmssUserSliceMemswPlan(int $target, int $memory, int $memsw, int $anonPlusSwap, int $swapHeadroom = 0): array →
+  the memory limit goes to `$target` and the memsw limit to `$target` plus `$swapHeadroom` (ADR 0373); an
+  unlimited target keeps both unlimited, a headroom of 0 (the default argument) is ADR 0298's equal limits
+  with unchanged plans and note text, and a negative headroom counts as 0. The memsw limit is written first
+  when the current memory limit fits under the new memsw limit and memory first otherwise, so the kernel's
+  rule (memory limit never above memsw limit) holds after every write. A memsw limit below what the tenants
+  hold as anonymous memory, shared memory and swap is still not written. A sum past the kernel's no-limit
+  value is no limit. `UserSliceSwapHeadroomTest` replays every write order against that kernel rule.
+
+- pmssUserSliceSwapPercentParse(?string $raw): array →
+  `['percent' => int, 'note' => ?string]` from the text of `/etc/seedbox/config/userSliceSwapPercent`
+  (per-host configuration, ADR 0373, ADR 0272). Absent or blank is 50; one unsigned whole number from 0 to
+  100 is itself; above 100 is 100 with a note; anything else (signs, decimals, suffixes, NUL bytes,
+  overflow) is 50 with a note that does not echo the text.
+
+- pmssUserSliceSwapHeadroomBytes(int $swapTotalBytes, int $percent): int → the percentage of the swap total
+  rounded down to whole MiB (page aligned, so the cron finds its own limit unchanged on rerun); never above
+  the total, with the percentage clamped to 0-100 and no integer overflow at the largest total.
+
+- pmssUserSliceSwapHeadroomRead(?string $percentPath = null, ?string $meminfoPath = null): array →
+  `['bytes', 'percent', 'swapTotal', 'note']` from the percentage file (read bounded to 64 bytes, a regular
+  file only; paths overridable with `PMSS_USER_SLICE_SWAP_PERCENT_PATH` and `PMSS_USER_SLICE_SWAP_MEMINFO_PATH`
+  for tests) and `SwapTotal` in `/proc/meminfo`. A missing swap total is no swap and no headroom.
+  `scripts/cron/cgroupUserSliceMemswApply.php` passes `bytes` to the plan and logs a headroom line before a write.
+
 - pmssEnsureSystemdSlices(?callable $logger=null): void → writes user slice override template to `/etc/systemd/system/user-.slice.d/15-pmss.conf` (never vendor paths), resolves the `/home` backing device for optional `IODeviceLatencyTargetSec` rendering from `cgroup.policy.php` on cgroup v2 hosts, optionally installs user manager `LimitNOFILE` drop-in at `/etc/systemd/system/user@.service.d/20-pmss-limits.conf` from `cgroup.policy.php` (`limitNoFileSoft`/`limitNoFileHard`), installs per-user log namespace drop-in at `/etc/systemd/system/user@.service.d/30-pmss-log-namespace.conf` (`LogNamespace=user-%i`), then runs `daemon-reload`. A failed template read warns and leaves the existing slice drop-in untouched.
 
 - pmssConfigureTempMountNoexec(?callable $logger=null): void → when `PMSS_HARDEN_TMP_NOEXEC` is enabled, ensures `/tmp` and `/dev/shm` fstab entries include `noexec,nosuid,nodev`, and remounts when mounted; warns on missing mounts, unreadable fstab, or unsafe override paths.
