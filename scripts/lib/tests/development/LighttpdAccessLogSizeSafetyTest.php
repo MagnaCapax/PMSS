@@ -7,6 +7,10 @@ require_once __DIR__.'/../../testing/lighttpdAccessLogFixture.php';
 
 class LighttpdAccessLogSizeSafetyTest extends TestCase
 {
+    /** Successful work retains cache invalidation and original path bytes before the final read. */
+    private const EVENTS = ['open', 'lock', 'identity', 'truncate', 'flush', 'close',
+        ['cache', true, '/fixture/access.log'], ['size', '/fixture/access.log']];
+
     /** False or malformed metadata must not become a successful zero-byte observation. */
     public function testUnusableFinalSizesReportFailureAfterCleanup(): void
     {
@@ -15,7 +19,7 @@ class LighttpdAccessLogSizeSafetyTest extends TestCase
             $cases[] = ['size' => $size];
         }
         $error = ['status' => 'error', 'reason' => 'stat_failed', 'sizeBefore' => 128];
-        $this->assertSame(array_fill(0, count($cases), [$error, $this->events(), false, false]), $this->observe($cases));
+        $this->assertSame(array_fill(0, count($cases), [$error, self::EVENTS, false, false]), $this->observe($cases));
     }
 
     /** Concurrent appends may leave a positive size; the observation is preserved without retries. */
@@ -24,7 +28,7 @@ class LighttpdAccessLogSizeSafetyTest extends TestCase
         $cases = []; $expected = [];
         foreach ([0, 1, 128, PHP_INT_MAX] as $size) {
             $cases[] = ['size' => $size];
-            $expected[] = [['status' => 'trimmed', 'sizeBefore' => 128, 'sizeAfter' => $size], $this->events(), false, false];
+            $expected[] = [['status' => 'trimmed', 'sizeBefore' => 128, 'sizeAfter' => $size], self::EVENTS, false, false];
         }
         $this->assertSame($expected, $this->observe($cases));
     }
@@ -33,8 +37,8 @@ class LighttpdAccessLogSizeSafetyTest extends TestCase
     public function testAgeSelectionUsesTheSameFinalSizeGuard(): void
     {
         $this->assertSame([
-            [['status' => 'trimmed', 'sizeBefore' => 128, 'reason' => 'age', 'sizeAfter' => 0], $this->events(), false, false],
-            [['status' => 'error', 'reason' => 'stat_failed', 'sizeBefore' => 128], $this->events(), false, false],
+            [['status' => 'trimmed', 'sizeBefore' => 128, 'reason' => 'age', 'sizeAfter' => 0], self::EVENTS, false, false],
+            [['status' => 'error', 'reason' => 'stat_failed', 'sizeBefore' => 128], self::EVENTS, false, false],
         ], $this->observe([['age' => true, 'size' => 0], ['age' => true, 'size' => false]]));
     }
 
@@ -61,14 +65,7 @@ class LighttpdAccessLogSizeSafetyTest extends TestCase
     public function testFinalSizeThrowablesKeepIdentityAndClosedHandles(): void
     {
         $cases = [['kind' => \RuntimeException::class], ['kind' => \Error::class]];
-        $this->assertSame(array_fill(0, 2, [null, $this->events(), false, true]), $this->observe($cases));
-    }
-
-    /** Successful work retains cache invalidation and original path bytes before the final read. */
-    private function events(): array
-    {
-        return ['open', 'lock', 'identity', 'truncate', 'flush', 'close',
-            ['cache', true, '/fixture/access.log'], ['size', '/fixture/access.log']];
+        $this->assertSame(array_fill(0, 2, [null, self::EVENTS, false, true]), $this->observe($cases));
     }
 
     /** Intercept scripts/lib/lighttpd/accessLog.php using private memory streams and no host paths. */

@@ -146,6 +146,10 @@ Array-shaped JSON outputs use `TestCase::pmssDecodeJsonArray()`; JSON fixture
 files use `pmssReadJsonArrayFile()`. Keep exit-status checks, scenario assertions
 and custom decode diagnostics at callers; nullable or scalar JSON stays explicit.
 
+Fixed locale, account-I/O, partition-discovery and access-log observation traces
+live in class constants. Scenario-specific copies retain their substitutions,
+event order and exact comparisons independently of runtime implementations.
+
 The boot-tuning, locale-baseline and three account-I/O characterization fixtures
 repeat a child execution sequence: capture stderr separately, assert exit status
 zero with stderr as the diagnostic, then decode stdout as an array. A combined

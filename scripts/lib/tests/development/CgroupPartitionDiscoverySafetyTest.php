@@ -7,6 +7,9 @@ require_once __DIR__.'/../../testing/processFixture.php';
 
 class CgroupPartitionDiscoverySafetyTest extends TestCase
 {
+    /** The discovery pattern is fixed independently of the observed paths. */
+    private const DISCOVERY_EVENTS = [['glob', '/sys/block/*/sda1/partition']];
+
     /** Non-text singleton entries cannot run conversion hooks or reach sysfs reads. */
     public function testMalformedSingletonEntriesStopBeforeReading(): void
     {
@@ -19,7 +22,7 @@ echo json_encode(\pmssTestingTextContainerCapture('/sys/block/sda/sda1/partition
     return $rows;
 }));
 PHP;
-        $this->assertSame([array_fill(0, 36, [null, $this->discoveryEvents()]), true, false, 0, 0, 0],
+        $this->assertSame([array_fill(0, 36, [null, self::DISCOVERY_EVENTS]), true, false, 0, 0, 0],
             $this->pmssRunInlinePhpJson($script));
     }
 
@@ -34,7 +37,7 @@ foreach (array_merge([''], iterator_to_array(\pmssTestingNulInsertions($path))) 
 }
 echo json_encode($rows);
 PHP;
-        $this->assertSame(array_fill(0, (strlen($path) + 2) * 2, [null, $this->discoveryEvents()]),
+        $this->assertSame(array_fill(0, (strlen($path) + 2) * 2, [null, self::DISCOVERY_EVENTS]),
             $this->pmssRunInlinePhpJson($script));
     }
 
@@ -49,7 +52,7 @@ foreach ([[-1 => '/sys/block/sda/sda1/partition'], [7 => '/sys/block/sda/sda1/pa
 }
 echo json_encode($rows);
 PHP;
-        $this->assertSame(array_fill(0, 6, [null, $this->discoveryEvents()]), $this->pmssRunInlinePhpJson($script));
+        $this->assertSame(array_fill(0, 6, [null, self::DISCOVERY_EVENTS]), $this->pmssRunInlinePhpJson($script));
     }
 
     /** A plausible disk basename is insufficient when discovery returns an unrelated path. */
@@ -74,7 +77,7 @@ foreach ($paths as $path) {
 }
 echo json_encode($rows);
 PHP;
-        $this->assertSame(array_fill(0, count($paths) * 2, [null, $this->discoveryEvents()]),
+        $this->assertSame(array_fill(0, count($paths) * 2, [null, self::DISCOVERY_EVENTS]),
             $this->pmssRunInlinePhpJson($script));
     }
 
@@ -92,7 +95,7 @@ PHP;
         $expected = [];
         foreach ($names as $name) {
             array_push($expected, ...array_fill(0, 2,
-                ['8:0', array_merge($this->discoveryEvents(), [['read', '/sys/block/'.$name.'/dev']])]));
+                ['8:0', array_merge(self::DISCOVERY_EVENTS, [['read', '/sys/block/'.$name.'/dev']])]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
@@ -110,15 +113,9 @@ echo json_encode($rows);
 PHP;
         $expected = [];
         foreach (['/sys/block/sda/dev', '/sys/block/sda1/dev', '/sys/block/sda1/dev', '/sys/block/sda1/dev'] as $path) {
-            array_push($expected, ...array_fill(0, 2, ['8:0', array_merge($this->discoveryEvents(), [['read', $path]])]));
+            array_push($expected, ...array_fill(0, 2, ['8:0', array_merge(self::DISCOVERY_EVENTS, [['read', $path]])]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
-    }
-
-    /** The discovery pattern is fixed independently of the observed paths. */
-    private function discoveryEvents(): array
-    {
-        return [['glob', '/sys/block/*/sda1/partition']];
     }
 
     /** Inject discovery and intercept default or injected reads without filesystem access. */

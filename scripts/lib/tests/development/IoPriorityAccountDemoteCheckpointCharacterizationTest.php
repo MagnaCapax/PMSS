@@ -10,6 +10,11 @@ final class IoPriorityAccountDemoteCheckpointCharacterizationTest extends TestCa
 {
     private const PATH = '/fixture/state/ioPriorityAccountDemote';
     private const SUMMARY = 'I/O class pass: checked=1 realtime=1 demoted=1 failed=0 unread=0';
+    /** Fixed completed-pass observations; retry cases adjust their own copies. */
+    private const TRACE = [['state', self::PATH, null, 64], ['env', 'PMSS_DRY_RUN'],
+        ['walk', '/fixture/proc', 'pmssIoPriorityIoniceRead', 'pmssIoPriorityIoniceSet', false, 20000, 120, 0, null],
+        ['log', 'demoted task 4000 of process 4000'], ['log', self::SUMMARY],
+        ['write', self::PATH, "done\n", 'I/O class pass record', null, null, 0644, true]];
 
     /** Characterize the checkpoint controller in scripts/lib/update/ioPriorityAccountDemote.php. */
     private function observe(array $scenario = []): array
@@ -39,26 +44,18 @@ PHP;
         return $this->pmssDecodeJsonArray($run['result']['output']);
     }
 
-    private function trace(): array
-    {
-        return [['state', self::PATH, null, 64], ['env', 'PMSS_DRY_RUN'],
-            ['walk', '/fixture/proc', 'pmssIoPriorityIoniceRead', 'pmssIoPriorityIoniceSet', false, 20000, 120, 0, null],
-            ['log', 'demoted task 4000 of process 4000'], ['log', self::SUMMARY],
-            ['write', self::PATH, "done\n", 'I/O class pass record', null, null, 0644, true]];
-    }
-
     public function testCompletedMissingAndMalformedCheckpointsRetainTheirDispatch(): void
     {
-        $this->assertSame([0, array_slice($this->trace(), 0, 1)], $this->observe(['state' => "done\n"]));
+        $this->assertSame([0, array_slice(self::TRACE, 0, 1)], $this->observe(['state' => "done\n"]));
         foreach ([null, '', 'unknown', 'resume nope', 'resume -1', 'resume 12 extra'] as $state) {
-            $this->assertSame([0, $this->trace()], $this->observe(['state' => $state]));
+            $this->assertSame([0, self::TRACE], $this->observe(['state' => $state]));
         }
-        $this->assertSame([0, $this->trace()], $this->observe(['written' => false]));
+        $this->assertSame([0, self::TRACE], $this->observe(['written' => false]));
     }
 
     public function testResumePreservesTheFinishedProcessAndWarnsBeforePublishing(): void
     {
-        $trace = $this->trace(); $trace[2][7] = 17;
+        $trace = self::TRACE; $trace[2][7] = 17;
         $trace[4][1] .= ' stopped=time after process 4000';
         $write = array_pop($trace); $write[2] = "resume 4000\n";
         $trace[] = ['log', '[WARN] I/O class pass truncated (time limit); the next update continues after process 4000'];
@@ -69,7 +66,7 @@ PHP;
     public function testFailedAndUnreadTasksPreventCheckpointPublication(): void
     {
         foreach ([[1, 0], [0, 1], [1, 1]] as [$failed, $unread]) {
-            $trace = array_slice($this->trace(), 0, 5);
+            $trace = array_slice(self::TRACE, 0, 5);
             $trace[4][1] = 'I/O class pass: checked=1 realtime=1 demoted=1 failed='.$failed.' unread='.$unread;
             $trace[] = ['log', '[WARN] I/O class pass not recorded: '.$failed.' task(s) could not be changed and '.$unread.' could not be read; the next update repeats it'];
             $this->assertSame([0, $trace], $this->observe(['result' => ['failed' => $failed, 'unread' => $unread]]));
@@ -78,7 +75,7 @@ PHP;
 
     public function testDryRunSuppressesBothRecordingAndRetryWarnings(): void
     {
-        $trace = array_slice($this->trace(), 0, 5); $trace[2][4] = true;
+        $trace = array_slice(self::TRACE, 0, 5); $trace[2][4] = true;
         $trace[4][1] = 'I/O class pass (dry run): checked=1 realtime=1 demoted=1 failed=1 unread=1';
         $this->assertSame([0, $trace], $this->observe(['dryRun' => true, 'result' => ['failed' => 1, 'unread' => 1]]));
     }
@@ -86,8 +83,8 @@ PHP;
     public function testExceptionsAndErrorsAtEveryStageStillReturnZeroWithTheSameWarning(): void
     {
         foreach (['RuntimeException', 'Error'] as $type) {
-            foreach ($this->trace() as $index => $event) {
-                $trace = array_slice($this->trace(), 0, $index + 1);
+            foreach (self::TRACE as $index => $event) {
+                $trace = array_slice(self::TRACE, 0, $index + 1);
                 $trace[] = ['log', '[WARN] I/O class pass failed: '.$type.': checkpoint failure'];
                 $this->assertSame([0, $trace], $this->observe(['throwAt' => $index + 1, 'throwType' => $type]));
             }

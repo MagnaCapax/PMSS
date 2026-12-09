@@ -10,6 +10,11 @@ class LocaleBaselineCharacterizationTest extends TestCase
 {
     private const LINE = 'en_US.UTF-8 UTF-8';
     private const DEFAULTS = "LANG=en_US.UTF-8\nLC_TIME=en_US.UTF-8\n";
+    /** Fixed converged observations; scenarios copy and adjust this baseline. */
+    private const TRACE = [['read', '/etc/locale.gen'], ['exec', 'locale -a 2>/dev/null'],
+        ['log', '[SKIP] en_US.UTF-8 already generated'], ['read', '/etc/default/locale'],
+        ['log', '[SKIP] Default system locale already set to en_US.UTF-8 (LC_TIME=en_US.UTF-8)'],
+        ['read', '/etc/timezone'], ['log', '[SKIP] System timezone already set to Europe/Helsinki'], ['motd']];
 
     private function observe(array $scenario = []): array
     {
@@ -40,22 +45,14 @@ PHP;
         return $this->pmssDecodeJsonArray($run['result']['output']);
     }
 
-    private function trace(): array
-    {
-        return [['read', '/etc/locale.gen'], ['exec', 'locale -a 2>/dev/null'],
-            ['log', '[SKIP] en_US.UTF-8 already generated'], ['read', '/etc/default/locale'],
-            ['log', '[SKIP] Default system locale already set to en_US.UTF-8 (LC_TIME=en_US.UTF-8)'],
-            ['read', '/etc/timezone'], ['log', '[SKIP] System timezone already set to Europe/Helsinki'], ['motd']];
-    }
-
     public function testConvergedLocalePreservesAcceptedLibcSpellingsAndPrefixMatching(): void
     {
         foreach (['en_US.UTF-8', 'en_US.utf8', 'EN_us.UtF8'] as $available) {
-            $this->assertSame([$this->trace(), null], $this->observe(['available' => ['', 'C', " $available ", 'other'],
+            $this->assertSame([self::TRACE, null], $this->observe(['available' => ['', 'C', " $available ", 'other'],
                 'files' => ['/etc/locale.gen' => "# disabled\r\n eN_uS.uTf-8 UTF-8 trailing text\r\n"]]));
         }
         foreach ([[], ['en_US'], ['en_US.UTF-8-extra'], ['#en_US.utf8']] as $available) {
-            $trace = $this->trace();
+            $trace = self::TRACE;
             $trace[2] = ['step', 'Generating en_US.UTF-8 locale', 'locale-gen en_US.UTF-8'];
             $this->assertSame([$trace, null], $this->observe(['available' => $available]));
         }
@@ -71,7 +68,7 @@ PHP;
                     : ($written ? 'Appended ' : '[WARN] Unable to append ');
                 $message .= self::LINE.($gen === false ? '' : ' to /etc/locale.gen');
                 $trace = array_merge([['read', '/etc/locale.gen'], ['write', '/etc/locale.gen', $content], ['log', $message]],
-                    array_slice($this->trace(), 1));
+                    array_slice(self::TRACE, 1));
                 $trace[4] = ['step', 'Generating en_US.UTF-8 locale', 'locale-gen en_US.UTF-8'];
                 $this->assertSame([$trace, null], $this->observe(['files' => ['/etc/locale.gen' => $gen], 'write' => $written, 'rc' => 1]));
             }
@@ -80,7 +77,7 @@ PHP;
 
     public function testCommentedLocaleRetainsSedAndRegenerationEvenIfAlreadyAvailable(): void
     {
-        $trace = $this->trace();
+        $trace = self::TRACE;
         $trace[2] = ['step', 'Generating en_US.UTF-8 locale', 'locale-gen en_US.UTF-8'];
         array_splice($trace, 1, 0, [['step', 'Enabling en_US.UTF-8 in /etc/locale.gen',
             "sed -i 's/^# *en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen"]]);
@@ -90,12 +87,12 @@ PHP;
     public function testDefaultsRetainCaseInsensitiveLastAssignmentAndLiteralValues(): void
     {
         foreach ([self::DEFAULTS, "# ignored\r\nlang=other\r\n LaNg= en_US.UTF-8 \r\nlc_time=en_US.UTF-8\n"] as $data) {
-            $this->assertSame([$this->trace(), null], $this->observe(['files' => ['/etc/default/locale' => $data]]));
+            $this->assertSame([self::TRACE, null], $this->observe(['files' => ['/etc/default/locale' => $data]]));
         }
         foreach ([false, '', 'LANG=en_US.UTF-8', self::DEFAULTS.'lang=other',
             'LANG="en_US.UTF-8"'."\nLC_TIME=en_US.UTF-8", "LANG =en_US.UTF-8\nLC_TIME=en_US.UTF-8",
             self::DEFAULTS.'LC_TIME=en_US.UTF-8=extra'] as $data) {
-            $trace = $this->trace();
+            $trace = self::TRACE;
             $trace[4] = ['step', 'Setting default system locale', 'update-locale LANG=en_US.UTF-8 LC_TIME=en_US.UTF-8'];
             $this->assertSame([$trace, null], $this->observe(['files' => ['/etc/default/locale' => $data]]));
         }
@@ -103,7 +100,7 @@ PHP;
 
     public function testTimezoneAndMotdFollowLocaleEvenAfterFailedCommands(): void
     {
-        $trace = $this->trace();
+        $trace = self::TRACE;
         $trace[6] = ['step', 'Setting system timezone to Europe/Helsinki', "timedatectl set-timezone Europe/Helsinki 2>/dev/null || (ln -sf /usr/share/zoneinfo/Europe/Helsinki /etc/localtime && echo 'Europe/Helsinki' > /etc/timezone)"];
         foreach ([false, '', 'Etc/UTC'] as $timezone) {
             $this->assertSame([$trace, null], $this->observe(['files' => ['/etc/timezone' => $timezone], 'rc' => 1]));
@@ -113,8 +110,8 @@ PHP;
     public function testExceptionsAndErrorsPropagateWithoutRunningLaterStages(): void
     {
         foreach (['RuntimeException', 'Error'] as $type) {
-            foreach ($this->trace() as $index => $event) {
-                $this->assertSame([array_slice($this->trace(), 0, $index + 1), [$type, 'fixture failure']],
+            foreach (self::TRACE as $index => $event) {
+                $this->assertSame([array_slice(self::TRACE, 0, $index + 1), [$type, 'fixture failure']],
                     $this->observe(['throwAt' => $index + 1, 'throwType' => $type]));
             }
         }
