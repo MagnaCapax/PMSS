@@ -344,6 +344,15 @@ Keep the canonical installer/update details under `docs/install.md` and
   edits or a new behavior lock: runtime LOC delta 0; concepts delta 0. The
   simplification objective remains unmet. This documentation-only record needs
   no changed-file PHP/shell checks; test execution stays on the testing VM/CI.
+  A further whole-tree size survey inspected operator configuration, provisioning,
+  transfer codecs, benchmark execution and development tooling. The 904-line
+  `development/lib/codex-common.sh` combines launcher parsing, command normalization,
+  prompt assembly and post-run checks, but its own `codex_scan_frozen_paths()`
+  protects all of `development/` as a pipeline self-modification boundary.
+  ADR 0056 explicitly retains that prohibition; preserving edits does not authorize
+  a decomposition there. Selection stopped without a safe net-negative runtime
+  arc or new behavior lock. Runtime LOC delta 0; concepts delta 0; the objective
+  remains unmet, with only documentation changed and execution left to CI.
 - **etc/skel/www/configureTorrentClientsVersion.php** owns switch-lock acquisition
   until a successful return transfers the stream to its caller. A thrown `flock()`
   closes the stream; busy locks still close before the unchanged refusal is built.
