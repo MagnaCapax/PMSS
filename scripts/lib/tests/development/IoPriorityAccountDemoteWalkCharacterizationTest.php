@@ -41,47 +41,45 @@ PHP;
         return $this->pmssDecodeJsonArray($run['result']['output']);
     }
 
-    private function result(array $overrides = []): array
-    {
-        return array_replace(['checked' => 1, 'realtime' => 1, 'demoted' => 0, 'failed' => 0, 'unread' => 0,
-            'truncated' => '', 'lastPid' => 4000, 'lines' => []], $overrides);
-    }
+    /** Ordered walk result baseline; scenarios replace only their expected outcome fields. */
+    private const RESULT = ['checked' => 1, 'realtime' => 1, 'demoted' => 0, 'failed' => 0, 'unread' => 0,
+        'truncated' => '', 'lastPid' => 4000, 'lines' => []];
 
     public function testSuccessDryRunAndFailedSetKeepExactEventsAndFieldOrder(): void
     {
-        $this->assertSame([$this->result(['demoted' => 1, 'lines' => ['demoted task 4000 of process 4000']]), null, self::TRACE], $this->observe());
-        $this->assertSame([$this->result(['lines' => ['would demote task 4000 of process 4000']]), null, array_slice(self::TRACE, 0, 6)], $this->observe(['dryRun' => true]));
+        $this->assertSame([array_replace(self::RESULT, ['demoted' => 1, 'lines' => ['demoted task 4000 of process 4000']]), null, self::TRACE], $this->observe());
+        $this->assertSame([array_replace(self::RESULT, ['lines' => ['would demote task 4000 of process 4000']]), null, array_slice(self::TRACE, 0, 6)], $this->observe(['dryRun' => true]));
         $failed = array_merge(array_slice(self::TRACE, 0, 8), [['status', self::PATH]]);
-        $this->assertSame([$this->result(['failed' => 1, 'lines' => ['could not demote task 4000 of process 4000']]), null, $failed], $this->observe(['set' => false]));
+        $this->assertSame([array_replace(self::RESULT, ['failed' => 1, 'lines' => ['could not demote task 4000 of process 4000']]), null, $failed], $this->observe(['set' => false]));
     }
 
     public function testReadbackFailureAndDisappearingTaskKeepTheirDifferentOutcomes(): void
     {
         $trace = array_merge(self::TRACE, [['status', self::PATH]]);
         foreach (['realtime: prio 2', null] as $after) {
-            $this->assertSame([$this->result(['failed' => 1, 'lines' => ['could not demote task 4000 of process 4000']]), null, $trace],
+            $this->assertSame([array_replace(self::RESULT, ['failed' => 1, 'lines' => ['could not demote task 4000 of process 4000']]), null, $trace],
                 $this->observe(['classes' => ['realtime: prio 2', $after]]));
         }
-        $this->assertSame([$this->result(), null, $trace], $this->observe(['classes' => ['realtime', null], 'status' => [self::STATUS, self::STATUS, false]]));
+        $this->assertSame([self::RESULT, null, $trace], $this->observe(['classes' => ['realtime', null], 'status' => [self::STATUS, self::STATUS, false]]));
     }
 
     public function testUnreadableClassAndUidReuseRetainTheirRechecks(): void
     {
         foreach ([false => false, true => self::STATUS] as $exists => $status) {
-            $this->assertSame([$this->result(['realtime' => 0, 'unread' => (int) $exists]), null,
+            $this->assertSame([array_replace(self::RESULT, ['realtime' => 0, 'unread' => (int) $exists]), null,
                 array_merge(array_slice(self::TRACE, 0, 6), [['status', self::PATH]])], $this->observe(['classes' => [null], 'status' => [self::STATUS, $status]]));
         }
-        $this->assertSame([$this->result(), null, array_slice(self::TRACE, 0, 7)],
+        $this->assertSame([self::RESULT, null, array_slice(self::TRACE, 0, 7)],
             $this->observe(['status' => [self::STATUS, "PPid: 1\nUid: 0 0 0 0\n"]]));
     }
 
     public function testTaskLimitPrecedesClockAndResumeSkipsFinishedProcesses(): void
     {
         foreach (['tasks' => ['maxTasks' => 0], 'time' => ['maxSeconds' => 0]] as $limit => $scenario) {
-            $this->assertSame([$this->result(['checked' => 0, 'realtime' => 0, 'truncated' => $limit, 'lastPid' => 0]), null,
+            $this->assertSame([array_replace(self::RESULT, ['checked' => 0, 'realtime' => 0, 'truncated' => $limit, 'lastPid' => 0]), null,
                 array_slice(self::TRACE, 0, $limit === 'tasks' ? 4 : 5)], $this->observe($scenario));
         }
-        $this->assertSame([$this->result(['checked' => 0, 'realtime' => 0]), null, array_slice(self::TRACE, 0, 2)], $this->observe(['afterPid' => 4000]));
+        $this->assertSame([array_replace(self::RESULT, ['checked' => 0, 'realtime' => 0]), null, array_slice(self::TRACE, 0, 2)], $this->observe(['afterPid' => 4000]));
     }
 
     public function testEveryObservationFaultStopsAtTheOriginalProbe(): void

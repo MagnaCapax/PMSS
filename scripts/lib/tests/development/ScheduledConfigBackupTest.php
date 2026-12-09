@@ -20,15 +20,13 @@ class ScheduledConfigBackupTest extends TestCase
         $this->pmssTrackEnvOverrides(['PMSS_HOME_DIR' => $this->homeRoot, 'PMSS_LOG_DIR' => $logDir]);
     }
 
-    private function basePayload(array $overrides = []): array
-    {
-        return $overrides + [
-            'ramMiB' => 512,
-            'rtorrentPort' => 5000,
-            'quota' => 10,
-            'quotaBurst' => 12,
-        ];
-    }
+    /** Fixed account payload; scheduled-backup scenarios add their own toggle. */
+    private const BASE_PAYLOAD = [
+        'ramMiB' => 512,
+        'rtorrentPort' => 5000,
+        'quota' => 10,
+        'quotaBurst' => 12,
+    ];
 
     private function writeBackupArchive(string $name, int $mtime): string
     {
@@ -94,7 +92,7 @@ class ScheduledConfigBackupTest extends TestCase
             return ['rc' => 1, 'stdout' => '{"ok":false,"message":"simulated backup failure","bytes":0,"path":""}', 'stderr' => ''];
         };
 
-        $result = \pmssScheduledConfigBackupRunUser('fixtur01', $this->basePayload(['scheduledConfigBackup' => true]), [
+        $result = \pmssScheduledConfigBackupRunUser('fixtur01', ['scheduledConfigBackup' => true] + self::BASE_PAYLOAD, [
             'homeRoot' => $this->homeRoot,
             'retention' => 1,
             'runner' => $runner,
@@ -112,7 +110,7 @@ class ScheduledConfigBackupTest extends TestCase
     public function testToggleOffIsNoopByDefault(): void
     {
         $store = new \UserConfigStore($this->configDir);
-        $this->assertTrue($store->set('fixtur01', $this->basePayload()));
+        $this->assertTrue($store->set('fixtur01', self::BASE_PAYLOAD));
         $runnerCalled = false;
 
         $summary = \pmssScheduledConfigBackupRun($store, [

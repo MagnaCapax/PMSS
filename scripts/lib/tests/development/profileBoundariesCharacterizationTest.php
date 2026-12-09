@@ -33,13 +33,10 @@ PHP;
     }
 
     /** Explicit ordered row contract, independent of runtime normalization. */
-    private function row(array $overrides = []): array
-    {
-        return array_replace([
-            'description' => 'sample', 'command' => '', 'status' => 'OK', 'rc' => 0,
-            'duration' => 0.125, 'dry_run' => false, 'stdout_excerpt' => '', 'stderr_excerpt' => '',
-        ], $overrides);
-    }
+    private const ROW = [
+        'description' => 'sample', 'command' => '', 'status' => 'OK', 'rc' => 0,
+        'duration' => 0.125, 'dry_run' => false, 'stdout_excerpt' => '', 'stderr_excerpt' => '',
+    ];
 
     public function testCaptureRetainsRawFieldsAndStatusLogPrecedesEvent(): void
     {
@@ -50,9 +47,9 @@ pmssLogStatus('warn', 'status sample', 9);
 echo json_encode([$GLOBALS['PMSS_PROFILE'], $GLOBALS['trace']]);
 PHP
         );
-        $first = $this->row(['command' => 'true', 'status' => 'ok', 'rc' => 7, 'duration' => 1.2346,
+        $first = array_replace(self::ROW, ['command' => 'true', 'status' => 'ok', 'rc' => 7, 'duration' => 1.2346,
             'dry_run' => true, 'stdout_excerpt' => "raw\nout", 'stderr_excerpt' => "err\t"]);
-        $second = $this->row(['description' => 'status sample', 'status' => 'WARN', 'rc' => 9, 'duration' => 0]);
+        $second = array_replace(self::ROW, ['description' => 'status sample', 'status' => 'WARN', 'rc' => 9, 'duration' => 0]);
         $this->assertEquals([[$first, $second], [
             ['json', ['event' => 'step', 'data' => $first]],
             ['message', '[WARN 0.000s rc=9] status sample'],
@@ -71,7 +68,7 @@ PHP
             $this->assertEquals([
                 ['logmsg', '[START] sample :: [callable]'],
                 ['message', '[OK 0.125s rc=0] sample'],
-                ['json', ['event' => 'step', 'data' => $this->row()]],
+                ['json', ['event' => 'step', 'data' => self::ROW]],
             ], $result[1]);
         }
     }
@@ -87,7 +84,7 @@ PHP
                 $trace = [
                     ['logmsg', '[START] sample :: [callable]'],
                     ['message', '[ERR 0.125s rc=1] sample'],
-                    ['json', ['event' => 'step', 'data' => $this->row(['status' => 'ERR', 'rc' => 1])]],
+                    ['json', ['event' => 'step', 'data' => array_replace(self::ROW, ['status' => 'ERR', 'rc' => 1])]],
                 ];
                 if ($classification !== '') $trace[] = ['failure', ['sample', 'soft_fail', 1, $type.($message === '' ? '' : ': '.$message)]];
                 $this->assertEquals([$classification === '' ? true : null, null, $trace], $result);
@@ -126,7 +123,7 @@ PHP
         $raw = []; $normalized = [];
         foreach (['ok', 'err', 'skip', 'warn', null, 'ok'] as $index => $status) {
             $raw[] = ['description' => 'row '.$index, 'status' => $status, 'duration' => $index + 1];
-            $normalized[] = $this->row(['description' => 'row '.$index, 'status' => $status === null ? 'OTHER' : strtoupper($status), 'duration' => $index + 1]);
+            $normalized[] = array_replace(self::ROW, ['description' => 'row '.$index, 'status' => $status === null ? 'OTHER' : strtoupper($status), 'duration' => $index + 1]);
         }
         $raw[] = 'garbage';
         $sorted = array_reverse($normalized);

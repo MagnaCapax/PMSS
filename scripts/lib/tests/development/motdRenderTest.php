@@ -20,33 +20,31 @@ class MotdRenderTest extends TestCase
         }
     }
 
-    private function motdModel(array $overrides = []): array
-    {
-        return array_merge([
-            'host'          => 'host',
-            'ip'            => 'ip',
-            'cpu'           => 'cpu',
-            'ram'           => 'ram',
-            'storage'       => 'storage',
-            'pmssVersion'   => 'v',
-            'updateDate'    => 'd',
-            'aptLastUpdate' => 'a',
-            'uptime'        => 'u',
-            'kernel'        => 'kernel',
-            'netSpeed'      => '1000Mb/s',
-            'wgStatus'      => 'wg',
-            'ovpnStatus'    => 'ovpn',
-            'distro'        => 'Debian 12',
-            'storageWarn'   => '',
-        ], $overrides);
-    }
+    /** Fixed MOTD model; replacement and color scenarios share the same ordered fields. */
+    private const MODEL = [
+        'host'          => 'host',
+        'ip'            => 'ip',
+        'cpu'           => 'cpu',
+        'ram'           => 'ram',
+        'storage'       => 'storage',
+        'pmssVersion'   => 'v',
+        'updateDate'    => 'd',
+        'aptLastUpdate' => 'a',
+        'uptime'        => 'u',
+        'kernel'        => 'kernel',
+        'netSpeed'      => '1000Mb/s',
+        'wgStatus'      => 'wg',
+        'ovpnStatus'    => 'ovpn',
+        'distro'        => 'Debian 12',
+        'storageWarn'   => '',
+    ];
 
     public function testRenderMotdTemplateReplacesPlaceholders(): void
     {
         $tpl = 'Host=%HOSTNAME% IP=%SERVER_IP% CPU=%SERVER_CPU% RAM=%SERVER_RAM% Storage=%SERVER_STORAGE% '
             ."Version=%PMSS_VERSION% Updated=%UPDATE_DATE% APT=%APT_LAST_UPDATE% Up=%UPTIME% "
             ."Kernel=%KERNEL_VERSION% Net=%NETWORK_SPEED% WG=%WIREGUARD_STATUS% OVPN=%OPENVPN_STATUS% Distro=%DISTRO%\n";
-        $model = $this->motdModel([
+        $model = array_merge(self::MODEL, [
             'host'          => 'example-host',
             'ip'            => '192.0.2.10',
             'cpu'           => 'CPU',
@@ -76,7 +74,7 @@ class MotdRenderTest extends TestCase
     public function testRenderMotdTemplateStripsLegacyRuntimeVersionLines(): void
     {
         $tpl = "Hello\nRuntime Version: %RUN_VERSION%\nWorld\n";
-        $model = $this->motdModel();
+        $model = self::MODEL;
 
         $out = \Motd::renderMotdTemplate($tpl, $model, false);
         $this->pmssAssertStringNotContainsString('Runtime Version:', $out, 'Legacy runtime version line should be removed');
@@ -86,7 +84,7 @@ class MotdRenderTest extends TestCase
     public function testRenderMotdTemplateAppliesColorToggleForBasics(): void
     {
         $tpl = "Host=%HOSTNAME% Kernel=%KERNEL_VERSION% Net=%NETWORK_SPEED%\n";
-        $model = $this->motdModel();
+        $model = self::MODEL;
 
         $plain = \Motd::renderMotdTemplate($tpl, $model, false);
         $this->pmssAssertStringNotContainsString("\e[", $plain, 'Plain render should not include ANSI escapes');

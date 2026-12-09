@@ -67,19 +67,17 @@ final class FleetCompareTest extends TestCase
 
     public function testCardLinksTheClientAreaServicePageAndStatesNoAmounts(): void
     {
-        $card = $this->cardFor($this->own(), $this->goodFeed(), false, 4242);
+        $card = $this->cardFor(self::OWN, $this->goodFeed(), false, 4242);
         $this->assertStringContainsAllStrings([
             'href="https://pulsedmedia.com/clients/clientarea.php?action=productdetails&amp;id=4242"',
             'Want another server? See your options',
         ], $card);
         $this->assertSame(0, preg_match('/\b\d+ days?\b|bonus|free/i', strip_tags($card)));
-        $this->assertStringNotContainsString('clientarea.php', $this->cardFor($this->own(), $this->goodFeed()));
+        $this->assertStringNotContainsString('clientarea.php', $this->cardFor(self::OWN, $this->goodFeed()));
     }
 
-    private function own(array $over = []): array
-    {
-        return $over + ['tier' => 'M1000', 'psi' => 14.2, 'svcMs' => 31.0, 'ts' => self::NOW - 3600];
-    }
+    /** Fixed account observation; scenario overrides retain left-hand union precedence. */
+    private const OWN = ['tier' => 'M1000', 'psi' => 14.2, 'svcMs' => 31.0, 'ts' => self::NOW - 3600];
 
     private function goodFeed(): string
     {
@@ -88,21 +86,21 @@ final class FleetCompareTest extends TestCase
 
     public function testCardShowsExactNumbersAndATickAtTheTierAverage(): void
     {
-        $below = $this->cardFor($this->own(), $this->goodFeed());
+        $below = $this->cardFor(self::OWN, $this->goodFeed());
         $this->assertStringContainsAllStrings([
             'Disk wait', 'lower is better', '14.2%',
             'Fleet: 22.8%<br>Response 31.0 ms · fleet 43.0 ms',
             'class="h-tick" style="left:50%"', 'class="s-base" style="width:31.14%"', 'on the same plan family',
         ], $below);
-        $this->assertStringContainsString('width:65.79%', $this->cardFor($this->own(['psi' => 30.0]), $this->goodFeed()));
-        $this->assertStringContainsString('width:100%', $this->cardFor($this->own(['psi' => 90.0]), $this->goodFeed()));
-        $this->assertStringContainsString('Response 30.6 ms', $this->cardFor($this->own(['svcMs' => 30.64]), $this->goodFeed()));
+        $this->assertStringContainsString('width:65.79%', $this->cardFor(['psi' => 30.0] + self::OWN, $this->goodFeed()));
+        $this->assertStringContainsString('width:100%', $this->cardFor(['psi' => 90.0] + self::OWN, $this->goodFeed()));
+        $this->assertStringContainsString('Response 30.6 ms', $this->cardFor(['svcMs' => 30.64] + self::OWN, $this->goodFeed()));
         $this->assertStringContainsAndOmitsStrings([], ['worse', 'overloaded', 'slow', 'bad'], strtolower($below));
     }
 
     public function testNoPublicTierOrANonReportingTierUsesTheFleetWideAverage(): void
     {
-        foreach ([$this->own(['tier' => null]), $this->own(['tier' => 'Unknown-Tier']), $this->own(['tier' => 'Dragon-R']), $this->own(['tier' => '../x'])] as $own) {
+        foreach ([['tier' => null] + self::OWN, ['tier' => 'Unknown-Tier'] + self::OWN, ['tier' => 'Dragon-R'] + self::OWN, ['tier' => '../x'] + self::OWN] as $own) {
             $feed = $this->feed(['Dragon-R' => $this->row(1.0, 1.0, 'no_recent_data')], ['status' => 'reporting', 'avg_psi_io_full' => 10.0, 'avg_service_time_ms' => 20.0], self::NOW - 600);
             $html = $this->cardFor($own, $feed);
             $this->assertStringContainsAllStrings([
@@ -110,24 +108,24 @@ final class FleetCompareTest extends TestCase
             ], $html);
         }
         $nullPsi = $this->feed(['M1000' => ['status' => 'reporting', 'avg_psi_io_full' => null, 'avg_service_time_ms' => 43.0]], ['status' => 'reporting', 'avg_psi_io_full' => 10.0, 'avg_service_time_ms' => 20.0], self::NOW - 600);
-        $this->assertStringContainsString('Fleet: 10.0%', $this->cardFor($this->own(), $nullPsi));
+        $this->assertStringContainsString('Fleet: 10.0%', $this->cardFor(self::OWN, $nullPsi));
     }
 
     public function testCardIsAbsentWhenAnyInputIsMissingStaleOrInvalid(): void
     {
         $feed = $this->goodFeed();
-        $this->assertStringContainsString('Disk wait', $this->cardFor($this->own(['ts' => self::NOW - 48 * 3600]), $feed));
+        $this->assertStringContainsString('Disk wait', $this->cardFor(['ts' => self::NOW - 48 * 3600] + self::OWN, $feed));
         foreach ([
-            [null, $feed], [$this->own(['ts' => self::NOW - 48 * 3600 - 1]), $feed], [$this->own(['ts' => self::NOW + 7200]), $feed],
-            [$this->own(['psi' => 'abc']), $feed], [$this->own(['psi' => '14.2']), $feed], [$this->own(['svcMs' => -1]), $feed],
-            [$this->own(), null], [$this->own(), '{"fleet":'], [$this->own(), '[]'],
-            [$this->own(), $this->feed(['M1000' => $this->row(22.8, 43.0)], ['status' => 'reporting', 'avg_psi_io_full' => 10.0, 'avg_service_time_ms' => 20.0], self::NOW - 48 * 3600 - 1)],
-            [$this->own(), $this->feed(['M1000' => $this->row(0.0, 43.0)], ['status' => 'no_recent_data'], self::NOW - 60)],
-            [$this->own(), $this->feed(['M1000' => ['status' => 'reporting', 'avg_psi_io_full' => 'x', 'avg_service_time_ms' => 43.0]], [], self::NOW - 60)],
+            [null, $feed], [['ts' => self::NOW - 48 * 3600 - 1] + self::OWN, $feed], [['ts' => self::NOW + 7200] + self::OWN, $feed],
+            [['psi' => 'abc'] + self::OWN, $feed], [['psi' => '14.2'] + self::OWN, $feed], [['svcMs' => -1] + self::OWN, $feed],
+            [self::OWN, null], [self::OWN, '{"fleet":'], [self::OWN, '[]'],
+            [self::OWN, $this->feed(['M1000' => $this->row(22.8, 43.0)], ['status' => 'reporting', 'avg_psi_io_full' => 10.0, 'avg_service_time_ms' => 20.0], self::NOW - 48 * 3600 - 1)],
+            [self::OWN, $this->feed(['M1000' => $this->row(0.0, 43.0)], ['status' => 'no_recent_data'], self::NOW - 60)],
+            [self::OWN, $this->feed(['M1000' => ['status' => 'reporting', 'avg_psi_io_full' => 'x', 'avg_service_time_ms' => 43.0]], [], self::NOW - 60)],
         ] as $case) {
             $this->assertSame('', $this->cardFor($case[0], $case[1]), json_encode($case));
         }
-        $broken = $this->own();
+        $broken = self::OWN;
         unset($broken['svcMs']);
         $this->assertSame('', $this->cardFor($broken, $feed));
         $this->assertSame('', $this->cardFor('{"psi": 14.2,', $feed, true));
