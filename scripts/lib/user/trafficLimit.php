@@ -57,10 +57,11 @@ if (!function_exists('pmssTrafficLimitStateRead')) {
         $bonusGiB = ($bonusPath !== '') ? pmssTrafficLimitReadGiBFile($bonusPath) : 0;
         // #945 fairness clamp: keep this copy in lockstep with the customer-facing
         // display copy (etc/skel/www/userTrafficLimit.php). ~/.bonusTraffic is
-        // tenant-writable; bound the self-service bonus to the root-owned base so
-        // display and enforcement agree and a tenant cannot show/claim an inflated
-        // cap. This is a duplicated definition — both copies MUST carry the
-        // identical clamp.
+        // tenant-writable; bound the bonus this reader trusts from that file to
+        // the root-owned base, so editing the file cannot inflate the displayed
+        // cap. The bonus the enforcer adds comes from the root-owned store and
+        // is not bounded here. This is a duplicated definition — both copies
+        // MUST carry the identical clamp.
         if ($limitGiB > 0 && $bonusGiB > $limitGiB) {
             $bonusGiB = $limitGiB;
         }
