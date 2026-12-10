@@ -49,7 +49,8 @@ function pmssRequireCliEntrypointScript(string $baseDir, string $relativePath, b
             $prefix = @fread($handle, 2);
         } finally {
             // Prefix inspection owns this stream even when the read throws.
-            @fclose($handle);
+            // A read may retire it; a second close must not mask the original fault.
+            if (pmssStreamHandleIsOpen($handle)) @fclose($handle);
         }
     }
     if ($prefix === '#!') {

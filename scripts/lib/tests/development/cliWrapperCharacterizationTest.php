@@ -61,6 +61,7 @@ function fopen($path, $mode) {
 }
 function fread($handle, $length) {
     $GLOBALS['prefixEvents'][] = ['read', $length];
+    if ($GLOBALS['prefixRetired']) \fclose($handle);
     if ($GLOBALS['prefixFailure'] !== null) throw $GLOBALS['prefixFailure'];
     return ['ordinary' => '<?', 'empty' => '', 'short' => '<', 'read-failure' => false][$GLOBALS['prefixCase']];
 }
@@ -80,15 +81,17 @@ $GLOBALS['prefixFailure'] = $GLOBALS['prefixCase'] === 'exception' ? new \Runtim
 echo json_encode([$GLOBALS['prefixEvents'], is_resource($GLOBALS['prefixHandle']),
     $caught === $GLOBALS['prefixFailure']]);
 PHP;
-        foreach (['ordinary', 'empty', 'short', 'read-failure', 'open-failure', 'exception', 'error'] as $case) {
+        foreach (['ordinary', 'empty', 'short', 'read-failure', 'open-failure', 'exception', 'error'] as $case)
+        foreach ([false, true] as $retired) {
             $events = [['open', 'target.php', 'rb']];
             if ($case !== 'open-failure') {
                 $events[] = ['read', 2];
-                $events[] = 'close';
+                if (!$retired) $events[] = 'close';
             }
             if ($case !== 'exception' && $case !== 'error') $events[] = 'target';
             $this->assertSame([$events, false, true], $this->pmssRunInlinePhpJson(
-                $script.'$GLOBALS["prefixCase"] = '.var_export($case, true).';'.$observe), $case);
+                $script.'$GLOBALS["prefixCase"] = '.var_export($case, true).';'
+                    .'$GLOBALS["prefixRetired"] = '.var_export($retired, true).';'.$observe), $case);
         }
     }
 
