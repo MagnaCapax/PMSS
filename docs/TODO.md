@@ -16,6 +16,20 @@ Active work items are tracked in GitHub issues to avoid duplication between this
 
 ## Code Quality Audits
 
+- [ ] Establish a complete termination-flow reduction before extracting its
+  repeated port-release entries. `scripts/terminateUser.php` still owns account
+  preflight, resume proof, confirmation, bounded cleanup, synchronous purge and
+  completion. `TerminateUserContractTest` reads that launcher directly to lock
+  confirmation EOF handling, toggle-app cleanup and route retirement before
+  port release and purge; `TerminateUserUsageHistoryTest` pins history archival
+  between budget-state cleanup and completion. Preserve those assertions when
+  changing source ownership, without editing the protected common harness.
+  The 2026-12-10 broader survey also checked tracker cleanup, media-stack
+  observation, AI-tool installation and rTorrent configuration; these already
+  have shared helpers or distinct policies. No complete net-negative arc was
+  established within 20 files/2,000 changed lines. Selection stopped under the
+  uncertainty rule: runtime LOC delta 0, concepts delta 0, no new behavior lock.
+  The simplification remains unmet; runtime, tests and frozen paths are unchanged.
 - [ ] Exclude frozen pipeline helpers from architectural target selection.
   The 2026-12-10 whole-tree size survey selected the 904-line
   `development/lib/codex-common.sh`, whose `codex_scan_frozen_paths()` explicitly
