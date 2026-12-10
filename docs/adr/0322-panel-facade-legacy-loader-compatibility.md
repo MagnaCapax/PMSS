@@ -340,6 +340,19 @@ consolidation remains unmet. No runtime, cooling-period or protected harness
 files changed. Documentation diff/whitespace review applies; no PHP/shell syntax
 checks or deleted-symbol searches apply. Tests remain on CI/the testing machine.
 
+The recheck at `d25cb6990` inventoried 5,447 tracked paths and 3,650 source
+candidates by PHP/shell/JavaScript extension, PHP prefix or shell/PHP shebang.
+Variable-normalized four-significant-line windows across 1,083 first-party
+non-test sources found 19 groups with three or more occurrences, including
+repeats within one file; literal normalization found 32 groups. These thresholds
+do not exclude other duplication or establish interchangeable behavior. Reading
+the three facades, customer statistics contract and compatibility test confirmed
+the delivery prerequisite and legacy absent-batch-API contract above. The
+architectural stop applies: no extraction, runtime LOC delta 0 and concepts
+delta 0; consolidation remains unmet. No runtime, cooling-period or protected
+harness files changed. Diff/whitespace review applies; no PHP/shell syntax checks
+or deleted-symbol searches apply. Tests remain on CI/the testing machine.
+
 ## References
 
 - #1254
