@@ -35,7 +35,7 @@ PHP;
     public function testMalformedCanonicalPathsStopBeforeProbesOrConversion(): void
     {
         $script = $this->fixture().<<<'PHP'
-$capture = \pmssTestingTextContainerCapture('/fixture/canonical', static function ($containers, $stream) {
+echo json_encode(\pmssTestingTextContainerCapture('/fixture/canonical', static function ($containers, $stream) {
     $values = array_merge([null, false, true, 0, 1, 0.0, INF, NAN, '', "\0", "/fixture\0/path"], array_values($containers));
     $failures = [];
     foreach (['base', 'script'] as $stage) foreach ($values as $index => $value) {
@@ -48,8 +48,7 @@ $capture = \pmssTestingTextContainerCapture('/fixture/canonical', static functio
         if (resolveObserve() !== [$message, $events]) $failures[] = [$stage, $index];
     }
     return [$failures, ftell($stream)];
-});
-echo json_encode($capture);
+}));
 PHP;
         $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
     }
@@ -57,7 +56,7 @@ PHP;
     public function testOnlyNativeProbeSuccessMayResolveAScript(): void
     {
         $script = $this->fixture().<<<'PHP'
-$capture = \pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
+echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
     $values = array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1'], array_values($containers));
     $failures = [];
     foreach (['directory', 'file'] as $stage) foreach ($values as $index => $value) {
@@ -71,8 +70,7 @@ $capture = \pmssTestingTextContainerCapture('1', static function ($containers, $
         if (resolveObserve() !== [$message, $events]) $failures[] = [$stage, $index];
     }
     return [$failures, ftell($stream)];
-});
-echo json_encode($capture);
+}));
 PHP;
         $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
     }

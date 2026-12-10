@@ -42,7 +42,7 @@ function fflush($stream) { return true; }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssCommandOutputPipesDrain', 'CommandPipeSelectionFixture');
         $script .= <<<'PHP'
-$observed = \pmssTestingTextContainerCapture('1', static function ($containers, $unread) {
+echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers, $unread) {
     $pipes = $GLOBALS['pipes'] = [1 => \pmssTestingMemoryStreamCreate(), 2 => \pmssTestingMemoryStreamCreate()];
     $foreign = \pmssTestingMemoryStreamCreate('foreign bytes');
     $GLOBALS['prefix'] = [1 => "out\0bytes\n", 2 => "err\0bytes\n"];
@@ -84,8 +84,7 @@ $observed = \pmssTestingTextContainerCapture('1', static function ($containers, 
         \pmssTestingStreamLeaksClose(array_merge($pipes, [$foreign]));
     }
     return $failures;
-});
-echo json_encode($observed);
+}));
 PHP;
         $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
     }

@@ -27,7 +27,7 @@ PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/stdoutHeartbeat.php', 'HeartbeatAcquisitionFixture');
         $script .= <<<'PHP'
 warningsThrow();
-$observed = \pmssTestingTextContainerCapture('process', static function ($containers, $stream) {
+echo json_encode(\pmssTestingTextContainerCapture('process', static function ($containers, $stream) {
     $context = \stream_context_create();
     $values = array_merge([null, false, true, 0, 1, -1, 42.0, '', 'process', [true], $context],
         array_values($containers));
@@ -45,8 +45,7 @@ $observed = \pmssTestingTextContainerCapture('process', static function ($contai
         }
     }
     return [count($values), $failures];
-});
-echo json_encode($observed);
+}));
 PHP;
         // Shared capture also checks closed handles, conversion hooks and retained stream ownership.
         $this->assertSame([[20, []], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));

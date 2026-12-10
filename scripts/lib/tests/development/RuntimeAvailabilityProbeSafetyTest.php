@@ -27,7 +27,7 @@ PHP;
     public function testOnlyNativeTrueEstablishesExecutableOrRuntimeAvailability(): void
     {
         $script = $this->fixtureScript().<<<'PHP'
-$observed = \pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
+echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
     $values = array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1'], array_values($containers));
     $checks = [];
     foreach ($values as $evidence) {
@@ -44,8 +44,7 @@ $observed = \pmssTestingTextContainerCapture('1', static function ($containers, 
         }
     }
     return [$checks, ftell($stream)];
-});
-echo json_encode($observed);
+}));
 PHP;
         // Both probes reject containers without conversion hooks or input-stream consumption.
         $this->assertSame([[array_fill(0, 66, true), 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
@@ -87,7 +86,7 @@ PHP;
     public function testInvalidLookupInputsAndCapturesNeverReachTheExecutableProbe(): void
     {
         $script = $this->fixtureScript().<<<'PHP'
-$observed = \pmssTestingTextContainerCapture('/fixture/bin/php', static function ($containers, $stream) {
+echo json_encode(\pmssTestingTextContainerCapture('/fixture/bin/php', static function ($containers, $stream) {
     $checks = [];
     $GLOBALS['evidence'] = true;
     $GLOBALS['resolved'] = '/fixture/bin/php';
@@ -100,8 +99,7 @@ $observed = \pmssTestingTextContainerCapture('/fixture/bin/php', static function
         $checks[] = operationObserve(__NAMESPACE__.'\\pmssCommandPath', ['php']) === ['', [['lookup', "command -v 'php' 2>/dev/null"]]];
     }
     return [$checks, ftell($stream)];
-});
-echo json_encode($observed);
+}));
 PHP;
         $this->assertSame([[array_fill(0, 24, true), 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
     }

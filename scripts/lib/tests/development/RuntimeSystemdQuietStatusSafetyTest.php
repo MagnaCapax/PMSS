@@ -32,7 +32,7 @@ PHP;
     public function testMalformedExecutionCannotCertifySuccessOrConsumeInputs(): void
     {
         $script = $this->fixtureScript().<<<'PHP'
-$observed = \pmssTestingTextContainerCapture('', static function ($containers, $stream) {
+echo json_encode(\pmssTestingTextContainerCapture('', static function ($containers, $stream) {
     $failures = [];
     $values = array_merge([null, false, true, 0, 1, -1, 0.0, INF, -INF, NAN], array_values($containers));
     foreach (['is-active', 'is-enabled'] as $action) foreach ($values as $index => $result) {
@@ -42,8 +42,7 @@ $observed = \pmssTestingTextContainerCapture('', static function ($containers, $
         ]]) $failures[] = [$action, $index];
     }
     return [$failures, ftell($stream)];
-});
-echo json_encode($observed);
+}));
 PHP;
         $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
     }
