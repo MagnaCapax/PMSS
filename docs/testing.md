@@ -357,18 +357,18 @@ limit before indirect consumers are traced. Consolidating setup into these
 modules therefore needs a landing outside that scope limit; a new parallel
 helper solely to evade selection would not justify duplicating their operation.
 
-The whole-tree DRY survey inventoried 5,447 tracked paths and selected 3,652
-sources. Four-significant-line variable-normalized windows across 1,084
-non-bundled, non-test/support paths found 14 overlapping three-file groups at
-a 100-byte minimum. PHP body comparisons found no three-file group of at least
-35 tokens after variable/literal normalization. These thresholds do not exclude
-other duplication. Reviewed cleanup and iterator matches retain distinct
-policies; the facade matches retain the unresolved delivery prerequisite in
-[ADR 0322](adr/0322-panel-facade-legacy-loader-compatibility.md), locked by
-`PanelFacadeLoaderCompatibilityTest`. The architectural stop applies: no
-extraction or new behavior lock, runtime LOC delta 0 and concepts delta 0.
-Consolidation remains unmet. No runtime, cooling-period or protected harness
-files changed; documentation diff review applies and tests stay on the testing VM/CI.
+The DRY recheck at `0493a55ee` inventoried 5,449 tracked paths and selected
+3,653 sources by PHP/shell/JavaScript extension, PHP prefix or shebang.
+Three-significant-line variable-normalized windows across 1,089 paths outside
+bundled, test and harness trees found 23 three-file groups at a 75-byte minimum.
+PHP body comparisons, including embedded fixture fragments, found 105 three-file
+groups of at least 12 tokens after variable/literal normalization. The largest
+already delegates to `pmssTestingMemoryStreamClose()`; argv quoting spans customer,
+operator and protected common-harness code. These thresholds do not exclude other duplication.
+The facades and compatibility fixture retain [ADR 0322's delivery prerequisite](adr/0322-panel-facade-legacy-loader-compatibility.md)
+and absent-batch-API contract. The architectural stop applies: no extraction or new behavior lock;
+runtime LOC delta 0 and concepts delta 0. Consolidation remains unmet. Runtime,
+cooling-period and protected harness files stay untouched. Only documentation changed; tests stay on CI/the VM.
 
 Refactor selection must also inspect existing source-location dependencies:
 `QbittorrentWatchdogPortsTest` slices `pmssPortManagerRequestServicePort()` from
