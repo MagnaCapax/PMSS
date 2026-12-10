@@ -331,6 +331,15 @@ Refactor selection must also inspect existing source-location dependencies:
 `QbittorrentWatchdogPortsTest` slices `pmssPortManagerRequestServicePort()` from
 `scripts/lib/portManager/selection.php` to intercept socket availability. A move
 must preserve that interception and its rejected-preference reservation checks.
+The preference path also has two separate transactions: it first assigns or reads
+through `pmssPortManagerAssignServicePort()`, then rechecks the assignment under a
+second lock only for a different, valid preference. An occupied replacement keeps
+the currently observed port; a failed reservation scan or write returns `null`.
+Consolidation needs characterization of assignment changes/removal between those
+transactions as well as both context checks. The 2026-12-10 decompose survey did
+not establish a safe, substantial arc within 20 files/2,000 changed lines and
+stopped under the uncertainty rule. Runtime LOC delta 0; concepts delta 0; no new
+behavior lock. The net-negative objective remains unmet; tests stay on the testing VM/CI.
 Report consolidation has separate behavior locks: `showTrafficFormatTest` checks
 distinct external-account counts with duplicate inputs, while
 `QuotaSnapshotOverageTest` checks that a later filesystem failure suppresses all
