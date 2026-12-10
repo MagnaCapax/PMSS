@@ -34,8 +34,8 @@ PHP;
         $script = $this->fixtureScript().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('', static function ($containers, $stream) {
     $failures = [];
-    $values = array_merge([null, false, true, 0, 1, -1, 0.0, INF, -INF, NAN], array_values($containers));
-    foreach (['is-active', 'is-enabled'] as $action) foreach ($values as $index => $result) {
+    foreach (['is-active', 'is-enabled'] as $action) foreach (array_merge(
+        [null, false, true, 0, 1, -1, 0.0, INF, -INF, NAN], array_values($containers)) as $index => $result) {
         $GLOBALS['result'] = $result;
         if (operationObserve(__NAMESPACE__.'\\pmssSystemdUnitQuietStatus', [$action, 'fixture.service']) !== [false, [
             ['runtime', '/run/systemd/system'], ['execute', 'systemctl '.$action." --quiet 'fixture.service'"],

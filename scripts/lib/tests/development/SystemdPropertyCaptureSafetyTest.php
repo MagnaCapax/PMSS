@@ -30,9 +30,8 @@ $empty = ['MemoryCurrent' => '', 'TasksCurrent' => ''];
 $valid = ['TasksCurrent=3', ['MemoryCurrent=12', 'TasksCurrent=3'], 0];
 $commands = [];
 $rows = \pmssTestingTextContainerCapture('Ignored=99', static function ($containers, $stream) use ($names, $empty, $valid) {
-    $bad = array_merge([null, false, true, 0, 1, 0.0, 1.5], array_values($containers));
     $cases = [];
-    foreach ($bad as $index => $value) {
+    foreach (array_merge([null, false, true, 0, 1, 0.0, 1.5], array_values($containers)) as $index => $value) {
         $cases['result '.$index] = [$value, $valid[1], 0];
         // The output container must be an array, even when it could yield plausible text.
         if (!is_array($value)) $cases['container '.$index] = [$valid[0], $value, 0];
@@ -65,7 +64,8 @@ PHP;
     {
         $script = $this->captureScript().<<<'PHP'
 $commands = [];
-$cases = [
+$rows = [];
+foreach ([
     ['TasksCurrent=3', ['MemoryCurrent=99', 'Ignored=yes', 'MemoryCurrent= 12 ', 'TasksCurrent=3'],
         ['TasksCurrent' => '3', 'MemoryCurrent' => '12'], ['tasks' => 3, 'memory' => 12]],
     ['', [], ['TasksCurrent' => '', 'MemoryCurrent' => ''], null],
@@ -75,9 +75,7 @@ $cases = [
         ['TasksCurrent' => '3', 'MemoryCurrent' => '12'], ['tasks' => 3, 'memory' => 12]],
     ['TasksCurrent=3', ['MemoryCurrent=12', "Ignored=bad\0", 'TasksCurrent=3'],
         ['TasksCurrent' => '', 'MemoryCurrent' => ''], null],
-];
-$rows = [];
-foreach ($cases as [$result, $lines, $expected, $integers]) {
+] as [$result, $lines, $expected, $integers]) {
     $capture = [$result, $lines, 0];
     $rows[] = [pmssReadSystemdProperties('user-1001.slice', ['TasksCurrent', 'MemoryCurrent']) === $expected,
         pmssReadSystemdIntProperties('user-1001.slice', ['TasksCurrent' => 'tasks', 'MemoryCurrent' => 'memory'],

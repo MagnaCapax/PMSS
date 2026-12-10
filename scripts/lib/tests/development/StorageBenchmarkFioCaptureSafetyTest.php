@@ -10,10 +10,9 @@ class StorageBenchmarkFioCaptureSafetyTest extends StorageBenchmarkFioTestCase
     {
         $script = $this->fixture().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture($valid, static function ($containers) {
-    $values = array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers);
     $rows = [];
-    foreach ([0, 1, 124] as $rc) {
-        foreach ($values as $payload) $rows[] = fioObserve($payload, $rc);
+    foreach ([0, 1, 124] as $rc) foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $payload) {
+        $rows[] = fioObserve($payload, $rc);
     }
     return $rows;
 }));

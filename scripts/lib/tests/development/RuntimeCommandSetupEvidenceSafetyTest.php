@@ -13,10 +13,9 @@ class RuntimeCommandSetupEvidenceSafetyTest extends TestCase
     {
         $script = $this->fixture().<<<'PHP'
 $observed = \pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
-    $values = array_merge([false, null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'true'], $containers);
     $count = 0; $failures = [];
     foreach (['stdin', 'blocking-1', 'blocking-2'] as $stage) foreach ([false, true] as $stdinLive) {
-        foreach ($values as $value) {
+        foreach (array_merge([false, null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'true'], $containers) as $value) {
             $expected = ['open', 'close-0', ['blocking', 1, false]];
             if ($stage !== 'blocking-1') $expected[] = ['blocking', 2, false];
             if ($stdinLive) $expected[] = 'close-0';

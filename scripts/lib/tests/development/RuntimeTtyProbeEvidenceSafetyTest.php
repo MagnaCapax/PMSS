@@ -28,14 +28,14 @@ PHP;
         $script = $this->fixtureScript().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
     $failures = [];
-    $values = array_merge([null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'false'], $containers);
     foreach ([['stream_isatty', 'posix_isatty'], ['posix_isatty']] as $available) {
         $GLOBALS['available'] = $available;
         $probe = $available[0];
         $expectedEvents = [['available', 'stream_isatty']];
         if ($probe === 'posix_isatty') $expectedEvents[] = ['available', 'posix_isatty'];
         $expectedEvents[] = ['probe', $probe];
-        foreach ([false, true] as $fallback) foreach ($values as $value) {
+        foreach ([false, true] as $fallback) foreach (array_merge(
+            [null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'false'], $containers) as $value) {
             $GLOBALS['evidence'] = $value;
             if (operationObserve(__NAMESPACE__.'\\pmssStreamIsTty', [$stream, $fallback]) !== [$fallback, $expectedEvents]) {
                 $failures[] = [$probe, $fallback, gettype($value)];
