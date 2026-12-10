@@ -1967,3 +1967,14 @@ The architectural stop applies. Runtime LOC delta 0; concepts delta 0; no runtim
 extraction or new behavior lock. Consolidation remains unmet. Documentation diff
 review applies; no PHP/shell syntax checks or deleted-symbol searches apply,
 and test execution remains on the testing VM/CI.
+
+Command output draining rechecks both borrowed output handles after the EOF
+sweep, before accepting completion or polling the remaining channels. An EOF
+callback can retire its own handle or a previously completed channel, so checking
+only the pending read set can hide a stream failure or consume more output first.
+Retired handles retain the existing stream-failure result, captured bytes,
+optional diagnostic and caller ownership of surviving streams. Valid EOF,
+polling, mirroring and tail limits retain their behavior (ADR 0220).
+`RuntimeCommandPipeLifetimeSafetyTest` covers both complete and partially complete
+EOF sweeps with intercepted callbacks and memory streams. Execution stays on
+testing machines; devbox verification checks changed-file PHP syntax only.

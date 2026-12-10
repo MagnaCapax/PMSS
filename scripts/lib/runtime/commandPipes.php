@@ -51,14 +51,14 @@ function pmssCommandOutputPipesDrain(array $pipes, int $timeoutSec, float $start
                 $read[] = $pipes[$index];
             }
         }
+        // EOF callbacks can retire either channel, including one reporting completion.
+        foreach ([1, 2] as $index) {
+            if (!pmssStreamHandleIsOpen($pipes[$index])) { $streamFailed = true; break 2; }
+        }
         if ($read === []) {
             break;
         }
 
-        // EOF callbacks can close a channel already queued for polling.
-        foreach ($read as $stream) {
-            if (!pmssStreamHandleIsOpen($stream)) { $streamFailed = true; break 2; }
-        }
         $watched = $read;
         $write = $except = [];
         $ready = stream_select($read, $write, $except, 0, 200000);

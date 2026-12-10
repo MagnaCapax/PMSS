@@ -17,7 +17,7 @@ final class RuntimeCommandPipeLifetimeSafetyTest extends TestCase
             .var_export($this->pmssRepoPath('scripts/lib/testing/processFixture.php'), true).';'.<<<'PHP'
 function closeAt($phase, $slot) {
     [$selected, $trigger, $target] = $GLOBALS['case'];
-    $poll = $phase === 'eof' ? 1 : 2;
+    $poll = in_array($phase, ['eof', 'retired'], true) ? 1 : 2;
     if ($selected === $phase && $trigger === $slot && $GLOBALS['polls'] === $poll) {
         \fclose($GLOBALS['pipes'][$target]);
     }
@@ -25,8 +25,12 @@ function closeAt($phase, $slot) {
 function feof($stream) {
     // Native operations expose any closed stream that escapes the runtime guard.
     \feof($stream);
-    closeAt('eof', array_search($stream, $GLOBALS['pipes'], true));
-    return $GLOBALS['polls'] >= 2;
+    $slot = array_search($stream, $GLOBALS['pipes'], true);
+    closeAt('eof', $slot);
+    closeAt('complete', $slot);
+    closeAt('retired', $slot);
+    return $GLOBALS['polls'] >= 2
+        || ($GLOBALS['polls'] === 1 && $slot === ($GLOBALS['case'][5] ?? null));
 }
 function stream_select(&$read, &$write, &$except, $seconds, $microseconds) {
     foreach ($read as $stream) if (!\is_resource($stream)) throw new \RuntimeException('closed polling stream');
@@ -52,13 +56,20 @@ PHP;
     public function testClosedChannelsUseStreamFailureWithoutLosingCapturedBytesOrOtherStreams(): void
     {
         $script = $this->fixture().<<<'PHP'
-// Each case independently declares the accepted second-poll reads and poll count.
+// Each case declares accepted second-poll reads, poll count and optional completed channel.
 $cases = [
     ['eof', 1, 1, [], 1], ['eof', 1, 2, [], 1],
     ['eof', 2, 1, [], 1], ['eof', 2, 2, [], 1],
     ['select', 0, 1, [], 2], ['select', 0, 2, [], 2],
     ['read', 1, 1, [1, 2], 2], ['read', 1, 2, [1], 2],
     ['read', 2, 1, [1, 2], 2], ['read', 2, 2, [1, 2], 2],
+    // Completion must not hide retired handles, even when the other channel remains readable.
+    ['complete', 1, 1, [1, 2], 2], ['complete', 1, 2, [1, 2], 2],
+    ['complete', 2, 1, [1, 2], 2], ['complete', 2, 2, [1, 2], 2],
+    ['retired', 1, 1, [], 1, 1], ['retired', 1, 2, [], 1, 1],
+    ['retired', 2, 1, [], 1, 1], ['retired', 2, 2, [], 1, 1],
+    ['retired', 1, 1, [], 1, 2], ['retired', 1, 2, [], 1, 2],
+    ['retired', 2, 1, [], 1, 2], ['retired', 2, 2, [], 1, 2],
     ['none', 0, 0, [1, 2], 2],
 ];
 $GLOBALS['prefix'] = [1 => "out\0bytes\n", 2 => "err\0bytes\n"];
