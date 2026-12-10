@@ -1818,8 +1818,16 @@ and the larger provisioning and panel entrypoints beyond the recent-file list.
 It did not establish a substantial, behavior-preserving reduction within the
 20-file/2,000-line budget. The 2,163-line bootstrap retains its standalone
 recovery contract; the 552-line phase-2 entrypoint explicitly retains its
-one-caller web-stack step (`updateCompressionCharacterizationTest`). Resource
-codec/live-reader loading must remain independent of aggregation classes
+one-caller web-stack step (`updateCompressionCharacterizationTest`). The
+2026-12-10 source review also found that `WebStackSystemdHelperWiringTest` pins
+the system-account cleanup selectors there, while `UpdateStep2WebRefreshGuardTest`
+checks regeneration, account recovery and final refresh order in that same file.
+A phase-2 split therefore needs to preserve those assertions across the new
+owners; moving the body alone is neither a behavior lock nor a concept reduction.
+The review stopped at the documented WireGuard credential-transport prerequisite
+above, with runtime LOC delta 0, concepts delta 0 and no new behavior lock.
+The net-negative objective remains unmet; runtime and harness files are unchanged.
+Resource codec/live-reader loading must remain independent of aggregation classes
 (`ResourceLogCodecCharacterizationTest`). SMART combines both capture streams
 and annotates timeouts, whereas NVMe requires successful stdout; sharing their
 acquisition policy would change these contracts. Customer helper moves also
