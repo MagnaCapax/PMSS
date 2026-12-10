@@ -389,6 +389,15 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   prerequisite, triggering the architectural stop. Runtime LOC delta 0;
   concepts delta 0; consolidation remains unmet. No runtime or harness edits;
   documentation diff review only, with tests left to CI/the testing VM.
+  The devbox recheck at `40c726cb6` inventoried 5,447 tracked paths and 3,650
+  source candidates. Variable-normalized five-line windows (100-byte minimum)
+  found 39 three-file groups outside selected bundled/protected harness paths;
+  variable/literal-normalized PHP bodies of at least 20 tokens found 16 groups
+  among 12,752 bodies. Imports and literal-normalized fixture programs are not
+  equivalence evidence. Facade and legacy-loader fixture review reconfirmed
+  ADR 0322's prerequisite, triggering the architectural stop: consolidation
+  remains unmet, runtime LOC delta 0, concepts delta 0. Documentation review only;
+  no runtime, cooling-period or harness edits; tests remain on the testing VM/CI.
 
 ## Recently Completed
 
