@@ -240,6 +240,11 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   Sharing traversal alone does not remove these concepts. The uncertainty stop
   rule ended this survey without runtime edits or a new behavior lock: runtime
   LOC delta 0, concepts delta 0; the net-negative objective remains unmet.
+  The 2026-12-10 recheck confirmed that keeping direct `spawnWorkers()` calls
+  available would still lose the inherited dispatch required by
+  [the statistics dispatch contract](contracts.md). The architectural stop
+  applies before retiring that mode: runtime LOC delta 0, concepts delta 0,
+  no new behavior lock; simplification remains unmet.
 - [ ] Audit string matching patterns across codebase for truncation bugs and typos. Found `.rtorrentexecut` typo (missing 'e') in process.php; similar issues may exist in other `strpos()`, `preg_match()`, or filename pattern checks. Check process name matching, config file patterns, and path validations.
 - [ ] Before extracting new required helpers from `etc/skel/www/welcome.php` or
   `userMediaStackPanel.php`, establish delivery closure against the external
