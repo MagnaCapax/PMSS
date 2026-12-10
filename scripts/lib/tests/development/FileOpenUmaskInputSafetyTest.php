@@ -84,7 +84,6 @@ $results = [];
 foreach ($cases as [$path, $mode, $outcome]) {
     $GLOBALS['mask'] = 0022;
     $GLOBALS['stream'] = null;
-    $GLOBALS['outcome'] = $outcome;
     $GLOBALS['faults'] = ['open' => $outcome === 'RuntimeException' || $outcome === 'Error' ? new $outcome('open failure') : null];
     [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
         [__NAMESPACE__.'\\pmssFileOpenWithUmask', [$path, $mode, 0077]]);

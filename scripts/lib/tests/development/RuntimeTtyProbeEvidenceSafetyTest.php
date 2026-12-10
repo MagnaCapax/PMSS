@@ -59,7 +59,6 @@ $failures = [];
 try {
     fwrite($stream, 'sentinel');
     foreach ([['stream_isatty', 'posix_isatty'], ['posix_isatty'], []] as $available) {
-        $GLOBALS['available'] = $available;
         $events = [['available', 'stream_isatty']];
         if ($available !== ['stream_isatty', 'posix_isatty']) $events[] = ['available', 'posix_isatty'];
         if ($available !== []) $events[] = ['probe', $available[0]];

@@ -80,7 +80,6 @@ PHP;
 $results = [];
 foreach ($paths as $path) {
     foreach ($cases as $case => $payload) {
-        $GLOBALS['case'] = $case; $GLOBALS['payload'] = $payload;
         $results[] = operationObserve(__NAMESPACE__.'\\pmssLiveStatsRingRead', [$path]);
     }
 }

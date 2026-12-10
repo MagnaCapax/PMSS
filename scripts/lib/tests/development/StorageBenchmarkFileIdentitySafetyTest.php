@@ -43,7 +43,7 @@ foreach (\pmssTestingFieldMutations(['dev' => 7, 'ino' => 19], ['dev', 'ino'],
 $rows = [];
 try {
     foreach ($snapshots as $snapshot) {
-        $GLOBALS['snapshot'] = $GLOBALS['current'] = $snapshot;
+        $GLOBALS['current'] = $snapshot;
         [[$reserved, $removed], $events] = operationObserve(static function () use ($snapshot) {
             $reserved = storageBenchmarkFileReserve('/fixture/reserved.dat');
             // Even identical malformed fields in both snapshots cannot certify ownership.
@@ -70,7 +70,6 @@ $valid = ['dev' => 7, 'ino' => 19];
 foreach (\pmssTestingFieldMutations($valid, ['dev', 'ino'],
     [null, false, true, '7', 7.0, [], new \stdClass()]) as [, $malformed]) {
     foreach ([[$valid, $malformed], [$malformed, $valid]] as [$identity, $current]) {
-        $GLOBALS['current'] = $current;
         $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkFileCleanup', ['/fixture/reserved.dat', $identity]);
     }
 }
@@ -93,7 +92,6 @@ foreach ($identities as $identity) {
     $reservation = [$reserved, $events, is_resource($GLOBALS['handle'])];
     $cleanups = [];
     foreach ([$identity, array_replace($identity, ['dev' => 3]), array_replace($identity, ['ino' => 5])] as $current) {
-        $GLOBALS['current'] = $current;
         $cleanups[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkFileCleanup', ['/fixture/reserved.dat', $identity]);
     }
     $rows[] = [$reservation, $cleanups];

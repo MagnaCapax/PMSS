@@ -66,7 +66,6 @@ PHP;
         $script = $this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$schedulers]) {
-    $GLOBALS['schedulers'] = $schedulers;
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssCgroupPolicyMountDriftedLeaves',
         ['/home', '/dev/sda', '/fixture/sys']);
 }

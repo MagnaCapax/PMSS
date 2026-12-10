@@ -49,7 +49,6 @@ PHP;
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as [$mode, $slots, $errorFirst]) {
-    $GLOBALS['mode'] = $mode; $GLOBALS['slots'] = $slots;
     $GLOBALS['handles'] = $GLOBALS['events'] = $GLOBALS['failures'] = [];
     $GLOBALS['attempts'] = [0, 0, 0];
     foreach (range(0, 2) as $slot) {

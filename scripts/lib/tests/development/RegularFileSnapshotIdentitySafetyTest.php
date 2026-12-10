@@ -73,7 +73,6 @@ PHP;
         $script .= '$snapshots = '.var_export($snapshots, true).';'.str_replace('__OPENER__', $prefix.'RegularFileOpenVerified', <<<'PHP'
 $results = [];
 foreach ($snapshots as $snapshot) {
-    $GLOBALS['snapshot'] = $snapshot;
     // Cover both observed and explicitly supplied snapshots with the same evidence.
     foreach ([false, true] as $supplied) {
         $GLOBALS['handle'] = null;
