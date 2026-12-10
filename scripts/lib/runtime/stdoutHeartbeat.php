@@ -31,7 +31,8 @@ function pmssStdoutHeartbeatStart(int $intervalSeconds = 5): ?int
         0 => array('file', '/dev/null', 'r'),
         2 => array('file', '/dev/null', 'w'),
     ), $pipes);
-    if (!is_resource($process)) {
+    // Startup and shutdown must agree on ownership; unrelated resources cannot be polled or reaped.
+    if (!is_resource($process) || get_resource_type($process) !== 'process') {
         return null;
     }
 

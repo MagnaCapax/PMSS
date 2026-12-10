@@ -835,6 +835,14 @@ Shutdown ignores non-process resources without closing them. Valid starts keep
 the inherited stdout, blank-line cadence, PID result, and shutdown behavior;
 `StdoutHeartbeatTest` covers these boundaries with isolated process stubs.
 
+Startup also requires a process resource from acquisition before publishing the
+handle, registering shutdown or polling status, matching shutdown's ownership
+guard. Other resources and malformed results retain the unavailable `null`
+result without closing caller-owned handles or invoking conversion hooks.
+`StdoutHeartbeatStatusSafetyTest` covers acquisition with memory streams and
+intercepted process operations; valid process lifecycle coverage remains intact.
+Tests run on testing machines; devbox verification checks changed-file PHP syntax.
+
 The iostat collector checks the command exit status before parsing or publishing
 captured output. Failed and timed-out probes may contain an initial sample;
 they leave the current snapshot and histories untouched and use the existing

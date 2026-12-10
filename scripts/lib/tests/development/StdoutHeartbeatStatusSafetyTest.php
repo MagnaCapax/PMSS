@@ -8,6 +8,50 @@ require_once dirname(__DIR__, 2).'/runtime/commandProcess.php';
 
 final class StdoutHeartbeatStatusSafetyTest extends TestCase
 {
+    /** Malformed acquisition cannot publish a child or transfer ownership of a foreign resource. */
+    public function testNonProcessAcquisitionSkipsRegistrationPollingAndCleanup(): void
+    {
+        $script = \PMSS\Testing\ProcessFixture\source('HeartbeatAcquisitionFixture', ['warningsThrow'])
+            .'require_once '
+            .var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
+function getmypid() { return 1234; }
+function proc_open($command, $descriptor, &$pipes) {
+    $GLOBALS['events'][] = 'open';
+    return $GLOBALS['acquired'];
+}
+function register_shutdown_function($callback) { throw new \RuntimeException('Unexpected registration'); }
+function proc_get_status($process) { throw new \RuntimeException('Unexpected polling'); }
+function proc_terminate($process) { throw new \RuntimeException('Unexpected termination'); }
+function proc_close($process) { throw new \RuntimeException('Unexpected reaping'); }
+PHP;
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/stdoutHeartbeat.php', 'HeartbeatAcquisitionFixture');
+        $script .= <<<'PHP'
+warningsThrow();
+$observed = \pmssTestingTextContainerCapture('process', static function ($containers, $stream) {
+    $context = \stream_context_create();
+    $values = array_merge([null, false, true, 0, 1, -1, 42.0, '', 'process', [true], $context],
+        array_values($containers));
+    $failures = [];
+    foreach ($values as $index => $value) {
+        $GLOBALS['acquired'] = $value;
+        $GLOBALS['events'] = [];
+        $pid = pmssStdoutHeartbeatStart();
+        $published = isset($GLOBALS['PMSS_STDOUT_HEARTBEAT_PROCESS']);
+        // A later stop must stay a no-op, leaving both kinds of caller-owned resource untouched.
+        pmssStdoutHeartbeatStop();
+        if ($pid !== null || $published || $GLOBALS['events'] !== ['open']
+            || !\is_resource($context) || !\is_resource($stream) || \ftell($stream) !== 0) {
+            $failures[] = $index;
+        }
+    }
+    return [count($values), $failures];
+});
+echo json_encode($observed);
+PHP;
+        // Shared capture also checks closed handles, conversion hooks and retained stream ownership.
+        $this->assertSame([[20, []], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
+    }
+
     public function testOnlyBooleanTrueRetainsTheChildAndOtherValuesReapIt(): void
     {
         $script = \PMSS\Testing\ProcessFixture\source('HeartbeatRunningFixture',
