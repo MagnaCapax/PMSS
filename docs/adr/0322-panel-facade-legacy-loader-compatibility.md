@@ -326,6 +326,20 @@ and concepts delta 0; consolidation remains unmet. No PHP/shell files or symbols
 changed, so syntax checks and deleted-symbol searches do not apply. Documentation
 diff/whitespace review applies; test execution stays on CI/the testing machine.
 
+The DRY recheck at `a4aca8f67` inventoried 3,651 source paths among 5,444
+tracked paths by source extension, PHP prefix or language shebang. Six-significant-line
+windows (140-byte minimum, variable normalization) found 503 groups spanning
+three or more files. Outside the selected bundled and test/testing trees, 1,086
+paths yielded six overlapping three-file groups, all in these facade fallbacks.
+These thresholds do not exclude other duplication or establish equivalence.
+Reading the three facades, the customer statistics contract and
+`PanelFacadeLoaderCompatibilityTest` reconfirmed the unresolved shared-helper
+delivery prerequisite and legacy absent-batch-API contract. The architectural
+stop applies: no extraction, cumulative runtime LOC delta 0 and concepts delta 0;
+consolidation remains unmet. No runtime, cooling-period or protected harness
+files changed. Documentation diff/whitespace review applies; no PHP/shell syntax
+checks or deleted-symbol searches apply. Tests remain on CI/the testing machine.
+
 ## References
 
 - #1254
