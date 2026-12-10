@@ -11,7 +11,8 @@ final class RuntimeCommandGroupObservationSafetyTest extends TestCase
     /** Export the real gates beside intercepted OS calls and memory-stream process handles. */
     private function fixtureScript(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('CommandGroupObservationFixture', ['observe', 'processOpen', 'operationObserve']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('CommandGroupObservationFixture', ['observe', 'processOpen', 'operationObserve'])
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function get_resource_type($handle) {
     return $handle === ($GLOBALS['process'] ?? null) ? 'process' : \get_resource_type($handle);
 }
@@ -32,8 +33,8 @@ PHP;
     {
         $script = $this->fixtureScript().<<<'PHP'
 $process = processOpen($pipes, []);
-$stream = \fopen('php://memory', 'w+');
-$closed = \fopen('php://memory', 'w+'); \fclose($closed);
+$stream = \pmssTestingMemoryStreamCreate();
+$closed = \pmssTestingClosedMemoryStreamCreate();
 $cases = [null, false, true, 41001, '41001', [], new \stdClass(), $stream,
     ['other' => 41001]];
 foreach ([null, false, true, 0, 1, -1, '41001', '41001junk', 41001.0, INF, NAN,
@@ -52,8 +53,8 @@ PHP;
     public function testInvalidHandlesAndUnavailableFunctionsSkipProcessObservation(): void
     {
         $script = $this->fixtureScript().<<<'PHP'
-$stream = \fopen('php://memory', 'w+');
-$closed = \fopen('php://memory', 'w+'); \fclose($closed);
+$stream = \pmssTestingMemoryStreamCreate();
+$closed = \pmssTestingClosedMemoryStreamCreate();
 $checks = [];
 foreach ([null, false, true, 41001, '41001', [], new \stdClass(), $stream, $closed] as $handle) {
     $checks[] = operationObserve(__NAMESPACE__.'\\pmssCommandProcessGroupLeaderPid', [$handle]) === [0, []];
@@ -73,8 +74,8 @@ PHP;
     public function testSignalEntrypointsRejectNonProcessHandlesBeforeAnyOsOperation(): void
     {
         $script = $this->fixtureScript().<<<'PHP'
-$stream = \fopen('php://memory', 'w+');
-$closed = \fopen('php://memory', 'w+'); \fclose($closed);
+$stream = \pmssTestingMemoryStreamCreate();
+$closed = \pmssTestingClosedMemoryStreamCreate();
 $checks = [];
 foreach ([null, false, true, 0, 41001, '41001', [], new \stdClass(),
     $stream, \stream_context_create(), $closed] as $handle) {

@@ -12,7 +12,7 @@ final class RuntimeSystemdQuietStatusSafetyTest extends TestCase
     /** Export the real gates and wrappers beside intercepted runtime and execution observations. */
     private function fixtureScript(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RuntimeSystemdQuietFixture', ['observe', 'operationObserve']).'require_once '
+        $script = \PMSS\Testing\ProcessFixture\source('RuntimeSystemdQuietFixture', ['caseKinds', 'observe', 'operationObserve']).'require_once '
             .var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function is_dir($path) { return observe(['runtime', $path], $GLOBALS['available'], 'runtime'); }
 function exec($command, &$output, &$rc) {
@@ -112,11 +112,9 @@ PHP;
     {
         $script = $this->fixtureScript().<<<'PHP'
 $failures = [];
-foreach (['runtime', 'execute'] as $phase) foreach ([\RuntimeException::class, \Error::class] as $type) {
-    $fault = $GLOBALS['faults'][$phase] = new $type('observation fault');
+foreach (['runtime', 'execute'] as $phase) foreach (caseKinds([$phase => 'observation fault']) as $type) {
     [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssSystemdUnitQuietStatus', ['is-active', 'fixture.service']);
-    if ($result !== null || $caught !== $fault) $failures[] = [$phase, $type];
-    $GLOBALS['faults'] = [];
+    if ($result !== null || $caught !== $GLOBALS['faults'][$phase]) $failures[] = [$phase, $type];
 }
 echo json_encode($failures);
 PHP;

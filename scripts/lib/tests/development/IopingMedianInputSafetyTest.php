@@ -22,27 +22,21 @@ class IopingMedianInputSafetyTest extends TestCase
 
     public function testContainersNeverWarnConvertOrConsumeStreams(): void
     {
-        $values = \pmssTestingTextContainerValues('2', $stream, 'unexpected conversion');
-        $values['context'] = stream_context_create();
-        $values['nested'] = [[2]];
-        fwrite($stream, '2');
-        rewind($stream);
         // Sorting objects numerically can warn before the final float conversion.
-        set_error_handler(static function ($severity, $message, $file, $line): void {
-            throw new \ErrorException($message, 0, $severity, $file, $line);
-        });
-        try {
-            foreach ($values as $value) {
-                foreach ([[$value], [$value, 1, 2], [1, 2, 3, $value]] as $samples) {
-                    $this->assertSame(null, \pmssIopingMedianMsFromSamples($samples));
+        $this->pmssAssertNoPhpWarnings(function (): void {
+            $this->assertSame([0, true, false, 0, 0, 0], \pmssTestingTextContainerCapture('2', function ($values, $stream) {
+                $values['context'] = stream_context_create();
+                $values['nested'] = [[2]];
+                fwrite($stream, '2');
+                rewind($stream);
+                foreach ($values as $value) {
+                    foreach ([[$value], [$value, 1, 2], [1, 2, 3, $value]] as $samples) {
+                        $this->assertSame(null, \pmssIopingMedianMsFromSamples($samples));
+                    }
                 }
-            }
-            foreach (['stringable', 'exception', 'error'] as $key) $this->assertSame(0, $values[$key]->calls);
-            $this->assertSame([0, true], [ftell($stream), is_resource($stream)]);
-        } finally {
-            restore_error_handler();
-            fclose($stream);
-        }
+                return ftell($stream);
+            }, 'unexpected conversion'));
+        });
     }
 
     public function testFiniteSamplesRetainNumericOrderingTypesAndCallerKeys(): void

@@ -10,32 +10,28 @@ class RuntimeSnapshotCompletionSafetyTest extends TestCase
     /** Failed or malformed mode/lock results must close without collecting or flushing. */
     public function testInvalidLockResultsSkipCollectionAndRestoreUmask(): void
     {
-        $script = $this->fixture().<<<'PHP'
-$rows = [];
-foreach (['mode', 'lock'] as $phase) {
-    foreach ([false, null, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '1', 'true', [], [true], new \stdClass()] as $status) {
-        $rows[] = snapshotObserve(0, false, [$phase => $status]);
-    }
-}
-echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 30, $this->row(1, ['open', 'close'], '')),
-            $this->pmssRunInlinePhpJson($script));
+        $this->assertRejectedStatuses(['mode', 'lock'], ['open', 'close'], '');
     }
 
     /** Neither failed nor malformed completion observations can certify success. */
     public function testInvalidFlushAndCloseResultsReturnFailure(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertRejectedStatuses(['flush', 'close'], ['open', 'callback', 'flush', 'close']);
+    }
+
+    /** Run the same malformed-status catalog at each boundary, retaining its expected trace and bytes. */
+    private function assertRejectedStatuses(array $phases, array $events, string $bytes = "snapshot\n"): void
+    {
+        $script = $this->fixture().'$phases = '.var_export($phases, true).';'.<<<'PHP'
 $rows = [];
-foreach (['flush', 'close'] as $phase) {
+foreach ($phases as $phase) {
     foreach ([false, null, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '1', 'true', [], [true], new \stdClass()] as $status) {
         $rows[] = snapshotObserve(0, false, [$phase => $status]);
     }
 }
 echo json_encode($rows);
 PHP;
-        $this->assertSame(array_fill(0, 30, $this->row(1, ['open', 'callback', 'flush', 'close'])),
+        $this->assertSame(array_fill(0, count($phases) * 15, $this->row(1, $events, $bytes)),
             $this->pmssRunInlinePhpJson($script));
     }
 
@@ -90,10 +86,8 @@ PHP;
         }
         $script = $this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
-foreach ($cases as $case) foreach ([\RuntimeException::class, \Error::class] as $type) {
-    $faults = [];
-    foreach (explode('+', $case) as $phase) $faults[$phase] = new $type($phase);
-    $rows[] = snapshotObserve(0, false, [], $faults);
+foreach ($cases as $case) foreach (caseKinds(explode('+', $case)) as $type) {
+    $rows[] = snapshotObserve(0, false, [], $GLOBALS['faults']);
 }
 echo json_encode($rows);
 PHP;
@@ -109,7 +103,7 @@ PHP;
     /** Stub pathname work and process state; only private memory streams reach native I/O. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RuntimeSnapshotCompletionFixture', ['caseStart', 'observe', 'releaseThenObserve'])
+        $script = \PMSS\Testing\ProcessFixture\source('RuntimeSnapshotCompletionFixture', ['caseStart', 'caseKinds', 'observe', 'releaseThenObserve'])
             .'require_once '.var_export(dirname(__DIR__, 2).'/runtime.php', true).';'.<<<'PHP'
 function posix_geteuid() { return 0; }
 function function_exists($name) { return $name === 'flock' ? !($GLOBALS['unlocked'] ?? false) : \function_exists($name); }

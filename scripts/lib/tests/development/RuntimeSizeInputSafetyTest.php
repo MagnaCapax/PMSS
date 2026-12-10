@@ -8,6 +8,9 @@ require_once dirname(__DIR__, 2).'/runtime/values.php';
 
 class RuntimeSizeInputSafetyTest extends TestCase
 {
+    /** Exercise every whole-number/bare-suffix option pair in the same order. */
+    private const BYTE_OPTIONS = [[false, false], [true, false], [false, true], [true, true]];
+
     public function testMiBParserRejectsNonScalarsWithoutConversionOrConsumption(): void
     {
         // Make otherwise recoverable array conversion warnings fail this boundary check too.
@@ -30,7 +33,7 @@ class RuntimeSizeInputSafetyTest extends TestCase
     {
         foreach (["\0".'1024', "1024\0", "10\0".'24', " \t\0"."1024\r\n",
             "1024\0 \t\r\n", "1\0 KiB", "1 KiB\0", "\0"] as $raw) {
-            foreach ([[false, false], [true, false], [false, true], [true, true]] as [$whole, $bare]) {
+            foreach (self::BYTE_OPTIONS as [$whole, $bare]) {
                 $this->assertSame(null, \pmssParseSizeToBytes($raw, $whole, $bare));
             }
         }
@@ -58,7 +61,7 @@ class RuntimeSizeInputSafetyTest extends TestCase
         foreach ([$overflow, $overflow.' KiB', $overflow.'.5 MiB',
             str_repeat('9', 308).' KiB', '1'.str_repeat('0', 300).' EiB',
             " \t".$overflow."\r\n"] as $raw) {
-            foreach ([[false, false], [true, false], [false, true], [true, true]] as [$whole, $bare]) {
+            foreach (self::BYTE_OPTIONS as [$whole, $bare]) {
                 $this->assertSame(null, \pmssParseSizeToBytes($raw, $whole, $bare));
             }
         }
@@ -70,7 +73,7 @@ class RuntimeSizeInputSafetyTest extends TestCase
     /** Finite floats remain supported above integer limits and with long zero prefixes. */
     public function testByteParserRetainsLargeFiniteValuesWithoutAnIntegerCap(): void
     {
-        foreach ([[false, false], [true, false], [false, true], [true, true]] as [$whole, $bare]) {
+        foreach (self::BYTE_OPTIONS as [$whole, $bare]) {
             foreach (['1'.str_repeat('0', 300), str_repeat('9', 308), str_repeat('0', 400).'1'] as $raw) {
                 $this->assertSame((float) $raw, \pmssParseSizeToBytes($raw, $whole, $bare));
             }
