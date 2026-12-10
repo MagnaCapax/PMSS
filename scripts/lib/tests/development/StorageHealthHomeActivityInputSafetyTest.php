@@ -64,15 +64,14 @@ PHP;
 $degraded = ['array' => 'md1', 'flags' => ['degraded']];
 $activity = ['array' => 'md1', 'resync' => " \trecovery = 7.5% finish=60.0min speed=2000K/sec\r\n"];
 $summary = ['operation' => 'recovery', 'progress' => '7.5%', 'eta' => '60.0min', 'speed' => '2000K/sec', 'array' => 'md1'];
-$cases = [[[], null], [[['array' => 'md1']], null], [[['array' => 'md1', 'resync' => null]], null],
+$results = [];
+foreach ([[[], null], [[['array' => 'md1']], null], [[['array' => 'md1', 'resync' => null]], null],
     [[['array' => 'md0', 'resync' => 'check = 50%']], null], [[$degraded], $degraded],
     [[array_replace($degraded, ['resync' => null])], $degraded],
     [[array_replace($degraded, ['resync' => 'unrecognized'])], $degraded],
     [[$activity], $summary], [[$degraded, $activity], $summary], [[$activity, $degraded], $summary],
     [[array_replace($activity, ['flags' => ['degraded', 'rebuild_in_progress']])], $summary],
-    [[$activity, ['array' => 'md1', 'resync' => 'check = 50%']], $summary]];
-$results = [];
-foreach ($cases as [$entries, $expected]) {
+    [[$activity, ['array' => 'md1', 'resync' => 'check = 50%']], $summary]] as [$entries, $expected]) {
     $results[] = pmssStorageHealthHomeRaidActivity('/fixture/mounts', $entries) === $expected;
 }
 echo json_encode($results);

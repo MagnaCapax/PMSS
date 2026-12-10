@@ -19,13 +19,12 @@ PHP;
         $script .= <<<'PHP'
 // Objects are outside the inventory contract, even when they could supply a path.
 $capture = \pmssTestingTextContainerCapture('/dev/nvme0n1', static function ($values) {
-    $values = array_merge([null], $values);
     $results = [];
     set_error_handler(static function ($severity, $message, $file, $line): void {
         throw new \ErrorException($message, 0, $severity, $file, $line);
     });
     try {
-        foreach ($values as $value) {
+        foreach (array_merge([null], $values) as $value) {
             foreach (\pmssTestingFieldMutations(['path' => '/dev/nvme0n1'],
                 ['path', 'kname', 'model', 'serial', 'rota', 'size'], [$value]) as [$field, $disk]) {
                 // Optional nulls remain valid; only the required path refuses null.

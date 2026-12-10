@@ -14,12 +14,11 @@ echo json_encode(\pmssTestingTextContainerCapture($path, static function ($conta
     $iterator = new class implements \IteratorAggregate {
         public function getIterator(): \Traversable { throw new \RuntimeException('unexpected iteration'); }
     };
-    $values = array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN, '', $path,
+    $rows = [];
+    foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN, '', $path,
         new \ArrayIterator([$path]), $iterator], array_filter($containers, static function ($value) {
             return !is_array($value);
-        }));
-    $rows = [];
-    foreach ($values as $value) $rows[] = scanObserve($value);
+        })) as $value) $rows[] = scanObserve($value);
     return $rows;
 }));
 PHP;
