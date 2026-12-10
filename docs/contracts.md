@@ -1895,6 +1895,12 @@ characterize overrides, validation, diagnostics, modes and cleanup before
 restructuring it. Source inspection does not establish deployed cross-account
 visibility of process arguments.
 
+Guide decomposition has the same prerequisite: both `wgBootstrapUserGuide()`
+recovery and `wgSyncUserGuideAddresses()` call `wgDerivePublicKey()`. A behavior
+lock must cover derivation failures before publication, not just rendered guide
+bytes. Consult the existing guide-split survey in `docs/refactoring.md` before
+selecting this file from the size inventory again.
+
 Peer-state internals retain the existing `state.php` and `peers.php` includes
 (ADR 0268). `peerConfig.php` owns block parsing and peer text rendering;
 `peerAssignment.php` owns pin reservation and address allocation. Configured
