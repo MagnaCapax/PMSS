@@ -28,7 +28,8 @@ function pmssRegularFileRead(string $path, ?int $requiredUid = null, ?int $maxBy
         $contents = $maxBytes === null ? @stream_get_contents($handle) : @stream_get_contents($handle, $maxBytes + 1);
         if (!is_string($contents) || ($maxBytes !== null && (strlen($contents) > $maxBytes || strlen($contents) !== $opened['size']))) return null;
     } finally {
-        $closed = @fclose($handle);
+        // A read callback may retire the stream; do not close twice or mask its original fault.
+        $closed = pmssStreamHandleIsOpen($handle) ? @fclose($handle) : false;
     }
     // A failed close cannot certify contents or publish an opened-inode snapshot.
     if ($closed !== true) return null;
