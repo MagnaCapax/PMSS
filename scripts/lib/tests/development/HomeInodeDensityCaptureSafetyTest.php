@@ -21,9 +21,8 @@ class HomeInodeDensityCaptureSafetyTest extends TestCase
     {
         $script = $this->fixture().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('4096 1024 128', static function ($containers) {
-    $values = array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], array_values($containers));
     $rows = [];
-    foreach ($values as $value) $rows[] = check(['stdout' => $value]);
+    foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $value) $rows[] = check(['stdout' => $value]);
     $rows[] = check([]);
     return $rows;
 }));

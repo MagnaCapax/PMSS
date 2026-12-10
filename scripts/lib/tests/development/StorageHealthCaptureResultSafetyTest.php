@@ -27,7 +27,7 @@ PHP;
         $script .= '$inputs = '.var_export($inputs, true).';'.<<<'PHP'
 $malformed = \pmssTestingTextContainerCapture($inputs[0], static function ($containers) {
     $rows = [];
-    foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], array_values($containers)) as $raw) {
+    foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $raw) {
         $rows[] = snapshotObserve($raw);
     }
     return $rows;

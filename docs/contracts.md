@@ -3065,6 +3065,8 @@ second include. Selection, substitutions and strict mode stay with callers.
   case selection, null/scalar checks, expected refusals and live-stream cleanup;
   throwing objects retain the supplied throwable family and message. Successful
   log conversions use the same object factory.
+  Value-only catalogs merge named containers directly, preserving input order
+  without a separate reindexing pass or single-use catalog binding.
   `pmssTestingFieldMutations()` yields `[field, record]` in field/value order,
   replacing one key without converting values; callers retain matrices and assertions.
 - Exception type and message-fragment checks use `TestCase::assertThrows()` or

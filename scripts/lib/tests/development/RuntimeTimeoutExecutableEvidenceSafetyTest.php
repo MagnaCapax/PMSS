@@ -35,8 +35,7 @@ PHP;
         $script = $this->fixture().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers, $stream) use ($warning) {
     $checks = [];
-    $values = array_merge([null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'true'], array_values($containers));
-    foreach ($values as $value) {
+    foreach (array_merge([null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'true'], $containers) as $value) {
         $checks[] = wrapObserve($value, true) === [
             'exec /bin/timeout --kill-after=5s 32s printf fixture-command', ['/usr/bin/timeout', '/bin/timeout']];
         $fallback = ['printf fixture-command', ['/usr/bin/timeout', '/bin/timeout', ['logmsg', $warning]]];

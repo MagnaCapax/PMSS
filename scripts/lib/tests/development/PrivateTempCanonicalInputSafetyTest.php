@@ -14,7 +14,7 @@ class PrivateTempCanonicalInputSafetyTest extends TestCase
 \PMSS\Testing\ProcessFixture\warningsThrow();
 echo json_encode(\pmssTestingTextContainerCapture('/fixture/pmss-temp-token', static function ($containers) {
     $values = array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN, '', "\0", "/fixture/\0token"],
-        array_values($containers));
+        $containers);
     $rows = [];
     foreach (['base', 'file', 'directory', 'remove'] as $mode) {
         foreach ($values as $value) $rows[$mode][] = runCase($mode, $value);

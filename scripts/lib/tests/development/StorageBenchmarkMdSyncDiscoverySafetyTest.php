@@ -15,9 +15,9 @@ echo json_encode(\pmssTestingTextContainerCapture($path, static function ($conta
         public function getIterator(): \Traversable { throw new \RuntimeException('unexpected iteration'); }
     };
     $values = array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN, '', $path,
-        new \ArrayIterator([$path]), $iterator], array_values(array_filter($containers, static function ($value) {
+        new \ArrayIterator([$path]), $iterator], array_filter($containers, static function ($value) {
             return !is_array($value);
-        })));
+        }));
     $rows = [];
     foreach ($values as $value) $rows[] = scanObserve($value);
     return $rows;
@@ -31,10 +31,9 @@ PHP;
     {
         $script = $this->fixture().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture($path, static function ($containers) use ($path, $later) {
-    $values = array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN, '',
-        "\0".$path, $path."\0", "/fixture/\0sys/block/md0/md/sync_action"], array_values($containers));
     $rows = [];
-    foreach ($values as $value) {
+    foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN, '',
+        "\0".$path, $path."\0", "/fixture/\0sys/block/md0/md/sync_action"], $containers) as $value) {
         $rows[] = scanObserve([$value]);
         $rows[] = scanObserve([9 => $value, 3 => $later]);
     }
@@ -53,7 +52,7 @@ PHP;
 echo json_encode(\pmssTestingTextContainerCapture('readable', static function ($containers) use ($path, $later) {
     $rows = [];
     foreach (array_merge([null, false, 0, 1, -1, 1.5, INF, NAN, '', '0', '1', [], ['1']],
-        array_values($containers)) as $value) {
+        $containers) as $value) {
         $rows[] = scanObserve([$path], [$path => $value]);
         $rows[] = scanObserve([$path, $later], [$path => $value]);
     }

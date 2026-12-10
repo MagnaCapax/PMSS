@@ -34,7 +34,7 @@ PHP;
 \PMSS\Testing\ProcessFixture\warningsThrow();
 echo json_encode(\pmssTestingTextContainerCapture('0', static function ($containers) use ($resolve) {
     // false is a native read failure; its raid0/linear missing-counter policy is covered separately.
-    $values = array_merge([null, true, 0, 1, -1, 1.5, INF, NAN], array_values($containers));
+    $values = array_merge([null, true, 0, 1, -1, 1.5, INF, NAN], $containers);
     $rows = [];
     foreach (['raid10', 'raid0', 'linear'] as $level) {
         $baseline = ['rotational' => "0\n", 'array_state' => "clean\n", 'level' => $level, 'degraded' => '0'];

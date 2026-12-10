@@ -38,9 +38,8 @@ PHP;
         $script .= <<<'PHP'
 $observed = \pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
     $failures = [];
-    $values = array_merge([true, false, null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1'],
-        array_values($containers));
-    foreach ($values as $value) foreach ([1, 2] as $slot) foreach ([false, true] as $other) {
+    foreach (array_merge([true, false, null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1'],
+        $containers) as $value) foreach ([1, 2] as $slot) foreach ([false, true] as $other) {
         foreach ([0, 3] as $limit) foreach (['', 'stream failed'] as $diagnostic) foreach ([false, true] as $mirror) {
             foreach ([['', ''], ["out\0bytes\n", "err\0bytes\n"]] as $text) {
                 $GLOBALS['text'] = [1 => $text[0], 2 => $text[1]];

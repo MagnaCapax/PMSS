@@ -15,7 +15,7 @@ echo json_encode(\pmssTestingTextContainerCapture('1048576', static function ($c
         public function offsetExists($key): bool { throw new \RuntimeException('Unexpected offset inspection'); }
     };
     $values = array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN, '', 'capture',
-        new \ArrayObject(['rc' => 0, 'stdout' => '1048576']), $offsets], array_values($containers));
+        new \ArrayObject(['rc' => 0, 'stdout' => '1048576']), $offsets], $containers);
     $rows = [];
     foreach ([0, 1, 124] as $rc) {
         foreach ($values as $capture) $rows[] = captureObserve($capture, $rc);

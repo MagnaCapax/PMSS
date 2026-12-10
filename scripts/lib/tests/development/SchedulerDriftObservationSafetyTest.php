@@ -14,7 +14,7 @@ class SchedulerDriftObservationSafetyTest extends TestCase
         $script = $this->fixture().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('[bfq]', static function ($containers) {
     $rows = [];
-    foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN], array_values($containers)) as $raw) {
+    foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN], $containers) as $raw) {
         foreach ([['sda' => $raw], ['sda' => '[bfq] none', 'sdb' => $raw, 'sdc' => 'bfq [none]'],
             ['sda' => 'bfq [none]', 'sdb' => $raw, 'sdc' => '[bfq] none']] as $schedulers) {
             $GLOBALS['schedulers'] = $schedulers;
