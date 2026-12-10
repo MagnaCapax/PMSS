@@ -62,6 +62,11 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   alone would not remove these concepts. No complete reduction was established;
   the uncertainty stop leaves runtime LOC and concepts deltas at 0, without a
   new behavior lock. This records an unsuccessful selection, not completion.
+  The port allocator recheck also found a transaction boundary that a future
+  dispatch consolidation must preserve: `portManager/cli.php` reports allocation
+  after `pmssPortManagerAssignServicePort()` releases its lock, but release
+  reports and audits inside `pmssPortManagerAssignmentWithLock()`'s callback.
+  A shared result-emission path must retain that ordering, including failures.
 - [ ] Establish a complete benchmark presentation simplification arc before
   sharing saved-report and live-summary metric projections. In
   `scripts/lib/storageBenchmark/report.php`, saved metrics normalize malformed
