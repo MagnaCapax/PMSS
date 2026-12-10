@@ -349,6 +349,27 @@ ordered third argument instead of repeating namespace loads; each retains its ow
 Once a split is present in the baseline, list its modules explicitly rather than
 retaining existence guards or function-source slicing for the former unsplit layout.
 
+Check automated-lane test selection before extending a shared fixture module.
+At `80ecdf0ad`, literal filename searches found 139 development files naming
+`inputFixture.php` and 243 naming `processFixture.php` or
+`processFixtureCapture.php`. Both already exceed this lane's 100-selected-test
+limit before indirect consumers are traced. Consolidating setup into these
+modules therefore needs a landing outside that scope limit; a new parallel
+helper solely to evade selection would not justify duplicating their operation.
+
+The whole-tree DRY survey inventoried 5,447 tracked paths and selected 3,652
+sources. Four-significant-line variable-normalized windows across 1,084
+non-bundled, non-test/support paths found 14 overlapping three-file groups at
+a 100-byte minimum. PHP body comparisons found no three-file group of at least
+35 tokens after variable/literal normalization. These thresholds do not exclude
+other duplication. Reviewed cleanup and iterator matches retain distinct
+policies; the facade matches retain the unresolved delivery prerequisite in
+[ADR 0322](adr/0322-panel-facade-legacy-loader-compatibility.md), locked by
+`PanelFacadeLoaderCompatibilityTest`. The architectural stop applies: no
+extraction or new behavior lock, runtime LOC delta 0 and concepts delta 0.
+Consolidation remains unmet. No runtime, cooling-period or protected harness
+files changed; documentation diff review applies and tests stay on the testing VM/CI.
+
 Refactor selection must also inspect existing source-location dependencies:
 `QbittorrentWatchdogPortsTest` slices `pmssPortManagerRequestServicePort()` from
 `scripts/lib/portManager/selection.php` to intercept socket availability. A move
