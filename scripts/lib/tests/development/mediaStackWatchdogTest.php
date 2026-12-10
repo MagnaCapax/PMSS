@@ -159,7 +159,52 @@ class MediaStackWatchdogTest extends TestCase
         $status = \pmssMediaStackWatchdogRunUser('fixtur01', $homeRoot, $probe);
         $this->assertSame(0, $probes);
         $this->assertSame('off', $status['apps']['sonarr']['state']);
+        $this->assertTrue($status['suspended']);
         $this->assertEquals($status, \pmssJsonFileReadAssoc($home.'/.media-stack-status.json', true));
+    }
+
+    public function testSymlinkedOrFileSuspensionMarkerIsNotTrusted(): void
+    {
+        // The marker sits in the account's home and the check runs as root:
+        // only the real directory the suspend path leaves counts. A planted
+        // link is never followed, and a regular file is not the marker.
+        $homeRoot = $this->pmssMakeTempDir('media-stack-watchdog-marker-');
+        $linked = $homeRoot.'/fixtur01';
+        $file = $homeRoot.'/fixtur02';
+        foreach (array($linked, $file) as $home) {
+            $this->pmssWriteFiles($home, ['.config/jellyfin/config/network.xml' => '<NetworkConfiguration />',
+                '.config/sonarr/config.xml' => '<Config />']);
+        }
+        $this->pmssWriteFiles($homeRoot, ['elsewhere/www/keep' => 'x']);
+        $this->assertTrue(symlink($homeRoot.'/elsewhere/www', $linked.'/www-disabled'));
+        $this->pmssWriteFiles($file, ['www-disabled' => 'not a directory']);
+
+        foreach (array('fixtur01', 'fixtur02') as $username) {
+            $probes = 0;
+            $probe = function () use (&$probes) { $probes++; return true; };
+            $status = \pmssMediaStackWatchdogRunUser($username, $homeRoot, $probe);
+            $this->assertTrue($probes > 0, $username.' is probed');
+            $this->assertFalse($status['suspended'], $username);
+            $this->assertSame('running', $status['apps']['sonarr']['state'], $username);
+        }
+    }
+
+    public function testSymlinkedDisableMarkerIsNotFollowed(): void
+    {
+        // Same rule for the per-app opt-out: is_link first, as in restart.php,
+        // so even a dangling link counts as the account's Disable marker and
+        // root never stats its target.
+        $homeRoot = $this->pmssMakeTempDir('media-stack-watchdog-disable-link-');
+        $home = $homeRoot.'/fixtur01';
+        $this->pmssWriteFiles($home, ['.config/jellyfin/config/network.xml' => '<NetworkConfiguration />',
+            '.config/sonarr/config.xml' => '<Config />']);
+        $this->assertTrue(symlink($homeRoot.'/nowhere', $home.'/.sonarrDisable'));
+
+        $probed = array();
+        $probe = function ($username, $app) use (&$probed) { $probed[] = $app; return true; };
+        $status = \pmssMediaStackWatchdogRunUser('fixtur01', $homeRoot, $probe);
+        $this->assertSame('off', $status['apps']['sonarr']['state']);
+        $this->assertFalse(in_array('sonarr', $probed, true));
     }
 
     public function testSymlinkedAliasFileIsNotTrusted(): void
