@@ -43,8 +43,8 @@ function pmssDumpForkDiagnostics(string $context, ?callable $logger = null): voi
     };
 
     $procCount = null;
-    $dir = @opendir('/proc');
-    if ($dir !== false) {
+    $dir = @opendir('/proc'); // Only a live stream authorizes directory reads and closure.
+    if (is_resource($dir) && get_resource_type($dir) === 'stream') {
         $count = 0;
         try {
             while (false !== ($entry = readdir($dir))) {

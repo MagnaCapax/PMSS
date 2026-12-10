@@ -11,6 +11,12 @@ without another read, object conversion or stream consumption. Native EOF, empty
 scans, digit names and ignored text retain their counts and diagnostic order.
 Execute these fixtures only on a testing machine; devbox checks changed-file PHP syntax.
 
+The fork-diagnostics scan also requires a live stream from `opendir()` before
+reading or closing it. Malformed results, closed handles and unrelated resource
+types retain `procs=n/a` without consuming queued entries or closing foreign
+resources. The scan fixtures use memory streams to preserve acquisition and
+cleanup coverage without reading the host's process table.
+
 `RuntimeSizeInputSafetyTest` covers both MiB conversion paths in
 `scripts/lib/runtime/values.php`. Non-finite or out-of-range rounded results use
 the existing `null` fallback before integer casting. Exact decimal fixtures check

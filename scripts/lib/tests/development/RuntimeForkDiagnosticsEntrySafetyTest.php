@@ -7,6 +7,31 @@ require_once __DIR__.'/../../testing/processFixture.php';
 
 class RuntimeForkDiagnosticsEntrySafetyTest extends TestCase
 {
+    public function testMalformedDirectoryHandlesKeepTheUnavailableCountWithoutReadOrClose(): void
+    {
+        $result = $this->observe(<<<'PHP'
+\PMSS\Testing\ProcessFixture\warningsThrow();
+$capture = \pmssTestingTextContainerCapture('directory-handle', static function ($containers, $stream) {
+    // Live memory streams model valid directory handles in the ordinary scan cases.
+    unset($containers['stream']);
+    $context = stream_context_create();
+    $values = array_merge([null, false, true, 0, 1, -1, 1.0, INF, NAN, '', 'directory-handle', $context],
+        array_values($containers));
+    $failures = [];
+    foreach ($values as $index => $value) {
+        $GLOBALS['openResult'] = $value;
+        $expected = [['[FORK] diag: kernel procs=n/a pid_max=n/a threads_max=n/a loadavg=n/a'],
+            ['open', 'cgroup'], ['17', '99']];
+        if (scan(['17', '99']) !== $expected) $failures[] = $index;
+    }
+    return [$failures, ftell($stream), is_resource($context)];
+});
+echo json_encode($capture);
+PHP
+        );
+        $this->assertSame([[[], 0, true], true, false, 0, 0, 0], $result);
+    }
+
     public function testMalformedEntriesDiscardPartialCountsWithoutConversionOrRetry(): void
     {
         $result = $this->observe(<<<'PHP'
@@ -60,9 +85,12 @@ PHP
         $load = 'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandDiagnostics.php', 'ForkEntryFixture');
         return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('ForkEntryFixture', ['observe']).<<<'PHP'
-function opendir($path) { return observe('open', 'directory-handle'); }
+function opendir($path) {
+    return observe('open', array_key_exists('openResult', $GLOBALS)
+        ? $GLOBALS['openResult'] : \pmssTestingMemoryStreamCreate());
+}
 function readdir($handle) { return observe('read', $GLOBALS['entries'] === [] ? false : array_shift($GLOBALS['entries'])); }
-function closedir($handle) { observe('close'); }
+function closedir($handle) { observe('close'); \fclose($handle); }
 function is_readable($path) { return false; }
 function pmssCgroupSelfPath() { return observe('cgroup', ''); }
 function scan(array $entries): array {

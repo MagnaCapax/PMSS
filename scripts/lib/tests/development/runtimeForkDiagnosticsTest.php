@@ -10,13 +10,13 @@ class RuntimeForkDiagnosticsTest extends TestCase
         $load = $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandDiagnostics.php', 'ForkScanFixture');
         $results = $this->pmssRunInlinePhpJson('namespace ForkScanFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 use function pmssTestingOperationCapture;
-function opendir($path) { return $GLOBALS['scanOpen'] ? 'directory-handle' : false; }
+function opendir($path) { return $GLOBALS['scanOpen'] ? \pmssTestingMemoryStreamCreate() : false; }
 function readdir($handle) {
     if ($GLOBALS['scanEntries'] !== []) return array_shift($GLOBALS['scanEntries']);
     if ($GLOBALS['scanFailure'] !== null) throw $GLOBALS['scanFailure'];
     return false;
 }
-function closedir($handle) { $GLOBALS['scanClosed'][] = $handle; }
+function closedir($handle) { $GLOBALS['scanClosed'][] = 'directory-handle'; \fclose($handle); }
 // Keep diagnostics hermetic: no host reads or cgroup traversal.
 function is_readable($path) { return false; }
 function pmssCgroupSelfPath() { return ''; }
