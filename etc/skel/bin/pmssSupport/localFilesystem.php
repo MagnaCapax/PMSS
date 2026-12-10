@@ -44,7 +44,9 @@ function pmssSupportLocalFileOpenWithUmask(string $path, string $mode, int $mask
     if ($path === '' || $mode === '' || strpos($path, "\0") !== false || strpos($mode, "\0") !== false) return false;
     $previous = umask($mask);
     try {
-        return @fopen($path, $mode);
+        $handle = @fopen($path, $mode);
+        // Only a live stream transfers ownership; leave unrelated resources untouched on refusal.
+        return is_resource($handle) && get_resource_type($handle) === 'stream' ? $handle : false;
     } finally {
         umask($previous);
     }
