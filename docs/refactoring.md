@@ -1153,7 +1153,10 @@ hides different shims, input traversal and result projections, as seen in
 `MediaStackPortInputSafetyTest` and `RootCleanupJournalInputSafetyTest`.
 Likewise, process-cleanup matches must retain pipe count, close order,
 terminate-versus-reap policy and throwable precedence. Similar syntax alone
-does not establish a shared operation.
+does not establish a shared operation. Customer command cleanup also requires
+the [delivery prerequisite](security/testing.md#customer-command-cleanup-consolidation-prerequisite)
+under ADR 0022 before extraction; the local skeleton inventory cannot prove
+external retrieval allowlisting or helper delivery order.
 
 Median calculations retain their sorting, arithmetic and empty-input contracts.
 `runtime/ioping.php` sorts numerically and casts both middle samples before its
