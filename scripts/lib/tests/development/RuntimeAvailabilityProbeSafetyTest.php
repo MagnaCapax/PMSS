@@ -28,9 +28,8 @@ PHP;
     {
         $script = $this->fixtureScript().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
-    $values = array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1'], array_values($containers));
     $checks = [];
-    foreach ($values as $evidence) {
+    foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1'], $containers) as $evidence) {
         $GLOBALS['evidence'] = $evidence;
         // Successful discovery retains legacy trimming and the exact lookup command.
         $GLOBALS['resolved'] = " \t/fixture/bin/php\r\n";
@@ -94,7 +93,7 @@ echo json_encode(\pmssTestingTextContainerCapture('/fixture/bin/php', static fun
         $checks[] = operationObserve(__NAMESPACE__.'\\pmssCommandPath', [$binary]) === ['', []];
     }
     foreach (array_merge([null, false, true, 0, 1, '', 'relative/php', "/fixture/php\0",
-        "/fixture/php\nwarning", "/fixture/php\rwarning"], array_values($containers)) as $resolved) {
+        "/fixture/php\nwarning", "/fixture/php\rwarning"], $containers) as $resolved) {
         $GLOBALS['resolved'] = $resolved;
         $checks[] = operationObserve(__NAMESPACE__.'\\pmssCommandPath', ['php']) === ['', [['lookup', "command -v 'php' 2>/dev/null"]]];
     }

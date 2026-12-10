@@ -28,8 +28,7 @@ PHP;
         $script = $this->fixtureScript().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
     $failures = [];
-    $values = array_merge([null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'false'],
-        array_values($containers));
+    $values = array_merge([null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'false'], $containers);
     foreach ([['stream_isatty', 'posix_isatty'], ['posix_isatty']] as $available) {
         $GLOBALS['available'] = $available;
         $probe = $available[0];

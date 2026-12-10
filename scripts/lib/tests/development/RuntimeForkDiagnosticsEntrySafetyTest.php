@@ -35,10 +35,9 @@ PHP
     {
         $result = $this->observe(<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('17', static function ($containers, $stream) {
-    $values = array_merge([null, true, 0, 1, -1, 48, 57, 1.0, 1.5, INF, -INF, NAN, "\0"],
-        iterator_to_array(\pmssTestingNulInsertions('17')), array_values($containers));
     $rows = [];
-    foreach ($values as $value) {
+    foreach (array_merge([null, true, 0, 1, -1, 48, 57, 1.0, 1.5, INF, -INF, NAN, "\0"],
+        iterator_to_array(\pmssTestingNulInsertions('17')), $containers) as $value) {
         // Refuse the first entry and corruption after an already counted process.
         $rows[] = scan([$value, '99']);
         $rows[] = scan(['17', $value, '99']);

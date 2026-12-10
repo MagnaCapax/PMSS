@@ -12,10 +12,9 @@ class RuntimeSnapshotResultSafetyTest extends TestCase
     {
         $script = $this->fixture().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('0', static function ($containers, $stream) {
-    $values = array_merge([null, false, true, 0.0, -0.0, 1.5, INF, -INF, NAN, '', '0', '7', 'failure', "\0"],
-        array_values($containers));
     $failures = []; $count = 0;
-    foreach ($values as $status) foreach ([false, true] as $closeEarly) foreach ([false, true] as $closed) {
+    foreach (array_merge([null, false, true, 0.0, -0.0, 1.5, INF, -INF, NAN, '', '0', '7', 'failure', "\0"],
+        $containers) as $status) foreach ([false, true] as $closeEarly) foreach ([false, true] as $closed) {
         $row = snapshotObserve($status, $closeEarly, true, $closed);
         if ($row !== [1, true, 0, 0027, ['callback', 'close'], "snapshot\n"]) $failures[] = $count;
         ++$count;

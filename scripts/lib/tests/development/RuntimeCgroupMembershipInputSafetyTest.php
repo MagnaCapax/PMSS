@@ -26,7 +26,7 @@ PHP;
         $script = $this->fixtureScript().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('0::/fixture.slice', static function ($containers, $stream) {
     $checks = [];
-    foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN], array_values($containers)) as $row) {
+    foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN], $containers) as $row) {
         foreach ([[$row], ['2:cpu:/before', $row], [$row, '0::/after'], ['0::/early', $row]] as $lines) {
             $GLOBALS['lines'] = $lines;
             $checks[] = [pmssCgroupSelfEntries(), pmssCgroupSelfPath()] === [[], ''];

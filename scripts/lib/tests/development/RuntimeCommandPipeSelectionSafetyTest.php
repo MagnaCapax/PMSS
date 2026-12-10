@@ -56,8 +56,7 @@ echo json_encode(\pmssTestingTextContainerCapture('1', static function ($contain
         [2, [$pipes[2], $pipes[2]], null, 0], [2, [$pipes[1], $foreign], null, 0],
         [2, [$foreign, $pipes[2]], null, 0], [3, [$pipes[1], $pipes[2], $foreign], null, 0],
         [1, [$pipes[1]], null, 1], [1, [$pipes[2]], null, 2]];
-    $invalid = array_merge([null, false, true, 0, 1, 1.0, '', '1', $foreign], array_values($containers));
-    foreach ($invalid as $value) {
+    foreach (array_merge([null, false, true, 0, 1, 1.0, '', '1', $foreign], $containers) as $value) {
         $cases[] = [1, [$value], null, 0];
         $cases[] = [0, $value, $value === [] ? [] : null, 0];
     }
