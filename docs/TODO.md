@@ -408,6 +408,18 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   ADR 0322's prerequisite, triggering the architectural stop: consolidation
   remains unmet, runtime LOC delta 0, concepts delta 0. Documentation review only;
   no runtime, cooling-period or harness edits; tests remain on the testing VM/CI.
+  The devbox recheck at `f58f1f084` inventoried 5,452 tracked paths and 3,751
+  source paths by extension, PHP prefix or shebang, including bundled and
+  extensionless sources. Six-line variable-normalized windows (140-byte minimum)
+  across 1,090 paths outside named bundled/test/testing trees found six overlapping
+  three-file groups, all in these facade preflights. Complete-function comparisons
+  covered 3,993 declarations in 1,016 eligible PHP-bearing paths; variable,
+  identifier and literal normalization found no three-file group of at least
+  35 tokens. These thresholds do not exclude other duplication. Reading the
+  facades and compatibility fixture retained ADR 0322's delivery prerequisite:
+  architectural stop, consolidation unmet, runtime LOC delta 0, concepts delta 0.
+  Documentation whitespace review applies; no PHP/shell files or symbols changed.
+  Tests remain on CI/the testing VM; cooling-period and harness files stay untouched.
 
 ## Recently Completed
 
