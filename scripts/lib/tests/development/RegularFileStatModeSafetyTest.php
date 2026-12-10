@@ -105,7 +105,8 @@ function readObserve($reader, $mode, $atOpen) {
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
             );
-            $fixture .= \pmssTestingFunctionExports([$prefix.'UserFileStatIsSingleRegular',
+            // The operator reader's cleanup also needs its live-stream predicate in the isolated child.
+            $fixture .= \pmssTestingFunctionExports(['pmssStreamHandleIsOpen', $prefix.'UserFileStatIsSingleRegular',
                 $prefix.'FilesystemPathHasNulByte', $prefix.'RegularFileRead'], $namespace);
             $this->assertSame($expected, $this->pmssRunInlinePhpJson($fixture.$script), $prefix);
         }
