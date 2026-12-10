@@ -284,6 +284,19 @@ Documentation diff/whitespace review applies; no PHP/shell files or symbols
 changed, so syntax checks and deleted-symbol searches do not apply. Tests remain
 on CI/the testing VM.
 
+The architectural review at `9ba07c5f0` also considered the Welcome app-grid
+helpers and the browser-action generator, rather than only repeated facade
+preflights. `welcome.php` defines its app helpers in the page itself;
+`scriptsIncActionJs.php` emits its browser helpers from one local file.
+`scriptsInc.php` loads a fixed part list, and
+`UserSkeletonDeliveryCharacterizationTest` pins the watchdog's separate delivery
+list. Extracting either group introduces a sibling delivery prerequisite;
+changing the current manifests alone does not establish an older-host delivery
+baseline. The review stopped at this architectural boundary without a runtime
+change. Runtime LOC delta 0; concepts delta 0; the simplification objective and
+new behavior lock remain unmet. Existing compatibility tests were read, not run;
+execution remains on the testing machine/CI.
+
 ## References
 
 - #1254
