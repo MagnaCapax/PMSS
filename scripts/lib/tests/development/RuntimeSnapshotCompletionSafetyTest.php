@@ -80,24 +80,23 @@ PHP;
     /** Close still runs after throws; its own throwable keeps normal finally precedence. */
     public function testThrowablesRetainIdentityCleanupAndUmaskRestoration(): void
     {
-        $script = $this->fixture().<<<'PHP'
-$rows = [];
-foreach (['callback', 'flush', 'close', 'callback+close', 'flush+close'] as $case) {
-    foreach ([\RuntimeException::class, \Error::class] as $type) {
-        $faults = [];
-        foreach (explode('+', $case) as $phase) $faults[$phase] = new $type($phase);
-        $rows[] = snapshotObserve(0, false, [], $faults);
-    }
-}
-echo json_encode($rows);
-PHP;
         $expected = [];
-        foreach (['callback', 'flush', 'close', 'callback+close', 'flush+close'] as $case) {
+        $cases = ['callback', 'flush', 'close', 'callback+close', 'flush+close'];
+        foreach ($cases as $case) {
             $callbackFailed = strpos($case, 'callback') === 0;
             $row = $this->row(null, $callbackFailed ? ['open', 'callback', 'close'] : ['open', 'callback', 'flush', 'close'],
                 $callbackFailed ? '' : "snapshot\n");
             array_push($expected, $row, $row);
         }
+        $script = $this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
+$rows = [];
+foreach ($cases as $case) foreach ([\RuntimeException::class, \Error::class] as $type) {
+    $faults = [];
+    foreach (explode('+', $case) as $phase) $faults[$phase] = new $type($phase);
+    $rows[] = snapshotObserve(0, false, [], $faults);
+}
+echo json_encode($rows);
+PHP;
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 

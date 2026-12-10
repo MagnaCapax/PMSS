@@ -10,26 +10,20 @@ class RuntimeSizeInputSafetyTest extends TestCase
 {
     public function testMiBParserRejectsNonScalarsWithoutConversionOrConsumption(): void
     {
-        $object = \pmssTestingStringableValue('1048576');
-        $stream = fopen('php://memory', 'w+');
-        $this->assertTrue(is_resource($stream));
-        fwrite($stream, '1048576');
-        rewind($stream);
         // Make otherwise recoverable array conversion warnings fail this boundary check too.
-        set_error_handler(static function ($severity, $message, $file, $line): void {
-            throw new \ErrorException($message, 0, $severity, $file, $line);
+        $this->pmssAssertNoPhpWarnings(function (): void {
+            $this->assertSame([[[], 0], true, false, 0, 0, 0],
+                \pmssTestingTextContainerCapture('1048576', static function ($containers, $stream) {
+                    fwrite($stream, '1048576');
+                    rewind($stream);
+                    $failures = [];
+                    foreach (array_merge([[1048576], ['MemoryHigh' => '1M'], [[1048576]], stream_context_create()],
+                        array_values($containers)) as $index => $raw) {
+                        if (\pmssParseSizeToMiB($raw) !== null) $failures[] = $index;
+                    }
+                    return [$failures, ftell($stream)];
+                }));
         });
-        try {
-            foreach ([[], [1048576], ['MemoryHigh' => '1M'], [[1048576]],
-                new \stdClass(), $object, $stream, stream_context_create()] as $raw) {
-                $this->assertSame(null, \pmssParseSizeToMiB($raw));
-            }
-            $this->assertSame([0, 0], [$object->calls, ftell($stream)]);
-        } finally {
-            restore_error_handler();
-            fclose($stream);
-        }
-        $this->assertSame(null, \pmssParseSizeToMiB($stream));
     }
 
     public function testByteParserRejectsNulBeforeWhitespaceNormalizationInEveryMode(): void

@@ -26,23 +26,23 @@ PHP;
 
     public function testNativeSizesRetainEmptyExactLimitAndBinaryReads(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $events = ['open', ['read', 17], 'close'];
+        $cases = $expected = [];
+        foreach ([['', 0, true], ['data', 4, true], [str_repeat('x', 16), 16, true], ["raw\0bytes\n", 10, true],
+            ['data', 0, false], ['data', 3, false], ['data', 5, false]] as [$bytes, $size, $accepted]) {
+            $cases[] = [$size, 16, true, $bytes];
+            $expected[] = [$accepted ? $bytes : null, $accepted ? $size : null, $accepted, $events, 0, true];
+        }
+        // Unbounded pseudo-files may have zero or unavailable sizes despite containing bytes.
+        foreach ([0, 'missing'] as $size) {
+            $cases[] = [$size, null];
+            $expected[] = ['data', $size === 'missing' ? null : $size, true, ['open', ['read', -1], 'close'], 0, true];
+        }
+        $script = $this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
-foreach ([['', 0], ['data', 4], [str_repeat('x', 16), 16], ["raw\0bytes\n", 10],
-    ['data', 0], ['data', 3], ['data', 5]] as [$bytes, $size]) {
-    $rows[] = readObserve($size, 16, true, $bytes);
-}
-// Unbounded pseudo-files may have zero or unavailable sizes despite containing bytes.
-foreach ([0, 'missing'] as $size) $rows[] = readObserve($size, null);
+foreach ($cases as $arguments) $rows[] = readObserve(...$arguments);
 echo json_encode($rows);
 PHP;
-        $events = ['open', ['read', 17], 'close'];
-        $expected = [];
-        foreach ([['', 0], ['data', 4], [str_repeat('x', 16), 16], ["raw\0bytes\n", 10]] as [$bytes, $size]) {
-            $expected[] = [$bytes, $size, true, $events, 0, true];
-        }
-        foreach ([0, 3, 5] as $size) $expected[] = [null, null, false, $events, 0, true];
-        foreach ([0, null] as $size) $expected[] = ['data', $size, true, ['open', ['read', -1], 'close'], 0, true];
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 

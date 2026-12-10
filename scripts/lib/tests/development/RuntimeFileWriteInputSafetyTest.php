@@ -27,37 +27,27 @@ PHP;
 
     public function testValidWritesKeepExactByteCountsFlagsAndCallbackArguments(): void
     {
-        $script = $this->writeFixture();
-        $script .= <<<'PHP'
-$rows = [];
-foreach (['/fixture/output', 'relative-output', '0', ' '] as $path) {
-    foreach ([['', 0], ['payload', 7], ["raw\0bytes", 9]] as $sample) {
-        [$bytes, $length] = $sample;
-        foreach ([false, 0, $length, $length + 1, (string) $length] as $result) {
-            foreach ([0, FILE_APPEND | LOCK_EX] as $flags) {
-                foreach ([null, $writer] as $callback) {
-                    $GLOBALS['calls'] = [];
-                    $GLOBALS['result'] = $result;
-                    $rows[] = [pmssFileWriteComplete($path, $bytes, $flags, $callback), $GLOBALS['calls']];
-                }
-            }
-        }
-    }
-}
-echo json_encode($rows);
-PHP;
-        $expected = [];
+        $cases = $expected = [];
         // Preserve relative/whitespace paths, binary payloads and strict integer byte accounting.
         foreach (['/fixture/output', 'relative-output', '0', ' '] as $path) {
             foreach ([['', 0], ['payload', 7], ["raw\0bytes", 9]] as [$bytes, $length]) {
                 foreach ([false, 0, $length, $length + 1, (string) $length] as $result) {
                     foreach ([0, FILE_APPEND | LOCK_EX] as $flags) {
+                        foreach ([false, true] as $custom) $cases[] = [$path, $bytes, $result, $flags, $custom];
                         $expected[] = [$result === $length, [['native', $path, $bytes, $flags]]];
                         $expected[] = [$result === $length, [['callback', $path, $bytes, 2]]];
                     }
                 }
             }
         }
+        $script = $this->writeFixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
+$rows = [];
+foreach ($cases as [$path, $bytes, $result, $flags, $custom]) {
+    $GLOBALS['calls'] = []; $GLOBALS['result'] = $result;
+    $rows[] = [pmssFileWriteComplete($path, $bytes, $flags, $custom ? $writer : null), $GLOBALS['calls']];
+}
+echo json_encode($rows);
+PHP;
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 
