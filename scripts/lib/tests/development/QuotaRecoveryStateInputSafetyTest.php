@@ -35,7 +35,7 @@ foreach ([hex2bin('111fc0d900000000'), hex2bin('111fc0d901000000'),
         foreach (['none', 'read', 'close', 'both'] as $fault) {
             $phases = $fault === 'both' ? ['read', 'close'] : ($fault === 'none' ? [] : [$fault]);
             foreach (caseKinds($phases) as $kind) {
-                $GLOBALS['header'] = $header; $GLOBALS['closed'] = $closed; $GLOBALS['closes'] = 0;
+                $GLOBALS['closes'] = 0;
                 [$commands, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssQuotaFixCheckCommands',
                     [false, null, null, '/fixture/fstab', '/fixture/quota']);
                 $expectedFailure = $phases === [] ? null : end($GLOBALS['faults']);
@@ -99,7 +99,6 @@ PHP;
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as [$quotaOffOk, $types, $rc, $stdout, $stderr]) {
-    $GLOBALS['types'] = $types;
     $GLOBALS['headers'] = [];
     $commands = [];
     $runner = static function ($command) use (&$commands, $rc, $stdout, $stderr) {

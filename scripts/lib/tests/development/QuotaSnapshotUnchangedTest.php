@@ -96,9 +96,7 @@ $rows = [];
 foreach ([null, ['mode' => 0100640, 'uid' => 0, 'mtime' => 200],
     ['mode' => 0100640, 'uid' => 0, 'mtime' => 50], ['mode' => 0100640, 'uid' => 1000, 'mtime' => 200],
     ['mode' => 0120640, 'uid' => 0, 'mtime' => 200], ['mode' => 0100666, 'uid' => 0, 'mtime' => 200]] as $metadata) {
-    $GLOBALS['metadata'] = $metadata;
     foreach ([hash('sha256', 'snapshot')."\n", "mismatch\n", null] as $digest) {
-        $GLOBALS['digest'] = $digest;
         $rows[] = pmssStatsQuotaRefreshTime('/home/fixtur01/.quota', 'snapshot');
     }
 }

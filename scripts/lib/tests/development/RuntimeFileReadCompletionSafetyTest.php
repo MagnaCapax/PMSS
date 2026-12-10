@@ -51,12 +51,8 @@ $rows = [];
 foreach ($cases as [$bytes, $stat, $limit, $close, $read]) {
     $closeResult = $close === 'exception' ? new \RuntimeException('close') : ($close === 'error' ? new \Error('close') : $close);
     $readResult = $read === 'exception' ? new \RuntimeException('read') : ($read === 'error' ? new \Error('read') : $read);
-    $GLOBALS['bytes'] = $bytes;
-    $GLOBALS['stat'] = $stat;
-    $GLOBALS['readResult'] = $readResult;
     $GLOBALS['faults'] = ['read' => $readResult instanceof \Throwable ? $readResult : null,
         'close' => $closeResult instanceof \Throwable ? $closeResult : null];
-    $GLOBALS['closeResult'] = $closeResult;
     $GLOBALS['events'] = $GLOBALS['handles'] = [];
     $metadata = ['stale' => true];
     [$value, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssRegularFileRead',

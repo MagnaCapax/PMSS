@@ -73,7 +73,6 @@ PHP;
         $script .= '$paths = '.var_export($paths, true).';'.<<<'PHP'
 $invalid = $valid = [];
 foreach (['user', 'group'] as $type) {
-    $GLOBALS['type'] = $type;
     foreach (['', "\0", "\0/fixture/aquota", "/fixture/aquota\0",
         "/fixture/aq\0uota", "/fixture/aquota\0suffix"] as $path) {
         $invalid[] = operationObserve(__NAMESPACE__.'\\pmssQuotaFileHeaderInvalid', [$path, $type]);
