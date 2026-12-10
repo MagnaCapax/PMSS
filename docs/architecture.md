@@ -28,6 +28,12 @@ Keep the canonical installer/update details under `docs/install.md` and
    documented in [`docs/update.md`](./update.md#phase-2--scriptsutilupdate-step2php).
 
 ## Key Modules
+- **scripts/lib/runtime/system.php** rejects empty and NUL-containing systemd
+  runtime-directory paths before the directory probe, retaining the unavailable
+  `false` result. Valid paths keep their exact bytes and require native `true`
+  directory evidence. `RuntimeAvailabilityProbeSafetyTest` intercepts the probe
+  to cover refusal and valid forwarding; execution stays on the testing machine,
+  with changed-file PHP syntax checks on the devbox.
 - **scripts/cron/cgroupIopsLimitApply.php** retains strict CLI flag dispatch and
   exit-status forwarding. `cgroup/directIopsCycle.php` owns the existing ordered
   preflight, allocation, census, budget reconciliation and account write cycle.

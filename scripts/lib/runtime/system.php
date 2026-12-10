@@ -23,7 +23,11 @@ function pmssStreamIsTty($stream, bool $defaultWhenUnavailable = false): bool
 
 function pmssStandardStreamsAreTty(): bool { return pmssStreamIsTty(STDIN) && pmssStreamIsTty(STDOUT) && pmssStreamIsTty(STDERR); }
 /** Only native directory evidence establishes an available systemd runtime. */
-function pmssSystemdRuntimeAvailable(string $runtimeDir = '/run/systemd/system'): bool { return is_dir($runtimeDir) === true; }
+function pmssSystemdRuntimeAvailable(string $runtimeDir = '/run/systemd/system'): bool
+{
+    // Invalid path bytes cannot establish runtime availability or reach a filesystem probe.
+    return $runtimeDir !== '' && strpos($runtimeDir, "\0") === false && is_dir($runtimeDir) === true;
+}
 function pmssSystemdUnitNameIsSafe(string $unit): bool
 {
     // trim() must not turn a NUL-containing command argument into a valid unit.

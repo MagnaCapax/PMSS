@@ -51,6 +51,39 @@ PHP;
         $this->assertSame([[array_fill(0, 66, true), 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
     }
 
+    public function testInvalidRuntimePathsNeverReachTheDirectoryProbe(): void
+    {
+        $script = $this->fixtureScript().<<<'PHP'
+$checks = [];
+// Even a successful probe must not certify invalid bytes; faults detect any accidental probe.
+$GLOBALS['evidence'] = true;
+$GLOBALS['faults']['directory'] = new \RuntimeException('unexpected directory probe');
+foreach (['', "\0", "\0/fixture/systemd", "/fixture/\0systemd", "/fixture/systemd\0", "/fixture/systemd\0/other"] as $path) {
+    $checks[] = operationObserve(__NAMESPACE__.'\\pmssSystemdRuntimeAvailable', [$path]) === [false, []];
+}
+echo json_encode($checks);
+PHP;
+        $this->assertSame(array_fill(0, 6, true), $this->pmssRunInlinePhpJson($script));
+    }
+
+    public function testValidRuntimePathsRetainExactBytesAndNativeEvidencePolicy(): void
+    {
+        $script = $this->fixtureScript().<<<'PHP'
+$checks = [];
+foreach ([true, false, null, 0, 1, '1'] as $evidence) {
+    $GLOBALS['evidence'] = $evidence;
+    // Preserve relative paths, separators and whitespace rather than normalizing the caller's path.
+    foreach (['/fixture/systemd', 'relative/systemd', '/', '/fixture/systemd/', ' /fixture/systemd ', "\t/fixture/systemd\n"] as $path) {
+        $checks[] = operationObserve(__NAMESPACE__.'\\pmssSystemdRuntimeAvailable', [$path]) === [
+            $evidence === true, [['directory', $path]],
+        ];
+    }
+}
+echo json_encode($checks);
+PHP;
+        $this->assertSame(array_fill(0, 36, true), $this->pmssRunInlinePhpJson($script));
+    }
+
     public function testInvalidLookupInputsAndCapturesNeverReachTheExecutableProbe(): void
     {
         $script = $this->fixtureScript().<<<'PHP'
