@@ -36,8 +36,29 @@ class FileOpenUmaskInputSafetyTest extends TestCase
         $this->assertSame($expected, $this->observeOpens($cases));
     }
 
+    public function testMalformedOpenResultsRestoreMaskWithoutTransferringUnrelatedResources(): void
+    {
+        $script = $this->openFixture()
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
+$values = \pmssTestingInvalidStreamValues($context, [null, false, true, 0, 1, 0.0, 1.0, '', 'stream']);
+$values[] = $text = \pmssTestingStringableValue('stream', new \Error('unexpected conversion'));
+$failures = [];
+foreach ($values as $index => $value) {
+    $GLOBALS['mask'] = 0022;
+    $GLOBALS['openResult'] = $value;
+    [$result, $events] = operationObserve(__NAMESPACE__.'\\pmssFileOpenWithUmask', ['/fixture/state', 'wb', 0077]);
+    if ($result !== false || $GLOBALS['mask'] !== 0022
+        || $events !== [['umask', 0077], ['open', '/fixture/state', 'wb', 0077], ['umask', 0022]]) {
+        $failures[] = $index;
+    }
+}
+echo json_encode([$failures, is_resource($context), get_resource_type($context), $text->calls]);
+PHP;
+        $this->assertSame([[], true, 'stream-context', 0], $this->pmssRunInlinePhpJson($script));
+    }
+
     /** Isolate opener faults and process-mask observations with memory streams only. */
-    private function observeOpens(array $cases): array
+    private function openFixture(): string
     {
         $script = \PMSS\Testing\ProcessFixture\source('FileOpenUmaskFixture', ['observe', 'operationObserve']).<<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
@@ -48,12 +69,17 @@ function umask($mask) {
 }
 function fopen($path, $mode) {
     observe(['open', $path, $mode, $GLOBALS['mask']], null, 'open');
+    if (array_key_exists('openResult', $GLOBALS)) return $GLOBALS['openResult'];
     if ($GLOBALS['outcome'] === 'false') return false;
     return $GLOBALS['stream'] = pmssTestingMemoryStreamCreate();
 }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssFileOpenWithUmask', 'FileOpenUmaskFixture');
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+        return $script.\pmssTestingFunctionExport('pmssFileOpenWithUmask', 'FileOpenUmaskFixture');
+    }
+
+    private function observeOpens(array $cases): array
+    {
+        $script = $this->openFixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as [$path, $mode, $outcome]) {
     $GLOBALS['mask'] = 0022;

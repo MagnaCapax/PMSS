@@ -3,7 +3,7 @@
 
 /**
  * Open with a caller-selected creation mask, restoring process state before returning or throwing.
- * Reject malformed path/mode bytes; path policy, mode choice and stream ownership stay with the caller.
+ * Reject malformed path/mode bytes and open results; path policy, mode choice and stream ownership stay with the caller.
  * @return resource|false
  */
 function pmssFileOpenWithUmask(string $path, string $mode, int $mask)
@@ -12,7 +12,9 @@ function pmssFileOpenWithUmask(string $path, string $mode, int $mask)
     if ($path === '' || $mode === '' || strpos($path, "\0") !== false || strpos($mode, "\0") !== false) return false;
     $previous = umask($mask);
     try {
-        return @fopen($path, $mode);
+        $handle = @fopen($path, $mode);
+        // Only a live stream transfers ownership; leave unrelated resources untouched on refusal.
+        return is_resource($handle) && get_resource_type($handle) === 'stream' ? $handle : false;
     } finally {
         umask($previous);
     }
