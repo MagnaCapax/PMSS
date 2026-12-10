@@ -49,9 +49,9 @@ function pmssCommandProcessGroupWrap(string $bash, int $timeoutSec): string
         return $bash;
     }
 
-    // Resolve a fixed executable path: a bare name could fail as "exec: not found".
+    // Resolve a fixed path only on native executable evidence; a bare name may fail at exec.
     foreach (['/usr/bin/timeout', '/bin/timeout'] as $candidate) {
-        if (is_executable($candidate)) {
+        if (is_executable($candidate) === true) {
             return 'exec '.$candidate
                 .' --kill-after='.PMSS_COMMAND_TIMEOUT_KILL_AFTER_DEFAULT.'s '
                 .($timeoutSec + PMSS_COMMAND_TIMEOUT_BACKSTOP_GRACE_SECONDS).'s '
