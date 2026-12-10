@@ -36,7 +36,7 @@ $stream = \fopen('php://memory', 'w+');
 $closed = \fopen('php://memory', 'w+'); \fclose($closed);
 $cases = [null, false, true, 41001, '41001', [], new \stdClass(), $stream,
     ['other' => 41001]];
-foreach ([null, false, true, 0, -1, '41001', '41001junk', 41001.0, INF, NAN,
+foreach ([null, false, true, 0, 1, -1, '41001', '41001junk', 41001.0, INF, NAN,
     [], new \stdClass(), $stream, $closed] as $pid) $cases[] = ['pid' => $pid];
 $checks = [];
 foreach ($cases as $status) {
@@ -47,7 +47,7 @@ $checks[] = \ftell($stream) === 0;
 \fclose($stream); \fclose($process);
 echo json_encode($checks);
 PHP;
-        $this->assertSame(array_fill(0, 24, true), $this->pmssRunInlinePhpJson($script));
+        $this->assertSame(array_fill(0, 25, true), $this->pmssRunInlinePhpJson($script));
     }
 
     public function testInvalidHandlesAndUnavailableFunctionsSkipProcessObservation(): void
@@ -81,7 +81,7 @@ $closed = \fopen('php://memory', 'w+'); \fclose($closed);
 $checks = [];
 foreach ([null, false, true, 0, 41001, '41001', [], new \stdClass(),
     $stream, \stream_context_create(), $closed] as $handle) {
-    foreach ([0, 41001] as $pid) foreach ([15, 9] as $signal) {
+    foreach ([0, 1, 41001] as $pid) foreach ([15, 9] as $signal) {
         $events = [];
         $checks[] = [pmssCommandSignalChildOrGroup($handle, $pid, $signal), $events] === [null, []];
     }
@@ -92,30 +92,32 @@ $checks[] = \is_resource($stream) && \ftell($stream) === 0;
 \fclose($stream);
 echo json_encode($checks);
 PHP;
-        $this->assertSame(array_fill(0, 56, true), $this->pmssRunInlinePhpJson($script));
+        $this->assertSame(array_fill(0, 78, true), $this->pmssRunInlinePhpJson($script));
     }
 
     public function testOnlyMatchingNativeGroupIdentityAuthorizesBothSignals(): void
     {
         $script = $this->fixtureScript().<<<'PHP'
 $process = processOpen($pipes, []);
-$status = ['pid' => 41001];
 $kill = true;
 $checks = [];
-foreach ([41001, 41002, 0, -1, false, null, true, '41001', 41001.0, [], new \stdClass()] as $pgid) {
-    foreach ([15, 9] as $signal) {
-        $events = [];
-        $pid = pmssCommandProcessGroupLeaderPid($process);
-        pmssCommandSignalChildOrGroup($process, $pid, $signal);
-        $expected = ['status', ['pgid', 41001], $pgid === 41001
-            ? ['group', -41001, $signal] : ['child', $signal]];
-        $checks[] = [$pid, $events] === [$pgid === 41001 ? 41001 : 0, $expected];
+foreach ([2, 41001] as $childPid) {
+    $status = ['pid' => $childPid];
+    foreach ([$childPid, $childPid + 1, 0, 1, -1, false, null, true, (string) $childPid, (float) $childPid, [], new \stdClass()] as $pgid) {
+        foreach ([15, 9] as $signal) {
+            $events = [];
+            $pid = pmssCommandProcessGroupLeaderPid($process);
+            pmssCommandSignalChildOrGroup($process, $pid, $signal);
+            $expected = ['status', ['pgid', $childPid], $pgid === $childPid
+                ? ['group', -$childPid, $signal] : ['child', $signal]];
+            $checks[] = [$pid, $events] === [$pgid === $childPid ? $childPid : 0, $expected];
+        }
     }
 }
 \fclose($process);
 echo json_encode($checks);
 PHP;
-        $this->assertSame(array_fill(0, 22, true), $this->pmssRunInlinePhpJson($script));
+        $this->assertSame(array_fill(0, 48, true), $this->pmssRunInlinePhpJson($script));
     }
 
     public function testOnlyNativeSignalSuccessSkipsDirectChildFallback(): void
@@ -132,14 +134,15 @@ foreach ([true, false, null, 0, 1, '1', 'true', [], new \stdClass(), $process] a
         $checks[] = $events === $expected;
     }
 }
-foreach ([0, -1] as $pid) {
+$kill = true;
+foreach ([PHP_INT_MIN, -1, 0, 1] as $pid) foreach ([15, 9] as $signal) {
     $events = [];
-    pmssCommandSignalChildOrGroup($process, $pid, 15);
-    $checks[] = $events === [['child', 15]];
+    pmssCommandSignalChildOrGroup($process, $pid, $signal);
+    $checks[] = $events === [['child', $signal]];
 }
 \fclose($process);
 echo json_encode($checks);
 PHP;
-        $this->assertSame(array_fill(0, 22, true), $this->pmssRunInlinePhpJson($script));
+        $this->assertSame(array_fill(0, 28, true), $this->pmssRunInlinePhpJson($script));
     }
 }

@@ -89,8 +89,8 @@ function pmssCommandProcessGroupLeaderPid($process): int
 
     $status = @proc_get_status($process);
     $pid = is_array($status) ? ($status['pid'] ?? null) : null;
-    // Coerced observations cannot establish which process group a child owns.
-    if (!is_int($pid) || $pid <= 0) {
+    // Require an uncoerced child PID above init; negating 1 would broadcast via kill(-1).
+    if (!is_int($pid) || $pid <= 1) {
         return 0;
     }
 
@@ -100,9 +100,9 @@ function pmssCommandProcessGroupLeaderPid($process): int
 /** Signal the child's whole process group when it owns one, otherwise just the child. */
 function pmssCommandSignalChildOrGroup($process, int $groupPid, int $signal): void
 {
-    // A supplied group PID cannot authorize signals without a live process handle.
+    // Require a live child and exclude group PID 1 below: kill(-1) broadcasts beyond the group.
     if (!is_resource($process) || get_resource_type($process) !== 'process') return;
-    if ($groupPid > 0 && @posix_kill(-$groupPid, $signal) === true) {
+    if ($groupPid > 1 && @posix_kill(-$groupPid, $signal) === true) {
         return;
     }
 

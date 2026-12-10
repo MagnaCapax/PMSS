@@ -435,6 +435,14 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
     malformed results, unconsumed input resources and original throwable identity.
     Tests run on the testing machine; devbox checks changed-file PHP syntax only.
 
+- Command-timeout group discovery requires a native child PID greater than 1.
+  The signal helper independently refuses group IDs at or below 1 and retains
+  direct-child termination, preventing negation of 1 from becoming a broadcast
+  `kill(-1)` request (ADR 0035). Valid group leadership, TERM/KILL delivery,
+  fallback order and timeout results retain their contracts.
+  `RuntimeCommandGroupObservationSafetyTest` covers PID 1 refusal and PID 2
+  acceptance with intercepted process operations; tests run on testing machines.
+
 - Failed command-pipe setup attempts pipe closure, optional child termination,
   and process reaping in that order, even if an earlier cleanup stage throws.
   This cleanup also runs when stdin closure or nonblocking setup throws before
