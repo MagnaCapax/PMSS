@@ -38,7 +38,14 @@ function pmssSystemdUnitActionNameIsSafe(string $action): bool
     return strpos($action, "\0") === false && isset(['disable' => true, 'enable' => true, 'mask' => true, 'reload' => true, 'restart' => true, 'start' => true, 'stop' => true, 'try-reload-or-restart' => true, 'try-restart' => true, 'unmask' => true][trim($action)]);
 }
 function pmssSystemdUnitStateActionNameIsSafe(string $action): bool { return $action === 'is-active' || $action === 'is-enabled'; }
-function pmssSystemdUnitState(string $action, string $unit): ?string { if (!pmssSystemdUnitStateActionNameIsSafe($action) || !pmssSystemdRuntimeAvailable() || !pmssSystemdUnitNameIsSafe($unit)) return null; return trim((string) @shell_exec('systemctl '.$action.' '.escapeshellarg($unit).' 2>/dev/null')); }
+/** Preserve unavailable gates and empty captures without coercing corrupt state observations. */
+function pmssSystemdUnitState(string $action, string $unit): ?string
+{
+    if (!pmssSystemdUnitStateActionNameIsSafe($action) || !pmssSystemdRuntimeAvailable() || !pmssSystemdUnitNameIsSafe($unit)) return null;
+    $state = @shell_exec('systemctl '.$action.' '.escapeshellarg($unit).' 2>/dev/null');
+    // Validate raw evidence before trim() can hide edge NULs or conversion can manufacture a state.
+    return is_string($state) && strpos($state, "\0") === false ? trim($state) : '';
+}
 function pmssSystemdUnitQuietStatus(string $action, string $unit): ?bool { if (!pmssSystemdUnitStateActionNameIsSafe($action) || !pmssSystemdRuntimeAvailable() || !pmssSystemdUnitNameIsSafe($unit)) return null; exec('systemctl '.$action.' --quiet '.escapeshellarg($unit), $_, $rc); return $rc === 0; }
 function pmssSystemdUnitIsActive(string $unit): ?bool { return pmssSystemdUnitQuietStatus('is-active', $unit); }
 function pmssSystemdUnitIsEnabled(string $unit): ?bool { return pmssSystemdUnitQuietStatus('is-enabled', $unit); }

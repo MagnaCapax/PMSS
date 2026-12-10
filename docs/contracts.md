@@ -414,6 +414,16 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   `RuntimeAvailabilityProbeSafetyTest` intercepts these probes with memory-only
   inputs; execution stays on the testing machine, with changed-file PHP lint here.
 
+- `pmssSystemdUnitState(string $action, string $unit): ?string`
+  - Unsupported actions, unavailable systemd runtime and unsafe unit names retain
+    the `null` result without executing a state query, in that evaluation order.
+  - State captures must be NUL-free strings before trimming. Non-text and corrupt
+    captures use the existing empty-string fallback without conversion hooks or
+    consuming input streams. Native empty/false/null captures keep that fallback.
+  - Valid text retains whitespace trimming, unknown states and exact query bytes.
+    `RuntimeSystemdStateCaptureSafetyTest` intercepts runtime and shell probes;
+    execution stays on the testing machine, with changed-file PHP syntax checks here.
+
 - `pmssProcessCloseExitCode($process, $lastStatus=null): int`
   - Closes only process resources; invalid, closed, and other resource types
     use the existing `-1` fallback without consuming or closing unrelated streams.
