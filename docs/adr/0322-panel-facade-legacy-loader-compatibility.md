@@ -308,6 +308,24 @@ runtime LOC delta 0; concepts delta 0; the net-negative objective remains unmet.
 No cooling-period or protected harness files changed. Documentation diff and
 whitespace review apply; tests remain on CI/the testing machine.
 
+The DRY recheck at `fece09f56` inventoried 3,649 source paths among 5,443 tracked
+paths by source extensions, PHP prefixes or shebangs. Complete-body comparisons
+examined 16,310 PHP function declarations; variable/literal normalization with
+a 30-token minimum found five groups spanning at least three files, all in
+bundled ruTorrent code. Five-significant-line windows across 1,089 paths outside
+known bundled, development-test and testing-runner trees (100-byte minimum,
+variable normalization) found twelve overlapping groups: these facade fallbacks,
+recursive-iterator construction and customer child-process cleanup. Iterator
+callers retain ownership, manifest and standalone-bootstrap policies; the cleanup
+delivery prerequisite is already recorded in `docs/TODO.md`. Reading the three
+facades, the statistics contract and `PanelFacadeLoaderCompatibilityTest`
+reconfirmed the independent-delivery and legacy absent-batch-API boundary above.
+These comparisons do not exclude other duplication or establish equivalence.
+The architectural stop applies: no extraction, cumulative runtime LOC delta 0
+and concepts delta 0; consolidation remains unmet. No PHP/shell files or symbols
+changed, so syntax checks and deleted-symbol searches do not apply. Documentation
+diff/whitespace review applies; test execution stays on CI/the testing machine.
+
 ## References
 
 - #1254
