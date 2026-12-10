@@ -30,6 +30,15 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   runtime LOC delta 0; concepts delta 0; no new behavior lock. The simplification
   objective remains unmet. Runtime, tests, cooling-period files and protected
   harness paths are unchanged; test execution stays on the testing VM/CI.
+  The 2026-12-10 source recheck also covered root-cleanup discovery/execution,
+  MOTD collection, resource codecs/accumulation and storage-health tables.
+  Root cleanup already shares canonical-command measurement and rotated/atop
+  unlink accounting; scratch removal and last-resort security-log removal retain
+  distinct gates. Storage-health tables already share section traversal, while
+  resource accumulation shares rolling-window/day totals. Another file split
+  alone would not remove these concepts. No complete reduction was established;
+  the uncertainty stop leaves runtime LOC and concepts deltas at 0, without a
+  new behavior lock. This records an unsuccessful selection, not completion.
 - [ ] Establish a complete benchmark presentation simplification arc before
   sharing saved-report and live-summary metric projections. In
   `scripts/lib/storageBenchmark/report.php`, saved metrics normalize malformed
