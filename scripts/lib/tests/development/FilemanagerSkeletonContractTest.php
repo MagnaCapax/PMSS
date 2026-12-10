@@ -15,30 +15,13 @@ class FilemanagerSkeletonContractTest extends TestCase
         $this->pmssAssertStringNotContainsString('umask(0)', $source, 'upload folders keep the account umask');
     }
 
-    public function testExistingNameHandlersDoNotTrimNames(): void
+    public function testTypedNamesStayTrimmedAndLinksKeepThePath(): void
     {
-        // #1342: a name that begins or ends with a space names an existing entry;
-        // trimming it looks for a file that does not exist. View and the editor
-        // already pass false; download, AJAX save, rename (old name) and both
-        // chmod handlers must do the same, while names the user types stay trimmed.
+        // #1342: testSpaceNamedEntriesAcrossHandlers carries the behaviour for
+        // existing entries. Two source checks remain: no view/edit link trims
+        // FM_PATH, and the names the user types (create, the rename target)
+        // still go through the trimming clean.
         $source = $this->pmssReadRepoFile('etc/skel/www/filemanager.php');
-        $this->assertSame(5, substr_count($source, '$file = fm_clean_path($file, false);'));
-        $this->assertSame(1, substr_count($source, '$old = fm_clean_path($old, false);'));
-        $this->assertSame(1, substr_count($source, '$dl = fm_clean_path($dl, false);'));
-        // The same rule covers every other read of an existing path: navigation,
-        // search and backup paths, delete, both copy sources, and unzip.
-        $this->assertSame(1, substr_count($source, '$p = fm_clean_path($p, false);'));
-        $this->assertSame(1, substr_count($source, "scan(fm_clean_path(\$_POST['path'], false)"));
-        $this->assertSame(1, substr_count($source, "\$relativeDirPath = fm_clean_path(\$_POST['path'], false);"));
-        $this->assertSame(1, substr_count($source, "fm_clean_path( \$_POST['del'], false )"));
-        $this->assertSame(2, substr_count($source, '$copy = fm_clean_path($copy, false);'));
-        $this->assertSame(1, substr_count($source, '$unzip = fm_clean_path($unzip, false);'));
-        // The copy destination is prefilled with the current folder, so it is a
-        // read of an existing path too; the helpers that re-clean FM_PATH for the
-        // parent link and the breadcrumb must not trim it either, and the
-        // view/edit links carry FM_PATH untrimmed.
-        $this->assertSame(1, substr_count($source, "\$copy_to = fm_clean_path(\$_POST['copy_to'], false);"));
-        $this->assertSame(2, substr_count($source, '$path = fm_clean_path($path, false);'));
         $this->assertSame(0, substr_count($source, 'urlencode(trim(FM_PATH))'));
         $this->assertStringContainsAllStrings(['$new = fm_clean_path(strip_tags($new));',
             '$new = str_replace( \'/\', \'\', fm_clean_path( strip_tags( $_POST[\'new\'] ) ) );'], $source);
@@ -60,21 +43,27 @@ class FilemanagerSkeletonContractTest extends TestCase
         $this->pmssWriteFile($home.'/ grouped ', 'group-delete-me');
         mkdir($home.'/ dest ');
         $this->pmssWriteFile($home.'/a.txt', 'copy-me');
+        $this->pmssWriteFile($home.'/b.txt', 'copy-me-too');
+        $this->pmssWriteFile($home.'/ spaced.txt ', 'old-content');
+        $this->pmssWriteFile($home.'/ solo.txt ', 'single-copy-me');
+        mkdir($home.'/ dir ');
+        $this->pmssWriteFile($home.'/ dir /inner.txt', 'inner-content');
+        chmod($home.'/ dir /inner.txt', 0644);
         $script = 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 define('FM_EMBED', true);
 $_SERVER = ['USER' => %s, 'HTTP_HOST' => 'localhost', 'PHP_SELF' => '/filemanager.php',
     'SCRIPT_NAME' => '/filemanager.php', 'REQUEST_URI' => '/filemanager.php?p=', 'REQUEST_METHOD' => %s];
 $_SESSION = ['filemanager' => ['action_token' => str_repeat('a', 64)]];
 $_GET = %s; $_POST = %s; $_FILES = $_REQUEST = [];
-pmssTestingStdoutShutdownCapture(static function ($out) { return json_encode([strpos($out, 'space-named-content') !== false]); });
+pmssTestingStdoutShutdownCapture(static function () { return ''; });
 require %s;
 PHP;
-        $run = function (string $method, array $get, array $post) use ($script, $home, $source) {
+        $run = function (string $method, array $get, array $post, int $expectedRc = 0) use ($script, $home, $source) {
             $result = $this->pmssExecInlinePhp(sprintf(
                 $script, var_export('../'.ltrim($home, '/'), true), var_export($method, true),
                 var_export($get, true), var_export($post, true), var_export($source, true)
             ));
-            $this->assertSame(0, $result['rc'], $result['output']);
+            $this->assertSame($expectedRc, $result['rc'], $result['output']);
             return $result;
         };
         $token = ['action_token' => str_repeat('a', 64)];
@@ -110,6 +99,41 @@ PHP;
         $dl = $run('GET', ['p' => '', 'dl' => ' payload.txt'], []);
         $this->assertTrue(strpos($dl['output'], 'space-named-content') !== false,
             'download of a space-named file streams its content');
+
+        // A typed destination that does not exist yet is created trimmed:
+        // "newdir " must not leave a space-padded folder behind.
+        $run('POST', ['p' => ''], ['file' => ['b.txt'], 'copy_to' => 'newdir ', 'finish' => '1'] + $token);
+        $this->assertTrue(is_file($home.'/newdir/b.txt'));
+        $this->assertFalse(file_exists($home.'/newdir '));
+
+        // AJAX save writes into the space-named file the editor opened. The
+        // handler ends in die(true), which PHP reads as exit status 1.
+        $run('POST', ['p' => '', 'edit' => ' spaced.txt '],
+            ['ajax' => '1', 'type' => 'save', 'content' => 'saved-into-space-name'] + $token, 1);
+        $this->assertSame('saved-into-space-name', file_get_contents($home.'/ spaced.txt '));
+
+        // ?p= navigation: FM_PATH itself keeps its spaces, so an entry inside
+        // a space-named folder downloads and chmods like any other.
+        $inner = $run('GET', ['p' => ' dir ', 'dl' => 'inner.txt'], []);
+        $this->assertTrue(strpos($inner['output'], 'inner-content') !== false,
+            'download inside a space-named folder streams its content');
+        $run('POST', ['p' => ' dir '], ['chmod' => 'inner.txt', 'ur' => '1'] + $token);
+        clearstatcache(true, $home.'/ dir /inner.txt');
+        $this->assertSame(0400, fileperms($home.'/ dir /inner.txt') & 0777);
+
+        // The single-copy source keeps its exact name into the current folder.
+        $run('POST', ['p' => ' dir '], ['copy' => ' solo.txt ', 'finish' => '1'] + $token);
+        $this->assertTrue(is_file($home.'/ dir / solo.txt '));
+
+        // A space-named archive unpacks: only its extension is normalised.
+        if (class_exists('ZipArchive')) {
+            $zip = new \ZipArchive();
+            $this->assertTrue($zip->open($home.'/ pack.zip ', \ZipArchive::CREATE) === true);
+            $zip->addFromString('unpacked.txt', 'from-the-archive');
+            $zip->close();
+            $run('POST', ['p' => ''], ['unzip' => ' pack.zip '] + $token);
+            $this->assertSame('from-the-archive', @file_get_contents($home.'/unpacked.txt'));
+        }
     }
 
     public function testChangingBranchesRequireSessionToken(): void
