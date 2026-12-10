@@ -137,13 +137,13 @@ while [[ $# -gt 0 ]]; do
     if [[ "$1" == --jq ]]; then
         shift
         FILTER="$1" php -r '
-            $prefix = "map(select(.headBranch == \"main\" and .event == \"push\")) | .[0] | .";
+            $prefix = "map(select(.headBranch == \"main\" and .event == \"push\" and .status == \"completed\")) | .[0] | .";
             $filter = getenv("FILTER");
             if (strpos($filter, $prefix) !== 0) exit(1);
             $field = substr($filter, strlen($prefix));
             if (!in_array($field, ["conclusion", "databaseId"], true)) exit(1);
             foreach (json_decode(getenv("FIXTURE_RUNS"), true) as $run) {
-                if ($run["headBranch"] === "main" && $run["event"] === "push") {
+                if ($run["headBranch"] === "main" && $run["event"] === "push" && $run["status"] === "completed") {
                     echo $run[$field], "\n";
                     break;
                 }
@@ -164,10 +164,12 @@ BASH
         $preflight = $this->scriptPart('# Pre-flight: skip session', "\nhave() {");
         $discovery = $this->scriptPart("run_id=\"\"\nrepo_full=", "\nif [[ -z \"\$run_id\" ]];");
         $branch = $this->scriptPart('ci_branch=', "\n# Pre-flight: skip session");
-        $runs = '[{"headBranch":"other","event":"push","conclusion":"success","databaseId":9},'.
-            '{"headBranch":"main","event":"workflow_dispatch","conclusion":"success","databaseId":8},'.
-            '{"headBranch":"main","event":"push","conclusion":"failure","databaseId":7},'.
-            '{"headBranch":"main","event":"push","conclusion":"success","databaseId":6}]';
+        // Run 10 is the newest push and still in flight: the repair judges run 7, the newest one that finished.
+        $runs = '[{"headBranch":"main","event":"push","status":"in_progress","conclusion":"","databaseId":10},'.
+            '{"headBranch":"other","event":"push","status":"completed","conclusion":"success","databaseId":9},'.
+            '{"headBranch":"main","event":"workflow_dispatch","status":"completed","conclusion":"success","databaseId":8},'.
+            '{"headBranch":"main","event":"push","status":"completed","conclusion":"failure","databaseId":7},'.
+            '{"headBranch":"main","event":"push","status":"completed","conclusion":"success","databaseId":6}]';
         $body = 'export PATH='.escapeshellarg($bin).':$PATH; export TRACE='.escapeshellarg($trace).
             '; export FIXTURE_RUNS='.escapeshellarg($runs)."\n".
             'autocommit=1; dry_run=0; fetch_mode=gh' . "\n".
@@ -180,7 +182,7 @@ BASH
         $calls = file($trace, FILE_IGNORE_NEW_LINES);
         $this->assertSame(2, count($calls));
         foreach ($calls as $call) {
-            $this->assertStringContainsAllStrings(['--limit 50', 'headBranch,event'], $call);
+            $this->assertStringContainsAllStrings(['--limit 50', 'headBranch,event,status'], $call);
         }
     }
 
@@ -214,7 +216,7 @@ BASH
             $branch."\n".$discovery;
         $result = $this->runFixture($body, $root);
         $this->assertSame(0, $result['rc'], $result['output']);
-        $this->assertStringContainsString('branch=fix%2Fci%20logs&event=push', (string) file_get_contents($trace));
+        $this->assertStringContainsString('status=completed&branch=fix%2Fci%20logs&event=push', (string) file_get_contents($trace));
     }
 
     private function scriptPart(string $start, string $end): string

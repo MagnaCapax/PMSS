@@ -64,6 +64,37 @@ class CiFailedStepsTest extends TestCase
             'FAIL: SomeTest::testThing', 'bytes cut'], (string) $out);
     }
 
+    /** The real failure shape: the runner prints each [FAIL] where the test ran, 1.2 MB before the summary line. */
+    public function testAFailureLineInTheCutMiddleSurvivesTheCut(): void
+    {
+        $big = "T ##[group]Run scripts/testing/test-php.sh\n".str_repeat("T [PASS] SomeTest::testNoise\n", 20000)
+            ."T [FAIL] ProbeTest::testMissing - Expected JSON output, got: \nT second line of the message\n"
+            ."T [SKIP] SkipTest::testSkipped\nT after the message ended\n"
+            .str_repeat("T [PASS] OtherTest::testNoise\n", 40000)
+            ."T Tests: 60003, Failures: 1, Skipped: 1\nT ##[error]Process completed with exit code 1.\n";
+        [, $out] = $this->runSteps(['job-build.log' => $big]);
+        $this->assertTrue(strlen((string) $out) <= 524288 + 200, 'excerpt stays within its cap');
+        $this->assertStringContainsAndOmitsStrings([
+            '[FAIL] ProbeTest::testMissing - Expected JSON output', 'second line of the message',
+            'failure lines of the cut part follow', 'Failures: 1',
+        ], ['after the message ended', '[SKIP] SkipTest'], (string) $out);
+        $this->assertTrue(substr_count((string) $out, 'SomeTest::testNoise') < 100, 'passing tests of the cut part are not kept');
+    }
+
+    public function testFailureLinesBeyondTheirBudgetAreCountedNotKept(): void
+    {
+        $failures = '';
+        for ($i = 0; $i < 3000; $i++) {
+            $failures .= "T [FAIL] ManyTest::test$i - ".str_repeat('x', 40)."\n";
+        }
+        $big = "T ##[group]Run scripts/testing/test-php.sh\n".$failures.str_repeat("T [PASS] OtherTest::testNoise\n", 40000)
+            ."T Tests: 43000, Failures: 3000\nT ##[error]Process completed with exit code 1.\n";
+        [, $out] = $this->runSteps(['job-build.log' => $big]);
+        $this->assertTrue(strlen((string) $out) <= 524288 + 200, 'excerpt stays within its cap');
+        $this->assertStringContainsAndOmitsStrings([' more failure lines left out', 'ManyTest::test100 '],
+            ['ManyTest::test2999 '], (string) $out);
+    }
+
     public function testManyFailedStepsStillFitTheCap(): void
     {
         $log = '';

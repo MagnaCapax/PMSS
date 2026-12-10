@@ -84,15 +84,18 @@ done
 codex_prepare_agent_exec_command "$ASSIST_DIR" "$default_agent" agent exec_cmd || exit $?
 
 ci_branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
-ci_run_jq='.[0]'
+# The newest COMPLETED push run of this branch is the one to repair: a run still in flight has no failure logs yet, and on
+# a branch pushed every ten minutes (CI takes about ten) the newest run almost always is in flight, so judging it left a red
+# main unrepaired. A scheduler that decides whether to start this pass must judge that same run.
+ci_run_jq='map(select(.status == "completed")) | .[0]'
 if [[ -n "$ci_branch" && "$ci_branch" != "HEAD" ]]; then
 	ci_branch_jq="$(php -r 'echo json_encode($argv[1]);' "$ci_branch")"
-	ci_run_jq='map(select(.headBranch == '"$ci_branch_jq"' and .event == "push")) | .[0]'
+	ci_run_jq='map(select(.headBranch == '"$ci_branch_jq"' and .event == "push" and .status == "completed")) | .[0]'
 fi
 
 # Pre-flight: skip session entirely if CI is already green (saves tokens on no-op runs)
 if [[ "$autocommit" == "1" && "$dry_run" == "0" ]]; then
-	latest_conclusion=$(gh run list --limit 50 --json conclusion,headBranch,event --jq "$ci_run_jq | .conclusion" 2>/dev/null || true)
+	latest_conclusion=$(gh run list --limit 50 --json conclusion,headBranch,event,status --jq "$ci_run_jq | .conclusion" 2>/dev/null || true)
 	if [[ "$latest_conclusion" == "success" ]]; then
 		echo "[codex-ci] CI is green. Nothing to fix. Skipping." >&1
 		exit 0
@@ -294,7 +297,7 @@ if [[ "$fetch_mode" == "gh" ]]; then
 	fi
 
 	echo "[codex-ci] discovering latest run..." >&1
-	run_id=$(gh run list --limit 50 --json databaseId,headBranch,event --jq "$ci_run_jq | .databaseId")
+	run_id=$(gh run list --limit 50 --json databaseId,headBranch,event,status --jq "$ci_run_jq | .databaseId")
 else
 	origin_url="$(git config --get remote.origin.url 2>/dev/null || true)"
 	repo_full="$(ci_parse_github_repo "$origin_url" 2>/dev/null || true)"
@@ -305,7 +308,7 @@ else
 	fi
 
 	echo "[codex-ci] discovering latest run via API for $repo_full..." >&1
-	ci_runs_query="per_page=1"
+	ci_runs_query="per_page=1&status=completed"
 	if [[ -n "$ci_branch" && "$ci_branch" != "HEAD" ]]; then
 		ci_runs_query="${ci_runs_query}&branch=$(php -r 'echo rawurlencode($argv[1]);' "$ci_branch")&event=push"
 	fi
