@@ -353,6 +353,24 @@ delta 0; consolidation remains unmet. No runtime, cooling-period or protected
 harness files changed. Diff/whitespace review applies; no PHP/shell syntax checks
 or deleted-symbol searches apply. Tests remain on CI/the testing machine.
 
+The recheck at `6e3052212` inventoried 5,449 tracked paths and 3,654 source
+candidates by extension, PHP prefix or shebang. Variable-normalized PHP bodies
+of at least 25 tokens outside named bundled directories matched one three-file
+group: argv quoting across customer support, the operator runtime and the
+protected common TestCase. Four-line variable-normalized windows, three-line
+windows with additional quoted-literal normalization and 30-token runtime PHP
+windows also selected partial patterns; these thresholds do not exclude other
+duplication or prove equivalent operations. Source review of all three facades
+and `PanelFacadeLoaderCompatibilityTest` reconfirmed the independent-delivery
+and absent-batch-API prerequisite above. Five execute/assert/decode fixture
+wrappers also retain exit-status and separate-stderr contracts absent from
+`pmssRunInlinePhpJson()`; their shared TestCase is protected by this run's
+harness restriction. The architectural stop applies: no extraction, cumulative
+runtime LOC delta 0 and concepts delta 0; consolidation remains unmet. No
+cooling-period or protected harness files changed. Documentation whitespace
+review applies; no PHP/shell files or symbols changed, so syntax checks and
+deleted-symbol searches are inapplicable. Tests remain on the testing VM/CI.
+
 ## References
 
 - #1254
