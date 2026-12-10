@@ -46,7 +46,15 @@ function pmssSystemdUnitState(string $action, string $unit): ?string
     // Validate raw evidence before trim() can hide edge NULs or conversion can manufacture a state.
     return is_string($state) && strpos($state, "\0") === false ? trim($state) : '';
 }
-function pmssSystemdUnitQuietStatus(string $action, string $unit): ?bool { if (!pmssSystemdUnitStateActionNameIsSafe($action) || !pmssSystemdRuntimeAvailable() || !pmssSystemdUnitNameIsSafe($unit)) return null; exec('systemctl '.$action.' --quiet '.escapeshellarg($unit), $_, $rc); return $rc === 0; }
+/** Require completed execution and a native zero exit status before reporting quiet success. */
+function pmssSystemdUnitQuietStatus(string $action, string $unit): ?bool
+{
+    if (!pmssSystemdUnitStateActionNameIsSafe($action) || !pmssSystemdRuntimeAvailable() || !pmssSystemdUnitNameIsSafe($unit)) return null;
+    $rc = null;
+    $result = exec('systemctl '.$action.' --quiet '.escapeshellarg($unit), $_, $rc);
+    // A missing or malformed execution result cannot certify active/enabled state.
+    return is_string($result) && $rc === 0;
+}
 function pmssSystemdUnitIsActive(string $unit): ?bool { return pmssSystemdUnitQuietStatus('is-active', $unit); }
 function pmssSystemdUnitIsEnabled(string $unit): ?bool { return pmssSystemdUnitQuietStatus('is-enabled', $unit); }
 
