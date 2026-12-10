@@ -13,7 +13,7 @@ class StorageHealthHomeArrayObservationSafetyTest extends TestCase
 $observed = \pmssTestingTextContainerCapture('/dev/md1 /home ext4 rw 0 0', static function ($containers) {
     $rows = [];
     $row = '/dev/md1 /home ext4 rw 0 0';
-    foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], array_values($containers)) as $bad) {
+    foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $bad) {
         // Even a valid first /home row cannot certify a corrupt later observation.
         foreach ([[$bad, $row], [$row, $bad]] as $mounts) {
             $GLOBALS['mounts'] = $mounts;
@@ -34,7 +34,7 @@ PHP;
 $mounts = ['/dev/md1 /home ext4 rw 0 0'];
 $observed = \pmssTestingTextContainerCapture('/dev/md7', static function ($containers) {
     $rows = [];
-    $badValues = array_merge([null, true, 0, 1, -1, 1.5, INF, NAN], array_values($containers),
+    $badValues = array_merge([null, true, 0, 1, -1, 1.5, INF, NAN], $containers,
         iterator_to_array(\pmssTestingNulInsertions('/dev/md7')));
     foreach ($badValues as $canonical) {
         $GLOBALS['canonical'] = $canonical;

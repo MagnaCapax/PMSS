@@ -12,7 +12,7 @@ class StorageBenchmarkHomeDeviceEvidenceSafetyTest extends TestCase
         $script = $this->fixtureScript().<<<'PHP'
 \PMSS\Testing\ProcessFixture\warningsThrow();
 echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers) use ($resolve) {
-    $values = array_merge([null, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1'], array_values($containers));
+    $values = array_merge([null, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1'], $containers);
     $rows = [];
     // Isolate each boundary so an earlier refusal cannot hide a later coercion.
     foreach (\pmssTestingFieldMutations(['device' => true, 'directory' => true, 'exists' => false],

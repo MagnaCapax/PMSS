@@ -14,7 +14,7 @@ class StorageBenchmarkMdSyncValueSafetyTest extends TestCase
         $script = $this->fixture().<<<'PHP'
 \PMSS\Testing\ProcessFixture\warningsThrow();
 echo json_encode(\pmssTestingTextContainerCapture('resync', static function ($containers) use ($first, $second, $third) {
-    $values = array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], array_values($containers));
+    $values = array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers);
     $rows = [];
     foreach ($values as $raw) {
         foreach ([false, true] as $withBusy) {

@@ -13,7 +13,7 @@ class RuntimeFileReadMetadataSafetyTest extends TestCase
 echo json_encode(\pmssTestingTextContainerCapture('4', static function ($containers) {
     $rows = [];
     foreach (array_merge(['missing', null, false, true, -1, PHP_INT_MIN, 0.0, 4.0, 1.5,
-        INF, -INF, NAN, '', '0', '4', '-1', 'size', 17, PHP_INT_MAX], array_values($containers)) as $size) {
+        INF, -INF, NAN, '', '0', '4', '-1', 'size', 17, PHP_INT_MAX], $containers) as $size) {
         $rows[] = readObserve($size);
     }
     return $rows;
@@ -51,8 +51,7 @@ PHP;
         $script = $this->fixture().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('true', static function ($containers) {
     $rows = [];
-    foreach (array_merge([false, null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'true'],
-        array_values($containers)) as $close) {
+    foreach (array_merge([false, null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'true'], $containers) as $close) {
         foreach ([16, null] as $limit) $rows[] = readObserve(4, $limit, $close);
     }
     return $rows;
