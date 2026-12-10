@@ -101,13 +101,13 @@ function pmssLockChildClosePrefix(): string
     return $closeParts === [] ? '' : 'exec '.implode(' ', $closeParts).'; ';
 }
 
-/** Replace a locked stream only after a successful seek; require a complete write. */
+/** Replace a locked stream only after a successful seek; callbacks must leave it live at every stage. */
 function pmssLockHandleWritePayload($handle, string $payload): bool
 {
-    if (!pmssStreamHandleIsOpen($handle)) return false;
-    // Only native seek/truncation success may authorize destructive replacement and writing.
-    if (@rewind($handle) !== true || @ftruncate($handle, 0) !== true) return false;
-    return @fwrite($handle, $payload) === strlen($payload) && @fflush($handle) === true;
+    return pmssStreamHandleIsOpen($handle) && @rewind($handle) === true
+        && pmssStreamHandleIsOpen($handle) && @ftruncate($handle, 0) === true
+        && pmssStreamHandleIsOpen($handle) && @fwrite($handle, $payload) === strlen($payload)
+        && pmssStreamHandleIsOpen($handle) && @fflush($handle) === true && pmssStreamHandleIsOpen($handle);
 }
 
 /** Record the current process id in an acquired lock handle. */
