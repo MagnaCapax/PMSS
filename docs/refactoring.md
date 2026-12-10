@@ -1953,3 +1953,17 @@ substantial net-negative arc was established, so the uncertainty stop applies.
 Runtime LOC delta 0; concepts delta 0; no behavior lock added; the simplification
 objective remains unmet. Only this record changed; runtime, cooling-period files
 and the protected harness remain untouched. Tests stay with the testing VM/CI.
+
+The next whole-tree DRY survey at `64c92eeb8` inventoried 5,447 tracked paths
+and selected 3,650 PHP/shell/JavaScript sources by extension, PHP prefix or
+shebang. A function-body pass also tokenized embedded PHP fixture heredocs:
+13,795 bodies of at least 15 tokens produced 61 three-file groups after variable
+and literal normalization. Many matches already delegate to shared `observe`,
+`release` or capture primitives; their small adapters retain caller-specific
+events and results. Fingerprints alone do not establish another shared operation.
+The three facade preflights still require ADR 0322's delivery guarantee before
+consolidation; the legacy-loader test explicitly retains the absent batch API.
+The architectural stop applies. Runtime LOC delta 0; concepts delta 0; no runtime
+extraction or new behavior lock. Consolidation remains unmet. Documentation diff
+review applies; no PHP/shell syntax checks or deleted-symbol searches apply,
+and test execution remains on the testing VM/CI.
