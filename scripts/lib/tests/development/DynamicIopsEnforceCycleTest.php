@@ -9,17 +9,6 @@ class DynamicIopsEnforceCycleTest extends TestCase
 {
     use DynamicIopsEnforceFixture;
 
-    /** Keep the extracted cycle and control operations beside the fixture's intercepted host calls. */
-    protected function pmssInlinePhpLibraryInNamespace(string $relativePath, string $namespace, array $modules = []): string
-    {
-        $script = parent::pmssInlinePhpLibraryInNamespace($relativePath, $namespace, $modules);
-        if ($relativePath !== 'scripts/lib/cgroup/directApply.php') return $script;
-        $script .= parent::pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directThrottleApply.php', $namespace);
-        $cycle = str_replace(['<?php', 'declare(strict_types=1);', '__DIR__'],
-            ['', '', var_export($this->pmssRepoPath('scripts/lib/cgroup'), true)], $this->pmssReadRepoFile('scripts/lib/cgroup/directIopsCycle.php'));
-        return $script.'eval('.var_export('namespace '.$namespace.';'.$cycle, true).');';
-    }
-
     public function testMdAndPlainHostsReachGuardedWriterAndPrivateAudit(): void
     {
         foreach ([false, true] as $md) {
