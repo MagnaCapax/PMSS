@@ -1356,20 +1356,20 @@ The architectural stop applies: no extraction, runtime LOC delta 0 and concepts
 delta 0; consolidation remains unmet. No PHP/shell files or symbols changed,
 so syntax checks and deleted-symbol searches do not apply. Tests stay on CI/the VM.
 
-The recheck at `a425a8327` inventoried 3,637 tracked source paths by PHP, shell
-and JavaScript extensions, PHP prefix or shebang. Variable-normalized five-line
-windows (110-byte minimum) across 1,070 paths outside bundled, test and testing
-support trees found nine three-file groups: eight overlapping panel-loader
-fallbacks and one iterator-construction window. Four-line windows (85-byte
-minimum) additionally selected customer command cleanup, whose distinct capture
-and cleanup contracts remain documented in `docs/contracts.md`. Six-line windows
-(160-byte minimum) across 1,183 development test files found one three-file
-fixture-setup match; this does not establish a substantial shared runtime arc.
-The facades and `PanelFacadeLoaderCompatibilityTest` still require ADR 0322's
-independent legacy loading. The architectural stop applies; no extraction was
-made, and consolidation remains unmet. Cumulative runtime LOC delta 0; concepts
-delta 0. Only this audit record changed: no PHP/shell syntax checks or deleted
-symbols apply, and test execution remains on the testing VM/CI.
+The recheck at `5a0e0ec4c` inventoried 3,733 source paths among 5,432 tracked
+paths, including extensionless commands and bundled sources. Variable-normalized
+three-significant-line windows (80-byte minimum) across 1,098 paths outside
+known bundled, test and testing-support trees found 18 three-file groups. Matches
+included panel-loader fallbacks, iterator setup and customer command cleanup;
+source review retained their distinct delivery, traversal and cleanup contracts.
+Complete-function comparisons covered 4,011 runtime and 11,289 test declarations,
+balancing interpolation braces and normalizing variables and literals. No group
+spanning three files reached 35 tokens. These thresholds do not exclude other
+duplication. The facades and
+`PanelFacadeLoaderCompatibilityTest` retain ADR 0322's unresolved delivery
+prerequisite and absent-batch-API contract. The architectural stop applies;
+consolidation remains unmet. Runtime LOC delta 0; concepts delta 0. Only this
+audit record changed: no PHP/shell syntax checks or deleted symbols apply; tests stay on CI/the VM.
 
 Warning-free input fixtures share `pmssAssertNoPhpWarnings()` for PHP error-handler
 installation, capture and restoration. Keep malformed inputs and expected values
