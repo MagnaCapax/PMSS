@@ -1371,6 +1371,23 @@ prerequisite and absent-batch-API contract. The architectural stop applies;
 consolidation remains unmet. Runtime LOC delta 0; concepts delta 0. Only this
 audit record changed: no PHP/shell syntax checks or deleted symbols apply; tests stay on CI/the VM.
 
+The 2026-12-10 recheck at `de8f417e3` inventoried 3,724 source paths among
+5,440 tracked paths by extension, PHP prefix or shebang, including bundled and
+extensionless sources. Five-significant-line windows (140-byte minimum,
+variable normalization) across 1,074 paths outside known bundled and test/testing
+trees found seven overlapping three-file groups: these panel-loader fallbacks
+and recursive-iterator construction. Reviewed iterator callers inspect ownership,
+build a validated manifest or validate standalone bootstrap snapshot links;
+their shared setup does not establish interchangeable traversal policies.
+Complete-body comparisons across 1,015 PHP-bearing runtime paths examined 3,982
+functions and found no three-file group of at least 35 tokens after variable,
+identifier and literal normalization. These thresholds do not exclude other
+duplication. The facades, customer statistics contract and compatibility test
+retain ADR 0322's unresolved delivery prerequisite and absent-batch-API contract.
+The architectural stop applies: consolidation remains unmet, runtime LOC delta 0
+and concepts delta 0. Only this audit record changed; no PHP/shell syntax checks
+or deleted-symbol searches apply. Tests remain on CI/the testing VM.
+
 Warning-free input fixtures share `pmssAssertNoPhpWarnings()` for PHP error-handler
 installation, capture and restoration. Keep malformed inputs and expected values
 at the callers. Every captured warning fails the shared empty-capture assertion;
