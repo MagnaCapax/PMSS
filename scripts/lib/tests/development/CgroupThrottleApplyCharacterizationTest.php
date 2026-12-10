@@ -9,7 +9,8 @@ class CgroupThrottleApplyCharacterizationTest extends TestCase
 {
     private function observe(array $cases, bool $clear = false): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('CgroupThrottleApplyFixture', ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('CgroupThrottleApplyFixture', ['observe']).'require_once '
+            .var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'.<<<'PHP'
 function syslog($level, $message) { observe(['log', $level, $message], null, 'log'); }
 function pmssCgroupDirectAudit(...$args) { return observe(array_merge(['audit'], $args), false, 'audit'); }
 function is_file($path) { return observe('file', $GLOBALS['case']['exists'] ?? true); }
@@ -20,17 +21,14 @@ PHP;
         $script .= '$cases = '.var_export($cases, true).'; $clear = '.var_export($clear, true).';';
         $script .= <<<'PHP'
 $rows = [];
+$operation = __NAMESPACE__.'\\'.($clear ? 'pmssCgroupIopsReadClear' : 'pmssCgroupThrottleResultLog');
 foreach ($cases as $case) {
     $GLOBALS['case'] = $case; $GLOBALS['events'] = []; $written = 7; $errors = 3;
-    ob_start();
-    if ($clear) {
-        $result = pmssCgroupIopsReadClear('fixtur01', 1001, '8:0', $case['dry'] ?? false,
-            $written, $errors, $case['recorded'] ?? null);
-    } else {
-        $result = pmssCgroupThrottleResultLog($case['result'], 'fixtur01', 1001, 'read', $case['unit'],
-            '8:0', 20, 'fixture-source', $case['preview'] ?? false, $written, $errors);
-    }
-    $rows[] = [$result, $written, $errors, $GLOBALS['events'], ob_get_clean()];
+    [$result, $output] = \pmssTestingStdoutCapture($operation, $clear
+        ? ['fixtur01', 1001, '8:0', $case['dry'] ?? false, &$written, &$errors, $case['recorded'] ?? null]
+        : [$case['result'], 'fixtur01', 1001, 'read', $case['unit'],
+            '8:0', 20, 'fixture-source', $case['preview'] ?? false, &$written, &$errors]);
+    $rows[] = [$result, $written, $errors, $GLOBALS['events'], $output];
 }
 echo json_encode($rows);
 PHP;

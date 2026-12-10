@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/update/services/bootstrap.php';
 require_once dirname(__DIR__, 2).'/quotaSnapshotCron.php';
 
@@ -95,11 +96,10 @@ class QuotaPolicyCharacterizationTest extends TestCase
                 foreach ([false, true] as $critical) {
                     $messages = [];
                     $exitCode = 7;
-                    [$result, $output] = $this->pmssCaptureStdout(function () use ($rc, $query, $critical, &$messages, &$exitCode): array {
-                        return \pmssQuotaFixRunCommand('description', 'quotaon -p /home', $critical, $exitCode, $query,
+                    [$result, $output] = \pmssTestingStdoutCapture('pmssQuotaFixRunCommand',
+                        ['description', 'quotaon -p /home', $critical, &$exitCode, $query,
                             self::pmssMakeCallbacks(['run' => ['rc' => $rc, 'stdout' => "out\n", 'stderr' => "err\n"]])['run'],
-                            $this->pmssMakeArrayLogger($messages));
-                    });
+                            $this->pmssMakeArrayLogger($messages)]);
                     $this->assertSame(['ok' => $rc === 0, 'rc' => $rc, 'output' => "out\nerr\n"], $result);
                     $this->assertSame("out\nerr\n", $output);
                     $this->assertSame($rc !== 0 && $critical ? 1 : 7, $exitCode);

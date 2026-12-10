@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/outputFixture.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/statsHelpers.php';
 
 /** Characterize the persisted-resource projection and Chart.js output bytes. */
@@ -76,11 +77,9 @@ final class StatsResourceContractTest extends TestCase
 
     public function testChartRenderingKeepsExactJavascriptAndHtmlBytes(): void
     {
-        [, $actual] = $this->pmssCaptureStdout(static function (): void {
-            \pmssStatsRenderLineChart('chart', array('key' => 'day'), array(
-                \pmssStatsChartDataset('Read', array('key' => 2), 'rgba(1, 2, 3, 0.2)', 'rgb(1, 2, 3)'),
-            ));
-        });
+        [, $actual] = \pmssTestingStdoutCapture('pmssStatsRenderLineChart', array('chart', array('key' => 'day'), array(
+            \pmssStatsChartDataset('Read', array('key' => 2), 'rgba(1, 2, 3, 0.2)', 'rgb(1, 2, 3)'),
+        )));
         $expected = <<<'HTML'
 <div class="traffic-chart"><canvas id="chart" width="600" height="250"></canvas></div>
 <script>
@@ -102,15 +101,12 @@ HTML;
     public function testInvalidChartsAndMissingResourcesKeepTheirFailureOutput(): void
     {
         foreach (array(array(), array(null, array('label' => 'incomplete')), array(array('label' => "\xff", 'data' => array(), 'backgroundColor' => '', 'borderColor' => ''))) as $datasets) {
-            [, $actual] = $this->pmssCaptureStdout(static function () use ($datasets): void {
-                \pmssStatsRenderLineChart('chart', array(), $datasets);
-            });
+            [, $actual] = \pmssTestingStdoutCapture('pmssStatsRenderLineChart', array('chart', array(), $datasets));
             $this->assertSame('', $actual);
         }
         foreach (array(null => 'Resource data not available.', '<invalid>' => '&lt;invalid&gt;') as $error => $message) {
-            [, $actual] = $this->pmssCaptureStdout(static function () use ($error): void {
-                \pmssStatsRenderResourceBlocks(array('data' => null, 'error' => $error === '' ? null : $error));
-            });
+            [, $actual] = \pmssTestingStdoutCapture('pmssStatsRenderResourceBlocks',
+                array(array('data' => null, 'error' => $error === '' ? null : $error)));
             $this->assertSame('<div class="stats-block resource-summary-block"><h6>Resource snapshot</h6><pre>'.$message.'</pre></div>', $actual);
         }
     }

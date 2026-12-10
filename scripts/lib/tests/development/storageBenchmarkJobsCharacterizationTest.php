@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/storageBenchmark.php';
 
 class StorageBenchmarkJobsCharacterizationTest extends TestCase
@@ -41,9 +42,7 @@ class StorageBenchmarkJobsCharacterizationTest extends TestCase
                 $calls[] = [$path, $size, $runtime, $job];
                 return $result;
             };
-            [, $output] = $this->pmssCaptureStdout(static function () use ($log, $base, $device, $runner): void {
-                \storageBenchmarkHomeDeviceRunTests($log, $base, $device, 0, 19, true, $runner);
-            });
+            [, $output] = \pmssTestingStdoutCapture('storageBenchmarkHomeDeviceRunTests', [$log, $base, $device, 0, 19, true, $runner]);
             $expectedLog = $expectedOutput = '';
             foreach ([['home-device-randread-4k', 'randread', '4k', 64], ['home-device-seqread-1M', 'read', '1M', 32]] as $index => $job) {
                 [$name, $rw, $bs, $depth] = $job;
@@ -105,15 +104,11 @@ class StorageBenchmarkJobsCharacterizationTest extends TestCase
         foreach ([1.0e308, PHP_FLOAT_MAX] as $measurement) {
             $peer = array_fill_keys(['/dev/fixture0', '/dev/fixture1', '/dev/fixture2', '/dev/fixture3'],
                 ['dd_mb' => $measurement, 'iop_ms' => 10.0, 'fio4k_mb' => $measurement]);
-            [, $output] = $this->pmssCaptureStdout(static function () use ($peer): void {
-                \storageBenchmarkPrintPeerWarnings($peer);
-            });
+            [, $output] = \pmssTestingStdoutCapture('storageBenchmarkPrintPeerWarnings', [$peer]);
             $this->assertSame('', $output);
             $peer['/dev/fixture0'] = ['dd_mb' => $measurement / 4, 'iop_ms' => 200.0,
                 'fio4k_mb' => $measurement / 4];
-            [, $output] = $this->pmssCaptureStdout(static function () use ($peer): void {
-                \storageBenchmarkPrintPeerWarnings($peer);
-            });
+            [, $output] = \pmssTestingStdoutCapture('storageBenchmarkPrintPeerWarnings', [$peer]);
             $this->assertSame("WARN: /dev/fixture0 seqread < 60% median\n"
                 ."WARN: /dev/fixture0 ioping > 2x median\n"
                 ."WARN: /dev/fixture0 4k randread < 50% median\n", $output);

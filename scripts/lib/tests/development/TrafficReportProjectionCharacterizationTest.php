@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once dirname(__DIR__, 2).'/traffic/report.php';
+require_once dirname(__DIR__, 2).'/testing/outputFixture.php';
 
 final class TrafficReportProjectionCharacterizationTest extends TestCase
 {
@@ -66,9 +67,7 @@ final class TrafficReportProjectionCharacterizationTest extends TestCase
         ] as [$isExtended, $showMissing, $users, $expected]) {
             $report = ['missingStats' => $users, 'totals' => ['monthTiB' => 1.25, 'monthLocalTiB' => 0.5],
                 'summary' => ['totalUsers' => 3, 'overLimit' => 1, 'nearLimit' => 1]];
-            [, $output] = $this->pmssCaptureStdout(static function () use ($report, $isExtended, $showMissing): void {
-                \pmssShowTrafficPrintSummary($report, $isExtended, $showMissing);
-            });
+            [, $output] = \pmssTestingStdoutCapture('pmssShowTrafficPrintSummary', [$report, $isExtended, $showMissing]);
             $this->assertSame($expected, $output);
         }
     }

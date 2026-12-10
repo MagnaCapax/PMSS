@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/resources/processor.php';
 require_once dirname(__DIR__, 2).'/traffic/processor.php';
 
@@ -60,9 +61,7 @@ class StatsDispatchCharacterizationTest extends TestCase
                     : new class(new \trafficStatistics()) extends \TrafficStatsProcessor { use StatsDispatchRecording; };
                 $processor->lockAvailable = $lock;
                 if ($users !== null) $processor->users = $users;
-                [$rc, $output] = $this->pmssCaptureStdout(static function () use ($processor, $args): int {
-                    return $processor->runCli(array_merge(['stats.php'], $args), '/worker.php');
-                });
+                [$rc, $output] = \pmssTestingStdoutCapture([$processor, 'runCli'], [array_merge(['stats.php'], $args), '/worker.php']);
                 $this->assertSame([$expectedRc, $expectedOutput, $expectedEvents], [$rc, $output, $processor->events]);
                 if (count($processor->thresholds) === 2) {
                     $this->assertSame($processor->thresholds[0], $processor->thresholds[1]);
