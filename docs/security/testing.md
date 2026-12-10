@@ -101,6 +101,29 @@ do not establish absence of other duplication. Syntax checks and deleted-symbol
 searches do not apply to this documentation-only record;
 execution remains on CI/the testing VM.
 
+## Socket-probe consolidation boundary
+
+The 2026-12-10 whole-tree DRY survey inventoried 3,654 source paths by
+PHP/shell/JavaScript extension, PHP prefix or language shebang. Four-line
+variable/literal-normalized windows across 1,070 runtime candidates found 21
+three-file groups, including imports, launcher scaffolding, iterator setup and
+the facade preflights retained by ADR 0322. A five-token-shingle comparison of
+2,790 PHP function bodies (35–1,600 tokens, Jaccard similarity at least 0.43)
+also selected socket probes. These thresholds do not establish equivalence or
+exclude other duplication.
+
+`pmssTransmissionSocketLive()` in `etc/skel/www/transmissionLaunch.php` and the
+default socket callback in `scripts/lib/user/transmissionSettings.php` connect
+with a fixed 0.05-second timeout. `pmssPikkumiesOpenSocketLive()` in
+`etc/skel/www/pikkumiesOpen.php` first checks path existence and accepts a timeout
+defaulting to 0.3 seconds. Preserve those probe orders and timeout contracts.
+[ADR 0016](../adr/0016-customer-php-tree-separation-from-operator-scripts.md)
+also prevents sharing an operator include with customer PHP. No substantial,
+safe consolidation was established; the architectural stop applies. Runtime LOC
+delta 0; concepts delta 0; consolidation remains unmet. No runtime, cooling-period
+or protected harness files changed. Documentation diff/whitespace review applies;
+no PHP/shell syntax checks or deleted-symbol searches apply. Tests stay on CI/the VM.
+
 ## Production Probes (read-only)
 - Validate presence/versions of binaries and services.
 - Confirm repo sources and apt metadata hashes when safe.
