@@ -370,6 +370,20 @@ Keep the canonical installer/update details under `docs/install.md` and
   ADR 0322's delivery prerequisite. The architectural stop applies; consolidation
   remains unmet. Runtime LOC delta 0; concepts delta 0. No PHP/shell files or
   symbols changed; execution tests remain on CI/the testing machine.
+  The 2026-12-10 DRY recheck inventoried 5,440 tracked paths and 3,644 source
+  candidates. Variable-normalized 45-token windows across 1,030 eligible PHP
+  files included repeated occurrences within a file and found 82 overlapping
+  groups with at least three occurrences. Four-line variable/literal-normalized windows
+  across 1,085 runtime/support sources selected 44 distinct repeated file sets;
+  a five-line variable-normalized development-test pass selected 40 file sets.
+  These thresholds do not exclude other duplication. qBittorrent projection
+  matches retain different selection rules: build discovery returns the first
+  matching release, while frontend disk-I/O selection retains the last matching
+  compatibility family. Process matches retain native mount-namespace versus
+  config-mount ownership policies. The facade compatibility fixture still pins
+  ADR 0322's absent-batch-API contract, so its delivery prerequisite triggers
+  the architectural stop. Consolidation remains unmet: runtime LOC delta 0;
+  concepts delta 0. No PHP/shell files or symbols changed; tests remain on CI/the VM.
   The 2026-12-09 decomposition survey used runtime size rankings beyond the
   supplied recent-commit list, reviewing welcome-page responsibilities, pinned installers,
   diagnostic catalogs, critical-config backups, statistics processors, system
