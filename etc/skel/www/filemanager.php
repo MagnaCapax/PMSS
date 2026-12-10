@@ -772,6 +772,12 @@ if (isset($_POST['file'], $_POST['copy_to'], $_POST['finish']) && !FM_READONLY) 
     // to
     $copy_to_path = FM_ROOT_PATH;
     $copy_to = fm_clean_path($_POST['copy_to'], false);
+    // The destination is prefilled with the current folder, so an existing
+    // folder keeps its exact name; a destination that does not exist yet is
+    // a typed name and is created trimmed (#1342).
+    if ($copy_to != '' && !is_dir(FM_ROOT_PATH . '/' . $copy_to)) {
+        $copy_to = fm_clean_path($_POST['copy_to']);
+    }
     if ($copy_to != '') {
         $copy_to_path .= '/' . $copy_to;
     }
@@ -1045,7 +1051,9 @@ if (isset($_POST['unzip']) && !FM_READONLY) {
 
     if ($unzip != '' && is_file($path . '/' . $unzip)) {
         $zip_path = $path . '/' . $unzip;
-        $ext = pathinfo($zip_path, PATHINFO_EXTENSION);
+        // The archive keeps its exact name; only the extension is normalised,
+        // so " pack.zip " and "PACK.ZIP" unpack like any other archive (#1342).
+        $ext = strtolower(trim(pathinfo($zip_path, PATHINFO_EXTENSION)));
         $isValid = true;
     } else {
         fm_set_msg('File not found', 'error');
@@ -3291,7 +3299,7 @@ function fm_download_file($fileLocation, $fileName, $chunkSize  = 1024)
 {
     if (connection_status() != 0)
         return (false);
-    $extension = pathinfo($fileName, PATHINFO_EXTENSION);
+    $extension = strtolower(trim(pathinfo($fileName, PATHINFO_EXTENSION)));
 
     $contentType = fm_get_file_mimes($extension);
     header("Cache-Control: public");
