@@ -13,9 +13,8 @@ class StorageHealthHomeActivityInputSafetyTest extends TestCase
     {
         $body = <<<'PHP'
 $observed = \pmssTestingTextContainerCapture('md1', static function ($containers, $stream) {
-    $values = array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], array_values($containers));
     $results = [];
-    foreach ($values as $bad) {
+    foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $bad) {
         foreach ([$bad, ['array' => $bad, 'resync' => 'recovery = 7.5%'],
             ['array' => 'md1', 'resync' => $bad]] as $entry) {
             $results[] = pmssStorageHealthHomeRaidActivity('/fixture/mounts', [$entry]);

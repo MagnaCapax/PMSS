@@ -24,10 +24,9 @@ PHP;
         $script = $this->fixture().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('/dev/md1 /home ext4 rw 0 0', static function ($containers, $stream) {
     $row = '/dev/md1 /home ext4 rw 0 0';
-    $values = array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], array_values($containers),
-        iterator_to_array(\pmssTestingNulInsertions($row)));
     $rows = [];
-    foreach ($values as $bad) {
+    foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers,
+        iterator_to_array(\pmssTestingNulInsertions($row))) as $bad) {
         foreach ([[$bad, $row], [$row, $bad]] as $mounts) {
             $GLOBALS['mounts'] = $mounts;
             $rows[] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthHomeArrayResolve', ['/fixture/mounts'])
@@ -44,10 +43,9 @@ PHP;
     {
         $script = $this->fixture().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('/dev/md7', static function ($containers, $stream) {
-    $values = array_merge([null, true, 0, 1, -1, 1.5, INF, NAN], array_values($containers),
-        iterator_to_array(\pmssTestingNulInsertions('/dev/md7')));
     $rows = [];
-    foreach ($values as $canonical) {
+    foreach (array_merge([null, true, 0, 1, -1, 1.5, INF, NAN], $containers,
+        iterator_to_array(\pmssTestingNulInsertions('/dev/md7'))) as $canonical) {
         $GLOBALS['canonical'] = $canonical;
         $rows[] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthHomeArrayResolve', ['/fixture/mounts'])
             === [null, [['read', '/fixture/mounts', FILE_IGNORE_NEW_LINES], ['canonical', '/dev/md1']]];

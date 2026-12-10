@@ -19,7 +19,7 @@ class UserCgroupSliceHealthInputSafetyTest extends TestCase
         \PMSS\Testing\ProcessFixture\warningsThrow();
         try {
             $observed = \pmssTestingTextContainerCapture('1048576', function ($containers): bool {
-                foreach (array_merge([null, false, true, 0, 1048576, 1048576.0, INF, NAN], array_values($containers)) as $raw) {
+                foreach (array_merge([null, false, true, 0, 1048576, 1048576.0, INF, NAN], $containers) as $raw) {
                     $this->assertSame(self::UNREADABLE_PLAN, \pmssUserCgroupSliceMemoryRefreshPlan(
                         'fixtur01', ['ramMiB' => 1024], ['MemoryMax' => $raw], 16384
                     ));

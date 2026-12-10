@@ -58,9 +58,10 @@ PHP;
     {
         $script = $this->fixture().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('diagnostic', static function ($containers) {
-    $values = array_merge([false, true, 0, 1, -1, 1.5, INF, NAN], array_values($containers));
     $rows = [];
-    foreach ($values as $stderr) $rows[] = captureObserve(['rc' => 0, 'stdout' => '1048576', 'stderr' => $stderr]);
+    foreach (array_merge([false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $stderr) {
+        $rows[] = captureObserve(['rc' => 0, 'stdout' => '1048576', 'stderr' => $stderr]);
+    }
     return $rows;
 }));
 PHP;

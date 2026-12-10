@@ -13,11 +13,10 @@ class CgroupBfqSchedulerInputSafetyTest extends TestCase
         $script = $this->fixtureScript().<<<'PHP'
 \PMSS\Testing\ProcessFixture\warningsThrow();
 echo json_encode(\pmssTestingTextContainerCapture('[bfq]', static function ($containers) {
-    $values = array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN,
-        "\0[bfq]", "[bfq]\0", "mq\0 [bfq]", "[none] bfq\0", "\0", "[bfq]\0ignored"],
-        array_values($containers));
     $rows = [];
-    foreach ($values as $raw) {
+    foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN,
+        "\0[bfq]", "[bfq]\0", "mq\0 [bfq]", "[none] bfq\0", "\0", "[bfq]\0ignored"],
+        $containers) as $raw) {
         $GLOBALS['schedulers'] = ['sda' => $raw];
         $rows[] = operationObserve(__NAMESPACE__.'\\pmssCgroupPolicyMountBfqActive',
             ['/home', '/dev/sda', '/fixture/sys']);
