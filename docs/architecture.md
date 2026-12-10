@@ -358,6 +358,18 @@ Keep the canonical installer/update details under `docs/install.md` and
   ADR 0322's unresolved delivery prerequisite. The architectural stop applies;
   consolidation remains unmet, with runtime LOC delta 0 and concepts delta 0.
   Only documentation changed; tests remain on CI/the testing machine.
+  The recheck at `f790485bf` inventoried 5,433 tracked paths and 3,732 source
+  candidates, including extensionless commands and bundled sources. Across 1,097
+  paths outside known bundled/test directories, variable-normalized six-line
+  windows (140-byte minimum) found seven three-file groups, all in these facade
+  fallbacks. Four-line windows (95-byte minimum) also selected iterator setup,
+  frontend action setup and process cleanup. Complete-body comparisons covered
+  3,998 function declarations, with no three-copy group of at least 25 tokens
+  after variable/literal normalization. These thresholds do not exclude other
+  duplication. Source review and `PanelFacadeLoaderCompatibilityTest` reconfirmed
+  ADR 0322's delivery prerequisite. The architectural stop applies; consolidation
+  remains unmet. Runtime LOC delta 0; concepts delta 0. No PHP/shell files or
+  symbols changed; execution tests remain on CI/the testing machine.
   The 2026-12-09 decomposition survey used runtime size rankings beyond the
   supplied recent-commit list, reviewing welcome-page responsibilities, pinned installers,
   diagnostic catalogs, critical-config backups, statistics processors, system
