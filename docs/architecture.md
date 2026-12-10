@@ -414,16 +414,16 @@ Keep the canonical installer/update details under `docs/install.md` and
   the architectural stop applies. Consolidation remains unmet: runtime LOC
   delta 0; concepts delta 0. Only this record changed; no PHP/shell lint or
   deleted-symbol checks apply. Execution tests remain on CI/the testing machine.
-  The next DRY recheck inventoried 5,449 tracked paths and 3,654 source
-  candidates by extension, PHP prefix or shebang. Variable-normalized
-  six-significant-line windows (140-byte minimum) across 1,085 paths outside
-  named bundled/test trees found eight overlapping three-file groups, all in
-  the same three facade fallbacks. These thresholds do not exclude other
-  duplication. Reading the facades, ADR 0322 and
-  `PanelFacadeLoaderCompatibilityTest` reconfirmed the unresolved delivery
-  prerequisite and legacy absent-batch-API contract. The architectural stop
-  applies: consolidation remains unmet, runtime LOC delta 0 and concepts delta 0.
-  No PHP/shell files or symbols changed; tests remain on CI/the testing machine.
+  The DRY recheck at `a4d3105ec` inventoried 5,449 tracked files and 3,733
+  source paths by PHP/shell/JS/CSS extension, PHP prefix or shebang. Four-line
+  variable-normalized windows (100-byte minimum) found 112 three-file groups
+  after path exclusions; matches include imports and fixture scaffolding.
+  Three-line variable/literal-normalized windows (90-byte minimum) across
+  1,084 runtime paths found seven groups, including the facade preflights.
+  These thresholds do not prove equivalence or exclude other duplication.
+  The facades and compatibility test retain ADR 0322's delivery prerequisite
+  and absent-batch-API contract: the architectural stop applies; consolidation
+  remains unmet. Runtime LOC and concepts deltas are 0; tests stay on CI/the VM.
   The 2026-12-09 decomposition survey used runtime size rankings beyond the
   supplied recent-commit list, reviewing welcome-page responsibilities, pinned installers,
   diagnostic catalogs, critical-config backups, statistics processors, system
