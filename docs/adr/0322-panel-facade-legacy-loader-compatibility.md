@@ -297,6 +297,17 @@ change. Runtime LOC delta 0; concepts delta 0; the simplification objective and
 new behavior lock remain unmet. Existing compatibility tests were read, not run;
 execution remains on the testing machine/CI.
 
+The 2026-12-10 decompose survey also checked the larger media-stack panel.
+Its explicit delivery list is in `update/users/filesystem.php`, which this run's
+cooling period excludes. `pmssUserMediaStackPanelDeliveryCheck()` verifies only
+`mediaStack.php` and `userMediaStackPanel.php`; that pair's matching bytes and
+valid syntax would not prove availability of extracted siblings. A split needs
+complete-group delivery and readback coverage before introducing those includes.
+The survey stopped without runtime changes or a new behavior lock: cumulative
+runtime LOC delta 0; concepts delta 0; the net-negative objective remains unmet.
+No cooling-period or protected harness files changed. Documentation diff and
+whitespace review apply; tests remain on CI/the testing machine.
+
 ## References
 
 - #1254
