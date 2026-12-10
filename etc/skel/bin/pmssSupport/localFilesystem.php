@@ -2,16 +2,37 @@
 /** Customer-local support dependencies; no operator bootstrap. @license GPL-3.0-only */
 
 /** Local copy of scripts/lib/runtime/filesystem.php::pmssDirEnsureExists; preserve its guards and behavior. */
-function pmssSupportLocalDirEnsureExists(string $path, int $mode = 0755): bool { return $path !== '' && !pmssSupportLocalFilesystemPathHasNulByte($path) && (is_dir($path) || @mkdir($path, $mode, true) || is_dir($path)); }
+function pmssSupportLocalDirEnsureExists(string $path, int $mode = 0755): bool
+{
+    if ($path === '' || pmssSupportLocalFilesystemPathHasNulByte($path)) return false;
+    $exists = is_dir($path);
+    // Unknown presence cannot authorize creation or certify an existing directory.
+    if ($exists !== false) return $exists === true;
+    $created = @mkdir($path, $mode, true);
+    if ($created !== false) return $created === true;
+    // Native creation failure may mean a competing creator won the race.
+    return is_dir($path) === true;
+}
 
 /** Local copy of scripts/lib/runtime/filesystem.php::pmssFilesystemPathHasNulByte; preserve its guards and behavior. */
 function pmssSupportLocalFilesystemPathHasNulByte(string $path): bool { return strpos($path, "\0") !== false; }
 
 /** Local copy of scripts/lib/runtime/filesystem.php::pmssRegularFilePathIsReadable; preserve its guards and behavior. */
-function pmssSupportLocalRegularFilePathIsReadable(string $path): bool { return $path !== '' && !pmssSupportLocalFilesystemPathHasNulByte($path) && is_file($path) && !is_link($path); }
+function pmssSupportLocalRegularFilePathIsReadable(string $path): bool
+{
+    // Require native file and non-link evidence before a caller reads or cleans up.
+    return $path !== '' && !pmssSupportLocalFilesystemPathHasNulByte($path)
+        && is_file($path) === true && is_link($path) === false;
+}
 
 /** Local copy of scripts/lib/runtime/filesystem.php::pmssLockFilePathIsSafe; preserve its guards and behavior. */
-function pmssSupportLocalLockFilePathIsSafe(string $path): bool { return $path !== '' && !pmssSupportLocalFilesystemPathHasNulByte($path) && !is_link($path) && (!file_exists($path) || is_file($path)); }
+function pmssSupportLocalLockFilePathIsSafe(string $path): bool
+{
+    if ($path === '' || pmssSupportLocalFilesystemPathHasNulByte($path) || is_link($path) !== false) return false;
+    $exists = file_exists($path);
+    // Unknown occupancy proves neither an absent target nor an existing regular file.
+    return $exists === false || ($exists === true && is_file($path) === true);
+}
 
 /** Local copy of scripts/lib/runtime/filesystem.php::pmssFilesystemStatSameInode; preserve its guards and behavior. */
 function pmssSupportLocalFilesystemStatSameInode(array $left, array $right): bool { return ($left['dev'] ?? null) === ($right['dev'] ?? null) && ($left['ino'] ?? null) === ($right['ino'] ?? null); }
