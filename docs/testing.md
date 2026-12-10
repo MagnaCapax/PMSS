@@ -275,6 +275,9 @@ Reference outputs and observations before shutdown retries remain caller-owned.
 Traffic account fixtures pass exit-code references through the argument array;
 blkio defaults retain omitted arguments. Benchmark target message capture composes
 inside trace capture, while inode and ioping fixtures retain ordered multi-call observations.
+Runtime availability, TTY, systemd-state, membership and throttle-reporting fixtures
+reuse the same event recorder. Single-call probes share reset/result pairing;
+membership and throttle fixtures retain their multi-call trace boundaries.
 
 Access-log metadata, read, mutation and final-size fixtures share namespace-local
 memory-stream shims from `testing/lighttpdAccessLogFixture.php`. The existing function

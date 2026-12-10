@@ -5,19 +5,17 @@ namespace PMSS\Tests;
 require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/runtime.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
+require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 
 final class RuntimeCgroupMembershipInputSafetyTest extends TestCase
 {
     /** Export both real selectors beside an intercepted membership-file reader. */
     private function fixtureScript(): string
     {
-        $script = 'namespace CgroupMembershipFixture;require_once '
+        $script = \PMSS\Testing\ProcessFixture\source('CgroupMembershipFixture', ['observe']).'require_once '
             .var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';require_once '
             .var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
-function file($path, $flags) {
-    $GLOBALS['events'][] = [$path, $flags];
-    return $GLOBALS['lines'];
-}
+function file($path, $flags) { return observe([$path, $flags], $GLOBALS['lines'], 'read'); }
 PHP;
         return $script.\pmssTestingFunctionExports(['pmssCgroupSelfEntries', 'pmssCgroupSelfPath'],
             'CgroupMembershipFixture');

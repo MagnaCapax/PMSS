@@ -5,27 +5,19 @@ namespace PMSS\Tests;
 require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/runtime/system.php';
 require_once dirname(__DIR__, 2).'/runtime/filesystemStream.php';
+require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 
 final class RuntimeTtyProbeEvidenceSafetyTest extends TestCase
 {
     /** Export the real stream guard and terminal selector beside intercepted native probes. */
     private function fixtureScript(): string
     {
-        $script = 'namespace RuntimeTtyEvidenceFixture;require_once '
+        $script = \PMSS\Testing\ProcessFixture\source('RuntimeTtyEvidenceFixture', ['observe', 'operationObserve']).'require_once '
             .var_export($this->pmssRepoPath('scripts/lib/runtime/filesystemStream.php'), true).';require_once '
             .var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
-function function_exists($name) {
-    $GLOBALS['events'][] = ['available', $name];
-    return in_array($name, $GLOBALS['available'], true);
-}
-function stream_isatty($stream) {
-    $GLOBALS['events'][] = ['probe', 'stream_isatty'];
-    return $GLOBALS['evidence'];
-}
-function posix_isatty($stream) {
-    $GLOBALS['events'][] = ['probe', 'posix_isatty'];
-    return $GLOBALS['evidence'];
-}
+function function_exists($name) { return observe(['available', $name], in_array($name, $GLOBALS['available'], true), 'available'); }
+function stream_isatty($stream) { return observe(['probe', 'stream_isatty'], $GLOBALS['evidence'], 'probe'); }
+function posix_isatty($stream) { return observe(['probe', 'posix_isatty'], $GLOBALS['evidence'], 'probe'); }
 PHP;
         return $script.\pmssTestingFunctionExports(['pmssStreamHandleIsOpen', 'pmssStreamIsTty'],
             'RuntimeTtyEvidenceFixture');
@@ -45,8 +37,8 @@ $observed = \pmssTestingTextContainerCapture('1', static function ($containers, 
         if ($probe === 'posix_isatty') $expectedEvents[] = ['available', 'posix_isatty'];
         $expectedEvents[] = ['probe', $probe];
         foreach ([false, true] as $fallback) foreach ($values as $value) {
-            $GLOBALS['evidence'] = $value; $GLOBALS['events'] = [];
-            if ([pmssStreamIsTty($stream, $fallback), $GLOBALS['events']] !== [$fallback, $expectedEvents]) {
+            $GLOBALS['evidence'] = $value;
+            if (operationObserve(__NAMESPACE__.'\\pmssStreamIsTty', [$stream, $fallback]) !== [$fallback, $expectedEvents]) {
                 $failures[] = [$probe, $fallback, gettype($value)];
             }
         }
@@ -72,9 +64,9 @@ try {
         if ($available !== ['stream_isatty', 'posix_isatty']) $events[] = ['available', 'posix_isatty'];
         if ($available !== []) $events[] = ['probe', $available[0]];
         foreach ([false, true] as $fallback) foreach ([false, true] as $value) {
-            $GLOBALS['evidence'] = $value; $GLOBALS['events'] = [];
+            $GLOBALS['evidence'] = $value;
             $expected = $available === [] ? $fallback : $value;
-            if ([pmssStreamIsTty($stream, $fallback), $GLOBALS['events'], ftell($stream)] !== [$expected, $events, 8]) {
+            if ([operationObserve(__NAMESPACE__.'\\pmssStreamIsTty', [$stream, $fallback]), ftell($stream)] !== [[$expected, $events], 8]) {
                 $failures[] = [$available, $fallback, $value];
             }
         }

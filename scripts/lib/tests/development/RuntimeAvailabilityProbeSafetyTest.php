@@ -5,18 +5,19 @@ namespace PMSS\Tests;
 require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/runtime/commandLookup.php';
 require_once dirname(__DIR__, 2).'/runtime/system.php';
+require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 
 final class RuntimeAvailabilityProbeSafetyTest extends TestCase
 {
     /** Export the real gates beside intercepted probes; retain global runtime dependencies. */
     private function fixtureScript(): string
     {
-        $script = 'namespace RuntimeAvailabilityFixture;require_once '
+        $script = \PMSS\Testing\ProcessFixture\source('RuntimeAvailabilityFixture', ['observe', 'operationObserve']).'require_once '
             .var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';require_once '
             .var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
-function shell_exec($command) { $GLOBALS['events'][] = ['lookup', $command]; return $GLOBALS['resolved']; }
-function is_executable($path) { $GLOBALS['events'][] = ['executable', $path]; return $GLOBALS['evidence']; }
-function is_dir($path) { $GLOBALS['events'][] = ['directory', $path]; return $GLOBALS['evidence']; }
+function shell_exec($command) { return observe(['lookup', $command], $GLOBALS['resolved'], 'lookup'); }
+function is_executable($path) { return observe(['executable', $path], $GLOBALS['evidence'], 'executable'); }
+function is_dir($path) { return observe(['directory', $path], $GLOBALS['evidence'], 'directory'); }
 PHP;
         return $script.\pmssTestingFunctionExports(['pmssCommandBinaryNameIsSafe',
             'pmssCommandPathCandidateIsSafe', 'pmssCommandPath', 'pmssSystemdRuntimeAvailable'],
@@ -33,15 +34,12 @@ $observed = \pmssTestingTextContainerCapture('1', static function ($containers, 
         $GLOBALS['evidence'] = $evidence;
         // Successful discovery retains legacy trimming and the exact lookup command.
         $GLOBALS['resolved'] = " \t/fixture/bin/php\r\n";
-        $GLOBALS['events'] = [];
-        $checks[] = [pmssCommandPath(' php '), $GLOBALS['events']] === [
+        $checks[] = operationObserve(__NAMESPACE__.'\\pmssCommandPath', [' php ']) === [
             $evidence === true ? '/fixture/bin/php' : '',
             [['lookup', "command -v 'php' 2>/dev/null"], ['executable', '/fixture/bin/php']],
         ];
         foreach ([null, '/fixture/systemd'] as $path) {
-            $GLOBALS['events'] = [];
-            $available = $path === null ? pmssSystemdRuntimeAvailable() : pmssSystemdRuntimeAvailable($path);
-            $checks[] = [$available, $GLOBALS['events']] === [$evidence === true,
+            $checks[] = operationObserve(__NAMESPACE__.'\\pmssSystemdRuntimeAvailable', $path === null ? [] : [$path]) === [$evidence === true,
                 [['directory', $path ?? '/run/systemd/system']]];
         }
     }
@@ -61,14 +59,12 @@ $observed = \pmssTestingTextContainerCapture('/fixture/bin/php', static function
     $GLOBALS['evidence'] = true;
     $GLOBALS['resolved'] = '/fixture/bin/php';
     foreach (['', '../php', 'php;id', "php\0", "php\nother"] as $binary) {
-        $GLOBALS['events'] = [];
-        $checks[] = [pmssCommandPath($binary), $GLOBALS['events']] === ['', []];
+        $checks[] = operationObserve(__NAMESPACE__.'\\pmssCommandPath', [$binary]) === ['', []];
     }
     foreach (array_merge([null, false, true, 0, 1, '', 'relative/php', "/fixture/php\0",
         "/fixture/php\nwarning", "/fixture/php\rwarning"], array_values($containers)) as $resolved) {
         $GLOBALS['resolved'] = $resolved;
-        $GLOBALS['events'] = [];
-        $checks[] = [pmssCommandPath('php'), $GLOBALS['events']] === ['', [['lookup', "command -v 'php' 2>/dev/null"]]];
+        $checks[] = operationObserve(__NAMESPACE__.'\\pmssCommandPath', ['php']) === ['', [['lookup', "command -v 'php' 2>/dev/null"]]];
     }
     return [$checks, ftell($stream)];
 });

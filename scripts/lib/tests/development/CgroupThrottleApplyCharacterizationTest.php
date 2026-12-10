@@ -3,20 +3,18 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 
 class CgroupThrottleApplyCharacterizationTest extends TestCase
 {
     private function observe(array $cases, bool $clear = false): array
     {
-        $script = <<<'PHP'
-namespace CgroupThrottleApplyFixture;
-function syslog($level, $message) { $GLOBALS['events'][] = ['log', $level, $message]; }
-function pmssCgroupDirectAudit(...$args) { $GLOBALS['events'][] = array_merge(['audit'], $args); return false; }
-function is_file($path) { $GLOBALS['events'][] = 'file'; return $GLOBALS['case']['exists'] ?? true; }
-function file_get_contents($path) { $GLOBALS['events'][] = 'read'; return $GLOBALS['case']['held'] ?? '8:0 30'; }
-function pmssIopsClearThrottle($path, $device, $dry) {
-    $GLOBALS['events'][] = ['clear', $device, $dry]; return $GLOBALS['case']['result'];
-}
+        $script = \PMSS\Testing\ProcessFixture\source('CgroupThrottleApplyFixture', ['observe']).<<<'PHP'
+function syslog($level, $message) { observe(['log', $level, $message], null, 'log'); }
+function pmssCgroupDirectAudit(...$args) { return observe(array_merge(['audit'], $args), false, 'audit'); }
+function is_file($path) { return observe('file', $GLOBALS['case']['exists'] ?? true); }
+function file_get_contents($path) { return observe('read', $GLOBALS['case']['held'] ?? '8:0 30'); }
+function pmssIopsClearThrottle($path, $device, $dry) { return observe(['clear', $device, $dry], $GLOBALS['case']['result'], 'clear'); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directThrottleApply.php', 'CgroupThrottleApplyFixture');
         $script .= '$cases = '.var_export($cases, true).'; $clear = '.var_export($clear, true).';';
