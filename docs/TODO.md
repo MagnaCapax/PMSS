@@ -16,6 +16,15 @@ Active work items are tracked in GitHub issues to avoid duplication between this
 
 ## Code Quality Audits
 
+- [ ] Exclude frozen pipeline helpers from architectural target selection.
+  The 2026-12-10 whole-tree size survey selected the 904-line
+  `development/lib/codex-common.sh`, whose `codex_scan_frozen_paths()` explicitly
+  protects `development/` against pipeline self-modification. Its existing
+  command-transport and runner modules do not authorize another extraction.
+  Host-statistics PSI parsing and Deluge patch dispatch already have shared
+  owners; splitting them alone did not establish fewer concepts. Selection
+  stopped under the uncertainty rule: runtime LOC delta 0, concepts delta 0,
+  no behavior lock added; the requested simplification remains unmet.
 - [ ] Establish a complete reduction before another statistics/reporting split.
   The 2026-12-09 bounded source survey covered older account-integrity,
   service-port allocation, config-backup, transfer-category, traffic-report,
