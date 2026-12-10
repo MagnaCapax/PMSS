@@ -376,6 +376,19 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   prerequisite. These thresholds do not exclude other duplication. Architectural
   stop: runtime LOC delta 0; concepts delta 0; consolidation remains unmet. Only this
   audit changed; diff/whitespace review applies. Tests stay on CI/the testing VM.
+  A further devbox pass inventoried 3,650 tracked PHP/shell/JavaScript or
+  PHP-prefix/shebang sources. Three-significant-line windows across 1,090
+  first-party non-test/support paths (65-byte minimum, variable normalization)
+  yielded 17 three-file groups, including the already tracked cleanup, iterator
+  and loader boundaries. Five-token-shingle comparisons of 2,618 named runtime
+  functions (35–700 tokens, variable/identifier/literal normalization, Jaccard
+  similarity at least 0.55) also matched unrelated data catalogs and two watchdog
+  marker builders against the updater refresh marker. Their root-selection and
+  path-validation policies differ; similarity is not an equivalence proof.
+  Reviewing these facades and the legacy-loader test retained ADR 0322's
+  prerequisite, triggering the architectural stop. Runtime LOC delta 0;
+  concepts delta 0; consolidation remains unmet. No runtime or harness edits;
+  documentation diff review only, with tests left to CI/the testing VM.
 
 ## Recently Completed
 
