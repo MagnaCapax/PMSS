@@ -33,10 +33,10 @@ PHP;
 
     public function testValidRootsPreserveSelectionDefaultsAndPressurePaths(): void
     {
-        $script = $this->rootFixture();
-        $script .= <<<'PHP'
+        $roots = [null, '/fixture/cgroup', '/fixture/cgroup///', 'relative-cgroup', '/', '///', '0', ' '];
+        $script = $this->rootFixture().'$roots = '.var_export($roots, true).';'.<<<'PHP'
 $rows = [];
-foreach ([null, '/fixture/cgroup', '/fixture/cgroup///', 'relative-cgroup', '/', '///', '0', ' '] as $root) {
+foreach ($roots as $root) {
     $GLOBALS['calls'] = [];
     $selected = pmssResourceV1ReadMetrics(1234, $root, ['cpu_usage_nsec', 'mem_rss']);
     $selectedCalls = $GLOBALS['calls'];
@@ -47,7 +47,7 @@ foreach ([null, '/fixture/cgroup', '/fixture/cgroup///', 'relative-cgroup', '/',
 echo json_encode($rows);
 PHP;
         $expected = [];
-        foreach ([null, '/fixture/cgroup', '/fixture/cgroup///', 'relative-cgroup', '/', '///', '0', ' '] as $root) {
+        foreach ($roots as $root) {
             $root = rtrim($root ?? '/sys/fs/cgroup', '/');
             $slice = '/user.slice/user-1234.slice/';
             $expected[] = [

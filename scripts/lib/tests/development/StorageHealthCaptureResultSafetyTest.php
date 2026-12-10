@@ -10,6 +10,8 @@ class StorageHealthCaptureResultSafetyTest extends TestCase
 {
     public function testRaidInventoryRequiresTextBeforeParsingOrProbing(): void
     {
+        $row = "md1 : active raid1 sda1[0] [2/2] [UU]\n";
+        $inputs = [$row, " \t".$row, str_replace("\n", "\r\n", $row), '', " \t\r\n"];
         $script = \PMSS\Testing\ProcessFixture\source('StorageHealthRaidReadFixture', ['observe', 'operationObserve'])
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageHealth.php'), true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
@@ -22,9 +24,8 @@ function snapshotObserve($raw) {
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP;
         $script .= \pmssTestingFunctionExport('pmssStorageHealthSnapshotRaid', 'StorageHealthRaidReadFixture');
-        $script .= <<<'PHP'
-$row = "md1 : active raid1 sda1[0] [2/2] [UU]\n";
-$malformed = \pmssTestingTextContainerCapture($row, static function ($containers) {
+        $script .= '$inputs = '.var_export($inputs, true).';'.<<<'PHP'
+$malformed = \pmssTestingTextContainerCapture($inputs[0], static function ($containers) {
     $rows = [];
     foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], array_values($containers)) as $raw) {
         $rows[] = snapshotObserve($raw);
@@ -32,16 +33,15 @@ $malformed = \pmssTestingTextContainerCapture($row, static function ($containers
     return $rows;
 });
 $texts = [];
-foreach ([$row, " \t".$row, str_replace("\n", "\r\n", $row), '', " \t\r\n"] as $raw) {
+foreach ($inputs as $raw) {
     $texts[] = snapshotObserve($raw);
 }
 echo json_encode([$malformed, $texts]);
 PHP;
         $read = [['read', '/fixture/mdstat']];
         $texts = [];
-        $row = "md1 : active raid1 sda1[0] [2/2] [UU]\n";
         // Text reaches the parser unchanged; malformed observations never reach it or its device probes.
-        foreach ([$row, " \t".$row, str_replace("\n", "\r\n", $row), '', " \t\r\n"] as $raw) {
+        foreach ($inputs as $raw) {
             $texts[] = [[], array_merge($read, [['parse', $raw, 'fixture']])];
         }
         $this->assertSame([[array_fill(0, 18, [[], $read]), true, false, 0, 0, 0], $texts],

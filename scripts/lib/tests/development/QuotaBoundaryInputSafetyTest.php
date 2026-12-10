@@ -9,12 +9,14 @@ class QuotaBoundaryInputSafetyTest extends TestCase
 {
     public function testFilesystemSelectorsAreCheckedBeforeCaptureAndKeepReportCaching(): void
     {
+        $filesystems = ['/dev/fixture0', '/fixture/mount space', "/fixture/mount'quote",
+            'relative/mount', '0', '/fixture/-mount'];
         $script = \PMSS\Testing\ProcessFixture\source('QuotaSelectorInputFixture', ['observe']).<<<'PHP'
 function pmssQuotaReportCapture($command) { return observe($command, $GLOBALS['report']); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/snapshotUsage.php',
             'QuotaSelectorInputFixture');
-        $script .= <<<'PHP'
+        $script .= '$filesystems = '.var_export($filesystems, true).';'.<<<'PHP'
 $GLOBALS['events'] = [];
 $GLOBALS['report'] = ['rc' => 0, 'lines' => ['fixture report'], 'timed_out' => false];
 $invalid = [];
@@ -24,8 +26,7 @@ foreach (['', '-', '--help', '-a', "\0", "\0/dev/fixture0", "/dev/fi\0xture0",
 }
 $refusals = [$invalid, $GLOBALS['events']];
 $valid = [];
-foreach (['/dev/fixture0', '/fixture/mount space', "/fixture/mount'quote",
-    'relative/mount', '0', '/fixture/-mount'] as $index => $filesystem) {
+foreach ($filesystems as $index => $filesystem) {
     foreach ([0, 2, 124] as $rc) {
         $path = $filesystem.'/case-'.$rc;
         $GLOBALS['events'] = [];
@@ -39,8 +40,7 @@ foreach (['/dev/fixture0', '/fixture/mount space', "/fixture/mount'quote",
 echo json_encode([$refusals, $valid]);
 PHP;
         $expected = [];
-        foreach (['/dev/fixture0', '/fixture/mount space', "/fixture/mount'quote",
-            'relative/mount', '0', '/fixture/-mount'] as $index => $filesystem) {
+        foreach ($filesystems as $index => $filesystem) {
             foreach ([0, 2, 124] as $rc) {
                 $report = ['rc' => $rc, 'lines' => ['fixture '.$index], 'timed_out' => $rc === 124];
                 $expected[] = [$report, $report,
@@ -53,6 +53,7 @@ PHP;
 
     public function testHeaderPathsAreCheckedBeforeFileOperationsAndKeepStreamOwnership(): void
     {
+        $paths = ['/fixture/aquota', 'relative/aquota', '/fixture/quota space', "/fixture/quota'quote", '0'];
         // Exercise scripts/lib/quota/recovery.php without opening host paths.
         $script = \PMSS\Testing\ProcessFixture\source('QuotaHeaderPathInputFixture', ['observe', 'operationObserve']).<<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
@@ -69,7 +70,7 @@ function fclose($handle) { observe(['close'], null, 'close'); return \fclose($ha
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/recovery.php',
             'QuotaHeaderPathInputFixture');
-        $script .= <<<'PHP'
+        $script .= '$paths = '.var_export($paths, true).';'.<<<'PHP'
 $invalid = $valid = [];
 foreach (['user', 'group'] as $type) {
     $GLOBALS['type'] = $type;
@@ -77,7 +78,7 @@ foreach (['user', 'group'] as $type) {
         "/fixture/aq\0uota", "/fixture/aquota\0suffix"] as $path) {
         $invalid[] = operationObserve(__NAMESPACE__.'\\pmssQuotaFileHeaderInvalid', [$path, $type]);
     }
-    foreach (['/fixture/aquota', 'relative/aquota', '/fixture/quota space', "/fixture/quota'quote", '0'] as $path) {
+    foreach ($paths as $path) {
         [$result, $events] = operationObserve(__NAMESPACE__.'\\pmssQuotaFileHeaderInvalid', [$path, $type]);
         $valid[] = [$result, $events, (bool) pmssTestingStreamLeaksClose([$GLOBALS['handle']])];
     }
@@ -86,7 +87,7 @@ echo json_encode([$invalid, $valid]);
 PHP;
         $expected = [];
         foreach (['user', 'group'] as $type) {
-            foreach (['/fixture/aquota', 'relative/aquota', '/fixture/quota space', "/fixture/quota'quote", '0'] as $path) {
+            foreach ($paths as $path) {
                 $expected[] = [false, [['is_file', $path], ['open', $path, 'rb'], ['read', 8], ['close']], false];
             }
         }

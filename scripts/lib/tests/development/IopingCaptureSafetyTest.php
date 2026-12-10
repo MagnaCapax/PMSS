@@ -4,6 +4,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/inputFixture.php';
 
 class IopingCaptureSafetyTest extends TestCase
 {
@@ -11,14 +12,11 @@ class IopingCaptureSafetyTest extends TestCase
     {
         $output = self::OUTPUT;
         $captures = [null, false, true, 0, 1.0, '0', 'capture', [], ['stdout' => $output], ['rc' => 0]];
-        foreach ([null, false, true, '0', '0suffix', '124', '137oops', '', 0.0, 0.5, -0.5,
-            124.0, 137.5, INF, NAN, [], [0]] as $status) {
-            $captures[] = ['rc' => $status, 'stdout' => $output, 'stderr' => $output];
-        }
-        foreach ([null, false, true, 0, 1.5, [], ['time=1 ms']] as $value) {
-            $captures[] = ['rc' => 0, 'stdout' => $value, 'stderr' => $output];
-            $captures[] = ['rc' => 0, 'stdout' => '', 'stderr' => $value];
-        }
+        foreach (\pmssTestingFieldMutations(['rc' => 0, 'stdout' => $output, 'stderr' => $output], ['rc'],
+            [null, false, true, '0', '0suffix', '124', '137oops', '', 0.0, 0.5, -0.5,
+                124.0, 137.5, INF, NAN, [], [0]]) as [, $capture]) $captures[] = $capture;
+        foreach (\pmssTestingFieldMutations(['rc' => 0, 'stdout' => '', 'stderr' => $output], ['stdout', 'stderr'],
+            [null, false, true, 0, 1.5, [], ['time=1 ms']]) as [, $capture]) $captures[] = $capture;
         $script = $this->fixture().'$captures = '.var_export($captures, true).';'.<<<'PHP'
 $stream = \pmssTestingMemoryStreamCreate();
 $text = \pmssTestingStringableValue('', new \RuntimeException('unexpected text conversion'));
