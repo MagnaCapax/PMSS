@@ -331,19 +331,19 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   frozen common harness: `pmssRunInlinePhpJson()` drops their separate diagnostic
   and explicit exit-status assertion. No extraction was made; runtime LOC and
   concepts deltas remain 0. ADR 0022's delivery prerequisite remains unresolved.
-  The latest 2026-12-09 recheck started from tracked paths rather than recent
-  changes: seven-significant-line comparisons across 1,090 PHP/automation paths
-  (230-byte minimum) found two overlapping three-file groups in these loaders.
-  Function comparisons over the 2,560 tracked PHP paths found no three-file
-  runtime group of at least 35 tokens after variable normalization, including
-  a second pass normalizing literals. Token windows covered 1,033 PHP paths
-  outside excluded bundled/test trees; shorter matches also selected imports,
-  data tables, filesystem checks and process cleanup. Reading the facades and
-  [ADR 0322](adr/0322-panel-facade-legacy-loader-compatibility.md) reconfirmed the
-  unresolved delivery prerequisite. These thresholds do not exclude other
-  duplication. The architectural stop applies: runtime LOC delta 0; concepts
-  delta 0; the DRY objective remains unmet. No runtime, cooling-period or
-  protected harness files changed; tests remain on CI/the testing machine.
+  The 2026-12-10 tracked-tree recheck selected 3,718 source paths by extension,
+  PHP prefix or shebang, including bundled and extensionless files. Five-line windows
+  across 1,100 non-test paths outside excluded bundled trees (140-byte minimum,
+  variable/declaration-name normalization) found eight three-file groups: these
+  fallbacks and iterator setup with distinct ownership, manifest, fixture-copy and
+  standalone snapshot policies. Whole-function comparisons across 1,024 runtime PHP
+  paths examined 4,011 declarations, balancing interpolation braces and normalizing
+  variables, identifiers and literals: no three-copy group reached 25 tokens, even
+  within one file. Facade, statistics-contract and compatibility-fixture review
+  reconfirmed [ADR 0322](adr/0322-panel-facade-legacy-loader-compatibility.md)'s delivery
+  prerequisite. These thresholds do not exclude other duplication. Architectural
+  stop: runtime LOC delta 0; concepts delta 0; consolidation remains unmet. Only this
+  audit changed; diff/whitespace review applies. Tests stay on CI/the testing VM.
 
 ## Recently Completed
 
