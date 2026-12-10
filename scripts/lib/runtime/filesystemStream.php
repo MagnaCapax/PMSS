@@ -42,13 +42,15 @@ function pmssRegularFileOpenVerified(string $path, ?array $pathStat = null, ?arr
     if (!pmssStreamHandleIsOpen($handle)) return false;
     $verified = false;
     try {
-        $verified = pmssLockFileHandleMatchesPath($handle, $path, $pathStat, $handleStat);
+        // Metadata callbacks may retire the stream; transfer only a still-live handle.
+        $verified = pmssLockFileHandleMatchesPath($handle, $path, $pathStat, $handleStat)
+            && pmssStreamHandleIsOpen($handle);
         return $verified ? $handle : false;
     } finally {
         if (!$verified) {
             // Rejected acquisition must not expose metadata from an unverified inode, even if close throws.
             $handleStat = null;
-            fclose($handle);
+            if (pmssStreamHandleIsOpen($handle)) fclose($handle);
         }
     }
 }

@@ -68,13 +68,15 @@ function pmssSupportLocalRegularFileOpenVerified(string $path, ?array $pathStat 
     if (!pmssSupportLocalStreamHandleIsOpen($handle)) return false;
     $verified = false;
     try {
-        $verified = pmssSupportLocalLockFileHandleMatchesPath($handle, $path, $pathStat, $handleStat);
+        // Metadata callbacks may retire the stream; transfer only a still-live handle.
+        $verified = pmssSupportLocalLockFileHandleMatchesPath($handle, $path, $pathStat, $handleStat)
+            && pmssSupportLocalStreamHandleIsOpen($handle);
         return $verified ? $handle : false;
     } finally {
         if (!$verified) {
             // Rejected acquisition must not expose metadata from an unverified inode, even if close throws.
             $handleStat = null;
-            fclose($handle);
+            if (pmssSupportLocalStreamHandleIsOpen($handle)) fclose($handle);
         }
     }
 }

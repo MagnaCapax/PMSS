@@ -15,17 +15,18 @@ class VerifiedOpenMetadataSafetyTest extends TestCase
         foreach ([[true, 'ok'], [false, 'ok'], [false, 'false'],
             [false, 'RuntimeException'], [false, 'Error'], ['RuntimeException', 'ok'],
             ['Error', 'ok'], ['RuntimeException', 'Error'], ['Error', 'RuntimeException']] as [$match, $cleanup]) {
-            foreach ([false, true] as $supplied) {
-                $cases[] = [$match, $cleanup, $supplied];
-                $success = $match === true;
+            foreach ([[false, false], [false, true], [true, false], [true, true]] as [$supplied, $retired]) {
+                $cases[] = [$match, $cleanup, $supplied, $retired];
+                $success = $match === true && !$retired;
                 $events = $supplied ? [] : ['cache', 'lstat'];
                 $events[] = ['open', '/fixture/state', 'rbn'];
                 $events[] = 'match';
-                if (!$success) $events[] = ['close', null];
-                // The original matcher fault propagates unless cleanup raises its own fault.
-                $fault = !$success && in_array($cleanup, ['RuntimeException', 'Error'], true)
+                if ($retired) $events[] = 'retire';
+                if (!$success && !$retired) $events[] = ['close', null];
+                // Retired streams skip cleanup; otherwise its fault still takes precedence.
+                $fault = !$success && !$retired && in_array($cleanup, ['RuntimeException', 'Error'], true)
                     ? 'cleanup' : (is_string($match) ? 'match' : null);
-                $expected[] = [$success, $match === false && $fault === null, $success || $cleanup === 'false',
+                $expected[] = [$success, !$success && $fault === null, !$retired && ($success || $cleanup === 'false'),
                     $success ? ['dev' => 1, 'ino' => 2] : null, $fault, true, $events];
             }
         }
@@ -50,6 +51,11 @@ function __PREFIX__FilesystemPathHasNulByte($path) { return strpos($path, "\0") 
 function __PREFIX__LockFileHandleMatchesPath($handle, $path, $entry, &$metadata) {
     observe('match');
     $metadata = ['dev' => 1, 'ino' => 2];
+    // Simulate a stream-stat callback retiring the acquired stream before returning or throwing.
+    if ($GLOBALS['retired']) {
+        observe('retire');
+        \fclose($handle);
+    }
     if ($GLOBALS['matchFault'] !== null) throw $GLOBALS['matchFault'];
     return $GLOBALS['match'];
 }
@@ -60,10 +66,11 @@ PHP
             $script .= '$cases = '.var_export($cases, true).';'.str_replace('__OPENER__', $prefix.'RegularFileOpenVerified', <<<'PHP'
 $results = [];
 $GLOBALS['snapshot'] = ['mode' => 0100644, 'dev' => 1, 'ino' => 2];
-foreach ($cases as [$match, $cleanup, $supplied]) {
+foreach ($cases as [$match, $cleanup, $supplied, $retired]) {
     $GLOBALS['stream'] = null;
     $GLOBALS['metadata'] = ['stale' => true];
     $GLOBALS['match'] = $match; $GLOBALS['cleanup'] = $cleanup;
+    $GLOBALS['retired'] = $retired;
     $GLOBALS['matchFault'] = is_string($match) ? new $match('match failure') : null;
     $GLOBALS['cleanupFault'] = in_array($cleanup, ['RuntimeException', 'Error'], true)
         ? new $cleanup('cleanup failure') : null;
