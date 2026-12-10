@@ -51,10 +51,8 @@ PHP;
     {
         $script = $this->fixture().<<<'PHP'
 $observed = \pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
-    $values = array_merge([true, false, null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'true'],
-        array_values($containers));
     $rows = [];
-    foreach ($values as $value) {
+    foreach (array_merge([true, false, null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'true'], $containers) as $value) {
         caseStart([], null);
         $GLOBALS['stage'] = 'close'; $GLOBALS['value'] = $value;
         [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserSliceMemswWrite', ['/fixture/limit', '4096']);

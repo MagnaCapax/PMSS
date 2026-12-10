@@ -37,11 +37,10 @@ PHP;
 $GLOBALS['text'] = [1 => "out\0bytes\n", 2 => "err\0bytes\n"];
 $observed = \pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
     $failures = []; $count = 0;
-    $values = [
+    foreach ([
         'ready' => array_merge([null, false, true, -1, 2, PHP_INT_MAX, 0.0, 1.0, INF, NAN, '', '0', '1'], $containers),
         'chunk' => array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN], $containers),
-    ];
-    foreach ($values as $field => $inputs) foreach ($inputs as $value) {
+    ] as $field => $inputs) foreach ($inputs as $value) {
         foreach ([1, 2] as $slot) foreach ([0, 3] as $limit) foreach (['', 'stream failed'] as $diagnostic) {
             foreach ([false, true] as $mirror) {
                 $GLOBALS['field'] = $field; $GLOBALS['value'] = $value; $GLOBALS['slot'] = $slot;

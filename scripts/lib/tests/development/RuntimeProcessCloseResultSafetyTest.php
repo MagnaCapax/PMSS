@@ -12,10 +12,9 @@ class RuntimeProcessCloseResultSafetyTest extends TestCase
     {
         $script = $this->fixture().<<<'PHP'
 $capture = \pmssTestingTextContainerCapture('0', static function ($containers, $stream) {
-    $values = array_merge([null, false, true, 0.0, -0.0, 7.5, INF, -INF, NAN, '', '0', '-1', '7', "\0"],
-        array_values($containers));
     $failures = [];
-    foreach ($values as $index => $value) foreach ([null, ['exitcode' => 0], ['exitcode' => 7]] as $status) {
+    foreach (array_merge([null, false, true, 0.0, -0.0, 7.5, INF, -INF, NAN, '', '0', '-1', '7', "\0"],
+        array_values($containers)) as $index => $value) foreach ([null, ['exitcode' => 0], ['exitcode' => 7]] as $status) {
         if (closeObserve($value, $status) !== [-1, true, false, ['close']]) $failures[] = $index;
     }
     return [$failures, ftell($stream)];

@@ -15,10 +15,9 @@ echo json_encode(\pmssTestingTextContainerCapture('directory-handle', static fun
     // Live memory streams model valid directory handles in the ordinary scan cases.
     unset($containers['stream']);
     $context = stream_context_create();
-    $values = array_merge([null, false, true, 0, 1, -1, 1.0, INF, NAN, '', 'directory-handle', $context],
-        array_values($containers));
     $failures = [];
-    foreach ($values as $index => $value) {
+    foreach (array_merge([null, false, true, 0, 1, -1, 1.0, INF, NAN, '', 'directory-handle', $context],
+        array_values($containers)) as $index => $value) {
         $GLOBALS['openResult'] = $value;
         $expected = [['[FORK] diag: kernel procs=n/a pid_max=n/a threads_max=n/a loadavg=n/a'],
             ['open', 'cgroup'], ['17', '99']];

@@ -22,10 +22,8 @@ class StreamCloseEvidenceSafetyTest extends TestCase
         $script = $this->fixture().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('true', static function ($containers) use ($operations) {
     // Every operation reaches closure with usable input; only the completion observation changes.
-    $values = array_merge([true, false, null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'true'],
-        array_values($containers));
     $rows = [];
-    foreach ($values as $value) {
+    foreach (array_merge([true, false, null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'true'], $containers) as $value) {
         $GLOBALS['closeResult'] = $value;
         $GLOBALS['faults'] = [];
         foreach ($operations as $operation) {

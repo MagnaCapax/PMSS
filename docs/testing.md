@@ -454,6 +454,9 @@ Malformed-input fixtures use `pmssTestingStringableValue()` and
 `pmssTestingClosedMemoryStreamCreate()` from `scripts/lib/testing/inputFixture.php`;
 seeded readers reuse `pmssTestingMemoryStreamCreate()`. Keep conversion counts,
 stream positions, refusal assertions and live-stream cleanup at the callers.
+Single-use observation catalogs belong directly in their `foreach` expressions.
+Value-only consumers can merge the named container catalog without reindexing;
+retain `array_values()` when failure reports use numeric case indices.
 Process-row, SCGI queue and storage capture/space refusal matrices share those
 conversion objects while retaining their original values, case order and assertions.
 Storage inventory and raw-column refusals use the same conversion objects.
