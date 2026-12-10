@@ -73,6 +73,20 @@ or empty, skipping`.
 
 Note: Jellyfin requires FFmpeg 4.4+ for startup. The script uses distro ffmpeg when it meets that floor, or an explicit `--jellyfin-ffmpeg` path when provided. On Debian 11 and other hosts with older or missing ffmpeg, Jellyfin is skipped with instructions to install a user-local static build under `~/.bin` and rerun with that flag. Hardware-transcoding tuning remains an explicit, opt-in workflow; see `docs/hardware-transcoding.md`.
 
+On amd64 CPUs without SSE4.1, each Jellyfin install stages the Linux x64
+`libe_sqlite3.so` from [SQLitePCLRaw.lib.e_sqlite3 2.1.14](https://www.nuget.org/packages/SQLitePCLRaw.lib.e_sqlite3/2.1.14)
+to avoid the [bundled SQLite SIGILL regression](https://github.com/ericsink/SQLitePCL.raw/issues/652).
+Mandatory SHA256 pins for both the NuGet package and extracted library were
+calculated from the official NuGet download on 2026-12-10. Verification happens
+before the existing-config prompt or any managed-path reset; the verified
+library replaces the bundled one immediately after Jellyfin extraction.
+Missing `unzip`/`sha256sum`, download failure or extraction failure skips only
+Jellyfin and preserves its existing files. Either hash mismatch aborts the
+installer, per [ADR 0277](adr/0277-media-stack-archive-checksum-policy.md).
+Private home-directory staging is cleaned on exit, including a declined reset
+or prompt EOF. Dry runs describe the replacement without downloading it.
+Other architectures and CPUs advertising SSE4.1 retain the bundled library.
+
 ## Prerequisites
 - `ss` (from iproute2), `curl` or `wget`, `tar`, `tmux`
 - Python 3 with `venv` module for SABnzbd/Cloudplow

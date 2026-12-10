@@ -123,6 +123,8 @@ OVR_SAB_VERSION=""
 OVR_JELLYFIN_URL=""
 OVR_JELLYFIN_FFMPEG=""
 JELLYFIN_INSTALL_ENABLED=1
+JELLYFIN_SKIP_REASON=""
+JELLYFIN_SQLITE_STAGE=""
 
 print_usage() {
 	cat <<USAGE
@@ -511,6 +513,11 @@ fetch_checksums_file() {
 
 # Report unpinned downloads last, including when a later installation step fails.
 checksum_summary() {
+	# Both EXIT handlers reach here, including failures before the config prompt.
+	if [[ -n "${JELLYFIN_SQLITE_STAGE:-}" ]]; then
+		rm -f -- "$JELLYFIN_SQLITE_STAGE/sqlite.nupkg" "$JELLYFIN_SQLITE_STAGE/libe_sqlite3.so" || true
+		rmdir -- "$JELLYFIN_SQLITE_STAGE" 2>/dev/null || true
+	fi
 	[[ ${#CHECKSUMS_SKIPPED[@]} -gt 0 ]] || return 0
 	log_warn "Downloads without checksum verification (${#CHECKSUMS_SKIPPED[@]}):"
 	printf '  %s\n' "${CHECKSUMS_SKIPPED[@]}" >&2
@@ -848,10 +855,58 @@ jellyfin_ffmpeg_configure_fallback() {
 	fi
 
 	JELLYFIN_INSTALL_ENABLED=0
+	JELLYFIN_SKIP_REASON="FFmpeg ${JELLYFIN_MIN_FFMPEG_VERSION}+ is required; install user-local FFmpeg and rerun with --jellyfin-ffmpeg=$home_ffmpeg"
 	log_err "Skipping Jellyfin: FFmpeg ${JELLYFIN_MIN_FFMPEG_VERSION}+ is required for Jellyfin startup."
 	log_err "Install a user-local static FFmpeg at $home_ffmpeg, then rerun:"
 	log_err "  bash install-media-stack.sh --jellyfin-ffmpeg=$home_ffmpeg"
 	log_warn "Continuing with Radarr, Sonarr, Prowlarr, SABnzbd, and Cloudplow."
+}
+
+# Stage upstream's fixed SQLite before any prompt, session stop or managed-path reset.
+jellyfin_sqlite_preflight() {
+	[[ "$JELLYFIN_INSTALL_ENABLED" -eq 1 && "$ARCH" == amd64 ]] || return 0
+	grep -qw sse4_1 /proc/cpuinfo 2>/dev/null && return 0
+	local url="https://api.nuget.org/v3-flatcontainer/sqlitepclraw.lib.e_sqlite3/2.1.14/sqlitepclraw.lib.e_sqlite3.2.1.14.nupkg"
+	local package_hash="b7e9e18df72c812df2c4769b6ab685de0447f8080f39c5a28ab11145d79a36f0"
+	local library_hash="4dc77b4c5c49be108470ada98911a5db7af9be23e923fdc2d00e2b93f55d70ac"
+	if [[ $DRY_RUN -eq 1 ]]; then
+		log_info "[dry-run] would stage pinned SQLitePCLRaw 2.1.14 for Jellyfin on CPU without SSE4.1"
+		return 0
+	fi
+	if ! command -v unzip >/dev/null 2>&1 || ! command -v sha256sum >/dev/null 2>&1; then
+		JELLYFIN_INSTALL_ENABLED=0
+		JELLYFIN_SKIP_REASON="CPU lacks SSE4.1; unzip and sha256sum are required for the SQLite compatibility library; install the missing tools and rerun"
+		return 0
+	fi
+	# Keep staging private and on the home filesystem so publication is a rename.
+	JELLYFIN_SQLITE_STAGE=$(mktemp -d "$HOME/.jellyfin-sqlite.XXXXXX") || exit 1
+	if ! fetch "$url" "$JELLYFIN_SQLITE_STAGE/sqlite.nupkg"; then
+		JELLYFIN_INSTALL_ENABLED=0
+		JELLYFIN_SKIP_REASON="CPU lacks SSE4.1; SQLite compatibility download failed; rerun to retry"
+		return 0
+	fi
+	# These pins are mandatory, independent of the optional account checksum file.
+	if ! printf '%s  %s\n' "$package_hash" "$JELLYFIN_SQLITE_STAGE/sqlite.nupkg" | sha256sum --check --status; then
+		log_err "Jellyfin SQLite package CHECKSUM MISMATCH — aborting before changing Jellyfin"
+		exit 1
+	fi
+	if ! unzip -p "$JELLYFIN_SQLITE_STAGE/sqlite.nupkg" runtimes/linux-x64/native/libe_sqlite3.so >"$JELLYFIN_SQLITE_STAGE/libe_sqlite3.so"; then
+		JELLYFIN_INSTALL_ENABLED=0
+		JELLYFIN_SKIP_REASON="CPU lacks SSE4.1; SQLite compatibility extraction failed; rerun to retry"
+		return 0
+	fi
+	if ! printf '%s  %s\n' "$library_hash" "$JELLYFIN_SQLITE_STAGE/libe_sqlite3.so" | sha256sum --check --status; then
+		log_err "Jellyfin SQLite library CHECKSUM MISMATCH — aborting before changing Jellyfin"
+		exit 1
+	fi
+	log_ok "Staged verified SQLitePCLRaw 2.1.14 for Jellyfin (CPU lacks SSE4.1)"
+}
+
+# Replace only the extracted Jellyfin library, before any first start.
+jellyfin_sqlite_apply() {
+	[[ $DRY_RUN -eq 0 && -n "$JELLYFIN_SQLITE_STAGE" ]] || return 0
+	mv -fT -- "$JELLYFIN_SQLITE_STAGE/libe_sqlite3.so" "$HOME/.bin/jellyfin/libe_sqlite3.so" || exit 1
+	log_ok "Replaced Jellyfin SQLite with verified SQLitePCLRaw 2.1.14 (CPU lacks SSE4.1)"
 }
 
 managed_install_path_reset() {
@@ -1698,6 +1753,7 @@ if [[ -z "$SECURE_APP" ]]; then
 	esac
 
 	jellyfin_ffmpeg_configure_fallback
+	jellyfin_sqlite_preflight
 
 	# Preserve unrelated ~/.bin contents on reruns; only managed media-stack paths are refreshed.
 	if [ -d "$HOME/.bin" ] && [ "$(ls -A "$HOME/.bin" 2>/dev/null)" ]; then
@@ -1717,6 +1773,7 @@ if [[ -z "$SECURE_APP" ]]; then
 			else
 				# Keep shared runtime repair reachable without resetting Jellyfin state.
 				JELLYFIN_INSTALL_ENABLED=0
+				JELLYFIN_SKIP_REASON="existing Jellyfin config was retained; rerun and accept the reset to reinstall"
 				log_warn "Leaving existing Jellyfin config untouched; skipping Jellyfin for this run."
 			fi
 		fi
@@ -2582,7 +2639,7 @@ media_stack_start_apps() {
 			"export DOTNET_ROOT=\"$DOTNET_ROOT_PATH\"; export JELLYFIN_CONFIG_DIR=\"$JELLYFIN_CONFIG_DIR\"; export JELLYFIN_DATA_DIR=\"$JELLYFIN_DATA_DIR\"; export JELLYFIN_LOG_DIR=\"$JELLYFIN_LOG_DIR\"; export TMPDIR=\"$JELLYFIN_DATA_DIR/tmp\"; export ASPNETCORE_URLS=\"http://127.0.0.1:${JELLYFIN_PORT}\"; mkdir -p \"$JELLYFIN_DATA_DIR/tmp\" && cd \"$HOME/.bin/jellyfin\" && ionice -c 2 -n 4 nice -n 19 \"$DOTNET_ROOT_PATH/dotnet\" jellyfin.dll 2>&1 | tee -a \"$JELLYFIN_LOG_DIR/jellyfin.log\"" \
 			"Jellyfin DLL not found at $HOME/.bin/jellyfin/jellyfin.dll"
 	else
-		log_warn "Skipping Jellyfin start; FFmpeg ${JELLYFIN_MIN_FFMPEG_VERSION}+ is not configured"
+		log_warn "Skipping Jellyfin start; ${JELLYFIN_SKIP_REASON:-not selected for this run}"
 	fi
 
 	media_stack_start_servarr_app "sonarr" "Sonarr" "Sonarr.dll" ""
@@ -3084,6 +3141,7 @@ if [[ "$JELLYFIN_INSTALL_ENABLED" -eq 1 ]]; then
 	fetch_verified_archive "$JELLYFIN_URL" "${app}.tar.gz" "Jellyfin" "${JF_FILENAME:-override}"
 	mkdir -p "${app}"
 	extract_tgz "${app}.tar.gz" "${app}" 1
+	jellyfin_sqlite_apply
 	# Preserve the working config until the new build is ready to configure.
 	if [[ "$JELLYFIN_CONFIG_RESET" -eq 1 ]]; then
 		jellyfin_config_dir_reset
@@ -3167,7 +3225,7 @@ SYSXML
 		fi
 	fi
 else
-	log_warn "Skipping Jellyfin install; rerun with --jellyfin-ffmpeg=$HOME/.bin/ffmpeg after installing FFmpeg ${JELLYFIN_MIN_FFMPEG_VERSION}+"
+	log_warn "Skipping Jellyfin install; $JELLYFIN_SKIP_REASON"
 fi
 echo ""
 
@@ -3260,7 +3318,7 @@ if [[ "$JELLYFIN_INSTALL_ENABLED" -eq 1 ]]; then
 	echo "JELLYFIN-MEDIA-PATH = $HOME/data"
 	echo "JELLYFIN-LIBRARY-GUIDANCE = Jellyfin cannot list /home on PMSS; type the full path above into the folder field instead of selecting /home."
 else
-	echo "JELLYFIN-SKIPPED = install FFmpeg ${JELLYFIN_MIN_FFMPEG_VERSION}+ under ~/.bin and rerun with --jellyfin-ffmpeg=$HOME/.bin/ffmpeg"
+	echo "JELLYFIN-SKIPPED = $JELLYFIN_SKIP_REASON"
 fi
 echo "PUBLIC-IP (do not expose ports): ${PUBLIC_IP}"
 
@@ -3296,8 +3354,7 @@ echo "================== SECURITY WARNING =================="
 if [[ "$JELLYFIN_INSTALL_ENABLED" -eq 1 ]]; then
 	echo "Jellyfin admin auth was configured before the public proxy was restarted."
 else
-	echo "Jellyfin was skipped because FFmpeg ${JELLYFIN_MIN_FFMPEG_VERSION}+ is not configured."
-	echo "Install user-local FFmpeg and rerun with --jellyfin-ffmpeg=$HOME/.bin/ffmpeg."
+	echo "Jellyfin was skipped: $JELLYFIN_SKIP_REASON"
 fi
 echo "The /public-${USERNAME}/ paths are intentionally public at proxy level."
 echo "Use the app-level credentials in $MEDIA_STACK_CREDENTIALS_FILE."
