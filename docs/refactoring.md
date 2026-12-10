@@ -1505,6 +1505,11 @@ Managed-handle, torrent-lock and configuration-publication fixtures keep scenari
 catalogs in the parent and compare ordered batches without echoed case labels.
 Systemd timer matrices likewise compare complete batches, retaining exit checks.
 
+Inline child fixtures run at PHP's top level, where loop variables already share
+storage with same-named `$GLOBALS` entries. File, pipe, snapshot, systemd and
+throttle fixtures omit redundant self-assignments; callback-local publication,
+per-case resets, input matrices and assertions remain explicit.
+
 Process and monitoring fixtures use `TestCase::pmssWriteFiles()` for ordered
 file trees and `pmssWriteSymlinks()` for executable, namespace and descriptor links. The shared
 fixture trait creates parents once; callers retain field bytes, absent entries,

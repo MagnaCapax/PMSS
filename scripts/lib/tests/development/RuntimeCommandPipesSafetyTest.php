@@ -35,13 +35,12 @@ foreach ([[], [0], [1], [2], [0, 1], [1, 2], [2, 0, 1]] as $slots) {
     foreach ([false, true] as $errorFirst) {
         foreach ([false, true] as $returnFalse) {
             $GLOBALS['handles'] = [\pmssTestingMemoryStreamCreate(), \pmssTestingMemoryStreamCreate(), \pmssTestingMemoryStreamCreate()];
-            $GLOBALS['failures'] = []; $GLOBALS['returnFalse'] = $returnFalse;
+            $GLOBALS['failures'] = [];
             foreach ($slots as $index) {
                 // Mix throwable families so later failures cannot replace the first.
                 $GLOBALS['failures'][$index] = ($errorFirst !== ($index % 2 === 1))
                     ? new \Error('close failure') : new \RuntimeException('close failure');
             }
-            $handles = $GLOBALS['handles'];
             $closed = \pmssTestingClosedMemoryStreamCreate();
             $context = stream_context_create();
             // Invalid entries and aliases stay harmless; shared capture observes leaks before cleanup.

@@ -38,7 +38,6 @@ PHP;
 $results = [];
 foreach ($cases as $path) {
     foreach ($snapshots as $snapshot) {
-        $GLOBALS['snapshot'] = $snapshot;
         foreach ([false, true] as $supplied) {
             $GLOBALS['handle'] = null;
             $metadata = ['stale' => true];

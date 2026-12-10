@@ -72,8 +72,6 @@ PHP;
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$operation, $snapshot, $sourceClosed, $targetClosed]) {
-    $GLOBALS['snapshot'] = $snapshot;
-    $GLOBALS['sourceClosed'] = $sourceClosed; $GLOBALS['targetClosed'] = $targetClosed;
     $GLOBALS['handles'] = []; $logs = [];
     $logger = static function ($line) use (&$logs) { $logs[] = $line; };
     $arguments = $operation === 'backup'

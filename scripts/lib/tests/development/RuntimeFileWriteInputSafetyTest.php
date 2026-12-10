@@ -43,7 +43,6 @@ PHP;
         $script = $this->writeFixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$path, $bytes, $result, $flags, $custom]) {
-    $GLOBALS['result'] = $result;
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssFileWriteComplete', [$path, $bytes, $flags, $custom ? $writer : null]);
 }
 echo json_encode($rows);

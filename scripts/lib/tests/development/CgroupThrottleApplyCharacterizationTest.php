@@ -23,7 +23,7 @@ PHP;
 $rows = [];
 $operation = __NAMESPACE__.'\\'.($clear ? 'pmssCgroupIopsReadClear' : 'pmssCgroupThrottleResultLog');
 foreach ($cases as $case) {
-    $GLOBALS['case'] = $case; $GLOBALS['events'] = []; $written = 7; $errors = 3;
+    $GLOBALS['events'] = []; $written = 7; $errors = 3;
     [$result, $output] = \pmssTestingStdoutCapture($operation, $clear
         ? ['fixtur01', 1001, '8:0', $case['dry'] ?? false, &$written, &$errors, $case['recorded'] ?? null]
         : [$case['result'], 'fixtur01', 1001, 'read', $case['unit'],

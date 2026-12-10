@@ -40,10 +40,7 @@ PHP;
     {
         $script = $this->fixture().<<<'PHP'
 $rows = [];
-foreach ([false, true] as $unlocked) {
-    $GLOBALS['unlocked'] = $unlocked;
-    $rows[] = snapshotObserve();
-}
+foreach ([false, true] as $unlocked) $rows[] = snapshotObserve();
 echo json_encode($rows);
 PHP;
         $this->assertSame(array_fill(0, 2, $this->row(0, ['open', 'callback', 'flush', 'close'])),

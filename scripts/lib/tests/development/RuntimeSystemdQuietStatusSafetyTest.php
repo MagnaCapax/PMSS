@@ -54,8 +54,6 @@ PHP;
 $failures = [];
 foreach (['', '0', 'ignored output', " \t\r\n", "ignored\0output"] as $result) {
     foreach ([null, false, true, 0, 1, 3, 127, -1, '0', 0.0, [], new \stdClass()] as $status) {
-        $GLOBALS['result'] = $result;
-        $GLOBALS['status'] = $status;
         foreach (['is-active', 'is-enabled'] as $action) {
             if (pmssSystemdUnitQuietStatus($action, 'fixture.service') !== ($status === 0)) $failures[] = $action;
         }
@@ -77,7 +75,6 @@ PHP;
 $failures = [];
 foreach (['pmssSystemdUnitIsActive' => 'is-active', 'pmssSystemdUnitIsEnabled' => 'is-enabled'] as $name => $action) {
     foreach (['fixture.service', ' fixture@unit.timer ', 'fixture'] as $unit) foreach ([0, 3] as $status) {
-        $GLOBALS['status'] = $status;
         if (operationObserve(__NAMESPACE__.'\\'.$name, [$unit]) !== [$status === 0, [
             ['runtime', '/run/systemd/system'], ['execute', 'systemctl '.$action.' --quiet '.escapeshellarg($unit)],
         ]]) $failures[] = [$name, $unit, $status];
@@ -100,7 +97,6 @@ foreach ([
     ['is-enabled', '-fixture.service', true, [['runtime', '/run/systemd/system']]],
     ['is-active', "fixture.service\0", true, [['runtime', '/run/systemd/system']]],
 ] as $index => [$action, $unit, $available, $events]) {
-    $GLOBALS['available'] = $available;
     if (operationObserve(__NAMESPACE__.'\\pmssSystemdUnitQuietStatus', [$action, $unit]) !== [null, $events]) $failures[] = $index;
 }
 echo json_encode($failures);
