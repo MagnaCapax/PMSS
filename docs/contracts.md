@@ -124,6 +124,15 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
 
 ## Runtime Execution & Profiling
 
+- `pmssCliEntrypointScriptResolve()` requires nonempty, NUL-free canonical path
+  strings before probing a base directory or target script. Directory/file probes
+  must return native `true`; malformed observations retain the existing base or
+  script resolution exception without conversion hooks or partial delegation.
+  Valid canonical paths retain their bytes, probe order, root refusal and subtree
+  containment. `RuntimeCliResolutionEvidenceSafetyTest` intercepts acquisition
+  with memory-only inputs; execution stays on the testing machine, with changed-file
+  PHP syntax checks on the devbox.
+
 - `pmssCgroupSelfEntries()` in `scripts/lib/runtime/system.php` requires NUL-free
   string rows from the membership-file read before normalization. Any non-string
   or NUL-containing row invalidates the snapshot, returning `[]`; the diagnostic

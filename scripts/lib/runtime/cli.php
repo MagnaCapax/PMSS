@@ -79,12 +79,16 @@ function pmssCliEntrypointScriptResolve(string $baseDir, string $relativePath): 
     }
 
     $baseReal = realpath($baseDir);
-    if ($baseReal === false || $baseReal === DIRECTORY_SEPARATOR || !is_dir($baseReal)) {
+    // Canonical observations must be usable text before probing or composing a child path.
+    if (!is_string($baseReal) || $baseReal === '' || pmssFilesystemPathHasNulByte($baseReal)
+        || $baseReal === DIRECTORY_SEPARATOR || is_dir($baseReal) !== true) {
         throw new RuntimeException('Unsafe CLI entrypoint base directory');
     }
 
     $scriptReal = realpath(rtrim($baseReal, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.$relativePath);
-    if ($scriptReal === false || !is_file($scriptReal)) {
+    // Only native file evidence may transfer a resolved script to the wrapper.
+    if (!is_string($scriptReal) || $scriptReal === '' || pmssFilesystemPathHasNulByte($scriptReal)
+        || is_file($scriptReal) !== true) {
         throw new RuntimeException('Unable to resolve CLI entrypoint script');
     }
 
