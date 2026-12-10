@@ -1,230 +1,223 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../common/CodexLauncherTestCase.php';
 
-/** Exercise CI log and run selection with local command stubs only. */
-class AgenticCiLogFetchTest extends TestCase
+/** The CI repair launcher and its fetcher against a gh stand-in that answers only the calls they make: no network, no auth. */
+class AgenticCiLogFetchTest extends CodexLauncherTestCase
 {
-    private $script;
+    private const LOG_BUILD = "T ##[group]Run scripts/testing/test-php.sh\nT [FAIL] FooTest::testBar - wrong\nT ##[error]Process completed with exit code 1.\n";
+    private const LOG_LINT = "T ##[group]Run php73-lint\nT PHP Parse error: syntax error in etc/a.php\nT ##[error]Process completed with exit code 255.\n";
 
-    public function setUp(): void
+    /** Jobs 71, 72, 73 of a run, each with the conclusion named for it. */
+    private function jobs(array $conclusions): array
     {
-        $this->script = $this->pmssReadRepoFile('development/agentic-ci.sh');
-    }
-
-    private function runFixture(string $body, string $cwd, array $environment = []): array
-    {
-        $harness = $this->pmssMakeTempDir('pmss-ci-harness-').'/run.sh';
-        $this->pmssWriteExecutableFile($harness, "#!/usr/bin/env bash\nset -euo pipefail\n".$body."\n");
-        $prefix = 'cd '.escapeshellarg($cwd).' && env -u TMP -u TMPDIR';
-        return $this->pmssExecShellCommand($prefix.' '.$this->pmssBuildCommandEnvironmentPrefix($environment)
-            .$this->pmssBuildArgvCommand(['bash', $harness]));
-    }
-
-    private function zipFixture(string $root): string
-    {
-        $source = $root.'/source';
-        $this->pmssEnsureDir($source);
-        $this->pmssWriteFile($source.'/build.txt', "build log\n");
-        $zip = $root.'/run.zip';
-        $result = $this->pmssExecShellCommand('cd '.escapeshellarg($source).' && zip -q '.escapeshellarg($zip).' build.txt');
-        $this->assertSame(0, $result['rc'], $result['output']);
-        return $zip;
-    }
-
-    public function testRunZipUsesSafeDefaultTempDirectory(): void
-    {
-        $root = $this->pmssMakeTempDir('pmss-ci-zip-');
-        $cwd = $root.'/cwd';
-        $this->pmssEnsureDir($cwd);
-        $zip = $this->zipFixture($root);
-        $out = $root.'/out.log';
-        $body = $this->pmssExtractShellFunctions($this->script, ['ci_unzip_to_file'])."\n".
-            'ci_unzip_to_file '.escapeshellarg($zip).' '.escapeshellarg($out);
-        $result = $this->runFixture($body, $cwd);
-        $this->assertSame(0, $result['rc'], $result['output']);
-        $this->assertStringContainsString('build log', (string) file_get_contents($out));
-        $this->assertSame([], scandir($cwd) ? array_values(array_diff(scandir($cwd), ['.', '..'])) : []);
-    }
-
-    public function testRunZipFailsWithoutExtractingWhenTempDirectoryCannotBeCreated(): void
-    {
-        $root = $this->pmssMakeTempDir('pmss-ci-zip-fail-');
-        $cwd = $root.'/cwd';
-        $this->pmssEnsureDir($cwd);
-        $zip = $this->zipFixture($root);
-        $blocked = $root.'/not-a-directory';
-        $this->pmssWriteFile($blocked, 'blocked');
-        $out = $root.'/out.log';
-        $body = $this->pmssExtractShellFunctions($this->script, ['ci_unzip_to_file'])."\n".
-            'ci_unzip_to_file '.escapeshellarg($zip).' '.escapeshellarg($out);
-        $result = $this->runFixture($body, $cwd, ['TMPDIR' => $blocked]);
-        $this->assertTrue($result['rc'] !== 0);
-        $this->assertFalse(file_exists($out));
-        $this->assertSame([], array_values(array_diff(scandir($cwd), ['.', '..'])));
-    }
-
-    public function testEmptyGhJobViewFallsBackToRestText(): void
-    {
-        $root = $this->pmssMakeTempDir('pmss-ci-gh-');
-        $bin = $root.'/bin';
-        $this->pmssEnsureDir($bin);
-        $this->pmssWriteExecutableFile($bin.'/gh', <<<'BASH'
-#!/usr/bin/env bash
-if [[ "$1 $2" == "run view" ]]; then
-    [[ " $* " == *" --json jobs "* ]] && printf '42\n'
-    exit 0
-fi
-if [[ "$1" == api && "$*" == *'/jobs/42/logs'* ]]; then
-    printf 'REST job log\n'
-    exit 0
-fi
-[[ "$1 $2" == "auth token" ]] && printf 'fixture-token\n'
-BASH
-        );
-        $out = $root.'/job.log';
-        $body = 'export PATH='.escapeshellarg($bin).':$PATH' . "\n".
-            'fetch_mode=gh; run_id=7; repo_full=MagnaCapax/PMSS; SUMMARY=/dev/null; OUTDIR='.escapeshellarg($root)."\n".
-            'ci_api_download_zip() { return 1; }' . "\n".
-            $this->pmssExtractShellFunctions($this->script, ['fetch_job_log'])."\n".
-            'fetch_job_log build '.escapeshellarg($out);
-        $result = $this->runFixture($body, $root);
-        $this->assertSame(0, $result['rc'], $result['output']);
-        $this->assertSame("REST job log\n", file_get_contents($out));
-    }
-
-    public function testCurlJobLogIsPlainText(): void
-    {
-        $root = $this->pmssMakeTempDir('pmss-ci-curl-');
-        $bin = $root.'/bin';
-        $this->pmssEnsureDir($bin);
-        $this->pmssWriteExecutableFile($bin.'/curl', <<<'BASH'
-#!/usr/bin/env bash
-for arg in "$@"; do url="$arg"; done
-case "$url" in
-    */jobs/42/logs) printf 'REST curl log\n';;
-    *) printf '{}';;
-esac
-BASH
-        );
-        $out = $root.'/job.log';
-        $body = 'export PATH='.escapeshellarg($bin).':$PATH' . "\n".
-            'fetch_mode=curl; run_id=7; repo_full=MagnaCapax/PMSS; OUTDIR='.escapeshellarg($root)."\n".
-            'api_base=https://api.github.test' . "\n".
-            'ci_shell_disable_xtrace() { :; }; ci_shell_restore_xtrace() { :; }' . "\n".
-            'codex_json_filter_stdin() { cat >/dev/null; printf "42"; }' . "\n".
-            'ci_api_download_zip() { return 1; }' . "\n".
-            $this->pmssExtractShellFunctions($this->script, ['ci_api_get_json', 'ci_job_id_from_jobs_json', 'fetch_job_log'])."\n".
-            'fetch_job_log build '.escapeshellarg($out);
-        $result = $this->runFixture($body, $root);
-        $this->assertSame(0, $result['rc'], $result['output']);
-        $this->assertSame("REST curl log\n", file_get_contents($out));
-    }
-
-    public function testBothGhRunListsSelectNewestCurrentPush(): void
-    {
-        $root = $this->pmssMakeTempDir('pmss-ci-branch-');
-        $bin = $root.'/bin';
-        $this->pmssEnsureDir($bin);
-        $trace = $root.'/args';
-        $this->pmssWriteExecutableFile($bin.'/gh', <<<'BASH'
-#!/usr/bin/env bash
-printf '%s\n' "$*" >> "$TRACE"
-[[ " $* " != *" --branch "* && " $* " != *" --event "* ]] || exit 1
-[[ " $* " == *" --limit 50 "* ]] || exit 1
-while [[ $# -gt 0 ]]; do
-    if [[ "$1" == --jq ]]; then
-        shift
-        FILTER="$1" php -r '
-            $prefix = "map(select(.headBranch == \"main\" and .event == \"push\" and .status == \"completed\")) | .[0] | .";
-            $filter = getenv("FILTER");
-            if (strpos($filter, $prefix) !== 0) exit(1);
-            $field = substr($filter, strlen($prefix));
-            if (!in_array($field, ["conclusion", "databaseId"], true)) exit(1);
-            foreach (json_decode(getenv("FIXTURE_RUNS"), true) as $run) {
-                if ($run["headBranch"] === "main" && $run["event"] === "push" && $run["status"] === "completed") {
-                    echo $run[$field], "\n";
-                    break;
-                }
-            }
-        '
-        exit $?
-    fi
-    shift
-done
-exit 1
-BASH
-        );
-        $this->pmssWriteExecutableFile($bin.'/git', <<<'BASH'
-#!/usr/bin/env bash
-[[ "$*" == *'rev-parse'* ]] && printf 'main\n' || printf 'https://github.com/MagnaCapax/PMSS\n'
-BASH
-        );
-        $preflight = $this->scriptPart('# Pre-flight: skip session', "\nhave() {");
-        $discovery = $this->scriptPart("run_id=\"\"\nrepo_full=", "\nif [[ -z \"\$run_id\" ]];");
-        $branch = $this->scriptPart('ci_branch=', "\n# Pre-flight: skip session");
-        // Run 10 is the newest push and still in flight: the repair judges run 7, the newest one that finished.
-        $runs = '[{"headBranch":"main","event":"push","status":"in_progress","conclusion":"","databaseId":10},'.
-            '{"headBranch":"other","event":"push","status":"completed","conclusion":"success","databaseId":9},'.
-            '{"headBranch":"main","event":"workflow_dispatch","status":"completed","conclusion":"success","databaseId":8},'.
-            '{"headBranch":"main","event":"push","status":"completed","conclusion":"failure","databaseId":7},'.
-            '{"headBranch":"main","event":"push","status":"completed","conclusion":"success","databaseId":6}]';
-        $body = 'export PATH='.escapeshellarg($bin).':$PATH; export TRACE='.escapeshellarg($trace).
-            '; export FIXTURE_RUNS='.escapeshellarg($runs)."\n".
-            'autocommit=1; dry_run=0; fetch_mode=gh' . "\n".
-            'ci_parse_github_repo() { printf "MagnaCapax/PMSS"; }' . "\n".
-            'ci_validate_github_repo() { return 0; }' . "\n".
-            $branch."\n".$preflight."\n".$discovery."\n".'printf "selected=%s/%s\n" "$latest_conclusion" "$run_id"';
-        $result = $this->runFixture($body, $root);
-        $this->assertSame(0, $result['rc'], $result['output']);
-        $this->assertStringContainsString('selected=failure/7', $result['output']);
-        $calls = file($trace, FILE_IGNORE_NEW_LINES);
-        $this->assertSame(2, count($calls));
-        foreach ($calls as $call) {
-            $this->assertStringContainsAllStrings(['--limit 50', 'headBranch,event,status'], $call);
+        $jobs = [];
+        foreach (array_keys($conclusions) as $i => $name) {
+            $jobs[] = ['id' => 71 + $i, 'name' => $name, 'status' => 'completed', 'conclusion' => $conclusions[$name]];
         }
+        return $jobs;
     }
 
-    public function testCurlRunDiscoveryEncodesBranchAndSelectsPush(): void
+    private function branch(): string
     {
-        $root = $this->pmssMakeTempDir('pmss-ci-curl-branch-');
-        $bin = $root.'/bin';
-        $this->pmssEnsureDir($bin);
-        $trace = $root.'/urls';
-        $this->pmssWriteExecutableFile($bin.'/git', <<<'BASH'
-#!/usr/bin/env bash
-[[ "$*" == *'rev-parse'* ]] && printf 'fix/ci logs\n' || printf 'https://github.com/MagnaCapax/PMSS\n'
-BASH
+        return trim((string) shell_exec('git -C '.escapeshellarg($this->launcherRoot).' rev-parse --abbrev-ref HEAD'));
+    }
+
+    /** Run 7 failed (build and php73-lint failed, smoke passed) five hours ago; $over replaces whole parts of this. */
+    private function ghFixture(array $over = []): string
+    {
+        $branch = $this->branch();
+        $row = static function (int $id, string $status, string $conclusion, string $b, string $event = 'push'): array {
+            return ['databaseId' => $id, 'headBranch' => $b, 'event' => $event, 'status' => $status, 'conclusion' => $conclusion];
+        };
+        $detail = static function (int $id, string $status, string $conclusion) use ($branch): array {
+            return ['id' => $id, 'name' => 'CI', 'status' => $status, 'conclusion' => $conclusion, 'event' => 'push', 'head_branch' => $branch,
+                'head_sha' => 'abc1234', 'html_url' => 'https://github.test/runs/'.$id, 'created_at' => gmdate('c', time() - 5 * 3600)];
+        };
+        $fixture = array_replace([
+            'runs' => [$row(10, 'in_progress', '', $branch), $row(9, 'completed', 'success', 'other'),
+                $row(8, 'completed', 'success', $branch, 'workflow_dispatch'), $row(7, 'completed', 'failure', $branch), $row(6, 'completed', 'success', $branch)],
+            'run' => ['7' => $detail(7, 'completed', 'failure'), '9' => $detail(9, 'completed', 'success'), '10' => $detail(10, 'in_progress', '')],
+            'jobs' => ['7' => $this->jobs(['build' => 'failure', 'smoke' => 'success', 'php73-lint' => 'failure'])],
+            'logs' => ['71' => self::LOG_BUILD, '73' => self::LOG_LINT],
+        ], $over);
+        $path = $this->tempDir.'/gh-fixture.json';
+        file_put_contents($path, json_encode($fixture));
+        // gh 2.46 behaviour for an old run: `run view` prints no jobs and no log; only the REST endpoints answer in full.
+        file_put_contents($this->tempDir.'/bin/gh', <<<'PHP'
+#!/usr/bin/env php
+<?php
+$a = array_slice($argv, 1);
+$file = getenv('PMSS_TEST_GH_FIXTURE');
+file_put_contents($file.'.calls', implode(' ', $a)."\n", FILE_APPEND);
+$f = json_decode(file_get_contents($file), true);
+$last = (string) end($a);
+if (array_slice($a, 0, 2) === ['run', 'list']) { echo json_encode($f['runs']); exit(0); }
+if (array_slice($a, 0, 2) === ['run', 'view']) { echo in_array('status', $a, true) ? "completed\n" : ''; exit(0); }
+if (($a[0] ?? '') === 'api') {
+    if (preg_match('#actions/runs/(\d+)/jobs(\?|$)#', $last, $m)) { $j = $f['jobs'][$m[1]] ?? []; echo json_encode(['total_count' => count($j), 'jobs' => $j]); exit(0); }
+    if (preg_match('#actions/runs/(\d+)$#', $last, $m) && isset($f['run'][$m[1]])) { echo json_encode($f['run'][$m[1]]); exit(0); }
+    if (preg_match('#actions/jobs/(\d+)/logs$#', $last, $m) && isset($f['logs'][$m[1]])) { echo $f['logs'][$m[1]]; exit(0); }
+    fwrite(STDERR, "gh: HTTP 404\n"); exit(1);
+}
+exit(0);
+PHP
         );
-        $this->pmssWriteExecutableFile($bin.'/curl', <<<'BASH'
-#!/usr/bin/env bash
-for arg in "$@"; do url="$arg"; done
-printf '%s\n' "$url" >> "$TRACE"
-printf '{"workflow_runs":[{"id":7}]}'
-BASH
-        );
-        $branch = $this->scriptPart('ci_branch=', "\n# Pre-flight: skip session");
-        $discovery = $this->scriptPart("run_id=\"\"\nrepo_full=", "\nif [[ -z \"\$run_id\" ]];");
-        $body = 'export PATH='.escapeshellarg($bin).':$PATH; export TRACE='.escapeshellarg($trace)."\n".
-            'fetch_mode=curl' . "\n".
-            'ci_parse_github_repo() { printf "MagnaCapax/PMSS"; }' . "\n".
-            'ci_validate_github_repo() { return 0; }' . "\n".
-            'ci_shell_disable_xtrace() { :; }; ci_shell_restore_xtrace() { :; }' . "\n".
-            'codex_json_filter_stdin() { cat >/dev/null; printf "7"; }' . "\n".
-            $this->pmssExtractShellFunctions($this->script, ['ci_api_get_json'])."\n".
-            $branch."\n".$discovery;
-        $result = $this->runFixture($body, $root);
+        chmod($this->tempDir.'/bin/gh', 0755);
+        $this->launcherEnv['PMSS_TEST_GH_FIXTURE'] = $path;
+        return $path;
+    }
+
+    /** The fetcher alone, in the launcher checkout; [exit code, output, output directory]. */
+    private function fetch(array $args): array
+    {
+        $out = $this->tempDir.'/out';
+        @mkdir($out);
+        // The environment prefix sits after the cd, so that it reaches php and not only the cd.
+        $cmd = 'cd '.escapeshellarg($this->launcherRoot).' && '.$this->pmssBuildCommandEnvironmentPrefix($this->launcherEnv)
+            .$this->pmssBuildArgvCommand(array_merge(['php', $this->launcherRoot.'/development/lib/ci-run-fetch.php', '--out='.$out], $args));
+        $result = $this->pmssExecShellCommand($cmd);
+        return [$result['rc'], $result['output'], $out];
+    }
+
+    private function workspaceFile(string $name): string
+    {
+        $found = glob($this->tempDir.'/artifacts/pmss-ci-codex-*/'.$name);
+        $this->assertSame(1, count($found), 'one workspace file '.$name);
+        return (string) file_get_contents($found[0]);
+    }
+
+    public function testEveryFailedJobGetsItsLogAndOnlyThose(): void
+    {
+        $this->ghFixture();
+        [$rc, $text, $out] = $this->fetch(['--run-id=7']);
+        $this->assertSame(0, $rc, $text);
+        $this->assertSame(self::LOG_BUILD, file_get_contents($out.'/job-build.log'));
+        $this->assertSame(self::LOG_LINT, file_get_contents($out.'/job-php73-lint.log'));
+        $this->assertFalse(file_exists($out.'/job-smoke.log'));
+        $this->assertStringContainsAllStrings(['CI run 7', 'build: failure, whole log '.$out.'/job-build.log', 'smoke: success',
+            'php73-lint: failure, whole log '.$out.'/job-php73-lint.log'], (string) file_get_contents($out.'/ci-summary.txt'));
+    }
+
+    public function testAPhp73LintOnlyFailureGetsItsLogFetched(): void
+    {
+        $this->ghFixture(['jobs' => ['7' => $this->jobs(['build' => 'success', 'smoke' => 'success', 'php73-lint' => 'failure'])]]);
+        [$rc, $text, $out] = $this->fetch(['--run-id=7']);
+        $this->assertSame(0, $rc, $text);
+        $this->assertSame(self::LOG_LINT, file_get_contents($out.'/job-php73-lint.log'));
+        $this->assertFalse(file_exists($out.'/job-build.log'));
+    }
+
+    public function testARunFiveHoursOldIsFetchedThroughGhApiNeverRunView(): void
+    {
+        $calls = $this->ghFixture().'.calls';
+        [$rc, $text, $out] = $this->fetch(['--run-id=7']);
+        $this->assertSame(0, $rc, $text);
+        $this->assertSame(self::LOG_BUILD, file_get_contents($out.'/job-build.log'));
+        $this->assertStringContainsAndOmitsStrings(['api repos/{owner}/{repo}/actions/jobs/71/logs'], ['run view'], (string) file_get_contents($calls));
+    }
+
+    public function testAnEmptyJobLogFailsLoudlyNamingTheJob(): void
+    {
+        $this->ghFixture(['logs' => ['71' => '', '73' => self::LOG_LINT]]);
+        [$rc, $text] = $this->fetch(['--run-id=7']);
+        $this->assertSame(1, $rc);
+        $this->assertStringContainsAllStrings(["job 'build' (id 71) failed but its log came back empty"], $text);
+    }
+
+    public function testRunIdIsHonouredWithoutListingRuns(): void
+    {
+        $calls = $this->ghFixture().'.calls';
+        [$rc, , $out] = $this->fetch(['--run-id=7']);
+        $this->assertSame(0, $rc);
+        $this->assertFalse(file_exists($out.'/runs.json'));
+        $this->assertStringNotContainsString('run list', (string) file_get_contents($calls));
+    }
+
+    public function testWithoutRunIdTheNewestCompletedPushRunOfTheBranchIsRepaired(): void
+    {
+        $this->ghFixture();   // 10 in flight, 9 on another branch, 8 a manual dispatch: run 7 is the one
+        [$rc, $text] = $this->fetch([]);
+        $this->assertSame(0, $rc, $text);
+        $this->assertStringContainsString('[codex-ci] run 7: failure', $text);
+    }
+
+    public function testAGreenRunExitsThreeAndARunInFlightIsRefused(): void
+    {
+        $this->ghFixture();
+        [$rc, , $out] = $this->fetch(['--run-id=9']);
+        $this->assertSame(3, $rc);
+        $this->assertFalse(file_exists($out.'/ci-summary.txt'));
+        [$rc, $text] = $this->fetch(['--run-id=10']);
+        $this->assertSame(1, $rc);
+        $this->assertStringContainsString('run 10 is in_progress, not completed', $text);
+    }
+
+    public function testJobOptionNarrowsToTheNamedFailedJob(): void
+    {
+        $this->ghFixture();
+        [$rc, $text, $out] = $this->fetch(['--run-id=7', '--job=php73-lint']);
+        $this->assertSame(0, $rc, $text);
+        $this->assertFalse(file_exists($out.'/job-build.log'));
+        [$rc, $text] = $this->fetch(['--run-id=7', '--job=smoke']);
+        $this->assertSame(1, $rc);
+        $this->assertStringContainsString("no job named 'smoke' has the conclusion failure", $text);
+    }
+
+    public function testAFailedRunWithNoFailedJobNamesEveryJobsConclusion(): void
+    {
+        $this->ghFixture(['jobs' => ['7' => $this->jobs(['build' => 'success', 'smoke' => 'cancelled'])]]);
+        [$rc, $text] = $this->fetch(['--run-id=7']);
+        $this->assertSame(1, $rc);
+        $this->assertStringContainsString('(jobs: build=success, smoke=cancelled)', $text);
+    }
+
+    public function testAssistantGetsTheSummaryAndTheExcerptNeverTheWholeLogs(): void
+    {
+        $this->ghFixture();
+        $result = $this->launch('agentic-ci.sh', ['--autocommit', '--exec', 'codex exec']);
         $this->assertSame(0, $result['rc'], $result['output']);
-        $this->assertStringContainsString('status=completed&branch=fix%2Fci%20logs&event=push', (string) file_get_contents($trace));
+        $this->assertStringContainsAndOmitsStrings(['ci-summary.txt', 'failed-steps.log'], ['job-build.log', 'job-php73-lint.log'],
+            $this->workspaceFile('prompt.txt'));
+        $this->assertStringContainsAllStrings(['[FAIL] FooTest::testBar', 'PHP Parse error: syntax error'], $this->workspaceFile('failed-steps.log'));
+        $this->assertTrue(file_exists($this->tempDir.'/assistant.json'));
     }
 
-    private function scriptPart(string $start, string $end): string
+    public function testRunIdMustBeANumberAndCostsNoGithubCall(): void
     {
-        $from = strpos($this->script, $start);
-        $this->assertTrue($from !== false, 'Missing script start '.$start);
-        $to = strpos($this->script, $end, $from);
-        $this->assertTrue($to !== false, 'Missing script end '.$end);
-        return substr($this->script, $from, $to - $from);
+        $calls = $this->ghFixture().'.calls';
+        foreach (['--run-id=abc', '--run-id=', '--run-id=7x'] as $arg) {
+            $this->assertSame(2, $this->launch('agentic-ci.sh', [$arg])['rc'], $arg);
+        }
+        $this->assertFalse(file_exists($calls));
+    }
+
+    public function testAGreenRunEndsTheLauncherWithoutStartingTheAssistant(): void
+    {
+        $this->ghFixture();
+        foreach ([['--run-id=9'], ['--run-id', '9']] as $args) {   // both spellings reach the fetcher: run 9 is not the newest completed run
+            $result = $this->launch('agentic-ci.sh', $args);
+            $this->assertSame(0, $result['rc'], $result['output']);
+            $this->assertStringContainsString('CI is green. Nothing to fix.', $result['output']);
+        }
+        $this->assertFalse(file_exists($this->tempDir.'/assistant.json'));
+    }
+
+    public function testFailedLogsWithoutAFailedStepStopTheLauncherLoudly(): void
+    {
+        $this->ghFixture(['logs' => ['71' => "T build output only\n", '73' => "T lint output only\n"]]);
+        $result = $this->launch('agentic-ci.sh', []);
+        $this->assertSame(1, $result['rc']);
+        $this->assertStringContainsString('no failed step found in the failed job logs', $result['output']);
+        $this->assertFalse(file_exists($this->tempDir.'/assistant.json'));
+    }
+
+    public function testPromptEndsInTheFourFormContractAndKeepsItsRails(): void
+    {
+        $text = $this->pmssReadRepoFile('development/prompts/ci.txt');
+        $this->assertStringContainsAllStrings(['CI-RESULT: fixed', 'CI-RESULT: needs-ruling: <test> -- <ruling needed>',
+            'CI-RESULT: evidence-missing: <what>', 'CI-RESULT: other: <why>', 'NEVER fix a failing CI test by relaxing its assertion',
+            'do not touch frozen paths'], $text);
     }
 }

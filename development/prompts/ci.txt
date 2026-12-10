@@ -35,7 +35,9 @@ Absolutes:
 Autocommit: When Autocommit Mode is appended below, "do not commit or push" is VOID.
 
 Workflow (Do This Now):
-- Triage ALL failing required jobs/steps using the CI summary and job log tails below.
+- Triage ALL failing required jobs/steps using the CI summary and the failed-step excerpt below. The summary names
+  the whole job logs; open one with head, tail or rg only when the excerpt is not enough and the path is readable
+  from where you run. When it is not readable, end with CI-RESULT: evidence-missing.
 - Group failures by root cause. Fix in dependency order — foundations first, dependents after.
 - Verify after each fix. Full test suite after ALL fixes.
 - One commit per distinct root cause.
@@ -48,9 +50,18 @@ Workflow (Do This Now):
   point it at the new location or wording, keeping everything it checked, and name the moving commit
   in yours. That is not an architecture decision and not a reason to stop. It never applies to a test
   asserting a security or validation constraint (see Absolutes): fix the code instead.
-- From the CI logs, locate the latest LOC snapshot emitted by development/loc.sh (look for "PMSS lines of code (excluding third-party trees)" and the advisory complexity sections) and use that to understand category growth and hotspots; do not re-run loc.sh unless explicitly requested.
 - If the operator asks you to commit (no branches, no push):
   * `git add <specific_files>` (never `git add -A`) then `git commit -m "ci: <scope> — <short reason>"`
     (a message with a body or trailer lines: write it to a file and use `git commit -F <file>`, or one -m per paragraph; never type \n inside one -m, git keeps it as backslash and n)
 
-Proceed to triage the CI summary, job logs, and artifacts. Propose a minimal patch, the verification commands you ran, and a brief summary of the latest LOC snapshot from the CI logs (key category totals and any notable hotspots based on the loc.sh output).
+Proceed to triage the CI summary and the failed-step excerpt. Propose a minimal patch and the verification commands you ran.
+
+Final line (MUST): the last line of your final message is exactly one of the following, with nothing after it.
+- CI-RESULT: fixed
+  You made the repair (committed it when Autocommit Mode is on).
+- CI-RESULT: needs-ruling: <test> -- <ruling needed>
+  The only fix would relax an assertion, touch a frozen path, or edit an allowlist or baseline pin that needs the operator's ruling. You changed nothing.
+- CI-RESULT: evidence-missing: <what>
+  The summary and excerpt do not hold what you need to find the cause (name what is missing).
+- CI-RESULT: other: <why>
+  Any other reason the failure is not fixed.

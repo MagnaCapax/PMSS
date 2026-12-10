@@ -42,9 +42,10 @@ class CiFailedStepsTest extends TestCase
     public function testFailedStepsOfEveryJobAreKeptAndNamed(): void
     {
         $smoke = "T ##[group]Run php -l etc/a.php\nT PHP Parse error in etc/a.php\nT ##[error]Process completed with exit code 255.\n";
-        [, $out] = $this->runSteps(['job-build.log' => self::LOG, 'job-smoke.log' => $smoke]);
-        $this->assertStringContainsAllStrings(['failed step in job-build.log', 'failed step in job-smoke.log',
-            'PHP Parse error in etc/a.php'], (string) $out);
+        $lint = "T ##[group]Run php -l etc/b.php\nT PHP Parse error in etc/b.php\nT ##[error]Process completed with exit code 255.\n";
+        [, $out] = $this->runSteps(['job-build.log' => self::LOG, 'job-smoke.log' => $smoke, 'job-php73-lint.log' => $lint]);
+        $this->assertStringContainsAllStrings(['failed step in job-build.log', 'failed step in job-smoke.log', 'failed step in job-php73-lint.log',
+            'PHP Parse error in etc/a.php', 'PHP Parse error in etc/b.php'], (string) $out);
     }
 
     public function testAGreenLogWritesNoFile(): void

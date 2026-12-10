@@ -19,6 +19,10 @@ These wrappers exist because assistants do not reliably auto-discover PMSS guard
 - `development/agentic-ci.sh`
   - CI triage session (same flow as the legacy codex wrapper).
   - Accepts `--agent` and uses the CI rails prompt.
+  - Repairs ONE completed run: `--run-id N`, else the newest completed push run of the branch. `lib/ci-run-fetch.php`
+    fetches the run and the log of every failed job through `gh api`; the assistant gets a run summary and the
+    failing steps of those logs (`lib/ci-failed-steps.php`), never the whole logs. The prompt ends in a one-line
+    `CI-RESULT:` verdict (`fixed`, `needs-ruling`, `evidence-missing` or `other`) that a scheduler can read.
 
 - `development/agentic-issues.sh`
   - Builds only issues labeled `build-ready` by the review chain; no approved
@@ -205,7 +209,7 @@ development/agentic-refactor.sh
 development/agentic-refactor.sh --agent gemini -- --approval-mode yolo
 ```
 
-CI triage session (uses `gh auth login` when available; otherwise uses `curl` + `GITHUB_TOKEN`):
+CI triage session (needs `gh auth login`; `--run-id N` repairs that run):
 
 ```bash
 development/agentic-ci.sh

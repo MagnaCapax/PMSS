@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# shellcheck disable=SC2016
+# CI repair launcher: names ONE completed CI run, has development/lib/ci-run-fetch.php fetch the run's failed jobs and
+# their logs, and hands the assistant a run summary plus the failing steps of every failed job. The logic is in the helpers.
 # shellcheck disable=SC2154
 set -euo pipefail
 set -o errtrace
@@ -16,50 +17,41 @@ Usage:
   development/agentic-ci.sh [options]
 
 Purpose:
-  Fetch the latest CI logs/artifacts and feed them to the assistant prompt.
+  Fetch the failed jobs of one completed CI run and feed their failing steps to the assistant prompt.
 
 Options:
-  --job NAME     Only include logs for jobs matching NAME
+  --run-id N     Repair this completed run (default: the newest completed push run of this branch)
+  --job NAME     Only include the failed job named NAME
   --prompt TEXT  Override the default CI prompt text
   --agent NAME   Assistant profile (default: ${default_agent})
   --exec CMD     Override assistant command line
-  --dry-run      Skip GitHub API/downloads; only assemble prompt scaffolding
+  --dry-run      Skip the GitHub API; only assemble prompt scaffolding
   --autocommit   Enable autocommit rules in the prompt (operator-approved)
   -h, --help     Show this help
 
 Requirements:
-  - GitHub CLI (gh) authenticated, or curl + GITHUB_TOKEN for private repos.
+  - GitHub CLI (gh) authenticated for this repository.
 
 Environment:
   PMSS_AGENTIC_DEFAULT_AGENT  Default agent when --agent is omitted
   PMSS_CI_CODEX_DEBUG=1       Enable bash -x tracing
-  GITHUB_TOKEN               GitHub token for API access (private repos)
-  JOB_LOG_LINES              Max lines of job logs (default: ${JOB_LOG_LINES})
-  ARTIFACT_LINES             Max lines per artifact (default: ${ARTIFACT_LINES})
-  MAX_ARTIFACT_FILES         Max artifact files to include (default: ${MAX_ARTIFACT_FILES})
-  PMSS_CI_WAIT_SECS          Wait for run completion (default: ${PMSS_CI_WAIT_SECS})
+
+Exit status: 0 done (also when the run succeeded and there is nothing to fix), 1 a fetch failed (named on stderr), 2 usage.
 
 Examples:
   development/agentic-ci.sh
+  development/agentic-ci.sh --run-id 48532363883
   development/agentic-ci.sh --job smoke
-  development/agentic-ci.sh --prompt "Fix CI failures"
   development/agentic-ci.sh --agent=codex --dry-run
 EOF
 }
 
 OUTDIR="$(codex_make_temp_workspace pmss-ci-codex)"
-ARTDIR="$OUTDIR/artifacts"
-JOBLOG="$OUTDIR/job.log"
-RUNLOG="$OUTDIR/job-run.log"
 SUMMARY="$OUTDIR/ci-summary.txt"
-
-# Render caps to keep prompt readable
-JOB_LOG_LINES=${JOB_LOG_LINES:-600}
-ARTIFACT_LINES=${ARTIFACT_LINES:-200}
-MAX_ARTIFACT_FILES=${MAX_ARTIFACT_FILES:-6}
-PMSS_CI_WAIT_SECS=${PMSS_CI_WAIT_SECS:-300}
+FAILED_STEPS="$OUTDIR/failed-steps.log"
 
 job_name=""
+run_id=""
 agent=""
 custom_prompt=""
 exec_cmd=""
@@ -67,54 +59,32 @@ dry_run=0
 autocommit=0
 declare -a remaining_args=()
 
-codex_parse_launcher_common_args agent exec_cmd dry_run autocommit remaining_args 0 "" job prompt -- "$@"
+codex_parse_launcher_common_args agent exec_cmd dry_run autocommit remaining_args 0 "" job prompt run-id -- "$@"
 set -- "${remaining_args[@]}"
 while [[ $# -gt 0 ]]; do
-	if codex_parse_value_option_map "$1" "${2:-}" job_name --job custom_prompt --prompt; then
+	if codex_parse_value_option_map "$1" "${2:-}" job_name --job custom_prompt --prompt run_id --run-id; then
 		shift "$CODEX_PARSE_SHIFT" || true
 		continue
 	fi
 	case "$1" in
+	--run-id=*)
+		run_id="${1#--run-id=}"
+		[[ -n "$run_id" ]] || codex_cli_error_exit codex-ci "--run-id requires a value"
+		shift
+		;;
 	*)
 		codex_cli_help_or_error_exit "$1" codex-ci usage "unknown option: $1"
 		;;
 	esac
 done
+[[ -z "$run_id" || "$run_id" =~ ^[0-9]+$ ]] || codex_cli_error_exit codex-ci "--run-id must be a run number, got: $run_id"
 
 codex_prepare_agent_exec_command "$ASSIST_DIR" "$default_agent" agent exec_cmd || exit $?
 
-ci_branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
-# The newest COMPLETED push run of this branch is the one to repair: a run still in flight has no failure logs yet, and on
-# a branch pushed every ten minutes (CI takes about ten) the newest run almost always is in flight, so judging it left a red
-# main unrepaired. A scheduler that decides whether to start this pass must judge that same run.
-ci_run_jq='map(select(.status == "completed")) | .[0]'
-if [[ -n "$ci_branch" && "$ci_branch" != "HEAD" ]]; then
-	ci_branch_jq="$(php -r 'echo json_encode($argv[1]);' "$ci_branch")"
-	ci_run_jq='map(select(.headBranch == '"$ci_branch_jq"' and .event == "push" and .status == "completed")) | .[0]'
-fi
-
-# Pre-flight: skip session entirely if CI is already green (saves tokens on no-op runs)
-if [[ "$autocommit" == "1" && "$dry_run" == "0" ]]; then
-	latest_conclusion=$(gh run list --limit 50 --json conclusion,headBranch,event,status --jq "$ci_run_jq | .conclusion" 2>/dev/null || true)
-	if [[ "$latest_conclusion" == "success" ]]; then
-		echo "[codex-ci] CI is green. Nothing to fix. Skipping." >&1
-		exit 0
-	fi
-	echo "[codex-ci] CI conclusion: ${latest_conclusion:-unknown} — proceeding with fix pass" >&1
-fi
-
-have() { command -v "$1" >/dev/null 2>&1; }
-
-mkdir -p "$OUTDIR" "$ARTDIR"
-
 echo "[codex-ci] workspace: $OUTDIR" >&1
-echo "[codex-ci] artifact dir: $ARTDIR" >&1
 
 if [[ "$dry_run" == "1" ]]; then
-	echo "[codex-ci] dry-run: skipping GitHub API, artifact download, and log fetch" >&1
-	echo "[codex-ci] dry-run: would run (best-effort):" >&1
-	echo "  gh run list / gh run view / gh run download / GitHub API curl fallback" >&1
-
+	echo "[codex-ci] dry-run: skipping the GitHub API and the log fetch" >&1
 	{
 		echo "[codex-ci] dry-run: this run only assembles the prompt scaffolding"
 		echo
@@ -127,452 +97,24 @@ if [[ "$dry_run" == "1" ]]; then
 	exit 0
 fi
 
-CI_CODEX_SAVED_XTRACE=0
-ci_shell_disable_xtrace() {
-	CI_CODEX_SAVED_XTRACE=0
-	case "$-" in
-	*x*)
-		CI_CODEX_SAVED_XTRACE=1
-		set +x
-		;;
-	esac
-}
-
-ci_shell_restore_xtrace() {
-	if [[ "${CI_CODEX_SAVED_XTRACE:-0}" == "1" ]]; then
-		set -x
-	fi
-	CI_CODEX_SAVED_XTRACE=0
-}
-
-ci_parse_github_repo() {
-	local url="$1"
-	url="${url%.git}"
-	if [[ "$url" =~ ^git@github[.]com:(.+/.+)$ ]]; then
-		echo "${BASH_REMATCH[1]}"
-		return 0
-	fi
-	if [[ "$url" =~ ^https?://github[.]com/(.+/.+)$ ]]; then
-		echo "${BASH_REMATCH[1]}"
-		return 0
-	fi
-	if [[ "$url" =~ ^ssh://git@github[.]com/(.+/.+)$ ]]; then
-		echo "${BASH_REMATCH[1]}"
-		return 0
-	fi
-	return 1
-}
-
-ci_validate_github_repo() {
-	local repo="$1"
-	[[ "$repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]
-}
-
-ci_api_get_json() {
-	local url="$1"
-	ci_shell_disable_xtrace
-	local token="${GITHUB_TOKEN:-}"
-	if [[ -n "$token" ]]; then
-		local auth_header="Authorization: token $token"
-		if [[ "$token" == github_pat_* ]]; then
-			auth_header="Authorization: Bearer $token"
-		fi
-		curl -fsSL \
-			-H "$auth_header" \
-			-H "Accept: application/vnd.github+json" \
-			-H "X-GitHub-Api-Version: 2022-11-28" \
-			"$url"
-	else
-		curl -fsSL \
-			-H "Accept: application/vnd.github+json" \
-			-H "X-GitHub-Api-Version: 2022-11-28" \
-			"$url"
-	fi
-	local rc=$?
-	ci_shell_restore_xtrace
-	return $rc
-}
-
-ci_api_download_zip() {
-	local url="$1" out_zip="$2"
-	local headers="$OUTDIR/ci-download.headers"
-	local location=""
-	local rc=0
-
-	ci_shell_disable_xtrace
-	local token="${GITHUB_TOKEN:-}"
-
-	: >"$headers"
-	rm -f "$out_zip" >/dev/null 2>&1 || true
-	if [[ -n "$token" ]]; then
-		local auth_header="Authorization: token $token"
-		if [[ "$token" == github_pat_* ]]; then
-			auth_header="Authorization: Bearer $token"
-		fi
-		curl -fsS \
-			-H "$auth_header" \
-			-H "Accept: application/vnd.github+json" \
-			-H "X-GitHub-Api-Version: 2022-11-28" \
-			-D "$headers" \
-			-o "$out_zip" \
-			"$url" || rc=$?
-	else
-		curl -fsS \
-			-H "Accept: application/vnd.github+json" \
-			-H "X-GitHub-Api-Version: 2022-11-28" \
-			-D "$headers" \
-			-o "$out_zip" \
-			"$url" || rc=$?
-	fi
-
-	location="$(awk 'BEGIN{IGNORECASE=1} $0 ~ /^location:/ { sub(/^location:[ \t]*/, "", $0); gsub("\r", "", $0); print $0; exit }' "$headers" 2>/dev/null || true)"
-	ci_shell_restore_xtrace
-
-	if [[ $rc -ne 0 ]]; then
-		rm -f "$out_zip" >/dev/null 2>&1 || true
-		return $rc
-	fi
-
-	if [[ -n "$location" ]]; then
-		curl -fsSL "$location" -o "$out_zip" || return 1
-	fi
-	if [[ ! -s "$out_zip" ]]; then
-		return 1
-	fi
-
-	# Defensive: GitHub API failures can still produce a non-empty JSON body. Ensure
-	# the output looks like a zip before callers try to unzip it.
-	head -c 2 "$out_zip" 2>/dev/null | grep -q '^PK'
-}
-
-ci_unzip_to_file() {
-	local zip="$1" out="$2"
-	local tmp_extract
-	tmp_extract="$(mktemp -d "${TMPDIR:-/tmp}/pmss-ci-zip-XXXXXXXX")" || return 1
-	if unzip -qq "$zip" -d "$tmp_extract" >/dev/null 2>&1; then
-		find "$tmp_extract" -type f 2>/dev/null | sort | while read -r f; do
-			printf '\n=== %s ===\n' "$(basename "$f")"
-			cat "$f"
-			printf '\n'
-		done >"$out"
-	fi
-	rm -rf "$tmp_extract" >/dev/null 2>&1 || true
-	[[ -s "$out" ]]
-}
-
-github_token_present=0
-ci_shell_disable_xtrace
-[[ -n "${GITHUB_TOKEN:-}" ]] && github_token_present=1
-ci_shell_restore_xtrace
-if [[ "$github_token_present" == "1" ]]; then
-	case "$-" in
-	*x*)
-		echo "[codex-ci] NOTE: disabling xtrace to avoid leaking GITHUB_TOKEN" >&1
-		set +x
-		;;
-	esac
+# One fetch: the run (the given one, else the newest completed push run), its failed jobs and each failed job's log.
+fetch_args=(--out "$OUTDIR")
+[[ -z "$run_id" ]] || fetch_args+=(--run-id "$run_id")
+[[ -z "$job_name" ]] || fetch_args+=(--job "$job_name")
+fetch_rc=0
+php "$HERE/lib/ci-run-fetch.php" "${fetch_args[@]}" || fetch_rc=$?
+if [[ "$fetch_rc" == "3" ]]; then
+	echo "[codex-ci] CI is green. Nothing to fix. Skipping." >&1
+	exit 0
 fi
+[[ "$fetch_rc" == "0" ]] || exit "$fetch_rc"
 
-fetch_mode="gh"
-if have gh; then
-	echo "[codex-ci] gh: $(command -v gh)" >&1 || true
-	gh --version 2>/dev/null | sed 's/^/[codex-ci] /' >&1 || true
-elif have curl; then
-	fetch_mode="curl"
-	echo "[codex-ci] gh not found; using GitHub API via curl (set GITHUB_TOKEN for private repos)" >&1
-else
-	echo "[codex-ci] ERROR: neither 'gh' nor 'curl' is available; cannot fetch CI logs" >&2
+# The assistant gets the failing steps, never the whole logs (they stay on disk, named in the summary).
+php "$HERE/lib/ci-failed-steps.php" "$FAILED_STEPS" "$OUTDIR"/job-*.log
+if [[ ! -s "$FAILED_STEPS" ]]; then
+	echo "[codex-ci] ERROR: no failed step found in the failed job logs ($OUTDIR/job-*.log); nothing to hand the assistant" >&2
 	exit 1
 fi
+echo "[codex-ci] failed-steps excerpt: $(wc -c <"$FAILED_STEPS") bytes" >&1
 
-run_id=""
-repo_full=""
-api_base="https://api.github.com"
-
-if [[ "$fetch_mode" == "gh" ]]; then
-	origin_url="$(git config --get remote.origin.url 2>/dev/null || true)"
-	repo_full="$(ci_parse_github_repo "$origin_url" 2>/dev/null || true)"
-	if ! ci_validate_github_repo "$repo_full"; then
-		repo_full=""
-	fi
-
-	echo "[codex-ci] discovering latest run..." >&1
-	run_id=$(gh run list --limit 50 --json databaseId,headBranch,event,status --jq "$ci_run_jq | .databaseId")
-else
-	origin_url="$(git config --get remote.origin.url 2>/dev/null || true)"
-	repo_full="$(ci_parse_github_repo "$origin_url" 2>/dev/null || true)"
-	if ! ci_validate_github_repo "$repo_full"; then
-		echo "[codex-ci] ERROR: could not derive GitHub repo from origin URL: $origin_url" >&2
-		echo "[codex-ci] Install gh (recommended) or set origin to a github.com remote." >&2
-		exit 1
-	fi
-
-	echo "[codex-ci] discovering latest run via API for $repo_full..." >&1
-	ci_runs_query="per_page=1&status=completed"
-	if [[ -n "$ci_branch" && "$ci_branch" != "HEAD" ]]; then
-		ci_runs_query="${ci_runs_query}&branch=$(php -r 'echo rawurlencode($argv[1]);' "$ci_branch")&event=push"
-	fi
-	runs_json="$(ci_api_get_json "$api_base/repos/$repo_full/actions/runs?$ci_runs_query" 2>/dev/null || true)"
-	run_id="$(printf '%s' "$runs_json" | codex_json_filter_stdin 'echo $j["workflow_runs"][0]["id"] ?? "";')"
-fi
-
-if [[ -z "$run_id" ]]; then
-	echo "[codex-ci] no workflow runs found (or auth missing)" >&2
-	if [[ "$fetch_mode" == "curl" && "$github_token_present" == "0" ]]; then
-		echo "[codex-ci] Hint: set GITHUB_TOKEN (classic PAT with repo+actions read) for private repos." >&2
-	fi
-	exit 1
-fi
-
-echo "[codex-ci] latest run id: $run_id" >&1
-
-echo "[codex-ci] waiting for run completion (timeout ${PMSS_CI_WAIT_SECS}s)…" >&1
-deadline=$(($(date +%s) + PMSS_CI_WAIT_SECS))
-if [[ "$fetch_mode" == "gh" ]]; then
-	status=$(gh run view "$run_id" --json status --jq .status 2>/dev/null || echo queued)
-else
-	status="$(ci_api_get_json "$api_base/repos/$repo_full/actions/runs/$run_id" 2>/dev/null |
-		codex_json_filter_stdin 'echo $j["status"] ?? "";' || true)"
-	[[ -n "$status" ]] || status="queued"
-fi
-while [[ "$status" != "completed" && $(date +%s) -lt $deadline ]]; do
-	echo "[codex-ci] run status: $status (waiting)" >&1
-	sleep 5
-	if [[ "$fetch_mode" == "gh" ]]; then
-		status=$(gh run view "$run_id" --json status --jq .status 2>/dev/null || echo queued)
-	else
-		status="$(ci_api_get_json "$api_base/repos/$repo_full/actions/runs/$run_id" 2>/dev/null |
-			codex_json_filter_stdin 'echo $j["status"] ?? "";' || true)"
-		[[ -n "$status" ]] || status="queued"
-	fi
-done
-echo "[codex-ci] run status now: $status" >&1
-
-# Download artifacts (best-effort)
-echo "[codex-ci] downloading artifacts to $ARTDIR" >&1
-mkdir -p "$ARTDIR"
-art_count=0
-for attempt in {1..10}; do
-	if [[ "$fetch_mode" == "gh" ]]; then
-		gh run download "$run_id" --dir "$ARTDIR" >/dev/null 2>&1 || true
-	else
-		arts_json="$(ci_api_get_json "$api_base/repos/$repo_full/actions/runs/$run_id/artifacts?per_page=100" 2>/dev/null || true)"
-		printf '%s' "$arts_json" | codex_json_filter_stdin '
-			foreach (($j["artifacts"] ?? []) as $a) {
-				$id=$a["id"] ?? "";
-				$name=$a["name"] ?? "";
-				if ($id && $name) { echo $id . "\t" . $name . "\n"; }
-			}
-		' 2>/dev/null | while IFS=$'\t' read -r art_id art_name; do
-			[[ -n "$art_id" && -n "$art_name" ]] || continue
-			safe_name="$(printf '%s' "$art_name" | tr -cs 'A-Za-z0-9_.-' '_' | sed 's/^_\\+//; s/_\\+$//')"
-			zip_path="$OUTDIR/artifact-${art_id}.zip"
-			extract_dir="$ARTDIR/${safe_name:-artifact-$art_id}"
-			mkdir -p "$extract_dir"
-			if ci_api_download_zip "$api_base/repos/$repo_full/actions/artifacts/$art_id/zip" "$zip_path" >/dev/null 2>&1; then
-				unzip -qq "$zip_path" -d "$extract_dir" >/dev/null 2>&1 || true
-			fi
-		done
-	fi
-
-	art_count=$(find "$ARTDIR" -type f 2>/dev/null | wc -l | tr -d ' ')
-	if [[ "$art_count" -gt 0 || $attempt -ge 10 ]]; then
-		break
-	fi
-	echo "[codex-ci] artifacts not ready (attempt $attempt); waiting…" >&1
-	sleep 5
-done
-echo "[codex-ci] artifacts downloaded: $art_count file(s)" >&1
-
-# Prepare CI summary and capture latest artifact path for reference
-latest_art=""
-if [[ "$fetch_mode" == "gh" ]]; then
-	gh run view "$run_id" >"$SUMMARY" || true
-else
-	run_json="$(ci_api_get_json "$api_base/repos/$repo_full/actions/runs/$run_id" 2>/dev/null || true)"
-	printf '%s' "$run_json" | codex_json_filter_stdin '
-		$fields=[
-			"workflow" => $j["name"] ?? "",
-			"status" => $j["status"] ?? "",
-			"conclusion" => $j["conclusion"] ?? "",
-			"event" => $j["event"] ?? "",
-			"branch" => $j["head_branch"] ?? "",
-			"sha" => $j["head_sha"] ?? "",
-			"url" => $j["html_url"] ?? "",
-			"created_at" => $j["created_at"] ?? "",
-			"updated_at" => $j["updated_at"] ?? "",
-		];
-		foreach ($fields as $k => $v) { if ($v !== "") { echo $k . ": " . $v . "\n"; } }
-	' 2>/dev/null >"$SUMMARY" || true
-	[[ -s "$SUMMARY" ]] || printf 'repo: %s\nrun_id: %s\n' "$repo_full" "$run_id" >"$SUMMARY"
-fi
-if compgen -G "$ARTDIR/*" >/dev/null; then
-	latest_art=$(find "$ARTDIR" -type f -printf '%T@ %p\n' | sort -nr | head -n1 | cut -d' ' -f2-)
-fi
-
-# Optionally capture a specific job log
-# Fetch logs for a requested job, or both 'build' and 'smoke' by default
-ci_job_id_from_jobs_json() {
-	local jobs_json="$1" name="$2"
-	printf '%s' "$jobs_json" | PMSS_CI_JOB_NAME="$name" codex_json_filter_stdin '
-		$name=getenv("PMSS_CI_JOB_NAME") ?: "";
-		foreach (($j["jobs"] ?? []) as $job) {
-			if (($job["name"] ?? "") === $name) { echo $job["id"] ?? ""; break; }
-		}
-	'
-}
-
-fetch_job_log() {
-	local name="$1" out="$2"
-	if [[ "$fetch_mode" == "gh" ]]; then
-		local id jobs_json job_id
-
-		# Newer gh versions expose a jobs field directly; older ones do not.
-		id="$(gh run view "$run_id" --json jobs --jq ".jobs[] | select(.name == \"$name\").databaseId" 2>/dev/null || true)"
-
-		# Fallback for older gh: query the REST API for job ids, then fetch logs.
-		if [[ -z "$id" && -n "$repo_full" ]]; then
-			jobs_json="$(gh api -H "Accept: application/vnd.github+json" "/repos/$repo_full/actions/runs/$run_id/jobs" 2>/dev/null || true)"
-			if [[ -z "$jobs_json" ]]; then
-				jobs_json="$(gh api -H "Accept: application/vnd.github+json" "repos/$repo_full/actions/runs/$run_id/jobs" 2>/dev/null || true)"
-			fi
-			job_id="$(ci_job_id_from_jobs_json "$jobs_json" "$name" || true)"
-			id="$job_id"
-		fi
-
-		# Last resort for old gh: parse job ids from the plain `gh run view` summary we already captured.
-		if [[ -z "$id" && -s "$SUMMARY" ]]; then
-			id="$(awk -v want="$name" '
-					{
-						line=$0
-						sub(/^[^A-Za-z0-9_-]+[[:space:]]*/, "", line)
-						split(line, parts, /[[:space:]]+/)
-						if (parts[1] != want) next
-						if (match($0, /\(ID[[:space:]]+[0-9]+\)/)) {
-							id=substr($0, RSTART, RLENGTH)
-							gsub(/[^0-9]/, "", id)
-							print id
-							exit
-						}
-					}
-				' "$SUMMARY" 2>/dev/null || true)"
-		fi
-
-		if [[ -n "$id" ]]; then
-			gh run view --job "$id" --log >"$out" 2>/dev/null || true
-		fi
-
-		# Older gh versions can return success with an empty log; REST returns plain text.
-		if [[ -n "$id" && ! -s "$out" && -n "$repo_full" ]]; then
-			gh api "repos/$repo_full/actions/jobs/$id/logs" >"$out" 2>/dev/null || true
-		fi
-		return 0
-	fi
-
-	local jobs_json job_id
-	jobs_json="$(ci_api_get_json "$api_base/repos/$repo_full/actions/runs/$run_id/jobs?per_page=100" 2>/dev/null || true)"
-	job_id="$(ci_job_id_from_jobs_json "$jobs_json" "$name" || true)"
-	[[ -n "$job_id" ]] || return 0
-	ci_api_get_json "$api_base/repos/$repo_full/actions/jobs/$job_id/logs" >"$out" 2>/dev/null || true
-}
-
-fetch_run_log() {
-	local out="$1"
-	if [[ "$fetch_mode" == "gh" ]]; then
-		local zip_path token
-
-		# gh 2.4.x often emits empty output for `--log` when stdout is redirected.
-		gh run view "$run_id" --log >"$out" 2>/dev/null || true
-		if [[ -s "$out" ]]; then
-			return 0
-		fi
-
-		[[ -n "$repo_full" ]] || return 0
-		zip_path="$OUTDIR/run-${run_id}.zip"
-		token="${GITHUB_TOKEN:-}"
-		if [[ -z "$token" ]]; then
-			ci_shell_disable_xtrace
-			token="$(gh auth status --show-token 2>&1 |
-				awk 'BEGIN{IGNORECASE=1} /token:[[:space:]]/ {print $NF; exit}' || true)"
-			ci_shell_restore_xtrace
-		fi
-		if [[ -n "$token" ]]; then
-			ci_shell_disable_xtrace
-			if GITHUB_TOKEN="$token" ci_api_download_zip "$api_base/repos/$repo_full/actions/runs/$run_id/logs" "$zip_path" >/dev/null 2>&1; then
-				ci_unzip_to_file "$zip_path" "$out" >/dev/null 2>&1 || true
-			fi
-			ci_shell_restore_xtrace
-		fi
-		return 0
-	fi
-	local zip_path
-	zip_path="$OUTDIR/run-${run_id}.zip"
-	if ci_api_download_zip "$api_base/repos/$repo_full/actions/runs/$run_id/logs" "$zip_path" >/dev/null 2>&1; then
-		ci_unzip_to_file "$zip_path" "$out" >/dev/null 2>&1 || true
-	fi
-}
-
-if [[ -n "$job_name" ]]; then
-	echo "[codex-ci] fetching job logs for '$job_name'" >&1
-	fetch_job_log "$job_name" "$JOBLOG"
-else
-	echo "[codex-ci] fetching job logs for 'build' and 'smoke'" >&1
-	fetch_job_log "build" "$OUTDIR/job-build.log"
-	fetch_job_log "smoke" "$OUTDIR/job-smoke.log"
-fi
-nonempty_logs=0
-for attempt in {1..10}; do
-	# Refresh logs each pass; sometimes GitHub needs extra time to make them available.
-	if [[ -n "$job_name" ]]; then
-		fetch_job_log "$job_name" "$JOBLOG"
-	else
-		fetch_job_log "build" "$OUTDIR/job-build.log"
-		fetch_job_log "smoke" "$OUTDIR/job-smoke.log"
-	fi
-
-	nonempty_logs=$(codex_count_nonempty_files "$OUTDIR"/job-*.log "$JOBLOG")
-	if [[ $nonempty_logs -gt 0 || $attempt -ge 10 ]]; then
-		break
-	fi
-	echo "[codex-ci] job logs not ready (attempt $attempt); waiting…" >&1
-	sleep 5
-done
-echo "[codex-ci] job logs present: $nonempty_logs file(s)" >&1
-
-echo "[codex-ci] fetching full run log" >&1
-for attempt in {1..5}; do
-	fetch_run_log "$RUNLOG"
-	if [[ -s "$RUNLOG" || $attempt -ge 5 ]]; then
-		break
-	fi
-	echo "[codex-ci] run log not ready (attempt $attempt); waiting…" >&1
-	sleep 3
-done
-[[ -s "$RUNLOG" ]] || echo "[codex-ci] WARNING: full run log is empty; check gh auth/network" >&1
-
-# If nothing was retrieved, fail fast so callers notice missing QA context.
-any_logs=0
-for jl in "$OUTDIR"/job-*.log "$JOBLOG" "$RUNLOG"; do
-	[[ -s "$jl" ]] && any_logs=$((any_logs + 1))
-done
-if [[ $any_logs -eq 0 ]]; then
-	echo "[codex-ci] ERROR: no CI logs could be fetched; aborting" >&2
-	exit 1
-fi
-
-codex_context_args=(--context "$SUMMARY")
-# Whole job logs can be too large to hand over; the failing steps alone are small.
-FAILED_STEPS="$OUTDIR/failed-steps.log"
-php "$HERE/lib/ci-failed-steps.php" "$FAILED_STEPS" "$OUTDIR/job-build.log" "$OUTDIR/job-smoke.log" "$JOBLOG" || true
-if [[ -s "$FAILED_STEPS" ]]; then
-	echo "[codex-ci] failed-steps excerpt: $(wc -c <"$FAILED_STEPS") bytes" >&1
-	codex_context_args+=(--context "$FAILED_STEPS")
-fi
-for jl in "$OUTDIR"/job-*.log "$JOBLOG" "$RUNLOG"; do
-	[[ -s "$jl" ]] || continue
-	codex_context_args+=(--context "$jl")
-done
-if [[ -n "$latest_art" ]]; then
-	codex_context_args+=(--context "$latest_art")
-fi
-codex_run_prompt "$HERE" "$HERE/prompts/ci.txt" "$OUTDIR" "$ROOT" "$agent" "$exec_cmd" "$dry_run" "$autocommit" "$custom_prompt" 1 "${codex_context_args[@]}"
+codex_run_prompt "$HERE" "$HERE/prompts/ci.txt" "$OUTDIR" "$ROOT" "$agent" "$exec_cmd" "$dry_run" "$autocommit" "$custom_prompt" 1 --context "$SUMMARY" --context "$FAILED_STEPS"
