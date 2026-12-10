@@ -22,21 +22,23 @@ function pmssRunSnapshotLogTask(string $scriptName, string $envKey, string $defa
             return 1;
         }
         $handle = @fopen($logPath, 'ab');
-        if ($handle === false) {
+        if (!pmssStreamHandleIsOpen($handle)) {
             return 1;
         }
         // Append opens must still refer to the checked regular path before chmod.
-        if (!pmssLockFileHandleMatchesPath($handle, $logPath)) {
+        if (!pmssLockFileHandleMatchesPath($handle, $logPath) || !pmssStreamHandleIsOpen($handle)) {
             return 1;
         }
         // Only native success confirms the log's private mode before collection.
-        if (@chmod($logPath, 0600) !== true) {
+        if (@chmod($logPath, 0600) !== true || !pmssStreamHandleIsOpen($handle)) {
             return 1;
         }
         // Only native success establishes serialization; malformed observations cannot authorize collection.
         if (function_exists('flock') && @flock($handle, LOCK_EX) !== true) {
             return 1;
         }
+        // Setup callbacks can retire the stream; transfer only a still-live handle to collection.
+        if (!pmssStreamHandleIsOpen($handle)) return 1;
         $status = $callback($handle, $timestamp);
         // Only an integer callback status can certify completion; coercion can turn failure into zero.
         $result = is_int($status) ? $status : 1;

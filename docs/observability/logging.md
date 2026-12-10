@@ -34,6 +34,14 @@ unavailable are unchanged. `RuntimeSnapshotCompletionSafetyTest` covers these bo
 memory streams; execution stays on the testing machine, with changed-file PHP
 syntax checks on the devbox.
 
+Snapshot setup accepts only live streams and rechecks their lifetime after inode
+verification, private-mode enforcement and locking before invoking collection.
+A retired setup stream retains status 1 without another stream operation; setup
+throwables retain their identity and umask restoration. Live streams keep their
+callback status, bytes, optional-lock fallback and callback-owned closure.
+`RuntimeSnapshotLifetimeSafetyTest` covers these boundaries with memory streams;
+execution stays on testing machines, with changed-file PHP syntax checks here.
+
 ## Storage
 - Text logs: `/var/log/pmss/*.log`
 - JSON events: `/var/log/pmss-update.jsonl`
