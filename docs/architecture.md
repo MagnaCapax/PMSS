@@ -400,6 +400,20 @@ Keep the canonical installer/update details under `docs/install.md` and
   ADR 0322's absent-batch-API contract, so its delivery prerequisite triggers
   the architectural stop. Consolidation remains unmet: runtime LOC delta 0;
   concepts delta 0. No PHP/shell files or symbols changed; tests remain on CI/the VM.
+  The follow-up at `df66dc9fb` examined all 2,575 tracked PHP files for
+  variable-normalized function matches and 2,317 non-bundled sources for
+  seven-significant-line matches (170-byte minimum, including within-file copies).
+  The latter found twelve overlapping groups, selecting facade fallbacks and
+  test setup/assertions. Four-line variable/literal normalization across 1,091
+  runtime/support sources found 57 overlapping groups, including catalogs and
+  include lists. Runtime function-body normalization at twenty tokens also
+  matched package-hold, systemd-unit-column and memory-unit predicates; their
+  distinct anchoring, whitespace, case and suffix rules remain caller policy.
+  These thresholds do not exclude other duplication. Reading all three facades,
+  ADR 0322 and the legacy-loader fixture reconfirmed the delivery prerequisite;
+  the architectural stop applies. Consolidation remains unmet: runtime LOC
+  delta 0; concepts delta 0. Only this record changed; no PHP/shell lint or
+  deleted-symbol checks apply. Execution tests remain on CI/the testing machine.
   The 2026-12-09 decomposition survey used runtime size rankings beyond the
   supplied recent-commit list, reviewing welcome-page responsibilities, pinned installers,
   diagnostic catalogs, critical-config backups, statistics processors, system
