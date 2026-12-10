@@ -37,9 +37,8 @@ class NetworkFireqosAppliedEvidenceSafetyTest extends TestCase
     {
         $script = $this->fixture().<<<'PHP'
 $capture = \pmssTestingTextContainerCapture($valid, static function ($containers) use ($valid) {
-    $values = array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], array_values($containers));
     $rows = [];
-    foreach ($values as $value) {
+    foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $value) {
         $rows[] = [reconcileObserve([$value, $valid]), reconcileObserve([false, $value])];
     }
     return $rows;

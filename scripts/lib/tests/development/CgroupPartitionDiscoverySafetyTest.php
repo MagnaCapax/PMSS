@@ -16,7 +16,7 @@ class CgroupPartitionDiscoverySafetyTest extends TestCase
         $script = $this->fixture().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('/sys/block/sda/sda1/partition', static function ($containers) {
     $rows = [];
-    foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], array_values($containers)) as $value) {
+    foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $value) {
         foreach ([false, true] as $injected) $rows[] = resolveObserve([$value], $injected);
     }
     return $rows;

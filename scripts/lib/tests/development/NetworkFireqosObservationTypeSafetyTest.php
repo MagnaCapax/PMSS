@@ -13,7 +13,7 @@ class NetworkFireqosObservationTypeSafetyTest extends TestCase
         $script = $this->fixture().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('1001', static function ($containers) {
     $rows = [];
-    foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], array_values($containers)) as $value) {
+    foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $value) {
         $rows[] = [capsObserve($value, '25'), capsObserve('1001', $value)];
     }
     return $rows;

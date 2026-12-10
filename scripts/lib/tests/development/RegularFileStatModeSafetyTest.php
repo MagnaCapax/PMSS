@@ -80,7 +80,7 @@ PHP;
             $fixture .= str_replace('@prefix@', $prefix, <<<'PHP'
 function invalidModes($containers) {
     return array_merge([null, false, true, 0.0, 33152.0, 1.5, INF, -INF, NAN, '',
-        '33152', '0100600', "33152\0", '33152suffix'], array_values($containers));
+        '33152', '0100600', "33152\0", '33152suffix'], $containers);
 }
 function clearstatcache($clear, $path) {}
 function lstat($path) { return observe('stat', $GLOBALS['entry']); }

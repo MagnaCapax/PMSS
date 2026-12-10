@@ -59,7 +59,7 @@ class RuntimeDirectoryEntriesTest extends TestCase
         $script = $this->scanFixture().'$invalid = '.var_export($invalid, true).';'.<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('entry', static function ($containers) {
     $rows = [];
-    foreach (array_merge($GLOBALS['invalid'], array_values($containers)) as $entry) {
+    foreach (array_merge($GLOBALS['invalid'], $containers) as $entry) {
         // Corruption before, between or after valid children must not become an empty/partial success.
         foreach ([0, 1, 2] as $position) {
             $entries = ['first', 'last'];

@@ -14,7 +14,7 @@ class BlockDeviceLeavesObservationSafetyTest extends TestCase
 echo json_encode(\pmssTestingTextContainerCapture('/fixture/sys/sda/sda1/partition', static function ($containers) {
     $rows = [];
     foreach (['parent', 'slave', 'real'] as $phase) {
-        foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], array_values($containers)) as $value) {
+        foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $value) {
             $rows[] = walkObserve($phase, $value);
         }
     }
