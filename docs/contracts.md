@@ -1983,6 +1983,18 @@ failed replacement leaves the previous config intact and skips the restart.
 Automation often invokes these utilities; below are expected inputs and effects.
 
 - scripts/util/storageBenchmark.php
+  - Startup order is mode-specific (ADRs 0178 and 0189). `--show-last`
+    returns before execution-option validation. Mounted-device mode branches
+    before file runtime/size validation, validates device runtime and idle
+    thresholds, prepares the JSON log, checks the target without requiring
+    write access, then inspects the mounted device and records idle evidence.
+    Only afterward does it probe fio; dd size is validated only for its
+    unavailable-fio fallback. File mode validates runtime, optional member
+    runtime, idle thresholds and applicable sizes before log/target preparation;
+    it requires a writable target and fio before creating run identifiers or
+    discovering the filesystem. Consolidating these sequences must preserve
+    validation precedence and side-effect order, including the mounted-device
+    fallback's unmeasured random-read record before dd execution.
   - File-backed cleanup and signal-handler registration in
     `scripts/lib/storageBenchmark/file.php` require native `true` mutation results.
     Failed or malformed removal results retain `false`; failed or malformed handler
