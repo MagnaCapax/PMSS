@@ -166,8 +166,18 @@ method would belong beside these primitives in `tests/common/TestCase.php`.
 `pmssRunInlinePhpJson()` does not preserve that explicit status assertion or
 separate diagnostic. During runs that freeze the common harness, skip this
 extraction rather than replacing those observations or adding another harness
-owner. The 2026-12-04 DRY audit left these five callers intact; runtime LOC and
-concepts deltas were both zero.
+owner. The 2026-12-10 recheck at `0a2e70e17` confirmed all five callers still
+retain this sequence and that `pmssRunInlinePhpJson()` only runs and decodes.
+The whole-tree inventory selected 3,649 source paths by extension, PHP prefix or
+shebang. Four-line variable-normalized windows across 1,084 runtime paths outside
+known bundled/test trees found 14 three-file groups; five-line comparisons also
+included repeated sites within one file. Matches selected loader, iterator,
+cleanup, download and path setup; shape alone does not establish shared policy.
+Reading the three panel facades and `PanelFacadeLoaderCompatibilityTest`
+reconfirmed [ADR 0322's delivery prerequisite](adr/0322-panel-facade-legacy-loader-compatibility.md).
+The architectural stop applies: no extraction, runtime LOC delta 0 and concepts
+delta 0; consolidation remains unmet. No PHP/shell files or symbols changed,
+so syntax checks and deleted-symbol searches do not apply. Tests stay on CI/the VM.
 
 The 2026-12-06 whole-tree DRY audit inventoried 5,319 tracked regular files and
 3,557 source files selected by extension, PHP prefix or shebang, including bundled
