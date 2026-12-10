@@ -47,14 +47,14 @@ function pmssDumpForkDiagnostics(string $context, ?callable $logger = null): voi
     if (is_resource($dir) && get_resource_type($dir) === 'stream') {
         $count = 0;
         try {
-            while (false !== ($entry = readdir($dir))) {
+            while (is_resource($dir) && false !== ($entry = readdir($dir))) {
                 // Corrupt entries cannot certify a complete count; retain the unavailable fallback.
                 if (!is_string($entry) || strpos($entry, "\0") !== false) { $count = null; break; }
                 if ($entry !== '.' && $entry !== '..' && ctype_digit($entry)) $count++;
             }
         } finally {
-            // Diagnostics run under resource pressure; release the handle even on read errors.
-            closedir($dir);
+            // Read callbacks may retire the handle; never retry or certify a partial count.
+            if (is_resource($dir)) closedir($dir); else $count = null;
         }
         $procCount = $count;
     }

@@ -124,6 +124,14 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
 
 ## Runtime Execution & Profiling
 
+- Fork diagnostics in `runtime/commandDiagnostics.php` recheck directory-handle
+  lifetime before each process-scan read and before cleanup. A handle retired
+  during a read leaves the process count unavailable (`n/a`), without another
+  read or close. Read exceptions retain their identity; a surviving handle is
+  still closed. Normal counts, scan order and diagnostic text remain unchanged.
+  `RuntimeForkDiagnosticsLifetimeSafetyTest` covers retirement during entries,
+  EOF and exceptions with memory streams; execution stays on the testing machine.
+
 - `pmssCliEntrypointScriptResolve()` requires nonempty, NUL-free canonical path
   strings before probing a base directory or target script. Directory/file probes
   must return native `true`; malformed observations retain the existing base or
