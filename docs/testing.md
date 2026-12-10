@@ -548,6 +548,20 @@ delta are both 0; no new behavior lock was added, and the simplification objecti
 remains unmet. Runtime, tests, cooling-period files and protected harness paths
 remain unchanged. Execution stays on the testing machine/CI.
 
+The DRY survey at `57ab91eed` selected 3,638 PHP/shell/JavaScript paths across
+the repository. PHP body comparisons outside selected bundled trees examined
+15,460 bodies; variable/literal normalization at a 25-token minimum found no
+group spanning three runtime files. Comparisons of 45-token windows across
+1,023 runtime PHP files found 24 overlapping three-file groups, all in the
+panel facade compatibility branches. ADR 0322 retains their independent-delivery
+precondition, and `PanelFacadeLoaderCompatibilityTest` requires the batch API to
+remain absent with the legacy loader. The architectural stop applies: no
+extraction or new behavior lock, cumulative runtime LOC delta 0, concepts delta
+0; consolidation remains unmet. These thresholds do not exclude other
+duplication or cover every source language and extensionless entrypoint.
+Documentation diff/whitespace review applies; no PHP/shell files or symbols
+changed. Tests remain on the testing VM/CI; the devbox lesson records the boundary.
+
 ### Lint Opt-ins (safe defaults)
 - To run all lints locally without impacting dev hosts:
   - `PMSS_LINT_CAMEL=1 scripts/testing/test-all.sh`
