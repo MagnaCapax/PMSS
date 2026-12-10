@@ -11,7 +11,7 @@ class RuntimeForkDiagnosticsEntrySafetyTest extends TestCase
     {
         $result = $this->observe(<<<'PHP'
 \PMSS\Testing\ProcessFixture\warningsThrow();
-$capture = \pmssTestingTextContainerCapture('directory-handle', static function ($containers, $stream) {
+echo json_encode(\pmssTestingTextContainerCapture('directory-handle', static function ($containers, $stream) {
     // Live memory streams model valid directory handles in the ordinary scan cases.
     unset($containers['stream']);
     $context = stream_context_create();
@@ -25,8 +25,7 @@ $capture = \pmssTestingTextContainerCapture('directory-handle', static function 
         if (scan(['17', '99']) !== $expected) $failures[] = $index;
     }
     return [$failures, ftell($stream), is_resource($context)];
-});
-echo json_encode($capture);
+}));
 PHP
         );
         $this->assertSame([[[], 0, true], true, false, 0, 0, 0], $result);
@@ -35,7 +34,7 @@ PHP
     public function testMalformedEntriesDiscardPartialCountsWithoutConversionOrRetry(): void
     {
         $result = $this->observe(<<<'PHP'
-$capture = \pmssTestingTextContainerCapture('17', static function ($containers, $stream) {
+echo json_encode(\pmssTestingTextContainerCapture('17', static function ($containers, $stream) {
     $values = array_merge([null, true, 0, 1, -1, 48, 57, 1.0, 1.5, INF, -INF, NAN, "\0"],
         iterator_to_array(\pmssTestingNulInsertions('17')), array_values($containers));
     $rows = [];
@@ -45,8 +44,7 @@ $capture = \pmssTestingTextContainerCapture('17', static function ($containers, 
         $rows[] = scan(['17', $value, '99']);
     }
     return [$rows, ftell($stream)];
-});
-echo json_encode($capture);
+}));
 PHP
         );
         $pair = [$this->expected('n/a', ['open', 'read', 'close', 'cgroup'], ['99']),

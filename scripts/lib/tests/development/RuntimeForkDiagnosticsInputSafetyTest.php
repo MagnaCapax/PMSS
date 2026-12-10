@@ -25,7 +25,7 @@ function pmssTextLines($raw) { return preg_split('/\r?\n/', $raw); }
 function pmssLogWhitespaceCollapse($raw) { return preg_replace('/\s+/', ' ', $raw); }
 PHP
             .$load.<<<'PHP'
-$capture = \pmssTestingTextContainerCapture('1048576', static function ($containers, $stream) {
+echo json_encode(\pmssTestingTextContainerCapture('1048576', static function ($containers, $stream) {
 $valid = [
     '/proc/sys/kernel/pid_max' => " 32768\n",
     '/proc/sys/kernel/threads-max' => " 65536\n",
@@ -76,8 +76,7 @@ foreach ($cases as $case) {
     $results[$case] = ['logs' => array_slice($logs, 1), 'limits' => $GLOBALS['limits']];
 }
 return [$results, ftell($stream)];
-});
-echo json_encode($capture);
+}));
 PHP
         );
         // No object conversion or consumption/closure of caller-owned streams may certify diagnostic text.

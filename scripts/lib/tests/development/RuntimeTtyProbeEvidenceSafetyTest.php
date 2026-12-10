@@ -26,7 +26,7 @@ PHP;
     public function testMalformedProbeEvidenceRetainsFallbackWithoutConversionOrSecondProbe(): void
     {
         $script = $this->fixtureScript().<<<'PHP'
-$observed = \pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
+echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
     $failures = [];
     $values = array_merge([null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'false'],
         array_values($containers));
@@ -44,8 +44,7 @@ $observed = \pmssTestingTextContainerCapture('1', static function ($containers, 
         }
     }
     return [$failures, ftell($stream)];
-});
-echo json_encode($observed);
+}));
 PHP;
         // The shared capture checks resource ownership and all string conversion hooks too.
         $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));

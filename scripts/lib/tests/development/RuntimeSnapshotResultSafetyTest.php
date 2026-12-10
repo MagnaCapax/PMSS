@@ -11,7 +11,7 @@ class RuntimeSnapshotResultSafetyTest extends TestCase
     public function testMalformedStatusesRetainFailureAndCleanup(): void
     {
         $script = $this->fixture().<<<'PHP'
-$capture = \pmssTestingTextContainerCapture('0', static function ($containers, $stream) {
+echo json_encode(\pmssTestingTextContainerCapture('0', static function ($containers, $stream) {
     $values = array_merge([null, false, true, 0.0, -0.0, 1.5, INF, -INF, NAN, '', '0', '7', 'failure', "\0"],
         array_values($containers));
     $failures = []; $count = 0;
@@ -21,8 +21,7 @@ $capture = \pmssTestingTextContainerCapture('0', static function ($containers, $
         ++$count;
     }
     return [$count, $failures, ftell($stream)];
-});
-echo json_encode($capture);
+}));
 PHP;
         $this->assertSame([[92, [], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
     }

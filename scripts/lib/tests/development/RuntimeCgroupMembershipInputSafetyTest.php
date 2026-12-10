@@ -24,7 +24,7 @@ PHP;
     public function testMalformedRowsInvalidateTheWholeSnapshotWithoutConversion(): void
     {
         $script = $this->fixtureScript().<<<'PHP'
-$observed = \pmssTestingTextContainerCapture('0::/fixture.slice', static function ($containers, $stream) {
+echo json_encode(\pmssTestingTextContainerCapture('0::/fixture.slice', static function ($containers, $stream) {
     $checks = [];
     foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN], array_values($containers)) as $row) {
         foreach ([[$row], ['2:cpu:/before', $row], [$row, '0::/after'], ['0::/early', $row]] as $lines) {
@@ -33,8 +33,7 @@ $observed = \pmssTestingTextContainerCapture('0::/fixture.slice', static functio
         }
     }
     return [!in_array(false, $checks, true), ftell($stream)];
-});
-echo json_encode($observed);
+}));
 PHP;
         // Even a plausible stringable row cannot supply membership or run conversion hooks.
         $this->assertSame([[true, 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
