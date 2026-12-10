@@ -78,13 +78,11 @@ PHP;
     public function testHeldCapSurvivesRepeatedCronRunsAndNormalCapChanges(): void
     {
         $first = $this->cycle();
-        $this->assertSame([[self::READ_PATH, '8:0 30']], $first['writes']);
-        $this->assertSame('monthly-iops-budget', $first['audits'][0]['source']);
-        $this->assertSame('30', $first['files'][self::RECORD]);
+        $this->assertSame([[[self::READ_PATH, '8:0 30']], 'monthly-iops-budget', '30'],
+            [$first['writes'], $first['audits'][0]['source'], $first['files'][self::RECORD]]);
         foreach ([['enforce', 5000], ['enforce', null], ['off', null]] as [$mode, $normal]) {
             $next = $this->cycle(['kernel' => $first['kernel'], 'files' => $first['files'], 'mode' => $mode, 'normal' => $normal]);
-            $this->assertSame('8:0 30', $next['kernel'][self::READ_PATH]);
-            $this->pmssAssertArraySubsetSame(['writes' => [], 'audits' => []], $next);
+            $this->assertSame(['8:0 30', [], []], [$next['kernel'][self::READ_PATH], $next['writes'], $next['audits']]);
         }
     }
 
@@ -101,8 +99,7 @@ PHP;
         unset($held['files'][self::MARKER]);
         foreach ([2000 => '8:0 2000', 0 => '8:0 0'] as $normal => $expected) {
             $row = $this->cycle(['kernel' => $held['kernel'], 'files' => $held['files'], 'normal' => $normal ?: null]);
-            $this->assertSame([[self::READ_PATH, $expected]], $row['writes']);
-            $this->assertFalse(isset($row['files'][self::RECORD]));
+            $this->assertSame([[[self::READ_PATH, $expected]], false], [$row['writes'], isset($row['files'][self::RECORD])]);
             if ($normal === 0) $this->assertSame('monthly-iops-budget-release', $row['audits'][0]['source']);
         }
     }
@@ -117,17 +114,15 @@ PHP;
     public function testReleaseDuringFallbackLeavesAnUnrelatedKernelCapAlone(): void
     {
         $row = $this->cycle(['normal' => null, 'kernel' => [self::READ_PATH => '8:0 20'], 'files' => [self::RECORD => '30']]);
-        $this->assertSame('8:0 20', $row['kernel'][self::READ_PATH]);
-        $this->assertSame([], $row['writes']);
-        $this->assertFalse(isset($row['files'][self::RECORD]));
+        $this->assertSame(['8:0 20', [], false],
+            [$row['kernel'][self::READ_PATH], $row['writes'], isset($row['files'][self::RECORD])]);
     }
 
     public function testRemovedBudgetReleasesTheCapEvenBeforeTheMarkerIsRemoved(): void
     {
         $held = $this->cycle();
         $row = $this->cycle(['normal' => null, 'budget' => 0, 'kernel' => $held['kernel'], 'files' => $held['files']]);
-        $this->assertSame([[self::READ_PATH, '8:0 0']], $row['writes']);
-        $this->assertFalse(isset($row['files'][self::RECORD]));
+        $this->assertSame([[[self::READ_PATH, '8:0 0']], false], [$row['writes'], isset($row['files'][self::RECORD])]);
     }
 
     public function testPreviewLeavesKernelRecordsAndNoticesUntouched(): void

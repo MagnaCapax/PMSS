@@ -24,14 +24,11 @@ class DynamicIopsEnforceCycleTest extends TestCase
     {
         foreach ([false, true] as $md) {
             $row = $this->enforceCycle(['md' => $md]);
-            $this->assertSame(1, count($row['writes']));
-            $this->assertSame('8:0 1900', $row['writes'][0][1]);
-            $cycle = $row['logs']['PMSS_DYNAMIC_IOPS_LOG'][0];
+            $this->assertSame([1, '8:0 1900'], [count($row['writes']), $row['writes'][0][1]]);
             $this->pmssAssertArraySubsetSame(['mode' => 'enforce', 'md_enforcement_excluded' => false,
-                'read_action' => 'apply', 'read_caps' => ['fixture' => 1900]], $cycle);
-            $audit = $row['logs']['PMSS_CGROUP_APPLY_LOG'][0];
+                'read_action' => 'apply', 'read_caps' => ['fixture' => 1900]], $row['logs']['PMSS_DYNAMIC_IOPS_LOG'][0]);
             $this->pmssAssertArraySubsetSame(['source' => 'dynamic-iops', 'old' => 123,
-                'new' => 1900, 'control' => 'read_iops'], $audit);
+                'new' => 1900, 'control' => 'read_iops'], $row['logs']['PMSS_CGROUP_APPLY_LOG'][0]);
         }
     }
 
@@ -44,8 +41,7 @@ class DynamicIopsEnforceCycleTest extends TestCase
             $readPath = '/sys/fs/cgroup/blkio/user.slice/user-1001.slice/blkio.throttle.read_iops_device';
             $this->assertSame('8:0 123', $row['kernel'][$readPath]);
             foreach ($row['writes'] as $write) $this->assertStringContainsString('write_iops_device', $write[0]);
-            $cycle = $row['logs']['PMSS_DYNAMIC_IOPS_LOG'][0];
-            $this->pmssAssertArraySubsetSame(['read_action' => 'keep-kernel', 'read_caps' => null], $cycle);
+            $this->pmssAssertArraySubsetSame(['read_action' => 'keep-kernel', 'read_caps' => null], $row['logs']['PMSS_DYNAMIC_IOPS_LOG'][0]);
             $this->pmssAssertMessagesContain($row['messages'], 'read_action=keep-kernel fallback=');
         }
     }
@@ -74,10 +70,9 @@ class DynamicIopsEnforceCycleTest extends TestCase
     {
         $enforced = $this->enforceCycle();
         $rolledBack = $this->enforceCycle(['mode' => 'off', 'kernel' => $enforced['kernel']]);
-        $this->assertSame(1, count($rolledBack['writes']));
-        $this->assertSame('8:0 1000000', $rolledBack['writes'][0][1]);
-        $this->assertSame('cgroupIopsLimitApply.php', $rolledBack['logs']['PMSS_CGROUP_APPLY_LOG'][0]['source']);
-        $this->assertFalse(isset($rolledBack['logs']['PMSS_DYNAMIC_IOPS_LOG']));
+        $this->assertSame([1, '8:0 1000000', 'cgroupIopsLimitApply.php', false],
+            [count($rolledBack['writes']), $rolledBack['writes'][0][1],
+                $rolledBack['logs']['PMSS_CGROUP_APPLY_LOG'][0]['source'], isset($rolledBack['logs']['PMSS_DYNAMIC_IOPS_LOG'])]);
     }
 
     public function testOffClearsDynamicCapWhereNoLegacyCapApplies(): void
@@ -88,8 +83,7 @@ class DynamicIopsEnforceCycleTest extends TestCase
         $this->assertSame('8:0 1900', $enforced['kernel'][$readPath]);
         $off = $this->enforceCycle(['md' => true, 'source' => $source, 'mode' => 'off', 'kernel' => $enforced['kernel']]);
         $this->assertSame([[$readPath, '8:0 0']], $off['writes']);
-        $audit = $off['logs']['PMSS_CGROUP_APPLY_LOG'][0];
-        $this->pmssAssertArraySubsetSame(['source' => 'dynamic-iops-off', 'old' => 1900, 'new' => 0], $audit);
+        $this->pmssAssertArraySubsetSame(['source' => 'dynamic-iops-off', 'old' => 1900, 'new' => 0], $off['logs']['PMSS_CGROUP_APPLY_LOG'][0]);
         $again = $this->enforceCycle(['md' => true, 'source' => $source, 'mode' => 'off', 'kernel' => [$readPath => '']]);
         $this->assertSame([], $again['writes']);
     }
@@ -97,16 +91,14 @@ class DynamicIopsEnforceCycleTest extends TestCase
     public function testRemovedShadowModeEnforces(): void
     {
         $row = $this->enforceCycle(['mode' => 'shadow']);
-        $this->assertSame('8:0 1900', $row['writes'][0][1]);
-        $this->assertSame('enforce', $row['logs']['PMSS_DYNAMIC_IOPS_LOG'][0]['mode']);
+        $this->assertSame(['8:0 1900', 'enforce'], [$row['writes'][0][1], $row['logs']['PMSS_DYNAMIC_IOPS_LOG'][0]['mode']]);
     }
 
     public function testRepeatedEnforcementIsIdempotent(): void
     {
         $first = $this->enforceCycle();
         $next = $this->enforceCycle(['kernel' => $first['kernel']]);
-        $this->assertSame([], $next['writes']);
-        $this->assertFalse(isset($next['logs']['PMSS_CGROUP_APPLY_LOG']));
-        $this->assertSame(1, count($next['logs']['PMSS_DYNAMIC_IOPS_LOG']));
+        $this->assertSame([[], false, 1],
+            [$next['writes'], isset($next['logs']['PMSS_CGROUP_APPLY_LOG']), count($next['logs']['PMSS_DYNAMIC_IOPS_LOG'])]);
     }
 }

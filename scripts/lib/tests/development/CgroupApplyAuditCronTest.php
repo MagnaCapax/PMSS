@@ -77,20 +77,15 @@ PHP;
     {
         foreach (['cgroupIopsLimitApply' => ['read_iops', 200], 'cgroupBfqWeightApply' => ['bfq_weight', 125]] as $cron => [$control, $new]) {
             foreach (['changed', 'audit-failed'] as $mode) {
-                $result = $this->cycle($cron, $mode);
                 $this->pmssAssertArraySubsetSame([0 => [['fixture', 1000, $control, 100, $new]],
-                    1 => [$cron === 'cgroupIopsLimitApply' ? '8:0 '.$new : $new], 2 => [1, 1, 0, 0], 3 => 0], $result);
+                    1 => [$cron === 'cgroupIopsLimitApply' ? '8:0 '.$new : $new], 2 => [1, 1, 0, 0], 3 => 0], $this->cycle($cron, $mode));
             }
-            $unchanged = $this->cycle($cron, 'unchanged');
-            $this->assertSame([[], [], [1, 0, 0, 0], 0], $unchanged);
-            $failed = $this->cycle($cron, 'write-failed');
-            $this->pmssAssertArraySubsetSame([0 => [], 2 => [1, 0, 0, 1], 3 => 1], $failed);
-            $dryRun = $this->cycle($cron, 'changed', ['--dry-run']);
-            $this->pmssAssertArraySubsetSame([0 => [], 1 => []], $dryRun);
+            $this->assertSame([[], [], [1, 0, 0, 0], 0], $this->cycle($cron, 'unchanged'));
+            $this->pmssAssertArraySubsetSame([0 => [], 2 => [1, 0, 0, 1], 3 => 1], $this->cycle($cron, 'write-failed'));
+            $this->pmssAssertArraySubsetSame([0 => [], 1 => []], $this->cycle($cron, 'changed', ['--dry-run']));
         }
         foreach ([['--census'], ['--census', '--dry-run']] as $args) {
-            $result = $this->cycle('cgroupIopsLimitApply', 'changed', $args);
-            $this->pmssAssertArraySubsetSame([0 => [], 1 => []], $result);
+            $this->pmssAssertArraySubsetSame([0 => [], 1 => []], $this->cycle('cgroupIopsLimitApply', 'changed', $args));
         }
         // Off clears a read cap that no configuration or derivation supplies (md /home derives none).
         $this->assertSame([['fixture', 1000, 'read_iops', 100, 0], ['fixture', 1000, 'write_iops', 100, 300]],

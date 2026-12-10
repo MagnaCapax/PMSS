@@ -27,9 +27,10 @@ class IopsBudgetHoldTest extends TestCase
         // 400K ops/day for a week: 2.8M -> 12M per 30 days, over a 10M budget.
         $this->assertSame(12000000, \pmssIopsBudgetUsage($this->stats(2000000, 800000)));
         // 300K ops/day: 2.1M -> 9M, within budget, even with a heavy older month total.
-        $this->assertSame(9000000, \pmssIopsBudgetUsage($this->stats(2100000, 0, 40000000)));
+        $stats = $this->stats(2100000, 0, 40000000);
+        $this->assertSame(9000000, \pmssIopsBudgetUsage($stats));
         // The month window stays readable for its other users.
-        $this->assertSame(40000000, \pmssReadUserMonthlyIopsUsage($this->stats(2100000, 0, 40000000)));
+        $this->assertSame(40000000, \pmssReadUserMonthlyIopsUsage($stats));
     }
 
     public function testOverBudgetAccountIsHeldThreeDaysBeforeRelease(): void
@@ -88,10 +89,9 @@ class IopsBudgetHoldTest extends TestCase
     public function testEnforceLogLineStatesTheCapOnlyWhereOneIsHeld(): void
     {
         $held = \pmssIopsLimitLogLine('enforce', false, self::BUDGET, 12000000, 100, 30, 1764000000);
-        $this->assertTrue(strpos($held, '/home read cap 30 IOPS, held at least until 2025-11-24 16:00 UTC') !== false, $held);
-        $none = \pmssIopsLimitLogLine('enforce', false, self::BUDGET, 12000000, 100);
-        $this->assertTrue(strpos($none, 'no read cap on this kernel') !== false, $none);
-        $this->assertFalse(strpos($none, 'cap 30') !== false);
+        $this->assertStringContainsString('/home read cap 30 IOPS, held at least until 2025-11-24 16:00 UTC', $held, $held);
+        $this->assertStringContainsAndOmitsStrings(['no read cap on this kernel'], ['cap 30'],
+            \pmssIopsLimitLogLine('enforce', false, self::BUDGET, 12000000, 100));
     }
 
     public function testCapWriterAppliesTheBudgetCapBeforeTheClearBranch(): void
