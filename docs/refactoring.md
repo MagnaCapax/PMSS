@@ -1981,3 +1981,18 @@ polling, mirroring and tail limits retain their behavior (ADR 0220).
 `RuntimeCommandPipeLifetimeSafetyTest` covers both complete and partially complete
 EOF sweeps with intercepted callbacks and memory streams. Execution stays on
 testing machines; devbox verification checks changed-file PHP syntax only.
+
+The 2026-12-10 decompose survey also inspected older library owners beyond the
+recent-file candidates. Storage benchmarks already share
+`storageBenchmarkFioJobsRun()` and `storageBenchmarkDdTestRun()` in
+`scripts/lib/storageBenchmark/jobs.php`: fio entries are persisted before each
+yield, while dd shares the randomized offset and four-MiB tail-margin policy.
+File, member-device and home-device callers retain distinct parameter projections.
+In `scripts/lib/user/userConfigStore.php`, whole-record `set()` preserves
+`VALUE_KEYS`, `setValue()` edits a selected value, and `persist()` additionally
+writes the customer-readable cache. A generic setter must retain those contracts.
+No complete, safe net-negative arc was established; the uncertainty stop applies.
+Cumulative runtime LOC delta 0; concepts delta 0; no behavior lock added, so the
+simplification objective remains unmet. Only this survey record changed.
+Documentation diff/whitespace review applies; no PHP/shell syntax checks or
+deleted-symbol searches apply. Test execution stays on the testing VM/CI.
