@@ -53,12 +53,20 @@ function pmssCommandOutputPipesDrain(array $pipes, int $timeoutSec, float $start
             break;
         }
 
+        $watched = $read;
         $write = $except = [];
         $ready = stream_select($read, $write, $except, 0, 200000);
-        // Only a native readiness count can authorize reads from the selected streams.
-        if (!is_int($ready) || $ready < 0 || $ready > count($read)) {
+        // Aliases can share a ready descriptor; zero readiness must still select no streams.
+        if (!is_int($ready) || !is_array($read) || $ready < 0 || $ready > count($read)
+            || ($ready === 0 && $read !== [])) {
             $streamFailed = true;
             break;
+        }
+        // Validate the entire selection before any read; preserve input aliases but reject extra copies.
+        foreach ($read as $stream) {
+            $index = array_search($stream, $watched, true);
+            if ($index === false) { $streamFailed = true; break 2; }
+            unset($watched[$index]);
         }
 
         foreach ($read as $stream) {

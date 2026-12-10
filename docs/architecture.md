@@ -53,7 +53,13 @@ Keep the canonical installer/update details under `docs/install.md` and
   intercepted executor; valid captures retain filtering, order and precedence.
 - **scripts/lib/runtime/commandPipes.php** requires a native nonnegative readiness
   count bounded by the selected stream count, and string read results before
-  concatenation or mirroring. Malformed observations use the existing stream-failure
+  concatenation or mirroring. Zero readiness requires an empty selection;
+  positive counts retain descriptor-alias handling. Before any read, the entire
+  selection must come from the watched streams, preserving their alias counts.
+  Foreign, extra duplicate and already-retired channels use the stream-failure
+  result before consuming any selection. `RuntimeCommandPipeSelectionSafetyTest`
+  covers these observations, reordered selections, empty polls and input aliases
+  with memory streams. Malformed observations use the existing stream-failure
   result, retaining captured bytes, optional diagnostics and caller-owned streams.
   Valid polling, empty reads, binary payloads, buffer tails and mirroring remain
   unchanged. `RuntimeCommandPipeObservationSafetyTest` intercepts observations with
