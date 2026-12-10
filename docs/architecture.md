@@ -67,6 +67,10 @@ Keep the canonical installer/update details under `docs/install.md` and
   covers these observations, reordered selections, empty polls and input aliases
   with memory streams. Malformed observations use the existing stream-failure
   result, retaining captured bytes, optional diagnostics and caller-owned streams.
+  Borrowed channels are rechecked before EOF probes, polling and reads; selection
+  validation also rejects streams closed during polling before consuming either
+  channel. `RuntimeCommandPipeLifetimeSafetyTest` closes memory streams at these
+  boundaries and checks retained bytes, mirroring and surviving caller ownership.
   Valid polling, empty reads, binary payloads, buffer tails and mirroring remain
   unchanged. `RuntimeCommandPipeObservationSafetyTest` intercepts observations with
   memory streams; execution stays on testing machines, with changed-file PHP lint here.

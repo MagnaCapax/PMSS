@@ -42,6 +42,8 @@ function pmssCommandOutputPipesDrain(array $pipes, int $timeoutSec, float $start
     while (true) {
         $read = [];
         foreach ([1, 2] as $index) {
+            // A previous read or stream callback may have closed a borrowed channel.
+            if (!pmssStreamHandleIsOpen($pipes[$index])) { $streamFailed = true; break 2; }
             $eof = feof($pipes[$index]);
             // Only native EOF evidence can select or retire a channel; corruption uses stream failure.
             if (!is_bool($eof)) { $streamFailed = true; break 2; }
@@ -53,6 +55,10 @@ function pmssCommandOutputPipesDrain(array $pipes, int $timeoutSec, float $start
             break;
         }
 
+        // EOF callbacks can close a channel already queued for polling.
+        foreach ($read as $stream) {
+            if (!pmssStreamHandleIsOpen($stream)) { $streamFailed = true; break 2; }
+        }
         $watched = $read;
         $write = $except = [];
         $ready = stream_select($read, $write, $except, 0, 200000);
@@ -65,11 +71,13 @@ function pmssCommandOutputPipesDrain(array $pipes, int $timeoutSec, float $start
         // Validate the entire selection before any read; preserve input aliases but reject extra copies.
         foreach ($read as $stream) {
             $index = array_search($stream, $watched, true);
-            if ($index === false) { $streamFailed = true; break 2; }
+            if ($index === false || !pmssStreamHandleIsOpen($stream)) { $streamFailed = true; break 2; }
             unset($watched[$index]);
         }
 
         foreach ($read as $stream) {
+            // Reading an earlier channel can invalidate a later selected stream.
+            if (!pmssStreamHandleIsOpen($stream)) { $streamFailed = true; break 2; }
             $chunk = fread($stream, 8192);
             // Failed or malformed reads cannot enter concatenation or mirroring; empty text may be transient.
             if (!is_string($chunk)) { $streamFailed = true; break 2; }
