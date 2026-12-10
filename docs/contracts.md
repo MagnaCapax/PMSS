@@ -2539,6 +2539,10 @@ Automation often invokes these utilities; below are expected inputs and effects.
   groups. Consolidating the three legacy branches requires proof that the shared
   helper version arrives before every caller through both delivery paths
   (ADR 0022); the updater manifest alone does not establish that guarantee.
+  API availability is part of compatibility: a complete legacy-loader delivery
+  still leaves `pmssWelcomeRequireLocalHelpers()` undefined, as asserted by
+  `testLegacyLoaderLoadsCompleteGroupsInOrder()`. Defining a facade-local batch
+  replacement would change that observable contract (ADR 0322).
 - `statsLive.php` (loaded by `stats.php` through `pmssWelcomeRequireLocalHelper()`; the block is simply absent when the helper has not arrived) prints
   the "Node load vs. your share" block from two root-written artifacts: `/var/lib/pmss/public/node-live.json` (node sums) and
   `/var/lib/pmss/live/<own user>.json` (own samples, `root:<user> 0640`). Customers never receive another account's samples (ADR 0126).
