@@ -15,11 +15,7 @@ final class RuntimeSystemdStateCaptureSafetyTest extends TestCase
         $script = \PMSS\Testing\ProcessFixture\source('RuntimeSystemdStateFixture', ['observe', 'operationObserve']).'require_once '
             .var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function is_dir($path) { return observe(['runtime', $path], $GLOBALS['available'], 'runtime'); }
-function shell_exec($command) {
-    observe(['capture', $command], null, 'capture');
-    if (isset($GLOBALS['fault'])) throw $GLOBALS['fault'];
-    return $GLOBALS['state'];
-}
+function shell_exec($command) { return observe(['capture', $command], $GLOBALS['state'], 'capture'); }
 $GLOBALS['available'] = true;
 PHP;
         return $script.\pmssTestingFunctionExports(['pmssSystemdRuntimeAvailable', 'pmssSystemdUnitNameIsSafe',
@@ -106,10 +102,11 @@ PHP;
     {
         $script = $this->fixtureScript().<<<'PHP'
 $failures = [];
+$GLOBALS['state'] = '';
 foreach (['is-active', 'is-enabled'] as $action) foreach ([\RuntimeException::class, \Error::class] as $type) {
-    $GLOBALS['fault'] = new $type('capture fault');
+    $GLOBALS['faults']['capture'] = new $type('capture fault');
     [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssSystemdUnitState', [$action, 'fixture.service']);
-    if ($result !== null || $caught !== $GLOBALS['fault']) $failures[] = [$action, $type];
+    if ($result !== null || $caught !== $GLOBALS['faults']['capture']) $failures[] = [$action, $type];
 }
 echo json_encode($failures);
 PHP;

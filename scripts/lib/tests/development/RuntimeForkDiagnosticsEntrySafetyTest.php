@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 class RuntimeForkDiagnosticsEntrySafetyTest extends TestCase
 {
@@ -58,16 +59,12 @@ PHP
     {
         $load = 'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandDiagnostics.php', 'ForkEntryFixture');
-        return $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace ForkEntryFixture;
-function opendir($path) { $GLOBALS['events'][] = 'open'; return 'directory-handle'; }
-function readdir($handle) {
-    $GLOBALS['events'][] = 'read';
-    return $GLOBALS['entries'] === [] ? false : array_shift($GLOBALS['entries']);
-}
-function closedir($handle) { $GLOBALS['events'][] = 'close'; }
+        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('ForkEntryFixture', ['observe']).<<<'PHP'
+function opendir($path) { return observe('open', 'directory-handle'); }
+function readdir($handle) { return observe('read', $GLOBALS['entries'] === [] ? false : array_shift($GLOBALS['entries'])); }
+function closedir($handle) { observe('close'); }
 function is_readable($path) { return false; }
-function pmssCgroupSelfPath() { $GLOBALS['events'][] = 'cgroup'; return ''; }
+function pmssCgroupSelfPath() { return observe('cgroup', ''); }
 function scan(array $entries): array {
     unset($GLOBALS['PMSS_LAST_FORK_DIAG_AT'], $GLOBALS['PMSS_LAST_FORK_DIAG_CONTEXT']);
     $GLOBALS['events'] = [];

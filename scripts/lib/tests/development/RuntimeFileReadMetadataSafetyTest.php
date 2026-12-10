@@ -67,7 +67,7 @@ PHP;
     /** Intercept acquisition, reads and closure; the shared helper detects leaks before cleanup. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RuntimeReadMetadataFixture', ['observe'])
+        $script = \PMSS\Testing\ProcessFixture\source('RuntimeReadMetadataFixture', ['observe', 'releaseThenObserve'])
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime/filesystem.php'), true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function clearstatcache($clear, $path) {}
@@ -81,10 +81,7 @@ function stream_get_contents($handle, $length = -1) {
     observe(['read', $length]);
     return \stream_get_contents($handle, $length);
 }
-function fclose($handle) {
-    \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'], null, true, 'close');
-    return $GLOBALS['close'];
-}
+function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS['close']); }
 function readObserve($size, $limit = 16, $close = true, $bytes = 'data') {
     $GLOBALS['stat'] = ['mode' => 0100600, 'nlink' => 1, 'dev' => 7, 'ino' => 19, 'uid' => 17];
     if ($size !== 'missing') $GLOBALS['stat']['size'] = $size;

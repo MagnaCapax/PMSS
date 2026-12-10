@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 class RuntimeFileWriteInputSafetyTest extends TestCase
 {
@@ -14,9 +15,8 @@ $rows = [];
 foreach (['', "\0", "\0/fixture/output", "/fixture/out\0put", "/fixture/output\0"] as $path) {
     foreach (['', 'payload'] as $bytes) {
         foreach ([null, $writer] as $callback) {
-            $GLOBALS['calls'] = [];
             $GLOBALS['result'] = strlen($bytes);
-            $rows[] = [pmssFileWriteComplete($path, $bytes, LOCK_EX, $callback), $GLOBALS['calls']];
+            $rows[] = operationObserve(__NAMESPACE__.'\\pmssFileWriteComplete', [$path, $bytes, LOCK_EX, $callback]);
         }
     }
 }
@@ -43,8 +43,8 @@ PHP;
         $script = $this->writeFixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$path, $bytes, $result, $flags, $custom]) {
-    $GLOBALS['calls'] = []; $GLOBALS['result'] = $result;
-    $rows[] = [pmssFileWriteComplete($path, $bytes, $flags, $custom ? $writer : null), $GLOBALS['calls']];
+    $GLOBALS['result'] = $result;
+    $rows[] = operationObserve(__NAMESPACE__.'\\pmssFileWriteComplete', [$path, $bytes, $flags, $custom ? $writer : null]);
 }
 echo json_encode($rows);
 PHP;
@@ -54,15 +54,10 @@ PHP;
     /** Intercept the native writer and callback so no target path is ever written. */
     private function writeFixture(): string
     {
-        $script = <<<'PHP'
-namespace RuntimeFileWriteFixture;
-function file_put_contents($path, $bytes, $flags) {
-    $GLOBALS['calls'][] = ['native', $path, $bytes, $flags];
-    return $GLOBALS['result'];
-}
+        $script = \PMSS\Testing\ProcessFixture\source('RuntimeFileWriteFixture', ['observe', 'operationObserve']).<<<'PHP'
+function file_put_contents($path, $bytes, $flags) { return observe(['native', $path, $bytes, $flags], $GLOBALS['result'], 'write'); }
 $writer = static function ($path, $bytes) {
-    $GLOBALS['calls'][] = ['callback', $path, $bytes, func_num_args()];
-    return $GLOBALS['result'];
+    return observe(['callback', $path, $bytes, func_num_args()], $GLOBALS['result'], 'write');
 };
 PHP;
         // Load the actual facade into the interception namespace; its includes stay library-relative.

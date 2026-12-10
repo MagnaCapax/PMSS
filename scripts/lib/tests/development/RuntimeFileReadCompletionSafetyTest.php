@@ -10,7 +10,7 @@ class RuntimeFileReadCompletionSafetyTest extends TestCase
     public function testContentsAndMetadataRequireSuccessfulClosure(): void
     {
         // Intercept every path probe and acquisition; only private memory streams are opened.
-        $script = \PMSS\Testing\ProcessFixture\source('RuntimeReadCompletionFixture', ['observe']).'require_once '.
+        $script = \PMSS\Testing\ProcessFixture\source('RuntimeReadCompletionFixture', ['observe', 'releaseThenObserve']).'require_once '.
             var_export($this->pmssRepoPath('scripts/lib/runtime/filesystem.php'), true).";\n";
         $script .= <<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamOperationCapture;
@@ -26,10 +26,7 @@ function stream_get_contents($handle, $length = -1) {
     if ($GLOBALS['readResult'] !== true) return $GLOBALS['readResult'];
     return \stream_get_contents($handle, $length);
 }
-function fclose($handle) {
-    return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'],
-        $GLOBALS['closeResult'] instanceof \Throwable ? $GLOBALS['closeResult'] : null, $GLOBALS['closeResult'] === true, 'close');
-}
+function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS['closeResult'] === true); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemRead.php', 'RuntimeReadCompletionFixture');
         $script .= <<<'PHP'
@@ -42,7 +39,8 @@ foreach ([false, true] as $bounded) {
                 $GLOBALS['stat'] = ['mode' => 0100600, 'nlink' => 1, 'dev' => 7, 'ino' => 19,
                     'uid' => 17, 'size' => strlen($bytes)];
                 $GLOBALS['readResult'] = $readResult;
-                $GLOBALS['faults'] = ['read' => $readResult instanceof \Throwable ? $readResult : null];
+                $GLOBALS['faults'] = ['read' => $readResult instanceof \Throwable ? $readResult : null,
+                    'close' => $closeResult instanceof \Throwable ? $closeResult : null];
                 $GLOBALS['closeResult'] = $closeResult;
                 $GLOBALS['events'] = $GLOBALS['handles'] = [];
                 $metadata = ['stale' => true];
