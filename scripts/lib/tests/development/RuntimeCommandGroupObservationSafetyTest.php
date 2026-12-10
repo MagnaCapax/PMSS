@@ -11,7 +11,7 @@ final class RuntimeCommandGroupObservationSafetyTest extends TestCase
     /** Export the real gates beside intercepted OS calls and memory-stream process handles. */
     private function fixtureScript(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('CommandGroupObservationFixture').<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('CommandGroupObservationFixture', ['observe', 'processOpen', 'operationObserve']).<<<'PHP'
 function get_resource_type($handle) {
     return $handle === ($GLOBALS['process'] ?? null) ? 'process' : \get_resource_type($handle);
 }
@@ -40,8 +40,7 @@ foreach ([null, false, true, 0, 1, -1, '41001', '41001junk', 41001.0, INF, NAN,
     [], new \stdClass(), $stream, $closed] as $pid) $cases[] = ['pid' => $pid];
 $checks = [];
 foreach ($cases as $status) {
-    $events = [];
-    $checks[] = [pmssCommandProcessGroupLeaderPid($process), $events] === [0, ['status']];
+    $checks[] = operationObserve(__NAMESPACE__.'\\pmssCommandProcessGroupLeaderPid', [$process]) === [0, ['status']];
 }
 $checks[] = \ftell($stream) === 0;
 \fclose($stream); \fclose($process);
@@ -57,13 +56,11 @@ $stream = \fopen('php://memory', 'w+');
 $closed = \fopen('php://memory', 'w+'); \fclose($closed);
 $checks = [];
 foreach ([null, false, true, 41001, '41001', [], new \stdClass(), $stream, $closed] as $handle) {
-    $events = [];
-    $checks[] = [pmssCommandProcessGroupLeaderPid($handle), $events] === [0, []];
+    $checks[] = operationObserve(__NAMESPACE__.'\\pmssCommandProcessGroupLeaderPid', [$handle]) === [0, []];
 }
 $process = processOpen($pipes, []);
 foreach ([['posix_kill'], ['posix_getpgid'], ['posix_kill', 'posix_getpgid']] as $missing) {
-    $events = [];
-    $checks[] = [pmssCommandProcessGroupLeaderPid($process), $events] === [0, []];
+    $checks[] = operationObserve(__NAMESPACE__.'\\pmssCommandProcessGroupLeaderPid', [$process]) === [0, []];
 }
 $checks[] = \is_resource($stream) && \ftell($stream) === 0;
 \fclose($stream); \fclose($process);
@@ -82,11 +79,9 @@ $checks = [];
 foreach ([null, false, true, 0, 41001, '41001', [], new \stdClass(),
     $stream, \stream_context_create(), $closed] as $handle) {
     foreach ([0, 1, 41001] as $pid) foreach ([15, 9] as $signal) {
-        $events = [];
-        $checks[] = [pmssCommandSignalChildOrGroup($handle, $pid, $signal), $events] === [null, []];
+        $checks[] = operationObserve(__NAMESPACE__.'\\pmssCommandSignalChildOrGroup', [$handle, $pid, $signal]) === [null, []];
     }
-    $events = [];
-    $checks[] = [pmssCommandTimeoutTerminate($handle, 0), $events] === ['SIGTERM', []];
+    $checks[] = operationObserve(__NAMESPACE__.'\\pmssCommandTimeoutTerminate', [$handle, 0]) === ['SIGTERM', []];
 }
 $checks[] = \is_resource($stream) && \ftell($stream) === 0;
 \fclose($stream);
@@ -127,8 +122,7 @@ $process = processOpen($pipes, []);
 $checks = [];
 foreach ([true, false, null, 0, 1, '1', 'true', [], new \stdClass(), $process] as $kill) {
     foreach ([15, 9] as $signal) {
-        $events = [];
-        pmssCommandSignalChildOrGroup($process, 41001, $signal);
+        [, $events] = operationObserve(__NAMESPACE__.'\\pmssCommandSignalChildOrGroup', [$process, 41001, $signal]);
         $expected = [['group', -41001, $signal]];
         if ($kill !== true) $expected[] = ['child', $signal];
         $checks[] = $events === $expected;
@@ -136,8 +130,7 @@ foreach ([true, false, null, 0, 1, '1', 'true', [], new \stdClass(), $process] a
 }
 $kill = true;
 foreach ([PHP_INT_MIN, -1, 0, 1] as $pid) foreach ([15, 9] as $signal) {
-    $events = [];
-    pmssCommandSignalChildOrGroup($process, $pid, $signal);
+    [, $events] = operationObserve(__NAMESPACE__.'\\pmssCommandSignalChildOrGroup', [$process, $pid, $signal]);
     $checks[] = $events === [['child', $signal]];
 }
 \fclose($process);

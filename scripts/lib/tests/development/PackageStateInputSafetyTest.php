@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Package and PCI boundaries without invoking package tools or reading sysfs. */
 class PackageStateInputSafetyTest extends TestCase
@@ -151,22 +152,15 @@ PHP;
     /** Intercept every external probe; each child starts with fresh static caches. */
     private function runFixture(string $body, array $state = []): array
     {
-        $script = <<<'PHP'
-namespace PackageStateInputFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('PackageStateInputFixture', ['observe']).<<<'PHP'
 function exec($command, &$output, &$rc) {
-    $GLOBALS['events'][] = ['exec', $command];
+    observe(['exec', $command], null, 'exec');
     $names = $command === 'apt-cache pkgnames 2>/dev/null';
     $output = $GLOBALS['state'][$names ? 'names' : 'output'] ?? [];
     $rc = $names ? 0 : ($GLOBALS['state']['rc'] ?? 0);
 }
-function glob($pattern) {
-    $GLOBALS['events'][] = ['glob', $pattern];
-    return $GLOBALS['state']['paths'] ?? [];
-}
-function file_get_contents($path) {
-    $GLOBALS['events'][] = ['read', $path];
-    return $GLOBALS['state']['files'][$path] ?? false;
-}
+function glob($pattern) { return observe(['glob', $pattern], $GLOBALS['state']['paths'] ?? [], 'glob'); }
+function file_get_contents($path) { return observe(['read', $path], $GLOBALS['state']['files'][$path] ?? false, 'read'); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/packageState.php', 'PackageStateInputFixture');
         $script .= '$GLOBALS["state"] = '.var_export($state, true).'; $GLOBALS["events"] = [];'

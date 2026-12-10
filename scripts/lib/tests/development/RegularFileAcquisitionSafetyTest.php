@@ -10,7 +10,7 @@ class RegularFileAcquisitionSafetyTest extends TestCase
     public function testInvalidPathsSkipAcquisitionAndValidPathsKeepTheirBytes(): void
     {
         // Only memory streams are opened; record the original path at each boundary.
-        $script = \PMSS\Testing\ProcessFixture\source('RegularFileAcquisitionFixture', ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('RegularFileAcquisitionFixture', ['observe', 'operationObserve']).<<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
 function clearstatcache($clear, $path) { observe(['cache', $clear, $path], null, 'cache'); }
 function lstat($path) { return observe(['lstat', $path], $GLOBALS['snapshot'], 'lstat'); }
@@ -40,14 +40,15 @@ foreach ($cases as $path) {
     foreach ($snapshots as $snapshot) {
         $GLOBALS['snapshot'] = $snapshot;
         foreach ([false, true] as $supplied) {
-            $GLOBALS['events'] = []; $GLOBALS['handle'] = null;
+            $GLOBALS['handle'] = null;
             $metadata = ['stale' => true];
             $result = null;
             try {
-                $result = pmssRegularFileOpenVerified($path, $supplied ? $GLOBALS['snapshot'] : null, $metadata);
+                [$result, $events] = operationObserve(__NAMESPACE__.'\\pmssRegularFileOpenVerified',
+                    [$path, $supplied ? $GLOBALS['snapshot'] : null, &$metadata]);
                 // Successful acquisition transfers a live stream to the caller.
                 $results[] = [$result === false, $result === $GLOBALS['handle'],
-                    is_resource($GLOBALS['handle']), $metadata, $GLOBALS['events']];
+                    is_resource($GLOBALS['handle']), $metadata, $events];
             } finally {
                 pmssTestingStreamLeaksClose([$GLOBALS['handle']]);
             }

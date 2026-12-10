@@ -37,7 +37,7 @@ class ManagedPathBackupCloseSafetyTest extends TestCase
                 }
             }
         }
-        $script = \PMSS\Testing\ProcessFixture\source('ManagedBackupCloseFixture', ['observe', 'releaseThenObserve']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('ManagedBackupCloseFixture', ['observe', 'releaseThenObserve', 'operationObserve']).<<<'PHP'
 // Acquisition and copying are isolated; only real memory streams are opened.
 function pmssManagedPathIsSafe($path, $label, $logger) { return true; }
 function clearstatcache($all, $path) {}
@@ -74,14 +74,15 @@ $rows = [];
 foreach ($cases as [$operation, $snapshot, $sourceClosed, $targetClosed]) {
     $GLOBALS['snapshot'] = $snapshot;
     $GLOBALS['sourceClosed'] = $sourceClosed; $GLOBALS['targetClosed'] = $targetClosed;
-    $GLOBALS['handles'] = []; $GLOBALS['events'] = []; $logs = [];
+    $GLOBALS['handles'] = []; $logs = [];
     $logger = static function ($line) use (&$logs) { $logs[] = $line; };
     $arguments = $operation === 'backup'
         ? ['/fixture/managed.conf', 'fixture config', $logger, 'stamp']
         : ['/fixture/managed.conf', ['after'], 'fixture config', $logger];
-    [$result, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\'.($operation === 'backup'
-        ? 'pmssCreateManagedPathBackup' : 'pmssWriteManagedPathFileWithBackup'), $GLOBALS['handles'], $arguments);
-    $rows[] = [$result, $caught === null, $live, $GLOBALS['events'], $logs];
+    [[$result, $caught, $live], $events] = operationObserve('pmssTestingStreamOperationCapture',
+        [__NAMESPACE__.'\\'.($operation === 'backup' ? 'pmssCreateManagedPathBackup' : 'pmssWriteManagedPathFileWithBackup'),
+            &$GLOBALS['handles'], $arguments]);
+    $rows[] = [$result, $caught === null, $live, $events, $logs];
 }
 echo json_encode($rows);
 PHP;

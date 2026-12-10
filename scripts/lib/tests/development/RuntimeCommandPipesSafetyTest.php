@@ -3,6 +3,7 @@ namespace PMSS\Tests;
 
 require_once dirname(__DIR__, 2).'/runtime/commandPipes.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
+require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 
 class RuntimeCommandPipesSafetyTest extends TestCase
 {
@@ -19,8 +20,7 @@ class RuntimeCommandPipesSafetyTest extends TestCase
 
     public function testPipeCleanupAttemptsEveryCloseAndRethrowsFirstFailure(): void
     {
-        $script = <<<'PHP'
-namespace CommandPipeCloseFixture;
+        $script = \PMSS\Testing\ProcessFixture\source('CommandPipeCloseFixture', ['operationObserve']).<<<'PHP'
 function fclose($handle) {
     $index = array_search($handle, $GLOBALS['handles'], true);
     return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'], $GLOBALS['failures'][$index] ?? null,
@@ -35,7 +35,7 @@ foreach ([[], [0], [1], [2], [0, 1], [1, 2], [2, 0, 1]] as $slots) {
     foreach ([false, true] as $errorFirst) {
         foreach ([false, true] as $returnFalse) {
             $GLOBALS['handles'] = [\pmssTestingMemoryStreamCreate(), \pmssTestingMemoryStreamCreate(), \pmssTestingMemoryStreamCreate()];
-            $GLOBALS['events'] = []; $GLOBALS['failures'] = []; $GLOBALS['returnFalse'] = $returnFalse;
+            $GLOBALS['failures'] = []; $GLOBALS['returnFalse'] = $returnFalse;
             foreach ($slots as $index) {
                 // Mix throwable families so later failures cannot replace the first.
                 $GLOBALS['failures'][$index] = ($errorFirst !== ($index % 2 === 1))
@@ -45,11 +45,11 @@ foreach ([[], [0], [1], [2], [0, 1], [1, 2], [2, 0, 1]] as $slots) {
             $closed = \pmssTestingClosedMemoryStreamCreate();
             $context = stream_context_create();
             // Invalid entries and aliases stay harmless; shared capture observes leaks before cleanup.
-            [$result, $caught, $live] = \pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssProcessPipesClose',
-                $handles, [[$handles[0], null, $closed, $context, $handles[1],
-                    false, [], new \stdClass(), $handles[2], $handles[0], $handles[1], $handles[2]]]);
+            [[$result, $caught, $live], $events] = operationObserve('pmssTestingStreamOperationCapture',
+                [__NAMESPACE__.'\\pmssProcessPipesClose', &$handles, [[$handles[0], null, $closed, $context, $handles[1],
+                    false, [], new \stdClass(), $handles[2], $handles[0], $handles[1], $handles[2]]]]);
             $expected = $slots === [] ? null : $GLOBALS['failures'][min($slots)];
-            $results[] = [$caught === $expected, $live, $GLOBALS['events'], $result];
+            $results[] = [$caught === $expected, $live, $events, $result];
         }
     }
 }
