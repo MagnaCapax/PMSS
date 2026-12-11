@@ -487,6 +487,21 @@ cooling-period and protected harness paths remain unchanged. Documentation
 whitespace review applies; no PHP/shell files or symbols changed. Test execution
 remains on the testing VM/CI.
 
+The next mode-4 recheck inventoried 5,463 tracked paths and 3,759 source
+candidates. Variable-normalized four-line windows across 1,088 first-party
+non-test paths (100-byte minimum) found ten overlapping groups: these fallbacks,
+iterator setup and frontend action setup. Five-line literal-normalized windows
+also matched imports, path setup and process cleanup. Runtime PHP body comparisons
+examined 3,993 declarations, balancing interpolation braces; variable, identifier
+and literal normalization found no three-file group at a 25-token minimum.
+Eight-line test windows (200-byte minimum) across 1,255 PHP files found no
+three-file group. These thresholds do not exclude other duplication. Reading
+the facades, customer contract and compatibility test reconfirmed the delivery
+blocker above. The architectural stop applies: no extraction, cumulative runtime
+LOC delta 0 and concepts delta 0; consolidation remains unmet. Documentation
+whitespace review applies; no PHP/shell files or symbols changed. Test execution
+stays on the testing VM/CI; cooling-period and protected harness files are untouched.
+
 ## References
 
 - #1254
