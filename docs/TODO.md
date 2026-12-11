@@ -471,6 +471,17 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   unmet, runtime LOC delta 0, concepts delta 0. No PHP/shell files or symbols
   changed; harness and cooling files stay intact. Tests remain on CI/the testing VM.
 
+  The devbox recheck at `195b41109` scanned 2,311 non-bundled PHP files and
+  compared ten-significant-line windows across 1,095 runtime/support code paths
+  (250-byte minimum, variable/declaration-name normalization). The four overlapping
+  three-file windows all selected these facade preflights. Shorter four-line
+  comparisons (85-byte minimum) found 20 windows, including known iterator,
+  lock-release and path-walk boundaries. Reading all three facades and
+  `PanelFacadeLoaderCompatibilityTest` reconfirmed ADR 0322's unresolved delivery
+  prerequisite. Architectural stop: consolidation remains unmet; runtime LOC delta
+  0, concepts delta 0. No runtime, cooling-period or harness edits; documentation
+  diff/whitespace review only, with tests left to CI/the testing VM.
+
 ## Recently Completed
 
 - Single-run locking for updates is implemented (lock + JSON events) in `ab31f8b`.
