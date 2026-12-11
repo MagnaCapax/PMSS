@@ -11,7 +11,8 @@ class RuntimeCommandSetupEvidenceSafetyTest extends TestCase
     /** Unknown setup results cannot authorize draining, even when truthy or returned after closing stdin. */
     public function testMalformedSetupResultsRetainFailureAndCleanupContracts(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        // Shared input capture also verifies conversion hooks and caller-owned resources remain untouched.
+        $this->assertSame([[138, []], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $observed = \pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
     $count = 0; $failures = [];
     foreach (['stdin', 'blocking-1', 'blocking-2'] as $stage) foreach ([false, true] as $stdinLive) {
@@ -32,24 +33,21 @@ $observed = \pmssTestingTextContainerCapture('1', static function ($containers, 
     return [$count, $failures];
 });
 echo json_encode($observed);
-PHP;
-        // Shared input capture also verifies conversion hooks and caller-owned resources remain untouched.
-        $this->assertSame([[138, []], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Native success preserves capture bytes, result fields, setup order and complete resource release. */
     public function testNativeSuccessPreservesCaptureAndReaping(): void
     {
-        $script = $this->fixture().<<<'PHP'
-$rows = [];
-foreach (['stdin', 'blocking-1', 'blocking-2'] as $stage) $rows[] = setupObserve($stage, true, false);
-echo json_encode($rows);
-PHP;
         $result = ['rc' => 7, 'stdout' => "out\0bytes\n", 'stderr' => "err\0bytes\n",
             'timed_out' => false, 'launch_failed' => false, 'pipe_failed' => false];
         $events = ['open', 'close-0', ['blocking', 1, false], ['blocking', 2, false],
             'clock', 'drain', 'close-1', 'close-2', 'reap'];
-        $this->assertSame(array_fill(0, 3, [$result, true, false, $events]), $this->pmssRunInlinePhpJson($script));
+        $this->assertSame(array_fill(0, 3, [$result, true, false, $events]), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$rows = [];
+foreach (['stdin', 'blocking-1', 'blocking-2'] as $stage) $rows[] = setupObserve($stage, true, false);
+echo json_encode($rows);
+PHP));
     }
 
     /** Inline scripts/lib/runtime/commandProcess.php beside fake OS operations and the real pipe cleanup. */

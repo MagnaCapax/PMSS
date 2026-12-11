@@ -23,8 +23,18 @@ final class RuntimeLockPayloadLifetimeSafetyTest extends TestCase
     private function assertLifetimes(array $types): void
     {
         $payloads = ['', '0', 'fresh', "binary\0bytes", "line1\r\nline2\n"];
+        $expected = [];
+        foreach ($payloads as $payload) foreach ($types as $type) {
+            foreach (['rewind', 'truncate', 'write', 'flush', 'none'] as $index => $phase) {
+                $events = array_slice(['rewind', 'truncate', 'write', 'flush'], 0, $index + 1);
+                if ($phase !== 'none') $events[] = 'close';
+                $expected[] = [$phase === 'none' ? true : ($type === null ? false : null),
+                    true, $phase === 'none', $events, $index === 0 ? 'previous state' : ($index === 1 ? '' : $payload)];
+            }
+        }
         // Export only the payload writer and its handle predicate; no filesystem paths or real locks are used.
-        $script = \PMSS\Testing\ProcessFixture\source('LockPayloadLifetimeFixture', ['warningsThrow']).<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('LockPayloadLifetimeFixture', ['warningsThrow']).<<<'PHP'
 function retire($phase, $handle, $result) {
     $GLOBALS['events'][] = $phase;
     if ($GLOBALS['phase'] === $phase) {
@@ -62,16 +72,6 @@ foreach ($payloads as $payload) foreach ($types as $type) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ($payloads as $payload) foreach ($types as $type) {
-            foreach (['rewind', 'truncate', 'write', 'flush', 'none'] as $index => $phase) {
-                $events = array_slice(['rewind', 'truncate', 'write', 'flush'], 0, $index + 1);
-                if ($phase !== 'none') $events[] = 'close';
-                $expected[] = [$phase === 'none' ? true : ($type === null ? false : null),
-                    true, $phase === 'none', $events, $index === 0 ? 'previous state' : ($index === 1 ? '' : $payload)];
-            }
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

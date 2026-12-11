@@ -9,7 +9,8 @@ class UserSliceMemswPipeEvidenceSafetyTest extends TestCase
 {
     public function testInvalidStdinIsNeverUsedAndTheOwnedChildIsReaped(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame([array_fill(0, 15, [false, true, ['open', 'terminate', 'reap'], false]), true],
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $values = \pmssTestingInvalidStreamValues($context, [null, false, true, 0, 1, -1, 0.0, 1.0, '', '1']);
 $rows = [];
 // Include a missing descriptor as well as closed streams and other resource types.
@@ -23,14 +24,14 @@ foreach (array_merge(['missing'], array_keys($values)) as $case) {
 }
 // The rejected context remains caller-owned; it cannot be passed to fclose().
 echo json_encode([$rows, is_resource($context)]);
-PHP;
-        $this->assertSame([array_fill(0, 15, [false, true, ['open', 'terminate', 'reap'], false]), true],
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testMissingStdinCleanupFaultsStillReapAndPreserveThrowablePrecedence(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        // Even a termination fault must attempt reaping; the later fault keeps finally precedence.
+        $this->assertSame(array_fill(0, 6, [null, true, ['open', 'terminate', 'reap'], false]),
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ([['terminate'], ['reap'], ['terminate', 'reap']] as $stages) {
     foreach (caseKinds($stages) as $kind) {
@@ -41,15 +42,14 @@ foreach ([['terminate'], ['reap'], ['terminate', 'reap']] as $stages) {
     }
 }
 echo json_encode($rows);
-PHP;
-        // Even a termination fault must attempt reaping; the later fault keeps finally precedence.
-        $this->assertSame(array_fill(0, 6, [null, true, ['open', 'terminate', 'reap'], false]),
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testOnlyNativeCloseSuccessCanCertifyAWrite(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $expected = array_fill(0, 24, [true, true, ['open', ['write', "4096\n"], 'close', 'reap'], false, 0]);
+        // Text conversion hooks and caller-owned streams must stay untouched.
+        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $observed = \pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
     $rows = [];
     foreach (array_merge([true, false, null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'true'], $containers) as $value) {
@@ -62,10 +62,7 @@ $observed = \pmssTestingTextContainerCapture('1', static function ($containers, 
     return $rows;
 });
 echo json_encode($observed);
-PHP;
-        $expected = array_fill(0, 24, [true, true, ['open', ['write', "4096\n"], 'close', 'reap'], false, 0]);
-        // Text conversion hooks and caller-owned streams must stay untouched.
-        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Keep native stream identity checks while intercepting every process operation. */

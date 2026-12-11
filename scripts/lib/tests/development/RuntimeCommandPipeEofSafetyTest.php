@@ -11,7 +11,8 @@ class RuntimeCommandPipeEofSafetyTest extends TestCase
     /** Native EOF combinations retain capture behavior; every other type uses the existing failure path. */
     public function testEofEvidencePreservesBytesMirroringAndCallerOwnership(): void
     {
-        $script = 'namespace CommandPipeEofFixture; require '
+        // The shared capture also proves no text conversion hooks or input-stream consumption ran.
+        $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson('namespace CommandPipeEofFixture; require '
             .var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';require '
             .var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';require '
             .var_export($this->pmssRepoPath('scripts/lib/runtime/commandPipes.php'), true).';'.<<<'PHP'
@@ -75,8 +76,6 @@ $observed = \pmssTestingTextContainerCapture('1', static function ($containers, 
     return $failures;
 });
 echo json_encode($observed);
-PHP;
-        // The shared capture also proves no text conversion hooks or input-stream consumption ran.
-        $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

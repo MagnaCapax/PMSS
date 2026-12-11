@@ -10,46 +10,43 @@ final class RuntimeSnapshotFlushLifetimeSafetyTest extends TestCase
     /** A retired flush stream fails even when the flush reports native success. */
     public function testRetiredFlushStreamsCannotCertifyCompletion(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 6, [1, true, 0, 0027, ['callback', 'flush'], "snapshot\0bytes\n"]),
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ([true, false, null, 0, 1, '1'] as $flushed) $rows[] = snapshotObserve(true, $flushed);
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 6, [1, true, 0, 0027, ['callback', 'flush'], "snapshot\0bytes\n"]),
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Retirement cannot hide a flush throwable or trigger a second close. */
     public function testRetirementFaultsPreserveIdentityAndUmask(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 2, [null, true, 0, 0027, ['callback', 'flush'], "snapshot\0bytes\n"]),
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ([\RuntimeException::class, \Error::class] as $kind) {
     $rows[] = snapshotObserve(true, true, 0, false, new $kind('flush fault'));
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 2, [null, true, 0, 0027, ['callback', 'flush'], "snapshot\0bytes\n"]),
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Live completion and callback-owned closure retain bytes and integer status precedence. */
     public function testOrdinaryCompletionAndCallbackClosureRetainTheirContracts(): void
     {
-        $script = $this->fixture().<<<'PHP'
-$rows = [];
-foreach ([0, 7, -1, 255] as $status) foreach ([false, true] as $closeEarly) foreach ([false, true] as $flushed) {
-    $rows[] = snapshotObserve(false, $flushed, $status, $closeEarly);
-}
-echo json_encode($rows);
-PHP;
         $expected = [];
         foreach ([0, 7, -1, 255] as $status) foreach ([false, true] as $closeEarly) foreach ([false, true] as $flushed) {
             $flush = $status === 0 && !$closeEarly;
             $expected[] = [$flush && !$flushed ? 1 : $status, true, 0, 0027,
                 $flush ? ['callback', 'flush', 'close'] : ['callback', 'close'], "snapshot\0bytes\n"];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$rows = [];
+foreach ([0, 7, -1, 255] as $status) foreach ([false, true] as $closeEarly) foreach ([false, true] as $flushed) {
+    $rows[] = snapshotObserve(false, $flushed, $status, $closeEarly);
+}
+echo json_encode($rows);
+PHP));
     }
 
     /** Stub paths and process state; native memory-stream probes expose accidental stale-handle use. */
