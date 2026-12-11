@@ -31,7 +31,8 @@ PHP
 
     public function testMalformedExecutionCannotCertifySuccessOrConsumeInputs(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
+        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
+            $this->fixtureScript().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('', static function ($containers, $stream) {
     $failures = [];
     foreach (['is-active', 'is-enabled'] as $action) foreach (array_merge(
@@ -43,13 +44,13 @@ echo json_encode(\pmssTestingTextContainerCapture('', static function ($containe
     }
     return [$failures, ftell($stream)];
 }));
-PHP;
-        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testOnlyIntegerZeroStatusAuthorizesNativeTextResults(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
+        $this->assertSame([], $this->pmssRunInlinePhpJson(
+            $this->fixtureScript().<<<'PHP'
 $failures = [];
 foreach (['', '0', 'ignored output', " \t\r\n", "ignored\0output"] as $result) {
     foreach ([null, false, true, 0, 1, 3, 127, -1, '0', 0.0, [], new \stdClass()] as $status) {
@@ -64,13 +65,13 @@ $GLOBALS['assignStatus'] = false;
 if (pmssSystemdUnitQuietStatus('is-active', 'fixture.service') !== false) $failures[] = 'missing status';
 restore_error_handler();
 echo json_encode($failures);
-PHP;
-        $this->assertSame([], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testWrappersPreserveActionsUnitBytesAndProbeOrder(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
+        $this->assertSame([], $this->pmssRunInlinePhpJson(
+            $this->fixtureScript().<<<'PHP'
 $failures = [];
 foreach (['pmssSystemdUnitIsActive' => 'is-active', 'pmssSystemdUnitIsEnabled' => 'is-enabled'] as $name => $action) {
     foreach (['fixture.service', ' fixture@unit.timer ', 'fixture'] as $unit) foreach ([0, 3] as $status) {
@@ -80,13 +81,13 @@ foreach (['pmssSystemdUnitIsActive' => 'is-active', 'pmssSystemdUnitIsEnabled' =
     }
 }
 echo json_encode($failures);
-PHP;
-        $this->assertSame([], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testRejectedGatesKeepNullWithoutExecution(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
+        $this->assertSame([], $this->pmssRunInlinePhpJson(
+            $this->fixtureScript().<<<'PHP'
 $failures = [];
 foreach ([
     ['restart', 'fixture.service', true, []], ['is-active ', 'fixture.service', true, []],
@@ -99,20 +100,19 @@ foreach ([
     if (operationObserve(__NAMESPACE__.'\\pmssSystemdUnitQuietStatus', [$action, $unit]) !== [null, $events]) $failures[] = $index;
 }
 echo json_encode($failures);
-PHP;
-        $this->assertSame([], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testObservationFaultsKeepTheirOriginalIdentity(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
+        $this->assertSame([], $this->pmssRunInlinePhpJson(
+            $this->fixtureScript().<<<'PHP'
 $failures = [];
 foreach (['runtime', 'execute'] as $phase) foreach (caseKinds([$phase => 'observation fault']) as $type) {
     [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssSystemdUnitQuietStatus', ['is-active', 'fixture.service']);
     if ($result !== null || $caught !== $GLOBALS['faults'][$phase]) $failures[] = [$phase, $type];
 }
 echo json_encode($failures);
-PHP;
-        $this->assertSame([], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

@@ -9,7 +9,10 @@ class RuntimeFileReadMetadataSafetyTest extends TestCase
 {
     public function testMalformedSizesCloseWithoutReadingOrPublishingMetadata(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        // Even plausible numeric strings and conversion objects must not reach comparison or reading.
+        $this->assertSame([array_fill(0, 28, [null, null, false, ['open', 'close'], 0, true]),
+            true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
+            $this->fixture().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('4', static function ($containers) {
     $rows = [];
     foreach (array_merge(['missing', null, false, true, -1, PHP_INT_MIN, 0.0, 4.0, 1.5,
@@ -18,10 +21,7 @@ echo json_encode(\pmssTestingTextContainerCapture('4', static function ($contain
     }
     return $rows;
 }));
-PHP;
-        // Even plausible numeric strings and conversion objects must not reach comparison or reading.
-        $this->assertSame([array_fill(0, 28, [null, null, false, ['open', 'close'], 0, true]),
-            true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testNativeSizesRetainEmptyExactLimitAndBinaryReads(): void
@@ -38,17 +38,20 @@ PHP;
             $cases[] = [$size, null];
             $expected[] = ['data', $size === 'missing' ? null : $size, true, ['open', ['read', -1], 'close'], 0, true];
         }
-        $script = $this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            $this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $arguments) $rows[] = readObserve(...$arguments);
 echo json_encode($rows);
-PHP;
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testMalformedClosureResultsCannotPublishEitherReadPolicy(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $pair = [];
+        foreach ([17, -1] as $length) $pair[] = [null, null, false, ['open', ['read', $length], 'close'], 0, true];
+        $this->assertSame([array_merge(...array_fill(0, 23, $pair)), true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
+            $this->fixture().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('true', static function ($containers) {
     $rows = [];
     foreach (array_merge([false, null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'true'], $containers) as $close) {
@@ -56,11 +59,7 @@ echo json_encode(\pmssTestingTextContainerCapture('true', static function ($cont
     }
     return $rows;
 }));
-PHP;
-        $pair = [];
-        foreach ([17, -1] as $length) $pair[] = [null, null, false, ['open', ['read', $length], 'close'], 0, true];
-        $this->assertSame([array_merge(...array_fill(0, 23, $pair)), true, false, 0, 0, 0],
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Intercept acquisition, reads and closure; the shared helper detects leaks before cleanup. */

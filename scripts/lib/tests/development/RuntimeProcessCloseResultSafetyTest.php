@@ -10,7 +10,8 @@ class RuntimeProcessCloseResultSafetyTest extends TestCase
     /** Malformed close results cannot certify success, use a status fallback or consume input containers. */
     public function testMalformedCloseResultsRetainUnknownExitCode(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
+            $this->fixture().<<<'PHP'
 $capture = \pmssTestingTextContainerCapture('0', static function ($containers, $stream) {
     $failures = [];
     foreach (array_merge([null, false, true, 0.0, -0.0, 7.5, INF, -INF, NAN, '', '0', '-1', '7', "\0"],
@@ -20,14 +21,14 @@ $capture = \pmssTestingTextContainerCapture('0', static function ($containers, $
     return [$failures, ftell($stream)];
 });
 echo json_encode($capture);
-PHP;
-        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Native close codes retain precedence; only native -1 permits an already observed integer fallback. */
     public function testNativeCodesAndStatusFallbackKeepTheirPrecedence(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame([], $this->pmssRunInlinePhpJson(
+            $this->fixture().<<<'PHP'
 $failures = [];
 foreach ([-1, 0, 7, 255, PHP_INT_MAX] as $code) foreach ([null, false, 'status', [], ['exitcode' => null], ['exitcode' => false],
     ['exitcode' => true], ['exitcode' => '0'], ['exitcode' => 7.0], ['exitcode' => -1],
@@ -37,21 +38,20 @@ foreach ([-1, 0, 7, 255, PHP_INT_MAX] as $code) foreach ([null, false, 'status',
     if (closeObserve($code, $status) !== [$expected, true, false, ['close']]) $failures[] = [$code, $index];
 }
 echo json_encode($failures);
-PHP;
-        $this->assertSame([], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** A close throwable still propagates unchanged after the shim releases its fake process stream. */
     public function testCloseFaultsPreserveThrowableIdentity(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 2, [null, true, false, ['close']]), $this->pmssRunInlinePhpJson(
+            $this->fixture().<<<'PHP'
 $rows = [];
 foreach ([\RuntimeException::class, \Error::class] as $type) {
     $rows[] = closeObserve(null, ['exitcode' => 0], new $type('close fault'));
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 2, [null, true, false, ['close']]), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Reuse process-fixture ownership and fault capture; no native child is launched or signalled. */

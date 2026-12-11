@@ -25,7 +25,9 @@ PHP
 
     public function testMalformedProbeEvidenceRetainsFallbackWithoutConversionOrSecondProbe(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
+        // The shared capture checks resource ownership and all string conversion hooks too.
+        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
+            $this->fixtureScript().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
     $failures = [];
     foreach ([['stream_isatty', 'posix_isatty'], ['posix_isatty']] as $available) {
@@ -44,14 +46,13 @@ echo json_encode(\pmssTestingTextContainerCapture('1', static function ($contain
     }
     return [$failures, ftell($stream)];
 }));
-PHP;
-        // The shared capture checks resource ownership and all string conversion hooks too.
-        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testNativeBooleansAndUnavailableProbesPreservePrecedenceAndStreamContents(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
+        $this->assertSame([[], 'sentinel', true], $this->pmssRunInlinePhpJson(
+            $this->fixtureScript().<<<'PHP'
 $stream = \pmssTestingMemoryStreamCreate();
 $failures = [];
 try {
@@ -73,7 +74,6 @@ try {
 } finally {
     fclose($stream);
 }
-PHP;
-        $this->assertSame([[], 'sentinel', true], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

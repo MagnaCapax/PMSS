@@ -10,7 +10,8 @@ class RuntimeSnapshotResultSafetyTest extends TestCase
     /** Malformed statuses cannot become success, invoke conversion hooks or consume caller-owned streams. */
     public function testMalformedStatusesRetainFailureAndCleanup(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame([[92, [], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
+            $this->fixture().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('0', static function ($containers, $stream) {
     $failures = []; $count = 0;
     foreach (array_merge([null, false, true, 0.0, -0.0, 1.5, INF, -INF, NAN, '', '0', '7', 'failure', "\0"],
@@ -21,14 +22,14 @@ echo json_encode(\pmssTestingTextContainerCapture('0', static function ($contain
     }
     return [$count, $failures, ftell($stream)];
 }));
-PHP;
-        $this->assertSame([[92, [], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Native integer codes preserve bytes, callback-owned closure and completion-failure precedence. */
     public function testIntegerStatusesKeepExistingCompletionContracts(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame([56, []], $this->pmssRunInlinePhpJson(
+            $this->fixture().<<<'PHP'
 $failures = []; $count = 0;
 foreach ([-1, 0, 1, 7, 255, PHP_INT_MIN, PHP_INT_MAX] as $status) {
     foreach ([false, true] as $closeEarly) foreach ([false, true] as $flushed) foreach ([false, true] as $closed) {
@@ -42,23 +43,21 @@ foreach ([-1, 0, 1, 7, 255, PHP_INT_MIN, PHP_INT_MAX] as $status) {
     }
 }
 echo json_encode([$count, $failures]);
-PHP;
-        $this->assertSame([56, []], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Cleanup throwables still propagate unchanged after an invalid callback result. */
     public function testMalformedStatusDoesNotSuppressCloseFaults(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 2, [null, true, 0, 0027, ['callback', 'close'], "snapshot\n"]), $this->pmssRunInlinePhpJson(
+            $this->fixture().<<<'PHP'
 $rows = [];
 foreach ([\RuntimeException::class, \Error::class] as $type) {
     $failure = new $type('close fault');
     $rows[] = snapshotObserve(null, false, true, true, $failure);
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 2, [null, true, 0, 0027, ['callback', 'close'], "snapshot\n"]),
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Intercept host state and pathname work; the callback writes only to a private memory stream. */

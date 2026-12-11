@@ -24,7 +24,9 @@ PHP
 
     public function testMalformedCapturesKeepEmptyFallbackWithoutConversionOrConsumption(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
+        // The shared capture also records all conversion hooks and input-stream ownership.
+        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
+            $this->fixtureScript().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('masked', static function ($containers, $stream) {
     $failures = [];
     foreach (['is-active', 'is-enabled'] as $action) foreach (array_merge(
@@ -36,14 +38,13 @@ echo json_encode(\pmssTestingTextContainerCapture('masked', static function ($co
     }
     return [$failures, ftell($stream)];
 }));
-PHP;
-        // The shared capture also records all conversion hooks and input-stream ownership.
-        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testNulAnywhereCannotSupplyARecognizedState(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
+        $this->assertSame([], $this->pmssRunInlinePhpJson(
+            $this->fixtureScript().<<<'PHP'
 $failures = [];
 foreach (['is-active', 'is-enabled'] as $action) {
     foreach (['active', 'inactive', 'failed', 'masked', 'enabled', 'enabled-runtime', ''] as $text) {
@@ -53,13 +54,13 @@ foreach (['is-active', 'is-enabled'] as $action) {
     }
 }
 echo json_encode($failures);
-PHP;
-        $this->assertSame([], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testValidTextPreservesTrimmingCommandBytesAndLegacyUnknownStates(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
+        $this->assertSame([], $this->pmssRunInlinePhpJson(
+            $this->fixtureScript().<<<'PHP'
 $failures = [];
 foreach (['is-active', 'is-enabled'] as $action) foreach (['fixture.service', ' fixture@unit.timer '] as $unit) {
     foreach (['', " \t\r\n", 'active', 'inactive', 'failed', 'masked', 'enabled-runtime', '0',
@@ -70,13 +71,13 @@ foreach (['is-active', 'is-enabled'] as $action) foreach (['fixture.service', ' 
     }
 }
 echo json_encode($failures);
-PHP;
-        $this->assertSame([], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testRejectedGatesKeepNullAndNeverCapture(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
+        $this->assertSame([], $this->pmssRunInlinePhpJson(
+            $this->fixtureScript().<<<'PHP'
 $failures = [];
 foreach ([
     ['restart', 'fixture.service', true, []],
@@ -90,13 +91,13 @@ foreach ([
     if (operationObserve(__NAMESPACE__.'\\pmssSystemdUnitState', [$action, $unit]) !== [null, $events]) $failures[] = $index;
 }
 echo json_encode($failures);
-PHP;
-        $this->assertSame([], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testCaptureFaultsKeepTheirOriginalIdentity(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
+        $this->assertSame([], $this->pmssRunInlinePhpJson(
+            $this->fixtureScript().<<<'PHP'
 $failures = [];
 $GLOBALS['state'] = '';
 foreach (['is-active', 'is-enabled'] as $action) foreach ([\RuntimeException::class, \Error::class] as $type) {
@@ -105,7 +106,6 @@ foreach (['is-active', 'is-enabled'] as $action) foreach ([\RuntimeException::cl
     if ($result !== null || $caught !== $GLOBALS['faults']['capture']) $failures[] = [$action, $type];
 }
 echo json_encode($failures);
-PHP;
-        $this->assertSame([], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }
