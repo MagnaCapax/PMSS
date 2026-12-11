@@ -259,7 +259,7 @@ function pmssFileWriteComplete($path, $content, $flags = 0) {
 }
 function copy($source, $destination) { $GLOBALS['copies']++; return true; }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/diskIostat.php', 'DiskIostatCaptureFixture', ['diskIostat/observe.php']);
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/diskIostat.php', 'DiskIostatCaptureFixture', ['diskIostat/observe.php', 'diskIostat/snapshot.php']);
         $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';';
         $observe = <<<'PHP'
 $GLOBALS['captures'] = $GLOBALS['parsed'] = $GLOBALS['writes'] = [];
@@ -393,7 +393,7 @@ function file_put_contents($path, $data, $flags = 0) {
 }
 PHP;
         $script .= $this->pmssInlinePhpFileWriteCompleteShim();
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/diskIostat.php', 'DiskIostatWriteFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/diskIostat/snapshot.php', 'DiskIostatWriteFixture');
         $observe = <<<'PHP'
 $GLOBALS['writeIndex'] = 0;
 $ok = pmssDiskIostatWriteSnapshotFiles($paths[0], ['time' => 1], 'raw', $paths[1], $paths[2]);

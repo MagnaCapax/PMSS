@@ -12,51 +12,10 @@
 
 require_once __DIR__.'/runtime.php';
 require_once __DIR__.'/systemStats.php';   // for pmssSystemStatsIopingMs() — reused, not re-implemented (DRY)
-pmssRequireRelativeFiles(__DIR__.'/diskIostat', ['devices.php', 'sample.php', 'observe.php']);
+pmssRequireRelativeFiles(__DIR__.'/diskIostat', ['devices.php', 'sample.php', 'observe.php', 'snapshot.php']);
 
-const PMSS_DISK_IOSTAT_HISTORY_LOG = '/var/log/pmss/iostat-history.log';
-const PMSS_DISK_IOSTAT_HISTORY_RAW_LOG = '/var/log/pmss/iostat-history-raw.log';
 // Leave startup and parser time while bounding the 120-second iostat interval.
 const PMSS_DISK_IOSTAT_TIMEOUT_SECONDS = 180;
-
-/**
- * Persist the runtime snapshot and append the historical audit files.
- *
- * @param array<string, int|string> $iostat
- */
-function pmssDiskIostatWriteSnapshotFiles(
-    string $iostatLogFile,
-    array $iostat,
-    string $iostatRaw,
-    string $historyLogFile = PMSS_DISK_IOSTAT_HISTORY_LOG,
-    string $historyRawLogFile = PMSS_DISK_IOSTAT_HISTORY_RAW_LOG
-): bool
-{
-    $serialized = serialize($iostat);
-    $historyPrefix = date('Y-m-d H:i:s').' || ';
-    $writes = [
-        [$iostatLogFile, $serialized, 0],
-        [$historyLogFile, $historyPrefix.$serialized."\n", FILE_APPEND],
-        [$historyRawLogFile, $historyPrefix.$iostatRaw."\n---\n", FILE_APPEND],
-    ];
-
-    // Reject redirected destinations before publishing any of the three files.
-    foreach ($writes as $write) {
-        if (!pmssPathTargetIsSafe($write[0], false, true)) {
-            fwrite(STDERR, "Unable to write iostat snapshot file: invalid path\n");
-            return false;
-        }
-    }
-
-    foreach ($writes as $write) {
-        if (!pmssFileWriteComplete($write[0], $write[1], $write[2])) {
-            fwrite(STDERR, 'Unable to write iostat snapshot file: '.$write[0]."\n");
-            return false;
-        }
-    }
-
-    return true;
-}
 
 /** Main cron entry point; legacy fatal messages remain stdout-visible. */
 function pmssDiskIostatMain(?callable $runner = null): int

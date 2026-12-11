@@ -88,7 +88,7 @@ function pmssFileWriteComplete($path, $content, $flags) { return observe(['write
 function copy($source, $target) { return observe(['copy', $source, $target], true, 'copy'); }
 PHP;
         // Every observation and write is intercepted; no host probe or managed file is touched.
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/diskIostat.php', 'HostStatsRunnerFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/diskIostat.php', 'HostStatsRunnerFixture', ['diskIostat/snapshot.php']);
         $observe = <<<'PHP'
 [[$observed, $output], $events] = operationObserve('pmssTestingStdoutCapture', ['pmssTestingOperationMessageCapture',
     [__NAMESPACE__.'\\pmssDiskIostatMain', [static function ($command) use ($mode) {

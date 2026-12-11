@@ -2,6 +2,26 @@
 /** Iostat sample parsing; acquisition stays in the facade. @license GPL-3.0-only */
 require_once dirname(__DIR__).'/runtime.php';
 
+/** Select the last report's first eligible row; projections retain their own value policy. */
+function pmssDiskIostatLatestReport(string $raw, bool $cpu): array
+{
+    // Corruption anywhere invalidates both kinds of evidence before trimming.
+    if (strpos($raw, "\0") !== false) return [null, null];
+    $columns = $values = null;
+    foreach (explode("\n", $raw) as $line) {
+        if (preg_match($cpu ? '/^avg-cpu:/' : '/^Device\s/', trim($line))) {
+            $header = pmssConfigLineColumns($line, 1, []);
+            if ($cpu) array_shift($header);
+            $columns = array_flip($header);
+            $values = null;
+        } elseif ($columns !== null && $values === null
+            && ($cpu ? trim($line) !== '' : preg_match('/^\s*grp1\s/', $line))) {
+            $values = pmssConfigLineColumns($line, 1, []);
+        }
+    }
+    return [$columns, $values];
+}
+
 /**
  * Project the latest iostat group row without filesystem or command probes.
  * diskAwait is r_await and diskServiceTime is w_await over /home leaf disks.
@@ -11,20 +31,7 @@ require_once dirname(__DIR__).'/runtime.php';
  */
 function pmssDiskIostatParseSampleFields(string $iostatRaw): array
 {
-    // Corrupt captures cannot certify a sample, even if trimming hides the byte.
-    if (strpos($iostatRaw, "\0") !== false) {
-        throw new RuntimeException('No iostat Device header found');
-    }
-    $colMap = $values = null;
-    // Each header starts a new sample; only its first group row is eligible.
-    foreach (explode("\n", $iostatRaw) as $line) {
-        if (preg_match('/^Device\s/', trim($line))) {
-            $colMap = array_flip(pmssConfigLineColumns($line, 1, []));
-            $values = null;
-        } elseif ($colMap !== null && $values === null && preg_match('/^\s*grp1\s/', $line)) {
-            $values = pmssConfigLineColumns($line, 1, []);
-        }
-    }
+    [$colMap, $values] = pmssDiskIostatLatestReport($iostatRaw, false);
     if ($colMap === null) {
         throw new RuntimeException('No iostat Device header found');
     }
@@ -49,19 +56,7 @@ function pmssDiskIostatParseSampleFields(string $iostatRaw): array
 function pmssDiskIostatParseCpuFields(string $iostatRaw): array
 {
     $result = ['cpuIowaitPct' => null, 'cpuBusyPct' => null, 'cpuStealPct' => null, 'cpuIdlePct' => null];
-    // Do not fall back to an earlier report when the capture contains corruption.
-    if (strpos($iostatRaw, "\0") !== false) return $result;
-    $columns = $values = null;
-    foreach (explode("\n", $iostatRaw) as $line) {
-        if (preg_match('/^avg-cpu:/', trim($line))) {
-            $header = pmssObservedLineColumns($line, 1);
-            array_shift($header);
-            $columns = array_flip($header);
-            $values = null;
-        } elseif ($columns !== null && $values === null && trim($line) !== '') {
-            $values = pmssObservedLineColumns($line, 1);
-        }
-    }
+    [$columns, $values] = pmssDiskIostatLatestReport($iostatRaw, true);
     $cpu = [];
     foreach (['%user', '%nice', '%system', '%iowait', '%steal', '%idle'] as $name) {
         $raw = isset($columns[$name]) ? ($values[$columns[$name]] ?? '') : '';

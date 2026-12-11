@@ -709,6 +709,17 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   remain unchanged, and exceptions continue to propagate.
 
 - Iostat input boundaries (`scripts/lib/diskIostat.php`):
+  - The facade retains command execution and collection order. `diskIostat/sample.php`
+    uses one latest-report selector for both disk and CPU projections: each final
+    header resets its row, disk selection requires `grp1` followed by whitespace,
+    and CPU selection consumes the first nonempty row. Disk strings/zero defaults
+    and bounded nullable CPU percentages remain separate policies; whole-capture
+    NUL refusal precedes either selection. `diskIostat/snapshot.php` owns the
+    three-output preflight and ordered snapshot/history writes. Public helpers,
+    include paths, serialized bytes, diagnostics and failure boundaries remain
+    unchanged. `DiskIostatReportCharacterizationTest` and
+    `DiskIostatSnapshotCharacterizationTest` lock these contracts on the testing VM;
+    devbox verification checks changed-file PHP syntax only.
   - `pmssDiskIostatParseCpuFields()` reads the last avg-cpu report by header
     name and returns nullable CPU percentages separately from the eight disk
     fields. Malformed CPU data never discards the disk sample.
