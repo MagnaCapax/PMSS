@@ -8,7 +8,7 @@
  */
 function pmssLockHandleFdList($handle, string $fdRoot = '/proc/self/fd'): array
 {
-    if (!pmssStreamHandleIsOpen($handle) || $fdRoot === '' || pmssFilesystemPathHasNulByte($fdRoot) || !is_dir($fdRoot)) return [];
+    if (!pmssStreamHandleIsOpen($handle) || $fdRoot === '' || pmssFilesystemPathHasNulByte($fdRoot) || is_dir($fdRoot) !== true) return [];
     // Directory and metadata callbacks may retire the borrowed stream between observations.
     if (!pmssStreamHandleIsOpen($handle)) return [];
     $handleStat = @fstat($handle);
@@ -17,9 +17,9 @@ function pmssLockHandleFdList($handle, string $fdRoot = '/proc/self/fd'): array
     $fds = [];
     foreach (pmssDirectoryEntriesRead($fdRoot) ?: [] as $entry) {
         if (!pmssStreamHandleIsOpen($handle)) return [];
-        if (!ctype_digit($entry)) continue;
-        $fd = (int) $entry;
-        if ($fd <= 2) continue;
+        // Overflow must not turn a directory entry into a different descriptor number.
+        $fd = pmssUnsignedDecimalIntParse($entry);
+        if ($fd === null || $fd <= 2) continue;
         $fdStat = @stat(rtrim($fdRoot, '/').'/'.$entry);
         // Discard earlier matches too: none can certify a descriptor for a retired stream.
         if (!pmssStreamHandleIsOpen($handle)) return [];
@@ -49,7 +49,7 @@ function pmssLockChildClosePrefix(): string
 
     $closeParts = [];
     foreach (explode(',', $raw) as $fdRaw) {
-        $fd = pmssUnsignedDecimalIntParse(trim($fdRaw));
+        $fd = pmssUnsignedDecimalIntParse($fdRaw, true);
         if ($fd === null || $fd < 3 || $fd > 1048576) continue;
         $closeParts[$fd] = $fd.'>&-';
     }

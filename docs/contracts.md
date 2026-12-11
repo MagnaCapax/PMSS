@@ -361,6 +361,16 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   Lock, snapshot, TTY, and command-pipe callers keep their existing failure results
   for closed handles and resources of other types.
 
+- Lock descriptor discovery in `runtime/lockDescriptors.php` requires native
+  `true` directory evidence and representable unsigned decimal entry names before
+  inode probes. Unusable directory evidence clears the child-close export;
+  overflowing names are skipped without probing or saturating to another fd.
+  Shell-prefix parsing rejects NUL-corrupted tokens before whitespace trimming.
+  Valid aliases, sorted unique exports, prefix bounds/order and caller ownership
+  remain unchanged (ADR 0049). `RuntimeLockDescriptorInputSafetyTest` intercepts
+  observations with memory streams; execution stays on the testing machine,
+  with changed-file PHP syntax checks on the devbox.
+
 - `pmssRegularFileOpenVerified()` rejects empty and NUL-containing paths before
   metadata lookup or open, including when a caller supplies a regular-file snapshot.
   Observed and supplied snapshots require a native integer mode before bitwise
