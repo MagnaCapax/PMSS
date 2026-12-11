@@ -38,7 +38,19 @@ class RootStageImmutableCleanupSafetyTest extends TestCase
             'set-new' => [null, $success, 'stage=immutable-set rc=not-started'],
             'set-new+unlink' => [null, $success, 'stage=immutable-set rc=not-started'],
         ];
-        $script = \PMSS\Testing\ProcessFixture\source('RootStageImmutableCleanupFixture', ['caseObserve', 'caseKinds', 'caseFaultKeys', 'operationCaptureAndClose', 'pipeOpen']).<<<'PHP'
+        $expected = [];
+        foreach ($cases as [$expectedResult, $expectedEvents, $expectedFailure]) {
+            $expectedToggles = [];
+            foreach ($expectedEvents as $phase) {
+                if (!in_array($phase, ['clear', 'restore', 'set-new'], true)) continue;
+                $expectedToggles[] = [$phase, '/fixture/fixtur01/target',
+                    ['dev' => 7, 'ino' => $phase === 'set-new' ? 19 : 11, 'mode' => 0100640, 'nlink' => 1], $phase !== 'clear'];
+            }
+            $row = [$expectedResult, true, $expectedEvents, $expectedToggles, $expectedFailure, false];
+            array_push($expected, $row, $row);
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('RootStageImmutableCleanupFixture', ['caseObserve', 'caseKinds', 'caseFaultKeys', 'operationCaptureAndClose', 'pipeOpen']).<<<'PHP'
 // All filesystem and process operations are intercepted; only memory streams are real.
 function pmssRootStageContext($path) { return ['/fixture', '/fixture/fixtur01', 'fixtur01']; }
 function function_exists($name) { return true; }
@@ -74,10 +86,9 @@ function pmssRootStageImmutableSet($path, $expected, $enable) {
 }
 function unlink($path) { return caseObserve('unlink'); }
 function rmdir($path) { return caseObserve('rmdir'); }
-PHP;
-        $script .= \pmssTestingFunctionExport('pmssRootStageFileWrite', 'RootStageImmutableCleanupFixture');
-        $script .= '$cases = '.var_export(array_keys($cases), true).';';
-        $script .= <<<'PHP'
+PHP
+            .\pmssTestingFunctionExport('pmssRootStageFileWrite', 'RootStageImmutableCleanupFixture')
+            .'$cases = '.var_export(array_keys($cases), true).';'.<<<'PHP'
 $rows = [];
 $GLOBALS['old'] = ['dev' => 7, 'ino' => 11, 'mode' => 0100640, 'nlink' => 1];
 $GLOBALS['new'] = ['dev' => 7, 'ino' => 19, 'mode' => 0100640, 'nlink' => 1];
@@ -92,18 +103,6 @@ foreach ($cases as $case) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ($cases as [$expectedResult, $expectedEvents, $expectedFailure]) {
-            $expectedToggles = [];
-            foreach ($expectedEvents as $phase) {
-                if (!in_array($phase, ['clear', 'restore', 'set-new'], true)) continue;
-                $expectedToggles[] = [$phase, '/fixture/fixtur01/target',
-                    ['dev' => 7, 'ino' => $phase === 'set-new' ? 19 : 11, 'mode' => 0100640, 'nlink' => 1], $phase !== 'clear'];
-            }
-            $row = [$expectedResult, true, $expectedEvents, $expectedToggles, $expectedFailure, false];
-            array_push($expected, $row, $row);
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

@@ -10,20 +10,6 @@ class AccountAgentCommandCleanupSafetyTest extends TestCase
 {
     public function testCommandFaultsAttemptEveryOwnedCleanupStage(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('AccountAgentCommandCleanupFixture', ['caseKinds', 'launchRecord', 'observe', 'operationTrace', 'processOpen', 'release']).<<<'PHP'
-function proc_open($command, $descriptor, &$pipes, $cwd, $env) {
-    launchRecord([$command, $descriptor, $cwd, $env], false);
-    if ($GLOBALS['case'] === 'launch-failed') return false;
-    return processOpen($pipes, ['close-0', 'close-1']);
-}
-function fclose($handle) { return release($GLOBALS['names'][(int) $handle], $handle, true); }
-function stream_get_contents($handle) {
-    return observe('read', $GLOBALS['case'] === 'read-failed' ? false : "fixture output\n");
-}
-function proc_terminate($process) { return observe('terminate', $GLOBALS['case'] !== 'terminate-failed'); }
-function proc_close($process) { return release('reap', $process, 7); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssAccountAgent.php', 'AccountAgentCommandCleanupFixture');
         $normal = ['open', 'close-0', 'read', 'close-1', 'reap'];
         $readFault = ['open', 'close-0', 'read', 'close-1', 'terminate', 'reap'];
         $cases = [['success', [], $normal, [7, "fixture output\n"]],
@@ -49,7 +35,22 @@ PHP;
         $expected = [];
         foreach ($cases as [, $keys, $events, $result])
             array_push($expected, ...array_fill(0, $keys === [] ? 1 : 2, [$result, true, false, $events, $launch]));
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('AccountAgentCommandCleanupFixture', ['caseKinds', 'launchRecord', 'observe', 'operationTrace', 'processOpen', 'release']).<<<'PHP'
+function proc_open($command, $descriptor, &$pipes, $cwd, $env) {
+    launchRecord([$command, $descriptor, $cwd, $env], false);
+    if ($GLOBALS['case'] === 'launch-failed') return false;
+    return processOpen($pipes, ['close-0', 'close-1']);
+}
+function fclose($handle) { return release($GLOBALS['names'][(int) $handle], $handle, true); }
+function stream_get_contents($handle) {
+    return observe('read', $GLOBALS['case'] === 'read-failed' ? false : "fixture output\n");
+}
+function proc_terminate($process) { return observe('terminate', $GLOBALS['case'] !== 'terminate-failed'); }
+function proc_close($process) { return release('reap', $process, 7); }
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssAccountAgent.php', 'AccountAgentCommandCleanupFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$case, $keys]) foreach (caseKinds($keys, $keys !== []) as $kind) {
     $GLOBALS['case'] = $case;
@@ -57,7 +58,6 @@ foreach ($cases as [$case, $keys]) foreach (caseKinds($keys, $keys !== []) as $k
         [['fixture-command', 'two words'], ['PMSS_FIXTURE' => 'yes']]), [$GLOBALS['launch']]);
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

@@ -14,7 +14,17 @@ class UserSliceMemswProcessCleanupSafetyTest extends TestCase
             'all' => ['write', 'close', 'reap'], 'terminate' => ['reap', 'terminate'],
             'retry' => ['reap', 'retry'], 'combined' => ['reap', 'terminate', 'retry'],
             'terminate-false' => ['reap'], 'unavailable' => ['reap']];
-        $script = \PMSS\Testing\ProcessFixture\source('MemswProcessCleanupFixture', ['caseKinds', 'observe', 'processOpen', 'releaseThenObserve', 'resourcesClose']).<<<'PHP'
+        $expected = [];
+        foreach ($cases as $case => $stages) {
+            $events = ['open', 'write', 'close', 'reap'];
+            if (!in_array($case, ['success', 'already-reaped'], true)) {
+                if ($case !== 'unavailable') $events[] = 'terminate';
+                $events[] = 'retry';
+            }
+            array_push($expected, ...array_fill(0, 2, [$case === 'success' ? true : null, true, $events, false, false]));
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('MemswProcessCleanupFixture', ['caseKinds', 'observe', 'processOpen', 'releaseThenObserve', 'resourcesClose']).<<<'PHP'
 // In-memory handles replace the pipe and child; no process or sysfs operation runs.
 function function_exists($name) { return $name !== 'proc_terminate' || $GLOBALS['case'] !== 'unavailable'; }
 function proc_open($command, $descriptor, &$pipes) {
@@ -36,11 +46,10 @@ function proc_close($handle) {
     }
     return observe($stage, 0);
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandProcess.php', 'MemswProcessCleanupFixture');
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/userSliceMemsw.php', 'MemswProcessCleanupFixture');
-        $script .= '$cases = '.var_export($cases, true).';';
-        $script .= <<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandProcess.php', 'MemswProcessCleanupFixture')
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/userSliceMemsw.php', 'MemswProcessCleanupFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case => $stages) {
     foreach (caseKinds($stages) as $kind) {
@@ -54,16 +63,6 @@ foreach ($cases as $case => $stages) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ($cases as $case => $stages) {
-            $events = ['open', 'write', 'close', 'reap'];
-            if (!in_array($case, ['success', 'already-reaped'], true)) {
-                if ($case !== 'unavailable') $events[] = 'terminate';
-                $events[] = 'retry';
-            }
-            array_push($expected, ...array_fill(0, 2, [$case === 'success' ? true : null, true, $events, false, false]));
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

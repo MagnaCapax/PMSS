@@ -9,36 +9,6 @@ class RuntimeCommandFailureCleanupSafetyTest extends TestCase
 {
     public function testFailedPipeSetupAttemptsEveryCleanupStage(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('CommandFailureCleanupFixture').<<<'PHP'
-function pmssCommandProcessGroupWrap($command, $timeout) { return $command; }
-function proc_open($command, $descriptor, &$pipes, $cwd, $env) {
-    observe('open');
-    $pipes = [];
-    foreach ($descriptor as $index => $unused) {
-        if ($GLOBALS['case'] === 'missing-'.$index) continue;
-        if ($GLOBALS['case'] === 'invalid-'.$index) { $pipes[$index] = false; continue; }
-        $pipes[$index] = pipeOpen($index, $index);
-    }
-    return processOpen($pipes, []);
-}
-function stream_set_blocking($stream, $mode) {
-    $index = $GLOBALS['names'][(int) $stream];
-    return observe('blocking-'.$index, $GLOBALS['case'] !== 'blocking-'.$index);
-}
-function fclose($handle) {
-    $phase = 'close-'.$GLOBALS['names'][(int) $handle];
-    // A false close may leave stdin open, or close it before reporting failure.
-    if ($phase === 'close-0' && $GLOBALS['case'] === 'stdin-live' && !$GLOBALS['stdinFailed']) {
-        $GLOBALS['stdinFailed'] = true;
-        return observe($phase, false);
-    }
-    return releaseThenObserve($phase, $handle, !$GLOBALS['returnFalse']);
-}
-function proc_terminate($process) { return observe('terminate', !$GLOBALS['returnFalse']); }
-function proc_close($process) { return releaseThenObserve('reap', $process, -1); }
-PHP;
-        // Keep the real all-pipe cleanup traversal inside the process fixture.
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', 'CommandFailureCleanupFixture', ['commandProcess.php']);
         $cases = [];
         foreach (['missing-0', 'missing-1', 'missing-2', 'invalid-0', 'invalid-1', 'invalid-2',
             'blocking-1', 'blocking-2'] as $case) {
@@ -88,7 +58,38 @@ PHP;
                 'timed_out' => false, 'launch_failed' => false, 'pipe_failed' => true] : null;
             array_push($expected, ...array_fill(0, $phases === [] ? 1 : 2, [$result, true, false, $events]));
         }
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('CommandFailureCleanupFixture').<<<'PHP'
+function pmssCommandProcessGroupWrap($command, $timeout) { return $command; }
+function proc_open($command, $descriptor, &$pipes, $cwd, $env) {
+    observe('open');
+    $pipes = [];
+    foreach ($descriptor as $index => $unused) {
+        if ($GLOBALS['case'] === 'missing-'.$index) continue;
+        if ($GLOBALS['case'] === 'invalid-'.$index) { $pipes[$index] = false; continue; }
+        $pipes[$index] = pipeOpen($index, $index);
+    }
+    return processOpen($pipes, []);
+}
+function stream_set_blocking($stream, $mode) {
+    $index = $GLOBALS['names'][(int) $stream];
+    return observe('blocking-'.$index, $GLOBALS['case'] !== 'blocking-'.$index);
+}
+function fclose($handle) {
+    $phase = 'close-'.$GLOBALS['names'][(int) $handle];
+    // A false close may leave stdin open, or close it before reporting failure.
+    if ($phase === 'close-0' && $GLOBALS['case'] === 'stdin-live' && !$GLOBALS['stdinFailed']) {
+        $GLOBALS['stdinFailed'] = true;
+        return observe($phase, false);
+    }
+    return releaseThenObserve($phase, $handle, !$GLOBALS['returnFalse']);
+}
+function proc_terminate($process) { return observe('terminate', !$GLOBALS['returnFalse']); }
+function proc_close($process) { return releaseThenObserve('reap', $process, -1); }
+PHP
+            // Keep the real all-pipe cleanup traversal inside the process fixture.
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', 'CommandFailureCleanupFixture', ['commandProcess.php'])
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$case, $phases, $returnFalse])
 foreach (caseKinds($phases, $phases !== [], ' failure') as $type) {
@@ -112,7 +113,6 @@ foreach (caseKinds($phases, $phases !== [], ' failure') as $type) {
     $rows[] = [$result, $caught === $expected, $live, $GLOBALS['events']];
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

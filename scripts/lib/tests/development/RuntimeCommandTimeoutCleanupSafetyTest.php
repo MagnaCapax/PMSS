@@ -10,18 +10,6 @@ class RuntimeCommandTimeoutCleanupSafetyTest extends TestCase
 {
     public function testTimeoutFinalizationReapsBeforeLoggingAndPreservesFaultPrecedence(): void
     {
-        // Export the real finalizer and shared cleanup into the process interception namespace.
-        $script = \PMSS\Testing\ProcessFixture\source('CommandTimeoutCleanupFixture').<<<'PHP'
-function pmssCommandTimeoutTerminate($process) { return observe('terminate', $GLOBALS['signal']); }
-function proc_close($process) { return release('reap', $process, $GLOBALS['closeResult']); }
-function microtime($asFloat) { return observe('clock', 12.5); }
-function pmssTimeoutFireLog(...$arguments) {
-    $GLOBALS['log'] = $arguments;
-    observe('log');
-}
-PHP;
-        $script .= \pmssTestingFunctionExports(['pmssProcessTerminateAndClose', 'pmssCommandTimeoutClose'],
-            'CommandTimeoutCleanupFixture');
         $cases = $expected = [];
         foreach (['SIGTERM' => 124, 'SIGKILL' => 137] as $signal => $rc) {
             foreach ([-1, 0, 9, false] as $closeResult) {
@@ -40,7 +28,20 @@ PHP;
                 }
             }
         }
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+        // Export the real finalizer and shared cleanup into the process interception namespace.
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('CommandTimeoutCleanupFixture').<<<'PHP'
+function pmssCommandTimeoutTerminate($process) { return observe('terminate', $GLOBALS['signal']); }
+function proc_close($process) { return release('reap', $process, $GLOBALS['closeResult']); }
+function microtime($asFloat) { return observe('clock', 12.5); }
+function pmssTimeoutFireLog(...$arguments) {
+    $GLOBALS['log'] = $arguments;
+    observe('log');
+}
+PHP
+            .\pmssTestingFunctionExports(['pmssProcessTerminateAndClose', 'pmssCommandTimeoutClose'],
+            'CommandTimeoutCleanupFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$signal, $closeResult, $phases])
 foreach (caseKinds($phases, $phases !== []) as $kind) {
@@ -57,7 +58,6 @@ foreach (caseKinds($phases, $phases !== []) as $kind) {
     $rows[] = [$result, $caught === $expectedFault, $live, $GLOBALS['events'], $GLOBALS['log']];
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

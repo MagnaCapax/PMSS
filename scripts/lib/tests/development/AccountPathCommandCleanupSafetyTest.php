@@ -10,7 +10,8 @@ class AccountPathCommandCleanupSafetyTest extends TestCase
 {
     public function testCommandFaultsCloseStdinReapChildAndRetainDiagnostics(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('AccountCommandCleanupFixture').<<<'PHP'
+        $results = $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('AccountCommandCleanupFixture').<<<'PHP'
 // Keep identity, path validation and every process operation inside the fixture.
 function function_exists($name) { return true; }
 function posix_getpwnam($name) { return ['uid' => 12345]; }
@@ -57,10 +58,10 @@ function pmssCommandTimeoutClose($process, $command, $timeout, $started) {
 function rewind($handle) { return observeFirst('rewind', true); }
 function fread($handle, $length) { return observeFirst('read', ' diagnostic '); }
 function pmssLogControlCharactersReplace($value) { return $value; }
-PHP;
-        $script .= \pmssTestingFunctionExport('pmssProcessTerminateAndClose', 'AccountCommandCleanupFixture');
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/accountPath.php', 'AccountCommandCleanupFixture');
-        $script .= <<<'PHP'
+PHP
+            .\pmssTestingFunctionExport('pmssProcessTerminateAndClose', 'AccountCommandCleanupFixture')
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/accountPath.php', 'AccountCommandCleanupFixture')
+            .<<<'PHP'
 $results = [];
 $cases = ['success', 'child-false', 'launch-false', 'launch', 'blocking-false', 'timeout', 'write', 'blocking', 'select',
     'stdin-close', 'status', 'reap', 'reaped', 'timeout-log', 'write+stdin-close', 'write+terminate',
@@ -83,8 +84,7 @@ foreach ([0, 5] as $timeout) {
     }
 }
 echo json_encode($results);
-PHP;
-        $results = $this->pmssRunInlinePhpJson($script);
+PHP);
         $this->assertSame(58, count($results));
         foreach ($results as $row) {
             [$timeout, $case, , , , , , $events] = $row;

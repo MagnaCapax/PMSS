@@ -9,41 +9,6 @@ class RuntimeCommandCaptureCleanupSafetyTest extends TestCase
 {
     public function testReadyChildIsReleasedAfterObservationAndFinalizationFaults(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('CommandCaptureCleanupFixture').<<<'PHP'
-function pmssCommandProcessGroupWrap($command, $timeout) { return $command; }
-function pmssProcessPipeDescriptorSpec() { return [0 => [], 1 => [], 2 => []]; }
-function proc_open($command, $descriptor, &$pipes, $cwd = null, $env = null) {
-    observe('open');
-    return processOpen($pipes, array_keys($descriptor));
-}
-function get_resource_type($handle) { return 'process'; }
-function stream_set_blocking($stream, $mode) { return true; }
-function microtime($asFloat) { return observe('clock', 10.0); }
-function pmssCommandOutputPipesDrain(...$unused) {
-    return observe('drain', ['stdout' => 'out', 'stderr' => 'err', 'timed_out' => $GLOBALS['timeout']]);
-}
-function pmssProcessPipesClose($pipes) {
-    foreach ($pipes as $pipe) if (is_resource($pipe)) \fclose($pipe);
-    observe('pipes-close');
-}
-function proc_get_status($process) {
-    return observe('status', ['running' => isset($GLOBALS['faults']['sleep']), 'exitcode' => 7]);
-}
-function usleep($delay) { observe('sleep'); }
-function pmssCommandTimeoutTerminate($process) {
-    $GLOBALS['cleanup'] = true;
-    observe('terminate');
-}
-function proc_close($process) {
-    if (!$GLOBALS['cleanup']) observe('exit-close');
-    return releaseThenObserve($GLOBALS['cleanup'] ? 'reap' : 'after-close', $process, -1);
-}
-function pmssCommandTimeoutClose($process, ...$unused) {
-    observe('timeout-close');
-    return releaseThenObserve('timeout-log', $process, 124);
-}
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandProcess.php', 'CommandCaptureCleanupFixture');
         $cases = $expected = [];
         foreach ([false, true] as $inherited) {
             foreach ([0, 5] as $seconds) {
@@ -76,7 +41,43 @@ PHP;
                 }
             }
         }
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('CommandCaptureCleanupFixture').<<<'PHP'
+function pmssCommandProcessGroupWrap($command, $timeout) { return $command; }
+function pmssProcessPipeDescriptorSpec() { return [0 => [], 1 => [], 2 => []]; }
+function proc_open($command, $descriptor, &$pipes, $cwd = null, $env = null) {
+    observe('open');
+    return processOpen($pipes, array_keys($descriptor));
+}
+function get_resource_type($handle) { return 'process'; }
+function stream_set_blocking($stream, $mode) { return true; }
+function microtime($asFloat) { return observe('clock', 10.0); }
+function pmssCommandOutputPipesDrain(...$unused) {
+    return observe('drain', ['stdout' => 'out', 'stderr' => 'err', 'timed_out' => $GLOBALS['timeout']]);
+}
+function pmssProcessPipesClose($pipes) {
+    foreach ($pipes as $pipe) if (is_resource($pipe)) \fclose($pipe);
+    observe('pipes-close');
+}
+function proc_get_status($process) {
+    return observe('status', ['running' => isset($GLOBALS['faults']['sleep']), 'exitcode' => 7]);
+}
+function usleep($delay) { observe('sleep'); }
+function pmssCommandTimeoutTerminate($process) {
+    $GLOBALS['cleanup'] = true;
+    observe('terminate');
+}
+function proc_close($process) {
+    if (!$GLOBALS['cleanup']) observe('exit-close');
+    return releaseThenObserve($GLOBALS['cleanup'] ? 'reap' : 'after-close', $process, -1);
+}
+function pmssCommandTimeoutClose($process, ...$unused) {
+    observe('timeout-close');
+    return releaseThenObserve('timeout-log', $process, 124);
+}
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandProcess.php', 'CommandCaptureCleanupFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$inherited, $seconds, $timeout, $phases])
 foreach (caseKinds($phases, $phases !== [], ' failure') as $type) {
@@ -88,7 +89,6 @@ foreach (caseKinds($phases, $phases !== [], ' failure') as $type) {
     $rows[] = [$result, $caught === $expected, $live, $GLOBALS['events']];
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }
