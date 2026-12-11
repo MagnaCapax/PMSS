@@ -11,7 +11,11 @@ function storageBenchmarkDevicePathIsSafe(string $path): bool
 
 /** Both device modes require the same readable block-device boundary. */
 function storageBenchmarkDeviceIsReadableBlock(string $path): bool
-{ return storageBenchmarkDevicePathIsSafe($path) && is_readable($path) && @filetype($path) === 'block'; }
+{
+    // Unknown readability evidence cannot authorize the subsequent block-device probe.
+    return storageBenchmarkDevicePathIsSafe($path) && is_readable($path) === true
+        && @filetype($path) === 'block';
+}
 
 /** Read block-device size through a checked command boundary. */
 function storageBenchmarkDeviceSizeBytesRead(string $path): ?int
