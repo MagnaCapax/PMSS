@@ -75,6 +75,19 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   persisted-report contract. No complete net-negative arc was established in
   this bounded survey. The uncertainty stop leaves runtime LOC delta 0 and
   concepts delta 0, with no new behavior lock; simplification remains unmet.
+- [ ] Preserve storage-device probe policies when seeking further parser reduction.
+  The 2026-12-11 broader source survey found that
+  `storageHealth/deviceParse.php` already shares ordered metric parsing,
+  first-reached thresholds and integer-counter growth detection. Acquisition in
+  `deviceProbe.php` deliberately differs: SMART combines stdout/stderr, retains
+  timeout findings and migrates historical CRC counters; NVMe requires a zero
+  status and nonempty stdout, returning null when unavailable. A shared probe
+  controller must characterize those differences before replacing either flow.
+  Statistics dispatch also retains [its inherited compatibility contract](contracts.md).
+  No safe, substantial arc was established within 20 files/2,000 changed lines;
+  selection stopped under the uncertainty rule. Runtime LOC delta 0; concepts
+  delta 0; no new behavior lock; simplification remains unmet. Only this record
+  changed; documentation diff review applies, with tests left to the testing VM/CI.
 - [ ] Establish a complete benchmark presentation simplification arc before
   sharing saved-report and live-summary metric projections. In
   `scripts/lib/storageBenchmark/report.php`, saved metrics normalize malformed
