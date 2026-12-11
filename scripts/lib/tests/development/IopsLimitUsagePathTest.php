@@ -43,7 +43,7 @@ function runStep($message, $command) {
 }
 PHP;
         // Retain real path resolvers and enforcement policy, replacing only I/O.
-        $script .= 'eval('.var_export('namespace IopsLimitUsageFixture;'.$source, true).');';
+        $script .= $source;
         $script .= $runtime === null ? 'putenv("PMSS_RUNTIME_DIR");'
             : 'putenv('.var_export('PMSS_RUNTIME_DIR='.$runtime, true).');';
         $script .= '$GLOBALS["usage"] = '.var_export($usage, true).';'

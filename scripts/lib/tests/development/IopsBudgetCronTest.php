@@ -71,7 +71,7 @@ PHP;
         $source = $this->pmssReadRepoFile('scripts/lib/cgroup/directIopsCycle.php');
         $source = substr($source, strpos($source, '<?php') + 5);
         $source = str_replace(['declare(strict_types=1);', '__DIR__'], ['', var_export($this->pmssRepoPath('scripts/lib/cgroup'), true)], $source);
-        $script .= 'eval('.var_export('namespace IopsBudgetCronFixture; use \\Throwable;'.$source.'exit(pmssCgroupIopsCycle(in_array("--dry-run", $argv ?? [], true), in_array("--census", $argv ?? [], true)));', true).');';
+        $script .= $source.'exit(pmssCgroupIopsCycle(in_array("--dry-run", $argv ?? [], true), in_array("--census", $argv ?? [], true)));';
         return $this->pmssRunInlinePhpJson($script, ['PMSS_DRY_RUN' => '0']);
     }
 

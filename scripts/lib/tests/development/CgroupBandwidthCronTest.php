@@ -51,7 +51,7 @@ PHP;
         $source = $this->pmssReadRepoFile('scripts/lib/cgroup/directIopsCycle.php');
         $source = substr($source, strpos($source, '<?php') + 5);
         $source = str_replace(['declare(strict_types=1);', '__DIR__'], ['', var_export($this->pmssRepoPath('scripts/lib/cgroup'), true)], $source);
-        $script .= 'eval('.var_export('namespace CgroupBandwidthCronFixture;'.$source.'exit(pmssCgroupIopsCycle(in_array("--dry-run", $argv ?? [], true), in_array("--census", $argv ?? [], true)));', true).');';
+        $script .= $source.'exit(pmssCgroupIopsCycle(in_array("--dry-run", $argv ?? [], true), in_array("--census", $argv ?? [], true)));';
         $result = $this->pmssExecInlinePhp($script, ['PMSS_DRY_RUN' => $mode === 'envdry' ? '1' : '0'], '2>/dev/null');
         return array_merge($this->pmssDecodeJsonArray($result['output']), [$result['rc']]);
     }

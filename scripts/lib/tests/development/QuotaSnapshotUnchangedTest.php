@@ -80,7 +80,7 @@ PHP;
 
     public function testStatsAcceptsOnlyMatchingRootStampsAndNeverMovesTimeBackwards(): void
     {
-        // Only the pure age helper is evaluated; no panel modules or real paths are loaded.
+        // Only the pure age helper joins the child namespace; no panel modules or real paths are loaded.
         $source = $this->pmssReadRepoFile('etc/skel/www/statsHelpers.php');
         $source = substr($source, strpos($source, 'function pmssStatsQuotaRefreshTime('));
         $script = <<<'PHP'
@@ -89,9 +89,8 @@ function filemtime($path) { return 100; }
 function realpath($path) { return '/home/fixtur01'; }
 function lstat($path) { return $GLOBALS['metadata']; }
 function pmssCustomerFileRead($path) { return $GLOBALS['digest']; }
-PHP;
-        $script .= 'eval('.var_export('namespace QuotaAgeFixture;'.$source, true).');';
-        $script .= <<<'PHP'
+PHP
+            .$source.<<<'PHP'
 $rows = [];
 foreach ([null, ['mode' => 0100640, 'uid' => 0, 'mtime' => 200],
     ['mode' => 0100640, 'uid' => 0, 'mtime' => 50], ['mode' => 0100640, 'uid' => 1000, 'mtime' => 200],
