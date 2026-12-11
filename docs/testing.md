@@ -4,6 +4,21 @@ PMSS splits tests into two tiers:
 - Development: `php scripts/lib/tests/development/Runner.php` — hermetic, fast, no network/system mutation.
 - Production: `php scripts/lib/tests/production/Runner.php` — read-only probes on live hosts after provisioning.
 
+The daemon-startup survey compared `scripts/startRtorrent` and
+`scripts/startLighttpd`. Their start-lock and recovery contracts differ:
+rTorrent skips a busy lock immediately and counts only observed crashes toward
+custom-config quarantine, while lighttpd retries a busy lock and holds it across
+directory preparation, socket cleanup and launch. `RtorrentLaunchFailureTest`
+intercepts the rTorrent entrypoint after stripping dependency includes; an
+extraction must update that loader to exercise the moved code.
+`LighttpdSocketCleanupTest` also pins directory/socket guards and their order in
+the lighttpd entrypoint. A file split alone would not demonstrate fewer concepts.
+No complete, safe net-negative arc was established, so the uncertainty stop
+applied: runtime LOC delta 0, concepts delta 0, no new behavior lock, and the
+simplification objective unmet. Runtime, tests and the protected harness remain
+unchanged. This documentation-only record requires diff/whitespace review;
+execution remains on the testing VM/CI.
+
 `RuntimeForkDiagnosticsEntrySafetyTest` intercepts directory reads in
 `scripts/lib/runtime/commandDiagnostics.php`. Non-text and NUL-corrupted entries
 discard partial process counts, close the directory once and retain `procs=n/a`
