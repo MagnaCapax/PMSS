@@ -83,6 +83,22 @@ Verify pipe-count differences, close-before-reap ordering, already-reaped handle
 and later-cleanup throwable precedence on a testing machine. Passing those
 fixtures does not establish the external panel allowlist or helper delivery order.
 
+The 2026-12-11 mode-4 recheck inventoried 5,460 tracked paths and selected
+3,743 source paths by extension, PHP prefix or PHP/shell shebang. Five-significant-line
+windows (170-byte minimum, variable normalization) across 2,345 paths outside
+selected bundled and protected harness directories found 31 overlapping three-file
+groups, including test imports, embedded fixture shims and facade fallbacks.
+A separate variable-normalized function-body pass across 2,588 `.php` files
+selected only bundled ruTorrent methods at its 140-byte minimum. These fingerprints
+do not establish equivalence or exclude smaller or structurally different duplication.
+Reading all three facades and `PanelFacadeLoaderCompatibilityTest` reconfirmed
+[ADR 0322](../adr/0322-panel-facade-legacy-loader-compatibility.md): legacy-loader
+delivery must work without the batch API or a newly delivered shared dependency.
+The architectural stop applies; consolidation remains unmet. Cumulative runtime
+LOC delta 0; concepts delta 0. No runtime, cooling-period or protected harness files
+changed; no symbols were deleted or renamed. Documentation whitespace review
+applies; PHP/shell syntax checks are inapplicable and tests remain on CI/the VM.
+
 The latest 2026-12-09 tracked-tree DRY survey inventoried 3,630 PHP, shell,
 JavaScript and prefix-detected source paths. Eight-significant-line windows across
 2,313 paths outside selected bundled trees (180-byte minimum, variable
