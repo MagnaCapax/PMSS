@@ -482,6 +482,19 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   0, concepts delta 0. No runtime, cooling-period or harness edits; documentation
   diff/whitespace review only, with tests left to CI/the testing VM.
 
+  The devbox recheck at `dda2e8aaf` inventoried 5,472 tracked paths and selected
+  3,755 source candidates by extension, PHP marker or shebang. Six-significant-line
+  variable-normalized windows (140-byte minimum) across 1,091 runtime/support paths
+  outside named bundled/test/testing trees found seven overlapping three-file
+  windows, all in these facade preflights. Complete-body comparisons across 1,031
+  eligible PHP-bearing paths examined 3,949 declarations with interpolation-aware
+  brace balancing; no variable-normalized three-file body group reached 35 tokens.
+  These thresholds do not exclude other duplication. Reviewing the facades,
+  ADRs 0022/0322 and `PanelFacadeLoaderCompatibilityTest` retained the unresolved
+  delivery prerequisite and absent-batch-API contract, triggering the architectural
+  stop. Consolidation remains unmet; runtime LOC delta 0, concepts delta 0.
+  Documentation review only; tests remain on the testing VM/CI.
+
 ## Recently Completed
 
 - Single-run locking for updates is implemented (lock + JSON events) in `ab31f8b`.
