@@ -15,8 +15,7 @@ final class SupportFilesystemProbeSafetyTest extends TestCase
         $script = $this->fixture().<<<'PHP'
 $context = \stream_context_create();
 $text = \pmssTestingStringableValue('1', new \Error('unexpected conversion'));
-$values = [null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'false', [], [true], new \stdClass(), $context, $text];
-foreach ($values as $value) {
+foreach ([null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'false', [], [true], new \stdClass(), $context, $text] as $value) {
     check('DirEnsureExists', ['dir1' => $value], false, ['dir1']);
     check('DirEnsureExists', ['dir1' => false, 'mkdir' => $value], false, ['dir1', 'mkdir']);
     check('DirEnsureExists', ['dir1' => false, 'mkdir' => false, 'dir2' => $value], false, ['dir1', 'mkdir', 'dir2']);

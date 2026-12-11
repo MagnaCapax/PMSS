@@ -34,15 +34,13 @@ echo json_encode(\pmssTestingTextContainerCapture('true', static function ($cont
     return $rows;
 }));
 PHP;
-        $success = [
+        // Returned resources stay caller-owned, and plausible text objects must never be converted.
+        $this->assertSame([array_merge([
             [['dev' => 7, 'ino' => 19], true, ['open', 'stat', 'close'], false],
             ['latest', true, ['open', 'stat', ['seek', 0], ['read', 1024], 'close'], false],
             [['status' => 'trimmed', 'sizeBefore' => 128, 'sizeAfter' => 0], true,
                 array_merge(self::TRIM_EVENTS, ['cache', 'size']), false],
-        ];
-        $rows = array_merge($success, ...array_fill(0, 23, self::FAILURES));
-        // Returned resources stay caller-owned, and plausible text objects must never be converted.
-        $this->assertSame([$rows, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
+        ], ...array_fill(0, 23, self::FAILURES)), true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
     }
 
     public function testCloseThrowablesRetainIdentityAfterStreamRelease(): void

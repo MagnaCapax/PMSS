@@ -23,7 +23,27 @@ final class RuntimeLockPayloadLifetimeSafetyTest extends TestCase
     private function assertLifetimes(array $types): void
     {
         $payloads = ['', '0', 'fresh', "binary\0bytes", "line1\r\nline2\n"];
-        $script = $this->fixture().'[$payloads, $types] = '.var_export([$payloads, $types], true).';'.<<<'PHP'
+        // Export only the payload writer and its handle predicate; no filesystem paths or real locks are used.
+        $script = \PMSS\Testing\ProcessFixture\source('LockPayloadLifetimeFixture', ['warningsThrow']).<<<'PHP'
+function retire($phase, $handle, $result) {
+    $GLOBALS['events'][] = $phase;
+    if ($GLOBALS['phase'] === $phase) {
+        \rewind($handle);
+        $GLOBALS['bytes'] = \stream_get_contents($handle);
+        \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'], $GLOBALS['failure'], true, 'close');
+    }
+    return $result;
+}
+// Native operations expose any closed stream that escapes the runtime's stage guard.
+function rewind($handle) { return retire('rewind', $handle, \rewind($handle)); }
+function ftruncate($handle, $length) { return retire('truncate', $handle, \ftruncate($handle, $length)); }
+function fwrite($handle, $payload) { return retire('write', $handle, \fwrite($handle, $payload)); }
+function fflush($handle) { return retire('flush', $handle, \fflush($handle)); }
+warningsThrow();
+PHP;
+        $script .= \pmssTestingFunctionExports(['pmssStreamHandleIsOpen', 'pmssLockHandleWritePayload'],
+            'LockPayloadLifetimeFixture');
+        $script .= '[$payloads, $types] = '.var_export([$payloads, $types], true).';'.<<<'PHP'
 $rows = [];
 foreach ($payloads as $payload) foreach ($types as $type) {
     foreach (['rewind', 'truncate', 'write', 'flush', 'none'] as $phase) {
@@ -54,29 +74,5 @@ PHP;
             }
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
-    }
-
-    /** Export only the payload writer and its handle predicate; no filesystem paths or real locks are used. */
-    private function fixture(): string
-    {
-        $script = \PMSS\Testing\ProcessFixture\source('LockPayloadLifetimeFixture', ['warningsThrow']).<<<'PHP'
-function retire($phase, $handle, $result) {
-    $GLOBALS['events'][] = $phase;
-    if ($GLOBALS['phase'] === $phase) {
-        \rewind($handle);
-        $GLOBALS['bytes'] = \stream_get_contents($handle);
-        \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'], $GLOBALS['failure'], true, 'close');
-    }
-    return $result;
-}
-// Native operations expose any closed stream that escapes the runtime's stage guard.
-function rewind($handle) { return retire('rewind', $handle, \rewind($handle)); }
-function ftruncate($handle, $length) { return retire('truncate', $handle, \ftruncate($handle, $length)); }
-function fwrite($handle, $payload) { return retire('write', $handle, \fwrite($handle, $payload)); }
-function fflush($handle) { return retire('flush', $handle, \fflush($handle)); }
-warningsThrow();
-PHP;
-        return $script.\pmssTestingFunctionExports(['pmssStreamHandleIsOpen', 'pmssLockHandleWritePayload'],
-            'LockPayloadLifetimeFixture');
     }
 }

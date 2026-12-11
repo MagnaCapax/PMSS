@@ -39,10 +39,9 @@ echo json_encode(\pmssTestingTextContainerCapture($path, static function ($conta
     return $rows;
 }));
 PHP;
-        $expected = array_merge(...array_fill(0, 22, [
+        $this->assertSame([array_merge(...array_fill(0, 22, [
             [null, $this->scanEvents([])], ['md1 recover', $this->scanEvents(['md1'])],
-        ]));
-        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
+        ])), true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
     }
 
     public function testOnlyNativeReadabilitySuccessAuthorizesReadsWithoutHidingLaterActivity(): void
@@ -58,11 +57,10 @@ echo json_encode(\pmssTestingTextContainerCapture('readable', static function ($
     return $rows;
 }));
 PHP;
-        $expected = array_merge(...array_fill(0, 22, [
+        $this->assertSame([array_merge(...array_fill(0, 22, [
             [null, $this->scanEvents(['md0'], ['md0'])],
             ['md1 recover', $this->scanEvents(['md0', 'md1'], ['md0'])],
-        ]));
-        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
+        ])), true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
     }
 
     public function testNativeDiscoveryRetainsFailureEmptyUnreadableAndFirstBusyResults(): void
