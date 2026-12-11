@@ -3,10 +3,12 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/RuntimeSnapshotFixture.php';
 
 class RuntimeSnapshotCompletionSafetyTest extends TestCase
 {
+    use RuntimeSnapshotFixture;
+
     /** Failed or malformed mode/lock results must close without collecting or flushing. */
     public function testInvalidLockResultsSkipCollectionAndRestoreUmask(): void
     {
@@ -100,15 +102,8 @@ PHP
     /** Stub pathname work and process state; only private memory streams reach native I/O. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('RuntimeSnapshotCompletionFixture', ['caseStart', 'caseKinds', 'observe', 'releaseThenObserve'])
-            .'require_once '.var_export(dirname(__DIR__, 2).'/runtime.php', true).';'.<<<'PHP'
-function posix_geteuid() { return 0; }
+        return $this->snapshotFixtureSource('RuntimeSnapshotCompletionFixture', ['caseStart', 'caseKinds', 'observe', 'releaseThenObserve']).<<<'PHP'
 function function_exists($name) { return $name === 'flock' ? !($GLOBALS['unlocked'] ?? false) : \function_exists($name); }
-function umask($mask) { $old = $GLOBALS['mask']; $GLOBALS['mask'] = $mask; return $old; }
-function pmssResolvePathFromEnv(...$args) { return '/fixture/snapshot.log'; }
-function pmssPathSegmentsAreSafe(...$args) { return true; }
-function pmssLockFilePathIsSafe(...$args) { return true; }
-function pmssDirEnsureExists(...$args) { return true; }
 function pmssLockFileHandleMatchesPath(...$args) { return true; }
 function chmod(...$args) { return array_key_exists('mode', $GLOBALS['statuses']) ? $GLOBALS['statuses']['mode'] : true; }
 function flock(...$args) { return array_key_exists('lock', $GLOBALS['statuses']) ? $GLOBALS['statuses']['lock'] : true; }
@@ -123,15 +118,7 @@ function snapshotObserve($status = 0, $closeEarly = false, $statuses = [], $faul
     caseStart([], null);
     $GLOBALS['mask'] = 0027; $GLOBALS['bytes'] = '';
     $GLOBALS['statuses'] = $statuses; $GLOBALS['faults'] = $faults;
-    [$result, $caught, $live] = \pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssRunSnapshotLogTask', $GLOBALS['handles'],
-        ['snapshot-test.php', 'PMSS_TEST_SNAPSHOT_UNUSED', '/fixture/snapshot.log', static function ($handle) use ($status, $closeEarly) {
-            observe('callback');
-            \fwrite($handle, "snapshot\n");
-            if ($closeEarly) fclose($handle);
-            return $status;
-        }]);
-    return [$result, $caught === ($faults['close'] ?? $faults['flush'] ?? $faults['callback'] ?? null),
-        $live, $GLOBALS['mask'], $GLOBALS['events'], $GLOBALS['bytes']];
+    return snapshotCapture($status, $closeEarly, "snapshot\n", $faults['close'] ?? $faults['flush'] ?? $faults['callback'] ?? null);
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP

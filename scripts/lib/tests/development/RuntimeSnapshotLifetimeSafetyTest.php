@@ -3,10 +3,12 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/RuntimeSnapshotFixture.php';
 
 class RuntimeSnapshotLifetimeSafetyTest extends TestCase
 {
+    use RuntimeSnapshotFixture;
+
     /** A successful setup result cannot transfer a stream that the same operation retired. */
     public function testRetiredSetupStreamsStopBeforeTheNextStage(): void
     {
@@ -86,15 +88,8 @@ PHP
     /** Intercept every path and umask operation; only independent memory streams reach native I/O. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('SnapshotLifetimeFixture', ['caseStart', 'observe'])
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'.<<<'PHP'
-function posix_geteuid() { return 0; }
+        return $this->snapshotFixtureSource('SnapshotLifetimeFixture', ['caseStart', 'observe']).<<<'PHP'
 function function_exists($name) { return $name === 'flock' ? !$GLOBALS['unlocked'] : \function_exists($name); }
-function umask($mask) { $previous = $GLOBALS['mask']; $GLOBALS['mask'] = $mask; return $previous; }
-function pmssResolvePathFromEnv(...$args) { return '/fixture/snapshot.log'; }
-function pmssPathSegmentsAreSafe(...$args) { return true; }
-function pmssLockFilePathIsSafe(...$args) { return true; }
-function pmssDirEnsureExists(...$args) { return true; }
 function stage($phase, $result = true) {
     // Retire before returning or throwing, just as a stream wrapper may do during setup.
     if ($GLOBALS['retire'] === $phase) \fclose($GLOBALS['stream']);
@@ -117,14 +112,7 @@ function snapshotObserve($retire = null, $unlocked = false, $failure = null, $op
     $GLOBALS['stream'] = $opened === 'stream' ? \pmssTestingMemoryStreamCreate() : $opened;
     // Non-stream resources stay caller-owned and must not enter the fixture's stream cleanup registry.
     if (\pmssStreamHandleIsOpen($GLOBALS['stream'])) $GLOBALS['handles'][] = $GLOBALS['stream'];
-    [$result, $caught, $live] = \pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssRunSnapshotLogTask', $GLOBALS['handles'],
-        ['snapshot-test.php', 'PMSS_TEST_SNAPSHOT_UNUSED', '/fixture/snapshot.log', static function ($handle) use ($status, $closeEarly) {
-            observe('callback'); \fwrite($handle, "snapshot\0bytes\n");
-            // A callback that closes its stream retains responsibility for completion.
-            if ($closeEarly) fclose($handle);
-            return $status;
-        }]);
-    return [$result, $caught === $failure, $live, $GLOBALS['mask'], $GLOBALS['events'], $GLOBALS['bytes']];
+    return snapshotCapture($status, $closeEarly, "snapshot\0bytes\n", $failure);
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP

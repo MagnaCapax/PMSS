@@ -752,6 +752,11 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   - Successful runs retain the callback return code and log format; the stream
     closes and the previous umask is restored even when the callback throws.
     Environments without `flock` retain the legacy unlocked fallback.
+  - The four memory-only snapshot boundary fixtures share `RuntimeSnapshotFixture`
+    for host-state stubs and callback/result capture. Generated callbacks remain
+    in each child's namespace so early closure reaches its intercepted `fclose`.
+    Fault injection, expected traces, binary payloads and assertions stay local;
+    execute these fixtures on the testing machine.
 
 ## Agent Diagnostics – `scripts/util/agentDiagnostics.php`
 
