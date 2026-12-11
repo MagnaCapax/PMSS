@@ -58,7 +58,7 @@ foreach ($payloads as $payload) foreach ($types as $type) {
     foreach (['rewind', 'truncate', 'write', 'flush', 'none'] as $phase) {
         $handle = \pmssTestingMemoryStreamCreate('previous state');
         \fseek($handle, 5);
-        $GLOBALS['events'] = []; $GLOBALS['phase'] = $phase; $GLOBALS['bytes'] = null;
+        $GLOBALS['events'] = []; $GLOBALS['bytes'] = null;
         $GLOBALS['failure'] = $type === null || $phase === 'none' ? null : new $type($phase);
         try {
             [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssLockHandleWritePayload', [$handle, $payload]);

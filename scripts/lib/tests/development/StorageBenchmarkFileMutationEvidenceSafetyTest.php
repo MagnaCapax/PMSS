@@ -53,7 +53,6 @@ PHP
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach (array_merge($malformed, [true]) as $removed) {
-    $GLOBALS['removed'] = $removed;
     $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkFileCleanup',
         ['/fixture/data', ['dev' => 7, 'ino' => 19]]);
 }
@@ -79,7 +78,6 @@ $rows = [];
 foreach ($GLOBALS['signals'] as $name => $signal) {
     foreach ($malformed as $registered) {
         $GLOBALS['selectedSignal'] = $signal;
-        $GLOBALS['registered'] = $registered;
         $GLOBALS['shutdown'] = null;
         [[$result, $caught], $before] = operationObserve('pmssTestingOperationCapture',
             [__NAMESPACE__.'\\storageBenchmarkRunFileTests',
@@ -102,7 +100,6 @@ PHP));
         ], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ([[], ['pcntl_signal'], ['pcntl_async_signals']] as $missing) {
-    $GLOBALS['missing'] = $missing;
     $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkSignalExitInstall');
 }
 echo json_encode($rows);

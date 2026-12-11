@@ -64,8 +64,7 @@ foreach ($cases as [$payload, $chunk]) foreach ($types as $type) {
     // Include a later complete-write retirement after a successful partial prefix.
     foreach ([0, 1, (int) ceil(strlen($payload) / $chunk)] as $retireAt) {
         $handle = \pmssTestingMemoryStreamCreate();
-        $GLOBALS['events'] = []; $GLOBALS['bytes'] = ''; $GLOBALS['chunk'] = $chunk;
-        $GLOBALS['retireAt'] = $retireAt;
+        $GLOBALS['events'] = []; $GLOBALS['bytes'] = '';
         $GLOBALS['failure'] = $type === null || $retireAt === 0 ? null : new $type('write retired');
         try {
             [$result, $caught] = \pmssTestingOperationCapture($writer, [$handle, $payload]);

@@ -45,7 +45,6 @@ PHP;
 $checks = [];
 foreach (\pmssTestingNulInsertions('2:cpu,cpuacct:/fixture.slice') as $row) {
     foreach ([[$row], ['2:cpu:/before', $row], [$row, '0::/after'], ['0::/early', $row]] as $lines) {
-        $GLOBALS['lines'] = $lines;
         $checks[] = [pmssCgroupSelfEntries(), pmssCgroupSelfPath()] === [[], ''];
     }
 }

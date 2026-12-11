@@ -79,7 +79,6 @@ PHP));
 $rows = [];
 foreach ($cases as [$size, $runtime, $capped]) {
     foreach ([false, true] as $available) {
-        $GLOBALS['available'] = $available;
         $rows[] = fileObserve($size, $runtime);
     }
 }

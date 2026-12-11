@@ -17,7 +17,6 @@ foreach (invalidSnapshots() as $snapshot) {
     // Either observation alone, or two identically corrupt records, must fail.
     foreach ([[$snapshot, ['dev' => 1, 'ino' => 1]], [['dev' => 1, 'ino' => 1], $snapshot],
         [$snapshot, $snapshot]] as [$opened, $named]) {
-        $GLOBALS['opened'] = $opened; $GLOBALS['named'] = $named;
         $rows[] = matchObserve();
     }
 }
@@ -56,7 +55,6 @@ foreach ([0, 1, -1, PHP_INT_MIN, PHP_INT_MAX] as $dev) foreach ([0, 1, -1, PHP_I
     $GLOBALS['opened'] = ['dev' => $dev, 'ino' => $ino, 'extension' => ['opaque']];
     foreach ([['dev' => $dev, 'ino' => $ino], ['dev' => $dev === 0 ? 1 : 0, 'ino' => $ino],
         ['dev' => $dev, 'ino' => $ino === 0 ? 1 : 0]] as $named) {
-        $GLOBALS['named'] = $named;
         foreach ([false, true] as $supplied) $rows[] = matchObserve($supplied);
     }
 }

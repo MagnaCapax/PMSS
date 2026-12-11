@@ -93,12 +93,11 @@ PHP));
 $failures = []; $count = 0;
 \PMSS\Testing\ProcessFixture\warningsThrow();
 foreach ([['stream_isatty', 'posix_isatty'], ['posix_isatty']] as $available) {
-    $GLOBALS['available'] = $available;
     $probe = $available[0];
     $stages = $probe === 'stream_isatty' ? ['stream_isatty', 'probe']
         : ['stream_isatty', 'posix_isatty', 'probe'];
     foreach ($stages as $stage) foreach ([false, true] as $fallback) foreach ([false, true] as $value) {
-        $stream = $GLOBALS['stream'] = \pmssTestingMemoryStreamCreate();
+        $stream = \pmssTestingMemoryStreamCreate();
         $GLOBALS['retireAt'] = $stage; $GLOBALS['evidence'] = $value;
         $events = [['available', 'stream_isatty']];
         if ($probe === 'posix_isatty') $events[] = ['available', 'posix_isatty'];

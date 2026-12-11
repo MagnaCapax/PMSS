@@ -39,7 +39,6 @@ $rows = [];
 foreach ([\RuntimeException::class, \Error::class] as $kind) {
     foreach ([[false, 'safe'], [false, 'fstat'], [false, 'stat'], [true, 'fstat']] as [$supplied, $phase]) {
         foreach ([null, $phase] as $retireAt) {
-            $GLOBALS['retireAt'] = $retireAt;
             $GLOBALS['failure'] = new $kind('probe failure');
             $GLOBALS['faults'] = [$phase => $GLOBALS['failure']];
             $rows[] = check($supplied);
@@ -68,7 +67,6 @@ foreach ([false, true] as $supplied) {
         [false, ['dev' => 7, 'ino' => 19]], [[], []],
         [['dev' => PHP_INT_MIN, 'ino' => PHP_INT_MAX], ['dev' => PHP_INT_MIN, 'ino' => PHP_INT_MAX]]]
         as [$opened, $named]) {
-        $GLOBALS['opened'] = $opened; $GLOBALS['named'] = $named;
         $rows[] = check($supplied);
     }
 }

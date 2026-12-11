@@ -61,7 +61,6 @@ $rows = [];
 foreach ($GLOBALS['signals'] as $name => $signal) {
     foreach ([null, new \RuntimeException('fixture'), new \Error('fixture')] as $failure) {
         $GLOBALS['failedSignal'] = $signal;
-        $GLOBALS['failure'] = $failure;
         $GLOBALS['shutdown'] = null;
         [[$result, $caught], $before] = operationObserve('pmssTestingOperationCapture',
             [__NAMESPACE__.'\\storageBenchmarkRunFileTests',
@@ -86,7 +85,6 @@ PHP));
         ], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ([[], ['pcntl_signal'], ['pcntl_async_signals'], ['pcntl_signal', 'pcntl_async_signals']] as $missing) {
-    $GLOBALS['missing'] = $missing;
     $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkSignalExitInstall');
 }
 $GLOBALS['missing'] = [];

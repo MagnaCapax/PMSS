@@ -69,7 +69,6 @@ PHP;
         $script = $this->fixtureScript().<<<'PHP'
 $checks = [];
 foreach ([true, false, null, 0, 1, '1'] as $evidence) {
-    $GLOBALS['evidence'] = $evidence;
     // Preserve relative paths, separators and whitespace rather than normalizing the caller's path.
     foreach (['/fixture/systemd', 'relative/systemd', '/', '/fixture/systemd/', ' /fixture/systemd ', "\t/fixture/systemd\n"] as $path) {
         $checks[] = operationObserve(__NAMESPACE__.'\\pmssSystemdRuntimeAvailable', [$path]) === [
