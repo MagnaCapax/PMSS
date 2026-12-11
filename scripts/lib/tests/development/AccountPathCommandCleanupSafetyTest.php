@@ -71,7 +71,7 @@ foreach ([0, 5] as $timeout) {
         if (($timeout === 0 && in_array($case, ['blocking-false', 'timeout', 'blocking', 'select', 'status', 'timeout-log', 'write+group-terminate'], true))
             || ($timeout > 0 && in_array($case, ['write+terminate', 'write+terminate-false'], true))) continue;
         foreach (caseKinds(caseFaultKeys($case, [])) as $kind) {
-            $GLOBALS['case'] = $case; $GLOBALS['counts'] = [];
+            $GLOBALS['counts'] = [];
             $GLOBALS['clock'] = 0; $failure = 'stale'; $timedOut = true;
             [$ok, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssAccountPathRun',
                 ['fixtur01', '/fixture/home', ['/fixture/home/target'], 'fixture-command',

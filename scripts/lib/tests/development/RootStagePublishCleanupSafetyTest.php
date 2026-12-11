@@ -51,7 +51,7 @@ $results = [];
 foreach ($cases as $case) {
     foreach (caseKinds(caseFaultKeys($case, ['success', 'terminate-unavailable'])) as $kind) {
         // Distinct throwable objects expose which combined fault took precedence.
-        $GLOBALS['case'] = $case; $GLOBALS['counts'] = [];
+        $GLOBALS['counts'] = [];
         $GLOBALS['launch'] = $GLOBALS['readLength'] = null; $failure = 'stale';
         [$ok, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssRootStagePublishRun', ['fixture-command', &$failure]);
         $results[] = [$ok, $caught === ($GLOBALS['faults'] === [] ? null : end($GLOBALS['faults'])),

@@ -50,7 +50,6 @@ PHP;
 $rows = [];
 foreach ($cases as [$case, $falseAt, $busy, $stages]) {
     foreach (caseKinds($stages, true, ' fault') as $kind) {
-        $GLOBALS['case'] = $case; $GLOBALS['falseAt'] = $falseAt; $GLOBALS['busy'] = $busy;
         $GLOBALS['arguments'] = [];
         $GLOBALS['closedOwned'] = false;
         $reason = 'prior';

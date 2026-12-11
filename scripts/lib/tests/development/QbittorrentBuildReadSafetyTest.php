@@ -68,7 +68,7 @@ $rows = [];
 foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $probe) {
     foreach ($cases as [$chunks, $exited]) {
         $GLOBALS['events'] = $GLOBALS['limits'] = [];
-        $GLOBALS['chunks'] = $chunks; $GLOBALS['exited'] = $exited; $GLOBALS['readIndex'] = 0;
+        $GLOBALS['readIndex'] = 0;
         try {
             $result = (__NAMESPACE__.'\\'.$probe)('/fixture/qbittorrent-nox', [
                 'clock' => static function (): float { return 0.0; },

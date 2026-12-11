@@ -76,7 +76,6 @@ PHP;
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$case, $keys]) foreach (caseKinds($keys, $keys !== []) as $kind) {
-    $GLOBALS['case'] = $case;
     $GLOBALS['reads'] = [];
     $GLOBALS['input'] = null;
     $rows[] = array_merge(operationTrace(__NAMESPACE__.'\\pmssWelcomeHomeSupportPikkumiesRun',

@@ -53,7 +53,7 @@ PHP
 $rows = [];
 foreach ($cases as $case => $stages) {
     foreach (caseKinds($stages) as $kind) {
-        $GLOBALS['case'] = $case; $GLOBALS['reaps'] = 0;
+        $GLOBALS['reaps'] = 0;
         [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserSliceMemswWrite', ['/fixture/memory limit', '-1']);
         $expectedFault = $stages === [] ? null : $GLOBALS['faults'][end($stages)];
         $rows[] = [$result, $caught === $expectedFault, $GLOBALS['events'],

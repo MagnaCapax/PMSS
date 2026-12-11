@@ -904,6 +904,9 @@ session-reset CLI and account-command fixtures likewise embed parent-owned input
 runtime environment overrides remain explicit.
 Command, port-reservation and sendmail cleanup fixtures expand throwable families
 with `caseKinds()` at execution, keeping one parent scenario and paired expected rows.
+Command cleanup and build-read fixtures omit self-assignments from top-level loop
+variables to their same-named `$GLOBALS` entries; case resets and callback-local
+publication remain explicit, as described in `docs/refactoring.md`.
 Stream fixtures likewise require `scripts/lib/testing/filesystem.php` and import
 its global helpers directly; namespace-local exports are reserved for runtime
 functions that must resolve intercepted I/O shims.

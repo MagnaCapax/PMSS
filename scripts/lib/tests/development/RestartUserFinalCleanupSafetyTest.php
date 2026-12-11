@@ -73,7 +73,6 @@ $cases = [
 foreach ($cases as [$mode, $falseAt, $stages]) {
     foreach ([false, true] as $beforeClose) {
         foreach (caseKinds($stages) as $kind) {
-            $GLOBALS['mode'] = $mode; $GLOBALS['falseAt'] = $falseAt; $GLOBALS['beforeClose'] = $beforeClose;
             $GLOBALS['ticks'] = 0; $GLOBALS['record'] = $GLOBALS['userLog'] = $GLOBALS['output'] = $GLOBALS['unset'] = null;
             $GLOBALS['bodyFault'] = new $kind('body');
             [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\runCli');

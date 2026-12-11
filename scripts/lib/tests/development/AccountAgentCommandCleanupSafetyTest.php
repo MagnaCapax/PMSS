@@ -53,7 +53,6 @@ PHP
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$case, $keys]) foreach (caseKinds($keys, $keys !== []) as $kind) {
-    $GLOBALS['case'] = $case;
     $rows[] = array_merge(operationTrace(__NAMESPACE__.'\\pmssAgentRun',
         [['fixture-command', 'two words'], ['PMSS_FIXTURE' => 'yes']]), [$GLOBALS['launch']]);
 }
