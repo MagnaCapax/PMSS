@@ -16,17 +16,23 @@ const PMSS_STATUS_PROBE_TIMEOUT_SECONDS = 15;
  */
 function pmssStatusBinaryPathResolve(string $binary, callable $runCommand, ?callable $isExecutable = null): string
 {
+    // Validate raw bytes before trim() can hide corruption in the requested name.
+    if (pmssFilesystemPathHasNulByte($binary)) return '';
     $binary = trim($binary);
     if ($binary === '' || !pmssCommandBinaryNameIsSafe($binary)) {
         return '';
     }
 
-    $path = trim((string) $runCommand('command -v '.escapeshellarg($binary)));
+    $resolved = $runCommand('command -v '.escapeshellarg($binary));
+    // Only NUL-free text can establish a path; never invoke capture conversion hooks.
+    if (!is_string($resolved) || pmssFilesystemPathHasNulByte($resolved)) return '';
+    $path = trim($resolved);
     if (!pmssCommandPathCandidateIsSafe($path)) {
         return '';
     }
 
-    return $isExecutable !== null && !$isExecutable($path) ? '' : $path;
+    // Unknown executable evidence cannot certify presence in either status view.
+    return $isExecutable !== null && $isExecutable($path) !== true ? '' : $path;
 }
 /** @return array<string,array<int|string,mixed>> Shared probe catalog for system/component status reports. */
 function pmssStatusProbeSpecs(string $sourcesPath): array

@@ -4,6 +4,15 @@ PMSS splits tests into two tiers:
 - Development: `php scripts/lib/tests/development/Runner.php` — hermetic, fast, no network/system mutation.
 - Production: `php scripts/lib/tests/production/Runner.php` — read-only probes on live hosts after provisioning.
 
+`SystemStatusBinaryEvidenceSafetyTest` exercises binary lookup in
+`scripts/lib/systemStatus/probes.php` through injected callbacks. Raw names and
+lookup captures reject NUL bytes before trimming; captures must be strings and
+an optional executable probe must return native `true`. Malformed evidence uses
+the existing empty-path result without conversion hooks or stream consumption.
+Valid paths retain trimming, command bytes, probe order, optional-probe behavior
+and callback fault identity. Execute these fixtures only on a testing machine;
+devbox checks changed-file PHP syntax.
+
 The daemon-startup survey compared `scripts/startRtorrent` and
 `scripts/startLighttpd`. Their start-lock and recovery contracts differ:
 rTorrent skips a busy lock immediately and counts only observed crashes toward
