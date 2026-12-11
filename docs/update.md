@@ -62,6 +62,17 @@ Actions and failures appear in `/var/log/pmss/systemdServicesGuard.log`; nginx
 starts retain the configuration test and managed-master verification. Cron's
 own restart policy is still needed when the scheduler itself is unavailable.
 
+Traffic and resource statistics cron jobs aggregate inline under their run locks
+(ADR 0049). This concrete execution policy does not retire the shared statistics
+base class's detached interface: inherited batch `runCli()` still defaults to
+spawning workers, and `spawnWorkers()` remains directly callable (ADR 0188).
+Unlike inline batches, inherited detached batches forward discovered accounts
+without filtering them through the inline validator. The existing
+`resourceStatsCliCharacterizationTest.php` locks that distinction. Removing this
+dispatch mode needs the explicit contract decision and migration plan described
+in [the statistics contracts](contracts.md#resource-statistics); moving it to a
+different module alone does not reduce the execution concepts.
+
 Immediately before phase-2 handoff, the bootstrap requires 3 GiB free on `/`
 and `/home`. It always checks `/` using space available to ordinary users.
 When running as root, it also reads `/home` free blocks including the filesystem
