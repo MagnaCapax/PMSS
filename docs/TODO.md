@@ -299,6 +299,14 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   loader dependencies change. `pmssUserPanelHelperFiles()` cannot prove either.
   `CustomerActionScriptCharacterizationTest` freezes the generated browser body
   for a future coordinated extraction; request maps remain covered separately.
+  The 2026-12-11 whole-tree size recheck also inspected phase-2 orchestration,
+  resource aggregation, account limits and the LSIO catalog before
+  selecting the action renderer. `PanelHealCompatibilityTest` independently
+  inventories the healed include set and rejects unguarded nightly dependencies;
+  adding a local manifest entry cannot satisfy ADR 0099's external sync gate.
+  Selection stopped at that architectural prerequisite without runtime or test
+  edits. Runtime LOC delta 0; concepts delta 0; no new behavior lock. The
+  net-negative objective remains unmet; tests stay with the testing VM/CI.
 - [ ] Establish delivery closure before sharing the proc-status UID check in
   `etc/skel/www/configureTorrentClientsProcess.php`, `qbittorrentAccountProcess.php`
   and `transmissionLaunch.php`. The native launch scans also require the current
