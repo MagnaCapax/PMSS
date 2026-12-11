@@ -368,6 +368,9 @@ was established before the uncertainty stop. Runtime LOC and concepts delta: 0.
 Child-process fault-injection tests use `pmssInlinePhpLibraryInNamespace()` to
 load a library behind namespace-local shims, preserving its `__DIR__` includes.
 Define shims before loading; keep prerequisite imports and assertions in callers.
+Command-pipe EOF, read and selection fixtures, path predicates and systemd-state
+capture use this loader without parent-side runtime imports or reflection export lists.
+Their case matrices, traces, fault identity and resource ownership checks stay local.
 Pass sibling and helper modules relative to the first library's directory in the loader's
 ordered third argument instead of repeating namespace loads; each retains its own `__DIR__`.
 Once a split is present in the baseline, list its modules explicitly rather than

@@ -3,13 +3,11 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/runtime/system.php';
-require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 
 final class RuntimeSystemdStateCaptureSafetyTest extends TestCase
 {
-    /** Export the real state gates beside intercepted runtime and shell observations. */
+    /** Load scripts/lib/runtime/system.php beside intercepted runtime and shell observations. */
     private function fixtureScript(): string
     {
         return \PMSS\Testing\ProcessFixture\source('RuntimeSystemdStateFixture', ['observe', 'operationObserve']).'require_once '
@@ -18,8 +16,7 @@ function is_dir($path) { return observe(['runtime', $path], $GLOBALS['available'
 function shell_exec($command) { return observe(['capture', $command], $GLOBALS['state'], 'capture'); }
 $GLOBALS['available'] = true;
 PHP
-            .\pmssTestingFunctionExports(['pmssSystemdRuntimeAvailable', 'pmssSystemdUnitNameIsSafe',
-            'pmssSystemdUnitStateActionNameIsSafe', 'pmssSystemdUnitState'], 'RuntimeSystemdStateFixture');
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/system.php', 'RuntimeSystemdStateFixture');
     }
 
     public function testMalformedCapturesKeepEmptyFallbackWithoutConversionOrConsumption(): void

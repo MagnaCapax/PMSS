@@ -3,8 +3,6 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../runtime/commandPipes.php';
-require_once __DIR__.'/../../testing/inputFixture.php';
 
 class RuntimeCommandPipeEofSafetyTest extends TestCase
 {
@@ -14,8 +12,7 @@ class RuntimeCommandPipeEofSafetyTest extends TestCase
         // The shared capture also proves no text conversion hooks or input-stream consumption ran.
         $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson('namespace CommandPipeEofFixture; require '
             .var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';require '
-            .var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';require '
-            .var_export($this->pmssRepoPath('scripts/lib/runtime/commandPipes.php'), true).';'.<<<'PHP'
+            .var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function microtime($asFloat = false) { return 100.0; }
 function feof($stream) {
     if ($GLOBALS['polls'] === 0) return false;
@@ -35,7 +32,7 @@ function fwrite($stream, $chunk) { $GLOBALS['mirroredError'] .= $chunk; return s
 function fflush($stream) { return true; }
 set_error_handler(static function ($severity, $message) { throw new \RuntimeException($message); });
 PHP
-            .\pmssTestingFunctionExport('pmssCommandOutputPipesDrain', 'CommandPipeEofFixture').<<<'PHP'
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', 'CommandPipeEofFixture').<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
     $failures = [];
     foreach (array_merge([true, false, null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1'],

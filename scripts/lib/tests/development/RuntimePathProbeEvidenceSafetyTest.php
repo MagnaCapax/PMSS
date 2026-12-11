@@ -3,7 +3,6 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../runtime/filesystem.php';
 require_once __DIR__.'/../../testing/processFixture.php';
 
 class RuntimePathProbeEvidenceSafetyTest extends TestCase
@@ -104,7 +103,7 @@ echo json_encode($rows);
 PHP));
     }
 
-    /** Export scripts/lib/runtime/filesystem.php predicates beside intercepted read-only probes. */
+    /** Load scripts/lib/runtime/filesystem.php beside intercepted read-only probes. */
     private function fixture(): string
     {
         $namespace = 'RuntimePathProbeEvidenceFixture';
@@ -124,7 +123,6 @@ function invalidValues() {
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .\pmssTestingFunctionExports(['pmssFilesystemPathHasNulByte',
-            'pmssRegularFilePathIsReadable', 'pmssLockFilePathIsSafe'], $namespace);
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', $namespace);
     }
 }
