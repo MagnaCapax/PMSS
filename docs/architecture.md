@@ -452,6 +452,19 @@ Keep the canonical installer/update details under `docs/install.md` and
   0 and concepts delta 0. Only this record changed; documentation whitespace
   review applies, no PHP/shell files or symbols changed, and tests remain on
   CI/the testing machine. Cooling-period and protected harness files stay unchanged.
+  The recheck at `fe1a87d1e` inventoried 5,472 tracked paths and selected 3,676
+  sources by extension, PHP prefix or shebang. Across 1,105 runtime candidates
+  outside selected bundled/test trees, 3,163 PHP bodies of at least 25 tokens
+  produced no three-file group after variable/literal normalization with
+  interpolation-aware brace balancing. Three-line windows (80 normalized bytes)
+  found ten overlapping three-file groups. These thresholds do not exclude other
+  duplication. Direct facade and compatibility-test review retained ADR 0322's
+  delivery prerequisite and absent-batch-API contract. Repeated child execution,
+  exit-status assertion and JSON decoding belong beside the existing methods in
+  the protected common TestCase; that target was skipped. The architectural stop
+  applies: consolidation remains unmet, cumulative runtime LOC delta 0, concepts
+  delta 0. Only this record changed; documentation diff/whitespace review applies,
+  no PHP/shell files or symbols changed, and tests remain on the testing VM/CI.
   The 2026-12-09 decomposition survey used runtime size rankings beyond the
   supplied recent-commit list, reviewing welcome-page responsibilities, pinned installers,
   diagnostic catalogs, critical-config backups, statistics processors, system
