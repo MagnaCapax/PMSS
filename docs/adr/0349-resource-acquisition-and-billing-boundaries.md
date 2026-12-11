@@ -75,6 +75,17 @@ locks typed previous values, source/scope changes, persisted state and legacy
 unlabelled counters. Existing reader and state tests remain unchanged. Tests run
 on the testing machine; devbox verification is changed-file PHP syntax checking.
 
+## Further simplification boundary
+
+The acquisition traversal is already shared; its two consumers are not duplicate
+collectors. `metrics.php` retains partial IO and removes billing-only source,
+scope and hierarchical-memory fields. `v1Billing.php` requires both operation
+counters before projecting the IO group and prefers hierarchical memory totals,
+including zero, over local readings. `ResourceLogHelpersTest` characterizes the
+missing-operation refusal. Combining these projections must retain those
+different completeness policies; replacing absent operations with zero would
+change accounting rather than remove an implementation concept.
+
 ## References
 
 - [Shared v1 acquisition](0161-resource-cgroup-v1-acquisition.md)
