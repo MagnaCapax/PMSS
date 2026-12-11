@@ -419,6 +419,22 @@ renamed. Documentation whitespace review applies; no changed PHP/shell files
 require syntax checks. Tests remain on the testing VM/CI; cooling-period and
 protected harness paths remain unchanged.
 
+A subsequent 2026-12-11 pass compared 45-token windows across 1,038 runtime
+PHP files outside selected bundled and test/testing trees, normalizing variables
+and literals. The 115 three-file window groups also selected imports, literal
+maps, process setup and cleanup, proc-status readers and these facade fallbacks;
+overlapping fingerprints do not establish interchangeable behavior. A separate
+six-line development-fixture pass selected imports, source composition and
+caller-owned cleanup matrices. Iterator source review retained fixture-copy,
+ownership-inspection, content-manifest and standalone-bootstrap contracts.
+Facade and compatibility-test review reconfirmed the delivery prerequisite above;
+customer process cleanup retains its separate prerequisite in
+`docs/security/testing.md`. The architectural stop applies: no runtime extraction,
+cumulative runtime LOC delta 0 and concepts delta 0; consolidation remains unmet.
+Documentation whitespace review applies; no PHP/shell files or symbols changed.
+Tests remain on the testing VM/CI; cooling-period and protected harness files
+remain untouched. These scan thresholds do not exclude other duplication.
+
 ## References
 
 - #1254
