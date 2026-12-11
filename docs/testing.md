@@ -560,6 +560,10 @@ startup-status reporting and NUL refusal. Its direct subclasses exercise a
 different contract from the two concrete statistics processors.
 `statsDispatchCharacterizationTest` locks their inline preparation, run-lock,
 validation and processing order, including shared comparison times across accounts.
+Its `testTrafficProcessorInheritsTheNoOpRunHooks()` also uses reflection to require
+that `beforeRunCli()` and `beforeSpawn()` remain declared by
+`PmssUserStatsProcessor` for the traffic processor. Equivalent hook output alone
+does not preserve that ownership contract when decomposing the shared dispatcher.
 Both contracts matter when assessing removal of the shared dispatch branch;
 counting only concrete runtime subclasses does not establish that it is dead.
 
