@@ -94,7 +94,7 @@ PHP;
     /** Export scripts/lib/runtime/locks.php into intercepted memory-stream I/O only. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RuntimeLockPayloadFixture', ['observe', 'operationObserve'])
+        return \PMSS\Testing\ProcessFixture\source('RuntimeLockPayloadFixture', ['observe', 'operationObserve'])
             .'require '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function rewind($handle) {
     $result = observe('rewind', $GLOBALS['results']['rewind']);
@@ -126,8 +126,8 @@ function payloadObserve(array $results = [], string $payload = 'fresh', array $f
     } finally { \fclose($handle); }
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        return $script.\pmssTestingFunctionExports(['pmssStreamHandleIsOpen', 'pmssLockHandleWritePayload'],
+PHP
+            .\pmssTestingFunctionExports(['pmssStreamHandleIsOpen', 'pmssLockHandleWritePayload'],
             'RuntimeLockPayloadFixture');
     }
 }

@@ -100,7 +100,7 @@ PHP;
     /** Stub pathname work and process state; only private memory streams reach native I/O. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RuntimeSnapshotCompletionFixture', ['caseStart', 'caseKinds', 'observe', 'releaseThenObserve'])
+        return \PMSS\Testing\ProcessFixture\source('RuntimeSnapshotCompletionFixture', ['caseStart', 'caseKinds', 'observe', 'releaseThenObserve'])
             .'require_once '.var_export(dirname(__DIR__, 2).'/runtime.php', true).';'.<<<'PHP'
 function posix_geteuid() { return 0; }
 function function_exists($name) { return $name === 'flock' ? !($GLOBALS['unlocked'] ?? false) : \function_exists($name); }
@@ -134,7 +134,7 @@ function snapshotObserve($status = 0, $closeEarly = false, $statuses = [], $faul
         $live, $GLOBALS['mask'], $GLOBALS['events'], $GLOBALS['bytes']];
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/snapshot.php', 'RuntimeSnapshotCompletionFixture');
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/snapshot.php', 'RuntimeSnapshotCompletionFixture');
     }
 }

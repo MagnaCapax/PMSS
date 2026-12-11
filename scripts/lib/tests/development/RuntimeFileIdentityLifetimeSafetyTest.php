@@ -90,7 +90,7 @@ PHP;
     /** Intercept path probes; native memory-stream operations expose stale-handle use. */
     private function observeCopy(string $script, string $prefix): array
     {
-        $fixture = \PMSS\Testing\ProcessFixture\source('FileIdentityLifetimeFixture', ['observe']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('FileIdentityLifetimeFixture', ['observe']).<<<'PHP'
 $GLOBALS['opened'] = $GLOBALS['named'] = ['dev' => 7, 'ino' => 19];
 function probe($phase, $result) {
     if (($GLOBALS['retireAt'] ?? null) === $phase) \fclose($GLOBALS['stream']);
@@ -115,10 +115,9 @@ function check($supplied) {
     }
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        $fixture .= \pmssTestingFunctionExports([$prefix.'StreamHandleIsOpen', $prefix.'FilesystemStatSameInode',
-            $prefix.'LockFileHandleMatchesPath'], 'FileIdentityLifetimeFixture');
-        $fixture .= '$GLOBALS["matcher"] = '.var_export('FileIdentityLifetimeFixture\\'.$prefix.'LockFileHandleMatchesPath', true).';';
-        return $this->pmssRunInlinePhpJson($fixture.$script);
+PHP
+            .\pmssTestingFunctionExports([$prefix.'StreamHandleIsOpen', $prefix.'FilesystemStatSameInode',
+                $prefix.'LockFileHandleMatchesPath'], 'FileIdentityLifetimeFixture')
+            .'$GLOBALS["matcher"] = '.var_export('FileIdentityLifetimeFixture\\'.$prefix.'LockFileHandleMatchesPath', true).';'.$script);
     }
 }

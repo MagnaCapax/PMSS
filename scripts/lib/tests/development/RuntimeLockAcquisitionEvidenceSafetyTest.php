@@ -81,7 +81,7 @@ PHP;
     /** Export scripts/lib/runtime/locks.php acquisition; no disk opens or real locks occur. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RuntimeLockAcquisitionFixture', ['observe', 'operationObserve'])
+        return \PMSS\Testing\ProcessFixture\source('RuntimeLockAcquisitionFixture', ['observe', 'operationObserve'])
             .'require '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function pmssLockFilePathIsSafe($path) { return observe('safe', true); }
 function pmssDirEnsureExists($path, $mode) { return observe(['parent', $path, $mode], true, 'parent'); }
@@ -107,7 +107,7 @@ function acquisitionObserve($status, $nonBlocking, $closeOnBusy, $parent = false
     }
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        return $script.\pmssTestingFunctionExports(['pmssStreamHandleIsOpen', 'pmssLockFileAcquire'], 'RuntimeLockAcquisitionFixture');
+PHP
+            .\pmssTestingFunctionExports(['pmssStreamHandleIsOpen', 'pmssLockFileAcquire'], 'RuntimeLockAcquisitionFixture');
     }
 }

@@ -86,7 +86,7 @@ PHP;
     /** Intercept every path and umask operation; only independent memory streams reach native I/O. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('SnapshotLifetimeFixture', ['caseStart', 'observe'])
+        return \PMSS\Testing\ProcessFixture\source('SnapshotLifetimeFixture', ['caseStart', 'observe'])
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'.<<<'PHP'
 function posix_geteuid() { return 0; }
 function function_exists($name) { return $name === 'flock' ? !$GLOBALS['unlocked'] : \function_exists($name); }
@@ -127,7 +127,7 @@ function snapshotObserve($retire = null, $unlocked = false, $failure = null, $op
     return [$result, $caught === $failure, $live, $GLOBALS['mask'], $GLOBALS['events'], $GLOBALS['bytes']];
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/snapshot.php', 'SnapshotLifetimeFixture');
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/snapshot.php', 'SnapshotLifetimeFixture');
     }
 }

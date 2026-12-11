@@ -9,8 +9,7 @@ class RuntimeFileWriteInputSafetyTest extends TestCase
 {
     public function testUnusablePathsNeverReachEitherWriter(): void
     {
-        $script = $this->writeFixture();
-        $script .= <<<'PHP'
+        $script = $this->writeFixture().<<<'PHP'
 $rows = [];
 foreach (['', "\0", "\0/fixture/output", "/fixture/out\0put", "/fixture/output\0"] as $path) {
     foreach (['', 'payload'] as $bytes) {
@@ -53,13 +52,13 @@ PHP;
     /** Intercept the native writer and callback so no target path is ever written. */
     private function writeFixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RuntimeFileWriteFixture', ['observe', 'operationObserve']).<<<'PHP'
+        // Load the actual facade into the interception namespace; its includes stay library-relative.
+        return \PMSS\Testing\ProcessFixture\source('RuntimeFileWriteFixture', ['observe', 'operationObserve']).<<<'PHP'
 function file_put_contents($path, $bytes, $flags) { return observe(['native', $path, $bytes, $flags], $GLOBALS['result'], 'write'); }
 $writer = static function ($path, $bytes) {
     return observe(['callback', $path, $bytes, func_num_args()], $GLOBALS['result'], 'write');
 };
-PHP;
-        // Load the actual facade into the interception namespace; its includes stay library-relative.
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'RuntimeFileWriteFixture');
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'RuntimeFileWriteFixture');
     }
 }

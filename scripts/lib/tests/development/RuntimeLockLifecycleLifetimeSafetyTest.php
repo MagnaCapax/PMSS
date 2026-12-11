@@ -84,7 +84,7 @@ PHP;
     /** Intercept only lock boundaries; native memory-stream I/O detects stale-handle use. */
     private function observe(string $script): array
     {
-        $fixture = \PMSS\Testing\ProcessFixture\source('LockLifecycleLifetimeFixture', ['observe']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('LockLifecycleLifetimeFixture', ['observe']).<<<'PHP'
 function probe($phase, $handle) {
     \stream_get_meta_data($handle);
     if ($GLOBALS['retire'] && $GLOBALS['phase'] === $phase) \fclose($handle);
@@ -115,9 +115,8 @@ function check($phase, $retire, $status, $failure = null, $closeOnBusy = true, $
     }
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        $fixture .= \pmssTestingFunctionExports(['pmssStreamHandleIsOpen', 'pmssLockFileAcquire', 'pmssLockHandleRelease'],
-            'LockLifecycleLifetimeFixture');
-        return $this->pmssRunInlinePhpJson($fixture.$script);
+PHP
+            .\pmssTestingFunctionExports(['pmssStreamHandleIsOpen', 'pmssLockFileAcquire', 'pmssLockHandleRelease'],
+                'LockLifecycleLifetimeFixture').$script);
     }
 }

@@ -66,7 +66,7 @@ PHP;
     /** Intercept acquisition, reads and closure; the shared helper detects leaks before cleanup. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RuntimeReadMetadataFixture', ['observe', 'releaseThenObserve'])
+        return \PMSS\Testing\ProcessFixture\source('RuntimeReadMetadataFixture', ['observe', 'releaseThenObserve'])
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime/filesystem.php'), true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function clearstatcache($clear, $path) {}
@@ -94,8 +94,8 @@ function readObserve($size, $limit = 16, $close = true, $bytes = 'data') {
         $GLOBALS['events'], $live, $caught === null];
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace(
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace(
             'scripts/lib/runtime/filesystemRead.php', 'RuntimeReadMetadataFixture');
     }
 }

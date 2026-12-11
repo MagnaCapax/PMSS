@@ -505,6 +505,9 @@ boundary too. Fio cleanup and access-log size fixtures compose raw fault capture
 saved-report path fixtures compose stdout capture, retaining their original row shapes.
 Pipe-read and observation fixtures pass nested capture callables and arguments directly;
 snapshot acquisition retains metadata references and caller-owned stream cleanup.
+Runtime lock, stream, snapshot and file-I/O fixtures compose child source directly
+at their return or execution call, without temporary source accumulators. Keep
+embedded bytes, export order, scenario matrices, assertions and cleanup unchanged.
 
 Storage-history fixtures share `ProcessFixture\jsonLineEntriesSource()` from
 `testing/processFixtureCapture.php` for child-local JSONL interception. It retains

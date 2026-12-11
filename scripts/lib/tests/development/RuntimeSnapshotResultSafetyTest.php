@@ -64,7 +64,7 @@ PHP;
     /** Intercept host state and pathname work; the callback writes only to a private memory stream. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('SnapshotResultFixture', ['caseStart', 'observe', 'releaseThenObserve'])
+        return \PMSS\Testing\ProcessFixture\source('SnapshotResultFixture', ['caseStart', 'observe', 'releaseThenObserve'])
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function posix_geteuid() { return 0; }
@@ -98,7 +98,7 @@ function snapshotObserve($status, $closeEarly, $flushed, $closed, $failure = nul
     return [$result, $caught === $failure, $live, $GLOBALS['mask'], $GLOBALS['events'], $GLOBALS['bytes']];
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/snapshot.php', 'SnapshotResultFixture');
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/snapshot.php', 'SnapshotResultFixture');
     }
 }

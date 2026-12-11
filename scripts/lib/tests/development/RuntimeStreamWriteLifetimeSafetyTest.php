@@ -94,7 +94,7 @@ PHP;
     /** Intercept fwrite only; native stream probes expose stale-handle retries. */
     private function fixture(string $prefix): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('StreamWriteLifetimeFixture', ['warningsThrow']).<<<'PHP'
+        return \PMSS\Testing\ProcessFixture\source('StreamWriteLifetimeFixture', ['warningsThrow']).<<<'PHP'
 function fwrite($handle, $payload) {
     $GLOBALS['events'][] = ['write', $payload];
     $count = \fwrite($handle, substr($payload, 0, $GLOBALS['chunk']));
@@ -105,8 +105,8 @@ function fwrite($handle, $payload) {
     return $count;
 }
 warningsThrow();
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace($prefix === 'pmss'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace($prefix === 'pmss'
             ? 'scripts/lib/runtime/filesystemStream.php' : 'etc/skel/bin/pmssSupport/localFilesystem.php',
             'StreamWriteLifetimeFixture')
             .'$writer = '.var_export('StreamWriteLifetimeFixture\\'.$prefix.'StreamWriteAll', true).';';
