@@ -13,7 +13,7 @@ class RuntimeCommandSetupEvidenceSafetyTest extends TestCase
     {
         // Shared input capture also verifies conversion hooks and caller-owned resources remain untouched.
         $this->assertSame([[138, []], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$observed = \pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
+echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
     $count = 0; $failures = [];
     foreach (['stdin', 'blocking-1', 'blocking-2'] as $stage) foreach ([false, true] as $stdinLive) {
         foreach (array_merge([false, null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'true'], $containers) as $value) {
@@ -31,8 +31,7 @@ $observed = \pmssTestingTextContainerCapture('1', static function ($containers, 
         }
     }
     return [$count, $failures];
-});
-echo json_encode($observed);
+}));
 PHP));
     }
 

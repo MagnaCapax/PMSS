@@ -35,18 +35,16 @@ class NetworkFireqosAppliedEvidenceSafetyTest extends TestCase
 
     public function testMalformedReadsRemainUnknownBeforeAndAfterRebuild(): void
     {
-        $script = $this->fixture().<<<'PHP'
-$capture = \pmssTestingTextContainerCapture($valid, static function ($containers) use ($valid) {
+        $this->assertSame([array_fill(0, 18, [$this->expected(true), $this->expected(false)]),
+            true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+echo json_encode(\pmssTestingTextContainerCapture($valid, static function ($containers) use ($valid) {
     $rows = [];
     foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $value) {
         $rows[] = [reconcileObserve([$value, $valid]), reconcileObserve([false, $value])];
     }
     return $rows;
-});
-echo json_encode($capture);
-PHP;
-        $this->assertSame([array_fill(0, 18, [$this->expected(true), $this->expected(false)]),
-            true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
+}));
+PHP));
     }
 
     public function testCorruptTextUsesSameRebuildAndVerificationFallback(): void

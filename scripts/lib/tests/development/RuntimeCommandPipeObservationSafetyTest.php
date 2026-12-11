@@ -36,7 +36,7 @@ function fflush($stream) { return true; }
 PHP
             .\pmssTestingFunctionExport('pmssCommandOutputPipesDrain', 'CommandPipeObservationFixture').<<<'PHP'
 $GLOBALS['text'] = [1 => "out\0bytes\n", 2 => "err\0bytes\n"];
-$observed = \pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
+echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
     $failures = []; $count = 0;
     foreach ([
         'ready' => array_merge([null, false, true, -1, 2, PHP_INT_MAX, 0.0, 1.0, INF, NAN, '', '0', '1'], $containers),
@@ -71,8 +71,7 @@ $observed = \pmssTestingTextContainerCapture('1', static function ($containers, 
         }
     }
     return [$count, $failures];
-});
-echo json_encode($observed);
+}));
 PHP));
     }
 

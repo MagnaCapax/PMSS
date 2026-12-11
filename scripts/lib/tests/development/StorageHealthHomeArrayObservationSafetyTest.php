@@ -9,8 +9,9 @@ class StorageHealthHomeArrayObservationSafetyTest extends TestCase
 {
     public function testMalformedRowsInvalidateTheWholeTableWithoutConversionsOrLookups(): void
     {
-        $script = $this->fixture().<<<'PHP'
-$observed = \pmssTestingTextContainerCapture('/dev/md1 /home ext4 rw 0 0', static function ($containers) {
+        $this->assertSame([array_fill(0, 36, [null, [['read', '/fixture/mounts', FILE_IGNORE_NEW_LINES]]]),
+            true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+echo json_encode(\pmssTestingTextContainerCapture('/dev/md1 /home ext4 rw 0 0', static function ($containers) {
     $rows = [];
     $row = '/dev/md1 /home ext4 rw 0 0';
     foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $bad) {
@@ -21,18 +22,17 @@ $observed = \pmssTestingTextContainerCapture('/dev/md1 /home ext4 rw 0 0', stati
         }
     }
     return $rows;
-});
-echo json_encode($observed);
-PHP;
-        $this->assertSame([array_fill(0, 36, [null, [['read', '/fixture/mounts', FILE_IGNORE_NEW_LINES]]]),
-            true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
+}));
+PHP));
     }
 
     public function testMalformedCanonicalObservationsRemainUnknownWithoutConversions(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame([array_fill(0, 26, [null, [
+            ['read', '/fixture/mounts', FILE_IGNORE_NEW_LINES], ['canonical', '/dev/md1'],
+        ]]), true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $mounts = ['/dev/md1 /home ext4 rw 0 0'];
-$observed = \pmssTestingTextContainerCapture('/dev/md7', static function ($containers) {
+echo json_encode(\pmssTestingTextContainerCapture('/dev/md7', static function ($containers) {
     $rows = [];
     $badValues = array_merge([null, true, 0, 1, -1, 1.5, INF, NAN], $containers,
         iterator_to_array(\pmssTestingNulInsertions('/dev/md7')));
@@ -41,17 +41,13 @@ $observed = \pmssTestingTextContainerCapture('/dev/md7', static function ($conta
         $rows[] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthHomeArrayResolve', ['/fixture/mounts']);
     }
     return $rows;
-});
-echo json_encode($observed);
-PHP;
-        $this->assertSame([array_fill(0, 26, [null, [
-            ['read', '/fixture/mounts', FILE_IGNORE_NEW_LINES], ['canonical', '/dev/md1'],
-        ]]), true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
+}));
+PHP));
     }
 
     public function testValidTextKeepsFallbacksEscapesAndFirstHomeSelection(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 10, [true, true]), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $row = '/dev/md1 /home ext4 rw 0 0';
 $cases = [
     [[$row], false, 'md1', '/dev/md1'],
@@ -73,13 +69,16 @@ foreach ($cases as [$mounts, $canonical, $expected, $source]) {
     ]];
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 10, [true, true]), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testUnavailableTablesAndDefaultPathsKeepTheirReadContracts(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_merge(
+            array_fill(0, 9, [null, [['read', '/fixture/mounts', FILE_IGNORE_NEW_LINES]]]),
+            array_fill(0, 2, ['md1', [['read', '/proc/mounts', FILE_IGNORE_NEW_LINES], ['canonical', '/dev/md1']]]),
+            array_fill(0, 2, [null, []])
+        ), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ([null, false, true, 0, 1.5, 'table', [], [''], ['/dev/md1 /other ext4 rw 0 0']] as $mounts) {
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthHomeArrayResolve', ['/fixture/mounts']);
@@ -92,26 +91,21 @@ foreach (["\0", "/fixture/mounts\0suffix"] as $path) {
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthHomeArrayResolve', [$path]);
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_merge(
-            array_fill(0, 9, [null, [['read', '/fixture/mounts', FILE_IGNORE_NEW_LINES]]]),
-            array_fill(0, 2, ['md1', [['read', '/proc/mounts', FILE_IGNORE_NEW_LINES], ['canonical', '/dev/md1']]]),
-            array_fill(0, 2, [null, []])
-        ), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Intercept both filesystem observations; global runtime helpers retain their normal implementation. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('StorageHomeArrayObservationFixture', ['observe', 'operationObserve'])
+        return \PMSS\Testing\ProcessFixture\source('StorageHomeArrayObservationFixture', ['observe', 'operationObserve'])
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageHealth/common.php'), true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function file($path, $flags) { return observe(['read', $path, $flags], $GLOBALS['mounts'], 'read'); }
 function realpath($path) { return observe(['canonical', $path], $GLOBALS['canonical'], 'canonical'); }
 $canonical = false;
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace(
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace(
             'scripts/lib/storageHealth/raidHome.php', 'StorageHomeArrayObservationFixture');
     }
 }

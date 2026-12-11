@@ -12,7 +12,7 @@ class StorageHealthHomeActivityInputSafetyTest extends TestCase
     public function testMalformedRowsAndTextCannotConvertObjectsOrConsumeStreams(): void
     {
         $body = <<<'PHP'
-$observed = \pmssTestingTextContainerCapture('md1', static function ($containers, $stream) {
+echo json_encode(\pmssTestingTextContainerCapture('md1', static function ($containers, $stream) {
     $results = [];
     foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $bad) {
         foreach ([$bad, ['array' => $bad, 'resync' => 'recovery = 7.5%'],
@@ -28,8 +28,7 @@ $observed = \pmssTestingTextContainerCapture('md1', static function ($containers
     }
     return [count($results), count(array_filter($results, static function ($value) { return $value !== null && $value !== true; })),
         ftell($stream)];
-});
-echo json_encode($observed);
+}));
 PHP;
         foreach (self::SOURCES as $path) {
             $this->assertSame([[126, 0, 0], true, false, 0, 0, 0],

@@ -24,12 +24,12 @@ PHP
 
     public function testMalformedCapturesCannotCertifyPartialPropertiesOrConvertValues(): void
     {
-        $script = $this->captureScript().<<<'PHP'
+        $rows = $this->pmssRunInlinePhpJson($this->captureScript().<<<'PHP'
 $names = ['MemoryCurrent', 'TasksCurrent'];
 $empty = ['MemoryCurrent' => '', 'TasksCurrent' => ''];
 $valid = ['TasksCurrent=3', ['MemoryCurrent=12', 'TasksCurrent=3'], 0];
 $commands = [];
-$rows = \pmssTestingTextContainerCapture('Ignored=99', static function ($containers, $stream) use ($names, $empty, $valid) {
+echo json_encode(\pmssTestingTextContainerCapture('Ignored=99', static function ($containers, $stream) use ($names, $empty, $valid) {
     $cases = [];
     foreach (array_merge([null, false, true, 0, 1, 0.0, 1.5], array_values($containers)) as $index => $value) {
         $cases['result '.$index] = [$value, $valid[1], 0];
@@ -53,16 +53,14 @@ $rows = \pmssTestingTextContainerCapture('Ignored=99', static function ($contain
     $expectedCommand = "systemctl show 'user-1001.slice' -p 'MemoryCurrent' -p 'TasksCurrent' 2>/dev/null";
     $checks['commands'] = [$GLOBALS['commands'] === array_fill(0, count($cases) * 2, $expectedCommand), ftell($stream) === 0];
     return $checks;
-});
-echo json_encode($rows);
-PHP;
-        $rows = $this->pmssRunInlinePhpJson($script);
+}));
+PHP);
         $this->assertSame([array_fill_keys(array_keys($rows[0]), [true, true]), true, false, 0, 0, 0], $rows);
     }
 
     public function testNativeCapturesKeepProjectionDefaultsOrderAndDuplicatePrecedence(): void
     {
-        $script = $this->captureScript().<<<'PHP'
+        $this->assertSame(array_fill(0, 6, [true, true]), $this->pmssRunInlinePhpJson($this->captureScript().<<<'PHP'
 $commands = [];
 $rows = [];
 foreach ([
@@ -82,7 +80,6 @@ foreach ([
             ['TasksCurrent' => 7]) === $integers];
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 6, [true, true]), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

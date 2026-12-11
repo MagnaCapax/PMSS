@@ -18,7 +18,7 @@ function file_put_contents($path, $value) { return observe(['write', $value], st
 PHP
             .$this->pmssInlinePhpFileWriteCompleteShim()
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directBandwidth.php', 'CgroupBandwidthReadFixture').<<<'PHP'
-$observed = \pmssTestingTextContainerCapture('8:0 5000000', static function ($containers, $stream) {
+echo json_encode(\pmssTestingTextContainerCapture('8:0 5000000', static function ($containers, $stream) {
     $failures = [];
     // Corruption anywhere in the capture must be refused, including trim-removable edge NULs.
     $inputs = array_merge([null, false, true, 0, 5000000, 0.0, INF, NAN], array_values($containers),
@@ -45,8 +45,7 @@ $observed = \pmssTestingTextContainerCapture('8:0 5000000', static function ($co
         }
     }
     return $failures;
-});
-echo json_encode($observed);
+}));
 PHP;
         // The shared capture also checks resource ownership and all three conversion hooks.
         foreach (['0', '1'] as $environmentDryRun) {
