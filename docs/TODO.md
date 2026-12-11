@@ -421,6 +421,19 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   Documentation whitespace review applies; no PHP/shell files or symbols changed.
   Tests remain on CI/the testing VM; cooling-period and harness files stay untouched.
 
+  The 2026-12-11 devbox survey at `5416db177` selected 3,739 source candidates
+  from 5,455 tracked paths by extension, PHP prefix or shebang. Seven-line
+  comparisons across 2,385 paths outside named bundled trees, including tests
+  (180-byte minimum, variable normalization), found five overlapping three-file
+  windows, all in these facade preflights. Variable-normalized body comparisons
+  examined 16,295 declarations in 2,583 tracked PHP files, balancing interpolation
+  braces; three-copy groups of at least 30 tokens were bundled ruTorrent methods.
+  These thresholds do not exclude other duplication. Facade and compatibility-test
+  review confirmed ADR 0322's unresolved delivery prerequisite and absent-batch-API
+  contract. Architectural stop: consolidation unmet, runtime LOC delta 0, concepts
+  delta 0. Documentation whitespace review only; no PHP/shell files or symbols
+  changed. Tests remain on CI/the testing VM; harness and cooling files stay intact.
+
 ## Recently Completed
 
 - Single-run locking for updates is implemented (lock + JSON events) in `ab31f8b`.
