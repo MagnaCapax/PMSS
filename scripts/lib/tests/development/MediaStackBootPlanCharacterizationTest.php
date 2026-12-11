@@ -7,10 +7,14 @@ require_once __DIR__.'/../common/TestCase.php';
 final class MediaStackBootPlanCharacterizationTest extends TestCase
 {
     /** Load scripts/lib/mediaStackBootRelaunch.php with its plan module, or the unsplit baseline. */
-    private function plans(array $cases): array
+    private function plans(array $cases, bool $traceDates = false): array
     {
         $script = <<<'PHP'
 namespace MediaStackBootPlanFixture;
+function strtotime($timestamp) {
+    if ($GLOBALS['traceDates']) $GLOBALS['events'][] = ['timestamp', $timestamp];
+    return \strtotime($timestamp);
+}
 function pmssUserServicesParked($user, $root) {
     $GLOBALS['events'][] = ['parked', $user, $root];
     return $GLOBALS['parked'];
@@ -23,6 +27,7 @@ PHP;
         $module = 'mediaStackBootPlan.php';
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/mediaStackBootRelaunch.php',
             'MediaStackBootPlanFixture', is_file(__DIR__.'/../../'.$module) ? [$module] : []);
+        $script .= '$GLOBALS["traceDates"] = '.var_export($traceDates, true).';';
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 $installed = ['radarr' => [], 'sonarr' => [], 'jellyfin' => []];
@@ -81,5 +86,45 @@ PHP;
         }
         $expected = [['record' => ['bootId' => 'boot-current', 'apps' => [], 'done' => true], 'action' => 'none', 'apps' => []], []];
         $this->assertSame(array_fill(0, count($cases), $expected), $this->plans($cases));
+    }
+
+    public function testCorruptTimestampsNeverReachDateParsingOrRelaunchProbes(): void
+    {
+        $old = '1970-01-01T00:01:40+00:00';
+        $boot = ['bootId' => 'boot-current', 'now' => 1000, 'uptime' => 100.0];
+        $cases = [];
+        foreach ([null, false, true, 100, 100.5, [], [$old], "\0", "\0".$old, $old."\0",
+            "1970-01-01\0T00:01:40+00:00", $old."\0ignored", " \0".$old."\0\n"] as $timestamp) {
+            // Both a missing record and another boot's pending selection need trustworthy dates.
+            foreach ([null, ['bootId' => 'old-boot', 'apps' => ['sonarr'], 'done' => false]] as $record) {
+                $cases[] = [['timestamp' => $timestamp, 'apps' => ['sonarr' => ['state' => 'running']],
+                    'relaunch' => $record], $boot, false];
+            }
+        }
+        $empty = ['record' => ['bootId' => 'boot-current', 'apps' => [], 'done' => true], 'action' => 'none', 'apps' => []];
+        $this->assertSame(array_fill(0, count($cases), [$empty, []]), $this->plans($cases, true));
+    }
+
+    public function testTextDatesAndSameBootRecordsKeepTheirDecisionPrecedence(): void
+    {
+        $boot = ['bootId' => 'boot-current', 'now' => 1000, 'uptime' => 100.0];
+        $cases = $expected = [];
+        $empty = ['record' => ['bootId' => 'boot-current', 'apps' => [], 'done' => true], 'action' => 'none', 'apps' => []];
+        $launch = ['record' => ['bootId' => 'boot-current', 'apps' => ['sonarr'], 'done' => true],
+            'action' => 'launch', 'apps' => ['sonarr']];
+        $probes = [['parked', 'fixtur01', '/fixture/home'], ['delay', 'fixtur01', 300]];
+        foreach (['1970-01-01T00:01:40+00:00', ' 1970-01-01T00:01:40+00:00 ',
+            '1970-01-01T00:15:00+00:00', '1970-01-01T00:15:01+00:00', '', 'invalid-date'] as $index => $timestamp) {
+            $cases[] = [['timestamp' => $timestamp, 'apps' => ['sonarr' => ['state' => 'running']]], $boot, false];
+            $expected[] = [$index < 2 ? $launch : $empty,
+                array_merge([['timestamp', $timestamp]], $index < 2 ? $probes : [])];
+        }
+        foreach ([false, true] as $done) {
+            $cases[] = [['timestamp' => "corrupt\0date", 'relaunch' => [
+                'bootId' => 'boot-current', 'apps' => ['sonarr'], 'done' => $done]], $boot, false];
+            $expected[] = [$done ? array_replace($launch, ['action' => 'none', 'apps' => []]) : $launch,
+                $done ? [] : $probes];
+        }
+        $this->assertSame($expected, $this->plans($cases, true));
     }
 }

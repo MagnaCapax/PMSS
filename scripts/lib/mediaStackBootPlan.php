@@ -44,7 +44,9 @@ function pmssMediaStackBootRelaunchPlan(string $username, string $homeRoot, arra
         // Another boot's state counts only from a snapshot written before this boot began. A later one
         // came from a deploy onto a running host, a transfer from another host (the target home may
         // still be copying in) or an edit by the tenant: none of them relaunches.
-        $stamp = is_string($previous['timestamp'] ?? null) ? strtotime($previous['timestamp']) : false;
+        // Corrupt snapshot bytes cannot establish pre-boot state through the date parser.
+        $timestamp = $previous['timestamp'] ?? null;
+        $stamp = is_string($timestamp) && strpos($timestamp, "\0") === false ? strtotime($timestamp) : false;
         $bootStart = (int) ($boot['now'] ?? 0) - (int) ($boot['uptime'] ?? 0);
         if ($stamp === false || $stamp >= $bootStart) {
             return $plan();

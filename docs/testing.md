@@ -4,6 +4,13 @@ PMSS splits tests into two tiers:
 - Development: `php scripts/lib/tests/development/Runner.php` — hermetic, fast, no network/system mutation.
 - Production: `php scripts/lib/tests/production/Runner.php` — read-only probes on live hosts after provisioning.
 
+`MediaStackBootPlanCharacterizationTest` intercepts timestamp parsing in
+`scripts/lib/mediaStackBootPlan.php`. NUL-containing snapshot timestamps retain
+the unusable-date result before date parsing, parked-account probes or stagger
+selection. Text dates keep their exact bytes and pre-boot comparison; current-boot
+pending and completed records retain precedence over timestamps (ADR 0302).
+Execute these fixtures only on a testing machine; devbox checks changed-file PHP syntax.
+
 `SystemStatusBinaryEvidenceSafetyTest` exercises binary lookup in
 `scripts/lib/systemStatus/probes.php` through injected callbacks. Raw names and
 lookup captures reject NUL bytes before trimming; captures must be strings and
