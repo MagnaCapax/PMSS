@@ -23,16 +23,14 @@ function pmssLockFileAcquire(string $path, bool $nonBlocking = false, string $mo
         || ($handle = @fopen($path, $mode)) === false) return false;
     $retained = false;
     try {
-        if (!pmssLockFileHandleMatchesPath($handle, $path)) return false;
-        if (@flock($handle, LOCK_EX | ($nonBlocking ? LOCK_NB : 0)) !== true) {
-            $busy = true;
-            if ($closeOnBusy) return false;
-        }
+        if (!pmssLockFileHandleMatchesPath($handle, $path) || !pmssStreamHandleIsOpen($handle)) return false;
+        $busy = @flock($handle, LOCK_EX | ($nonBlocking ? LOCK_NB : 0)) !== true;
+        if (!pmssStreamHandleIsOpen($handle) || ($busy && $closeOnBusy)) return false;
         $retained = true;
         return $handle;
     } finally {
-        // Only native lock success (or explicit busy retention) transfers ownership on return.
-        if (!$retained) @fclose($handle);
+        // Callbacks may retire the stream; clean up only surviving, untransferred handles.
+        if (!$retained && pmssStreamHandleIsOpen($handle)) @fclose($handle);
     }
 }
 
@@ -166,7 +164,7 @@ function pmssLockHandleRelease($handle, bool $unlock = true): void
     try {
         $unlock && @flock($handle, LOCK_UN);
     } finally {
-        // Closing also releases the lock when an explicit unlock throws.
-        @fclose($handle);
+        // Close surviving streams after unlock faults, without masking a fault by closing twice.
+        if (pmssStreamHandleIsOpen($handle)) @fclose($handle);
     }
 }

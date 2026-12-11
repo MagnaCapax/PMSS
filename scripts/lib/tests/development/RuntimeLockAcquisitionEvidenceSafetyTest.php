@@ -108,6 +108,6 @@ function acquisitionObserve($status, $nonBlocking, $closeOnBusy, $parent = false
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP;
-        return $script.\pmssTestingFunctionExports(['pmssLockFileAcquire'], 'RuntimeLockAcquisitionFixture');
+        return $script.\pmssTestingFunctionExports(['pmssStreamHandleIsOpen', 'pmssLockFileAcquire'], 'RuntimeLockAcquisitionFixture');
     }
 }
