@@ -471,6 +471,22 @@ extraction: cumulative runtime LOC delta 0; concepts delta 0; consolidation
 remains unmet. Documentation whitespace review applies, no symbols changed,
 and test execution remains on the testing VM/CI.
 
+The next 2026-12-11 mode-4 survey inventoried 5,462 tracked paths and 3,668
+source candidates by extension, PHP prefix or shebang. Runtime PHP function
+comparisons counted interpolated-string opening tokens when balancing braces;
+at a 25-token minimum, variable normalization found no three-file group.
+Additional identifier/literal normalization selected path-policy accessors and
+distinct package, unit-list and drop-in predicates, rather than one operation.
+Eight-significant-line windows (180-byte minimum, variable normalization)
+again selected these three facade preflights. Reading the facades and
+`PanelFacadeLoaderCompatibilityTest` confirmed the delivery prerequisite and
+absent-batch-API contract above. These thresholds do not exclude other duplication.
+The architectural stop applies: no extraction, cumulative runtime LOC delta 0,
+concepts delta 0; consolidation remains unmet. Only this audit record changed;
+cooling-period and protected harness paths remain unchanged. Documentation
+whitespace review applies; no PHP/shell files or symbols changed. Test execution
+remains on the testing VM/CI.
+
 ## References
 
 - #1254
