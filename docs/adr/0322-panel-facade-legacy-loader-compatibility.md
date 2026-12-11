@@ -502,6 +502,22 @@ LOC delta 0 and concepts delta 0; consolidation remains unmet. Documentation
 whitespace review applies; no PHP/shell files or symbols changed. Test execution
 stays on the testing VM/CI; cooling-period and protected harness files are untouched.
 
+The mode-4 recheck at `772c3b6b4` inventoried 5,472 tracked paths and selected
+3,676 sources by PHP/shell/JavaScript extension, PHP prefix or shebang.
+Three-significant-line windows (80-byte minimum, variable normalization) across
+1,090 paths outside selected bundled and test/testing trees found 17 overlapping
+three-file groups, including imports, iterator construction, frontend setup,
+process cleanup and these fallbacks. These thresholds do not exclude other
+duplication. The facades and `testLegacyLoaderLoadsCompleteGroupsInOrder()`
+retain the delivery prerequisite and absent-batch-API contract above. Fixture
+extraction into `testing/processFixture.php` or `testing/inputFixture.php` would
+already select 250 or 143 development test files by direct filename references,
+exceeding the supplied lane limit of 100 before transitive users. The architectural
+stop applies: no extraction, cumulative runtime LOC delta 0 and concepts delta 0;
+consolidation remains unmet. No runtime, test, cooling-period or protected harness
+file changed. Documentation whitespace review applies; no PHP/shell syntax checks
+or deleted-symbol searches apply. Tests remain on the testing VM/CI.
+
 ## References
 
 - #1254
