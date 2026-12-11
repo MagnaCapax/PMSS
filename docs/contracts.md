@@ -492,6 +492,11 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   successful capture, tail limits and mirroring retain their behavior. The caller
   retains ownership of both streams. `RuntimeCommandPipeReadSafetyTest` intercepts
   reads and readiness with memory streams; execution stays on the testing machine.
+  Read results must also fit the requested 8192-byte chunk before capture or
+  mirroring. Oversized text uses the same stream-failure result, retaining prior
+  bytes and caller ownership. `RuntimeCommandPipeObservationSafetyTest` covers
+  oversized text and binary chunks alongside valid empty, short and full reads;
+  tail limits and mirror sinks remain unchanged for valid observations.
   EOF observations must be native booleans before either channel is selected for
   reading or considered complete. Malformed observations use the same stream-failure
   result without another poll or read. `RuntimeCommandPipeEofSafetyTest` covers both

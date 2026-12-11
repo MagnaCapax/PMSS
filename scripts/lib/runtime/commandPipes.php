@@ -83,8 +83,8 @@ function pmssCommandOutputPipesDrain(array $pipes, int $timeoutSec, float $start
             // Reading an earlier channel can invalidate a later selected stream.
             if (!pmssStreamHandleIsOpen($stream)) { $streamFailed = true; break 2; }
             $chunk = fread($stream, 8192);
-            // Failed or malformed reads cannot enter concatenation or mirroring; empty text may be transient.
-            if (!is_string($chunk)) { $streamFailed = true; break 2; }
+            // Failed, malformed or oversized reads cannot enter capture or mirroring; empty text may be transient.
+            if (!is_string($chunk) || strlen($chunk) > 8192) { $streamFailed = true; break 2; }
             if ($chunk === '') {
                 continue;
             }
