@@ -255,6 +255,17 @@ Run `install-media-stack.sh --help` for the latest usage. Full options:
 - Boot relaunch (ADR 0302): the root watchdog (`scripts/cron/mediaStackInstancesCheck.php`) runs `--start-stopped` once per boot for each observed, non-suspended, non-moved account, as that account inside its `user-<uid>.slice`, detached from the watchdog. It starts the apps that were not `failed` (and not turned off) in the account's last pre-restart status, after a per-account delay of up to 300 s. The record (`relaunch` in `~/.media-stack-status.json`) is written before the launch, so an app that crashes afterwards stays down and shows as failed. Deploying onto a running host relaunches nothing. A home installer copy without the `--start-stopped` mode is never run.
 - Session control verifies the sole tmux pane's launch command against the installed app directory. Existing installer sessions keep their names and remain manageable; an unrelated same-named customer session is neither reported as running nor stopped. Such a collision prevents starting that app until the customer frees the name.
 
+The operator watchdog retains its `scripts/lib/mediaStackWatchdog.php` include
+and publication-before-launch controller. `mediaStackWatchdogObserve.php` owns
+app discovery, session observation and snapshot projection; `mediaStackBootPlan.php`
+owns boot selection and one shared relaunch-result projection, loaded through
+`mediaStackBootRelaunch.php`. Disabled and observed apps share one snapshot row
+projection. Public helpers, record key order, probe order, command bytes and
+the ADR 0302 relaunch policy are preserved. `MediaStackObservationCharacterizationTest`
+and `MediaStackBootPlanCharacterizationTest` lock full records and acquisition
+order against both the original and split includes. Tests run on the testing
+machine; devbox verification checks changed-file PHP syntax only.
+
 10) Logging
 - All output is colored for terminals and appended to `~/.install-media-stack.log`.
 

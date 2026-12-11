@@ -48,72 +48,7 @@ function pmssMediaStackBootRelaunchContext(): array
     );
 }
 
-/** Keep only app ids from the fixed definitions, in definition order; snapshot names are never trusted. */
-function pmssMediaStackBootRelaunchAppsFilter($candidates, array $installed): array
-{
-    $candidates = is_array($candidates) ? array_filter($candidates, 'is_string') : array();
-    return array_values(array_intersect(array_keys($installed), $candidates));
-}
-
-/** Apps not failed (running or stopped) in the pre-restart snapshot; failed and off apps stay down. */
-function pmssMediaStackBootRelaunchSelect(array $previous, array $installed): array
-{
-    $previousApps = is_array($previous['apps'] ?? null) ? $previous['apps'] : array();
-    $selected = array();
-    foreach (array_keys($installed) as $app) {
-        $state = is_array($previousApps[$app] ?? null) ? ($previousApps[$app]['state'] ?? null) : null;
-        if ($state === 'running' || $state === 'stopped') $selected[] = $app;
-    }
-    return $selected;
-}
-
-/**
- * Decide this pass's relaunch step from the previous snapshot and the boot context.
- *
- * @return array{record:?array,action:string,apps:array} action is none, launch or suspended.
- */
-function pmssMediaStackBootRelaunchPlan(string $username, string $homeRoot, array $previous, array $installed, array $boot): array
-{
-    $bootId = (string) ($boot['bootId'] ?? '');
-    if ($bootId === '') {
-        return array('record' => null, 'action' => 'none', 'apps' => array());
-    }
-    $latched = static function (array $apps = array(), string $skipped = '') use ($bootId): array {
-        return array('bootId' => $bootId, 'apps' => $apps, 'done' => true) + ($skipped === '' ? array() : array('skipped' => $skipped));
-    };
-
-    $record = is_array($previous['relaunch'] ?? null) ? $previous['relaunch'] : null;
-    $recordApps = $record === null ? array() : pmssMediaStackBootRelaunchAppsFilter($record['apps'] ?? array(), $installed);
-    if ($record !== null && ($record['bootId'] ?? null) === $bootId) {
-        // This boot already has its decision: a latched one is final, a pending one waits for its stagger.
-        if (!empty($record['done'])) {
-            return array('record' => $latched($recordApps, (string) ($record['skipped'] ?? '')), 'action' => 'none', 'apps' => array());
-        }
-    } else {
-        // Another boot's state counts only from a snapshot written before this boot began. A later one
-        // came from a deploy onto a running host, a transfer from another host (the target home may
-        // still be copying in) or an edit by the tenant: none of them relaunches.
-        $stamp = is_string($previous['timestamp'] ?? null) ? strtotime($previous['timestamp']) : false;
-        $bootStart = (int) ($boot['now'] ?? 0) - (int) ($boot['uptime'] ?? 0);
-        if ($stamp === false || $stamp >= $bootStart) {
-            return array('record' => $latched(), 'action' => 'none', 'apps' => array());
-        }
-    }
-    // A selection still pending from an earlier boot survives a second restart; otherwise select afresh.
-    $apps = $record !== null && empty($record['done']) ? $recordApps : pmssMediaStackBootRelaunchSelect($previous, $installed);
-
-    if ($apps === array()) {
-        return array('record' => $latched(), 'action' => 'none', 'apps' => array());
-    }
-    if (pmssUserServicesParked($username, $homeRoot)) {
-        return array('record' => $latched($apps, 'suspended'), 'action' => 'suspended', 'apps' => $apps);
-    }
-    if ((float) ($boot['uptime'] ?? 0) < rtorrentProcessStaggerDelay($username, PMSS_MEDIA_STACK_RELAUNCH_MAX_DELAY)) {
-        // Carry the selection: later passes overwrite the previous states, and absent apps turn failed.
-        return array('record' => array('bootId' => $bootId, 'apps' => $apps, 'done' => false), 'action' => 'none', 'apps' => array());
-    }
-    return array('record' => $latched($apps), 'action' => 'launch', 'apps' => $apps);
-}
+require_once __DIR__.'/mediaStackBootPlan.php';
 
 /**
  * The tenant-side command: returns at once, runs only an installer copy that has the start-stopped mode.
