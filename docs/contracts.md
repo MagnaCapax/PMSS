@@ -350,6 +350,12 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   with null output metadata before later probes or stale evidence publication;
   probe throwables and ownership of surviving streams remain unchanged.
   `RuntimeFileIdentityLifetimeSafetyTest` exercises both copies on testing machines.
+  Observed lock-path matching in both copies requires native integer device and
+  inode fields before comparison; malformed identities retain the false result
+  without coercion. Native signed identities, supplied-snapshot comparison,
+  output metadata and borrowed-stream ownership retain their contracts.
+  `RuntimeLockPathMetadataSafetyTest` covers both independently delivered matchers;
+  execution stays on the testing machine, with changed-file PHP syntax checks here.
 
 - `pmssStreamHandleIsOpen($handle): bool` accepts only live stream resources.
   Lock, snapshot, TTY, and command-pipe callers keep their existing failure results

@@ -5,12 +5,13 @@ namespace PMSS\Tests;
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../../runtime.php';
 require_once __DIR__.'/../../testing/processFixture.php';
+require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssSupport/localFilesystem.php';
 
 class RuntimeLockPathMetadataSafetyTest extends TestCase
 {
     public function testMalformedObservedIdentitiesRefuseWithoutConvertingOrClosingCallerStreams(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $script = <<<'PHP'
 $rows = [];
 foreach (invalidSnapshots() as $snapshot) {
     // Either observation alone, or two identically corrupt records, must fail.
@@ -24,7 +25,10 @@ echo json_encode([array_unique(array_map('json_encode', $rows)), count($rows)]);
 \fclose($GLOBALS['stream']);
 PHP;
         $expected = [false, true, ['safe', 'fstat', 'stat'], true, 0];
-        $this->assertSame([[json_encode($expected)], 3 * self::SNAPSHOT_COUNT], $this->pmssRunInlinePhpJson($script));
+        foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
+            $this->assertSame([[json_encode($expected)], 3 * self::SNAPSHOT_COUNT],
+                $this->pmssRunInlinePhpJson($this->fixture($prefix).$script), $prefix);
+        }
     }
 
     public function testMalformedAcquisitionClosesBeforeLockingAndKeepsBusyFalse(): void
@@ -47,7 +51,7 @@ PHP;
 
     public function testNativeIdentitiesPreserveSignedExtremesMismatchesAndSuppliedSnapshotPolicy(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $script = <<<'PHP'
 $rows = [];
 foreach ([0, 1, -1, PHP_INT_MIN, PHP_INT_MAX] as $dev) foreach ([0, 1, -1, PHP_INT_MIN, PHP_INT_MAX] as $ino) {
     $GLOBALS['opened'] = ['dev' => $dev, 'ino' => $ino, 'extension' => ['opaque']];
@@ -68,14 +72,16 @@ PHP;
             foreach ([['safe', 'fstat', 'stat'], ['fstat']] as $events) $expected[] = [$match, true, $events, true, 0];
         }
         $expected[] = [true, true, ['fstat'], true, 0];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+        foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
+            $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture($prefix).$script), $prefix);
+        }
     }
 
     /** Five incomplete records plus two identity-field mutations for every malformed value. */
     private const SNAPSHOT_COUNT = 5 + 2 * 20;
 
-    /** Export scripts/lib/runtime/filesystem.php and the real acquiring caller into intercepted I/O. */
-    private function fixture(): string
+    /** Export either delivered matcher beside the real acquiring caller and intercepted I/O. */
+    private function fixture(string $prefix = 'pmss'): string
     {
         $namespace = 'RuntimeLockPathMetadataFixture';
         $script = \PMSS\Testing\ProcessFixture\source($namespace, ['observe', 'operationObserve'])
@@ -104,7 +110,10 @@ function matchObserve($supplied = false) {
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP;
-        return $script.\pmssTestingFunctionExports(['pmssStreamHandleIsOpen', 'pmssFilesystemStatSameInode',
-            'pmssLockFileHandleMatchesPath', 'pmssLockFileAcquire'], $namespace);
+        // Normalize only fixture-local names so both copies share the same adversarial scenarios.
+        foreach (['StreamHandleIsOpen', 'FilesystemStatSameInode', 'LockFileHandleMatchesPath'] as $suffix) {
+            $script .= \pmssTestingFunctionExport($prefix.$suffix, $namespace, [$prefix => 'pmss']);
+        }
+        return $script.\pmssTestingFunctionExport('pmssLockFileAcquire', $namespace);
     }
 }

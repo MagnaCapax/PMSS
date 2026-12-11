@@ -60,8 +60,10 @@ function pmssSupportLocalLockFileHandleMatchesPath($handle, string $path, ?array
     $handleStat = is_array($observedHandleStat) ? $observedHandleStat : null;
     if ($handleStat === null || !is_array($pathStat)) return false;
     if (!$validateLockPath) return pmssSupportLocalFilesystemStatSameInode($handleStat, $pathStat);
-    return isset($handleStat['dev'], $handleStat['ino'], $pathStat['dev'], $pathStat['ino'])
-        && (int) $handleStat['dev'] === (int) $pathStat['dev'] && (int) $handleStat['ino'] === (int) $pathStat['ino'];
+    // Native identities must establish the match; casts can make corrupt observations agree.
+    return is_int($handleStat['dev'] ?? null) && is_int($handleStat['ino'] ?? null)
+        && is_int($pathStat['dev'] ?? null) && is_int($pathStat['ino'] ?? null)
+        && pmssSupportLocalFilesystemStatSameInode($handleStat, $pathStat);
 }
 
 /** Local copy of scripts/lib/runtime/filesystemStream.php::pmssFileOpenWithUmask; preserve its guards and behavior. */
