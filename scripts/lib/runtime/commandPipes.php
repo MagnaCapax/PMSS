@@ -102,6 +102,10 @@ function pmssCommandOutputPipesDrain(array $pipes, int $timeoutSec, float $start
             }
         }
 
+        // Polling and reads can retire borrowed channels; a deadline must not hide that failure.
+        foreach ([1, 2] as $index) {
+            if (!pmssStreamHandleIsOpen($pipes[$index])) { $streamFailed = true; break 2; }
+        }
         if ($timeoutSec > 0 && (microtime(true) - $startedAt) > $timeoutSec) {
             $timedOut = true;
             break;

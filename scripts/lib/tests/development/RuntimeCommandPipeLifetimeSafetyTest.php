@@ -36,6 +36,8 @@ function stream_select(&$read, &$write, &$except, $seconds, $microseconds) {
     foreach ($read as $stream) if (!\is_resource($stream)) throw new \RuntimeException('closed polling stream');
     if (++$GLOBALS['polls'] > 2) throw new \RuntimeException('unexpected extra poll');
     closeAt('select', 0);
+    closeAt('idle', 0);
+    if ($GLOBALS['case'][0] === 'idle' && $GLOBALS['polls'] === 2) { $read = []; return 0; }
     return count($read);
 }
 function fread($stream, $length) {
@@ -47,7 +49,11 @@ function fread($stream, $length) {
 }
 function fwrite($stream, $chunk) { $GLOBALS['mirroredError'] .= $chunk; return strlen($chunk); }
 function fflush($stream) { return true; }
-function microtime($asFloat = false) { return 100.0; }
+function microtime($asFloat = false) {
+    // Let retirement coincide with an expired deadline without sleeping or launching a child.
+    return $GLOBALS['expired'] && (!\is_resource($GLOBALS['pipes'][1]) || !\is_resource($GLOBALS['pipes'][2]))
+        ? 111.0 : 100.0;
+}
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP;
         return $script.\pmssTestingFunctionExport('pmssCommandOutputPipesDrain', 'CommandPipeLifetimeFixture');
@@ -61,6 +67,7 @@ $cases = [
     ['eof', 1, 1, [], 1], ['eof', 1, 2, [], 1],
     ['eof', 2, 1, [], 1], ['eof', 2, 2, [], 1],
     ['select', 0, 1, [], 2], ['select', 0, 2, [], 2],
+    ['idle', 0, 1, [], 2], ['idle', 0, 2, [], 2],
     ['read', 1, 1, [1, 2], 2], ['read', 1, 2, [1], 2],
     ['read', 2, 1, [1, 2], 2], ['read', 2, 2, [1, 2], 2],
     // Completion must not hide retired handles, even when the other channel remains readable.
@@ -73,10 +80,11 @@ $cases = [
     ['none', 0, 0, [1, 2], 2],
 ];
 $GLOBALS['prefix'] = [1 => "out\0bytes\n", 2 => "err\0bytes\n"];
-$GLOBALS['suffix'] = [1 => '+out', 2 => '+err'];
 $failures = [];
+foreach ([[1 => '+out', 2 => '+err'], [1 => '', 2 => '']] as $suffix) foreach ([false, true] as $expired) {
 foreach ($cases as $case) foreach ([0, 3] as $limit) foreach (['', 'stream failed'] as $diagnostic) {
     foreach ([false, true] as $mirror) foreach ([0, 10] as $timeout) {
+        $GLOBALS['suffix'] = $suffix; $GLOBALS['expired'] = $expired;
         $GLOBALS['case'] = $case; $GLOBALS['polls'] = 0;
         $GLOBALS['reads'] = []; $GLOBALS['mirroredError'] = '';
         $pipes = $GLOBALS['pipes'] = [1 => \pmssTestingMemoryStreamCreate(), 2 => \pmssTestingMemoryStreamCreate()];
@@ -94,13 +102,14 @@ foreach ($cases as $case) foreach ([0, 3] as $limit) foreach (['', 'stream faile
                 || $GLOBALS['mirroredError'] !== ($mirror ? $text[2] : '')
                 || is_resource($pipes[1]) !== ($case[2] !== 1)
                 || is_resource($pipes[2]) !== ($case[2] !== 2)) {
-                $failures[] = [$case, $limit, $diagnostic, $mirror, $timeout];
+                $failures[] = [$case, $limit, $diagnostic, $mirror, $timeout, $suffix, $expired];
             }
         } finally {
             // Only the fixture retires borrowed survivors; the runtime owns neither pipe.
             \pmssTestingStreamLeaksClose($pipes);
         }
     }
+}
 }
 echo json_encode($failures);
 PHP;

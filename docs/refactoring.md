@@ -1981,8 +1981,14 @@ Retired handles retain the existing stream-failure result, captured bytes,
 optional diagnostic and caller ownership of surviving streams. Valid EOF,
 polling, mirroring and tail limits retain their behavior (ADR 0220).
 `RuntimeCommandPipeLifetimeSafetyTest` covers both complete and partially complete
-EOF sweeps with intercepted callbacks and memory streams. Execution stays on
-testing machines; devbox verification checks changed-file PHP syntax only.
+EOF sweeps with intercepted callbacks and memory streams. Both handles are also
+rechecked after polling and reading, before evaluating the deadline: retirement
+during a read or an empty poll retains the stream-failure result even if the
+deadline has just expired. Already captured bytes, mirroring, tail limits and
+surviving caller-owned streams retain their behavior. The same fixture covers
+empty and nonempty reads with coincident deadlines and both channel lifetimes.
+Execution stays on testing machines; devbox verification checks changed-file
+PHP syntax only.
 
 The 2026-12-10 decompose survey also inspected older library owners beyond the
 recent-file candidates. Storage benchmarks already share
