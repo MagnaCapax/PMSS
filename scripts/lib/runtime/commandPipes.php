@@ -62,6 +62,10 @@ function pmssCommandOutputPipesDrain(array $pipes, int $timeoutSec, float $start
         $watched = $read;
         $write = $except = [];
         $ready = stream_select($read, $write, $except, 0, 200000);
+        // Poll callbacks can retire an unselected or completed channel; refuse before any further read.
+        foreach ([1, 2] as $index) {
+            if (!pmssStreamHandleIsOpen($pipes[$index])) { $streamFailed = true; break 2; }
+        }
         // Aliases can share a ready descriptor; zero readiness must still select no streams.
         if (!is_int($ready) || !is_array($read) || $ready < 0 || $ready > count($read)
             || ($ready === 0 && $read !== [])) {

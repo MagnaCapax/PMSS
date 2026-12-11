@@ -37,6 +37,11 @@ function stream_select(&$read, &$write, &$except, $seconds, $microseconds) {
     if (++$GLOBALS['polls'] > 2) throw new \RuntimeException('unexpected extra poll');
     closeAt('select', 0);
     closeAt('idle', 0);
+    closeAt('unselected', 0);
+    closeAt('unwatched', 0);
+    if (in_array($GLOBALS['case'][0], ['unselected', 'unwatched'], true) && $GLOBALS['polls'] === 2) {
+        $read = [$GLOBALS['pipes'][3 - $GLOBALS['case'][2]]];
+    }
     if ($GLOBALS['case'][0] === 'idle' && $GLOBALS['polls'] === 2) { $read = []; return 0; }
     return count($read);
 }
@@ -67,7 +72,11 @@ $cases = [
     ['eof', 1, 1, [], 1], ['eof', 1, 2, [], 1],
     ['eof', 2, 1, [], 1], ['eof', 2, 2, [], 1],
     ['select', 0, 1, [], 2], ['select', 0, 2, [], 2],
+    // Polling must not consume the survivor after retiring a channel absent from the returned selection.
+    ['unselected', 0, 1, [], 2], ['unselected', 0, 2, [], 2],
+    ['unwatched', 0, 1, [], 2, 1], ['unwatched', 0, 2, [], 2, 2],
     ['idle', 0, 1, [], 2], ['idle', 0, 2, [], 2],
+    ['idle', 0, 1, [], 2, 1], ['idle', 0, 2, [], 2, 2],
     ['read', 1, 1, [1, 2], 2], ['read', 1, 2, [1], 2],
     ['read', 2, 1, [1, 2], 2], ['read', 2, 2, [1, 2], 2],
     // Completion must not hide retired handles, even when the other channel remains readable.
@@ -78,6 +87,7 @@ $cases = [
     ['retired', 1, 1, [], 1, 2], ['retired', 1, 2, [], 1, 2],
     ['retired', 2, 1, [], 1, 2], ['retired', 2, 2, [], 1, 2],
     ['none', 0, 0, [1, 2], 2],
+    ['none', 0, 0, [2], 2, 1], ['none', 0, 0, [1], 2, 2],
 ];
 $GLOBALS['prefix'] = [1 => "out\0bytes\n", 2 => "err\0bytes\n"];
 $failures = [];

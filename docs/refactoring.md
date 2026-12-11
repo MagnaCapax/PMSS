@@ -1987,6 +1987,11 @@ during a read or an empty poll retains the stream-failure result even if the
 deadline has just expired. Already captured bytes, mirroring, tail limits and
 surviving caller-owned streams retain their behavior. The same fixture covers
 empty and nonempty reads with coincident deadlines and both channel lifetimes.
+Both borrowed handles are also checked immediately after polling, before any
+selected stream is read. A polling callback that retires an unselected or
+already-completed channel retains the same stream-failure result without
+consuming or mirroring further bytes from the survivor. The fixture covers both
+channels, empty selections and valid single-channel completion.
 Execution stays on testing machines; devbox verification checks changed-file
 PHP syntax only.
 
