@@ -40,7 +40,11 @@ function pmssStdoutHeartbeatStart(int $intervalSeconds = 5): ?int
     $retained = false;
     try {
         register_shutdown_function('pmssStdoutHeartbeatStop');
+        // Registration callbacks can retire the owned child before the status probe.
+        if (!is_resource($process) || get_resource_type($process) !== 'process') return null;
         $status = proc_get_status($process);
+        // Status evidence cannot transfer a child whose handle was retired while observing it.
+        if (!is_resource($process) || get_resource_type($process) !== 'process') return null;
         // Only native running evidence may retain the child; malformed status must still reap it.
         if (!is_array($status) || !is_int($status['pid'] ?? null) || $status['pid'] < 1 || ($status['running'] ?? null) !== true) {
             return null;
