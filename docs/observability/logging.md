@@ -42,6 +42,13 @@ callback status, bytes, optional-lock fallback and callback-owned closure.
 `RuntimeSnapshotLifetimeSafetyTest` covers these boundaries with memory streams;
 execution stays on testing machines, with changed-file PHP syntax checks here.
 
+Snapshot completion also requires a still-live stream after a successful flush.
+A flush that retires its stream retains status 1 without a second close; flush
+throwables preserve their identity and umask restoration. Callback-owned closure,
+nonzero callback statuses and ordinary completion keep their existing behavior.
+`RuntimeSnapshotFlushLifetimeSafetyTest` covers these boundaries using memory
+streams; tests run on testing machines, with changed-file PHP syntax checks here.
+
 ## Storage
 - Text logs: `/var/log/pmss/*.log`
 - JSON events: `/var/log/pmss-update.jsonl`

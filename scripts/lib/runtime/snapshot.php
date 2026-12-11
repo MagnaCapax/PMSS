@@ -44,7 +44,9 @@ function pmssRunSnapshotLogTask(string $scriptName, string $envKey, string $defa
         $result = is_int($status) ? $status : 1;
         // A successful callback cannot certify buffered output that failed to flush.
         // Callbacks that close their stream retain responsibility for its completion.
-        if ($result === 0 && pmssStreamHandleIsOpen($handle) && @fflush($handle) !== true) $result = 1;
+        // A flush that retires the stream cannot transfer it to successful cleanup.
+        if ($result === 0 && pmssStreamHandleIsOpen($handle)
+            && (@fflush($handle) !== true || !pmssStreamHandleIsOpen($handle))) $result = 1;
     } finally {
         try {
             // Skip callback-closed streams; a failed close only replaces a successful callback status.
