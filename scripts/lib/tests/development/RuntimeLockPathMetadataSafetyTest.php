@@ -33,7 +33,8 @@ PHP;
 
     public function testMalformedAcquisitionClosesBeforeLockingAndKeepsBusyFalse(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $expected = [false, false, ['safe', 'open', 'safe', 'fstat', 'stat', 'close'], false];
+        $this->assertSame([[json_encode($expected)], self::SNAPSHOT_COUNT], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach (invalidSnapshots() as $snapshot) {
     $GLOBALS['opened'] = $GLOBALS['named'] = $snapshot;
@@ -44,9 +45,7 @@ foreach (invalidSnapshots() as $snapshot) {
 }
 echo json_encode([array_unique(array_map('json_encode', $rows)), count($rows)]);
 \fclose($GLOBALS['stream']);
-PHP;
-        $expected = [false, false, ['safe', 'open', 'safe', 'fstat', 'stat', 'close'], false];
-        $this->assertSame([[json_encode($expected)], self::SNAPSHOT_COUNT], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testNativeIdentitiesPreserveSignedExtremesMismatchesAndSuppliedSnapshotPolicy(): void

@@ -11,13 +11,6 @@ class RuntimeLockLifecycleLifetimeSafetyTest extends TestCase
     /** Retired handles must neither reach another I/O stage nor transfer to the caller. */
     public function testAcquisitionRefusesStreamsRetiredDuringValidationOrLocking(): void
     {
-        $script = <<<'PHP'
-$rows = [];
-foreach (['match', 'lock'] as $phase) foreach ([true, false] as $status) {
-    foreach ([true, false] as $closeOnBusy) $rows[] = check($phase, true, $status, null, $closeOnBusy);
-}
-echo json_encode($rows);
-PHP;
         $expected = [];
         foreach (['match', 'lock'] as $phase) foreach ([true, false] as $status) {
             foreach ([true, false] as $closeOnBusy) {
@@ -25,21 +18,18 @@ PHP;
                     $phase === 'match' ? ['open', 'match'] : ['open', 'match', 'lock']];
             }
         }
-        $this->assertSame($expected, $this->observe($script));
+        $this->assertSame($expected, $this->observe(<<<'PHP'
+$rows = [];
+foreach (['match', 'lock'] as $phase) foreach ([true, false] as $status) {
+    foreach ([true, false] as $closeOnBusy) $rows[] = check($phase, true, $status, null, $closeOnBusy);
+}
+echo json_encode($rows);
+PHP));
     }
 
     /** Closing during a callback must not replace its original exception or error. */
     public function testCallbackFaultsPreserveIdentityAndCloseOnlySurvivingStreams(): void
     {
-        $script = <<<'PHP'
-$rows = [];
-foreach (['match', 'lock', 'unlock'] as $phase) foreach ([true, false] as $retire) {
-    foreach ([\RuntimeException::class, \Error::class] as $kind) foreach ([true, false] as $closeOnBusy) {
-        $rows[] = check($phase, $retire, true, new $kind('callback failure'), $closeOnBusy);
-    }
-}
-echo json_encode($rows);
-PHP;
         $expected = [];
         foreach (['match', 'lock', 'unlock'] as $phase) foreach ([true, false] as $retire) {
             $events = $phase === 'unlock' ? ['unlock']
@@ -48,22 +38,20 @@ PHP;
             $expected = array_merge($expected, array_fill(0, 4,
                 [null, $phase === 'unlock' ? null : false, false, true, $events]));
         }
-        $this->assertSame($expected, $this->observe($script));
+        $this->assertSame($expected, $this->observe(<<<'PHP'
+$rows = [];
+foreach (['match', 'lock', 'unlock'] as $phase) foreach ([true, false] as $retire) {
+    foreach ([\RuntimeException::class, \Error::class] as $kind) foreach ([true, false] as $closeOnBusy) {
+        $rows[] = check($phase, $retire, true, new $kind('callback failure'), $closeOnBusy);
+    }
+}
+echo json_encode($rows);
+PHP));
     }
 
     /** Keep native refusal, busy retention, acquisition and optional-unlock contracts. */
     public function testLiveStreamsAndOrdinaryReleasePreserveOwnershipPolicies(): void
     {
-        $script = <<<'PHP'
-$rows = [];
-foreach (['match', 'lock', 'unlock'] as $phase) foreach ([true, false] as $status) {
-    foreach ([true, false] as $closeOnBusy) $rows[] = check($phase, false, $status, null, $closeOnBusy);
-}
-$rows[] = check('unlock', true, true);
-$rows[] = check('unlock', true, false);
-$rows[] = check('unlock', false, true, null, true, false);
-echo json_encode($rows);
-PHP;
         $expected = [];
         foreach (['match', 'lock', 'unlock'] as $phase) foreach ([true, false] as $status) {
             foreach ([true, false] as $closeOnBusy) {
@@ -78,7 +66,16 @@ PHP;
         }
         foreach ([true, false] as $status) $expected[] = [null, null, false, true, ['unlock']];
         $expected[] = [null, null, false, true, ['close']];
-        $this->assertSame($expected, $this->observe($script));
+        $this->assertSame($expected, $this->observe(<<<'PHP'
+$rows = [];
+foreach (['match', 'lock', 'unlock'] as $phase) foreach ([true, false] as $status) {
+    foreach ([true, false] as $closeOnBusy) $rows[] = check($phase, false, $status, null, $closeOnBusy);
+}
+$rows[] = check('unlock', true, true);
+$rows[] = check('unlock', true, false);
+$rows[] = check('unlock', false, true, null, true, false);
+echo json_encode($rows);
+PHP));
     }
 
     /** Intercept only lock boundaries; native memory-stream I/O detects stale-handle use. */

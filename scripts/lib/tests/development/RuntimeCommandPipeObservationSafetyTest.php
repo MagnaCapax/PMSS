@@ -10,7 +10,9 @@ class RuntimeCommandPipeObservationSafetyTest extends TestCase
 {
     public function testMalformedObservationsRetainCapturedBytesAndCallerOwnership(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('CommandPipeObservationFixture', ['observe'])
+        // The shared capture also proves no conversion hooks or input-stream consumption ran.
+        $this->assertSame([[688, []], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('CommandPipeObservationFixture', ['observe'])
             .'require '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
             .'require '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
             .'require '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'.<<<'PHP'
@@ -31,9 +33,8 @@ function fread($stream, $length) {
 function fwrite($stream, $chunk) { $GLOBALS['mirroredError'] .= $chunk; return strlen($chunk); }
 function fflush($stream) { return true; }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        $script .= \pmssTestingFunctionExport('pmssCommandOutputPipesDrain', 'CommandPipeObservationFixture');
-        $script .= <<<'PHP'
+PHP
+            .\pmssTestingFunctionExport('pmssCommandOutputPipesDrain', 'CommandPipeObservationFixture').<<<'PHP'
 $GLOBALS['text'] = [1 => "out\0bytes\n", 2 => "err\0bytes\n"];
 $observed = \pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
     $failures = []; $count = 0;
@@ -72,15 +73,13 @@ $observed = \pmssTestingTextContainerCapture('1', static function ($containers, 
     return [$count, $failures];
 });
 echo json_encode($observed);
-PHP;
-        // The shared capture also proves no conversion hooks or input-stream consumption ran.
-        $this->assertSame([[688, []], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Native reads through the requested byte limit retain binary bytes, tails and mirror sinks. */
     public function testReadSizeBoundaryPreservesValidCapture(): void
     {
-        $script = 'namespace CommandPipeReadSizeFixture; require '
+        $this->assertSame([32, []], $this->pmssRunInlinePhpJson('namespace CommandPipeReadSizeFixture; require '
             .var_export($this->pmssRepoPath('scripts/lib/runtime/commandPipes.php'), true).';require '
             .var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'.<<<'PHP'
 function feof($stream) { return $GLOBALS['reads'] !== []; }
@@ -95,9 +94,8 @@ function fread($stream, $length) {
 }
 function fwrite($stream, $chunk) { $GLOBALS['mirroredError'] .= $chunk; return strlen($chunk); }
 function fflush($stream) { return true; }
-PHP;
-        $script .= \pmssTestingFunctionExport('pmssCommandOutputPipesDrain', 'CommandPipeReadSizeFixture');
-        $script .= <<<'PHP'
+PHP
+            .\pmssTestingFunctionExport('pmssCommandOutputPipesDrain', 'CommandPipeReadSizeFixture').<<<'PHP'
 $failures = []; $count = 0;
 foreach ([0, 1, 8191, 8192] as $size) foreach ([1, 2] as $slot)
 foreach ([0, 3] as $limit) foreach ([false, true] as $mirror) {
@@ -117,7 +115,6 @@ foreach ([0, 3] as $limit) foreach ([false, true] as $mirror) {
     } finally { \pmssTestingStreamLeaksClose($pipes); }
 }
 echo json_encode([$count, $failures]);
-PHP;
-        $this->assertSame([32, []], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

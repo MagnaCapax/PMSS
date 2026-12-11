@@ -44,7 +44,7 @@ final class RuntimeLockFdLifetimeSafetyTest extends TestCase
     /** Export scripts/lib/runtime/lockDescriptors.php through the unchanged runtime/locks.php facade. */
     private function observe(array $stops, array $types): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('LockFdLifetimeFixture', ['warningsThrow']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('LockFdLifetimeFixture', ['warningsThrow']).<<<'PHP'
 function probe($phase, $result) {
     $GLOBALS['events'][] = $phase;
     if (count($GLOBALS['events']) === $GLOBALS['stop']) {
@@ -65,10 +65,10 @@ function stat($path) {
     return probe($entry, ['dev' => 7, 'ino' => $entry === '4' ? 20 : 19]);
 }
 warningsThrow();
-PHP;
-        $script .= \pmssTestingFunctionExports(['pmssStreamHandleIsOpen', 'pmssLockHandleFdList',
-            'pmssLockHandleExportChildCloseFds', 'pmssLockChildClosePrefix'], 'LockFdLifetimeFixture');
-        $script .= 'require '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
+PHP
+            .\pmssTestingFunctionExports(['pmssStreamHandleIsOpen', 'pmssLockHandleFdList',
+                'pmssLockHandleExportChildCloseFds', 'pmssLockChildClosePrefix'], 'LockFdLifetimeFixture')
+            .'require '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
             .'[$stops, $types] = '.var_export([$stops, $types], true).';'.<<<'PHP'
 $rows = [];
 foreach ($stops as $stop) foreach ($types as $type) {
@@ -85,7 +85,6 @@ foreach ($stops as $stop) foreach ($types as $type) {
     }
 }
 echo json_encode($rows);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 }

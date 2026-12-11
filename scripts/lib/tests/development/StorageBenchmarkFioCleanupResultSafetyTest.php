@@ -8,7 +8,9 @@ class StorageBenchmarkFioCleanupResultSafetyTest extends StorageBenchmarkFioTest
 {
     public function testFailedOrMalformedRemovalResultsCannotPublishMeasurements(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 81, [
+            ['ok' => false, 'error' => 'fio failed'], null, ['allocate', 'execute', 'read', 'unlink'],
+        ]), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ([false, null, 0, 1, '1', 'true', [], [true], new \stdClass()] as $removed) {
     foreach ([0, 1, 124] as $rc) {
@@ -18,30 +20,32 @@ foreach ([false, null, 0, 1, '1', 'true', [], [true], new \stdClass()] as $remov
     }
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 81, [
-            ['ok' => false, 'error' => 'fio failed'], null, ['allocate', 'execute', 'read', 'unlink'],
-        ]), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testNativeRemovalSuccessKeepsMetricsAndEarlierFailureShapes(): void
     {
-        $script = $this->fixture().<<<'PHP'
-echo json_encode([fioObserve(true, 0, $valid), fioObserve(true, 1, $valid),
-    fioObserve(true, 0, false), fioObserve(true, 0, '{')]);
-PHP;
         [$success] = $this->pmssFioSuccess([]);
         $expected = [];
         foreach ([$success, ['ok' => false, 'error' => 'fio failed'],
             ['ok' => false, 'error' => 'fio failed'], ['ok' => false, 'error' => 'invalid fio JSON']] as $result) {
             $expected[] = [$result, null, ['allocate', 'execute', 'read', 'unlink']];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+echo json_encode([fioObserve(true, 0, $valid), fioObserve(true, 1, $valid),
+    fioObserve(true, 0, false), fioObserve(true, 0, '{')]);
+PHP));
     }
 
     public function testFalseRemovalCannotSuppressExecutionOrReadThrowables(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $expected = [];
+        foreach (['execute', 'read'] as $stage) {
+            $events = $stage === 'execute' ? ['allocate', 'execute', 'unlink']
+                : ['allocate', 'execute', 'read', 'unlink'];
+            $expected = array_merge($expected, array_fill(0, 4, [null, true, $events]));
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach (['execute', 'read'] as $stage) {
     foreach (caseKinds([$stage => 'original']) as $type) {
@@ -51,19 +55,18 @@ foreach (['execute', 'read'] as $stage) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach (['execute', 'read'] as $stage) {
-            $events = $stage === 'execute' ? ['allocate', 'execute', 'unlink']
-                : ['allocate', 'execute', 'read', 'unlink'];
-            $expected = array_merge($expected, array_fill(0, 4, [null, true, $events]));
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testRemovalThrowablesKeepFinallyPrecedence(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $expected = [];
+        foreach ([null, 'execute', 'read'] as $stage) {
+            $events = $stage === 'execute' ? ['allocate', 'execute', 'unlink']
+                : ['allocate', 'execute', 'read', 'unlink'];
+            $expected = array_merge($expected, array_fill(0, 2, [null, true, $events]));
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ([null, 'execute', 'read'] as $stage) {
     foreach (caseKinds(['unlink' => 'cleanup']) as $type) {
@@ -72,14 +75,7 @@ foreach ([null, 'execute', 'read'] as $stage) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ([null, 'execute', 'read'] as $stage) {
-            $events = $stage === 'execute' ? ['allocate', 'execute', 'unlink']
-                : ['allocate', 'execute', 'read', 'unlink'];
-            $expected = array_merge($expected, array_fill(0, 2, [null, true, $events]));
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Intercept scripts/lib/storageBenchmark/fio.php lifetime operations; native unlink never runs. */

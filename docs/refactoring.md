@@ -1167,6 +1167,11 @@ the [delivery prerequisite](security/testing.md#customer-command-cleanup-consoli
 under ADR 0022 before extraction; the local skeleton inventory cannot prove
 external retrieval allowlisting or helper delivery order.
 
+Command-pipe, lock-lifetime and fio-cleanup fixtures pass single-use child-source
+compositions directly to their runner or return them from the source factory.
+Keep reusable scenario bodies and incremental export loops explicit; preserve
+embedded source bytes, export order, case matrices and assertions.
+
 Median calculations retain their sorting, arithmetic and empty-input contracts.
 `runtime/ioping.php` sorts numerically and casts both middle samples before its
 overflow-aware average (ADR 0162). `storageBenchmark/report.php` uses default
