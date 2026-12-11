@@ -314,6 +314,19 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   its callers. Preserve held-lock ownership and close-after-unlock-fault behavior;
   resolve the [ADR 0022](adr/0022-guiv-delivered-customer-files-must-be-self-contained.md)
   delivery prerequisite before replacing these four copies.
+  The devbox recheck at `392c3d81d` inventoried 5,457 tracked paths and 3,738
+  source candidates by extension, PHP prefix or shell/PHP shebang. Outside named
+  bundled, development and protected harness paths, variable-normalized four/seven
+  significant-line windows (120-byte minimum) across 2,304 sources found 26
+  overlapping three-file groups; three/five-line literal normalization found 148.
+  A runtime/support pass across 1,069 sources also counted within-file copies:
+  three/five-line windows (80-byte minimum) found 48 groups with three occurrences.
+  These thresholds do not establish equivalence or exclude other duplication.
+  Review reconfirmed this lock-release delivery prerequisite and ADR 0322's
+  legacy-loader contract. Path-walking matches also retain distinct validation
+  and directory-creation policies. Architectural stop: consolidation remains
+  unmet; runtime LOC delta 0 and concepts delta 0. Only documentation changed;
+  execution tests remain on the testing VM/CI, with harness and cooling files intact.
 - [ ] Establish customer-helper delivery closure before sharing detached-launch
   PID decoding in `pmssPikkumiesHermesStart()`
   (`etc/skel/bin/pikkumiesHermesRuntime.php`), `pmssHermesRelayStart()`
