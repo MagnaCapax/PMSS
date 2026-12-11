@@ -403,6 +403,22 @@ whitespace review applies; no changed PHP/shell files require syntax checks.
 Tests remain on the testing VM/CI; cooling-period and protected harness files
 remain untouched.
 
+The 2026-12-11 mode-4 recheck inventoried 5,455 tracked paths and selected
+3,658 source candidates by extension, PHP prefix or PHP/shell shebang.
+Variable-normalized six-significant-line windows (140-byte minimum) across
+1,090 sources outside named bundled and test/testing trees found eight
+overlapping three-file groups, all in these facade fallbacks. PHP body and
+token-window comparisons also examined smaller patterns and embedded test
+fixtures; fingerprints alone do not establish interchangeable behavior.
+Reading all three facades, the customer statistics contract and
+`PanelFacadeLoaderCompatibilityTest` reconfirmed the shared-helper delivery
+prerequisite and absent-batch-API contract above. The architectural stop applies:
+no extraction, cumulative runtime LOC delta 0 and concepts delta 0; consolidation
+remains unmet. Only this audit record changed; no symbols were deleted or
+renamed. Documentation whitespace review applies; no changed PHP/shell files
+require syntax checks. Tests remain on the testing VM/CI; cooling-period and
+protected harness paths remain unchanged.
+
 ## References
 
 - #1254
