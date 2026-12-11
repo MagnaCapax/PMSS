@@ -11,7 +11,10 @@ class SchedulerDriftObservationSafetyTest extends TestCase
     /** Malformed reads cannot certify even a partial result or invoke text conversion. */
     public function testNonTextReadsRefuseBeforeParsingOrLaterLeafReads(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $expected = [[null, $this->events(['sda'])], [null, $this->events(['sda', 'sdb'])],
+            [null, $this->events(['sda', 'sdb'])]];
+        $this->assertSame([array_merge(...array_fill(0, 19, $expected)), true, false, 0, 0, 0],
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('[bfq]', static function ($containers) {
     $rows = [];
     foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN], $containers) as $raw) {
@@ -24,11 +27,7 @@ echo json_encode(\pmssTestingTextContainerCapture('[bfq]', static function ($con
     }
     return $rows;
 }));
-PHP;
-        $expected = [[null, $this->events(['sda'])], [null, $this->events(['sda', 'sdb'])],
-            [null, $this->events(['sda', 'sdb'])]];
-        $this->assertSame([array_merge(...array_fill(0, 19, $expected)), true, false, 0, 0, 0],
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Existing empty-text and NUL refusals apply even after another leaf reported drift. */
@@ -38,7 +37,8 @@ PHP;
         foreach (['[bfq] none', 'bfq [none]'] as $text) {
             foreach (\pmssTestingNulInsertions($text) as $raw) $cases[] = $raw;
         }
-        $script = $this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
+        $this->assertSame(array_fill(0, count($cases), [null, $this->events(['sda', 'sdb'])]),
+            $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $raw) {
     $GLOBALS['schedulers'] = ['sda' => 'bfq [none]', 'sdb' => $raw, 'sdc' => '[bfq]'];
@@ -46,9 +46,7 @@ foreach ($cases as $raw) {
         ['/home', '/dev/sda', '/fixture/sys']);
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, count($cases), [null, $this->events(['sda', 'sdb'])]),
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Keep scheduler parsing, supported classes, topology order and skipped classes unchanged. */
@@ -63,29 +61,27 @@ PHP;
                 ['vda', 'bcache0', 'nvme0n1'], ['vda', 'xvda', 'bcache0', 'nvme0n1']],
             [['md0' => null, 'dm-0' => [], 'loop0' => true], [], []],
         ];
-        $script = $this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
+        $expected = [];
+        foreach ($cases as [, $drifted, $visited]) $expected[] = [$drifted, $this->events($visited)];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$schedulers]) {
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssCgroupPolicyMountDriftedLeaves',
         ['/home', '/dev/sda', '/fixture/sys']);
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ($cases as [, $drifted, $visited]) $expected[] = [$drifted, $this->events($visited)];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** An incomplete walk still prevents all scheduler acquisition. */
     public function testIncompleteTopologyRetainsEarlyRefusal(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame([null, $this->events([])], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $GLOBALS['schedulers'] = ['sda' => '[bfq]', 'sdb' => '[none]'];
 $GLOBALS['complete'] = false;
 echo json_encode(operationObserve(__NAMESPACE__.'\\pmssCgroupPolicyMountDriftedLeaves',
     ['/home', '/dev/sda', '/fixture/sys']));
-PHP;
-        $this->assertSame([null, $this->events([])], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Pin probe paths independently of observed scheduler values. */
@@ -99,7 +95,7 @@ PHP;
     /** Intercept every topology and scheduler read; only input-fixture memory streams are acquired. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('SchedulerDriftObservationFixture', ['observe', 'operationObserve'])
+        return \PMSS\Testing\ProcessFixture\source('SchedulerDriftObservationFixture', ['observe', 'operationObserve'])
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function pmssBlockDeviceLeaves($device, $root, $globber) {
     return observe(['topology', $device, $root],
@@ -109,8 +105,8 @@ function file_get_contents($path) {
     return observe(['read', $path], $GLOBALS['schedulers'][basename(dirname($path, 2))], 'read');
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace(
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace(
             'scripts/lib/cgroup/schedulerDrift.php', 'SchedulerDriftObservationFixture');
     }
 }

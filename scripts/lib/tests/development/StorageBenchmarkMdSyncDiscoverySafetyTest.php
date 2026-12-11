@@ -9,7 +9,8 @@ class StorageBenchmarkMdSyncDiscoverySafetyTest extends TestCase
 {
     public function testMalformedDiscoveryContainersNeverReachPathProbesOrIteratorHooks(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame([array_fill(0, 20, [null, $this->scanEvents([])]), true, false, 0, 0, 0],
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture($path, static function ($containers) use ($path) {
     $iterator = new class implements \IteratorAggregate {
         public function getIterator(): \Traversable { throw new \RuntimeException('unexpected iteration'); }
@@ -21,14 +22,14 @@ echo json_encode(\pmssTestingTextContainerCapture($path, static function ($conta
         })) as $value) $rows[] = scanObserve($value);
     return $rows;
 }));
-PHP;
-        $this->assertSame([array_fill(0, 20, [null, $this->scanEvents([])]), true, false, 0, 0, 0],
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testMalformedPathsAreSkippedBeforeReadabilityChecksAndLaterArraysStillCount(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame([array_merge(...array_fill(0, 22, [
+            [null, $this->scanEvents([])], ['md1 recover', $this->scanEvents(['md1'])],
+        ])), true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture($path, static function ($containers) use ($path, $later) {
     $rows = [];
     foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN, '',
@@ -38,15 +39,15 @@ echo json_encode(\pmssTestingTextContainerCapture($path, static function ($conta
     }
     return $rows;
 }));
-PHP;
-        $this->assertSame([array_merge(...array_fill(0, 22, [
-            [null, $this->scanEvents([])], ['md1 recover', $this->scanEvents(['md1'])],
-        ])), true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testOnlyNativeReadabilitySuccessAuthorizesReadsWithoutHidingLaterActivity(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame([array_merge(...array_fill(0, 22, [
+            [null, $this->scanEvents(['md0'], ['md0'])],
+            ['md1 recover', $this->scanEvents(['md0', 'md1'], ['md0'])],
+        ])), true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('readable', static function ($containers) use ($path, $later) {
     $rows = [];
     foreach (array_merge([null, false, 0, 1, -1, 1.5, INF, NAN, '', '0', '1', [], ['1']],
@@ -56,16 +57,18 @@ echo json_encode(\pmssTestingTextContainerCapture('readable', static function ($
     }
     return $rows;
 }));
-PHP;
-        $this->assertSame([array_merge(...array_fill(0, 22, [
-            [null, $this->scanEvents(['md0'], ['md0'])],
-            ['md1 recover', $this->scanEvents(['md0', 'md1'], ['md0'])],
-        ])), true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testNativeDiscoveryRetainsFailureEmptyUnreadableAndFirstBusyResults(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame([
+            [null, $this->scanEvents([])], [null, $this->scanEvents([])],
+            ['md0 resync', $this->scanEvents(['md0'])],
+            ['md1 recover', $this->scanEvents(['md0', 'md1'], ['md0'])],
+            ['md1 recover', $this->scanEvents(['md0', 'md1'])],
+            ['md2 reshape', $this->scanEvents(['md2'])],
+        ], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 echo json_encode([
     scanObserve(false), scanObserve([]),
     scanObserve([$path, $later, $last]),
@@ -73,14 +76,7 @@ echo json_encode([
     scanObserve([$path, $later, $last], [], [$path => " idle\r\n"]),
     scanObserve([7 => $last, 1 => $path, 4 => $later]),
 ]);
-PHP;
-        $this->assertSame([
-            [null, $this->scanEvents([])], [null, $this->scanEvents([])],
-            ['md0 resync', $this->scanEvents(['md0'])],
-            ['md1 recover', $this->scanEvents(['md0', 'md1'], ['md0'])],
-            ['md1 recover', $this->scanEvents(['md0', 'md1'])],
-            ['md2 reshape', $this->scanEvents(['md2'])],
-        ], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Pin discovery, readability and read order independently of the guarded traversal. */

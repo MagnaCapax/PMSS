@@ -9,7 +9,8 @@ class StorageHealthHistoryNestedSafetyTest extends TestCase
 {
     public function testMalformedNestedValuesRetainHistoryWithoutConversionOrConsumption(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $expected = array_merge(...array_fill(0, 63, [[true, true], true]));
+        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('nested', static function ($containers) {
     $rows = [];
     foreach ($containers as $value) {
@@ -34,14 +35,12 @@ echo json_encode(\pmssTestingTextContainerCapture('nested', static function ($co
     }
     return $rows;
 }));
-PHP;
-        $expected = array_merge(...array_fill(0, 63, [[true, true], true]));
-        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testNonnumericFilesystemBytesCannotReplaceUsableHistory(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 6, true), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $first = ['kind' => 'fs', 'device' => '/fixture/mount'];
 $rows = [];
 foreach (['', 'not-a-number', '1GB', '12suffix', '0x10', '1 2'] as $value) {
@@ -49,13 +48,14 @@ foreach (['', 'not-a-number', '1GB', '12suffix', '0x10', '1 2'] as $value) {
     $rows[] = pmssStorageHealthReadLastEntries('/fixture/history.jsonl') === ['fs::/fixture/mount' => $first];
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 6, true), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testCompatibleNestedValuesKeepRecordsOrderAndTableCells(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame([array_fill(0, 34, true), ['/fixture/mount', '1 GB', '10%', '90%', 'kept,0'],
+            ['/dev/fixture0', '', '', '1', '-', '-', '-', '-', ',,,1,0,1.5,fixture']],
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach (['smart', 'nvme', 'fs'] as $kind) {
     foreach ([[], ['flags' => null], ['flags' => 'ignored'], ['metrics' => null], ['metrics' => 'ignored'],
@@ -92,19 +92,16 @@ $entry = ['kind' => 'smart', 'device' => '/dev/fixture0', 'metrics' => ['health'
 $GLOBALS['entries'] = [$entry];
 $history = pmssStorageHealthReadLastEntries('/fixture/history.jsonl');
 echo json_encode([$rows, $cells, \pmssStorageHealthReportRow($history['smart::/dev/fixture0'], 'smart', 12)]);
-PHP;
-        $this->assertSame([array_fill(0, 34, true), ['/fixture/mount', '1 GB', '10%', '90%', 'kept,0'],
-            ['/dev/fixture0', '', '', '1', '-', '-', '-', '-', ',,,1,0,1.5,fixture']],
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Intercept JSONL traversal and promote warnings; report projections remain the real implementation. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('StorageHistoryNestedFixture', ['observe', 'operationObserve'])
+        return \PMSS\Testing\ProcessFixture\source('StorageHistoryNestedFixture', ['observe', 'operationObserve'])
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageHealth/reportRows.php'), true).';'
-            .\PMSS\Testing\ProcessFixture\jsonLineEntriesSource().'\PMSS\Testing\ProcessFixture\warningsThrow();';
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/common.php', 'StorageHistoryNestedFixture');
+            .\PMSS\Testing\ProcessFixture\jsonLineEntriesSource().'\PMSS\Testing\ProcessFixture\warningsThrow();'
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/common.php', 'StorageHistoryNestedFixture');
     }
 }

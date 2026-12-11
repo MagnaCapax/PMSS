@@ -11,60 +11,50 @@ class RuntimePathProbeEvidenceSafetyTest extends TestCase
     /** A corrupt file-type result must not reach the later symlink probe. */
     public function testMalformedRegularFileProbesRefuseBeforeSymlinkInspection(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 19, [false, [['file', '/fixture/target']]]),
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach (invalidValues() as $value) $rows[] = pathObserve('read', ['file' => $value]);
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 19, [false, [['file', '/fixture/target']]]),
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Neither predicate may treat an unknown symlink result as non-link evidence. */
     public function testMalformedSymlinkProbesRefuseBothPredicates(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $expected = [];
+        for ($i = 0; $i < 19; ++$i) array_push($expected,
+            [false, [['file', '/fixture/target'], ['link', '/fixture/target']]],
+            [false, [['link', '/fixture/target']]]);
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach (invalidValues() as $value) foreach (['read', 'lock'] as $kind) {
     $rows[] = pathObserve($kind, ['link' => $value]);
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        for ($i = 0; $i < 19; ++$i) array_push($expected,
-            [false, [['file', '/fixture/target'], ['link', '/fixture/target']]],
-            [false, [['link', '/fixture/target']]]);
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Unknown occupancy and malformed existing-file types cannot authorize a write target. */
     public function testMalformedLockOccupancyAndFileTypesRefuse(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $expected = [];
+        for ($i = 0; $i < 19; ++$i) array_push($expected,
+            [false, [['link', '/fixture/target'], ['exists', '/fixture/target']]],
+            [false, [['link', '/fixture/target'], ['exists', '/fixture/target'], ['file', '/fixture/target']]]);
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach (invalidValues() as $value) {
     $rows[] = pathObserve('lock', ['exists' => $value]);
     $rows[] = pathObserve('lock', ['exists' => true, 'file' => $value]);
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        for ($i = 0; $i < 19; ++$i) array_push($expected,
-            [false, [['link', '/fixture/target'], ['exists', '/fixture/target']]],
-            [false, [['link', '/fixture/target'], ['exists', '/fixture/target'], ['file', '/fixture/target']]]);
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Native truth tables retain exact path bytes and each predicate's original probe order. */
     public function testNativeBooleansPreserveResultsAndShortCircuitOrder(): void
     {
-        $script = $this->fixture().<<<'PHP'
-$rows = [];
-foreach ([false, true] as $file) foreach ([false, true] as $link) foreach ([false, true] as $exists) {
-    foreach (['read', 'lock'] as $kind) $rows[] = pathObserve($kind, compact('file', 'link', 'exists'), ' relative target/ ');
-}
-echo json_encode($rows);
-PHP;
         $expected = []; $path = ' relative target/ ';
         foreach ([false, true] as $file) foreach ([false, true] as $link) foreach ([false, true] as $exists) {
             $events = [['file', $path]];
@@ -75,26 +65,33 @@ PHP;
             if (!$link && $exists) $events[] = ['file', $path];
             $expected[] = [!$link && (!$exists || $file), $events];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$rows = [];
+foreach ([false, true] as $file) foreach ([false, true] as $link) foreach ([false, true] as $exists) {
+    foreach (['read', 'lock'] as $kind) $rows[] = pathObserve($kind, compact('file', 'link', 'exists'), ' relative target/ ');
+}
+echo json_encode($rows);
+PHP));
     }
 
     /** Invalid raw paths must not reach any probe, even with favorable observations. */
     public function testEmptyAndNulPathsRefuseWithoutFilesystemAccess(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 10, [false, []]), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach (['', "\0", "\0/fixture", "/fixture\0", "/fix\0ture"] as $path) {
     foreach (['read', 'lock'] as $kind) $rows[] = pathObserve($kind, [], $path);
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 10, [false, []]), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Probe exceptions and errors propagate unchanged without later filesystem operations. */
     public function testProbeFaultsPreserveIdentityAndStopLaterProbes(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame([[null, true, 1], [null, true, 1], [null, true, 2], [null, true, 2],
+            [null, true, 1], [null, true, 1], [null, true, 2], [null, true, 2],
+            [null, true, 3], [null, true, 3]], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach (['read' => ['file', 'link'], 'lock' => ['link', 'exists', 'file']] as $kind => $phases) {
     foreach ($phases as $phase) foreach ([\RuntimeException::class, \Error::class] as $type) {
@@ -104,17 +101,14 @@ foreach (['read' => ['file', 'link'], 'lock' => ['link', 'exists', 'file']] as $
     }
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame([[null, true, 1], [null, true, 1], [null, true, 2], [null, true, 2],
-            [null, true, 1], [null, true, 1], [null, true, 2], [null, true, 2],
-            [null, true, 3], [null, true, 3]], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Export scripts/lib/runtime/filesystem.php predicates beside intercepted read-only probes. */
     private function fixture(): string
     {
         $namespace = 'RuntimePathProbeEvidenceFixture';
-        $script = \PMSS\Testing\ProcessFixture\source($namespace, ['observe', 'operationObserve'])
+        return \PMSS\Testing\ProcessFixture\source($namespace, ['observe', 'operationObserve'])
             .'require '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function is_file($path) { return observe(['file', $path], $GLOBALS['probes']['file'], 'file'); }
 function is_link($path) { return observe(['link', $path], $GLOBALS['probes']['link'], 'link'); }
@@ -129,8 +123,8 @@ function invalidValues() {
         \pmssTestingStringableValue('0', new \RuntimeException('Unexpected conversion'))];
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        return $script.\pmssTestingFunctionExports(['pmssFilesystemPathHasNulByte',
+PHP
+            .\pmssTestingFunctionExports(['pmssFilesystemPathHasNulByte',
             'pmssRegularFilePathIsReadable', 'pmssLockFilePathIsSafe'], $namespace);
     }
 }
