@@ -71,7 +71,7 @@ PHP;
     /** Keep native stream identity checks while intercepting every process operation. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('MemswPipeEvidenceFixture',
+        return \PMSS\Testing\ProcessFixture\source('MemswPipeEvidenceFixture',
             ['caseStart', 'caseKinds', 'observe', 'processOpen', 'releaseThenObserve', 'resourcesLive', 'resourcesClose'])
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function proc_open($command, $descriptor, &$pipes) {
@@ -97,8 +97,7 @@ function proc_close($handle) {
     return releaseThenObserve('reap', $handle, 0);
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        return $script
+PHP
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandProcess.php', 'MemswPipeEvidenceFixture')
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/userSliceMemsw.php', 'MemswPipeEvidenceFixture');
     }

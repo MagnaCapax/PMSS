@@ -85,7 +85,7 @@ PHP;
     /** Only the mount reader and canonical lookup are intercepted; parsing uses the shipped helper. */
     private function fixture(string $path): string
     {
-        $script = 'namespace StorageHomeActivityInputFixture;'
+        return 'namespace StorageHomeActivityInputFixture;'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageHealth/common.php'), true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/processFixture.php'), true).';'
@@ -97,7 +97,7 @@ function file($path, $flags) {
 function realpath($path) { return false; }
 function pmssCustomerFileRead($path, $allowProc) { throw new \RuntimeException('Unexpected snapshot read'); }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace($path, 'StorageHomeActivityInputFixture');
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace($path, 'StorageHomeActivityInputFixture');
     }
 }

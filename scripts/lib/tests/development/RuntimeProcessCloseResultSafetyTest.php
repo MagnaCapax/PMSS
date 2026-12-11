@@ -57,7 +57,7 @@ PHP;
     /** Reuse process-fixture ownership and fault capture; no native child is launched or signalled. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('ProcessCloseResultFixture')
+        return \PMSS\Testing\ProcessFixture\source('ProcessCloseResultFixture')
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function get_resource_type($handle) {
     return $handle === $GLOBALS['process'] ? 'process' : \get_resource_type($handle);
@@ -72,7 +72,7 @@ function closeObserve($result, $status, $failure = null) {
     return [$code, $caught === $failure, $live, $GLOBALS['events']];
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandProcess.php', 'ProcessCloseResultFixture');
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandProcess.php', 'ProcessCloseResultFixture');
     }
 }

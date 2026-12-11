@@ -98,7 +98,7 @@ PHP;
     /** Intercept scripts/lib/storageBenchmark.php discovery and reads; no command or disk access occurs. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkMdSyncDiscoveryFixture', ['observe', 'operationObserve'])
+        return \PMSS\Testing\ProcessFixture\source('BenchmarkMdSyncDiscoveryFixture', ['observe', 'operationObserve'])
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function glob($pattern) { return observe(['glob', $pattern], $GLOBALS['paths'], 'glob'); }
 function is_readable($path) {
@@ -119,8 +119,8 @@ function scanObserve($paths, array $availability = [], array $contents = []): ar
 $path = '/fixture/sys/block/md0/md/sync_action';
 $later = '/fixture/sys/block/md1/md/sync_action';
 $last = '/fixture/sys/block/md2/md/sync_action';
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php',
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php',
             'BenchmarkMdSyncDiscoveryFixture');
     }
 }

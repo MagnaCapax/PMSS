@@ -12,14 +12,14 @@ final class RuntimeTtyProbeEvidenceSafetyTest extends TestCase
     /** Export the real stream guard and terminal selector beside intercepted native probes. */
     private function fixtureScript(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RuntimeTtyEvidenceFixture', ['observe', 'operationObserve']).'require_once '
+        return \PMSS\Testing\ProcessFixture\source('RuntimeTtyEvidenceFixture', ['observe', 'operationObserve']).'require_once '
             .var_export($this->pmssRepoPath('scripts/lib/runtime/filesystemStream.php'), true).';require_once '
             .var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function function_exists($name) { return observe(['available', $name], in_array($name, $GLOBALS['available'], true), 'available'); }
 function stream_isatty($stream) { return observe(['probe', 'stream_isatty'], $GLOBALS['evidence'], 'probe'); }
 function posix_isatty($stream) { return observe(['probe', 'posix_isatty'], $GLOBALS['evidence'], 'probe'); }
-PHP;
-        return $script.\pmssTestingFunctionExports(['pmssStreamHandleIsOpen', 'pmssStreamIsTty'],
+PHP
+            .\pmssTestingFunctionExports(['pmssStreamHandleIsOpen', 'pmssStreamIsTty'],
             'RuntimeTtyEvidenceFixture');
     }
 

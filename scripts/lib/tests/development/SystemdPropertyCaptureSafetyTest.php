@@ -9,16 +9,16 @@ final class SystemdPropertyCaptureSafetyTest extends TestCase
     /** Intercept only acquisition; keep the real property parser and integer projection. */
     private function captureScript(): string
     {
-        $script = <<<'PHP'
+        return <<<'PHP'
 namespace SystemdPropertyCaptureFixture;
 function exec($command, &$lines, &$exitCode) {
     $GLOBALS['commands'][] = $command;
     [$result, $lines, $exitCode] = $GLOBALS['capture'];
     return $result;
 }
-PHP;
-        $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';';
-        return $script.$this->pmssInlinePhpLibraryInNamespace(
+PHP
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
+            .$this->pmssInlinePhpLibraryInNamespace(
             'scripts/lib/systemdSliceProperties.php', 'SystemdPropertyCaptureFixture');
     }
 

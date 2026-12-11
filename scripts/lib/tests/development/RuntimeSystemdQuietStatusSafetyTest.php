@@ -12,7 +12,7 @@ final class RuntimeSystemdQuietStatusSafetyTest extends TestCase
     /** Export the real gates and wrappers beside intercepted runtime and execution observations. */
     private function fixtureScript(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RuntimeSystemdQuietFixture', ['caseKinds', 'observe', 'operationObserve']).'require_once '
+        return \PMSS\Testing\ProcessFixture\source('RuntimeSystemdQuietFixture', ['caseKinds', 'observe', 'operationObserve']).'require_once '
             .var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function is_dir($path) { return observe(['runtime', $path], $GLOBALS['available'], 'runtime'); }
 function exec($command, &$output, &$rc) {
@@ -23,8 +23,8 @@ function exec($command, &$output, &$rc) {
 $GLOBALS['available'] = $GLOBALS['assignStatus'] = true;
 $GLOBALS['status'] = 0;
 $GLOBALS['result'] = '';
-PHP;
-        return $script.\pmssTestingFunctionExports(['pmssSystemdRuntimeAvailable', 'pmssSystemdUnitNameIsSafe',
+PHP
+            .\pmssTestingFunctionExports(['pmssSystemdRuntimeAvailable', 'pmssSystemdUnitNameIsSafe',
             'pmssSystemdUnitStateActionNameIsSafe', 'pmssSystemdUnitQuietStatus',
             'pmssSystemdUnitIsActive', 'pmssSystemdUnitIsEnabled'], 'RuntimeSystemdQuietFixture');
     }

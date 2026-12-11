@@ -12,13 +12,13 @@ final class RuntimeSystemdStateCaptureSafetyTest extends TestCase
     /** Export the real state gates beside intercepted runtime and shell observations. */
     private function fixtureScript(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RuntimeSystemdStateFixture', ['observe', 'operationObserve']).'require_once '
+        return \PMSS\Testing\ProcessFixture\source('RuntimeSystemdStateFixture', ['observe', 'operationObserve']).'require_once '
             .var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function is_dir($path) { return observe(['runtime', $path], $GLOBALS['available'], 'runtime'); }
 function shell_exec($command) { return observe(['capture', $command], $GLOBALS['state'], 'capture'); }
 $GLOBALS['available'] = true;
-PHP;
-        return $script.\pmssTestingFunctionExports(['pmssSystemdRuntimeAvailable', 'pmssSystemdUnitNameIsSafe',
+PHP
+            .\pmssTestingFunctionExports(['pmssSystemdRuntimeAvailable', 'pmssSystemdUnitNameIsSafe',
             'pmssSystemdUnitStateActionNameIsSafe', 'pmssSystemdUnitState'], 'RuntimeSystemdStateFixture');
     }
 
