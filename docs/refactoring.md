@@ -958,6 +958,16 @@ The shared block-device walk rejects `.` and `..` as device names before
 building sysfs paths. Other valid dotted names retain their leaf result;
 invalid names retain the incomplete-topology result without visiting nodes.
 
+The shared walk also requires native boolean directory and partition-file
+observations. Malformed results mark only that branch incomplete before any
+derived lookup or leaf publication; a partition's parent requires native `true`
+directory evidence. Native false retains missing-node partition discovery and
+non-partition leaf selection. Valid traversal order, sibling retention, leaf
+deduplication and probe throwable identity remain unchanged.
+`BlockDeviceLeavesProbeSafetyTest` intercepts every filesystem call to cover
+these boundaries with scalar and container observations. Tests run on testing
+machines; devbox verification checks changed-file PHP syntax only.
+
 Nginx's fallback self-signed certificate command accepts only a valid host name
 and quotes the complete OpenSSL subject as one shell argument. Valid host names
 retain the same certificate subject; malformed host names skip the command.

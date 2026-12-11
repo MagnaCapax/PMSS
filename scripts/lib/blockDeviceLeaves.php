@@ -19,7 +19,10 @@ function pmssBlockDeviceLeaves(string $device, string $root, ?callable $globber 
             || preg_match('/\A[A-Za-z0-9._+-]+\z/', $name) !== 1) { $complete = false; return; }
         if ($visit !== null) $visit($name);
         $path = $root.'/'.$name;
-        if (!is_dir($path)) {
+        $directory = is_dir($path);
+        // Unknown type evidence proves neither a node nor a missing-node partition lookup.
+        if (!is_bool($directory)) { $complete = false; return; }
+        if (!$directory) {
             $partitions = $globber($root.'/*/'.$name.'/partition');
             if (!is_array($partitions) || count($partitions) !== 1) { $complete = false; return; }
             $partition = $partitions[0] ?? null;
@@ -45,12 +48,15 @@ function pmssBlockDeviceLeaves(string $device, string $root, ?callable $globber 
             return;
         }
         // Class/block partitions are symlinks; sys/block fixtures may be paths.
-        if (is_file($path.'/partition')) {
+        $partition = is_file($path.'/partition');
+        // Only a native non-partition result may certify this node as a leaf.
+        if (!is_bool($partition)) { $complete = false; return; }
+        if ($partition) {
             $real = realpath($path);
             if (!is_string($real) || $real === '' || strpos($real, "\0") !== false) { $complete = false; return; }
             $name = basename(dirname($real));
             if ($name === '.' || $name === '..' || preg_match('/\A[A-Za-z0-9._+-]+\z/', $name) !== 1
-                || !is_dir($root.'/'.$name)) { $complete = false; return; }
+                || is_dir($root.'/'.$name) !== true) { $complete = false; return; }
         }
         $leaves[$name] = true;
     };
