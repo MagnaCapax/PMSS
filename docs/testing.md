@@ -569,17 +569,19 @@ delta are both 0; no new behavior lock was added, and the simplification objecti
 remains unmet. Runtime, tests, cooling-period files and protected harness paths
 remain unchanged. Execution stays on the testing machine/CI.
 
-The DRY survey at `57ab91eed` selected 3,638 PHP/shell/JavaScript paths across
-the repository. PHP body comparisons outside selected bundled trees examined
-15,460 bodies; variable/literal normalization at a 25-token minimum found no
-group spanning three runtime files. Comparisons of 45-token windows across
-1,023 runtime PHP files found 24 overlapping three-file groups, all in the
-panel facade compatibility branches. ADR 0322 retains their independent-delivery
-precondition, and `PanelFacadeLoaderCompatibilityTest` requires the batch API to
-remain absent with the legacy loader. The architectural stop applies: no
-extraction or new behavior lock, cumulative runtime LOC delta 0, concepts delta
-0; consolidation remains unmet. These thresholds do not exclude other
-duplication or cover every source language and extensionless entrypoint.
+The DRY survey at `8eb8950d8` inventoried 5,461 tracked paths and selected
+3,744 source candidates by extension, PHP prefix or language shebang. Five-line
+variable-normalized windows (140-byte minimum) across 1,089 paths outside known
+bundled/test trees selected facade preflights, installer downloads and iterator
+setup, including copies within one file. A 65-token PHP-window pass selected only
+the facade preflights. Whole-body comparisons across 2,771 PHP-bearing candidate
+files examined 12,100 named bodies of at least 25 tokens; variable/literal
+normalization found bundled code, test shapes and argv quoting across operator,
+customer-local and protected common-harness code. Source review reconfirmed
+ADR 0322's independent-delivery prerequisite and the compatibility test's absent
+legacy batch-API contract. The architectural stop applies: no extraction or new
+behavior lock, cumulative runtime LOC delta 0, concepts delta 0; consolidation
+remains unmet. These heuristics do not exclude other duplication.
 Documentation diff/whitespace review applies; no PHP/shell files or symbols
 changed. Tests remain on the testing VM/CI; the devbox lesson records the boundary.
 
