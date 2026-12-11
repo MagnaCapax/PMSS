@@ -11,25 +11,30 @@ class RuntimeFileIdentityLifetimeSafetyTest extends TestCase
 {
     public function testRetiredStreamsStopBeforeLaterProbesAndMetadataPublication(): void
     {
-        $script = <<<'PHP'
+        $this->assertSame([
+            [false, null, true, ['safe'], false],
+            [false, null, true, ['safe', 'fstat'], false],
+            [false, null, true, ['safe', 'fstat', 'stat'], false],
+            [false, null, true, ['fstat'], false],
+        ], $this->observe(<<<'PHP'
 $rows = [];
 foreach ([[false, 'safe'], [false, 'fstat'], [false, 'stat'], [true, 'fstat']] as [$supplied, $phase]) {
     $GLOBALS['retireAt'] = $phase;
     $rows[] = check($supplied);
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame([
-            [false, null, true, ['safe'], false],
-            [false, null, true, ['safe', 'fstat'], false],
-            [false, null, true, ['safe', 'fstat', 'stat'], false],
-            [false, null, true, ['fstat'], false],
-        ], $this->observe($script));
+PHP));
     }
 
     public function testProbeFaultsRetainIdentityAndCallerOwnedSurvivors(): void
     {
-        $script = <<<'PHP'
+        $expected = [];
+        foreach ([0, 1] as $kind) {
+            foreach ([['safe'], ['safe', 'fstat'], ['safe', 'fstat', 'stat'], ['fstat']] as $events) {
+                foreach ([true, false] as $live) $expected[] = [null, null, true, $events, $live];
+            }
+        }
+        $this->assertSame($expected, $this->observe(<<<'PHP'
 $rows = [];
 foreach ([\RuntimeException::class, \Error::class] as $kind) {
     foreach ([[false, 'safe'], [false, 'fstat'], [false, 'stat'], [true, 'fstat']] as [$supplied, $phase]) {
@@ -42,19 +47,20 @@ foreach ([\RuntimeException::class, \Error::class] as $kind) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ([0, 1] as $kind) {
-            foreach ([['safe'], ['safe', 'fstat'], ['safe', 'fstat', 'stat'], ['fstat']] as $events) {
-                foreach ([true, false] as $live) $expected[] = [null, null, true, $events, $live];
-            }
-        }
-        $this->assertSame($expected, $this->observe($script));
+PHP));
     }
 
     public function testLiveStreamsKeepMatchingMetadataAndSuppliedSnapshotPolicy(): void
     {
-        $script = <<<'PHP'
+        $expected = [];
+        foreach ([false, true] as $supplied) {
+            foreach ([[true, ['dev' => 7, 'ino' => 19]], [false, ['dev' => 7, 'ino' => 19]],
+                [false, null], [$supplied, []], [true, ['dev' => PHP_INT_MIN, 'ino' => PHP_INT_MAX]]]
+                as [$match, $metadata]) {
+                $expected[] = [$match, $metadata, true, $supplied ? ['fstat'] : ['safe', 'fstat', 'stat'], true];
+            }
+        }
+        $this->assertSame($expected, $this->observe(<<<'PHP'
 $rows = [];
 foreach ([false, true] as $supplied) {
     foreach ([[['dev' => 7, 'ino' => 19], ['dev' => 7, 'ino' => 19]],
@@ -67,16 +73,7 @@ foreach ([false, true] as $supplied) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ([false, true] as $supplied) {
-            foreach ([[true, ['dev' => 7, 'ino' => 19]], [false, ['dev' => 7, 'ino' => 19]],
-                [false, null], [$supplied, []], [true, ['dev' => PHP_INT_MIN, 'ino' => PHP_INT_MAX]]]
-                as [$match, $metadata]) {
-                $expected[] = [$match, $metadata, true, $supplied ? ['fstat'] : ['safe', 'fstat', 'stat'], true];
-            }
-        }
-        $this->assertSame($expected, $this->observe($script));
+PHP));
     }
 
     /** Both independently delivered copies must satisfy the same lifetime assertions. */

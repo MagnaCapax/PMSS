@@ -22,7 +22,7 @@ final class RuntimeStreamWriteLifetimeSafetyTest extends TestCase
     /** Empty payloads remain successful without inspecting or consuming any supplied handle. */
     public function testEmptyPayloadsRetainNoIoSuccessForEveryHandleType(): void
     {
-        $script = <<<'PHP'
+        $this->assertSame([array_fill(0, 9, true), [], true, true], $this->observe(<<<'PHP'
 $stream = \pmssTestingMemoryStreamCreate();
 $closed = \pmssTestingMemoryStreamCreate(); \fclose($closed);
 $context = \stream_context_create();
@@ -36,15 +36,29 @@ try {
 } finally {
     \fclose($stream);
 }
-PHP;
-        $this->assertSame([array_fill(0, 9, true), [], true, true], $this->observe($script));
+PHP));
     }
 
     /** Observe bytes and lifetime before caller cleanup; all writes use private memory streams. */
     private function assertWrites(array $types): void
     {
         $cases = [['0', 1], ['payload', 7], ['payload', 2], ["a\0b", 3], ["a\0b", 1], ["line\r\n", 2]];
-        $script = '[$cases, $types] = '.var_export([$cases, $types], true).';'.<<<'PHP'
+        $expected = [];
+        foreach ($cases as [$payload, $chunk]) foreach ($types as $type) {
+            $writes = (int) ceil(strlen($payload) / $chunk);
+            foreach ([0, 1, $writes] as $retireAt) {
+                $events = [];
+                for ($index = 0; $index < ($retireAt ?: $writes); ++$index) {
+                    $events[] = ['write', substr($payload, $index * $chunk)];
+                }
+                if ($retireAt !== 0) $events[] = 'close';
+                $expected[] = [$retireAt === 0 ? true : ($type === null ? false : null),
+                    true, $retireAt === 0, $events,
+                    substr($payload, 0, ($retireAt ?: $writes) * $chunk)];
+            }
+        }
+        $this->assertSame($expected, $this->observe(
+            '[$cases, $types] = '.var_export([$cases, $types], true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$payload, $chunk]) foreach ($types as $type) {
     // Include a later complete-write retirement after a successful partial prefix.
@@ -64,22 +78,7 @@ foreach ($cases as [$payload, $chunk]) foreach ($types as $type) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ($cases as [$payload, $chunk]) foreach ($types as $type) {
-            $writes = (int) ceil(strlen($payload) / $chunk);
-            foreach ([0, 1, $writes] as $retireAt) {
-                $events = [];
-                for ($index = 0; $index < ($retireAt ?: $writes); ++$index) {
-                    $events[] = ['write', substr($payload, $index * $chunk)];
-                }
-                if ($retireAt !== 0) $events[] = 'close';
-                $expected[] = [$retireAt === 0 ? true : ($type === null ? false : null),
-                    true, $retireAt === 0, $events,
-                    substr($payload, 0, ($retireAt ?: $writes) * $chunk)];
-            }
-        }
-        $this->assertSame($expected, $this->observe($script));
+PHP));
     }
 
     /** Compare both independently delivered writers before checking their expected results. */

@@ -11,7 +11,8 @@ class StorageHealthNvmePathSafetyTest extends TestCase
 {
     public function testMalformedPathValuesReturnUnavailableBeforeCommandLookup(): void
     {
-        $script = 'namespace NvmePathValueFixture; require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
+        $this->assertSame(array_fill(0, 56, null), $this->pmssRunInlinePhpJson(
+            'namespace NvmePathValueFixture; require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function pmssCommandPath($command) { throw new \RuntimeException('Unexpected command lookup'); }
 PHP
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/deviceProbe.php',
@@ -38,14 +39,14 @@ $capture = \pmssTestingTextContainerCapture('/dev/nvme0n1', static function ($va
     return $results;
 }, 'Unexpected path conversion');
 echo json_encode($capture[0]);
-PHP;
-        $this->assertSame(array_fill(0, 56, null), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testScalarAndNullMetadataKeepProbeArgumentsAndPayload(): void
     {
         // Isolate the boundary without launching nvme or accessing a device.
-        $script = \PMSS\Testing\ProcessFixture\source('NvmeMetadataValueFixture', ['observe', 'operationObserve']).<<<'PHP'
+        $this->assertSame(array_fill(0, 12, [true, true, true]), $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('NvmeMetadataValueFixture', ['observe', 'operationObserve']).<<<'PHP'
 function pmssCommandPath($command) { return '/fixture/nvme'; }
 function pmssStorageHealthProbeCommand($kind, $kname, $command) {
     return observe([$kind, $kname, $command], ['command' => $command], 'probe');
@@ -71,8 +72,7 @@ foreach ($rows as $metadata) {
         $events[1] === [$command, 20]];
 }
 echo json_encode($results);
-PHP;
-        $this->assertSame(array_fill(0, 12, [true, true, true]), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testScalarNonNvmePathsKeepUnavailableResult(): void

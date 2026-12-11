@@ -10,7 +10,9 @@ class StorageHealthSmartOutputSafetyTest extends TestCase
     public function testCorruptOutputUsesUnavailableResultAndValidTextKeepsItsContract(): void
     {
         // No real device, command lookup, lock or process is used by this fixture.
-        $script = \PMSS\Testing\ProcessFixture\source('SmartOutputSafetyFixture', ['observe', 'operationObserve']).'require_once '.
+        $this->assertSame(array_fill(0, 242, ['snapshot contract' => true,
+            'command and timeout contract' => true]), array_values($this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('SmartOutputSafetyFixture', ['observe', 'operationObserve']).'require_once '.
             var_export($this->pmssRepoPath('scripts/lib/storageHealth.php'), true).';'.<<<'PHP'
 function is_readable($path) { return observe(['readable', $path], true, 'readable'); }
 function pmssCommandPath($name) { return observe(['lookup', $name], '/fixture/smartctl', 'lookup'); }
@@ -62,8 +64,6 @@ foreach ($cases as $index => [$stdout, $stderr]) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 242, ['snapshot contract' => true,
-            'command and timeout contract' => true]), array_values($this->pmssRunInlinePhpJson($script)));
+PHP)));
     }
 }

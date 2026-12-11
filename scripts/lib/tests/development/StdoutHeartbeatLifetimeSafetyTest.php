@@ -11,34 +11,24 @@ final class StdoutHeartbeatLifetimeSafetyTest extends TestCase
     /** Retired children cannot be polled, retained or cleaned up twice. */
     public function testRetirementStopsBeforePollingOrOwnershipTransfer(): void
     {
-        $script = <<<'PHP'
-$rows = [];
-foreach (['register', 'status'] as $phase) foreach ([true, false] as $running) {
-    $rows[] = check($phase, true, $running);
-}
-echo json_encode($rows);
-PHP;
         $expected = [];
         foreach ([['open', 'register'], ['open', 'register', 'status']] as $events) {
             foreach ([true, false] as $running) {
                 $expected[] = [null, true, false, false, $events, $events, true];
             }
         }
-        $this->assertSame($expected, $this->observe($script));
+        $this->assertSame($expected, $this->observe(<<<'PHP'
+$rows = [];
+foreach (['register', 'status'] as $phase) foreach ([true, false] as $running) {
+    $rows[] = check($phase, true, $running);
+}
+echo json_encode($rows);
+PHP));
     }
 
     /** Preserve original faults and clean up only a surviving child. */
     public function testObservationFaultsKeepIdentityAndClearPublishedState(): void
     {
-        $script = <<<'PHP'
-$rows = [];
-foreach (['register', 'status'] as $phase) foreach ([true, false] as $retire) {
-    foreach ([\RuntimeException::class, \Error::class] as $kind) {
-        $rows[] = check($phase, $retire, true, new $kind('observation failure'));
-    }
-}
-echo json_encode($rows);
-PHP;
         $expected = [];
         foreach ([['open', 'register'], ['open', 'register', 'status']] as $events) {
             foreach ([true, false] as $retire) {
@@ -48,7 +38,15 @@ PHP;
                 }
             }
         }
-        $this->assertSame($expected, $this->observe($script));
+        $this->assertSame($expected, $this->observe(<<<'PHP'
+$rows = [];
+foreach (['register', 'status'] as $phase) foreach ([true, false] as $retire) {
+    foreach ([\RuntimeException::class, \Error::class] as $kind) {
+        $rows[] = check($phase, $retire, true, new $kind('observation failure'));
+    }
+}
+echo json_encode($rows);
+PHP));
     }
 
     /** Native running and stopped observations retain their existing ownership policies. */
@@ -65,7 +63,8 @@ PHP;
     /** Memory streams stand in for children; native stream probes expose stale-handle use. */
     private function observe(string $script): array
     {
-        $fixture = \PMSS\Testing\ProcessFixture\source('HeartbeatLifetimeFixture',
+        return $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('HeartbeatLifetimeFixture',
             ['observe', 'processOpen', 'warningsThrow']).<<<'PHP'
 function getmypid() { return 1234; }
 function proc_open($command, $descriptor, &$pipes) {
@@ -107,8 +106,7 @@ function check($phase, $retire, $running, $failure = null) {
     }
 }
 warningsThrow();
-PHP;
-        return $this->pmssRunInlinePhpJson($fixture
+PHP
             .\pmssTestingFunctionExport('pmssProcessTerminateAndClose', 'HeartbeatLifetimeFixture')
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/stdoutHeartbeat.php', 'HeartbeatLifetimeFixture')
             .$script);
