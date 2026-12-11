@@ -80,11 +80,10 @@ PHP;
     /** Intercept scripts/lib/network/fireqosReconcile.php I/O; use the real fireqosRender.php decoder. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('FireqosAppliedEvidenceFixture', ['observe', 'operationObserve'])
+        return \PMSS\Testing\ProcessFixture\source('FireqosAppliedEvidenceFixture', ['observe', 'operationObserve'])
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/network/fireqos.php'), true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';';
-        $script .= <<<'PHP'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'.<<<'PHP'
 function pmssCommandPath($binary) { return '/fixture/fireqos'; }
 function networkFireqosUserCaps($config, $users) { return ['fixtur01' => ['uid' => 1001, 'cap' => 25]]; }
 function pmssResolvePathFromEnv($key, $default) { return '/fixture/policy'; }
@@ -103,7 +102,7 @@ function reconcileObserve(array $reads): array {
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 $valid = "class group users\nclass fixtur01 ceil 25Mbit\nclass group end\n";
-PHP;
-        return $script.\pmssTestingFunctionExports(['networkFireqosReconcile'], 'FireqosAppliedEvidenceFixture');
+PHP
+            .\pmssTestingFunctionExports(['networkFireqosReconcile'], 'FireqosAppliedEvidenceFixture');
     }
 }

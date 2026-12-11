@@ -114,7 +114,7 @@ PHP;
     /** Intercept all commands, filesystem reads and topology walks, including default callbacks. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('CgroupDeviceObservationFixture', ['observe', 'operationObserve'])
+        return \PMSS\Testing\ProcessFixture\source('CgroupDeviceObservationFixture', ['observe', 'operationObserve'])
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function pmssCommandPath($name) { return observe(['lookup', $name], '/fixture/findmnt', 'lookup'); }
 function shell_exec($command) { return observe(['shell', $command], $GLOBALS['raw'], 'shell'); }
@@ -126,7 +126,7 @@ function pmssBlockDeviceLeaves($device, $root, $globber) {
     return observe(['topology', $device, $root], ['leaves' => [], 'complete' => true], 'topology');
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/readIopsStorage.php', 'CgroupDeviceObservationFixture');
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/readIopsStorage.php', 'CgroupDeviceObservationFixture');
     }
 }

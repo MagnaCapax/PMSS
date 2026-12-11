@@ -109,7 +109,7 @@ PHP;
     /** Load scripts/lib/storageBenchmark.php with all RAID discovery and reads intercepted. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkMdSyncValueFixture', ['observe', 'operationObserve']).'require_once '
+        return \PMSS\Testing\ProcessFixture\source('BenchmarkMdSyncValueFixture', ['observe', 'operationObserve']).'require_once '
             .var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';$actions = '.var_export(self::ACTIONS, true).';'.<<<'PHP'
 function glob($pattern) { return observe(['glob', $pattern], array_keys($GLOBALS['values']), 'glob'); }
 function is_readable($path) { return observe(['readable', $path], ($GLOBALS['unreadable'] ?? null) !== $path, 'readable'); }
@@ -117,8 +117,8 @@ function file_get_contents($path) { return observe(['read', $path], $GLOBALS['va
 $first = '/fixture/sys/block/md0/md/sync_action';
 $second = '/fixture/sys/block/md1/md/sync_action';
 $third = '/fixture/sys/block/md2/md/sync_action';
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php',
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php',
             'BenchmarkMdSyncValueFixture');
     }
 }

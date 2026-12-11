@@ -78,10 +78,9 @@ PHP;
     /** Intercept scripts/lib/storageBenchmark/homeDeviceInspection.php observations without host I/O. */
     private function fixtureScript(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkHomeDeviceEvidenceFixture', ['observe', 'operationObserve'])
+        return \PMSS\Testing\ProcessFixture\source('BenchmarkHomeDeviceEvidenceFixture', ['observe', 'operationObserve'])
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';';
-        $script .= <<<'PHP'
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function file_get_contents($path) { return observe(['read', $path], $GLOBALS['metadata'][basename($path)], 'read'); }
 function is_dir($path) { return observe(['directory', $path], $GLOBALS['probes']['directory'], 'directory'); }
 function file_exists($path) { return observe(['exists', $path], $GLOBALS['probes']['exists'], 'exists'); }
@@ -92,8 +91,8 @@ $resolve = static function () {
         static function ($path) { return observe(['canonical', $path], $path, 'canonical'); },
         static function ($path) { return observe(['size', $path], 1048576, 'size'); });
 };
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace(
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace(
             'scripts/lib/storageBenchmark/homeDeviceInspection.php', 'BenchmarkHomeDeviceEvidenceFixture');
     }
 }

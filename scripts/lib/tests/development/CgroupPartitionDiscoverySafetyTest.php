@@ -121,7 +121,7 @@ PHP;
     /** Inject discovery and intercept default or injected reads without filesystem access. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('CgroupPartitionDiscoveryFixture', ['observe', 'operationObserve'])
+        return \PMSS\Testing\ProcessFixture\source('CgroupPartitionDiscoveryFixture', ['observe', 'operationObserve'])
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function glob($pattern) { return observe(['glob', $pattern], $GLOBALS['paths'], 'glob'); }
 function file_get_contents($path) { return observe(['read', $path], " \t8:0\r\n", 'read'); }
@@ -131,7 +131,7 @@ function resolveObserve($paths, $injected): array {
         ['/dev/sda1', $injected ? __NAMESPACE__.'\\file_get_contents' : null, __NAMESPACE__.'\\glob']);
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/readIopsStorage.php', 'CgroupPartitionDiscoveryFixture');
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/readIopsStorage.php', 'CgroupPartitionDiscoveryFixture');
     }
 }

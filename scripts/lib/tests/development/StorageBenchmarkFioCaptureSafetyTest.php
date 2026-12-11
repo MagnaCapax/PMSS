@@ -62,7 +62,7 @@ PHP;
     /** Intercept scripts/lib/storageBenchmark/fio.php acquisition and parsing; no files or commands run. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkFioCaptureFixture', ['observe', 'operationObserve']).'require_once '
+        return \PMSS\Testing\ProcessFixture\source('BenchmarkFioCaptureFixture', ['observe', 'operationObserve']).'require_once '
             .var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function pmssCreatePrivateTempFile($prefix) { return observe(['allocate', $prefix], '/fixture/fio.json', 'allocate'); }
 function runCommand($command, $verbose) { return observe(['execute', $command, $verbose], $GLOBALS['rc'], 'execute'); }
@@ -78,8 +78,8 @@ function fioObserve($payload, $rc = 0) {
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 $valid = '{"jobs":[{"read":{"iops":2}}]}';
-PHP;
-        return $script.'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'
+PHP
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark/fio.php', 'BenchmarkFioCaptureFixture');
     }
 }

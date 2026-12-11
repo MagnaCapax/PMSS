@@ -60,7 +60,7 @@ PHP;
     /** Intercept acquisition beside the real cap resolver; promote all warnings to exceptions. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('FireqosObservationTypeFixture', ['observe', 'operationObserve'])
+        return \PMSS\Testing\ProcessFixture\source('FireqosObservationTypeFixture', ['observe', 'operationObserve'])
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/network/fireqos.php'), true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function pmssResolvePathFromEnv($key, $default) { return '/fixture/state'; }
@@ -77,7 +77,7 @@ function capsObserve($uid, $cap) {
         [['throttle' => ['max' => 90]], ['fixtur01', 'fixtur02']]);
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        return $script.\pmssTestingFunctionExport('networkFireqosUserCaps', 'FireqosObservationTypeFixture');
+PHP
+            .\pmssTestingFunctionExport('networkFireqosUserCaps', 'FireqosObservationTypeFixture');
     }
 }

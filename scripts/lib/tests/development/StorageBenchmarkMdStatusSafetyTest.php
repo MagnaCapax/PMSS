@@ -10,10 +10,9 @@ class StorageBenchmarkMdStatusSafetyTest extends TestCase
     /** Load the inspector in isolation; no command, sysfs read or device probe runs. */
     private function fixtureScript(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkMdStatusFixture', ['observe', 'operationObserve']).'require_once '.
-            var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).";\n";
-        $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';';
-        $script .= <<<'PHP'
+        return \PMSS\Testing\ProcessFixture\source('BenchmarkMdStatusFixture', ['observe', 'operationObserve']).'require_once '.
+            var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).";\n"
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function file_get_contents($path) { return observe($path, $GLOBALS['metadata'][basename($path)], 'read'); }
 function is_dir($path) { return true; }
 function file_exists($path) { return false; }
@@ -23,8 +22,8 @@ $resolve = static function () {
         static function ($path) { return $path; },
         static function ($path) { return 1048576; });
 };
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace(
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace(
             'scripts/lib/storageBenchmark/homeDeviceInspection.php', 'BenchmarkMdStatusFixture');
     }
 

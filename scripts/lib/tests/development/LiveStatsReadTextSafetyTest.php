@@ -48,7 +48,7 @@ PHP;
     /** Intercept scripts/lib/liveStats.php reads; only the tail's private memory stream is opened. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('LiveStatsReadTextFixture', ['operationObserve']).'require_once '
+        return \PMSS\Testing\ProcessFixture\source('LiveStatsReadTextFixture', ['operationObserve']).'require_once '
             .var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function is_link($path) { return false; }
 function is_file($path) { return true; }
@@ -70,7 +70,7 @@ function observe($payload) {
     return array_merge($values, [$events, is_resource($GLOBALS['tailStream'])]);
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/liveStats.php', 'LiveStatsReadTextFixture');
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/liveStats.php', 'LiveStatsReadTextFixture');
     }
 }

@@ -112,7 +112,7 @@ PHP;
     /** Intercept every filesystem boundary; the optional globber retains caller scope. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BlockDeviceLeavesObservationFixture', ['observe', 'operationObserve'])
+        return \PMSS\Testing\ProcessFixture\source('BlockDeviceLeavesObservationFixture', ['observe', 'operationObserve'])
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function is_dir($path) { return observe(['dir', $path], !($GLOBALS['phase'] === 'parent' && $path === '/fixture/sys/sda1'), 'dir'); }
 function is_file($path) { return observe(['file', $path], $GLOBALS['phase'] === 'real' && $path === '/fixture/sys/sda1/partition', 'file'); }
@@ -127,7 +127,7 @@ function walkObserve($phase, $value, $list = false) {
         '/fixture/sys', __NAMESPACE__.'\\glob', static function ($name) { observe(['visit', $name], null, 'visit'); }]);
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/blockDeviceLeaves.php', 'BlockDeviceLeavesObservationFixture');
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/blockDeviceLeaves.php', 'BlockDeviceLeavesObservationFixture');
     }
 }
