@@ -44,7 +44,18 @@ class QuotaHeaderShortReadSafetyTest extends TestCase
             $cases[] = [$type, null, false, 'error', null, true, false];
         }
 
-        $script = \PMSS\Testing\ProcessFixture\source('QuotaHeaderShortReadFixture', ['observe']).<<<'PHP'
+        $expected = [];
+        foreach ($cases as [$type, $header, $stat, $statFault, $closeFault, $closed, $fresh]) {
+            $short = $header !== null && strlen($header) < 16;
+            $throws = $closeFault !== null || ($short && $statFault !== null);
+            $events = [['open', '/fixture/quota/aquota.'.$type, 'rb'], ['read', true, 8]];
+            if ($short) $events[] = ['stat', true];
+            $events[] = ['close', true];
+            $commands = $throws ? null : ['quotacheck -v'.$type[0].'mn'.($fresh ? 'cb' : '').' /home'];
+            $expected[] = [$commands, true, false, $events];
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('QuotaHeaderShortReadFixture', ['observe']).<<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamOperationCapture;
 // Only private memory streams are acquired; quota commands and live files are never used.
 function is_file($path) { return true; }
@@ -86,17 +97,6 @@ foreach ($cases as [$type, $header, $stat, $statFault, $closeFault, $closed]) {
     $results[] = [$commands, $caught === $failure, (bool) $live, $GLOBALS['events']];
 }
 echo json_encode($results);
-PHP;
-        $expected = [];
-        foreach ($cases as [$type, $header, $stat, $statFault, $closeFault, $closed, $fresh]) {
-            $short = $header !== null && strlen($header) < 16;
-            $throws = $closeFault !== null || ($short && $statFault !== null);
-            $events = [['open', '/fixture/quota/aquota.'.$type, 'rb'], ['read', true, 8]];
-            if ($short) $events[] = ['stat', true];
-            $events[] = ['close', true];
-            $commands = $throws ? null : ['quotacheck -v'.$type[0].'mn'.($fresh ? 'cb' : '').' /home'];
-            $expected[] = [$commands, true, false, $events];
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

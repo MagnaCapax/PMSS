@@ -48,7 +48,9 @@ PHP
 
     public function testOnlyNativeRemovalSuccessCertifiesCleanup(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $expected = array_fill(0, 12, [false, self::CLEANUP]);
+        $expected[] = [true, self::CLEANUP];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach (array_merge($malformed, [true]) as $removed) {
     $GLOBALS['removed'] = $removed;
@@ -56,15 +58,23 @@ foreach (array_merge($malformed, [true]) as $removed) {
         ['/fixture/data', ['dev' => 7, 'ino' => 19]]);
 }
 echo json_encode($rows);
-PHP;
-        $expected = array_fill(0, 12, [false, self::CLEANUP]);
-        $expected[] = [true, self::CLEANUP];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testMalformedRegistrationStopsBeforeAllocationAndRetainsCleanupRetry(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $expected = [];
+        foreach (array_keys(self::SIGNALS) as $name) {
+            $events = ['free', 'reserve', 'register', ['async', true]];
+            foreach (self::SIGNALS as $signalName => $signal) {
+                $events[] = ['signal', $signal, true];
+                if ($signalName === $name) break;
+            }
+            $events = array_merge($events, self::CLEANUP);
+            $expected = array_merge($expected, array_fill(0, 12,
+                [null, true, $events, array_merge($events, self::CLEANUP)]));
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ($GLOBALS['signals'] as $name => $signal) {
     foreach ($malformed as $registered) {
@@ -81,40 +91,28 @@ foreach ($GLOBALS['signals'] as $name => $signal) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach (array_keys(self::SIGNALS) as $name) {
-            $events = ['free', 'reserve', 'register', ['async', true]];
-            foreach (self::SIGNALS as $signalName => $signal) {
-                $events[] = ['signal', $signal, true];
-                if ($signalName === $name) break;
-            }
-            $events = array_merge($events, self::CLEANUP);
-            $expected = array_merge($expected, array_fill(0, 12,
-                [null, true, $events, array_merge($events, self::CLEANUP)]));
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testNativeRegistrationAndMissingExtensionsKeepTheirHandling(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame([
+            [null, [['async', true], ['signal', 101, true], ['signal', 102, true], ['signal', 103, true]]],
+            [null, []], [null, []],
+        ], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ([[], ['pcntl_signal'], ['pcntl_async_signals']] as $missing) {
     $GLOBALS['missing'] = $missing;
     $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkSignalExitInstall');
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame([
-            [null, [['async', true], ['signal', 101, true], ['signal', 102, true], ['signal', 103, true]]],
-            [null, []], [null, []],
-        ], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testRemovalThrowablesPropagateUnchanged(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 2, [null, true, self::CLEANUP]),
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach (caseKinds(['unlink' => 'cleanup']) as $type) {
     [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
@@ -122,7 +120,6 @@ foreach (caseKinds(['unlink' => 'cleanup']) as $type) {
     $rows[] = [$result, $caught === $GLOBALS['faults']['unlink'], $events];
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 2, [null, true, self::CLEANUP]), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

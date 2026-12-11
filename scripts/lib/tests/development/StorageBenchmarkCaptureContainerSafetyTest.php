@@ -9,7 +9,11 @@ class StorageBenchmarkCaptureContainerSafetyTest extends TestCase
 {
     public function testMalformedContainersStayUnavailableWithoutOffsetOrConversionHooks(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $expected = [];
+        foreach ([0, 1, 124] as $rc) {
+            array_push($expected, ...array_fill(0, 22, $this->expected($rc)));
+        }
+        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('1048576', static function ($containers) {
     $offsets = new class extends \ArrayObject {
         public function offsetExists($key): bool { throw new \RuntimeException('Unexpected offset inspection'); }
@@ -22,25 +26,11 @@ echo json_encode(\pmssTestingTextContainerCapture('1048576', static function ($c
     }
     return $rows;
 }));
-PHP;
-        $expected = [];
-        foreach ([0, 1, 124] as $rc) {
-            array_push($expected, ...array_fill(0, 22, $this->expected($rc)));
-        }
-        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testArrayCapturesKeepFieldsDefaultsCommandOrderAndPublication(): void
     {
-        $script = $this->fixture().<<<'PHP'
-$rows = [];
-foreach ([[], ['stdout' => null, 'stderr' => null], ['rc' => 0, 'stdout' => '1048576'],
-    ['rc' => 0, 'stdout' => " 001048576\n", 'stderr' => null],
-    ['rc' => 0, 'stdout' => 'ignored', 'stderr' => '2097152 bytes copied, 0.5 s, 2.1 MB/s']] as $capture) {
-    $rows[] = captureObserve($capture, 0);
-}
-echo json_encode($rows);
-PHP;
         $expected = array_fill(0, 2, $this->expected(0));
         $row = $this->expected(0);
         $row[0] = $row[1] = '1048576';
@@ -55,7 +45,15 @@ PHP;
             'params' => ['bs' => '1M', 'count' => 2, 'skip_blocks' => 3], 'ok' => true,
             'metrics' => ['seqread_MBps' => 2.1, 'elapsed_s' => 0.5]];
         $expected[] = $row;
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$rows = [];
+foreach ([[], ['stdout' => null, 'stderr' => null], ['rc' => 0, 'stdout' => '1048576'],
+    ['rc' => 0, 'stdout' => " 001048576\n", 'stderr' => null],
+    ['rc' => 0, 'stdout' => 'ignored', 'stderr' => '2097152 bytes copied, 0.5 s, 2.1 MB/s']] as $capture) {
+    $rows[] = captureObserve($capture, 0);
+}
+echo json_encode($rows);
+PHP));
     }
 
     /** Pin missing fields, retained status and the failed publication shape independently. */

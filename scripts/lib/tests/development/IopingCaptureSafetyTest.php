@@ -17,7 +17,8 @@ class IopingCaptureSafetyTest extends TestCase
                 124.0, 137.5, INF, NAN, [], [0]]) as [, $capture]) $captures[] = $capture;
         foreach (\pmssTestingFieldMutations(['rc' => 0, 'stdout' => '', 'stderr' => $output], ['stdout', 'stderr'],
             [null, false, true, 0, 1.5, [], ['time=1 ms']]) as [, $capture]) $captures[] = $capture;
-        $script = $this->fixture().'$captures = '.var_export($captures, true).';'.<<<'PHP'
+        $this->assertSame(array_fill(0, count($captures) + 12, [[null, null, null], array_fill(0, 3, self::CALL)]),
+            $this->pmssRunInlinePhpJson($this->fixture().'$captures = '.var_export($captures, true).';'.<<<'PHP'
 $stream = \pmssTestingMemoryStreamCreate();
 $text = \pmssTestingStringableValue('', new \RuntimeException('unexpected text conversion'));
 foreach ([$stream, new \stdClass(), $text] as $value) {
@@ -30,9 +31,7 @@ $rows = [];
 foreach ($captures as $capture) $rows[] = captureObserve($capture);
 \fclose($stream);
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, count($captures) + 12, [[null, null, null], array_fill(0, 3, self::CALL)]),
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testNativeStatusesPreserveStreamPrecedenceAndCensoredTimeouts(): void
@@ -57,19 +56,22 @@ PHP;
             $cases[] = [['rc' => $status, 'stdout' => $output],
                 ["time=1.000000 ms\ntime=3.000000 ms\ncensored time=60000 ms", null, 3.0]];
         }
-        $script = $this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
+        $expected = [];
+        foreach ($cases as $case) $expected[] = [$case[1], array_fill(0, 3, self::CALL)];
+        $this->assertSame($expected,
+            $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$capture]) $rows[] = captureObserve($capture);
 echo json_encode($rows, JSON_PRESERVE_ZERO_FRACTION);
-PHP;
-        $expected = [];
-        foreach ($cases as $case) $expected[] = [$case[1], array_fill(0, 3, self::CALL)];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testTimeoutAndUnusedStreamsNeverConvertObjectsOrConsumeResources(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $expected = array_merge(...array_fill(0, 3, ['censored time=60000 ms',
+            'censored time=60000 ms', null, 'time=2 ms']));
+        $expected[] = 0;
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $stream = \pmssTestingMemoryStreamCreate('time=1 ms');
 $text = \pmssTestingStringableValue('', new \RuntimeException('unexpected text conversion'));
 $rows = [];
@@ -84,11 +86,7 @@ foreach ([$stream, new \stdClass(), $text] as $value) {
 $rows[] = \ftell($stream);
 \fclose($stream);
 echo json_encode($rows);
-PHP;
-        $expected = array_merge(...array_fill(0, 3, ['censored time=60000 ms',
-            'censored time=60000 ms', null, 'time=2 ms']));
-        $expected[] = 0;
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Pin the existing command and hard timeout independently of the capture decoder. */
