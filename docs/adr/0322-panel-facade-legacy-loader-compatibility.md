@@ -435,6 +435,26 @@ Documentation whitespace review applies; no PHP/shell files or symbols changed.
 Tests remain on the testing VM/CI; cooling-period and protected harness files
 remain untouched. These scan thresholds do not exclude other duplication.
 
+The 2026-12-11 mode-3 size survey also considered the large panel index, not
+only the three facades. `etc/skel/www/index.php` documents that remote frame
+evaluation can replace the executing index during an on-load heal, followed by
+a single redirect to the refreshed wrapper. Its quota and tab-discovery helpers
+currently reside in that page. Extracting them adds sibling dependencies to an
+independently refreshed entrypoint; the local skeleton manifest alone does not
+establish delivery through that external path. The complete-group delivery
+prerequisite therefore also applies to a proposed index split.
+
+Bounded source review additionally covered older account statistics, resource
+aggregation, storage benchmark reporting, network discovery, resource-option
+projection, configuration storage and application installers. No safe, substantial
+net-negative arc was established within 20 files/2,000 changed lines. This does
+not establish that no further simplification exists. The architectural/uncertainty
+stop applies: cumulative runtime LOC delta 0; concepts delta 0; no new behavior
+lock, so the simplification objective remains unmet. Only this record changed;
+runtime, tests, cooling-period and protected harness paths remain unchanged.
+Documentation diff/whitespace review applies; no PHP/shell files or symbols
+changed. Test execution stays on the testing VM/CI.
+
 ## References
 
 - #1254
