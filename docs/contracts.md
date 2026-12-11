@@ -345,6 +345,11 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
 - `pmssLockFileHandleMatchesPath($handle, string $path, ?array $pathStat=null, ?array &$handleStat=null): bool`
   confirms matching device/inode metadata; supplied path snapshots can reuse
   returned handle metadata. Invalid/closed handles and unreadable metadata return false.
+  Both the operator matcher and its customer-local support copy recheck the
+  borrowed stream after path and metadata probes. Retirement returns `false`
+  with null output metadata before later probes or stale evidence publication;
+  probe throwables and ownership of surviving streams remain unchanged.
+  `RuntimeFileIdentityLifetimeSafetyTest` exercises both copies on testing machines.
 
 - `pmssStreamHandleIsOpen($handle): bool` accepts only live stream resources.
   Lock, snapshot, TTY, and command-pipe callers keep their existing failure results
@@ -369,7 +374,7 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   flushing or closing the caller's stream. `RuntimeStreamWriteCountSafetyTest`
   exercises the same malformed, oversized and valid partial-write cases against
   both independently loaded copies on the testing machine.
-  The operator writer also requires a live handle after its final write before
+  Both copies also require a live handle after their final write before
   reporting success. Retirement during a complete write retains the `false`
   failure result; empty payloads still perform no I/O and return `true`.
   `RuntimeStreamWriteLifetimeSafetyTest` covers retirement, throwable identity,

@@ -50,7 +50,13 @@ function pmssSupportLocalLockFileHandleMatchesPath($handle, string $path, ?array
 {
     $handleStat = null; $validateLockPath = $pathStat === null;
     if (!pmssSupportLocalStreamHandleIsOpen($handle) || ($validateLockPath && !pmssSupportLocalLockFilePathIsSafe($path))) return false;
-    $observedHandleStat = @fstat($handle); $pathStat = $validateLockPath ? @stat($path) : $pathStat;
+    // Path and metadata callbacks may retire the borrowed stream between probes.
+    if (!pmssSupportLocalStreamHandleIsOpen($handle)) return false;
+    $observedHandleStat = @fstat($handle);
+    if (!pmssSupportLocalStreamHandleIsOpen($handle)) return false;
+    $pathStat = $validateLockPath ? @stat($path) : $pathStat;
+    // Never publish stale inode evidence or certify a match for a closed stream.
+    if (!pmssSupportLocalStreamHandleIsOpen($handle)) return false;
     $handleStat = is_array($observedHandleStat) ? $observedHandleStat : null;
     if ($handleStat === null || !is_array($pathStat)) return false;
     if (!$validateLockPath) return pmssSupportLocalFilesystemStatSameInode($handleStat, $pathStat);
@@ -118,6 +124,7 @@ function pmssSupportLocalStreamWriteAll($handle, string $payload): bool
         // Impossible progress cannot certify completion or enter offset arithmetic.
         if (!is_int($written) || $written < 1 || $written > $length - $offset) return false;
     }
-    return true;
+    // The final write can retire the stream too; empty payloads still require no live handle.
+    return $length === 0 || pmssSupportLocalStreamHandleIsOpen($handle);
 }
 

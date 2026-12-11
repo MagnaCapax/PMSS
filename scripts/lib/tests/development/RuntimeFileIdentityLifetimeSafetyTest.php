@@ -1,10 +1,11 @@
 <?php
-/** Verify borrowed-stream lifetimes in scripts/lib/runtime/filesystem.php's inode matcher. */
+/** Verify borrowed-stream lifetimes in scripts/lib/runtime/filesystem.php and pmssSupport/localFilesystem.php. */
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../../runtime.php';
 require_once __DIR__.'/../../testing/processFixture.php';
+require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssSupport/localFilesystem.php';
 
 class RuntimeFileIdentityLifetimeSafetyTest extends TestCase
 {
@@ -78,8 +79,16 @@ PHP;
         $this->assertSame($expected, $this->observe($script));
     }
 
-    /** Intercept path probes; native memory-stream operations expose stale-handle use. */
+    /** Both independently delivered copies must satisfy the same lifetime assertions. */
     private function observe(string $script): array
+    {
+        $runtime = $this->observeCopy($script, 'pmss');
+        $this->assertSame($runtime, $this->observeCopy($script, 'pmssSupportLocal'), 'Customer-local inode lifetime');
+        return $runtime;
+    }
+
+    /** Intercept path probes; native memory-stream operations expose stale-handle use. */
+    private function observeCopy(string $script, string $prefix): array
     {
         $fixture = \PMSS\Testing\ProcessFixture\source('FileIdentityLifetimeFixture', ['observe']).<<<'PHP'
 $GLOBALS['opened'] = $GLOBALS['named'] = ['dev' => 7, 'ino' => 19];
@@ -88,6 +97,7 @@ function probe($phase, $result) {
     return observe($phase, $result);
 }
 function pmssLockFilePathIsSafe($path) { return probe('safe', true); }
+function pmssSupportLocalLockFilePathIsSafe($path) { return probe('safe', true); }
 function fstat($handle) { \fstat($handle); return probe('fstat', $GLOBALS['opened']); }
 function stat($path) { return probe('stat', $GLOBALS['named']); }
 function check($supplied) {
@@ -95,7 +105,7 @@ function check($supplied) {
     $stream = $GLOBALS['stream'] = \pmssTestingMemoryStreamCreate('state');
     $metadata = ['stale' => true];
     try {
-        [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssLockFileHandleMatchesPath',
+        [$result, $caught] = pmssTestingOperationCapture($GLOBALS['matcher'],
             [$stream, '/fixture/state', $supplied ? $GLOBALS['named'] : null, &$metadata]);
         return [$result, $metadata, $caught === ($GLOBALS['failure'] ?? null),
             $GLOBALS['events'], is_resource($stream)];
@@ -106,8 +116,9 @@ function check($supplied) {
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP;
-        $fixture .= \pmssTestingFunctionExports(['pmssStreamHandleIsOpen', 'pmssFilesystemStatSameInode',
-            'pmssLockFileHandleMatchesPath'], 'FileIdentityLifetimeFixture');
+        $fixture .= \pmssTestingFunctionExports([$prefix.'StreamHandleIsOpen', $prefix.'FilesystemStatSameInode',
+            $prefix.'LockFileHandleMatchesPath'], 'FileIdentityLifetimeFixture');
+        $fixture .= '$GLOBALS["matcher"] = '.var_export('FileIdentityLifetimeFixture\\'.$prefix.'LockFileHandleMatchesPath', true).';';
         return $this->pmssRunInlinePhpJson($fixture.$script);
     }
 }

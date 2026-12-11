@@ -1,5 +1,5 @@
 <?php
-/** Verify scripts/lib/runtime/filesystemStream.php write completion against borrowed-stream retirement. */
+/** Verify scripts/lib/runtime/filesystemStream.php and pmssSupport/localFilesystem.php against write retirement. */
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
@@ -22,7 +22,7 @@ final class RuntimeStreamWriteLifetimeSafetyTest extends TestCase
     /** Empty payloads remain successful without inspecting or consuming any supplied handle. */
     public function testEmptyPayloadsRetainNoIoSuccessForEveryHandleType(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $script = <<<'PHP'
 $stream = \pmssTestingMemoryStreamCreate();
 $closed = \pmssTestingMemoryStreamCreate(); \fclose($closed);
 $context = \stream_context_create();
@@ -30,21 +30,21 @@ $GLOBALS['events'] = [];
 $rows = [];
 try {
     foreach ([null, false, 0, 'invalid', [], new \stdClass(), $context, $closed, $stream] as $handle) {
-        $rows[] = pmssStreamWriteAll($handle, '');
+        $rows[] = $writer($handle, '');
     }
     echo json_encode([$rows, $GLOBALS['events'], is_resource($context), is_resource($stream)]);
 } finally {
     \fclose($stream);
 }
 PHP;
-        $this->assertSame([array_fill(0, 9, true), [], true, true], $this->pmssRunInlinePhpJson($script));
+        $this->assertSame([array_fill(0, 9, true), [], true, true], $this->observe($script));
     }
 
     /** Observe bytes and lifetime before caller cleanup; all writes use private memory streams. */
     private function assertWrites(array $types): void
     {
         $cases = [['0', 1], ['payload', 7], ['payload', 2], ["a\0b", 3], ["a\0b", 1], ["line\r\n", 2]];
-        $script = $this->fixture().'[$cases, $types] = '.var_export([$cases, $types], true).';'.<<<'PHP'
+        $script = '[$cases, $types] = '.var_export([$cases, $types], true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$payload, $chunk]) foreach ($types as $type) {
     // Include a later complete-write retirement after a successful partial prefix.
@@ -54,7 +54,7 @@ foreach ($cases as [$payload, $chunk]) foreach ($types as $type) {
         $GLOBALS['retireAt'] = $retireAt;
         $GLOBALS['failure'] = $type === null || $retireAt === 0 ? null : new $type('write retired');
         try {
-            [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssStreamWriteAll', [$handle, $payload]);
+            [$result, $caught] = \pmssTestingOperationCapture($writer, [$handle, $payload]);
             $open = is_resource($handle);
             if ($open) { \rewind($handle); $GLOBALS['bytes'] = \stream_get_contents($handle); }
             $rows[] = [$result, $caught === $GLOBALS['failure'], $open, $GLOBALS['events'], $GLOBALS['bytes']];
@@ -79,11 +79,20 @@ PHP;
                     substr($payload, 0, ($retireAt ?: $writes) * $chunk)];
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+        $this->assertSame($expected, $this->observe($script));
+    }
+
+    /** Compare both independently delivered writers before checking their expected results. */
+    private function observe(string $script): array
+    {
+        $runtime = $this->pmssRunInlinePhpJson($this->fixture('pmss').$script);
+        $this->assertSame($runtime, $this->pmssRunInlinePhpJson($this->fixture('pmssSupportLocal').$script),
+            'Customer-local write lifetime');
+        return $runtime;
     }
 
     /** Intercept fwrite only; native stream probes expose stale-handle retries. */
-    private function fixture(): string
+    private function fixture(string $prefix): string
     {
         $script = \PMSS\Testing\ProcessFixture\source('StreamWriteLifetimeFixture', ['warningsThrow']).<<<'PHP'
 function fwrite($handle, $payload) {
@@ -97,7 +106,9 @@ function fwrite($handle, $payload) {
 }
 warningsThrow();
 PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemStream.php',
-            'StreamWriteLifetimeFixture');
+        return $script.$this->pmssInlinePhpLibraryInNamespace($prefix === 'pmss'
+            ? 'scripts/lib/runtime/filesystemStream.php' : 'etc/skel/bin/pmssSupport/localFilesystem.php',
+            'StreamWriteLifetimeFixture')
+            .'$writer = '.var_export('StreamWriteLifetimeFixture\\'.$prefix.'StreamWriteAll', true).';';
     }
 }
