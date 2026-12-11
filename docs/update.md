@@ -861,6 +861,13 @@ The updater and watchdog obtain the twelve part names from the operator-side
 its existing index/loader-before-parts order; updater delivery keeps parts before
 the loader. Customer PHP continues loading only its delivered local helpers.
 
+Further splits of those parts, including `scriptsIncActionJs.php`, require the
+ADR 0099 delivery sequence again: publish inert flat PHP siblings through the
+billing-side allowlist and sync list, verify their delivery, then introduce the
+dependency. Updating this repository's loader and inventory alone cannot prove
+that prerequisite. ADR 0022 governs the remote delivery boundary; ADR 0322 records
+the architectural refactor stop at this boundary.
+
 The same manifest delivers ruTorrent erasedata's `listGuard.php` and `shared.php`
 before `update.php`, so existing accounts receive the shared-file deletion fix
 through the account writer and ADR 0207 root-stage fallback. These remain managed
