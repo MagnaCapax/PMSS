@@ -53,6 +53,9 @@ function pmssDiskIostatReadContention(string $procRoot = '/proc'): array
     $psi = pmssReadRegularFileContents($procRoot.'/pressure/io');
     $stat = pmssReadRegularFileContents($procRoot.'/stat');
     $md = pmssReadRegularFileContents($procRoot.'/mdstat');
+    // A matching field cannot certify a kernel record corrupted elsewhere.
+    if ($stat !== null && strpos($stat, "\0") !== false) $stat = null;
+    if ($md !== null && strpos($md, "\0") !== false) $md = null;
     $memory = pmssProcMeminfoFieldsRead($procRoot.'/meminfo');
     $blocked = null;
     if ($stat !== null && preg_match('/^procs_blocked[ \t]+([0-9]+)[ \t]*\r?$/m', $stat, $match)) {

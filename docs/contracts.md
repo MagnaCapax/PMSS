@@ -1612,6 +1612,12 @@ iptables helpers:
   malformed direct quota cannot select its fallback. Scalar conversions,
   missing/null defaults and valid direct-quota precedence remain unchanged.
 - Monitoring projections retain iostat column precedence and the last Certbot marker's excerpt bounds.
+- `pmssDiskIostatReadContention()` rejects NUL bytes anywhere in its raw stat and
+  mdstat records before selecting a blocked-task count or RAID activity result.
+  The affected metric retains its unavailable `null` fallback independently of
+  valid sibling observations. Valid counters, first-match selection, idle RAID
+  results and field ordering remain unchanged; `DiskIostatContentionTest` covers
+  these boundaries on the testing machine.
 - Media-stack overall status derives from published app states: failed precedes stopped/degraded; off apps stay healthy.
 - Cgroup-v1 billing and performance collectors share `resources/v1.php` acquisition
   (ADR 0161). Their projections retain field order, integer types, zero counters,
