@@ -55,7 +55,7 @@ PHP;
     /** Inline scripts/lib/runtime/commandProcess.php beside fake OS operations and the real pipe cleanup. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('CommandSetupEvidenceFixture')
+        return \PMSS\Testing\ProcessFixture\source('CommandSetupEvidenceFixture')
             .'require '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function pmssCommandProcessGroupWrap($command, $timeout) { return $command; }
 function proc_open($command, $descriptor, &$pipes, $cwd = null, $env = null) {
@@ -95,10 +95,10 @@ function setupObserve($stage, $value, $stdinLive) {
     return [$result, $caught === null, $live, $GLOBALS['events']];
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
+PHP
         // Export only descriptor/cleanup functions so the drain shim cannot be redeclared.
-        $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime/commandPipes.php'), true).';';
-        return $script.\pmssTestingFunctionExports(['pmssProcessPipeDescriptorSpec', 'pmssProcessPipesClose'],
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime/commandPipes.php'), true).';'
+            .\pmssTestingFunctionExports(['pmssProcessPipeDescriptorSpec', 'pmssProcessPipesClose'],
             'CommandSetupEvidenceFixture')
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandProcess.php', 'CommandSetupEvidenceFixture');
     }

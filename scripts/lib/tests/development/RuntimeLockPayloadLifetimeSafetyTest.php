@@ -40,10 +40,9 @@ function ftruncate($handle, $length) { return retire('truncate', $handle, \ftrun
 function fwrite($handle, $payload) { return retire('write', $handle, \fwrite($handle, $payload)); }
 function fflush($handle) { return retire('flush', $handle, \fflush($handle)); }
 warningsThrow();
-PHP;
-        $script .= \pmssTestingFunctionExports(['pmssStreamHandleIsOpen', 'pmssLockHandleWritePayload'],
-            'LockPayloadLifetimeFixture');
-        $script .= '[$payloads, $types] = '.var_export([$payloads, $types], true).';'.<<<'PHP'
+PHP
+            .\pmssTestingFunctionExports(['pmssStreamHandleIsOpen', 'pmssLockHandleWritePayload'],
+            'LockPayloadLifetimeFixture').'[$payloads, $types] = '.var_export([$payloads, $types], true).';'.<<<'PHP'
 $rows = [];
 foreach ($payloads as $payload) foreach ($types as $type) {
     foreach (['rewind', 'truncate', 'write', 'flush', 'none'] as $phase) {

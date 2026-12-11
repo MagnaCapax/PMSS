@@ -13,10 +13,9 @@ class StorageHealthNvmePathSafetyTest extends TestCase
     {
         $script = 'namespace NvmePathValueFixture; require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function pmssCommandPath($command) { throw new \RuntimeException('Unexpected command lookup'); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/deviceProbe.php',
-            'NvmePathValueFixture');
-        $script .= <<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/deviceProbe.php',
+            'NvmePathValueFixture').<<<'PHP'
 // Objects are outside the inventory contract, even when they could supply a path.
 $capture = \pmssTestingTextContainerCapture('/dev/nvme0n1', static function ($values) {
     $results = [];
@@ -54,10 +53,9 @@ function pmssStorageHealthProbeCommand($kind, $kname, $command) {
 function pmssCommandCapture($command, $timeout) {
     return observe([$command, $timeout], ['rc' => 0, 'stdout' => "temperature : 42 C\nmedia_errors : 0\n"], 'capture');
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/deviceProbe.php',
-            'NvmeMetadataValueFixture');
-        $script .= <<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/deviceProbe.php',
+            'NvmeMetadataValueFixture').<<<'PHP'
 $rows = [[]];
 foreach ([null, false, true, 0, 1, 1.5, NAN, INF, -INF, '', 'fixture'] as $value) {
     $rows[] = array_fill_keys(['kname', 'model', 'serial', 'rota', 'size'], $value);

@@ -10,8 +10,7 @@ class ResourceFieldSelectionInputSafetyTest extends TestCase
 {
     public function testMalformedEntriesRefuseTheWholeSelectionBeforeAnyRead(): void
     {
-        $script = $this->fixture();
-        $script .= <<<'PHP'
+        $script = $this->fixture().<<<'PHP'
 $stream = pmssTestingMemoryStreamCreate();
 $closed = pmssTestingClosedMemoryStreamCreate();
 $object = pmssTestingStringableValue('', new \RuntimeException('Unexpected selector conversion'));
@@ -36,8 +35,7 @@ PHP;
 
     public function testValidFieldListsRetainDuplicatesIntegerKeysAndEmptyReads(): void
     {
-        $script = $this->fixture();
-        $script .= <<<'PHP'
+        $script = $this->fixture().<<<'PHP'
 $rows = [];
 foreach ([['rss', 'rss', 'swap'], ['label' => 'rss'], [0, '0', '', PHP_INT_MAX], [], ['unknown']] as $fields)
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssResourceLogReadMemoryStatFields', ['/fixture/stat', $fields]);
@@ -51,8 +49,7 @@ PHP;
 
     public function testValidAcquisitionRetainsCatalogOrderAndIndependentIoReads(): void
     {
-        $script = $this->fixture();
-        $script .= <<<'PHP'
+        $script = $this->fixture().<<<'PHP'
 $rows = [];
 foreach ([['mem_rss', 'cpu_usage_nsec', 'mem_rss'], ['label' => 'mem_rss'],
     [0, '0', '', PHP_INT_MAX, 'unknown'], []] as $wanted)
@@ -74,7 +71,7 @@ PHP;
     /** Export scripts/lib/resources/v1.php and scripts/lib/resources/v1Counters.php behind I/O stubs. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('ResourceFieldSelectionInputFixture', ['observe', 'operationObserve'])
+        return \PMSS\Testing\ProcessFixture\source('ResourceFieldSelectionInputFixture', ['observe', 'operationObserve'])
             .'require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 set_error_handler(static function ($severity, $message) { throw new \RuntimeException($message); });
 function pmssReadRegularFileContents($path) {
@@ -82,11 +79,10 @@ function pmssReadRegularFileContents($path) {
 }
 function pmssResourceLogReadSysfsCounter($path) { return observe(['scalar', $path], 7, 'scalar'); }
 function pmssResourceLogReadBlkioBytesWithSource($path, $bfq, $throttle, $devices) { return observe(['blkio', $path], null, 'blkio'); }
-PHP;
+PHP
         // The child needs real parsing helpers and the global counter sentinel as well.
-        $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/resources/v1.php'), true).';';
-        $script .= \pmssTestingFunctionExports(['pmssResourceLogReadMemoryStatFields', 'pmssResourceV1ReadMetrics'],
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/resources/v1.php'), true).';'
+            .\pmssTestingFunctionExports(['pmssResourceLogReadMemoryStatFields', 'pmssResourceV1ReadMetrics'],
             'ResourceFieldSelectionInputFixture');
-        return $script;
     }
 }

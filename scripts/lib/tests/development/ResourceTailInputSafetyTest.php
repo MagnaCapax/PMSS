@@ -10,8 +10,7 @@ class ResourceTailInputSafetyTest extends TestCase
 {
     public function testMalformedCountsUseMinimumWithoutConversionOrHandleChanges(): void
     {
-        $script = $this->fixture();
-        $script .= <<<'PHP'
+        $script = $this->fixture().<<<'PHP'
 $stringable = pmssTestingStringableValue('42');
 $throwing = pmssTestingStringableValue('', new \RuntimeException('Unexpected conversion'));
 $stream = pmssTestingMemoryStreamCreate();
@@ -41,9 +40,7 @@ PHP;
             ['', 1], ['not-a-number', 1], [42, 42], [42.9, 42], ['42', 42], [' 42 ', 42],
             ['42suffix', 42], ["42\0", 42], ['4.2e1', 42], [10080, 10080], [10081, 10080],
             [PHP_INT_MAX, 10080], [INF, 1], [-INF, 1], [NAN, 1]];
-        $script = $this->fixture();
-        $script .= '$cases = '.var_export($cases, true).';';
-        $script .= <<<'PHP'
+        $script = $this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$count, $expected]) {
     $rows[] = array_merge([pmssResourceTailLineCount($count)], operationObserve([$stats, 'getData'], ['fixtur01', $count]));
@@ -69,17 +66,15 @@ PHP;
     /** Intercept scripts/lib/resources.php path checks and command execution, with no host reads. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('ResourceTailInputFixture', ['observe', 'operationObserve'])
+        return \PMSS\Testing\ProcessFixture\source('ResourceTailInputFixture', ['observe', 'operationObserve'])
             .'require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function pmssPathTargetIsSafe($path, $allowMissing, $regular) { return true; }
 function pmssCommandPath($command) { return '/fixture/'.$command; }
 function pmssCommandCapture($command, $timeout) { return observe([$command, $timeout], ['rc' => 0, 'stdout' => " sample\n"], 'capture'); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/resources.php', 'ResourceTailInputFixture');
-        $script .= <<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/resources.php', 'ResourceTailInputFixture').<<<'PHP'
 set_error_handler(static function ($severity, $message) { throw new \RuntimeException($message); });
 $stats = new resourceStatistics(['resource_dir' => '/fixture/resources']);
 PHP;
-        return $script;
     }
 }

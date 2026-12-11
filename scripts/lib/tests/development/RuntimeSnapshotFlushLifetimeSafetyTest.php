@@ -55,7 +55,7 @@ PHP;
     /** Stub paths and process state; native memory-stream probes expose accidental stale-handle use. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('SnapshotFlushLifetimeFixture', ['caseStart', 'observe'])
+        return \PMSS\Testing\ProcessFixture\source('SnapshotFlushLifetimeFixture', ['caseStart', 'observe'])
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'.<<<'PHP'
 function posix_geteuid() { return 0; }
 function umask($mask) { $previous = $GLOBALS['mask']; $GLOBALS['mask'] = $mask; return $previous; }
@@ -90,7 +90,7 @@ function snapshotObserve($retire, $flushed, $status = 0, $closeEarly = false, $f
     return [$result, $caught === $failure, $live, $GLOBALS['mask'], $GLOBALS['events'], $GLOBALS['bytes']];
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/snapshot.php', 'SnapshotFlushLifetimeFixture');
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/snapshot.php', 'SnapshotFlushLifetimeFixture');
     }
 }

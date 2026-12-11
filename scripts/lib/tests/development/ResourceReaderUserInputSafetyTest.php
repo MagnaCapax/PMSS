@@ -10,8 +10,7 @@ class ResourceReaderUserInputSafetyTest extends TestCase
 {
     public function testMalformedInputsNeverConvertOrReachReaders(): void
     {
-        $script = $this->readerFixture();
-        $script .= <<<'PHP'
+        $script = $this->readerFixture().<<<'PHP'
 $capture = \pmssTestingTextContainerCapture('fixtur01', static function ($values, $stream) use ($stats, $empty) {
     $values['context'] = stream_context_create();
     $rows = [];
@@ -30,8 +29,7 @@ PHP;
 
     public function testMalformedNeighboursCannotInterruptValidReportRows(): void
     {
-        $script = $this->readerFixture();
-        $script .= <<<'PHP'
+        $script = $this->readerFixture().<<<'PHP'
 echo json_encode(operationObserve(__NAMESPACE__.'\\pmssResourceBuildReport',
     ['/fixture/stats', [[], 'fixtur01', new \stdClass(), 'fixtur02', ['fixtur01']]]));
 PHP;
@@ -49,9 +47,7 @@ PHP;
     {
         $inputs = [null, false, true, 0, 1, 12345678, 1.5, '', '0', 'Fixtur01', '../etc',
             "fixtur01\0", 'fixtur01', 'www-data', 'fixtur02'];
-        $script = $this->readerFixture();
-        $script .= '$inputs = '.var_export($inputs, true).';';
-        $script .= <<<'PHP'
+        $script = $this->readerFixture().'$inputs = '.var_export($inputs, true).';'.<<<'PHP'
 $rows = [];
 foreach ($inputs as $user) $rows[] = operationObserve(static function () use ($stats, $user) {
     return [$stats->getData($user, 0), pmssResourceBuildReport('/fixture/stats', [$user])['missing']];
@@ -73,7 +69,7 @@ PHP;
     /** Intercept all data probes in scripts/lib/resources.php and resources/show.php. */
     private function readerFixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('ResourceReaderUserInputFixture', ['observe', 'operationObserve']).'require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
+        return \PMSS\Testing\ProcessFixture\source('ResourceReaderUserInputFixture', ['observe', 'operationObserve']).'require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function pmssPathTargetIsSafe($path, $allowMissing, $regular) {
     return observe(['safe', $path, $allowMissing, $regular], true, 'safe');
 }
@@ -85,9 +81,8 @@ function pmssReadSerializedArrayFile($path) {
     return observe(['read', $path], basename($path) === 'fixtur01' ? array_fill_keys(\ResourceStatsAccumulator::RAW_METRICS,
         ['raw' => array_fill_keys(['month', 'week', 'day', 'hour'], 1.0)]) : null, 'read');
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/resources.php', 'ResourceReaderUserInputFixture', ['resources/show.php']);
-        $script .= <<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/resources.php', 'ResourceReaderUserInputFixture', ['resources/show.php']).<<<'PHP'
 set_error_handler(static function ($severity, $message, $file, $line) {
     if (error_reporting() & $severity) throw new \ErrorException($message, 0, $severity, $file, $line);
     return false;
@@ -95,6 +90,5 @@ set_error_handler(static function ($severity, $message, $file, $line) {
 $stats = new resourceStatistics(['resource_dir' => '/fixture/resources']);
 $empty = ['rows' => [], 'missing' => [], 'totals' => pmssResourceReportTemplate()];
 PHP;
-        return $script;
     }
 }

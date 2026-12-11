@@ -18,8 +18,7 @@ class RutorrentPatchDeliveryCharacterizationTest extends TestCase
         $expected = $this->expectedRequests();
         foreach ([0, 1, 8, 9, 10, 11, 12, 13, 14, 15, 16] as $at) {
             foreach (['RuntimeException', 'Error'] as $type) {
-                $script = $this->fixture().'; $GLOBALS["failAt"] = '.$at.'; $GLOBALS["failure"] = new \\'.$type.'("fixture failure");';
-                $script .= <<<'PHP'
+                $script = $this->fixture().'; $GLOBALS["failAt"] = '.$at.'; $GLOBALS["failure"] = new \\'.$type.'("fixture failure");'.<<<'PHP'
 [, $error] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserMaintainRutorrentPhpCompatibility',
     [['home' => '/fixture/home/fixtur01']]);
 echo json_encode([$error === $GLOBALS['failure'], $GLOBALS['requests']]);
@@ -32,7 +31,7 @@ PHP;
     /** Sentinels isolate the pre-existing RPC catalog, whose complete bytes have their own snapshot, and the erasedata browser patch, which UserRutorrentErasedataDeliveryTest locks. */
     private function fixture(): string
     {
-        $script = 'namespace RutorrentPatchFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        return 'namespace RutorrentPatchFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 $GLOBALS['requests'] = [];
 function pmssUserRutorrentRpcCompatibilityPatches() { return [['rpc/sentinel.php', 'rpc legacy', 'rpc patched']]; }
 function pmssUserRutorrentEraseDataActionPatches() { return [['plugins/erasedata/init.js', 'erase legacy', 'erase patched']]; }
@@ -40,8 +39,8 @@ function pmssUserPatchWritableStrings($path, $replacements) {
     $GLOBALS['requests'][] = [$path, $replacements];
     if (isset($GLOBALS['failAt']) && count($GLOBALS['requests']) - 1 === $GLOBALS['failAt']) throw $GLOBALS['failure'];
 }
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace(
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace(
             'scripts/lib/update/users/rutorrentCompatibility.php', 'RutorrentPatchFixture');
     }
 

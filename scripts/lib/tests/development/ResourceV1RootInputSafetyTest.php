@@ -8,8 +8,7 @@ class ResourceV1RootInputSafetyTest extends TestCase
 {
     public function testMalformedRootsCannotReachCounterOrPressureReaders(): void
     {
-        $script = $this->rootFixture();
-        $script .= <<<'PHP'
+        $script = $this->rootFixture().<<<'PHP'
 $rows = [];
 foreach (['', "\0", "\0/fixture/cgroup", "/fixture/cg\0roup", "/fixture/cgroup\0"] as $root) {
     foreach ([null, [], ['cpu_usage_nsec']] as $wanted) {
@@ -67,7 +66,7 @@ PHP;
     /** Load real collectors behind reader stubs, including scripts/lib/resources/v1.php. */
     private function rootFixture(): string
     {
-        $script = <<<'PHP'
+        return <<<'PHP'
 namespace ResourceV1RootFixture;
 function pmssResourceLogReadSysfsCounter($path) {
     $GLOBALS['calls'][] = ['scalar', $path];
@@ -85,10 +84,9 @@ function pmssReadRegularFileContents($path) {
     $GLOBALS['calls'][] = ['pressure', $path];
     return null;
 }
-PHP;
+PHP
         // The global includes define dependencies; these namespaced readers own every probe.
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/resources/v1.php', 'ResourceV1RootFixture',
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/resources/v1.php', 'ResourceV1RootFixture',
             ['v1Billing.php', 'metrics.php']);
-        return $script;
     }
 }
