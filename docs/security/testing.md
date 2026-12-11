@@ -140,6 +140,25 @@ delta 0; concepts delta 0; consolidation remains unmet. No runtime, cooling-peri
 or protected harness files changed. Documentation diff/whitespace review applies;
 no PHP/shell syntax checks or deleted-symbol searches apply. Tests stay on CI/the VM.
 
+The next 2026-12-11 recheck inventoried 5,472 tracked paths and selected 3,676
+sources by extension, PHP prefix or shebang. Three-line variable-normalized
+windows (75-byte minimum) across 1,089 paths outside selected bundled/test trees
+found 19 overlapping three-file groups. PHP body comparisons, including embedded
+fixtures, covered 2,319 paths and 19,316 declarations; 23 three-file groups reached
+20 tokens after variable/literal normalization. A fuzzy pass over 2,697 named
+runtime bodies (35–1,500 tokens, five-token shingles, identifier/variable/literal
+normalization, Jaccard similarity at least 0.42) found 114 pairs and 11 components
+spanning three files. These fingerprints do not establish equivalence or exclude
+other duplication. Socket review additionally confirmed that `console.php` is
+explicitly self-contained and probes existence before connecting for 0.5 seconds;
+`BrowserConsoleArtifactsTest` requires it to remain include-free. The panel
+facades and `PanelFacadeLoaderCompatibilityTest` retain ADR 0322's legacy-loader
+delivery prerequisite. The architectural stop applies: no extraction, runtime
+LOC delta 0, concepts delta 0; consolidation remains unmet. Cooling-period and
+protected harness files remain untouched. Only this record changed; no symbols
+were removed or renamed, so PHP/shell syntax checks and deleted-symbol searches
+are inapplicable. Tests remain on CI/the testing VM.
+
 ## Proc-status consolidation boundary
 
 The 2026-12-11 mode-4 survey at `b5d381c02` inventoried 5,463 tracked paths
