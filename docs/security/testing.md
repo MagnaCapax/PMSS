@@ -140,6 +140,26 @@ delta 0; concepts delta 0; consolidation remains unmet. No runtime, cooling-peri
 or protected harness files changed. Documentation diff/whitespace review applies;
 no PHP/shell syntax checks or deleted-symbol searches apply. Tests stay on CI/the VM.
 
+## Proc-status consolidation boundary
+
+The 2026-12-11 mode-4 survey at `b5d381c02` inventoried 5,463 tracked paths
+and selected 3,668 source paths by extension, PHP prefix or language shebang.
+Five-significant-line windows (170-byte minimum, variable normalization) across
+2,315 paths outside selected bundled and protected harness trees found 27
+three-file groups. A separate 45-token variable/literal-normalized PHP pass
+selected the proc-status UID checks; fingerprints do not establish equivalence
+or exclude other duplication.
+
+Reading `configureTorrentClientsProcess.php`, `qbittorrentAccountProcess.php`
+and `transmissionLaunch.php` under `etc/skel/www/`, plus the operator qBittorrent
+copy, confirmed the distinct native-launch and config-writer policies already
+recorded in [docs/TODO.md](../TODO.md). The shared UID parser still requires
+customer-helper delivery proof under [ADR 0022](../adr/0022-guiv-delivered-customer-files-must-be-self-contained.md).
+The architectural stop applies; consolidation remains unmet. Cumulative runtime
+LOC delta 0; concepts delta 0. Only this audit record changed; no symbols were
+deleted or renamed. Documentation diff/whitespace review applies; PHP/shell syntax
+checks are inapplicable and tests remain on CI/the testing VM.
+
 ## Production Probes (read-only)
 - Validate presence/versions of binaries and services.
 - Confirm repo sources and apt metadata hashes when safe.
