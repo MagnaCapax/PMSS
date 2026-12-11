@@ -941,6 +941,19 @@ nowdoc fixture bodies separately from PHP declarations and include single-line
 functions, so these adapters are assessed against the existing shared primitive.
 
 ## Config Templates
+- The 2026-12-11 bounded decomposition survey retained the existing sysctl
+  projection boundaries: `sysctlText.php` yields repeated settings in group order
+  for change reporting, while `sysctlSummary.php` materializes the last value per
+  key and sorts the applied map. Resource acquisition similarly retains distinct
+  duplicate policies: `resources/v1Counters.php` lets the first numeric row claim
+  a requested field even when it overflows; `resources/counters.php` overwrites
+  matching memory fields. Sharing these projections requires preserving those
+  contracts, not merely replacing their loops. No substantial safe reduction was
+  established within 20 files/2,000 changed lines, so the uncertainty stop ended
+  selection. Runtime LOC delta 0; concepts delta 0; no behavior lock added; the
+  simplification objective remains unmet. Only documentation changed; runtime,
+  cooling-period files and protected harness paths remain untouched. Review is
+  documentation-only; test execution stays on the testing VM/CI.
 - `/etc/seedbox/config/template.*` (rc.local, systemd.conf, nginx, proftpd, etc.) are copied by service helpers.
 - `/etc/seedbox/config/template.sources.<suite>` defines apt sources for each distro.
 - Generated configs under `/etc` must be idempotent: invoking the matching `scripts/util/*Config*.php` multiple times converges on the same safe state without accumulating duplicate directives or diverging permissions.
