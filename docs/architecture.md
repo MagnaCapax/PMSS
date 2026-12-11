@@ -424,6 +424,20 @@ Keep the canonical installer/update details under `docs/install.md` and
   The facades and compatibility test retain ADR 0322's delivery prerequisite
   and absent-batch-API contract: the architectural stop applies; consolidation
   remains unmet. Runtime LOC and concepts deltas are 0; tests stay on CI/the VM.
+  The DRY recheck at `d8dad5144` inventoried 5,454 tracked paths and tokenized
+  2,594 PHP-bearing files. Complete-body comparisons at fifteen tokens found
+  47 three-file groups after variable normalization or additional identifier/literal
+  normalization; matches include bundled code and caller-specific fixture adapters.
+  Three-significant-line windows (100-byte minimum, variable normalization)
+  across 1,084 non-bundled, non-test sources found eleven overlapping groups.
+  A 65-token runtime pass also selected data catalogs and these facade guards.
+  These thresholds neither prove equivalence nor rule out other duplication.
+  Reading all three facades, ADR 0322 and `PanelFacadeLoaderCompatibilityTest`
+  confirmed the independent-delivery prerequisite and absent-batch-API contract.
+  The architectural stop applies: no extraction, cumulative runtime LOC delta 0
+  and concepts delta 0; consolidation remains unmet. Only this record changed;
+  documentation diff/whitespace review applies, no PHP/shell files or symbols
+  changed, and test execution remains on the testing VM/CI.
   The 2026-12-09 decomposition survey used runtime size rankings beyond the
   supplied recent-commit list, reviewing welcome-page responsibilities, pinned installers,
   diagnostic catalogs, critical-config backups, statistics processors, system
