@@ -1998,3 +1998,19 @@ Cumulative runtime LOC delta 0; concepts delta 0; no behavior lock added, so the
 simplification objective remains unmet. Only this survey record changed.
 Documentation diff/whitespace review applies; no PHP/shell syntax checks or
 deleted-symbol searches apply. Test execution stays on the testing VM/CI.
+
+The 2026-12-11 decompose survey inspected older backup, iostat, quota, traffic,
+resource, storage-report and root-cleanup owners beyond the recent-file list.
+`diskIostat/sample.php` deliberately projects disk cells as strings with zero
+fallbacks, while CPU cells require bounded finite numbers and retain nullable
+results. Root cleanup already separates policy, discovery, execution and reporting;
+its security-log tier additionally rechecks free space between removals, unlike
+ordinary rotated-log cleanup. Resource payload projections distinguish missing
+legacy operation counters from required metrics and retain separate casts for
+optional current readings. These are contracts to characterize before sharing
+more machinery, rather than evidence of interchangeable implementations. No safe,
+substantial net-negative arc was established within 20 files/2,000 changed lines;
+the uncertainty stop applies. Cumulative runtime LOC delta 0; concepts delta 0;
+no new behavior lock, so the simplification objective remains unmet. Only this
+survey record changed. Documentation diff/whitespace review applies; no PHP/shell
+syntax checks or deleted-symbol searches apply. Tests remain on the testing VM/CI.
