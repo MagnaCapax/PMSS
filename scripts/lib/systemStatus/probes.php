@@ -80,7 +80,9 @@ function pmssStatusProbeViews(array $probeSpecs, callable $runCommand, callable 
         $detail = 'Not found in PATH';
         if ($includeSystem && $path !== '') {
             $infoCommand = is_string($spec['infoCommand'] ?? null) ? trim($spec['infoCommand']) : '';
-            $info = $infoCommand === '' ? '' : trim((string) $runCommand($infoCommand));
+            $info = $infoCommand === '' ? '' : $runCommand($infoCommand);
+            // Version evidence must be text; malformed captures retain the presence fallback.
+            $info = is_string($info) && !pmssFilesystemPathHasNulByte($info) ? trim($info) : '';
             $detail = $info !== '' ? $info : 'present';
         }
         $append($spec, 'Binary: '.$binary, $path !== '', $detail, $path);
@@ -88,9 +90,11 @@ function pmssStatusProbeViews(array $probeSpecs, callable $runCommand, callable 
 
     foreach (is_array($probeSpecs['paths'] ?? null) ? $probeSpecs['paths'] : [] as $spec) {
         if (!is_array($spec) || (!$includeSystem && !isset($spec['componentName']))) continue;
-        $path = (string) ($spec['path'] ?? '');
-        $exists = $pathExists($path);
-        $append($spec, $includeSystem ? (string) ($spec['systemLabel'] ?? $path) : '', (bool) $exists, $exists ? $path : $path.' missing', $exists ? $path : 'missing');
+        $path = $spec['path'] ?? '';
+        // Invalid selectors cannot identify a file; unknown evidence cannot certify presence.
+        if (!is_string($path) || pmssFilesystemPathHasNulByte($path)) $path = '';
+        $exists = $path !== '' && $pathExists($path) === true;
+        $append($spec, $includeSystem ? (string) ($spec['systemLabel'] ?? $path) : '', $exists, $exists ? $path : $path.' missing', $exists ? $path : 'missing');
     }
 
     return $views;
@@ -107,7 +111,9 @@ function pmssStatusContextResolve(array $dependencies = []): array
         // bounds the wait AND runs the child in its own process group so the timeout reaches it.
         'runCommand' => $dependencies['runCommand'] ?? static function (string $command): string {
             $result = pmssCommandCapture($command, PMSS_STATUS_PROBE_TIMEOUT_SECONDS);
-            return trim((string) ($result['stdout'] ?? ''));
+            $stdout = $result['stdout'] ?? '';
+            // Validate before trim() can erase corrupt boundary bytes.
+            return is_string($stdout) && !pmssFilesystemPathHasNulByte($stdout) ? trim($stdout) : '';
         },
         'pathExists' => $dependencies['pathExists'] ?? static function (string $path): bool { return is_dir($path) || is_file($path); },
         'readFile' => $dependencies['readFile'] ?? static function (string $path): string { return (string) @file_get_contents($path); },
