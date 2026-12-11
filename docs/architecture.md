@@ -807,6 +807,13 @@ Keep the canonical installer/update details under `docs/install.md` and
   `homeDeviceInspection.php` inspects the mounted device without
   running jobs. The mounted-device controller retains its fio-unavailable
   fallback, and `report.php` owns live and saved summaries (ADRs 0178, 0189).
+  File reservation accepts only live streams and rechecks liveness after metadata
+  inspection before closure. Retired streams use the existing `null` failure;
+  metadata faults retain their identity without a second close. Native reservation
+  identities, exclusive creation and close-result policy remain unchanged.
+  `StorageBenchmarkReservationLifetimeSafetyTest` covers these boundaries with
+  memory streams; execution belongs on testing machines, with changed-file PHP
+  syntax checks on the devbox.
   Fio text options reject arrays, resources and objects without text conversion
   before shell quoting or output allocation, using the existing `fio failed`
   result. Scalar conversions, string-convertible objects and their exceptions,

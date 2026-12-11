@@ -7,11 +7,13 @@ function storageBenchmarkFileReserve(string $path): ?array
     // Keep malformed paths on the reservation-failure path before PHP file calls.
     if ($path === '' || pmssFilesystemPathHasNulByte($path)) return null;
     $handle = @fopen($path, 'x');
-    if ($handle === false) return null;
+    // Only a live stream can supply reservation metadata; unrelated resources remain untouched.
+    if (!is_resource($handle) || get_resource_type($handle) !== 'stream') return null;
     try {
         $identity = @fstat($handle);
     } finally {
-        $closed = @fclose($handle);
+        // Metadata callbacks may retire the stream; never close twice or mask their original fault.
+        $closed = is_resource($handle) ? @fclose($handle) : false;
     }
     // Allocation needs native integer inode fields and a native true close; faults still propagate.
     return $closed === true && is_array($identity)
