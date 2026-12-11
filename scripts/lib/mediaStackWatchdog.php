@@ -21,8 +21,10 @@ require_once __DIR__.'/mediaStackWatchdogObserve.php';
 /** Resolve the published status path without following an unsafe home target. */
 function pmssMediaStackWatchdogStatusPath(string $home): string
 {
+    // Missing or corrupt homes cannot authorize a status destination or filesystem probes.
+    if ($home === '' || pmssFilesystemPathHasNulByte($home)) return '';
     $path = rtrim($home, '/').'/.media-stack-status.json';
-    return is_dir($home) && !is_link($home) && pmssPathTargetIsSafe($path, false, true) ? $path : '';
+    return is_dir($home) === true && is_link($home) === false && pmssPathTargetIsSafe($path, false, true) ? $path : '';
 }
 
 /** Atomically publish a customer-readable status artifact. */
@@ -49,7 +51,9 @@ function pmssMediaStackWatchdogLogTransition(string $username, string $app, stri
  */
 function pmssMediaStackWatchdogAccountInstalled(string $home): bool
 {
-    if (is_file($home.'/.config/jellyfin/config/network.xml')) {
+    // Validate before suffixes can turn an empty home into a root-level marker path.
+    if ($home === '' || pmssFilesystemPathHasNulByte($home)) return false;
+    if (is_file($home.'/.config/jellyfin/config/network.xml') === true) {
         return true;
     }
     $aliases = pmssReadRegularFileContentsVerified($home.'/.bashrc.custom', null, 1048576);
@@ -67,8 +71,10 @@ function pmssMediaStackWatchdogRunUser(string $username, string $homeRoot = '/ho
     if (!pmssValidateUsername($username)) {
         return null;
     }
+    // Keep malformed roots on the existing unavailable-account path before building a home.
+    if ($homeRoot === '' || pmssFilesystemPathHasNulByte($homeRoot)) return null;
     $home = rtrim($homeRoot, '/').'/'.$username;
-    if (!is_dir($home) || !pmssMediaStackWatchdogAccountInstalled($home)) {
+    if (is_dir($home) !== true || !pmssMediaStackWatchdogAccountInstalled($home)) {
         return null;
     }
     $apps = pmssMediaStackWatchdogExpectedApps($home);

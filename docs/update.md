@@ -923,6 +923,14 @@ Editing `etc/skel/.bashrc` is fleet-wide: a syntax error breaks every tenant log
 change with `bash -n etc/skel/.bashrc`. Customer-facing version: the wiki page "Shell
 customization on PMSS".
 
+The media-stack watchdog rejects empty or NUL-containing homes and home roots
+before filesystem probes. Status destinations require native directory and
+non-link evidence; install detection requires a native file result for Jellyfin
+or the existing bounded alias-block read. Valid paths retain their bytes, marker
+precedence and publication behavior (ADR 0302). `MediaStackWatchdogHomeSafetyTest`
+intercepts these boundaries; tests run on the testing machine, with changed-file
+PHP syntax checks on the devbox.
+
 Every shell command flows through `runStep()`, and non-shell module calls are
 wrapped by `pmssRunProfiledStep()`/`pmssRunProfiledCallable()` from
 `scripts/lib/update/runtime/profile.php` (plus classified wrapper helpers where
