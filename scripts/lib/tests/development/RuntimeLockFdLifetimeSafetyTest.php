@@ -3,7 +3,6 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../runtime.php';
 require_once __DIR__.'/../../testing/processFixture.php';
 
 final class RuntimeLockFdLifetimeSafetyTest extends TestCase
@@ -41,7 +40,7 @@ final class RuntimeLockFdLifetimeSafetyTest extends TestCase
         $this->assertSame($expected, $this->observe(range(1, count(self::EVENTS)), $types));
     }
 
-    /** Export scripts/lib/runtime/lockDescriptors.php through the unchanged runtime/locks.php facade. */
+    /** Load scripts/lib/runtime/lockDescriptors.php beside intercepted lifetime observations. */
     private function observe(array $stops, array $types): array
     {
         return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('LockFdLifetimeFixture', ['warningsThrow']).<<<'PHP'
@@ -66,8 +65,8 @@ function stat($path) {
 }
 warningsThrow();
 PHP
-            .\pmssTestingFunctionExports(['pmssStreamHandleIsOpen', 'pmssLockHandleFdList',
-                'pmssLockHandleExportChildCloseFds', 'pmssLockChildClosePrefix'], 'LockFdLifetimeFixture')
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/lockDescriptors.php',
+                'LockFdLifetimeFixture', ['filesystemStream.php'])
             .'require '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
             .'[$stops, $types] = '.var_export([$stops, $types], true).';'.<<<'PHP'
 $rows = [];

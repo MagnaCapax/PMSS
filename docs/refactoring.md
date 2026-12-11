@@ -1,5 +1,12 @@
 # Refactoring Guidelines
 
+Runtime availability, membership, TTY, quiet-systemd and lock-descriptor fixtures
+load their source modules with the existing namespace loader instead of maintaining
+reflection export lists or importing runtime code in the parent test process.
+Child runtime dependencies, probe shims, input matrices, fault identity and
+assertions stay local. Production code is unchanged; tests run on the testing
+machine, with changed-file PHP syntax checks on the devbox.
+
 Lock descriptor discovery in `runtime/lockDescriptors.php` rechecks its borrowed
 stream after directory and metadata observations. Retirement returns the existing
 empty list, discarding earlier matches before export; callback throwables still

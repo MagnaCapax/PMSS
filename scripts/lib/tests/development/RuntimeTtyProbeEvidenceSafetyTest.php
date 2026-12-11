@@ -3,17 +3,14 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/runtime/system.php';
-require_once dirname(__DIR__, 2).'/runtime/filesystemStream.php';
 require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 
 final class RuntimeTtyProbeEvidenceSafetyTest extends TestCase
 {
-    /** Export the real stream guard and terminal selector beside intercepted native probes. */
+    /** Load the real stream guard and terminal selector beside intercepted native probes. */
     private function fixtureScript(): string
     {
         return \PMSS\Testing\ProcessFixture\source('RuntimeTtyEvidenceFixture', ['observe', 'operationObserve']).'require_once '
-            .var_export($this->pmssRepoPath('scripts/lib/runtime/filesystemStream.php'), true).';require_once '
             .var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function function_exists($name) {
     if (($GLOBALS['retireAt'] ?? null) === $name) \fclose($GLOBALS['stream']);
@@ -28,8 +25,8 @@ function posix_isatty($stream) {
     return observe(['probe', 'posix_isatty'], $GLOBALS['evidence'], 'probe');
 }
 PHP
-            .\pmssTestingFunctionExports(['pmssStreamHandleIsOpen', 'pmssStreamIsTty'],
-            'RuntimeTtyEvidenceFixture');
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/system.php',
+            'RuntimeTtyEvidenceFixture', ['filesystemStream.php']);
     }
 
     public function testMalformedProbeEvidenceRetainsFallbackWithoutConversionOrSecondProbe(): void

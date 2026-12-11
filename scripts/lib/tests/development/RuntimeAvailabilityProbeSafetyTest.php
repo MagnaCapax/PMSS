@@ -3,13 +3,11 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/runtime/commandLookup.php';
-require_once dirname(__DIR__, 2).'/runtime/system.php';
 require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 
 final class RuntimeAvailabilityProbeSafetyTest extends TestCase
 {
-    /** Export the real gates beside intercepted probes; retain global runtime dependencies. */
+    /** Load the real gates beside intercepted probes; retain global runtime dependencies. */
     private function fixtureScript(): string
     {
         $script = \PMSS\Testing\ProcessFixture\source('RuntimeAvailabilityFixture', ['observe', 'operationObserve']).'require_once '
@@ -19,9 +17,8 @@ function shell_exec($command) { return observe(['lookup', $command], $GLOBALS['r
 function is_executable($path) { return observe(['executable', $path], $GLOBALS['evidence'], 'executable'); }
 function is_dir($path) { return observe(['directory', $path], $GLOBALS['evidence'], 'directory'); }
 PHP;
-        return $script.\pmssTestingFunctionExports(['pmssCommandBinaryNameIsSafe',
-            'pmssCommandPathCandidateIsSafe', 'pmssCommandPath', 'pmssSystemdRuntimeAvailable'],
-            'RuntimeAvailabilityFixture');
+        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/system.php',
+            'RuntimeAvailabilityFixture', ['commandLookup.php']);
     }
 
     public function testOnlyNativeTrueEstablishesExecutableOrRuntimeAvailability(): void

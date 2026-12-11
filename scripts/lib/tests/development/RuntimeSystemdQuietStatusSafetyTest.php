@@ -3,13 +3,11 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/runtime/system.php';
-require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 
 final class RuntimeSystemdQuietStatusSafetyTest extends TestCase
 {
-    /** Export the real gates and wrappers beside intercepted runtime and execution observations. */
+    /** Load the real gates and wrappers beside intercepted runtime and execution observations. */
     private function fixtureScript(): string
     {
         return \PMSS\Testing\ProcessFixture\source('RuntimeSystemdQuietFixture', ['caseKinds', 'observe', 'operationObserve']).'require_once '
@@ -24,9 +22,7 @@ $GLOBALS['available'] = $GLOBALS['assignStatus'] = true;
 $GLOBALS['status'] = 0;
 $GLOBALS['result'] = '';
 PHP
-            .\pmssTestingFunctionExports(['pmssSystemdRuntimeAvailable', 'pmssSystemdUnitNameIsSafe',
-            'pmssSystemdUnitStateActionNameIsSafe', 'pmssSystemdUnitQuietStatus',
-            'pmssSystemdUnitIsActive', 'pmssSystemdUnitIsEnabled'], 'RuntimeSystemdQuietFixture');
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/system.php', 'RuntimeSystemdQuietFixture');
     }
 
     public function testMalformedExecutionCannotCertifySuccessOrConsumeInputs(): void

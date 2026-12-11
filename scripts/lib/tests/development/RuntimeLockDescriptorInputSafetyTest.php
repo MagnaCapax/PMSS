@@ -3,7 +3,6 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../runtime.php';
 require_once __DIR__.'/../../testing/processFixture.php';
 
 final class RuntimeLockDescriptorInputSafetyTest extends TestCase
@@ -73,7 +72,7 @@ echo json_encode($rows);
 PHP));
     }
 
-    /** Intercept only boundary observations; exported functions retain their real parsing dependencies. */
+    /** Intercept only boundary observations; source helpers retain their real parsing dependencies. */
     private function fixture(): string
     {
         return \PMSS\Testing\ProcessFixture\source('LockDescriptorInputFixture', ['warningsThrow'])
@@ -87,7 +86,6 @@ function stat($path) { $GLOBALS['events'][] = basename($path); return ['dev' => 
 function getenv($key) { return $GLOBALS['rawFds']; }
 warningsThrow();
 PHP
-            .\pmssTestingFunctionExports(['pmssLockHandleFdList', 'pmssLockHandleExportChildCloseFds',
-                'pmssLockChildClosePrefix'], 'LockDescriptorInputFixture');
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/lockDescriptors.php', 'LockDescriptorInputFixture');
     }
 }

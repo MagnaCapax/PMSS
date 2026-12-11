@@ -3,7 +3,6 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../runtime.php';
 require_once __DIR__.'/../../testing/processFixture.php';
 
 class RuntimeLockFdMetadataSafetyTest extends TestCase
@@ -103,7 +102,6 @@ function stat($path) {
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP;
-        return $script.\pmssTestingFunctionExports(['pmssLockHandleFdList',
-            'pmssLockHandleExportChildCloseFds', 'pmssLockChildClosePrefix'], 'RuntimeLockFdMetadataFixture');
+        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/lockDescriptors.php', 'RuntimeLockFdMetadataFixture');
     }
 }
