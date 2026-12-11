@@ -518,6 +518,24 @@ consolidation remains unmet. No runtime, test, cooling-period or protected harne
 file changed. Documentation whitespace review applies; no PHP/shell syntax checks
 or deleted-symbol searches apply. Tests remain on the testing VM/CI.
 
+The mode-4 recheck at `5c7162763` inventoried 5,477 tracked paths and selected
+3,682 sources by extension, PHP prefix or shebang. Excluding 1,278 bundled and
+47 protected harness sources left 2,357 candidates. Variable-normalized
+three-significant-line windows (100-byte minimum, comments/imports excluded)
+found 26 overlapping three-file groups. Four-token-shingle comparisons of
+2,499 named runtime PHP bodies (40–700 tokens, variables/literals normalized)
+found 45 centers spanning three or more files at Jaccard similarity >= 0.35.
+Leading matches included unrelated catalogs and distinct reader/delivery policies;
+these thresholds neither establish equivalence nor exclude other duplication.
+Reading the facades and compatibility test reconfirmed the delivery prerequisite
+above. Five boot-tuning, locale and account-I/O fixture wrappers also retain the
+protected common-harness prerequisite documented in `docs/testing.md`.
+The architectural stop applies: no extraction, cumulative runtime LOC delta 0
+and concepts delta 0; consolidation remains unmet. Only this audit record changed
+in the tracked tree. Documentation whitespace review applies; no PHP/shell files
+or symbols changed. Tests remain on the testing VM/CI; cooling-period and
+protected harness files remain untouched.
+
 ## References
 
 - #1254
