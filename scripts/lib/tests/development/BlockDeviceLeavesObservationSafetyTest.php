@@ -10,7 +10,11 @@ class BlockDeviceLeavesObservationSafetyTest extends TestCase
     /** No non-text observation may invoke conversion hooks or consume a stream. */
     public function testNonTextObservationsCannotSelectADevice(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $expected = [];
+        foreach (['parent', 'slave', 'real'] as $phase) {
+            $expected = array_merge($expected, array_fill(0, 18, $this->refusal($phase)));
+        }
+        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('/fixture/sys/sda/sda1/partition', static function ($containers) {
     $rows = [];
     foreach (['parent', 'slave', 'real'] as $phase) {
@@ -20,12 +24,8 @@ echo json_encode(\pmssTestingTextContainerCapture('/fixture/sys/sda/sda1/partiti
     }
     return $rows;
 }));
-PHP;
-        $expected = [];
-        foreach (['parent', 'slave', 'real'] as $phase) {
-            $expected = array_merge($expected, array_fill(0, 18, $this->refusal($phase)));
-        }
-        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
+PHP
+        ));
     }
 
     /** Inspect every byte before path parsing can discard an affected component. */
@@ -33,7 +33,11 @@ PHP;
     {
         $paths = ['parent' => '/fixture/sys/sda/sda1/partition', 'slave' => '/fixture/sys/dm-0/slaves/sda',
             'real' => '/kernel/sda/sda1'];
-        $script = $this->fixture().'$paths = '.var_export($paths, true).';'.<<<'PHP'
+        $expected = [];
+        foreach ($paths as $phase => $path) {
+            $expected = array_merge($expected, array_fill(0, strlen($path) + 2, $this->refusal($phase)));
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$paths = '.var_export($paths, true).';'.<<<'PHP'
 $rows = [];
 foreach ($paths as $phase => $path) {
     foreach (array_merge([''], iterator_to_array(\pmssTestingNulInsertions($path))) as $value) {
@@ -41,54 +45,50 @@ foreach ($paths as $phase => $path) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ($paths as $phase => $path) {
-            $expected = array_merge($expected, array_fill(0, strlen($path) + 2, $this->refusal($phase)));
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP
+        ));
     }
 
     /** A singleton without the native glob index supplies no partition path. */
     public function testMissingParentIndexStopsBeforeDerivedProbes(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 3, $this->refusal('parent')), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ([-1, 7, 'parent'] as $key) $rows[] = walkObserve('parent', [$key => '/fixture/sys/sda/sda1/partition'], true);
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 3, $this->refusal('parent')), $this->pmssRunInlinePhpJson($script));
+PHP
+        ));
     }
 
     /** Bad members leave both earlier and later valid sibling evidence intact. */
     public function testMalformedSlavePreservesValidSiblingOrder(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $events = array_merge($this->prefix('slave'), $this->leafEvents('sda'), $this->leafEvents('sdb'));
+        $this->assertSame(array_fill(0, 6, [['leaves' => ['sda', 'sdb'], 'complete' => false], $events]),
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ([null, false, 1, [], '', "/fixture/sys/dm-0/slaves/sda\0"] as $value) {
     $rows[] = walkObserve('slave', ['/fixture/sys/dm-0/slaves/sda', $value, '/fixture/sys/dm-0/slaves/sdb'], true);
 }
 echo json_encode($rows);
-PHP;
-        $events = array_merge($this->prefix('slave'), $this->leafEvents('sda'), $this->leafEvents('sdb'));
-        $this->assertSame(array_fill(0, 6, [['leaves' => ['sda', 'sdb'], 'complete' => false], $events]),
-            $this->pmssRunInlinePhpJson($script));
+PHP
+        ));
     }
 
     /** Keep native paths, partition mapping, repeated visits and leaf deduplication. */
     public function testValidObservationsRetainResultsAndProbeOrder(): void
     {
-        $script = $this->fixture().<<<'PHP'
-echo json_encode([walkObserve('parent', '/fixture/sys/sda/sda1/partition'),
-    walkObserve('real', '/kernel/sda/sda1'),
-    walkObserve('slave', ['/fixture/sys/dm-0/slaves/sda', '/fixture/sys/dm-0/slaves/sdb', '/fixture/sys/dm-0/slaves/sda'], true)]);
-PHP;
         $this->assertSame([
             [['leaves' => ['sda'], 'complete' => true], array_merge($this->prefix('parent'), $this->leafEvents('sda'))],
             [['leaves' => ['sda'], 'complete' => true], array_merge($this->prefix('real'), [['dir', '/fixture/sys/sda']])],
             [['leaves' => ['sda', 'sdb'], 'complete' => true], array_merge($this->prefix('slave'),
                 $this->leafEvents('sda'), $this->leafEvents('sdb'), $this->leafEvents('sda'))],
-        ], $this->pmssRunInlinePhpJson($script));
+        ], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+echo json_encode([walkObserve('parent', '/fixture/sys/sda/sda1/partition'),
+    walkObserve('real', '/kernel/sda/sda1'),
+    walkObserve('slave', ['/fixture/sys/dm-0/slaves/sda', '/fixture/sys/dm-0/slaves/sdb', '/fixture/sys/dm-0/slaves/sda'], true)]);
+PHP
+        ));
     }
 
     /** Fixed traces distinguish acquisition from derived-device probes. */

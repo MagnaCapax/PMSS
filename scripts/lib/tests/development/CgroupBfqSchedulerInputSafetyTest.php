@@ -10,7 +10,8 @@ class CgroupBfqSchedulerInputSafetyTest extends TestCase
     /** Malformed observations cannot prove either scheduler state or invoke conversion hooks. */
     public function testMalformedSchedulerReadsKeepUnknownResultWithoutConversion(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
+        $this->assertSame([array_fill(0, 25, [null, $this->events(['sda'])]), true, false, 0, 0, 0],
+            $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
 \PMSS\Testing\ProcessFixture\warningsThrow();
 echo json_encode(\pmssTestingTextContainerCapture('[bfq]', static function ($containers) {
     $rows = [];
@@ -23,9 +24,8 @@ echo json_encode(\pmssTestingTextContainerCapture('[bfq]', static function ($con
     }
     return $rows;
 }));
-PHP;
-        $this->assertSame([array_fill(0, 25, [null, $this->events(['sda'])]), true, false, 0, 0, 0],
-            $this->pmssRunInlinePhpJson($script));
+PHP
+        ));
     }
 
     /** A corrupt sibling marks an incomplete negative result but cannot erase valid BFQ evidence. */
@@ -43,31 +43,31 @@ PHP;
             [['sda' => "[bfq]\0", 'sdb' => '[none] bfq'], null, ['sda', 'sdb']],
             [['sda' => false, 'sdb' => '[none] bfq'], null, ['sda', 'sdb']],
         ];
-        $script = $this->fixtureScript().'$cases = '.var_export($cases, true).';'.<<<'PHP'
+        $expected = [];
+        foreach ($cases as [, $result, $visited]) $expected[] = [$result, $this->events($visited)];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixtureScript().'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$schedulers]) {
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssCgroupPolicyMountBfqActive',
         ['/home', '/dev/sda', '/fixture/sys']);
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ($cases as [, $result, $visited]) $expected[] = [$result, $this->events($visited)];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP
+        ));
     }
 
     /** An unreadable scheduler never reaches acquisition or becomes a definitive negative. */
     public function testUnreadableSchedulerStillSkipsTheRead(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
+        $events = $this->events(['sda']);
+        array_pop($events);
+        $this->assertSame([null, $events], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
 $GLOBALS['schedulers'] = ['sda' => '[bfq]'];
 $GLOBALS['readable'] = false;
 echo json_encode(operationObserve(__NAMESPACE__.'\\pmssCgroupPolicyMountBfqActive',
     ['/home', '/dev/sda', '/fixture/sys']));
-PHP;
-        $events = $this->events(['sda']);
-        array_pop($events);
-        $this->assertSame([null, $events], $this->pmssRunInlinePhpJson($script));
+PHP
+        ));
     }
 
     /** Pin path forwarding and read order independently of scheduler parsing. */

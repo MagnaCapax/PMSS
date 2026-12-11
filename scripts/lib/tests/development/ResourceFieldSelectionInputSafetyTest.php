@@ -10,7 +10,7 @@ class ResourceFieldSelectionInputSafetyTest extends TestCase
 {
     public function testMalformedEntriesRefuseTheWholeSelectionBeforeAnyRead(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 30, [[], [], [], []]), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $stream = pmssTestingMemoryStreamCreate();
 $closed = pmssTestingClosedMemoryStreamCreate();
 $object = pmssTestingStringableValue('', new \RuntimeException('Unexpected selector conversion'));
@@ -29,35 +29,26 @@ try {
     fclose($stream);
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 30, [[], [], [], []]), $this->pmssRunInlinePhpJson($script));
+PHP
+        ));
     }
 
     public function testValidFieldListsRetainDuplicatesIntegerKeysAndEmptyReads(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $read = [['read', '/fixture/stat']];
+        $this->assertSame([
+            [['rss' => 7, 'swap' => 0], $read], [['rss' => 7], $read], [[4], $read], [[], $read], [[], $read],
+        ], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ([['rss', 'rss', 'swap'], ['label' => 'rss'], [0, '0', '', PHP_INT_MAX], [], ['unknown']] as $fields)
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssResourceLogReadMemoryStatFields', ['/fixture/stat', $fields]);
 echo json_encode($rows);
-PHP;
-        $read = [['read', '/fixture/stat']];
-        $this->assertSame([
-            [['rss' => 7, 'swap' => 0], $read], [['rss' => 7], $read], [[4], $read], [[], $read], [[], $read],
-        ], $this->pmssRunInlinePhpJson($script));
+PHP
+        ));
     }
 
     public function testValidAcquisitionRetainsCatalogOrderAndIndependentIoReads(): void
     {
-        $script = $this->fixture().<<<'PHP'
-$rows = [];
-foreach ([['mem_rss', 'cpu_usage_nsec', 'mem_rss'], ['label' => 'mem_rss'],
-    [0, '0', '', PHP_INT_MAX, 'unknown'], []] as $wanted)
-    $rows[] = operationObserve(__NAMESPACE__.'\\pmssResourceV1ReadMetrics', [1234, '/fixture/cgroup', $wanted]);
-[$sample, $events] = operationObserve(__NAMESPACE__.'\\pmssResourceV1ReadMetrics', [1234, '/fixture/cgroup']);
-$rows[] = [$sample['cpu_usage_nsec'], $sample['mem_rss'], $sample['mem_swap'], count($events)];
-echo json_encode($rows);
-PHP;
         $slice = '/user.slice/user-1234.slice/';
         $scalar = ['scalar', '/fixture/cgroup/cpuacct'.$slice.'cpuacct.usage'];
         $stat = ['read', '/fixture/cgroup/memory'.$slice.'memory.stat'];
@@ -65,7 +56,16 @@ PHP;
         $this->assertSame([
             [['cpu_usage_nsec' => 7, 'mem_rss' => 7], [$scalar, $stat, $io]],
             [['mem_rss' => 7], [$stat, $io]], [[], [$io]], [[], [$io]], [7, 7, 0, 13],
-        ], $this->pmssRunInlinePhpJson($script));
+        ], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$rows = [];
+foreach ([['mem_rss', 'cpu_usage_nsec', 'mem_rss'], ['label' => 'mem_rss'],
+    [0, '0', '', PHP_INT_MAX, 'unknown'], []] as $wanted)
+    $rows[] = operationObserve(__NAMESPACE__.'\\pmssResourceV1ReadMetrics', [1234, '/fixture/cgroup', $wanted]);
+[$sample, $events] = operationObserve(__NAMESPACE__.'\\pmssResourceV1ReadMetrics', [1234, '/fixture/cgroup']);
+$rows[] = [$sample['cpu_usage_nsec'], $sample['mem_rss'], $sample['mem_swap'], count($events)];
+echo json_encode($rows);
+PHP
+        ));
     }
 
     /** Export scripts/lib/resources/v1.php and scripts/lib/resources/v1Counters.php behind I/O stubs. */

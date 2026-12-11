@@ -9,16 +9,16 @@ class LiveStatsReadTextSafetyTest extends TestCase
 {
     public function testNonTextReadsSkipDecodingAndConversionWhileClosingTheTail(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $events = [['tail', 1024], 'close', ['ring', '/fixture/ring.json']];
+        $this->assertSame([array_fill(0, 18, [null, [], $events, false]), true, false, 0, 0, 0],
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture("{\"samples\":[{\"t\":1}]}\n", static function ($containers) {
     $rows = [];
     foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $payload) $rows[] = observe($payload);
     return $rows;
 }));
-PHP;
-        $events = [['tail', 1024], 'close', ['ring', '/fixture/ring.json']];
-        $this->assertSame([array_fill(0, 18, [null, [], $events, false]), true, false, 0, 0, 0],
-            $this->pmssRunInlinePhpJson($script));
+PHP
+        ));
     }
 
     public function testTextReadsRetainOriginalBytesLinesAndRingSamples(): void
@@ -32,17 +32,17 @@ PHP;
             ['{"samples":[]}', null, []], ['{"samples":1}', null, []],
             ["null\n", 'null', []], ["{\n", '{', []], ["\0\n", "\0", []],
         ];
-        $script = $this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$payload]) $rows[] = observe($payload);
-echo json_encode($rows);
-PHP;
         $expected = [];
         foreach ($cases as [$payload, $tail, $samples]) {
             $expected[] = [$tail, $samples,
                 [['tail', 1024], 'close', ['ring', '/fixture/ring.json'], ['decode', $payload]], false];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
+$rows = [];
+foreach ($cases as [$payload]) $rows[] = observe($payload);
+echo json_encode($rows);
+PHP
+        ));
     }
 
     /** Intercept scripts/lib/liveStats.php reads; only the tail's private memory stream is opened. */

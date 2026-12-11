@@ -19,58 +19,53 @@ class HomeInodeDensityCaptureSafetyTest extends TestCase
 
     public function testNonTextCapturesKeepParseWarningWithoutConversion(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame([array_fill(0, 19, array_merge(self::PROBE_EVENTS, self::PARSE_FAILURE_EVENTS)), true, false, 0, 0, 0],
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('4096 1024 128', static function ($containers) {
     $rows = [];
     foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $value) $rows[] = check(['stdout' => $value]);
     $rows[] = check([]);
     return $rows;
 }));
-PHP;
-        $this->assertSame([array_fill(0, 19, array_merge(self::PROBE_EVENTS, self::PARSE_FAILURE_EVENTS)), true, false, 0, 0, 0],
-            $this->pmssRunInlinePhpJson($script));
+PHP
+        ));
     }
 
     public function testNulAnywhereInCaptureCannotCertifyDensity(): void
     {
         $raw = "4096 1024 128\nignored output";
-        $script = $this->fixture().'$raw = '.var_export($raw, true).';'.<<<'PHP'
+        $this->assertSame(array_fill(0, strlen($raw) + 1, [null, array_merge(self::PROBE_EVENTS, self::PARSE_FAILURE_EVENTS)]),
+            $this->pmssRunInlinePhpJson($this->fixture().'$raw = '.var_export($raw, true).';'.<<<'PHP'
 $rows = [];
 foreach (\pmssTestingNulInsertions($raw) as $value) {
     $rows[] = [pmssFilesystemStatLineParse($value), check(['stdout' => $value])];
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, strlen($raw) + 1, [null, array_merge(self::PROBE_EVENTS, self::PARSE_FAILURE_EVENTS)]),
-            $this->pmssRunInlinePhpJson($script));
+PHP
+        ));
     }
 
     public function testValidCapturesRetainNormalizationFirstLineAndPayload(): void
     {
         $cases = ['4096 1024 128', " \t4096 1024 128\r\n", "\n4096 1024 128\nignored output",
             "4096 1024 128 extra\n1 1 1", "004096\t001024  000128\r\n"];
-        $script = $this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as $value) $rows[] = check(['stdout' => $value]);
-echo json_encode($rows);
-PHP;
         $expected = array_merge(self::PROBE_EVENTS, [
             ['json', ['event' => 'home_inode_density', 'status' => 'ok', 'path' => '/fixture/home',
                 'block_size' => 4096, 'blocks' => 1024, 'inodes' => 128,
                 'bytes_per_inode' => 32768, 'threshold_bytes' => 262144]],
             ['log', '[OK] Home inode density is 32.0 KiB per inode on /fixture/home (threshold 256.0 KiB per inode)'],
         ]);
-        $this->assertSame(array_fill(0, count($cases), $expected), $this->pmssRunInlinePhpJson($script));
+        $this->assertSame(array_fill(0, count($cases), $expected), $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
+$rows = [];
+foreach ($cases as $value) $rows[] = check(['stdout' => $value]);
+echo json_encode($rows);
+PHP
+        ));
     }
 
     public function testCommandFailuresRetainPrecedenceOverCaptureParsing(): void
     {
         $statuses = [1, 124, 137, false, true, null, '0'];
-        $script = $this->fixture().'$statuses = '.var_export($statuses, true).';'.<<<'PHP'
-$rows = [];
-foreach ($statuses as $rc) $rows[] = check(['stdout' => "4096 1024 128\0"], $rc);
-echo json_encode($rows);
-PHP;
         $expected = [];
         foreach ($statuses as $rc) {
             $expected[] = array_merge(self::PROBE_EVENTS, [
@@ -79,7 +74,12 @@ PHP;
                     'reason' => 'stat_failed', 'rc' => $rc]],
             ]);
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$statuses = '.var_export($statuses, true).';'.<<<'PHP'
+$rows = [];
+foreach ($statuses as $rc) $rows[] = check(['stdout' => "4096 1024 128\0"], $rc);
+echo json_encode($rows);
+PHP
+        ));
     }
 
     /** Load scripts/lib/update/filesystem.php and its stat module with every host operation intercepted. */
