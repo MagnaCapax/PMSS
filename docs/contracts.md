@@ -709,9 +709,11 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   remain unchanged, and exceptions continue to propagate.
 
 - Iostat input boundaries (`scripts/lib/diskIostat.php`):
-  - The default runner requires a native integer status and, on success, string
-    stdout before parsing or supplemental probes. Malformed fields use the
-    existing collection-failure diagnostic with status 1 and cron exit code 0;
+  - The default runner requires a native array capture, integer status and, on
+    success, string stdout before parsing or supplemental probes. Malformed
+    containers are rejected before offset lookup, including array-access hooks.
+    Malformed captures and fields use the existing collection-failure diagnostic
+    with status 1 and cron exit code 0;
     no snapshot is published and conversion hooks are not invoked. Native
     nonzero statuses retain their diagnostic precedence, and unused stderr
     does not affect acceptance. Valid text bytes, the 180-second deadline and

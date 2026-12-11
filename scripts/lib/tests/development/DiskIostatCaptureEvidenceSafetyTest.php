@@ -63,6 +63,29 @@ PHP);
             [[0, "Unable to collect iostat sample (rc=1)\n"], self::PREFIX]), 0], true, false, 0, 0, 0], $rows);
     }
 
+    public function testMalformedContainersCannotSupplyCaptureEvidenceThroughLookupHooks(): void
+    {
+        $rows = $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
+set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
+echo json_encode(\pmssTestingTextContainerCapture('capture', static function ($containers, $stream) {
+    $arrayLike = new class(['rc' => 0, 'stdout' => "Device r/s\ngrp1 1\n"]) extends \ArrayObject {
+        public $calls = 0;
+        public function offsetExists($key): bool {
+            ++$this->calls;
+            throw new \Error('unexpected capture lookup');
+        }
+    };
+    $cases = array_merge([null, false, true, 0, 1, -1, 0.0, 'capture'], array_values($containers), [$arrayLike]);
+    $rows = [];
+    foreach ($cases as $response) $rows[] = collect($response);
+    return [$rows, ftell($stream), $arrayLike->calls];
+}));
+restore_error_handler();
+PHP);
+        $this->assertSame([[array_fill(0, 18,
+            [[0, "Unable to collect iostat sample (rc=1)\n"], self::PREFIX]), 0, 0], true, false, 0, 0, 0], $rows);
+    }
+
     public function testNativeFailuresRetainExitStatusPrecedenceOverMalformedOutput(): void
     {
         $rows = $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
