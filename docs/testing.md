@@ -203,13 +203,17 @@ method would belong beside these primitives in `tests/common/TestCase.php`.
 `pmssRunInlinePhpJson()` does not preserve that explicit status assertion or
 separate diagnostic. During runs that freeze the common harness, skip this
 extraction rather than replacing those observations or adding another harness
-owner. The 2026-12-10 recheck at `0a2e70e17` confirmed all five callers still
+owner. The 2026-12-11 recheck at `6c21a07a0` confirmed all five callers still
 retain this sequence and that `pmssRunInlinePhpJson()` only runs and decodes.
-The whole-tree inventory selected 3,649 source paths by extension, PHP prefix or
-shebang. Four-line variable-normalized windows across 1,084 runtime paths outside
-known bundled/test trees found 14 three-file groups; five-line comparisons also
-included repeated sites within one file. Matches selected loader, iterator,
-cleanup, download and path setup; shape alone does not establish shared policy.
+The whole-tree inventory selected 3,684 source files among 5,479 tracked paths
+by extension, PHP prefix or shebang. Excluding selected bundled directories and
+the protected harness left 2,362 candidates, including 2,305 PHP-bearing files.
+Four-significant-line variable-normalized windows (130-byte minimum, comments
+and imports excluded) found 13 overlapping groups spanning at least three files:
+facade fallbacks, iterator setup, child-result decoding and fixture adapters.
+Complete PHP bodies of at least 25 tokens, with variables and literals normalized,
+matched three Deluge tests asserting refusal for different missing inputs.
+These fingerprints neither establish shared policies nor exclude other duplication.
 Reading the three panel facades and `PanelFacadeLoaderCompatibilityTest`
 reconfirmed [ADR 0322's delivery prerequisite](adr/0322-panel-facade-legacy-loader-compatibility.md).
 The architectural stop applies: no extraction, runtime LOC delta 0 and concepts
