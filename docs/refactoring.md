@@ -2057,3 +2057,19 @@ prerequisite and legacy absent-batch-API contract. The architectural stop applie
 no extraction, runtime LOC delta 0 and concepts delta 0; consolidation remains
 unmet. Only this record changed. Diff/whitespace review applies; no PHP/shell
 syntax checks or deleted-symbol searches apply. Tests remain on the testing VM/CI.
+
+The subsequent mode-4 recheck at `a1d10737d` inventoried 5,471 tracked paths
+and selected 3,676 sources by extension, PHP prefix or shebang. Exact PHP body
+matches spanning three files occurred only in bundled ruTorrent code. Four-line
+windows (145-byte minimum, variable normalization) across 2,354 paths outside
+selected bundled and protected harness trees also matched imports, child-result
+decoding and the facade fallbacks. Five-line literal-normalized windows selected
+fixture setup and iterator construction too. A fuzzy pass compared 2,903 named
+first-party runtime PHP bodies of 25–1,000 tokens using four-token shingles;
+its 12 three-file groups at Jaccard similarity >= 0.43 included unrelated literal
+catalogs and distinct path policies. These fingerprints do not prove equivalence
+or exclude other duplication. Facade and compatibility-test review reconfirmed
+ADR 0322's delivery prerequisite and absent-batch-API contract, triggering the
+architectural stop. No extraction was made: runtime LOC delta 0; concepts delta
+0; consolidation remains unmet. Only this audit record changed; no PHP/shell
+syntax checks or deleted-symbol searches apply. Tests remain on the testing VM/CI.
