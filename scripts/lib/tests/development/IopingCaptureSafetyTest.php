@@ -99,7 +99,7 @@ PHP;
     /** Intercept scripts/lib/runtime/ioping.php lookup and capture; no host command or lock is used. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('IopingCaptureSafetyFixture', ['observe', 'operationObserve']).'require_once '
+        return \PMSS\Testing\ProcessFixture\source('IopingCaptureSafetyFixture', ['observe', 'operationObserve']).'require_once '
             .var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function pmssCommandPath($name) { return $name === 'ioping' ? '/fixture/bin/ioping' : ''; }
 function pmssCommandCapture($command, $timeout) {
@@ -112,8 +112,8 @@ function captureObserve($capture) {
         pmssIopingAverageMs('/fixture/data'), pmssIopingMedianMs('/fixture/data')]; });
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/runtime.php', true).';';
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/ioping.php', 'IopingCaptureSafetyFixture');
+PHP
+            .'require_once '.var_export(dirname(__DIR__, 2).'/runtime.php', true).';'
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/ioping.php', 'IopingCaptureSafetyFixture');
     }
 }

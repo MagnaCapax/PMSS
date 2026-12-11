@@ -85,7 +85,7 @@ PHP;
     /** Load scripts/lib/update/filesystem.php and its stat module with every host operation intercepted. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('HomeInodeCaptureFixture', ['observe', 'operationObserve']).'require_once '
+        return \PMSS\Testing\ProcessFixture\source('HomeInodeCaptureFixture', ['observe', 'operationObserve']).'require_once '
             .var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function is_dir($path) { return observe(['directory', $path], true, 'directory'); }
 function pmssBuildCommand($binary, $args) { return observe(['build', $binary, $args], 'fixture-stat', 'build'); }
@@ -102,8 +102,8 @@ function check($capture, $rc = 0) {
         [static function ($message) { observe(['log', $message], null, 'log'); }, '/fixture/home', 262144])[1];
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/filesystem.php',
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/filesystem.php',
             'HomeInodeCaptureFixture', ['filesystemStat.php']);
     }
 }

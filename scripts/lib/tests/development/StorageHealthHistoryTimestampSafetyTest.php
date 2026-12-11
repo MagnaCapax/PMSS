@@ -57,10 +57,10 @@ PHP;
     /** Intercept scripts/lib/storageHealth/common.php traversal; reportModel.php stays pure. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('StorageHistoryTimestampFixture', ['observe', 'operationObserve'])
+        return \PMSS\Testing\ProcessFixture\source('StorageHistoryTimestampFixture', ['observe', 'operationObserve'])
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
-            .\PMSS\Testing\ProcessFixture\jsonLineEntriesSource().'\PMSS\Testing\ProcessFixture\warningsThrow();';
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/common.php',
+            .\PMSS\Testing\ProcessFixture\jsonLineEntriesSource().'\PMSS\Testing\ProcessFixture\warningsThrow();'
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/common.php',
             'StorageHistoryTimestampFixture');
     }
 }

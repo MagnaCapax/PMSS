@@ -85,16 +85,15 @@ PHP;
     /** Intercept all topology and file observations; no sysfs or command execution is needed. */
     private function fixtureScript(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BfqSchedulerInputFixture', ['observe', 'operationObserve'])
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';';
-        $script .= <<<'PHP'
+        return \PMSS\Testing\ProcessFixture\source('BfqSchedulerInputFixture', ['observe', 'operationObserve'])
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function pmssBlockDeviceLeaves($device, $root, $globber) {
     return observe(['topology', $device, $root], ['leaves' => array_keys($GLOBALS['schedulers']), 'complete' => true], 'topology');
 }
 function is_readable($path) { return observe(['readable', $path], $GLOBALS['readable'] ?? true, 'readable'); }
 function file_get_contents($path) { return observe(['read', $path], $GLOBALS['schedulers'][basename(dirname($path, 2))], 'read'); }
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace(
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace(
             'scripts/lib/cgroup/readIopsStorage.php', 'BfqSchedulerInputFixture');
     }
 }

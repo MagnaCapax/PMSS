@@ -85,7 +85,7 @@ PHP;
     /** Intercept scripts/lib/storageBenchmark/fio.php lifetime operations; native unlink never runs. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkFioCleanupResultFixture', ['observe', 'operationObserve', 'caseKinds']).<<<'PHP'
+        return \PMSS\Testing\ProcessFixture\source('BenchmarkFioCleanupResultFixture', ['observe', 'operationObserve', 'caseKinds']).<<<'PHP'
 function pmssCreatePrivateTempFile($prefix) { return observe('allocate', '/fixture/fio.json'); }
 function runCommand($command, $verbose) { return observe('execute', $GLOBALS['rc'], 'execute'); }
 function file_get_contents($path) { return observe('read', $GLOBALS['payload'], 'read'); }
@@ -98,8 +98,8 @@ function fioObserve($removed, $rc, $payload, $expectedFault = null) {
     return [$result, $caught === null ? null : $caught === $expectedFault, $events];
 }
 $valid = '{"jobs":[{"read":{"iops":2}}]}';
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php',
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php',
             'BenchmarkFioCleanupResultFixture', ['storageBenchmark/fio.php']);
     }
 }
