@@ -455,6 +455,22 @@ runtime, tests, cooling-period and protected harness paths remain unchanged.
 Documentation diff/whitespace review applies; no PHP/shell files or symbols
 changed. Test execution stays on the testing VM/CI.
 
+The subsequent 2026-12-11 mode-4 pass scanned 3,653 tracked PHP, shell,
+JavaScript, Perl, C, C++ and Ruby paths by extension. Ten-line and five-line
+windows normalized variables, quoted literals and whitespace; eligible
+three-file matches selected imports, recursive-iterator construction and these
+facade preflights. A separate PHP pass compared 12,997 function bodies of at
+least 100 normalized bytes across 2,589 files; its three repeated groups were
+bundled login methods or methods within one test file. Additional literal
+normalization did not select a three-file first-party function group.
+Iterator review retained fixture-copy, ownership, manifest and standalone
+bootstrap responsibilities. The facade compatibility test and customer contract
+still require the legacy batch API to remain undefined. These bounded scans do
+not exclude other duplication. The architectural stop applies without a runtime
+extraction: cumulative runtime LOC delta 0; concepts delta 0; consolidation
+remains unmet. Documentation whitespace review applies, no symbols changed,
+and test execution remains on the testing VM/CI.
+
 ## References
 
 - #1254
