@@ -1827,10 +1827,13 @@ The guide-provisioning split also reaches this prerequisite: both
 `wgBootstrapUserGuide()` recovery and `wgSyncUserGuideAddresses()` derive a public
 key from an embedded private key. Separating text transforms, bootstrap recovery
 and address synchronization must retain that credential boundary in the behavior
-lock, including derivation failures before publication. The 2026-12-08 survey
-stopped before implementation under the architectural-issue rule. Runtime LOC
-delta and concepts delta are both 0; no new behavior lock was added, and the
-net-negative objective remains unmet. Test execution stays on the testing VM/CI.
+lock, including derivation failures before publication. The 2026-12-11 whole-tree
+size survey still places `guides.php` first among first-party PHP libraries under
+`scripts/lib/` (332 lines, excluding tests). Size alone does not clear this
+prerequisite: the survey stopped before implementation under the architectural-issue
+rule. Runtime LOC delta and concepts delta are both 0; no new behavior lock was
+added, and the net-negative objective remains unmet. Test execution stays on the
+testing VM/CI.
 
 Unsigned decimal values that must fit a PHP integer use
 `pmssUnsignedDecimalIntParse()` from the runtime value module. It rejects raw
