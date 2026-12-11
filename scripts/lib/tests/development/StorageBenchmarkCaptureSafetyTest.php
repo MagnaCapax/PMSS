@@ -115,7 +115,7 @@ PHP;
     /** Intercept scripts/lib/storageBenchmark.php captures and load its device-size consumer. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkCaptureFixture', ['observe', 'caseKinds', 'operationObserve'])
+        return \PMSS\Testing\ProcessFixture\source('BenchmarkCaptureFixture', ['observe', 'caseKinds', 'operationObserve'])
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function pmssCommandCapture($command, $timeout) {
     observe([$command, $timeout], null, 'capture');
@@ -129,8 +129,8 @@ function captureObserve($capture) {
         storageBenchmarkDeviceSizeBytesRead('/dev/fixture')]; });
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php',
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php',
             'BenchmarkCaptureFixture', ['storageBenchmark/device.php']);
     }
 }

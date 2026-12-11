@@ -110,7 +110,7 @@ PHP;
     /** Intercept scripts/lib/storageBenchmark/device.php execution; acquire only memory streams. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkDdCaptureFixture', ['observe', 'caseKinds', 'operationObserve']).'require_once '
+        return \PMSS\Testing\ProcessFixture\source('BenchmarkDdCaptureFixture', ['observe', 'caseKinds', 'operationObserve']).'require_once '
             .var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function runCommand($command, $verbose) {
     $GLOBALS['PMSS_LAST_COMMAND_OUTPUT'] = observe([$command, $verbose], $GLOBALS['capture'], 'execute');
@@ -123,8 +123,8 @@ function observeCapture($capture) {
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 $summary = '2097152 bytes copied, 0.5 s, 2.1 MB/s';
-PHP;
-        return $script.'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'
+PHP
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark/device.php', 'BenchmarkDdCaptureFixture');
     }
 }

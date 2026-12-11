@@ -94,7 +94,7 @@ PHP;
     /** Substitute every host operation; no files, shutdown hooks, signals or commands are used. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkFileBoundsFixture', ['observe', 'operationObserve'])
+        return \PMSS\Testing\ProcessFixture\source('BenchmarkFileBoundsFixture', ['observe', 'operationObserve'])
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function storageBenchmarkFail($message) { throw new \RuntimeException($message); }
 function storageBenchmarkRequireCommandField($command, $label, $positive) {
@@ -122,7 +122,7 @@ function fileObserve($size, $runtime, $target = '/fixture') {
     return array_merge($captured, [$events]);
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        return $script.\pmssTestingFunctionExports(['storageBenchmarkRunFileTests'], 'BenchmarkFileBoundsFixture');
+PHP
+            .\pmssTestingFunctionExports(['storageBenchmarkRunFileTests'], 'BenchmarkFileBoundsFixture');
     }
 }

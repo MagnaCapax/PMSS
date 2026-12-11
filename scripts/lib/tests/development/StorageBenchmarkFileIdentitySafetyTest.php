@@ -10,7 +10,7 @@ class StorageBenchmarkFileIdentitySafetyTest extends TestCase
     /** Intercept scripts/lib/storageBenchmark/file.php I/O; only memory streams are acquired. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkFileIdentityFixture', ['observe', 'operationObserve']).'require_once '
+        return \PMSS\Testing\ProcessFixture\source('BenchmarkFileIdentityFixture', ['observe', 'operationObserve']).'require_once '
             .var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';require_once '.
             var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'.<<<'PHP'
 function fopen($path, $mode) {
@@ -27,8 +27,8 @@ function pmssFilesystemStatSameInode($left, $right) {
 }
 function unlink($path) { return observe('unlink', true); }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace(
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace(
             'scripts/lib/storageBenchmark/file.php', 'BenchmarkFileIdentityFixture');
     }
 

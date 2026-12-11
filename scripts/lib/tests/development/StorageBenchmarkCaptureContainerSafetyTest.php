@@ -72,7 +72,7 @@ PHP;
     /** Load scripts/lib/storageBenchmark.php and device.php beside command shims; no host probes run. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkCaptureContainerFixture', ['observe', 'operationObserve']).'require_once '
+        return \PMSS\Testing\ProcessFixture\source('BenchmarkCaptureContainerFixture', ['observe', 'operationObserve']).'require_once '
             .var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function pmssCommandCapture($command, $timeout) {
     return observe([$command, $timeout], $GLOBALS['capture'], 'capture');
@@ -93,8 +93,8 @@ function captureObserve($capture, $rc) {
     return array_merge($result, [$events]);
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php',
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php',
             'BenchmarkCaptureContainerFixture', ['storageBenchmark/device.php']);
     }
 }

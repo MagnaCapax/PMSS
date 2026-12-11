@@ -74,7 +74,7 @@ PHP;
     /** Intercept scripts/lib/runtime/ioping.php acquisition while using real quoting helpers. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('IopingTargetInputFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return \PMSS\Testing\ProcessFixture\source('IopingTargetInputFixture', ['observe', 'operationObserve']).<<<'PHP'
 function pmssCommandPath($name) {
     return observe(['lookup', $name], $name === 'flock' && !$GLOBALS['flock'] ? '' : '/fixture/bin/'.$name, 'lookup');
 }
@@ -87,9 +87,9 @@ function pmssCommandCapture($command, $timeout) {
     return observe(['capture', $command, $timeout], ['rc' => 0, 'stdout' => " time=2 ms\n", 'stderr' => ''], 'capture');
 }
 $GLOBALS['flock'] = false;
-PHP;
-        $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/runtime.php', true).';';
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/ioping.php',
+PHP
+            .'require_once '.var_export(dirname(__DIR__, 2).'/runtime.php', true).';'
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/ioping.php',
             'IopingTargetInputFixture');
     }
 }

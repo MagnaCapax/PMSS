@@ -9,9 +9,8 @@ class StorageBenchmarkHomeDeviceInputSafetyTest extends TestCase
     /** Isolate every observation: no command, sysfs read or real device probe runs. */
     private function fixtureScript(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkHomeDeviceInputFixture', ['observe', 'operationObserve'])."require_once ".
-            var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).";\n";
-        $script .= <<<'PHP'
+        return \PMSS\Testing\ProcessFixture\source('BenchmarkHomeDeviceInputFixture', ['observe', 'operationObserve'])."require_once ".
+            var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).";\n".<<<'PHP'
 function storageBenchmarkCommandFieldRead($command) {
     return observe(['command', $command], '/dev/fixture', 'command');
 }
@@ -20,8 +19,8 @@ function is_dir($path) { return observe(['directory', $path], false, 'directory'
 $deviceCheck = static function ($path) { return observe(['device', $path], true, 'device'); };
 $canonicalPath = static function ($path) { return observe(['canonical', $path], $path, 'canonical'); };
 $sizeRead = static function ($path) { return observe(['size', $path], 4096, 'size'); };
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace(
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace(
             'scripts/lib/storageBenchmark/homeDeviceInspection.php', 'BenchmarkHomeDeviceInputFixture');
     }
 

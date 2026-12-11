@@ -15,7 +15,7 @@ class StorageBenchmarkFileMutationEvidenceSafetyTest extends TestCase
     /** Intercept every operation; exported guards retain their real implementation. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkFileMutationEvidenceFixture', ['observe', 'operationObserve', 'caseKinds']).<<<'PHP'
+        return \PMSS\Testing\ProcessFixture\source('BenchmarkFileMutationEvidenceFixture', ['observe', 'operationObserve', 'caseKinds']).<<<'PHP'
 function clearstatcache($clear, $path) { observe('clear'); }
 function lstat($path) { return observe('current', $GLOBALS['current']); }
 function unlink($path) { return observe('unlink', $GLOBALS['removed']); }
@@ -39,8 +39,8 @@ $GLOBALS['removed'] = true;
 $GLOBALS['selectedSignal'] = null;
 $GLOBALS['missing'] = [];
 $malformed = [false, null, 0, 1, -1, 0.0, 1.0, '1', 'true', [], [true], new \stdClass()];
-PHP;
-        return $script.'$GLOBALS["signals"] = '.var_export(self::SIGNALS, true).';'.\pmssTestingFunctionExports([
+PHP
+            .'$GLOBALS["signals"] = '.var_export(self::SIGNALS, true).';'.\pmssTestingFunctionExports([
             'pmssFilesystemPathHasNulByte', 'pmssFilesystemStatSameInode', 'storageBenchmarkFileCleanup',
             'storageBenchmarkSignalExitInstall', 'storageBenchmarkRunFileTests',
         ], 'BenchmarkFileMutationEvidenceFixture');

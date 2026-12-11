@@ -86,10 +86,9 @@ PHP;
     /** Intercept scripts/lib/storageHealth/deviceProbe.php filesystem and probe boundaries. */
     private function fixtureScript(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('SmartInventorySafetyFixture', ['observe', 'operationObserve']).'require_once '.
+        return \PMSS\Testing\ProcessFixture\source('SmartInventorySafetyFixture', ['observe', 'operationObserve']).'require_once '.
             var_export($this->pmssRepoPath('scripts/lib/storageHealth.php'), true).'; require_once '.
-            var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';';
-        $script .= <<<'PHP'
+            var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function is_readable($path) { return observe(['readable', $path], true, 'readable'); }
 function pmssCommandPath($name) { return observe(['lookup', $name], '/fixture/smartctl', 'lookup'); }
 function pmssStorageHealthProbeCommand($kind, $name, $command) {
@@ -98,8 +97,8 @@ function pmssStorageHealthProbeCommand($kind, $name, $command) {
 function pmssCommandCapture($command, $timeout) {
     return observe(['capture', $command, $timeout], ['rc' => 0, 'stdout' => "SMART Health Status: PASSED\n", 'stderr' => ''], 'capture');
 }
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/deviceProbe.php',
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/deviceProbe.php',
             'SmartInventorySafetyFixture');
     }
 }

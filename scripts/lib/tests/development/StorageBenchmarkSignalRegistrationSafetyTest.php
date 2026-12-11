@@ -13,7 +13,7 @@ class StorageBenchmarkSignalRegistrationSafetyTest extends TestCase
     /** Export the real controller while substituting every process and filesystem operation. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkSignalRegistrationFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return \PMSS\Testing\ProcessFixture\source('BenchmarkSignalRegistrationFixture', ['observe', 'operationObserve']).<<<'PHP'
 function function_exists($name) { return !in_array($name, $GLOBALS['missing'], true); }
 function defined($name) { return isset($GLOBALS['signals'][$name]); }
 function constant($name) { return $GLOBALS['signals'][$name]; }
@@ -36,8 +36,8 @@ function pmssCommandPath($name) { throw new \RuntimeException('Unexpected preall
 $GLOBALS['missing'] = [];
 $GLOBALS['failedSignal'] = null;
 $GLOBALS['failure'] = null;
-PHP;
-        return $script.'$GLOBALS["signals"] = '.var_export(self::SIGNALS, true).';'.\pmssTestingFunctionExports([
+PHP
+            .'$GLOBALS["signals"] = '.var_export(self::SIGNALS, true).';'.\pmssTestingFunctionExports([
             'storageBenchmarkSignalExitInstall', 'storageBenchmarkRunFileTests',
         ], 'BenchmarkSignalRegistrationFixture');
     }
