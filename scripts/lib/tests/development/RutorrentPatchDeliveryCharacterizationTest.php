@@ -16,7 +16,7 @@ class RutorrentPatchDeliveryCharacterizationTest extends TestCase
     public function testWriterThrowablesStopBeforeTheNextPatchWithoutChangingTheError(): void
     {
         $expected = $this->expectedRequests();
-        foreach ([0, 1, 8, 9, 10, 11, 12, 13, 14, 15] as $at) {
+        foreach ([0, 1, 8, 9, 10, 11, 12, 13, 14, 15, 16] as $at) {
             foreach (['RuntimeException', 'Error'] as $type) {
                 $script = $this->fixture().'; $GLOBALS["failAt"] = '.$at.'; $GLOBALS["failure"] = new \\'.$type.'("fixture failure");';
                 $script .= <<<'PHP'
@@ -74,6 +74,7 @@ PHP;
             ['php/Snoopy.class.inc', 'preg_match("/Content-Encoding: gzip/", $currentHeader)', 'preg_match("/^Content-Encoding:\s*gzip/im", $currentHeader)'],
             ['php/Snoopy.class.inc', 'preg_match("/Content-Encoding: gzip/", $header)', 'preg_match("/^Content-Encoding:\s*gzip/im", $header)'],
             ['plugins/spectrogram/init.js', 'plugin.markLoaded();', "$('.soxplay').hide();\n\t\tplugin.markLoaded();"],
+            ['plugins/check_port/conf.php', '$useWebsite = "yougetsignal";', '$useWebsite = false;'],
             ['php/util.php', $legacyJson, $patchedJson],
             ['plugins/erasedata/init.js', 'erase legacy', 'erase patched'],
         ];

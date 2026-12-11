@@ -83,6 +83,11 @@ class UserRutorrentCompatPatchTest extends TestCase
                 'path' => 'www/rutorrent/plugins/throttle/throttle.php',
                 'content' => "new rXMLRPCCommand( \"set_upload_rate\", 1048576 )\nnew rXMLRPCCommand( \"set_download_rate\", 1048576 )\n",
             ],
+            [
+                'dir' => 'www/rutorrent/plugins/check_port',
+                'path' => 'www/rutorrent/plugins/check_port/conf.php',
+                'content' => "<?php\n\$useWebsite = \"portchecker\";\n",
+            ],
         ] as $case) {
             $this->assertCompatibilityContentUntouched($case, $case['content']);
         }
@@ -182,6 +187,26 @@ class UserRutorrentCompatPatchTest extends TestCase
 
         \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
         $this->assertSame($chosen, file_get_contents($target));
+    }
+
+    public function testDefaultPortCheckerIsDisabledWithoutRewritingOnSecondPass(): void
+    {
+        $relative = 'www/rutorrent/plugins/check_port/conf.php';
+        $stock = $this->pmssReadRepoFile('etc/skel/'.$relative);
+        $anchor = '$useWebsite = "yougetsignal";';
+        $this->assertSame(1, substr_count($stock, $anchor));
+        $expected = str_replace($anchor, '$useWebsite = false;', $stock);
+        $home = $this->pmssMakeTrackedUserHomeTree('pmss-rutorrent-check-port-', 'fixtur01', dirname($relative));
+        $target = $this->pmssWriteRelativeFile($home, $relative, $stock);
+
+        \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
+        $this->assertSame($expected, file_get_contents($target));
+        $inode = stat($target)['ino'];
+        // A second maintenance pass must leave the already-disabled copy untouched.
+        \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
+        clearstatcache(true, $target);
+        $this->assertSame($expected, file_get_contents($target));
+        $this->assertSame($inode, stat($target)['ino']);
     }
 
     public function testSkeletonHddquotaTooltipLabelsTheBurstCeilingAsTemporary(): void
@@ -485,6 +510,14 @@ PHP;
     private function compatPatchCases(): array
     {
         $cases = [
+            [
+                'dir' => 'www/rutorrent/plugins/check_port',
+                'path' => 'www/rutorrent/plugins/check_port/conf.php',
+                'legacy' => "prefix\n\$useWebsite = \"yougetsignal\";\nsuffix\n",
+                'patched' => "prefix\n\$useWebsite = false;\nsuffix\n",
+                'expected' => '$useWebsite = false;',
+                'unexpected' => '$useWebsite = "yougetsignal";',
+            ],
             [
                 'dir' => 'www/rutorrent/php',
                 'path' => 'www/rutorrent/php/settings.php',
