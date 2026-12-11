@@ -12,7 +12,8 @@ class StorageBenchmarkCaptureSafetyTest extends TestCase
 
     public function testMalformedStatusesAndOutputTypesRemainUnavailableWithoutConversion(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 29, [[null, null, null], self::CAPTURE_EVENTS]),
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $captures = [[], ['rc' => 0], ['stdout' => '1048576']];
 foreach (\pmssTestingFieldMutations(['rc' => 0, 'stdout' => '1048576'], ['rc'],
     [null, false, true, '0', '0suffix', '', 0.0, 0.5, -0.5, 1, -1, 124,
@@ -24,9 +25,7 @@ foreach (\pmssTestingFieldMutations(['rc' => 0, 'stdout' => '1048576'], ['stdout
 $rows = [];
 foreach ($captures as $capture) $rows[] = captureObserve($capture);
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 29, [[null, null, null], self::CAPTURE_EVENTS]),
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testNativeSuccessPreservesTextIntegerBoundsAndDeviceSize(): void
@@ -44,19 +43,19 @@ PHP;
             ["\0".'1048576', null, null, null], ["1048576\0", null, null, null],
             ["1048\0".'576', null, null, null],
         ];
-        $script = $this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
+        $expected = [];
+        foreach ($cases as $case) $expected[] = [[$case[1], $case[2], $case[3]], self::CAPTURE_EVENTS];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case) $rows[] = captureObserve(['rc' => 0, 'stdout' => $case[0]]);
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ($cases as $case) $expected[] = [[$case[1], $case[2], $case[3]], self::CAPTURE_EVENTS];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testMalformedDiagnosticsCannotCertifyPlausibleStdoutOrInvokeConversion(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame([array_fill(0, 17, [[null, null, null], self::CAPTURE_EVENTS]), true, false, 0, 0, 0],
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('diagnostic', static function ($containers) {
     $rows = [];
     foreach (array_merge([false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $stderr) {
@@ -64,40 +63,37 @@ echo json_encode(\pmssTestingTextContainerCapture('diagnostic', static function 
     }
     return $rows;
 }));
-PHP;
-        $this->assertSame([array_fill(0, 17, [[null, null, null], self::CAPTURE_EVENTS]), true, false, 0, 0, 0],
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testNulDiagnosticsCannotHideBehindValidStdout(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 6, [[null, null, null], self::CAPTURE_EVENTS]),
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach (["\0", "\0warning", "warning\0", "war\0ning", "warning\0suffix", " \0warning\0\n"] as $stderr) {
     $rows[] = captureObserve(['rc' => 0, 'stdout' => '1048576', 'stderr' => $stderr]);
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 6, [[null, null, null], self::CAPTURE_EVENTS]),
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testTextAndNullDiagnosticsRetainSuccessfulFieldAndDeviceSize(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 5, [['001048576', '001048576', 1048576], self::CAPTURE_EVENTS]),
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ([null, '', 'diagnostic', " \t\r\n", "warning\nnext"] as $stderr) {
     $rows[] = captureObserve(['rc' => 0, 'stdout' => " \t001048576\r\n", 'stderr' => $stderr]);
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 5, [['001048576', '001048576', 1048576], self::CAPTURE_EVENTS]),
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testCaptureThrowablesPropagateUnchanged(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 4, [true, [['fixture command', 30]]]),
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach (caseKinds(['capture' => 'capture fault']) as $type) {
     foreach ([false, true] as $positive) {
@@ -107,9 +103,7 @@ foreach (caseKinds(['capture' => 'capture fault']) as $type) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 4, [true, [['fixture command', 30]]]),
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Intercept scripts/lib/storageBenchmark.php captures and load its device-size consumer. */

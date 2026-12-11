@@ -34,7 +34,9 @@ PHP
 
     public function testMalformedMetadataCannotReserveOrAuthorizeRemoval(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame([array_fill(0, 28, [null, false,
+            [['open', '/fixture/reserved.dat', 'x'], 'inspect', 'close', 'clear', 'current'], false]), true],
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $stream = \pmssTestingMemoryStreamCreate();
 $closed = \pmssTestingClosedMemoryStreamCreate();
 $snapshots = [false, [], ['dev' => 7], ['ino' => 19]];
@@ -56,15 +58,13 @@ try {
     \fclose($stream);
 }
 echo json_encode([$rows, $stillOpen]);
-PHP;
-        $this->assertSame([array_fill(0, 28, [null, false,
-            [['open', '/fixture/reserved.dat', 'x'], 'inspect', 'close', 'clear', 'current'], false]), true],
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testEitherMalformedSnapshotRefusesComparisonAndRemoval(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 28, [false, ['clear', 'current']]),
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 $valid = ['dev' => 7, 'ino' => 19];
 foreach (\pmssTestingFieldMutations($valid, ['dev', 'ino'],
@@ -74,9 +74,7 @@ foreach (\pmssTestingFieldMutations($valid, ['dev', 'ino'],
     }
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 28, [false, ['clear', 'current']]),
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testIntegerIdentitiesRetainValuesClosureAndReplacementGuard(): void
@@ -84,7 +82,13 @@ PHP;
         $identities = [['dev' => 0, 'ino' => 0], ['dev' => 7, 'ino' => 19],
             ['dev' => -1, 'ino' => -1], ['dev' => -PHP_INT_MAX, 'ino' => PHP_INT_MAX],
             ['dev' => PHP_INT_MAX, 'ino' => -PHP_INT_MAX]];
-        $script = $this->fixture().'$identities = '.var_export($identities, true).';'.<<<'PHP'
+        $expected = [];
+        foreach ($identities as $identity) {
+            $expected[] = [[$identity, [['open', '/fixture/reserved.dat', 'x'], 'inspect', 'close'], false],
+                [[true, ['clear', 'current', 'compare', 'unlink']],
+                    [false, ['clear', 'current', 'compare']], [false, ['clear', 'current', 'compare']]]];
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$identities = '.var_export($identities, true).';'.<<<'PHP'
 $rows = [];
 foreach ($identities as $identity) {
     $GLOBALS['snapshot'] = $identity;
@@ -97,13 +101,6 @@ foreach ($identities as $identity) {
     $rows[] = [$reservation, $cleanups];
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ($identities as $identity) {
-            $expected[] = [[$identity, [['open', '/fixture/reserved.dat', 'x'], 'inspect', 'close'], false],
-                [[true, ['clear', 'current', 'compare', 'unlink']],
-                    [false, ['clear', 'current', 'compare']], [false, ['clear', 'current', 'compare']]]];
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

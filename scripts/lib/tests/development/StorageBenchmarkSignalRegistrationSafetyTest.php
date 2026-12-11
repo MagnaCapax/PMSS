@@ -44,7 +44,19 @@ PHP
 
     public function testRegistrationFailureCleansBeforePropagationAndKeepsShutdownRetry(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $expected = [];
+        $cleanup = ['cleanup', '/fixture/pmss-fio-61616161.dat', ['dev' => 7, 'ino' => 19]];
+        foreach (array_keys(self::SIGNALS) as $name) {
+            $events = [['free'], ['reserve'], ['register'], ['async', true]];
+            foreach (self::SIGNALS as $signalName => $signal) {
+                $events[] = ['signal', $signal, true];
+                if ($signalName === $name) break;
+            }
+            $events[] = $cleanup;
+            $expected = array_merge($expected, array_fill(0, 3,
+                [$name, null, true, $events, array_merge($events, [$cleanup])]));
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ($GLOBALS['signals'] as $name => $signal) {
     foreach ([null, new \RuntimeException('fixture'), new \Error('fixture')] as $failure) {
@@ -62,25 +74,16 @@ foreach ($GLOBALS['signals'] as $name => $signal) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        $cleanup = ['cleanup', '/fixture/pmss-fio-61616161.dat', ['dev' => 7, 'ino' => 19]];
-        foreach (array_keys(self::SIGNALS) as $name) {
-            $events = [['free'], ['reserve'], ['register'], ['async', true]];
-            foreach (self::SIGNALS as $signalName => $signal) {
-                $events[] = ['signal', $signal, true];
-                if ($signalName === $name) break;
-            }
-            $events[] = $cleanup;
-            $expected = array_merge($expected, array_fill(0, 3,
-                [$name, null, true, $events, array_merge($events, [$cleanup])]));
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testSuccessMissingExtensionsAndUndefinedSignalsKeepTheirHandling(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame([
+            [null, [['async', true], ['signal', 101, true], ['signal', 102, true], ['signal', 103, true]]],
+            [null, []], [null, []], [null, []],
+            [null, [['async', true], ['signal', 101, true], ['signal', 103, true]]],
+        ], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ([[], ['pcntl_signal'], ['pcntl_async_signals'], ['pcntl_signal', 'pcntl_async_signals']] as $missing) {
     $GLOBALS['missing'] = $missing;
@@ -90,11 +93,6 @@ $GLOBALS['missing'] = [];
 unset($GLOBALS['signals']['SIGINT']);
 $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkSignalExitInstall');
 echo json_encode($rows);
-PHP;
-        $this->assertSame([
-            [null, [['async', true], ['signal', 101, true], ['signal', 102, true], ['signal', 103, true]]],
-            [null, []], [null, []], [null, []],
-            [null, [['async', true], ['signal', 101, true], ['signal', 103, true]]],
-        ], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

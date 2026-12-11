@@ -9,7 +9,11 @@ class StorageBenchmarkDdCaptureSafetyTest extends TestCase
 {
     public function testMalformedStreamsCannotPublishOrInvokeTextConversion(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $expected = [];
+        foreach ([0, 1, 124] as $rc) {
+            array_push($expected, ...array_fill(0, 52, $this->expected(null, null, $rc)));
+        }
+        $this->assertSame([$expected, true, false, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $stream = \pmssTestingMemoryStreamCreate();
 $closed = \pmssTestingClosedMemoryStreamCreate();
 // Even a string-convertible object must remain unobserved by the text parser.
@@ -30,17 +34,14 @@ try {
     \fclose($stream);
 }
 echo json_encode([$rows, $stillOpen, is_resource($closed), $text->calls]);
-PHP;
-        $expected = [];
-        foreach ([0, 1, 124] as $rc) {
-            array_push($expected, ...array_fill(0, 52, $this->expected(null, null, $rc)));
-        }
-        $this->assertSame([$expected, true, false, 0], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testTextPrecedenceMissingDefaultsAndExitStatusesRemainUnchanged(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_merge(array_fill(0, 6, $this->expected(2.1, 0.5)),
+            array_fill(0, 3, $this->expected()), [$this->expected(null, null, 1), $this->expected(null, null, 124)],
+            array_fill(0, 2, $this->expected())), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $captures = [
     // Missing and explicit-null streams keep the established empty-stream fallback.
     ['stdout' => $summary], ['stderr' => $summary],
@@ -56,15 +57,16 @@ $captures = [
 $rows = [];
 foreach ($captures as $capture) $rows[] = observeCapture($capture + ['rc' => 0]);
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_merge(array_fill(0, 6, $this->expected(2.1, 0.5)),
-            array_fill(0, 3, $this->expected()), [$this->expected(null, null, 1), $this->expected(null, null, 124)],
-            array_fill(0, 2, $this->expected())), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testNulBytesInEitherStreamCannotHideBehindAValidPeerSummary(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $expected = [];
+        foreach ([0, 1, 124] as $rc) {
+            array_push($expected, ...array_fill(0, 10, $this->expected(null, null, $rc)));
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ([0, 1, 124] as $rc) {
     foreach (\pmssTestingFieldMutations(['rc' => $rc, 'stdout' => $summary, 'stderr' => $summary],
@@ -74,17 +76,12 @@ foreach ([0, 1, 124] as $rc) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ([0, 1, 124] as $rc) {
-            array_push($expected, ...array_fill(0, 10, $this->expected(null, null, $rc)));
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testCommandThrowablesStillPropagateUnchanged(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 2, [true, $this->expected()[2]]), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach (caseKinds(['execute' => 'command fault']) as $type) {
     // The guard must not convert command faults into an ordinary unavailable observation.
@@ -92,8 +89,7 @@ foreach (caseKinds(['execute' => 'command fault']) as $type) {
     $rows[] = [$caught === $GLOBALS['faults']['execute'], $GLOBALS['events']];
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 2, [true, $this->expected()[2]]), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Pin measurement, publication shape and command bytes independently of stream selection. */
