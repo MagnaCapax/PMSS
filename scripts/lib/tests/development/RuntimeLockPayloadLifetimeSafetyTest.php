@@ -3,7 +3,6 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../runtime.php';
 require_once __DIR__.'/../../testing/processFixture.php';
 
 final class RuntimeLockPayloadLifetimeSafetyTest extends TestCase
@@ -32,7 +31,7 @@ final class RuntimeLockPayloadLifetimeSafetyTest extends TestCase
                     true, $phase === 'none', $events, $index === 0 ? 'previous state' : ($index === 1 ? '' : $payload)];
             }
         }
-        // Export only the payload writer and its handle predicate; no filesystem paths or real locks are used.
+        // Load the payload writer and stream helpers; no filesystem paths or real locks are used.
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
             \PMSS\Testing\ProcessFixture\source('LockPayloadLifetimeFixture', ['warningsThrow']).<<<'PHP'
 function retire($phase, $handle, $result) {
@@ -51,8 +50,8 @@ function fwrite($handle, $payload) { return retire('write', $handle, \fwrite($ha
 function fflush($handle) { return retire('flush', $handle, \fflush($handle)); }
 warningsThrow();
 PHP
-            .\pmssTestingFunctionExports(['pmssStreamHandleIsOpen', 'pmssLockHandleWritePayload'],
-            'LockPayloadLifetimeFixture').'[$payloads, $types] = '.var_export([$payloads, $types], true).';'.<<<'PHP'
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/locks.php',
+            'LockPayloadLifetimeFixture', ['filesystemStream.php']).'[$payloads, $types] = '.var_export([$payloads, $types], true).';'.<<<'PHP'
 $rows = [];
 foreach ($payloads as $payload) foreach ($types as $type) {
     foreach (['rewind', 'truncate', 'write', 'flush', 'none'] as $phase) {

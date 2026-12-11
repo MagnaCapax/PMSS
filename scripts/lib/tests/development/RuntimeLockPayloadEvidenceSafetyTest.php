@@ -3,7 +3,6 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../runtime.php';
 require_once __DIR__.'/../../testing/processFixture.php';
 
 class RuntimeLockPayloadEvidenceSafetyTest extends TestCase
@@ -91,7 +90,7 @@ echo json_encode([$rows, is_resource($context)]);
 PHP));
     }
 
-    /** Export scripts/lib/runtime/locks.php into intercepted memory-stream I/O only. */
+    /** Load scripts/lib/runtime/locks.php beside intercepted memory-stream I/O only. */
     private function fixture(): string
     {
         return \PMSS\Testing\ProcessFixture\source('RuntimeLockPayloadFixture', ['observe', 'operationObserve'])
@@ -127,7 +126,7 @@ function payloadObserve(array $results = [], string $payload = 'fresh', array $f
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .\pmssTestingFunctionExports(['pmssStreamHandleIsOpen', 'pmssLockHandleWritePayload'],
-            'RuntimeLockPayloadFixture');
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/locks.php',
+            'RuntimeLockPayloadFixture', ['filesystemStream.php']);
     }
 }

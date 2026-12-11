@@ -4,14 +4,13 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../../testing/processFixture.php';
-require_once __DIR__.'/../../runtime/commandTimeout.php';
 
 final class RuntimeCommandGroupObservationSafetyTest extends TestCase
 {
-    /** Export the real gates beside intercepted OS calls and memory-stream process handles. */
+    /** Load the real gates beside intercepted OS calls and memory-stream process handles. */
     private function fixtureScript(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('CommandGroupObservationFixture', ['observe', 'processOpen', 'operationObserve'])
+        return \PMSS\Testing\ProcessFixture\source('CommandGroupObservationFixture', ['observe', 'processOpen', 'operationObserve'])
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function get_resource_type($handle) {
     return $handle === ($GLOBALS['process'] ?? null) ? 'process' : \get_resource_type($handle);
@@ -23,9 +22,8 @@ function posix_kill($pid, $signal) { return observe(['group', $pid, $signal], $G
 function proc_terminate($process, $signal) { return observe(['child', $signal], true, 'child'); }
 function microtime($asFloat) { throw new \RuntimeException('Invalid handle reached timeout clock'); }
 $missing = [];
-PHP;
-        return $script.\pmssTestingFunctionExports(
-            ['pmssCommandProcessGroupLeaderPid', 'pmssCommandSignalChildOrGroup', 'pmssCommandTimeoutTerminate'],
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandTimeout.php',
             'CommandGroupObservationFixture');
     }
 

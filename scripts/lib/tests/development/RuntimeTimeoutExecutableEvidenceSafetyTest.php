@@ -3,15 +3,14 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../runtime.php';
 require_once __DIR__.'/../../testing/processFixture.php';
 
 final class RuntimeTimeoutExecutableEvidenceSafetyTest extends TestCase
 {
-    /** Export scripts/lib/runtime/commandTimeout.php's wrapper beside intercepted probes and loggers. */
+    /** Load scripts/lib/runtime/commandTimeout.php beside intercepted probes and loggers. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('TimeoutExecutableEvidenceFixture', ['observe', 'operationObserve'])
+        return \PMSS\Testing\ProcessFixture\source('TimeoutExecutableEvidenceFixture', ['observe', 'operationObserve'])
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function is_executable($path) { return observe($path, $GLOBALS['probes'][$path]); }
@@ -26,8 +25,8 @@ function wrapObserve($first, $second, $seconds = 2, $logger = true) {
 $warning = 'WARNING: coreutils timeout not found -- command runs WITHOUT process-group '
     .'containment; a daemonizing grandchild can survive its timeout (ADR 0035)';
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        return $script.\pmssTestingFunctionExports(['pmssCommandProcessGroupWrap'], 'TimeoutExecutableEvidenceFixture');
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandTimeout.php', 'TimeoutExecutableEvidenceFixture');
     }
 
     public function testMalformedEvidenceCannotSelectEitherExecutable(): void

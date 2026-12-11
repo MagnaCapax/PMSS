@@ -3,7 +3,6 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../runtime/filesystem.php';
 require_once __DIR__.'/../../testing/processFixture.php';
 
 class RuntimeDirectoryEnsureSafetyTest extends TestCase
@@ -98,10 +97,10 @@ PHP;
             [null, true, 2], [null, true, 3], [null, true, 3]], $this->pmssRunInlinePhpJson($script));
     }
 
-    /** Export scripts/lib/runtime/filesystem.php helpers into fully intercepted directory I/O. */
+    /** Load scripts/lib/runtime/filesystem.php beside fully intercepted directory I/O. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RuntimeDirectoryEnsureFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return \PMSS\Testing\ProcessFixture\source('RuntimeDirectoryEnsureFixture', ['observe', 'operationObserve']).<<<'PHP'
 function is_dir($path) {
     $phase = 'probe'.++$GLOBALS['probes'];
     return observe(['probe', $path], array_shift($GLOBALS['presence']), $phase);
@@ -116,8 +115,8 @@ function invalidValues() {
         new \stdClass(), new class { public function __toString() { throw new \RuntimeException('Unexpected conversion'); } }];
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        return $script.\pmssTestingFunctionExports(['pmssDirEnsureExists', 'pmssFilesystemPathHasNulByte'],
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php',
             'RuntimeDirectoryEnsureFixture');
     }
 }
