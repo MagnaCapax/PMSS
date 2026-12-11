@@ -139,6 +139,12 @@ whitespace normalization. Standalone trailing-integer, time-span and CPU-quota
 parsers likewise return `null` for NUL-containing selected values; a malformed
 direct quota does not select the fallback time-derived quota. Valid whitespace,
 device-qualified integers and direct-quota precedence keep their existing results.
+The integer-property mapper also rejects NUL-containing selected values before
+an optional default can hide corruption. A used default must be a native integer;
+malformed defaults return `null` without conversion. Valid counters take precedence
+over unused defaults, and missing-value handling with integer defaults is unchanged.
+`SystemdPropertyIntegerEvidenceSafetyTest` covers these boundaries without host I/O;
+execution stays on testing machines, with changed-file PHP syntax checks on the devbox.
 
 Inspect and apply limits per user:
 

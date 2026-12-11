@@ -53,10 +53,13 @@ function pmssMapSystemdIntProperties(array $properties, array $fieldMap, array $
         // A malformed value must not invoke object conversion or become a defaulted counter.
         if (!is_scalar($raw)) return null;
         $raw = (string) $raw;
+        // Corruption cannot become an optional counter through its missing-value default.
+        if (strpos($raw, "\0") !== false) return null;
         // Defaults and parsed counters share one success path; overflow never uses a default.
         $value = ctype_digit($raw) ? pmssUnsignedDecimalIntParse($raw)
-            : (array_key_exists($propertyName, $defaults) ? (int) $defaults[$propertyName] : null);
-        if ($value === null) return null;
+            : ($defaults[$propertyName] ?? null);
+        // Only native integer defaults may certify a counter; never cast unknown evidence.
+        if (!is_int($value)) return null;
         $values[$outputField] = $value;
     }
     return $values;
