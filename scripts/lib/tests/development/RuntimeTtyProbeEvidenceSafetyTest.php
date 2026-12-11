@@ -15,9 +15,18 @@ final class RuntimeTtyProbeEvidenceSafetyTest extends TestCase
         return \PMSS\Testing\ProcessFixture\source('RuntimeTtyEvidenceFixture', ['observe', 'operationObserve']).'require_once '
             .var_export($this->pmssRepoPath('scripts/lib/runtime/filesystemStream.php'), true).';require_once '
             .var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
-function function_exists($name) { return observe(['available', $name], in_array($name, $GLOBALS['available'], true), 'available'); }
-function stream_isatty($stream) { return observe(['probe', 'stream_isatty'], $GLOBALS['evidence'], 'probe'); }
-function posix_isatty($stream) { return observe(['probe', 'posix_isatty'], $GLOBALS['evidence'], 'probe'); }
+function function_exists($name) {
+    if (($GLOBALS['retireAt'] ?? null) === $name) \fclose($GLOBALS['stream']);
+    return observe(['available', $name], in_array($name, $GLOBALS['available'], true), 'available');
+}
+function stream_isatty($stream) {
+    if (($GLOBALS['retireAt'] ?? null) === 'probe') \fclose($stream);
+    return observe(['probe', 'stream_isatty'], $GLOBALS['evidence'], 'probe');
+}
+function posix_isatty($stream) {
+    if (($GLOBALS['retireAt'] ?? null) === 'probe') \fclose($stream);
+    return observe(['probe', 'posix_isatty'], $GLOBALS['evidence'], 'probe');
+}
 PHP
             .\pmssTestingFunctionExports(['pmssStreamHandleIsOpen', 'pmssStreamIsTty'],
             'RuntimeTtyEvidenceFixture');
@@ -74,6 +83,40 @@ try {
 } finally {
     fclose($stream);
 }
+PHP));
+    }
+
+    /** A probe cannot consume a retired handle or certify it with stale boolean evidence. */
+    public function testRetirementDuringAvailabilityOrProbeUsesCallerFallback(): void
+    {
+        $this->assertSame([20, []], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
+$failures = []; $count = 0;
+\PMSS\Testing\ProcessFixture\warningsThrow();
+foreach ([['stream_isatty', 'posix_isatty'], ['posix_isatty']] as $available) {
+    $GLOBALS['available'] = $available;
+    $probe = $available[0];
+    $stages = $probe === 'stream_isatty' ? ['stream_isatty', 'probe']
+        : ['stream_isatty', 'posix_isatty', 'probe'];
+    foreach ($stages as $stage) foreach ([false, true] as $fallback) foreach ([false, true] as $value) {
+        $stream = $GLOBALS['stream'] = \pmssTestingMemoryStreamCreate();
+        $GLOBALS['retireAt'] = $stage; $GLOBALS['evidence'] = $value;
+        $events = [['available', 'stream_isatty']];
+        if ($probe === 'posix_isatty') $events[] = ['available', 'posix_isatty'];
+        if ($stage === 'probe') $events[] = ['probe', $probe];
+        try {
+            if (operationObserve(__NAMESPACE__.'\\pmssStreamIsTty', [$stream, $fallback]) !== [$fallback, $events]
+                || is_resource($stream)) $failures[] = [$probe, $stage, $fallback, $value];
+            // An already-retired handle must return before even querying API availability.
+            if (operationObserve(__NAMESPACE__.'\\pmssStreamIsTty', [$stream, $fallback]) !== [$fallback, []]) {
+                $failures[] = ['closed', $probe, $stage, $fallback, $value];
+            }
+            ++$count;
+        } finally {
+            if (is_resource($stream)) fclose($stream);
+        }
+    }
+}
+echo json_encode([$count, $failures]);
 PHP));
     }
 }

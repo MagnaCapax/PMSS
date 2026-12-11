@@ -527,6 +527,14 @@ instead of injecting ad-hoc installs elsewhere in the run.
 
 ### Step Error Classification
 
+Terminal detection in `runtime/system.php` rechecks its borrowed stream after
+API availability checks and after the selected TTY probe. A retired handle uses
+the caller's existing unavailable fallback; it cannot reach a native probe or
+certify terminal state with a stale boolean. Live streams retain native boolean
+results, probe precedence and caller ownership. `RuntimeTtyProbeEvidenceSafetyTest`
+covers these boundaries with memory streams; execution stays on the testing
+machine, with changed-file PHP syntax checks on the devbox.
+
 Command-pipe setup in `runtime/commandProcess.php` requires native `true` from
 stdin closure and each nonblocking-mode request before capture takes ownership.
 Malformed observations use the existing pipe-failure result and ordered pipe
