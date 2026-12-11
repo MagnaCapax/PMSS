@@ -9,7 +9,8 @@ class IopingTargetInputSafetyTest extends TestCase
 {
     public function testMalformedTargetsStopBeforeAcquisitionAcrossAllWrappers(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 20, [[null, null, null], []]),
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach (['-', '--', '--help', '-W', '-c1000000', '--interval=0', "-\npath",
     "\0/fixture", "/fixture\0", "/fix\0ture"] as $target) {
@@ -20,20 +21,17 @@ foreach (['-', '--', '--help', '-W', '-c1000000', '--interval=0', "-\npath",
     }
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 20, [[null, null, null], []]),
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testMissingAndBlankTargetsStillReturnUnavailableWithoutCapture(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 4, [null, [['lookup', 'ioping']]]),
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ([null, '', ' ', "\t\n"] as $target) $rows[] = operationObserve(__NAMESPACE__.'\\pmssIopingProbeOutput', [$target]);
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 4, [null, [['lookup', 'ioping']]]),
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testValidTargetsKeepCommandBytesKeepFlagLockAndTimeout(): void
@@ -41,14 +39,6 @@ PHP;
         // Check original bytes: leading spaces are path bytes, and ./ protects dash-named paths.
         $targets = ['/', '/fixture/data', 'relative/data', './-name', "/fixture/space 'path",
             ' -relative', 'relative/-child'];
-        $script = $this->fixture().'$targets = '.var_export($targets, true).';'.<<<'PHP'
-$rows = [];
-foreach ([false, true] as $GLOBALS['flock'])
-foreach ($targets as $target) {
-    foreach ([false, true] as $keep) $rows[] = operationObserve(__NAMESPACE__.'\\pmssIopingProbeOutput', [$target, $keep]);
-}
-echo json_encode($rows);
-PHP;
         $expected = [];
         foreach ([false, true] as $flock) {
             foreach ($targets as $target) {
@@ -68,7 +58,15 @@ PHP;
                 }
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            $this->fixture().'$targets = '.var_export($targets, true).';'.<<<'PHP'
+$rows = [];
+foreach ([false, true] as $GLOBALS['flock'])
+foreach ($targets as $target) {
+    foreach ([false, true] as $keep) $rows[] = operationObserve(__NAMESPACE__.'\\pmssIopingProbeOutput', [$target, $keep]);
+}
+echo json_encode($rows);
+PHP));
     }
 
     /** Intercept scripts/lib/runtime/ioping.php acquisition while using real quoting helpers. */

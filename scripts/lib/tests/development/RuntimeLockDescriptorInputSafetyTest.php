@@ -11,7 +11,8 @@ final class RuntimeLockDescriptorInputSafetyTest extends TestCase
     public function testMalformedDirectoryEvidenceClearsExportsWithoutScanning(): void
     {
         $values = [null, false, 0, 1, -1, 0.0, 1.0, '', '0', '1', [], [1]];
-        $script = '$values = '.var_export($values, true).';'.<<<'PHP'
+        $this->assertSame(array_fill(0, count($values) + 2, [false, ['directory'], true]),
+            $this->pmssRunInlinePhpJson($this->fixture().'$values = '.var_export($values, true).';'.<<<'PHP'
 $rows = [];
 $handle = \pmssTestingMemoryStreamCreate();
 try {
@@ -26,14 +27,14 @@ try {
     \fclose($handle);
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, count($values) + 2, [false, ['directory'], true]),
-            $this->pmssRunInlinePhpJson($this->fixture().$script));
+PHP));
     }
 
     public function testOversizedNamesAreSkippedBeforeStatAndValidAliasesRemainSorted(): void
     {
-        $script = <<<'PHP'
+        $this->assertSame(['3,9,'.PHP_INT_MAX, ['directory', 'handle', 'scan',
+            '0009', '3', '03', (string) PHP_INT_MAX, '0'.PHP_INT_MAX], true],
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $handle = \pmssTestingMemoryStreamCreate();
 $GLOBALS['directory'] = true;
 $GLOBALS['entries'] = [PHP_INT_MAX.'0', str_repeat('9', 40), '0'.PHP_INT_MAX.'0',
@@ -47,10 +48,7 @@ try {
 } finally {
     \fclose($handle);
 }
-PHP;
-        $this->assertSame(['3,9,'.PHP_INT_MAX, ['directory', 'handle', 'scan',
-            '0009', '3', '03', (string) PHP_INT_MAX, '0'.PHP_INT_MAX], true],
-            $this->pmssRunInlinePhpJson($this->fixture().$script));
+PHP));
     }
 
     public function testShellPrefixRetainsBoundsWhitespaceAndDuplicateOrder(): void
@@ -64,15 +62,15 @@ PHP;
             ["\0".'3,9', 'exec 9>&-; '], ["3\0,9", 'exec 9>&-; '],
             ["3\0x,9", 'exec 9>&-; '], ["3,\0".'9', 'exec 3>&-; '],
         ];
-        $script = '$cases = '.var_export($cases, true).';'.<<<'PHP'
+        $this->assertSame(array_column($cases, 1), $this->pmssRunInlinePhpJson(
+            $this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$raw, $expected]) {
     $GLOBALS['rawFds'] = $raw;
     $rows[] = pmssLockChildClosePrefix();
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_column($cases, 1), $this->pmssRunInlinePhpJson($this->fixture().$script));
+PHP));
     }
 
     /** Intercept only boundary observations; exported functions retain their real parsing dependencies. */

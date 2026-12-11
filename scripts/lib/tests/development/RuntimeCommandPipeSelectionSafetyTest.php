@@ -11,7 +11,8 @@ class RuntimeCommandPipeSelectionSafetyTest extends TestCase
     /** Refuse inconsistent counts and foreign, duplicated or retired streams before consuming any selection. */
     public function testSelectionEvidencePreservesCaptureAndCallerOwnership(): void
     {
-        $script = 'namespace CommandPipeSelectionFixture; require '
+        $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
+            'namespace CommandPipeSelectionFixture; require '
             .var_export($this->pmssRepoPath('scripts/lib/runtime/commandPipes.php'), true).';require '
             .var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';require '
             .var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';require '
@@ -39,9 +40,8 @@ function fread($stream, $length) {
 function fwrite($stream, $chunk) { $GLOBALS['mirroredError'] .= $chunk; return strlen($chunk); }
 function fflush($stream) { return true; }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        $script .= \pmssTestingFunctionExport('pmssCommandOutputPipesDrain', 'CommandPipeSelectionFixture');
-        $script .= <<<'PHP'
+PHP
+            .\pmssTestingFunctionExport('pmssCommandOutputPipesDrain', 'CommandPipeSelectionFixture').<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers, $unread) {
     $pipes = $GLOBALS['pipes'] = [1 => \pmssTestingMemoryStreamCreate(), 2 => \pmssTestingMemoryStreamCreate()];
     $foreign = \pmssTestingMemoryStreamCreate('foreign bytes');
@@ -84,14 +84,14 @@ echo json_encode(\pmssTestingTextContainerCapture('1', static function ($contain
     }
     return $failures;
 }));
-PHP;
-        $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Input aliases remain valid occurrences; the guard rejects only copies added by selection. */
     public function testAliasedInputChannelsRetainTheirReadAndOwnershipContract(): void
     {
-        $script = 'namespace CommandPipeAliasFixture; require '
+        $this->assertSame(array_fill(0, 2, [['stdout' => "shared\0bytes", 'stderr' => '', 'timed_out' => false], 2, 1, true, 0]),
+            $this->pmssRunInlinePhpJson('namespace CommandPipeAliasFixture; require '
             .var_export($this->pmssRepoPath('scripts/lib/runtime/commandPipes.php'), true).';'.<<<'PHP'
 function microtime($asFloat = false) { return 100.0; }
 function feof($stream) { return $GLOBALS['reads'] >= 2; }
@@ -100,9 +100,8 @@ function stream_select(&$read, &$write, &$except, $seconds, $microseconds) {
     return $GLOBALS['ready'];
 }
 function fread($stream, $length) { return ++$GLOBALS['reads'] === 1 ? "shared\0bytes" : ''; }
-PHP;
-        $script .= \pmssTestingFunctionExport('pmssCommandOutputPipesDrain', 'CommandPipeAliasFixture');
-        $script .= <<<'PHP'
+PHP
+            .\pmssTestingFunctionExport('pmssCommandOutputPipesDrain', 'CommandPipeAliasFixture').<<<'PHP'
 $rows = [];
 foreach ([1, 2] as $ready) {
     $reads = $polls = 0;
@@ -113,8 +112,6 @@ foreach ([1, 2] as $ready) {
     } finally { \fclose($stream); }
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 2, [['stdout' => "shared\0bytes", 'stderr' => '', 'timed_out' => false], 2, 1, true, 0]),
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

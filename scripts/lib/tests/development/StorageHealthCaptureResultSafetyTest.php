@@ -12,7 +12,15 @@ class StorageHealthCaptureResultSafetyTest extends TestCase
     {
         $row = "md1 : active raid1 sda1[0] [2/2] [UU]\n";
         $inputs = [$row, " \t".$row, str_replace("\n", "\r\n", $row), '', " \t\r\n"];
-        $script = \PMSS\Testing\ProcessFixture\source('StorageHealthRaidReadFixture', ['observe', 'operationObserve'])
+        $read = [['read', '/fixture/mdstat']];
+        $texts = [];
+        // Text reaches the parser unchanged; malformed observations never reach it or its device probes.
+        foreach ($inputs as $raw) {
+            $texts[] = [[], array_merge($read, [['parse', $raw, 'fixture']])];
+        }
+        $this->assertSame([[array_fill(0, 18, [[], $read]), true, false, 0, 0, 0], $texts],
+            $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('StorageHealthRaidReadFixture', ['observe', 'operationObserve'])
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageHealth.php'), true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function file_get_contents($path) { return observe(['read', $path], $GLOBALS['raw'], 'read'); }
@@ -22,9 +30,9 @@ function snapshotObserve($raw) {
     return operationObserve(__NAMESPACE__.'\\pmssStorageHealthSnapshotRaid', ['fixture', '/fixture/mdstat']);
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        $script .= \pmssTestingFunctionExport('pmssStorageHealthSnapshotRaid', 'StorageHealthRaidReadFixture');
-        $script .= '$inputs = '.var_export($inputs, true).';'.<<<'PHP'
+PHP
+            .\pmssTestingFunctionExport('pmssStorageHealthSnapshotRaid', 'StorageHealthRaidReadFixture')
+            .'$inputs = '.var_export($inputs, true).';'.<<<'PHP'
 $malformed = \pmssTestingTextContainerCapture($inputs[0], static function ($containers) {
     $rows = [];
     foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $raw) {
@@ -37,23 +45,17 @@ foreach ($inputs as $raw) {
     $texts[] = snapshotObserve($raw);
 }
 echo json_encode([$malformed, $texts]);
-PHP;
-        $read = [['read', '/fixture/mdstat']];
-        $texts = [];
-        // Text reaches the parser unchanged; malformed observations never reach it or its device probes.
-        foreach ($inputs as $raw) {
-            $texts[] = [[], array_merge($read, [['parse', $raw, 'fixture']])];
-        }
-        $this->assertSame([[array_fill(0, 18, [[], $read]), true, false, 0, 0, 0], $texts],
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testMalformedResultsStayUnavailableAndValidResultsKeepTheirContracts(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('StorageHealthCaptureResultFixture', ['observe', 'operationObserve']).'require_once '.
+        // Pin the 52 full probe records and five SMART-only empty captures independently.
+        $this->assertSame(array_merge(array_fill(0, 52, [true, true, true, true]), array_fill(0, 5, [true])),
+            array_values($this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('StorageHealthCaptureResultFixture', ['observe', 'operationObserve']).'require_once '.
             var_export($this->pmssRepoPath('scripts/lib/storageHealth.php'), true).';require_once '.
-            var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';';
-        $script .= <<<'PHP'
+            var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function is_readable($path) { return true; }
 function file_get_contents($path) { return $GLOBALS['mdstat']; }
 function pmssCommandPath($name) { return '/fixture/'.$name; }
@@ -69,10 +71,9 @@ function snapshots($disk) {
     return [pmssStorageHealthSnapshotSmart($disk, [], 'fixture'), pmssStorageHealthSnapshotNvme($disk, [], 'fixture'),
         pmssStorageHealthSnapshotRaid('fixture', '/fixture/mdstat')];
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/deviceProbe.php',
-            'StorageHealthCaptureResultFixture', ['raid.php']);
-        $script .= <<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/deviceProbe.php',
+            'StorageHealthCaptureResultFixture', ['raid.php']).<<<'PHP'
 \PMSS\Testing\ProcessFixture\warningsThrow();
 $disk = ['path' => '/dev/nvme0n1', 'kname' => 'nvme0n1'];
 $mdstat = "md1 : active raid1 sda1[0] [2/2] [UU]\nmd2 : active raid1 sdb1[0] [2/2] [UU]\n".
@@ -136,9 +137,6 @@ foreach ([0, 75, 124, '75', null] as $rc) {
 fclose($stream);
 restore_error_handler();
 echo json_encode($rows);
-PHP;
-        // Pin the 52 full probe records and five SMART-only empty captures independently.
-        $this->assertSame(array_merge(array_fill(0, 52, [true, true, true, true]), array_fill(0, 5, [true])),
-            array_values($this->pmssRunInlinePhpJson($script)));
+PHP)));
     }
 }

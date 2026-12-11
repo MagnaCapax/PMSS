@@ -9,7 +9,7 @@ class StorageHealthSmartInventorySafetyTest extends TestCase
 {
     public function testMalformedInventoryUsesUnreadableEntryBeforeAcquisition(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
+        $this->assertSame([array_fill(0, 65, [true, true]), true], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
 $capture = \pmssTestingTextContainerCapture('/fixture/device', static function ($values, $stream) {
     $base = ['path' => '/fixture/device', 'kname' => 'fixture0', 'model' => 'Fixture',
         'serial' => 'fixture-serial', 'rota' => 0, 'size' => '1T'];
@@ -45,13 +45,12 @@ $capture = \pmssTestingTextContainerCapture('/fixture/device', static function (
     return [$rows, $untouched];
 }, 'Unexpected conversion');
 echo json_encode($capture[0]);
-PHP;
-        $this->assertSame([array_fill(0, 65, [true, true]), true], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testScalarConversionsAndNullDefaultsKeepCommandsAndPayloads(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
+        $this->assertSame(array_fill(0, 24, [true, true]), $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
 $disks = [['path' => '/fixture/device']];
 foreach ([null, false, true, 0, 1, 1.5, NAN, INF, -INF, '', 'fixture'] as $value) {
     $disks[] = ['path' => '/fixture/device'] + array_fill_keys(['kname', 'model', 'serial', 'rota', 'size'], $value);
@@ -79,8 +78,7 @@ foreach ($disks as $disk) {
     $rows[] = [$entry === $expected, $observed === $events];
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 24, [true, true]), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Intercept scripts/lib/storageHealth/deviceProbe.php filesystem and probe boundaries. */
