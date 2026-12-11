@@ -67,6 +67,14 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   after `pmssPortManagerAssignServicePort()` releases its lock, but release
   reports and audits inside `pmssPortManagerAssignmentWithLock()`'s callback.
   A shared result-emission path must retain that ordering, including failures.
+  The 2026-12-11 resource-schema recheck confirmed that
+  [ADR 0248](adr/0248-resource-record-codec-boundary.md) already centralizes
+  delta/current fields, historical record layouts and memory-breakdown names.
+  `resources/payload.php` keeps finite required-window validation separate from
+  optional current-value float casts; sharing those policies would change the
+  persisted-report contract. No complete net-negative arc was established in
+  this bounded survey. The uncertainty stop leaves runtime LOC delta 0 and
+  concepts delta 0, with no new behavior lock; simplification remains unmet.
 - [ ] Establish a complete benchmark presentation simplification arc before
   sharing saved-report and live-summary metric projections. In
   `scripts/lib/storageBenchmark/report.php`, saved metrics normalize malformed
