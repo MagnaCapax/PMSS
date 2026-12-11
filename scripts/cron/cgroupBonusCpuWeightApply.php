@@ -33,6 +33,9 @@ if (posix_geteuid() !== 0) {
     exit(pmssCliReturnWithStderr("FATAL: must run as root (systemctl set-property)\n", 2));
 }
 
+// One run at a time (ADR 0049): a slow manager must not let every 5-minute run pile up behind it.
+$cgroupBonusCpuWeightApplyLock = pmssCronLockAcquire('cgroupBonusCpuWeightApply');
+
 openlog('pmss-bonus-cpu', LOG_PID, LOG_DAEMON);
 
 $total = 0; $written = 0; $skippedNoSlice = 0; $errors = 0;
@@ -44,13 +47,18 @@ foreach (pmssCgroupDirectPlannedUsers($USERS_DIR, $total, $errors, function (str
     list($user, $uid, $want) = $entry;
     $slice = 'user-'.$uid.'.slice';
 
-    $out = [];
-    $rc = 0;
-    exec(pmssBuildCommand('systemctl', ['show', $slice, '-p', 'ActiveState', '-p', 'CPUWeight']).' 2>&1', $out, $rc);
-    $state = $rc === 0 ? pmssBonusCpuSliceStateParse(implode("\n", $out)) : null;
+    // Each systemctl call has a deadline (the 15 s probe and 45 s action of ADR 0104): a manager
+    // that does not answer ends the call with rc 124 (term) or 137 (cut) instead of holding this cron.
+    // Then the next account would wait the same way, so the run ends here and the next cycle retries.
+    $show = pmssCommandCapture(pmssBuildCommand('systemctl', ['show', $slice, '-p', 'ActiveState', '-p', 'CPUWeight']).' 2>&1', 15);
+    $rc = $show['rc'];
+    $state = $rc === 0 ? pmssBonusCpuSliceStateParse($show['stdout']) : null;
     if ($state === null) {
         $errors++;
         syslog(LOG_WARNING, "systemctl show failed $user uid=$uid rc=$rc");
+        if ($rc === 124 || $rc === 137) {
+            break;
+        }
         continue;
     }
     if (!$state['active']) {
@@ -68,11 +76,13 @@ foreach (pmssCgroupDirectPlannedUsers($USERS_DIR, $total, $errors, function (str
         continue;
     }
 
-    $out = [];
-    exec(pmssBuildCommand('systemctl', ['set-property', $slice, 'CPUWeight='.$want]).' 2>&1', $out, $rc);
+    $rc = pmssCommandCapture(pmssBuildCommand('systemctl', ['set-property', $slice, 'CPUWeight='.$want]).' 2>&1', 45)['rc'];
     if ($rc !== 0) {
         $errors++;
         syslog(LOG_WARNING, "set-property failed $user uid=$uid desired=$want rc=$rc");
+        if ($rc === 124 || $rc === 137) {
+            break;
+        }
         continue;
     }
     $written++;

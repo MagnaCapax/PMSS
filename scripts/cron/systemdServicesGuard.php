@@ -22,6 +22,11 @@ if (!pmssTestModeEnabled()) {
 
 pmssIsolationStateRecheck();
 
+// One guard run at a time (ADR 0049). While the manager is slow every systemctl call below can
+// wait, and a run per minute would stack up and keep it saturated. The stream is held to the end
+// of the run. The re-check above stays outside the lock: it needs no systemctl and must still run.
+$systemdServicesGuardLock = pmssCronLockAcquire('systemdServicesGuard');
+
 if (!pmssSystemdRuntimeAvailable()) {
     exit(0);
 }

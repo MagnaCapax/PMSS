@@ -37,7 +37,9 @@ healthy between full update runs:
   `*/5 * * * * root /scripts/cron/checkWireguard.php >> /var/log/pmss/checkWireguard.log 2>&1`
 - **System service hardening guard** – Reasserts that unwanted system-wide
   daemons stay stopped/disabled/masked (e.g. apache2/deluged/deluge-web/exim4/transmission-daemon/redis-server).
-  Logs to `/var/log/pmss/systemdServicesGuard.log`.
+  Logs to `/var/log/pmss/systemdServicesGuard.log`. Runs do not overlap: a run
+  that finds the previous one still going logs `already running; skipping` and
+  exits (ADR 0049).
   `* * * * * root sleep 25; /scripts/cron/systemdServicesGuard.php >> /var/log/pmss/systemdServicesGuard.log 2>&1`
 - **User database cleanup** – Prunes stale entries from
   `/etc/seedbox/config/users/*.json` to keep provisioning data accurate. Logs to
@@ -61,7 +63,9 @@ append logs to `/var/log/pmss/<script>.log`. Highlights include:
 - `cgroupBonusCpuWeightApply.php` - Raise each account's CPU priority
   (`CPUWeight` on its user slice) by the Free Bonus Disk percent
   (`bonusPercent` in the root user store), never below the plan weight
-  (ADR 0218, ADR 0213).
+  (ADR 0218, ADR 0213). Runs do not overlap (ADR 0049), and each `systemctl`
+  call has a deadline (15 s read, 45 s change); an unresponsive manager ends
+  the call and the run, and the next cycle retries.
 - `cgroup.php` – Apply cgroup limits for active users.
 - `checkDelugeInstances.php` – Ensure Deluge daemons stay running when enabled.
 - `checkDirectories.php` – Repair expected directory hierarchy if it drifts.
