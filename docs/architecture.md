@@ -438,21 +438,19 @@ Keep the canonical installer/update details under `docs/install.md` and
   and concepts delta 0; consolidation remains unmet. Only this record changed;
   documentation diff/whitespace review applies, no PHP/shell files or symbols
   changed, and test execution remains on the testing VM/CI.
-  The 2026-12-11 DRY recheck at `5974694f4` inventoried 5,461 tracked paths
-  and 3,665 source candidates by PHP/shell/JavaScript/Perl/Python extension,
-  PHP prefix or shebang, including extensionless commands and bundled sources.
-  Six-significant-line windows (140-byte minimum, variable normalization)
-  across 1,072 paths outside selected bundled and test/testing trees found seven
-  overlapping three-file groups, all in these facade fallbacks. Eight-line
-  windows across 1,289 test/support paths (250-byte minimum) found no three-file
-  group. Complete PHP bodies of at least 35 tokens, with variable/literal
-  normalization and interpolation-aware brace balancing, matched only development
-  tests. These thresholds do not exclude other duplication or prove equivalence.
-  Source and compatibility-test review reconfirmed ADR 0322's delivery
-  prerequisite and legacy absent-batch-API contract. The architectural stop
-  applies: consolidation remains unmet, runtime LOC delta 0 and concepts delta 0.
-  Only this audit record changed; no PHP/shell syntax checks or deleted-symbol
-  searches apply. Documentation whitespace review applies; tests remain on
+  The 2026-12-11 DRY recheck at `cacdb3cf1` inventoried 5,463 tracked paths
+  (two non-file entries) and 3,668 source candidates by extension, PHP prefix or
+  shebang, including extensionless commands and bundled sources. Four-line
+  variable-normalized windows (95-byte minimum) across 1,086 paths outside
+  selected bundled and test/testing trees found 28 overlapping groups with
+  three occurrences, including within-file copies. PHP token windows and
+  complete-body comparisons also normalized literals and identifiers; no runtime
+  body group reached 35 tokens with three copies. These thresholds do not exclude
+  other duplication or prove equivalence. Source and compatibility-test review
+  reconfirmed ADR 0322's delivery prerequisite and legacy absent-batch-API contract.
+  The architectural stop applies: consolidation remains unmet, runtime LOC delta
+  0 and concepts delta 0. Only this record changed; documentation whitespace
+  review applies, no PHP/shell files or symbols changed, and tests remain on
   CI/the testing machine. Cooling-period and protected harness files stay unchanged.
   The 2026-12-09 decomposition survey used runtime size rankings beyond the
   supplied recent-commit list, reviewing welcome-page responsibilities, pinned installers,
