@@ -135,6 +135,10 @@ This section is intended to be copy-pasteable for end users.
   private material; structural consolidation requires a security-focused behavior
   lock for that boundary. Source inspection alone does not establish visibility
   of those process arguments to other accounts on deployed hosts.
+  Trace `wgDerivePublicKey()` through `wgKeyMaterialResolve()`,
+  `pmssCommandCapture()` and `pmssCommandPipedCapture()` when designing that lock.
+  The `PMSS_WG_CLIENT_PUBLIC_KEY` override bypasses command capture, so tests
+  using only that override cannot characterize private-key transport.
 - The WireGuard installer is covered by hermetic tests in
   `scripts/lib/tests/development/WireGuardInstallerTest.php`. These tests seed
   behaviour via environment overrides such as `PMSS_WG_DNS_IP` (mock DNS
