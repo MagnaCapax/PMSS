@@ -434,18 +434,21 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   Documentation whitespace review applies; no PHP/shell files or symbols changed.
   Tests remain on CI/the testing VM; cooling-period and harness files stay untouched.
 
-  The 2026-12-11 devbox survey at `5416db177` selected 3,739 source candidates
-  from 5,455 tracked paths by extension, PHP prefix or shebang. Seven-line
-  comparisons across 2,385 paths outside named bundled trees, including tests
-  (180-byte minimum, variable normalization), found five overlapping three-file
-  windows, all in these facade preflights. Variable-normalized body comparisons
-  examined 16,295 declarations in 2,583 tracked PHP files, balancing interpolation
-  braces; three-copy groups of at least 30 tokens were bundled ruTorrent methods.
-  These thresholds do not exclude other duplication. Facade and compatibility-test
-  review confirmed ADR 0322's unresolved delivery prerequisite and absent-batch-API
-  contract. Architectural stop: consolidation unmet, runtime LOC delta 0, concepts
-  delta 0. Documentation whitespace review only; no PHP/shell files or symbols
-  changed. Tests remain on CI/the testing VM; harness and cooling files stay intact.
+  The 2026-12-11 devbox survey at `4cda7c9ed` selected 3,668 source candidates
+  from 5,461 tracked paths by extension, PHP marker or shebang, including bundled
+  and extensionless sources. Four-line comparisons across 1,091 paths outside
+  named bundled/test/testing trees (100-byte minimum, variable normalization)
+  found 16 overlapping three-file groups. PHP comparisons across 1,034 such paths
+  found 63 overlapping 65-token groups after variable/identifier/literal
+  normalization; matches included data catalogs and these facade fallbacks.
+  Complete-body comparisons across 2,603 PHP-bearing paths found 27 three-file
+  groups of at least 20 tokens, none spanning three eligible runtime files.
+  Interpolated-string opening tokens counted toward brace balancing. These
+  thresholds do not exclude other duplication or establish equivalent policies.
+  Facade and compatibility-test review retained ADR 0322's unresolved delivery
+  prerequisite and absent-batch-API contract. Architectural stop: consolidation
+  unmet, runtime LOC delta 0, concepts delta 0. No PHP/shell files or symbols
+  changed; harness and cooling files stay intact. Tests remain on CI/the testing VM.
 
 ## Recently Completed
 
