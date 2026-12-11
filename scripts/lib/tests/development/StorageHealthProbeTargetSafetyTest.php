@@ -86,7 +86,8 @@ class StorageHealthProbeTargetSafetyTest extends TestCase
     /** Intercept scripts/lib/storageHealth/deviceProbe.php acquisition boundaries. */
     private function observe(string $backend, array $paths, bool $readable = true, bool $available = true): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('StorageProbeTargetFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('StorageProbeTargetFixture', ['observe', 'operationObserve']).<<<'PHP'
 function is_readable($path) { return observe(['readable', $path], $GLOBALS['readable'], 'readable'); }
 function pmssCommandPath($name) { return observe(['lookup', $name], $GLOBALS['available'] ? '/fixture/'.$name : '', 'lookup'); }
 function pmssStorageHealthProbeCommand($kind, $name, $command) {
@@ -95,15 +96,13 @@ function pmssStorageHealthProbeCommand($kind, $name, $command) {
 function pmssCommandCapture($command, $timeout) {
     return observe(['capture', $command, $timeout], ['rc' => 0, 'stdout' => $GLOBALS['output'], 'stderr' => ''], 'capture');
 }
-PHP;
+PHP
         // Production parsers load normally; only acquisition operations are replaced.
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/deviceProbe.php',
-            'StorageProbeTargetFixture');
-        $script .= '$paths = '.var_export($paths, true).';';
-        $script .= '$GLOBALS["readable"] = '.var_export($readable, true).';';
-        $script .= '$GLOBALS["available"] = '.var_export($available, true).';';
-        $script .= '$backend = '.var_export($backend, true).';';
-        return $this->pmssRunInlinePhpJson($script.<<<'PHP'
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/deviceProbe.php', 'StorageProbeTargetFixture')
+            .'$paths = '.var_export($paths, true).';'
+            .'$GLOBALS["readable"] = '.var_export($readable, true).';'
+            .'$GLOBALS["available"] = '.var_export($available, true).';'
+            .'$backend = '.var_export($backend, true).';'.<<<'PHP'
 set_error_handler(static function ($level, $message) { throw new \RuntimeException($message); });
 $GLOBALS['output'] = $backend === 'smart' ? "SMART Health Status: PASSED\n" : "temperature : 42 C\n";
 $probe = __NAMESPACE__.'\\pmssStorageHealthSnapshot'.ucfirst($backend);

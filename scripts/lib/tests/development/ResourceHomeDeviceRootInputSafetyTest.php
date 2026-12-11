@@ -57,7 +57,8 @@ class ResourceHomeDeviceRootInputSafetyTest extends TestCase
     /** Load scripts/lib/resources/v1Devices.php behind intercepted boundary operations. */
     private function observe(array $cases): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('ResourceHomeDeviceRootInputFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('ResourceHomeDeviceRootInputFixture', ['observe', 'operationObserve']).<<<'PHP'
 function pmssCgroupPolicyMountSourceResolve($mount, $runner) {
     return observe(['mount', $mount, $runner !== null], '/dev/md1', 'mount');
 }
@@ -67,11 +68,10 @@ function pmssBlockDeviceLeaves($device, $root, $globber) {
 function pmssReadRegularFileContents($path) {
     return observe(['read', $path], basename(dirname($path)) === 'md1' ? "009:001\n" : "008:000\n", 'read');
 }
-PHP;
+PHP
         // Real normalization and guard code run; no mount or sysfs operation reaches the host.
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/resources/v1Devices.php', 'ResourceHomeDeviceRootInputFixture');
-        $script .= '$cases = '.var_export($cases, true).';';
-        $script .= <<<'PHP'
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/resources/v1Devices.php', 'ResourceHomeDeviceRootInputFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case) {
     $runner = empty($case['runner']) ? null : static function () { return '/dev/md1'; };
@@ -79,7 +79,7 @@ foreach ($cases as $case) {
         !empty($case['default']) ? [] : [$runner, $case['root']]);
 }
 echo json_encode($rows);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP
+        );
     }
 }

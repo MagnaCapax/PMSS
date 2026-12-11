@@ -70,11 +70,10 @@ class StorageBenchmarkFioBoundsSafetyTest extends StorageBenchmarkFioTestCase
     /** Intercept scripts/lib/storageBenchmark/fio.php without touching files or starting processes. */
     private function observe(array $cases): array
     {
-        $script = $this->pmssFioFixture('BenchmarkFioBoundsFixture', <<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssFioFixture('BenchmarkFioBoundsFixture', <<<'PHP'
 function escapeshellarg($value) { $GLOBALS['quotes']++; return \escapeshellarg($value); }
 PHP
-        );
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+        ).'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$size, $runtime, $options]) {
     $GLOBALS['quotes'] = 0;
@@ -84,7 +83,7 @@ foreach ($cases as [$size, $runtime, $options]) {
     $rows[] = [$result, $events];
 }
 echo json_encode($rows);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP
+        );
     }
 }

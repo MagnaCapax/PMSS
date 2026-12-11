@@ -13,9 +13,8 @@ class LiveStatsReadBoundarySafetyTest extends TestCase
 namespace LiveStatsReadPathFixture;
 function is_link($path) { throw new \RuntimeException('unexpected link probe'); }
 function is_file($path) { throw new \RuntimeException('unexpected file probe'); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/liveStats.php', 'LiveStatsReadPathFixture');
-        $script .= <<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/liveStats.php', 'LiveStatsReadPathFixture').<<<'PHP'
 $results = [];
 foreach (['', "\0", "\0/fixture/log", "/fixture/log\0", "/fixture/\0log"] as $path) {
     $results[] = [pmssLiveStatsLastLine($path), pmssLiveStatsRingRead($path)];
@@ -71,8 +70,8 @@ PHP;
 function is_link($path) { return observe(['link', $path], $GLOBALS['case'] === 'link', 'link'); }
 function is_file($path) { return observe(['file', $path], $GLOBALS['case'] !== 'missing', 'file'); }
 function file_get_contents($path) { return observe(['read', $path], $GLOBALS['payload'], 'read'); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/liveStats.php', 'LiveStatsRingReadFixture');
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/liveStats.php', 'LiveStatsRingReadFixture');
         $paths = ['/fixture/ring.json', 'relative.json', './-ring.json'];
         $cases = ['valid' => '{"samples":[{"t":1}]}', 'empty' => '{"samples":[]}', 'invalid' => '{',
             'shape' => '{"samples":1}', 'failed' => false, 'link' => '', 'missing' => ''];
@@ -98,7 +97,7 @@ PHP;
     /** Replace acquisition and observations; only a private memory stream is opened. */
     private function tailFixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('LiveStatsReadSizeFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return \PMSS\Testing\ProcessFixture\source('LiveStatsReadSizeFixture', ['observe', 'operationObserve']).<<<'PHP'
 function is_link($path) { return false; }
 function is_file($path) { return true; }
 function pmssRegularFileOpenVerified($path) { return $GLOBALS['stream'] = \fopen('php://temp', 'w+'); }
@@ -116,7 +115,7 @@ function tailObserve($metadata, $path = '/fixture/log') {
     [$result, $events] = operationObserve(__NAMESPACE__.'\\pmssLiveStatsLastLine', [$path]);
     return [$result, $events, is_resource($GLOBALS['stream'])];
 }
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/liveStats.php', 'LiveStatsReadSizeFixture');
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/liveStats.php', 'LiveStatsReadSizeFixture');
     }
 }

@@ -11,18 +11,15 @@ class StorageHealthSmartOutputSafetyTest extends TestCase
     {
         // No real device, command lookup, lock or process is used by this fixture.
         $script = \PMSS\Testing\ProcessFixture\source('SmartOutputSafetyFixture', ['observe', 'operationObserve']).'require_once '.
-            var_export($this->pmssRepoPath('scripts/lib/storageHealth.php'), true).';';
-        $script .= <<<'PHP'
+            var_export($this->pmssRepoPath('scripts/lib/storageHealth.php'), true).';'.<<<'PHP'
 function is_readable($path) { return observe(['readable', $path], true, 'readable'); }
 function pmssCommandPath($name) { return observe(['lookup', $name], '/fixture/smartctl', 'lookup'); }
 function pmssStorageHealthProbeCommand($kind, $name, $command) {
     return observe(['probe', $kind, $name, $command], ['command' => $command, 'lock_exit_code' => 75], 'probe');
 }
 function pmssCommandCapture($command, $timeout) { return observe(['capture', $command, $timeout], $GLOBALS['response'], 'capture'); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/deviceProbe.php',
-            'SmartOutputSafetyFixture');
-        $script .= <<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/deviceProbe.php', 'SmartOutputSafetyFixture').<<<'PHP'
 $disk = ['path' => "/dev/fixture disk's data", 'kname' => 'sdq', 'model' => 'Fixture', 'rota' => 1];
 $stamp = '2025-01-01T00:00:00+00:00';
 $last = ['smart::'.$disk['path'] => ['metrics' => ['udma_crc' => 2, 'pending' => 0]]];

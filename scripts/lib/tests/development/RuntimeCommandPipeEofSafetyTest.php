@@ -33,9 +33,8 @@ function fread($stream, $length) {
 function fwrite($stream, $chunk) { $GLOBALS['mirroredError'] .= $chunk; return strlen($chunk); }
 function fflush($stream) { return true; }
 set_error_handler(static function ($severity, $message) { throw new \RuntimeException($message); });
-PHP;
-        $script .= \pmssTestingFunctionExport('pmssCommandOutputPipesDrain', 'CommandPipeEofFixture');
-        $script .= <<<'PHP'
+PHP
+            .\pmssTestingFunctionExport('pmssCommandOutputPipesDrain', 'CommandPipeEofFixture').<<<'PHP'
 $observed = \pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
     $failures = [];
     foreach (array_merge([true, false, null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1'],

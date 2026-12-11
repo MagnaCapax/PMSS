@@ -15,10 +15,9 @@ function pmssCgroupDirectWritableFileTarget($path) { return observe('target', tr
 function file_get_contents($path) { return observe('read', $GLOBALS['raw']); }
 function file_put_contents($path, $value) { return observe(['write', $value], strlen($value), 'write'); }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        $script .= $this->pmssInlinePhpFileWriteCompleteShim();
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directBandwidth.php', 'CgroupBandwidthReadFixture');
-        $script .= <<<'PHP'
+PHP
+            .$this->pmssInlinePhpFileWriteCompleteShim()
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directBandwidth.php', 'CgroupBandwidthReadFixture').<<<'PHP'
 $observed = \pmssTestingTextContainerCapture('8:0 5000000', static function ($containers, $stream) {
     $failures = [];
     // Corruption anywhere in the capture must be refused, including trim-removable edge NULs.

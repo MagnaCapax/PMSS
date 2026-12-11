@@ -67,9 +67,9 @@ function pmssQuotaHomeDeclaredTypes(...$args) { return [$GLOBALS['type']]; }
 function pmssQuotaCommandRun($command, $runner) {
     return ['rc' => 0, 'output' => $GLOBALS['type'].' quota on /home (/dev/fixture0) is off'];
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/recovery.php', 'QuotaHeaderShortReadFixture');
-        $script .= '$cases = json_decode('.var_export(json_encode($cases, JSON_PRESERVE_ZERO_FRACTION), true).', true);'.<<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/recovery.php', 'QuotaHeaderShortReadFixture')
+            .'$cases = json_decode('.var_export(json_encode($cases, JSON_PRESERVE_ZERO_FRACTION), true).', true);'.<<<'PHP'
 $results = [];
 foreach ($cases as [$type, $header, $stat, $statFault, $closeFault, $closed]) {
     $GLOBALS['type'] = $type; $GLOBALS['header'] = $header; $GLOBALS['stat'] = $stat;

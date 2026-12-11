@@ -10,14 +10,13 @@ class StorageBenchmarkDdRangeSafetyTest extends TestCase
     /** Capture command bytes and supply a summary entirely within the fixture. */
     private function observe(array $cases): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkDdRangeFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('BenchmarkDdRangeFixture', ['observe', 'operationObserve']).<<<'PHP'
 function runCommand($command, $verbose) { return observe([$command, $verbose], 0, 'execute'); }
-PHP;
-        $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark/device.php',
-            'BenchmarkDdRangeFixture');
-        $script .= '$cases = '.var_export($cases, true).';';
-        $script .= <<<'PHP'
+PHP
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark/device.php', 'BenchmarkDdRangeFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$count, $skip]) {
     // A prior successful command must not turn a refused request into a measurement.
@@ -27,8 +26,8 @@ foreach ($cases as [$count, $skip]) {
         [$before === $GLOBALS['PMSS_LAST_COMMAND_OUTPUT']]);
 }
 echo json_encode($rows);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP
+        );
     }
 
     public function testNegativeCountsAndOffsetsCannotLaunchDdOrReuseStaleOutput(): void

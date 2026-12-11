@@ -10,16 +10,17 @@ class BlockDeviceLeavesInputSafetyTest extends TestCase
     /** Intercept filesystem operations and both callbacks in the topology walker. */
     private function walk(array $cases): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BlockDeviceLeavesInputFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('BlockDeviceLeavesInputFixture', ['observe', 'operationObserve']).<<<'PHP'
 function is_dir($path) {
     return observe(['is_dir', $path], $GLOBALS['mode'] !== 'missing', 'is_dir');
 }
 function is_file($path) {
     return observe(['is_file', $path], false, 'is_file');
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/blockDeviceLeaves.php', 'BlockDeviceLeavesInputFixture');
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/blockDeviceLeaves.php', 'BlockDeviceLeavesInputFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $globber = static function ($pattern) {
     return observe(['glob', $pattern], $GLOBALS['mode'] === 'failed' ? false : [], 'glob');
 };
@@ -30,8 +31,8 @@ foreach ($cases as $case) {
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssBlockDeviceLeaves', [$device, $root, $globber, $visit]);
 }
 echo json_encode($rows);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP
+        );
     }
 
     public function testMalformedRootsStopBeforeProbesAndCallbacks(): void
