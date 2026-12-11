@@ -86,12 +86,18 @@ function pmssUserFileStatIsSingleRegular($stat): bool
         && ($stat['mode'] & 0170000) === 0100000 && ($stat['nlink'] ?? 0) === 1;
 }
 
-/** Confirm an opened stream still points at a path or supplied path snapshot. */
+/** Confirm a still-live borrowed stream points at a path or supplied path snapshot. */
 function pmssLockFileHandleMatchesPath($handle, string $path, ?array $pathStat = null, ?array &$handleStat = null): bool
 {
     $handleStat = null; $validateLockPath = $pathStat === null;
     if (!pmssStreamHandleIsOpen($handle) || ($validateLockPath && !pmssLockFilePathIsSafe($path))) return false;
-    $observedHandleStat = @fstat($handle); $pathStat = $validateLockPath ? @stat($path) : $pathStat;
+    // Path and metadata callbacks may retire the borrowed stream between probes.
+    if (!pmssStreamHandleIsOpen($handle)) return false;
+    $observedHandleStat = @fstat($handle);
+    if (!pmssStreamHandleIsOpen($handle)) return false;
+    $pathStat = $validateLockPath ? @stat($path) : $pathStat;
+    // Never publish stale inode evidence or certify a match for a closed stream.
+    if (!pmssStreamHandleIsOpen($handle)) return false;
     $handleStat = is_array($observedHandleStat) ? $observedHandleStat : null;
     if ($handleStat === null || !is_array($pathStat)) return false;
     if (!$validateLockPath) return pmssFilesystemStatSameInode($handleStat, $pathStat);
