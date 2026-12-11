@@ -86,6 +86,17 @@ missing-operation refusal. Combining these projections must retain those
 different completeness policies; replacing absent operations with zero would
 change accounting rather than remove an implementation concept.
 
+The 2026-12-11 selection review also inspected aggregation and report projection.
+`accumulator.php` already shares rolling-window and daily-bucket accumulation.
+`payload.php` validates stored window values as finite numbers, defaulting missing
+legacy operation counters to zero, while optional current memory/task readings
+retain direct float casts and zero defaults. Combining these conversions would
+need to preserve both policies. No safe, substantial net-negative arc was
+established within the run's 20-file/2,000-line budget, so the uncertainty stop
+applied before implementation. Runtime LOC delta 0; concepts delta 0; no new
+behavior lock. The simplification goal remains unmet. Test execution stays on the
+testing machine/CI; only documentation diff/whitespace review applies here.
+
 ## References
 
 - [Shared v1 acquisition](0161-resource-cgroup-v1-acquisition.md)
