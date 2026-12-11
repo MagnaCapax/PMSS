@@ -10,7 +10,9 @@ class ResourceTailInputSafetyTest extends TestCase
 {
     public function testMalformedCountsUseMinimumWithoutConversionOrHandleChanges(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $expected = array_fill(0, 8, $this->expectedRow(1));
+        $expected[] = [0, true, 0];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $stringable = pmssTestingStringableValue('42');
 $throwing = pmssTestingStringableValue('', new \RuntimeException('Unexpected conversion'));
 $stream = pmssTestingMemoryStreamCreate();
@@ -27,10 +29,8 @@ try {
     fclose($stream);
 }
 echo json_encode($rows);
-PHP;
-        $expected = array_fill(0, 8, $this->expectedRow(1));
-        $expected[] = [0, true, 0];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP
+        ));
     }
 
     public function testScalarCountsKeepLegacyConversionsBoundsAndCommandBytes(): void
@@ -40,7 +40,10 @@ PHP;
             ['', 1], ['not-a-number', 1], [42, 42], [42.9, 42], ['42', 42], [' 42 ', 42],
             ['42suffix', 42], ["42\0", 42], ['4.2e1', 42], [10080, 10080], [10081, 10080],
             [PHP_INT_MAX, 10080], [INF, 1], [-INF, 1], [NAN, 1]];
-        $script = $this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
+        $expected = [];
+        foreach ($cases as $case) $expected[] = $this->expectedRow($case[1]);
+        $expected[] = $this->expectedRow(10080);
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$count, $expected]) {
     $rows[] = array_merge([pmssResourceTailLineCount($count)], operationObserve([$stats, 'getData'], ['fixtur01', $count]));
@@ -48,11 +51,8 @@ foreach ($cases as [$count, $expected]) {
 // The ordinary call still uses the maximum when the caller omits a count.
 $rows[] = array_merge([PMSS_RESOURCE_LOG_TAIL_LINES_MAX], operationObserve([$stats, 'getData'], ['fixtur01']));
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ($cases as $case) $expected[] = $this->expectedRow($case[1]);
-        $expected[] = $this->expectedRow(10080);
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP
+        ));
     }
 
     /** Keep expected command arguments explicit without depending on the count normalizer. */

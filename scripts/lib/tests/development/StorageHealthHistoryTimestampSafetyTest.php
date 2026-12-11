@@ -9,7 +9,9 @@ class StorageHealthHistoryTimestampSafetyTest extends TestCase
 {
     public function testMalformedTimestampsCannotReplaceHistoryOrEnterTheReport(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        // All nine malformed containers are refused without conversion or resource consumption.
+        $this->assertSame([array_fill(0, 9, [true, true, true]), true, false, 0, 0, 0],
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('timestamp', static function ($containers) {
     $rows = [];
     $first = ['kind' => 'smart', 'device' => '/dev/fixture0', 'timestamp' => '2025-01-01'];
@@ -24,15 +26,14 @@ echo json_encode(\pmssTestingTextContainerCapture('timestamp', static function (
     }
     return $rows;
 }));
-PHP;
-        // All nine malformed containers are refused without conversion or resource consumption.
-        $this->assertSame([array_fill(0, 9, [true, true, true]), true, false, 0, 0, 0],
-            $this->pmssRunInlinePhpJson($script));
+PHP
+        ));
     }
 
     public function testMissingNullAndScalarTimestampsKeepLastRecordAndReportContracts(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_merge(array_fill(0, 8, [true, true, true]), [true]),
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ([[], ['timestamp' => null], ['timestamp' => ''], ['timestamp' => '2025-01-03'],
     ['timestamp' => false], ['timestamp' => true], ['timestamp' => 42], ['timestamp' => 1.5]] as $fields) {
@@ -49,9 +50,8 @@ $last = array_replace($first, ['timestamp' => '2024-01-01']);
 $GLOBALS['entries'] = [$first, array_replace($first, ['timestamp' => []]), $last];
 $rows[] = pmssStorageHealthReadLastEntries('/fixture/history.jsonl') === ['smart::/dev/fixture0' => $last];
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_merge(array_fill(0, 8, [true, true, true]), [true]),
-            $this->pmssRunInlinePhpJson($script));
+PHP
+        ));
     }
 
     /** Intercept scripts/lib/storageHealth/common.php traversal; reportModel.php stays pure. */

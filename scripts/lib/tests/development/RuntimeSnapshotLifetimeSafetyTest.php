@@ -10,44 +10,45 @@ class RuntimeSnapshotLifetimeSafetyTest extends TestCase
     /** A successful setup result cannot transfer a stream that the same operation retired. */
     public function testRetiredSetupStreamsStopBeforeTheNextStage(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $expected = [];
+        foreach ([false, true] as $unlocked) foreach (['open', 'match', 'mode', 'lock'] as $index => $phase) {
+            if ($unlocked && $phase === 'lock') continue;
+            $expected[] = [1, true, 0, 0027, array_slice(['open', 'match', 'mode', 'lock'], 0, $index + 1), ''];
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ([false, true] as $unlocked) foreach (['open', 'match', 'mode', 'lock'] as $phase) {
     if ($unlocked && $phase === 'lock') continue;
     $rows[] = snapshotObserve($phase, $unlocked);
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ([false, true] as $unlocked) foreach (['open', 'match', 'mode', 'lock'] as $index => $phase) {
-            if ($unlocked && $phase === 'lock') continue;
-            $expected[] = [1, true, 0, 0027, array_slice(['open', 'match', 'mode', 'lock'], 0, $index + 1), ''];
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP
+        ));
     }
 
     /** Cleanup must neither re-close the handle nor replace the original exception or error. */
     public function testRetirementPreservesSetupThrowablesAndUmaskRestoration(): void
     {
-        $script = $this->fixture().<<<'PHP'
-$rows = [];
-foreach (['open', 'match', 'mode', 'lock'] as $phase) foreach ([\RuntimeException::class, \Error::class] as $kind) {
-    $rows[] = snapshotObserve($phase, false, new $kind('setup fault'));
-}
-echo json_encode($rows);
-PHP;
         $expected = [];
         foreach (['open', 'match', 'mode', 'lock'] as $index => $phase) {
             $row = [null, true, 0, 0027, array_slice(['open', 'match', 'mode', 'lock'], 0, $index + 1), ''];
             array_push($expected, $row, $row);
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$rows = [];
+foreach (['open', 'match', 'mode', 'lock'] as $phase) foreach ([\RuntimeException::class, \Error::class] as $kind) {
+    $rows[] = snapshotObserve($phase, false, new $kind('setup fault'));
+}
+echo json_encode($rows);
+PHP
+        ));
     }
 
     /** Refuse invalid acquisition results before metadata, mode changes or locking. */
     public function testMalformedOpensDoNotReachMetadataOrConsumeOtherResources(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame([array_fill(0, 10, [1, true, 0, 0027, ['open'], '']), true, 'stream-context'],
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $context = \stream_context_create();
 $closed = \pmssTestingMemoryStreamCreate(); \fclose($closed);
 $rows = [];
@@ -56,21 +57,13 @@ foreach ([false, null, true, 0, 1.0, 'invalid', [], new \stdClass(), $context, $
     $rows[] = snapshotObserve(null, false, null, $opened);
 }
 echo json_encode([$rows, is_resource($context), get_resource_type($context)]);
-PHP;
-        $this->assertSame([array_fill(0, 10, [1, true, 0, 0027, ['open'], '']), true, 'stream-context'],
-            $this->pmssRunInlinePhpJson($script));
+PHP
+        ));
     }
 
     /** Ordinary setup retains exact binary bytes and both callback completion policies. */
     public function testLiveStreamsKeepStatusBytesLockFallbackAndCallbackOwnership(): void
     {
-        $script = $this->fixture().<<<'PHP'
-$rows = [];
-foreach ([false, true] as $unlocked) foreach ([0, 7] as $status) foreach ([false, true] as $closeEarly) {
-    $rows[] = snapshotObserve(null, $unlocked, null, 'stream', $status, $closeEarly);
-}
-echo json_encode($rows);
-PHP;
         $expected = [];
         foreach ([false, true] as $unlocked) foreach ([0, 7] as $status) foreach ([false, true] as $closeEarly) {
             $events = ['open', 'match', 'mode'];
@@ -80,7 +73,14 @@ PHP;
             $events[] = 'close';
             $expected[] = [$status, true, 0, 0027, $events, "snapshot\0bytes\n"];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$rows = [];
+foreach ([false, true] as $unlocked) foreach ([0, 7] as $status) foreach ([false, true] as $closeEarly) {
+    $rows[] = snapshotObserve(null, $unlocked, null, 'stream', $status, $closeEarly);
+}
+echo json_encode($rows);
+PHP
+        ));
     }
 
     /** Intercept every path and umask operation; only independent memory streams reach native I/O. */

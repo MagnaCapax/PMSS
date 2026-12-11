@@ -22,7 +22,8 @@ class RuntimeSnapshotCompletionSafetyTest extends TestCase
     /** Run the same malformed-status catalog at each boundary, retaining its expected trace and bytes. */
     private function assertRejectedStatuses(array $phases, array $events, string $bytes = "snapshot\n"): void
     {
-        $script = $this->fixture().'$phases = '.var_export($phases, true).';'.<<<'PHP'
+        $this->assertSame(array_fill(0, count($phases) * 15, $this->row(1, $events, $bytes)),
+            $this->pmssRunInlinePhpJson($this->fixture().'$phases = '.var_export($phases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($phases as $phase) {
     foreach ([false, null, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '1', 'true', [], [true], new \stdClass()] as $status) {
@@ -30,44 +31,43 @@ foreach ($phases as $phase) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, count($phases) * 15, $this->row(1, $events, $bytes)),
-            $this->pmssRunInlinePhpJson($script));
+PHP
+        ));
     }
 
     /** Preserve successful bytes and the legacy fallback when locking is unavailable. */
     public function testSuccessfulCompletionKeepsBytesWithAndWithoutLocking(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 2, $this->row(0, ['open', 'callback', 'flush', 'close'])),
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ([false, true] as $unlocked) $rows[] = snapshotObserve();
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 2, $this->row(0, ['open', 'callback', 'flush', 'close'])),
-            $this->pmssRunInlinePhpJson($script));
+PHP
+        ));
     }
 
     /** Existing failures retain their code even when cleanup also reports failure. */
     public function testNonzeroCallbackStatusesRetainPrecedence(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $expected = [];
+        foreach ([-1, 1, 7, 255] as $status) $expected[] = $this->row($status, ['open', 'callback', 'close']);
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ([-1, 1, 7, 255] as $status) $rows[] = snapshotObserve($status, false, ['flush' => false, 'close' => false]);
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ([-1, 1, 7, 255] as $status) $expected[] = $this->row($status, ['open', 'callback', 'close']);
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP
+        ));
     }
 
     /** A callback may close its own stream; do not flush or close that handle again. */
     public function testCallbackOwnedClosureRetainsStatus(): void
     {
-        $script = $this->fixture().<<<'PHP'
-echo json_encode([snapshotObserve(0, true), snapshotObserve(7, true)]);
-PHP;
         $this->assertSame([$this->row(0, ['open', 'callback', 'close']), $this->row(7, ['open', 'callback', 'close'])],
-            $this->pmssRunInlinePhpJson($script));
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+echo json_encode([snapshotObserve(0, true), snapshotObserve(7, true)]);
+PHP
+        ));
     }
 
     /** Close still runs after throws; its own throwable keeps normal finally precedence. */
@@ -81,14 +81,14 @@ PHP;
                 $callbackFailed ? '' : "snapshot\n");
             array_push($expected, $row, $row);
         }
-        $script = $this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case) foreach (caseKinds(explode('+', $case)) as $type) {
     $rows[] = snapshotObserve(0, false, [], $GLOBALS['faults']);
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP
+        ));
     }
 
     /** Keep status, exact throwable identity, leaks, umask, ordering and bytes in each observation. */

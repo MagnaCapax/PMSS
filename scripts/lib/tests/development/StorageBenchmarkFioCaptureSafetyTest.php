@@ -8,7 +8,8 @@ class StorageBenchmarkFioCaptureSafetyTest extends StorageBenchmarkFioTestCase
 {
     public function testNonTextReadsCannotReachNormalizationOrDecoding(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame([array_fill(0, 54, $this->expected('fio failed')), true, false, 0, 0, 0],
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture($valid, static function ($containers) {
     $rows = [];
     foreach ([0, 1, 124] as $rc) foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $payload) {
@@ -16,36 +17,35 @@ echo json_encode(\pmssTestingTextContainerCapture($valid, static function ($cont
     }
     return $rows;
 }));
-PHP;
-        $this->assertSame([array_fill(0, 54, $this->expected('fio failed')), true, false, 0, 0, 0],
-            $this->pmssRunInlinePhpJson($script));
+PHP
+        ));
     }
 
     public function testTextReadsKeepFailuresOriginalBytesAndMetrics(): void
     {
         $payloads = ['', " \t\r\n", "\0", '{', 'null', '[]', '{}',
             '{"jobs":[{"read":{"iops":2}}]}', " \t{\"jobs\":[{\"read\":{\"iops\":2}}]}\r\n"];
-        $script = $this->fixture().'$payloads = '.var_export($payloads, true).';'.<<<'PHP'
-$rows = [];
-foreach ($payloads as $payload) $rows[] = fioObserve($payload);
-echo json_encode($rows);
-PHP;
         $expected = [];
         foreach ($payloads as $index => $payload) {
             $expected[] = $this->expected($index < 3 ? 'fio failed' : ($index < 7 ? 'invalid fio JSON' : null),
                 $index < 3 ? ['trim'] : ['trim', ['decode', $payload]]);
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$payloads = '.var_export($payloads, true).';'.<<<'PHP'
+$rows = [];
+foreach ($payloads as $payload) $rows[] = fioObserve($payload);
+echo json_encode($rows);
+PHP
+        ));
     }
 
     public function testNonzeroOrNonnativeZeroStatusesStillSkipTextParsing(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 8, $this->expected('fio failed')), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ([1, 124, 137, false, true, null, 0.0, '0'] as $rc) $rows[] = fioObserve($valid, $rc);
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 8, $this->expected('fio failed')), $this->pmssRunInlinePhpJson($script));
+PHP
+        ));
     }
 
     /** Pin result, command bytes and cleanup order independently of capture validation. */

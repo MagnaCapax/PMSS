@@ -13,7 +13,8 @@ class CgroupPartitionDiscoverySafetyTest extends TestCase
     /** Non-text singleton entries cannot run conversion hooks or reach sysfs reads. */
     public function testMalformedSingletonEntriesStopBeforeReading(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame([array_fill(0, 36, [null, self::DISCOVERY_EVENTS]), true, false, 0, 0, 0],
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('/sys/block/sda/sda1/partition', static function ($containers) {
     $rows = [];
     foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $value) {
@@ -21,38 +22,37 @@ echo json_encode(\pmssTestingTextContainerCapture('/sys/block/sda/sda1/partition
     }
     return $rows;
 }));
-PHP;
-        $this->assertSame([array_fill(0, 36, [null, self::DISCOVERY_EVENTS]), true, false, 0, 0, 0],
-            $this->pmssRunInlinePhpJson($script));
+PHP
+        ));
     }
 
     /** NUL bytes cannot disappear through dirname(), including bytes in the partition suffix. */
     public function testCorruptAndEmptyPathsStopBeforeReading(): void
     {
         $path = '/sys/block/sda/sda1/partition';
-        $script = $this->fixture().'$path = '.var_export($path, true).';'.<<<'PHP'
+        $this->assertSame(array_fill(0, (strlen($path) + 2) * 2, [null, self::DISCOVERY_EVENTS]),
+            $this->pmssRunInlinePhpJson($this->fixture().'$path = '.var_export($path, true).';'.<<<'PHP'
 $rows = [];
 foreach (array_merge([''], iterator_to_array(\pmssTestingNulInsertions($path))) as $value) {
     foreach ([false, true] as $injected) $rows[] = resolveObserve([$value], $injected);
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, (strlen($path) + 2) * 2, [null, self::DISCOVERY_EVENTS]),
-            $this->pmssRunInlinePhpJson($script));
+PHP
+        ));
     }
 
     /** A singleton with no native zero index is not evidence for a parent disk. */
     public function testMissingListIndexStopsBeforeReading(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 6, [null, self::DISCOVERY_EVENTS]), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ([[-1 => '/sys/block/sda/sda1/partition'], [7 => '/sys/block/sda/sda1/partition'],
     ['parent' => '/sys/block/sda/sda1/partition']] as $paths) {
     foreach ([false, true] as $injected) $rows[] = resolveObserve($paths, $injected);
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 6, [null, self::DISCOVERY_EVENTS]), $this->pmssRunInlinePhpJson($script));
+PHP
+        ));
     }
 
     /** A plausible disk basename is insufficient when discovery returns an unrelated path. */
@@ -70,52 +70,52 @@ PHP;
             "\n/sys/block/sda/sda1/partition", "/sys/block/sda/sda1/partition\n",
             "/sys/block/sda/sda1/partition\r", "/sys/block/sd\na/sda1/partition",
         ];
-        $script = $this->fixture().'$paths = '.var_export($paths, true).';'.<<<'PHP'
+        $this->assertSame(array_fill(0, count($paths) * 2, [null, self::DISCOVERY_EVENTS]),
+            $this->pmssRunInlinePhpJson($this->fixture().'$paths = '.var_export($paths, true).';'.<<<'PHP'
 $rows = [];
 foreach ($paths as $path) {
     foreach ([false, true] as $injected) $rows[] = resolveObserve([$path], $injected);
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, count($paths) * 2, [null, self::DISCOVERY_EVENTS]),
-            $this->pmssRunInlinePhpJson($script));
+PHP
+        ));
     }
 
     /** Complete sysfs paths retain the same token reads for supported disk-name punctuation. */
     public function testValidParentNamesRetainTheirReadTargets(): void
     {
         $names = ['sda', 'nvme0n1', 'md0', 'dm-0', 'disk_0', 'disk.0', '.disk', 'disk+0', 'disk!0'];
-        $script = $this->fixture().'$names = '.var_export($names, true).';'.<<<'PHP'
-$rows = [];
-foreach ($names as $name) {
-    foreach ([false, true] as $injected) $rows[] = resolveObserve(['/sys/block/'.$name.'/sda1/partition'], $injected);
-}
-echo json_encode($rows);
-PHP;
         $expected = [];
         foreach ($names as $name) {
             array_push($expected, ...array_fill(0, 2,
                 ['8:0', array_merge(self::DISCOVERY_EVENTS, [['read', '/sys/block/'.$name.'/dev']])]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$names = '.var_export($names, true).';'.<<<'PHP'
+$rows = [];
+foreach ($names as $name) {
+    foreach ([false, true] as $injected) $rows[] = resolveObserve(['/sys/block/'.$name.'/sda1/partition'], $injected);
+}
+echo json_encode($rows);
+PHP
+        ));
     }
 
     /** Retain partition mapping and legacy whole-device fallback for absent or ambiguous parents. */
     public function testValidDiscoveryRetainsReadTargetsAndNormalization(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $expected = [];
+        foreach (['/sys/block/sda/dev', '/sys/block/sda1/dev', '/sys/block/sda1/dev', '/sys/block/sda1/dev'] as $path) {
+            array_push($expected, ...array_fill(0, 2, ['8:0', array_merge(self::DISCOVERY_EVENTS, [['read', $path]])]));
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ([['/sys/block/sda/sda1/partition'], [], false,
     ['/sys/block/sda/sda1/partition', '/sys/block/sdb/sda1/partition']] as $paths) {
     foreach ([false, true] as $injected) $rows[] = resolveObserve($paths, $injected);
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach (['/sys/block/sda/dev', '/sys/block/sda1/dev', '/sys/block/sda1/dev', '/sys/block/sda1/dev'] as $path) {
-            array_push($expected, ...array_fill(0, 2, ['8:0', array_merge(self::DISCOVERY_EVENTS, [['read', $path]])]));
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP
+        ));
     }
 
     /** Inject discovery and intercept default or injected reads without filesystem access. */

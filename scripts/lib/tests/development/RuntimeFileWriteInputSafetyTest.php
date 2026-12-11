@@ -9,7 +9,7 @@ class RuntimeFileWriteInputSafetyTest extends TestCase
 {
     public function testUnusablePathsNeverReachEitherWriter(): void
     {
-        $script = $this->writeFixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 20, [false, []]), $this->pmssRunInlinePhpJson($this->writeFixture().<<<'PHP'
 $rows = [];
 foreach (['', "\0", "\0/fixture/output", "/fixture/out\0put", "/fixture/output\0"] as $path) {
     foreach (['', 'payload'] as $bytes) {
@@ -20,8 +20,8 @@ foreach (['', "\0", "\0/fixture/output", "/fixture/out\0put", "/fixture/output\0
     }
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 20, [false, []]), $this->pmssRunInlinePhpJson($script));
+PHP
+        ));
     }
 
     public function testValidWritesKeepExactByteCountsFlagsAndCallbackArguments(): void
@@ -39,14 +39,14 @@ PHP;
                 }
             }
         }
-        $script = $this->writeFixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->writeFixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$path, $bytes, $result, $flags, $custom]) {
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssFileWriteComplete', [$path, $bytes, $flags, $custom ? $writer : null]);
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP
+        ));
     }
 
     /** Intercept the native writer and callback so no target path is ever written. */
