@@ -26,7 +26,11 @@ function pmssDiskIostatMain(?callable $runner = null): int
     $runner = $runner ?? static function (string $command): string {
         $result = pmssCommandCapture($command, PMSS_DISK_IOSTAT_TIMEOUT_SECONDS);
         // Failed probes can leave a parseable first sample; never publish it as fresh.
-        $rc = (int) ($result['rc'] ?? 1);
+        $rc = $result['rc'] ?? null;
+        // Malformed capture fields cannot certify success or invoke conversion hooks.
+        if (!is_int($rc) || ($rc === 0 && !is_string($result['stdout'] ?? null))) {
+            $rc = 1;
+        }
         if ($rc !== 0) {
             throw new RuntimeException('Unable to collect iostat sample (rc='.$rc.')');
         }

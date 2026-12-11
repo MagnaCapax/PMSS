@@ -709,6 +709,14 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   remain unchanged, and exceptions continue to propagate.
 
 - Iostat input boundaries (`scripts/lib/diskIostat.php`):
+  - The default runner requires a native integer status and, on success, string
+    stdout before parsing or supplemental probes. Malformed fields use the
+    existing collection-failure diagnostic with status 1 and cron exit code 0;
+    no snapshot is published and conversion hooks are not invoked. Native
+    nonzero statuses retain their diagnostic precedence, and unused stderr
+    does not affect acceptance. Valid text bytes, the 180-second deadline and
+    injected-runner behavior remain unchanged. `DiskIostatCaptureEvidenceSafetyTest`
+    covers the boundary on the testing machine; devbox checks syntax only.
   - The facade retains command execution and collection order. `diskIostat/sample.php`
     uses one latest-report selector for both disk and CPU projections: each final
     header resets its row, disk selection requires `grp1` followed by whitespace,
