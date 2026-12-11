@@ -18,6 +18,8 @@ function pmssMediaStackWatchdogAppDefinitions(): array
 /** Return the managed app sessions present in an account's media-stack files. */
 function pmssMediaStackWatchdogExpectedApps(string $home): array
 {
+    // Missing or corrupt home paths cannot establish an account's installed apps.
+    if ($home === '' || strpos($home, "\0") !== false) return array();
     return array_filter(pmssMediaStackWatchdogAppDefinitions(), static function (array $definition) use ($home): bool {
         return is_dir($home.'/'.$definition['config']) || is_file($home.'/'.$definition['binary']);
     });
@@ -27,7 +29,8 @@ function pmssMediaStackWatchdogExpectedApps(string $home): array
 function pmssMediaStackWatchdogPaneOwned(string $app, string $output): bool
 {
     $definition = pmssMediaStackWatchdogAppDefinitions()[$app] ?? null;
-    if ($definition === null) return false;
+    // A matching command fragment cannot certify a corrupt pane observation.
+    if ($definition === null || strpos($output, "\0") !== false) return false;
     $command = rtrim($output, "\r\n");
     $path = '/'.dirname($definition['binary']);
     return $command !== '' && strpos($command, "\n") === false
@@ -46,7 +49,9 @@ function pmssMediaStackWatchdogSessionRunning(string $username, string $app, ?ca
 
     $query = 'tmux list-panes -s -t '.escapeshellarg('='.$app).' -F '.escapeshellarg('#{pane_start_command}');
     $result = pmssCommandCapture(pmssBuildUserShellCommand($username, $query), 10);
-    return $result['rc'] === 0 && pmssMediaStackWatchdogPaneOwned($app, (string) $result['stdout']);
+    // Require successful capture and text evidence before interpreting a launch command.
+    return is_array($result) && ($result['rc'] ?? null) === 0 && is_string($result['stdout'] ?? null)
+        && pmssMediaStackWatchdogPaneOwned($app, $result['stdout']);
 }
 
 /** Build one observation snapshot from the current and previous probes. */

@@ -266,6 +266,14 @@ and `MediaStackBootPlanCharacterizationTest` lock full records and acquisition
 order against both the original and split includes. Tests run on the testing
 machine; devbox verification checks changed-file PHP syntax only.
 
+The operator observer rejects empty or NUL-containing home paths before discovery
+probes, and NUL-containing pane output before launch-command matching. Session
+captures require an integer zero exit status and string stdout; missing or
+malformed evidence retains the existing not-running result. Valid discovery and
+command order, injected-probe behavior and boot relaunch policy remain unchanged.
+`MediaStackObservationInputSafetyTest` intercepts filesystem and command probes;
+execution stays on testing machines.
+
 10) Logging
 - All output is colored for terminals and appended to `~/.install-media-stack.log`.
 
