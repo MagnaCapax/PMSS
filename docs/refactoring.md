@@ -2042,3 +2042,18 @@ the uncertainty stop applies. Cumulative runtime LOC delta 0; concepts delta 0;
 no new behavior lock, so the simplification objective remains unmet. Only this
 survey record changed. Documentation diff/whitespace review applies; no PHP/shell
 syntax checks or deleted-symbol searches apply. Tests remain on the testing VM/CI.
+
+The 2026-12-11 DRY recheck inventoried 5,461 tracked paths and selected 3,746
+source files by extension, PHP prefix or shebang, including extensionless commands
+and bundled code. Three-significant-line windows (80-byte minimum, variable
+normalization) across 1,090 paths outside known bundled and test/testing trees
+found 21 overlapping groups. Matches included facade preflights, imports,
+iterator setup and process cleanup; these fingerprints do not prove equivalence.
+Embedded-PHP body comparisons also matched close adapters already using
+`pmssTestingMemoryStreamClose()` and argv quoting across operator, customer-local
+and protected common-harness code. Reading the three facades and
+`PanelFacadeLoaderCompatibilityTest` reconfirmed ADR 0322's unresolved delivery
+prerequisite and legacy absent-batch-API contract. The architectural stop applies:
+no extraction, runtime LOC delta 0 and concepts delta 0; consolidation remains
+unmet. Only this record changed. Diff/whitespace review applies; no PHP/shell
+syntax checks or deleted-symbol searches apply. Tests remain on the testing VM/CI.
