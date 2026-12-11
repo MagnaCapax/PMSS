@@ -369,6 +369,11 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   flushing or closing the caller's stream. `RuntimeStreamWriteCountSafetyTest`
   exercises the same malformed, oversized and valid partial-write cases against
   both independently loaded copies on the testing machine.
+  The operator writer also requires a live handle after its final write before
+  reporting success. Retirement during a complete write retains the `false`
+  failure result; empty payloads still perform no I/O and return `true`.
+  `RuntimeStreamWriteLifetimeSafetyTest` covers retirement, throwable identity,
+  exact suffixes and caller ownership using intercepted memory-stream writes.
 
 - `pmssWriteManagedPathFileWithBackup()` leaves an existing managed file intact
   when its timestamped backup cannot be created. The backup helper accepts a

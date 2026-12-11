@@ -71,5 +71,6 @@ function pmssStreamWriteAll($handle, string $payload): bool
         // Impossible progress cannot certify completion or enter offset arithmetic.
         if (!is_int($written) || $written < 1 || $written > $length - $offset) return false;
     }
-    return true;
+    // The final write can retire the stream too; empty payloads still require no live handle.
+    return $length === 0 || pmssStreamHandleIsOpen($handle);
 }
