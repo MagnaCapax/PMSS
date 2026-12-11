@@ -1,5 +1,14 @@
 # Refactoring Guidelines
 
+Lock descriptor discovery in `runtime/lockDescriptors.php` rechecks its borrowed
+stream after directory and metadata observations. Retirement returns the existing
+empty list, discarding earlier matches before export; callback throwables still
+propagate unchanged. `runtime/locks.php` retains the public include and all three
+descriptor helper names. Valid identity checks, sorted unique descriptors, shell
+prefix bytes and caller ownership stay unchanged (ADR 0049).
+`RuntimeLockFdLifetimeSafetyTest` covers each observation with memory streams;
+tests run on testing machines, with changed-file PHP syntax checks on the devbox.
+
 Terminal detection requires native boolean evidence from the selected TTY probe.
 Malformed observations use the existing caller-selected unavailable fallback
 without conversion hooks, stream consumption or probing the lower-priority API.

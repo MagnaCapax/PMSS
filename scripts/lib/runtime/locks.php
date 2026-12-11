@@ -10,6 +10,7 @@
  */
 
 require_once __DIR__.'/config.php';
+require_once __DIR__.'/lockDescriptors.php';
 pmssConstantDefaultsDefine(['PMSS_UPDATE_LOCK_FDS_ENV' => 'PMSS_UPDATE_LOCK_FDS', 'PMSS_CRON_LOCK_BUSY_EXIT' => 75]);
 
 function pmssLockFileAcquire(string $path, bool $nonBlocking = false, string $mode = 'c', bool $createParentDir = false, bool $closeOnBusy = true, ?bool &$busy = null)
@@ -49,55 +50,6 @@ function pmssCronLockAcquire(string $name, ?callable $onBusy = null, ?callable $
 
 /** Legacy watchdogs send timestamped skip notices to stdout. */
 function pmssCronLockSkipLog(string $message): void { echo pmssLogFormatTimestampedLine($message); }
-
-/**
- * Resolve numeric fd entries using matching native integer device/inode metadata.
- *
- * @return array<int, int>
- */
-function pmssLockHandleFdList($handle, string $fdRoot = '/proc/self/fd'): array
-{
-    if (!pmssStreamHandleIsOpen($handle) || $fdRoot === '' || pmssFilesystemPathHasNulByte($fdRoot) || !is_dir($fdRoot)) return [];
-    $handleStat = @fstat($handle);
-    if (!is_array($handleStat) || !is_int($handleStat['dev'] ?? null) || !is_int($handleStat['ino'] ?? null)) return [];
-
-    $fds = [];
-    foreach (pmssDirectoryEntriesRead($fdRoot) ?: [] as $entry) {
-        if (!ctype_digit($entry)) continue;
-        $fd = (int) $entry;
-        if ($fd <= 2) continue;
-        $fdStat = @stat(rtrim($fdRoot, '/').'/'.$entry);
-        if (is_array($fdStat)
-            && is_int($fdStat['dev'] ?? null) && is_int($fdStat['ino'] ?? null)
-            && pmssFilesystemStatSameInode($fdStat, $handleStat)) {
-            $fds[] = $fd;
-        }
-    }
-
-    sort($fds);
-    return array_values(array_unique($fds));
-}
-
-function pmssLockHandleExportChildCloseFds($handle): void
-{
-    $fds = pmssLockHandleFdList($handle);
-    putenv($fds === [] ? PMSS_UPDATE_LOCK_FDS_ENV : PMSS_UPDATE_LOCK_FDS_ENV.'='.implode(',', $fds));
-}
-
-function pmssLockChildClosePrefix(): string
-{
-    $raw = getenv(PMSS_UPDATE_LOCK_FDS_ENV);
-    if (!is_string($raw) || trim($raw) === '') return '';
-
-    $closeParts = [];
-    foreach (explode(',', $raw) as $fdRaw) {
-        $fd = pmssUnsignedDecimalIntParse(trim($fdRaw));
-        if ($fd === null || $fd < 3 || $fd > 1048576) continue;
-        $closeParts[$fd] = $fd.'>&-';
-    }
-
-    return $closeParts === [] ? '' : 'exec '.implode(' ', $closeParts).'; ';
-}
 
 /** Replace a locked stream only after a successful seek; callbacks must leave it live at every stage. */
 function pmssLockHandleWritePayload($handle, string $payload): bool
