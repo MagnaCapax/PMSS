@@ -77,13 +77,19 @@ function pmssMediaStackWatchdogSessionRunning(string $username, string $app, ?ca
 }
 
 /** Build one observation snapshot from the current and previous probes. */
-function pmssMediaStackWatchdogSnapshot(string $username, array $apps, array $previous = array(), ?callable $probe = null, string $home = ''): array
+function pmssMediaStackWatchdogSnapshot(string $username, array $apps, array $previous = array(), ?callable $probe = null, string $home = '', bool $suspended = false): array
 {
     $states = array();
     $previousApps = is_array($previous['apps'] ?? null) ? $previous['apps'] : array();
 
     foreach ($apps as $app => $definition) {
-        if ($home !== '' && is_file($home.'/.'.$app.'Disable')) {
+        if ($suspended) {
+            $states[$app] = array('label' => $definition['label'], 'state' => 'off', 'consecutiveFailures' => 0);
+            continue;
+        }
+        // is_link first: root must not follow a tenant-planted link (as in restart.php).
+        $disableMarker = $home.'/.'.$app.'Disable';
+        if ($home !== '' && (is_link($disableMarker) || is_file($disableMarker))) {
             $states[$app] = array('label' => $definition['label'], 'state' => 'off', 'consecutiveFailures' => 0);
             continue;
         }
@@ -104,6 +110,7 @@ function pmssMediaStackWatchdogSnapshot(string $username, array $apps, array $pr
         'timestamp' => date('c'),
         'username' => $username,
         'state' => in_array('failed', $appStates, true) ? 'failed' : (in_array('stopped', $appStates, true) ? 'degraded' : 'healthy'),
+        'suspended' => $suspended,
         'failureThreshold' => PMSS_MEDIA_STACK_WATCHDOG_FAILURE_CYCLES,
         'restartPolicy' => 'observe-only',
         'apps' => $states,
@@ -163,7 +170,19 @@ function pmssMediaStackWatchdogRunUser(string $username, string $homeRoot = '/ho
     }
 
     $previous = pmssJsonFileReadAssoc($path, true) ?? array();
-    $status = pmssMediaStackWatchdogSnapshot($username, $apps, $previous, $probe, $home);
+    // Suspension renames www to www-disabled (scripts/suspend.php, reversed
+    // by scripts/unsuspend.php and validated in user/lifecycleWebRoot.php),
+    // so the marker is a real directory. It sits in the account's home and
+    // this check runs as root: is_link first, so a tenant-planted link is
+    // never followed, and only the directory the suspend path leaves counts.
+    // A suspended account's su probes are refused, so its apps are observed
+    // as off without probing; the relaunch plan below still latches its
+    // suspended skip for the boot (#1376). An account locked without the
+    // rename carries no marker and is probed as before, the same assumption
+    // cron/checkGui.php makes.
+    $marker = $home.'/www-disabled';
+    $suspended = !is_link($marker) && is_dir($marker);
+    $status = pmssMediaStackWatchdogSnapshot($username, $apps, $previous, $probe, $home, $suspended);
     // Latch first: the relaunch record is published with the snapshot, and only a successful write may launch.
     $boot = $boot ?? pmssMediaStackBootRelaunchContext();
     $plan = pmssMediaStackBootRelaunchPlan($username, $homeRoot, $previous, $apps, $boot);
