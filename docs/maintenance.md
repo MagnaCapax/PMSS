@@ -328,6 +328,24 @@ but all three already delegate release to `pmssTestingMemoryStreamClose()`.
 Their remaining predicates select scenario-specific faults; matching wrappers
 alone do not establish another missing shared implementation.
 
+The mode-4 survey at `e91342b6a` inventoried 5,499 tracked paths and identified
+3,702 sources by PHP/shell/JavaScript extension or PHP/shebang prefix. Line,
+embedded-fixture and runtime-function comparisons selected further candidates;
+these heuristics neither prove equivalence nor rule out other duplication.
+Literal-normalized bodies matched package hold lookup in
+`update/opensslSsh2Compat/packages.php`, unit-column lookup in
+`update/runtime/processes.php` and memory-unit corroboration in
+`user/userCgroupSliceDropinRepair.php` (all under `scripts/lib/`). Their regexes
+retain different record boundaries, case handling, assignment syntax and suffix
+requirements. Sharing their literal policy would change behavior; a generic
+regex wrapper alone would not establish substantial simplification. Lighttpd UI
+matches also retain different header placement and statement order; neighboring
+managed proxies already share route/rule rendering under ADR 0263. No safe,
+substantial extraction was established, so the uncertainty stop applies.
+Consolidation remains unmet: cumulative runtime LOC delta 0; concepts delta 0.
+Only this audit record changed; no PHP/shell syntax or deleted-symbol checks
+apply. Diff/whitespace review applies; tests remain on the testing VM/CI.
+
 ## 6. Preserve dpkg Baseline
 Before altering anything under `scripts/lib/update/dpkg`, review the full capture
 workflow documented in [`docs/dpkg-baseline.md`](./dpkg-baseline.md). The
