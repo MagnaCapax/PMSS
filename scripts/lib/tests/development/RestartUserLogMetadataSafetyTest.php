@@ -47,20 +47,19 @@ class RestartUserLogMetadataSafetyTest extends TestCase
     /** Native integer identities, including zero and signed extremes, retain exact bytes and order. */
     public function testNativeIdentitiesPreserveExistingAndCreatedLogWrites(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $payload = "{\"outcome\":\"test\"}\n";
+        $pair = [
+            [true, ['open', 'fstat', 'lstat', 'lock', 'write', 'flush', 'close'], false, $payload],
+            [true, ['open', 'fstat', 'lstat', 'chmod', 'chgrp', 'lock', 'write', 'flush', 'close'], false, $payload],
+        ];
+        $this->assertSame(array_merge(...array_fill(0, 25, $pair)), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ([PHP_INT_MIN, -1, 0, 1, PHP_INT_MAX] as $dev) foreach ([PHP_INT_MIN, -1, 0, 2, PHP_INT_MAX] as $ino) {
     $stat = ['mode' => 0100640, 'dev' => $dev, 'ino' => $ino];
     foreach ([false, true] as $created) $rows[] = auditObserve($stat, $stat, $created);
 }
 echo json_encode($rows);
-PHP;
-        $payload = "{\"outcome\":\"test\"}\n";
-        $pair = [
-            [true, ['open', 'fstat', 'lstat', 'lock', 'write', 'flush', 'close'], false, $payload],
-            [true, ['open', 'fstat', 'lstat', 'chmod', 'chgrp', 'lock', 'write', 'flush', 'close'], false, $payload],
-        ];
-        $this->assertSame(array_merge(...array_fill(0, 25, $pair)), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Native identity mismatches still refuse rather than repairing or writing a replaced target. */
@@ -76,7 +75,8 @@ PHP;
     /** Container observations cannot invoke conversion hooks or consume caller-owned streams. */
     public function testMetadataContainersAreNotConvertedOrConsumed(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame([[array_fill(0, 27, self::REFUSED), 0], true, false, 0, 0, 0],
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
     \fwrite($stream, 'metadata'); \rewind($stream);
     $rows = [];
@@ -86,9 +86,7 @@ echo json_encode(\pmssTestingTextContainerCapture('1', static function ($contain
     }
     return [$rows, \ftell($stream)];
 }));
-PHP;
-        $this->assertSame([[array_fill(0, 27, self::REFUSED), 0], true, false, 0, 0, 0],
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     private const METADATA = ['mode' => 0100640, 'dev' => 1, 'ino' => 2];
@@ -97,20 +95,19 @@ PHP;
     /** Exercise both existing and newly created targets for each independent pair of observations. */
     private function observe(array $cases): array
     {
-        $script = $this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$opened, $linked]) foreach ([false, true] as $created) {
     $rows[] = auditObserve($opened, $linked, $created);
 }
 echo json_encode($rows);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 
     /** Intercept scripts/lib/user/restartLog.php; only fixture-owned memory handles are opened. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RestartAuditMetadataFixture', ['observe', 'operationObserve'])
+        return \PMSS\Testing\ProcessFixture\source('RestartAuditMetadataFixture', ['observe', 'operationObserve'])
             .'require_once '.var_export(dirname(__DIR__, 2).'/runtime/filesystem.php', true).';'
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function pmssPathSegmentsAreSafe($path, $missing) { return true; }
@@ -134,7 +131,7 @@ function auditObserve($opened, $linked, $created) {
     return [$result, $events, is_resource($GLOBALS['handle']), $GLOBALS['bytes']];
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/restartLog.php', 'RestartAuditMetadataFixture');
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/restartLog.php', 'RestartAuditMetadataFixture');
     }
 }

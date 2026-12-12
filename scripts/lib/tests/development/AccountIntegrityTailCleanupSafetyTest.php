@@ -10,7 +10,7 @@ class AccountIntegrityTailCleanupSafetyTest extends TestCase
     /** Intercept scripts/lib/accountIntegrity/logs.php I/O without opening host logs. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('AccountIntegrityTailCleanupFixture', ['caseStart', 'caseKinds', 'caseObserve', 'observe', 'releaseThenObserve']).<<<'PHP'
+        return \PMSS\Testing\ProcessFixture\source('AccountIntegrityTailCleanupFixture', ['caseStart', 'caseKinds', 'caseObserve', 'observe', 'releaseThenObserve']).<<<'PHP'
 function is_link($path) { return observe('link', $GLOBALS['case'] === 'link'); }
 function is_file($path) { return observe('file', $GLOBALS['case'] !== 'missing'); }
 function fopen($path, $mode) {
@@ -23,14 +23,24 @@ function fseek($handle, $offset) { return observe('seek', $GLOBALS['case'] === '
 function stream_get_contents($handle, $length) { return caseObserve('read', \stream_get_contents($handle, $length)); }
 function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS['case'] !== 'close-false'); }
 function filemtime($path) { return observe('mtime', 123); }
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace(
-            'scripts/lib/accountIntegrity/logs.php', 'AccountIntegrityTailCleanupFixture');
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace(
+                'scripts/lib/accountIntegrity/logs.php', 'AccountIntegrityTailCleanupFixture');
     }
 
     public function testObservationFaultsCloseBeforePropagatingAndCleanupFaultsKeepPrecedence(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $expected = [];
+        foreach (['stat', 'seek', 'read', 'close', 'mtime'] as $phase) {
+            $events = ['link', 'file', 'open', 'stat'];
+            if ($phase !== 'stat') $events[] = 'seek';
+            if (!in_array($phase, ['stat', 'seek'], true)) $events[] = 'read';
+            $events[] = 'close';
+            if ($phase === 'mtime') $events[] = 'mtime';
+            $expected = array_merge($expected, array_fill(0, in_array($phase, ['stat', 'seek', 'read'], true) ? 4 : 2,
+                [null, true, 0, $events]));
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 $GLOBALS['case'] = 'valid';
 $GLOBALS['content'] = "discard\nkeep\n";
@@ -45,34 +55,11 @@ foreach (['stat', 'seek', 'read', 'close', 'mtime'] as $phase) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach (['stat', 'seek', 'read', 'close', 'mtime'] as $phase) {
-            $events = ['link', 'file', 'open', 'stat'];
-            if ($phase !== 'stat') $events[] = 'seek';
-            if (!in_array($phase, ['stat', 'seek'], true)) $events[] = 'read';
-            $events[] = 'close';
-            if ($phase === 'mtime') $events[] = 'mtime';
-            $expected = array_merge($expected, array_fill(0, in_array($phase, ['stat', 'seek', 'read'], true) ? 4 : 2,
-                [null, true, 0, $events]));
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testOrdinaryRefusalsAndFalseReturnsKeepTheirResultsAndReadOrder(): void
     {
-        $script = $this->fixture().<<<'PHP'
-$rows = [];
-$GLOBALS['content'] = "discard\nkeep\n";
-foreach (['link', 'missing', 'open-false', 'stat-false', 'seek-false', 'read-false', 'close-false'] as $case) {
-    caseStart([], null);
-    $GLOBALS['case'] = $case;
-    [$result, $caught, $live] = \pmssTestingStreamOperationCapture(
-        __NAMESPACE__.'\\pmssAccountIntegrityTailRead', $GLOBALS['handles'], ['/fixture/log', 5]);
-    $rows[] = [$result, $caught, $live, $GLOBALS['events']];
-}
-echo json_encode($rows);
-PHP;
         $prefix = ['link', 'file', 'open', 'stat'];
         $this->assertSame([
             [null, null, 0, ['link']],
@@ -84,7 +71,18 @@ PHP;
             [null, null, 0, array_merge($prefix, ['seek', 'read', 'close'])],
             [['text' => '', 'truncated' => true, 'mtime' => 123], null, 0,
                 array_merge($prefix, ['seek', 'read', 'close', 'mtime'])],
-        ], $this->pmssRunInlinePhpJson($script));
+        ], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$rows = [];
+$GLOBALS['content'] = "discard\nkeep\n";
+foreach (['link', 'missing', 'open-false', 'stat-false', 'seek-false', 'read-false', 'close-false'] as $case) {
+    caseStart([], null);
+    $GLOBALS['case'] = $case;
+    [$result, $caught, $live] = \pmssTestingStreamOperationCapture(
+        __NAMESPACE__.'\\pmssAccountIntegrityTailRead', $GLOBALS['handles'], ['/fixture/log', 5]);
+    $rows[] = [$result, $caught, $live, $GLOBALS['events']];
+}
+echo json_encode($rows);
+PHP));
     }
 
     public function testFullAndTruncatedReadsKeepBytesLimitsAndMetadata(): void
@@ -92,7 +90,15 @@ PHP;
         $cases = [['', 5, '', false], ["keep\n", 5, "keep\n", false],
             ["keep\n", 10, "keep\n", false], ["discard\nkeep\n", 7, "keep\n", true],
             ["discard\nkeep\n", 5, '', true], ['longline', 3, '', true]];
-        $script = $this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
+        $expected = [];
+        foreach ($cases as [$content, $limit, $text, $truncated]) {
+            $events = ['link', 'file', 'open', 'stat'];
+            if ($truncated) $events[] = 'seek';
+            $expected[] = [['text' => $text, 'truncated' => $truncated, 'mtime' => 123], null, 0,
+                [['/fixture/log', 'rb']], array_merge($events, ['read', 'close', 'mtime'])];
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            $this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$content, $limit]) {
     caseStart([], null);
@@ -104,14 +110,6 @@ foreach ($cases as [$content, $limit]) {
     $rows[] = [$result, $caught, $live, $GLOBALS['modes'], $GLOBALS['events']];
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ($cases as [$content, $limit, $text, $truncated]) {
-            $events = ['link', 'file', 'open', 'stat'];
-            if ($truncated) $events[] = 'seek';
-            $expected[] = [['text' => $text, 'truncated' => $truncated, 'mtime' => 123], null, 0,
-                [['/fixture/log', 'rb']], array_merge($events, ['read', 'close', 'mtime'])];
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

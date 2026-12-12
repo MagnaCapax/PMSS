@@ -10,7 +10,10 @@ class RestartUserLogCloseSafetyTest extends TestCase
     /** Lock refusal skips output; flush refusal cannot certify a completed audit record. */
     public function testMalformedLockAndFlushResultsCannotReportSuccess(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_merge(
+            array_fill(0, 32, [false, true, false, ['lock', 'close'], 0]),
+            array_fill(0, 32, [false, true, false, ['lock', 'write', 'flush', 'close'], 1])
+        ), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach (['lock', 'flush'] as $phase) {
     foreach ([false, null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '1', 'true', [], [true], new \stdClass()] as $status) {
@@ -21,54 +24,41 @@ foreach (['lock', 'flush'] as $phase) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_merge(
-            array_fill(0, 32, [false, true, false, ['lock', 'close'], 0]),
-            array_fill(0, 32, [false, true, false, ['lock', 'write', 'flush', 'close'], 1])
-        ), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Truthy substitutes for a native close result cannot certify audit completion. */
     public function testMalformedCloseResultsCannotReportSuccess(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 24, [false, true, false, ['lock', 'write', 'flush', 'close'],
+            ["{\"user\":\"fixtur01\",\"outcome\":\"success\"}\n"]]), array_map(static function ($row) {
+                [$result, $identity, $live, $events, $payloads] = $row;
+                return [$result, $identity, $live, array_slice($events, -4), $payloads];
+            }, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ([false, null, 0, 1, 0.0, 1.0, '', '1', 'true', [], [true], new \stdClass()] as $closed) {
     foreach ([false, true] as $created) $rows[] = auditObserve($closed, $created);
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 24, [false, true, false, ['lock', 'write', 'flush', 'close'],
-            ["{\"user\":\"fixtur01\",\"outcome\":\"success\"}\n"]]), array_map(static function ($row) {
-                [$result, $identity, $live, $events, $payloads] = $row;
-                return [$result, $identity, $live, array_slice($events, -4), $payloads];
-            }, $this->pmssRunInlinePhpJson($script)));
+PHP)));
     }
 
     /** Successful existing/new logs retain exact JSON bytes and the creation-only permission work. */
     public function testNativeSuccessPreservesPayloadAndOperationOrder(): void
     {
-        $script = $this->fixture().<<<'PHP'
-echo json_encode([auditObserve(true, false), auditObserve(true, true)]);
-PHP;
         $payloads = ["{\"user\":\"fixtur01\",\"outcome\":\"success\"}\n"];
         $this->assertSame([
             [true, true, false, ['open', 'stat', 'lock', 'write', 'flush', 'close'], $payloads],
             [true, true, false, ['open', 'stat', 'chmod', 'chgrp', 'lock', 'write', 'flush', 'close'], $payloads],
-        ], $this->pmssRunInlinePhpJson($script));
+        ], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+echo json_encode([auditObserve(true, false), auditObserve(true, true)]);
+PHP));
     }
 
     /** Earlier refusals still close once; lock/short-write failures skip later output stages. */
     public function testEarlierFailuresRemainFailuresRegardlessOfCloseResult(): void
     {
         $phases = ['stat', 'chmod', 'chgrp', 'lock', 'write', 'flush'];
-        $script = $this->fixture().'$phases = '.var_export($phases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($phases as $phase) {
-    foreach ([false, true] as $closed) $rows[] = auditObserve($closed, true, $phase);
-}
-echo json_encode($rows);
-PHP;
         $prefix = ['open'];
         $expected = [];
         foreach ($phases as $phase) {
@@ -76,13 +66,23 @@ PHP;
             foreach ([false, true] as $closed) $expected[] = [false, true, false, array_merge($prefix, ['close'])];
         }
         $this->assertSame($expected,
-            array_map(static function ($row) { return array_slice($row, 0, 4); }, $this->pmssRunInlinePhpJson($script)));
+            array_map(static function ($row) { return array_slice($row, 0, 4); }, $this->pmssRunInlinePhpJson(
+                $this->fixture().'$phases = '.var_export($phases, true).';'.<<<'PHP'
+$rows = [];
+foreach ($phases as $phase) {
+    foreach ([false, true] as $closed) $rows[] = auditObserve($closed, true, $phase);
+}
+echo json_encode($rows);
+PHP)));
     }
 
     /** Original throwables propagate; close throwables retain PHP's normal finally precedence. */
     public function testFaultsPreserveCleanupAndThrowableIdentity(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 28, [null, true, false, 'close']), array_map(static function ($row) {
+            [$result, $identity, $live, $events] = $row;
+            return [$result, $identity, $live, end($events)];
+        }, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach (['stat', 'chmod', 'chgrp', 'lock', 'write', 'flush', 'close'] as $phase) {
     foreach ([[$phase], [$phase, 'close']] as $faults) {
@@ -92,17 +92,13 @@ foreach (['stat', 'chmod', 'chgrp', 'lock', 'write', 'flush', 'close'] as $phase
     }
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 28, [null, true, false, 'close']), array_map(static function ($row) {
-            [$result, $identity, $live, $events] = $row;
-            return [$result, $identity, $live, end($events)];
-        }, $this->pmssRunInlinePhpJson($script)));
+PHP)));
     }
 
     /** Intercept scripts/lib/user/restartLog.php; native close releases only fixture-owned memory. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RestartAuditCloseFixture',
+        return \PMSS\Testing\ProcessFixture\source('RestartAuditCloseFixture',
             ['caseStart', 'caseKinds', 'observe', 'operationTrace']).<<<'PHP'
 function pmssPathSegmentsAreSafe($path, $missing) { return true; }
 function is_link($path) { return false; }
@@ -137,7 +133,7 @@ function auditObserve($closed, $created, $falseAt = '', $reset = true, array $st
     return array_merge(operationTrace(__NAMESPACE__.'\\pmssRestartUserLogWrite',
         [['user' => 'fixtur01', 'outcome' => 'success'], '/fixture/restart.log']), [$GLOBALS['payloads']]);
 }
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/restartLog.php', 'RestartAuditCloseFixture');
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/restartLog.php', 'RestartAuditCloseFixture');
     }
 }

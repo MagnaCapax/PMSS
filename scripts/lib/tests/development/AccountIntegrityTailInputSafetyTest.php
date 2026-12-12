@@ -10,7 +10,7 @@ class AccountIntegrityTailInputSafetyTest extends TestCase
     /** Intercept scripts/lib/accountIntegrity/logs.php without opening host log paths. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('AccountIntegrityTailInputFixture',
+        return \PMSS\Testing\ProcessFixture\source('AccountIntegrityTailInputFixture',
             ['caseStart', 'observe', 'releaseThenObserve']).<<<'PHP'
 function is_link($path) { return observe('link', false); }
 function is_file($path) { return observe('file', true); }
@@ -27,9 +27,9 @@ function stream_get_contents($handle, $length) {
 }
 function fclose($handle) { return releaseThenObserve('close', $handle, true); }
 function filemtime($path) { return observe('mtime', 123); }
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace(
-            'scripts/lib/accountIntegrity/logs.php', 'AccountIntegrityTailInputFixture');
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace(
+                'scripts/lib/accountIntegrity/logs.php', 'AccountIntegrityTailInputFixture');
     }
 
     public function testInvalidCapsAndPathsReturnNullBeforeFilesystemAccess(): void
@@ -37,7 +37,8 @@ PHP;
         $cases = [['/fixture/log', 0], ['/fixture/log', -1], ['/fixture/log', -2],
             ['/fixture/log', PHP_INT_MIN], ['', 5], ["\0/fixture/log", 5],
             ["/fixture/\0log", 5], ["/fixture/log\0", 5]];
-        $script = $this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
+        $this->assertSame(array_fill(0, count($cases), [null, null, 0, []]),
+            $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 $GLOBALS['content'] = "discard\nkeep\n";
 foreach ($cases as $arguments) {
@@ -47,8 +48,7 @@ foreach ($cases as $arguments) {
     $rows[] = [$result, $caught, $live, $GLOBALS['events']];
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, count($cases), [null, null, 0, []]), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testPositiveCapsRetainReadLimitsOffsetsPartialLinesAndCleanup(): void
@@ -56,7 +56,16 @@ PHP;
         $cases = [['', 1, '', false], ["keep\n", 5, "keep\n", false],
             ["keep\n", 10, "keep\n", false], ["discard\nkeep\n", 7, "keep\n", true],
             ["discard\nkeep\n", 5, '', true], ['longline', 1, '', true]];
-        $script = $this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
+        $expected = [];
+        foreach ($cases as [$content, $limit, $text, $truncated]) {
+            $events = ['link', 'file', 'open', 'stat'];
+            if ($truncated) $events[] = 'seek';
+            $expected[] = [['text' => $text, 'truncated' => $truncated, 'mtime' => 123], null, 0,
+                array_merge($events, ['read', 'close', 'mtime']), [['/fixture/log', 'rb']],
+                $truncated ? [strlen($content) - $limit] : [], [$limit]];
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            $this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$content, $limit]) {
     caseStart([], null);
@@ -67,15 +76,6 @@ foreach ($cases as [$content, $limit]) {
     $rows[] = [$result, $caught, $live, $GLOBALS['events'], $GLOBALS['opened'], $GLOBALS['offsets'], $GLOBALS['lengths']];
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ($cases as [$content, $limit, $text, $truncated]) {
-            $events = ['link', 'file', 'open', 'stat'];
-            if ($truncated) $events[] = 'seek';
-            $expected[] = [['text' => $text, 'truncated' => $truncated, 'mtime' => 123], null, 0,
-                array_merge($events, ['read', 'close', 'mtime']), [['/fixture/log', 'rb']],
-                $truncated ? [strlen($content) - $limit] : [], [$limit]];
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

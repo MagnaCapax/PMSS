@@ -10,36 +10,40 @@ class PrivateTempMutationEvidenceSafetyTest extends TestCase
 {
     public function testMalformedMutationResultsCannotAuthorizeLaterWorkOrForeignCleanup(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_merge(
+            array_fill(0, 16, [null, 'file', ['allocate', 'unlink', 'cleanup-check', 'unlink']]),
+            array_fill(0, 16, [null, 'foreign-directory', ['allocate', 'unlink', ['mkdir', 0700], 'cleanup-check']]),
+            array_fill(0, 16, [null, null, ['allocate', 'unlink', ['mkdir', 0700], 'link', ['chmod', 0700], 'rmdir']])
+        ), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 $values = [false, null, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1', 'true', [], [true], new \stdClass()];
 foreach (['unlink', 'mkdir', 'chmod'] as $phase) {
     foreach ($values as $value) $rows[] = mutationObserve($phase, $value);
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_merge(
-            array_fill(0, 16, [null, 'file', ['allocate', 'unlink', 'cleanup-check', 'unlink']]),
-            array_fill(0, 16, [null, 'foreign-directory', ['allocate', 'unlink', ['mkdir', 0700], 'cleanup-check']]),
-            array_fill(0, 16, [null, null, ['allocate', 'unlink', ['mkdir', 0700], 'link', ['chmod', 0700], 'rmdir']])
-        ), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testNativeSuccessPreservesModeScopeChecksAndOwnershipTransfer(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 3, ['/fixture/pmss-temp-token', 'directory',
+            ['allocate', 'unlink', ['mkdir', 0700], 'link', ['chmod', 0700], 'verify']]),
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach (['unlink', 'mkdir', 'chmod'] as $phase) $rows[] = mutationObserve($phase, true);
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 3, ['/fixture/pmss-temp-token', 'directory',
-            ['allocate', 'unlink', ['mkdir', 0700], 'link', ['chmod', 0700], 'verify']]),
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testMutationThrowablesRetainCleanupAndOriginalIdentity(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $expected = [];
+        foreach ([['file', ['allocate', 'unlink', 'cleanup-check', 'unlink']],
+            [null, ['allocate', 'unlink', ['mkdir', 0700], 'cleanup-check']],
+            [null, ['allocate', 'unlink', ['mkdir', 0700], 'link', ['chmod', 0700], 'rmdir']]] as [$node, $events]) {
+            $expected = array_merge($expected, array_fill(0, 2, [null, true, $node, $events]));
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach (['unlink', 'mkdir', 'chmod'] as $phase) {
     foreach (caseKinds([$phase => 'mutation fault']) as $type) {
@@ -51,14 +55,7 @@ foreach (['unlink', 'mkdir', 'chmod'] as $phase) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ([['file', ['allocate', 'unlink', 'cleanup-check', 'unlink']],
-            [null, ['allocate', 'unlink', ['mkdir', 0700], 'cleanup-check']],
-            [null, ['allocate', 'unlink', ['mkdir', 0700], 'link', ['chmod', 0700], 'rmdir']]] as [$node, $events]) {
-            $expected = array_merge($expected, array_fill(0, 2, [null, true, $node, $events]));
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Intercept scripts/lib/runtime/filesystemTemp.php mutations without filesystem operations. */
