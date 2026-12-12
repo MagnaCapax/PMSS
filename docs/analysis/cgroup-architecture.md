@@ -47,3 +47,29 @@
 
 ## Decision
 **Do not refactor `check*Instances.php` or `start*` scripts to systemd yet.** The risk/reward ratio is poor given the stability of the current cron+screen model. Focus on refining the *weights* (done) and potentially tweaking the `ionice` values in cron if specific performance issues arise.
+
+## Planning ownership survey (2026-12-12)
+
+The mode-3 survey at `84d818dfa` reviewed older runtime owners beyond the
+recent-file candidates. Cgroup planning already carries one array through
+input, profiles, IO planning and finalization in `scripts/lib/cgroup/Manager.php`
+and `plan.php` ([ADR 0175](../adr/0175-cgroup-cli-plan-handoff.md)).
+`ResourceSizing.php` already isolates the pure arithmetic from CLI dependencies
+([ADR 0369](../adr/0369-cgroup-resource-sizing-without-cli-dependencies.md)).
+Moving these stages again would not itself remove an execution concept.
+
+`dynamicIopsAllocation.php` builds one cohort, then calculates both quota
+exponents through the same loop. Its proposed and counterfactual projections
+share the calculation path but retain different floor charges: explicit caps
+are excluded from the proposed charge and included in the counterfactual one.
+Fallback also preserves legacy proposed caps while leaving counterfactual caps
+unavailable. The shared `dynamicIopsWorkConserving.php` allocator already serves
+both charged pools. Similar projections alone do not establish another safe merge.
+
+No complete, substantial reduction was established within 20 files and 2,000
+changed lines; the uncertainty stop applies. This does not establish that no
+further simplification exists. Runtime LOC delta 0; concepts delta 0; no new
+behavior lock. The requested net-negative outcome remains unmet. Runtime,
+tests, cooling-period files and protected harness paths are unchanged. Only
+documentation diff/whitespace review applies; test execution stays on the
+testing VM/CI.
