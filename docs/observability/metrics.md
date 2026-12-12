@@ -8,6 +8,18 @@ Until exporters exist, treat this as guidance for future work:
 
 Derive basic trends from JSON logs where possible. Do not add new runtime dependencies without a proposal.
 
+## Journal discovery input safety
+
+The host-statistics journal selector in `scripts/lib/systemStats/jbd2.php`
+requires string directory entries before regex matching. A malformed entry makes
+discovery unavailable (`null`, reported as `jbd2_home:na`) without invoking
+conversion hooks or reading a journal info file. Native `scandir()` results keep
+their exact-match, unique-journal and missing-journal behavior from
+[ADR 0253](../adr/0253-system-stats-log-jbd2-home-journal-field.md).
+`SystemStatsJbd2EntrySafetyTest` covers mixed arrays, conversion faults, stream
+non-consumption, unchanged string selection and observer read order. These tests
+run on the testing machine; devbox verification checks changed-file PHP syntax.
+
 ## Code Metrics (Advisory)
 
 - LOC + Complexity Snapshot: `development/loc.sh`

@@ -73,6 +73,11 @@ function pmssSystemStatsJbd2DirectoryFor(string $device, array $entries): ?strin
     // Kernel names may carry '!' where the device path has '/'; '.' and '..' are never devices.
     if (preg_match('/\A[A-Za-z0-9._+!-]+\z/', $device) !== 1 || $device === '.' || $device === '..') return null;
 
+    // scandir supplies strings; validate the whole observation before preg_grep can coerce entries.
+    foreach ($entries as $entry) {
+        if (!is_string($entry)) return null;
+    }
+
     $matches = array_values(preg_grep('/\A'.preg_quote($device, '/').'-[0-9]+\z/', $entries));
     return count($matches) === 1 ? $matches[0] : null;
 }
