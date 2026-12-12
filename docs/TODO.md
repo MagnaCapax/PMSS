@@ -371,6 +371,12 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   The skeleton manifest lists the bin files but cannot prove the external
   panel retrieval allowlist or dependency ordering. See
   [ADR 0022](adr/0022-guiv-delivered-customer-files-must-be-self-contained.md).
+  The mode-4 recheck at `6383ab096` compared normalized ten-line windows across
+  2,377 non-bundled source paths selected from 3,681 tracked PHP/shell/JavaScript
+  paths; process cleanup and panel-loader fallbacks supplied the nine overlapping
+  three-file matches. Source review reconfirmed this delivery prerequisite, so
+  the architectural stop applied without extraction. Runtime LOC and concepts
+  deltas remain zero; test execution stays on the testing VM/CI.
 - [ ] Establish helper-version delivery ordering before sharing customer
   torrent-client lock release. The 2026-11-17 tracked-tree duplication scan also
   found the same resource guard and unlock-in-try/close-in-finally sequence in
