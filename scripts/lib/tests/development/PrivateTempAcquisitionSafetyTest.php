@@ -64,7 +64,6 @@ PHP;
         $script .= <<<'PHP'
 $rows = [];
 foreach ($cases as $case) {
-    $GLOBALS['case'] = $case;
     $GLOBALS['failure'] = ($case['fault'] ?? '') === 'exception' ? new \RuntimeException('acquisition fault')
         : (($case['fault'] ?? '') === 'error' ? new \Error('acquisition fault') : null);
     $cleanupClass = $case['cleanupFault'] ?? null;

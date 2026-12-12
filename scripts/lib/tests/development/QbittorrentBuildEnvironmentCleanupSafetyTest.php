@@ -35,7 +35,6 @@ $rows = [];
 foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $probe) {
     foreach ($cases as [$mkdirOk, $path, $environmentThrows, $cleanupThrows])
     foreach (caseKinds(['environment'], $environmentThrows) as $kind) {
-        $GLOBALS['mkdirOk'] = $mkdirOk; $GLOBALS['path'] = $path;
         $cleanupKind = $kind === \RuntimeException::class ? \Error::class : \RuntimeException::class;
         $GLOBALS['faults']['cleanup'] = $cleanupThrows ? new $cleanupKind('cleanup') : null;
         [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.$probe, ['/fixture/qbittorrent-nox']);

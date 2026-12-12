@@ -64,7 +64,6 @@ $cases = ['success' => ['ok', false, false], 'unsafe' => ['unsafe', false, false
     'summary-release' => ['ok', true, true], 'body-summary-release' => ['body', true, true]];
 foreach ($cases as $case => [$mode, $summaryFault, $releaseFault]) {
     foreach (caseKinds(['body', 'summary', 'release'], true, ' fault') as $kind) {
-        $GLOBALS['mode'] = $mode; $GLOBALS['releaseFault'] = $releaseFault;
         $GLOBALS['arguments'] = $GLOBALS['summaries'] = [];
         $GLOBALS['handle'] = null; $GLOBALS['releasedOwnedHandle'] = false;
         $logger = static function ($message) use ($summaryFault) {

@@ -68,8 +68,6 @@ PHP;
 $results = [];
 foreach ($cases as [$stage, $outcome, $cleanup, $body])
 foreach (caseKinds([$stage => 'publication failure'], $outcome === 'throw') as $kind) {
-    $GLOBALS['stage'] = $stage; $GLOBALS['outcome'] = $outcome;
-    $GLOBALS['cleanup'] = $cleanup; $GLOBALS['body'] = $body;
     $GLOBALS['cleanupFailure'] = in_array($cleanup, ['', 'false'], true) ? null : new $cleanup('cleanup failure');
     $GLOBALS['faults']['unlink'] = $GLOBALS['cleanupFailure'];
     $GLOBALS['temporaryExists'] = false; $GLOBALS['snapshot'] = 'previous';

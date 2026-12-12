@@ -83,7 +83,6 @@ PHP;
 $results = [];
 foreach ($cases as [$path, $case, $fault])
 foreach (caseKinds([$fault => 'publication fault'], $fault !== '') as $type) {
-    $GLOBALS['case'] = $case;
     $GLOBALS['temporary'] = null;
     [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssAiToolsCodexAtomicWrite', [$path, "payload\0bytes\n", 0750, 17, 23]);
     $results[] = [$result, $caught === $GLOBALS['faults'][$fault], $GLOBALS['events'], $GLOBALS['temporary']];

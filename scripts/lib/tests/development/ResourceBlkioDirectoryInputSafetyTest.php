@@ -106,7 +106,6 @@ PHP;
         $script .= <<<'PHP'
 $rows = [];
 foreach ($cases as $case) {
-    $GLOBALS['case'] = $case;
     $arguments = !empty($case['defaults']) ? [$case['directory']]
         : [$case['directory'], $case['bfq'] ?? 'first', $case['throttle'] ?? 'second', $case['devices'] ?? null];
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssResourceLogReadBlkioBytesWithSource', $arguments);

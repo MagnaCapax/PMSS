@@ -44,7 +44,7 @@ $rows = [];
 foreach (['unlink', 'mkdir', 'chmod'] as $phase) {
     foreach (caseKinds([$phase => 'mutation fault']) as $type) {
         $GLOBALS['node'] = 'file';
-        $GLOBALS['phase'] = $phase; $GLOBALS['value'] = true;
+        $GLOBALS['value'] = true;
         [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
             [__NAMESPACE__.'\\pmssCreatePrivateTempDir', ['pmss-temp-']]);
         $rows[] = [$result, $caught === $GLOBALS['faults'][$phase], $GLOBALS['node'], $events];

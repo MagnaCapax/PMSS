@@ -50,7 +50,6 @@ $results = [];
 foreach (['panel', 'apps'] as $reader) {
     foreach ($cases as $case) {
         foreach (caseKinds(['read' => 'I/O fault', 'close' => 'close fault'], strpos($case, 'throw') !== false) as $kind) {
-            $GLOBALS['case'] = $case;
             [$result, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\'.($reader === 'panel'
                 ? 'pmssMediaStackPanelLogTailRead' : 'pmssAppsLogTailRead'), $GLOBALS['handles'], $reader === 'panel' ? ['/fixture'] : ['/fixture', 'jellyfin']);
             $expectedFailure = in_array($case, ['close-throw', 'read-close-throw'], true)

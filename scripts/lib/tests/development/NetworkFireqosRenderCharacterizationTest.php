@@ -22,7 +22,6 @@ class Localnet {
 PHP;
         $script .= \pmssTestingFunctionExports(['networkBuildFireqosConfig', 'networkFireqosConfigRender'], 'FireqosRenderFixture');
         $script .= <<<'PHP'
-$case = $GLOBALS['case'];
 $localnets = $case['localnets'] === null ? [new Localnet()] : $case['localnets'];
 echo json_encode(operationObserve(__NAMESPACE__.'\\networkBuildFireqosConfig', [$case['config'], ['fixtur01', 'fixtur02'], $localnets]));
 PHP;
