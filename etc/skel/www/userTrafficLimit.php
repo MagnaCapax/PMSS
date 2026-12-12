@@ -89,11 +89,12 @@ if (!function_exists('pmssTrafficLimitStateRead')) {
         $limitGiB = $limitRead ?? 0; // Preserve numeric fallbacks while distinguishing unknown from unlimited.
         $bonusGiB = ($bonusPath !== '') ? pmssTrafficLimitReadGiBFile($bonusPath) : 0;
         // #945 fairness clamp: keep the customer-facing display in lockstep with the
-        // enforcement copy (scripts/lib/user/trafficLimit.php). ~/.bonusTraffic is
-        // tenant-writable; bound the self-service bonus to the root-owned base so display
-        // and enforcement agree and a tenant cannot show/claim an inflated cap. This is a
-        // duplicated definition (customer web context has restricted includes) — both
-        // copies MUST carry the identical clamp.
+        // scripts display copy (scripts/lib/user/trafficLimit.php). ~/.bonusTraffic is
+        // tenant-writable; bound the bonus this reader trusts from that file to the
+        // base this reader reads, so the displayed bonus never exceeds that base. The
+        // bonus the enforcer adds comes from the root-owned store and is not bounded
+        // here. This is a duplicated definition (customer web context has restricted
+        // includes) — both copies MUST carry the identical clamp.
         if ($limitGiB > 0 && $bonusGiB > $limitGiB) {
             $bonusGiB = $limitGiB;
         }

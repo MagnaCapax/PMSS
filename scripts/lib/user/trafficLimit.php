@@ -55,6 +55,16 @@ if (!function_exists('pmssTrafficLimitStateRead')) {
         $limitRead = pmssIntegerSettingFileParse($limitPath, 'pmssTrafficLimitParseGiB');
         $limitGiB = $limitRead ?? 0; // Display availability is separate from the legacy numeric fallback.
         $bonusGiB = ($bonusPath !== '') ? pmssTrafficLimitReadGiBFile($bonusPath) : 0;
+        // #945 fairness clamp: keep this copy in lockstep with the customer-facing
+        // display copy (etc/skel/www/userTrafficLimit.php). ~/.bonusTraffic is
+        // tenant-writable; bound the bonus this reader trusts from that file to
+        // the base this reader reads, so the displayed bonus never exceeds that
+        // base. The bonus the enforcer adds comes from the root-owned store and
+        // is not bounded here. This is a duplicated definition — both copies
+        // MUST carry the identical clamp.
+        if ($limitGiB > 0 && $bonusGiB > $limitGiB) {
+            $bonusGiB = $limitGiB;
+        }
         return ['limitGiB' => $limitGiB, 'bonusGiB' => $bonusGiB, 'effectiveLimitGiB' => ($limitGiB > 0) ? ($limitGiB + $bonusGiB) : 0, 'limitKnown' => $limitRead !== null];
     }
 }
