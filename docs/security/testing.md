@@ -131,6 +131,16 @@ extraction or behavior lock was added. Cumulative runtime LOC delta 0; concepts
 delta 0; consolidation remains unmet. Documentation diff/whitespace review
 applies; no code or symbols changed, and tests remain on CI/the testing VM.
 
+The mode-4 recheck at `8f13f51f9` selected 3,702 sources among 5,499 tracked
+paths by PHP/shell/JavaScript/include extension, PHP prefix or shell shebang.
+Six-significant-line exact windows outside bundled, test and protected harness
+trees again selected the three terminate/reap callers above. Reading their
+surrounding cleanup reconfirmed the two-pipe/three-pipe distinction and unresolved
+ADR 0022 delivery prerequisite. These scan thresholds do not exclude other
+duplication. The architectural stop leaves consolidation unmet: cumulative runtime
+LOC delta 0; concepts delta 0. No code or symbols changed; documentation whitespace
+review applies, and tests remain on CI/the testing VM.
+
 ## Socket-probe consolidation boundary
 
 The 2026-12-10 whole-tree DRY survey inventoried 3,654 source paths by
