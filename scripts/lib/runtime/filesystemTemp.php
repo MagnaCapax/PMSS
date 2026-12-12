@@ -20,6 +20,8 @@ function pmssCreatePrivateTempFile(string $prefix): ?string
     $path = @tempnam($base, $prefix);
     // An empty allocation result cannot identify a candidate for probing or cleanup.
     if (!is_string($path) || $path === '' || pmssFilesystemPathHasNulByte($path)) return null;
+    // Only a direct child with our prefix can enter the candidate cleanup lifetime.
+    if (dirname($path) !== $base || strpos(basename($path), $prefix) !== 0) return null;
     $retained = false;
     try {
         // The first metadata probe also belongs to the candidate cleanup lifetime.
