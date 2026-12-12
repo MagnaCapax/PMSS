@@ -90,7 +90,7 @@ PHP));
     /** Load both real collectors beside intercepted acquisition; retain their shared parsers. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('HostStatsAvailabilityFixture', ['observe', 'operationObserve', 'caseKinds'])
+        return \PMSS\Testing\ProcessFixture\source('HostStatsAvailabilityFixture', ['observe', 'operationObserve', 'caseKinds'])
             .'require_once '.var_export(dirname(__DIR__, 2).'/systemStats.php', true).';require_once '
             .var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function functionName($kind) {
@@ -105,8 +105,8 @@ function pmssReadRegularFileContents($path) { return file_get_contents($path); }
 function pmssIopingMedianMs($path, $keep) { return observe(['latency', $path, $keep], 1.25, 'acquire'); }
 $GLOBALS['available'] = true; $GLOBALS['mode'] = false;
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/systemStats/observe.php',
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/systemStats/observe.php',
             'HostStatsAvailabilityFixture', ['../diskIostat/observe.php']);
     }
 }

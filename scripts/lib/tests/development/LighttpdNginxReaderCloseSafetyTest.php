@@ -91,7 +91,7 @@ class LighttpdNginxReaderCloseSafetyTest extends TestCase
     /** Intercept scripts/lib/lighttpd/watchdogNginxLogReader.php without log paths or service operations. */
     private function observe(array $cases): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('NginxReaderCloseFixture',
+        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('NginxReaderCloseFixture',
             ['caseStart', 'observe', 'releaseThenObserve', 'operationTrace']).<<<'PHP'
 function pmssRegularFilePathIsReadable($path) { return true; }
 function pmssPathTargetIsSafe($path, $links, $missing) { return true; }
@@ -117,9 +117,9 @@ function pmssAtomicJsonFileWrite($path, $state, $mode) {
     $GLOBALS['published'][] = [$path, $state, $mode];
     return true;
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/watchdogNginxLogReader.php', 'NginxReaderCloseFixture');
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/watchdogNginxLogReader.php', 'NginxReaderCloseFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 \PMSS\Testing\ProcessFixture\warningsThrow();
 $rows = [];
 foreach ($cases as $case) {
@@ -138,7 +138,6 @@ foreach ($cases as $case) {
 }
 restore_error_handler();
 echo json_encode($rows);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 }

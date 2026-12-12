@@ -9,7 +9,7 @@ class BootGrubInputSafetyTest extends TestCase
     /** Load scripts/lib/update/systemPrep/bootGrubStale.php without reading host evidence. */
     private function fixture(string $body): string
     {
-        $script = <<<'PHP'
+        return <<<'PHP'
 namespace BootGrubInputFixture;
 function is_file($path) {
     $GLOBALS['calls'][] = ['file', $path];
@@ -24,8 +24,8 @@ function file_get_contents($path, $includePath = false, $context = null, $offset
     $text = $GLOBALS['text'];
     return $text === false || $length === null ? $text : substr($text, $offset, $length);
 }
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace(
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace(
             'scripts/lib/update/systemPrep/bootGrubStale.php', 'BootGrubInputFixture'
         ).$body;
     }

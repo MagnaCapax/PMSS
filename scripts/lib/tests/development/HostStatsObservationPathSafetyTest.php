@@ -100,9 +100,10 @@ class HostStatsObservationPathSafetyTest extends TestCase
     /** Intercept scripts/lib/systemStats/observe.php and scripts/lib/diskIostat/observe.php acquisition. */
     private function observe(array $cases): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('HostStatsObservationPathFixture', ['observe', 'operationObserve']);
-        $script .= 'require '.var_export(dirname(__DIR__, 2).'/diskIostat.php', true).';';
-        $script .= '$GLOBALS["psi"] = '.var_export(self::PSI, true).';'.<<<'PHP'
+        // The real parsers and path guard remain active; only acquisition is replaced.
+        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('HostStatsObservationPathFixture', ['observe', 'operationObserve'])
+            .'require '.var_export(dirname(__DIR__, 2).'/diskIostat.php', true).';'
+            .'$GLOBALS["psi"] = '.var_export(self::PSI, true).';'.<<<'PHP'
 function is_readable($path) { return observe(['readable', $path], ($GLOBALS['case']['state'] ?? 'ok') !== 'unreadable'); }
 function file_get_contents($path) { return observe(['file', $path], ($GLOBALS['case']['state'] ?? 'ok') === 'missing' ? false : $GLOBALS['psi']); }
 function pmssReadRegularFileContents($path) {
@@ -118,11 +119,10 @@ function pmssProcMeminfoFieldsRead($path) {
 }
 function readlink($path) { return observe(['link', $path], '../../devices/md1'); }
 function scandir($path) { return observe(['scan', $path], ['.', '..', 'md1-8']); }
-PHP;
-        // The real parsers and path guard remain active; only acquisition is replaced.
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/systemStats/observe.php',
-            'HostStatsObservationPathFixture', ['../diskIostat/observe.php']);
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/systemStats/observe.php',
+            'HostStatsObservationPathFixture', ['../diskIostat/observe.php'])
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 $functions = ['text' => 'pmssSystemStatsPsiRead', 'number' => 'pmssDiskIostatReadPsiFullAvg300',
     'contention' => 'pmssDiskIostatReadContention', 'journal' => 'pmssSystemStatsJbd2HomeRead'];
@@ -130,7 +130,6 @@ foreach ($cases as $case) {
     $rows[] = operationObserve(__NAMESPACE__.'\\'.$functions[$case['kind']], $case['paths']);
 }
 echo json_encode($rows);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 }

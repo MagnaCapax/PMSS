@@ -538,8 +538,9 @@ boundary too. Fio cleanup and access-log size fixtures compose raw fault capture
 saved-report path fixtures compose stdout capture, retaining their original row shapes.
 Pipe-read and observation fixtures pass nested capture callables and arguments directly;
 snapshot acquisition retains metadata references and caller-owned stream cleanup.
-Runtime, cgroup, resource-tail, benchmark and storage-history fixtures compose
-child source at their return or execution call without temporary accumulators.
+Runtime, cgroup, resource-tail, benchmark, storage-history, host-stat, GRUB,
+journal, nginx-reader and FireQOS fixtures compose child source at their return
+or execution call without temporary accumulators.
 Keep embedded bytes, export order, scenario matrices, assertions and cleanup unchanged.
 
 Storage-history fixtures share `ProcessFixture\jsonLineEntriesSource()` from

@@ -74,7 +74,7 @@ PHP));
     /** Load scripts/lib/systemStats/observe.php beside synthetic discovery reads and the real selector. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('SystemStatsJbd2EntryFixture', ['observe', 'operationObserve', 'warningsThrow'])
+        return \PMSS\Testing\ProcessFixture\source('SystemStatsJbd2EntryFixture', ['observe', 'operationObserve', 'warningsThrow'])
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function discoveryEvents() {
     return [['read', '/fixture/mounts'], ['link', '/fixture/sys/9:1'], ['scan', '/fixture/journal']];
@@ -90,7 +90,7 @@ function readObserve($entries) {
     return operationObserve(__NAMESPACE__.'\\pmssSystemStatsJbd2HomeRead', ['/fixture/mounts', '/fixture/sys', '/fixture/journal']);
 }
 warningsThrow();
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/systemStats/observe.php', 'SystemStatsJbd2EntryFixture');
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/systemStats/observe.php', 'SystemStatsJbd2EntryFixture');
     }
 }

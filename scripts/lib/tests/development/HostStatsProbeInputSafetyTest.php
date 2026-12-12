@@ -82,7 +82,7 @@ class HostStatsProbeInputSafetyTest extends TestCase
     /** Load scripts/lib/systemStats/observe.php beside acquisition shims, retaining its guards and parsers. */
     private function observe(array $cases): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('HostStatsProbeInputFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('HostStatsProbeInputFixture', ['observe', 'operationObserve']).<<<'PHP'
 function pmssTestModeEnabled() { return observe(['mode'], $GLOBALS['case']['mode'] ?? false); }
 function is_dir($path) { return observe(['directory', $path], $GLOBALS['case']['directory'] ?? true); }
 function pmssIopingMedianMs($path, $keep) { return observe(['latency', $path, $keep], $GLOBALS['case']['value'] ?? null); }
@@ -92,16 +92,15 @@ function pmssReadRegularFileContents($path) {
 }
 function readlink($path) { return observe(['link', $path], $GLOBALS['case']['link']); }
 function scandir($path) { return observe(['scan', $path], $GLOBALS['case']['entries'] ?? ['md1-8']); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/systemStats/observe.php', 'HostStatsProbeInputFixture');
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/systemStats/observe.php', 'HostStatsProbeInputFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case) {
     $rows[] = $case['kind'] === 'latency' ? operationObserve(__NAMESPACE__.'\\pmssSystemStatsIopingMs', [$case['path']])
         : operationObserve(__NAMESPACE__.'\\pmssSystemStatsJbd2HomeRead', ['/fixture/mounts', '/fixture/sys', '/fixture/journal']);
 }
 echo json_encode($rows);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 }

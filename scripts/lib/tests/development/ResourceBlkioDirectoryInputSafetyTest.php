@@ -94,16 +94,15 @@ class ResourceBlkioDirectoryInputSafetyTest extends TestCase
     /** Intercept scripts/lib/resources/v1Blkio.php reads; export the real selector and guard. */
     private function observe(array $cases): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('ResourceBlkioDirectoryInputFixture', ['observe', 'operationObserve']).<<<'PHP'
+        // Only counter acquisition is substituted; the actual selection logic is exercised.
+        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('ResourceBlkioDirectoryInputFixture', ['observe', 'operationObserve']).<<<'PHP'
 function pmssResourceLogReadBlkioReadWrite($path, $devices) {
     $index = count($GLOBALS['events']);
     return observe([$path, $devices], $GLOBALS['case']['reads'][$index] ?? null, 'read');
 }
-PHP;
-        // Only counter acquisition is substituted; the actual selection logic is exercised.
-        $script .= \pmssTestingFunctionExports(['pmssFilesystemPathHasNulByte', 'pmssResourceLogReadBlkioBytesWithSource'], 'ResourceBlkioDirectoryInputFixture');
-        $script .= '$cases = '.var_export($cases, true).';';
-        $script .= <<<'PHP'
+PHP
+            .\pmssTestingFunctionExports(['pmssFilesystemPathHasNulByte', 'pmssResourceLogReadBlkioBytesWithSource'], 'ResourceBlkioDirectoryInputFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case) {
     $arguments = !empty($case['defaults']) ? [$case['directory']]
@@ -111,7 +110,6 @@ foreach ($cases as $case) {
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssResourceLogReadBlkioBytesWithSource', $arguments);
 }
 echo json_encode($rows);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 }
