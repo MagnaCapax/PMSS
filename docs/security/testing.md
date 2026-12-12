@@ -193,6 +193,29 @@ LOC delta 0; concepts delta 0. Only this audit record changed; no symbols were
 deleted or renamed. Documentation diff/whitespace review applies; PHP/shell syntax
 checks are inapplicable and tests remain on CI/the testing VM.
 
+## Fixture fingerprint review
+
+The mode-4 survey at `b14f71fdf` inventoried 5,499 tracked paths and selected
+3,703 source files by extension, PHP prefix or shebang. After selected bundled
+path exclusions, eight-significant-line comparisons across 2,412 PHP, shell and
+JavaScript files found no exact three-file group. Variable-normalized five-line
+windows (170-byte minimum) found 23 groups, including imports and known facade
+fallbacks. These thresholds do not exclude other duplication.
+
+PHP body comparison including embedded heredocs also selected fixture factories.
+Normalizing an entire heredoc as one literal hides different child shims:
+`BlockDeviceLeavesObservationSafetyTest` intercepts topology discovery, while
+`RuntimeFileReadMetadataSafetyTest` intercepts verified reads and closure evidence.
+Both already compose shared process/input helpers and the namespace loader.
+Compare embedded source before treating constructor shape as duplicate behavior,
+as described in [the refactoring guide](../refactoring.md).
+
+No safe, substantial extraction was established within the cooling-period and
+protected-harness restrictions; the uncertainty stop applies. Consolidation
+remains unmet. Cumulative runtime LOC delta 0; concepts delta 0. No runtime files
+or symbols changed. Documentation diff/whitespace review applies; PHP/shell
+syntax checks are inapplicable and tests remain on CI/the testing VM.
+
 ## Production Probes (read-only)
 - Validate presence/versions of binaries and services.
 - Confirm repo sources and apt metadata hashes when safe.
