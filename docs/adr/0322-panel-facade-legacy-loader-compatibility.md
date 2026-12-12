@@ -536,6 +536,26 @@ in the tracked tree. Documentation whitespace review applies; no PHP/shell files
 or symbols changed. Tests remain on the testing VM/CI; cooling-period and
 protected harness files remain untouched.
 
+The mode-4 recheck at `4d0732323` inventoried 5,486 tracked paths and selected
+3,783 sources by extension, PHP prefix or shebang. Variable-normalized windows
+(65 PHP tokens or seven significant non-PHP lines, 180-byte minimum) across
+1,120 paths outside selected bundled and test/testing trees found 35 overlapping
+three-file matches, all in these facade fallbacks. A variable/literal-normalized
+body pass across 2,369 PHP-bearing paths outside selected bundled and protected
+harness trees compared 12,518 bodies of at least 22 tokens; its 12 three-file
+groups selected test wrappers. Parsing embedded fixture strings separately found
+one variable-normalized three-file body group among 861 bodies of at least 25
+tokens: close adapters already calling `pmssTestingMemoryStreamClose()`.
+Shorter runtime windows also matched imports, catalogs, process selectors and
+cleanup; fingerprints do not establish equivalence or exclude other duplication.
+Reading the facades and `testLegacyLoaderLoadsCompleteGroupsInOrder()` confirmed
+the delivery prerequisite and absent-batch-API contract above. The architectural
+stop applies: consolidation remains unmet, cumulative runtime LOC delta 0 and
+concepts delta 0. Only this audit record changed in the tracked tree; the devbox
+lesson is separate. Documentation whitespace review applies; no PHP/shell files
+or symbols changed. Tests remain on the testing VM/CI; cooling-period and
+protected harness files remain untouched.
+
 ## References
 
 - #1254
