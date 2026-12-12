@@ -33,7 +33,20 @@ class PinnedVersionMarkerSafetyTest extends TestCase
             'open-failed', 'stat-failed', 'inode-changed', 'device-changed', 'fifo-substituted',
             'read-failed', 'empty-read', 'short-read', 'long-read', 'close-failed'];
         foreach (['binary', 'stat', 'open', 'opened-stat', 'read', 'close'] as $phase) $cases[] = $phase.'-throw';
-        $script = \PMSS\Testing\ProcessFixture\source('PinnedVersionMarkerFixture', ['caseFailures', 'observe', 'releaseThenObserve']).<<<'PHP'
+        $rows = [];
+        $trace = ['binary', 'stat', 'open', 'opened-stat', 'read', 'close'];
+        $stop = ['binary-missing' => 1, 'missing' => 2, 'fifo' => 2, 'device' => 2, 'symlink' => 2,
+            'open-failed' => 3, 'stat-failed' => 4, 'inode-changed' => 4, 'device-changed' => 4, 'fifo-substituted' => 4];
+        foreach ($cases as $case) {
+            $throws = substr($case, -6) === '-throw';
+            $last = $throws ? array_search(substr($case, 0, -6), $trace, true) + 1 : ($stop[$case] ?? count($trace));
+            $expected = array_slice($trace, 0, $last);
+            // Only a completed open owns a stream that must close after an early stop.
+            if ($last >= 4 && $last < count($trace)) $expected[] = 'close';
+            array_push($rows, ...array_fill(0, $throws ? 2 : 1, [$throws ? null : $case === 'valid', true, 0, $expected,
+                in_array('open', $expected, true) && $case !== 'open-throw' ? ['rbn'] : []]));
+        }
+        $this->assertSame($rows, $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('PinnedVersionMarkerFixture', ['caseFailures', 'observe', 'releaseThenObserve']).<<<'PHP'
 function is_file($path) { return observe('binary', $GLOBALS['case'] !== 'binary-missing'); }
 function lstat($path) {
     $stat = \pmssTestingFileMetadataSnapshot(['dev' => 1, 'ino' => 2, 'mode' => 0100644, 'size' => 7],
@@ -61,12 +74,12 @@ function stream_get_contents($handle) {
 function fclose($handle) {
     return releaseThenObserve('close', $handle, $GLOBALS['case'] !== 'close-failed');
 }
-PHP;
-        $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';';
+PHP
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
         // Inline the existing opener so real inode checks run against injected metadata.
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'PinnedVersionMarkerFixture',
-            ['filesystemStream.php', '../update/apps/remoteBinary.php']);
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'PinnedVersionMarkerFixture',
+            ['filesystemStream.php', '../update/apps/remoteBinary.php'])
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as $case) {
     foreach (caseFailures($case) as $failure) {
@@ -76,20 +89,6 @@ foreach ($cases as $case) {
     }
 }
 echo json_encode($results);
-PHP;
-        $rows = [];
-        $trace = ['binary', 'stat', 'open', 'opened-stat', 'read', 'close'];
-        $stop = ['binary-missing' => 1, 'missing' => 2, 'fifo' => 2, 'device' => 2, 'symlink' => 2,
-            'open-failed' => 3, 'stat-failed' => 4, 'inode-changed' => 4, 'device-changed' => 4, 'fifo-substituted' => 4];
-        foreach ($cases as $case) {
-            $throws = substr($case, -6) === '-throw';
-            $last = $throws ? array_search(substr($case, 0, -6), $trace, true) + 1 : ($stop[$case] ?? count($trace));
-            $expected = array_slice($trace, 0, $last);
-            // Only a completed open owns a stream that must close after an early stop.
-            if ($last >= 4 && $last < count($trace)) $expected[] = 'close';
-            array_push($rows, ...array_fill(0, $throws ? 2 : 1, [$throws ? null : $case === 'valid', true, 0, $expected,
-                in_array('open', $expected, true) && $case !== 'open-throw' ? ['rbn'] : []]));
-        }
-        $this->assertSame($rows, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

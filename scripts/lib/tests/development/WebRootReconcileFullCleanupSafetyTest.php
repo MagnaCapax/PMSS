@@ -10,7 +10,44 @@ class WebRootReconcileFullCleanupSafetyTest extends TestCase
 {
     public function testFullRestoreRetainsOnlyPublishedStagesThroughFaults(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('WebRootFullCleanupFixture', ['caseObserve', 'caseKinds']).<<<'PHP'
+        $normal = ['random', 'path', 'mkdir', 'skeleton', 'copy', 'stage', 'owner', 'entries', 'exists', 'link', 'rename', 'log'];
+        $cases = [];
+        // Refusals preserve short-circuit order, statistics and diagnostic bytes.
+        foreach (['success', 'missing', 'path-false', 'mkdir-false', 'skeleton-false', 'copy-false',
+            'stage-false', 'owner-false', 'scan-failed', 'occupied', 'linked', 'rename-false'] as $case) $cases[] = [$case, []];
+        foreach ($normal as $phase) $cases[] = ['success', [$phase]];
+        // Cleanup must still run after every throwing operation that owns a stage.
+        foreach (['skeleton', 'copy', 'stage', 'owner', 'entries', 'exists', 'link', 'rename'] as $phase) {
+            $cases[] = ['success', [$phase, 'cleanup']];
+        }
+        // Failed cleanup keeps ownership observable; cleanup and refusal-log faults must not retry.
+        $cases[] = ['copy-false', ['cleanup']];
+        $cases[] = ['copy-false', ['log']];
+        $cases[] = ['cleanup-false', ['copy']];
+        $expected = [];
+        foreach ($cases as [$case, $phases]) {
+            $trace = $normal;
+            if ($case === 'missing') $trace = array_values(array_diff($trace, ['link']));
+            $stop = substr($case, -6) === '-false' && $case !== 'cleanup-false' ? substr($case, 0, -6)
+                : (in_array($case, ['scan-failed', 'occupied', 'linked'], true) ? 'link' : null);
+            if ($stop !== null) {
+                $trace = array_slice($trace, 0, array_search($stop, $trace, true) + 1);
+                if (!in_array($stop, ['path', 'mkdir'], true)) { $trace[] = 'cleanup'; $trace[] = 'log'; }
+            }
+            if ($phases !== []) $trace = array_slice($trace, 0, array_search($phases[0], $trace, true) + 1);
+            // Observe ownership separately from the trace so leaks and unsafe removals fail.
+            $acquired = in_array('mkdir', $trace, true) && $case !== 'mkdir-false' && !in_array('mkdir', $phases, true);
+            $published = in_array('rename', $trace, true) && $case !== 'rename-false' && !in_array('rename', $phases, true);
+            if ($phases !== [] && $acquired && !$published && !in_array('cleanup', $trace, true)) $trace[] = 'cleanup';
+            if ($phases === ['random']) $trace[] = 'log';
+            $owned = $acquired && !$published && ($case === 'cleanup-false' || in_array('cleanup', $phases, true));
+            $result = $phases === [] ? $published : ($phases === ['random'] ? false : null);
+            $message = in_array('log', $trace, true) ? ($phases === ['random'] ? 'Unable to create web-root staging name'
+                : ($published ? 'Restored complete web root from skeleton' : 'Full web-root restore refused or failed')) : null;
+            array_push($expected, ...array_fill(0, 2,
+                [$result, $trace, $owned, $published, $message, in_array('copy', $trace, true) ? 1 : 0, true]));
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('WebRootFullCleanupFixture', ['caseObserve', 'caseKinds']).<<<'PHP'
 // No host filesystem or account operation is executed by this fixture.
 function random_bytes($length) { caseObserve('random'); return str_repeat("\xaa", $length); }
 function pmssPathAbsoluteStringIsSafe($path, $options) { return caseObserve('path'); }
@@ -59,23 +96,9 @@ function pmssUserWebRootMigrationLog($user, $logger, $message) {
     $GLOBALS['message'] = $message;
     caseObserve('log');
 }
-PHP;
-        $script .= \pmssTestingFunctionExport('pmssUserWebRootReconcileFull', 'WebRootFullCleanupFixture');
-        $normal = ['random', 'path', 'mkdir', 'skeleton', 'copy', 'stage', 'owner', 'entries', 'exists', 'link', 'rename', 'log'];
-        $cases = [];
-        // Refusals preserve short-circuit order, statistics and diagnostic bytes.
-        foreach (['success', 'missing', 'path-false', 'mkdir-false', 'skeleton-false', 'copy-false',
-            'stage-false', 'owner-false', 'scan-failed', 'occupied', 'linked', 'rename-false'] as $case) $cases[] = [$case, []];
-        foreach ($normal as $phase) $cases[] = ['success', [$phase]];
-        // Cleanup must still run after every throwing operation that owns a stage.
-        foreach (['skeleton', 'copy', 'stage', 'owner', 'entries', 'exists', 'link', 'rename'] as $phase) {
-            $cases[] = ['success', [$phase, 'cleanup']];
-        }
-        // Failed cleanup keeps ownership observable; cleanup and refusal-log faults must not retry.
-        $cases[] = ['copy-false', ['cleanup']];
-        $cases[] = ['copy-false', ['log']];
-        $cases[] = ['cleanup-false', ['copy']];
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+PHP
+            .\pmssTestingFunctionExport('pmssUserWebRootReconcileFull', 'WebRootFullCleanupFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$case, $phases]) {
     foreach (caseKinds($phases) as $kind) {
@@ -92,30 +115,6 @@ foreach ($cases as [$case, $phases]) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ($cases as [$case, $phases]) {
-            $trace = $normal;
-            if ($case === 'missing') $trace = array_values(array_diff($trace, ['link']));
-            $stop = substr($case, -6) === '-false' && $case !== 'cleanup-false' ? substr($case, 0, -6)
-                : (in_array($case, ['scan-failed', 'occupied', 'linked'], true) ? 'link' : null);
-            if ($stop !== null) {
-                $trace = array_slice($trace, 0, array_search($stop, $trace, true) + 1);
-                if (!in_array($stop, ['path', 'mkdir'], true)) { $trace[] = 'cleanup'; $trace[] = 'log'; }
-            }
-            if ($phases !== []) $trace = array_slice($trace, 0, array_search($phases[0], $trace, true) + 1);
-            // Observe ownership separately from the trace so leaks and unsafe removals fail.
-            $acquired = in_array('mkdir', $trace, true) && $case !== 'mkdir-false' && !in_array('mkdir', $phases, true);
-            $published = in_array('rename', $trace, true) && $case !== 'rename-false' && !in_array('rename', $phases, true);
-            if ($phases !== [] && $acquired && !$published && !in_array('cleanup', $trace, true)) $trace[] = 'cleanup';
-            if ($phases === ['random']) $trace[] = 'log';
-            $owned = $acquired && !$published && ($case === 'cleanup-false' || in_array('cleanup', $phases, true));
-            $result = $phases === [] ? $published : ($phases === ['random'] ? false : null);
-            $message = in_array('log', $trace, true) ? ($phases === ['random'] ? 'Unable to create web-root staging name'
-                : ($published ? 'Restored complete web root from skeleton' : 'Full web-root restore refused or failed')) : null;
-            array_push($expected, ...array_fill(0, 2,
-                [$result, $trace, $owned, $published, $message, in_array('copy', $trace, true) ? 1 : 0, true]));
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

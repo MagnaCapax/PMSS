@@ -10,14 +10,6 @@ class TrafficLimitBoundaryCharacterizationTest extends TestCase
 {
     public function testMarkerTouchRetainsGuardWriteAndChmodOrdering(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('TrafficMarkerFixture', ['observe', 'operationObserve']).<<<'PHP'
-function pmssTrafficLimitMarkerPathIsSafe($path) { return observe('safe', $GLOBALS['safe']); }
-function pmssIntegerSettingFileWrite($path, $value) { return observe(['write', $path, $value], $GLOBALS['written'], 'write'); }
-function touch($path) { return observe(['touch', $path], $GLOBALS['written'], 'touch'); }
-function chmod($path, $mode) { return observe(['chmod', $path, $mode], $GLOBALS['mode'], 'chmod'); }
-function pmssTrafficLimitLog($user, $message) { observe(['log', $user, $message], null, 'log'); }
-PHP;
-        $script .= \pmssTestingFunctionExport('pmssTrafficLimitMarkerTouch', 'TrafficMarkerFixture');
         $cases = $expected = [];
         foreach ([false, true] as $safe) foreach ([false, true] as $written) foreach ([false, true] as $mode) {
             foreach ([null, 0, 25] as $cap) {
@@ -35,30 +27,26 @@ PHP;
                 $expected[] = [$safe && $written, $events];
             }
         }
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('TrafficMarkerFixture', ['observe', 'operationObserve']).<<<'PHP'
+function pmssTrafficLimitMarkerPathIsSafe($path) { return observe('safe', $GLOBALS['safe']); }
+function pmssIntegerSettingFileWrite($path, $value) { return observe(['write', $path, $value], $GLOBALS['written'], 'write'); }
+function touch($path) { return observe(['touch', $path], $GLOBALS['written'], 'touch'); }
+function chmod($path, $mode) { return observe(['chmod', $path, $mode], $GLOBALS['mode'], 'chmod'); }
+function pmssTrafficLimitLog($user, $message) { observe(['log', $user, $message], null, 'log'); }
+PHP
+            .\pmssTestingFunctionExport('pmssTrafficLimitMarkerTouch', 'TrafficMarkerFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as [$safe, $written, $mode, $cap]) {
     $GLOBALS['safe'] = $safe; $GLOBALS['written'] = $written; $GLOBALS['mode'] = $mode;
     $results[] = operationObserve(__NAMESPACE__.'\\pmssTrafficLimitMarkerTouch', ['fixtur01', '/fixture/marker', $cap]);
 }
 echo json_encode($results);
-PHP;
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testAccountRefusalsAndHomeFallbackRetainMessagesAndExitCodes(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('TrafficAccountFixture', ['observe', 'operationObserve']).<<<'PHP'
-function function_exists($name) { return in_array($name, ['pmssNormalizeUsername', 'posix_geteuid'], true); }
-function pmssNormalizeUsername($raw) { return strtolower(trim($raw)); }
-function pmssTrafficLimitCliUsernameNormalize($raw) { $raw = pmssNormalizeUsername($raw); return preg_match('/^[a-z][a-z0-9]{0,7}$/D', $raw) ? $raw : null; }
-function posix_geteuid() { return observe('euid', $GLOBALS['uid']); }
-function pmssTrafficLimitCliUserAccountLookup($user) { return observe(['lookup', $user], $GLOBALS['account'], 'lookup'); }
-function is_dir($path) { return observe(['dir', $path], $GLOBALS['dir'], 'dir'); }
-function is_link($path) { return observe(['link', $path], $GLOBALS['link'], 'link'); }
-function fwrite($stream, $text) { return observe(['stderr', $text], strlen($text), 'stderr'); }
-PHP;
-        $script .= \pmssTestingFunctionExport('pmssTrafficLimitResolveCliUserHome', 'TrafficAccountFixture');
         $account = ['dir' => '/fixture/home'];
         $cases = [
             ['  ', 0, $account, true, false], ['BAD-NAME', 0, $account, true, false],
@@ -77,7 +65,18 @@ PHP;
             $expected[] = [['user' => 'fixtur01', 'home' => $home], null,
                 ['euid', ['lookup', 'fixtur01'], ['dir', $home], ['link', $home]]];
         }
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('TrafficAccountFixture', ['observe', 'operationObserve']).<<<'PHP'
+function function_exists($name) { return in_array($name, ['pmssNormalizeUsername', 'posix_geteuid'], true); }
+function pmssNormalizeUsername($raw) { return strtolower(trim($raw)); }
+function pmssTrafficLimitCliUsernameNormalize($raw) { $raw = pmssNormalizeUsername($raw); return preg_match('/^[a-z][a-z0-9]{0,7}$/D', $raw) ? $raw : null; }
+function posix_geteuid() { return observe('euid', $GLOBALS['uid']); }
+function pmssTrafficLimitCliUserAccountLookup($user) { return observe(['lookup', $user], $GLOBALS['account'], 'lookup'); }
+function is_dir($path) { return observe(['dir', $path], $GLOBALS['dir'], 'dir'); }
+function is_link($path) { return observe(['link', $path], $GLOBALS['link'], 'link'); }
+function fwrite($stream, $text) { return observe(['stderr', $text], strlen($text), 'stderr'); }
+PHP
+            .\pmssTestingFunctionExport('pmssTrafficLimitResolveCliUserHome', 'TrafficAccountFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as [$raw, $uid, $account, $dir, $link]) {
     $GLOBALS['uid'] = $uid; $GLOBALS['account'] = $account; $GLOBALS['dir'] = $dir; $GLOBALS['link'] = $link;
@@ -86,7 +85,6 @@ foreach ($cases as [$raw, $uid, $account, $dir, $link]) {
     $results[] = [$result, $exit, $events];
 }
 echo json_encode($results);
-PHP;
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

@@ -11,7 +11,7 @@ class RootCleanupDiscoverySafetyTest extends TestCase
     /** Intercept scripts/lib/rootCleanup/collect.php at its directory and entry boundaries. */
     private function fixture(string $body): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RootCleanupDiscoveryFixture', ['observe'])
+        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('RootCleanupDiscoveryFixture', ['observe'])
             .\pmssTestingDirectoryIteratorSource("[new FileInfo('first'), new FileInfo('second')]",
                 "observe('open'); \$GLOBALS['arguments'][] = [\$path, \$flags];",
                 "observe('wrap'); \$GLOBALS['arguments'][] = [\$mode, \$flags];").<<<'PHP'
@@ -35,10 +35,9 @@ function collect($phase = '', $kind = '\RuntimeException', $directory = true, $r
     [$result, $error] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssSafeRootCleanupCollectRotatedLogs', [1, 100000]);
     return [$result, $error === null ? null : $error === $GLOBALS['failure'], $GLOBALS['events'], $GLOBALS['arguments']];
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rootCleanup/collect.php',
-            'RootCleanupDiscoveryFixture');
-        return $this->pmssRunInlinePhpJson($script.$body);
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/rootCleanup/collect.php',
+                'RootCleanupDiscoveryFixture').$body);
     }
 
     public function testAcquisitionFailuresReturnNoCandidatesBeforeEntryInspection(): void
