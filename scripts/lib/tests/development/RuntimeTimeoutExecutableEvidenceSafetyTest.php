@@ -31,7 +31,8 @@ PHP
 
     public function testMalformedEvidenceCannotSelectEitherExecutable(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        // All malformed scalars and containers retain fallback without conversion or stream consumption.
+        $this->assertSame([[array_fill(0, 66, true), 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers, $stream) use ($warning) {
     $checks = [];
     foreach (array_merge([null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'true'], $containers) as $value) {
@@ -43,14 +44,12 @@ echo json_encode(\pmssTestingTextContainerCapture('1', static function ($contain
     }
     return [$checks, ftell($stream)];
 }));
-PHP;
-        // All malformed scalars and containers retain fallback without conversion or stream consumption.
-        $this->assertSame([[array_fill(0, 66, true), 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testNativeBooleansPreserveCandidateOrderCommandBytesAndWarningChannel(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 8, true), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $checks = [];
 foreach ([true, false] as $logger) foreach ([true, false] as $first) foreach ([true, false] as $second) {
     $events = ['/usr/bin/timeout'];
@@ -61,26 +60,24 @@ foreach ([true, false] as $logger) foreach ([true, false] as $first) foreach ([t
     $checks[] = wrapObserve($first, $second, 2, $logger) === [$expected, $events];
 }
 echo json_encode($checks);
-PHP;
-        $this->assertSame(array_fill(0, 8, true), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testUnboundedCommandsSkipProbesAndWarnings(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 12, true), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $checks = [];
 foreach ([0, -1, PHP_INT_MIN] as $seconds) foreach ([true, false] as $logger) {
     $checks[] = wrapObserve(true, true, $seconds, $logger) === ['printf fixture-command', []];
     $checks[] = wrapObserve(false, false, $seconds, $logger) === ['printf fixture-command', []];
 }
 echo json_encode($checks);
-PHP;
-        $this->assertSame(array_fill(0, 12, true), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testProbeFaultsRetainOriginalThrowableWithoutFurtherProbesOrWarnings(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 4, true), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $checks = [];
 foreach (['RuntimeException', 'Error'] as $class) foreach (['/usr/bin/timeout', '/bin/timeout'] as $phase) {
     $failure = new $class('fixture probe failure');
@@ -90,7 +87,6 @@ foreach (['RuntimeException', 'Error'] as $class) foreach (['/usr/bin/timeout', 
         ? ['/usr/bin/timeout'] : ['/usr/bin/timeout', '/bin/timeout']);
 }
 echo json_encode($checks);
-PHP;
-        $this->assertSame(array_fill(0, 4, true), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

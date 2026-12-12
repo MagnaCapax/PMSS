@@ -19,7 +19,13 @@ class StreamCloseEvidenceSafetyTest extends TestCase
 
     public function testMalformedCloseResultsCannotCertifyAnyCompletion(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        // Returned resources stay caller-owned, and plausible text objects must never be converted.
+        $this->assertSame([array_merge([
+            [['dev' => 7, 'ino' => 19], true, ['open', 'stat', 'close'], false],
+            ['latest', true, ['open', 'stat', ['seek', 0], ['read', 1024], 'close'], false],
+            [['status' => 'trimmed', 'sizeBefore' => 128, 'sizeAfter' => 0], true,
+                array_merge(self::TRIM_EVENTS, ['cache', 'size']), false],
+        ], ...array_fill(0, 23, self::FAILURES)), true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('true', static function ($containers) use ($operations) {
     // Every operation reaches closure with usable input; only the completion observation changes.
     $rows = [];
@@ -33,19 +39,15 @@ echo json_encode(\pmssTestingTextContainerCapture('true', static function ($cont
     }
     return $rows;
 }));
-PHP;
-        // Returned resources stay caller-owned, and plausible text objects must never be converted.
-        $this->assertSame([array_merge([
-            [['dev' => 7, 'ino' => 19], true, ['open', 'stat', 'close'], false],
-            ['latest', true, ['open', 'stat', ['seek', 0], ['read', 1024], 'close'], false],
-            [['status' => 'trimmed', 'sizeBefore' => 128, 'sizeAfter' => 0], true,
-                array_merge(self::TRIM_EVENTS, ['cache', 'size']), false],
-        ], ...array_fill(0, 23, self::FAILURES)), true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testCloseThrowablesRetainIdentityAfterStreamRelease(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $expected = self::FAILURES;
+        // A close throwable supersedes a result without becoming a synthesized close_failed record.
+        $expected[2][0] = null;
+        $this->assertSame(array_merge($expected, $expected), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach (caseKinds(['close' => 'close fault']) as $type) {
     $GLOBALS['closeResult'] = true;
@@ -55,11 +57,7 @@ foreach (caseKinds(['close' => 'close fault']) as $type) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $expected = self::FAILURES;
-        // A close throwable supersedes a result without becoming a synthesized close_failed record.
-        $expected[2][0] = null;
-        $this->assertSame(array_merge($expected, $expected), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Intercept all three modules' filesystem boundaries; only private memory streams open. */

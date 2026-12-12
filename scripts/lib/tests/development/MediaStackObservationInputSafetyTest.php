@@ -91,15 +91,15 @@ final class MediaStackObservationInputSafetyTest extends TestCase
     /** Intercept all system boundaries; only the real observation functions run in the child. */
     private function observe(string $function, array $cases): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('MediaStackObservationInputFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('MediaStackObservationInputFixture', ['observe', 'operationObserve']).<<<'PHP'
 function is_dir($path) { return observe(['directory', $path], $path === '/fixture/home/.config/sonarr', 'directory'); }
 function is_file($path) { return observe(['file', $path], $path === '/fixture/home/.bin/Radarr/Radarr.dll', 'file'); }
 function pmssValidateUsername($user) { return $user === 'fixtur01'; }
 function pmssBuildUserShellCommand($user, $query) { return observe(['shell', $user, $query], 'fixture-command', 'shell'); }
 function pmssCommandCapture($command, $timeout) { return observe(['capture', $command, $timeout], $GLOBALS['capture'], 'capture'); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/mediaStackWatchdogObserve.php', 'MediaStackObservationInputFixture');
-        $script .= '$function = '.var_export($function, true).'; $cases = '.var_export($cases, true).';'.<<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/mediaStackWatchdogObserve.php', 'MediaStackObservationInputFixture')
+            .'$function = '.var_export($function, true).'; $cases = '.var_export($cases, true).';'.<<<'PHP'
 set_error_handler(static function ($severity, $message) { throw new \RuntimeException($message); });
 $rows = [];
 foreach ($cases as $case) {
@@ -111,7 +111,6 @@ foreach ($cases as $case) {
     $rows[] = [$value, $events, $caught === $fault];
 }
 echo json_encode($rows);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 }

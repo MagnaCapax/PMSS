@@ -10,7 +10,7 @@ final class RuntimeCliResolutionEvidenceSafetyTest extends TestCase
     /** Intercept only acquisition; retain the real resolver, path rules and exception messages. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('CliResolutionEvidenceFixture', ['operationObserve']).'require_once '
+        return \PMSS\Testing\ProcessFixture\source('CliResolutionEvidenceFixture', ['operationObserve']).'require_once '
             .var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).'; require_once '
             .var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 // The separately evaluated library keeps its namespace without inheriting outer imports.
@@ -28,14 +28,14 @@ function resolveObserve($base = '/fixture/base', $relative = 'util/target.php') 
 }
 $base = '/fixture/canonical'; $script = '/fixture/canonical/util/target.php';
 $directory = $file = true;
-PHP;
-        return $script.'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'
+PHP
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/cli.php', 'CliResolutionEvidenceFixture');
     }
 
     public function testMalformedCanonicalPathsStopBeforeProbesOrConversion(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('/fixture/canonical', static function ($containers, $stream) {
     $values = array_merge([null, false, true, 0, 1, 0.0, INF, NAN, '', "\0", "/fixture\0/path"], array_values($containers));
     $failures = [];
@@ -50,13 +50,12 @@ echo json_encode(\pmssTestingTextContainerCapture('/fixture/canonical', static f
     }
     return [$failures, ftell($stream)];
 }));
-PHP;
-        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testOnlyNativeProbeSuccessMayResolveAScript(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
     $values = array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1'], array_values($containers));
     $failures = [];
@@ -72,13 +71,12 @@ echo json_encode(\pmssTestingTextContainerCapture('1', static function ($contain
     }
     return [$failures, ftell($stream)];
 }));
-PHP;
-        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testValidCanonicalPathsKeepExactBytesAndContainment(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $failures = [];
 foreach (['/fixture/canonical', '/fixture/canonical space', '/fixture/canonical/'] as $base) {
     foreach (['util/target.php', 'util/target space.php'] as $relative) {
@@ -99,7 +97,6 @@ foreach (['', "\0/fixture/base"] as $invalid) {
     if (resolveObserve($invalid, '../target.php') !== ['Unsafe CLI entrypoint relative path', []]) $failures[] = 'relative precedence';
 }
 echo json_encode($failures);
-PHP;
-        $this->assertSame([], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

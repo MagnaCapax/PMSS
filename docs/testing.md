@@ -200,6 +200,10 @@ unchanged; devbox verification checks syntax without executing these fixtures.
 Archive, FileBot, inode-rewrite, integer-setting, completion-marker and paired
 stat/write fixtures use the same composition path. Completion-marker source
 assembly belongs to its fixture factory, keeping the library load in one place.
+Media-watchdog, CLI-resolution, timeout-executable, stream-close and storage-space
+evidence fixtures also compose single-use programs at consumption. Source buffers
+remain where a loop reuses or extends them; embedded programs and assertions stay
+unchanged. Run these fixtures on the testing machine, with PHP syntax checks here.
 
 Array-shaped JSON outputs use `TestCase::pmssDecodeJsonArray()`; JSON fixture
 files use `pmssReadJsonArrayFile()`. Keep exit-status checks, scenario assertions

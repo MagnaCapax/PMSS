@@ -39,7 +39,7 @@ PHP;
 
     public function testMalformedNativeMetadataCannotAuthorizeHomeSpaceProbe(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 57, [true, true]), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $badStats = [false, null, true, 0, 1.5, 'stat', [], $object, $stream];
 foreach ($invalidIds as $id) $badStats[] = ['dev' => $id];
 foreach ($badStats as $bad) {
@@ -55,13 +55,12 @@ foreach ($badStats as $bad) {
 fclose($stream);
 restore_error_handler();
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 57, [true, true]), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testMalformedInjectedIdentitiesKeepWarningAndLaterMountCollection(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 30, [true, true]), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 foreach ($invalidIds as $bad) {
     foreach ([['/home' => $bad, '/' => 1], ['/home' => 2, '/' => $bad],
         ['/home' => $bad, '/' => $bad]] as $ids) {
@@ -75,13 +74,12 @@ foreach ($invalidIds as $bad) {
 fclose($stream);
 restore_error_handler();
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 30, [true, true]), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testNativeIntegerIdentitiesRetainProbeOrderAndPayloads(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 14, [true, true]), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 foreach ([[2, 1], [0, 1], [1, 0], [-1, 0], [PHP_INT_MAX, PHP_INT_MIN], [0, 0], [7, 7]] as [$home, $system]) {
     $GLOBALS['stats'] = ['/home' => ['dev' => $home], '/' => ['dev' => $system]];
     $GLOBALS['ids'] = ['/home' => $home, '/' => $system];
@@ -98,7 +96,6 @@ foreach ([[2, 1], [0, 1], [1, 0], [-1, 0], [PHP_INT_MAX, PHP_INT_MIN], [0, 0], [
 fclose($stream);
 restore_error_handler();
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 14, [true, true]), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }
