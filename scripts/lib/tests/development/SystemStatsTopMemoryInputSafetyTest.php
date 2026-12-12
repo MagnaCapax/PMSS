@@ -48,6 +48,44 @@ class SystemStatsTopMemoryInputSafetyTest extends TestCase
         ]));
     }
 
+    public function testMalformedCaptureContainersRetainUnavailableWithoutConversionOrConsumption(): void
+    {
+        $this->assertSame([0, true, false, 0, 0, 0], \pmssTestingTextContainerCapture('fixture03 123', function ($values, $stream) {
+            // Arrays belong to the parser; every other capture type must stop at acquisition.
+            $values = array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN, '', 'fixture03 123',
+                new \ArrayObject(['fixture03 123']), new \ArrayIterator(['fixture03 123'])],
+                array_filter($values, static function ($value): bool { return !is_array($value); }));
+            $this->pmssAssertNoPhpWarnings(function () use ($values): void {
+                foreach ($values as $value) foreach ([0, 1, 124] as $status) {
+                    $this->assertSame('na', \pmssSystemStatsTopMemoryProcesses(
+                        static function (&$output, &$rc) use ($value, $status): void {
+                            $output = $value;
+                            $rc = $status;
+                        }
+                    ));
+                }
+            });
+            return ftell($stream);
+        }));
+    }
+
+    public function testNativeArrayCapturesRetainRunnerDefaultsOrderAndFormatting(): void
+    {
+        foreach ([[[], 'na'], [[7 => 'fixture01 0', 2 => 'fixture02 1024'], 'fixture01:0K,fixture02:1.0M'],
+            [['bad:name 1', ['malformed'], 'fixture03 1048576'], 'fixture03:1.0G']] as [$rows, $expected]) {
+            $calls = 0;
+            $this->assertSame($expected, \pmssSystemStatsTopMemoryProcesses(
+                function (&$output, &$rc) use ($rows, &$calls): void {
+                    $this->assertSame([[], 1], [$output, $rc]);
+                    ++$calls;
+                    $output = $rows;
+                    $rc = 0;
+                }
+            ));
+            $this->assertSame(1, $calls);
+        }
+    }
+
     public function testFailedCaptureStillDiscardsValidPartialRows(): void
     {
         foreach ([1, 124, 255] as $status) {

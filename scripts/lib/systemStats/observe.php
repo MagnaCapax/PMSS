@@ -19,7 +19,8 @@ function pmssSystemStatsTopMemoryProcesses(?callable $runner = null): string
         return 'na';
     }
 
-    return $rc === 0 ? pmssSystemStatsTopMemoryFromPsRows($output) : 'na';
+    // A successful status cannot certify a malformed capture container for the typed parser.
+    return $rc === 0 && is_array($output) ? pmssSystemStatsTopMemoryFromPsRows($output) : 'na';
 }
 
 /** Read one PSI file and degrade missing/unreadable hosts to `na`. */
