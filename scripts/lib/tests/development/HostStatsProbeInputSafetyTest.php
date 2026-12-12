@@ -97,7 +97,6 @@ PHP;
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case) {
-    $GLOBALS['case'] = $case;
     $rows[] = $case['kind'] === 'latency' ? operationObserve(__NAMESPACE__.'\\pmssSystemStatsIopingMs', [$case['path']])
         : operationObserve(__NAMESPACE__.'\\pmssSystemStatsJbd2HomeRead', ['/fixture/mounts', '/fixture/sys', '/fixture/journal']);
 }

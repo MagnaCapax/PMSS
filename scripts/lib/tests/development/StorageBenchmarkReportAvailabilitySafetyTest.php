@@ -38,7 +38,6 @@ PHP));
             .'$paths = '.var_export($paths, true).';'.<<<'PHP'
 $rows = [];
 foreach ([false, true] as $available) foreach ($paths as $path) {
-    $GLOBALS['available'] = $available;
     $rows[] = reportObserve($path);
 }
 echo json_encode($rows);

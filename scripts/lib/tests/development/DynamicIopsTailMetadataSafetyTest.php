@@ -14,7 +14,6 @@ $rows = [];
 $sizes = [null, false, true, -1, PHP_INT_MIN, 0.0, 1.0, 1.5, INF, -INF, NAN,
     '', '0', '65536', [], [1], new \stdClass()];
 foreach (array_merge([[]], array_map(static function ($size) { return ['size' => $size]; }, $sizes)) as $opened) {
-    $GLOBALS['opened'] = $opened;
     $rows[] = runTail();
 }
 echo json_encode($rows);
@@ -38,7 +37,6 @@ PHP;
 $rows = [];
 foreach ($cases as [$size, $bytes]) {
     $GLOBALS['opened'] = ['size' => $size];
-    $GLOBALS['bytes'] = $bytes;
     $rows[] = runTail();
 }
 echo json_encode($rows);
@@ -59,7 +57,6 @@ foreach ([0, 65537] as $size) {
     $GLOBALS['opened'] = ['size' => $size];
     $GLOBALS['bytes'] = "one\ntwo\npartial";
     foreach ([false, null, 0, 1, -1, 0.0, 1.0, 1.5, INF, NAN, '', '1', 'true', [], [true], new \stdClass()] as $closed) {
-        $GLOBALS['closed'] = $closed;
         $rows[] = runTail();
     }
 }

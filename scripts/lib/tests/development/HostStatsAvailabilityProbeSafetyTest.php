@@ -29,8 +29,8 @@ PHP));
     {
         $this->assertSame(array_fill(0, 36, true), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $checks = [];
+// Top-level loop bindings already supply the same-named globals read by the shims.
 foreach ([true, false] as $available) foreach (['/fixture/target', 'relative', '/', '0', '/fixture/target/', " /fixture/quote'\t"] as $path) {
-    $GLOBALS['available'] = $available;
     foreach (['stats' => '0.0/na/na/na/na/0.6/na/na', 'disk' => 0.567, 'latency' => '1.3ms'] as $kind => $value) {
         $events = gateEvents($kind, $path);
         if ($available) $events[] = $kind === 'latency' ? ['latency', $path, true] : ['read', $path];

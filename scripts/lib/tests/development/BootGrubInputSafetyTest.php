@@ -76,8 +76,6 @@ foreach ([[false, $row], [$limit + 1, $row], [0, false], [0, ''],
     [0, "\0"], [0, "\0".$row], [0, substr($row, 0, 20)."\0".substr($row, 20)],
     [0, $row."\0"], [0, $row], [0, "custom format\n"]] as [$size, $text]) {
     $GLOBALS['calls'] = [];
-    $GLOBALS['size'] = $size;
-    $GLOBALS['text'] = $text;
     $results[] = [pmssBootGrubUpgradeTimes(['/fixture/log'], $unusable), $unusable, $GLOBALS['calls']];
 }
 // A missing rotated log is normal; one unusable log must not discard its valid neighbor.
@@ -107,7 +105,6 @@ PHP;
 $results = [];
 foreach ([false, '', "cpu 1\n", "\0btime 42\n", "cpu\0 1\nbtime 42\n", "btime 42\n\0",
     "btime 42\n", "cpu 1\nbtime\t42\nprocesses 9\n"] as $text) {
-    $GLOBALS['text'] = $text;
     $GLOBALS['calls'] = [];
     $results[] = [pmssBootGrubBootEpoch('/fixture/stat'), $GLOBALS['calls']];
 }

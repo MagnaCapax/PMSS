@@ -133,7 +133,6 @@ foreach ($cases as $case) {
         'inode' => $mode === 'rotation' ? 99 : 2, 'offset' => 0,
         'users' => ['fixtur01' => ['failureCycles' => 2, 'recoveryStage' => $mode === 'escalation' ? 1 : 0]]];
     $GLOBALS['published'] = [];
-    $GLOBALS['closeResult'] = $closeResult;
     $rows[] = array_merge(operationTrace(__NAMESPACE__.'\pmssLighttpdWatchdogNginxActionsRead',
         ['/fixture/access.log', '/fixture/state.json', [25000 => 'fixtur01']]), [$GLOBALS['published'], strlen($line)]);
 }

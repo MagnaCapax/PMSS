@@ -49,7 +49,7 @@ foreach (caseKinds($phases, $phases !== []) as $kind) {
         $otherKind = $kind === \Error::class ? \RuntimeException::class : \Error::class;
         $GLOBALS['faults'][$phases[1]] = new $otherKind($phases[1]);
     }
-    $GLOBALS['signal'] = $signal; $GLOBALS['closeResult'] = $closeResult; $GLOBALS['log'] = null;
+    $GLOBALS['log'] = null;
     $process = processOpen($pipes, []);
     [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssCommandTimeoutClose',
         [$process, 'fixture-command', 5, 2.0]);

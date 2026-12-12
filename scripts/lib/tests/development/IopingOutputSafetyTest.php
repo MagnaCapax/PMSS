@@ -92,7 +92,6 @@ PHP;
 $GLOBALS['calls'] = [];
 $results = [];
 foreach ($cases as $capture) {
-    $GLOBALS['capture'] = $capture;
     $results[] = [pmssIopingProbeOutput("/fixture/space 'path"),
         pmssIopingAverageMs("/fixture/space 'path"), pmssIopingMedianMs("/fixture/space 'path")];
 }

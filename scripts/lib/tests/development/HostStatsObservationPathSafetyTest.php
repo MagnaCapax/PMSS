@@ -127,7 +127,6 @@ $rows = [];
 $functions = ['text' => 'pmssSystemStatsPsiRead', 'number' => 'pmssDiskIostatReadPsiFullAvg300',
     'contention' => 'pmssDiskIostatReadContention', 'journal' => 'pmssSystemStatsJbd2HomeRead'];
 foreach ($cases as $case) {
-    $GLOBALS['case'] = $case;
     $rows[] = operationObserve(__NAMESPACE__.'\\'.$functions[$case['kind']], $case['paths']);
 }
 echo json_encode($rows);
