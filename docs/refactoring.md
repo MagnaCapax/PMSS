@@ -77,6 +77,18 @@ failure gates, command bytes, diagnostics and verification order. Root marker
 authority, ownership checks, modes and legacy loose comparison stay unchanged.
 Execution belongs on testing machines; devbox checks changed-file PHP syntax only.
 
+The mode-3 recheck at `545cacaa0` retained the separate FireQOS convergence and
+diagnostic comparisons. For an integer desired cap `25` and a string observed
+cap `'25'`, `networkFireqosNeedsApply()` returns false while
+`networkFireqosCapChanges()` reports `25->25`.
+`NetworkFireqosReconcileCharacterizationTest::testCapDiagnosticsRetainStrictDifferencesAndNulls()`
+already locks both results. Deriving either decision from the other would change
+that contract; ADR 0366 explicitly preserves the distinction. The broader size
+and subsystem survey established no safe, substantial net-negative arc, so the
+uncertainty stop applies. Runtime LOC delta 0; concepts delta 0; no new behavior
+lock added; the simplification objective remains unmet. Only this record changed;
+tests remain on the testing VM/CI and no PHP/shell syntax checks apply.
+
 FireQOS applied-cap observations require a string read and reject NUL bytes in
 the whole policy before line trimming or selecting an early users group. Invalid
 observations retain the existing unknown-state result both before rebuilding and
