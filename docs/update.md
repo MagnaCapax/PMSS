@@ -935,6 +935,11 @@ A mismatch logs the affected basename and returns
 the next update retries delivery (#953). Recreation retains its existing
 non-fatal environment-failure behavior. The check detects delivery drift; it
 does not make the remote guiv heal atomic or establish why a copy became stale.
+It verifies only those two files, not their dependency closure. Before splitting
+either facade, establish delivery through every supported path and extend the
+readback check to its required siblings; the scriptsInc helper inventory does
+not include arbitrary panel dependencies. See the existing
+[delivery prerequisite](TODO.md) and [ADR 0322](adr/0322-panel-facade-legacy-loader-compatibility.md).
 
 Two `[ -f ]`-guarded hooks sourced at the END of `etc/skel/.bashrc` are NOT in the force-sync
 set and survive updates: `~/.bashrc.custom` (installer-managed — `install-media-stack.sh` writes
