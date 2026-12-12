@@ -1,38 +1,13 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/WelcomeViewFixture.php';
 require_once dirname(__DIR__, 3).'/lib/nginxUserHosts.php';
 
 /** Welcome home view helpers (ADR 0147, 0148): news selection, status chips and the app tiles. */
 final class WelcomeHomeTest extends TestCase
 {
-    /**
-     * Run PHP against welcome.php's helper tail in a child process and decode its JSON answer.
-     * Everything from pmssWelcomeTrafficUpgradeUrlBuild() on is function definitions only.
-     */
-    private function runWelcomeHome(string $script, bool $offline = false, ?array $toggle = null, bool $formatOnly = false): array
-    {
-        // Written per call: the harness removes each test's temporary files when the test ends.
-        $source = $this->pmssReadRepoFile('etc/skel/www/welcome.php');
-        $start = strpos($source, 'function pmssWelcomeTrafficUpgradeUrlBuild');
-        $this->assertTrue($start !== false, 'welcome.php view helpers should remain present');
-        $fixtureDir = $this->pmssMakeTempDir('pmss-welcome-home-');
-        if ($toggle !== null) $this->pmssWriteFile($fixtureDir.'/toggleAppCatalog.php', '<?php return '.var_export($toggle, true).';');
-        $fixture = $this->pmssWriteFile(
-            $fixtureDir.'/welcome.php',
-            "<?php\nrequire_once ".var_export($this->pmssRepoPath('etc/skel/www/'.($formatOnly ? 'scriptsIncFormat.php' : 'scriptsInc.php')), true).";\n"
-            .preg_replace('/\?>\s*$/', '', substr($source, $start))
-        );
-        // Offline: URL streams are off in the child, so a credit-service read fails at once instead of reaching the network.
-        $output = $offline
-            ? $this->pmssRunShellCommand($this->pmssBuildArgvCommand([PHP_BINARY, '-d', 'allow_url_fopen=0', '-r',
-                'require '.var_export($fixture, true).'; '.$script]), [], '2>&1')
-            : $this->pmssRunInlinePhpRequire($fixture, $script, [], '2>&1');
-        $this->pmssAssertStringNotContainsString('Undefined', $output);
-        return $this->pmssDecodeJsonArray($output);
-    }
-
+    use WelcomeViewFixture;
     /** @return array<int,array{title:string,link:string,time:int}> */
     private function newsItems(string $prefix, int $count, int $newestTime): array
     {

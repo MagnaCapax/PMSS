@@ -1,11 +1,12 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/WelcomeViewFixture.php';
 
 /** The Welcome status strip's Server card: host uptime only, the host-wide load average is gone (ADR 0147). */
 final class WelcomeServerInfoTest extends TestCase
 {
+    use WelcomeViewFixture;
     /**
      * Render the Server card once per uptime path in a child process. Everything in welcome.php
      * from pmssWelcomeTrafficUpgradeUrlBuild() on is function definitions only, so the tail loads
@@ -15,15 +16,7 @@ final class WelcomeServerInfoTest extends TestCase
      */
     private function renderServerMetrics(array $uptimePaths): array
     {
-        $source = $this->pmssReadRepoFile('etc/skel/www/welcome.php');
-        $start = strpos($source, 'function pmssWelcomeTrafficUpgradeUrlBuild');
-        $this->assertTrue($start !== false, 'welcome.php view helpers should remain present');
-
-        $fixture = $this->pmssWriteFile(
-            $this->pmssMakeTempPath('pmss-welcome-server-info-', '.php'),
-            "<?php\nrequire_once ".var_export($this->pmssRepoPath('etc/skel/www/scriptsInc.php'), true).";\n"
-            .preg_replace('/\?>\s*$/', '', substr($source, $start))
-        );
+        $fixture = $this->welcomeViewFixture($this->pmssMakeTempPath('pmss-welcome-server-info-', '.php'));
         $output = $this->pmssRunInlinePhpRequire(
             $fixture,
             '$html = array(); foreach ('.var_export(array_values($uptimePaths), true).' as $path) { $html[] = pmssWelcomeHomeServerMetricHtmlBuild($path); }'

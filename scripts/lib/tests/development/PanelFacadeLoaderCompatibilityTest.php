@@ -2,10 +2,11 @@
 /** Verify panel facades against mixed loader versions and incomplete local deliveries. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/WelcomeViewFixture.php';
 
 final class PanelFacadeLoaderCompatibilityTest extends TestCase
 {
+    use WelcomeViewFixture;
     private const GROUPS = [
         'webCgroupMemoryStatus' => ['webCgroupMemorySource', 'webCgroupMemoryPolicy', 'webCgroupMemoryRead', 'welcomeMemory'],
         'storageHealthNotice' => ['storageHealthRaidDisplay', 'storageHealthRaid', 'storageHealthPressure', 'storageHealthDisplay'],
@@ -116,10 +117,7 @@ PHP;
         // Saved counters are the subject; prevent the live pressure reader from inspecting the test host.
         $memory = $this->pmssReadRepoFile('etc/skel/www/welcomeMemory.php');
         $this->pmssWriteFile($www.'/welcomeMemory.php', str_replace('pmssWebCgroupMemoryStatusRead()', 'array("available" => false)', $memory));
-        $welcome = $this->pmssReadRepoFile('etc/skel/www/welcome.php');
-        $start = strpos($welcome, 'function pmssWelcomeTrafficUpgradeUrlBuild');
-        $this->assertTrue($start !== false);
-        $render = $this->pmssWriteFile($www.'/welcomeRender.php', "<?php\n".preg_replace('/\?>\s*$/', '', substr($welcome, $start)));
+        $render = $this->welcomeViewFixture($www.'/welcomeRender.php', []);
         $html = $this->pmssRunInlinePhpRequire($path,
             'require '.var_export($render, true).'; chdir('.var_export($www, true).');'
             .'echo pmssWelcomeHomeMemoryMetricHtmlBuild(pmssWelcomeMemoryStateBuild());', [], '2>&1');

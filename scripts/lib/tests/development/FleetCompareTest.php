@@ -1,11 +1,12 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/WelcomeViewFixture.php';
 
 /** Welcome "Disk wait" card and the fleetCompare.php queue script (ADR 0227). */
 final class FleetCompareTest extends TestCase
 {
+    use WelcomeViewFixture;
     private const NOW = 1793700000;
 
     /** Run pmssFleetCompareArgsParse in a child process (the script pulls in the root-side writer libraries). */
@@ -49,12 +50,8 @@ final class FleetCompareTest extends TestCase
     /** Render the card through the real helper tail of welcome.php, with the feed in an account cache file. */
     private function cardFor($own, ?string $feed, bool $ownRaw = false, int $serviceId = 0): string
     {
-        $source = $this->pmssReadRepoFile('etc/skel/www/welcome.php');
-        $start = strpos($source, 'function pmssWelcomeTrafficUpgradeUrlBuild');
-        $this->assertTrue($start !== false, 'welcome.php view helpers should remain present');
         $dir = $this->pmssMakeTempDir('pmss-fleet-compare-');
-        $fixture = $this->pmssWriteFile($dir.'/welcome.php', "<?php\nrequire_once ".var_export($this->pmssRepoPath('etc/skel/www/scriptsInc.php'), true).";\n"
-            .preg_replace('/\?>\s*$/', '', substr($source, $start)));
+        $fixture = $this->welcomeViewFixture($dir.'/welcome.php');
         $ownFile = $dir.'/fleetCompare.json';
         if ($own !== null) $this->pmssWriteFile($ownFile, $ownRaw ? $own : json_encode($own));
         if ($feed !== null) {

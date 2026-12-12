@@ -1,5 +1,11 @@
 # Refactoring Guidelines
 
+Five Welcome rendering fixtures share `WelcomeViewFixture` for helper-tail
+extraction, closing-tag removal and ordered imports. Each caller retains its
+staging path, imports, process options and output assertions; home-view execution
+also lives in the trait. Runtime code and the common harness are unchanged.
+Tests run on the testing machine; devbox checks changed-file PHP syntax only.
+
 Runtime availability, membership, TTY, quiet-systemd and lock-descriptor fixtures
 load their source modules with the existing namespace loader instead of maintaining
 reflection export lists or importing runtime code in the parent test process.

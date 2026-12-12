@@ -1,10 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/WelcomeViewFixture.php';
 
 final class welcomeQuotaMissingWarningTest extends TestCase
 {
+    use WelcomeViewFixture;
     private function makeWelcomeSafetyFixture(): string
     {
         $source = $this->pmssReadRepoFile('etc/skel/www/welcome.php');
@@ -48,22 +49,8 @@ final class welcomeQuotaMissingWarningTest extends TestCase
 
     private function makeWelcomeUsageFixture(): string
     {
-        $source = $this->pmssReadRepoFile('etc/skel/www/welcome.php');
-        $start = strpos($source, 'function pmssWelcomeTrafficUpgradeUrlBuild');
-        $this->assertTrue($start !== false, 'welcome.php usage helpers should remain present');
-
-        $tail = substr($source, $start);
-        $tail = preg_replace('/\?>\s*$/', '', $tail);
-        $fixture = $this->pmssMakeTempPath('pmss-welcome-usage-', '.php');
-        $scriptsHelper = $this->pmssRepoPath('etc/skel/www/scriptsInc.php');
-        $memoryHelper = $this->pmssRepoPath('etc/skel/www/webCgroupMemoryStatus.php');
-        return $this->pmssWriteFile(
-            $fixture,
-            "<?php\n"
-            .'require_once '.var_export($scriptsHelper, true).";\n"
-            .'require_once '.var_export($memoryHelper, true).";\n"
-            .$tail
-        );
+        return $this->welcomeViewFixture($this->pmssMakeTempPath('pmss-welcome-usage-', '.php'),
+            ['scriptsInc.php', 'webCgroupMemoryStatus.php']);
     }
 
     public function testWelcomeSourceContractsUseSafeCustomerHelpers(): void
