@@ -3,7 +3,6 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/network/fireqos.php';
 require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 
 class NetworkFireqosObservationTypeSafetyTest extends TestCase
@@ -61,7 +60,6 @@ PHP;
     private function fixture(): string
     {
         return \PMSS\Testing\ProcessFixture\source('FireqosObservationTypeFixture', ['observe', 'operationObserve'])
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/network/fireqos.php'), true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function pmssResolvePathFromEnv($key, $default) { return '/fixture/state'; }
 function shell_exec($command) { return observe(['uid', $command], array_shift($GLOBALS['uids']), 'uid'); }
@@ -78,6 +76,6 @@ function capsObserve($uid, $cap) {
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .\pmssTestingFunctionExport('networkFireqosUserCaps', 'FireqosObservationTypeFixture');
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/network/fireqos.php', 'FireqosObservationTypeFixture');
     }
 }

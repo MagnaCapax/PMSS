@@ -3,7 +3,6 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/network/fireqos.php';
 require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 
 class NetworkFireqosApplyCharacterizationTest extends TestCase
@@ -34,8 +33,7 @@ function file_put_contents($path, $bytes, $flags) { return observe(['append', $p
 function rename($from, $to) { return observe(['rename', $from, $to], $GLOBALS['mode'] !== 'rename', 'rename'); }
 function unlink($path) { return observe(['unlink', $path], false, 'unlink'); }
 PHP;
-            $script .= \pmssTestingFunctionExport('networkApplyFireqos', 'FireqosApplyFixture');
-            $script .= <<<'PHP'
+            $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/network/fireqosApply.php', 'FireqosApplyFixture').<<<'PHP'
 [$captured, $events] = operationObserve('pmssTestingOperationSnapshot', [__NAMESPACE__.'\\networkApplyFireqos', ["POLICY\n"]]);
 echo json_encode(array_merge($captured, [$events]));
 PHP;

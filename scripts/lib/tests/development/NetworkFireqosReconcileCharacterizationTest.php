@@ -31,7 +31,6 @@ class NetworkFireqosReconcileCharacterizationTest extends TestCase
             [true, ['class group users', $changed], 0, "FireQOS drift: fixtur02: added, fixtur01: added, users group missing or unreadable\nsetupNetwork exit 0\nverify mismatch\n"],
         ] as [$binary, $reads, $rc, $expected]) {
             $script = \PMSS\Testing\ProcessFixture\source('FireqosReconcileFixture', ['observe', 'operationObserve'])
-                .'require '.var_export($this->pmssRepoPath('scripts/lib/network/fireqos.php'), true).';'
                 .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';';
             $script .= '$GLOBALS["case"] = '.var_export(compact('binary', 'reads', 'rc'), true).';'.<<<'PHP'
 function pmssCommandPath($binary) { return observe(['binary', $binary], $GLOBALS['case']['binary'] ? '/fixture/fireqos' : '', 'binary'); }
@@ -43,9 +42,8 @@ function file_get_contents($path) { return observe(['read', $path], array_shift(
 function pmssLogFormatTimestampedLine($message) { return $message."\n"; }
 function exec($command, &$output, &$rc) { observe(['exec', $command], null, 'exec'); $rc = $GLOBALS['case']['rc']; }
 PHP;
-            $script .= \pmssTestingFunctionExports(['networkFireqosReconcile', 'networkFireqosCapChanges',
-                'networkFireqosRenderedUserCaps', 'networkFireqosNeedsApply'], 'FireqosReconcileFixture');
-            $script .= <<<'PHP'
+            $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/network/fireqosRender.php',
+                'FireqosReconcileFixture', ['fireqosReconcile.php']).<<<'PHP'
 [$captured, $events] = operationObserve('pmssTestingStdoutCapture',
     [__NAMESPACE__.'\\networkFireqosReconcile', [['throttle' => ['max' => 90]], ['fixtur01', 'fixtur02']]]);
 echo json_encode([$captured[1], $events, $GLOBALS['case']['reads']]);

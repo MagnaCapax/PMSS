@@ -101,6 +101,6 @@ function reconcileObserve(array $reads): array {
 \PMSS\Testing\ProcessFixture\warningsThrow();
 $valid = "class group users\nclass fixtur01 ceil 25Mbit\nclass group end\n";
 PHP
-            .\pmssTestingFunctionExports(['networkFireqosReconcile'], 'FireqosAppliedEvidenceFixture');
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/network/fireqosReconcile.php', 'FireqosAppliedEvidenceFixture');
     }
 }

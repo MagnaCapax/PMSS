@@ -934,8 +934,9 @@ Command cleanup and build-read fixtures omit self-assignments from top-level loo
 variables to their same-named `$GLOBALS` entries; case resets and callback-local
 publication remain explicit, as described in `docs/refactoring.md`.
 Stream fixtures likewise require `scripts/lib/testing/filesystem.php` and import
-its global helpers directly; namespace-local exports are reserved for runtime
-functions that must resolve intercepted I/O shims.
+its global helpers directly. FireQOS and host-stat probe fixtures load runtime
+modules with `pmssInlinePhpLibraryInNamespace()` beside intercepted I/O shims;
+selective exports remain where a whole module would redeclare caller-owned shims.
 Single-call process observations pass the namespaced callable and its arguments
 directly to `operationCapture()`, including explicit references for output arguments.
 Keep callbacks that perform several operations or select different operations local.
