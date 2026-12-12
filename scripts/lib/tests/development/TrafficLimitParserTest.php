@@ -17,7 +17,7 @@ class TrafficLimitParserTest extends TestCase
 
     public function testOperatorLibraryKeepsCliOverrideHooks(): void
     {
-        $script = sprintf(
+        $result = $this->pmssRunInlinePhpJson(sprintf(
             <<<'PHP'
 function pmssTrafficLimitResolveCliUserHome($rawUserName, string $usage, ?int &$exitCode = null): ?array
 {
@@ -40,9 +40,7 @@ echo json_encode([
 ]);
 PHP,
             var_export($this->pmssRepoPath('scripts/lib/user/trafficLimit.php'), true)
-        );
-
-        $result = $this->pmssRunInlinePhpJson($script);
+        ));
 
         $this->assertEquals(['user' => 'override', 'home' => '/tmp/override-home'], $result['resolved']);
         $this->assertEquals(['/tmp/override-target' => 0600], $result['targetModes']);
@@ -54,11 +52,10 @@ PHP,
     public function testCliTargetModesWriteTheDisplayFileInTheAccountHome(): void
     {
         // Runs the real resolver in a clean process: other tests stub this function.
-        $script = sprintf(
+        $keys = $this->pmssRunInlinePhpJson(sprintf(
             'require_once %s; echo json_encode(array_keys(pmssTrafficLimitCliTargetModes("fixtur01", "/srv/home/fixtur01")));',
             var_export($this->pmssRepoPath('scripts/lib/user/trafficLimit.php'), true)
-        );
-        $keys = $this->pmssRunInlinePhpJson($script);
+        ));
 
         $this->assertSame(2, count($keys));
         $this->assertSame('/srv/home/fixtur01/.trafficLimit', $keys[1]);

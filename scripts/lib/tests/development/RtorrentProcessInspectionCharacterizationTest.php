@@ -8,19 +8,19 @@ final class RtorrentProcessInspectionCharacterizationTest extends TestCase
 {
     private function probeTrace(array $case): array
     {
-        $script = 'namespace RtorrentInspectionFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        return $this->pmssRunInlinePhpJson('namespace RtorrentInspectionFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 function exec($command, &$output, &$rc) {
     $GLOBALS['commands'][] = $command;
     if (!empty($GLOBALS['case']['throw'])) throw new \RuntimeException('probe failure');
     $output = $GLOBALS['case']['lines'];
     $rc = $GLOBALS['case']['rc'];
 }
-PHP;
-        $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';';
-        // Load discovery and decoding beside the intercepted ps executor.
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/processInspection.php',
-            'RtorrentInspectionFixture', ['processRows.php']);
-        $script .= '$GLOBALS["case"] = '.var_export($case, true).';'.<<<'PHP'
+PHP
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
+            // Load discovery and decoding beside the intercepted ps executor.
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/processInspection.php',
+                'RtorrentInspectionFixture', ['processRows.php'])
+            .'$GLOBALS["case"] = '.var_export($case, true).';'.<<<'PHP'
 $GLOBALS['commands'] = [];
 $rc = 77;
 $output = ['untouched'];
@@ -33,8 +33,7 @@ $output = ['untouched'];
     }
 });
 echo json_encode([$error ?? $result, $rc, $output, $GLOBALS['commands']]);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 
     public function testExecutorClassificationKeepsDuplicatesCaseRulesAndRawRows(): void

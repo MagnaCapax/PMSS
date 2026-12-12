@@ -28,7 +28,7 @@ class BootTuningStagesCharacterizationTest extends TestCase
     /** Export only the controller; every host operation records an in-memory event. */
     private function observe(array $scenario = []): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('PMSS\\BootTuningStagesFixture', ['observeNumbered', 'caseStart']).<<<'PHP'
+        $run = $this->pmssExecInlinePhpWithTempStderr(\PMSS\Testing\ProcessFixture\source('PMSS\\BootTuningStagesFixture', ['observeNumbered', 'caseStart']).<<<'PHP'
 function pmssResolvePathFromEnv($key, $default) { return '/fixture/config'; }
 function is_file($path) { observeNumbered(['exists', $path]); return ($GLOBALS['scenario']['missing'] ?? '') !== $path; }
 function file_get_contents($path) {
@@ -41,16 +41,15 @@ function pmssInstallManagedPathFile($path, $content, $label, $log, $options) {
 function pmssSystemdActionSkipReason($unit, $test, $dry) { observeNumbered(['reason', $unit, $test, $dry]); return 'fixture'; }
 function pmssSystemdActionSkip($reason, $label) { observeNumbered(['skip', $reason, $label]); return $GLOBALS['scenario']['skip'] ?? false; }
 function runStep($label, $command) { observeNumbered(['step', $label, $command]); return $GLOBALS['scenario']['rc'] ?? 0; }
-PHP;
-        $script .= \pmssTestingFunctionExport('pmssEnsureBootTuning', 'PMSS\\BootTuningStagesFixture')
+PHP
+            .\pmssTestingFunctionExport('pmssEnsureBootTuning', 'PMSS\\BootTuningStagesFixture')
             .'$GLOBALS["scenario"] = '.var_export($scenario, true).';'
             .'caseStart(["fixture" => "fixture failure"], $GLOBALS["scenario"]["throwType"] ?? null);'
             .'$GLOBALS["faults"] = isset($GLOBALS["scenario"]["throwAt"]) ? [$GLOBALS["scenario"]["throwAt"] => $GLOBALS["faults"]["fixture"]] : [];'
             .'[, $error] = pmssTestingOperationSnapshot("PMSS\\\\BootTuningStagesFixture\\\\pmssEnsureBootTuning", ['
             .'static function ($message) { \\PMSS\\Testing\\ProcessFixture\\observeNumbered(["log", $message]); }, '
             .var_export($scenario['scriptTarget'] ?? null, true).', '.var_export($scenario['serviceTarget'] ?? null, true).']);'
-            .'echo json_encode([$GLOBALS["events"], $error]);';
-        $run = $this->pmssExecInlinePhpWithTempStderr($script);
+            .'echo json_encode([$GLOBALS["events"], $error]);');
         $this->assertSame(0, $run['result']['rc'], $this->pmssReadFileOrEmpty($run['stderrPath']));
         return $this->pmssDecodeJsonArray($run['result']['output']);
     }

@@ -9,34 +9,6 @@ class LsioCatalogCleanupSafetyTest extends TestCase
 {
     public function testUnpublishedFilesAreRemovedBeforeReturningOrPropagating(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('LsioCatalogCleanupFixture', ['caseKinds']).<<<'PHP'
-function observe($stage, array $arguments) {
-    return \PMSS\Testing\ProcessFixture\observe(array_merge([$stage], $arguments), $stage === 'unlink'
-        ? $GLOBALS['cleanup'] !== 'false' : ($stage !== $GLOBALS['stage'] || $GLOBALS['outcome'] !== 'false'), $stage);
-}
-// Intercept every publication operation; only the source loader reads real files.
-function tempnam($directory, $prefix) {
-    if (!observe('tempnam', [$directory, $prefix])) return false;
-    $GLOBALS['temporaryExists'] = true;
-    return '/fixture/.pmss-lsio-tmp';
-}
-function pmssFileWriteComplete($path, $output) {
-    return observe('write', [$path, $output]);
-}
-function chmod($path, $mode) { return observe('chmod', [$path, $mode]); }
-function rename($source, $target) {
-    if (!observe('rename', [$source, $target])) return false;
-    $GLOBALS['temporaryExists'] = false;
-    $GLOBALS['snapshot'] = $GLOBALS['body'];
-    return true;
-}
-function unlink($path) {
-    if (!observe('unlink', [$path])) return false;
-    $GLOBALS['temporaryExists'] = false;
-    return true;
-}
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/dev/appsLsioCatalogBuild.php', 'LsioCatalogCleanupFixture');
         $cases = [['', 'ok', '', 'catalog bytes'], ['', 'ok', '', '']];
         foreach (['tempnam', 'write', 'chmod', 'rename'] as $stage) {
             foreach (['false', 'throw'] as $outcome) {
@@ -64,7 +36,35 @@ PHP;
                 [$message !== null ? null : $stage === '', true, $message,
                     $cleanup !== '', $stage === '' ? $body : 'previous', $events]));
         }
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('LsioCatalogCleanupFixture', ['caseKinds']).<<<'PHP'
+function observe($stage, array $arguments) {
+    return \PMSS\Testing\ProcessFixture\observe(array_merge([$stage], $arguments), $stage === 'unlink'
+        ? $GLOBALS['cleanup'] !== 'false' : ($stage !== $GLOBALS['stage'] || $GLOBALS['outcome'] !== 'false'), $stage);
+}
+// Intercept every publication operation; only the source loader reads real files.
+function tempnam($directory, $prefix) {
+    if (!observe('tempnam', [$directory, $prefix])) return false;
+    $GLOBALS['temporaryExists'] = true;
+    return '/fixture/.pmss-lsio-tmp';
+}
+function pmssFileWriteComplete($path, $output) {
+    return observe('write', [$path, $output]);
+}
+function chmod($path, $mode) { return observe('chmod', [$path, $mode]); }
+function rename($source, $target) {
+    if (!observe('rename', [$source, $target])) return false;
+    $GLOBALS['temporaryExists'] = false;
+    $GLOBALS['snapshot'] = $GLOBALS['body'];
+    return true;
+}
+function unlink($path) {
+    if (!observe('unlink', [$path])) return false;
+    $GLOBALS['temporaryExists'] = false;
+    return true;
+}
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/dev/appsLsioCatalogBuild.php', 'LsioCatalogCleanupFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as [$stage, $outcome, $cleanup, $body])
 foreach (caseKinds([$stage => 'publication failure'], $outcome === 'throw') as $kind) {
@@ -77,7 +77,6 @@ foreach (caseKinds([$stage => 'publication failure'], $outcome === 'throw') as $
         $GLOBALS['snapshot'], $GLOBALS['events']];
 }
 echo json_encode($results);
-PHP;
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }
