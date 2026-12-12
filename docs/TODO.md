@@ -16,6 +16,22 @@ Active work items are tracked in GitHub issues to avoid duplication between this
 
 ## Code Quality Audits
 
+- [ ] Preserve configuration policy boundaries before another generator split.
+  The 2026-12-12 broader size/source survey inspected nginx generation/reconciliation,
+  lighttpd rendering/resource planning, phase-2 orchestration, diagnostics,
+  path safety, app installers, quota snapshots and WireGuard beyond recent commits.
+  `nginxConfig/userConfigsGenerate.php` distinguishes suspended, moved and live
+  accounts before publication and stale-route reconciliation; these are different
+  prerequisite and failure policies. `lighttpd/configRender.php` also owns guarded
+  php.ini publication, not just text projection. Moving these responsibilities
+  alone does not remove a concept. The guide-library recheck reached
+  the WireGuard credential-transport prerequisite documented in
+  [the refactoring guide](refactoring.md), including derivation failures before
+  guide publication. Selection stopped under the architectural/uncertainty rule
+  without runtime or test edits: runtime LOC delta 0, concepts delta 0, no new
+  behavior lock. The requested net-negative simplification remains unmet;
+  cooling-period files and the protected harness are unchanged. Test execution
+  stays on the testing VM/CI; documentation received diff review only.
 - [ ] Establish a complete termination-flow reduction before extracting its
   repeated port-release entries. `scripts/terminateUser.php` still owns account
   preflight, resume proof, confirmation, bounded cleanup, synchronous purge and
