@@ -34,10 +34,53 @@ echo json_encode($rows);
 PHP));
     }
 
+    public function testFailedLockNameReplacementStopsAllConsumersBeforeLockOrCapture(): void
+    {
+        $events = array_merge(...array_fill(0, 3, ['lookup', 'quote', 'lookup', 'replace']));
+        $this->assertSame(array_fill(0, 10, [[null, null, null], $events]),
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$GLOBALS['flock'] = $GLOBALS['replacementFailed'] = true;
+$rows = [];
+foreach (['/', '/0', '/fixture/data', './-name', "/fixture/space 'path"] as $target) {
+    foreach ([false, true] as $keep) {
+        [$results, $events] = operationObserve(static function () use ($target, $keep) {
+            return [pmssIopingProbeOutput($target, $keep), pmssIopingAverageMs($target), pmssIopingMedianMs($target, $keep)];
+        });
+        $rows[] = [$results, array_column($events, 0)];
+    }
+}
+echo json_encode($rows);
+PHP));
+    }
+
+    public function testMissingFlockDoesNotNeedLockNameReplacement(): void
+    {
+        $this->assertSame(['time=2 ms', ['lookup', 'quote', 'lookup', 'capture']],
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$GLOBALS['replacementFailed'] = true;
+[$result, $events] = operationObserve(__NAMESPACE__.'\\pmssIopingProbeOutput', ['/fixture/data']);
+echo json_encode([$result, array_column($events, 0)]);
+PHP));
+    }
+
+    public function testLockNameReplacementFaultRetainsItsIdentity(): void
+    {
+        $this->assertSame([true, true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$GLOBALS['flock'] = true;
+$rows = [];
+foreach ([new \RuntimeException('replacement fault'), new \Error('replacement fault')] as $fault) {
+    $GLOBALS['faults'] = ['replace' => $fault];
+    [, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssIopingProbeOutput', ['/fixture/data']);
+    $rows[] = $caught === $fault;
+}
+echo json_encode($rows);
+PHP));
+    }
+
     public function testValidTargetsKeepCommandBytesKeepFlagLockAndTimeout(): void
     {
         // Check original bytes: leading spaces are path bytes, and ./ protects dash-named paths.
-        $targets = ['/', '/fixture/data', 'relative/data', './-name', "/fixture/space 'path",
+        $targets = ['/', '/0', '/fixture/data', 'relative/data', './-name', "/fixture/space 'path",
             ' -relative', 'relative/-child'];
         $expected = [];
         foreach ([false, true] as $flock) {
@@ -50,6 +93,7 @@ PHP));
                     $events = [['lookup', 'ioping'], ['quote', $argv], ['lookup', 'flock']];
                     if ($flock) {
                         $name = 'pmss-ioping-'.(preg_replace('#[^A-Za-z0-9]+#', '-', trim($target, '/')) ?: 'root').'.lock';
+                        $events[] = ['replace', '#[^A-Za-z0-9]+#', '-', trim($target, '/')];
                         $events[] = ['lock', $name];
                         $command = "'/fixture/bin/flock' -xn -E 75 '/fixture/probe.lock' ".$command;
                     }
@@ -79,6 +123,10 @@ function pmssCommandPath($name) {
 function pmssCommandArgvShellQuote($argv) {
     observe(['quote', $argv], null, 'quote');
     return \pmssCommandArgvShellQuote($argv);
+}
+function preg_replace($pattern, $replacement, $subject) {
+    $result = !empty($GLOBALS['replacementFailed']) ? null : \preg_replace($pattern, $replacement, $subject);
+    return observe(['replace', $pattern, $replacement, $subject], $result, 'replace');
 }
 function pmssRuntimeLockPath($name) { return observe(['lock', $name], '/fixture/probe.lock', 'lock'); }
 function pmssCommandCapture($command, $timeout) {

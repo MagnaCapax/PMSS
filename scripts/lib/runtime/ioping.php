@@ -30,7 +30,10 @@ function pmssIopingProbeOutput(?string $target, bool $keep = false): ?string
     // on the exec'd command (same idiom as the storage-health probes, Refs #758).
     $flock = pmssCommandPath('flock');
     if ($flock !== '') {
-        $lockPath = pmssRuntimeLockPath('pmss-ioping-'.(preg_replace('#[^A-Za-z0-9]+#', '-', trim((string) $target, '/')) ?: 'root').'.lock');
+        $lockName = preg_replace('#[^A-Za-z0-9]+#', '-', trim((string) $target, '/'));
+        // A failed replacement cannot establish this target's single-instance lock.
+        if ($lockName === null) return null;
+        $lockPath = pmssRuntimeLockPath('pmss-ioping-'.($lockName ?: 'root').'.lock');
         $command = escapeshellarg($flock).' -xn -E 75 '.escapeshellarg($lockPath).' '.$command;
     }
     // flock -xn exits 75 without launching ioping when a prior probe still holds the
