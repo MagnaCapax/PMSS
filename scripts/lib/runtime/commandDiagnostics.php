@@ -30,7 +30,7 @@ function pmssDumpForkDiagnostics(string $context, ?callable $logger = null): voi
     $log($line);
 
     $readTrim = static function (string $path, int $maxBytes = 4096): ?string {
-        if (!is_readable($path)) {
+        if (is_readable($path) !== true) {
             return null;
         }
         $data = @file_get_contents($path, false, null, 0, $maxBytes);
@@ -105,7 +105,7 @@ function pmssDumpForkDiagnostics(string $context, ?callable $logger = null): voi
         $i++, $path = $path === '/' ? null : (dirname($path) === '.' ? '/' : dirname($path))) {
         $pickedDir = null;
         foreach (['/sys/fs/cgroup'.$path, '/sys/fs/cgroup/pids'.$path, '/sys/fs/cgroup/unified'.$path] as $dirPath) {
-            if (is_dir($dirPath) && is_readable($dirPath.'/cgroup.procs')) {
+            if (is_dir($dirPath) === true && is_readable($dirPath.'/cgroup.procs') === true) {
                 $pickedDir = $dirPath;
                 break;
             }

@@ -131,6 +131,12 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   still closed. Normal counts, scan order and diagnostic text remain unchanged.
   `RuntimeForkDiagnosticsLifetimeSafetyTest` covers retirement during entries,
   EOF and exceptions with memory streams; execution stays on the testing machine.
+  Kernel and cgroup reads require native `true` readability evidence; cgroup
+  selection also requires a native `true` directory probe. Malformed results
+  retain unavailable fields or skip the candidate without acquiring its data.
+  Native probes retain diagnostic bytes, read limits and candidate order.
+  `RuntimeForkDiagnosticsAvailabilitySafetyTest` covers these gates without host
+  probes; execution stays on the testing machine, with changed-file PHP lint here.
 
 - `pmssCliEntrypointScriptResolve()` requires nonempty, NUL-free canonical path
   strings before probing a base directory or target script. Directory/file probes
