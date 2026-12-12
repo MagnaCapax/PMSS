@@ -107,6 +107,15 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   persisted-report contract. No complete net-negative arc was established in
   this bounded survey. The uncertainty stop leaves runtime LOC delta 0 and
   concepts delta 0, with no new behavior lock; simplification remains unmet.
+  The 2026-12-12 quota recheck found another result-policy boundary:
+  `quota/snapshotUsage.php` accepts primary quota report statuses 0 and 1,
+  but requires status 0 from supplemental repquota reports; timeout stops
+  aggregation, while accounts without subordinate ranges retain the original
+  report without a supplemental probe. `quota/commands.php` separately permits
+  nonzero verification-query statuses without warning. Preserve these policies
+  before sharing result handling. No complete net-negative arc was established;
+  the uncertainty stop leaves runtime LOC and concepts deltas at 0, without a
+  new behavior lock. Only this audit changed; tests remain on the testing VM/CI.
 - [ ] Preserve storage-device probe policies when seeking further parser reduction.
   The 2026-12-11 broader source survey found that
   `storageHealth/deviceParse.php` already shares ordered metric parsing,
