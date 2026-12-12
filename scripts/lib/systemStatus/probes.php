@@ -111,7 +111,8 @@ function pmssStatusContextResolve(array $dependencies = []): array
         // bounds the wait AND runs the child in its own process group so the timeout reaches it.
         'runCommand' => $dependencies['runCommand'] ?? static function (string $command): string {
             $result = pmssCommandCapture($command, PMSS_STATUS_PROBE_TIMEOUT_SECONDS);
-            $stdout = $result['stdout'] ?? '';
+            // Array-like capture containers cannot establish output through lookup hooks.
+            $stdout = is_array($result) ? ($result['stdout'] ?? '') : '';
             // Validate before trim() can erase corrupt boundary bytes.
             return is_string($stdout) && !pmssFilesystemPathHasNulByte($stdout) ? trim($stdout) : '';
         },
