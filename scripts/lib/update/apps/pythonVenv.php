@@ -59,16 +59,28 @@ function pmssPythonVenvEnsure(
         return '';
     }
 
-    // Determine if pip is actually importable, not just if a script exists.
-    exec(pmssBuildCommand($pythonBin, ['-m', 'pip', '--version']).' 1>/dev/null 2>&1', $out, $rc);
-    if ($rc !== 0) {
+    // Determine if pip is actually usable, not just if a script exists. The
+    // exit code alone is not proof: a venv whose pip package files are empty
+    // exits 0 and does nothing (#1340), so the version output itself must
+    // name a version.
+    $pipUsable = static function () use ($pythonBin): bool {
+        $out = [];
+        exec(pmssBuildCommand($pythonBin, ['-m', 'pip', '--version']).' 2>&1', $out, $rc);
+        return $rc === 0 && preg_match('/^pip \d+\.\d+/', trim(implode("\n", $out))) === 1;
+    };
+    if (!$pipUsable() && is_dir($venvDir)) {
+        // An existing venv with an unusable pip is rebuilt in place; --clear
+        // empties only the venv directory itself, whose inputs were already
+        // safety-checked above, and no caller stores data inside it.
+        runStep('Rebuilding '.$label.' virtualenv (pip unusable)', pmssBuildCommand($python, ['-m', 'venv', '--clear', $venvDir]));
+    }
+    if (!$pipUsable()) {
         runStep('Bootstrapping pip in '.$label.' virtualenv', pmssBuildCommand($pythonBin, ['-m', 'ensurepip', '--upgrade', '--default-pip']));
         // Emit minimal debug context to help diagnose odd hosts.
         runStep('Debug '.$label.' ensurepip context', pmssBuildCommand($pythonBin, ['-c', 'import sys,ensurepip; print(sys.version); print(getattr(ensurepip,"__file__","n/a"))']));
-        exec(pmssBuildCommand($pythonBin, ['-m', 'pip', '--version']).' 1>/dev/null 2>&1', $out, $rc);
     }
 
-    if ($rc !== 0) {
+    if (!$pipUsable()) {
         $log('[ERR] '.$label.' virtualenv missing pip after ensurepip; ensure python3-venv is installed and rerun update');
         // List venv bin dir to aid debugging.
         @runStep('Debug '.$label.' venv bin listing', pmssBuildCommand('ls', ['-la', dirname($pythonBin)]).' || true');

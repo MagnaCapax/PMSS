@@ -59,11 +59,60 @@ class PythonVenvHelperTest extends TestCase
         $this->assertEquals(null, $this->pmssFindProfileCommand('Upgrading pyLoad virtualenv tooling'));
     }
 
+    public function testEmptyPipOutputTriggersRebuildAndRecovers(): void
+    {
+        // #1340: pip whose files are empty exits 0 and prints nothing; the exit
+        // code used to pass the health check and the venv was never repaired.
+        $messages = [];
+        $venvDir = $this->pmssMakeTempDir('pmss-python-venv-empty-pip-').'/venv';
+        $this->pmssWriteExecutableFile($venvDir.'/bin/python', "#!/bin/sh\nexit 0\n");
+        $workingPython = "#!/bin/sh\n"
+            ."if [ \"\$2\" = \"pip\" ]; then echo \"pip 24.0 from stub (python 3.11)\"; fi\n"
+            ."exit 0\n";
+        $python3Stub = "#!/bin/sh\n"
+            ."if [ \"\$2\" = \"venv\" ]; then\n"
+            ."  for last; do :; done\n"
+            ."  mkdir -p \"\$last/bin\"\n"
+            ."  printf '%s' ".escapeshellarg($workingPython)." > \"\$last/bin/python\"\n"
+            ."  chmod +x \"\$last/bin/python\"\n"
+            ."fi\n"
+            ."exit 0\n";
+        $stubPath = $this->pmssMakeExecutableStub('python3', $python3Stub, 'pmss-python-rebuild-');
+        $this->pmssResetRuntimeProfile();
+
+        $result = null;
+        $this->pmssWithPathPrefix($stubPath, function () use (&$messages, &$result, $venvDir): void {
+            $result = \pmssPythonVenvEnsure($venvDir, 'Deluge', $this->pmssMakeArrayLogger($messages));
+        });
+
+        $this->assertSame($venvDir.'/bin/python', $result);
+        $this->assertTrue($this->pmssFindProfileCommand('Rebuilding Deluge virtualenv (pip unusable)') !== null);
+        $this->assertSame([], $messages);
+    }
+
+    public function testHealthyPipOutputSkipsRebuild(): void
+    {
+        $messages = [];
+        $venvDir = $this->pmssMakeTempDir('pmss-python-venv-healthy-pip-').'/venv';
+        $this->pmssWriteExecutableFile($venvDir.'/bin/python',
+            "#!/bin/sh\nif [ \"\$2\" = \"pip\" ]; then echo \"pip 24.0 from stub (python 3.11)\"; fi\nexit 0\n");
+        $stubPath = $this->pmssMakeExecutableStub('python3', "#!/bin/sh\nexit 0\n", 'pmss-python-healthy-');
+        $this->pmssResetRuntimeProfile();
+
+        $result = null;
+        $this->pmssWithPathPrefix($stubPath, function () use (&$messages, &$result, $venvDir): void {
+            $result = \pmssPythonVenvEnsure($venvDir, 'Deluge', $this->pmssMakeArrayLogger($messages));
+        });
+
+        $this->assertSame($venvDir.'/bin/python', $result);
+        $this->assertEquals(null, $this->pmssFindProfileCommand('Rebuilding Deluge virtualenv'));
+    }
+
     public function testInstallerLogsMissingCliWhenPackagesFinishWithoutBinary(): void
     {
         $messages = [];
         $venvDir = $this->pmssMakeTempDir('pmss-python-venv-missing-cli-');
-        $this->pmssWriteExecutableFile($venvDir.'/bin/python', "#!/bin/sh\nexit 0\n");
+        $this->pmssWriteExecutableFile($venvDir.'/bin/python', "#!/bin/sh\nif [ \"\$3\" = \"--version\" ]; then echo \"pip 24.0 from stub (python 3.11)\"; fi\nexit 0\n");
         $stubPath = $this->pmssMakeExecutableStub('python3', "#!/bin/sh\nexit 0\n", 'pmss-python-path-');
         $linkPath = $this->pmssMakeTempFile('pmss-flexget-link-');
 
@@ -87,7 +136,7 @@ class PythonVenvHelperTest extends TestCase
     {
         $messages = [];
         $venvDir = $this->pmssMakeTempDir('pmss-python-venv-link-cli-');
-        $this->pmssWriteExecutableFile($venvDir.'/bin/python', "#!/bin/sh\nexit 0\n");
+        $this->pmssWriteExecutableFile($venvDir.'/bin/python', "#!/bin/sh\nif [ \"\$3\" = \"--version\" ]; then echo \"pip 24.0 from stub (python 3.11)\"; fi\nexit 0\n");
         $stubPath = $this->pmssMakeExecutableStub('python3', "#!/bin/sh\nexit 0\n", 'pmss-python-path-');
         $cliBin = $venvDir.'/bin/pyload';
         $linkPath = $this->pmssMakeTempDir('pmss-python-link-dir-').'/pyload';
@@ -120,7 +169,7 @@ class PythonVenvHelperTest extends TestCase
     {
         $messages = [];
         $venvDir = $this->pmssMakeTempDir('pmss-python-venv-link-fail-');
-        $this->pmssWriteExecutableFile($venvDir.'/bin/python', "#!/bin/sh\nexit 0\n");
+        $this->pmssWriteExecutableFile($venvDir.'/bin/python', "#!/bin/sh\nif [ \"\$3\" = \"--version\" ]; then echo \"pip 24.0 from stub (python 3.11)\"; fi\nexit 0\n");
         $cliBin = $venvDir.'/bin/pyload';
         $this->pmssWriteExecutableFile($cliBin, "#!/bin/sh\nexit 0\n");
         $linkPath = $venvDir.'/missing-parent/pyload';
@@ -143,7 +192,7 @@ class PythonVenvHelperTest extends TestCase
         $messages = [];
         $venvDir = $this->pmssMakeTempDir('pmss-python-venv-failed-install-');
         $this->pmssWriteExecutableFiles($venvDir.'/bin', [
-            'python' => "#!/bin/sh\nif [ \"\$5\" = bad-package ]; then exit 23; fi\nexit 0\n",
+            'python' => "#!/bin/sh\nif [ \"\$3\" = \"--version\" ]; then echo \"pip 24.0 from stub (python 3.11)\"; exit 0; fi\nif [ \"\$5\" = bad-package ]; then exit 23; fi\nexit 0\n",
             'pyload' => "#!/bin/sh\nexit 0\n",
         ]);
         $linkPath = $this->pmssMakeTempDir('pmss-python-failed-link-').'/pyload';
@@ -174,7 +223,7 @@ class PythonVenvHelperTest extends TestCase
         $messages = [];
         $venvDir = $this->pmssMakeTempDir('pmss-python-venv-failed-tooling-');
         $this->pmssWriteExecutableFiles($venvDir.'/bin', [
-            'python' => "#!/bin/sh\nif [ \"\$5\" = pip ]; then exit 23; fi\nexit 0\n",
+            'python' => "#!/bin/sh\nif [ \"\$3\" = \"--version\" ]; then echo \"pip 24.0 from stub (python 3.11)\"; exit 0; fi\nif [ \"\$5\" = pip ]; then exit 23; fi\nexit 0\n",
             'pyload' => "#!/bin/sh\nexit 0\n",
         ]);
         $linkPath = $this->pmssMakeTempDir('pmss-python-tooling-link-').'/pyload';
