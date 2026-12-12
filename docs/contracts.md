@@ -247,6 +247,10 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   account `bin/` tree; the panel helper lives in `www/`. Shared cleanup must retain
   those contracts and establish guiv delivery closure before adding a required
   dependency across these files (ADR 0022); updater inventory alone is insufficient.
+  The similar PID-capture cleanup in `pmssHermesStart()` closes three pipes and
+  reaps the still-owned launcher without terminating it. A common cleanup helper
+  must preserve this separate lifecycle rather than apply the capture helpers'
+  terminate-then-reap policy to every caller.
 
 - `pmssCliReturnWithStderr(string $message, int $exitCode = 1): int` writes the
   message verbatim to stderr and returns the supplied code. CLI failure paths
