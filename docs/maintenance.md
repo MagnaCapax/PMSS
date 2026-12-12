@@ -78,6 +78,19 @@ are frequently used during day-to-day operations:
   When stdout is redirected, the script emits empty lines during silent steps so remote readers remain connected; the completion line remains the last non-empty line. Interactive runs retain their existing output.
   Account socket cleanup runs under the account UID with a clean environment, isolated pseudo-terminal, and closed stdin. A preinstall marker is retained if the passwd entry remains after the final deletion attempt.
 
+The mode-3 lifecycle survey retained the termination sequence: retire routes,
+refresh nginx, release ports, then purge the home and recreate backups
+synchronously. Releasing a port before retiring its route can expose a newly
+assigned service through the old route; starting the unbounded purge earlier
+can strand the bounded cleanup when the caller times out. These constraints
+are explicit in `scripts/terminateUser.php`, and
+`TerminateUserContractTest::testTerminateUserPurgesHomeAndBackupsSynchronously()`
+pins the cleanup order in that entrypoint. No substantial, behavior-preserving
+consolidation was established within the run budget; the uncertainty stop
+applied. Runtime LOC delta 0; concepts delta 0; no new behavior lock was added,
+so the simplification objective remains unmet. Runtime and tests are unchanged;
+execution remains on the testing machine/CI.
+
 rTorrent process-row decoders reject NUL-containing observations before trimming
 and non-string list entries before conversion. Rejected executor rows supply no
 PIDs, and rejected state rows supply no restart-safety evidence. Valid rows keep
