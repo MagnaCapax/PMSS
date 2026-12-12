@@ -556,6 +556,26 @@ lesson is separate. Documentation whitespace review applies; no PHP/shell files
 or symbols changed. Tests remain on the testing VM/CI; cooling-period and
 protected harness files remain untouched.
 
+## Customer statistics decomposition review (2026-12-12)
+
+A bounded mode-3 review covered the port allocator, quota snapshots, transfer
+metadata, resource/traffic processors, MOTD, web configuration and customer
+statistics beyond the recent-file candidates. The statistics page already
+delegates resource projections, charts and traffic rendering to local helpers.
+Its facade preflights the complete group before loading, retaining the legacy
+single-file-loader fallback and the unavailable result for incomplete delivery.
+`PanelFacadeLoaderCompatibilityTest::testLegacyLoaderLoadsCompleteGroupsInOrder()`
+also requires the batch API to remain absent with the older loader. Extracting
+more presentation files alone does not establish fewer execution concepts or
+resolve the delivery prerequisite above.
+
+No safe, substantial net-negative arc was established within 20 files/2,000
+changed lines; the architectural/uncertainty stop applies. Cumulative runtime
+LOC delta 0; concepts delta 0; no new behavior lock. The simplification objective
+remains unmet. Runtime, tests, cooling-period files and protected harness paths
+are unchanged. Documentation whitespace review applies; no PHP/shell syntax
+checks or deleted-symbol searches apply. Tests remain on the testing VM/CI.
+
 ## References
 
 - #1254
