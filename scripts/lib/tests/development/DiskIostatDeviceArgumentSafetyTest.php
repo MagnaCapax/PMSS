@@ -28,14 +28,14 @@ class DiskIostatDeviceArgumentSafetyTest extends TestCase
 
     public function testOptionShapedDevicesFailBeforeBinaryLookupOrQuoting(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('DiskIostatDeviceArgumentFixture', ['observe', 'operationObserve']).'require_once '
+        $this->assertSame(array_fill(0, 48, [false, 'Unsafe block device name for iostat', []]),
+            $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('DiskIostatDeviceArgumentFixture', ['observe', 'operationObserve']).'require_once '
             .var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 class RuntimeException extends \RuntimeException {}
 function pmssCommandPath($name) { return observe(['lookup', $name], '/fixture/iostat', 'lookup'); }
 function escapeshellarg($value) { observe(['quote', $value], null, 'quote'); return \escapeshellarg($value); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/diskIostat/devices.php', 'DiskIostatDeviceArgumentFixture');
-        $script .= <<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/diskIostat/devices.php', 'DiskIostatDeviceArgumentFixture').<<<'PHP'
 $results = [];
 foreach (['-', '--', '--help', '-V', '-x', '-123', '-disk.name', '--disk_name'] as $device) {
     foreach (['', '/fixture/iostat'] as $binary) {
@@ -48,9 +48,7 @@ foreach (['-', '--', '--help', '-V', '-x', '-123', '-disk.name', '--disk_name'] 
     }
 }
 echo json_encode($results);
-PHP;
-        $this->assertSame(array_fill(0, 48, [false, 'Unsafe block device name for iostat', []]),
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testValidDeviceArgumentsRetainTheirCommandBytes(): void

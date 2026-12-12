@@ -8,7 +8,12 @@ class ResourceV1RootInputSafetyTest extends TestCase
 {
     public function testMalformedRootsCannotReachCounterOrPressureReaders(): void
     {
-        $script = $this->rootFixture().<<<'PHP'
+        $expected = [];
+        // Billing keeps its null sample; shared acquisition and telemetry keep empty arrays.
+        for ($i = 0; $i < 5; ++$i) {
+            foreach ([[], [], [], null, []] as $sample) $expected[] = [$sample, []];
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->rootFixture().<<<'PHP'
 $rows = [];
 foreach (['', "\0", "\0/fixture/cgroup", "/fixture/cg\0roup", "/fixture/cgroup\0"] as $root) {
     foreach ([null, [], ['cpu_usage_nsec']] as $wanted) {
@@ -21,30 +26,12 @@ foreach (['', "\0", "\0/fixture/cgroup", "/fixture/cg\0roup", "/fixture/cgroup\0
     $rows[] = [pmssUserMetricsCollect(1234, $root), $GLOBALS['calls']];
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        // Billing keeps its null sample; shared acquisition and telemetry keep empty arrays.
-        for ($i = 0; $i < 5; ++$i) {
-            foreach ([[], [], [], null, []] as $sample) $expected[] = [$sample, []];
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testValidRootsPreserveSelectionDefaultsAndPressurePaths(): void
     {
         $roots = [null, '/fixture/cgroup', '/fixture/cgroup///', 'relative-cgroup', '/', '///', '0', ' '];
-        $script = $this->rootFixture().'$roots = '.var_export($roots, true).';'.<<<'PHP'
-$rows = [];
-foreach ($roots as $root) {
-    $GLOBALS['calls'] = [];
-    $selected = pmssResourceV1ReadMetrics(1234, $root, ['cpu_usage_nsec', 'mem_rss']);
-    $selectedCalls = $GLOBALS['calls'];
-    $GLOBALS['calls'] = [];
-    $telemetry = pmssUserMetricsCollect(1234, $root);
-    $rows[] = [$selected, $selectedCalls, $telemetry, count($GLOBALS['calls']), array_slice($GLOBALS['calls'], -3)];
-}
-echo json_encode($rows);
-PHP;
         $expected = [];
         foreach ($roots as $root) {
             $root = rtrim($root ?? '/sys/fs/cgroup', '/');
@@ -60,7 +47,18 @@ PHP;
                     ['pressure', $root.'/unified'.$slice.'memory.pressure']],
             ];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->rootFixture().'$roots = '.var_export($roots, true).';'.<<<'PHP'
+$rows = [];
+foreach ($roots as $root) {
+    $GLOBALS['calls'] = [];
+    $selected = pmssResourceV1ReadMetrics(1234, $root, ['cpu_usage_nsec', 'mem_rss']);
+    $selectedCalls = $GLOBALS['calls'];
+    $GLOBALS['calls'] = [];
+    $telemetry = pmssUserMetricsCollect(1234, $root);
+    $rows[] = [$selected, $selectedCalls, $telemetry, count($GLOBALS['calls']), array_slice($GLOBALS['calls'], -3)];
+}
+echo json_encode($rows);
+PHP));
     }
 
     /** Load real collectors behind reader stubs, including scripts/lib/resources/v1.php. */

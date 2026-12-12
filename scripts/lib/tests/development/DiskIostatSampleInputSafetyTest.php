@@ -48,7 +48,7 @@ class DiskIostatSampleInputSafetyTest extends TestCase
     public function testCorruptCaptureSkipsSupplementalProbesAndPublication(): void
     {
         // Inline the real parser and controller; every downstream host effect is a refusal.
-        $script = <<<'PHP'
+        $this->assertSame([[0, "No iostat Device header found\n"], ['fixture-iostat']], $this->pmssRunInlinePhpJson(<<<'PHP'
 namespace DiskIostatSampleSafetyFixture;
 class RuntimeException extends \RuntimeException {}
 function pmssDiskIostatDiscoverDevices() { return ['sda']; }
@@ -61,17 +61,15 @@ function pmssProcMeminfoFieldsRead($path) { throw new \RuntimeException('unexpec
 function pmssPathTargetIsSafe($path, $directory, $missing) { throw new \RuntimeException('unexpected publication'); }
 function pmssFileWriteComplete($path, $content, $flags = 0) { throw new \RuntimeException('unexpected write'); }
 function copy($source, $target) { throw new \RuntimeException('unexpected copy'); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/diskIostat.php', 'DiskIostatSampleSafetyFixture',
-            ['diskIostat/sample.php', 'diskIostat/observe.php', 'testing/outputFixture.php']);
-        $script .= <<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/diskIostat.php', 'DiskIostatSampleSafetyFixture',
+            ['diskIostat/sample.php', 'diskIostat/observe.php', 'testing/outputFixture.php']).<<<'PHP'
 $calls = [];
 $runner = static function ($command) use (&$calls) {
     $calls[] = $command;
     return "Device r/s\ngrp1 1\n\0";
 };
 echo json_encode([pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssDiskIostatMain', [$runner]), $calls]);
-PHP;
-        $this->assertSame([[0, "No iostat Device header found\n"], ['fixture-iostat']], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

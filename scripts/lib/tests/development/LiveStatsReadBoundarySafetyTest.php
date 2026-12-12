@@ -9,7 +9,7 @@ class LiveStatsReadBoundarySafetyTest extends TestCase
 {
     public function testMalformedPathsStopBeforeFilesystemAccess(): void
     {
-        $script = <<<'PHP'
+        $this->assertSame(array_fill(0, 5, [null, []]), $this->pmssRunInlinePhpJson(<<<'PHP'
 namespace LiveStatsReadPathFixture;
 function is_link($path) { throw new \RuntimeException('unexpected link probe'); }
 function is_file($path) { throw new \RuntimeException('unexpected file probe'); }
@@ -20,70 +20,51 @@ foreach (['', "\0", "\0/fixture/log", "/fixture/log\0", "/fixture/\0log"] as $pa
     $results[] = [pmssLiveStatsLastLine($path), pmssLiveStatsRingRead($path)];
 }
 echo json_encode($results);
-PHP;
-        $this->assertSame(array_fill(0, 5, [null, []]), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testUnusableSizesCloseWithoutSeekingOrReading(): void
     {
-        $script = $this->tailFixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 12, [null, ['size', 'close'], false]), $this->pmssRunInlinePhpJson($this->tailFixture().<<<'PHP'
 $results = [];
 foreach ([false, null, -1, PHP_INT_MIN, 0.0, 7.5, '7', true, [], new \stdClass(), INF, NAN] as $size) {
     $results[] = tailObserve(['size' => $size]);
 }
 echo json_encode($results);
-PHP;
-        $this->assertSame(array_fill(0, 12, [null, ['size', 'close'], false]), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testUnusableHandleMetadataClosesWithoutSeekingOrReading(): void
     {
-        $script = $this->tailFixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 8, [null, ['size', 'close'], false]), $this->pmssRunInlinePhpJson($this->tailFixture().<<<'PHP'
 $results = [];
 foreach ([false, null, [], ['ino' => 7], true, '7', 7, new \stdClass()] as $metadata) {
     $results[] = tailObserve($metadata);
 }
 echo json_encode($results);
-PHP;
-        $this->assertSame(array_fill(0, 8, [null, ['size', 'close'], false]), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testValidSizesPreserveOffsetsReadBudgetAndResult(): void
     {
-        $script = $this->tailFixture().<<<'PHP'
+        $expected = [];
+        foreach ([0, 7, 1024, 1025, 2048, PHP_INT_MAX] as $size) {
+            $expected[] = ['latest', ['size', ['seek', max(0, $size - 1024)], ['read', 1024], 'close'], false];
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->tailFixture().<<<'PHP'
 $results = [];
 foreach ([0, 7, 1024, 1025, 2048, PHP_INT_MAX] as $size) {
     $results[] = tailObserve(['size' => $size], 'relative.log');
 }
 echo json_encode($results);
-PHP;
-        $expected = [];
-        foreach ([0, 7, 1024, 1025, 2048, PHP_INT_MAX] as $size) {
-            $expected[] = ['latest', ['size', ['seek', max(0, $size - 1024)], ['read', 1024], 'close'], false];
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testRingPathsAndUnavailablePayloadsKeepTheirResults(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('LiveStatsRingReadFixture', ['observe', 'operationObserve']).<<<'PHP'
-function is_link($path) { return observe(['link', $path], $GLOBALS['case'] === 'link', 'link'); }
-function is_file($path) { return observe(['file', $path], $GLOBALS['case'] !== 'missing', 'file'); }
-function file_get_contents($path) { return observe(['read', $path], $GLOBALS['payload'], 'read'); }
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/liveStats.php', 'LiveStatsRingReadFixture');
         $paths = ['/fixture/ring.json', 'relative.json', './-ring.json'];
         $cases = ['valid' => '{"samples":[{"t":1}]}', 'empty' => '{"samples":[]}', 'invalid' => '{',
             'shape' => '{"samples":1}', 'failed' => false, 'link' => '', 'missing' => ''];
-        $script .= '[$paths, $cases] = '.var_export([$paths, $cases], true).';'.<<<'PHP'
-$results = [];
-foreach ($paths as $path) {
-    foreach ($cases as $case => $payload) {
-        $results[] = operationObserve(__NAMESPACE__.'\\pmssLiveStatsRingRead', [$path]);
-    }
-}
-echo json_encode($results);
-PHP;
         $expected = [];
         foreach ($paths as $path) foreach ($cases as $case => $payload) {
             $events = [['link', $path]];
@@ -91,7 +72,22 @@ PHP;
             if (!in_array($case, ['link', 'missing'], true)) $events[] = ['read', $path];
             $expected[] = [$case === 'valid' ? [['t' => 1]] : [], $events];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('LiveStatsRingReadFixture', ['observe', 'operationObserve']).<<<'PHP'
+function is_link($path) { return observe(['link', $path], $GLOBALS['case'] === 'link', 'link'); }
+function is_file($path) { return observe(['file', $path], $GLOBALS['case'] !== 'missing', 'file'); }
+function file_get_contents($path) { return observe(['read', $path], $GLOBALS['payload'], 'read'); }
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/liveStats.php', 'LiveStatsRingReadFixture')
+            .'[$paths, $cases] = '.var_export([$paths, $cases], true).';'.<<<'PHP'
+$results = [];
+foreach ($paths as $path) {
+    foreach ($cases as $case => $payload) {
+        $results[] = operationObserve(__NAMESPACE__.'\\pmssLiveStatsRingRead', [$path]);
+    }
+}
+echo json_encode($results);
+PHP));
     }
 
     /** Replace acquisition and observations; only a private memory stream is opened. */

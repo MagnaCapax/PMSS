@@ -193,6 +193,11 @@ line output, or `pmssExecInlinePhpWithTempStderr()` for a tracked stderr file.
 Both reuse the shell runners; callers retain environment, redirection, timeout,
 process descriptors and assertions. These fixtures run only on testing machines.
 
+Disk-iostat argument/sample, benchmark-target, live-statistics read and cgroup-v1
+root fixtures pass single-use child-source compositions directly to the JSON
+runner. Embedded PHP, module/export order, input matrices and assertions stay
+unchanged; devbox verification checks syntax without executing these fixtures.
+
 Array-shaped JSON outputs use `TestCase::pmssDecodeJsonArray()`; JSON fixture
 files use `pmssReadJsonArrayFile()`. Keep exit-status checks, scenario assertions
 and custom decode diagnostics at callers; nullable or scalar JSON stays explicit.
