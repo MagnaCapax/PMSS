@@ -603,6 +603,18 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   whitespace review applies, no PHP/shell files or symbols changed, and execution
   tests remain on the testing VM/CI. Cooling-period and harness files stay intact.
 
+  The 2026-12-12 mode-4 devbox inventory covered 5,499 tracked paths and
+  selected 3,703 PHP, shell, JavaScript, Lua or prefix-detected sources, including
+  bundled code. Eight-significant-line variable-normalized windows (200-byte
+  minimum) found 439 overlapping three-file fingerprints across that inventory.
+  The runtime-only pass across 1,094 paths outside named bundled/test trees
+  found five overlapping groups, all in these facade fallbacks. Fingerprints
+  do not prove equivalence or exclude shorter duplication. Source, contract and
+  compatibility-test review retained ADR 0322's unresolved delivery prerequisite;
+  the architectural stop applies. Consolidation remains unmet: cumulative runtime
+  LOC delta 0; concepts delta 0. No runtime, cooling-period or harness edits;
+  documentation diff review only, with test execution left to the testing VM/CI.
+
 ## Recently Completed
 
 - Single-run locking for updates is implemented (lock + JSON events) in `ab31f8b`.
