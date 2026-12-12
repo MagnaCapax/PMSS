@@ -72,7 +72,7 @@ class UserTransferEternalHoldTest extends TestCase
     /** Run the real helper with intercepted account command construction, execution and logs. */
     private function hold(array $codes, int $listRc = 0, string $stdout = 'pm1 stopped', string $stderr = ''): array
     {
-        $script = <<<'PHP'
+        return $this->pmssRunInlinePhpJson(<<<'PHP'
 namespace TransferEternalHoldFixture;
 function pmssBuildUserShellNoPamCommand($user, $command) { return 'account:'.$user.' '.$command; }
 function pmssLogWhitespaceCollapse($text) { return preg_replace('/\s+/', ' ', $text); }
@@ -86,12 +86,11 @@ function runStep($label, $command) {
     if (!$GLOBALS['codes']) throw new \LogicException('Unexpected hold attempt');
     return array_shift($GLOBALS['codes']);
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/userTransfer/eternalHold.php', 'TransferEternalHoldFixture');
-        $script .= '$codes = '.var_export($codes, true).'; $listRc = '.$listRc.';'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/userTransfer/eternalHold.php', 'TransferEternalHoldFixture')
+            .'$codes = '.var_export($codes, true).'; $listRc = '.$listRc.';'
             .'$stdout = '.var_export($stdout, true).'; $stderr = '.var_export($stderr, true).';'
             .'$calls = $logs = []; $rc = pmssUserTransferTargetEternalHold("fixtur01", 1800000000);'
-            .'echo json_encode(["rc" => $rc, "calls" => $calls, "logs" => $logs]);';
-        return $this->pmssRunInlinePhpJson($script);
+            .'echo json_encode(["rc" => $rc, "calls" => $calls, "logs" => $logs]);');
     }
 }

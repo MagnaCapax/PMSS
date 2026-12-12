@@ -10,7 +10,18 @@ class QuotaRecoveryStateInputSafetyTest extends TestCase
     public function testHeaderCompletionGuardsFreshFileRecovery(): void
     {
         // Exercise scripts/lib/quota/recovery.php with memory streams and no quota commands.
-        $script = \PMSS\Testing\ProcessFixture\source('QuotaHeaderCompletionFixture', ['caseKinds', 'fault', 'releaseThenObserve']).<<<'PHP'
+        $expected = [];
+        // Valid headers and read errors retain limits; corrupt/short strings allow fresh recovery.
+        foreach ([false, false, true, true, true, true, true, false] as $invalid) {
+            foreach ([true, false] as $closed) {
+                foreach (['none', 'read', 'close', 'both'] as $fault) {
+                    $commands = $fault === 'none' ? ['quotacheck -vumn'.($closed && $invalid ? 'cb' : '').' /home'] : null;
+                    array_push($expected, ...array_fill(0, 2, [$commands, true, 1, false]));
+                }
+            }
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('QuotaHeaderCompletionFixture', ['caseKinds', 'fault', 'releaseThenObserve']).<<<'PHP'
 function is_file($path) { return true; }
 function fopen($path, $mode) { return $GLOBALS['stream'] = \pmssTestingMemoryStreamCreate(); }
 function fread($handle, $length) {
@@ -25,9 +36,8 @@ function pmssQuotaHomeDeclaredTypes(...$args) { return ['user']; }
 function pmssQuotaCommandRun(...$args) {
     return ['rc' => 0, 'output' => 'user quota on /home (/dev/fixture0) is off'];
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/recovery.php', 'QuotaHeaderCompletionFixture');
-        $script .= <<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/recovery.php', 'QuotaHeaderCompletionFixture').<<<'PHP'
 $results = [];
 foreach ([hex2bin('111fc0d900000000'), hex2bin('111fc0d901000000'),
     hex2bin('111fc0d902000000'), hex2bin('2719c0d900000000'), str_repeat("\0", 8), '', 'short', false] as $header) {
@@ -45,18 +55,7 @@ foreach ([hex2bin('111fc0d900000000'), hex2bin('111fc0d901000000'),
     }
 }
 echo json_encode($results);
-PHP;
-        $expected = [];
-        // Valid headers and read errors retain limits; corrupt/short strings allow fresh recovery.
-        foreach ([false, false, true, true, true, true, true, false] as $invalid) {
-            foreach ([true, false] as $closed) {
-                foreach (['none', 'read', 'close', 'both'] as $fault) {
-                    $commands = $fault === 'none' ? ['quotacheck -vumn'.($closed && $invalid ? 'cb' : '').' /home'] : null;
-                    array_push($expected, ...array_fill(0, 2, [$commands, true, 1, false]));
-                }
-            }
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testCorruptObservationsCannotAuthorizeRecoveryOrHeaderReads(): void
@@ -87,29 +86,6 @@ PHP;
         $cases[] = [false, null, 0, $off, '', []];
         $cases[] = [true, $both, 0, $off."\0", '', ['quotacheck -avugmn']];
 
-        $script = <<<'PHP'
-namespace QuotaRecoveryStateFixture;
-function pmssQuotaHomeDeclaredTypes($log, $path, $context) { return $GLOBALS['types']; }
-function is_file($path) {
-    $GLOBALS['headers'][] = $path;
-    return false;
-}
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/commands.php', 'QuotaRecoveryStateFixture', ['recovery.php']);
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
-$results = [];
-foreach ($cases as [$quotaOffOk, $types, $rc, $stdout, $stderr]) {
-    $GLOBALS['headers'] = [];
-    $commands = [];
-    $runner = static function ($command) use (&$commands, $rc, $stdout, $stderr) {
-        $commands[] = $command;
-        return ['rc' => $rc, 'stdout' => $stdout, 'stderr' => $stderr];
-    };
-    $checks = pmssQuotaFixCheckCommands($quotaOffOk, $runner, null, '/fixture/fstab', '/fixture/quota');
-    $results[] = [$checks, $commands, $GLOBALS['headers']];
-}
-echo json_encode($results);
-PHP;
         $expected = [];
         foreach ($cases as [$quotaOffOk, $types, $rc, $stdout, $stderr, $checks]) {
             $queried = !$quotaOffOk && $types !== null && $types !== [];
@@ -122,6 +98,28 @@ PHP;
             }
             $expected[] = [$checks, $queried ? ['quotaon -p /home'] : [], $headers];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(<<<'PHP'
+namespace QuotaRecoveryStateFixture;
+function pmssQuotaHomeDeclaredTypes($log, $path, $context) { return $GLOBALS['types']; }
+function is_file($path) {
+    $GLOBALS['headers'][] = $path;
+    return false;
+}
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/commands.php', 'QuotaRecoveryStateFixture', ['recovery.php'])
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
+$results = [];
+foreach ($cases as [$quotaOffOk, $types, $rc, $stdout, $stderr]) {
+    $GLOBALS['headers'] = [];
+    $commands = [];
+    $runner = static function ($command) use (&$commands, $rc, $stdout, $stderr) {
+        $commands[] = $command;
+        return ['rc' => $rc, 'stdout' => $stdout, 'stderr' => $stderr];
+    };
+    $checks = pmssQuotaFixCheckCommands($quotaOffOk, $runner, null, '/fixture/fstab', '/fixture/quota');
+    $results[] = [$checks, $commands, $GLOBALS['headers']];
+}
+echo json_encode($results);
+PHP));
     }
 }

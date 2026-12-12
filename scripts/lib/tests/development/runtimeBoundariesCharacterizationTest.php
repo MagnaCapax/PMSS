@@ -9,18 +9,18 @@ class RuntimeBoundariesCharacterizationTest extends TestCase
 {
     public function testEnvironmentAloneExportsEveryResponsibilityWithoutOutput(): void
     {
-        $script = '[, $output] = pmssTestingStdoutCapture(static function () { require_once '.var_export(dirname(__DIR__, 2).'/runtime/environment.php', true).'; }); echo json_encode([$output, '
+        $this->assertSame(['', '/var/log/pmss', '/var/run/pmss', '/var/lib/pmss', "printf 'a b' '0'",
+            12, 1572864, [0, PHP_INT_MAX, null, PHP_INT_MIN, null, -1, null, null],
+            [1 => ['a', 'b'], 2 => ['0']], [0.25], true], $this->pmssRunRepoInlinePhpRequireJson(
+            'scripts/lib/testing/outputFixture.php',
+            '[, $output] = pmssTestingStdoutCapture(static function () { require_once '.var_export(dirname(__DIR__, 2).'/runtime/environment.php', true).'; }); echo json_encode([$output, '
             .'pmssLogDir(), pmssRuntimeDir(), pmssStateDir(), pmssBuildCommand("printf", ["a b", "0"]), '
             .'pmssUnsignedDecimalIntParse("00012"), pmssParseSizeToBytes("1.5 MiB"), '
             .'array_map("pmssIntAdd", [0, PHP_INT_MAX, PHP_INT_MAX, PHP_INT_MIN, PHP_INT_MIN, PHP_INT_MAX, null, 0], '
             .'[0, 0, 1, 0, -1, PHP_INT_MIN, 0, null]), '
             .'iterator_to_array(pmssConfigTextRows("#skip\\na b\\n0", 1)), '
-            .'pmssIopingSamplesMsFromOutput("time=250 us"), function_exists("pmssCommandPath")]);';
-        $this->assertSame(['', '/var/log/pmss', '/var/run/pmss', '/var/lib/pmss', "printf 'a b' '0'",
-            12, 1572864, [0, PHP_INT_MAX, null, PHP_INT_MIN, null, -1, null, null],
-            [1 => ['a', 'b'], 2 => ['0']], [0.25], true], $this->pmssRunRepoInlinePhpRequireJson(
-                'scripts/lib/testing/outputFixture.php', $script,
-                ['PMSS_LOG_DIR' => '', 'PMSS_RUNTIME_DIR' => '', 'PMSS_STATE_DIR' => ''], '2>/dev/null', true));
+            .'pmssIopingSamplesMsFromOutput("time=250 us"), function_exists("pmssCommandPath")]);',
+            ['PMSS_LOG_DIR' => '', 'PMSS_RUNTIME_DIR' => '', 'PMSS_STATE_DIR' => ''], '2>/dev/null', true));
     }
 
     public function testByteFormattingKeepsPromotionRoundingAndMinimumUnits(): void
@@ -66,23 +66,22 @@ class RuntimeBoundariesCharacterizationTest extends TestCase
             [true, 0, [$running, $exited], [10], false, 7, false, [['status'], ['sleep', 200000], ['status'], ['close']]],
             [false, 5, [], [10], true, 124, true, [['timeout']]],
         ] as [$inherited, $timeout, $statuses, $times, $drainTimeout, $rc, $timedOut, $tail]) {
-            $script = $this->pmssReadRepoFile('scripts/lib/tests/fixtures/runtimeProcessCharacterization.php');
+            $expected = ['rc' => $rc, 'stdout' => $inherited ? '' : 'out', 'stderr' => $inherited ? '' : 'err',
+                'timed_out' => $timedOut, 'launch_failed' => false, 'pipe_failed' => false];
+            $trace = array_merge([['open', $inherited]], $inherited ? [] : [['drain']], $tail);
             // Supply the real pipe descriptor helper while keeping process I/O stubbed.
-            $script = substr($script, 5).'require_once '
+            $this->assertSame([$expected, $trace], $this->pmssRunInlinePhpJson(
+                substr($this->pmssReadRepoFile('scripts/lib/tests/fixtures/runtimeProcessCharacterization.php'), 5).'require_once '
                 .var_export(dirname(__DIR__, 2).'/runtime/commandPipes.php', true).';'
                 .$this->pmssInlinePhpLibraryInNamespace(
-                'scripts/lib/runtime/commandProcess.php', 'RuntimeProcessCharacterization');
-            $script .= '$GLOBALS["case"] = '.var_export(['inherited' => $inherited, 'timeout' => $timeout,
+                'scripts/lib/runtime/commandProcess.php', 'RuntimeProcessCharacterization')
+                .'$GLOBALS["case"] = '.var_export(['inherited' => $inherited, 'timeout' => $timeout,
                 'statuses' => $statuses, 'times' => $times, 'drain_timeout' => $drainTimeout], true).';'.<<<'PHP'
 $GLOBALS['trace'] = [];
 $result = pmssCommandProcessCapture('fixture-command', 'fixture-command', $GLOBALS['case']['timeout'],
     0, false, '', 1, false, '', null, null, $GLOBALS['case']['inherited']);
 echo json_encode([$result, $GLOBALS['trace']]);
-PHP;
-            $expected = ['rc' => $rc, 'stdout' => $inherited ? '' : 'out', 'stderr' => $inherited ? '' : 'err',
-                'timed_out' => $timedOut, 'launch_failed' => false, 'pipe_failed' => false];
-            $trace = array_merge([['open', $inherited]], $inherited ? [] : [['drain']], $tail);
-            $this->assertSame([$expected, $trace], $this->pmssRunInlinePhpJson($script));
+PHP));
         }
     }
 }
