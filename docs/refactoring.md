@@ -2105,3 +2105,28 @@ legacy absent-batch-API contract. The architectural stop applies: no extraction,
 cumulative runtime LOC delta 0; concepts delta 0; consolidation remains unmet.
 Only this survey record changed. Diff/whitespace review applies; no PHP/shell
 syntax checks or deleted-symbol searches apply. Tests remain on the testing VM/CI.
+
+The mode-4 survey at `127e37718` inventoried 5,482 tracked paths and selected
+3,765 source paths by extension or PHP/shebang prefix. Four- and seven-significant-
+line windows (27 bytes per line minimum average, variable normalization) across 2,365
+paths outside selected bundled and protected harness trees found 47 overlapping
+three-file groups. A separate variable/literal-normalized PHP body pass found
+22 three-file groups among 13,040 bodies of at least 18 tokens; heredocs were
+single literals, so these fingerprints do not establish embedded-source equality.
+Forty-five-token windows across 1,050 runtime PHP paths found 111 overlapping
+groups, including literal catalogs, process selectors and known facade fallbacks.
+
+Independent review of the seven matching topology/discovery fixture factories
+confirmed that they already share `testing/processFixture.php` and the namespace
+loader. Their embedded shims retain different observations, topology results and
+injected-reader policies. The identical exit-check/JSON-decoding triplet in
+`BootTuningStagesCharacterizationTest`, `LocaleBaselineCharacterizationTest` and
+the three `IoPriorityAccount*CharacterizationTest` fixtures belongs with the
+inline-PHP methods in `scripts/lib/tests/common/TestCase.php`. That target is
+excluded by this run's hard harness restriction; replacing it with
+`pmssRunInlinePhpJson()` would lose its explicit exit-status assertion and
+separate stderr diagnostic. No safe, substantial extraction was established;
+the uncertainty stop applies. Cumulative runtime LOC delta 0; concepts delta 0;
+consolidation remains unmet. Only this record changed. Diff/whitespace review
+applies; no PHP/shell syntax checks or deleted-symbol searches apply. Tests remain
+on the testing VM/CI.
