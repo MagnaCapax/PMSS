@@ -38,6 +38,13 @@ Resource accumulation already shares its window/day total calculations in
 `resources/accumulator.php`. Stored payload projections retain different contracts:
 finite required metrics, zero defaults for missing legacy operation counts, and
 legacy casts for optional current readings. See the [resource contracts](../contracts.md).
+The text codec also maps the collected `cpu_nsec` field to the parsed `cpu`
+field and retains historical record layouts. Its standalone include must not
+load either aggregation class, as asserted by
+`ResourceLogCodecCharacterizationTest::testCodecAndLiveReaderLoadWithoutResourceAggregation()`.
+`ResourceStatsAccumulatorTest::testPersistedPayloadByteSnapshots()` already
+locks serialized aggregate payloads, including sample order and daily buckets.
+These existing locks constrain a shared field model; this review adds no tests.
 Moving these operations alone retains their concepts; unifying their conversions
 must preserve those distinctions. No substantial, safe net-negative arc was
 established, so the run stopped under its uncertainty condition.
