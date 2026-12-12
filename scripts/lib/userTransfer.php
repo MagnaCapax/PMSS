@@ -20,25 +20,8 @@
 
 require_once __DIR__.'/userLifecycle.php';
 require_once __DIR__.'/update/systemPrep/renderNodeAccess.php';
-pmssRequireRelativeFiles(__DIR__, ['update/runtime/commands.php', 'userTransfer/cliParse.php', 'userTransfer/postSetup.php', 'userTransfer/transferRuntime.php', 'userTransfer/eternalHold.php']);
+pmssRequireRelativeFiles(__DIR__, ['update/runtime/commands.php', 'userTransfer/cliParse.php', 'userTransfer/postSetup.php', 'userTransfer/transferRuntime.php', 'userTransfer/eternalHold.php', 'userTransfer/execution.php']);
 require_once __DIR__.'/userTransfer/repeatSafety.php';
-
-/** Build scratch script payloads keyed to pmssUserTransferScratchPaths(). */
-function pmssUserTransferScratchPayloads(array $cfg, array $paths = []): array
-{
-    $paths = $paths ?: pmssUserTransferScratchPaths('/root/pmss-userTransfer-<generated>');
-    return [
-        'expect' => pmssUserTransferBuildExpectWrapper()."\n",
-        'authProbe' => pmssUserTransferBuildAuthProbe($cfg),
-        'identityProbe' => pmssUserTransferBuildIdentityProbe($cfg),
-        'namespaceProbe' => pmssUserTransferBuildNamespaceProbe($cfg),
-        'mainScript' => pmssUserTransferBuildRsyncMain($cfg),
-        'finalScript' => pmssUserTransferBuildRsyncFinal($cfg),
-        'remoteSizeScript' => pmssUserTransferBuildRemoteSizeProbe($cfg),
-        'qbittorrentProbeScript' => pmssUserTransferBuildQbittorrentCategoryProbe($cfg, $paths['qbittorrentConfig'], $paths['qbittorrentCategories']),
-        'dockerQuiesceScript' => pmssUserTransferBuildDockerQuiesce($cfg, $paths['dockerIds']),
-    ];
-}
 
 /**
  * Entry point used by scripts/util/userTransfer.php.
@@ -113,130 +96,18 @@ function pmssUserTransferMain(array $argv): int
         $sourceHeld = false;
         $targetHeld = false;
         $transferComplete = false;
-        $cleanup = static function () use ($scratchPaths, $scratch): void {
+        register_shutdown_function(static function () use ($scratchPaths, $scratch): void {
             pmssUserTransferScratchCleanup($scratch, $scratchPaths);
-        };
-        register_shutdown_function($cleanup);
+        });
 
         pmssUserTransferWriteFile($scratchPaths['expect'], pmssUserTransferBuildExpectWrapper()."\n", 0700);
         pmssUserTransferWriteFile($scratchPaths['authProbe'], pmssUserTransferBuildAuthProbe($cfg), 0700);
         pmssUserTransferWriteFile($scratchPaths['identityProbe'], pmssUserTransferBuildIdentityProbe($cfg), 0700);
 
         try {
-            // Validate credentials first so a bad password does not burn dozens of rsync passes.
-            $authRc = runStep('Validating remote SSH authentication', pmssBuildCommand($scratchPaths['expect'], [$scratchPaths['authProbe']]));
-            if ($authRc !== 0) {
-                logMessage(sprintf('[ERR] Aborting user transfer: remote authentication pre-flight failed (rc=%d)', $authRc));
-                return 1;
-            }
-
-            $identityRc = runStep('Reading source ownership ranges', pmssBuildCommand($scratchPaths['expect'], [$scratchPaths['identityProbe']]));
-            if ($identityRc !== 0) {
-                throw new RuntimeException('Source ownership probe failed', 1);
-            }
-            $source = pmssUserTransferParseIdentity((string) ($GLOBALS['PMSS_LAST_COMMAND_OUTPUT']['stdout'] ?? ''));
-            $cfg['receiver'] = pmssUserTransferReceiverConfig($cfg['localUser'], $home, $source);
-            $cfg['senderFiltersXattrs'] = pmssUserTransferSenderFiltersXattrs($source['rsync'] ?? null);
-            if (!$cfg['senderFiltersXattrs']) {
-                logMessage('[WARN] Source rsync '.$source['rsync'].' is older than 3.1.3 and cannot parse xattr filters; '
-                    .'transferring without extended attributes');
-            }
-            pmssUserTransferWriteFile($scratchPaths['namespaceProbe'], pmssUserTransferBuildNamespaceProbe($cfg), 0700);
-            $localProbe = pmssBuildCommand('env', [
-                '-u', 'PMSS_USER_TRANSFER_PASSWORD', 'setpriv', '--reuid='.$cfg['receiver']['uid'],
-                '--regid='.$cfg['receiver']['gid'], '--clear-groups',
-                'unshare', '--map-auto', '--map-root-user', 'true',
-            ]);
-            $localRc = runStep('Probing target account user namespace', $localProbe);
-            $remoteRc = runStep('Probing source account user namespace', pmssBuildCommand($scratchPaths['expect'], [$scratchPaths['namespaceProbe']]));
-            $cfg['namespaceRsync'] = pmssUserTransferNamespaceRsyncAvailable($localRc, $remoteRc);
-            if (!$cfg['namespaceRsync']) {
-                logMessage('[INFO] Transfer rsync user namespace unavailable; using the existing receiver mapping');
-            }
-            foreach (pmssUserTransferScratchPayloads($cfg, $scratchPaths) as $key => $contents) {
-                if ($key !== 'expect' && $key !== 'authProbe' && $key !== 'identityProbe' && $key !== 'namespaceProbe') {
-                    pmssUserTransferWriteFile($scratchPaths[$key], $contents, 0700);
-                }
-            }
-
-            pmssUserTransferAssertSourceNotOlder($cfg, $home, $scratchPaths);
-            $lastMainRc = pmssUserTransferRunPasses('Pulling home data', $scratchPaths['expect'], $scratchPaths['mainScript'], $cfg['mainPasses'], $cfg['sleepMin'], $cfg['sleepMax']);
-            // Recovery copies files into a live account; the hand-over of services (Eternals holds, Docker) belongs
-            // to a migration only and must never pause, start or hold anything on the live account.
-            $recovery = !pmssUserTransferRunsHandOver($cfg);
-            if (!$recovery) {
-                $holdUntil = time() + 21600;
-                pmssUserTransferWriteFile($scratchPaths['sourceHoldScript'], pmssUserTransferBuildEternalSourceCommand($cfg, $holdUntil), 0700);
-                $sourceHeld = true;
-                if (runStep('Holding source Eternals', pmssBuildCommand($scratchPaths['expect'], [$scratchPaths['sourceHoldScript']])) !== 0) {
-                    throw new RuntimeException('Could not hold source Eternals before final transfer', 1);
-                }
-                $targetHeld = true;
-                if (pmssUserTransferTargetEternalHold($cfg['localUser'], $holdUntil) !== 0) {
-                    throw new RuntimeException('Could not hold target Eternals before final transfer', 1);
-                }
-            }
-            $lastFinalRc = pmssUserTransferRunPasses('Pulling volatile data', $scratchPaths['expect'], $scratchPaths['finalScript'], $cfg['finalPasses'], $cfg['sleepMin'], $cfg['sleepMax']);
-
-            $dockerIds = [];
-            $dockerQuiesceRc = 0;
-            if (!$recovery) {
-                $dockerQuiesceRc = runStep('Quiescing source rootless Docker containers', pmssBuildCommand($scratchPaths['expect'], [$scratchPaths['dockerQuiesceScript']]));
-                $dockerIds = pmssUserTransferValidDockerIds((string) @file_get_contents($scratchPaths['dockerIds']));
-                if ($dockerQuiesceRc === 0) {
-                    logMessage(sprintf('[INFO] Docker hand-over: %d running container(s) stopped on source', count($dockerIds)));
-                }
-            }
-            $dockerCount = count($dockerIds);
-            $dockerFinalRc = 0;
-            if ($dockerCount > 0 && $dockerQuiesceRc === 0) {
-                $dockerFinalRc = pmssUserTransferRunPasses('Pulling volatile data (containers stopped)', $scratchPaths['expect'], $scratchPaths['finalScript'], 1, 0, 0);
-            }
-
-            // Never promote a live or failed copy. A partial stop may need source recovery.
-            if ($dockerQuiesceRc !== 0 || !pmssUserTransferDockerRcTransferred($dockerFinalRc)) {
-                if ($dockerCount > 0) {
-                    pmssUserTransferWriteFile($scratchPaths['dockerStartScript'], pmssUserTransferBuildDockerStartScript($cfg, $dockerIds), 0700);
-                    runStep('Restarting source rootless Docker containers', pmssBuildCommand($scratchPaths['expect'], [$scratchPaths['dockerStartScript']]));
-                }
-                logMessage(sprintf('[ERR] Docker hand-over failed (quiesce rc=%d, final rc=%d); target containers not started', $dockerQuiesceRc, $dockerFinalRc));
-                return 1;
-            }
-
-            pmssUserTransferPostSetup($cfg, $home, $scratchPaths);
-
-            if ($dockerCount > 0) {
-                $dockerUtility = dirname(__DIR__).'/util/userDocker.php';
-                if (runStep('Starting rootless Docker for '.$cfg['localUser'], pmssBuildCommand('php', [$dockerUtility, $cfg['localUser'], 'start'])) !== 0) {
-                    throw new RuntimeException('Target rootless Docker start failed', 1);
-                }
-                // runStep records its command; keep container IDs in private scratch.
-                $dockerStartCommand = pmssBuildCommand('php', array_merge([$dockerUtility, $cfg['localUser'], 'start-containers'], $dockerIds));
-                pmssUserTransferWriteFile($scratchPaths['dockerStartScript'], "#!/bin/bash\nset -e\n".$dockerStartCommand."\n", 0700);
-                if (runStep('Starting transferred containers', pmssBuildCommand($scratchPaths['dockerStartScript'])) !== 0) {
-                    throw new RuntimeException('Target Docker container start failed', 1);
-                }
-            }
-
-            if ($cfg['printPassword']) {
-                logMessage('[WARN] Remote password: '.$password);
-            }
-
-            if (!pmssUserTransferRsyncRcTransferred($lastMainRc) || !pmssUserTransferRsyncRcTransferred($lastFinalRc)) {
-                logMessage(sprintf('[WARN] User transfer finished with errors (main rc=%d, final rc=%d)', $lastMainRc, $lastFinalRc));
-                return 1;
-            }
-
-            if (!$recovery) {
-                pmssUserTransferWriteFile($scratchPaths['sourceReleaseScript'], pmssUserTransferBuildEternalSourceOffCommand($cfg), 0700);
-                if (runStep('Keeping source Eternals off after transfer',
-                    pmssBuildCommand($scratchPaths['expect'], [$scratchPaths['sourceReleaseScript']])) !== 0) return 1;
-            }
-
-            pmssUserTransferRecordCompletion($cfg, $transferStore);
-            logMessage('[OK] User transfer complete');
-            $transferComplete = true;
-            return 0;
+            $rc = pmssUserTransferExecute($cfg, $home, $scratchPaths, $password, $transferStore, $sourceHeld, $targetHeld);
+            $transferComplete = $rc === 0;
+            return $rc;
         } finally {
             // Exactly one side may resume: source on failure, target on success.
             $eternalCleanup = pmssUserTransferEternalCleanupPlan($transferComplete, $sourceHeld, $targetHeld);

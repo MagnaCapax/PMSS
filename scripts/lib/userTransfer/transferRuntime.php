@@ -1,21 +1,20 @@
 <?php
 /**
  * Local runtime helpers for user transfers.
- * Owns password prompting, generated file writes, pass sleeps, and cleanup.
+ * Owns password prompting, generated file writes and pass sleeps; scratch lives in remoteScripts.php.
  *
  * @license GPL-3.0-only
  */
 
 require_once dirname(__DIR__).'/lighttpd/userFileWrite.php';
 require_once dirname(__DIR__).'/runtime.php';
+require_once __DIR__.'/remoteScripts.php';
 
 function pmssUserTransferWriteFile(string $path, string $contents, int $mode): void
 {
-    if (pmssAtomicWriteFile($path, $contents, $mode)) {
-        return;
+    if (!pmssAtomicWriteFile($path, $contents, $mode)) {
+        throw new RuntimeException('Failed writing: '.$path, 1);
     }
-
-    throw new RuntimeException('Failed writing: '.$path, 1);
 }
 
 function pmssUserTransferSleep(int $min, int $max, string $reason): void
@@ -86,72 +85,4 @@ function pmssUserTransferResolvePassword(): string
         throw new RuntimeException('Password mismatch', 1);
     }
     return $pass1;
-}
-
-function pmssUserTransferCreateScratchRoot(): string
-{
-    try {
-        $token = bin2hex(random_bytes(12));
-    } catch (Throwable $e) {
-        $token = sha1(microtime(true).'-'.mt_rand());
-    }
-    $scratch = '/root/pmss-userTransfer-'.$token;
-    if (!pmssDirEnsureExists($scratch, 0700)) {
-        throw new RuntimeException('Failed to create scratch directory: '.$scratch, 1);
-    }
-    @chmod($scratch, 0700);
-    return $scratch;
-}
-
-/**
- * Check generated cleanup targets before unlinking them.
- */
-function pmssUserTransferScratchPathIsInsideRoot(string $path, string $scratch): bool
-{
-    $path = pmssUserTransferScratchPathNormalize($path);
-    $scratch = pmssUserTransferScratchPathNormalize($scratch);
-    if ($path === null || $scratch === null || $scratch === '/') {
-        return false;
-    }
-
-    return strpos($path.'/', rtrim($scratch, '/').'/') === 0;
-}
-
-/**
- * Normalize absolute scratch paths without resolving symlink targets.
- */
-function pmssUserTransferScratchPathNormalize(string $path): ?string
-{
-    if ($path === '' || $path[0] !== '/' || strpos($path, "\0") !== false) {
-        return null;
-    }
-
-    $parts = [];
-    foreach (explode('/', $path) as $part) {
-        if ($part === '' || $part === '.') {
-            continue;
-        }
-        if ($part === '..') {
-            return null;
-        }
-        $parts[] = $part;
-    }
-
-    return '/'.implode('/', $parts);
-}
-
-function pmssUserTransferScratchCleanup(string $scratch, array $scratchPaths): void
-{
-    foreach ($scratchPaths as $path) {
-        if (!is_string($path) || !pmssUserTransferScratchPathIsInsideRoot($path, $scratch)) {
-            logMessage('[WARN] Skipping unsafe user transfer scratch cleanup path');
-            continue;
-        }
-        if (file_exists($path)) {
-            @unlink($path);
-        }
-    }
-    if (pmssUserTransferScratchPathIsInsideRoot($scratch, $scratch) && is_dir($scratch)) {
-        @rmdir($scratch);
-    }
 }

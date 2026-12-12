@@ -975,6 +975,18 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
 ## User Environment Orchestration – `scripts/lib/update/users.php` and submodules
 
 - User transfer – `scripts/util/userTransfer.php`
+  - The `userTransfer.php` facade owns CLI setup, credentials and shutdown/finally
+    cleanup. `userTransfer/execution.php` owns the ordered authenticated transfer;
+    its config and hold flags remain shared with the caller so failures retain
+    the same cleanup state. `dockerScripts.php` owns container handover as well
+    as its payload builders. `remoteScripts.php` owns scratch layout, payloads,
+    allocation and lexical cleanup guards; `transferRuntime.php` still exports
+    those helpers through its original include. There is one implementation of
+    each phase. Command bytes, modes, diagnostics, recovery behavior and return
+    codes remain unchanged. `UserTransferExecutionCharacterizationTest` locks
+    failure prefixes, hold flags, namespace fallback, private writes and pass
+    arguments; existing Docker and post-setup fixtures retain their assertions.
+    Characterization executes on the testing VM/CI; devbox checks syntax only.
   - Before the final pass, the target Eternals hold gets at most three attempts
     with the same expiry. Each failure logs an account-level Eternals listing
     bounded to 5 seconds (then a 2-second kill grace) and 8192 captured bytes,

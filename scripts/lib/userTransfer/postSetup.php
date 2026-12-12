@@ -51,8 +51,6 @@ function pmssUserTransferPostSetup(array $cfg, string $home, array $scratchPaths
     // before asking the local account to rename that directory.
     if ($remoteUser !== $localUser) {
         pmssUserTransferRenameRutorrentShare($home, $remoteUser, $localUser);
-    }
-    if ($remoteUser !== $localUser) {
         pmssUserTransferVerifyPayloadOwnership($localUser, $home);
     }
     pmssUserTransferRequestRtorrentRestart($home, $localUser);

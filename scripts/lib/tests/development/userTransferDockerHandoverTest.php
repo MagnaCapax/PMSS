@@ -83,18 +83,14 @@ class UserTransferDockerHandoverTest extends TestCase
         $this->assertSame(['post-setup'], $this->handover([], str_repeat('a', 64), true)['steps']);
     }
 
-    /** Load just the real hand-over block; all side effects are captured in memory. */
+    /** Load the real hand-over controller; all side effects are captured in memory. */
     private function handover(array $failures, string $ids = '', bool $recovery = false): array
     {
         static $loaded = false;
         if (!$loaded) {
-            $source = $this->pmssReadRepoFile('scripts/lib/userTransfer.php');
-            $start = strpos($source, '            $dockerIds = [];');
-            $end = strpos($source, '            if ($cfg[\'printPassword\'])', $start);
-            $this->assertTrue($start !== false && $end !== false);
             $fixture = <<<'PHP'
 namespace PMSS\Tests\TransferDockerFixture;
-use RuntimeException;
+class RuntimeException extends \RuntimeException {}
 function runStep($step, $command) {
     $GLOBALS['transferDocker']['steps'][] = $step;
     return $GLOBALS['transferDocker']['failures'][$step] ?? 0;
@@ -104,17 +100,17 @@ function file_get_contents($path) { return $GLOBALS['transferDocker']['ids']; }
 function pmssUserTransferWriteFile($path, $contents, $mode) {}
 function pmssUserTransferRunPasses($step, ...$args) { return runStep($step, ''); }
 function pmssUserTransferPostSetup(...$args) { runStep('post-setup', ''); }
-function handover($cfg, $scratchPaths, $home, $recovery) {
 PHP;
-            eval($fixture.substr($source, $start, $end - $start)."\nreturn 0; }");
+            eval($fixture.\pmssTestingFunctionExport('pmssUserTransferDockerHandover', 'PMSS\\Tests\\TransferDockerFixture',
+                ['__DIR__' => var_export(dirname(__DIR__, 2).'/userTransfer', true)]));
             $loaded = true;
         }
         // Unless the caller explicitly tests an empty set, one active container moves.
         if (func_num_args() === 1) $ids = str_repeat('a', 64);
         $GLOBALS['transferDocker'] = ['failures' => $failures, 'ids' => $ids, 'steps' => [], 'logs' => []];
         $cfg = ['localUser' => 'fixtur01', 'remoteUser' => 'fixtur02', 'hostname' => 'source.example'];
-        [$rc, $error] = \pmssTestingOperationCapture('PMSS\\Tests\\TransferDockerFixture\\handover',
-            [$cfg, \pmssUserTransferScratchPaths('/unused'), '/home/fixtur01', $recovery]);
+        [$rc, $error] = \pmssTestingOperationCapture('PMSS\\Tests\\TransferDockerFixture\\pmssUserTransferDockerHandover',
+            [$cfg, '/home/fixtur01', \pmssUserTransferScratchPaths('/unused'), $recovery]);
         if ($error !== null && !($error instanceof \RuntimeException)) throw $error;
         $result = ['rc' => $error === null ? $rc : $error->getCode()] + $GLOBALS['transferDocker'];
         unset($GLOBALS['transferDocker']);

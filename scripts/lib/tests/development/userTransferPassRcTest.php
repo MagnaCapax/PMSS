@@ -35,9 +35,9 @@ class UserTransferPassRcTest extends TestCase
     {
         static $loaded = false;
         if (!$loaded) {
-            $source = $this->pmssReadRepoFile('scripts/lib/userTransfer.php');
-            $start = strpos($source, '            if ($cfg[\'printPassword\'])');
-            $end = strpos($source, '            pmssUserTransferRecordCompletion(', (int) $start);
+            $source = $this->pmssReadRepoFile('scripts/lib/userTransfer/execution.php');
+            $start = strpos($source, '    if ($cfg[\'printPassword\'])');
+            $end = strpos($source, '    pmssUserTransferRecordCompletion(', (int) $start);
             $this->assertTrue($start !== false && $end !== false);
             $fixture = <<<'PHP'
 namespace PMSS\Tests\TransferPassRcFixture;

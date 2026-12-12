@@ -192,9 +192,9 @@ class UserTransferRepeatSafetyTest extends TestCase
                 throw new \RuntimeException('No scan should run');
             });
         }
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/lib/userTransfer.php',
-            ['pmssUserTransferAssertSafeLocalHome', 'pmssUserTransferAssertNotRepeated', 'pmssUserTransferResolvePassword',
-                'pmssUserTransferAssertSourceNotOlder', "pmssUserTransferRunPasses('Pulling home data', \$scratchPaths['expect'], \$scratchPaths['mainScript'], \$cfg['mainPasses']",
+        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/lib/userTransfer.php', ['pmssUserTransferAssertSafeLocalHome', 'pmssUserTransferAssertNotRepeated', 'pmssUserTransferResolvePassword', 'pmssUserTransferExecute']);
+        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/lib/userTransfer/execution.php',
+            ['pmssUserTransferAssertSourceNotOlder', "pmssUserTransferRunPasses('Pulling home data', \$scratchPaths['expect'], \$scratchPaths['mainScript'], \$cfg['mainPasses']",
                 'if (!pmssUserTransferRsyncRcTransferred($lastMainRc) || !pmssUserTransferRsyncRcTransferred($lastFinalRc))', 'pmssUserTransferRecordCompletion', "logMessage('[OK] User transfer complete')"]);
     }
 }
