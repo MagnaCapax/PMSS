@@ -3,7 +3,6 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../runtime/filesystem.php';
 require_once __DIR__.'/../../testing/processFixture.php';
 
 class PrivateTempCanonicalInputSafetyTest extends TestCase

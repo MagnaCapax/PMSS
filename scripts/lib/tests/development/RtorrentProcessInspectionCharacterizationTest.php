@@ -2,7 +2,6 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/rtorrent/process.php';
 
 /** Lock processInspection.php and processRows.php without executing ps or sending signals. */
 final class RtorrentProcessInspectionCharacterizationTest extends TestCase
@@ -18,11 +17,9 @@ function exec($command, &$output, &$rc) {
 }
 PHP;
         $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';';
-        // Reflection follows moves; the same fixture also characterizes the original monolith.
-        $script .= \pmssTestingFunctionExports(array_filter(['rtorrentProcessPidParse', 'rtorrentProcessNormalizePids', 'rtorrentProcessStateFromPsLine',
-            'rtorrentProcessStatesFromPsLines', 'rtorrentProcessExecutorPidsFromPsLines', 'rtorrentProcessPsOutput',
-            'rtorrentProcessExecutorPids', 'rtorrentProcessSnapshot', 'rtorrentProcessStatesForPids'],
-            'function_exists'), 'RtorrentInspectionFixture');
+        // Load discovery and decoding beside the intercepted ps executor.
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/processInspection.php',
+            'RtorrentInspectionFixture', ['processRows.php']);
         $script .= '$GLOBALS["case"] = '.var_export($case, true).';'.<<<'PHP'
 $GLOBALS['commands'] = [];
 $rc = 77;
