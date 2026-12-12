@@ -392,6 +392,13 @@ output stay unchanged. `StorageBenchmarkJobsCharacterizationTest` covers extreme
 and ordinary medians and exact warning text; execution stays on the testing machine,
 with changed-file PHP syntax checks on the devbox.
 
+Saved benchmark reports require native `true` file evidence before reading JSONL.
+Malformed availability observations retain the existing missing-log diagnostic
+and status without conversion hooks or report reads. Native booleans, path bytes,
+read order and report output stay unchanged. `StorageBenchmarkReportAvailabilitySafetyTest`
+covers these boundaries and original observation throwables with intercepted I/O;
+tests run on the testing machine, with changed-file PHP syntax checks on the devbox.
+
 The saved `--show-last` report currently omits file-backed metrics when their
 JSONL rows carry a printable, nonzero `device`; live file summaries still print
 them. An empty saved file table therefore does not prove that no file measurements
