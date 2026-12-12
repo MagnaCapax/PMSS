@@ -16,6 +16,22 @@ Active work items are tracked in GitHub issues to avoid duplication between this
 
 ## Code Quality Audits
 
+- [ ] Preserve fixture-local interception when consolidating remaining source
+  exports. The 2026-12-12 DRY survey inventoried 5,486 tracked paths and selected
+  3,691 sources by extension, PHP prefix or shebang. Variable-normalized
+  three-line windows across 1,093 non-bundled runtime/support sources found
+  21 overlapping three-file groups; similarity does not establish equivalence.
+  `PrivateTempMutationEvidenceSafetyTest` replaces `pmssCreatePrivateTempFile()`
+  and `pmssPrivateTempDirRealpath()`, both declared by `filesystemTemp.php`;
+  whole-module loading would redeclare those shims. qBittorrent build input/read
+  fixtures instead rewrite cleanup calls to their local `profileClean()` shim.
+  Their function exports already use `pmssTestingFunctionExports()`, while the
+  matching customer stream-close adapters already use `pmssTestingMemoryStreamClose()`.
+  No safe, substantial extraction was established; the uncertainty stop applies.
+  Consolidation remains unmet: cumulative runtime LOC delta 0, concepts delta 0.
+  Only this audit changed; documentation diff/whitespace review applies, no symbols
+  were deleted, and tests remain on the testing VM/CI. Protected and cooling-period
+  files remain untouched; retain the [testing boundaries](testing.md).
 - [ ] Preserve configuration policy boundaries before another generator split.
   The 2026-12-12 broader size/source survey inspected nginx generation/reconciliation,
   lighttpd rendering/resource planning, phase-2 orchestration, diagnostics,
