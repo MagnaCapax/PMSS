@@ -2167,3 +2167,21 @@ concepts delta 0; no behavior lock added; the simplification objective remains
 unmet. Runtime, tests, cooling-period files and protected harness paths are
 unchanged. Documentation diff/whitespace review applies; test execution stays
 on the testing VM/CI.
+
+The mode-4 recheck at `72a0da8c9` inventoried 5,495 tracked paths and selected
+3,699 PHP, shell, JavaScript and prefix-detected source files. Four-significant-
+line windows (140-byte minimum, variable normalization) across 1,094 paths
+outside selected bundled and test/testing trees found five overlapping groups
+spanning at least three files. Three matched the panel-loader fallbacks; two
+matched recursive-iterator construction in tree-copy, ownership, manifest and
+standalone-bootstrap code. Short PHP token windows also selected imports,
+catalogs and fixture scaffolding; fingerprints do not establish equivalence
+or exclude other duplication.
+
+The three facades, customer statistics contract and
+`PanelFacadeLoaderCompatibilityTest::testLegacyLoaderLoadsCompleteGroupsInOrder()`
+retain ADR 0322's delivery prerequisite and absent-batch-API contract. The
+architectural stop applies: consolidation remains unmet, cumulative runtime LOC
+delta 0 and concepts delta 0. Only this audit record changed; no PHP/shell files
+or symbols changed. Documentation diff/whitespace review applies; tests remain
+on the testing VM/CI. Cooling-period and protected harness paths are unchanged.
