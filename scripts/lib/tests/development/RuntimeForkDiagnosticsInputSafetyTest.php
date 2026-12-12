@@ -45,14 +45,19 @@ $malformed = ['nontext-null' => null, 'nontext-false' => false, 'nontext-true' =
     'nontext-zero' => 0, 'nontext-positive' => 1, 'nontext-negative' => -1,
     'nontext-float' => 1.5, 'nontext-inf' => INF, 'nontext-negative-inf' => -INF, 'nontext-nan' => NAN];
 foreach ($containers as $name => $value) $malformed['container-'.$name] = $value;
+$bounds = ['/proc/self/limits' => 16384, '/proc/meminfo' => 16384, '/sys/fs/cgroup//cgroup.procs' => 262144];
+$boundaryCases = ['below-limit' => -1, 'at-limit' => 0, 'over-limit' => 1, 'over-limit-large' => 4096];
+$single = ['memory-only' => '/proc/meminfo', 'processes-only' => '/sys/fs/cgroup//cgroup.procs',
+    'events-only' => '/sys/fs/cgroup//memory.events', 'pid-only' => '/proc/sys/kernel/pid_max'];
 $cases = array_merge(['valid', 'leading', 'middle', 'trailing', 'only-nul', 'failed', 'empty', 'whitespace',
     'memory-only', 'processes-only', 'events-only', 'pid-only'], array_keys($malformed),
+    array_keys($boundaryCases), array_map(static function ($name) { return 'oversized-'.$name; }, array_keys($single)),
     array_map(static function ($name) { return 'procs-'.$name; }, array_keys($malformed)));
 foreach ($cases as $case) {
     // Reset the diagnostic throttle so each case exercises the same reads.
     unset($GLOBALS['PMSS_LAST_FORK_DIAG_AT'], $GLOBALS['PMSS_LAST_FORK_DIAG_CONTEXT']);
     $GLOBALS['reads'] = $valid;
-    foreach ($GLOBALS['reads'] as &$raw) {
+    foreach ($GLOBALS['reads'] as $path => &$raw) {
         if ($case === 'leading') $raw = "\0".$raw;
         elseif ($case === 'middle') $raw = substr($raw, 0, 2)."\0".substr($raw, 2);
         elseif ($case === 'trailing') $raw .= "\0";
@@ -61,12 +66,17 @@ foreach ($cases as $case) {
         elseif ($case === 'empty') $raw = '';
         elseif ($case === 'whitespace') $raw = " \t\r\n";
         elseif (array_key_exists($case, $malformed)) $raw = $malformed[$case];
+        // Padding trims away, so only the raw read length can reject an oversized observation.
+        elseif (array_key_exists($case, $boundaryCases)) $raw = str_pad($raw, ($bounds[$path] ?? 4096) + $boundaryCases[$case], ' ', STR_PAD_LEFT);
     }
     unset($raw);
     // One corrupt source must not discard independent valid observations.
-    $single = ['memory-only' => '/proc/meminfo', 'processes-only' => '/sys/fs/cgroup//cgroup.procs',
-        'events-only' => '/sys/fs/cgroup//memory.events', 'pid-only' => '/proc/sys/kernel/pid_max'];
-    if (isset($single[$case])) $GLOBALS['reads'][$single[$case]] .= "\0";
+    $sourceCase = strpos($case, 'oversized-') === 0 ? substr($case, 10) : $case;
+    if (isset($single[$sourceCase])) {
+        $path = $single[$sourceCase];
+        $GLOBALS['reads'][$path] = $case === $sourceCase ? $GLOBALS['reads'][$path]."\0"
+            : str_pad($GLOBALS['reads'][$path], ($bounds[$path] ?? 4096) + 1, ' ', STR_PAD_LEFT);
+    }
     // Keep valid siblings while refusing a non-text process list at the later cgroup read.
     if (strpos($case, 'procs-') === 0) $GLOBALS['reads']['/sys/fs/cgroup//cgroup.procs'] = $malformed[substr($case, 6)];
     $GLOBALS['limits'] = [];
@@ -93,14 +103,16 @@ PHP
         $partialCases = ['memory-only', 'processes-only', 'events-only', 'pid-only'];
         $this->assertTrue(array_key_exists('valid', $results));
         foreach ($results as $case => $result) {
-            $partial = in_array($case, $partialCases, true) || strpos($case, 'procs-') === 0;
-            $expected = $case === 'valid' || $partial ? $validLogs : [
+            $sourceCase = strpos($case, 'oversized-') === 0 ? substr($case, 10) : $case;
+            $partial = in_array($sourceCase, $partialCases, true) || strpos($case, 'procs-') === 0;
+            $validCase = in_array($case, ['valid', 'below-limit', 'at-limit'], true);
+            $expected = $validCase || $partial ? $validLogs : [
                 '[FORK] diag: kernel procs=n/a pid_max=n/a threads_max=n/a loadavg=n/a',
             ];
-            if ($case === 'memory-only') unset($expected[2]);
-            elseif ($case === 'processes-only' || strpos($case, 'procs-') === 0) $expected[3] = str_replace(' procs=2', '', $expected[3]);
-            elseif ($case === 'events-only') $expected[3] = str_replace(' mem.events.oom=1 mem.events.oom_kill=2', '', $expected[3]);
-            elseif ($case === 'pid-only') $expected[0] = str_replace('pid_max=32768', 'pid_max=n/a', $expected[0]);
+            if ($sourceCase === 'memory-only') unset($expected[2]);
+            elseif ($sourceCase === 'processes-only' || strpos($case, 'procs-') === 0) $expected[3] = str_replace(' procs=2', '', $expected[3]);
+            elseif ($sourceCase === 'events-only') $expected[3] = str_replace(' mem.events.oom=1 mem.events.oom_kill=2', '', $expected[3]);
+            elseif ($sourceCase === 'pid-only') $expected[0] = str_replace('pid_max=32768', 'pid_max=n/a', $expected[0]);
             // Refusals must retain acquisition order and each bounded-read size.
             $this->assertSame(['logs' => array_values($expected), 'limits' => [
                 '/proc/sys/kernel/pid_max' => [0, 4096],
@@ -114,7 +126,7 @@ PHP
                 '/sys/fs/cgroup//memory.max' => [0, 4096],
                 '/sys/fs/cgroup//memory.current' => [0, 4096],
                 '/sys/fs/cgroup//memory.events' => [0, 4096],
-            ] + ($case === 'valid' || $partial
+            ] + ($validCase || $partial
                 ? ['/sys/fs/cgroup//cgroup.procs' => [0, 262144]] : [])], $result, $case);
         }
     }

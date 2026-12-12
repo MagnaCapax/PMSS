@@ -584,8 +584,9 @@ Keep the canonical installer/update details under `docs/install.md` and
   process observations and both signal paths; execution stays on testing machines.
   Fork diagnostics close their process-scan directory even when enumeration
   throws, preserving the original exception and normal diagnostic output.
-  Kernel reads reject NUL bytes before trimming and use the existing unavailable
-  fields or omitted sections. Valid diagnostic bytes and read limits stay intact;
+  Kernel reads reject NUL bytes and results exceeding the requested byte limit
+  before trimming, using the existing unavailable fields or omitted sections.
+  Reads at or below the limit retain diagnostic bytes and acquisition order;
   `RuntimeForkDiagnosticsInputSafetyTest` covers these boundaries without host probes.
 - **scripts/lib/runtime/environment.php** – Command lookup rejects NUL bytes before
   trimming binary names or raw lookup output; ioping probes reject NUL targets before shell quoting.

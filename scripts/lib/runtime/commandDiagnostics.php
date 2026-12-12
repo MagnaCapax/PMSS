@@ -34,8 +34,8 @@ function pmssDumpForkDiagnostics(string $context, ?callable $logger = null): voi
             return null;
         }
         $data = @file_get_contents($path, false, null, 0, $maxBytes);
-        // Only acquired text may reach parsing; reject corruption before trimming or coercion.
-        if (!is_string($data) || strpos($data, "\0") !== false) {
+        // Only bounded acquired text may reach parsing; reject corruption before trimming or coercion.
+        if (!is_string($data) || strlen($data) > $maxBytes || strpos($data, "\0") !== false) {
             return null;
         }
         $data = trim($data);
