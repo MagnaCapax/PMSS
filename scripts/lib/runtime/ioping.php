@@ -77,7 +77,8 @@ function pmssIopingSamplesMsFromOutput(string $output): array
 {
     // Do not publish partial trusted samples from a corrupt capture.
     if (strpos($output, "\0") !== false) return [];
-    preg_match_all('/\btime\s*=\s*([0-9]+(?:\.[0-9]*)?|\.[0-9]+)\s*(us|ms|s)\b/i', $output, $matches, PREG_SET_ORDER);
+    // A failed matcher cannot certify even the samples captured before its failure.
+    if (preg_match_all('/\btime\s*=\s*([0-9]+(?:\.[0-9]*)?|\.[0-9]+)\s*(us|ms|s)\b/i', $output, $matches, PREG_SET_ORDER) === false) return [];
     $values = [];
     foreach ($matches as $match) {
         // Seconds-to-milliseconds conversion can overflow even a finite input.

@@ -100,7 +100,8 @@ function pmssSystemdTimeSpanUsec(string $value): ?float
         return null;
     }
 
-    preg_match_all('/(\d+(?:\.\d+)?)(us|ms|min|s|h)/i', $value, $parts, PREG_SET_ORDER);
+    // Extraction must succeed independently of the preceding syntax check.
+    if (preg_match_all('/(\d+(?:\.\d+)?)(us|ms|min|s|h)/i', $value, $parts, PREG_SET_ORDER) === false) return null;
     $multipliers = ['us' => 1, 'ms' => 1000, 's' => 1000000, 'min' => 60000000, 'h' => 3600000000];
     $usec = 0.0;
     foreach ($parts as $part) {
