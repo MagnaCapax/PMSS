@@ -3,7 +3,6 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../runtime.php';
 require_once __DIR__.'/../../testing/processFixture.php';
 
 class RuntimeLockAcquisitionEvidenceSafetyTest extends TestCase
@@ -78,7 +77,7 @@ echo json_encode($rows);
 PHP));
     }
 
-    /** Export scripts/lib/runtime/locks.php acquisition; no disk opens or real locks occur. */
+    /** Load scripts/lib/runtime/locks.php acquisition; no disk opens or real locks occur. */
     private function fixture(): string
     {
         return \PMSS\Testing\ProcessFixture\source('RuntimeLockAcquisitionFixture', ['observe', 'operationObserve'])
@@ -108,6 +107,7 @@ function acquisitionObserve($status, $nonBlocking, $closeOnBusy, $parent = false
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .\pmssTestingFunctionExports(['pmssStreamHandleIsOpen', 'pmssLockFileAcquire'], 'RuntimeLockAcquisitionFixture');
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemStream.php',
+                'RuntimeLockAcquisitionFixture', ['locks.php']);
     }
 }

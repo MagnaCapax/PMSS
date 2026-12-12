@@ -3,7 +3,6 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/diskIostat.php';
 require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 
@@ -121,8 +120,8 @@ function readlink($path) { return observe(['link', $path], '../../devices/md1');
 function scandir($path) { return observe(['scan', $path], ['.', '..', 'md1-8']); }
 PHP;
         // The real parsers and path guard remain active; only acquisition is replaced.
-        $script .= \pmssTestingFunctionExports(['pmssSystemStatsPsiRead', 'pmssDiskIostatReadPsiFullAvg300',
-            'pmssDiskIostatReadContention', 'pmssSystemStatsJbd2HomeRead'], 'HostStatsObservationPathFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/systemStats/observe.php',
+            'HostStatsObservationPathFixture', ['../diskIostat/observe.php']);
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 $functions = ['text' => 'pmssSystemStatsPsiRead', 'number' => 'pmssDiskIostatReadPsiFullAvg300',

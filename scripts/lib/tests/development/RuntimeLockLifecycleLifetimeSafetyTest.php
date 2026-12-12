@@ -3,7 +3,6 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../runtime.php';
 require_once __DIR__.'/../../testing/processFixture.php';
 
 class RuntimeLockLifecycleLifetimeSafetyTest extends TestCase
@@ -113,7 +112,7 @@ function check($phase, $retire, $status, $failure = null, $closeOnBusy = true, $
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .\pmssTestingFunctionExports(['pmssStreamHandleIsOpen', 'pmssLockFileAcquire', 'pmssLockHandleRelease'],
-                'LockLifecycleLifetimeFixture').$script);
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemStream.php',
+                'LockLifecycleLifetimeFixture', ['locks.php']).$script);
     }
 }

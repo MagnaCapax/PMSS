@@ -3,7 +3,6 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../../testing/processFixture.php';
-require_once dirname(__DIR__, 2).'/runtime.php';
 
 /** File-backed benchmark faults release reservations without running disk probes. */
 class StorageBenchmarkFileCleanupSafetyTest extends TestCase
@@ -44,8 +43,8 @@ function storageBenchmarkFioJobsRun(...$arguments) {
     observe('after-yield');
 }
 PHP;
-        $script .= \pmssTestingFunctionExports(['pmssFilesystemPathHasNulByte', 'pmssFilesystemStatSameInode'], 'BenchmarkFileCleanupFixture');
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark/file.php', 'BenchmarkFileCleanupFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php',
+            'BenchmarkFileCleanupFixture', ['../storageBenchmark/file.php']);
         $script .= '$stages = '.var_export($stages, true).';'.<<<'PHP'
 $rows = [];
 foreach ($stages as $stage) {

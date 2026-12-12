@@ -3,16 +3,13 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../runtime/commandPipes.php';
-require_once __DIR__.'/../../testing/inputFixture.php';
 
 final class RuntimeCommandPipeLifetimeSafetyTest extends TestCase
 {
-    /** Export scripts/lib/runtime/commandPipes.php's drainer beside deterministic stream callbacks. */
+    /** Load scripts/lib/runtime/commandPipes.php's drainer beside deterministic stream callbacks. */
     private function fixture(): string
     {
         return 'namespace CommandPipeLifetimeFixture; require_once '
-            .var_export($this->pmssRepoPath('scripts/lib/runtime/commandPipes.php'), true).';require_once '
             .var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';require_once '
             .var_export($this->pmssRepoPath('scripts/lib/testing/processFixture.php'), true).';'.<<<'PHP'
 function closeAt($phase, $slot) {
@@ -61,7 +58,7 @@ function microtime($asFloat = false) {
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .\pmssTestingFunctionExport('pmssCommandOutputPipesDrain', 'CommandPipeLifetimeFixture');
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', 'CommandPipeLifetimeFixture');
     }
 
     public function testClosedChannelsUseStreamFailureWithoutLosingCapturedBytesOrOtherStreams(): void
