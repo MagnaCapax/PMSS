@@ -22,6 +22,19 @@ Thanks for your interest in contributing. Please follow the rails below to keep 
 - Treat dpkg baselines as immutable snapshots; refreshes follow `docs/dpkg-baseline.md` and do not require an ADR.
 - Keep development tests hermetic — no network/system mutations.
 
+## Duplication Review
+
+Duplication fingerprints select candidates; compare the source operations before
+extracting a helper. PHP token scans must balance `T_CURLY_OPEN` and
+`T_DOLLAR_OPEN_CURLY_BRACES` as well as literal braces: interpolation can otherwise
+truncate a function at a log message and make different continuations look equal.
+See [the extraction rules](docs/refactoring.md#helper-extraction-rules).
+
+Autonomous refactors must also respect the pipeline self-modification boundary:
+`codex_scan_frozen_paths()` protects `development/`, including shared launcher
+helpers. [ADR 0056](docs/adr/0056-development-runner-preserves-protected-work.md)
+preserves detected edits for review; it does not authorize changes there.
+
 ## CI
 PRs run CI checks (PHP lint/tests, bash lint). Fix failures before merge. See `.github/workflows/ci.yml`.
 
