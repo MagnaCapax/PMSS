@@ -3132,6 +3132,13 @@ ordered `pmssTestingFunctionExports()` batches in
 `scripts/lib/testing/filesystem.php`, loaded by `TestCase.php`; fixtures need no
 second include. Selection, substitutions and strict mode stay with callers.
 
+Child top-level loop variables already share their same-named `$GLOBALS` entries;
+this does not apply inside callbacks or fixture functions. Scheduler-drift,
+bandwidth-read and systemd-state text-container callbacks must publish observations
+for their shims. Private-temp `runCase()` and `mutationObserve()` must likewise
+publish their arguments across function scopes. Preserve these writes when
+applying the [fixture compression guidance](refactoring.md).
+
 - Input-probe and GUI fixtures share `ProcessFixture\observe()` for event/result
   recording; tuple events pass their operation name as the scalar fault key.
   qBittorrent read and cleanup fixtures use the same observer, with explicit true
