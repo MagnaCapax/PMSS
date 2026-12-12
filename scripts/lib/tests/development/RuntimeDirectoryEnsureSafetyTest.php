@@ -10,39 +10,36 @@ class RuntimeDirectoryEnsureSafetyTest extends TestCase
     /** Corrupt presence observations must not authorize directory creation. */
     public function testMalformedInitialProbesFailBeforeCreation(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 17, [false, [['probe', '/fixture/directory']]]),
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach (invalidValues() as $value) $rows[] = ensureObserve([$value, true], true);
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 17, [false, [['probe', '/fixture/directory']]]),
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Neither truthiness nor a later probe may repair a malformed creation result. */
     public function testMalformedCreationResultsFailWithoutRetry(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 17, [false,
+            [['probe', '/fixture/directory'], ['mkdir', '/fixture/directory', 0755, true]]]),
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach (invalidValues() as $value) $rows[] = ensureObserve([false, true], $value);
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 17, [false,
-            [['probe', '/fixture/directory'], ['mkdir', '/fixture/directory', 0755, true]]]),
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Failed creation requires a native true from the race-recovery probe. */
     public function testMalformedFinalProbesCannotCertifyExistence(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 17, [false, [['probe', '/fixture/directory'],
+            ['mkdir', '/fixture/directory', 0755, true], ['probe', '/fixture/directory']]]),
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach (invalidValues() as $value) $rows[] = ensureObserve([false, $value], false);
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 17, [false, [['probe', '/fixture/directory'],
-            ['mkdir', '/fixture/directory', 0755, true], ['probe', '/fixture/directory']]]),
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Preserve existing-directory, creation, race and failure results with caller-selected modes. */
@@ -57,33 +54,33 @@ PHP;
             array_push($expected, [true, [$probe]], [true, [$probe, $mkdir]],
                 [true, [$probe, $mkdir, $probe]], [false, [$probe, $mkdir, $probe]]);
         }
-        $script = $this->fixture().'$inputs = '.var_export($inputs, true).';'.<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            $this->fixture().'$inputs = '.var_export($inputs, true).';'.<<<'PHP'
 $rows = [];
 foreach ($inputs as [$presence, $created, $mode]) {
     $rows[] = ensureObserve($presence, $created, ' relative directory/ ', $mode);
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Reject unusable paths before either intercepted filesystem operation. */
     public function testEmptyAndNulPathsDoNotProbeOrCreate(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 5, [false, []]), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach (['', "\0", "\0/fixture", "/fixture\0", "/fix\0ture"] as $path) {
     $rows[] = ensureObserve([true], true, $path);
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 5, [false, []]), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Exceptions and errors keep their identity and stop later operations. */
     public function testProbeAndCreationFaultsPropagateUnchanged(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame([[null, true, 1], [null, true, 1], [null, true, 2],
+            [null, true, 2], [null, true, 3], [null, true, 3]], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach (['probe1', 'mkdir', 'probe2'] as $phase) foreach ([\RuntimeException::class, \Error::class] as $kind) {
     $failure = new $kind($phase);
@@ -92,9 +89,7 @@ foreach (['probe1', 'mkdir', 'probe2'] as $phase) foreach ([\RuntimeException::c
     $rows[] = [$result, $caught === $failure, count($GLOBALS['events'])];
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame([[null, true, 1], [null, true, 1], [null, true, 2],
-            [null, true, 2], [null, true, 3], [null, true, 3]], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Load scripts/lib/runtime/filesystem.php beside fully intercepted directory I/O. */

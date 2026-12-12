@@ -29,7 +29,7 @@ PHP
 
     public function testMalformedStatusCannotAuthorizeAGroupLookup(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
+        $this->assertSame(array_fill(0, 25, true), $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
 $process = processOpen($pipes, []);
 $stream = \pmssTestingMemoryStreamCreate();
 $closed = \pmssTestingClosedMemoryStreamCreate();
@@ -44,13 +44,12 @@ foreach ($cases as $status) {
 $checks[] = \ftell($stream) === 0;
 \fclose($stream); \fclose($process);
 echo json_encode($checks);
-PHP;
-        $this->assertSame(array_fill(0, 25, true), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testInvalidHandlesAndUnavailableFunctionsSkipProcessObservation(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
+        $this->assertSame(array_fill(0, 13, true), $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
 $stream = \pmssTestingMemoryStreamCreate();
 $closed = \pmssTestingClosedMemoryStreamCreate();
 $checks = [];
@@ -64,14 +63,13 @@ foreach ([['posix_kill'], ['posix_getpgid'], ['posix_kill', 'posix_getpgid']] as
 $checks[] = \is_resource($stream) && \ftell($stream) === 0;
 \fclose($stream); \fclose($process);
 echo json_encode($checks);
-PHP;
-        $this->assertSame(array_fill(0, 13, true), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Invalid handles must not authorize group signals, child signals, polling or ownership transfer. */
     public function testSignalEntrypointsRejectNonProcessHandlesBeforeAnyOsOperation(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
+        $this->assertSame(array_fill(0, 78, true), $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
 $stream = \pmssTestingMemoryStreamCreate();
 $closed = \pmssTestingClosedMemoryStreamCreate();
 $checks = [];
@@ -85,13 +83,12 @@ foreach ([null, false, true, 0, 41001, '41001', [], new \stdClass(),
 $checks[] = \is_resource($stream) && \ftell($stream) === 0;
 \fclose($stream);
 echo json_encode($checks);
-PHP;
-        $this->assertSame(array_fill(0, 78, true), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testOnlyMatchingNativeGroupIdentityAuthorizesBothSignals(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
+        $this->assertSame(array_fill(0, 48, true), $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
 $process = processOpen($pipes, []);
 $kill = true;
 $checks = [];
@@ -110,13 +107,12 @@ foreach ([2, 41001] as $childPid) {
 }
 \fclose($process);
 echo json_encode($checks);
-PHP;
-        $this->assertSame(array_fill(0, 48, true), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testOnlyNativeSignalSuccessSkipsDirectChildFallback(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
+        $this->assertSame(array_fill(0, 28, true), $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
 $process = processOpen($pipes, []);
 $checks = [];
 foreach ([true, false, null, 0, 1, '1', 'true', [], new \stdClass(), $process] as $kill) {
@@ -134,7 +130,6 @@ foreach ([PHP_INT_MIN, -1, 0, 1] as $pid) foreach ([15, 9] as $signal) {
 }
 \fclose($process);
 echo json_encode($checks);
-PHP;
-        $this->assertSame(array_fill(0, 28, true), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

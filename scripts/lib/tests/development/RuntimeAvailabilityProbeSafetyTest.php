@@ -10,20 +10,22 @@ final class RuntimeAvailabilityProbeSafetyTest extends TestCase
     /** Load the real gates beside intercepted probes; retain global runtime dependencies. */
     private function fixtureScript(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RuntimeAvailabilityFixture', ['observe', 'operationObserve']).'require_once '
+        return \PMSS\Testing\ProcessFixture\source('RuntimeAvailabilityFixture', ['observe', 'operationObserve']).'require_once '
             .var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';require_once '
             .var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function shell_exec($command) { return observe(['lookup', $command], $GLOBALS['resolved'], 'lookup'); }
 function is_executable($path) { return observe(['executable', $path], $GLOBALS['evidence'], 'executable'); }
 function is_dir($path) { return observe(['directory', $path], $GLOBALS['evidence'], 'directory'); }
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/system.php',
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/system.php',
             'RuntimeAvailabilityFixture', ['commandLookup.php']);
     }
 
     public function testOnlyNativeTrueEstablishesExecutableOrRuntimeAvailability(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
+        // Both probes reject containers without conversion hooks or input-stream consumption.
+        $this->assertSame([[array_fill(0, 66, true), 0], true, false, 0, 0, 0],
+            $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
     $checks = [];
     foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1'], $containers) as $evidence) {
@@ -41,14 +43,12 @@ echo json_encode(\pmssTestingTextContainerCapture('1', static function ($contain
     }
     return [$checks, ftell($stream)];
 }));
-PHP;
-        // Both probes reject containers without conversion hooks or input-stream consumption.
-        $this->assertSame([[array_fill(0, 66, true), 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testInvalidRuntimePathsNeverReachTheDirectoryProbe(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
+        $this->assertSame(array_fill(0, 6, true), $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
 $checks = [];
 // Even a successful probe must not certify invalid bytes; faults detect any accidental probe.
 $GLOBALS['evidence'] = true;
@@ -57,13 +57,12 @@ foreach (['', "\0", "\0/fixture/systemd", "/fixture/\0systemd", "/fixture/system
     $checks[] = operationObserve(__NAMESPACE__.'\\pmssSystemdRuntimeAvailable', [$path]) === [false, []];
 }
 echo json_encode($checks);
-PHP;
-        $this->assertSame(array_fill(0, 6, true), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testValidRuntimePathsRetainExactBytesAndNativeEvidencePolicy(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
+        $this->assertSame(array_fill(0, 36, true), $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
 $checks = [];
 foreach ([true, false, null, 0, 1, '1'] as $evidence) {
     // Preserve relative paths, separators and whitespace rather than normalizing the caller's path.
@@ -74,13 +73,13 @@ foreach ([true, false, null, 0, 1, '1'] as $evidence) {
     }
 }
 echo json_encode($checks);
-PHP;
-        $this->assertSame(array_fill(0, 36, true), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testInvalidLookupInputsAndCapturesNeverReachTheExecutableProbe(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
+        $this->assertSame([[array_fill(0, 24, true), 0], true, false, 0, 0, 0],
+            $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('/fixture/bin/php', static function ($containers, $stream) {
     $checks = [];
     $GLOBALS['evidence'] = true;
@@ -95,7 +94,6 @@ echo json_encode(\pmssTestingTextContainerCapture('/fixture/bin/php', static fun
     }
     return [$checks, ftell($stream)];
 }));
-PHP;
-        $this->assertSame([[array_fill(0, 24, true), 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

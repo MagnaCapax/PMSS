@@ -23,40 +23,33 @@ class PrivateTempProbeEvidenceSafetyTest extends TestCase
     /** Probe both truthy and falsy corruption; neither establishes filesystem evidence. */
     public function testMalformedProbesCannotAuthorizeAllocationOwnershipOrRemoval(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $expected = [];
+        foreach (self::REFUSALS as $row) $expected = array_merge($expected, array_fill(0, 15, $row));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 $values = [null, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1', 'true', [], [true], new \stdClass()];
 foreach ($phases as $phase) {
     foreach ($values as $value) $rows[] = probeObserve($phase, $value);
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach (self::REFUSALS as $row) $expected = array_merge($expected, array_fill(0, 15, $row));
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Native refusals use the same guarded cleanup as malformed observations. */
     public function testNativeNegativeProbesRetainTheirRefusalsAndCleanup(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_values(self::REFUSALS), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ($phases as $phase) {
     $rows[] = probeObserve($phase, strpos($phase, 'link') !== false);
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_values(self::REFUSALS), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Exercise each positive gate through its caller, including repeated directory validation. */
     public function testNativeSuccessPreservesPathsModesCommandsAndProbeOrder(): void
     {
-        $script = $this->fixture().<<<'PHP'
-$rows = [];
-foreach ($phases as $phase) $rows[] = probeObserve($phase, strpos($phase, 'link') === false);
-echo json_encode($rows);
-PHP;
         $base = ['base-real', 'base-dir', 'base-write'];
         $file = array_merge($base, ['allocate', 'file-link', 'candidate-real', 'file-type']);
         $directory = array_merge($base, ['directory-link', 'candidate-real', 'directory-type']);
@@ -67,13 +60,17 @@ PHP;
                 ['unlink', ['mkdir', 0700], 'create-link', ['chmod', 0700]], $base,
                 ['create-link', 'candidate-real', 'directory-type'])],
             $removed, $removed,
-        ]), $this->pmssRunInlinePhpJson($script));
+        ]), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$rows = [];
+foreach ($phases as $phase) $rows[] = probeObserve($phase, strpos($phase, 'link') === false);
+echo json_encode($rows);
+PHP));
     }
 
     /** Intercept scripts/lib/runtime/filesystemTemp.php; no host filesystem probes or mutations occur. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('PrivateTempProbeFixture', ['observe', 'operationObserve'])
+        return \PMSS\Testing\ProcessFixture\source('PrivateTempProbeFixture', ['observe', 'operationObserve'])
             .'require_once '.var_export(dirname(__DIR__, 2).'/runtime/filesystem.php', true).';'.<<<'PHP'
 function probe($phase, $native) {
     return observe($phase, $GLOBALS['phase'] === $phase ? $GLOBALS['value'] : $native);
@@ -109,8 +106,8 @@ function probeObserve($phase, $value) {
     return [$result, $GLOBALS['node'], $events];
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemTemp.php', 'PrivateTempProbeFixture')
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemTemp.php', 'PrivateTempProbeFixture')
             .'$phases = '.var_export(array_keys(self::REFUSALS), true).';';
     }
 }
