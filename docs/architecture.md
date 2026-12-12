@@ -807,6 +807,12 @@ Keep the canonical installer/update details under `docs/install.md` and
   `homeDeviceInspection.php` inspects the mounted device without
   running jobs. The mounted-device controller retains its fio-unavailable
   fallback, and `report.php` owns live and saved summaries (ADRs 0178, 0189).
+  Target-directory preflight requires native `true` directory and, for file jobs,
+  writability observations before authorizing a benchmark target. Unknown evidence
+  retains the existing target error; read-only mode still skips the access probe.
+  Valid path normalization, diagnostic text and probe order remain unchanged.
+  `StorageBenchmarkTargetInputSafetyTest` covers both boundaries without host I/O;
+  execution belongs on testing machines, with changed-file PHP syntax checks here.
   File reservation accepts only live streams and rechecks liveness after metadata
   inspection before closure. Retired streams use the existing `null` failure;
   metadata faults retain their identity without a second close. Native reservation

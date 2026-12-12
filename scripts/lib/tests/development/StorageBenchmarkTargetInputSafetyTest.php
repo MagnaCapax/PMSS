@@ -57,6 +57,25 @@ class StorageBenchmarkTargetInputSafetyTest extends TestCase
         ]));
     }
 
+    public function testUnknownFilesystemEvidenceCannotAuthorizeABenchmarkTarget(): void
+    {
+        $cases = $expected = [];
+        $directory = [['segments', '/fixture', true, true, true, true], ['directory', '/fixture']];
+        foreach ([null, false, 0, 1, -1, 0.0, 1.0, '', '0', '1', [], ['1']] as $value) {
+            foreach ([true, false] as $writable) {
+                $cases[] = ['/fixture', $writable, true, $value];
+                $expected[] = [null, 'Error: target '.($writable ? 'not writable' : 'not found').": /fixture\n", $directory];
+            }
+            $cases[] = ['/fixture', true, true, true, $value];
+            $expected[] = [null, "Error: target not writable: /fixture\n",
+                array_merge($directory, [['writable', '/fixture']])];
+            // Read-only mode must still ignore access evidence without probing it.
+            $cases[] = ['/fixture', false, true, true, $value];
+            $expected[] = ['/fixture', null, $directory];
+        }
+        $this->assertSame($expected, $this->observe($cases));
+    }
+
     /** Export scripts/lib/storageBenchmark/cli.php validation into intercepted filesystem operations. */
     private function observe(array $cases): array
     {
@@ -67,10 +86,10 @@ function pmssPathSegmentsAreSafe(...$arguments) {
     return observe(array_merge(['segments'], $arguments), $GLOBALS['case'][2] ?? true, 'segments');
 }
 function is_dir($path) {
-    return observe(['directory', $path], $GLOBALS['case'][3] ?? true, 'directory');
+    return observe(['directory', $path], array_key_exists(3, $GLOBALS['case']) ? $GLOBALS['case'][3] : true, 'directory');
 }
 function is_writable($path) {
-    return observe(['writable', $path], $GLOBALS['case'][4] ?? true, 'writable');
+    return observe(['writable', $path], array_key_exists(4, $GLOBALS['case']) ? $GLOBALS['case'][4] : true, 'writable');
 }
 PHP;
         $script .= \pmssTestingFunctionExports(['storageBenchmarkRequireTargetDir'], 'BenchmarkTargetInputFixture');
