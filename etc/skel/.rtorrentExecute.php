@@ -23,6 +23,20 @@ if (!@flock($lockHandle, LOCK_EX | LOCK_NB)) {
 }
 
 writeLog('executor started');
+
+// Raise the soft open-file limit before the first client starts (#1358): the
+// shipped rc asks for 5000 open files, but this launch path inherits a soft
+// limit of 1024, and rTorrent sizes its poll table from the limit at startup —
+// raising it on a running client (prlimit) is unsafe, so it happens only here.
+if (function_exists('posix_getrlimit') && function_exists('posix_setrlimit')) {
+  $nofile = posix_getrlimit();
+  $hard = $nofile['hard openfiles'] ?? 0;
+  $want = is_numeric($hard) ? min((int) $hard, 65535) : 65535;
+  $old = $nofile['soft openfiles'] ?? '?';
+  if ($old !== 'unlimited' && (int) $old < $want && @posix_setrlimit(POSIX_RLIMIT_NOFILE, $want, is_numeric($hard) ? (int) $hard : POSIX_RLIMIT_INFINITY))
+    writeLog('raised open-file soft limit '.$old.' -> '.$want);
+}
+
 sleep((int) round(rand(2, 8))); // avoid flooding a bit.
 $rtorrentFailedCommand = '';
 $rtorrentFastExits = 0;
