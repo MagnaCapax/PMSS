@@ -544,6 +544,21 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   stop. Consolidation remains unmet; runtime LOC delta 0, concepts delta 0.
   Documentation review only; tests remain on the testing VM/CI.
 
+  The mode-4 devbox recheck at `8f2ed39ba` inventoried 5,487 tracked paths and
+  selected 3,770 sources by extension, PHP prefix or shebang. Four-significant-line
+  windows (120-byte minimum, variable normalization) across 1,095 runtime/support
+  candidates outside named bundled/test/testing trees found six overlapping
+  three-file groups: four in these fallbacks and two in iterator construction.
+  Three-line fixture windows (180-byte minimum, imports/comments excluded) also
+  matched the five stderr/exit-status/JSON wrappers owned by the protected common
+  harness. These fingerprints neither prove equivalence nor exclude other copies.
+  Reading the facades, ADR 0322 and the legacy-loader compatibility assertion
+  retained the unresolved delivery prerequisite, triggering the architectural stop.
+  No extraction: cumulative runtime LOC delta 0; concepts delta 0; consolidation
+  remains unmet. Documentation diff/whitespace review only; no PHP/shell files or
+  symbols changed. Tests remain on CI/the testing VM; cooling and harness files
+  remain untouched.
+
 ## Recently Completed
 
 - Single-run locking for updates is implemented (lock + JSON events) in `ab31f8b`.
