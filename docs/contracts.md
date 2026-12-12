@@ -137,6 +137,12 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   Native probes retain diagnostic bytes, read limits and candidate order.
   `RuntimeForkDiagnosticsAvailabilitySafetyTest` covers these gates without host
   probes; execution stays on the testing machine, with changed-file PHP lint here.
+  Identity probes require native integers: a positive PID and nonnegative UIDs.
+  Failed or malformed probes use the existing omitted-ID or `n/a` fallback,
+  without conversion hooks or stream consumption. Valid IDs, root UID zero,
+  optional-probe order and exception propagation stay unchanged.
+  `RuntimeForkDiagnosticsIdentitySafetyTest` intercepts these observations;
+  execution stays on the testing machine, with changed-file PHP lint here.
 
 - `pmssCliEntrypointScriptResolve()` requires nonempty, NUL-free canonical path
   strings before probing a base directory or target script. Directory/file probes

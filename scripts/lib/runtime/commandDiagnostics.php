@@ -2,7 +2,7 @@
 /** Non-shell diagnostics for command launch and fork failures. */
 
 /**
- * Emit a non-shell diagnostics snapshot for fork/proc exhaustion scenarios.
+ * Emit non-shell fork/proc diagnostics; only native integer probes certify identities.
  */
 function pmssDumpForkDiagnostics(string $context, ?callable $logger = null): void
 {
@@ -17,9 +17,9 @@ function pmssDumpForkDiagnostics(string $context, ?callable $logger = null): voi
 
     $log = $logger ?? 'logMessage';
     $prefix = '[FORK] diag: ';
-    $pid = function_exists('getmypid') ? getmypid() : null;
-    $euid = function_exists('posix_geteuid') ? posix_geteuid() : null;
-    $uid = function_exists('posix_getuid') ? posix_getuid() : null;
+    $pid = function_exists('getmypid') && is_int($pid = getmypid()) && $pid > 0 ? $pid : null;
+    $euid = function_exists('posix_geteuid') && is_int($euid = posix_geteuid()) && $euid >= 0 ? $euid : null;
+    $uid = function_exists('posix_getuid') && is_int($uid = posix_getuid()) && $uid >= 0 ? $uid : null;
     $line = $prefix.'context='.trim($context);
     if ($pid !== null) {
         $line .= ' pid='.$pid;
