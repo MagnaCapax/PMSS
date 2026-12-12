@@ -27,7 +27,8 @@ function collect($path, $contents, $writeResult = true, $readFailure = null, $wr
     }
     return [$result, $events, $logs, $caught === ($readFailure ?? $writeFailure)];
 }
-PHP;
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/managedPath.php', 'ManagedVersionInputFixture');
     }
 
     public function testMalformedSourcesNeverPublishCompletion(): void
@@ -42,14 +43,11 @@ PHP;
             $cases[] = ['/fixture/version', $contents];
             $expected[] = [false, [['read', '/fixture/version']], [$warning.'/fixture/version'], true];
         }
-        $script = $this->fixture().$this->pmssInlinePhpLibraryInNamespace(
-            'scripts/lib/update/managedPath.php', 'ManagedVersionInputFixture');
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case) $rows[] = collect(...$case);
 echo json_encode($rows);
-PHP;
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testValidSourcesRetainBytesWriteResultsAndThrowables(): void
@@ -72,9 +70,7 @@ PHP;
             $expected[] = [null, [['read', '/fixture/version']], [], true];
             $expected[] = [null, [['read', '/fixture/version'], $write('git/main')], [], true];
         }
-        $script = $this->fixture().$this->pmssInlinePhpLibraryInNamespace(
-            'scripts/lib/update/managedPath.php', 'ManagedVersionInputFixture');
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case) $rows[] = collect(...$case);
 foreach ([new \RuntimeException('fixture'), new \Error('fixture')] as $failure) {
@@ -82,7 +78,6 @@ foreach ([new \RuntimeException('fixture'), new \Error('fixture')] as $failure) 
     $rows[] = collect('/fixture/version', 'git/main', true, null, $failure);
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

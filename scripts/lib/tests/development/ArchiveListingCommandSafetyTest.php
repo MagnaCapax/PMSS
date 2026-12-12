@@ -57,7 +57,7 @@ final class ArchiveListingCommandSafetyTest extends TestCase
     /** Load scripts/lib/update/apps/remoteBinary/archive.php behind a recording exec shim. */
     private function fixture(array $commands, array $responses = []): array
     {
-        $script = <<<'PHP'
+        return $this->pmssRunInlinePhpJson(<<<'PHP'
 namespace ArchiveListingCommandFixture;
 function exec($command, &$output, &$rc) {
     $GLOBALS['calls'][] = $command;
@@ -66,12 +66,11 @@ function exec($command, &$output, &$rc) {
     [$output, $rc] = $response;
     return '';
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apps/remoteBinary/archive.php',
-            'ArchiveListingCommandFixture');
-        $script .= '$GLOBALS["calls"] = []; $GLOBALS["responses"] = '.var_export($responses, true).';'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apps/remoteBinary/archive.php',
+                'ArchiveListingCommandFixture')
+            .'$GLOBALS["calls"] = []; $GLOBALS["responses"] = '.var_export($responses, true).';'
             .'$members = pmssPinnedRemoteArchiveMembersRead(...'.var_export($commands, true).');'
-            .'echo json_encode(["members" => $members, "calls" => $GLOBALS["calls"]]);';
-        return $this->pmssRunInlinePhpJson($script);
+            .'echo json_encode(["members" => $members, "calls" => $GLOBALS["calls"]]);');
     }
 }

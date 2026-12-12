@@ -47,7 +47,7 @@ class FilebotInstallerPackageStateTest extends TestCase
     /** Run the real installer entry with recording dependencies; nothing downloads or runs. */
     private function fixture(string $status, string $version, bool $gateOpens = true): array
     {
-        $script = <<<'PHP'
+        return $this->pmssRunInlinePhpJson(<<<'PHP'
 namespace FilebotFixture;
 function pmssPackageStatus($package) { return $GLOBALS['state']['status']; }
 function pmssPackageVersion($package) { return $GLOBALS['state']['version']; }
@@ -60,11 +60,10 @@ function pmssInstallPinnedRemoteDebPackage(...$arguments) {
     $GLOBALS['result']['installs'][] = $arguments;
     return true;
 }
-PHP;
-        $script .= '$GLOBALS["state"] = '.var_export(['status' => $status, 'version' => $version, 'gate' => $gateOpens], true).';';
-        $script .= '$GLOBALS["result"] = ["probes" => [], "installs" => [], "logs" => []];';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apps/filebot.php', 'FilebotFixture');
-        $script .= 'echo json_encode($GLOBALS["result"]);';
-        return $this->pmssRunInlinePhpJson($script);
+PHP
+            .'$GLOBALS["state"] = '.var_export(['status' => $status, 'version' => $version, 'gate' => $gateOpens], true).';'
+            .'$GLOBALS["result"] = ["probes" => [], "installs" => [], "logs" => []];'
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apps/filebot.php', 'FilebotFixture')
+            .'echo json_encode($GLOBALS["result"]);');
     }
 }

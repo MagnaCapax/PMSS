@@ -10,17 +10,6 @@ class IntegerSettingReadCharacterizationTest extends TestCase
 {
     public function testReadersRetainDefaultsParserInputsAndObservationOrder(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('IntegerSettingReadFixture', ['observe', 'fault', 'operationObserve']).<<<'PHP'
-function clearstatcache($real, $path) { observe(['clear', $real, $path], null, 'clear'); }
-function lstat($path) { return observe(['stat', $path], $GLOBALS['present'] ? [] : false, 'stat'); }
-function pmssReadRegularFileContentsVerified($path, $owner, $max) {
-    return observe(['read', $path, $owner, $max], $GLOBALS['contents'], 'read');
-}
-PHP;
-        // Export by reflection so the same behavior lock runs against the original facade too.
-        $script .= \pmssTestingFunctionExports(array_filter([
-            'pmssFilesystemPathHasNulByte', 'pmssIntegerSettingFileRead', 'pmssIntegerSettingFileReadOrNull', 'pmssIntegerSettingFileParse',
-        ], 'function_exists'), 'IntegerSettingReadFixture');
         $cases = $expected = [];
         foreach ([false, true] as $nullable) {
             foreach ([
@@ -50,7 +39,19 @@ PHP;
                 }
             }
         }
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+        // Export by reflection so the same behavior lock runs against the original facade too.
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('IntegerSettingReadFixture', ['observe', 'fault', 'operationObserve']).<<<'PHP'
+function clearstatcache($real, $path) { observe(['clear', $real, $path], null, 'clear'); }
+function lstat($path) { return observe(['stat', $path], $GLOBALS['present'] ? [] : false, 'stat'); }
+function pmssReadRegularFileContentsVerified($path, $owner, $max) {
+    return observe(['read', $path, $owner, $max], $GLOBALS['contents'], 'read');
+}
+PHP
+            .\pmssTestingFunctionExports(array_filter([
+                'pmssFilesystemPathHasNulByte', 'pmssIntegerSettingFileRead', 'pmssIntegerSettingFileReadOrNull', 'pmssIntegerSettingFileParse',
+            ], 'function_exists'), 'IntegerSettingReadFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as [$nullable, $present, $contents, $parsed, $default, $stage, $errorType]) {
     $GLOBALS['present'] = $present; $GLOBALS['contents'] = $contents;
@@ -66,22 +67,21 @@ foreach ($cases as [$nullable, $present, $contents, $parsed, $default, $stage, $
     $results[] = [$result, $caught === $GLOBALS['faults'][$stage], $events];
 }
 echo json_encode($results);
-PHP;
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testMalformedPathsCannotSelectTheAbsentFileDefault(): void
     {
-        $script = <<<'PHP'
+        $paths = ['', "\0", "\0/fixture/limit", "/fixture/\0limit", "/fixture/limit\0", " /fixture/limit\0 \t"];
+        // Use the runtime guard itself; every filesystem operation is a failing stub.
+        $this->assertSame(array_fill(0, count($paths) * 3, null), $this->pmssRunInlinePhpJson(<<<'PHP'
 namespace IntegerSettingPathFixture;
 function clearstatcache($real, $path) { throw new \RuntimeException('unexpected cache access'); }
 function lstat($path) { throw new \RuntimeException('unexpected metadata access'); }
 function pmssIntegerSettingFileParse($path, $parser) { throw new \RuntimeException('unexpected file read'); }
-PHP;
-        // Use the runtime guard itself; every filesystem operation is a failing stub.
-        $script .= \pmssTestingFunctionExports(['pmssFilesystemPathHasNulByte', 'pmssIntegerSettingFileReadOrNull'], 'IntegerSettingPathFixture');
-        $paths = ['', "\0", "\0/fixture/limit", "/fixture/\0limit", "/fixture/limit\0", " /fixture/limit\0 \t"];
-        $script .= '$paths = '.var_export($paths, true).';'.<<<'PHP'
+PHP
+            .\pmssTestingFunctionExports(['pmssFilesystemPathHasNulByte', 'pmssIntegerSettingFileReadOrNull'], 'IntegerSettingPathFixture')
+            .'$paths = '.var_export($paths, true).';'.<<<'PHP'
 $results = [];
 $parser = static function () { throw new \RuntimeException('unexpected parser call'); };
 foreach ($paths as $path) {
@@ -90,8 +90,7 @@ foreach ($paths as $path) {
     }
 }
 echo json_encode($results);
-PHP;
-        $this->assertSame(array_fill(0, count($paths) * 3, null), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testValuePolicyRetainsErrorBytesAndBoundaries(): void

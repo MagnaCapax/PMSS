@@ -9,13 +9,12 @@ class InodeSafeRewriteInputSafetyTest extends TestCase
 {
     public function testNulInputsSkipFilesystemAccessAndRewriteCallback(): void
     {
-        $script = <<<'PHP'
+        $this->assertSame(array_fill(0, 15, [false, false]), $this->pmssRunInlinePhpJson(<<<'PHP'
 namespace InodeSafeRewriteInputFixture;
 function clearstatcache($clear, $path) { throw new \RuntimeException('unexpected filesystem access'); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'InodeSafeRewriteInputFixture');
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/pathSafety.php', 'InodeSafeRewriteInputFixture');
-        $script .= <<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'InodeSafeRewriteInputFixture')
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/pathSafety.php', 'InodeSafeRewriteInputFixture').<<<'PHP'
 $results = [];
 $invalid = ["\0", "\0/fixture/state", "/fixture/sta\0te", "/fixture/state\0", "/fixture/state\0suffix"];
 foreach ($invalid as $value) {
@@ -29,8 +28,7 @@ foreach ($invalid as $value) {
     }
 }
 echo json_encode($results);
-PHP;
-        $this->assertSame(array_fill(0, 15, [false, false]), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testValidRewritesRetainBytesInodeAndMetadata(): void

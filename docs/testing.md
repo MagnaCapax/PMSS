@@ -197,6 +197,9 @@ Disk-iostat argument/sample, benchmark-target, live-statistics read and cgroup-v
 root fixtures pass single-use child-source compositions directly to the JSON
 runner. Embedded PHP, module/export order, input matrices and assertions stay
 unchanged; devbox verification checks syntax without executing these fixtures.
+Archive, FileBot, inode-rewrite, integer-setting, completion-marker and paired
+stat/write fixtures use the same composition path. Completion-marker source
+assembly belongs to its fixture factory, keeping the library load in one place.
 
 Array-shaped JSON outputs use `TestCase::pmssDecodeJsonArray()`; JSON fixture
 files use `pmssReadJsonArrayFile()`. Keep exit-status checks, scenario assertions

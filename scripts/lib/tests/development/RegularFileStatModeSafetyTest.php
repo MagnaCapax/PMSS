@@ -11,7 +11,8 @@ class RegularFileStatModeSafetyTest extends TestCase
 {
     public function testMalformedModesAndSnapshotsRefuseWithoutConversion(): void
     {
-        $script = <<<'PHP'
+        $this->assertCopiesSame([[array_fill(0, 23, false), array_fill(0, 23, false), false, false],
+            true, false, 0, 0, 0], <<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('33152', static function ($containers) use ($predicate) {
     $modes = $snapshots = [];
     // Test malformed fields and whole observations without invoking conversion hooks.
@@ -21,9 +22,7 @@ echo json_encode(\pmssTestingTextContainerCapture('33152', static function ($con
     }
     return [$modes, $snapshots, $predicate(['nlink' => 1]), $predicate(['mode' => 0100600])];
 }));
-PHP;
-        $this->assertCopiesSame([[array_fill(0, 23, false), array_fill(0, 23, false), false, false],
-            true, false, 0, 0, 0], $script);
+PHP);
     }
 
     public function testNativeModesPreserveFileTypesPermissionsAndStrictLinkCounts(): void
@@ -33,7 +32,9 @@ PHP;
             [PHP_INT_MIN | 0100600, true], [0040755, false], [0120777, false], [0010600, false],
             [0020600, false], [0060600, false], [0140600, false], [0, false],
             [PHP_INT_MIN, false], [PHP_INT_MAX, false]];
-        $script = '$cases = '.var_export($cases, true).';'.<<<'PHP'
+        $expected = [];
+        foreach ($cases as [, $regular]) $expected = array_merge($expected, [$regular], array_fill(0, 10, false));
+        $this->assertCopiesSame($expected, '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$mode]) {
     // Only the native integer one can establish the existing single-link policy.
@@ -42,15 +43,15 @@ foreach ($cases as [$mode]) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ($cases as [, $regular]) $expected = array_merge($expected, [$regular], array_fill(0, 10, false));
-        $this->assertCopiesSame($expected, $script);
+PHP);
     }
 
     public function testReadersRefuseBeforeAcquisitionOrCloseRejectedOpenedMetadata(): void
     {
-        $script = <<<'PHP'
+        $pair = [[null, null, ['stat'], 0, true], [null, null, ['stat', 'open', 'close'], 0, true]];
+        $this->assertCopiesSame([[array_merge(...array_fill(0, 23, $pair)), true, false, 0, 0, 0],
+            ['data', ['mode' => 0100600, 'nlink' => 1, 'size' => 4, 'uid' => 17],
+                ['stat', 'open', 'read', 'close'], 0, true]], <<<'PHP'
 $refused = \pmssTestingTextContainerCapture('33152', static function ($containers) use ($reader) {
     $rows = [];
     foreach (invalidModes($containers) as $mode) {
@@ -60,11 +61,7 @@ $refused = \pmssTestingTextContainerCapture('33152', static function ($container
     return $rows;
 });
 echo json_encode([$refused, readObserve($reader, 0100600, false)]);
-PHP;
-        $pair = [[null, null, ['stat'], 0, true], [null, null, ['stat', 'open', 'close'], 0, true]];
-        $this->assertCopiesSame([[array_merge(...array_fill(0, 23, $pair)), true, false, 0, 0, 0],
-            ['data', ['mode' => 0100600, 'nlink' => 1, 'size' => 4, 'uid' => 17],
-                ['stat', 'open', 'read', 'close'], 0, true]], $script);
+PHP);
     }
 
     /** Independently delivered copies receive the same input matrix and assertions. */
@@ -73,11 +70,13 @@ PHP;
         foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
             // Intercept acquisition and cleanup beside the shared assertions for both copies.
             $namespace = 'RegularFileStatModeFixture';
-            $fixture = \PMSS\Testing\ProcessFixture\source($namespace, ['observe'])
+            // The operator reader's cleanup also needs its live-stream predicate in the isolated child.
+            $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+                \PMSS\Testing\ProcessFixture\source($namespace, ['observe'])
                 .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
                 .'$predicate = '.var_export($namespace.'\\'.$prefix.'UserFileStatIsSingleRegular', true).';'
-                .'$reader = '.var_export($namespace.'\\'.$prefix.'RegularFileRead', true).';';
-            $fixture .= str_replace('@prefix@', $prefix, <<<'PHP'
+                .'$reader = '.var_export($namespace.'\\'.$prefix.'RegularFileRead', true).';'
+                .str_replace('@prefix@', $prefix, <<<'PHP'
 function invalidModes($containers) {
     return array_merge([null, false, true, 0.0, 33152.0, 1.5, INF, -INF, NAN, '',
         '33152', '0100600', "33152\0", '33152suffix'], $containers);
@@ -104,11 +103,9 @@ function readObserve($reader, $mode, $atOpen) {
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            );
-            // The operator reader's cleanup also needs its live-stream predicate in the isolated child.
-            $fixture .= \pmssTestingFunctionExports(['pmssStreamHandleIsOpen', $prefix.'UserFileStatIsSingleRegular',
-                $prefix.'FilesystemPathHasNulByte', $prefix.'RegularFileRead'], $namespace);
-            $this->assertSame($expected, $this->pmssRunInlinePhpJson($fixture.$script), $prefix);
+                )
+                .\pmssTestingFunctionExports(['pmssStreamHandleIsOpen', $prefix.'UserFileStatIsSingleRegular',
+                    $prefix.'FilesystemPathHasNulByte', $prefix.'RegularFileRead'], $namespace).$script), $prefix);
         }
     }
 }
