@@ -9,26 +9,6 @@ final class StdoutHeartbeatCleanupSafetyTest extends TestCase
 {
     public function testStartupAndStopFaultsStillReleaseTheChild(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('HeartbeatCleanupFixture', ['caseKinds', 'observe', 'operationCapture', 'processOpen', 'releaseThenObserve', 'resourcesClose']).<<<'PHP'
-function getmypid() { return 1234; }
-function proc_open($command, $descriptor, &$pipes) {
-    observe('open');
-    return processOpen($pipes, []);
-}
-function get_resource_type($handle) { return 'process'; }
-function register_shutdown_function($callback) { observe('register'); }
-function proc_get_status($process) { return observe('status', ['pid' => 42, 'running' => true]); }
-function proc_terminate($process) {
-    $GLOBALS['cleared'][] = !isset($GLOBALS['PMSS_STDOUT_HEARTBEAT_PROCESS']);
-    return observe('terminate', true);
-}
-function proc_close($process) {
-    $GLOBALS['cleared'][] = !isset($GLOBALS['PMSS_STDOUT_HEARTBEAT_PROCESS']);
-    return releaseThenObserve('close', $process, 0);
-}
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/stdoutHeartbeat.php',
-            'HeartbeatCleanupFixture', ['commandProcess.php']);
         $cases = [['', '', '']];
         foreach (['register', 'status', 'terminate', 'close'] as $phase) $cases[] = [$phase, '', ''];
         foreach (['RuntimeException', 'Error'] as $cleanupType) {
@@ -51,7 +31,27 @@ PHP;
                 [$started ? 42 : null, null, $started ? true : null, false, false,
                     $events, [true, true], true, $failure === '' ? null : $failure.' failure', true]));
         }
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('HeartbeatCleanupFixture', ['caseKinds', 'observe', 'operationCapture', 'processOpen', 'releaseThenObserve', 'resourcesClose']).<<<'PHP'
+function getmypid() { return 1234; }
+function proc_open($command, $descriptor, &$pipes) {
+    observe('open');
+    return processOpen($pipes, []);
+}
+function get_resource_type($handle) { return 'process'; }
+function register_shutdown_function($callback) { observe('register'); }
+function proc_get_status($process) { return observe('status', ['pid' => 42, 'running' => true]); }
+function proc_terminate($process) {
+    $GLOBALS['cleared'][] = !isset($GLOBALS['PMSS_STDOUT_HEARTBEAT_PROCESS']);
+    return observe('terminate', true);
+}
+function proc_close($process) {
+    $GLOBALS['cleared'][] = !isset($GLOBALS['PMSS_STDOUT_HEARTBEAT_PROCESS']);
+    return releaseThenObserve('close', $process, 0);
+}
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/stdoutHeartbeat.php',
+            'HeartbeatCleanupFixture', ['commandProcess.php'])
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$phase, $cleanupPhase, $cleanupType])
 foreach (caseKinds($phase === '' ? [] : [$phase], $phase !== '', ' failure') as $type) {
@@ -78,7 +78,6 @@ foreach (caseKinds($phase === '' ? [] : [$phase], $phase !== '', ' failure') as 
     unset($GLOBALS['PMSS_STDOUT_HEARTBEAT_PROCESS']);
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

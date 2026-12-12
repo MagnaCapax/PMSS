@@ -56,7 +56,8 @@ class RegularFileSnapshotIdentitySafetyTest extends TestCase
     private function observeSnapshots(string $prefix, array $snapshots): array
     {
         $namespace = 'RegularFileSnapshotIdentityFixture';
-        $script = \PMSS\Testing\ProcessFixture\source($namespace, ['observe', 'operationObserve']).<<<'PHP'
+        // Keep the real matcher so identical malformed observations expose the original gap.
+        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source($namespace, ['observe', 'operationObserve']).<<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
 function clearstatcache($clear, $path) { observe('cache'); }
 function lstat($path) { return observe('lstat', $GLOBALS['snapshot']); }
@@ -65,12 +66,11 @@ function fopen($path, $mode) {
     return $GLOBALS['handle'] = pmssTestingMemoryStreamCreate();
 }
 function fstat($handle) { return observe('fstat', $GLOBALS['snapshot']); }
-PHP;
-        // Keep the real matcher so identical malformed observations expose the original gap.
-        $script .= $prefix === 'pmss'
+PHP
+            .($prefix === 'pmss'
             ? $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', $namespace, ['filesystemStream.php'])
-            : $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/localFilesystem.php', $namespace);
-        $script .= '$snapshots = '.var_export($snapshots, true).';'.str_replace('__OPENER__', $prefix.'RegularFileOpenVerified', <<<'PHP'
+            : $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/localFilesystem.php', $namespace))
+            .'$snapshots = '.var_export($snapshots, true).';'.str_replace('__OPENER__', $prefix.'RegularFileOpenVerified', <<<'PHP'
 $results = [];
 foreach ($snapshots as $snapshot) {
     // Cover both observed and explicitly supplied snapshots with the same evidence.
@@ -90,7 +90,6 @@ foreach ($snapshots as $snapshot) {
 }
 echo json_encode($results);
 PHP
-        );
-        return $this->pmssRunInlinePhpJson($script);
+        ));
     }
 }

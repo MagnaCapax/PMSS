@@ -546,6 +546,8 @@ snapshot acquisition retains metadata references and caller-owned stream cleanup
 Runtime, cgroup, resource-tail, benchmark, storage-history, host-stat, GRUB,
 journal, nginx-reader and FireQOS fixtures compose child source at their return
 or execution call without temporary accumulators.
+Staging cleanup, heartbeat, inode identity, IOPS schema, package-baseline and locale
+fixtures use the same composition, with scenario preparation before execution.
 Keep embedded bytes, export order, scenario matrices, assertions and cleanup unchanged.
 
 Storage-history fixtures share `ProcessFixture\jsonLineEntriesSource()` from

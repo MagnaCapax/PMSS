@@ -15,7 +15,32 @@ class ManagedFileReplacementCleanupSafetyTest extends TestCase
             'write-false+close-false', 'write', 'opened-path', 'prepare', 'verify', 'path-final',
             'rename', 'close', 'close-before', 'write+close', 'write+close-before', 'write+unlink',
             'write-false+close', 'write-false+unlink', 'write+close+unlink', 'write+close-before+unlink'];
-        $script = \PMSS\Testing\ProcessFixture\source('ManagedReplacementCleanupFixture', ['caseObserve', 'caseKinds', 'caseFaultKeys', 'fault', 'operationCaptureAndClose', 'pipeOpen']).<<<'PHP'
+        $expected = [];
+        $normal = ['path-initial', 'create', 'write', 'opened-path', 'prepare', 'verify', 'path-final', 'rename'];
+        foreach ($cases as $case) {
+            $first = explode('+', $case)[0];
+            $phase = str_replace(['-false', '-null'], '', $first);
+            $position = array_search($phase, $normal, true);
+            $trace = $position === false ? $normal : array_slice($normal, 0, $position + 1);
+            // Successful rename clears the name even when a later close throws.
+            $didPublish = $position === false;
+            if ($case !== 'create-null') {
+                $trace[] = 'close';
+                if (!$didPublish) $trace[] = 'unlink';
+            }
+            $ordinary = strpos($case, '+') === false && ($case === 'success' || substr($case, -6) === '-false' || substr($case, -5) === '-null');
+            $ordinary = $ordinary || in_array($case, ['write-false+unlink-false', 'write-false+close-false'], true);
+            $row = [
+                $ordinary ? $didPublish : null, true, strpos($case, 'close-before') !== false, $didPublish, $trace,
+                $didPublish || $case === 'create-null' ? [] : ['/fixture/target.stage'],
+                $case === 'create-null' ? null : "fixture\0bytes",
+                in_array('verify', $trace, true) ? '/fixture/target.stage' : null,
+                in_array('rename', $trace, true) ? ['/fixture/target.stage', '/fixture/target'] : null,
+                in_array('prepare', $trace, true) ? '/proc/self/fd/73' : null,
+            ];
+            array_push($expected, $row, $row);
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('ManagedReplacementCleanupFixture', ['caseObserve', 'caseKinds', 'caseFaultKeys', 'fault', 'operationCaptureAndClose', 'pipeOpen']).<<<'PHP'
 // Only memory streams are real; no filesystem path is opened, renamed or removed.
 function pmssManagedAccountHomePath($path) { return false; }
 function pmssUserFilePathIsSafe($path) {
@@ -48,9 +73,9 @@ function fclose($handle) {
     return !in_array('close-false', explode('+', $GLOBALS['case']), true);
 }
 function unlink($path) { $GLOBALS['unlinks'][] = $path; return caseObserve('unlink'); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/userFileReplace.php', 'ManagedReplacementCleanupFixture');
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/userFileReplace.php', 'ManagedReplacementCleanupFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case) {
     // Distinct fault objects expose which operation won when several stages throw.
@@ -71,32 +96,6 @@ foreach ($cases as $case) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        $normal = ['path-initial', 'create', 'write', 'opened-path', 'prepare', 'verify', 'path-final', 'rename'];
-        foreach ($cases as $case) {
-            $first = explode('+', $case)[0];
-            $phase = str_replace(['-false', '-null'], '', $first);
-            $position = array_search($phase, $normal, true);
-            $trace = $position === false ? $normal : array_slice($normal, 0, $position + 1);
-            // Successful rename clears the name even when a later close throws.
-            $didPublish = $position === false;
-            if ($case !== 'create-null') {
-                $trace[] = 'close';
-                if (!$didPublish) $trace[] = 'unlink';
-            }
-            $ordinary = strpos($case, '+') === false && ($case === 'success' || substr($case, -6) === '-false' || substr($case, -5) === '-null');
-            $ordinary = $ordinary || in_array($case, ['write-false+unlink-false', 'write-false+close-false'], true);
-            $row = [
-                $ordinary ? $didPublish : null, true, strpos($case, 'close-before') !== false, $didPublish, $trace,
-                $didPublish || $case === 'create-null' ? [] : ['/fixture/target.stage'],
-                $case === 'create-null' ? null : "fixture\0bytes",
-                in_array('verify', $trace, true) ? '/fixture/target.stage' : null,
-                in_array('rename', $trace, true) ? ['/fixture/target.stage', '/fixture/target'] : null,
-                in_array('prepare', $trace, true) ? '/proc/self/fd/73' : null,
-            ];
-            array_push($expected, $row, $row);
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

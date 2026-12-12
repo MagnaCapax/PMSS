@@ -27,7 +27,7 @@ class DpkgBaselineBoundariesCharacterizationTest extends TestCase
             [13, [13], ['selections-debian13.txt'], 'selections-debian13.txt', []],
         ] as $case) {
             // Inject directory entries and readability; the production selector supplies all policy.
-            $script = <<<'PHP'
+            $this->assertSame(['path' => $case[3], 'logs' => $case[4]], $this->pmssRunInlinePhpJson(<<<'PHP'
 namespace DpkgBaselineFixture;
 function glob($pattern) {
     return array_map(static function ($major) use ($pattern) {
@@ -35,14 +35,12 @@ function glob($pattern) {
     }, $GLOBALS['majors']);
 }
 function is_readable($path) { return in_array(basename($path), $GLOBALS['readable'], true); }
-PHP;
-            $script .= '$GLOBALS["majors"] = '.var_export($case[1], true).';'
-                .'$GLOBALS["readable"] = '.var_export($case[2], true).'; $logs = [];';
-            $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/dpkgBaseline.php', 'DpkgBaselineFixture');
-            $script .= '$path = pmssSelectDpkgSelectionsBaseline('.var_export($case[0], true).', static function ($line) use (&$logs) { $logs[] = $line; });'
-                .'echo json_encode(["path" => $path === null ? null : basename($path), "logs" => $logs]);';
-            $result = $this->pmssRunInlinePhpJson($script);
-            $this->assertSame(['path' => $case[3], 'logs' => $case[4]], $result);
+PHP
+                .'$GLOBALS["majors"] = '.var_export($case[1], true).';'
+                .'$GLOBALS["readable"] = '.var_export($case[2], true).'; $logs = [];'
+                .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/dpkgBaseline.php', 'DpkgBaselineFixture')
+                .'$path = pmssSelectDpkgSelectionsBaseline('.var_export($case[0], true).', static function ($line) use (&$logs) { $logs[] = $line; });'
+                .'echo json_encode(["path" => $path === null ? null : basename($path), "logs" => $logs]);'));
         }
     }
 
