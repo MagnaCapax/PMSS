@@ -10,20 +10,19 @@ final class MediaStackBootInputSafetyTest extends TestCase
     /** Intercept every reader call while loading the real scripts/lib/mediaStackBootRelaunch.php. */
     private function observe(array $cases): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('MediaStackBootInputFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('MediaStackBootInputFixture', ['observe', 'operationObserve']).<<<'PHP'
 function file_get_contents($path) { return observe($path, $GLOBALS['raw'], 'read'); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace(
-            'scripts/lib/mediaStackBootRelaunch.php', 'MediaStackBootInputFixture');
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace(
+                'scripts/lib/mediaStackBootRelaunch.php', 'MediaStackBootInputFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as [$reader, $path, $raw]) {
     $GLOBALS['raw'] = $raw;
     $results[] = operationObserve(__NAMESPACE__.'\\'.$reader, $path === null ? [] : [$path]);
 }
 echo json_encode($results, JSON_PRESERVE_ZERO_FRACTION);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 
     public function testMalformedPathsNeverReachFileIo(): void

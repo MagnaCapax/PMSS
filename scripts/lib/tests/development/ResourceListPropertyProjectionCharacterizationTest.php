@@ -15,7 +15,7 @@ final class ResourceListPropertyProjectionCharacterizationTest extends TestCase
     /** Replace host observations while executing the complete resourcesListModel.php projection. */
     private function entry(array $properties): array
     {
-        $script = <<<'PHP'
+        return $this->pmssRunInlinePhpJson(<<<'PHP'
 namespace ResourcePropertyFixture;
 function is_dir($path) { $GLOBALS['calls'][] = ['directory', $path]; return false; }
 function pmssQuotaFilesLimit($quota) { $GLOBALS['calls'][] = ['quota', $quota]; return ['soft' => 15000, 'hard' => 18750]; }
@@ -23,14 +23,12 @@ function pmssIntegerSettingRuntimeUserPath($key, $user) { return $key.'/'.$user;
 function pmssTrafficLimitReadGiBFile($path) { $GLOBALS['calls'][] = ['limit', $path]; return 50; }
 function pmssTrafficStatsPath($user) { return 'traffic/'.$user; }
 function pmssReadUserTrafficMonth($path) { $GLOBALS['calls'][] = ['traffic', $path]; return 12800; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/resourcesListModel.php', 'ResourcePropertyFixture');
-        $script .= '$GLOBALS["calls"] = []; $props = '.var_export($properties, true).';';
-        $script .= <<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/resourcesListModel.php', 'ResourcePropertyFixture')
+            .'$GLOBALS["calls"] = []; $props = '.var_export($properties, true).';'.<<<'PHP'
 echo json_encode([pmssUserResourcesListEntryBuild('fixtur01', ['uid' => 1001], $props,
     ['quota' => 20, 'quotaBurst' => 0, 'suspended' => true]), $GLOBALS['calls']]);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 
     public function testFullRowRetainsFieldTypesOrderAndHostObservationSequence(): void

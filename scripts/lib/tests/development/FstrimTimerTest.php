@@ -8,7 +8,8 @@ class FstrimTimerTest extends TestCase
     public function testTimerStateMatrix(): void
     {
         // An isolated process supplies a logmsg spy before the runtime is loaded.
-        $source = <<<'PHP'
+        $result = $this->pmssExecInlinePhp(
+            'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.sprintf(<<<'PHP'
 function logmsg(string $message): void { $GLOBALS['trimLogs'][] = $message; }
 require_once %s;
 putenv('PMSS_DRY_RUN=1');
@@ -24,9 +25,7 @@ foreach (['enabled', 'disabled', 'masked', '', 'not-found', null] as $state) {
     ];
 }
 echo json_encode($results);
-PHP;
-        $source = 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.sprintf($source, var_export(dirname(__DIR__, 2).'/update/services/systemd.php', true));
-        $result = $this->pmssExecInlinePhp($source, [], '2>&1');
+PHP, var_export(dirname(__DIR__, 2).'/update/services/systemd.php', true)), [], '2>&1');
         $this->assertSame(0, $result['rc']);
         $states = $this->pmssDecodeJsonArray($result['output'], $result['output']);
 

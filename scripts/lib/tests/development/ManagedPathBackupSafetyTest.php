@@ -9,69 +9,6 @@ class ManagedPathBackupSafetyTest extends TestCase
 {
     public function testBackupClosesStreamsAndPreservesOutcomes(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('ManagedBackupFixture', ['caseFailures', 'observe', 'releaseThenObserve']).<<<'PHP'
-// Keep path validation hermetic while exercising the real backup controller.
-function is_dir($path) { return true; }
-function is_link($path) { return false; }
-function pmssUserFilePathIsSafe($path) { return true; }
-function pmssRegularFilePathIsReadable($path) { return true; }
-function pmssPathExistsOrLink($path) { return false; }
-function lstat($path) {
-    $stat = \pmssTestingFileMetadataSnapshot(['dev' => 1, 'ino' => 2, 'mode' => 0100640], $GLOBALS['case'],
-        ['entry-fifo' => 0010640, 'entry-symlink' => 0120640, 'entry-directory' => 0040755], 'entry-missing');
-    return observe('entry-stat', $stat);
-}
-function fopen($path, $mode) {
-    $role = $mode === 'rbn' ? 'source' : 'target';
-    observe('open-'.$role, null);
-    $GLOBALS['opens'][] = [$path, $mode];
-    return $GLOBALS['handles'][$role] = $GLOBALS['case'] === $role.'-unavailable'
-        ? false : pmssTestingMemoryStreamCreate();
-}
-function pmssLockFileHandleMatchesPath($handle, $path, $pathStat = null, &$handleStat = null) {
-    $handleStat = \pmssTestingFileMetadataOpened(['dev' => 1, 'ino' => 2, 'mode' => 0100640],
-        $GLOBALS['case'], ['mode' => 0010640], null);
-    return observe('match', $GLOBALS['case'] !== 'mismatch');
-}
-function fstat($handle) {
-    return observe('stat', $GLOBALS['case'] === 'stat-failed' ? false : ['size' => 7, 'mode' => 0100640]);
-}
-function stream_copy_to_stream($source, $target) {
-    return observe('copy', ['copy-failed' => false, 'short-copy' => 3][$GLOBALS['case']] ?? 7);
-}
-function fclose($handle) {
-    $role = $handle === ($GLOBALS['handles']['target'] ?? null) ? 'target' : 'source';
-    return releaseThenObserve('close-'.$role, $handle, $GLOBALS['case'] !== 'close-failed');
-}
-function chmod($path, $mode) {
-    $GLOBALS['mode'] = $mode;
-    return observe('chmod', $GLOBALS['case'] !== 'mode-failed');
-}
-function unlink($path) {
-    $GLOBALS['events'][] = 'unlink';
-    $GLOBALS['unlinks'][] = $path;
-    return $GLOBALS['unlinkResult'];
-}
-PHP;
-        $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/managedPath.php', 'ManagedBackupFixture', ['managedPathWrite.php', 'managedPathBackup.php']);
-        $observe = <<<'PHP'
-$results = [];
-foreach ($inputs as $case => $phase) {
-    foreach (caseFailures($case, $phase) as $failure) {
-        $GLOBALS['opens'] = []; $GLOBALS['mode'] = null;
-        $GLOBALS['unlinks'] = [];
-        // Failed best-effort removal must also preserve the original throwable.
-        $GLOBALS['unlinkResult'] = !($failure instanceof \Error);
-        $logs = [];
-        [$result, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssCreateManagedPathBackup',
-            $GLOBALS['handles'], ['/fixture/managed.conf', 'fixture config', static function ($line) use (&$logs) { $logs[] = $line; }, 'stamp']);
-        $results[] = [$case, $result, $caught === $failure, $live, $GLOBALS['events'], $logs,
-            $GLOBALS['opens'], $GLOBALS['mode'], $GLOBALS['unlinks']];
-    }
-}
-echo json_encode($results);
-PHP;
         $trace = ['entry-stat', 'open-source', 'match', 'open-target', 'stat', 'copy', 'close-target', 'close-source', 'chmod'];
         $backup = '/fixture/managed.conf.pmss-backup-stamp';
         $openWarning = '[WARN] Unable to open fixture config for backup at /fixture/managed.conf';
@@ -115,6 +52,68 @@ PHP;
                 [$case, $expected, true, 0, $events, $logs, $opens, $mode, $unlinks]));
         }
         $this->assertSame($expectedRows, $this->pmssRunInlinePhpJson(
-            $script.'$inputs = '.var_export($inputs, true).';'.$observe));
+            \PMSS\Testing\ProcessFixture\source('ManagedBackupFixture', ['caseFailures', 'observe', 'releaseThenObserve']).<<<'PHP'
+// Keep path validation hermetic while exercising the real backup controller.
+function is_dir($path) { return true; }
+function is_link($path) { return false; }
+function pmssUserFilePathIsSafe($path) { return true; }
+function pmssRegularFilePathIsReadable($path) { return true; }
+function pmssPathExistsOrLink($path) { return false; }
+function lstat($path) {
+    $stat = \pmssTestingFileMetadataSnapshot(['dev' => 1, 'ino' => 2, 'mode' => 0100640], $GLOBALS['case'],
+        ['entry-fifo' => 0010640, 'entry-symlink' => 0120640, 'entry-directory' => 0040755], 'entry-missing');
+    return observe('entry-stat', $stat);
+}
+function fopen($path, $mode) {
+    $role = $mode === 'rbn' ? 'source' : 'target';
+    observe('open-'.$role, null);
+    $GLOBALS['opens'][] = [$path, $mode];
+    return $GLOBALS['handles'][$role] = $GLOBALS['case'] === $role.'-unavailable'
+        ? false : pmssTestingMemoryStreamCreate();
+}
+function pmssLockFileHandleMatchesPath($handle, $path, $pathStat = null, &$handleStat = null) {
+    $handleStat = \pmssTestingFileMetadataOpened(['dev' => 1, 'ino' => 2, 'mode' => 0100640],
+        $GLOBALS['case'], ['mode' => 0010640], null);
+    return observe('match', $GLOBALS['case'] !== 'mismatch');
+}
+function fstat($handle) {
+    return observe('stat', $GLOBALS['case'] === 'stat-failed' ? false : ['size' => 7, 'mode' => 0100640]);
+}
+function stream_copy_to_stream($source, $target) {
+    return observe('copy', ['copy-failed' => false, 'short-copy' => 3][$GLOBALS['case']] ?? 7);
+}
+function fclose($handle) {
+    $role = $handle === ($GLOBALS['handles']['target'] ?? null) ? 'target' : 'source';
+    return releaseThenObserve('close-'.$role, $handle, $GLOBALS['case'] !== 'close-failed');
+}
+function chmod($path, $mode) {
+    $GLOBALS['mode'] = $mode;
+    return observe('chmod', $GLOBALS['case'] !== 'mode-failed');
+}
+function unlink($path) {
+    $GLOBALS['events'][] = 'unlink';
+    $GLOBALS['unlinks'][] = $path;
+    return $GLOBALS['unlinkResult'];
+}
+PHP
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/managedPath.php', 'ManagedBackupFixture', ['managedPathWrite.php', 'managedPathBackup.php'])
+            .'$inputs = '.var_export($inputs, true).';'.<<<'PHP'
+$results = [];
+foreach ($inputs as $case => $phase) {
+    foreach (caseFailures($case, $phase) as $failure) {
+        $GLOBALS['opens'] = []; $GLOBALS['mode'] = null;
+        $GLOBALS['unlinks'] = [];
+        // Failed best-effort removal must also preserve the original throwable.
+        $GLOBALS['unlinkResult'] = !($failure instanceof \Error);
+        $logs = [];
+        [$result, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssCreateManagedPathBackup',
+            $GLOBALS['handles'], ['/fixture/managed.conf', 'fixture config', static function ($line) use (&$logs) { $logs[] = $line; }, 'stamp']);
+        $results[] = [$case, $result, $caught === $failure, $live, $GLOBALS['events'], $logs,
+            $GLOBALS['opens'], $GLOBALS['mode'], $GLOBALS['unlinks']];
+    }
+}
+echo json_encode($results);
+PHP));
     }
 }

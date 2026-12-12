@@ -9,7 +9,7 @@ class KernelPinApplyTest extends TestCase
 {
     private function apply(array $scenario): array
     {
-        $script = <<<'PHP'
+        return $this->pmssRunInlinePhpJson(<<<'PHP'
 namespace KernelPinApplyFixture;
 function pmssPinnedKernelState() { return []; }
 function pmssPinnedKernelPlan($state) {
@@ -22,8 +22,7 @@ function pmssEnvFlagEnabled($key) { return $GLOBALS['case']['dryRun'] ?? false; 
 function pmssPinnedKernelBootPrepare(...$args) { $GLOBALS['events'][] = ['prepare', $args[0], $args[1]]; }
 function is_file($path) { $GLOBALS['reads'][] = $path; return !in_array($path, $GLOBALS['case']['missing'] ?? [], true); }
 function file_get_contents($path) { $GLOBALS['reads'][] = $path; return $GLOBALS['case']['menu'] ?? \PMSS_KERNEL_PIN_RELEASE; }
-PHP;
-        return $this->pmssRunInlinePhpJson($script
+PHP
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/update/systemPrep/kernelPin.php'), true).';'
             .\pmssTestingFunctionExport('pmssEnsurePinnedKernel', 'KernelPinApplyFixture')
             .'$GLOBALS["case"] = '.var_export($scenario, true).'; $GLOBALS["events"] = $GLOBALS["reads"] = $logs = [];'
