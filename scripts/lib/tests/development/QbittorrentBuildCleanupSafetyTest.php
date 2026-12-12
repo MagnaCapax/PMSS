@@ -13,7 +13,41 @@ class QbittorrentBuildCleanupSafetyTest extends QbittorrentBuildProbeTestCase
             'launch-false', 'initial-status-false', 'blocking-false', 'poll-status-false'], null);
         foreach (['launch', 'initial-status', 'blocking', 'clock', 'pause', 'poll-status',
             'read', 'group-signal', 'terminate', 'pipe-close', 'reap', 'profile-clean'] as $stage) $cases[$stage] = $stage;
-        $script = $this->buildProbeFixtureSource('BuildProbeCleanupFixture', ['caseFailures', 'observe', 'processOpen', 'resourcesClose'], <<<'PHP'
+        $profile = '/fixture/pmss-qbt-probe-'.bin2hex(str_repeat('x', 8));
+        $launch = ['exec setsid '.escapeshellarg('/fixture/qbittorrent-nox').' --version',
+            [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $profile,
+            ['HOME' => $profile, 'XDG_CONFIG_HOME' => $profile.'/.config',
+                'XDG_DATA_HOME' => $profile.'/.local/share', 'XDG_CACHE_HOME' => $profile.'/.cache']];
+        $expected = [];
+        foreach ($cases as $case => $phase) {
+            $complete = in_array($case, ['success', 'exit-failure', 'cached-exit'], true);
+            $acquired = !in_array($case, ['launch', 'launch-false'], true);
+            $knownPid = $acquired && !in_array($case, ['initial-status', 'initial-status-false'], true);
+            $stopStage = str_replace('-false', '', $case);
+            $expectedEvents = [];
+            // Failure at each setup boundary must skip every subsequent read/setup stage.
+            foreach (['launch', 'initial-status', 'blocking', 'clock', 'read', 'poll-status'] as $stage) {
+                $expectedEvents[] = $stage;
+                if ($stage === $stopStage) break;
+            }
+            if (end($expectedEvents) === 'poll-status' && $stopStage !== 'poll-status' && !$complete && $case !== 'oversized') {
+                $expectedEvents[] = 'clock';
+                if ($case === 'pause') $expectedEvents[] = 'pause';
+            }
+            $expectedSignals = [];
+            if ($acquired && !$complete) {
+                if ($knownPid) { $expectedEvents[] = 'group-signal'; $expectedSignals[] = [-4242, 9]; }
+                $expectedEvents[] = 'terminate'; $expectedSignals[] = ['child', 9];
+            }
+            if ($acquired) $expectedEvents = array_merge($expectedEvents, ['pipe-close', 'reap']);
+            $expectedEvents[] = 'profile-clean';
+            $expectedResult = in_array($case, ['success', 'cached-exit'], true) ? "qBittorrent v5.3.0\n" : null;
+            array_push($expected, ...array_fill(0, $phase === null ? 1 : 2,
+                [$expectedResult, true, $expectedEvents, $expectedSignals, $profile, $launch,
+                    $knownPid ? false : null, $case === 'pipe-close', $case === 'reap']));
+        }
+        $this->assertSame(array_merge($expected, $expected), $this->pmssRunInlinePhpJson(
+            $this->buildProbeFixtureSource('BuildProbeCleanupFixture', ['caseFailures', 'observe', 'processOpen', 'resourcesClose'], <<<'PHP'
 function sys_get_temp_dir() { return '/fixture'; }
 function random_bytes($length) { return str_repeat('x', $length); }
 function mkdir($path, $mode) { return true; }
@@ -62,9 +96,8 @@ function profileClean($profile) {
     observe('profile-clean');
 }
 PHP
-        );
-        $script .= '[$probes, $cases] = '.var_export([$probes, $cases], true).';';
-        $script .= <<<'PHP'
+            )
+            .'[$probes, $cases] = '.var_export([$probes, $cases], true).';'.<<<'PHP'
 $rows = [];
 foreach ($probes as $probe) {
     foreach ($cases as $case => $stage) {
@@ -88,40 +121,6 @@ foreach ($probes as $probe) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $profile = '/fixture/pmss-qbt-probe-'.bin2hex(str_repeat('x', 8));
-        $launch = ['exec setsid '.escapeshellarg('/fixture/qbittorrent-nox').' --version',
-            [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $profile,
-            ['HOME' => $profile, 'XDG_CONFIG_HOME' => $profile.'/.config',
-                'XDG_DATA_HOME' => $profile.'/.local/share', 'XDG_CACHE_HOME' => $profile.'/.cache']];
-        $expected = [];
-        foreach ($cases as $case => $phase) {
-            $complete = in_array($case, ['success', 'exit-failure', 'cached-exit'], true);
-            $acquired = !in_array($case, ['launch', 'launch-false'], true);
-            $knownPid = $acquired && !in_array($case, ['initial-status', 'initial-status-false'], true);
-            $stopStage = str_replace('-false', '', $case);
-            $expectedEvents = [];
-            // Failure at each setup boundary must skip every subsequent read/setup stage.
-            foreach (['launch', 'initial-status', 'blocking', 'clock', 'read', 'poll-status'] as $stage) {
-                $expectedEvents[] = $stage;
-                if ($stage === $stopStage) break;
-            }
-            if (end($expectedEvents) === 'poll-status' && $stopStage !== 'poll-status' && !$complete && $case !== 'oversized') {
-                $expectedEvents[] = 'clock';
-                if ($case === 'pause') $expectedEvents[] = 'pause';
-            }
-            $expectedSignals = [];
-            if ($acquired && !$complete) {
-                if ($knownPid) { $expectedEvents[] = 'group-signal'; $expectedSignals[] = [-4242, 9]; }
-                $expectedEvents[] = 'terminate'; $expectedSignals[] = ['child', 9];
-            }
-            if ($acquired) $expectedEvents = array_merge($expectedEvents, ['pipe-close', 'reap']);
-            $expectedEvents[] = 'profile-clean';
-            $expectedResult = in_array($case, ['success', 'cached-exit'], true) ? "qBittorrent v5.3.0\n" : null;
-            array_push($expected, ...array_fill(0, $phase === null ? 1 : 2,
-                [$expectedResult, true, $expectedEvents, $expectedSignals, $profile, $launch,
-                    $knownPid ? false : null, $case === 'pipe-close', $case === 'reap']));
-        }
-        $this->assertSame(array_merge($expected, $expected), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

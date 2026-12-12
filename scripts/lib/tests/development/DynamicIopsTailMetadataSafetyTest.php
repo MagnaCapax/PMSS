@@ -9,7 +9,8 @@ class DynamicIopsTailMetadataSafetyTest extends TestCase
 {
     public function testMalformedOpenedSizesCloseBeforeSeekingOrReading(): void
     {
-        $script = <<<'PHP'
+        $this->assertSame(array_fill(0, 18, [[], true, ['open', 'close'], 0]),
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 $sizes = [null, false, true, -1, PHP_INT_MIN, 0.0, 1.0, 1.5, INF, -INF, NAN,
     '', '0', '65536', [], [1], new \stdClass()];
@@ -17,9 +18,7 @@ foreach (array_merge([[]], array_map(static function ($size) { return ['size' =>
     $rows[] = runTail();
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 18, [[], true, ['open', 'close'], 0]),
-            $this->pmssRunInlinePhpJson($this->fixture().$script));
+PHP));
     }
 
     public function testNativeSizesRetainTailOffsetsAndCompleteRecordSelection(): void
@@ -33,25 +32,30 @@ PHP;
             [65537, "xone\ntwo\nx", ['two'], 1],
             [65538, "xxone\ntwo\nx", ['two'], 2],
         ];
-        $script = '$cases = '.var_export($cases, true).';'.<<<'PHP'
+        $expected = [];
+        foreach ($cases as [, , $lines, $offset]) {
+            $expected[] = [$lines, true, ['open', ['seek', $offset], ['read', 65536], 'close'], 0];
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture()
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$size, $bytes]) {
     $GLOBALS['opened'] = ['size' => $size];
     $rows[] = runTail();
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ($cases as [, , $lines, $offset]) {
-            $expected[] = [$lines, true, ['open', ['seek', $offset], ['read', 65536], 'close'], 0];
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().$script));
+PHP));
     }
 
     /** Closure must confirm acquisition before either full or bounded tails become evidence. */
     public function testFailedAndMalformedCloseResultsDiscardReadRecords(): void
     {
-        $script = <<<'PHP'
+        $expected = [];
+        foreach ([0, 1] as $offset) {
+            $expected = array_merge($expected, array_fill(0, 16,
+                [[], true, ['open', ['seek', $offset], ['read', 65536], 'close'], 0]));
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ([0, 65537] as $size) {
     $GLOBALS['opened'] = ['size' => $size];
@@ -61,18 +65,19 @@ foreach ([0, 65537] as $size) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ([0, 1] as $offset) {
-            $expected = array_merge($expected, array_fill(0, 16,
-                [[], true, ['open', ['seek', $offset], ['read', 65536], 'close'], 0]));
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().$script));
+PHP));
     }
 
     public function testRefusedSeeksAndThrowablesStillReleaseTheStream(): void
     {
-        $script = <<<'PHP'
+        $expected = array_fill(0, 3, [[], true, ['open', ['seek', PHP_INT_MAX - 65536], 'close'], 0]);
+        foreach (['seek', 'read', 'close'] as $phase) {
+            $events = ['open', ['seek', 0]];
+            if ($phase !== 'seek') $events[] = ['read', 65536];
+            $events[] = 'close';
+            array_push($expected, [null, true, $events, 0], [null, true, $events, 0]);
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ([-1, false, '0'] as $status) {
     $GLOBALS['opened'] = ['size' => PHP_INT_MAX];
@@ -88,15 +93,7 @@ foreach (['seek', 'read', 'close'] as $phase) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $expected = array_fill(0, 3, [[], true, ['open', ['seek', PHP_INT_MAX - 65536], 'close'], 0]);
-        foreach (['seek', 'read', 'close'] as $phase) {
-            $events = ['open', ['seek', 0]];
-            if ($phase !== 'seek') $events[] = ['read', 65536];
-            $events[] = 'close';
-            array_push($expected, [null, true, $events, 0], [null, true, $events, 0]);
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().$script));
+PHP));
     }
 
     /** Intercept acquisition and metadata; native I/O touches private memory streams only. */

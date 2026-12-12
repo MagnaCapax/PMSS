@@ -28,7 +28,25 @@ class QbittorrentBuildReadSafetyTest extends QbittorrentBuildProbeTestCase
             'crlf' => [["qBittorrent v5.3.0\r\n"], false, "qBittorrent v5.3.0\r\n"],
             'other-control-bytes' => [["\x01".$version."\x7f"], false, "\x01".$version."\x7f"],
         ];
-        $script = $this->buildProbeFixtureSource('BuildProbeReadFixture', ['observe'], <<<'PHP'
+        $expected = [];
+        foreach ($cases as [$chunks, $exited, $result]) {
+            $expectedEvents = ['launch', 'status', 'blocking'];
+            $expectedLimits = []; $bytes = 0;
+            foreach ($chunks as $index => $chunk) {
+                $expectedEvents[] = 'read';
+                $expectedLimits[] = 4097 - $bytes;
+                if ($chunk === false || strpos($chunk, "\0") !== false) break;
+                $bytes += strlen($chunk);
+                $expectedEvents[] = 'status';
+                if ($index < count($chunks) - 1) $expectedEvents[] = 'pause';
+            }
+            // Failed or malformed reads stop before polling and release every acquired resource.
+            if ($result === null) $expectedEvents = array_merge($expectedEvents, ['group-signal', 'terminate']);
+            $expectedEvents = array_merge($expectedEvents, ['pipe-close', 'reap', 'profile-clean']);
+            $expected[] = [$result, $expectedEvents, $expectedLimits, false, false];
+        }
+        $this->assertSame(array_merge($expected, $expected), $this->pmssRunInlinePhpJson(
+            $this->buildProbeFixtureSource('BuildProbeReadFixture', ['observe'], <<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
 function sys_get_temp_dir() { return '/fixture'; }
 function random_bytes($length) { return str_repeat('x', $length); }
@@ -57,8 +75,8 @@ function fclose($pipe) { observe('pipe-close'); return \fclose($pipe); }
 function proc_close($process) { observe('reap'); \fclose($process); return 0; }
 function profileClean($profile) { observe('profile-clean'); }
 PHP
-        );
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+            )
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $probe) {
     foreach ($cases as [$chunks, $exited]) {
@@ -78,24 +96,6 @@ foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $
     }
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ($cases as [$chunks, $exited, $result]) {
-            $expectedEvents = ['launch', 'status', 'blocking'];
-            $expectedLimits = []; $bytes = 0;
-            foreach ($chunks as $index => $chunk) {
-                $expectedEvents[] = 'read';
-                $expectedLimits[] = 4097 - $bytes;
-                if ($chunk === false || strpos($chunk, "\0") !== false) break;
-                $bytes += strlen($chunk);
-                $expectedEvents[] = 'status';
-                if ($index < count($chunks) - 1) $expectedEvents[] = 'pause';
-            }
-            // Failed or malformed reads stop before polling and release every acquired resource.
-            if ($result === null) $expectedEvents = array_merge($expectedEvents, ['group-signal', 'terminate']);
-            $expectedEvents = array_merge($expectedEvents, ['pipe-close', 'reap', 'profile-clean']);
-            $expected[] = [$result, $expectedEvents, $expectedLimits, false, false];
-        }
-        $this->assertSame(array_merge($expected, $expected), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

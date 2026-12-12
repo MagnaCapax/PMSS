@@ -9,7 +9,7 @@ class PrivateTempCanonicalInputSafetyTest extends TestCase
 {
     public function testMalformedCanonicalObservationsRefuseWithoutConversionOrRemoval(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
+        [$rows, $live, $closed, $casts, $exceptions, $errors] = $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
 \PMSS\Testing\ProcessFixture\warningsThrow();
 echo json_encode(\pmssTestingTextContainerCapture('/fixture/pmss-temp-token', static function ($containers) {
     $values = array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN, '', "\0", "/fixture/\0token"],
@@ -20,8 +20,7 @@ echo json_encode(\pmssTestingTextContainerCapture('/fixture/pmss-temp-token', st
     }
     return $rows;
 }));
-PHP;
-        [$rows, $live, $closed, $casts, $exceptions, $errors] = $this->pmssRunInlinePhpJson($script);
+PHP);
         $this->assertSame([true, false, 0, 0, 0], [$live, $closed, $casts, $exceptions, $errors]);
         $base = ['base-real', 'directory-probe', 'writable'];
         $expected = [
@@ -39,13 +38,6 @@ PHP;
 
     public function testValidCanonicalTextPreservesOwnershipAndRemovalCommand(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
-$rows = [];
-foreach (['base', 'file', 'directory', 'remove'] as $mode) {
-    $rows[] = runCase($mode, $mode === 'base' ? '/fixture/' : '/fixture/pmss-temp-token');
-}
-echo json_encode($rows);
-PHP;
         $base = ['base-real', 'directory-probe', 'writable'];
         $directory = array_merge($base, ['link', 'candidate-real', 'directory-probe']);
         $this->assertSame([
@@ -53,7 +45,13 @@ PHP;
             ['/fixture/pmss-temp-token', array_merge($base, ['allocate', 'link', 'candidate-real', 'file-probe'])],
             ['/fixture/pmss-temp-token', $directory],
             [0, array_merge($directory, [['run', 'fixture removal', "rm -rf '/fixture/pmss-temp-token'"]])],
-        ], $this->pmssRunInlinePhpJson($script));
+        ], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
+$rows = [];
+foreach (['base', 'file', 'directory', 'remove'] as $mode) {
+    $rows[] = runCase($mode, $mode === 'base' ? '/fixture/' : '/fixture/pmss-temp-token');
+}
+echo json_encode($rows);
+PHP));
     }
 
     public function testValidAllocatedPathsRetainBytesAndProbeOrder(): void
@@ -72,10 +70,6 @@ PHP
 
     public function testFailedAndOutOfScopeCanonicalPathsKeepExistingRefusals(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
-echo json_encode([runCase('base', '/'), runCase('file', false), runCase('directory', false),
-    runCase('file', '/outside/pmss-temp-token'), runCase('remove', '/fixture/nested/pmss-temp-token')]);
-PHP;
         $base = ['base-real', 'directory-probe', 'writable'];
         $this->assertSame([
             [null, ['base-real']],
@@ -83,16 +77,18 @@ PHP;
             [null, array_merge($base, ['link', 'candidate-real', 'log'])],
             [null, array_merge($base, ['allocate', 'link', 'candidate-real', 'file-probe', 'cleanup-check', 'unlink'])],
             [1, array_merge($base, ['link', 'candidate-real', 'directory-probe', 'log'])],
-        ], $this->pmssRunInlinePhpJson($script));
+        ], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
+echo json_encode([runCase('base', '/'), runCase('file', false), runCase('directory', false),
+    runCase('file', '/outside/pmss-temp-token'), runCase('remove', '/fixture/nested/pmss-temp-token')]);
+PHP));
     }
 
     /** Intercept scripts/lib/runtime/filesystemTemp.php without filesystem writes or shell execution. */
     private function fixtureScript(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('PrivateTempCanonicalFixture', ['observe', 'operationObserve'])
+        return \PMSS\Testing\ProcessFixture\source('PrivateTempCanonicalFixture', ['observe', 'operationObserve'])
             .'require_once '.var_export(dirname(__DIR__, 2).'/runtime/filesystem.php', true).';'
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';';
-        $script .= <<<'PHP'
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function sys_get_temp_dir() { return '/fixture'; }
 function realpath($path) {
     $base = $path === '/fixture';
@@ -122,8 +118,8 @@ function runCase($mode, $canonical) {
         static function ($description, $command) { return observe(['run', $description, $command], 0); }]];
     return operationObserve(__NAMESPACE__.'\\'.$function, $arguments);
 }
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace(
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace(
             'scripts/lib/runtime/filesystemTemp.php', 'PrivateTempCanonicalFixture');
     }
 }

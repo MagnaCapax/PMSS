@@ -14,30 +14,6 @@ class QbittorrentBuildEnvironmentCleanupSafetyTest extends QbittorrentBuildProbe
             [true, '/fixture/bin:/usr/bin', false, false], [true, ' /fixture/bin ', false, false],
             [true, false, true, false], [true, false, true, true],
         ];
-        $script = $this->buildProbeFixtureSource('BuildProbeEnvironmentFixture', ['caseKinds', 'observe'], <<<'PHP'
-function sys_get_temp_dir() { return '/fixture'; }
-function random_bytes($length) { return str_repeat('x', $length); }
-function mkdir($path, $mode) { return observe(['mkdir', $path, $mode], $GLOBALS['mkdirOk'], 'mkdir'); }
-function getenv($name) { return observe(['environment', $name], $GLOBALS['path'], 'environment'); }
-function proc_open($command, $descriptors, &$pipes, $cwd, $env) {
-    return observe(['launch', $command, $descriptors, $cwd, $env], false, 'launch');
-}
-function profileClean($profile) { observe(['clean', $profile], null, 'cleanup'); }
-PHP
-        );
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $probe) {
-    foreach ($cases as [$mkdirOk, $path, $environmentThrows, $cleanupThrows])
-    foreach (caseKinds(['environment'], $environmentThrows) as $kind) {
-        $cleanupKind = $kind === \RuntimeException::class ? \Error::class : \RuntimeException::class;
-        $GLOBALS['faults']['cleanup'] = $cleanupThrows ? new $cleanupKind('cleanup') : null;
-        [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.$probe, ['/fixture/qbittorrent-nox']);
-        $rows[] = [$result, $caught === ($GLOBALS['faults']['cleanup'] ?? $GLOBALS['faults']['environment']), $GLOBALS['events']];
-    }
-}
-echo json_encode($rows);
-PHP;
         $expected = [];
         $profile = '/fixture/pmss-qbt-probe-'.str_repeat('78', 8);
         foreach ($cases as [$mkdirOk, $path, $environmentThrows]) {
@@ -56,6 +32,30 @@ PHP;
             }
             array_push($expected, ...array_fill(0, $environmentThrows ? 2 : 1, [null, true, $expectedEvents]));
         }
-        $this->assertSame(array_merge($expected, $expected), $this->pmssRunInlinePhpJson($script));
+        $this->assertSame(array_merge($expected, $expected), $this->pmssRunInlinePhpJson(
+            $this->buildProbeFixtureSource('BuildProbeEnvironmentFixture', ['caseKinds', 'observe'], <<<'PHP'
+function sys_get_temp_dir() { return '/fixture'; }
+function random_bytes($length) { return str_repeat('x', $length); }
+function mkdir($path, $mode) { return observe(['mkdir', $path, $mode], $GLOBALS['mkdirOk'], 'mkdir'); }
+function getenv($name) { return observe(['environment', $name], $GLOBALS['path'], 'environment'); }
+function proc_open($command, $descriptors, &$pipes, $cwd, $env) {
+    return observe(['launch', $command, $descriptors, $cwd, $env], false, 'launch');
+}
+function profileClean($profile) { observe(['clean', $profile], null, 'cleanup'); }
+PHP
+            )
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
+$rows = [];
+foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $probe) {
+    foreach ($cases as [$mkdirOk, $path, $environmentThrows, $cleanupThrows])
+    foreach (caseKinds(['environment'], $environmentThrows) as $kind) {
+        $cleanupKind = $kind === \RuntimeException::class ? \Error::class : \RuntimeException::class;
+        $GLOBALS['faults']['cleanup'] = $cleanupThrows ? new $cleanupKind('cleanup') : null;
+        [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.$probe, ['/fixture/qbittorrent-nox']);
+        $rows[] = [$result, $caught === ($GLOBALS['faults']['cleanup'] ?? $GLOBALS['faults']['environment']), $GLOBALS['events']];
+    }
+}
+echo json_encode($rows);
+PHP));
     }
 }

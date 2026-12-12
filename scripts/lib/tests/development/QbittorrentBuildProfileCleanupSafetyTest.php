@@ -20,7 +20,27 @@ class QbittorrentBuildProfileCleanupSafetyTest extends QbittorrentBuildProbeTest
             $cases[] = ['throw', $stage];
             if ($stage !== 'rmdir:profile') $cases[] = ['combined', $stage];
         }
-        $script = $this->buildProbeFixtureSource('BuildProfileCleanupFixture', ['caseStart'], <<<'PHP'
+        $expected = [];
+        foreach ($cases as [$mode, $stage]) {
+            $events = $normal;
+            if ($mode === 'empty') $events = ['directory-open', 'iterator-open', 'walk', 'walk-end', 'rmdir:profile'];
+            if (in_array($mode, ['throw', 'combined'], true)) {
+                $events = array_slice($normal, 0, array_search($stage, $normal, true) + 1);
+                if ($stage !== 'rmdir:profile') $events[] = 'rmdir:profile';
+            }
+            $expectedRemoved = [];
+            foreach ($events as $event) {
+                if (strpos($event, 'unlink:') === 0 || strpos($event, 'rmdir:') === 0) {
+                    $name = substr($event, strpos($event, ':') + 1);
+                    $expectedRemoved[] = '/fixture/profile'.($name === 'profile' ? '' : '/'.$name);
+                }
+            }
+            array_push($expected, ...array_fill(0, in_array($mode, ['throw', 'combined'], true) ? 3 : 1,
+                [true, null, $events, $expectedRemoved, ['/fixture/profile', \FilesystemIterator::SKIP_DOTS],
+                    $stage === 'directory-open' ? null : \RecursiveIteratorIterator::CHILD_FIRST]));
+        }
+        $this->assertSame(array_merge($expected, $expected), $this->pmssRunInlinePhpJson(
+            $this->buildProbeFixtureSource('BuildProfileCleanupFixture', ['caseStart'], <<<'PHP'
 class UnexpectedValueException extends \UnexpectedValueException {}
 class FilesystemIterator { const SKIP_DOTS = 4096; }
 function observe($stage, $result = true) { return \PMSS\Testing\ProcessFixture\observe($stage, $GLOBALS['falseStage'] === $stage ? false : $result); }
@@ -52,9 +72,8 @@ function is_dir($path) { return observe('type:'.basename($path), basename($path)
 function unlink($path) { $GLOBALS['removed'][] = $path; return observe('unlink:'.basename($path)); }
 function rmdir($path) { $GLOBALS['removed'][] = $path; return observe('rmdir:'.basename($path)); }
 PHP
-        , true);
-        $script .= '[$cleaners, $cases] = '.var_export([$cleaners, $cases], true).';';
-        $script .= <<<'PHP'
+            , true)
+            .'[$cleaners, $cases] = '.var_export([$cleaners, $cases], true).';'.<<<'PHP'
 $rows = [];
 foreach ($cleaners as $cleaner) {
     foreach ($cases as [$mode, $stage])
@@ -76,26 +95,6 @@ foreach ($cleaners as $cleaner) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ($cases as [$mode, $stage]) {
-            $events = $normal;
-            if ($mode === 'empty') $events = ['directory-open', 'iterator-open', 'walk', 'walk-end', 'rmdir:profile'];
-            if (in_array($mode, ['throw', 'combined'], true)) {
-                $events = array_slice($normal, 0, array_search($stage, $normal, true) + 1);
-                if ($stage !== 'rmdir:profile') $events[] = 'rmdir:profile';
-            }
-            $expectedRemoved = [];
-            foreach ($events as $event) {
-                if (strpos($event, 'unlink:') === 0 || strpos($event, 'rmdir:') === 0) {
-                    $name = substr($event, strpos($event, ':') + 1);
-                    $expectedRemoved[] = '/fixture/profile'.($name === 'profile' ? '' : '/'.$name);
-                }
-            }
-            array_push($expected, ...array_fill(0, in_array($mode, ['throw', 'combined'], true) ? 3 : 1,
-                [true, null, $events, $expectedRemoved, ['/fixture/profile', \FilesystemIterator::SKIP_DOTS],
-                    $stage === 'directory-open' ? null : \RecursiveIteratorIterator::CHILD_FIRST]));
-        }
-        $this->assertSame(array_merge($expected, $expected), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }
