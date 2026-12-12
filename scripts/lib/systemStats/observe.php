@@ -27,7 +27,8 @@ function pmssSystemStatsPsiRead(string $path): string
 {
     // Refuse malformed selectors before even checking filesystem readability.
     if ($path === '' || pmssFilesystemPathHasNulByte($path)) return 'na';
-    return is_readable($path) ? pmssSystemStatsPsiFromRaw(pmssReadRegularFileContents($path)) : 'na';
+    // Only native readability success authorizes acquisition of a pressure record.
+    return is_readable($path) === true ? pmssSystemStatsPsiFromRaw(pmssReadRegularFileContents($path)) : 'na';
 }
 
 /**
@@ -42,7 +43,8 @@ function pmssSystemStatsIopingMs(string $path): string
     if (pmssTestModeEnabled()) return 'na';
     // Reject malformed selectors before the directory probe, as for PSI paths.
     if ($path === '' || pmssFilesystemPathHasNulByte($path)) return 'na';
-    $value = is_dir($path) ? pmssIopingMedianMs($path, true) : null;
+    // Do not launch a disk probe on unknown directory evidence.
+    $value = is_dir($path) === true ? pmssIopingMedianMs($path, true) : null;
     return $value === null ? 'na' : number_format($value, 1, '.', '').'ms';
 }
 

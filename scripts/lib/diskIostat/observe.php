@@ -18,7 +18,8 @@ function pmssDiskIostatReadPsiFullAvg300(string $psiPath = '/proc/pressure/io'):
 {
     // Unusable selectors cannot identify kernel evidence; do not probe them.
     if ($psiPath === '' || pmssFilesystemPathHasNulByte($psiPath)) return null;
-    $raw = is_readable($psiPath) ? @file_get_contents($psiPath) : false;
+    // Unknown readability evidence cannot authorize a kernel-record read.
+    $raw = is_readable($psiPath) === true ? @file_get_contents($psiPath) : false;
     // Share validation while retaining this consumer's unrounded scalar result.
     return is_string($raw) ? pmssSystemStatsPsiMetricFromRaw($raw, 'full', 'avg300') : null;
 }

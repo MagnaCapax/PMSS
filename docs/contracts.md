@@ -574,6 +574,8 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
     nothing. Under `PMSS_TEST_MODE` it returns `na` without launching ioping, so the
     collector stays hermetic and as fast as its shortened sampling window.
     Empty or NUL-containing paths return `na` before directory inspection.
+    Directory evidence must be native `true` before starting ioping; malformed
+    observations retain `na` without launching the probe.
 - pmssSystemStatsHostPressureSnapshotWrite(string $path, array $stats, ?int $timestamp=null): bool
   - Atomically writes a mode-0644 customer-readable JSON snapshot containing
     only timestamp, five-minute full I/O PSI, and `/home` ioping latency.
@@ -761,6 +763,10 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
     `HostStatsObservationPathSafetyTest` intercepts acquisition to cover these
     boundaries; `HostStatsProbeInputSafetyTest` covers latency selectors and
     journal link observations. Execution stays on the testing machine.
+    PSI readability likewise requires native `true`; malformed observations keep
+    the existing `na`/`null` results without reading a pressure record.
+    `HostStatsAvailabilityProbeSafetyTest` covers both PSI gates and the ioping
+    directory gate, including probe order, valid forwarding and throwable identity.
 
 - pmssRunSnapshotLogTask(string $scriptName, string $envKey, string $defaultLogPath, callable $callback): int
   - Empty or NUL-containing resolved log paths return 1 before creating parent
