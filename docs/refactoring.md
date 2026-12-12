@@ -2205,3 +2205,18 @@ architectural stop applies: consolidation remains unmet, cumulative runtime LOC
 delta 0 and concepts delta 0. Only this audit record changed; no PHP/shell files
 or symbols changed. Documentation diff/whitespace review applies; tests remain
 on the testing VM/CI. Cooling-period and protected harness paths are unchanged.
+
+The subsequent mode-3 survey inspected older subsystem owners alongside the
+candidate list and rechecked the service-port allocator. Its transaction and
+reservation traversal already share controllers (ADR 0183). CLI allocation
+reports after unlocking, while release reports inside the locked callback;
+`portManagerCharacterizationTest::testPreflightAndLockFailureChannelsAndAudits()`
+explicitly locks this difference. The success and release-failure cases retain
+the same distinction. Moving reporting to one shared transaction exit would
+change this contract rather than remove redundant orchestration.
+No safe, substantial net-negative arc was established within 20 files/2,000
+changed lines; the uncertainty stop applies. Cumulative runtime LOC delta 0;
+concepts delta 0; no new behavior lock added; the simplification objective remains
+unmet. Runtime, tests, cooling-period files and protected harness paths remain
+unchanged. Documentation diff/whitespace review applies; test execution stays
+on the testing VM/CI.
