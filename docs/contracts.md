@@ -1143,6 +1143,12 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
     parsing without execution. Missing, unsafe, mismatched or malformed files
     return false with reason `media-stack-panel-delivery-failed`, preventing an
     update completion marker; provisioning and recreation use this same pass (#953).
+  - This readback covers exactly `mediaStack.php` and `userMediaStackPanel.php`.
+    Extracting required panel siblings must extend readback and
+    `UserMediaStackPanelDeliveryTest` to those dependencies, as well as establish
+    external retrieval allowlisting and dependency-before-caller delivery under
+    ADR 0022. Passing the two-file check or adding skeleton inventory entries
+    alone does not establish delivery closure (see `docs/TODO.md`).
 - pmssUserWatchdogProcessRunning(string $username, string $processName): bool
   - Requires a successful `pgrep` result and at least one normalized positive PID
     whose `/proc/<pid>/status` does not confirm state `Z`. Zombie-only matches
