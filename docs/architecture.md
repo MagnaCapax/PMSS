@@ -187,6 +187,13 @@ Keep the canonical installer/update details under `docs/install.md` and
   retain their live-handle guards, pipe cleanup and termination policy. Reaping
   still runs after termination faults with normal `finally` precedence; injected
   process fixtures export the real helper into their interception namespace.
+  Command capture requires native `true` from a supplied working-directory
+  probe before process-group wrapping or launch. Unknown observations retain
+  the existing `unsafe proc_open cwd` failure without conversion or child setup.
+  Native booleans, omitted directories, path bytes and I/O-mode forwarding stay
+  unchanged. `RuntimeCommandCwdEvidenceSafetyTest` intercepts directory probes
+  and launch operations; execution stays on the testing machine, with changed-file
+  PHP syntax checks on the devbox.
 - **scripts/cron/checkGui.php** retains GUI-watchdog traversal, logging and the
   CLI guard. `gui/watchdogPaths.php` owns account normalization, path/ownership
   checks and sentinel-gated reconciliation; `gui/watchdogRepair.php` owns

@@ -49,7 +49,7 @@ function pmssCommandProcessCapture(string $bash, string $timeoutCommand, int $ti
     if (strpos($bash, "\0") !== false) {
         return pmssCommandProcessFailure($launchRc, 'unsafe proc_open command');
     }
-    if ($cwd !== null && ($cwd === '' || pmssFilesystemPathHasNulByte($cwd) || !is_dir($cwd))) {
+    if ($cwd !== null && ($cwd === '' || pmssFilesystemPathHasNulByte($cwd) || is_dir($cwd) !== true)) {
         return pmssCommandProcessFailure($launchRc, 'unsafe proc_open cwd');
     }
     if ($env !== null) {
