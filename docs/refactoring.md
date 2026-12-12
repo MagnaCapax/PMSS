@@ -2090,3 +2090,18 @@ ADR 0322's delivery prerequisite and absent-batch-API contract, triggering the
 architectural stop. No extraction was made: runtime LOC delta 0; concepts delta
 0; consolidation remains unmet. Only this audit record changed; no PHP/shell
 syntax checks or deleted-symbol searches apply. Tests remain on the testing VM/CI.
+
+The mode-4 recheck at `3f4a7d2b9` inventoried 5,479 tracked paths and selected
+3,683 sources by extension, PHP prefix or shebang. Three-significant-line windows
+(80-byte minimum, variable normalization) across 1,088 paths outside known
+bundled, test and testing-support trees found 20 overlapping three-file groups.
+Seven-line windows (190-byte minimum) including eligible tests selected only
+the three panel-loader fallbacks. PHP body fingerprints, including embedded
+fixtures, also selected fixture composition, assertion wrappers and argv quoting;
+these structural matches do not establish interchangeable behavior or exclude
+other duplication. The three facades, customer statistics contract and
+`PanelFacadeLoaderCompatibilityTest` retain ADR 0322's delivery prerequisite and
+legacy absent-batch-API contract. The architectural stop applies: no extraction,
+cumulative runtime LOC delta 0; concepts delta 0; consolidation remains unmet.
+Only this survey record changed. Diff/whitespace review applies; no PHP/shell
+syntax checks or deleted-symbol searches apply. Tests remain on the testing VM/CI.
