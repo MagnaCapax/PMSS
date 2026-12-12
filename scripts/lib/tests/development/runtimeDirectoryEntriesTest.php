@@ -126,7 +126,7 @@ function scanObserve($entries, $path = '/fixture/directory') {
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP;
-        return $script.\pmssTestingFunctionExports(['pmssDirectoryEntriesRead', 'pmssFilesystemPathHasNulByte'],
+        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php',
             'RuntimeDirectoryScanFixture');
     }
 }

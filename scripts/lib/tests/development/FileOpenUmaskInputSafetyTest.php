@@ -3,8 +3,6 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../../testing/processFixture.php';
-require_once __DIR__.'/../../runtime/filesystemStream.php';
-require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssSupport/localFilesystem.php';
 
 /** Check runtime/filesystemStream.php and pmssSupport/localFilesystem.php with memory-only opens. */
 class FileOpenUmaskInputSafetyTest extends TestCase
@@ -81,7 +79,8 @@ function fopen($path, $mode) {
     return $GLOBALS['stream'] = pmssTestingMemoryStreamCreate();
 }
 PHP;
-        return $script.\pmssTestingFunctionExport($prefix.'FileOpenWithUmask', 'FileOpenUmaskFixture')
+        return $script.$this->pmssInlinePhpLibraryInNamespace($prefix === 'pmss'
+            ? 'scripts/lib/runtime/filesystemStream.php' : 'etc/skel/bin/pmssSupport/localFilesystem.php', 'FileOpenUmaskFixture')
             .'$opener = '.var_export('FileOpenUmaskFixture\\'.$prefix.'FileOpenWithUmask', true).';';
     }
 

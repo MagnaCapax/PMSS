@@ -3,7 +3,6 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../../testing/processFixture.php';
-require_once __DIR__.'/../../runtime/filesystemStream.php';
 
 /** Process-state fault coverage for scripts/lib/log.php without filesystem writes. */
 class LogUmaskSafetyTest extends TestCase
@@ -48,8 +47,8 @@ function pmssFileWriteComplete($path, $bytes, $flags) {
 }
 function chmod($path, $mode) { return observe('chmod', [$path, $mode], true); }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssFileOpenWithUmask', 'LogUmaskFixture');
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/log.php', 'LogUmaskFixture', ['log/text.php', 'log/json.php', 'log/append.php', 'log/jsonFiles.php']);
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemStream.php',
+            'LogUmaskFixture', ['../log.php', '../log/text.php', '../log/json.php', '../log/append.php', '../log/jsonFiles.php']);
         $cases = $expected = [];
         foreach (['create', 'append'] as $kind) {
             foreach ($kind === 'create' ? [0600, 0644] : [null, 0600, 0644] as $mode) {

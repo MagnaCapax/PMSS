@@ -3,9 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../runtime/filesystem.php';
 require_once __DIR__.'/../../testing/processFixture.php';
-require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssSupport/localFilesystem.php';
 
 final class SupportFilesystemProbeSafetyTest extends TestCase
 {
@@ -90,7 +88,7 @@ PHP;
         $this->assertSame([], $this->pmssRunInlinePhpJson($script));
     }
 
-    /** Export both independently delivered copies beside fully intercepted filesystem primitives. */
+    /** Load both independently delivered modules beside fully intercepted filesystem primitives. */
     private function fixture(): string
     {
         $namespace = 'SupportFilesystemProbeFixture';
@@ -116,11 +114,7 @@ function check($suffix, array $probes, $expected, array $phases, $path = '/fixtu
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP;
-        foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
-            foreach (['FilesystemPathHasNulByte', 'DirEnsureExists', 'RegularFilePathIsReadable', 'LockFilePathIsSafe'] as $suffix) {
-                $script .= \pmssTestingFunctionExport($prefix.$suffix, $namespace);
-            }
-        }
-        return $script;
+        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', $namespace)
+            .$this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/localFilesystem.php', $namespace);
     }
 }

@@ -3,7 +3,6 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../../testing/processFixture.php';
-require_once __DIR__.'/../../runtime/filesystemStream.php';
 
 /** Verify acquisition ownership without opening or removing managed files. */
 class ManagedFileHandleSafetyTest extends TestCase
@@ -16,7 +15,6 @@ class ManagedFileHandleSafetyTest extends TestCase
         foreach ($checks as $position => $phase) $cases[$phase] = $position + 1;
         $script = \PMSS\Testing\ProcessFixture\source('ManagedHandleFixture', ['caseFailures', 'observe']).<<<'PHP'
 function pmssUserFilePathIsSafe($path) { return true; }
-function pmssStreamHandleIsOpen($handle) { return is_resource($handle) && get_resource_type($handle) === 'stream'; }
 function lstat($path) {
     return $GLOBALS['afterOpen'] ? observe('entry-stat', []) : [];
 }
@@ -40,8 +38,8 @@ function pmssPathExistsOrLink($path) { return false; }
 function fclose($handle) { return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'], null, true, 'close'); }
 function unlink($path) { $GLOBALS['unlinks'][] = $path; return true; }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssFileOpenWithUmask', 'ManagedHandleFixture');
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/userFileHandle.php', 'ManagedHandleFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemStream.php',
+            'ManagedHandleFixture', ['../lighttpd/userFileHandle.php']);
         $script .= '$checks = '.var_export($checks, true).';$cases = '.var_export(array_keys($cases), true).';'.<<<'PHP'
 $results = [];
 $oldUmask = umask(0022);
