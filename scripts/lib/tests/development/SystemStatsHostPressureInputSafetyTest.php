@@ -28,12 +28,25 @@ class SystemStatsHostPressureInputSafetyTest extends TestCase
         }, 'Unexpected metric conversion');
     }
 
+    public function testPsiRecordCorruptionCannotHideOutsideProjectedMetric(): void
+    {
+        // Check every byte boundary, including discarded fields and both record edges.
+        $psi = '1/2/3/4/5/6.5/7/8';
+        for ($offset = 0, $length = strlen($psi); $offset <= $length; ++$offset) {
+            $corrupt = substr($psi, 0, $offset)."\0".substr($psi, $offset);
+            $this->assertSame([
+                'timestamp' => 42, 'psi_io_full_avg300' => null, 'ioping_home_ms' => 123.4,
+            ], \pmssSystemStatsHostPressurePayloadBuild(['psiIo' => $corrupt, 'iopingHome' => '123.4ms'], 42));
+        }
+    }
+
     public function testScalarInputsKeepExistingConversionsAndMissingValueFallbacks(): void
     {
         foreach ([
             [null, null], ['', null], [false, null], [true, null], [0, null], [6.5, null],
             ['na', null], ['1/2/3', null], ['1/2/3/4/5/0/7/8', 0.0],
             ['1/2/3/4/5/6.5/7/8', 6.5], ["1/2/3/4/5/ \t6.5 \r\n/7/8", 6.5],
+            ['na/na/na/na/na/6.5/na/na', 6.5],
             ['1/2/3/4/5/1e2/7/8', 100.0], ['1/2/3/4/5/-1/7/8', null],
         ] as [$value, $expected]) {
             $this->assertSame([

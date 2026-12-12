@@ -4,6 +4,13 @@ PMSS splits tests into two tiers:
 - Development: `php scripts/lib/tests/development/Runner.php` — hermetic, fast, no network/system mutation.
 - Production: `php scripts/lib/tests/production/Runner.php` — read-only probes on live hosts after provisioning.
 
+`SystemStatsHostPressureInputSafetyTest` checks NUL insertion at every byte boundary
+of a slash-delimited PSI record in `scripts/lib/systemStats/hostPressure.php`.
+Corruption anywhere retains the unavailable PSI metric while independent latency
+still projects. Valid scalar conversions, nullable sibling fields and payload order
+stay covered. Execute these fixtures only on a testing machine; devbox checks
+changed-file PHP syntax (ADR 0162).
+
 `MediaStackBootPlanCharacterizationTest` intercepts timestamp parsing in
 `scripts/lib/mediaStackBootPlan.php`. NUL-containing snapshot timestamps retain
 the unusable-date result before date parsing, parked-account probes or stagger

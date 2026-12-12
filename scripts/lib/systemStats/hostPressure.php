@@ -28,8 +28,9 @@ function pmssSystemStatsHostPressureMetricParse($value, string $suffix = ''): ?f
 function pmssSystemStatsHostPressurePayloadBuild(array $stats, ?int $timestamp = null): array
 {
     $psi = $stats['psiIo'] ?? null;
-    // Match the metric parser's type guard before string conversion can warn or throw.
-    $psiFields = is_scalar($psi) ? explode('/', (string) $psi) : [];
+    // Guard the container type and raw corruption before discarded fields can hide either.
+    $psiFields = is_scalar($psi) && strpos((string) $psi, "\0") === false
+        ? explode('/', (string) $psi) : [];
     return [
         'timestamp' => $timestamp ?? time(),
         // systemStats PSI order keeps full_avg300 at index 5.
