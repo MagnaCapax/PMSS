@@ -26,7 +26,8 @@ function pmssHomeOwnerScanIdPredicate(string $flag, ?int $id, array $ranges): st
 /** Command listing entries whose owner is not the account's (or its subordinate ids) and setgid files with a foreign group. */
 function pmssHomeOwnerScanOwnerCommand(string $home, ?int $uid, array $uidRanges, ?int $gid, array $gidRanges, string $prefix = PMSS_HOME_OWNER_SCAN_PREFIX): string
 {
-    $fields = '\\t%U\\t%G\\t%m\\t%y\\t%P\\0';
+    // %l (link target) precedes %P so a path containing tabs stays one field; it is empty for non-links.
+    $fields = '\\t%U\\t%G\\t%m\\t%y\\t%l\\t%P\\0';
     return sprintf(
         "set -o pipefail; %sfind %s -xdev -ignore_readdir_race \\( \\( -not %s -printf %s \\) -o \\( -type f -perm /2000 -not %s -printf %s \\) \\) | head -z -n %d",
         $prefix,
@@ -51,18 +52,28 @@ function pmssHomeOwnerScanCapsCommand(string $home, int $uid, string $prefix = P
     );
 }
 
-/** @return array<int,array{kind:string,uid:int,gid:int,mode:string,type:string,path:string}> */
+/** @return array<int,array{kind:string,uid:int,gid:int,mode:string,type:string,path:string,target:string}> */
 function pmssHomeOwnerScanParseOwner(string $raw): array
 {
     $entries = [];
     foreach (explode("\0", $raw) as $record) {
-        $parts = explode("\t", $record, 6);
-        if (count($parts) !== 6 || !in_array($parts[0], ['o', 's'], true) || !ctype_digit($parts[1])
-            || !ctype_digit($parts[2]) || !ctype_digit($parts[3]) || strlen($parts[4]) !== 1) {
+        $parts = explode("\t", $record, 7);
+        // Current records carry the link target as the sixth field; a record
+        // without it (six fields) keeps an empty target.
+        if (count($parts) === 7) {
+            [$kind, $uid, $gid, $mode, $type, $target, $path] = $parts;
+        } elseif (count($parts) === 6) {
+            [$kind, $uid, $gid, $mode, $type, $path] = $parts;
+            $target = '';
+        } else {
             continue;
         }
-        $entries[] = ['kind' => $parts[0], 'uid' => (int) $parts[1], 'gid' => (int) $parts[2],
-            'mode' => $parts[3], 'type' => $parts[4], 'path' => $parts[5]];
+        if (!in_array($kind, ['o', 's'], true) || !ctype_digit($uid)
+            || !ctype_digit($gid) || !ctype_digit($mode) || strlen($type) !== 1) {
+            continue;
+        }
+        $entries[] = ['kind' => $kind, 'uid' => (int) $uid, 'gid' => (int) $gid,
+            'mode' => $mode, 'type' => $type, 'path' => $path, 'target' => $target];
     }
     return $entries;
 }

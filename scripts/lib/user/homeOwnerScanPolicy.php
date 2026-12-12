@@ -23,6 +23,11 @@ function pmssHomeOwnerScanResidualRootPaths(): array
         '.torrentThrottle' => 'scripts/lib/user/traffic.php root-owned integer setting',
         '.iopsLimit' => 'scripts/lib/user/iopsLimit.php root-owned integer setting',
         '.config/welcome-message.html' => 'scripts/lib/welcomeMessage.php pmssWriteManagedFile root:account',
+        '.oomKillStatus' => 'scripts/lib/resources/oomStatus.php pmssManagedSerializedTargetsWrite root:account 0640',
+        '.readLimit' => 'scripts/lib/cgroup/readLimitStatus.php pmssRootStageFileWrite root-owned status',
+        '.config/pmss-user.json' => 'scripts/lib/user/userConfigStore.php pmssUserConfigJsonWrite root 0640',
+        '.systemd-user-status.json' => 'scripts/lib/userSystemdWatchdog.php pmssAtomicJsonFileWrite root cron 0644',
+        '.media-stack-status.json' => 'scripts/lib/mediaStackWatchdog.php pmssAtomicJsonFileWrite root cron 0644',
     ];
 }
 
@@ -59,6 +64,18 @@ function pmssHomeOwnerScanRootPaths(): array
     return $paths;
 }
 
+/**
+ * The two root-created symlinks PMSS keeps in a home (#1362): relative path => the only target
+ * each may carry. Any other target, or any other root-owned symlink, stays a finding.
+ */
+function pmssHomeOwnerScanRootLinkTargets(): array
+{
+    return [
+        'www/public' => '../.local/share/pmss/public',
+        'www/rutorrent/share' => '../../.local/share/pmss/rutorrent/share',
+    ];
+}
+
 /** True when a root-owned regular file at this home-relative path is one PMSS keeps there. */
 function pmssHomeOwnerScanRootPathAllowed(string $relative, array $allowed): bool
 {
@@ -92,7 +109,7 @@ function pmssHomeOwnerScanPathText(string $path): string
 /**
  * Turn one walked entry into a finding, or null when it is expected.
  *
- * @param array{kind:string,uid:int,gid:int,mode:string,type:string,path:string,caps?:string} $entry
+ * @param array{kind:string,uid:int,gid:int,mode:string,type:string,path:string,caps?:string,target?:string} $entry
  * @return array{class:string,path:string,uid:?int,fingerprint:string}|null
  */
 function pmssHomeOwnerScanClassify(array $entry, array $allowed): ?array
@@ -110,6 +127,12 @@ function pmssHomeOwnerScanClassify(array $entry, array $allowed): ?array
     }
     if ($entry['uid'] === 0 && $entry['type'] === 'f' && pmssHomeOwnerScanRootPathAllowed($entry['path'], $allowed)) {
         return null;
+    }
+    if ($entry['uid'] === 0 && $entry['type'] === 'l') {
+        $linkTargets = pmssHomeOwnerScanRootLinkTargets();
+        if (isset($linkTargets[$entry['path']]) && ($entry['target'] ?? '') === $linkTargets[$entry['path']]) {
+            return null;
+        }
     }
     $class = $entry['uid'] === 0 ? 'root-owned' : 'foreign-owned';
     return ['class' => $class, 'path' => $text, 'uid' => $entry['uid'], 'fingerprint' => $print];

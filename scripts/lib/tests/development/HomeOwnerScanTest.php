@@ -12,9 +12,9 @@ class HomeOwnerScanTest extends TestCase
         return ['name' => 'acct', 'root' => $uid === null, 'uid' => $uid, 'gid' => $uid, 'uidRanges' => $ranges, 'gidRanges' => $ranges];
     }
 
-    private function record(string $kind, int $uid, string $mode, string $type, string $path, int $gid = 1000): string
+    private function record(string $kind, int $uid, string $mode, string $type, string $path, int $gid = 1000, string $target = ''): string
     {
-        return implode("\t", [$kind, $uid, $gid, $mode, $type, $path])."\0";
+        return implode("\t", [$kind, $uid, $gid, $mode, $type, $target, $path])."\0";
     }
 
     private function idle(): callable
@@ -27,7 +27,7 @@ class HomeOwnerScanTest extends TestCase
         $command = \pmssHomeOwnerScanOwnerCommand("/home/we'ird name", 1000, [[100000, 65536]], 1000, []);
         $this->assertStringContainsAllStrings(['ionice -c3 nice -n19 find ', "'/home/we'\\''ird name'", ' -xdev -ignore_readdir_race ',
             '-not \\( -uid 1000 -o \\( -uid +99999 -uid -165536 \\) \\)', '-type f -perm /2000 -not -gid 1000', 'head -z -n 500', 'set -o pipefail;'], $command);
-        $this->assertStringContainsString("-printf 'o\\t%U\\t%G\\t%m\\t%y\\t%P\\0'", $command);
+        $this->assertStringContainsString("-printf 'o\\t%U\\t%G\\t%m\\t%y\\t%l\\t%P\\0'", $command);
         $this->assertStringNotContainsString('-exec', $command);
         $this->assertStringNotContainsString('-delete', $command);
         $this->assertStringNotContainsString('ionice', \pmssHomeOwnerScanOwnerCommand('/home/x', 1000, [], 1000, [], ''));

@@ -26,11 +26,12 @@ class HomeOwnerScanPolicyTest extends TestCase
         'lib/user/usageAlerts.php' => [1, '/var/lib/pmss/usageAlerts'],
         'lib/update/apps/pikkumiesAgentboard.php' => [1, '/etc/seedbox/config'],
         'lib/user/homeOwnerScanStateWrite.php' => [3, '/var/lib/pmss/ownership-scan'],
+        'lib/user/userConfigStore.php' => [2, 'home .config/pmss-user.json: residual'],
     ];
 
-    private function entry(string $path, int $uid = 0, string $type = 'f', string $kind = 'o'): array
+    private function entry(string $path, int $uid = 0, string $type = 'f', string $kind = 'o', string $target = ''): array
     {
-        return ['kind' => $kind, 'uid' => $uid, 'gid' => 1000, 'mode' => '640', 'type' => $type, 'path' => $path];
+        return ['kind' => $kind, 'uid' => $uid, 'gid' => 1000, 'mode' => '640', 'type' => $type, 'path' => $path, 'target' => $target];
     }
 
     public function testAllowlistIsDerivedFromTheRegistriesAndCarriesNoSentinelName(): void
@@ -83,7 +84,7 @@ class HomeOwnerScanPolicyTest extends TestCase
                 continue;
             }
             $lines = (array) file((string) $file, FILE_IGNORE_NEW_LINES);
-            $count = count(preg_grep('/\b(pmssWriteManagedFile|pmssRootStageFileWrite|pmssAppendUserFile|pmssWriteUserFile)\(.*\'root\'/', $lines));
+            $count = count(preg_grep('/\b(pmssWriteManagedFile|pmssRootStageFileWrite|pmssAppendUserFile|pmssWriteUserFile|pmssUserConfigJsonWrite)\(.*\'root\'/', $lines));
             if ($count > 0) {
                 $found[$relative] = $count;
             }
@@ -105,6 +106,30 @@ class HomeOwnerScanPolicyTest extends TestCase
         $this->assertSame('foreign-owned', \pmssHomeOwnerScanClassify($this->entry('.quota', 1234), $allowed)['class']);
         $this->assertSame('foreign-owned', \pmssHomeOwnerScanClassify($this->entry('www/x', 998), $allowed)['class']);
         $this->assertSame('root-owned', \pmssHomeOwnerScanClassify($this->entry('www/rutorrent/conf/access.ini'), $allowed)['class']);
+    }
+
+    public function testClassifyAllowsTheRootWrittenStatusNames(): void
+    {
+        // #1362: PMSS's own root-written status files are expected, not findings.
+        $allowed = \pmssHomeOwnerScanRootPaths();
+        foreach (['.oomKillStatus', '.readLimit', '.config/pmss-user.json', '.systemd-user-status.json', '.media-stack-status.json'] as $name) {
+            $this->assertSame(null, \pmssHomeOwnerScanClassify($this->entry($name), $allowed), $name);
+            $this->assertSame('foreign-owned', \pmssHomeOwnerScanClassify($this->entry($name, 1000), $allowed)['class'], $name);
+            $this->assertSame('root-owned', \pmssHomeOwnerScanClassify($this->entry($name, 0, 'd'), $allowed)['class'], $name);
+        }
+    }
+
+    public function testClassifyAllowsOnlyTheExpectedRootSymlinks(): void
+    {
+        // #1362: the two managed www links are expected only as root-owned
+        // symlinks carrying exactly their managed targets.
+        $allowed = \pmssHomeOwnerScanRootPaths();
+        $this->assertSame(null, \pmssHomeOwnerScanClassify($this->entry('www/public', 0, 'l', 'o', '../.local/share/pmss/public'), $allowed));
+        $this->assertSame(null, \pmssHomeOwnerScanClassify($this->entry('www/rutorrent/share', 0, 'l', 'o', '../../.local/share/pmss/rutorrent/share'), $allowed));
+        $this->assertSame('root-owned', \pmssHomeOwnerScanClassify($this->entry('www/public', 0, 'l', 'o', '/etc'), $allowed)['class']);
+        $this->assertSame('root-owned', \pmssHomeOwnerScanClassify($this->entry('www/public', 0, 'l'), $allowed)['class']);
+        $this->assertSame('root-owned', \pmssHomeOwnerScanClassify($this->entry('www/other', 0, 'l', 'o', '../.local/share/pmss/public'), $allowed)['class']);
+        $this->assertSame('foreign-owned', \pmssHomeOwnerScanClassify($this->entry('www/public', 1000, 'l', 'o', '../.local/share/pmss/public'), $allowed)['class']);
     }
 
     public function testClassifyNamesHomeSetgidAndCapabilityEntries(): void
