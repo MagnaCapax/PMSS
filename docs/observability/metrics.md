@@ -29,3 +29,20 @@ Derive basic trends from JSON logs where possible. Do not add new runtime depend
   - Included in CI as an advisory step; review artifacts periodically to track trends and outliers (e.g., max class complexity).
 
 These metrics are advisory. Keep changes Minimal and opportunistic: refactor when you are modifying adjacent code anyway; avoid broad churn.
+
+### Architectural survey: resource projections
+
+The 2026-12-12 review considered older updater, provisioning, configuration,
+transfer and resource-metering code beyond the recent-commit candidates.
+Resource accumulation already shares its window/day total calculations in
+`resources/accumulator.php`. Stored payload projections retain different contracts:
+finite required metrics, zero defaults for missing legacy operation counts, and
+legacy casts for optional current readings. See the [resource contracts](../contracts.md).
+Moving these operations alone retains their concepts; unifying their conversions
+must preserve those distinctions. No substantial, safe net-negative arc was
+established, so the run stopped under its uncertainty condition.
+
+Cumulative runtime LOC delta: 0; concepts delta: 0. No new behavior lock was
+added; the simplification objective remains unmet. Runtime, cooling-period and
+protected harness files are unchanged. Documentation diff/whitespace review
+applies; PHP/shell syntax checks do not apply, and tests remain with the testing VM/CI.
