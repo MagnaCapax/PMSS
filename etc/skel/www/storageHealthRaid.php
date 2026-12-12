@@ -71,6 +71,15 @@ if (!function_exists('pmssStorageHealthSnapshotRaid')) {
                 $entries[] = $entry;
                 continue;
             }
+            if (!empty($entries) && preg_match('/\[(\d+)\/(\d+)\]\s*\[([U_]+)\]/', $line, $summaryMatches) === 1
+                && (strpos($summaryMatches[3], '_') !== false || (int) $summaryMatches[1] !== (int) $summaryMatches[2])) {
+                // Real /proc/mdstat prints the member summary on the blocks
+                // line below the array line, not in the array detail.
+                $lastIndex = count($entries) - 1;
+                $entries[$lastIndex]['severity'] = 'fail';
+                $entries[$lastIndex]['ok'] = false;
+                if (!in_array('degraded', $entries[$lastIndex]['flags'], true)) $entries[$lastIndex]['flags'][] = 'degraded';
+            }
             if (!empty($entries) && preg_match('/\b(check|resync|recovery|reshape)\b/', $line, $operationMatches) === 1) {
                 $lastIndex = count($entries) - 1;
                 if ((string) $entries[$lastIndex]['severity'] === 'ok') {
