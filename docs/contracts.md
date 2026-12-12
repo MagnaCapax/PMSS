@@ -1750,6 +1750,14 @@ iptables helpers:
   path without affecting other accepted rows. Optional memory and task readings
   retain their legacy float casts and zero defaults, including the existing JSON
   encoding failure for non-finite current readings.
+  Daily bucket selection is intentionally different from traffic aggregation:
+  `resources/accumulator.php` excludes every sample on its first observed day,
+  while `traffic/processor.php` includes daily traffic at or after the month
+  threshold. Resource memory/tasks are sample averages; RAM hours use elapsed
+  time between accepted samples, with 300 seconds for the first sample and for
+  nonpositive or greater-than-3600-second gaps. Traffic amounts are direct sums.
+  Similar window loops do not establish an interchangeable aggregation policy;
+  a shared accumulator must preserve these distinctions and sample order.
 - Usage reporting keeps scalar conversion and formatting inside their consumers.
   Terminal stats retain their help exit status and text layouts, including raw
   percentages beside clamped bars. Traffic columns retain unitless default rates
