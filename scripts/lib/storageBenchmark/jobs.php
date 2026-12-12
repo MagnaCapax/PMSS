@@ -1,5 +1,5 @@
 <?php
-/** Ordered fio jobs and one execution/logging sequence shared by all benchmark modes. */
+/** Benchmark job catalogs, shared execution/logging and mounted-device job dispatch. */
 
 function storageBenchmarkFileJobs(?int $runtime = null): array { $jobs = [['name' => 'randmix-large-95r5w', 'rw' => 'randrw', 'rwmixread' => 95, 'bssplit' => '4k/2:64k/3:128k/5:256k/10:512k/20:768k/25:1024k/35', 'iodepth' => 32, 'numjobs' => 4, 'direct' => 1], ['name' => 'randread-large', 'rw' => 'randread', 'bs' => '1M', 'iodepth' => 32, 'numjobs' => 4, 'direct' => 1], ['name' => 'randread-small', 'rw' => 'randread', 'bs' => '4k', 'iodepth' => 64, 'numjobs' => 4, 'direct' => 1], ['name' => 'randwrite-small-short', 'rw' => 'randwrite', 'bs' => '4k', 'iodepth' => 32, 'numjobs' => 2, 'direct' => 1], ['name' => 'seqread-large', 'rw' => 'read', 'bs' => '1M', 'iodepth' => 32, 'numjobs' => 2, 'direct' => 1]]; if ($runtime !== null) $jobs[3]['runtime'] = max(15, (int) floor($runtime / 3)); return $jobs; }
 function storageBenchmarkDeviceJobs(): array { return [['name' => 'dev-randread-4k', 'rw' => 'randread', 'bs' => '4k', 'iodepth' => 64], ['name' => 'dev-randread-1M', 'rw' => 'randread', 'bs' => '1M', 'iodepth' => 32]]; }
@@ -35,4 +35,34 @@ function storageBenchmarkDdTestRun(string $jsonLog, string $path, array $row, st
     storageBenchmarkAppendJsonLine($jsonLog, storageBenchmarkDdResultEntry($row, $test, $count, $skip, $dd));
     printf($format, $path, $dd['mbps'] !== null ? number_format($dd['mbps'], 2) : 'n/a');
     return $dd;
+}
+
+/** Run the volume read jobs; injectable runners keep tests away from real devices. */
+function storageBenchmarkHomeDeviceRunTests(
+    string $jsonLog,
+    array $base,
+    array $device,
+    int $ddSizeBytes,
+    int $runtime,
+    bool $fioPresent,
+    ?callable $fioRunner = null,
+    ?callable $ddRunner = null
+): void {
+    $row = array_diff_key($base + $device, ['ok' => true]);
+    $path = $device['device'];
+    if ($fioPresent) {
+        foreach (storageBenchmarkFioJobsRun($jsonLog, $path, $device['size'], $runtime, PMSS_STORAGE_BENCHMARK_HOME_DEVICE_JOBS, $row,
+            array_fill_keys(['rw', 'bs', 'iodepth', 'numjobs', 'direct', 'readonly', 'runtime'], null), 'fio failed', $fioRunner) as $name => $result) {
+            printf("%s\t%s\tread_MB/s=%s\tread_IOPS=%s\n", $path, $name,
+                $result['ok'] ? number_format($result['result']['read_bw_MBps'], 2) : 'n/a',
+                $result['ok'] ? number_format($result['result']['read_iops'], 1) : 'n/a');
+        }
+        return;
+    }
+
+    storageBenchmarkAppendJsonLine($jsonLog, $row + ['test' => 'home-device-randread-4k',
+        'ok' => false, 'measured' => false, 'error' => 'fio unavailable; random read not measured']);
+    printf("%s\thome-device-randread-4k\tnot measured (fio unavailable)\n", $path);
+    storageBenchmarkDdTestRun($jsonLog, $path, $row, 'home-device-seqread-dd', $device['size'], $ddSizeBytes,
+        "%s\thome-device-seqread-dd\tdd_seqread_MB/s=%s\n", $ddRunner);
 }

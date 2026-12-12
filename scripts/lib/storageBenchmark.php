@@ -9,7 +9,6 @@
 require_once __DIR__.'/runtime.php';
 pmssRequireRelativeFiles(__DIR__, ['cli/optionParser.php', 'storageBenchmark/report.php', 'storageBenchmark/jobs.php', 'storageBenchmark/homeDeviceInspection.php', 'storageHealth/common.php']);
 pmssRequireRelativeFiles(__DIR__.'/storageBenchmark', ['cli.php', 'file.php', 'device.php', 'fio.php']);
-require_once __DIR__.'/storageBenchmarkHomeDevice.php';
 
 function storageBenchmarkAppendJsonLine(string $jsonLog, array $entry): void { if (!pmssJsonLineAppend($jsonLog, $entry)) storageBenchmarkFail("Error: failed to append JSON log entry: {$jsonLog}\n"); }
 function storageBenchmarkEntryBase(string $runTs, string $label, string $runId): array { return ['timestamp' => $runTs, 'label' => $label ?: null, 'run_id' => $runId, 'run_ts' => $runTs]; }

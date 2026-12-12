@@ -37,23 +37,49 @@ function storageBenchmarkMain(array $argv): int
     $label = (string) pmssCliOptionString($parsed, 'label', null, '', true); $ddSize = (string) pmssCliOptionString($parsed, 'dd-size', null, '1G', true);
     if (pmssCliOptionPresent($parsed, 'show-last', null, true)) return storageBenchmarkShowLast($jsonLog);
 
-    if ($homeDevice) return storageBenchmarkHomeDeviceMain($parsed, $targetDir, $jsonLog, $label, $ddSize, $requireIdle);
+    return storageBenchmarkExecutionRun($parsed, $targetDir, $jsonLog, $label, $fileSize, $ddSize, $testDevices, $homeDevice, $requireIdle);
+}
 
-    $runtime = storageBenchmarkRequireIntOption($parsed, 'runtime', 60, 1, 'positive'); $devRuntime = $testDevices ? storageBenchmarkRequireIntOption($parsed, 'device-runtime', 30, 1, 'positive') : 30;
+/** Prepare and execute either mode in one flow, preserving mode-specific validation order. */
+function storageBenchmarkExecutionRun(array $parsed, string $targetDir, string $jsonLog, string $label, string $fileSize, string $ddSize, bool $testDevices, bool $homeDevice, bool $requireIdle): int
+{
+    $runtime = storageBenchmarkRequireIntOption($parsed, $homeDevice ? 'device-runtime' : 'runtime', $homeDevice ? 30 : 60, 1, 'positive');
+    $devRuntime = !$homeDevice && $testDevices ? storageBenchmarkRequireIntOption($parsed, 'device-runtime', 30, 1, 'positive') : 30;
     $idleLatencyMs = storageBenchmarkRequireIntOption($parsed, 'idle-latency-ms', 100, 0, 'non-negative'); $idleUtilPct = storageBenchmarkRequireIntOption($parsed, 'idle-util', 85, 0, 'non-negative');
-    $requested = storageBenchmarkRequireSizeBytes('--size', $fileSize); $ddSizeBytes = $testDevices ? storageBenchmarkRequireSizeBytes('--dd-size', $ddSize, 1024 * 1024, '1 MiB') : 0;
-    storageBenchmarkRequireJsonLogPath($jsonLog); $targetDir = storageBenchmarkRequireTargetDir($targetDir);
-    if (pmssCommandPath('fio') === '') return pmssCliReturnWithStderr("Error: 'fio' not found.\n");
+    if (!$homeDevice) {
+        $requested = storageBenchmarkRequireSizeBytes('--size', $fileSize); $ddSizeBytes = $testDevices ? storageBenchmarkRequireSizeBytes('--dd-size', $ddSize, 1024 * 1024, '1 MiB') : 0;
+    }
+    storageBenchmarkRequireJsonLogPath($jsonLog); $targetDir = storageBenchmarkRequireTargetDir($targetDir, !$homeDevice);
+    if (!$homeDevice && pmssCommandPath('fio') === '') return pmssCliReturnWithStderr("Error: 'fio' not found.\n");
 
     $runId = date('YmdHis').'-'.bin2hex(random_bytes(3)); $runTs = date('c');
-    $fs = storageBenchmarkRequireCommandField('stat -f -c %T '.escapeshellarg($targetDir), 'filesystem type'); $mntDev = storageBenchmarkRequireCommandField('df -P '.escapeshellarg($targetDir).' | awk '.escapeshellarg('NR==2 {print $1}'), 'mount device');
-    $idle = storageBenchmarkIdlePreflight($jsonLog, storageBenchmarkEntryBase($runTs, $label, $runId) + ['target_dir' => $targetDir], $targetDir, $idleLatencyMs, $idleUtilPct);
+    $base = storageBenchmarkEntryBase($runTs, $label, $runId);
+    if ($homeDevice) {
+        $device = storageBenchmarkHomeDeviceResolve($targetDir);
+        if (!$device['ok']) {
+            storageBenchmarkAppendJsonLine($jsonLog, $base + $device + ['test' => 'home-device-preflight']);
+            return pmssCliReturnWithStderr($device['error']."\n", 3);
+        }
+    } else {
+        $fs = storageBenchmarkRequireCommandField('stat -f -c %T '.escapeshellarg($targetDir), 'filesystem type'); $mntDev = storageBenchmarkRequireCommandField('df -P '.escapeshellarg($targetDir).' | awk '.escapeshellarg('NR==2 {print $1}'), 'mount device');
+    }
+    $idle = storageBenchmarkIdlePreflight($jsonLog, $base + ($homeDevice ? $device : []) + ['target_dir' => $targetDir], $targetDir, $idleLatencyMs, $idleUtilPct);
     if ($requireIdle && !$idle) return pmssCliReturnWithStderr("Busy system (--require-idle): aborting.\n", 2);
 
-    storageBenchmarkPrintFileSummary($targetDir, $jsonLog, $label, storageBenchmarkRunFileTests($targetDir, $jsonLog, $runTs, $label, $runId, $mntDev, $fs, $requested, $runtime));
-    if ($testDevices) storageBenchmarkRunDeviceTests($jsonLog, $runTs, $label, $runId, $ddSizeBytes, $devRuntime);
+    if ($homeDevice) {
+        // Defer fio lookup and dd-size validation until mounted-device idle evidence is saved.
+        $fioPresent = pmssCommandPath('fio') !== '';
+        storageBenchmarkHomeDeviceRunTests($jsonLog, $base, $device,
+            $fioPresent ? 0 : storageBenchmarkRequireSizeBytes('--dd-size', $ddSize, 1024 * 1024, '1 MiB'), $runtime, $fioPresent);
+    } else {
+        storageBenchmarkPrintFileSummary($targetDir, $jsonLog, $label, storageBenchmarkRunFileTests($targetDir, $jsonLog, $runTs, $label, $runId, $mntDev, $fs, $requested, $runtime));
+        if ($testDevices) storageBenchmarkRunDeviceTests($jsonLog, $runTs, $label, $runId, $ddSizeBytes, $devRuntime);
+    }
     return 0;
 }
+
+/** Retain the mounted-device entrypoint's signature (ADR 0189) without a second preparation path. */
+function storageBenchmarkHomeDeviceMain(array $parsed, string $targetDir, string $jsonLog, string $label, string $ddSize, bool $requireIdle): int { return storageBenchmarkExecutionRun($parsed, $targetDir, $jsonLog, $label, '', $ddSize, false, true, $requireIdle); }
 
 function storageBenchmarkRequireCommandField(string $command, string $label, bool $positiveInt = false): string
 {

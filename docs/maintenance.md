@@ -148,6 +148,19 @@ success-marker publication stay in the trigger. These single-caller steps have
 no separate adapters; report bytes, offset bounds, log limits and marker policy
 retain their existing behavior.
 
+Benchmark execution modes share log/target preparation, run identity creation
+and the idle gate in `storageBenchmark/cli.php`. Mounted-device mode still
+ignores file options, requires no target write access, and delays fio lookup
+and fallback dd-size validation until after idle evidence. File mode still
+validates applicable sizes and requires fio before run creation and discovery.
+`StorageBenchmarkStartupCharacterizationTest` locks complete boundary traces,
+early failures, report bypass, read-only jobs and fallback publication order.
+These tests run on the testing machine; the devbox checks changed PHP syntax.
+The mounted-device job runner lives with its catalogs and shared executors in
+`storageBenchmark/jobs.php`, loaded through the existing benchmark facade.
+The legacy mounted-device entrypoint retains its signature and delegates to
+the shared execution flow (ADR 0189).
+
 Shared account-statistics helpers return `null` for non-finite percentage inputs,
 percentage overflow, and overflowing rTorrent ratios. Finite calculations retain
 their values, including uncapped percentages; ratio overflow leaves accepted RPC
