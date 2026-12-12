@@ -48,6 +48,18 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   behavior lock. The requested net-negative simplification remains unmet;
   cooling-period files and the protected harness are unchanged. Test execution
   stays on the testing VM/CI; documentation received diff review only.
+  A further whole-tree size survey and source review covered host/account stats,
+  status reports, Deluge patch dispatch, rTorrent configuration/watchdog state,
+  cgroup CLI planning and torrent-client store convergence. The latter already
+  shares binary names and versioned paths, but `torrentClients/store.php` verifies
+  static checksums while `torrentClients/projection.php` checks availability only.
+  `storeInstall.php` stages archived environments with a process-ID suffix;
+  `transmissionWeb.php` separately stages web assets, prepares their marker before
+  publication and preserves the previous tree when rollback fails. Their layouts,
+  cleanup and publication policies must remain distinct in any shared controller.
+  No complete net-negative arc was established within 20 files/2,000 changed lines;
+  the uncertainty stop leaves runtime LOC and concepts deltas at 0, without a new
+  behavior lock. This records an unsuccessful selection, not a completed refactor.
 - [ ] Establish a complete termination-flow reduction before extracting its
   repeated port-release entries. `scripts/terminateUser.php` still owns account
   preflight, resume proof, confirmation, bounded cleanup, synchronous purge and
