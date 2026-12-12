@@ -243,6 +243,15 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   excludes shared test-helper edits, so extraction remains blocked on that
   prerequisite. Runtime LOC delta 0, concepts delta 0, no new behavior lock;
   the simplification objective remains unmet. Tests remain on the testing VM/CI.
+  The 2026-12-12 full-tree size survey and IOPS source review also checked the
+  observation/allocation boundary before considering another split. Contention
+  rates require 60–900 seconds, held detection accepts longer intervals, pressure
+  windows require contiguous buckets, and HDD probe work rejects a reset in any
+  comparable counter. ADRs 0194 and 0280 already separate acquisition and pool
+  steering and share proposed/counterfactual projection paths. No complete
+  reduction preserving those policies was established within 20 files/2,000
+  changed lines. Selection stopped under the uncertainty rule, with runtime LOC
+  delta 0, concepts delta 0 and no new behavior lock; the objective remains unmet.
 - [ ] Preserve the direct bandwidth/IOPS writer contracts when assessing a shared
   apply-result dispatcher. `directBandwidth.php` requires a successful text read,
   compares the first parsed device record, honors the environment dry-run flag
