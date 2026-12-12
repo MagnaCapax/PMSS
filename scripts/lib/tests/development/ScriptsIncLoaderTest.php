@@ -34,9 +34,8 @@ final class ScriptsIncLoaderTest extends TestCase
     public function testAllDeliveredPartsProvideConsumerFunctions(): void
     {
         $home = $this->makeHome(self::PARTS);
-        $source = '<?php require '.var_export($home.'/.scriptsInc.php', true).';'
-            .'echo json_encode(get_defined_functions()["user"]);';
-        $probe = $this->pmssWriteFile($home.'/probe.php', $source);
+        $probe = $this->pmssWriteFile($home.'/probe.php', '<?php require '.var_export($home.'/.scriptsInc.php', true).';'
+            .'echo json_encode(get_defined_functions()["user"]);');
         $functions = array_fill_keys(array_map('strtolower', $this->pmssDecodeJsonArray(
             $this->pmssRunInlinePhpRequire($probe, '', array(), '2>&1'))), true);
         $this->assertTrue(isset($functions['writelog']));

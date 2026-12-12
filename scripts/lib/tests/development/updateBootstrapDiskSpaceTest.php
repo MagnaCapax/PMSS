@@ -15,10 +15,10 @@ class UpdateBootstrapDiskSpaceTest extends TestCase
             ['/home', 1000, 0.0, 22.0 * 1073741824],
             ['/', 0, 0.0, 22.0 * 1073741824],
         ];
-        $script = '$outputs = '.var_export($outputs, true).'; $inputs = '.var_export($inputs, true).';'
+        $phase2 = $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/update/diskSpace.php',
+            '$outputs = '.var_export($outputs, true).'; $inputs = '.var_export($inputs, true).';'
             .'echo json_encode([array_map("pmssRootUsableDiskBytes", $outputs), array_map(function ($row) {'
-            .'return pmssDiskPreflightAvailableBytes(...$row); }, $inputs)], JSON_PRESERVE_ZERO_FRACTION);';
-        $phase2 = $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/update/diskSpace.php', $script);
+            .'return pmssDiskPreflightAvailableBytes(...$row); }, $inputs)], JSON_PRESERVE_ZERO_FRACTION);');
         $bootstrap = [array_map('\\pmssRootUsableDiskBytes', $outputs), array_map(static function (array $row): float {
             return \pmssDiskPreflightAvailableBytes(...$row);
         }, $inputs)];

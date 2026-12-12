@@ -10,7 +10,7 @@ class UserFileOwnershipFallbackTest extends TestCase
 {
     public function testFreshPortMarkersInheritParentOwnershipBeforePublication(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('UserFileOwnershipFixture', ['observe']).<<<'PHP'
+        $rows = $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('UserFileOwnershipFixture', ['observe']).<<<'PHP'
 // Synthetic entries distinguish the directory's metadata from existing file metadata.
 function pmssManagedAccountHomePath($path) { return $GLOBALS['managed']; }
 function posix_geteuid() { return $GLOBALS['uid']; }
@@ -38,10 +38,9 @@ function pmssReplaceAccountFile($user, $home, $path, $content, $mode, $legacy) {
     $GLOBALS['bytes'] = $content;
     return $GLOBALS['published'] = true;
 }
-PHP;
-        $script .= \pmssTestingFunctionExports(['pmssReplaceUserFilePreservingMetadata', 'pmssUserFilePrepareMetadata',
-            'pmssUserFileOwnershipSet', 'pmssNetworkPortInRange', 'pmssNetworkPortFileWrite'], 'UserFileOwnershipFixture');
-        $script .= <<<'PHP'
+PHP
+            .\pmssTestingFunctionExports(['pmssReplaceUserFilePreservingMetadata', 'pmssUserFilePrepareMetadata',
+                'pmssUserFileOwnershipSet', 'pmssNetworkPortInRange', 'pmssNetworkPortFileWrite'], 'UserFileOwnershipFixture').<<<'PHP'
 $rows = [];
 foreach (['fresh', 'existing', 'nonroot', 'parent-unreadable', 'occupied',
     'mode', 'owner', 'group', 'invalid-mode', '.rclonePort', '.qbittorrentPort'] as $case) {
@@ -57,8 +56,7 @@ foreach (['fresh', 'existing', 'nonroot', 'parent-unreadable', 'occupied',
     $rows[$case] = [$ok, $GLOBALS['published'], $GLOBALS['bytes'], $GLOBALS['events']];
 }
 echo json_encode($rows);
-PHP;
-        $rows = $this->pmssRunInlinePhpJson($script);
+PHP);
         $this->assertSame(11, count($rows));
         $opened = '/proc/self/fd/73';
         foreach ($rows as $case => $row) {

@@ -63,15 +63,14 @@ function networkIptablesRestore($data, $noflush = false) {
 }
 PHP;
         // Export the stable facades on either revision; only the refactored tree needs the shared module.
-        $script .= \pmssTestingFunctionExports(['networkApplyIptablesAtomically', 'networkReplaceOutputRulesAtomically'], 'NetworkTransactionFixture');
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/network/rules.php', 'NetworkTransactionFixture');
+        $script .= \pmssTestingFunctionExports(['networkApplyIptablesAtomically', 'networkReplaceOutputRulesAtomically'], 'NetworkTransactionFixture')
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/network/rules.php', 'NetworkTransactionFixture');
         if (function_exists('networkIptablesRuleSetsApply')) {
             $script .= \pmssTestingFunctionExport('networkIptablesRuleSetsApply', 'NetworkTransactionFixture');
         }
-        $script .= '$GLOBALS["restored"] = '.var_export($restored, true).';';
-        $script .= 'echo json_encode(operationObserve(__NAMESPACE__.'.var_export($outputOnly
+        return $this->pmssRunInlinePhpJson($script.'$GLOBALS["restored"] = '.var_export($restored, true).';'
+            .'echo json_encode(operationObserve(__NAMESPACE__.'.var_export($outputOnly
             ? '\\networkReplaceOutputRulesAtomically' : '\\networkApplyIptablesAtomically', true).', '
-            .var_export($outputOnly ? [$filter] : [$filter, $nat], true).'));';
-        return $this->pmssRunInlinePhpJson($script);
+            .var_export($outputOnly ? [$filter] : [$filter, $nat], true).'));');
     }
 }
