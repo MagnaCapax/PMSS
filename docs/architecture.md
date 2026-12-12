@@ -465,6 +465,19 @@ Keep the canonical installer/update details under `docs/install.md` and
   applies: consolidation remains unmet, cumulative runtime LOC delta 0, concepts
   delta 0. Only this record changed; documentation diff/whitespace review applies,
   no PHP/shell files or symbols changed, and tests remain on the testing VM/CI.
+  The mode-4 recheck at `5173c4701` scanned all 2,616 tracked PHP files;
+  variable-normalized function bodies selected only bundled login methods at
+  eight lines/140 bytes with three copies. Ten-significant-line windows across
+  2,358 sources outside selected bundled and protected harness trees found seven
+  overlapping groups after variable/literal normalization. Shorter windows across
+  1,046 runtime sources also selected imports, iterator construction and facade
+  fallbacks. These thresholds do not exclude other duplication or prove equivalence.
+  Source review and the legacy-loader test retain ADR 0322's independent-delivery
+  prerequisite. The architectural stop applies: no extraction, cumulative runtime
+  LOC delta 0 and concepts delta 0; consolidation remains unmet. Only this audit
+  record changed in the tracked tree; the devbox lesson is separate. Documentation
+  whitespace review applies; no code files or symbols changed, and tests remain
+  on the testing VM/CI. Cooling-period and protected harness files are unchanged.
   The 2026-12-09 decomposition survey used runtime size rankings beyond the
   supplied recent-commit list, reviewing welcome-page responsibilities, pinned installers,
   diagnostic catalogs, critical-config backups, statistics processors, system
