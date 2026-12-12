@@ -576,6 +576,26 @@ remains unmet. Runtime, tests, cooling-period files and protected harness paths
 are unchanged. Documentation whitespace review applies; no PHP/shell syntax
 checks or deleted-symbol searches apply. Tests remain on the testing VM/CI.
 
+## DRY review (2026-12-12)
+
+The mode-4 inventory covered 5,489 tracked paths and selected 3,695 sources
+by extension or initial PHP/shebang marker, including extensionless commands.
+Seven-significant-line windows (180-byte minimum, variable normalization)
+found 434 overlapping three-file groups across that source set. Filtering out
+known bundled and test/testing trees left these three facade fallbacks.
+Shorter PHP token windows and embedded-fixture function comparisons also selected
+catalogs, process policies and close adapters already using shared primitives;
+fingerprints do not establish equivalence or exclude other duplication.
+
+Facade review and the legacy-loader compatibility assertion retain the delivery
+prerequisite above. Shared-fixture extraction also exceeds the supplied lane's
+100-test selection limit: 255 development test files directly name
+`processFixture.php`, and 154 name `inputFixture.php`, before transitive users.
+The architectural stop applies. Consolidation remains unmet; cumulative runtime
+LOC delta 0; concepts delta 0. Only this audit record changed in the tracked tree;
+the devbox lesson is separate. Documentation whitespace review applies, no
+PHP/shell files or symbols changed, and tests remain on the testing VM/CI.
+
 ## References
 
 - #1254
