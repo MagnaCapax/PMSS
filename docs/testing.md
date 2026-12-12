@@ -592,11 +592,16 @@ does not preserve that ownership contract when decomposing the shared dispatcher
 Both contracts matter when assessing removal of the shared dispatch branch;
 counting only concrete runtime subclasses does not establish that it is dead.
 
-The 2026-12-08 architectural survey stopped under the uncertainty rule without
-establishing a safe net-negative restructuring. Runtime LOC delta and concepts
-delta are both 0; no new behavior lock was added, and the simplification objective
-remains unmet. Runtime, tests, cooling-period files and protected harness paths
-remain unchanged. Execution stays on the testing machine/CI.
+The 2026-12-12 recheck also inspected older account-statistics collection,
+configuration backups, resource/traffic projections and web configuration
+generation beyond the recent-file candidates. Returning to dispatch confirmed
+the inherited detached contract above, triggering the architectural stop before
+execution-policy retirement. This does not establish that other simplifications
+are impossible. Runtime LOC delta and concepts delta are both 0; no new behavior
+lock was added, and the simplification objective remains unmet. Runtime, tests,
+cooling-period files and protected harness paths remain unchanged. Documentation
+diff/whitespace review applies; no PHP/shell files or symbols changed. Execution
+stays on the testing machine/CI.
 
 The DRY survey at `8eb8950d8` inventoried 5,461 tracked paths and selected
 3,744 source candidates by extension, PHP prefix or language shebang. Five-line
