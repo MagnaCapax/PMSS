@@ -2,6 +2,14 @@
 
 This short checklist makes it easy to rehearse and diagnose an update.
 
+The ioping probe requires string evidence from lock-name replacement before
+resolving a lock path or launching capture. Non-text observations retain the
+unavailable result without conversion or stream consumption. Native replacement
+text, including empty and zero names, keeps the existing lock fallback and command
+bytes. `IopingTargetInputSafetyTest` covers these boundaries and replacement faults
+without host probes; execution stays on the testing machine, with changed-file
+PHP syntax checks on the devbox.
+
 Network rule maintenance retains `scripts/lib/network/iptables.php` as the
 application facade (ADR 0179). `network/monitoringRules.php` owns accounting and
 loopback-owner rule generation; `network/rules.php` owns command parsing and

@@ -31,8 +31,8 @@ function pmssIopingProbeOutput(?string $target, bool $keep = false): ?string
     $flock = pmssCommandPath('flock');
     if ($flock !== '') {
         $lockName = preg_replace('#[^A-Za-z0-9]+#', '-', trim((string) $target, '/'));
-        // A failed replacement cannot establish this target's single-instance lock.
-        if ($lockName === null) return null;
+        // Only replacement text can establish this target's lock without coercion.
+        if (!is_string($lockName)) return null;
         $lockPath = pmssRuntimeLockPath('pmss-ioping-'.($lockName ?: 'root').'.lock');
         $command = escapeshellarg($flock).' -xn -E 75 '.escapeshellarg($lockPath).' '.$command;
     }

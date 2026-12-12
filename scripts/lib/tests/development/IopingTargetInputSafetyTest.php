@@ -37,10 +37,14 @@ PHP));
     public function testFailedLockNameReplacementStopsAllConsumersBeforeLockOrCapture(): void
     {
         $events = array_merge(...array_fill(0, 3, ['lookup', 'quote', 'lookup', 'replace']));
-        $this->assertSame(array_fill(0, 10, [[null, null, null], $events]),
+        $this->assertSame([array_fill(0, 100, [[null, null, null], $events]), 0, true],
             $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $GLOBALS['flock'] = $GLOBALS['replacementFailed'] = true;
+$stream = \fopen('php://memory', 'w+');
+$text = new class { public function __toString() { throw new \RuntimeException('unexpected lock conversion'); } };
 $rows = [];
+// Non-text observations must neither choose a shared fallback lock nor run conversion hooks.
+foreach ([null, false, true, 0, 1.5, [], ['name'], new \stdClass(), $text, $stream] as $GLOBALS['replacementResult']) {
 foreach (['/', '/0', '/fixture/data', './-name', "/fixture/space 'path"] as $target) {
     foreach ([false, true] as $keep) {
         [$results, $events] = operationObserve(static function () use ($target, $keep) {
@@ -49,7 +53,10 @@ foreach (['/', '/0', '/fixture/data', './-name', "/fixture/space 'path"] as $tar
         $rows[] = [$results, array_column($events, 0)];
     }
 }
-echo json_encode($rows);
+}
+$observation = [$rows, \ftell($stream), \is_resource($stream)];
+\fclose($stream);
+echo json_encode($observation);
 PHP));
     }
 
@@ -125,7 +132,7 @@ function pmssCommandArgvShellQuote($argv) {
     return \pmssCommandArgvShellQuote($argv);
 }
 function preg_replace($pattern, $replacement, $subject) {
-    $result = !empty($GLOBALS['replacementFailed']) ? null : \preg_replace($pattern, $replacement, $subject);
+    $result = !empty($GLOBALS['replacementFailed']) ? ($GLOBALS['replacementResult'] ?? null) : \preg_replace($pattern, $replacement, $subject);
     return observe(['replace', $pattern, $replacement, $subject], $result, 'replace');
 }
 function pmssRuntimeLockPath($name) { return observe(['lock', $name], '/fixture/probe.lock', 'lock'); }
