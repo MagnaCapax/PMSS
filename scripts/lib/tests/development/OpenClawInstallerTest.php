@@ -22,6 +22,64 @@ final class OpenClawInstallerTest extends TestCase
         $this->assertStringContainsString(posix_geteuid() === 0 ? 'not root' : 'HOME must', $output);
     }
 
+    public function testTokenAuthReadIgnoresStderrWarnings(): void
+    {
+        // #1378: the CLI prints a startup warning on stderr; the value lives on
+        // stdout alone and must still compare equal to 'token'.
+        $root = $this->pmssMakeTempDir('pmss-openclaw-streams-');
+        $shim = $root.'/cli-shim';
+        $this->pmssWriteExecutableFile($shim, "#!/bin/sh\necho 'openclaw: SECURITY WARNING: node is below the recommended patch level' >&2\necho 'token'\n");
+        $paths = ['node' => '/bin/sh', 'entry' => $shim];
+
+        list($rc, $stdout, $stderr) = \ocCliStreams($paths, ['config', 'get', 'gateway.auth.mode']);
+        $this->assertSame(0, $rc);
+        $this->assertSame("token\n", $stdout);
+        $this->assertStringContainsString('SECURITY WARNING', $stderr);
+
+        // Must not throw: the warning is not part of the value.
+        \ocRequireTokenAuth($paths);
+    }
+
+    public function testDashboardJsonReadIgnoresStderrWarnings(): void
+    {
+        // The dashboard handoff parses stdout as JSON; a stderr warning merged
+        // into the value would corrupt it the same way as the auth read.
+        $root = $this->pmssMakeTempDir('pmss-openclaw-dashboard-');
+        $shim = $root.'/cli-shim';
+        $json = '{"browserUrl":"http://127.0.0.1:18789/openclaw/#bootstrapToken=t&bootstrapProfile=p&gatewayUrl=ws://127.0.0.1:18789"}';
+        $this->pmssWriteExecutableFile($shim, "#!/bin/sh\necho 'openclaw: SECURITY WARNING: node is below the recommended patch level' >&2\necho '".$json."'\n");
+        $paths = ['node' => '/bin/sh', 'entry' => $shim];
+
+        list($rc, $stdout) = \ocCliStreams($paths, ['dashboard', '--json', '--no-open']);
+        $this->assertSame(0, $rc);
+        $url = \ocDashboardUrlRewrite($stdout, 'https://seed.example', '/openclaw', 18789);
+        $this->assertSame('https://seed.example/openclaw/#bootstrapToken=t&bootstrapProfile=p&gatewayUrl=wss%3A%2F%2Fseed.example%2Fopenclaw', $url);
+    }
+
+    public function testTokenAuthReadFailsOnEmptyStdoutAndQuotesStderr(): void
+    {
+        $root = $this->pmssMakeTempDir('pmss-openclaw-streams-empty-');
+        $shim = $root.'/cli-shim';
+        $paths = ['node' => '/bin/sh', 'entry' => $shim];
+
+        $this->pmssWriteExecutableFile($shim, "#!/bin/sh\nexit 0\n");
+        try {
+            \ocRequireTokenAuth($paths);
+            $this->fail('empty stdout must not pass the token check');
+        } catch (\RuntimeException $error) {
+            $this->assertSame('Gateway token authentication is not configured', $error->getMessage());
+        }
+
+        $this->pmssWriteExecutableFile($shim, "#!/bin/sh\necho 'pairing required' >&2\necho 'none'\n");
+        try {
+            \ocRequireTokenAuth($paths);
+            $this->fail('a non-token mode must not pass the token check');
+        } catch (\RuntimeException $error) {
+            $this->assertStringContainsString('Gateway token authentication is not configured', $error->getMessage());
+            $this->assertStringContainsString('pairing required', $error->getMessage());
+        }
+    }
+
     public function testUpdateQuotaPreflightNeedsSoftRoomNowAndHardRoomForThePeak(): void
     {
         $this->assertSame(60000, OC_UPDATE_REQUIRED_FILES);
