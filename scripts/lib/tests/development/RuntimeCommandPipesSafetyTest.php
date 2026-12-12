@@ -20,16 +20,16 @@ class RuntimeCommandPipesSafetyTest extends TestCase
 
     public function testPipeCleanupAttemptsEveryCloseAndRethrowsFirstFailure(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('CommandPipeCloseFixture', ['operationObserve']).<<<'PHP'
+        $this->assertSame(array_fill(0, 28, [true, 0, [0, 1, 2], null]), $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('CommandPipeCloseFixture', ['operationObserve']).<<<'PHP'
 function fclose($handle) {
     $index = array_search($handle, $GLOBALS['handles'], true);
     return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'], $GLOBALS['failures'][$index] ?? null,
         !$GLOBALS['returnFalse'], $index);
 }
-PHP;
-        $script .= 'require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', 'CommandPipeCloseFixture');
-        $script .= <<<'PHP'
+PHP
+            .'require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', 'CommandPipeCloseFixture').<<<'PHP'
 $results = [];
 foreach ([[], [0], [1], [2], [0, 1], [1, 2], [2, 0, 1]] as $slots) {
     foreach ([false, true] as $errorFirst) {
@@ -53,8 +53,7 @@ foreach ([[], [0], [1], [2], [0, 1], [1, 2], [2, 0, 1]] as $slots) {
     }
 }
 echo json_encode($results);
-PHP;
-        $this->assertSame(array_fill(0, 28, [true, 0, [0, 1, 2], null]), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testInvalidChannelsLeaveTheOtherStreamUnreadAndOpen(): void

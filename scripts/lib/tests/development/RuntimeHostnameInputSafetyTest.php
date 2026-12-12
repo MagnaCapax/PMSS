@@ -11,12 +11,17 @@ class RuntimeHostnameInputSafetyTest extends TestCase
 {
     public function testUnusablePathsReturnBeforeFileIo(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RuntimeHostnamePathFixture', ['observe', 'operationObserve']).<<<'PHP'
+        // Intercept the read boundary so even a rejected empty path cannot touch the host.
+        $expected = array_merge(...array_fill(0, 5, [['', []], [' fallback.example.test ', []]]));
+        foreach ([' fallback.example.test ', 'Node.Example.Test', '', ' fallback.example.test '] as $value) {
+            $expected[] = [$value, ['/fixture/hostname']];
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('RuntimeHostnamePathFixture', ['observe', 'operationObserve']).<<<'PHP'
 function pmssFilesystemPathHasNulByte($path) { return strpos($path, "\0") !== false; }
 function file_get_contents($path) { return observe($path, $GLOBALS['contents']); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemHost.php', 'RuntimeHostnamePathFixture');
-        $script .= <<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemHost.php', 'RuntimeHostnamePathFixture').<<<'PHP'
 $rows = [];
 foreach (['', "\0", "\0/fixture/hostname", "/fixture/hostname\0", "/fixture/host\0name"] as $path) {
     foreach (['', ' fallback.example.test '] as $default) {
@@ -29,13 +34,7 @@ foreach ([false, " Node.Example.Test\r\n", '', "node\0.example.test"] as $conten
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssHostnameRead', [' fallback.example.test ', '/fixture/hostname']);
 }
 echo json_encode($rows);
-PHP;
-        // Intercept the read boundary so even a rejected empty path cannot touch the host.
-        $expected = array_merge(...array_fill(0, 5, [['', []], [' fallback.example.test ', []]]));
-        foreach ([' fallback.example.test ', 'Node.Example.Test', '', ' fallback.example.test '] as $value) {
-            $expected[] = [$value, ['/fixture/hostname']];
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testNulContentsUseTheUnmodifiedReadFailureDefault(): void

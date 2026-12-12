@@ -27,9 +27,9 @@ class RuntimeFileReadCompletionSafetyTest extends TestCase
             }
         }
         // Intercept every path probe and acquisition; only private memory streams are opened.
-        $script = \PMSS\Testing\ProcessFixture\source('RuntimeReadCompletionFixture', ['observe', 'releaseThenObserve']).'require_once '.
-            var_export($this->pmssRepoPath('scripts/lib/runtime/filesystem.php'), true).";\n";
-        $script .= <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('RuntimeReadCompletionFixture', ['observe', 'releaseThenObserve']).'require_once '.
+            var_export($this->pmssRepoPath('scripts/lib/runtime/filesystem.php'), true).";\n".<<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamOperationCapture;
 function clearstatcache($clear, $path) {}
 function lstat($path) { return $GLOBALS['stat']; }
@@ -46,9 +46,9 @@ function stream_get_contents($handle, $length = -1) {
     return $contents;
 }
 function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS['closeResult'] === true); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemRead.php', 'RuntimeReadCompletionFixture');
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemRead.php', 'RuntimeReadCompletionFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$bytes, $stat, $limit, $close, $read, $retired]) {
     $closeResult = $close === 'exception' ? new \RuntimeException('close') : ($close === 'error' ? new \Error('close') : $close);
@@ -65,7 +65,6 @@ foreach ($cases as [$bytes, $stat, $limit, $close, $read, $retired]) {
         $GLOBALS['events'], (bool) $live];
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

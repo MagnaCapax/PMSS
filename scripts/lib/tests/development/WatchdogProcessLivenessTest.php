@@ -8,8 +8,8 @@ class WatchdogProcessLivenessTest extends TestCase
 {
     public function testZombieMatchesCannotSuppressRecoveryWhileLiveAndUnknownMatchesDo(): void
     {
-        $script = 'namespace WatchdogLivenessFixture; require_once '.var_export($this->pmssRepoPath('scripts/lib/user/identity.php'), true).';';
-        $script .= <<<'PHP'
+        $results = $this->pmssRunInlinePhpJson('namespace WatchdogLivenessFixture; require_once '.
+            var_export($this->pmssRepoPath('scripts/lib/user/identity.php'), true).';'.<<<'PHP'
 function exec($command, &$output, &$rc) {
     $GLOBALS['commands'][] = $command;
     $output = $GLOBALS['case'][0];
@@ -20,9 +20,8 @@ function file_get_contents($path) {
     if (!array_key_exists($path, $GLOBALS['case'][2])) throw new \RuntimeException('Unexpected proc read');
     return $GLOBALS['case'][2][$path];
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/watchdogProcess.php', 'WatchdogLivenessFixture');
-        $script .= <<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/watchdogProcess.php', 'WatchdogLivenessFixture').<<<'PHP'
 $zombie = "Name:\tdeluged\nState:\tZ (zombie)\n";
 $sleeping = "Name:\tdeluged\nState:\tS (sleeping)\n";
 $cases = [
@@ -60,8 +59,7 @@ foreach ($cases as $name => $case) {
     $results[$name] = [$case[3], $running, $GLOBALS['reads'], $GLOBALS['commands']];
 }
 echo json_encode($results);
-PHP;
-        $results = $this->pmssRunInlinePhpJson($script);
+PHP);
         $this->assertSame(31, count($results));
         foreach ($results as $name => $result) {
             $this->pmssAssertArraySubsetSame([1 => $result[0],

@@ -8,32 +8,6 @@ class RuntimeCommandPipeReadSafetyTest extends TestCase
 {
     public function testReadFailuresUseTheSelectFailurePathWithoutPollingAgain(): void
     {
-        $script = 'namespace CommandPipeReadFixture; require '
-            .var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
-function microtime($asFloat = false) { return 100.0; }
-function feof($stream) {
-    return $GLOBALS['eof'][array_search($stream, $GLOBALS['pipes'], true)];
-}
-function stream_select(&$read, &$write, &$except, $seconds, $microseconds) {
-    ++$GLOBALS['selects'];
-    // Fail promptly on the old retry loop instead of hanging the testing machine.
-    if ($GLOBALS['steps'] === []) throw new \RuntimeException('unexpected extra poll');
-    $step = array_shift($GLOBALS['steps']);
-    if ($step === null) return false;
-    $GLOBALS['readStep'] = $step;
-    $read = [$GLOBALS['pipes'][$step[0]]];
-    return 1;
-}
-function fread($stream, $length) {
-    [$slot, $chunk] = $GLOBALS['readStep'];
-    $GLOBALS['reads'][] = $slot;
-    if (!empty($GLOBALS['readStep'][2])) $GLOBALS['eof'][$slot] = true;
-    return $chunk;
-}
-function fwrite($stream, $chunk) { $GLOBALS['mirroredError'] .= $chunk; return strlen($chunk); }
-function fflush($stream) { return true; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', 'CommandPipeReadFixture');
         $cases = $expected = [];
         foreach ([1, 2] as $failedSlot) {
             foreach ([[], [[1, "out\0bytes\n"]], [[1, "out\0bytes\n"], [2, "err\0bytes\n"]]] as $prefix) {
@@ -57,7 +31,33 @@ PHP;
                 $this->captureCaseAdd($cases, $expected, [[1, 'output'], [2, 'error'], null], 3, $diagnostic, $mirror, 0);
             }
         }
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson('namespace CommandPipeReadFixture; require '
+            .var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
+function microtime($asFloat = false) { return 100.0; }
+function feof($stream) {
+    return $GLOBALS['eof'][array_search($stream, $GLOBALS['pipes'], true)];
+}
+function stream_select(&$read, &$write, &$except, $seconds, $microseconds) {
+    ++$GLOBALS['selects'];
+    // Fail promptly on the old retry loop instead of hanging the testing machine.
+    if ($GLOBALS['steps'] === []) throw new \RuntimeException('unexpected extra poll');
+    $step = array_shift($GLOBALS['steps']);
+    if ($step === null) return false;
+    $GLOBALS['readStep'] = $step;
+    $read = [$GLOBALS['pipes'][$step[0]]];
+    return 1;
+}
+function fread($stream, $length) {
+    [$slot, $chunk] = $GLOBALS['readStep'];
+    $GLOBALS['reads'][] = $slot;
+    if (!empty($GLOBALS['readStep'][2])) $GLOBALS['eof'][$slot] = true;
+    return $chunk;
+}
+function fwrite($stream, $chunk) { $GLOBALS['mirroredError'] .= $chunk; return strlen($chunk); }
+function fflush($stream) { return true; }
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', 'CommandPipeReadFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as $case) {
     $GLOBALS['pipes'] = [1 => \pmssTestingMemoryStreamCreate(), 2 => \pmssTestingMemoryStreamCreate()];
@@ -72,8 +72,7 @@ foreach ($cases as $case) {
         $mirroredOutput, $GLOBALS['mirroredError']];
 }
 echo json_encode($results);
-PHP;
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Build the expected capture from scripted reads, independently of polling and stream state. */
