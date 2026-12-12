@@ -72,7 +72,7 @@ foreach ($cases as [$payload, $chunk]) foreach ($types as $type) {
             if ($open) { \rewind($handle); $GLOBALS['bytes'] = \stream_get_contents($handle); }
             $rows[] = [$result, $caught === $GLOBALS['failure'], $open, $GLOBALS['events'], $GLOBALS['bytes']];
         } finally {
-            if (is_resource($handle)) \fclose($handle);
+            \pmssTestingStreamLeaksClose([$handle]);
         }
     }
 }

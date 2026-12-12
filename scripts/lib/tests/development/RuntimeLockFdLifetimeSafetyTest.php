@@ -80,7 +80,7 @@ foreach ($stops as $stop) foreach ($types as $type) {
         $rows[] = [getenv('PMSS_UPDATE_LOCK_FDS'), $caught === null ? pmssLockChildClosePrefix() : '',
             is_resource($GLOBALS['stream']), $caught === $GLOBALS['failure'], $GLOBALS['events']];
     } finally {
-        if (is_resource($GLOBALS['stream'])) \fclose($GLOBALS['stream']);
+        \pmssTestingStreamLeaksClose([$GLOBALS['stream']]);
     }
 }
 echo json_encode($rows);

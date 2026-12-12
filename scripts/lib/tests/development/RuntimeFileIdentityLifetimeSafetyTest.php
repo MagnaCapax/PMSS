@@ -106,7 +106,7 @@ function check($supplied) {
             $GLOBALS['events'], is_resource($stream)];
     } finally {
         // The helper borrows its stream; only this fixture closes surviving handles.
-        if (is_resource($stream)) \fclose($stream);
+        \pmssTestingStreamLeaksClose([$stream]);
     }
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();

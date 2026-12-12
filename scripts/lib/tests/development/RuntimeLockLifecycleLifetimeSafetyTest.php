@@ -107,7 +107,7 @@ function check($phase, $retire, $status, $failure = null, $closeOnBusy = true, $
         return [is_resource($result) ? 'stream' : $result, $busy,
             is_resource($GLOBALS['stream']), $caught === $failure, $GLOBALS['events']];
     } finally {
-        if (is_resource($GLOBALS['stream'])) \fclose($GLOBALS['stream']);
+        \pmssTestingStreamLeaksClose([$GLOBALS['stream']]);
     }
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();

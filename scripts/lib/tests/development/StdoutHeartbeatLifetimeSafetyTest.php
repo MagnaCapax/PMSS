@@ -100,7 +100,7 @@ function check($phase, $retire, $running, $failure = null) {
                 && $after === $GLOBALS['events']];
     } finally {
         // Record leaks before releasing any resource left by a regressed implementation.
-        if (is_resource($GLOBALS['process'])) \fclose($GLOBALS['process']);
+        \pmssTestingStreamLeaksClose([$GLOBALS['process']]);
         unset($GLOBALS['PMSS_STDOUT_HEARTBEAT_PROCESS']);
     }
 }

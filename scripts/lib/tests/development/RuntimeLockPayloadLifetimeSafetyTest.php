@@ -66,7 +66,7 @@ foreach ($payloads as $payload) foreach ($types as $type) {
             $rows[] = [$result, $caught === $GLOBALS['failure'], $open, $GLOBALS['events'], $GLOBALS['bytes']];
         } finally {
             // Only the fixture retires borrowed handles; native success leaves cleanup to the caller.
-            if (is_resource($handle)) \fclose($handle);
+            \pmssTestingStreamLeaksClose([$handle]);
         }
     }
 }

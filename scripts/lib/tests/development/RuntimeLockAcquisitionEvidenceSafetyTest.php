@@ -102,7 +102,7 @@ function acquisitionObserve($status, $nonBlocking, $closeOnBusy, $parent = false
         return [$result === $GLOBALS['acquired'], $busy, is_resource($GLOBALS['acquired']), $caught === $failure, $events];
     } finally {
         // Observe runtime cleanup before releasing caller-owned streams outside the interception.
-        if (is_resource($GLOBALS['acquired'])) \fclose($GLOBALS['acquired']);
+        \pmssTestingStreamLeaksClose([$GLOBALS['acquired']]);
     }
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
