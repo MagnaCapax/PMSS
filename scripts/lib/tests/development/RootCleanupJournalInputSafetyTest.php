@@ -10,20 +10,20 @@ class RootCleanupJournalInputSafetyTest extends TestCase
     /** Intercept scripts/lib/rootCleanup/collect.php machine-ID acquisition, preserving raw bytes. */
     private function fixture(array $inputs): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RootCleanupJournalInputFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('RootCleanupJournalInputFixture', ['observe', 'operationObserve']).<<<'PHP'
 function file_get_contents($path) { return observe(['read', $path], $GLOBALS['raw'], 'read'); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rootCleanup/collect.php',
-            'RootCleanupJournalInputFixture');
-        $script .= '$inputs = '.var_export($inputs, true).';'.<<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/rootCleanup/collect.php',
+                'RootCleanupJournalInputFixture')
+            .'$inputs = '.var_export($inputs, true).';'.<<<'PHP'
 $rows = [];
 foreach ($inputs as $raw) {
     $GLOBALS['raw'] = $raw;
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssSafeRootCleanupDefaultJournalDir');
 }
 echo json_encode($rows);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 
     /** Leading, embedded and trailing NULs cannot identify the default journal namespace. */

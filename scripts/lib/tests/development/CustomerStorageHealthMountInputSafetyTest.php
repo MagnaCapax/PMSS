@@ -9,19 +9,18 @@ class CustomerStorageHealthMountInputSafetyTest extends TestCase
 {
     public function testCorruptPathsCannotReachTheMountReader(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame([true, true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach (\pmssTestingNulInsertions('/fixture/mounts') as $path) {
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthHomeArrayResolve', [$path]) === [null, []];
 }
 echo json_encode([count($rows) > 0, !in_array(false, $rows, true)]);
-PHP;
-        $this->assertSame([true, true], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testCorruptRowsInvalidateTheWholeTableWithoutConversionOrConsumption(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame([[true, true, 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('/dev/md1 /home ext4 rw 0 0', static function ($containers, $stream) {
     $row = '/dev/md1 /home ext4 rw 0 0';
     $rows = [];
@@ -35,13 +34,12 @@ echo json_encode(\pmssTestingTextContainerCapture('/dev/md1 /home ext4 rw 0 0', 
     }
     return [count($rows) > 0, !in_array(false, $rows, true), ftell($stream)];
 }));
-PHP;
-        $this->assertSame([[true, true, 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testMalformedCanonicalObservationsCannotSelectAnArray(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame([[true, true, 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('/dev/md7', static function ($containers, $stream) {
     $rows = [];
     foreach (array_merge([null, true, 0, 1, -1, 1.5, INF, NAN], $containers,
@@ -52,13 +50,12 @@ echo json_encode(\pmssTestingTextContainerCapture('/dev/md7', static function ($
     }
     return [count($rows) > 0, !in_array(false, $rows, true), ftell($stream)];
 }));
-PHP;
-        $this->assertSame([[true, true, 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testValidObservationsRetainFallbacksPathsAndFirstHomeSelection(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 20, true), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $row = '/dev/md1 /home ext4 rw 0 0';
 $cases = [
     [[$row], false, 'md1', '/dev/md1'],
@@ -86,22 +83,21 @@ foreach ([false, null, true, 0, 1.5, 'table', [], [''], ['/dev/md1 /other ext4 r
         === [null, [['read', '/fixture/mounts', FILE_IGNORE_NEW_LINES]]];
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 20, true), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Intercept etc/skel/www/storageHealthRaid.php reads; load no operator RAID implementation. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('CustomerStorageMountInputFixture', ['observe', 'operationObserve'])
+        return \PMSS\Testing\ProcessFixture\source('CustomerStorageMountInputFixture', ['observe', 'operationObserve'])
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function file($path, $flags) { return observe(['read', $path, $flags], $GLOBALS['mounts'], 'read'); }
 function realpath($path) { return observe(['canonical', $path], $GLOBALS['canonical'], 'canonical'); }
 $mounts = ['/dev/md1 /home ext4 rw 0 0'];
 $canonical = false;
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace(
-            'etc/skel/www/storageHealthRaid.php', 'CustomerStorageMountInputFixture');
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace(
+                'etc/skel/www/storageHealthRaid.php', 'CustomerStorageMountInputFixture');
     }
 }

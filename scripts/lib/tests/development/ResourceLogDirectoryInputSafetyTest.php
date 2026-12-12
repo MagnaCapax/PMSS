@@ -10,7 +10,7 @@ class ResourceLogDirectoryInputSafetyTest extends TestCase
 {
     public function testUnusableDirectoriesNeverReachPathChecksOrCommands(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 16, [[null, ''], []]), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach (['', "\0", "\0/fixture/resources", "/fixture/resources\0", "/fixture/re\0sources",
     "/fixture/resources\0suffix", " \0 ", "\0\0"] as $directory) {
@@ -19,23 +19,13 @@ foreach (['', "\0", "\0/fixture/resources", "/fixture/resources\0", "/fixture/re
     }
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 16, [[null, ''], []]), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testUsableDirectoriesKeepPathsAndTailCommandBytes(): void
     {
         $directories = ['/fixture/resources', '/fixture/resources/', '/fixture/resources//',
             'relative/resources', '.', '/', ' spaced directory ', "\tresources\n"];
-        $script = $this->fixture().'$directories = '.var_export($directories, true).';'.<<<'PHP'
-$rows = [];
-foreach ($directories as $directory) {
-    foreach (['fixtur01', 'www-data'] as $user) {
-        $rows[] = operationObserve(__NAMESPACE__.'\\readDirectory', [$directory, $user, 2]);
-    }
-}
-echo json_encode($rows);
-PHP;
         $expected = [];
         foreach ($directories as $directory) {
             foreach (['fixtur01', 'www-data'] as $user) {
@@ -46,32 +36,41 @@ PHP;
                 ]];
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            $this->fixture().'$directories = '.var_export($directories, true).';'.<<<'PHP'
+$rows = [];
+foreach ($directories as $directory) {
+    foreach (['fixtur01', 'www-data'] as $user) {
+        $rows[] = operationObserve(__NAMESPACE__.'\\readDirectory', [$directory, $user, 2]);
+    }
+}
+echo json_encode($rows);
+PHP));
     }
 
     public function testPathCheckRefusalsNeverResolveOrLaunchTail(): void
     {
         $directories = ['/fixture/resources', '/fixture/resources/', 'relative/resources', '.', '/'];
-        $script = $this->fixture().'$directories = '.var_export($directories, true).';'.<<<'PHP'
+        $expected = [];
+        foreach ($directories as $directory) {
+            $path = rtrim($directory, '/').'/fixtur01';
+            $expected[] = [[null, ''], [['safe', $path, false, true], ['safe', $path, false, true]]];
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            $this->fixture().'$directories = '.var_export($directories, true).';'.<<<'PHP'
 $GLOBALS['safe'] = false;
 $rows = [];
 foreach ($directories as $directory) {
     $rows[] = operationObserve(__NAMESPACE__.'\\readDirectory', [$directory, 'fixtur01', 1]);
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ($directories as $directory) {
-            $path = rtrim($directory, '/').'/fixtur01';
-            $expected[] = [[null, ''], [['safe', $path, false, true], ['safe', $path, false, true]]];
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Intercept scripts/lib/resources.php path probes, command lookup and capture without host I/O. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('ResourceLogDirectoryInputFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return \PMSS\Testing\ProcessFixture\source('ResourceLogDirectoryInputFixture', ['observe', 'operationObserve']).<<<'PHP'
 function pmssPathTargetIsSafe($path, $directory, $parent) {
     return observe(['safe', $path, $directory, $parent], $GLOBALS['safe'], 'safe');
 }
@@ -86,9 +85,8 @@ function readDirectory($directory, $user, $limit) {
     $stats = new resourceStatistics(['resource_dir' => $directory]);
     return [pmssResourceLogFilePath($directory, $user), $stats->getData($user, $limit)];
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/resources.php', 'ResourceLogDirectoryInputFixture');
-        return $script.<<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/resources.php', 'ResourceLogDirectoryInputFixture').<<<'PHP'
 set_error_handler(static function ($severity, $message) { throw new \RuntimeException($message); });
 $GLOBALS['safe'] = true;
 PHP;

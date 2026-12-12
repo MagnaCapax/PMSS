@@ -9,7 +9,8 @@ class RuntimeLockFdMetadataSafetyTest extends TestCase
 {
     public function testMalformedHandleMetadataClearsStaleClosuresBeforeScanning(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, $this->snapshotCount(), [false, '', ['directory', 'handle'], true]),
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach (invalidSnapshots() as $snapshot) {
     $GLOBALS['handleStat'] = $snapshot;
@@ -19,14 +20,16 @@ foreach (invalidSnapshots() as $snapshot) {
 }
 \fclose($GLOBALS['stream']);
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, $this->snapshotCount(), [false, '', ['directory', 'handle'], true]),
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testMalformedDescriptorsCannotSelectClosuresOrHideLaterMatches(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $expected = array_merge(...array_fill(0, $this->snapshotCount(), [
+            [false, '', ['directory', 'handle', 'scan', '5'], true],
+            ['3', 'exec 3>&-; ', ['directory', 'handle', 'scan', '5', '3'], true],
+        ]));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 // Test both an entirely unusable list and continuation to a later verified descriptor.
 foreach (invalidSnapshots() as $snapshot) foreach ([false, true] as $keepMatch) {
@@ -38,17 +41,14 @@ foreach (invalidSnapshots() as $snapshot) foreach ([false, true] as $keepMatch) 
 }
 \fclose($GLOBALS['stream']);
 echo json_encode($rows);
-PHP;
-        $expected = array_merge(...array_fill(0, $this->snapshotCount(), [
-            [false, '', ['directory', 'handle', 'scan', '5'], true],
-            ['3', 'exec 3>&-; ', ['directory', 'handle', 'scan', '5', '3'], true],
-        ]));
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testNativeIdentitiesPreserveSortedUniqueClosuresAndCallerOwnership(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 4, ['3,9', 'exec 3>&- 9>&-; ',
+            ['directory', 'handle', 'scan', '9', '4', '3', '03', '9'], true]),
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 // Native metadata may contain signed inode values; positivity is not an identity requirement.
 foreach ([[7, 19], [0, 0], [-7, -19], [PHP_INT_MIN, PHP_INT_MAX]] as [$dev, $ino]) {
@@ -59,10 +59,7 @@ foreach ([[7, 19], [0, 0], [-7, -19], [PHP_INT_MIN, PHP_INT_MAX]] as [$dev, $ino
 }
 \fclose($GLOBALS['stream']);
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 4, ['3,9', 'exec 3>&- 9>&-; ',
-            ['directory', 'handle', 'scan', '9', '4', '3', '03', '9'], true]),
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Scalar/container cases are shared; the child adds live resources and conversion traps. */
@@ -74,7 +71,7 @@ PHP;
     /** Intercept scripts/lib/runtime/locks.php observations; no proc reads or descriptor closes run. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RuntimeLockFdMetadataFixture', ['observe', 'operationObserve']).'require '
+        return \PMSS\Testing\ProcessFixture\source('RuntimeLockFdMetadataFixture', ['observe', 'operationObserve']).'require '
             .var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
             .'require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
             .'$GLOBALS["invalidValues"] = '.var_export(self::INVALID_VALUES, true).';'.<<<'PHP'
@@ -101,7 +98,7 @@ function stat($path) {
     return observe($entry, in_array($entry, ['3', '03', '9'], true) ? $GLOBALS['handleStat'] : $GLOBALS['candidateStat']);
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/lockDescriptors.php', 'RuntimeLockFdMetadataFixture');
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/lockDescriptors.php', 'RuntimeLockFdMetadataFixture');
     }
 }

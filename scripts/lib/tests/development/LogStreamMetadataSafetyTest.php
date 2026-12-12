@@ -10,7 +10,9 @@ class LogStreamMetadataSafetyTest extends TestCase
     /** Pin scripts/lib/testing/processFixtureCapture.php result, trace and throwable contracts. */
     public function testOperationObserverResetsTraceAndPreservesResultsAndFaults(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('OperationObserverFixture', ['observe', 'operationObserve']).<<<'PHP'
+        $this->assertSame(array_merge(array_fill(0, 6, [true, true, ['first', 'last']]),
+            array_fill(0, 2, [true, true, ['first']])), $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('OperationObserverFixture', ['observe', 'operationObserve']).<<<'PHP'
 $rows = [];
 foreach ([null, false, 0, '', [], ['nested' => [null]], new \RuntimeException('fixture'), new \Error('fixture')] as $value) {
     $GLOBALS['events'] = ['stale'];
@@ -23,14 +25,13 @@ foreach ([null, false, 0, '', [], ['nested' => [null]], new \RuntimeException('f
         : [$result === [$value, ['first', 'last']], $caught === null, $GLOBALS['events']];
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_merge(array_fill(0, 6, [true, true, ['first', 'last']]),
-            array_fill(0, 2, [true, true, ['first']])), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testMalformedFieldsCannotSuppressEitherConsoleStream(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
+        $this->assertSame(array_fill(0, 240, [false, ['stream', '/fixture/log']]),
+            $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
 $handle = \fopen('php://memory', 'w+');
 $object = \pmssTestingStringableValue('', new \RuntimeException('unexpected metadata conversion'));
 $results = [];
@@ -50,14 +51,14 @@ try {
     \fclose($handle);
 }
 echo json_encode($results);
-PHP;
-        $this->assertSame(array_fill(0, 240, [false, ['stream', '/fixture/log']]),
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testNativeIntegerIdentitiesRetainMatchingAndZeroInodePolicy(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
+        $expected = array_merge(array_fill(0, 5, [true, ['stream', '/fixture/log']]),
+            array_fill(0, 3, [false, ['stream', '/fixture/log']]));
+        $this->assertSame(array_merge($expected, $expected), $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
 $results = [];
 foreach (['STDOUT', 'STDERR'] as $stream) {
     foreach ([[$valid, $valid], [['dev' => 0, 'ino' => 2], ['dev' => 0, 'ino' => 2]],
@@ -71,23 +72,19 @@ foreach (['STDOUT', 'STDERR'] as $stream) {
     }
 }
 echo json_encode($results);
-PHP;
-        $expected = array_merge(array_fill(0, 5, [true, ['stream', '/fixture/log']]),
-            array_fill(0, 3, [false, ['stream', '/fixture/log']]));
-        $this->assertSame(array_merge($expected, $expected), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Intercept scripts/lib/log/append.php metadata without probing or modifying real files. */
     private function fixtureScript(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('LogStreamMetadataFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return \PMSS\Testing\ProcessFixture\source('LogStreamMetadataFixture', ['observe', 'operationObserve']).<<<'PHP'
 function fstat($handle) { return observe('stream', $GLOBALS['open']); }
 function stat($path) { return observe($path, $GLOBALS['file']); }
-PHP;
-        $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/log.php',
-            'LogStreamMetadataFixture', ['log/append.php']);
-        return $script.<<<'PHP'
+PHP
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/log.php',
+                'LogStreamMetadataFixture', ['log/append.php']).<<<'PHP'
 \PMSS\Testing\ProcessFixture\warningsThrow();
 $valid = ['dev' => 1, 'ino' => 2];
 PHP;

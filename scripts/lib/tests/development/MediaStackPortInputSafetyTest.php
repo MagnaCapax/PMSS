@@ -10,7 +10,8 @@ final class MediaStackPortInputSafetyTest extends TestCase
     /** Intercept every observation and refuse accidental reservation or publication. */
     private function observe(array $cases): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('MediaStackPortInputFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('MediaStackPortInputFixture', ['observe', 'operationObserve']).<<<'PHP'
 function realpath($path) { return observe(['realpath', $path], $path, 'realpath'); }
 function filesize($path) {
     return observe(['filesize', $path], $GLOBALS['content'] === null ? false : strlen($GLOBALS['content']), 'filesize');
@@ -22,9 +23,9 @@ function is_dir($path) { return observe(['is_dir', $path], true, 'is_dir'); }
 function is_link($path) { return observe(['is_link', $path], false, 'is_link'); }
 function pmssPortManagerAssignServicePort() { throw new \RuntimeException('Unexpected allocation'); }
 function pmssReplaceAccountFileWithLegacyFallback() { throw new \RuntimeException('Unexpected publication'); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/mediaStackPorts.php', 'MediaStackPortInputFixture');
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/mediaStackPorts.php', 'MediaStackPortInputFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 set_error_handler(static function ($severity, $message) { throw new \RuntimeException($message); });
 $results = [];
 foreach ($cases as [$operation, $home, $app, $content, $relative]) {
@@ -35,8 +36,7 @@ foreach ($cases as [$operation, $home, $app, $content, $relative]) {
         : operationObserve(__NAMESPACE__.'\\pmssMediaStackConfiguredPortRead', [$home, $definition]);
 }
 echo json_encode($results);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 
     public function testMalformedPathsStopBeforeFilesystemOrAllocation(): void
