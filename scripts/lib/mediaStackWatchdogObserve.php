@@ -21,7 +21,8 @@ function pmssMediaStackWatchdogExpectedApps(string $home): array
     // Missing or corrupt home paths cannot establish an account's installed apps.
     if ($home === '' || strpos($home, "\0") !== false) return array();
     return array_filter(pmssMediaStackWatchdogAppDefinitions(), static function (array $definition) use ($home): bool {
-        return is_dir($home.'/'.$definition['config']) || is_file($home.'/'.$definition['binary']);
+        // Only native success certifies installation; unknown evidence still permits the binary fallback.
+        return is_dir($home.'/'.$definition['config']) === true || is_file($home.'/'.$definition['binary']) === true;
     });
 }
 

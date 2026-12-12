@@ -274,6 +274,13 @@ command order, injected-probe behavior and boot relaunch policy remain unchanged
 `MediaStackObservationInputSafetyTest` intercepts filesystem and command probes;
 execution stays on testing machines.
 
+App discovery requires native `true` from either the configuration-directory or
+binary-file probe. Malformed results cannot certify installation; a valid binary
+still qualifies when directory evidence is unavailable. Native boolean results,
+definition order and directory-before-binary short-circuiting stay unchanged.
+`MediaStackDiscoveryEvidenceSafetyTest` covers these boundaries and probe faults
+without account files; execution belongs on the testing machine.
+
 Watchdog failure counters saturate at `PHP_INT_MAX` so a saved counter at the
 integer ceiling stays usable by transition logging and JSON publication. Ordinary
 increments, negative-count clamping, running/disabled resets and failure thresholds
