@@ -20,6 +20,13 @@ their exact-match, unique-journal and missing-journal behavior from
 non-consumption, unchanged string selection and observer read order. These tests
 run on the testing machine; devbox verification checks changed-file PHP syntax.
 
+Journal matching also checks the `preg_grep()` result before array normalization.
+A failed matcher retains unavailable discovery (`null`, reported as `jbd2_home:na`)
+and skips the journal info read. Successful matching retains key normalization,
+device escaping and ambiguity rules; matcher throwables still propagate.
+`SystemStatsJbd2MatchSafetyTest` intercepts matching and filesystem observations
+on the testing machine; devbox verification checks changed-file PHP syntax only.
+
 ## Code Metrics (Advisory)
 
 - LOC + Complexity Snapshot: `development/loc.sh`

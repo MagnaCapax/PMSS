@@ -78,6 +78,9 @@ function pmssSystemStatsJbd2DirectoryFor(string $device, array $entries): ?strin
         if (!is_string($entry)) return null;
     }
 
-    $matches = array_values(preg_grep('/\A'.preg_quote($device, '/').'-[0-9]+\z/', $entries));
+    $matches = preg_grep('/\A'.preg_quote($device, '/').'-[0-9]+\z/', $entries);
+    // A matcher failure is unavailable discovery, not an array for normalization.
+    if (!is_array($matches)) return null;
+    $matches = array_values($matches);
     return count($matches) === 1 ? $matches[0] : null;
 }
