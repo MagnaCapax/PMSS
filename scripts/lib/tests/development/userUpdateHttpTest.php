@@ -23,6 +23,8 @@ namespace HttpRefreshFixture;
 function pmssUserContextIdentity($ctx) { return [$ctx['user'], $ctx['home']]; }
 function runUserStep(...$args) { return $GLOBALS['rc']; }
 function pmssUserLog($user, $message) { $GLOBALS['logs'][] = $message; }
+function posix_getpwnam($user) { return ['uid' => 424242]; }
+function pmssQbittorrentAccountPids(...$args) { return []; }
 function pmssQbittorrentWebUiAuthEnsure(...$args) { $GLOBALS['continued'][] = 'qbittorrent-auth'; }
 function pmssQbittorrentApplyManagedConfig(...$args) { $GLOBALS['continued'][] = 'qbittorrent'; return true; }
 function pmssDelugeApplyManagedConfig(...$args) { $GLOBALS['continued'][] = 'deluge'; return true; }
@@ -66,7 +68,7 @@ PHP;
 
         $ctx = $this->pmssUserUpdateContext($home);
 
-        \pmssUserConfigureHttp($ctx);
+        $this->configureHttpWithStoppedQbittorrent($ctx);
 
         $updated = file_get_contents($home.'/.config/qBittorrent/qBittorrent.conf');
         $updatedConfig = ($updated === false) ? '' : $updated;
@@ -119,11 +121,28 @@ PHP;
 
         $ctx = $this->pmssUserUpdateContext($home);
 
-        \pmssUserConfigureHttp($ctx);
+        $this->configureHttpWithStoppedQbittorrent($ctx);
 
         $updated = file_get_contents($home.'/.config/qBittorrent/qBittorrent.conf');
         $updatedConfig = ($updated === false) ? '' : $updated;
         $this->assertStringContainsAllStrings(['WebUI\\Port=12345', 'WebUI\\Address=*', 'WebUI\\CSRFProtection=true', 'WebUI\\HostHeaderValidation=false', 'Downloads\\PreAllocation=true', 'Session\\DiskCacheSize=128'], $updatedConfig);
+    }
+
+    /** Keep account lookup and process enumeration hermetic while exercising the real managed writer. */
+    private function configureHttpWithStoppedQbittorrent(array $ctx): void
+    {
+        $script = 'namespace HttpStoppedFixture; require_once '.var_export($this->pmssRepoPath('scripts/lib/update/users.php'), true).';';
+        $script .= <<<'PHP'
+function posix_getpwnam($user) { return ['uid' => 424242]; }
+function pmssQbittorrentAccountPids(...$args) { return []; }
+function pmssQbittorrentWebUiAuthEnsure(...$args) { return false; }
+function runUserStep(...$args) { return 0; }
+function pmssUserLog(...$args) {}
+function is_dir($path) { return true; }
+PHP;
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/users/http.php', 'HttpStoppedFixture');
+        $script .= 'pmssUserConfigureHttp('.var_export($ctx, true).'); echo json_encode([true]);';
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($script));
     }
 
     public function testConfigureHttpRefreshesDelugeManagedKeys(): void

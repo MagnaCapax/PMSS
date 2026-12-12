@@ -28,6 +28,8 @@ function pmssEnsureLingerAndDocker($user) { $GLOBALS['continued'][$user][] = 'li
 function is_file($path) { return strpos($path, '/scripts/') === 0 ? true : \is_file($path); }
 function file_get_contents($path) { return $path === '/etc/seedbox/config/version' ? 'fixture' : \file_get_contents($path); }
 function pmssUserContextIdentity($ctx) { return [$ctx['user'], $ctx['home']]; }
+function posix_getpwnam($user) { return ['uid' => 424242]; }
+function pmssQbittorrentAccountPids(...$args) { return []; }
 function pmssQbittorrentWebUiAuthEnsure(...$args) {}
 function pmssQbittorrentApplyManagedConfig(...$args) { return false; }
 function pmssDelugeApplyManagedConfig(...$args) { return false; }

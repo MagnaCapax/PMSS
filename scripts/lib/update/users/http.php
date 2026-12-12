@@ -39,12 +39,22 @@ function pmssUserConfigureHttp(array $ctx): void
         $userLog('[WARN] lighttpd configuration refresh failed (rc='.$rc.'); continuing user maintenance');
     }
 
-    // Refresh the PMSS-managed qBittorrent safety defaults on every pass.
-    // This includes reverse-proxy compatibility keys such as HostHeaderValidation.
+    // A running daemon retains its in-memory settings and can overwrite file edits.
+    // This also defers reverse-proxy compatibility defaults such as HostHeaderValidation.
+    // Reconcile WebUI auth first; its bounded SIGKILL permits the watchdog's write path too.
     $qbittorrentConfig = "{$home}/.config/qBittorrent/qBittorrent.conf";
-    pmssQbittorrentWebUiAuthEnsure($user, $home);
-    if (pmssQbittorrentApplyManagedConfig($user, $qbittorrentConfig)) {
-        $userLog('Refreshed PMSS-managed qBittorrent settings');
+    $killed = pmssQbittorrentWebUiAuthEnsure($user, $home);
+    $account = @posix_getpwnam($user);
+    if (!is_array($account)) {
+        $userLog('Skipped PMSS-managed qBittorrent settings: account UID unavailable; left for a pass that finds the client stopped');
+    } else {
+        $running = !$killed && pmssQbittorrentAccountPids('/proc', (int) $account['uid'], '') !== [];
+        $changedKeys = [];
+        if ($running) {
+            $userLog('Skipped PMSS-managed qBittorrent settings: client running; left for a pass that finds the client stopped');
+        } elseif (pmssQbittorrentApplyManagedConfig($user, $qbittorrentConfig, $changedKeys) && $changedKeys !== []) {
+            $userLog('Refreshed PMSS-managed qBittorrent settings: '.json_encode($changedKeys, JSON_UNESCAPED_SLASHES));
+        }
     }
 
     $delugeConfig = "{$home}/.config/deluge/core.conf";
