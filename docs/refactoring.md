@@ -2138,3 +2138,15 @@ the uncertainty stop applies. Cumulative runtime LOC delta 0; concepts delta 0;
 consolidation remains unmet. Only this record changed. Diff/whitespace review
 applies; no PHP/shell syntax checks or deleted-symbol searches apply. Tests remain
 on the testing VM/CI.
+
+The mode-4 recheck at `42ce135b1` selected 3,692 PHP, shell, JavaScript and
+prefix-detected source paths from 5,488 tracked paths. Runtime PHP token windows
+and significant-line comparisons also covered older callers beyond the supplied
+candidate list. Review confirmed three terminate/reap copies in `pmssAgentRun()`,
+`pmssDockerLsioSeedCapture()` and `pmssToggleAppQuiAccountCommand()`; the Hermes
+launcher only reaps. ADR 0022 already records their unresolved external delivery
+allowlist and ordering prerequisite. The architectural stop applies before
+introducing a shared customer dependency. No extraction was made: cumulative
+runtime LOC delta 0; concepts delta 0; consolidation remains unmet. Only this
+record changed; documentation diff/whitespace review applies, no PHP/shell files
+or symbols changed, and test execution remains on the testing VM/CI.
