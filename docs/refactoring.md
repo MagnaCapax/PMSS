@@ -2150,3 +2150,19 @@ introducing a shared customer dependency. No extraction was made: cumulative
 runtime LOC delta 0; concepts delta 0; consolidation remains unmet. Only this
 record changed; documentation diff/whitespace review applies, no PHP/shell files
 or symbols changed, and test execution remains on the testing VM/CI.
+
+The 2026-12-12 mode-3 size survey also examined provisioning runtime, updater
+services, web configuration, host statistics, storage benchmarks, traffic/resource
+aggregation, MOTD, rTorrent configuration, WireGuard, transfer and path safety.
+The provisioning summary candidate retains distinct contracts:
+`finalizeProvision()` permits extra fields to override its JSON summary, while
+the lifecycle event uses original arguments and maps status separately. Logging
+hooks run between these projections, so deriving them from one captured record
+would also change observation order. `addUserProvisioningGuardTest` pins the
+marker strings and initializer to `user/add/provisioningRuntime.php`.
+No safe, substantial net-negative arc was established within 20 files/2,000
+changed lines; the uncertainty stop applies. Cumulative runtime LOC delta 0;
+concepts delta 0; no behavior lock added; the simplification objective remains
+unmet. Runtime, tests, cooling-period files and protected harness paths are
+unchanged. Documentation diff/whitespace review applies; test execution stays
+on the testing VM/CI.
