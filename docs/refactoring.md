@@ -6,6 +6,8 @@ reflection export lists or importing runtime code in the parent test process.
 Child runtime dependencies, probe shims, input matrices, fault identity and
 assertions stay local. Production code is unchanged; tests run on the testing
 machine, with changed-file PHP syntax checks on the devbox.
+Account I/O and kernel boot fixtures use this loader too; status capture keeps
+its strict export and loads input helpers only in the child.
 
 Lock descriptor discovery in `runtime/lockDescriptors.php` rechecks its borrowed
 stream after directory and metadata observations. Retirement returns the existing

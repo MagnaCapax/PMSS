@@ -4,7 +4,6 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../../testing/processFixture.php';
-require_once dirname(__DIR__, 2).'/update/ioPriorityAccountDemote.php';
 
 final class IoPriorityAccountDemoteWalkCharacterizationTest extends TestCase
 {
@@ -14,7 +13,7 @@ final class IoPriorityAccountDemoteWalkCharacterizationTest extends TestCase
     private const TRACE = [['clock'], ['list', '/fixture/proc'], ['list', '/fixture/proc/4000/task'], ['status', self::PATH],
         ['clock'], ['read', 4000], ['status', self::PATH], ['set', 4000], ['read', 4000]];
 
-    /** Export scripts/lib/update/ioPriorityAccountDemoteWalk.php and ioPriorityAccountTasks.php through the facade. */
+    /** Load scripts/lib/update/ioPriorityAccountDemoteWalk.php and ioPriorityAccountTasks.php beside intercepted I/O. */
     private function observe(array $scenario = []): array
     {
         $script = \PMSS\Testing\ProcessFixture\source('PMSS\\IoPriorityWalkFixture', ['observeNumbered', 'caseStart']).<<<'PHP'
@@ -23,8 +22,8 @@ function pmssDirectoryEntriesRead($path) {
 }
 function file_get_contents($path) { return observeNumbered(['status', $path], array_shift($GLOBALS['status'])); }
 PHP;
-        $script .= 'require '.var_export($this->pmssRepoPath('scripts/lib/update/ioPriorityAccountDemote.php'), true).';'
-            .\pmssTestingFunctionExports(['pmssIoPriorityNumericEntries', 'pmssIoPriorityAccountDemoteRun'], 'PMSS\\IoPriorityWalkFixture')
+        $script .= 'require '.var_export($this->pmssRepoPath('scripts/lib/update/ioPriorityAccountPolicy.php'), true).';'
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/ioPriorityAccountTasks.php', 'PMSS\\IoPriorityWalkFixture', ['ioPriorityAccountDemoteWalk.php'])
             .'$scenario = '.var_export($scenario, true).';'
             .'caseStart(["fixture" => "probe failure"], $scenario["throwType"] ?? null);'
             .'$GLOBALS["faults"] = isset($scenario["throwAt"]) ? [$scenario["throwAt"] => $GLOBALS["faults"]["fixture"]] : [];'

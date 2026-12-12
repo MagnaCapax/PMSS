@@ -45,7 +45,7 @@ PHP;
         foreach ([true, false] as $writeOk) {
             $result = $this->pmssRunInlinePhpJson($script
                 .'require_once '.var_export($this->pmssRepoPath('scripts/lib/update/systemPrep.php'), true).';'
-                .\pmssTestingFunctionExport('pmssPinnedKernelBootPrepare', 'KernelPinBootFixture')
+                .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/systemPrep/kernelPinBoot.php', 'KernelPinBootFixture')
                 .'$GLOBALS["events"] = []; $GLOBALS["writeOk"] = '.var_export($writeOk, true).';'
                 .'pmssPinnedKernelBootPrepare('.var_export($dir, true).', '.var_export($dir.'/grub', true).', static function ($message) {});'
                 .'echo json_encode($GLOBALS["events"]);');

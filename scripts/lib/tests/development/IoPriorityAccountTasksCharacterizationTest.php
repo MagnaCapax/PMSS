@@ -4,7 +4,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../../testing/processFixture.php';
-require_once dirname(__DIR__, 2).'/update/ioPriorityAccountDemote.php';
+require_once dirname(__DIR__, 2).'/update/ioPriorityAccountPolicy.php';
 
 final class IoPriorityAccountTasksCharacterizationTest extends TestCase
 {
@@ -18,8 +18,8 @@ function exec($command, &$output, &$rc) {
     $output = $GLOBALS['scenario']['output']; $rc = $GLOBALS['scenario']['rc'];
 }
 PHP;
-        $script .= 'require '.var_export($this->pmssRepoPath('scripts/lib/update/ioPriorityAccountDemote.php'), true).';'
-            .\pmssTestingFunctionExport($helper, 'PMSS\\IoPriorityTasksFixture')
+        $script .= 'require '.var_export($this->pmssRepoPath('scripts/lib/runtime/commandShell.php'), true).';'
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/ioPriorityAccountTasks.php', 'PMSS\\IoPriorityTasksFixture')
             .'$GLOBALS["scenario"] = '.var_export($scenario, true).';'
             .'echo json_encode(operationObserve(__NAMESPACE__.'.var_export('\\'.$helper, true).', '
             .'['.var_export($helper === 'pmssIoPriorityNumericEntries' ? '/fixture/proc' : 4000, true).']));';

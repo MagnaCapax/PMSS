@@ -3,9 +3,8 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../systemStatus.php';
+require_once __DIR__.'/../../systemStatus/probes.php';
 require_once __DIR__.'/../../testing/processFixture.php';
-require_once __DIR__.'/../../testing/inputFixture.php';
 
 final class SystemStatusCaptureContainerSafetyTest extends TestCase
 {
