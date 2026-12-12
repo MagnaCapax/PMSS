@@ -9,7 +9,7 @@ final class RtorrentWatchdogTransitionsCharacterizationTest extends TestCase
 {
     private function aliveTrace(array $case): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RtorrentTransitionFixture', ['operationObserve']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('RtorrentTransitionFixture', ['operationObserve']).<<<'PHP'
 function record($event, ...$args) { $GLOBALS['events'][] = array_merge([$event], $args); }
 function time() { return 1000; }
 function is_file($path) { return false; }
@@ -39,14 +39,13 @@ function pmssCheckRtorrentLogBoth(...$args) { record('both', ...$args); }
 function pmssCheckRtorrentCleanupStaleSocket(...$args) { record('cleanup', ...$args); }
 function rtorrentProcessStart($user, $callback, $marker) { record('start', $user, $marker); return 1; }
 function rtorrentProcessRestart($user, $pids, $executors, $callback, $debug) { record('restart', $user, $pids, $executors, $debug); return 1; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/watchdogScgi.php', 'RtorrentTransitionFixture');
-        $script .= '$GLOBALS["case"] = '.var_export($case, true).';'.<<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/watchdogScgi.php', 'RtorrentTransitionFixture')
+            .'$GLOBALS["case"] = '.var_export($case, true).';'.<<<'PHP'
 echo json_encode(operationObserve(__NAMESPACE__.'\\pmssCheckRtorrentHandleAliveProcess', ['fixtur01', [77], [
     'unresponsive' => 'unresponsive', 'acceptQueueWedge' => 'wedge', 'startMarker' => 'started',
 ], static function () {}, false, 120, 3]));
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 
     public function testHealthyAndDisappearedProcessesKeepEarlyReturnOrder(): void
@@ -120,9 +119,9 @@ namespace RtorrentResolvedFixture;
 function pmssPathTargetIsSafe(...$args) { return true; }
 function is_file($path) { return true; }
 function unlink($path) { $GLOBALS['removed'][] = $path; return true; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/watchdogState.php', 'RtorrentResolvedFixture');
-        $script .= '$GLOBALS["removed"] = [];';
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/watchdogState.php', 'RtorrentResolvedFixture')
+            .'$GLOBALS["removed"] = [];';
         $keys = ['missing', 'acceptQueueWedge', 'startMarker', 'startFailure', 'sessionReset', 'escalation'];
         foreach ([
             [false, false, ['missing', 'acceptQueueWedge']],

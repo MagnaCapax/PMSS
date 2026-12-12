@@ -10,7 +10,10 @@ class QuotaSnapshotUnchangedTest extends TestCase
     /** Intercept publication and metadata while executing the real snapshot facade. */
     private function writeObserve(array $scenario = []): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('QuotaUnchangedFixture', ['observe', 'operationObserve']).<<<'PHP'
+        $scenario += ['context' => true, 'previous' => 'Disk quotas: unchanged', 'content' => 'Disk quotas: unchanged',
+            'metadata' => ['mode' => 0100640, 'gid' => 1020], 'euid' => 0, 'publish' => true,
+            'stamp' => true, 'directory_ok' => true, 'directory' => ['uid' => 0, 'mode' => 0040755], 'mode' => 0640];
+        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('QuotaUnchangedFixture', ['observe', 'operationObserve']).<<<'PHP'
 function pmssRootStageContext($path) { return $GLOBALS['case']['context'] ? ['/home', '/home/fixtur01', 'fixtur01'] : null; }
 function pmssResolvePathFromEnv($key, $default) { return $default; }
 function posix_getgrnam($group) { return ['gid' => 1020]; }
@@ -27,15 +30,11 @@ function lstat($path) { return $GLOBALS['case']['directory']; }
 function pmssWriteManagedFile($path, $content, $owner, $group, $mode) {
     return observe(['stamp', $path, $content, $owner, $group, $mode], $GLOBALS['case']['stamp'], 'stamp');
 }
-PHP;
-        $scenario += ['context' => true, 'previous' => 'Disk quotas: unchanged', 'content' => 'Disk quotas: unchanged',
-            'metadata' => ['mode' => 0100640, 'gid' => 1020], 'euid' => 0, 'publish' => true,
-            'stamp' => true, 'directory_ok' => true, 'directory' => ['uid' => 0, 'mode' => 0040755], 'mode' => 0640];
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/quotaSnapshot.php', 'QuotaUnchangedFixture');
-        $script .= '$GLOBALS["case"] = '.var_export($scenario, true).';'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/quotaSnapshot.php', 'QuotaUnchangedFixture')
+            .'$GLOBALS["case"] = '.var_export($scenario, true).';'
             .'echo json_encode(operationObserve(__NAMESPACE__."\\\\pmssQuotaSnapshotWrite", '
-            .'["/home/fixtur01/.quota", $GLOBALS["case"]["content"], $GLOBALS["case"]["mode"]]));';
-        return $this->pmssRunInlinePhpJson($script);
+            .'["/home/fixtur01/.quota", $GLOBALS["case"]["content"], $GLOBALS["case"]["mode"]]));');
     }
 
     public function testIdenticalSnapshotOnlyPublishesAccountReadableRuntimeDigest(): void
@@ -83,7 +82,8 @@ PHP;
         // Only the pure age helper joins the child namespace; no panel modules or real paths are loaded.
         $source = $this->pmssReadRepoFile('etc/skel/www/statsHelpers.php');
         $source = substr($source, strpos($source, 'function pmssStatsQuotaRefreshTime('));
-        $script = <<<'PHP'
+        $this->assertSame([100, 100, 100, 200, 100, 100, 100, 100, 100,
+            100, 100, 100, 100, 100, 100, 100, 100, 100], $this->pmssRunInlinePhpJson(<<<'PHP'
 namespace QuotaAgeFixture;
 function filemtime($path) { return 100; }
 function realpath($path) { return '/home/fixtur01'; }
@@ -100,9 +100,7 @@ foreach ([null, ['mode' => 0100640, 'uid' => 0, 'mtime' => 200],
     }
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame([100, 100, 100, 200, 100, 100, 100, 100, 100,
-            100, 100, 100, 100, 100, 100, 100, 100, 100], $this->pmssRunInlinePhpJson($script));
+PHP));
         $this->pmssAssertRepoFileContainsString('etc/skel/www/stats.php', "pmssStatsQuotaRefreshTime('../.quota', \$content)");
     }
 }

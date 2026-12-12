@@ -10,7 +10,23 @@ class CustomerBackupRestoreProbeTest extends TestCase
     public function testProcessScanClosesOnReturnsAndPreservesReadExceptions(): void
     {
         $cases = ['no-posix', 'open', 'empty', 'match', 'other-uid', 'other-command', 'unreadable', 'enumerate', 'status', 'comm'];
-        $script = \PMSS\Testing\ProcessFixture\source('RestoreProcessProbeFixture', ['observe', 'operationObserve']).<<<'PHP'
+        $rows = [];
+        foreach ($cases as $case) {
+            $throws = in_array($case, ['enumerate', 'status', 'comm'], true);
+            $expected = $case === 'no-posix' ? [] : [['open', '/fixture/proc/']];
+            if (!in_array($case, ['no-posix', 'open'], true)) {
+                foreach (in_array($case, ['empty', 'enumerate'], true) ? [] : ['123', '456'] as $pid) {
+                    $expected[] = ['read', '/fixture/proc/'.$pid.'/status', true];
+                    if ($case === 'status') break;
+                    $expected[] = ['read', '/fixture/proc/'.$pid.'/comm', true];
+                    if ($case === 'match' || $case === 'comm') break;
+                }
+                $expected[] = ['close'];
+            }
+            $rows[] = [$case, $throws ? null : $case === 'match', $throws, false, $expected];
+        }
+        $this->assertSame(array_merge($rows, $rows), $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('RestoreProcessProbeFixture', ['observe', 'operationObserve']).<<<'PHP'
 function function_exists($name) { return $name === 'posix_geteuid' && $GLOBALS['case'] !== 'no-posix'; }
 function posix_geteuid() { return 1000; }
 function failAt($stage) {
@@ -35,9 +51,9 @@ function pmssCustomerFileRead($path, $safe) {
 function closedir($handle) {
     \pmssTestingMemoryStreamClose($handle, $GLOBALS['events']);
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/www/scriptsIncRestore.php', 'RestoreProcessProbeFixture');
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('etc/skel/www/scriptsIncRestore.php', 'RestoreProcessProbeFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ([new \RuntimeException('fixture failure'), new \Error('fixture failure')] as $failure) {
     foreach ($cases as $case) {
@@ -51,22 +67,6 @@ foreach ([new \RuntimeException('fixture failure'), new \Error('fixture failure'
     }
 }
 echo json_encode($results);
-PHP;
-        $rows = [];
-        foreach ($cases as $case) {
-            $throws = in_array($case, ['enumerate', 'status', 'comm'], true);
-            $expected = $case === 'no-posix' ? [] : [['open', '/fixture/proc/']];
-            if (!in_array($case, ['no-posix', 'open'], true)) {
-                foreach (in_array($case, ['empty', 'enumerate'], true) ? [] : ['123', '456'] as $pid) {
-                    $expected[] = ['read', '/fixture/proc/'.$pid.'/status', true];
-                    if ($case === 'status') break;
-                    $expected[] = ['read', '/fixture/proc/'.$pid.'/comm', true];
-                    if ($case === 'match' || $case === 'comm') break;
-                }
-                $expected[] = ['close'];
-            }
-            $rows[] = [$case, $throws ? null : $case === 'match', $throws, false, $expected];
-        }
-        $this->assertSame(array_merge($rows, $rows), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

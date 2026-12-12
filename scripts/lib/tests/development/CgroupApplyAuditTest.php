@@ -20,18 +20,16 @@ class CgroupApplyAuditTest extends TestCase
     {
         $root = $this->pmssMakeTempDir('pmss-apply-audit-', 0700);
         $path = $root.'/audit.jsonl';
-        $script = 'namespace CgroupAuditFileFixture; function posix_geteuid() { return 0; }';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/snapshot.php', 'CgroupAuditFileFixture');
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directApply.php', 'CgroupAuditFileFixture');
-        $script .= <<<'PHP'
+        $result = $this->pmssRunInlinePhpJson('namespace CgroupAuditFileFixture; function posix_geteuid() { return 0; }'
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/snapshot.php', 'CgroupAuditFileFixture')
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directApply.php', 'CgroupAuditFileFixture').<<<'PHP'
 $mask = umask(0);
 $ok = pmssCgroupDirectAudit('fixture', 1000, 'read_iops', null, 200, '/fixture/cgroupIopsLimitApply.php');
 $after = umask($mask);
 $path = getenv('PMSS_CGROUP_APPLY_LOG');
 $rows = file($path, FILE_IGNORE_NEW_LINES);
 echo json_encode([$ok, fileperms($path) & 0777, $after, count($rows), json_decode($rows[0], true)]);
-PHP;
-        $result = $this->pmssRunInlinePhpJson($script, ['PMSS_CGROUP_APPLY_LOG' => $path, 'PMSS_DRY_RUN' => '0']);
+PHP, ['PMSS_CGROUP_APPLY_LOG' => $path, 'PMSS_DRY_RUN' => '0']);
         $this->assertSame([true, 0600, 0, 1], array_slice($result, 0, 4));
         $this->assertMatches('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00$/', $result[4]['ts']);
         unset($result[4]['ts']);
@@ -52,8 +50,8 @@ function pmssRunSnapshotLogTask($script, $env, $path, $callback) {
     if ($GLOBALS['mode'] === 'short') return $callback(null);
     return 1;
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directApply.php', 'CgroupAuditFaultFixture');
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directApply.php', 'CgroupAuditFaultFixture');
         $observe = <<<'PHP'
 $GLOBALS['calls'] = 0; $GLOBALS['warnings'] = [];
 $ok = pmssCgroupDirectAudit('fixture', 1000, 'bfq_weight', 100, 125, 'cgroupBfqWeightApply.php');

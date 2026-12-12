@@ -9,7 +9,7 @@ final class RtorrentSessionResetEnvironmentTest extends TestCase
 {
     private function observe(array $case, bool $missing = false): array
     {
-        $script = <<<'PHP'
+        return $this->pmssRunInlinePhpJson(<<<'PHP'
 namespace RtorrentSessionEnvironmentFixture;
 function rtorrentProcessUserTargetPathIsSafe(...$args) { return $GLOBALS['case']['safe'] ?? true; }
 function is_dir($path) { return $GLOBALS['case']['sessionExists'] ?? true; }
@@ -37,11 +37,11 @@ function pmssCheckRtorrentStaggerAfterRecentReboot(...$args) { return true; }
 function rtorrentProcessStart(...$args) { $GLOBALS['events'][] = 'start'; return 0; }
 function pmssCheckRtorrentHandleEscalatedStartFailure(...$args) { $GLOBALS['events'][] = 'escalate'; }
 function pmssUserLog($user, $message) { $GLOBALS['accountLog'][] = [$user, $message]; }
-PHP;
-        $script .= \pmssTestingFunctionExport('pmssPathExistsOrLink', 'RtorrentSessionEnvironmentFixture');
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/sessionResetPreflight.php',
-            'RtorrentSessionEnvironmentFixture', ['watchdogMissing.php']);
-        $script .= '$GLOBALS["case"] = '.var_export($case + ['space' => [1048576, 1048576]], true)
+PHP
+            .\pmssTestingFunctionExport('pmssPathExistsOrLink', 'RtorrentSessionEnvironmentFixture')
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/sessionResetPreflight.php',
+                'RtorrentSessionEnvironmentFixture', ['watchdogMissing.php'])
+            .'$GLOBALS["case"] = '.var_export($case + ['space' => [1048576, 1048576]], true)
             .';$missing = '.var_export($missing, true).';'.<<<'PHP'
 $GLOBALS['events'] = $GLOBALS['spacePaths'] = $GLOBALS['messages'] = $GLOBALS['commands'] = $GLOBALS['backoff'] = $GLOBALS['accountLog'] = [];
 if ($missing) {
@@ -54,8 +54,7 @@ if ($missing) {
     $ready = pmssCheckRtorrentSessionResetEnvironmentReady('fixtur01', '/home/fixtur01', false);
 }
 echo json_encode([$ready, $GLOBALS['events'], $GLOBALS['spacePaths'], $GLOBALS['messages'], $GLOBALS['commands'], $GLOBALS['backoff'], $GLOBALS['accountLog']]);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 
     public function testUnavailableOrFullStorageNeverLaunchesAccountProbe(): void
