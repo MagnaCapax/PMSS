@@ -611,6 +611,25 @@ stop still applies: consolidation remains unmet, cumulative runtime LOC delta 0
 and concepts delta 0. Only this audit record changed; no PHP/shell files or symbols
 changed. Documentation whitespace review applies; tests remain on the testing VM/CI.
 
+The mode-4 recheck at `9e135b6b9` inventoried 5,499 tracked paths and selected
+3,704 sources by extension, PHP prefix or shebang. Five-significant-line windows
+(130-byte minimum, variable normalization) over extension-selected sources outside
+selected bundled and test trees found nine overlapping three-file groups: these
+facade fallbacks and recursive-iterator setup. Four-line comparisons including
+development tests (145-byte minimum, variables and quoted literals normalized)
+also selected text-container captures, source composition, assertion sequences
+and Deluge patch fixtures. The reviewed systemd, TTY and system-status capture
+tests already call the shared capture helper; their embedded scenarios differ.
+Fingerprints neither establish equivalence nor exclude other duplication.
+
+Facade review, the customer statistics contract and the legacy-loader test retain
+the independent-delivery prerequisite and absent-batch-API contract above. The
+architectural stop applies: no extraction, cumulative runtime LOC delta 0 and
+concepts delta 0; consolidation remains unmet. Only this audit record changed in
+the tracked tree; the devbox lesson is separate. Documentation whitespace review
+applies; no PHP/shell files or symbols changed. Tests remain on the testing VM/CI;
+cooling-period and protected harness files remain untouched.
+
 ## References
 
 - #1254
