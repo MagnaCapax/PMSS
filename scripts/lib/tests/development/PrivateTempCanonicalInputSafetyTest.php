@@ -1,5 +1,5 @@
 <?php
-/** Guard canonical temporary-workspace observations before probes, ownership transfer or removal. */
+/** Guard allocated and canonical workspace paths before probes, ownership transfer or removal. */
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
@@ -15,7 +15,7 @@ echo json_encode(\pmssTestingTextContainerCapture('/fixture/pmss-temp-token', st
     $values = array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN, '', "\0", "/fixture/\0token"],
         $containers);
     $rows = [];
-    foreach (['base', 'file', 'directory', 'remove'] as $mode) {
+    foreach (['base', 'allocate-file', 'allocate-directory', 'file', 'directory', 'remove'] as $mode) {
         foreach ($values as $value) $rows[$mode][] = runCase($mode, $value);
     }
     return $rows;
@@ -26,6 +26,8 @@ PHP;
         $base = ['base-real', 'directory-probe', 'writable'];
         $expected = [
             'base' => [null, ['base-real']],
+            'allocate-file' => [null, array_merge($base, ['allocate'])],
+            'allocate-directory' => [null, array_merge($base, ['allocate'])],
             'file' => [null, array_merge($base, ['allocate', 'link', 'candidate-real', 'cleanup-check', 'unlink'])],
             'directory' => [null, array_merge($base, ['link', 'candidate-real', 'log'])],
             'remove' => [1, array_merge($base, ['link', 'candidate-real', 'log'])],
@@ -52,6 +54,20 @@ PHP;
             ['/fixture/pmss-temp-token', $directory],
             [0, array_merge($directory, [['run', 'fixture removal', "rm -rf '/fixture/pmss-temp-token'"]])],
         ], $this->pmssRunInlinePhpJson($script));
+    }
+
+    public function testValidAllocatedPathsRetainBytesAndProbeOrder(): void
+    {
+        $paths = ['/fixture/pmss-temp-token', '/fixture/pmss-temp-0',
+            '/fixture/pmss-temp-with spaces', "/fixture/pmss-temp-tail\t", "/fixture/pmss-temp-tail\n"];
+        $expected = [];
+        foreach ($paths as $path) $expected[] = [$path,
+            ['base-real', 'directory-probe', 'writable', 'allocate', 'link', 'candidate-real', 'file-probe']];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixtureScript()
+            .'$paths = '.var_export($paths, true).';'.<<<'PHP'
+echo json_encode(array_map(static function ($path) { return runCase('allocate-file', $path); }, $paths));
+PHP
+        ));
     }
 
     public function testFailedAndOutOfScopeCanonicalPathsKeepExistingRefusals(): void
@@ -87,7 +103,11 @@ function is_dir($path) { return observe('directory-probe', true); }
 function is_writable($path) { return observe('writable', true); }
 function is_file($path) { return observe('file-probe', true); }
 function is_link($path) { return observe('link', false); }
-function tempnam($base, $prefix) { return observe('allocate', '/fixture/pmss-temp-token'); }
+function tempnam($base, $prefix) {
+    // Allocator corruption must stop before canonicalization, including for directory callers.
+    return observe('allocate', strpos($GLOBALS['mode'], 'allocate-') === 0
+        ? $GLOBALS['canonical'] : '/fixture/pmss-temp-token');
+}
 function pmssRegularFilePathIsReadable($path) { return observe('cleanup-check', true); }
 function unlink($path) { return observe('unlink', true); }
 function runCase($mode, $canonical) {
@@ -95,6 +115,8 @@ function runCase($mode, $canonical) {
     $logger = static function ($message) { observe('log'); };
     [$function, $arguments] = [
         'base' => ['pmssPrivateTempBaseDirRealpath', []], 'file' => ['pmssCreatePrivateTempFile', ['pmss-temp-']],
+        'allocate-file' => ['pmssCreatePrivateTempFile', ['pmss-temp-']],
+        'allocate-directory' => ['pmssCreatePrivateTempDir', ['pmss-temp-']],
         'directory' => ['pmssPrivateTempDirRealpath', ['/fixture/pmss-temp-token', 'pmss-temp-', $logger]],
     ][$mode] ?? ['pmssRemovePrivateTempDir', ['/fixture/pmss-temp-token', 'pmss-temp-', 'fixture removal', $logger,
         static function ($description, $command) { return observe(['run', $description, $command], 0); }]];

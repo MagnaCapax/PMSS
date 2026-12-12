@@ -572,6 +572,13 @@ cleanup remain unchanged. `PrivateTempMutationEvidenceSafetyTest` intercepts
 these operations without filesystem mutations; tests run on the testing machine,
 with changed-file PHP syntax checks on the devbox.
 
+Temporary-file allocation also requires a nonempty NUL-free string before the
+first candidate probe or cleanup. An empty allocation result returns the existing
+`null` failure for both file and directory callers. Valid allocation paths retain
+their literal bytes, scope checks and ownership transfer.
+`PrivateTempCanonicalInputSafetyTest` covers allocation and canonical-path
+boundaries without filesystem mutations; tests run on the testing machine.
+
 The Debian 12 PECL-ssh2 compatibility repairs retain the
 `opensslSsh2Compat.php` loader. Its modules separate package queries, libssl
 convergence, OpenSSH repair policy and service observation/validation. Heal and

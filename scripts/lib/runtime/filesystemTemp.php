@@ -18,7 +18,8 @@ function pmssCreatePrivateTempFile(string $prefix): ?string
 {
     if (!pmssPrivateTempPrefixIsSafe($prefix) || ($base = pmssPrivateTempBaseDirRealpath()) === null) return null;
     $path = @tempnam($base, $prefix);
-    if (!is_string($path) || pmssFilesystemPathHasNulByte($path)) return null;
+    // An empty allocation result cannot identify a candidate for probing or cleanup.
+    if (!is_string($path) || $path === '' || pmssFilesystemPathHasNulByte($path)) return null;
     $retained = false;
     try {
         // The first metadata probe also belongs to the candidate cleanup lifetime.
