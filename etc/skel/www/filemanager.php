@@ -434,7 +434,7 @@ if (!isset($_GET['p']) && empty($_FILES)) {
 $p = isset($_GET['p']) ? $_GET['p'] : (isset($_POST['p']) ? $_POST['p'] : '');
 
 // clean path
-$p = fm_clean_path($p);
+$p = fm_clean_path($p, false);
 
 // for ajax request - save
 $input = file_get_contents('php://input');
@@ -475,7 +475,7 @@ if (isset($_POST['ajax']) && !FM_READONLY) {
             fm_redirect(FM_SELF_URL . '?p=');
         }
         $file = $_GET['edit'];
-        $file = fm_clean_path($file);
+        $file = fm_clean_path($file, false);
         $file = str_replace('/', '', $file);
         if ($file == '' || !is_file($path . '/' . $file)) {
             fm_set_msg('File not found', 'error');
@@ -498,7 +498,7 @@ if (isset($_POST['ajax']) && !FM_READONLY) {
     //search : get list of files from the current folder
     if(isset($_POST['type']) && $_POST['type']==="search") {
         $dir = FM_ROOT_PATH;
-        $response = scan(fm_clean_path($_POST['path']), $_POST['content']);
+        $response = scan(fm_clean_path($_POST['path'], false), $_POST['content']);
         echo fm_json($response);
         exit();
     }
@@ -509,7 +509,7 @@ if (isset($_POST['ajax']) && !FM_READONLY) {
         $fileName = $_POST['file'];
         $fullPath = FM_ROOT_PATH . '/';
         if (!empty($_POST['path'])) {
-            $relativeDirPath = fm_clean_path($_POST['path']);
+            $relativeDirPath = fm_clean_path($_POST['path'], false);
             $fullPath .= "{$relativeDirPath}/";
         }
         $date = date("dMy-His");
@@ -633,7 +633,7 @@ if (isset($_POST['ajax']) && !FM_READONLY) {
 // Delete file / folder
 if (isset($_POST['del']) && !FM_READONLY) {
     fm_action_required();
-    $del = str_replace( '/', '', fm_clean_path( $_POST['del'] ) );
+    $del = str_replace( '/', '', fm_clean_path( $_POST['del'], false ) );
     if ($del != '' && $del != '..' && $del != '.') {
         $path = FM_ROOT_PATH;
         if (FM_PATH != '') {
@@ -694,7 +694,7 @@ if (isset($_POST['copy'], $_POST['finish']) && !FM_READONLY) {
     fm_action_required();
     // from
     $copy = $_POST['copy'];
-    $copy = fm_clean_path($copy);
+    $copy = fm_clean_path($copy, false);
     // empty path
     if ($copy == '') {
         fm_set_msg('Source path not defined', 'error');
@@ -771,7 +771,13 @@ if (isset($_POST['file'], $_POST['copy_to'], $_POST['finish']) && !FM_READONLY) 
     }
     // to
     $copy_to_path = FM_ROOT_PATH;
-    $copy_to = fm_clean_path($_POST['copy_to']);
+    $copy_to = fm_clean_path($_POST['copy_to'], false);
+    // The destination is prefilled with the current folder, so an existing
+    // folder keeps its exact name; a destination that does not exist yet is
+    // a typed name and is created trimmed (#1342).
+    if ($copy_to != '' && !is_dir(FM_ROOT_PATH . '/' . $copy_to)) {
+        $copy_to = fm_clean_path($_POST['copy_to']);
+    }
     if ($copy_to != '') {
         $copy_to_path .= '/' . $copy_to;
     }
@@ -828,7 +834,7 @@ if (isset($_POST['ren'], $_POST['to']) && !FM_READONLY) {
     fm_action_required();
     // old name
     $old = $_POST['ren'];
-    $old = fm_clean_path($old);
+    $old = fm_clean_path($old, false);
     $old = str_replace('/', '', $old);
     // new name
     $new = $_POST['to'];
@@ -855,7 +861,7 @@ if (isset($_POST['ren'], $_POST['to']) && !FM_READONLY) {
 // Download
 if (isset($_GET['dl'])) {
     $dl = $_GET['dl'];
-    $dl = fm_clean_path($dl);
+    $dl = fm_clean_path($dl, false);
     $dl = str_replace('/', '', $dl);
     $path = FM_ROOT_PATH;
     if (FM_PATH != '') {
@@ -1034,7 +1040,7 @@ if (isset($_POST['group']) && (isset($_POST['zip']) || isset($_POST['tar'])) && 
 if (isset($_POST['unzip']) && !FM_READONLY) {
     fm_action_required();
     $unzip = $_POST['unzip'];
-    $unzip = fm_clean_path($unzip);
+    $unzip = fm_clean_path($unzip, false);
     $unzip = str_replace('/', '', $unzip);
     $isValid = false;
 
@@ -1045,7 +1051,9 @@ if (isset($_POST['unzip']) && !FM_READONLY) {
 
     if ($unzip != '' && is_file($path . '/' . $unzip)) {
         $zip_path = $path . '/' . $unzip;
-        $ext = pathinfo($zip_path, PATHINFO_EXTENSION);
+        // The archive keeps its exact name; only the extension is normalised,
+        // so " pack.zip " and "PACK.ZIP" unpack like any other archive (#1342).
+        $ext = strtolower(trim(pathinfo($zip_path, PATHINFO_EXTENSION)));
         $isValid = true;
     } else {
         fm_set_msg('File not found', 'error');
@@ -1105,7 +1113,7 @@ if (isset($_POST['chmod']) && !FM_READONLY && !FM_IS_WIN) {
     }
 
     $file = $_POST['chmod'];
-    $file = fm_clean_path($file);
+    $file = fm_clean_path($file, false);
     $file = str_replace('/', '', $file);
     if ($file == '' || (!is_file($path . '/' . $file) && !is_dir($path . '/' . $file))) {
         fm_set_msg('File not found', 'error');
@@ -1329,7 +1337,7 @@ if (isset($_POST['copy']) && !FM_READONLY) {
 // copy form
 if (isset($_GET['copy']) && !isset($_GET['finish']) && !FM_READONLY) {
     $copy = $_GET['copy'];
-    $copy = fm_clean_path($copy);
+    $copy = fm_clean_path($copy, false);
     if ($copy == '' || !file_exists(FM_ROOT_PATH . '/' . $copy)) {
         fm_set_msg('File not found', 'error');
         fm_redirect(FM_SELF_URL . '?p=' . urlencode(FM_PATH));
@@ -1662,9 +1670,9 @@ if (isset($_GET['view'])) {
                     }
                     if ($is_text && !FM_READONLY) {
                         ?>
-                        <b><a href="?p=<?php echo urlencode(trim(FM_PATH)) ?>&amp;edit=<?php echo urlencode($file) ?>" class="edit-file"><i class="fa fa-pencil-square"></i> <?php echo lng('Edit') ?>
+                        <b><a href="?p=<?php echo urlencode(FM_PATH) ?>&amp;edit=<?php echo urlencode($file) ?>" class="edit-file"><i class="fa fa-pencil-square"></i> <?php echo lng('Edit') ?>
                             </a></b> &nbsp;
-                        <b><a href="?p=<?php echo urlencode(trim(FM_PATH)) ?>&amp;edit=<?php echo urlencode($file) ?>&env=ace"
+                        <b><a href="?p=<?php echo urlencode(FM_PATH) ?>&amp;edit=<?php echo urlencode($file) ?>&env=ace"
                               class="edit-file"><i class="fa fa-pencil-square-o"></i> <?php echo lng('AdvancedEditor') ?>
                             </a></b> &nbsp;
                     <?php } ?>
@@ -1802,15 +1810,15 @@ if (isset($_GET['edit'])) {
                 </div>
             </div>
             <div class="edit-file-actions col-xs-12 col-sm-7 col-lg-6 text-right pt-1">
-                <a title="Back" class="btn btn-sm btn-outline-primary" href="?p=<?php echo urlencode(trim(FM_PATH)) ?>&amp;view=<?php echo urlencode($file) ?>"><i class="fa fa-reply-all"></i> <?php echo lng('Back') ?></a>
-                <a title="Backup" class="btn btn-sm btn-outline-primary" href="javascript:void(0);" onclick="backup('<?php echo urlencode(trim(FM_PATH)) ?>','<?php echo urlencode($file) ?>')"><i class="fa fa-database"></i> <?php echo lng('BackUp') ?></a>
+                <a title="Back" class="btn btn-sm btn-outline-primary" href="?p=<?php echo urlencode(FM_PATH) ?>&amp;view=<?php echo urlencode($file) ?>"><i class="fa fa-reply-all"></i> <?php echo lng('Back') ?></a>
+                <a title="Backup" class="btn btn-sm btn-outline-primary" href="javascript:void(0);" onclick="backup('<?php echo urlencode(FM_PATH) ?>','<?php echo urlencode($file) ?>')"><i class="fa fa-database"></i> <?php echo lng('BackUp') ?></a>
                 <?php if ($is_text) { ?>
                     <?php if ($isNormalEditor) { ?>
-                        <a title="Advanced" class="btn btn-sm btn-outline-primary" href="?p=<?php echo urlencode(trim(FM_PATH)) ?>&amp;edit=<?php echo urlencode($file) ?>&amp;env=ace"><i class="fa fa-pencil-square-o"></i> <?php echo lng('AdvancedEditor') ?></a>
+                        <a title="Advanced" class="btn btn-sm btn-outline-primary" href="?p=<?php echo urlencode(FM_PATH) ?>&amp;edit=<?php echo urlencode($file) ?>&amp;env=ace"><i class="fa fa-pencil-square-o"></i> <?php echo lng('AdvancedEditor') ?></a>
                         <button type="button" class="btn btn-sm btn-outline-primary name="Save" data-url="<?php echo fm_enc($file_url) ?>" onclick="edit_save(this,'nrl')"><i class="fa fa-floppy-o"></i> Save
                         </button>
                     <?php } else { ?>
-                        <a title="Plain Editor" class="btn btn-sm btn-outline-primary" href="?p=<?php echo urlencode(trim(FM_PATH)) ?>&amp;edit=<?php echo urlencode($file) ?>"><i class="fa fa-text-height"></i> <?php echo lng('NormalEditor') ?></a>
+                        <a title="Plain Editor" class="btn btn-sm btn-outline-primary" href="?p=<?php echo urlencode(FM_PATH) ?>&amp;edit=<?php echo urlencode($file) ?>"><i class="fa fa-text-height"></i> <?php echo lng('NormalEditor') ?></a>
                         <button type="button" class="btn btn-sm btn-outline-primary" name="Save" data-url="<?php echo fm_enc($file_url) ?>" onclick="edit_save(this,'ace')"><i class="fa fa-floppy-o"></i> <?php echo lng('Save') ?>
                         </button>
                     <?php } ?>
@@ -1835,7 +1843,7 @@ if (isset($_GET['edit'])) {
 // chmod (not for Windows)
 if (isset($_GET['chmod']) && !FM_READONLY && !FM_IS_WIN) {
     $file = $_GET['chmod'];
-    $file = fm_clean_path($file);
+    $file = fm_clean_path($file, false);
     $file = str_replace('/', '', $file);
     if ($file == '' || (!is_file($path . '/' . $file) && !is_dir($path . '/' . $file))) {
         fm_set_msg('File not found', 'error');
@@ -2651,7 +2659,7 @@ function fm_clean_path($path, $trim = true)
  */
 function fm_get_parent_path($path)
 {
-    $path = fm_clean_path($path);
+    $path = fm_clean_path($path, false);
     if ($path != '') {
         $array = explode('/', $path);
         if (count($array) > 1) {
@@ -3291,7 +3299,7 @@ function fm_download_file($fileLocation, $fileName, $chunkSize  = 1024)
 {
     if (connection_status() != 0)
         return (false);
-    $extension = pathinfo($fileName, PATHINFO_EXTENSION);
+    $extension = strtolower(trim(pathinfo($fileName, PATHINFO_EXTENSION)));
 
     $contentType = fm_get_file_mimes($extension);
     header("Cache-Control: public");
@@ -3669,7 +3677,7 @@ function fm_show_nav_path($path)
         <div class="collapse navbar-collapse" id="navbarSupportedContent">
 
             <?php
-            $path = fm_clean_path($path);
+            $path = fm_clean_path($path, false);
             $root_url = "<a href='?p='><i class='fa fa-home' aria-hidden='true' title='" . fm_enc(FM_ROOT_PATH) . "'></i></a>";
             $sep = '<i class="bread-crumb"> / </i>';
             if ($path != '') {

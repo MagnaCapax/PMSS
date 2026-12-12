@@ -15,6 +15,127 @@ class FilemanagerSkeletonContractTest extends TestCase
         $this->pmssAssertStringNotContainsString('umask(0)', $source, 'upload folders keep the account umask');
     }
 
+    public function testTypedNamesStayTrimmedAndLinksKeepThePath(): void
+    {
+        // #1342: testSpaceNamedEntriesAcrossHandlers carries the behaviour for
+        // existing entries. Two source checks remain: no view/edit link trims
+        // FM_PATH, and the names the user types (create, the rename target)
+        // still go through the trimming clean.
+        $source = $this->pmssReadRepoFile('etc/skel/www/filemanager.php');
+        $this->assertSame(0, substr_count($source, 'urlencode(trim(FM_PATH))'));
+        $this->assertStringContainsAllStrings(['$new = fm_clean_path(strip_tags($new));',
+            '$new = str_replace( \'/\', \'\', fm_clean_path( strip_tags( $_POST[\'new\'] ) ) );'], $source);
+    }
+
+    public function testSpaceNamedEntriesAcrossHandlers(): void
+    {
+        // #1342 behaviour: an entry whose name begins or ends with a space must
+        // be reachable by every handler that reads an existing entry, and the
+        // copy destination (prefilled with the current folder) must keep the
+        // spaces of the existing folder it names.
+        $home = $this->pmssMakeTempDir('pmss-filemanager-spaces-');
+        $source = $this->pmssRepoPath('etc/skel/www/filemanager.php');
+        $this->pmssWriteFile($home.'/ victim ', 'rename-me');
+        $this->pmssWriteFile($home.'/ modal ', 'chmod-me');
+        chmod($home.'/ modal ', 0644);
+        $this->pmssWriteFile($home.'/ gone ', 'delete-me');
+        $this->pmssWriteFile($home.'/ payload.txt', 'space-named-content');
+        $this->pmssWriteFile($home.'/ grouped ', 'group-delete-me');
+        mkdir($home.'/ dest ');
+        $this->pmssWriteFile($home.'/a.txt', 'copy-me');
+        $this->pmssWriteFile($home.'/b.txt', 'copy-me-too');
+        $this->pmssWriteFile($home.'/ spaced.txt ', 'old-content');
+        $this->pmssWriteFile($home.'/ solo.txt ', 'single-copy-me');
+        mkdir($home.'/ dir ');
+        $this->pmssWriteFile($home.'/ dir /inner.txt', 'inner-content');
+        chmod($home.'/ dir /inner.txt', 0644);
+        $script = 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
+define('FM_EMBED', true);
+$_SERVER = ['USER' => %s, 'HTTP_HOST' => 'localhost', 'PHP_SELF' => '/filemanager.php',
+    'SCRIPT_NAME' => '/filemanager.php', 'REQUEST_URI' => '/filemanager.php?p=', 'REQUEST_METHOD' => %s];
+$_SESSION = ['filemanager' => ['action_token' => str_repeat('a', 64)]];
+$_GET = %s; $_POST = %s; $_FILES = $_REQUEST = [];
+pmssTestingStdoutShutdownCapture(static function () { return ''; });
+require %s;
+PHP;
+        $run = function (string $method, array $get, array $post, int $expectedRc = 0) use ($script, $home, $source) {
+            $result = $this->pmssExecInlinePhp(sprintf(
+                $script, var_export('../'.ltrim($home, '/'), true), var_export($method, true),
+                var_export($get, true), var_export($post, true), var_export($source, true)
+            ));
+            $this->assertSame($expectedRc, $result['rc'], $result['output']);
+            return $result;
+        };
+        $token = ['action_token' => str_repeat('a', 64)];
+
+        // Rename finds the space-named source; the typed target stays trimmed.
+        $run('POST', ['p' => ''], ['ren' => ' victim ', 'to' => ' fixed '] + $token);
+        $this->assertTrue(is_file($home.'/fixed'));
+        $this->assertFalse(file_exists($home.'/ victim '));
+
+        // Chmod applies to the space-named entry (0644 -> 0400).
+        $run('POST', ['p' => ''], ['chmod' => ' modal ', 'ur' => '1'] + $token);
+        clearstatcache(true, $home.'/ modal ');
+        $this->assertSame(0400, fileperms($home.'/ modal ') & 0777);
+
+        // Single delete removes the space-named entry.
+        $run('POST', ['p' => ''], ['del' => ' gone '] + $token);
+        $this->assertFalse(file_exists($home.'/ gone '));
+
+        // Group delete receives its names raw: fm_selected_names never cleans
+        // them, so a space-named entry was never trimmed on this path.
+        $run('POST', ['p' => ''], ['group' => '1', 'delete' => '1', 'file' => [' grouped ']] + $token);
+        $this->assertFalse(file_exists($home.'/ grouped '));
+
+        // Mass copy into an existing space-named folder lands in that folder,
+        // not in a trimmed twin created on the spot.
+        $run('POST', ['p' => ''], ['file' => ['a.txt'], 'copy_to' => ' dest ', 'finish' => '1'] + $token);
+        $this->assertTrue(is_file($home.'/ dest /a.txt'));
+        $this->assertFalse(file_exists($home.'/dest/a.txt'));
+
+        // Download streams the space-named file instead of "File not found".
+        // fm_download_file flushes its stream past the output buffer, so the
+        // assertion reads the child process output itself.
+        $dl = $run('GET', ['p' => '', 'dl' => ' payload.txt'], []);
+        $this->assertTrue(strpos($dl['output'], 'space-named-content') !== false,
+            'download of a space-named file streams its content');
+
+        // A typed destination that does not exist yet is created trimmed:
+        // "newdir " must not leave a space-padded folder behind.
+        $run('POST', ['p' => ''], ['file' => ['b.txt'], 'copy_to' => 'newdir ', 'finish' => '1'] + $token);
+        $this->assertTrue(is_file($home.'/newdir/b.txt'));
+        $this->assertFalse(file_exists($home.'/newdir '));
+
+        // AJAX save writes into the space-named file the editor opened. The
+        // handler ends in die(true), which PHP reads as exit status 1.
+        $run('POST', ['p' => '', 'edit' => ' spaced.txt '],
+            ['ajax' => '1', 'type' => 'save', 'content' => 'saved-into-space-name'] + $token, 1);
+        $this->assertSame('saved-into-space-name', file_get_contents($home.'/ spaced.txt '));
+
+        // ?p= navigation: FM_PATH itself keeps its spaces, so an entry inside
+        // a space-named folder downloads and chmods like any other.
+        $inner = $run('GET', ['p' => ' dir ', 'dl' => 'inner.txt'], []);
+        $this->assertTrue(strpos($inner['output'], 'inner-content') !== false,
+            'download inside a space-named folder streams its content');
+        $run('POST', ['p' => ' dir '], ['chmod' => 'inner.txt', 'ur' => '1'] + $token);
+        clearstatcache(true, $home.'/ dir /inner.txt');
+        $this->assertSame(0400, fileperms($home.'/ dir /inner.txt') & 0777);
+
+        // The single-copy source keeps its exact name into the current folder.
+        $run('POST', ['p' => ' dir '], ['copy' => ' solo.txt ', 'finish' => '1'] + $token);
+        $this->assertTrue(is_file($home.'/ dir / solo.txt '));
+
+        // A space-named archive unpacks: only its extension is normalised.
+        if (class_exists('ZipArchive')) {
+            $zip = new \ZipArchive();
+            $this->assertTrue($zip->open($home.'/ pack.zip ', \ZipArchive::CREATE) === true);
+            $zip->addFromString('unpacked.txt', 'from-the-archive');
+            $zip->close();
+            $run('POST', ['p' => ''], ['unzip' => ' pack.zip '] + $token);
+            $this->assertSame('from-the-archive', @file_get_contents($home.'/unpacked.txt'));
+        }
+    }
+
     public function testChangingBranchesRequireSessionToken(): void
     {
         $source = $this->pmssReadRepoFile('etc/skel/www/filemanager.php');
