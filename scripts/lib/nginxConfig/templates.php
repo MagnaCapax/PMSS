@@ -42,6 +42,8 @@ NGINX;
 server {
     listen 80;
     server_name ##host##;
+    # Public names never log query strings or Referer (#1368).
+    access_log /var/log/nginx/access.log pmss_combined_noargs;
 
     # ACME HTTP-01 challenge for opt-in per-name certificates (ADR 0039).
     # Served from a fixed root-owned webroot so certbot runs --webroot and never
@@ -66,6 +68,8 @@ server {
 server {
     listen 443 ssl;
     server_name ##host##;
+    # Public names never log query strings or Referer (#1368).
+    access_log /var/log/nginx/access.log pmss_combined_noargs;
 
 ##ssl_block##
     location / {
