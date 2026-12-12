@@ -71,7 +71,8 @@ function pmssReadRegularFileDigits(string $path): ?string
 }
 function pmssColonRecordFieldsLookup(string $path, string $recordName, int $minFields = 2, bool $skipEmptyLines = true): ?array
 {
-    if ($recordName === '' || $minFields < 1 || strpos($recordName, ':') !== false || preg_match('/[\r\n\0\/]/', $recordName) === 1 || !pmssRegularFilePathIsReadable($path)) return null;
+    // Only a successful no-match can authorize reading records for this selector.
+    if ($recordName === '' || $minFields < 1 || strpos($recordName, ':') !== false || preg_match('/[\r\n\0\/]/', $recordName) !== 0 || !pmssRegularFilePathIsReadable($path)) return null;
     $flags = FILE_IGNORE_NEW_LINES | ($skipEmptyLines ? FILE_SKIP_EMPTY_LINES : 0);
     $lines = @file($path, $flags);
     if (!is_array($lines)) return null;

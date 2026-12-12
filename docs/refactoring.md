@@ -1,5 +1,13 @@
 # Refactoring Guidelines
 
+Colon-record lookup in `runtime/filesystemRead.php` requires a successful
+no-match from the forbidden-byte matcher before probing or reading the record
+file. Matcher failure returns the existing unavailable `null` result. Successful
+lookups retain selector grammar, read flags, exact-prefix selection, first-record
+precedence and field bytes; observation throwables still propagate unchanged.
+`RuntimeColonRecordMatcherSafetyTest` intercepts matching and file access without
+host reads. Tests run on the testing machine; devbox checks changed-file PHP syntax.
+
 Five Welcome rendering fixtures share `WelcomeViewFixture` for helper-tail
 extraction, closing-tag removal and ordered imports. Each caller retains its
 staging path, imports, process options and output assertions; home-view execution
