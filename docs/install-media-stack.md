@@ -274,6 +274,12 @@ command order, injected-probe behavior and boot relaunch policy remain unchanged
 `MediaStackObservationInputSafetyTest` intercepts filesystem and command probes;
 execution stays on testing machines.
 
+Watchdog failure counters saturate at `PHP_INT_MAX` so a saved counter at the
+integer ceiling stays usable by transition logging and JSON publication. Ordinary
+increments, negative-count clamping, running/disabled resets and failure thresholds
+retain their behavior. `MediaStackObservationCharacterizationTest` covers these
+boundaries without account files or live processes on the testing machine.
+
 10) Logging
 - All output is colored for terminals and appended to `~/.install-media-stack.log`.
 

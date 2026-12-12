@@ -104,4 +104,30 @@ PHP;
             'failureThreshold' => 3, 'restartPolicy' => 'observe-only', 'apps' => []], []];
         $this->assertSame($expected, $this->snapshots($cases));
     }
+
+    public function testFailureCounterStaysIntegerAtTheCeilingAndStillResets(): void
+    {
+        $cases = $expected = [];
+        foreach ([[PHP_INT_MAX, false, false, PHP_INT_MAX, 'failed'],
+            [PHP_INT_MAX - 1, false, false, PHP_INT_MAX, 'failed'],
+            [PHP_INT_MAX - 2, false, false, PHP_INT_MAX - 1, 'failed'],
+            [(string) PHP_INT_MAX, false, false, PHP_INT_MAX, 'failed'],
+            [PHP_INT_MAX, true, false, 0, 'running'],
+            [PHP_INT_MAX, false, true, 0, 'off'],
+            [PHP_INT_MIN, false, false, 1, 'stopped'],
+            [-1, false, false, 1, 'stopped'], [0, false, false, 1, 'stopped'],
+            ['1', false, false, 2, 'stopped'], [2, false, false, 3, 'failed'],
+            [17, false, false, 18, 'failed']] as [$old, $running, $disabled, $count, $state]) {
+            $cases[] = [['sonarr' => ['label' => 'Sonarr']], ['apps' => ['sonarr' => ['consecutiveFailures' => $old]]],
+                '/fixture/home', $disabled ? ['/fixture/home/.sonarrDisable'] : [], ['sonarr' => $running]];
+            $events = [['file', '/fixture/home/.sonarrDisable']];
+            if (!$disabled) $events[] = ['probe', 'fixtur01', 'sonarr'];
+            // Strict payload comparison also distinguishes an overflowed float after JSON decoding.
+            $expected[] = [['timestamp' => 'fixture-clock', 'username' => 'fixtur01',
+                'state' => $state === 'failed' ? 'failed' : ($state === 'stopped' ? 'degraded' : 'healthy'),
+                'failureThreshold' => 3, 'restartPolicy' => 'observe-only', 'apps' => [
+                    'sonarr' => ['label' => 'Sonarr', 'state' => $state, 'consecutiveFailures' => $count]]], $events];
+        }
+        $this->assertSame($expected, $this->snapshots($cases));
+    }
 }

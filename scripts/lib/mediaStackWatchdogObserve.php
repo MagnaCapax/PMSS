@@ -66,7 +66,8 @@ function pmssMediaStackWatchdogSnapshot(string $username, array $apps, array $pr
         if ($home === '' || !is_file($home.'/.'.$app.'Disable')) {
             $running = pmssMediaStackWatchdogSessionRunning($username, $app, $probe);
             $oldFailures = (int) ($previousApps[$app]['consecutiveFailures'] ?? 0);
-            $failures = $running ? 0 : max(0, $oldFailures) + 1;
+            // A saved counter at the integer ceiling must not overflow into a float.
+            $failures = $running ? 0 : min(PHP_INT_MAX - 1, max(0, $oldFailures)) + 1;
             $state = $running ? 'running' : ($failures >= PMSS_MEDIA_STACK_WATCHDOG_FAILURE_CYCLES ? 'failed' : 'stopped');
         }
         $states[$app] = array(
