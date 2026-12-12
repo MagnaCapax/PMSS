@@ -1,13 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
-require_once __DIR__.'/../../user/qbittorrentBuildProbe.php';
-require_once dirname(__DIR__, 4).'/etc/skel/www/qbittorrentBuildProbe.php';
+require_once __DIR__.'/../../testing/QbittorrentBuildProbeTestCase.php';
 
 /** Cleanup fault injection never starts a process, sends a signal or creates a profile. */
-class QbittorrentBuildCleanupSafetyTest extends TestCase
+class QbittorrentBuildCleanupSafetyTest extends QbittorrentBuildProbeTestCase
 {
     public function testBothProbesAttemptEveryCleanupAfterExceptionsAndErrors(): void
     {
@@ -16,7 +13,7 @@ class QbittorrentBuildCleanupSafetyTest extends TestCase
             'launch-false', 'initial-status-false', 'blocking-false', 'poll-status-false'], null);
         foreach (['launch', 'initial-status', 'blocking', 'clock', 'pause', 'poll-status',
             'read', 'group-signal', 'terminate', 'pipe-close', 'reap', 'profile-clean'] as $stage) $cases[$stage] = $stage;
-        $script = \PMSS\Testing\ProcessFixture\source('BuildProbeCleanupFixture', ['caseFailures', 'observe', 'processOpen', 'resourcesClose']).<<<'PHP'
+        $script = $this->buildProbeFixtureSource('BuildProbeCleanupFixture', ['caseFailures', 'observe', 'processOpen', 'resourcesClose'], <<<'PHP'
 function sys_get_temp_dir() { return '/fixture'; }
 function random_bytes($length) { return str_repeat('x', $length); }
 function mkdir($path, $mode) { return true; }
@@ -64,10 +61,8 @@ function profileClean($profile) {
     $GLOBALS['cleaned'] = $profile;
     observe('profile-clean');
 }
-PHP;
-        $script .= \pmssTestingFunctionExports($probes,
-            'BuildProbeCleanupFixture', ['pmssQbittorrentBuildProbeClean' => 'profileClean',
-                'pmssQbittorrentFrontendBuildProbeClean' => 'profileClean']);
+PHP
+        );
         $script .= '[$probes, $cases] = '.var_export([$probes, $cases], true).';';
         $script .= <<<'PHP'
 $rows = [];

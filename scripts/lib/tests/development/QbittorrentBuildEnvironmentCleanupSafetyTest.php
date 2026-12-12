@@ -1,13 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
-require_once __DIR__.'/../../user/qbittorrentBuildProbe.php';
-require_once dirname(__DIR__, 4).'/etc/skel/www/qbittorrentBuildProbe.php';
+require_once __DIR__.'/../../testing/QbittorrentBuildProbeTestCase.php';
 
 /** Environment setup faults never create real profiles or start real children. */
-class QbittorrentBuildEnvironmentCleanupSafetyTest extends TestCase
+class QbittorrentBuildEnvironmentCleanupSafetyTest extends QbittorrentBuildProbeTestCase
 {
     public function testBothProbesOwnProfilesDuringEnvironmentSetup(): void
     {
@@ -17,7 +14,7 @@ class QbittorrentBuildEnvironmentCleanupSafetyTest extends TestCase
             [true, '/fixture/bin:/usr/bin', false, false], [true, ' /fixture/bin ', false, false],
             [true, false, true, false], [true, false, true, true],
         ];
-        $script = \PMSS\Testing\ProcessFixture\source('BuildProbeEnvironmentFixture', ['caseKinds', 'observe']).<<<'PHP'
+        $script = $this->buildProbeFixtureSource('BuildProbeEnvironmentFixture', ['caseKinds', 'observe'], <<<'PHP'
 function sys_get_temp_dir() { return '/fixture'; }
 function random_bytes($length) { return str_repeat('x', $length); }
 function mkdir($path, $mode) { return observe(['mkdir', $path, $mode], $GLOBALS['mkdirOk'], 'mkdir'); }
@@ -26,10 +23,8 @@ function proc_open($command, $descriptors, &$pipes, $cwd, $env) {
     return observe(['launch', $command, $descriptors, $cwd, $env], false, 'launch');
 }
 function profileClean($profile) { observe(['clean', $profile], null, 'cleanup'); }
-PHP;
-        $script .= \pmssTestingFunctionExports(['pmssQbittorrentBuildProbe',
-            'pmssQbittorrentFrontendBuildProbe'], 'BuildProbeEnvironmentFixture',
-            ['pmssQbittorrentBuildProbeClean' => 'profileClean', 'pmssQbittorrentFrontendBuildProbeClean' => 'profileClean']);
+PHP
+        );
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $probe) {

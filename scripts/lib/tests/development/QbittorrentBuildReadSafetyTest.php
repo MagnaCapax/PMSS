@@ -1,13 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
-require_once __DIR__.'/../../user/qbittorrentBuildProbe.php';
-require_once dirname(__DIR__, 4).'/etc/skel/www/qbittorrentBuildProbe.php';
+require_once __DIR__.'/../../testing/QbittorrentBuildProbeTestCase.php';
 
 /** Failed and malformed reads use only memory streams and fake process/profile operations. */
-class QbittorrentBuildReadSafetyTest extends TestCase
+class QbittorrentBuildReadSafetyTest extends QbittorrentBuildProbeTestCase
 {
     public function testBothProbesRejectReadFailuresWithoutConfusingEmptyReadsWithErrors(): void
     {
@@ -31,7 +28,7 @@ class QbittorrentBuildReadSafetyTest extends TestCase
             'crlf' => [["qBittorrent v5.3.0\r\n"], false, "qBittorrent v5.3.0\r\n"],
             'other-control-bytes' => [["\x01".$version."\x7f"], false, "\x01".$version."\x7f"],
         ];
-        $script = \PMSS\Testing\ProcessFixture\source('BuildProbeReadFixture', ['observe']).<<<'PHP'
+        $script = $this->buildProbeFixtureSource('BuildProbeReadFixture', ['observe'], <<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
 function sys_get_temp_dir() { return '/fixture'; }
 function random_bytes($length) { return str_repeat('x', $length); }
@@ -59,10 +56,8 @@ function proc_terminate($process, $signal) { return observe('terminate', true); 
 function fclose($pipe) { observe('pipe-close'); return \fclose($pipe); }
 function proc_close($process) { observe('reap'); \fclose($process); return 0; }
 function profileClean($profile) { observe('profile-clean'); }
-PHP;
-        $script .= \pmssTestingFunctionExports(['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'],
-            'BuildProbeReadFixture', ['pmssQbittorrentBuildProbeClean' => 'profileClean',
-                'pmssQbittorrentFrontendBuildProbeClean' => 'profileClean']);
+PHP
+        );
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $probe) {
