@@ -11,19 +11,18 @@ final class IoPriorityAccountTasksCharacterizationTest extends TestCase
     /** Exercise scripts/lib/update/ioPriorityAccountTasks.php with in-memory directory and command observations. */
     private function observe(string $helper, array $scenario): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('PMSS\\IoPriorityTasksFixture', ['observe', 'operationObserve']).<<<'PHP'
+        $run = $this->pmssExecInlinePhpWithTempStderr(\PMSS\Testing\ProcessFixture\source('PMSS\\IoPriorityTasksFixture', ['observe', 'operationObserve']).<<<'PHP'
 function pmssDirectoryEntriesRead($path) { return observe(['list', $path], $GLOBALS['scenario']['entries'], 'list'); }
 function exec($command, &$output, &$rc) {
     observe([$command, $output, $rc], null, 'exec');
     $output = $GLOBALS['scenario']['output']; $rc = $GLOBALS['scenario']['rc'];
 }
-PHP;
-        $script .= 'require '.var_export($this->pmssRepoPath('scripts/lib/runtime/commandShell.php'), true).';'
+PHP
+            .'require '.var_export($this->pmssRepoPath('scripts/lib/runtime/commandShell.php'), true).';'
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/ioPriorityAccountTasks.php', 'PMSS\\IoPriorityTasksFixture')
             .'$GLOBALS["scenario"] = '.var_export($scenario, true).';'
             .'echo json_encode(operationObserve(__NAMESPACE__.'.var_export('\\'.$helper, true).', '
-            .'['.var_export($helper === 'pmssIoPriorityNumericEntries' ? '/fixture/proc' : 4000, true).']));';
-        $run = $this->pmssExecInlinePhpWithTempStderr($script);
+            .'['.var_export($helper === 'pmssIoPriorityNumericEntries' ? '/fixture/proc' : 4000, true).']));');
         $this->assertSame(0, $run['result']['rc'], $this->pmssReadFileOrEmpty($run['stderrPath']));
         return $this->pmssDecodeJsonArray($run['result']['output']);
     }

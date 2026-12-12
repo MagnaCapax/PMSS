@@ -54,15 +54,14 @@ class CgroupBandwidthTest extends TestCase
 
     private function observe(array $cases): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('CgroupBandwidthFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('CgroupBandwidthFixture', ['observe', 'operationObserve']).<<<'PHP'
 function pmssCgroupDirectWritableFileTarget($path) { return observe('target', $GLOBALS['case']['target'] ?? true); }
 function file_get_contents($path) { return observe('read', $GLOBALS['case']['raw'] ?? "8:1 999\n8:0 100"); }
 function file_put_contents($path, $value) { return observe(['write', $value], $GLOBALS['case']['bytes'] ?? strlen($value), 'write'); }
-PHP;
-        $script .= $this->pmssInlinePhpFileWriteCompleteShim();
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directBandwidth.php', 'CgroupBandwidthFixture');
-        $script .= '$cases = '.var_export($cases, true).';';
-        $script .= <<<'PHP'
+PHP
+            .$this->pmssInlinePhpFileWriteCompleteShim()
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directBandwidth.php', 'CgroupBandwidthFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case) {
     $GLOBALS['case'] = $case;
@@ -71,8 +70,7 @@ foreach ($cases as $case) {
             $case['device'] ?? '8:0', $case['rate'] ?? 5000000, $case['dry'] ?? false]);
 }
 echo json_encode($rows);
-PHP;
-        return $this->pmssRunInlinePhpJson($script, ['PMSS_DRY_RUN' => '0']);
+PHP, ['PMSS_DRY_RUN' => '0']);
     }
 
     public function testRejectedTargetsNeverReachFilesystem(): void

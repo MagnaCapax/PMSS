@@ -22,7 +22,14 @@ class UserSliceMemswWriteSafetyTest extends TestCase
                 $cases[] = [$file, $value, true];
             }
         }
-        $script = \PMSS\Testing\ProcessFixture\source('MemswWriteInputFixture', ['operationObserve']).<<<'PHP'
+        $expected = [];
+        foreach ($cases as [$file, $value, $accepted]) {
+            $events = $accepted ? [['open', 'timeout --kill-after=5s 30s tee '.escapeshellarg($file)],
+                ['write', $value."\n"], 'close', 'reap'] : [];
+            $expected[] = [$accepted, $events];
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('MemswWriteInputFixture', ['operationObserve']).<<<'PHP'
 use function pmssTestingMemoryStreamCreate;
 // Intercept every process operation; accepted inputs use memory streams only.
 function proc_open($command, $descriptor, &$pipes) {
@@ -33,21 +40,13 @@ function proc_open($command, $descriptor, &$pipes) {
 function fwrite($handle, $input) { $GLOBALS['events'][] = ['write', $input]; return strlen($input); }
 function fclose($handle) { $GLOBALS['events'][] = 'close'; return \fclose($handle); }
 function proc_close($handle) { $GLOBALS['events'][] = 'reap'; \fclose($handle); return 0; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/userSliceMemsw.php', 'MemswWriteInputFixture');
-        $script .= '$cases = '.var_export($cases, true).';';
-        $script .= <<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/userSliceMemsw.php', 'MemswWriteInputFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$file, $value, $accepted]) $rows[] = operationObserve(__NAMESPACE__.'\\pmssUserSliceMemswWrite', [$file, $value]);
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ($cases as [$file, $value, $accepted]) {
-            $events = $accepted ? [['open', 'timeout --kill-after=5s 30s tee '.escapeshellarg($file)],
-                ['write', $value."\n"], 'close', 'reap'] : [];
-            $expected[] = [$accepted, $events];
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testWriteFailuresStillCloseStdinAndReapTheChild(): void
@@ -58,7 +57,17 @@ PHP;
             'write-throw' => ['write'], 'close-throw' => ['close'], 'reap-throw' => ['reap'],
             'write-close-throw' => ['write', 'close'], 'write-reap-throw' => ['write', 'reap'],
             'close-reap-throw' => ['close', 'reap'], 'all-throw' => ['write', 'close', 'reap']];
-        $script = \PMSS\Testing\ProcessFixture\source('MemswWriteFixture', ['caseKinds', 'releaseThenObserve']).<<<'PHP'
+        $expected = [];
+        foreach ($cases as $case => $stages) {
+            $launched = strpos($case, 'launch-') !== 0;
+            array_push($expected, ...array_fill(0, 2, [$stages !== [] ? null : $case === 'success', true,
+                $launched ? ['open', 'write', 'close', 'reap'] : ['open'],
+                ['timeout --kill-after=5s 30s tee '.escapeshellarg('/fixture/memory limit'),
+                    [0 => ['pipe', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']]],
+                $launched ? "-1\n" : null, false, false]));
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('MemswWriteFixture', ['caseKinds', 'releaseThenObserve']).<<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
 // Memory streams stand in for both handles; no command or sysfs write runs.
 function proc_open($command, $descriptor, &$pipes) {
@@ -84,9 +93,9 @@ function proc_close($handle) {
     return releaseThenObserve('reap', $handle,
         $GLOBALS['case'] === 'exit-failure' ? 1 : ($GLOBALS['case'] === 'exit-unknown' ? -1 : 0));
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/userSliceMemsw.php', 'MemswWriteFixture');
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/userSliceMemsw.php', 'MemswWriteFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case => $stages) {
     foreach (caseKinds($stages) as $faultType) {
@@ -102,16 +111,6 @@ foreach ($cases as $case => $stages) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ($cases as $case => $stages) {
-            $launched = strpos($case, 'launch-') !== 0;
-            array_push($expected, ...array_fill(0, 2, [$stages !== [] ? null : $case === 'success', true,
-                $launched ? ['open', 'write', 'close', 'reap'] : ['open'],
-                ['timeout --kill-after=5s 30s tee '.escapeshellarg('/fixture/memory limit'),
-                    [0 => ['pipe', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']]],
-                $launched ? "-1\n" : null, false, false]));
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

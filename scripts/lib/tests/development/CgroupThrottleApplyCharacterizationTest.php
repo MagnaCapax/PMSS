@@ -9,17 +9,16 @@ class CgroupThrottleApplyCharacterizationTest extends TestCase
 {
     private function observe(array $cases, bool $clear = false): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('CgroupThrottleApplyFixture', ['observe']).'require_once '
+        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('CgroupThrottleApplyFixture', ['observe']).'require_once '
             .var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'.<<<'PHP'
 function syslog($level, $message) { observe(['log', $level, $message], null, 'log'); }
 function pmssCgroupDirectAudit(...$args) { return observe(array_merge(['audit'], $args), false, 'audit'); }
 function is_file($path) { return observe('file', $GLOBALS['case']['exists'] ?? true); }
 function file_get_contents($path) { return observe('read', $GLOBALS['case']['held'] ?? '8:0 30'); }
 function pmssIopsClearThrottle($path, $device, $dry) { return observe(['clear', $device, $dry], $GLOBALS['case']['result'], 'clear'); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directThrottleApply.php', 'CgroupThrottleApplyFixture');
-        $script .= '$cases = '.var_export($cases, true).'; $clear = '.var_export($clear, true).';';
-        $script .= <<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directThrottleApply.php', 'CgroupThrottleApplyFixture')
+            .'$cases = '.var_export($cases, true).'; $clear = '.var_export($clear, true).';'.<<<'PHP'
 $rows = [];
 $operation = __NAMESPACE__.'\\'.($clear ? 'pmssCgroupIopsReadClear' : 'pmssCgroupThrottleResultLog');
 foreach ($cases as $case) {
@@ -31,8 +30,7 @@ foreach ($cases as $case) {
     $rows[] = [$result, $written, $errors, $GLOBALS['events'], $output];
 }
 echo json_encode($rows);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 
     public function testBothUnitsRetainMessagesAuditsCountersAndPreviewBytes(): void

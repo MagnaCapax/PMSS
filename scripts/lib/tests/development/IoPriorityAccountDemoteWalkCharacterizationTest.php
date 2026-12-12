@@ -16,13 +16,13 @@ final class IoPriorityAccountDemoteWalkCharacterizationTest extends TestCase
     /** Load scripts/lib/update/ioPriorityAccountDemoteWalk.php and ioPriorityAccountTasks.php beside intercepted I/O. */
     private function observe(array $scenario = []): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('PMSS\\IoPriorityWalkFixture', ['observeNumbered', 'caseStart']).<<<'PHP'
+        $run = $this->pmssExecInlinePhpWithTempStderr(\PMSS\Testing\ProcessFixture\source('PMSS\\IoPriorityWalkFixture', ['observeNumbered', 'caseStart']).<<<'PHP'
 function pmssDirectoryEntriesRead($path) {
     return observeNumbered(['list', $path], ['4000']);
 }
 function file_get_contents($path) { return observeNumbered(['status', $path], array_shift($GLOBALS['status'])); }
-PHP;
-        $script .= 'require '.var_export($this->pmssRepoPath('scripts/lib/update/ioPriorityAccountPolicy.php'), true).';'
+PHP
+            .'require '.var_export($this->pmssRepoPath('scripts/lib/update/ioPriorityAccountPolicy.php'), true).';'
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/ioPriorityAccountTasks.php', 'PMSS\\IoPriorityWalkFixture', ['ioPriorityAccountDemoteWalk.php'])
             .'$scenario = '.var_export($scenario, true).';'
             .'caseStart(["fixture" => "probe failure"], $scenario["throwType"] ?? null);'
@@ -34,8 +34,7 @@ PHP;
             .'static function ($tid) use ($scenario) { return \\PMSS\\Testing\\ProcessFixture\\observeNumbered(["set", $tid], $scenario["set"] ?? true); },'
             .'$scenario["dryRun"] ?? false, $scenario["maxTasks"] ?? 20000, $scenario["maxSeconds"] ?? 120, $scenario["afterPid"] ?? 0,'
             .'static function () { return \\PMSS\\Testing\\ProcessFixture\\observeNumbered(["clock"], 0.0); }]);'
-            .'echo json_encode([$result, $error, $GLOBALS["events"]]);';
-        $run = $this->pmssExecInlinePhpWithTempStderr($script);
+            .'echo json_encode([$result, $error, $GLOBALS["events"]]);');
         $this->assertSame(0, $run['result']['rc'], $this->pmssReadFileOrEmpty($run['stderrPath']));
         return $this->pmssDecodeJsonArray($run['result']['output']);
     }
