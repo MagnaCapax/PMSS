@@ -596,6 +596,21 @@ LOC delta 0; concepts delta 0. Only this audit record changed in the tracked tre
 the devbox lesson is separate. Documentation whitespace review applies, no
 PHP/shell files or symbols changed, and tests remain on the testing VM/CI.
 
+The subsequent mode-4 inventory covered 5,493 tracked paths and selected 3,696
+sources: 2,631 PHP, 92 shell and 973 JavaScript files, including bundled code
+and extensionless commands. Six-significant-line windows (140-byte minimum,
+variables and quoted literals normalized, lines over 2,000 bytes omitted) found
+569 overlapping groups with at least three occurrences, counting same-file
+repetitions. Reviewed matches included upstream translation tables, import lists,
+catalog rows and the facade fallback above; these are candidate fingerprints,
+not evidence of interchangeable operations. The checked child-execution wrappers
+retain their separate exit-status and stderr assertions. Direct fixture references
+now number 257 for `processFixture.php` and 154 for `inputFixture.php`, before
+transitive users, exceeding the lane's 100-test selection limit. The architectural
+stop still applies: consolidation remains unmet, cumulative runtime LOC delta 0
+and concepts delta 0. Only this audit record changed; no PHP/shell files or symbols
+changed. Documentation whitespace review applies; tests remain on the testing VM/CI.
+
 ## References
 
 - #1254
