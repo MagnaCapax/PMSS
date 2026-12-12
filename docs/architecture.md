@@ -499,6 +499,21 @@ Keep the canonical installer/update details under `docs/install.md` and
   a decomposition there. Selection stopped without a safe net-negative runtime
   arc or new behavior lock. Runtime LOC delta 0; concepts delta 0; the objective
   remains unmet, with only documentation changed and execution left to CI.
+- The 2026-12-12 mode-3 survey compared whole-tree runtime size rankings with
+  older port allocation, torrent configuration, tracker cleanup, backup, MOTD,
+  status and storage-health modules. Port allocation already shares locked
+  transactions and reservation scans; storage health already shares ordered
+  metric parsing, threshold selection and report sections. SMART and NVMe
+  acquisition retain different failure results and capture requirements.
+  The 2,163-line `scripts/update.php` explicitly prohibits mandatory dependency
+  extraction for standalone recovery; splitting it to meet this run's code-file
+  ceiling would violate that boundary. No complete safe net-negative arc was
+  established within 20 files/2,000 changed lines, so selection stopped.
+  Runtime LOC delta 0; concepts delta 0; no new behavior lock; the simplification
+  objective remains unmet. Only this record changed in the tracked tree, with a
+  separate devbox lesson. Documentation whitespace review applies; no PHP/shell
+  files or symbols changed. Tests remain on the testing VM/CI; cooling-period
+  and protected harness files are unchanged.
 - **etc/skel/www/configureTorrentClientsVersion.php** owns switch-lock acquisition
   until a successful return transfers the stream to its caller. A thrown `flock()`
   closes the stream; busy locks still close before the unchanged refusal is built.
