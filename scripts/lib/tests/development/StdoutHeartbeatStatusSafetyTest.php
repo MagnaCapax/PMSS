@@ -4,7 +4,6 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/testing/processFixture.php';
-require_once dirname(__DIR__, 2).'/runtime/commandProcess.php';
 
 final class StdoutHeartbeatStatusSafetyTest extends TestCase
 {
@@ -67,8 +66,8 @@ function proc_get_status($process) { return observe('status', $GLOBALS['status']
 function proc_terminate($process) { return observe('terminate', true); }
 function proc_close($process) { return releaseThenObserve('close', $process, 0); }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssProcessTerminateAndClose', 'HeartbeatRunningFixture');
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/stdoutHeartbeat.php', 'HeartbeatRunningFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/stdoutHeartbeat.php',
+            'HeartbeatRunningFixture', ['commandProcess.php']);
         $script .= <<<'PHP'
 warningsThrow();
 $object = \pmssTestingStringableValue('1', new \RuntimeException('Unexpected conversion'));

@@ -4,7 +4,6 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../../testing/processFixture.php';
-require_once __DIR__.'/../../runtime/commandProcess.php';
 
 final class StdoutHeartbeatLifetimeSafetyTest extends TestCase
 {
@@ -107,8 +106,8 @@ function check($phase, $retire, $running, $failure = null) {
 }
 warningsThrow();
 PHP
-            .\pmssTestingFunctionExport('pmssProcessTerminateAndClose', 'HeartbeatLifetimeFixture')
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/stdoutHeartbeat.php', 'HeartbeatLifetimeFixture')
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/stdoutHeartbeat.php',
+                'HeartbeatLifetimeFixture', ['commandProcess.php'])
             .$script);
     }
 }

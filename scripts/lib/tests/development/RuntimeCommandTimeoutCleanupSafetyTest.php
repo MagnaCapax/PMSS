@@ -4,7 +4,6 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../../testing/processFixture.php';
-require_once __DIR__.'/../../runtime/commandTimeout.php';
 
 class RuntimeCommandTimeoutCleanupSafetyTest extends TestCase
 {
@@ -28,7 +27,7 @@ class RuntimeCommandTimeoutCleanupSafetyTest extends TestCase
                 }
             }
         }
-        // Export the real finalizer and shared cleanup into the process interception namespace.
+        // Load the real finalizer and shared cleanup into the process interception namespace.
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
             \PMSS\Testing\ProcessFixture\source('CommandTimeoutCleanupFixture').<<<'PHP'
 function pmssCommandTimeoutTerminate($process) { return observe('terminate', $GLOBALS['signal']); }
@@ -39,8 +38,8 @@ function pmssTimeoutFireLog(...$arguments) {
     observe('log');
 }
 PHP
-            .\pmssTestingFunctionExports(['pmssProcessTerminateAndClose', 'pmssCommandTimeoutClose'],
-            'CommandTimeoutCleanupFixture')
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandProcess.php',
+                'CommandTimeoutCleanupFixture', ['commandTimeoutClose.php'])
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$signal, $closeResult, $phases])

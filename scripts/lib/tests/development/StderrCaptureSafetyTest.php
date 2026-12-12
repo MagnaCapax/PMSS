@@ -3,7 +3,6 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../../testing/processFixture.php';
-require_once dirname(__DIR__, 2).'/runtime/commandProcess.php';
 
 /** Diagnostic faults must not retain private stderr descriptors or launch real children. */
 class StderrCaptureSafetyTest extends TestCase
@@ -44,9 +43,8 @@ function fclose($handle) {
     return \fclose($handle);
 }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssProcessTerminateAndClose', 'StderrCaptureFixture');
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/accountPath.php',
-            'StderrCaptureFixture', ['rootStagePublish.php']);
+            'StderrCaptureFixture', ['rootStagePublish.php', '../runtime/commandProcess.php']);
         $script .= <<<'PHP'
 $results = [];
 foreach (['account', 'publish'] as $helper) {

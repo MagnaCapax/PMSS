@@ -3,7 +3,6 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../../testing/processFixture.php';
-require_once dirname(__DIR__, 2).'/runtime/commandProcess.php';
 
 /** Heartbeat ownership faults use memory streams without spawning or signalling a child. */
 final class StdoutHeartbeatCleanupSafetyTest extends TestCase
@@ -28,8 +27,8 @@ function proc_close($process) {
     return releaseThenObserve('close', $process, 0);
 }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssProcessTerminateAndClose', 'HeartbeatCleanupFixture');
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/stdoutHeartbeat.php', 'HeartbeatCleanupFixture');
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/stdoutHeartbeat.php',
+            'HeartbeatCleanupFixture', ['commandProcess.php']);
         $cases = [['', '', '']];
         foreach (['register', 'status', 'terminate', 'close'] as $phase) $cases[] = [$phase, '', ''];
         foreach (['RuntimeException', 'Error'] as $cleanupType) {
