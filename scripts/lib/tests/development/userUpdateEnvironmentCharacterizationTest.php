@@ -241,6 +241,8 @@ PHP
     private function buildUserEnvironmentScript(string $baseSuffix, string $setup, string $action, string $result): string
     {
         $template = <<<'PHP'
+use function UserEnvironmentFixture\pmssUpdateUserEnvironment;
+
 $repoRoot = __REPO_ROOT__;
 $base = sys_get_temp_dir().'/pmss-user-env-__BASE_SUFFIX__-'.bin2hex(random_bytes(4));
 
@@ -266,6 +268,17 @@ function pmssEnsureLingerAndDocker(string $user): void
 }
 
 require $repoRoot.'/scripts/lib/update/users.php';
+
+// Model an identified, stopped account without consulting host accounts or processes.
+eval('namespace UserEnvironmentFixture;
+function posix_getpwnam($user) { return ["uid" => 424242]; }
+function pmssQbittorrentAccountPids(...$args) { return []; }
+function pmssQbittorrentWebUiAuthEnsure(...$args) { return false; }
+');
+// Keep the real controller, phase list and HTTP writer; qualify only its HTTP callable.
+eval(pmssTestingFunctionExports(['pmssUpdateUserEnvironment', 'pmssUserEnvironmentHandlers',
+    'pmssUserConfigureHttp'], 'UserEnvironmentFixture',
+    ["'pmssUserConfigureHttp'" => "'UserEnvironmentFixture\\\\pmssUserConfigureHttp'"]));
 
 ob_start();
 __ACTION__
