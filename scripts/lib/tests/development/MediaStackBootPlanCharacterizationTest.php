@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 final class MediaStackBootPlanCharacterizationTest extends TestCase
 {
@@ -10,8 +11,7 @@ final class MediaStackBootPlanCharacterizationTest extends TestCase
     private function plans(array $cases, bool $traceDates = false): array
     {
         $module = 'mediaStackBootPlan.php';
-        return $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace MediaStackBootPlanFixture;
+        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('MediaStackBootPlanFixture', ['operationObserve']).<<<'PHP'
 function strtotime($timestamp) {
     if ($GLOBALS['traceDates']) $GLOBALS['events'][] = ['timestamp', $timestamp];
     return \strtotime($timestamp);
@@ -32,9 +32,9 @@ PHP
 $results = [];
 $installed = ['radarr' => [], 'sonarr' => [], 'jellyfin' => []];
 foreach ($cases as [$previous, $boot, $parked]) {
-    $GLOBALS['events'] = [];
     $GLOBALS['parked'] = $parked;
-    $results[] = [pmssMediaStackBootRelaunchPlan('fixtur01', '/fixture/home', $previous, $installed, $boot), $GLOBALS['events']];
+    $results[] = operationObserve(__NAMESPACE__.'\\pmssMediaStackBootRelaunchPlan',
+        ['fixtur01', '/fixture/home', $previous, $installed, $boot]);
 }
 echo json_encode($results);
 PHP);

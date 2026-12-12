@@ -101,7 +101,7 @@ final class MediaStackWatchdogHomeSafetyTest extends TestCase
     /** Load scripts/lib/mediaStackWatchdog.php with every reachable system boundary intercepted. */
     private function observe(string $suffix, array $cases): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('MediaStackWatchdogHomeFixture', ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('MediaStackWatchdogHomeFixture', ['observe', 'operationObserve']).<<<'PHP'
 function is_dir($path) { return observe(['directory', $path], $GLOBALS['values']['directory'], 'directory'); }
 function is_link($path) { return observe(['link', $path], $GLOBALS['values']['link'], 'link'); }
 function is_file($path) { return observe(['file', $path], $GLOBALS['values']['file'], 'file'); }
@@ -122,11 +122,11 @@ foreach ($cases as $case) {
     $kind = $case[3] ?? null;
     $fault = $kind === null ? null : new $kind('probe failure');
     $GLOBALS['faults'] = isset($case[2]) ? [$case[2] => $fault] : [];
-    $GLOBALS['events'] = [];
     $GLOBALS['values'] = array_replace(['directory' => true, 'link' => false, 'file' => false,
         'target' => true, 'aliases' => null], $values);
-    [$value, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssMediaStackWatchdog'.$suffix, $arguments);
-    $rows[] = [$value, $GLOBALS['events'], $caught === $fault];
+    [[$value, $caught], $events] = operationObserve('pmssTestingOperationCapture',
+        [__NAMESPACE__.'\\pmssMediaStackWatchdog'.$suffix, $arguments]);
+    $rows[] = [$value, $events, $caught === $fault];
 }
 echo json_encode($rows);
 PHP;

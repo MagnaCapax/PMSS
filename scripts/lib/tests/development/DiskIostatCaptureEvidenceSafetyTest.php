@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 final class DiskIostatCaptureEvidenceSafetyTest extends TestCase
 {
@@ -11,8 +12,7 @@ final class DiskIostatCaptureEvidenceSafetyTest extends TestCase
     /** Isolate the controller: observe every downstream effect without host probes or writes. */
     private function fixtureScript(): string
     {
-        return <<<'PHP'
-namespace DiskIostatCaptureEvidenceFixture;
+        return \PMSS\Testing\ProcessFixture\source('DiskIostatCaptureEvidenceFixture', ['operationObserve', 'warningsThrow']).<<<'PHP'
 class RuntimeException extends \RuntimeException {}
 function pmssDiskIostatDiscoverDevices() { $GLOBALS['events'][] = ['discover']; return ['sda']; }
 function pmssDiskIostatSampleDevices($devices) { $GLOBALS['events'][] = ['sample', $devices]; return $devices; }
@@ -32,9 +32,7 @@ function pmssDiskIostatWriteSnapshotFiles($path, $sample, $raw) {
 function copy($source, $destination) { $GLOBALS['events'][] = ['copy', $source, $destination]; return true; }
 function collect($response, $runner = null) {
     $GLOBALS['response'] = $response;
-    $GLOBALS['events'] = [];
-    $result = \pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssDiskIostatMain', [$runner]);
-    return [$result, $GLOBALS['events']];
+    return operationObserve('pmssTestingStdoutCapture', [__NAMESPACE__.'\\pmssDiskIostatMain', [$runner]]);
 }
 PHP
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
@@ -45,7 +43,7 @@ PHP
     public function testMalformedFieldsStopBeforeParsingWithoutConversionOrStreamConsumption(): void
     {
         $rows = $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
+warningsThrow();
 echo json_encode(\pmssTestingTextContainerCapture('Device r/s\ngrp1 1\n', static function ($containers, $stream) {
     $valid = ['rc' => 0, 'stdout' => "Device r/s\ngrp1 1\n"];
     $cases = [[], ['rc' => 0], ['stdout' => $valid['stdout']]];
@@ -66,7 +64,7 @@ PHP);
     public function testMalformedContainersCannotSupplyCaptureEvidenceThroughLookupHooks(): void
     {
         $rows = $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
+warningsThrow();
 echo json_encode(\pmssTestingTextContainerCapture('capture', static function ($containers, $stream) {
     $arrayLike = new class(['rc' => 0, 'stdout' => "Device r/s\ngrp1 1\n"]) extends \ArrayObject {
         public $calls = 0;

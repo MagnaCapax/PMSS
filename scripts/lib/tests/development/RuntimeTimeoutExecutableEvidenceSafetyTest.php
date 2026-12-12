@@ -85,11 +85,9 @@ $checks = [];
 foreach (['RuntimeException', 'Error'] as $class) foreach (['/usr/bin/timeout', '/bin/timeout'] as $phase) {
     $failure = new $class('fixture probe failure');
     $GLOBALS['faults'] = [$phase => $failure];
-    try { wrapObserve(false, true); $checks[] = false; }
-    catch (\Throwable $caught) {
-        $checks[] = $caught === $failure && $GLOBALS['events'] === ($phase === '/usr/bin/timeout'
-            ? ['/usr/bin/timeout'] : ['/usr/bin/timeout', '/bin/timeout']);
-    }
+    [, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\wrapObserve', [false, true]);
+    $checks[] = $caught === $failure && $GLOBALS['events'] === ($phase === '/usr/bin/timeout'
+        ? ['/usr/bin/timeout'] : ['/usr/bin/timeout', '/bin/timeout']);
 }
 echo json_encode($checks);
 PHP;

@@ -93,13 +93,13 @@ PHP
     /** Intercept scripts/lib/mediaStackWatchdogObserve.php probes, including both throwable families. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('MediaStackDiscoveryEvidenceFixture', ['observe', 'caseKinds'])
+        return \PMSS\Testing\ProcessFixture\source('MediaStackDiscoveryEvidenceFixture', ['observe', 'caseKinds', 'operationObserve'])
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function is_dir($path) { return observe('directory', $GLOBALS['directory'], 'directory'); }
 function is_file($path) { return observe('file', $GLOBALS['file'], 'file'); }
 function discoveryObserve($directory, $file) {
-    $GLOBALS['directory'] = $directory; $GLOBALS['file'] = $file; $GLOBALS['events'] = [];
-    return [array_keys(pmssMediaStackWatchdogExpectedApps('/fixture/home')), $GLOBALS['events']];
+    $GLOBALS['directory'] = $directory; $GLOBALS['file'] = $file;
+    return operationObserve(static function () { return array_keys(pmssMediaStackWatchdogExpectedApps('/fixture/home')); });
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP

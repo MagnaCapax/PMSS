@@ -91,7 +91,7 @@ final class MediaStackObservationInputSafetyTest extends TestCase
     /** Intercept all system boundaries; only the real observation functions run in the child. */
     private function observe(string $function, array $cases): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('MediaStackObservationInputFixture', ['observe']).<<<'PHP'
+        $script = \PMSS\Testing\ProcessFixture\source('MediaStackObservationInputFixture', ['observe', 'operationObserve']).<<<'PHP'
 function is_dir($path) { return observe(['directory', $path], $path === '/fixture/home/.config/sonarr', 'directory'); }
 function is_file($path) { return observe(['file', $path], $path === '/fixture/home/.bin/Radarr/Radarr.dll', 'file'); }
 function pmssValidateUsername($user) { return $user === 'fixtur01'; }
@@ -107,9 +107,8 @@ foreach ($cases as $case) {
     $kind = $case[2] ?? null;
     $fault = $kind === null ? null : new $kind('capture failure');
     $GLOBALS['faults'] = ['capture' => $fault];
-    $GLOBALS['events'] = [];
-    [$value, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.$function, $arguments);
-    $rows[] = [$value, $GLOBALS['events'], $caught === $fault];
+    [[$value, $caught], $events] = operationObserve('pmssTestingOperationCapture', [__NAMESPACE__.'\\'.$function, $arguments]);
+    $rows[] = [$value, $events, $caught === $fault];
 }
 echo json_encode($rows);
 PHP;

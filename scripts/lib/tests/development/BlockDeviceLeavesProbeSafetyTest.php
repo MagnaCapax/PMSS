@@ -80,8 +80,7 @@ PHP
 $rows = [];
 foreach (['directory', 'partition', 'parent'] as $phase) {
     foreach ([new \RuntimeException('probe'), new \Error('probe')] as $failure) {
-        $caught = null;
-        try { walkObserve($phase, true, false, $failure); } catch (\Throwable $error) { $caught = $error; }
+        [, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\walkObserve', [$phase, true, false, $failure]);
         $rows[] = [$caught === $failure, $GLOBALS['events']];
     }
 }

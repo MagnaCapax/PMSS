@@ -3,13 +3,14 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 final class RuntimeCliResolutionEvidenceSafetyTest extends TestCase
 {
     /** Intercept only acquisition; retain the real resolver, path rules and exception messages. */
     private function fixture(): string
     {
-        $script = 'namespace CliResolutionEvidenceFixture; require_once '
+        $script = \PMSS\Testing\ProcessFixture\source('CliResolutionEvidenceFixture', ['operationObserve']).'require_once '
             .var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).'; require_once '
             .var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 // The separately evaluated library keeps its namespace without inheriting outer imports.
@@ -21,15 +22,15 @@ function realpath($path) {
 function is_dir($path) { $GLOBALS['events'][] = ['directory', $path]; return $GLOBALS['directory']; }
 function is_file($path) { $GLOBALS['events'][] = ['file', $path]; return $GLOBALS['file']; }
 function resolveObserve($base = '/fixture/base', $relative = 'util/target.php') {
-    $GLOBALS['events'] = [];
-    try { $result = pmssCliEntrypointScriptResolve($base, $relative); }
-    catch (\RuntimeException $error) { $result = $error->getMessage(); }
-    return [$result, $GLOBALS['events']];
+    [[$result, $error], $events] = operationObserve('pmssTestingOperationMessageCapture',
+        [__NAMESPACE__.'\\pmssCliEntrypointScriptResolve', [$base, $relative], \RuntimeException::class]);
+    return [$error ?? $result, $events];
 }
 $base = '/fixture/canonical'; $script = '/fixture/canonical/util/target.php';
 $directory = $file = true;
 PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/cli.php', 'CliResolutionEvidenceFixture');
+        return $script.'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/cli.php', 'CliResolutionEvidenceFixture');
     }
 
     public function testMalformedCanonicalPathsStopBeforeProbesOrConversion(): void

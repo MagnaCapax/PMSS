@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 final class MediaStackObservationCharacterizationTest extends TestCase
 {
@@ -10,8 +11,7 @@ final class MediaStackObservationCharacterizationTest extends TestCase
     private function source(): string
     {
         $module = 'mediaStackWatchdogObserve.php';
-        return <<<'PHP'
-namespace MediaStackObservationFixture;
+        return \PMSS\Testing\ProcessFixture\source('MediaStackObservationFixture', ['operationObserve']).<<<'PHP'
 function date($format) { return 'fixture-clock'; }
 function is_file($path) {
     $GLOBALS['events'][] = ['file', $path];
@@ -32,13 +32,12 @@ PHP
         return $this->pmssRunInlinePhpJson($this->source().'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as [$apps, $previous, $home, $disabled, $running]) {
-    $GLOBALS['events'] = [];
     $GLOBALS['files'] = $disabled;
     $probe = static function ($user, $app) use ($running) {
         $GLOBALS['events'][] = ['probe', $user, $app];
         return $running[$app] ?? false;
     };
-    $results[] = [pmssMediaStackWatchdogSnapshot('fixtur01', $apps, $previous, $probe, $home), $GLOBALS['events']];
+    $results[] = operationObserve(__NAMESPACE__.'\\pmssMediaStackWatchdogSnapshot', ['fixtur01', $apps, $previous, $probe, $home]);
 }
 echo json_encode($results);
 PHP);
@@ -57,10 +56,9 @@ PHP);
                 ['file', '/fixture/home/.bin/jellyfin/jellyfin.dll'], ['directory', '/fixture/home/.config/autobrr'],
                 ['file', '/fixture/home/.bin/autobrr/autobrr']],
         ], $this->pmssRunInlinePhpJson($this->source().<<<'PHP'
-$GLOBALS['events'] = [];
 $GLOBALS['directories'] = ['/fixture/home/.config/sonarr'];
 $GLOBALS['files'] = ['/fixture/home/.bin/Radarr/Radarr.dll'];
-echo json_encode([pmssMediaStackWatchdogExpectedApps('/fixture/home'), $GLOBALS['events']]);
+echo json_encode(operationObserve(__NAMESPACE__.'\\pmssMediaStackWatchdogExpectedApps', ['/fixture/home']));
 PHP));
     }
 

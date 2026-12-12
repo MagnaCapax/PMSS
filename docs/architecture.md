@@ -985,6 +985,8 @@ Keep callbacks that perform several operations or select different operations lo
 Quota report/header, live-stat reader, storage inventory and build-probe fixtures
 use `operationObserve()` for per-operation trace resets and result/event pairs.
 Compound cache checks retain their trace across calls; resource observations follow the operation.
+Media-stack boundary and snapshot fixtures compose the same observer with throwable
+capture; iostat composes stdout capture, and CLI resolution retains its RuntimeException-only message boundary.
 Callable stdout fixtures require `testing/outputFixture.php` directly and call its global
 `pmssTestingStdoutCapture()`; operation arguments, fault snapshots, filtering and assertions stay local.
 Result/message fixtures use `pmssTestingOperationMessageCapture()` from that same

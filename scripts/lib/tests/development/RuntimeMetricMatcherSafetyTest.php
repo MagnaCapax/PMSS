@@ -69,8 +69,8 @@ PHP));
 $rows = [];
 foreach ([new \RuntimeException('matcher fault'), new \Error('matcher fault')] as $fault) {
     foreach (['pmssIopingSamplesMsFromOutput' => 'time=1 ms', 'pmssSystemdTimeSpanUsec' => '1s'] as $name => $raw) {
-        try { $result = (__NAMESPACE__.'\\'.$name)($raw); $rows[] = false; }
-        catch (\Throwable $caught) { $rows[] = $caught === $fault; }
+        [, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\'.$name, [$raw]);
+        $rows[] = $caught === $fault;
     }
 }
 echo json_encode($rows);
@@ -80,8 +80,8 @@ PHP));
     /** Intercept extraction in scripts/lib/runtime/ioping.php and systemdProperties.php. */
     private function fixture(): string
     {
-        return <<<'PHP'
-namespace RuntimeMetricMatcherFixture;
+        return 'namespace RuntimeMetricMatcherFixture;require_once '
+            .var_export($this->pmssRepoPath('scripts/lib/testing/filesystem.php'), true).';'.<<<'PHP'
 $mode = 'native';
 $calls = 0;
 $fault = null;
