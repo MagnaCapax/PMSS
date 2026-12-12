@@ -117,6 +117,20 @@ do not establish absence of other duplication. Syntax checks and deleted-symbol
 searches do not apply to this documentation-only record;
 execution remains on CI/the testing VM.
 
+The 2026-12-12 recheck inventoried 5,480 tracked paths and selected 3,685 source
+candidates by PHP/shell/JavaScript extension, embedded PHP or shebang. Three-line
+variable-normalized windows (80-byte minimum) across 1,092 candidates outside
+named bundled, test and testing-support trees found 19 overlapping three-file
+groups. PHP-body comparison including embedded fixtures covered 13,923 bodies
+of at least 20 tokens and found 19 three-file groups after variable/literal
+normalization. Source review of the three command runners, Hermes launcher,
+local support pipe closer and skeleton manifest reconfirmed the prerequisite
+above: delivery closure is unproven, and first-close-fault propagation cannot
+replace later-cleanup-fault precedence. The architectural stop applies; no
+extraction or behavior lock was added. Cumulative runtime LOC delta 0; concepts
+delta 0; consolidation remains unmet. Documentation diff/whitespace review
+applies; no code or symbols changed, and tests remain on CI/the testing VM.
+
 ## Socket-probe consolidation boundary
 
 The 2026-12-10 whole-tree DRY survey inventoried 3,654 source paths by
