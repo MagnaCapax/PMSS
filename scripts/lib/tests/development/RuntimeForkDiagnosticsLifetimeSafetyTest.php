@@ -20,7 +20,6 @@ class RuntimeForkDiagnosticsLifetimeSafetyTest extends TestCase
         $rows = $this->observe('$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$entries, $retireAt]) {
-    $GLOBALS['retireAt'] = $retireAt;
     $rows[] = scan($entries);
 }
 echo json_encode($rows);
@@ -36,10 +35,8 @@ PHP
         $rows = $this->observe(<<<'PHP'
 $rows = [];
 foreach ([\RuntimeException::class, \Error::class] as $kind) foreach ([null, 1] as $retireAt) {
-    $GLOBALS['retireAt'] = $retireAt;
     $GLOBALS['failure'] = new $kind('directory read fault');
-    $caught = null;
-    try { scan(['17', '99']); } catch (\Throwable $error) { $caught = $error; }
+    [, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\scan', [['17', '99']]);
     $rows[] = [$caught === $GLOBALS['failure'], $GLOBALS['events'], $GLOBALS['entries'],
         is_resource($GLOBALS['directory'])];
 }

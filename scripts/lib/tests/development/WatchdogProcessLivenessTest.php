@@ -55,7 +55,6 @@ foreach (['R', 'S', 'D', 'T', 't', 'I'] as $state) {
 }
 $results = [];
 foreach ($cases as $name => $case) {
-    $GLOBALS['case'] = $case;
     $GLOBALS['reads'] = $GLOBALS['commands'] = [];
     $running = pmssUserWatchdogProcessRunning('fixtur01', 'deluged');
     $results[$name] = [$case[3], $running, $GLOBALS['reads'], $GLOBALS['commands']];

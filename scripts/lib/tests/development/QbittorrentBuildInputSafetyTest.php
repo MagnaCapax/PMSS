@@ -38,7 +38,7 @@ class QbittorrentBuildInputSafetyTest extends QbittorrentBuildProbeTestCase
     /** Export each implementation into intercepted profile and process operations. */
     private function observeProbes(array $paths): array
     {
-        $script = $this->buildProbeFixtureSource('BuildProbeInputFixture', ['observe', 'operationObserve'], <<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->buildProbeFixtureSource('BuildProbeInputFixture', ['observe', 'operationObserve'], <<<'PHP'
 function sys_get_temp_dir() { return observe(['temp'], '/fixture', 'temp'); }
 function random_bytes($length) { return observe(['random', $length], str_repeat('x', $length), 'random'); }
 function mkdir($path, $mode) { return observe(['mkdir', $path, $mode], true, 'mkdir'); }
@@ -48,8 +48,7 @@ function proc_open($command, $descriptors, &$pipes, $cwd, $env) {
 }
 function profileClean($path) { observe(['clean', $path], null, 'clean'); }
 PHP
-        );
-        $script .= '$paths = '.var_export($paths, true).';'.<<<'PHP'
+        ).'$paths = '.var_export($paths, true).';'.<<<'PHP'
 $rows = [];
 foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $probe) {
     foreach ($paths as $path) {
@@ -57,7 +56,6 @@ foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $
     }
 }
 echo json_encode($rows);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 }

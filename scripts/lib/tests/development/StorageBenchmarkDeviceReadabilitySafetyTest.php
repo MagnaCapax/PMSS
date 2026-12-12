@@ -45,7 +45,6 @@ PHP));
 $rows = [];
 foreach ([[true, 'block'], [false, 'block'], [true, 'file'], [true, 'link'],
     [true, 'dir'], [true, 'fifo'], [true, 'char'], [true, false]] as [$readable, $type]) {
-    $GLOBALS['readable'] = $readable; $GLOBALS['type'] = $type;
     $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkDeviceIsReadableBlock', ['/dev/fixture']);
 }
 echo json_encode($rows);

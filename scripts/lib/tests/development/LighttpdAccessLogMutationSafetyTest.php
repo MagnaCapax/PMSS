@@ -72,7 +72,7 @@ class LighttpdAccessLogMutationSafetyTest extends TestCase
     /** Substitute every path probe and use only memory streams for native mutations. */
     private function observe(array $cases): array
     {
-        $script = \PMSS\Testing\LighttpdAccessLogFixture\source('AccessLogMutationFixture',
+        return $this->pmssRunInlinePhpJson(\PMSS\Testing\LighttpdAccessLogFixture\source('AccessLogMutationFixture',
             ['lstat', 'flock', 'ftruncate', 'fflush', 'clearstatcache', 'filesize']).<<<'PHP'
 function lstat($path) {
     return observe('stat', ['mode' => array_key_exists('mode', $GLOBALS['case']) ? $GLOBALS['case']['mode'] : 0100600]);
@@ -86,12 +86,12 @@ function fflush($handle) { $result = mutationResult('flush'); return $result ===
 function clearstatcache(...$args) { observe('cache'); }
 function filesize($path) { return observe('size', 0); }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/accessLog.php', 'AccessLogMutationFixture');
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/accessLog.php', 'AccessLogMutationFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case) {
-    $GLOBALS['case'] = $case; $GLOBALS['handle'] = null; $GLOBALS['contents'] = null;
+    $GLOBALS['handle'] = null; $GLOBALS['contents'] = null;
     $kind = $case['kind'] ?? null; $failure = $kind === null ? null : new $kind('mutation failure');
     $GLOBALS['faults'] = [($case['fault'] ?? '') => $failure];
     [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
@@ -99,7 +99,6 @@ foreach ($cases as $case) {
     $rows[] = [$result, $events, $GLOBALS['contents'], is_resource($GLOBALS['handle']), $failure !== null && $caught === $failure];
 }
 echo json_encode($rows);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 }

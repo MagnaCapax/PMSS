@@ -66,7 +66,7 @@ class LighttpdAccessLogReadSafetyTest extends TestCase
     /** Intercept scripts/lib/lighttpd/accessLog.php with private memory streams and fixed eligibility. */
     private function observe(array $cases): array
     {
-        $script = \PMSS\Testing\LighttpdAccessLogFixture\source('AccessLogReadFixture', ['fseek', 'fgets']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson(\PMSS\Testing\LighttpdAccessLogFixture\source('AccessLogReadFixture', ['fseek', 'fgets']).<<<'PHP'
 function fseek($handle, $offset) {
     observe('seek');
     return array_key_exists('seek', $GLOBALS['case']) ? $GLOBALS['case']['seek'] : \fseek($handle, $offset);
@@ -75,12 +75,11 @@ function fgets($handle, $limit) {
     observe('read');
     return array_key_exists('read', $GLOBALS['case']) ? $GLOBALS['case']['read'] : \fgets($handle, $limit);
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/accessLog.php', 'AccessLogReadFixture');
-        $script .= '$cases = '.var_export($cases, true).';$line = '.var_export(self::LINE, true).';'.<<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/accessLog.php', 'AccessLogReadFixture')
+            .'$cases = '.var_export($cases, true).';$line = '.var_export(self::LINE, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case) {
-    $GLOBALS['case'] = $case; $GLOBALS['line'] = $line;
     $kind = $case['kind'] ?? null; $failure = $kind === null ? null : new $kind('read failure');
     $GLOBALS['faults'] = [($case['fault'] ?? '') => $failure];
     [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
@@ -89,7 +88,6 @@ foreach ($cases as $case) {
     $rows[] = [$result, $events, $GLOBALS['contents'], is_resource($GLOBALS['handle']), $failure !== null && $caught === $failure];
 }
 echo json_encode($rows);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 }

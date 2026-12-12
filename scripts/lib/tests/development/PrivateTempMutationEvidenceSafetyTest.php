@@ -64,7 +64,7 @@ PHP;
     /** Intercept scripts/lib/runtime/filesystemTemp.php mutations without filesystem operations. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('PrivateTempMutationFixture', ['observe', 'operationObserve', 'caseKinds']).<<<'PHP'
+        return \PMSS\Testing\ProcessFixture\source('PrivateTempMutationFixture', ['observe', 'operationObserve', 'caseKinds']).<<<'PHP'
 function pmssCreatePrivateTempFile($prefix) { return observe('allocate', '/fixture/pmss-temp-token'); }
 function unlink($path) {
     $result = observe('unlink', $GLOBALS['phase'] === 'unlink' ? $GLOBALS['value'] : true);
@@ -90,8 +90,8 @@ function mutationObserve($phase, $value) {
     return [$result, $GLOBALS['node'], $events];
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        return $script.\pmssTestingFunctionExports(['pmssPrivateTempPrefixIsSafe', 'pmssCreatePrivateTempDir'],
-            'PrivateTempMutationFixture');
+PHP
+            .\pmssTestingFunctionExports(['pmssPrivateTempPrefixIsSafe', 'pmssCreatePrivateTempDir'],
+                'PrivateTempMutationFixture');
     }
 }
