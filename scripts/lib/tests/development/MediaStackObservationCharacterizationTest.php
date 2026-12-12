@@ -9,7 +9,8 @@ final class MediaStackObservationCharacterizationTest extends TestCase
     /** Load scripts/lib/mediaStackWatchdog.php with its observation module, or the unsplit baseline. */
     private function source(): string
     {
-        $script = <<<'PHP'
+        $module = 'mediaStackWatchdogObserve.php';
+        return <<<'PHP'
 namespace MediaStackObservationFixture;
 function date($format) { return 'fixture-clock'; }
 function is_file($path) {
@@ -21,16 +22,14 @@ function is_dir($path) {
     return in_array($path, $GLOBALS['directories'], true);
 }
 function pmssValidateUsername($user) { return $user === 'fixtur01'; }
-PHP;
-        $module = 'mediaStackWatchdogObserve.php';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/mediaStackWatchdog.php',
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/mediaStackWatchdog.php',
             'MediaStackObservationFixture', is_file(__DIR__.'/../../'.$module) ? [$module] : []);
-        return $script;
     }
 
     private function snapshots(array $cases): array
     {
-        $script = $this->source().'$cases = '.var_export($cases, true).';'.<<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->source().'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as [$apps, $previous, $home, $disabled, $running]) {
     $GLOBALS['events'] = [];
@@ -42,18 +41,11 @@ foreach ($cases as [$apps, $previous, $home, $disabled, $running]) {
     $results[] = [pmssMediaStackWatchdogSnapshot('fixtur01', $apps, $previous, $probe, $home), $GLOBALS['events']];
 }
 echo json_encode($results);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 
     public function testDiscoveryKeepsDefinitionOrderAndDirectoryBeforeBinaryProbes(): void
     {
-        $script = $this->source().<<<'PHP'
-$GLOBALS['events'] = [];
-$GLOBALS['directories'] = ['/fixture/home/.config/sonarr'];
-$GLOBALS['files'] = ['/fixture/home/.bin/Radarr/Radarr.dll'];
-echo json_encode([pmssMediaStackWatchdogExpectedApps('/fixture/home'), $GLOBALS['events']]);
-PHP;
         $this->assertSame([
             ['sonarr' => ['label' => 'Sonarr', 'config' => '.config/sonarr', 'binary' => '.bin/Sonarr/Sonarr.dll'],
                 'radarr' => ['label' => 'Radarr', 'config' => '.config/radarr', 'binary' => '.bin/Radarr/Radarr.dll']],
@@ -64,7 +56,12 @@ PHP;
                 ['file', '/fixture/home/.bin/cloudplow/cloudplow/cloudplow.py'], ['directory', '/fixture/home/.config/jellyfin'],
                 ['file', '/fixture/home/.bin/jellyfin/jellyfin.dll'], ['directory', '/fixture/home/.config/autobrr'],
                 ['file', '/fixture/home/.bin/autobrr/autobrr']],
-        ], $this->pmssRunInlinePhpJson($script));
+        ], $this->pmssRunInlinePhpJson($this->source().<<<'PHP'
+$GLOBALS['events'] = [];
+$GLOBALS['directories'] = ['/fixture/home/.config/sonarr'];
+$GLOBALS['files'] = ['/fixture/home/.bin/Radarr/Radarr.dll'];
+echo json_encode([pmssMediaStackWatchdogExpectedApps('/fixture/home'), $GLOBALS['events']]);
+PHP));
     }
 
     public function testMixedStatesKeepFullPayloadAndDoNotProbeDisabledApps(): void

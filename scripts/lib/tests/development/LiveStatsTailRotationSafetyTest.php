@@ -26,11 +26,11 @@ PHP;
         foreach ([null, '', "replacement\n", str_repeat("replacement\n", 1000)] as $replacement) {
             $path = $this->pmssMakeTempDir('pmss-tail-rotation-').'/log';
             $this->pmssWriteFile($path, str_repeat("old\n", 600)."latest\n");
-            $caseScript = $script.'[$path, $GLOBALS["replacement"]] = '.var_export([$path, $replacement], true).';'.<<<'PHP'
+            $this->assertSame(['latest', false], $this->pmssRunInlinePhpJson($script
+                .'[$path, $GLOBALS["replacement"]] = '.var_export([$path, $replacement], true).';'.<<<'PHP'
 $result = pmssLiveStatsLastLine($path);
 echo json_encode([$result, is_resource($GLOBALS['stream'])]);
-PHP;
-            $this->assertSame(['latest', false], $this->pmssRunInlinePhpJson($caseScript));
+PHP));
         }
     }
 }

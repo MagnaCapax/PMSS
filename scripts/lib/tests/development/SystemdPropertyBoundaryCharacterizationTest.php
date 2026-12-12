@@ -67,7 +67,9 @@ PHP
 
     public function testPureIncludeExportsAllDecodersWithoutAccountOrRuntimeBootstrap(): void
     {
-        $script = <<<'PHP'
+        $this->assertSame([[true, true, true, true, true, true], false, false, false,
+            ['CPUQuota' => '150%'], ['tasks' => 4], 150],
+            $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/runtime/systemdProperties.php', <<<'PHP'
 echo json_encode([
     array_map('function_exists', ['pmssParseSystemdPropertyOutput', 'pmssBuildSystemdShowCommand',
         'pmssMapSystemdIntProperties', 'pmssSystemdPropertyTrailingInt', 'pmssSystemdTimeSpanUsec', 'pmssSystemdCpuQuotaPercent']),
@@ -76,33 +78,28 @@ echo json_encode([
     pmssMapSystemdIntProperties(['TasksCurrent' => '4'], ['TasksCurrent' => 'tasks']),
     pmssSystemdCpuQuotaPercent(['CPUQuotaPerSecUSec' => '1500ms']),
 ]);
-PHP;
-        $this->assertSame([[true, true, true, true, true, true], false, false, false,
-            ['CPUQuota' => '150%'], ['tasks' => 4], 150],
-            $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/runtime/systemdProperties.php', $script));
+PHP));
     }
 
     public function testLighttpdPlannerLoadsItsQuotaDecoderDirectly(): void
     {
-        $script = <<<'PHP'
+        $this->assertSame([250, 300, false, false],
+            $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/lighttpd/resourcePlan.php', <<<'PHP'
 echo json_encode([
     pmssExtractCpuQuotaPercent(['CPUQuotaPerSecUSec' => '2500ms'], ['cpuQuotaPercent' => 500]),
     pmssExtractCpuQuotaPercent(['CPUQuota' => '85%'], ['cpuQuotaPercent' => 300]),
     function_exists('pmssReadSystemdProperties'), function_exists('pmssUserAccountLookup'),
 ]);
-PHP;
-        $this->assertSame([250, 300, false, false],
-            $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/lighttpd/resourcePlan.php', $script));
+PHP));
     }
 
     public function testCgroupPlannerLoadsQueryConstructionWithoutAccountAcquisition(): void
     {
-        $script = <<<'PHP'
+        $this->assertSame([true, false, false, "systemctl show 'user-1001.slice' -p 'MemoryHigh' 2>/dev/null"],
+            $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/cgroup/plan.php', <<<'PHP'
 echo json_encode([function_exists('PMSS\\Cgroup\\pmssCgroupCliFinishPlan'),
     function_exists('pmssReadSystemdProperties'), function_exists('pmssUserAccountLookup'),
     pmssBuildSystemdShowCommand('user-1001.slice', ['MemoryHigh'])]);
-PHP;
-        $this->assertSame([true, false, false, "systemctl show 'user-1001.slice' -p 'MemoryHigh' 2>/dev/null"],
-            $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/cgroup/plan.php', $script));
+PHP));
     }
 }

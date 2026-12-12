@@ -32,7 +32,16 @@ PHP
 
     public function testInvalidPathsNeverReachFilesystemCallsAndValidPathsKeepTheirBytes(): void
     {
-        $body = <<<'PHP'
+        $invalid = $valid = [];
+        for ($i = 0; $i < 12; $i++) {
+            $invalid[] = [[], 1, []];
+            if ($i < 5) $invalid[] = [null, []];
+        }
+        foreach (['/fixture/log', 'relative/log', '0', '/fixture/log space', "/fixture/log'quote"] as $path) {
+            $valid[] = [[[], 0, [['file', $path], ['size', $path],
+                ['read', [$path, false, null, 0, 16777217]]]], 42, [['file', $path], ['read', [$path]]]];
+        }
+        $this->assertSame([$invalid, $valid], $this->pmssRunInlinePhpJson($this->fixture(<<<'PHP'
 $invalid = $valid = [];
 foreach (['', "\0", "\0/fixture/log", "/fixture/lo\0g", "/fixture/log\0",
     null, false, true, 0, 1.5, [], new \stdClass()] as $path) {
@@ -50,22 +59,20 @@ foreach (['/fixture/log', 'relative/log', '0', '/fixture/log space', "/fixture/l
     $valid[] = [$log, pmssBootGrubBootEpoch($path), $GLOBALS['calls']];
 }
 echo json_encode([$invalid, $valid]);
-PHP;
-        $invalid = $valid = [];
-        for ($i = 0; $i < 12; $i++) {
-            $invalid[] = [[], 1, []];
-            if ($i < 5) $invalid[] = [null, []];
-        }
-        foreach (['/fixture/log', 'relative/log', '0', '/fixture/log space', "/fixture/log'quote"] as $path) {
-            $valid[] = [[[], 0, [['file', $path], ['size', $path],
-                ['read', [$path, false, null, 0, 16777217]]]], 42, [['file', $path], ['read', [$path]]]];
-        }
-        $this->assertSame([$invalid, $valid], $this->pmssRunInlinePhpJson($this->fixture($body)));
+PHP)));
     }
 
     public function testLogReadLimitsAndCorruptObservationsUseUnusableResults(): void
     {
-        $body = <<<'PHP'
+        $epoch = strtotime('2026-01-01 00:00:00 UTC');
+        $probe = [['file', '/fixture/log'], ['size', '/fixture/log']];
+        $read = array_merge($probe, [['read', ['/fixture/log', false, null, 0, 16777217]]]);
+        $expected = [];
+        foreach ([1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 0, 0] as $index => $unusable) {
+            $expected[] = [in_array($index, [4, 10], true) ? [$epoch] : [], $unusable, $index < 2 ? $probe : $read];
+        }
+        $this->assertSame([$expected, [[], 0, [['file', '/fixture/missing']]], [[$epoch], 1]],
+            $this->pmssRunInlinePhpJson($this->fixture(<<<'PHP'
 date_default_timezone_set('UTC');
 $row = "2026-01-01 00:00:00 upgrade grub-pc:amd64 1 2\n";
 $limit = PMSS_BOOT_GRUB_LOG_MAX_BYTES;
@@ -87,21 +94,17 @@ $GLOBALS['size'] = 0;
 $GLOBALS['text'] = $row;
 $mixed = [pmssBootGrubUpgradeTimes(["\0", '/fixture/log'], $unusable), $unusable];
 echo json_encode([$results, $missing, $mixed]);
-PHP;
-        $epoch = strtotime('2026-01-01 00:00:00 UTC');
-        $probe = [['file', '/fixture/log'], ['size', '/fixture/log']];
-        $read = array_merge($probe, [['read', ['/fixture/log', false, null, 0, 16777217]]]);
-        $expected = [];
-        foreach ([1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 0, 0] as $index => $unusable) {
-            $expected[] = [in_array($index, [4, 10], true) ? [$epoch] : [], $unusable, $index < 2 ? $probe : $read];
-        }
-        $this->assertSame([$expected, [[], 0, [['file', '/fixture/missing']]], [[$epoch], 1]],
-            $this->pmssRunInlinePhpJson($this->fixture($body)));
+PHP)));
     }
 
     public function testBootObservationsRejectNulsBeforeMatchingAndKeepSkipDiagnostics(): void
     {
-        $body = <<<'PHP'
+        $expected = [];
+        foreach ([null, null, null, null, null, null, 42, 42] as $epoch) {
+            $expected[] = [$epoch, [['file', '/fixture/stat'], ['read', ['/fixture/stat']]]];
+        }
+        $this->assertSame([$expected, 'skip', ['[SKIP] GRUB boot-safety check: boot time unreadable']],
+            $this->pmssRunInlinePhpJson($this->fixture(<<<'PHP'
 $results = [];
 foreach ([false, '', "cpu 1\n", "\0btime 42\n", "cpu\0 1\nbtime 42\n", "btime 42\n\0",
     "btime 42\n", "cpu 1\nbtime\t42\nprocesses 9\n"] as $text) {
@@ -114,12 +117,6 @@ $status = pmssBootGrubStaleCoreImgCheck(static function ($message) use (&$messag
     $messages[] = $message;
 }, ['/fixture/log'], '/fixture/stat');
 echo json_encode([$results, $status, $messages]);
-PHP;
-        $expected = [];
-        foreach ([null, null, null, null, null, null, 42, 42] as $epoch) {
-            $expected[] = [$epoch, [['file', '/fixture/stat'], ['read', ['/fixture/stat']]]];
-        }
-        $this->assertSame([$expected, 'skip', ['[SKIP] GRUB boot-safety check: boot time unreadable']],
-            $this->pmssRunInlinePhpJson($this->fixture($body)));
+PHP)));
     }
 }

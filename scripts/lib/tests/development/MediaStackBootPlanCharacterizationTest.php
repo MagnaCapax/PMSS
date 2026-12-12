@@ -9,7 +9,8 @@ final class MediaStackBootPlanCharacterizationTest extends TestCase
     /** Load scripts/lib/mediaStackBootRelaunch.php with its plan module, or the unsplit baseline. */
     private function plans(array $cases, bool $traceDates = false): array
     {
-        $script = <<<'PHP'
+        $module = 'mediaStackBootPlan.php';
+        return $this->pmssRunInlinePhpJson(<<<'PHP'
 namespace MediaStackBootPlanFixture;
 function strtotime($timestamp) {
     if ($GLOBALS['traceDates']) $GLOBALS['events'][] = ['timestamp', $timestamp];
@@ -23,12 +24,11 @@ function rtorrentProcessStaggerDelay($user, $max) {
     $GLOBALS['events'][] = ['delay', $user, $max];
     return 30;
 }
-PHP;
-        $module = 'mediaStackBootPlan.php';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/mediaStackBootRelaunch.php',
-            'MediaStackBootPlanFixture', is_file(__DIR__.'/../../'.$module) ? [$module] : []);
-        $script .= '$GLOBALS["traceDates"] = '.var_export($traceDates, true).';';
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/mediaStackBootRelaunch.php',
+            'MediaStackBootPlanFixture', is_file(__DIR__.'/../../'.$module) ? [$module] : [])
+            .'$GLOBALS["traceDates"] = '.var_export($traceDates, true).';'
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 $installed = ['radarr' => [], 'sonarr' => [], 'jellyfin' => []];
 foreach ($cases as [$previous, $boot, $parked]) {
@@ -37,8 +37,7 @@ foreach ($cases as [$previous, $boot, $parked]) {
     $results[] = [pmssMediaStackBootRelaunchPlan('fixtur01', '/fixture/home', $previous, $installed, $boot), $GLOBALS['events']];
 }
 echo json_encode($results);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 
     public function testFullPlansKeepEveryDecisionBoundaryAndRecordShape(): void

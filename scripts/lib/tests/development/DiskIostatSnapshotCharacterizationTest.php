@@ -12,7 +12,7 @@ class DiskIostatSnapshotCharacterizationTest extends TestCase
     /** Intercept every operation so neither successful publication nor failures touch disk. */
     private function observe(int $unsafe = -1, int $failed = -1, int $thrown = -1): array
     {
-        $script = <<<'PHP'
+        return $this->pmssRunInlinePhpJson(<<<'PHP'
 namespace DiskIostatSnapshotFixture;
 function date($format) { $GLOBALS['events'][] = ['date', $format]; return 'fixture-time'; }
 function pmssPathTargetIsSafe($path, $directory, $missing) {
@@ -27,10 +27,9 @@ function pmssFileWriteComplete($path, $data, $flags) {
     return $index !== $GLOBALS['failed'];
 }
 function fwrite($stream, $message) { $GLOBALS['events'][] = ['stderr', $message]; return strlen($message); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/diskIostat/snapshot.php', 'DiskIostatSnapshotFixture');
-        $script .= '[$GLOBALS["unsafe"], $GLOBALS["failed"], $GLOBALS["thrown"]] = '.var_export([$unsafe, $failed, $thrown], true).';';
-        $script .= <<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/diskIostat/snapshot.php', 'DiskIostatSnapshotFixture')
+            .'[$GLOBALS["unsafe"], $GLOBALS["failed"], $GLOBALS["thrown"]] = '.var_export([$unsafe, $failed, $thrown], true).';'.<<<'PHP'
 $GLOBALS['events'] = [];
 $GLOBALS['guards'] = $GLOBALS['writes'] = 0;
 try {
@@ -38,8 +37,7 @@ try {
         "raw\0\r\n", 'history', 'raw-history');
 } catch (\LogicException $error) { $result = [get_class($error), $error->getMessage()]; }
 echo json_encode([$result, $GLOBALS['events']]);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 
     /** Literal expected records freeze serialization, delimiters and overwrite/append policy. */
