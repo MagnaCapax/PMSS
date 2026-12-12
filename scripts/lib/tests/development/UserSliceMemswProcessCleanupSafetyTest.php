@@ -47,8 +47,8 @@ function proc_close($handle) {
     return observe($stage, 0);
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandProcess.php', 'MemswProcessCleanupFixture')
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/userSliceMemsw.php', 'MemswProcessCleanupFixture')
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandProcess.php',
+                'MemswProcessCleanupFixture', ['../cgroup/userSliceMemsw.php'])
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case => $stages) {

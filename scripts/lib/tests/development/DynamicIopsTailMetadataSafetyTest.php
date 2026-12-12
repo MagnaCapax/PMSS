@@ -131,7 +131,7 @@ function runTail(array $faults = [], $expectedFailure = null): array {
     return [$value, $caught === $expectedFailure, $GLOBALS['events'], $live];
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'DynamicIopsTailMetadataFixture')
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/dynamicIopsShadow.php', 'DynamicIopsTailMetadataFixture');
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php',
+                'DynamicIopsTailMetadataFixture', ['../cgroup/dynamicIopsShadow.php']);
     }
 }

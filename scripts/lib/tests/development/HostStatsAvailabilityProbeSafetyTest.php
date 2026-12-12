@@ -106,7 +106,7 @@ function pmssIopingMedianMs($path, $keep) { return observe(['latency', $path, $k
 $GLOBALS['available'] = true; $GLOBALS['mode'] = false;
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/systemStats/observe.php', 'HostStatsAvailabilityFixture')
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/diskIostat/observe.php', 'HostStatsAvailabilityFixture');
+        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/systemStats/observe.php',
+            'HostStatsAvailabilityFixture', ['../diskIostat/observe.php']);
     }
 }

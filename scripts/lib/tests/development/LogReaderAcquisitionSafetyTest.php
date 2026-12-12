@@ -46,9 +46,9 @@ function pmssAtomicJsonFileWrite($path, $payload, $mode) { $GLOBALS['published']
 PHP;
         $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';';
         // Use the real inode matcher, JSON decoder and nginx cursor logic in both paths.
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'LogReaderAcquisitionFixture', ['filesystemStream.php']);
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/log.php', 'LogReaderAcquisitionFixture',
-            ['log/text.php', 'log/json.php', 'log/append.php', 'log/jsonFiles.php', 'lighttpd/watchdogNginxLogReader.php']);
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'LogReaderAcquisitionFixture',
+            ['filesystemStream.php', '../log.php', '../log/text.php', '../log/json.php', '../log/append.php',
+                '../log/jsonFiles.php', '../lighttpd/watchdogNginxLogReader.php']);
         $script .= '[$cases, $path, $statePath] = '.var_export([$cases, $path, $root.'/state.json'], true).';'.<<<'PHP'
 $results = [];
 foreach (['json', 'nginx'] as $reader) {

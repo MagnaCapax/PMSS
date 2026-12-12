@@ -94,7 +94,7 @@ function proc_close($handle) {
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandProcess.php', 'MemswPipeEvidenceFixture')
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/userSliceMemsw.php', 'MemswPipeEvidenceFixture');
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandProcess.php',
+                'MemswPipeEvidenceFixture', ['../cgroup/userSliceMemsw.php']);
     }
 }
