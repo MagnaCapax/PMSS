@@ -559,6 +559,23 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   symbols changed. Tests remain on CI/the testing VM; cooling and harness files
   remain untouched.
 
+  The mode-4 devbox recheck at `903f4f180` inventoried 5,489 tracked paths and
+  selected 3,785 source candidates by extension, PHP prefix or shebang, including
+  bundled and extensionless files. Outside selected bundled trees, comparisons
+  covered 2,335 PHP-bearing paths and 13,400 named function bodies. No
+  variable-normalized three-file body group reached 70 tokens; ten-significant-line
+  windows (220-byte minimum, variable normalization) found five overlapping
+  three-file groups, all in these facade fallbacks. These thresholds do not
+  exclude other duplication or establish interchangeable behavior. Source and
+  compatibility-test review retained ADR 0322's delivery prerequisite and absent
+  batch API. Fixture review also found 255 development test files directly naming
+  `processFixture.php` and 154 naming `inputFixture.php`, each exceeding this
+  lane's 100-test selection limit before transitive users. The architectural stop
+  applies: no extraction, cumulative runtime LOC delta 0 and concepts delta 0;
+  consolidation remains unmet. Only this audit record changed; documentation
+  whitespace review applies, no PHP/shell files or symbols changed, and execution
+  tests remain on the testing VM/CI. Cooling-period and harness files stay intact.
+
 ## Recently Completed
 
 - Single-run locking for updates is implemented (lock + JSON events) in `ab31f8b`.
