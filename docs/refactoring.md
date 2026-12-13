@@ -1283,6 +1283,14 @@ their runner or return them from the source factory.
 Keep reusable scenario bodies and incremental export loops explicit; preserve
 embedded source bytes, export order, case matrices and assertions.
 
+Ioping latency extraction requires array captures with string value and unit
+fields before field access or conversion. Malformed summaries retain `null`;
+malformed sample containers retain `[]`, and malformed rows use the existing
+skip path. Native units, ordering, zero and overflow handling stay unchanged
+(ADRs 0162 and 0220). `RuntimeIopingCaptureSafetyTest` substitutes capture shapes
+after native matching without launching probes; execution stays on the testing
+machine, with changed-file PHP syntax checks on the devbox.
+
 Median calculations retain their sorting, arithmetic and empty-input contracts.
 `runtime/ioping.php` sorts numerically and casts both middle samples before its
 overflow-aware average (ADR 0162). `storageBenchmark/report.php` uses default

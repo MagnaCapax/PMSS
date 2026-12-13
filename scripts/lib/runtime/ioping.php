@@ -73,6 +73,8 @@ function pmssIopingAverageMsFromOutput(string $output): ?float
     if (strpos($output, "\0") !== false) return null;
     // Only a native successful match authorizes consuming summary captures.
     if (preg_match('/min\/avg\/max\/mdev\s*=\s*[^\/]+\/\s*([0-9]+(?:\.[0-9]*)?|\.[0-9]+)\s*(us|ms|s)\s*\//i', $output, $m) !== 1) return null;
+    // Missing or malformed capture fields cannot be converted into a zero latency.
+    if (!is_array($m) || !is_string($m[1] ?? null) || !is_string($m[2] ?? null)) return null;
     return pmssFiniteFloat(pmssIopingValueToMs((float) $m[1], $m[2]));
 }
 
@@ -83,9 +85,11 @@ function pmssIopingSamplesMsFromOutput(string $output): array
     if (strpos($output, "\0") !== false) return [];
     // Only a native positive count can certify samples, even if refusal leaves captures populated.
     $count = preg_match_all('/\btime\s*=\s*([0-9]+(?:\.[0-9]*)?|\.[0-9]+)\s*(us|ms|s)\b/i', $output, $matches, PREG_SET_ORDER);
-    if (!is_int($count) || $count < 1) return [];
+    if (!is_int($count) || $count < 1 || !is_array($matches)) return [];
     $values = [];
     foreach ($matches as $match) {
+        // Keep malformed rows on the existing skip path before field access or conversion.
+        if (!is_array($match) || !is_string($match[1] ?? null) || !is_string($match[2] ?? null)) continue;
         // Seconds-to-milliseconds conversion can overflow even a finite input.
         $value = pmssFiniteFloat(pmssIopingValueToMs((float) $match[1], $match[2]));
         if ($value !== null) $values[] = $value;
