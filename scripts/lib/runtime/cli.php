@@ -30,7 +30,8 @@ function pmssCliReturnWithStderr(string $message, int $exitCode = 1): int
 /** Keep wrapper delegation inside the caller-provided script tree. */
 function pmssCliEntrypointRelativePathIsSafe(string $relativePath): bool
 {
-    if ($relativePath === '' || $relativePath[0] === '/' || preg_match('/[\r\n\0\\\\]/', $relativePath) === 1) {
+    // A failed forbidden-byte scan cannot authorize script resolution or delegation.
+    if ($relativePath === '' || $relativePath[0] === '/' || preg_match('/[\r\n\0\\\\]/', $relativePath) !== 0) {
         return false;
     }
 

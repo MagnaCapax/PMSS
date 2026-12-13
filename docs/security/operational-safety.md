@@ -50,6 +50,14 @@ Quick restore examples (run as root, then validate and restart the service):
 - Development tests must be hermetic and never touch the real filesystem or network.
 - Production probes are read-only and validate presence/versions.
 
+CLI wrapper delegation in `scripts/lib/runtime/cli.php` requires native no-match
+evidence from its forbidden-byte scan before relative-path validation or canonical
+resolution. Matcher failure retains the unsafe-relative-path result and skips
+filesystem probes; successful scans preserve path grammar, probe order, target
+bytes and delegation behavior. `RuntimeCliPathMatcherSafetyTest` intercepts
+matching and resolution without accessing target files or executing scripts.
+Tests run on the testing VM/CI; devbox checks changed-file PHP syntax only.
+
 ## Change Management
 - For high-risk changes, add an ADR and plan dry-run rehearsals with JSON/profile logs attached to the PR.
 - Document any rollback steps in the PR and link relevant runbooks.
