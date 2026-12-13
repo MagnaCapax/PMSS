@@ -28,6 +28,19 @@ Keep the canonical installer/update details under `docs/install.md` and
    documented in [`docs/update.md`](./update.md#phase-2--scriptsutilupdate-step2php).
 
 ## Key Modules
+- The 2026-12-13 mode-3 survey reviewed older terminal-statistics, resource and
+  traffic aggregation, customer-statistics rendering, and application installers
+  beyond the recent-file candidates. Resource daily totals omit the first observed
+  day; traffic daily totals instead use the month threshold. Resource memory/tasks
+  are sample averages and RAM-hours depend on sample intervals. These distinctions
+  remain documented in `docs/contracts.md`; similar traversal does not establish
+  a shared aggregation policy. ARR activation and portable application installation
+  already have shared controllers (ADRs 0190 and 0180). No substantial, safe
+  net-negative arc was established within 20 files/2,000 changed lines, so the
+  uncertainty stop applies. Cumulative runtime LOC delta 0; concepts delta 0;
+  no behavior lock added; the simplification objective remains unmet. Only this
+  documentation record changed. Cooling-period and protected harness files remain
+  unchanged; test execution stays on the testing VM/CI.
 - **scripts/lib/runtime/system.php** rejects empty and NUL-containing systemd
   runtime-directory paths before the directory probe, retaining the unavailable
   `false` result. Valid paths keep their exact bytes and require native `true`
