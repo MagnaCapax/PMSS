@@ -1,0 +1,113 @@
+<?php
+/** Verify dd job-result refusal and publication ordering without commands or filesystem writes. */
+namespace PMSS\Tests;
+
+require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixture.php';
+
+class StorageBenchmarkDdJobResultSafetyTest extends TestCase
+{
+    public function testMalformedResultsStopBeforePublicationOrDisplay(): void
+    {
+        $this->assertSame([true, true, true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$stream = fopen('php://memory', 'w+');
+$object = new class extends \ArrayObject {
+    public $conversions = 0;
+    public function offsetExists($key): bool { throw new \Error('unexpected offset probe'); }
+    public function __toString(): string { ++$this->conversions; return 'result'; }
+};
+$bad = [null, false, true, -1, 0, 1, -0.5, 0.5, INF, -INF, NAN, '', '0', '0.5', 'result', [], $object, $stream];
+$cases = $bad;
+$base = ['rc' => 0, 'mbps' => 2.5, 'secs' => 0.5];
+foreach (array_keys($base) as $field) {
+    $missing = $base;
+    unset($missing[$field]);
+    $cases[] = $missing;
+    foreach ($bad as $value) {
+        if ($field === 'rc' ? is_int($value)
+            : ($value === null || ((is_int($value) || is_float($value)) && is_finite($value) && $value >= 0))) continue;
+        $cases[] = array_replace($base, [$field => $value]);
+    }
+}
+$valid = true;
+foreach ($cases as $response) {
+    $GLOBALS['response'] = $response;
+    [[, $caught], $events] = operationObserve('pmssTestingOperationCapture', [__NAMESPACE__.'\consume']);
+    $valid = $valid && $caught instanceof \RuntimeException
+        && $caught->getMessage() === 'Invalid dd job result'
+        && $events === [['run', '/fixture/data', 2, 0], ['output', '']];
+}
+$open = is_resource($stream);
+$position = ftell($stream);
+fclose($stream);
+echo json_encode([$valid && $object->conversions === 0, $open, $position === 0]);
+PHP));
+    }
+
+    public function testValidResultsKeepPayloadTypesAndPublicationBeforeDisplay(): void
+    {
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$valid = true;
+// Preserve null measurements, integer/float types, failed statuses and extension fields.
+foreach ([[0, 2.5, 0.5], [0, 0, 0], [0, 2, 1], [0, 0.0, 0.0],
+    [0, PHP_INT_MAX, PHP_INT_MAX], [0, 1.0e100, 1.0e100], [0, null, null],
+    [1, null, null], [124, null, null], [-1, null, null],
+    [0, 2.5, null], [0, null, 0.5], [1, 2.5, 0.5]] as [$rc, $mbps, $secs]) {
+    $GLOBALS['response'] = $response = ['rc' => $rc, 'mbps' => $mbps, 'secs' => $secs, 'extension' => ['kept']];
+    [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture', [__NAMESPACE__.'\consume']);
+    $entry = ['run_id' => 'fixture', 'test' => 'fixture-dd',
+        'params' => ['bs' => '1M', 'count' => 2, 'skip_blocks' => 0], 'ok' => $rc === 0 && $mbps !== null];
+    $entry += $mbps !== null ? ['metrics' => ['seqread_MBps' => $mbps, 'elapsed_s' => $secs]]
+        : ['error' => 'dd parse failed'];
+    $text = '/fixture/data'."\t".($mbps === null ? 'n/a' : number_format($mbps, 2))."\n";
+    $valid = $valid && $caught === null && $result === $response
+        && $events === [['run', '/fixture/data', 2, 0], ['append', '/fixture/log', $entry], ['output', $text]];
+}
+echo json_encode([$valid]);
+PHP));
+    }
+
+    public function testRunnerAndPublicationThrowablesRetainIdentityWithoutDisplay(): void
+    {
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$valid = true;
+foreach (['run', 'append'] as $phase) foreach ([new \RuntimeException('job fault'), new \Error('job fault')] as $failure) {
+    $GLOBALS['response'] = ['rc' => 0, 'mbps' => 2.5, 'secs' => 0.5];
+    $GLOBALS['faults'] = [$phase => $failure];
+    [[, $caught], $events] = operationObserve('pmssTestingOperationCapture', [__NAMESPACE__.'\consume']);
+    $expected = [['run', '/fixture/data', 2, 0]];
+    if ($phase === 'append') $expected[] = ['append', '/fixture/log', ['run_id' => 'fixture', 'test' => 'fixture-dd',
+        'params' => ['bs' => '1M', 'count' => 2, 'skip_blocks' => 0], 'ok' => true,
+        'metrics' => ['seqread_MBps' => 2.5, 'elapsed_s' => 0.5]]];
+    $expected[] = ['output', ''];
+    $valid = $valid && $caught === $failure && $events === $expected;
+}
+echo json_encode([$valid]);
+PHP));
+    }
+
+    /** Load scripts/lib/storageBenchmark/jobs.php beside in-memory runner and log observations. */
+    private function fixture(): string
+    {
+        return \PMSS\Testing\ProcessFixture\source('BenchmarkDdJobResultFixture', ['observe', 'operationObserve', 'warningsThrow'])
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'.<<<'PHP'
+function storageBenchmarkAppendJsonLine($path, $entry) { observe(['append', $path, $entry], null, 'append'); }
+function consume() {
+    $runner = static function ($path, $count, $skip) {
+        return observe(['run', $path, $count, $skip], $GLOBALS['response'], 'run');
+    };
+    ob_start();
+    try {
+        // A small device fixes the offset without random sampling or real I/O.
+        return storageBenchmarkDdTestRun('/fixture/log', '/fixture/data', ['run_id' => 'fixture'],
+            'fixture-dd', 2097152, 2097152, "%s\t%s\n", $runner);
+    } finally {
+        observe(['output', ob_get_clean()], null, 'output');
+    }
+}
+$GLOBALS['faults'] = [];
+warningsThrow();
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark/jobs.php', 'BenchmarkDdJobResultFixture');
+    }
+}

@@ -213,6 +213,16 @@ identity stay unchanged (ADR 0178). `StorageBenchmarkJobResultSafetyTest`
 intercepts runners and JSONL publication without executing benchmarks or writing
 logs. Tests run on the testing machine; devbox checks changed-file PHP syntax.
 
+The shared dd executor requires an array result, a native integer exit status
+and explicit `mbps`/`secs` fields containing null or finite nonnegative native
+numbers. Malformed results raise `RuntimeException('Invalid dd job result')`
+before JSONL publication or terminal formatting. Valid result types, extension
+fields, null measurements, record bytes and publication-before-display order
+stay unchanged (ADR 0178). `StorageBenchmarkDdJobResultSafetyTest` intercepts
+runners and publication, checking malformed evidence, caller-owned streams and
+throwable identity. Tests run on the testing machine; devbox checks changed-file
+PHP syntax only.
+
 The 2026-12-13 mode-3 survey rechecked whole-tree PHP size rankings, then
 inspected CLI helpers, updater services, resource statistics, tracker cleanup,
 MOTD, benchmark execution and diagnostic collection beyond recent commits.

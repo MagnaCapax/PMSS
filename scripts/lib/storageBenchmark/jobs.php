@@ -38,6 +38,17 @@ function storageBenchmarkDdTestRun(string $jsonLog, string $path, array $row, st
     $skip = $size > ($count * 1024 * 1024 + 4 * 1024 * 1024)
         ? random_int(0, (int) floor(($size - $count * 1024 * 1024) / (1024 * 1024))) : 0;
     $dd = ($runner ?: 'storageBenchmarkDdSeqread')($path, $count, $skip);
+    // Validate before publication or formatting can consume malformed runner evidence.
+    if (!is_array($dd) || !is_int($dd['rc'] ?? null)) {
+        throw new \RuntimeException('Invalid dd job result');
+    }
+    foreach (['mbps', 'secs'] as $field) {
+        if (!array_key_exists($field, $dd) || ($dd[$field] !== null
+            && ((!is_int($dd[$field]) && !is_float($dd[$field]))
+                || pmssFiniteNonNegativeFloat($dd[$field]) === null))) {
+            throw new \RuntimeException('Invalid dd job result');
+        }
+    }
     storageBenchmarkAppendJsonLine($jsonLog, storageBenchmarkDdResultEntry($row, $test, $count, $skip, $dd));
     printf($format, $path, $dd['mbps'] !== null ? number_format($dd['mbps'], 2) : 'n/a');
     return $dd;
