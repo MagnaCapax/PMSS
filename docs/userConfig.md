@@ -63,3 +63,20 @@ Usage
 - If `RAM_MiB` is below `245`, PMSS persists `dockerEnabled=false` for safety.
 - Named resource options override legacy positional values, and `USERNAME` plus named options reuses the stored RAM/quota baseline without reapplying it to the kernel disk quota. Only the full positional form changes the kernel disk quota.
 - Use `userConfigCgroup.php` directly when you only need targeted slice tuning without the wider quota and service orchestration performed by `userConfig.php`.
+
+## Resource parsing compatibility
+
+The shared `pmssUserConfigCliResources()` traversal preserves three projections
+([ADR 0080](adr/0080-shared-cli-resource-projection.md)). Their empty-option
+precedence differs. With positional CPU weight `200` and named `cpu-weight` set
+to the empty string, the helper returns:
+
+| Projection | `CPUWeight` result |
+| --- | --- |
+| `raw` creation | Field omitted |
+| `explicit` update | Integer `200` from the positional slot |
+| `resolved` update | Integer `0` from converting the empty named value |
+
+`userConfigCliCharacterizationTest::testResourceModesKeepRawCreationAndUpdatePresenceSemantics()`
+locks this matrix. These are intermediate parser results, before resource policy
+application; sharing the traversal does not make the three projections interchangeable.
