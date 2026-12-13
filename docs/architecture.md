@@ -881,6 +881,11 @@ Keep the canonical installer/update details under `docs/install.md` and
   Valid text, match precedence, field order and findings remain unchanged.
   `StorageHealthDeviceTextSafetyTest` covers direct parsing without host probes;
   execution stays on the testing machine, with changed-file PHP syntax checks here.
+  The shared metric helper also skips non-string and NUL-containing chunks before
+  matching, retaining existing metrics and continuing with intact chunks. Direct
+  calls cannot invoke conversion hooks or extract a plausible corrupt prefix.
+  Clean chunk order, first-match extraction, target aliases and overflow handling
+  are covered by `StorageHealthMetricChunkSafetyTest` on the testing machine.
 - **scripts/lib/storageBenchmark.php** – Stable CLI and guarded probe facade.
   `storageBenchmark/cli.php` owns option policy, `file.php` owns reservation and
   inode-checked cleanup, `device.php` owns member-device reads, and `fio.php`

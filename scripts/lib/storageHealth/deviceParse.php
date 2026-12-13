@@ -104,6 +104,8 @@ function pmssStorageHealthMetricIncreaseFlags(array $metrics, ?array $previous, 
 function pmssStorageHealthMetricsParse(array $chunks, array $patterns, array $metrics): array
 {
     foreach ($chunks as $chunk) {
+        // Direct callers cannot supply counters through coercion or a corrupt text prefix.
+        if (!is_string($chunk) || pmssFilesystemPathHasNulByte($chunk)) continue;
         foreach ($patterns as $pattern => $targets) {
             if (preg_match($pattern, $chunk, $matches) !== 1) continue;
             // Oversized probe counters are unavailable, never saturated measurements.
