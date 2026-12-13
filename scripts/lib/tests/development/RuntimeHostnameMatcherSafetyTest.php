@@ -1,0 +1,114 @@
+<?php
+/** Verify hostname matcher evidence, grammar and probe order without host access. */
+namespace PMSS\Tests;
+
+require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+
+final class RuntimeHostnameMatcherSafetyTest extends TestCase
+{
+    public function testWhitespaceMatcherFailureRefusesBeforeIpv4OrShapeChecks(): void
+    {
+        // Even IPv4 must not bypass an unavailable whitespace check.
+        $this->assertSame(array_fill(0, 12, [false, ['space']]),
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$GLOBALS['results']['space'] = false;
+$rows = [];
+foreach (['node', 'node.example.test', 'Node-01.Example.Test', '192.0.2.1', "node\n", 'node..test'] as $hostname) {
+    foreach ([true, false] as $allow) $rows[] = hostnameObserve($hostname, $allow);
+}
+echo json_encode($rows);
+PHP));
+    }
+
+    public function testOnlyNativeMatcherResultsAuthorizeFurtherValidation(): void
+    {
+        // Truthy and falsey malformed observations cannot stand in for PCRE's integer results.
+        $expected = array_merge(array_fill(0, 7, [false, ['space']]),
+            array_fill(0, 10, [false, ['space', 'ipv4', 'shape']]));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$rows = [];
+foreach ([null, true, '0', '1', [], new \stdClass(), 0.0] as $result) {
+    $GLOBALS['results'] = ['space' => $result];
+    $rows[] = hostnameObserve();
+}
+foreach ([false, null, 0, true, '1', 2, [], new \stdClass(), 1.0, -1] as $result) {
+    $GLOBALS['results'] = ['shape' => $result];
+    $rows[] = hostnameObserve();
+}
+echo json_encode($rows);
+PHP));
+    }
+
+    public function testNativeResultsRetainHostnameGrammarAndIpv4Policy(): void
+    {
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$failures = [];
+$maximum = str_repeat('a', 63).'.'.str_repeat('b', 63).'.'.str_repeat('c', 63).'.'.str_repeat('d', 61);
+foreach ([
+    ['node', true, true], ['Node-01.Example.Test', true, true], ['a', true, true],
+    ['192.0.2.1', true, false], ['999.999.999.999', true, true], [$maximum, true, true],
+    ['', false, false], [$maximum.'e', false, false], [str_repeat('a', 64).'.test', false, false],
+    ['-node.test', false, false], ['node-.test', false, false], ['node..test', false, false],
+    ['.node.test', false, false], ['node.test.', false, false], ['node_test', false, false],
+    ['node/test', false, false], ['2001:db8::1', false, false], ["n\xc3\xb6de.test", false, false],
+    ["node\n", false, false], ["node\r\n", false, false], ["node\tname", false, false],
+    [' node', false, false], ["\0node", false, false], ["node\0", false, false],
+] as $index => [$hostname, $allowed, $denied]) {
+    foreach ([true, false] as $allow) {
+        if (hostnameObserve($hostname, $allow)[0] !== ($allow ? $allowed : $denied)) $failures[] = [$index, $allow];
+    }
+}
+echo json_encode($failures);
+PHP));
+    }
+
+    public function testShortCircuitOrderAndNativeMatchesStayUnchanged(): void
+    {
+        $this->assertSame([[false, []], [false, ['space']], [false, ['space']],
+            [true, ['space', 'ipv4']], [false, ['space', 'ipv4']],
+            [true, ['space', 'ipv4', 'shape']]], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+echo json_encode([hostnameObserve(''), hostnameObserve(str_repeat('a', 254)), hostnameObserve("node\n"),
+    hostnameObserve('192.0.2.1'), hostnameObserve('192.0.2.1', false), hostnameObserve()]);
+PHP));
+    }
+
+    public function testObservationThrowablesRetainIdentityAndStopLaterProbes(): void
+    {
+        $expected = [];
+        foreach ([['space'], ['space', 'ipv4'], ['space', 'ipv4', 'shape']] as $events) {
+            foreach ([0, 1] as $kind) $expected[] = [null, true, $events];
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$rows = [];
+foreach (['space', 'ipv4', 'shape'] as $phase) {
+    foreach (caseKinds([$phase => 'matcher fault']) as $kind) {
+        [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
+            [__NAMESPACE__.'\\pmssHostnameIsValid', ['node.example.test']]);
+        $rows[] = [$result, $caught === $GLOBALS['faults'][$phase], $events];
+    }
+}
+echo json_encode($rows);
+PHP));
+    }
+
+    /** Intercept scripts/lib/runtime/filesystemHost.php with child-local observation shims. */
+    private function fixture(): string
+    {
+        return \PMSS\Testing\ProcessFixture\source('RuntimeHostnameMatcherFixture',
+            ['observe', 'operationObserve', 'caseKinds', 'warningsThrow']).<<<'PHP'
+$GLOBALS['results'] = [];
+function preg_match($pattern, $subject) {
+    $phase = $pattern === '/\s/' ? 'space' : 'shape';
+    observe($phase);
+    return array_key_exists($phase, $GLOBALS['results']) ? $GLOBALS['results'][$phase] : \preg_match($pattern, $subject);
+}
+function filter_var($value, $filter, $flags) { observe('ipv4'); return \filter_var($value, $filter, $flags); }
+function hostnameObserve($hostname = 'node.example.test', $allow = true) {
+    return operationObserve(__NAMESPACE__.'\\pmssHostnameIsValid', [$hostname, $allow]);
+}
+warningsThrow();
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemHost.php', 'RuntimeHostnameMatcherFixture');
+    }
+}
