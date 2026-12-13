@@ -5,12 +5,18 @@
 function pmssCommandWithTimeout(int $seconds, callable $callback, array $arguments = [])
 {
     $previousTimeout = getenv('PMSS_COMMAND_TIMEOUT');
-    putenv('PMSS_COMMAND_TIMEOUT='.(string) $seconds);
-    try {
-        return $callback(...$arguments);
-    } finally {
-        putenv($previousTimeout === false ? 'PMSS_COMMAND_TIMEOUT' : 'PMSS_COMMAND_TIMEOUT='.$previousTimeout);
+    // Never launch work under a deadline that failed to install.
+    if (putenv('PMSS_COMMAND_TIMEOUT='.(string) $seconds) !== true) {
+        throw new \RuntimeException('Unable to set command timeout override');
     }
+    try {
+        $result = $callback(...$arguments);
+    } finally {
+        $restored = putenv($previousTimeout === false ? 'PMSS_COMMAND_TIMEOUT' : 'PMSS_COMMAND_TIMEOUT='.$previousTimeout);
+    }
+    // Callback faults retain their identity; successful work still requires restoration.
+    if ($restored !== true) throw new \RuntimeException('Unable to restore command timeout override');
+    return $result;
 }
 
 /**

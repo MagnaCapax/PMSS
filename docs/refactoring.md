@@ -1,5 +1,15 @@
 # Refactoring Guidelines
 
+Temporary command deadlines require native `true` from `putenv()` before invoking
+the callback. A failed installation raises `RuntimeException` without dispatching
+work; a failed restoration cannot report a successful callback result. Callback
+throwables retain their identity when restoration returns failure, and thrown
+environment faults retain the existing finally precedence. Successful writes keep
+argument forwarding, callback results and exact unset/empty/prior-value restoration
+unchanged (ADR 0273). `RuntimeCommandTimeoutEnvironmentSafetyTest` intercepts all
+environment operations without launching commands or changing process state.
+Tests run on the testing machine; devbox checks changed-file PHP syntax only.
+
 Colon-record lookup in `runtime/filesystemRead.php` requires a successful
 no-match from the forbidden-byte matcher before probing or reading the record
 file. Matcher failure returns the existing unavailable `null` result. Successful
