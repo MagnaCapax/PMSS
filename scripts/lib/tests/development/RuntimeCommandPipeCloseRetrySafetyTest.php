@@ -70,4 +70,56 @@ foreach ($cases as [$mode, $slots, $errorFirst]) {
 echo json_encode($results);
 PHP));
     }
+
+    /** A nonthrowing close that never retires its stream must fail after the bounded retry. */
+    public function testExhaustedRetriesReportFailureAndStillCloseEveryOtherPipe(): void
+    {
+        $this->assertSame([], $this->pmssRunInlinePhpJson('namespace CommandPipeCloseExhaustionFixture; require '.
+            var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
+function fclose($handle) {
+    $slot = array_search($handle, $GLOBALS['handles'], true);
+    $GLOBALS['events'][] = $slot;
+    if (in_array($slot, $GLOBALS['slots'], true)) return $GLOBALS['value'];
+    \fclose($handle);
+    if ($slot === $GLOBALS['faultSlot']) throw $GLOBALS['fault'];
+    return true;
+}
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', 'CommandPipeCloseExhaustionFixture')
+            .<<<'PHP'
+$failures = [];
+foreach ([false, null, true, 0, 1, 1.0, '1', [], ['unused']] as $valueIndex => $value)
+foreach ([[], [0], [1], [2], [0, 2], [0, 1, 2]] as $slots)
+foreach ([null, 0, 1, 2] as $faultSlot)
+foreach ([false, true] as $errorFirst) {
+    if (in_array($faultSlot, $slots, true)) continue;
+    $GLOBALS['handles'] = $GLOBALS['events'] = [];
+    $GLOBALS['slots'] = $slots; $GLOBALS['value'] = $value; $GLOBALS['faultSlot'] = $faultSlot;
+    $GLOBALS['fault'] = $errorFirst ? new \Error('close fault') : new \RuntimeException('close fault');
+    $events = [];
+    foreach (range(0, 2) as $slot) {
+        $GLOBALS['handles'][] = \pmssTestingMemoryStreamCreate();
+        $events[] = $slot;
+        if (in_array($slot, $slots, true)) $events[] = $slot;
+    }
+    $closed = \pmssTestingClosedMemoryStreamCreate();
+    $context = stream_context_create();
+    [$result, $caught, $live] = \pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssProcessPipesClose',
+        $GLOBALS['handles'], [array_merge([null, false, $closed, $context], $GLOBALS['handles'])]);
+    // The first exhausted pipe wins over later throwables, and earlier throwables retain identity.
+    if ($faultSlot !== null && $faultSlot < ($slots[0] ?? PHP_INT_MAX)) {
+        $expected = $caught === $GLOBALS['fault'];
+    } elseif ($slots !== []) {
+        $expected = $caught instanceof \RuntimeException
+            && get_class($caught) === \RuntimeException::class && $caught->getMessage() === 'Unable to close command pipe';
+    } else {
+        $expected = $caught === null;
+    }
+    // Observe still-live streams before the fixture closes them with native fclose().
+    if (!$expected || $result !== null || $live !== count($slots) || $GLOBALS['events'] !== $events
+        || !is_resource($context)) $failures[] = [$valueIndex, $slots, $faultSlot, $errorFirst];
+}
+echo json_encode($failures);
+PHP));
+    }
 }

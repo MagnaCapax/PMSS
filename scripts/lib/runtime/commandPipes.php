@@ -22,6 +22,10 @@ function pmssProcessPipesClose(array $pipes): void
                 if ($failure === null) $failure = $error;
             }
         }
+        // Exhausted retries cannot silently certify cleanup while an owned stream remains live.
+        if ($failure === null && pmssStreamHandleIsOpen($pipe)) {
+            $failure = new \RuntimeException('Unable to close command pipe');
+        }
     }
     if ($failure !== null) throw $failure;
 }

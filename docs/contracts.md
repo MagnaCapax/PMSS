@@ -518,6 +518,16 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   unchanged. `RuntimeCommandFailureCleanupSafetyTest` injects cleanup faults
   with memory streams and process stubs on the testing machine.
 
+- Command-pipe closure retries each live stream once and attempts every remaining
+  close before reporting failure. A stream still open after both nonthrowing
+  attempts raises `RuntimeException('Unable to close command pipe')` unless an
+  earlier close already threw. The first failure retains precedence; thrown
+  exceptions/errors retain their identity. A false result after actual closure
+  remains harmless, and invalid or already-closed handles stay untouched.
+  `RuntimeCommandPipeCloseRetrySafetyTest` covers exhausted retries, recovery,
+  operation order and mixed failure precedence with memory streams. Tests run on
+  the testing machine; devbox checks changed-file PHP syntax only (ADR 0220).
+
 - Command output draining treats a failed `fread()` like a failed `stream_select()`:
   it stops polling, retains captured bytes, appends the caller's optional stream
   diagnostic once and leaves `timed_out` false. Empty reads still allow polling;
