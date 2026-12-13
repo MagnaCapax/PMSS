@@ -1388,6 +1388,15 @@ Sub-handlers:
   - Disables/stops system lighttpd; limits lingering `lighttpd` and `php-cgi` cleanup to the effective UIDs of `root` and `www-data`, preserving tenant processes and the existing low-space stop guard. Missing service accounts skip their cleanup.
   - Enables nginx, regenerates all per-user nginx configs from the freshly staged templates without restarting nginx, and hardens `/home` perms.
   - A final nginx config refresh and validated reload runs later in `scripts/util/update-step2.php` after app installers finish.
+  - Phase-2 decomposition also has source-layout characterization:
+    `UpdateCompressionCharacterizationTest::testInlineHelperCompressionContractsStayLocal()`
+    requires the lighttpd permission-adjustment and MediaArea bootstrap-cleanup
+    blocks directly in `scripts/util/update-step2.php`. A behavior-equivalent
+    move of those blocks still changes this tested contract. The mode-3 survey
+    left them in place because that test is in the run's cooling period.
+    Runtime LOC delta 0; concepts delta 0; no new behavior lock was added and
+    the simplification objective remains unmet. This is a survey result, not
+    evidence that other phase-2 decompositions are impossible.
 
 - pmssApplyRuntimeTemplates(): void
   - Installs `rc.local`, systemd `system.conf`, `sshd_config`, and the
