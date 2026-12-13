@@ -1,7 +1,8 @@
 <?php
 /** Checked executable discovery; loaded by environment.php. @license GPL-3.0-only */
 
-function pmssCommandBinaryNameIsSafe(string $binary): bool { return preg_match('/^[A-Za-z0-9._+-]+$/', $binary) === 1; }
+// Consume the entire token: $ also matches before a final newline in a raw process name.
+function pmssCommandBinaryNameIsSafe(string $binary): bool { return preg_match('/^[A-Za-z0-9._+-]+\z/', $binary) === 1; }
 function pmssCommandPathCandidateIsSafe(string $path): bool { return strpos($path, '/') === 0 && strpbrk($path, "\0\r\n") === false; }
 
 function pmssCommandPath(string $binary): string
