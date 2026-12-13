@@ -2,10 +2,9 @@
 /** Verify boolean probe evidence in scripts/lib/blockDeviceLeaves.php without host I/O. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class BlockDeviceLeavesProbeSafetyTest extends TestCase
+class BlockDeviceLeavesProbeSafetyTest extends InputObservationTestCase
 {
     /** Neither truthy nor falsey substitutes can select a branch or certify a leaf. */
     public function testMalformedProbesStopBeforeDerivedLookups(): void
@@ -106,8 +105,8 @@ PHP
     /** Intercept every filesystem operation; shared containers expose conversions and consumption. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('BlockDeviceLeavesProbeFixture', ['observe', 'operationObserve'])
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('BlockDeviceLeavesProbeFixture',
+            'scripts/lib/blockDeviceLeaves.php', <<<'PHP'
 function is_dir($path) {
     $phase = $path === '/fixture/sys/sda1' ? 'directory' : ($path === '/fixture/sys/sda' ? 'parent' : 'other');
     return observe(['dir', $path], $GLOBALS['phase'] === $phase ? $GLOBALS['value'] : true, $phase);
@@ -131,8 +130,7 @@ function walkObserve($phase, $value, $stack = false, $failure = null) {
     return operationObserve(__NAMESPACE__.'\\pmssBlockDeviceLeaves', [$stack ? 'top0' : 'sda1', '/fixture/sys',
         __NAMESPACE__.'\\glob', static function ($name) { observe(['visit', $name], null, 'visit'); }]);
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/blockDeviceLeaves.php', 'BlockDeviceLeavesProbeFixture');
+        );
     }
 }

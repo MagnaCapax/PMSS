@@ -2,10 +2,9 @@
 /** Guard FireQOS UID/cap observation types in scripts/lib/network/fireqos.php without host I/O. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class NetworkFireqosObservationTypeSafetyTest extends TestCase
+class NetworkFireqosObservationTypeSafetyTest extends InputObservationTestCase
 {
     public function testNonTextObservationsKeepFallbacksWithoutConversionOrConsumption(): void
     {
@@ -57,8 +56,8 @@ PHP));
     /** Intercept acquisition beside the real cap resolver; promote all warnings to exceptions. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('FireqosObservationTypeFixture', ['observe', 'operationObserve'])
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('FireqosObservationTypeFixture',
+            'scripts/lib/network/fireqos.php', <<<'PHP'
 function pmssResolvePathFromEnv($key, $default) { return '/fixture/state'; }
 function shell_exec($command) { return observe(['uid', $command], array_shift($GLOBALS['uids']), 'uid'); }
 function is_file($path) { return observe(['marker', $path], $path === '/fixture/state/fixtur01.enabled', 'marker'); }
@@ -72,8 +71,7 @@ function capsObserve($uid, $cap) {
     return operationObserve(__NAMESPACE__.'\\networkFireqosUserCaps',
         [['throttle' => ['max' => 90]], ['fixtur01', 'fixtur02']]);
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/network/fireqos.php', 'FireqosObservationTypeFixture');
+        );
     }
 }

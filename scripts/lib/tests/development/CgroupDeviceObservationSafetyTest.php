@@ -2,10 +2,9 @@
 /** Verify raw device discovery in scripts/lib/cgroup/readIopsStorage.php without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class CgroupDeviceObservationSafetyTest extends TestCase
+class CgroupDeviceObservationSafetyTest extends InputObservationTestCase
 {
     /** Corrupt targets must stop before command lookup, execution or topology discovery. */
     public function testNulPathsAreRejectedBeforeDiscovery(): void
@@ -114,8 +113,8 @@ PHP
     /** Intercept all commands, filesystem reads and topology walks, including default callbacks. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('CgroupDeviceObservationFixture', ['observe', 'operationObserve'])
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('CgroupDeviceObservationFixture',
+            'scripts/lib/cgroup/readIopsStorage.php', <<<'PHP'
 function pmssCommandPath($name) { return observe(['lookup', $name], '/fixture/findmnt', 'lookup'); }
 function shell_exec($command) { return observe(['shell', $command], $GLOBALS['raw'], 'shell'); }
 function runner($command) { return observe(['runner', $command], $GLOBALS['raw'], 'runner'); }
@@ -125,8 +124,7 @@ function glob($pattern) { return observe(['glob', $pattern], [], 'glob'); }
 function pmssBlockDeviceLeaves($device, $root, $globber) {
     return observe(['topology', $device, $root], ['leaves' => [], 'complete' => true], 'topology');
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/readIopsStorage.php', 'CgroupDeviceObservationFixture');
+        );
     }
 }

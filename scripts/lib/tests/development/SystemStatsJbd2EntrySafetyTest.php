@@ -2,12 +2,11 @@
 /** Verify journal directory-entry types and acquisition refusal without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/systemStats/jbd2.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 
-final class SystemStatsJbd2EntrySafetyTest extends TestCase
+final class SystemStatsJbd2EntrySafetyTest extends InputObservationTestCase
 {
     public function testMalformedEntriesCannotConvertConsumeOrCertifyASibling(): void
     {
@@ -74,8 +73,8 @@ PHP));
     /** Load scripts/lib/systemStats/observe.php beside synthetic discovery reads and the real selector. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('SystemStatsJbd2EntryFixture', ['observe', 'operationObserve', 'warningsThrow'])
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('SystemStatsJbd2EntryFixture',
+            'scripts/lib/systemStats/observe.php', <<<'PHP'
 function discoveryEvents() {
     return [['read', '/fixture/mounts'], ['link', '/fixture/sys/9:1'], ['scan', '/fixture/journal']];
 }
@@ -89,8 +88,7 @@ function readObserve($entries) {
     $GLOBALS['entries'] = $entries;
     return operationObserve(__NAMESPACE__.'\\pmssSystemStatsJbd2HomeRead', ['/fixture/mounts', '/fixture/sys', '/fixture/journal']);
 }
-warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/systemStats/observe.php', 'SystemStatsJbd2EntryFixture');
+        , ['observe', 'operationObserve', 'warningsThrow']);
     }
 }

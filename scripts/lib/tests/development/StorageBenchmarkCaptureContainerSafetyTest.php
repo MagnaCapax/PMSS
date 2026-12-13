@@ -2,10 +2,9 @@
 /** Verify benchmark capture containers before offset access with intercepted command and publication boundaries. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class StorageBenchmarkCaptureContainerSafetyTest extends TestCase
+class StorageBenchmarkCaptureContainerSafetyTest extends InputObservationTestCase
 {
     public function testMalformedContainersStayUnavailableWithoutOffsetOrConversionHooks(): void
     {
@@ -70,8 +69,8 @@ PHP));
     /** Load scripts/lib/storageBenchmark.php and device.php beside command shims; no host probes run. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('BenchmarkCaptureContainerFixture', ['observe', 'operationObserve']).'require_once '
-            .var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('BenchmarkCaptureContainerFixture',
+            'scripts/lib/storageBenchmark.php', <<<'PHP'
 function pmssCommandCapture($command, $timeout) {
     return observe([$command, $timeout], $GLOBALS['capture'], 'capture');
 }
@@ -90,9 +89,7 @@ function captureObserve($capture, $rc) {
     });
     return array_merge($result, [$events]);
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php',
-            'BenchmarkCaptureContainerFixture', ['storageBenchmark/device.php']);
+        , ['observe', 'operationObserve'], ['storageBenchmark/device.php']);
     }
 }

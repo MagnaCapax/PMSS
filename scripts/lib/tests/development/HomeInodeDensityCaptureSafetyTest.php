@@ -2,10 +2,9 @@
 /** Verify inode-density capture validation without commands or filesystem observations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class HomeInodeDensityCaptureSafetyTest extends TestCase
+class HomeInodeDensityCaptureSafetyTest extends InputObservationTestCase
 {
     /** Pin the directory probe and stat command independently of the parser. */
     private const PROBE_EVENTS = [['directory', '/fixture/home'], ['build', 'stat', ['-f', '-c', '%S %b %c', '/fixture/home']],
@@ -85,8 +84,8 @@ PHP
     /** Load scripts/lib/update/filesystem.php and its stat module with every host operation intercepted. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('HomeInodeCaptureFixture', ['observe', 'operationObserve']).'require_once '
-            .var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('HomeInodeCaptureFixture',
+            'scripts/lib/update/filesystem.php', <<<'PHP'
 function is_dir($path) { return observe(['directory', $path], true, 'directory'); }
 function pmssBuildCommand($binary, $args) { return observe(['build', $binary, $args], 'fixture-stat', 'build'); }
 function runStep($description, $command) {
@@ -101,9 +100,7 @@ function check($capture, $rc = 0) {
     return operationObserve(__NAMESPACE__.'\\pmssHomeInodeDensityCheck',
         [static function ($message) { observe(['log', $message], null, 'log'); }, '/fixture/home', 262144])[1];
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/filesystem.php',
-            'HomeInodeCaptureFixture', ['filesystemStat.php']);
+        , ['observe', 'operationObserve'], ['filesystemStat.php']);
     }
 }

@@ -2,10 +2,9 @@
 /** Guard partition discovery in scripts/lib/cgroup/readIopsStorage.php without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class CgroupPartitionDiscoverySafetyTest extends TestCase
+class CgroupPartitionDiscoverySafetyTest extends InputObservationTestCase
 {
     /** The discovery pattern is fixed independently of the observed paths. */
     private const DISCOVERY_EVENTS = [['glob', '/sys/block/*/sda1/partition']];
@@ -121,8 +120,8 @@ PHP
     /** Inject discovery and intercept default or injected reads without filesystem access. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('CgroupPartitionDiscoveryFixture', ['observe', 'operationObserve'])
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('CgroupPartitionDiscoveryFixture',
+            'scripts/lib/cgroup/readIopsStorage.php', <<<'PHP'
 function glob($pattern) { return observe(['glob', $pattern], $GLOBALS['paths'], 'glob'); }
 function file_get_contents($path) { return observe(['read', $path], " \t8:0\r\n", 'read'); }
 function resolveObserve($paths, $injected): array {
@@ -130,8 +129,7 @@ function resolveObserve($paths, $injected): array {
     return operationObserve(__NAMESPACE__.'\\pmssCgroupPolicyDeviceMajorMinorResolve',
         ['/dev/sda1', $injected ? __NAMESPACE__.'\\file_get_contents' : null, __NAMESPACE__.'\\glob']);
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/readIopsStorage.php', 'CgroupPartitionDiscoveryFixture');
+        );
     }
 }

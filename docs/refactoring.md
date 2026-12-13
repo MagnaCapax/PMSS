@@ -1256,6 +1256,14 @@ callers retain file guards, schema checks, and missing/malformed-data fallbacks.
 
 ## Helper Extraction Rules
 
+Fourteen input-observation fixtures share `testing/InputObservationTestCase.php`
+for ordered observation imports, child-local input helpers, caller shims, warning
+promotion and namespaced library loading. Callers retain namespaces, import order,
+module order, shim bodies, input matrices and assertions. Fixtures with different
+helper dependencies or warning timing retain their own setup. Runtime code and the
+protected harness are unchanged; tests run on the testing VM/CI, with changed-file
+PHP syntax checks on the devbox.
+
 Duplication fingerprints select candidates; they do not prove equivalence.
 For fixtures that assemble PHP strings, compare the embedded source before
 extracting the surrounding wrapper. Treating a heredoc as one normalized literal

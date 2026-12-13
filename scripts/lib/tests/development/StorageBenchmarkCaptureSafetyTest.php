@@ -2,10 +2,9 @@
 /** Verify storage benchmark capture types before field decoding without running commands. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class StorageBenchmarkCaptureSafetyTest extends TestCase
+class StorageBenchmarkCaptureSafetyTest extends InputObservationTestCase
 {
     /** Pin command bytes and timeout independently of the capture-field decoder. */
     private const CAPTURE_EVENTS = [['fixture command', 30], ['fixture command', 30], ["blockdev --getsize64 '/dev/fixture'", 30]];
@@ -109,8 +108,8 @@ PHP));
     /** Intercept scripts/lib/storageBenchmark.php captures and load its device-size consumer. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('BenchmarkCaptureFixture', ['observe', 'caseKinds', 'operationObserve'])
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('BenchmarkCaptureFixture',
+            'scripts/lib/storageBenchmark.php', <<<'PHP'
 function pmssCommandCapture($command, $timeout) {
     observe([$command, $timeout], null, 'capture');
     return $GLOBALS['capture'];
@@ -122,9 +121,7 @@ function captureObserve($capture) {
         storageBenchmarkCommandFieldRead('fixture command', true),
         storageBenchmarkDeviceSizeBytesRead('/dev/fixture')]; });
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php',
-            'BenchmarkCaptureFixture', ['storageBenchmark/device.php']);
+        , ['observe', 'caseKinds', 'operationObserve'], ['storageBenchmark/device.php']);
     }
 }

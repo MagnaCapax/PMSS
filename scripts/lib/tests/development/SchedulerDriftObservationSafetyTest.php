@@ -2,11 +2,10 @@
 /** Guard scheduler observation types in scripts/lib/cgroup/schedulerDrift.php without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
-class SchedulerDriftObservationSafetyTest extends TestCase
+class SchedulerDriftObservationSafetyTest extends InputObservationTestCase
 {
     /** Malformed reads cannot certify even a partial result or invoke text conversion. */
     public function testNonTextReadsRefuseBeforeParsingOrLaterLeafReads(): void
@@ -95,8 +94,8 @@ PHP));
     /** Intercept every topology and scheduler read; only input-fixture memory streams are acquired. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('SchedulerDriftObservationFixture', ['observe', 'operationObserve'])
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('SchedulerDriftObservationFixture',
+            'scripts/lib/cgroup/schedulerDrift.php', <<<'PHP'
 function pmssBlockDeviceLeaves($device, $root, $globber) {
     return observe(['topology', $device, $root],
         ['leaves' => array_keys($GLOBALS['schedulers']), 'complete' => $GLOBALS['complete'] ?? true], 'topology');
@@ -104,9 +103,7 @@ function pmssBlockDeviceLeaves($device, $root, $globber) {
 function file_get_contents($path) {
     return observe(['read', $path], $GLOBALS['schedulers'][basename(dirname($path, 2))], 'read');
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace(
-            'scripts/lib/cgroup/schedulerDrift.php', 'SchedulerDriftObservationFixture');
+        );
     }
 }

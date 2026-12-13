@@ -1,12 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/runtime.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 
-class RuntimeDirectoryEntriesTest extends TestCase
+class RuntimeDirectoryEntriesTest extends InputObservationTestCase
 {
     public function testMalformedPathsReturnScanFailure(): void
     {
@@ -114,15 +113,14 @@ PHP));
     /** Intercept scripts/lib/runtime/filesystem.php scans; no directory or pathname is probed. */
     private function scanFixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('RuntimeDirectoryScanFixture', ['caseStart', 'observe', 'operationObserve'])
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('RuntimeDirectoryScanFixture',
+            'scripts/lib/runtime/filesystem.php', <<<'PHP'
 function scandir($path) { return observe(['scan', $path], $GLOBALS['entries'] ?? null, 'scan'); }
 function scanObserve($entries, $path = '/fixture/directory') {
     $GLOBALS['entries'] = $entries;
     return operationObserve(__NAMESPACE__.'\\pmssDirectoryEntriesRead', [$path]);
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'RuntimeDirectoryScanFixture');
+        , ['caseStart', 'observe', 'operationObserve']);
     }
 }

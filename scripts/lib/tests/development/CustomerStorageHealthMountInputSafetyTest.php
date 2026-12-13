@@ -2,10 +2,9 @@
 /** Verify customer-local RAID mount acquisition without host filesystem observations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class CustomerStorageHealthMountInputSafetyTest extends TestCase
+class CustomerStorageHealthMountInputSafetyTest extends InputObservationTestCase
 {
     public function testCorruptPathsCannotReachTheMountReader(): void
     {
@@ -89,15 +88,13 @@ PHP));
     /** Intercept etc/skel/www/storageHealthRaid.php reads; load no operator RAID implementation. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('CustomerStorageMountInputFixture', ['observe', 'operationObserve'])
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('CustomerStorageMountInputFixture',
+            'etc/skel/www/storageHealthRaid.php', <<<'PHP'
 function file($path, $flags) { return observe(['read', $path, $flags], $GLOBALS['mounts'], 'read'); }
 function realpath($path) { return observe(['canonical', $path], $GLOBALS['canonical'], 'canonical'); }
 $mounts = ['/dev/md1 /home ext4 rw 0 0'];
 $canonical = false;
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace(
-                'etc/skel/www/storageHealthRaid.php', 'CustomerStorageMountInputFixture');
+        );
     }
 }

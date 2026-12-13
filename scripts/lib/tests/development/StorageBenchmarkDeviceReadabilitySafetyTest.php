@@ -2,10 +2,9 @@
 /** Verify block-device readability evidence and probe ordering without host filesystem access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class StorageBenchmarkDeviceReadabilitySafetyTest extends TestCase
+class StorageBenchmarkDeviceReadabilitySafetyTest extends InputObservationTestCase
 {
     public function testMalformedReadabilityCannotReachTheFileTypeProbe(): void
     {
@@ -94,8 +93,8 @@ PHP));
     /** Intercept scripts/lib/storageBenchmark/device.php; no block device or command is accessed. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('BenchmarkDeviceReadabilityFixture', ['observe', 'operationObserve', 'caseKinds'])
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('BenchmarkDeviceReadabilityFixture',
+            'scripts/lib/storageBenchmark/device.php', <<<'PHP'
 function pmssPathSegmentsAreSafe($path, $missing, $symlinks) {
     return observe(['segments', $path, $missing, $symlinks], $GLOBALS['segments'], 'segments');
 }
@@ -103,8 +102,7 @@ function is_readable($path) { return observe(['readable', $path], $GLOBALS['read
 function filetype($path) { return observe(['type', $path], $GLOBALS['type'], 'type'); }
 $GLOBALS['segments'] = $GLOBALS['readable'] = true;
 $GLOBALS['type'] = 'block';
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark/device.php', 'BenchmarkDeviceReadabilityFixture');
+        , ['observe', 'operationObserve', 'caseKinds']);
     }
 }

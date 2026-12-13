@@ -2,10 +2,9 @@
 /** Validate acquired topology paths in scripts/lib/blockDeviceLeaves.php without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class BlockDeviceLeavesObservationSafetyTest extends TestCase
+class BlockDeviceLeavesObservationSafetyTest extends InputObservationTestCase
 {
     /** No non-text observation may invoke conversion hooks or consume a stream. */
     public function testNonTextObservationsCannotSelectADevice(): void
@@ -112,8 +111,8 @@ PHP
     /** Intercept every filesystem boundary; the optional globber retains caller scope. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('BlockDeviceLeavesObservationFixture', ['observe', 'operationObserve'])
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('BlockDeviceLeavesObservationFixture',
+            'scripts/lib/blockDeviceLeaves.php', <<<'PHP'
 function is_dir($path) { return observe(['dir', $path], !($GLOBALS['phase'] === 'parent' && $path === '/fixture/sys/sda1'), 'dir'); }
 function is_file($path) { return observe(['file', $path], $GLOBALS['phase'] === 'real' && $path === '/fixture/sys/sda1/partition', 'file'); }
 function realpath($path) { return observe(['real', $path], $GLOBALS['value'], 'real'); }
@@ -126,8 +125,7 @@ function walkObserve($phase, $value, $list = false) {
     return operationObserve(__NAMESPACE__.'\\pmssBlockDeviceLeaves', [$phase === 'slave' ? 'dm-0' : 'sda1',
         '/fixture/sys', __NAMESPACE__.'\\glob', static function ($name) { observe(['visit', $name], null, 'visit'); }]);
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/blockDeviceLeaves.php', 'BlockDeviceLeavesObservationFixture');
+        );
     }
 }
