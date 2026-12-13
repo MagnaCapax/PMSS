@@ -2802,6 +2802,17 @@ customer UID, audit result shape, live-client refusal and disk precheck remain.
 
 ## User Management (CLI)
 
+- `scripts/lib/users.php` keeps a snapshot distinct from the live repository.
+  Construction loads `all()` and, when nonempty, prunes stale entries and reloads.
+  `getUsers()` returns that snapshot; inherited `get()` and `all()` read storage.
+  Inherited `set()`, `remove()` and `pruneStaleEntries()` do not refresh it.
+  `addUser()` and `modifyUser()` refresh only after a successful write;
+  `removeUser()` and `prune()` reload after their repository operation.
+  `prune()` compares the cached count before pruning with the reloaded count,
+  returning at least zero. Replacing the snapshot with live reads or refreshing
+  it in inherited mutators changes observable behavior. Characterize these
+  mixed API sequences before consolidating the repository layers.
+
 - `scripts/util/userConfig.php` retains its CLI arguments, output channels and
   exit policy. `user/userConfigPrepare.php` parses and validates the existing
   account, handles welcome-only exits, merges named changes and persists before
