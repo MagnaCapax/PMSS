@@ -1834,6 +1834,13 @@ iptables helpers:
   types and field order, zero-month omission, report totals and output layouts
   retain their contracts. `ShowTrafficFormatTest` covers the parser boundary
   and mixed valid/malformed serialized caches.
+- `scripts/lib/traffic/reportModel.php` retains duplicate accepted rows in
+  traffic totals and limit-state counts. `totalUsers` counts distinct base
+  accounts from the requested list; `usersWithStats` counts distinct external
+  account keys. Localnet rows contribute to traffic totals but not external
+  limit-state counts. Totals are accumulated in input order before report
+  sorting, preserving floating-point addition order. Missing files are listed
+  separately from malformed cached payloads, which are silently omitted.
 - Terminal rTorrent stats accept finite, non-negative numeric counter responses.
   Malformed counters retain the existing unavailable-probe result rather than
   reporting a successful zero; valid numeric strings and zero retain their values.
