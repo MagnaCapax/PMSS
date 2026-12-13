@@ -8,7 +8,7 @@ class UserDockerStopScanNoProcessesTest extends TestCase
 {
     public function testEmptyPsResultIsCleanAndErrorsStillFail(): void
     {
-        $script = 'namespace DockerStopScanFixture; require_once '
+        $results = $this->pmssRunInlinePhpJson('namespace DockerStopScanFixture; require_once '
             .var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function pmssUserLog($user, $message) { $GLOBALS['logs'][] = $message; }
 function pmssCliExitWithStderr($message, $code) { throw new \RuntimeException(trim($message)); }
@@ -18,9 +18,8 @@ function exec($command, &$lines = null, &$rc = null) {
     $rc = $GLOBALS['psRc'];
     return '';
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/docker/stop.php', 'DockerStopScanFixture');
-        $script .= <<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/docker/stop.php', 'DockerStopScanFixture').<<<'PHP'
 $cases = [
     'no-processes' => [1, []],
     'ps-error' => [1, ['error: user name does not exist']],
@@ -37,8 +36,7 @@ foreach ($cases as $name => [$rc, $lines]) {
     $results[$name] = $error === null ? ['ok', $result] : ['fail', $error];
 }
 echo json_encode($results);
-PHP;
-        $results = $this->pmssRunInlinePhpJson($script);
+PHP);
         $this->assertSame(['ok', ['dockerd' => [], 'rootlesskit' => [], 'wrapper' => []]], $results['no-processes'], 'no processes');
         $this->assertSame('fail', $results['ps-error'][0], 'ps error with output');
         $this->assertSame('fail', $results['other-failure'][0], 'non-1 exit');

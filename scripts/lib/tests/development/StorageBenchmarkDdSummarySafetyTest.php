@@ -10,17 +10,18 @@ class StorageBenchmarkDdSummarySafetyTest extends TestCase
     /** Load scripts/lib/storageBenchmark/device.php without reading devices or starting dd. */
     private function observe(array $cases): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkDdSummaryFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('BenchmarkDdSummaryFixture', ['observe', 'operationObserve']).<<<'PHP'
 function runCommand($command, $verbose) {
     [$rc, $stdout, $stderr] = observe([$command, $verbose], $GLOBALS['capture'], 'execute');
     $GLOBALS['PMSS_LAST_COMMAND_OUTPUT'] = ['stdout' => $stdout, 'stderr' => $stderr];
     return $rc;
 }
-PHP;
-        $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark/device.php',
-            'BenchmarkDdSummaryFixture');
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+PHP
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark/device.php',
+                'BenchmarkDdSummaryFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $capture) {
     $GLOBALS['capture'] = $capture;
@@ -28,8 +29,7 @@ foreach ($cases as $capture) {
     $rows[] = [$dd, storageBenchmarkDdResultEntry(['device' => '/dev/fixture'], 'fixture-dd', 2, 3, $dd), $events];
 }
 echo json_encode($rows);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 
     /** Pin the unavailable measurement and downstream publication shape. */

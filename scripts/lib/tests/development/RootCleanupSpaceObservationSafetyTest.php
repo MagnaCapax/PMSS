@@ -10,7 +10,8 @@ class RootCleanupSpaceObservationSafetyTest extends TestCase
     /** Intercept every filesystem operation; retain the real percentage calculation and removal loop. */
     private function fixture(string $body): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RootCleanupSpaceObservationFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('RootCleanupSpaceObservationFixture', ['observe', 'operationObserve']).<<<'PHP'
 function disk_free_space($path) {
     observe(['space', $path], null, 'space');
     if ($GLOBALS['samples'] === []) throw new \RuntimeException('Unexpected space read');
@@ -25,10 +26,9 @@ function pmssCliReturnWithStderr($message, $rc) { observe(['warning', $message, 
 // The input order differs from age order, exposing any change to oldest-first removal.
 $GLOBALS['mtimes'] = ['/var/log/auth.log.1' => 30, '/var/log/wtmp.1' => 10, '/var/log/users.log.1' => 20];
 $security = ['/var/log/auth.log.1' => 10, '/var/log/wtmp.1' => 20, '/var/log/users.log.1' => 30];
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rootCleanup/collect.php',
-            'RootCleanupSpaceObservationFixture', ['apply.php']);
-        return $this->pmssRunInlinePhpJson($script.$body);
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/rootCleanup/collect.php',
+                'RootCleanupSpaceObservationFixture', ['apply.php']).$body);
     }
 
     /** A refused observation consumes one sample and never reaches a removal gate. */

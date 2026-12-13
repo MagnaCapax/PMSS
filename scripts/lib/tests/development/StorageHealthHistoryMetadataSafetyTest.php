@@ -11,7 +11,9 @@ class StorageHealthHistoryMetadataSafetyTest extends TestCase
 
     public function testMalformedMetadataCannotReplaceHistoryOrEnterTheReport(): void
     {
-        $script = $this->fixture().'$fields = '.var_export(self::FIELDS, true).';'.<<<'PHP'
+        // Includes conversion traps and resources; the guard must not consume them.
+        $this->assertSame([array_fill(0, count(self::FIELDS) * 9, [true, true, true]), true, false, 0, 0, 0],
+            $this->pmssRunInlinePhpJson($this->fixture().'$fields = '.var_export(self::FIELDS, true).';'.<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('metadata', static function ($containers) use ($fields) {
     $rows = [];
     $first = ['kind' => 'smart', 'device' => '/dev/fixture0', 'timestamp' => '2025-01-01'];
@@ -27,15 +29,13 @@ echo json_encode(\pmssTestingTextContainerCapture('metadata', static function ($
     }
     return $rows;
 }));
-PHP;
-        // Includes conversion traps and resources; the guard must not consume them.
-        $this->assertSame([array_fill(0, count(self::FIELDS) * 9, [true, true, true]), true, false, 0, 0, 0],
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testMissingNullAndScalarMetadataKeepExactRecordsAndOrder(): void
     {
-        $script = $this->fixture().'$fields = '.var_export(self::FIELDS, true).';'.<<<'PHP'
+        $this->assertSame(array_fill(0, count(self::FIELDS) * 8, [true, true]),
+            $this->pmssRunInlinePhpJson($this->fixture().'$fields = '.var_export(self::FIELDS, true).';'.<<<'PHP'
 $rows = [];
 foreach ($fields as $field) {
     foreach ([[], [$field => null], [$field => ''], [$field => 'fixture'],
@@ -51,14 +51,13 @@ foreach ($fields as $field) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, count(self::FIELDS) * 8, [true, true]),
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testLaterValidRaidRecordReplacesHistoryAfterMalformedMetadata(): void
     {
-        $script = $this->fixture().'$fields = '.var_export(self::FIELDS, true).';'.<<<'PHP'
+        $this->assertSame(array_fill(0, count(self::FIELDS), true),
+            $this->pmssRunInlinePhpJson($this->fixture().'$fields = '.var_export(self::FIELDS, true).';'.<<<'PHP'
 $rows = [];
 $first = ['kind' => 'raid', 'array' => 'md0', 'timestamp' => '2025-01-01'];
 $last = $first + ['severity' => 'warn', 'detail' => 'fixture detail'];
@@ -67,17 +66,15 @@ foreach (\pmssTestingFieldMutations($first, $fields, [[]]) as [, $bad]) {
     $rows[] = pmssStorageHealthReadLastEntries('/fixture/history.jsonl') === ['raid::md0' => $last];
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, count(self::FIELDS), true), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Intercept scripts/lib/storageHealth/common.php traversal with in-memory records. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('StorageHistoryMetadataFixture', ['observe', 'operationObserve'])
+        return \PMSS\Testing\ProcessFixture\source('StorageHistoryMetadataFixture', ['observe', 'operationObserve'])
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
-            .\PMSS\Testing\ProcessFixture\jsonLineEntriesSource().'\PMSS\Testing\ProcessFixture\warningsThrow();';
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/common.php',
-            'StorageHistoryMetadataFixture');
+            .\PMSS\Testing\ProcessFixture\jsonLineEntriesSource().'\PMSS\Testing\ProcessFixture\warningsThrow();'
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/common.php', 'StorageHistoryMetadataFixture');
     }
 }
