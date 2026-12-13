@@ -239,6 +239,12 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
 
 - Command launch builds one export statement for inherited PATH and unattended
   package variables, retaining their order, quoting and existing shell bytes.
+  Assignment-to-exec rewriting requires both nonempty string captures after a
+  native match success; malformed or missing captures leave the command intact.
+  Inherited PATH requires a string observation before syntax checks or quoting;
+  malformed observations retain the absent-PATH behavior without conversion.
+  `RuntimeCommandInvocationCaptureSafetyTest` covers these boundaries without
+  launching commands; execution belongs on the testing machine.
   Single-caller command/log adapters are folded into Chromium installation,
   post-install benchmark logging and the local transfer statistics probe;
   shared quoting, sanitization and aggregate-probe helpers remain authoritative.

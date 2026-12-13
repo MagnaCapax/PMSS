@@ -80,14 +80,19 @@ function pmssCommandBashInvocation(string $cmd): string
     // Unknown syntax must not authorize an exec rewrite of a possible command list.
     if ($isAptDpkg && preg_match('/[|;]|&&|\|\|/', $cmd) === 0) {
         $assignmentMatch = preg_match('/^(\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)+)(.+)$/', $cmd, $match);
-        if ($assignmentMatch === 1) $cmdForShell = rtrim($match[1]).' exec '.ltrim($match[2]);
+        // A successful status alone cannot supply the assignment prefix and command tail.
+        if ($assignmentMatch === 1 && is_array($match)
+            && is_string($match[1] ?? null) && $match[1] !== ''
+            && is_string($match[2] ?? null) && $match[2] !== '') {
+            $cmdForShell = rtrim($match[1]).' exec '.ltrim($match[2]);
+        }
         // A failed assignment check leaves the original command intact, even with partial captures.
         elseif ($assignmentMatch === 0) $cmdForShell = 'exec '.$cmd;
     }
 
     $pathOverride = getenv('PATH');
-    // Only confirmed absence permits adding the caller's PATH to the shell environment.
-    $pathShouldApply = $pathOverride !== false && $pathOverride !== '' && preg_match('/(^|\s)PATH=/', $cmdForShell) === 0;
+    // Only text PATH observations and a confirmed missing assignment permit an inherited export.
+    $pathShouldApply = is_string($pathOverride) && $pathOverride !== '' && preg_match('/(^|\s)PATH=/', $cmdForShell) === 0;
     $exports = $pathShouldApply ? 'PATH='.escapeshellarg($pathOverride) : '';
     if ($isAptDpkg) $exports .= ($exports === '' ? '' : ' ').pmssAptDpkgEnvPrefix();
     // A statement reaches the whole list/pipeline and remains valid before shell conditionals.
