@@ -18,6 +18,12 @@ function storageBenchmarkFioJobsRun(string $jsonLog, string $path, int $size, in
         // The projection preserves each mode's parameter keys, nulls, and insertion order.
         $entry = $base + ['test' => $job['name'], 'params' => array_replace($params, array_intersect_key($job, $params), ['runtime' => (int) ($job['runtime'] ?? $runtime)])];
         $result = ($runner ?: 'fioRun')($path, $size, $runtime, $job);
+        // A malformed runner observation must not publish success or authorize the next job.
+        if (!is_array($result) || !is_bool($result['ok'] ?? null)
+            || ($result['ok'] ? !is_array($result['result'] ?? null)
+                : (isset($result['error']) && !is_string($result['error'])))) {
+            throw new \RuntimeException('Invalid fio job result');
+        }
         $entry['ok'] = $result['ok'];
         storageBenchmarkAppendJsonLine($jsonLog, storageBenchmarkApplyRunResult($entry, $result, $fallbackError));
         yield $job['name'] => $result;

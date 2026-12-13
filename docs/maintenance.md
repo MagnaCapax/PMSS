@@ -204,6 +204,15 @@ The mounted-device job runner lives with its catalogs and shared executors in
 The legacy mounted-device entrypoint retains its signature and delegates to
 the shared execution flow (ADR 0189).
 
+The shared fio executor validates runner result containers, boolean status,
+successful metric containers and optional failure text before publication or
+yielding. Malformed results raise `RuntimeException('Invalid fio job result')`
+before the next job, retaining earlier persisted results. Valid payloads,
+extension fields, missing/null failure-text defaults and runner throwable
+identity stay unchanged (ADR 0178). `StorageBenchmarkJobResultSafetyTest`
+intercepts runners and JSONL publication without executing benchmarks or writing
+logs. Tests run on the testing machine; devbox checks changed-file PHP syntax.
+
 The 2026-12-13 mode-3 survey rechecked whole-tree PHP size rankings, then
 inspected CLI helpers, updater services, resource statistics, tracker cleanup,
 MOTD, benchmark execution and diagnostic collection beyond recent commits.
