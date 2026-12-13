@@ -545,6 +545,15 @@ instead of injecting ad-hoc installs elsewhere in the run.
 
 ### Step Error Classification
 
+Shell invocation construction in `runtime/commandEnvironment.php` requires native
+no-match evidence before adding `exec` or exporting an inherited `PATH` override.
+An unavailable compound-command or assignment check retains the original command;
+an unavailable PATH check skips the override. Successful matching retains command
+bytes, assignment placement, package environment exports and lock-descriptor closure.
+`RuntimeCommandInvocationMatcherSafetyTest` intercepts matching and environment reads
+without launching commands. Tests run on the testing machine; devbox checks changed-file
+PHP syntax only.
+
 Terminal detection in `runtime/system.php` rechecks its borrowed stream after
 API availability checks and after the selected TTY probe. A retired handle uses
 the caller's existing unavailable fallback; it cannot reach a native probe or

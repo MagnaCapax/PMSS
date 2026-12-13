@@ -73,14 +73,17 @@ function pmssCommandBashInvocation(string $cmd): string
 {
     $cmdForShell = $cmd;
     $isAptDpkg = preg_match('/\b(apt-get|apt|dpkg)\b/i', $cmd) === 1;
-    if ($isAptDpkg && preg_match('/[|;]|&&|\|\|/', $cmd) !== 1) {
-        $cmdForShell = preg_match('/^(\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)+)(.+)$/', $cmd, $match) === 1
-            ? rtrim($match[1]).' exec '.ltrim($match[2])
-            : 'exec '.$cmd;
+    // Unknown syntax must not authorize an exec rewrite of a possible command list.
+    if ($isAptDpkg && preg_match('/[|;]|&&|\|\|/', $cmd) === 0) {
+        $assignmentMatch = preg_match('/^(\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)+)(.+)$/', $cmd, $match);
+        if ($assignmentMatch === 1) $cmdForShell = rtrim($match[1]).' exec '.ltrim($match[2]);
+        // A failed assignment check leaves the original command intact, even with partial captures.
+        elseif ($assignmentMatch === 0) $cmdForShell = 'exec '.$cmd;
     }
 
     $pathOverride = getenv('PATH');
-    $pathShouldApply = $pathOverride !== false && $pathOverride !== '' && preg_match('/(^|\s)PATH=/', $cmdForShell) !== 1;
+    // Only confirmed absence permits adding the caller's PATH to the shell environment.
+    $pathShouldApply = $pathOverride !== false && $pathOverride !== '' && preg_match('/(^|\s)PATH=/', $cmdForShell) === 0;
     $exports = $pathShouldApply ? 'PATH='.escapeshellarg($pathOverride) : '';
     if ($isAptDpkg) $exports .= ($exports === '' ? '' : ' ').pmssAptDpkgEnvPrefix();
     // A statement reaches the whole list/pipeline and remains valid before shell conditionals.
