@@ -33,6 +33,17 @@ Paths and behavior (per user):
 Scheduling:
 - The cleaner runs from root’s crontab every two hours by default and is staggered to avoid I/O spikes. It’s designed as a slow, incremental background task.
 
+Implementation boundary ([ADR 0076](adr/0076-tracker-cleaner-responsibility-boundaries.md)):
+`scripts/lib/trackerCleaner/policy.php` mutates the parsed torrent in memory and
+returns the intended changes. `run.php` discards a result that would leave the
+torrent trackerless. For a publishable change, it requires a verified backup
+before serializing and writing the modified torrent. An in-memory change does not imply
+that the session file was changed. `TrackerCleanerLibraryTest.php` locks the
+scrub-result fields, tracker order, duplicate handling and announce replacement;
+`TrackerCleanerCronFlowTest.php` checks the run wiring. A further decomposition
+must preserve this policy/publication distinction rather than equating the
+scrubber's `changed` flag with a successful write.
+
 ## User Control
 - Opt‑out completely:
   - `touch /home/<user>/.trackerCleanerDisable`
