@@ -392,6 +392,24 @@ Consolidation remains unmet: cumulative runtime LOC delta 0; concepts delta 0.
 Only this audit record changed; no PHP/shell syntax or deleted-symbol checks
 apply. Diff/whitespace review applies; tests remain on the testing VM/CI.
 
+The 2026-12-13 mode-4 survey inventoried 5,510 tracked paths and selected 3,714
+PHP/shell/JavaScript or PHP/shebang-prefix sources. Candidate comparisons covered
+2,730 runtime PHP bodies and 1,408 embedded fixture bodies. The candidate filters
+excluded paths containing bundled names as well as protected harness paths;
+these heuristics do not prove exhaustive coverage or behavioral equivalence.
+The near-duplicate qBittorrent PBKDF2 bodies span the operator library,
+customer endpoint and customer installer. The endpoint explicitly retains legacy
+password helpers until nightly delivery completes. Sharing those implementations
+would first require preserving both the customer/operator separation and
+[ADR 0022's delivery ordering](adr/0022-guiv-delivered-customer-files-must-be-self-contained.md).
+Transmission's socket probes also span that separation; the Pikkumies probe adds
+a filesystem preflight and uses a different timeout. Embedded cleanup matches
+already delegate to `pmssTestingMemoryStreamClose()`. No safe, substantial
+extraction was established before the architectural stop: consolidation remains
+unmet, cumulative runtime LOC delta 0 and concepts delta 0. Only this record
+changed; diff/whitespace review applies, no PHP/shell syntax or deleted-symbol
+checks apply, and test execution remains on the testing VM/CI.
+
 Resource and traffic daily aggregation retain different policies despite their
 similar rolling-window loops. `ResourceStatsAccumulator::addSample()` in
 `scripts/lib/resources/accumulator.php` excludes the first encountered day from
