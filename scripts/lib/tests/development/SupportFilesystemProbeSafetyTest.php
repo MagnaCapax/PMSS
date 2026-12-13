@@ -70,13 +70,12 @@ $failures = [];
 foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
     foreach (['DirEnsureExists' => ['dir1', 'mkdir', 'dir2'], 'RegularFilePathIsReadable' => ['file', 'link'],
         'LockFilePathIsSafe' => ['link', 'exists', 'file']] as $suffix => $phases) {
-        foreach ($phases as $index => $phase) foreach ([\RuntimeException::class, \Error::class] as $type) {
-            $failure = new $type($phase); $GLOBALS['faults'] = [$phase => $failure];
+        foreach ($phases as $index => $phase) foreach (caseKinds([$phase]) as $type) {
             $GLOBALS['probes'] = ['dir1' => false, 'mkdir' => false, 'dir2' => true, 'file' => true, 'link' => false, 'exists' => true];
             $GLOBALS['dirs'] = 0;
             [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
                 [__NAMESPACE__.'\\'.$prefix.$suffix, ['/fixture/target']]);
-            if ($result !== null || $caught !== $failure || count($events) !== $index + 1) $failures[] = [$prefix, $suffix, $phase];
+            if ($result !== null || $caught !== $GLOBALS['faults'][$phase] || count($events) !== $index + 1) $failures[] = [$prefix, $suffix, $phase];
         }
     }
 }
@@ -88,7 +87,7 @@ PHP));
     private function fixture(): string
     {
         $namespace = 'SupportFilesystemProbeFixture';
-        return \PMSS\Testing\ProcessFixture\source($namespace, ['observe', 'operationObserve'])
+        return \PMSS\Testing\ProcessFixture\source($namespace, ['caseKinds', 'observe', 'operationObserve'])
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 $GLOBALS['failures'] = [];
 function probe($phase, $path) { return observe([$phase, $path], $GLOBALS['probes'][$phase], $phase); }

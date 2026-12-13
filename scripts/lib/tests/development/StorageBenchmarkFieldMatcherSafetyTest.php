@@ -70,14 +70,10 @@ PHP));
         $this->assertSame(array_fill(0, 8, [true, $this->events('001048576')]),
             $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
-foreach ([new \RuntimeException('matcher fault'), new \Error('matcher fault')] as $fault) {
-    $GLOBALS['faults'] = ['match' => $fault];
+foreach (caseKinds(['match' => 'matcher fault']) as $kind) {
     foreach ([false, true] as $required) foreach ([false, true] as $positive) {
-        $GLOBALS['events'] = [];
-        [, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.($required
-            ? 'storageBenchmarkRequireCommandField' : 'storageBenchmarkCommandFieldRead'),
-            $required ? ['fixture command', 'fixture field', $positive] : ['fixture command', $positive]);
-        $rows[] = [$caught === $fault, $GLOBALS['events']];
+        [[, $caught], $events] = fieldCapture($positive, $required);
+        $rows[] = [$caught === $GLOBALS['faults']['match'], $events];
     }
 }
 echo json_encode($rows);
@@ -92,7 +88,7 @@ PHP));
     /** Export scripts/lib/storageBenchmark.php's reader and its required-field consumer beside shims. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('BenchmarkFieldMatcherFixture', ['observe'])
+        return \PMSS\Testing\ProcessFixture\source('BenchmarkFieldMatcherFixture', ['caseKinds', 'observe', 'operationObserve'])
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'.<<<'PHP'
 $capture = ['rc' => 0, 'stdout' => " \t001048576\r\n", 'stderr' => 'diagnostic'];
@@ -105,12 +101,14 @@ function preg_match($pattern, $subject, &$matches = null) {
         ? \preg_match($pattern, $subject, $matches) : $GLOBALS['evidence'], 'match');
 }
 function storageBenchmarkFail($message) { throw new \RuntimeException($message); }
-function fieldObserve($positive, $required) {
-    $GLOBALS['events'] = [];
-    [$value, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.($required
+function fieldCapture($positive, $required) {
+    return operationObserve('pmssTestingOperationCapture', [__NAMESPACE__.'\\'.($required
         ? 'storageBenchmarkRequireCommandField' : 'storageBenchmarkCommandFieldRead'),
-        $required ? ['fixture command', 'fixture field', $positive] : ['fixture command', $positive]);
-    return [$value, $caught === null ? null : $caught->getMessage(), $GLOBALS['events']];
+        $required ? ['fixture command', 'fixture field', $positive] : ['fixture command', $positive]]);
+}
+function fieldObserve($positive, $required) {
+    [[$value, $caught], $events] = fieldCapture($positive, $required);
+    return [$value, $caught === null ? null : $caught->getMessage(), $events];
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP

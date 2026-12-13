@@ -77,10 +77,10 @@ PHP));
     {
         $this->assertSame(array_fill(0, 8, true), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
-foreach ([new \RuntimeException('matcher fault'), new \Error('matcher fault')] as $fault) {
+foreach (caseKinds(['match' => 'matcher fault']) as $kind) {
     foreach (calls() as [$function, $arguments]) {
         [, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\'.$function, $arguments);
-        $rows[] = $caught === $fault;
+        $rows[] = $caught === $GLOBALS['faults']['match'];
     }
 }
 echo json_encode($rows);
@@ -99,13 +99,13 @@ PHP));
      */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('BenchmarkMatcherEvidenceFixture', ['operationObserve'])
+        return \PMSS\Testing\ProcessFixture\source('BenchmarkMatcherEvidenceFixture', ['caseKinds', 'fault', 'operationObserve'])
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'.<<<'PHP'
-$evidence = 'native'; $captureMode = 'populated'; $fault = null;
+$evidence = 'native'; $captureMode = 'populated';
 function preg_match($pattern, $subject, &$matches = null) {
-    if ($GLOBALS['fault'] !== null) throw $GLOBALS['fault'];
+    fault('match');
     $result = \preg_match($pattern, $subject, $matches);
     if ($GLOBALS['captureMode'] === 'empty') $matches = [];
     if ($GLOBALS['captureMode'] === 'missing') $matches = null;

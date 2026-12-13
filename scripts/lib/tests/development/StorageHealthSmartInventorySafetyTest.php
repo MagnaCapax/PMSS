@@ -26,10 +26,9 @@ echo json_encode(\pmssTestingTextContainerCapture('1', static function ($contain
         if (operationObserve($probe, $arguments) !== [$expected, $events]) $failures[] = $index;
     }
     // Faults retain their original identity and stop acquisition at the same boundary.
-    foreach ([new \RuntimeException('readability fault'), new \Error('readability fault')] as $failure) {
-        $GLOBALS['faults'] = ['readable' => $failure];
+    foreach (caseKinds(['readable' => 'readability fault']) as $kind) {
         [[$result, $caught], $observed] = operationObserve('pmssTestingOperationCapture', [$probe, $arguments]);
-        if ($result !== null || $caught !== $failure || $observed !== $events) $failures[] = get_class($failure);
+        if ($result !== null || $caught !== $GLOBALS['faults']['readable'] || $observed !== $events) $failures[] = $kind;
     }
     unset($GLOBALS['faults'], $GLOBALS['readable']);
     if (!is_resource($stream) || ftell($stream) !== 0) $failures[] = 'consumed stream';
@@ -115,7 +114,7 @@ PHP));
     /** Intercept scripts/lib/storageHealth/deviceProbe.php filesystem and probe boundaries. */
     private function fixtureScript(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('SmartInventorySafetyFixture', ['observe', 'operationObserve']).'require_once '.
+        return \PMSS\Testing\ProcessFixture\source('SmartInventorySafetyFixture', ['caseKinds', 'observe', 'operationObserve']).'require_once '.
             var_export($this->pmssRepoPath('scripts/lib/storageHealth.php'), true).'; require_once '.
             var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function is_readable($path) {

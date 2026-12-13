@@ -86,10 +86,10 @@ PHP));
     {
         $this->assertSame(array_fill(0, 6, true), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
-foreach ([new \RuntimeException('matcher fault'), new \Error('matcher fault')] as $fault) {
+foreach (caseKinds(['match' => 'matcher fault']) as $kind) {
     foreach (['temperature', 'array', 'bitmap'] as $target) {
         [, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\parseObserve', [$target]);
-        $rows[] = $caught === $fault;
+        $rows[] = $caught === $GLOBALS['faults']['match'];
     }
 }
 echo json_encode($rows);
@@ -99,9 +99,8 @@ PHP));
     /** Intercept scripts/lib/storageHealth/deviceParse.php and raidParse.php matching only. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('StorageHealthMatcherFixture', ['warningsThrow']).<<<'PHP'
+        return \PMSS\Testing\ProcessFixture\source('StorageHealthMatcherFixture', ['caseKinds', 'fault', 'warningsThrow']).<<<'PHP'
 $status = $captures = 'native';
-$fault = null;
 $nvme = 'temperature : 343 K';
 $detail = "Raid Level : raid1\nState : clean\nIntent Bitmap : Internal";
 $mdstat = 'md1 : active raid1 sda1[0] sdb1[1] [2/2] [UU]';
@@ -109,7 +108,7 @@ function preg_match($pattern, $subject, &$matches = null) {
     $selected = ($GLOBALS['target'] === 'temperature' && strpos($pattern, '/temperature') === 0)
         || ($GLOBALS['target'] === 'array' && strpos($pattern, '/^(md') === 0)
         || ($GLOBALS['target'] === 'bitmap' && strpos($pattern, 'Intent Bitmap') !== false);
-    if ($selected && $GLOBALS['fault'] !== null) throw $GLOBALS['fault'];
+    if ($selected) fault('match');
     $native = \preg_match($pattern, $subject, $matches);
     if (!$selected) return $native;
     // Populate captures first to model an engine error after partial progress.
