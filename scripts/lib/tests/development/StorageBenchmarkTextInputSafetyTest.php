@@ -6,6 +6,9 @@ require_once __DIR__.'/../../testing/StorageBenchmarkFioTestCase.php';
 
 class StorageBenchmarkTextInputSafetyTest extends StorageBenchmarkFioTestCase
 {
+    /** Keep field order shared by the child mutations and independent command expectations. */
+    private const TEXT_FIELDS = ['name', 'rw', 'bs', 'bssplit'];
+
     public function testContainersCannotReachQuotingAllocationOrExecution(): void
     {
         $this->assertSame([array_fill(0, 24, [['ok' => false, 'error' => 'fio failed'], []]), true, false],
@@ -16,7 +19,7 @@ $closed = pmssTestingClosedMemoryStreamCreate();
 $rows = [];
 try {
     // Arrays, non-convertible objects and both live and closed streams are unusable text.
-    foreach (\pmssTestingFieldMutations($job, ['name', 'rw', 'bs', 'bssplit'],
+    foreach (\pmssTestingFieldMutations($job, $fields,
         [[], [1], ['fixture' => 'read'], new \stdClass(), $stream, $closed]) as [, $options]) {
         $rows[] = fioObserve('/fixture/data', 4096, 1, $options);
     }
@@ -34,12 +37,12 @@ PHP));
         $values = ['fixture', '', "a'b", " spaced \t", 0, 12, 1.5, false, true];
         $expected = [];
         foreach (\pmssTestingFieldMutations(['name' => "'fixture'", 'rw' => "'read'", 'bs' => "'4k'", 'bssplit' => "'4k/100'"],
-            ['name', 'rw', 'bs', 'bssplit'],
+            self::TEXT_FIELDS,
             ["'fixture'", "''", "'a'\\''b'", "' spaced \t'", "'0'", "'12'", "'1.5'", "''", "'1'", "'fixture'"]) as [, $options]) $expected[] = $this->expected($options);
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$values = '.var_export($values, true).';'.<<<'PHP'
 $rows = [];
 $values[] = pmssTestingStringableValue('fixture');
-foreach (\pmssTestingFieldMutations($job, ['name', 'rw', 'bs', 'bssplit'], $values) as [, $options]) {
+foreach (\pmssTestingFieldMutations($job, $fields, $values) as [, $options]) {
     $rows[] = fioObserve('/fixture/data', 4096, 1, $options);
 }
 echo json_encode($rows);
@@ -55,7 +58,7 @@ PHP));
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 $value = pmssTestingStringableValue('fixture');
-foreach (\pmssTestingFieldMutations($job, ['name', 'rw', 'bs', 'bssplit'], [$value]) as [, $options]) {
+foreach (\pmssTestingFieldMutations($job, $fields, [$value]) as [, $options]) {
     foreach (caseKinds(['quote' => 'quoting fault']) as $type) {
         [[, $caught], $events] = operationObserve('pmssTestingOperationCapture',
             [__NAMESPACE__.'\\fioRun', ['/fixture/data', 4096, 1, $options]]);
@@ -103,6 +106,7 @@ function escapeshellarg($value) {
 }
 PHP,
             ['name' => 'fixture', 'rw' => 'read', 'bs' => '4k', 'bssplit' => '4k/100',
-                'iodepth' => 1, 'numjobs' => 1, 'direct' => 1]);
+                'iodepth' => 1, 'numjobs' => 1, 'direct' => 1])
+            .'$fields = '.var_export(self::TEXT_FIELDS, true).';';
     }
 }

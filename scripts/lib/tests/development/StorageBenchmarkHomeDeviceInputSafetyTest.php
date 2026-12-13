@@ -6,6 +6,10 @@ require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 
 class StorageBenchmarkHomeDeviceInputSafetyTest extends TestCase
 {
+    /** Pin the shared refusal payload independently of the resolver. */
+    private const REFUSED_DEVICE = ['device' => null, 'rota' => null, 'size' => null,
+        'mode' => 'home-device', 'ok' => false, 'error' => 'unsafe or unavailable mount device'];
+
     /** Isolate every observation: no command, sysfs read or real device probe runs. */
     private function fixtureScript(): string
     {
@@ -19,6 +23,11 @@ function is_dir($path) { return observe(['directory', $path], false, 'directory'
 $deviceCheck = static function ($path) { return observe(['device', $path], true, 'device'); };
 $canonicalPath = static function ($path) { return observe(['canonical', $path], $path, 'canonical'); };
 $sizeRead = static function ($path) { return observe(['size', $path], 4096, 'size'); };
+// Every case supplies the same intercepted callbacks after its three path arguments.
+$resolve = static function (array $arguments) use ($deviceCheck, $canonicalPath, $sizeRead) {
+    return operationObserve(__NAMESPACE__.'\\storageBenchmarkHomeDeviceResolve',
+        array_merge($arguments, [$deviceCheck, $canonicalPath, $sizeRead]));
+};
 PHP
             .$this->pmssInlinePhpLibraryInNamespace(
             'scripts/lib/storageBenchmark/homeDeviceInspection.php', 'BenchmarkHomeDeviceInputFixture');
@@ -28,8 +37,7 @@ PHP
     {
         $expected = [];
         foreach ([null, '/dev/fixture'] as $mountDevice) {
-            $result = ['device' => $mountDevice, 'rota' => null, 'size' => null,
-                'mode' => 'home-device', 'ok' => false, 'error' => 'unsafe or unavailable mount device'];
+            $result = array_replace(self::REFUSED_DEVICE, ['device' => $mountDevice]);
             $expected = array_merge($expected, array_fill(0, 6, [$result, []]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
@@ -37,8 +45,7 @@ $cases = [];
 foreach ([null, '/dev/fixture'] as $mountDevice) {
     foreach (["\0", "\0/fixture/sys", "/fixture/sys\0", "/fixture/\0sys",
         "/fixture/sys\0suffix", " \0/fixture/sys\0\n"] as $root) {
-        $cases[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkHomeDeviceResolve',
-            ['/home', $mountDevice, $root, $deviceCheck, $canonicalPath, $sizeRead]);
+        $cases[] = $resolve(['/home', $mountDevice, $root]);
     }
 }
 echo json_encode($cases);
@@ -47,13 +54,10 @@ PHP));
 
     public function testNulTargetsAreRefusedBeforeShellQuoting(): void
     {
-        $result = ['device' => null, 'rota' => null, 'size' => null,
-            'mode' => 'home-device', 'ok' => false, 'error' => 'unsafe or unavailable mount device'];
-        $this->assertSame(array_fill(0, 6, [$result, []]), $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
+        $this->assertSame(array_fill(0, 6, [self::REFUSED_DEVICE, []]), $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
 $cases = [];
 foreach (["\0", "\0/home", "/home\0", "/ho\0me", "/home\0suffix", " \0/home\0\n"] as $target) {
-    $cases[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkHomeDeviceResolve',
-        [$target, null, '/fixture/sys', $deviceCheck, $canonicalPath, $sizeRead]);
+    $cases[] = $resolve([$target, null, '/fixture/sys']);
 }
 echo json_encode($cases);
 PHP));
@@ -78,8 +82,7 @@ foreach ([["/fixture/home's data", null, '/fixture/sys///'],
     ["/unused\0target", '/dev/fixture', '/fixture/sys'],
     ['', '/dev/fixture', ''], ['/home', '/dev/fixture', 'relative/sys'],
     ['-a', '/dev/fixture', '/fixture/sys'], ['--help', '/dev/fixture', '/fixture/sys']] as $args) {
-    $cases[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkHomeDeviceResolve',
-        array_merge($args, [$deviceCheck, $canonicalPath, $sizeRead]));
+    $cases[] = $resolve($args);
 }
 echo json_encode($cases);
 PHP));
@@ -87,24 +90,20 @@ PHP));
 
     public function testEmptyDiscoveryTargetCannotLaunchDf(): void
     {
-        $this->assertSame([['device' => null, 'rota' => null, 'size' => null,
-            'mode' => 'home-device', 'ok' => false, 'error' => 'unsafe or unavailable mount device'], []],
+        $this->assertSame([self::REFUSED_DEVICE, []],
             $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-echo json_encode(operationObserve(__NAMESPACE__.'\\storageBenchmarkHomeDeviceResolve',
-    ['', null, '/fixture/sys', $deviceCheck, $canonicalPath, $sizeRead]));
+echo json_encode($resolve(['', null, '/fixture/sys']));
 PHP));
     }
 
     public function testOptionShapedDiscoveryTargetsCannotLaunchDf(): void
     {
-        $this->assertSame(array_fill(0, 10, [['device' => null, 'rota' => null, 'size' => null,
-            'mode' => 'home-device', 'ok' => false, 'error' => 'unsafe or unavailable mount device'], []]),
+        $this->assertSame(array_fill(0, 10, [self::REFUSED_DEVICE, []]),
             $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
 $cases = [];
 foreach (['-', '--', '-a', '--all', '--help', '--version', '--output=source', '-t',
     '--type=ext4', '-fixture mount'] as $target) {
-    $cases[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkHomeDeviceResolve',
-        [$target, null, '/fixture/sys', $deviceCheck, $canonicalPath, $sizeRead]);
+    $cases[] = $resolve([$target, null, '/fixture/sys']);
 }
 echo json_encode($cases);
 PHP));
@@ -119,8 +118,7 @@ PHP));
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixtureScript().'$targets = '.var_export($targets, true).';'.<<<'PHP'
 $cases = [];
 foreach ($targets as $target) {
-    [$result, $events] = operationObserve(__NAMESPACE__.'\\storageBenchmarkHomeDeviceResolve',
-        [$target, null, '/fixture/sys', $deviceCheck, $canonicalPath, $sizeRead]);
+    [$result, $events] = $resolve([$target, null, '/fixture/sys']);
     $cases[] = [$result['ok'], $events[0]];
 }
 echo json_encode($cases);

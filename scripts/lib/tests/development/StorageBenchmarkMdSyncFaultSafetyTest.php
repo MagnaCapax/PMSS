@@ -8,6 +8,8 @@ require_once __DIR__.'/../../testing/processFixture.php';
 
 class StorageBenchmarkMdSyncFaultSafetyTest extends TestCase
 {
+    /** Both callers inject the same scan faults in observation order. */
+    private const SCAN_PHASES = ['glob', 'readable:md0', 'read:md0', 'readable:md1', 'read:md1', 'readable:md2', 'read:md2'];
     private const PREFLIGHT_EVENTS = [['latency', '/fixture/target'], ['util', '/var/run/pmss/iostat'],
         ['root', 'PMSS_STORAGE_BENCHMARK_SYS_BLOCK_ROOT', '/sys/block']];
 
@@ -22,19 +24,17 @@ class StorageBenchmarkMdSyncFaultSafetyTest extends TestCase
     /** A fault must retain its identity and stop discovery before any later observation. */
     public function testScanFaultsStopAtTheFailingObservation(): void
     {
-        $phases = ['glob', 'readable:md0', 'read:md0', 'readable:md1', 'read:md1', 'readable:md2', 'read:md2'];
         $expected = [];
-        foreach ($phases as $index => $phase) {
+        foreach (self::SCAN_PHASES as $index => $phase) {
             array_push($expected, ...array_fill(0, 2, [null, true, array_slice(self::SCAN_EVENTS, 0, $index + 1)]));
         }
-        $this->assertSame($expected, $this->observe($phases, false));
+        $this->assertSame($expected, $this->observe(self::SCAN_PHASES, false));
     }
 
     /** Healthy earlier probes cannot publish an idle record when a later acquisition throws. */
     public function testPreflightFaultsCannotPublishPartialIdleEvidence(): void
     {
-        $phases = ['latency', 'util', 'root', 'glob', 'readable:md0', 'read:md0',
-            'readable:md1', 'read:md1', 'readable:md2', 'read:md2'];
+        $phases = array_merge(['latency', 'util', 'root'], self::SCAN_PHASES);
         $events = array_merge(self::PREFLIGHT_EVENTS, self::SCAN_EVENTS);
         $expected = [];
         foreach ($phases as $index => $phase) {
@@ -60,7 +60,6 @@ class StorageBenchmarkMdSyncFaultSafetyTest extends TestCase
 $rows = [];
 foreach ($actions as $action) {
     caseStart([], null);
-    $GLOBALS['action'] = $action;
     $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkIdlePreflight',
         ['/fixture/evidence.jsonl', ['run_id' => 'fixture'], '/fixture/target', 100, 85]);
 }

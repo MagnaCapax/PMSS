@@ -8,6 +8,9 @@ require_once __DIR__.'/../../testing/processFixture.php';
 
 class StorageBenchmarkReportPathSafetyTest extends TestCase
 {
+    /** Both probe outcomes exercise identical path bytes except for the absolute filename. */
+    private const PATHS = ['/fixture/report.jsonl', 'relative.jsonl', '-h', '0', ' report.jsonl ', "tab\tfile"];
+
     public function testMalformedPathsCannotReachFileProbesOrJsonReads(): void
     {
         $paths = ['', "\0", "\0\0"];
@@ -21,7 +24,7 @@ class StorageBenchmarkReportPathSafetyTest extends TestCase
 
     public function testValidMissingPathsKeepProbeBytesAndErrorResult(): void
     {
-        $paths = ['/fixture/missing.jsonl', 'relative.jsonl', '-h', '0', ' report.jsonl ', "tab\tfile"];
+        $paths = array_replace(self::PATHS, ['/fixture/missing.jsonl']);
         $expected = [];
         foreach ($paths as $path) {
             $expected[] = [1, '', [['file', $path], ['error', "No log at {$path}\n", 1]]];
@@ -31,7 +34,7 @@ class StorageBenchmarkReportPathSafetyTest extends TestCase
 
     public function testValidExistingPathsKeepReaderOrderAndEmptyReportOutput(): void
     {
-        $paths = ['/fixture/report.jsonl', 'relative.jsonl', '-h', '0', ' report.jsonl ', "tab\tfile"];
+        $paths = self::PATHS;
         $expected = [];
         foreach ($paths as $path) {
             $expected[] = [0, "No runs found.\n", [['file', $path], ['read', $path]]];

@@ -16,16 +16,8 @@ class StorageBenchmarkMdSyncValueSafetyTest extends TestCase
         ]));
         $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 \PMSS\Testing\ProcessFixture\warningsThrow();
-echo json_encode(\pmssTestingTextContainerCapture('resync', static function ($containers) use ($first, $second, $third) {
-    $rows = [];
-    foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $raw) {
-        foreach ([false, true] as $withBusy) {
-            $GLOBALS['values'] = [$first => $raw];
-            if ($withBusy) $GLOBALS['values'] += [$second => "recover\n", $third => "repair\n"];
-            $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkMdSyncBusy', ['/fixture/sys/block']);
-        }
-    }
-    return $rows;
+echo json_encode(\pmssTestingTextContainerCapture('resync', static function ($containers) use ($scan) {
+    return $scan(array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers));
 }));
 PHP));
     }
@@ -73,15 +65,7 @@ PHP));
         array_splice($events, 2, 1);
         $expected[] = ['md1 reshape', $events];
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
-foreach ([false, '', " \t\r\n", "idle\n", "frozen\n", "unknown\n", "\0resync\0\n"] as $raw) {
-    // Test both no activity and a later busy array; a third busy array must never be read.
-    foreach ([false, true] as $withBusy) {
-        $GLOBALS['values'] = [$first => $raw];
-        if ($withBusy) $GLOBALS['values'] += [$second => "recover\n", $third => "repair\n"];
-        $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkMdSyncBusy', ['/fixture/sys/block']);
-    }
-}
+$rows = $scan([false, '', " \t\r\n", "idle\n", "frozen\n", "unknown\n", "\0resync\0\n"]);
 // An unreadable file must never reach the reader, even if its fixture value is busy.
 $GLOBALS['values'] = [$first => 'resync', $second => 'reshape'];
 $GLOBALS['unreadable'] = $first;
@@ -113,6 +97,16 @@ function file_get_contents($path) { return observe(['read', $path], $GLOBALS['va
 $first = '/fixture/sys/block/md0/md/sync_action';
 $second = '/fixture/sys/block/md1/md/sync_action';
 $third = '/fixture/sys/block/md2/md/sync_action';
+// Test both no activity and a later busy array; a third busy array must never be read.
+$scan = static function (array $values) use ($first, $second, $third): array {
+    $rows = [];
+    foreach ($values as $raw) foreach ([false, true] as $withBusy) {
+        $GLOBALS['values'] = [$first => $raw];
+        if ($withBusy) $GLOBALS['values'] += [$second => "recover\n", $third => "repair\n"];
+        $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkMdSyncBusy', ['/fixture/sys/block']);
+    }
+    return $rows;
+};
 PHP
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php',
             'BenchmarkMdSyncValueFixture');
