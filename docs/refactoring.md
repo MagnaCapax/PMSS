@@ -2264,3 +2264,24 @@ behavior lock was implemented. Cumulative runtime LOC delta 0; concepts delta 0;
 the simplification objective remains unmet. Only this survey record changed;
 runtime, tests, cooling-period files and protected harness paths are unchanged.
 Documentation diff/whitespace review applies; tests remain on the testing VM/CI.
+
+The mode-4 recheck at `ef789b174` inventoried 5,510 tracked paths and selected
+3,715 source paths by extension or PHP/shebang prefix, including bundled and
+extensionless sources. Outside selected bundled and test/testing trees,
+variable-normalized three-significant-line windows (95-byte minimum) found 11
+overlapping three-file groups. Eight-line PHP/shell/JavaScript source windows
+(180-byte minimum) found five overlapping groups, all in the panel facades.
+Shorter matches included iterator construction, frontend setup and imports;
+these fingerprints neither prove interchangeable behavior nor exclude other
+duplication. Ownership inspection, release manifests, fixture copying and
+standalone snapshot validation retain different traversal responsibilities.
+
+Reading all three facades and
+`PanelFacadeLoaderCompatibilityTest::testLegacyLoaderLoadsCompleteGroupsInOrder()`
+reconfirmed ADR 0322's delivery prerequisite and absent-batch-API contract.
+The architectural stop applies: no runtime consolidation was made, and the
+simplification objective remains unmet. Cumulative runtime LOC delta 0;
+concepts delta 0. Only this audit record changed; cooling-period and protected
+harness paths are unchanged. Documentation diff/whitespace review applies;
+no PHP/shell syntax checks or deleted-symbol searches apply. Tests remain on
+the testing VM/CI.
