@@ -96,12 +96,19 @@ function pmssCommandOutputPipesDrain(array $pipes, int $timeoutSec, float $start
                 $output[$channel] = substr($output[$channel], -$maxBuffer);
             }
             if ($mirrorOutput) {
+                $sink = $channel === 'stdout' ? STDOUT : STDERR;
+                // Borrowed console streams may retire during output callbacks; never flush a stale sink.
+                if (!pmssStreamHandleIsOpen($sink)) { $streamFailed = true; break 2; }
                 if ($channel === 'stdout') {
                     echo $chunk;
-                    fflush(STDOUT);
-                } else {
-                    fwrite(STDERR, $chunk);
-                    fflush(STDERR);
+                } elseif (fwrite($sink, $chunk) !== strlen($chunk)) {
+                    $streamFailed = true;
+                    break 2;
+                }
+                // Failed writes/flushes retain captured bytes and the existing stream-failure diagnostic.
+                if (!pmssStreamHandleIsOpen($sink) || fflush($sink) !== true || !pmssStreamHandleIsOpen($sink)) {
+                    $streamFailed = true;
+                    break 2;
                 }
             }
         }

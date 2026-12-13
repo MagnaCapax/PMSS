@@ -1,5 +1,15 @@
 # Refactoring Guidelines
 
+Command output mirroring in `runtime/commandPipes.php` checks the borrowed console
+sink before output, between output and flushing, and after flushing. Retired sinks,
+incomplete stderr writes and non-native flush success use the existing stream-failure
+result: retain captured bytes and tail limits, append the optional diagnostic once,
+and leave `timed_out` false. Successful stdout echo, stderr writes, flush order and
+disabled mirroring retain their behavior and caller ownership (ADR 0220).
+`RuntimeCommandMirrorSafetyTest` intercepts console operations and uses memory pipes
+to cover failure results, retirement, throwable identity and successful binary output.
+Tests run on the testing machine; devbox checks changed-file PHP syntax only.
+
 Restart audit writes in `scripts/lib/user/restartLog.php` recheck stream lifetime
 after metadata, permission and output callbacks. Retirement retains the existing
 `false` failure result and skips later operations; cleanup never closes an
