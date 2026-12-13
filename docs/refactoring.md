@@ -1194,6 +1194,15 @@ empty files and a final line without a newline. Already delivered entries remain
 available to handlers and the read/last convenience helpers. `LogWriteSafetyTest`
 verifies these results and cleanup on read failures and handler exceptions.
 
+The reader in `log/jsonFiles.php` also rechecks its acquired stream after reads,
+decoding and handlers, and after the EOF probe. Retirement returns the existing
+incomplete-scan `false` result without another read or close; throwables retain
+their identity when the stream is already closed. Only string read results and
+native `true` EOF/close results can certify completion. Valid traversal, skipped
+JSON records, record order and previously delivered rows remain unchanged.
+`LogReaderLifetimeSafetyTest` intercepts these boundaries with memory streams;
+execution stays on the testing machine, with changed-file PHP syntax checks here.
+
 Operator-side JSON readers share `pmssJsonDecodeAssoc()` for array-only decoding;
 callers retain file guards, schema checks, and missing/malformed-data fallbacks.
 

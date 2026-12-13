@@ -30,20 +30,29 @@ function pmssJsonLineFileEach(string $path, callable $handler): bool
         || ($handle = pmssRegularFileOpenVerified($path)) === false) {
         return false;
     }
+    $complete = false;
     try {
-        while (($line = fgets($handle)) !== false) {
+        while (is_resource($handle)) {
+            $line = fgets($handle);
+            // Read callbacks can retire the reader, even while returning a final record or EOF.
+            if (!is_resource($handle)) break;
+            if ($line === false) {
+                // A failed read before EOF must not report a complete scan.
+                $complete = feof($handle) === true && is_resource($handle);
+                break;
+            }
+            if (!is_string($line)) break;
             if (($decoded = pmssJsonDecodeAssoc($line)) !== null) {
+                if (!is_resource($handle)) break;
                 $handler($decoded);
             }
         }
-        // A failed read before EOF must not report a complete scan.
-        $complete = feof($handle);
     } finally {
-        // Release the reader even when a handler throws; preserve its exception.
-        $closed = fclose($handle);
+        // Release surviving readers on faults; a retired stream must not mask the original exception.
+        $closed = is_resource($handle) ? fclose($handle) : false;
     }
     // EOF alone cannot certify a scan whose stream failed to close.
-    return $complete && $closed;
+    return $complete && $closed === true;
 }
 
 /** Read decodable JSON Lines entries from a file. */
