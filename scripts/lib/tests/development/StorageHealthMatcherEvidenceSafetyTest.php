@@ -99,7 +99,8 @@ PHP));
     /** Intercept scripts/lib/storageHealth/deviceParse.php and raidParse.php matching only. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('StorageHealthMatcherFixture', ['caseKinds', 'fault', 'warningsThrow']).<<<'PHP'
+        return \PMSS\Testing\ProcessFixture\source('StorageHealthMatcherFixture', ['caseKinds', 'fault', 'warningsThrow'])
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/matcherFixture.php'), true).';'.<<<'PHP'
 $status = $captures = 'native';
 $nvme = 'temperature : 343 K';
 $detail = "Raid Level : raid1\nState : clean\nIntent Bitmap : Internal";
@@ -111,10 +112,7 @@ function preg_match($pattern, $subject, &$matches = null) {
     if ($selected) fault('match');
     $native = \preg_match($pattern, $subject, $matches);
     if (!$selected) return $native;
-    // Populate captures first to model an engine error after partial progress.
-    if ($GLOBALS['captures'] === 'empty') $matches = [];
-    if ($GLOBALS['captures'] === 'missing') $matches = null;
-    return $GLOBALS['status'] === 'native' ? $native : $GLOBALS['status'];
+    return \pmssTestingMatcherEvidence($native, $matches, $GLOBALS['captures'], $GLOBALS['status']);
 }
 function parseObserve($target) {
     $GLOBALS['target'] = $target;

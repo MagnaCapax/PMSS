@@ -77,6 +77,7 @@ PHP
     {
         return $this->pmssRunInlinePhpJson('namespace ForkMatcherFixture;require_once '
             .var_export(__DIR__.'/RuntimeForkDiagnosticsFixture.php', true).';'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/matcherFixture.php'), true).';'
             .'$tokens = '.var_export(self::TOKENS, true).';$targets = array_keys($tokens);'.<<<'PHP'
 function function_exists($name) { return false; }
 function opendir($path) { return false; }
@@ -89,9 +90,7 @@ function preg_match($pattern, $subject, &$matches) {
     $target = $GLOBALS['target'];
     if (strpos($pattern, '/^'.$target.':') !== 0 && strpos($pattern, '/^'.$target.'\s+') !== 0) return $result;
     if (isset($GLOBALS['fault'])) throw $GLOBALS['fault'];
-    if ($GLOBALS['captures'] === 'empty') $matches = [];
-    if ($GLOBALS['captures'] === 'missing') $matches = null;
-    return $GLOBALS['evidence'];
+    return \pmssTestingMatcherEvidence($GLOBALS['evidence'], $matches, $GLOBALS['captures']);
 }
 function collect($target, $evidence, $captures = 'native') {
     $GLOBALS['target'] = $target; $GLOBALS['evidence'] = $evidence; $GLOBALS['captures'] = $captures;

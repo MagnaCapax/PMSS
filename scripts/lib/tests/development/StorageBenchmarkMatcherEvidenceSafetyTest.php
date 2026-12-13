@@ -101,15 +101,13 @@ PHP));
     {
         return \PMSS\Testing\ProcessFixture\source('BenchmarkMatcherEvidenceFixture', ['caseKinds', 'fault', 'operationObserve'])
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/matcherFixture.php'), true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'.<<<'PHP'
 $evidence = 'native'; $captureMode = 'populated';
 function preg_match($pattern, $subject, &$matches = null) {
     fault('match');
-    $result = \preg_match($pattern, $subject, $matches);
-    if ($GLOBALS['captureMode'] === 'empty') $matches = [];
-    if ($GLOBALS['captureMode'] === 'missing') $matches = null;
-    return $GLOBALS['evidence'] === 'native' ? $result : $GLOBALS['evidence'];
+    return \pmssTestingMatcherEvidence(\preg_match($pattern, $subject, $matches),
+        $matches, $GLOBALS['captureMode'], $GLOBALS['evidence']);
 }
 function pmssPathSegmentsAreSafe(...$arguments) { $GLOBALS['events'][] = 'segments'; return true; }
 function is_dir($path) { $GLOBALS['events'][] = 'directory'; return true; }

@@ -107,7 +107,7 @@ PHP));
     private function fixture(): string
     {
         return 'namespace RuntimeMetricMatcherFixture;require_once '
-            .var_export($this->pmssRepoPath('scripts/lib/testing/filesystem.php'), true).';'.<<<'PHP'
+            .var_export($this->pmssRepoPath('scripts/lib/testing/matcherFixture.php'), true).';'.<<<'PHP'
 $mode = 'native';
 $calls = 0;
 $fault = null;
@@ -117,20 +117,14 @@ function preg_match($pattern, $subject, &$matches = null) {
     if (strpos($pattern, '/min\\/avg') !== 0) return \preg_match($pattern, $subject, $matches);
     ++$GLOBALS['calls'];
     if ($GLOBALS['fault'] !== null) throw $GLOBALS['fault'];
-    $result = \preg_match($pattern, $subject, $matches);
-    // Keep populated captures on refusal too; status alone must gate their consumption.
-    if ($GLOBALS['summaryCaptures'] === 'empty') $matches = [];
-    if ($GLOBALS['summaryCaptures'] === 'missing') $matches = null;
-    return $GLOBALS['summaryResult'] === 'native' ? $result : $GLOBALS['summaryResult'];
+    return \pmssTestingMatcherEvidence(\preg_match($pattern, $subject, $matches),
+        $matches, $GLOBALS['summaryCaptures'], $GLOBALS['summaryResult']);
 }
 function preg_match_all($pattern, $subject, &$matches, $flags = 0) {
     ++$GLOBALS['calls'];
     if ($GLOBALS['fault'] !== null) throw $GLOBALS['fault'];
-    $count = \preg_match_all($pattern, $subject, $matches, $flags);
-    // Preserve native captures to model an engine error after partial progress.
-    if ($GLOBALS['mode'] === 'empty') $matches = [];
-    if ($GLOBALS['mode'] === 'missing') $matches = null;
-    return $GLOBALS['mode'] === 'native' ? $count : false;
+    return \pmssTestingMatcherEvidence(\preg_match_all($pattern, $subject, $matches, $flags),
+        $matches, $GLOBALS['mode'], $GLOBALS['mode'] === 'native' ? 'native' : false);
 }
 PHP
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/ioping.php', 'RuntimeMetricMatcherFixture')

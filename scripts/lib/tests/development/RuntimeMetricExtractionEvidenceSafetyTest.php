@@ -84,7 +84,7 @@ PHP));
     private function fixture(): string
     {
         return 'namespace RuntimeMetricExtractionFixture;require_once '
-            .var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
+            .var_export($this->pmssRepoPath('scripts/lib/testing/matcherFixture.php'), true).';'.<<<'PHP'
 $matchResult = 'native';
 $captureMode = 'partial';
 $fault = null;
@@ -92,11 +92,8 @@ $calls = 0;
 function preg_match_all($pattern, $subject, &$matches, $flags = 0) {
     ++$GLOBALS['calls'];
     if ($GLOBALS['fault'] !== null) throw $GLOBALS['fault'];
-    $count = \preg_match_all($pattern, $subject, $matches, $flags);
-    // Failure evidence must win independently of empty, absent or plausible partial captures.
-    if ($GLOBALS['captureMode'] === 'empty') $matches = [];
-    if ($GLOBALS['captureMode'] === 'missing') $matches = null;
-    return $GLOBALS['matchResult'] === 'native' ? $count : $GLOBALS['matchResult'];
+    return \pmssTestingMatcherEvidence(\preg_match_all($pattern, $subject, $matches, $flags),
+        $matches, $GLOBALS['captureMode'], $GLOBALS['matchResult']);
 }
 PHP
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/ioping.php', 'RuntimeMetricExtractionFixture')
