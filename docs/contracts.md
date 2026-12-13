@@ -1974,6 +1974,10 @@ read-only probes used by baseline sanitization and source-build guards.
   `128 + signal` rc, so `rc=137; signal=9` differs from `rc=137; signal=0`.
   Successful-exit text and the five-second restart pause are unchanged. The
   child inherits its terminal descriptors; no customer output is captured.
+  After acquiring its lock the executor raises only its soft open-file limit to
+  `min(hard, 65535)`, preserves higher/unlimited soft limits and the hard limit,
+  and logs the outcome with both values (unknown if unavailable); existing accounts
+  take the change after their client's next exit, with no forced restart.
 - `etc/skel/.rtorrentThrottleInit.php`
   - Runs once in the background from the skeleton `.rtorrent.rc.custom` five seconds after rTorrent starts, so rTorrent remains free to serve the helper's SCGI request.
   - Derives the customer name from the executing UID, loads the customer's existing ruTorrent throttle plugin, and re-applies its cached named channel rates through `rThrottle::obtain()`.

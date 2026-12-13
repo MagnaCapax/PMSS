@@ -7,6 +7,32 @@
 **/
 require_once '.scriptsInc.php';
 
+/** Raise the inherited soft open-file limit before rTorrent sizes its poll table. */
+function pmssRtorrentExecutorOpenFileLimit(): void
+{
+  $limits = function_exists('posix_getrlimit') ? posix_getrlimit() : false;
+  $soft = $limits['soft openfiles'] ?? 'unknown';
+  $hard = $limits['hard openfiles'] ?? 'unknown';
+  $result = 'unchanged';
+  if (!function_exists('posix_getrlimit') || !function_exists('posix_setrlimit')) {
+    $result = 'functions missing';
+  } elseif ($soft === 'unknown' || $hard === 'unknown') {
+    $result = 'read failed';
+  } elseif ($soft !== 'unlimited') {
+    $target = $hard === 'unlimited' ? 65535 : min((int) $hard, 65535);
+    if ((int) $soft < $target) {
+      // Preserve the hard limit, including infinity; never alter a running client.
+      if (posix_setrlimit(POSIX_RLIMIT_NOFILE, $target, $hard === 'unlimited' ? POSIX_RLIMIT_INFINITY : (int) $hard)) {
+        $soft = $target;
+        $result = 'raised';
+      } else {
+        $result = 'setter failed';
+      }
+    }
+  }
+  writeLog('open-file limit '.$result.' (soft='.$soft.'; hard='.$hard.')');
+}
+
 // Remember this version before waiting for the first child to start.
 $executorHash = @hash_file('sha256', __FILE__);
 
@@ -23,6 +49,7 @@ if (!@flock($lockHandle, LOCK_EX | LOCK_NB)) {
 }
 
 writeLog('executor started');
+pmssRtorrentExecutorOpenFileLimit();
 sleep((int) round(rand(2, 8))); // avoid flooding a bit.
 $rtorrentFailedCommand = '';
 $rtorrentFastExits = 0;
