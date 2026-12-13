@@ -680,6 +680,23 @@ runtime LOC delta 0 and concepts delta 0. Only this record changed; no symbols
 were deleted or renamed. Documentation whitespace review applies; no PHP/shell
 syntax checks apply, and test execution remains on the testing VM/CI.
 
+The recheck at `acd3e7dee` inventoried 5,512 tracked paths and selected 3,795
+sources by extension, PHP prefix or shebang, including bundled and extensionless
+code. Ten-significant-line windows (280-byte minimum, variable normalization)
+found 686 three-file groups including bundled sources; only two overlapping
+groups spanned three paths outside the selected bundled trees, both in these
+facade fallbacks. PHP body comparisons examined 15,868 declarations outside
+those trees. At a 25-token minimum with variables, identifiers and literals
+normalized, 22 groups matched test shapes or argv quoting across operator,
+customer-local and protected common-harness code. These fingerprints neither
+prove equivalent behavior nor exclude duplication outside their thresholds.
+The facade sources, customer statistics contract and legacy-loader assertion
+retain the delivery prerequisite above. The architectural stop applies:
+consolidation remains unmet; cumulative runtime LOC delta 0; concepts delta 0.
+Only this audit record changed in the tracked tree; the devbox lesson is separate.
+Documentation whitespace review applies; no PHP/shell files or symbols changed.
+Tests remain on the testing VM/CI; cooling-period and protected paths are untouched.
+
 ## References
 
 - #1254
