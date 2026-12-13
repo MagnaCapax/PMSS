@@ -47,7 +47,7 @@ function pmssTrafficLimitLog($user, $message) { observe(['log', $user, $message]
 function pmssTrafficLimitThrottleOrphanReconcile(...$args) { return observe(['orphan', $args], $GLOBALS['action'], 'orphan'); }
 function pmssTrafficLimitThrottleLiftAfterCooldown(...$args) { return observe(['lift', $args], $GLOBALS['action'], 'lift'); }
 PHP
-            .\pmssTestingFunctionExport('pmssTrafficLimitThrottleReconcileWithoutUsage', 'TrafficCooldownFixture')
+            .\pmssTestingFunctionExports(['pmssTrafficLimitMarkerPathCheck', 'pmssTrafficLimitThrottleReconcileWithoutUsage'], 'TrafficCooldownFixture')
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as $case) {

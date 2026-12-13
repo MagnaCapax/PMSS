@@ -17,16 +17,21 @@ function pmssTrafficLimitMarkerPathIsSafe(string $path): bool
     return function_exists('pmssUserFilePathIsSafe') && pmssUserFilePathIsSafe($path);
 }
 
+/** Check a runtime marker before access, reporting the same refusal for mutation and recovery. */
+function pmssTrafficLimitMarkerPathCheck(string $user, string $path): bool
+{
+    if (pmssTrafficLimitMarkerPathIsSafe($path)) return true;
+    pmssTrafficLimitLog($user, "traffic throttle marker path unsafe ({$path})");
+    return false;
+}
+
 /**
  * Refresh the root runtime throttle marker. With $capMbit the marker also records the cap
  * FireQOS applies (networkFireqosUserCaps); ~/.throttle is only its display copy.
  */
 function pmssTrafficLimitMarkerTouch(string $user, string $path, ?int $capMbit = null): bool
 {
-    if (!pmssTrafficLimitMarkerPathIsSafe($path)) {
-        pmssTrafficLimitLog($user, "traffic throttle marker path unsafe ({$path})");
-        return false;
-    }
+    if (!pmssTrafficLimitMarkerPathCheck($user, $path)) return false;
     if ($capMbit !== null ? !pmssIntegerSettingFileWrite($path, $capMbit) : !@touch($path)) {
         pmssTrafficLimitLog($user, "traffic throttle marker touch failed ({$path})");
         return false;
@@ -42,10 +47,7 @@ function pmssTrafficLimitMarkerRemove(string $user, string $path): bool
     if (!pmssPathExistsOrLink($path)) {
         return true;
     }
-    if (!pmssTrafficLimitMarkerPathIsSafe($path)) {
-        pmssTrafficLimitLog($user, "traffic throttle marker path unsafe ({$path})");
-        return false;
-    }
+    if (!pmssTrafficLimitMarkerPathCheck($user, $path)) return false;
     if (!file_exists($path) || @unlink($path) || !file_exists($path)) {
         return true;
     }

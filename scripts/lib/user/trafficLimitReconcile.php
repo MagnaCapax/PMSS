@@ -12,10 +12,7 @@ function pmssTrafficLimitThrottleOrphanReconcile(
     string $enabledMarkerPath,
     string $homeRoot = '/home'
 ): bool {
-    if (!pmssTrafficLimitMarkerPathIsSafe($enabledMarkerPath)) {
-        pmssTrafficLimitLog($user, "traffic throttle marker path unsafe ({$enabledMarkerPath})");
-        return false;
-    }
+    if (!pmssTrafficLimitMarkerPathCheck($user, $enabledMarkerPath)) return false;
     $throttleFile = pmssTrafficLimitThrottleFilePath($user, $homeRoot);
     if (pmssPathExistsOrLink($enabledMarkerPath)
         || $throttleFile === null || !pmssRegularFilePathIsReadable($throttleFile)) {
@@ -55,10 +52,7 @@ function pmssTrafficLimitThrottleLiftAfterCooldown(string $user, string $enabled
  */
 function pmssTrafficLimitThrottleReconcileWithoutUsage(string $user, string $enabledMarkerPath, int $cooldownSeconds, string $homeRoot = '/home'): bool
 {
-    if (!pmssTrafficLimitMarkerPathIsSafe($enabledMarkerPath)) {
-        pmssTrafficLimitLog($user, "traffic throttle marker path unsafe ({$enabledMarkerPath})");
-        return false;
-    }
+    if (!pmssTrafficLimitMarkerPathCheck($user, $enabledMarkerPath)) return false;
     $hasMarker = pmssPathExistsOrLink($enabledMarkerPath);
     $assertionPath = $enabledMarkerPath;
     if (!$hasMarker) {

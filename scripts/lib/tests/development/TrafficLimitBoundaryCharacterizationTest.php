@@ -34,7 +34,7 @@ function touch($path) { return observe(['touch', $path], $GLOBALS['written'], 't
 function chmod($path, $mode) { return observe(['chmod', $path, $mode], $GLOBALS['mode'], 'chmod'); }
 function pmssTrafficLimitLog($user, $message) { observe(['log', $user, $message], null, 'log'); }
 PHP
-            .\pmssTestingFunctionExport('pmssTrafficLimitMarkerTouch', 'TrafficMarkerFixture')
+            .\pmssTestingFunctionExports(['pmssTrafficLimitMarkerPathCheck', 'pmssTrafficLimitMarkerTouch'], 'TrafficMarkerFixture')
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as [$safe, $written, $mode, $cap]) {

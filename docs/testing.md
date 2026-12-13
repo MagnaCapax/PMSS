@@ -727,6 +727,10 @@ and parsed entries. Execute fixtures on testing machines; devbox checks PHP synt
 GitHub Actions run PHP lint, development tests, and bash checks on pushes and PRs. See `.github/workflows/ci.yml`.
 
 ## Expectations
+
+Traffic marker mutation and recovery share `pmssTrafficLimitMarkerPathCheck()`.
+Characterization retains guard/log order and exact refusals; run on the testing VM/CI.
+
 - Keep development tests hermetic. Seed variations via temp files and env vars (e.g., `PMSS_OS_RELEASE_PATH`).
 - Document any production probe or destructive change in an ADR and PR notes.
 - Track planned coverage gaps in `tests/TODO.md` and close them over time.
