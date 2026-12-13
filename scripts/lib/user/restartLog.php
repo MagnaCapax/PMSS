@@ -25,21 +25,27 @@ function pmssRestartUserLogWrite(array $record, string $path = '/var/log/pmss/re
     if ($handle === false) return false;
     try {
         clearstatcache(true, $path);
+        // Metadata and I/O callbacks can retire the audit stream between operations.
+        if (!pmssStreamHandleIsOpen($handle)) return false;
         $opened = fstat($handle);
+        if (!pmssStreamHandleIsOpen($handle)) return false;
         $linked = @lstat($path);
         // Matching absent or coerced metadata cannot establish the append target's identity.
-        if (!is_array($opened) || !is_array($linked) || !is_int($linked['mode'] ?? null)
+        if (!pmssStreamHandleIsOpen($handle) || !is_array($opened) || !is_array($linked) || !is_int($linked['mode'] ?? null)
             || ($linked['mode'] & 0170000) !== 0100000
             || !is_int($opened['dev'] ?? null) || !is_int($opened['ino'] ?? null)
             || !is_int($linked['dev'] ?? null) || !is_int($linked['ino'] ?? null)
             || !pmssFilesystemStatSameInode($opened, $linked)) return false;
         // Creation and permission changes require native success before audit output starts.
-        if ($created && (@chmod($path, 0640) !== true || @chgrp($path, 'adm') !== true)) return false;
+        if ($created && (@chmod($path, 0640) !== true || !pmssStreamHandleIsOpen($handle)
+            || @chgrp($path, 'adm') !== true)) return false;
         // Only native success authorizes the append and confirms buffered output.
-        $written = flock($handle, LOCK_EX) === true
-            && fwrite($handle, $json."\n") === strlen($json) + 1 && fflush($handle) === true;
+        $written = pmssStreamHandleIsOpen($handle) && flock($handle, LOCK_EX) === true
+            && pmssStreamHandleIsOpen($handle) && fwrite($handle, $json."\n") === strlen($json) + 1
+            && pmssStreamHandleIsOpen($handle) && fflush($handle) === true;
     } finally {
-        $closed = fclose($handle);
+        // Never close twice or replace the original callback fault with a stale-handle error.
+        $closed = pmssStreamHandleIsOpen($handle) ? fclose($handle) : false;
     }
     // Buffered audit output is complete only after native success confirms closure.
     return $written && $closed === true;

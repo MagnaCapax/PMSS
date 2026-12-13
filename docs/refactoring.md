@@ -1,5 +1,13 @@
 # Refactoring Guidelines
 
+Restart audit writes in `scripts/lib/user/restartLog.php` recheck stream lifetime
+after metadata, permission and output callbacks. Retirement retains the existing
+`false` failure result and skips later operations; cleanup never closes an
+already-retired stream or masks its original exception or error. Successful
+existing/new logs retain JSON bytes, creation-only permission work and operation
+order (ADR 0086). `RestartUserLogLifetimeSafetyTest` covers each boundary with
+memory streams; tests run on the testing machine, with changed-file PHP lint here.
+
 Temporary command deadlines require native `true` from `putenv()` before invoking
 the callback. A failed installation raises `RuntimeException` without dispatching
 work; a failed restoration cannot report a successful callback result. Callback
