@@ -66,7 +66,8 @@ PHP
     /** Intercept acquisition and reads; native memory-stream operations expose stale-handle use. */
     private function observe(string $script): array
     {
-        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('ForkLifetimeFixture', ['observe']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('ForkLifetimeFixture', ['observe'])
+            .'require_once '.var_export(__DIR__.'/RuntimeForkDiagnosticsFixture.php', true).';'.<<<'PHP'
 function opendir($path) { return $GLOBALS['directory'] = observe('open', \fopen('php://memory', 'w+')); }
 function readdir($handle) {
     \ftell($handle);
@@ -79,11 +80,9 @@ function closedir($handle) { observe('close'); \fclose($handle); }
 function is_readable($path) { return false; }
 function pmssCgroupSelfPath() { return observe('cgroup', ''); }
 function scan(array $entries): array {
-    unset($GLOBALS['PMSS_LAST_FORK_DIAG_AT'], $GLOBALS['PMSS_LAST_FORK_DIAG_CONTEXT']);
     $GLOBALS['events'] = []; $GLOBALS['entries'] = $entries; $GLOBALS['reads'] = 0;
-    $logs = [];
-    pmssDumpForkDiagnostics('lifetime-fixture', static function ($line) use (&$logs) { $logs[] = $line; });
-    return [array_slice($logs, 1), $GLOBALS['events'], $GLOBALS['entries'], is_resource($GLOBALS['directory'])];
+    $logs = \pmssTestingForkDiagnosticsCapture(__NAMESPACE__.'\\pmssDumpForkDiagnostics', 'lifetime-fixture');
+    return [$logs, $GLOBALS['events'], $GLOBALS['entries'], is_resource($GLOBALS['directory'])];
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP

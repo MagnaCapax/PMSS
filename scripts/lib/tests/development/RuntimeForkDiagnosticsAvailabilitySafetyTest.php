@@ -10,7 +10,7 @@ class RuntimeForkDiagnosticsAvailabilitySafetyTest extends TestCase
     public function testOnlyNativeTrueAuthorizesKernelReadsAndCgroupSelection(): void
     {
         $results = $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('ForkAvailabilityFixture', ['observe'])
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
+            .'require_once '.var_export(__DIR__.'/RuntimeForkDiagnosticsFixture.php', true).';'.<<<'PHP'
 function opendir($path) { return false; }
 function pmssCgroupSelfPath() { return $GLOBALS['stage'] === 'kernel' ? '' : '/'; }
 function is_dir($path) {
@@ -43,13 +43,10 @@ echo json_encode(\pmssTestingTextContainerCapture('1', static function ($contain
         'empty-text' => '', 'zero-text' => '0', 'text' => 'yes', 'digits' => '1'] + $containers;
     $rows = [];
     foreach (['kernel', 'directory', 'selection', 'metric'] as $stage) foreach ($cases as $case => $evidence) {
-        // Reset throttling and intercept every availability probe before collection.
-        unset($GLOBALS['PMSS_LAST_FORK_DIAG_AT'], $GLOBALS['PMSS_LAST_FORK_DIAG_CONTEXT']);
         $GLOBALS['stage'] = $stage; $GLOBALS['evidence'] = $evidence;
         $GLOBALS['events'] = $GLOBALS['reads'] = [];
-        $logs = [];
-        pmssDumpForkDiagnostics('availability-fixture', static function ($line) use (&$logs) { $logs[] = $line; });
-        $rows[$stage][$case] = [array_slice($logs, 1), $GLOBALS['reads'], $GLOBALS['events']];
+        $logs = \pmssTestingForkDiagnosticsCapture(__NAMESPACE__.'\\pmssDumpForkDiagnostics', 'availability-fixture');
+        $rows[$stage][$case] = [$logs, $GLOBALS['reads'], $GLOBALS['events']];
     }
     return [$rows, ftell($stream)];
 }));

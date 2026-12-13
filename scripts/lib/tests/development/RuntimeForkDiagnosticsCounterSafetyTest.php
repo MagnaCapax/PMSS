@@ -19,8 +19,8 @@ class RuntimeForkDiagnosticsCounterSafetyTest extends TestCase
             'long' => [str_repeat('9', 1000), null], 'padded-overflow' => ['000'.$firstOverflow, null],
             'negative' => ['-1', null], 'signed' => ['+1', null], 'fraction' => ['1.5', null],
             'exponent' => ['1e3', null], 'empty' => ['', null], 'all-overflow' => [$firstOverflow, null]];
-        $rows = $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace ForkCounterFixture;
+        $rows = $this->pmssRunInlinePhpJson('namespace ForkCounterFixture;require_once '
+            .var_export(__DIR__.'/RuntimeForkDiagnosticsFixture.php', true).';'.<<<'PHP'
 // Intercept all host observations; the test reads no real proc or cgroup files.
 function opendir($path) { return false; }
 function is_readable($path) { return $path === '/proc/meminfo'; }
@@ -40,12 +40,9 @@ foreach ($cases as $case => [$raw]) {
         foreach (array_reverse($fields) as $key) {
             $GLOBALS['meminfo'] .= $key.': '.($key === $field || $case === 'all-overflow' ? $raw : '1024')." kB\n";
         }
-        unset($GLOBALS['PMSS_LAST_FORK_DIAG_AT'], $GLOBALS['PMSS_LAST_FORK_DIAG_CONTEXT']);
         $GLOBALS['reads'] = [];
-        $logs = [];
-        pmssDumpForkDiagnostics('counter-fixture', static function ($line) use (&$logs) { $logs[] = $line; });
-        // Discard only the identity line, whose process metadata is unrelated to parsing.
-        $rows[] = [array_slice($logs, 1), $GLOBALS['reads']];
+        $logs = \pmssTestingForkDiagnosticsCapture(__NAMESPACE__.'\\pmssDumpForkDiagnostics', 'counter-fixture');
+        $rows[] = [$logs, $GLOBALS['reads']];
     }
 }
 echo json_encode($rows);

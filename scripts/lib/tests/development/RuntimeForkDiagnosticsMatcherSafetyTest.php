@@ -76,7 +76,7 @@ PHP
     private function observe(string $script): array
     {
         return $this->pmssRunInlinePhpJson('namespace ForkMatcherFixture;require_once '
-            .var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
+            .var_export(__DIR__.'/RuntimeForkDiagnosticsFixture.php', true).';'
             .'$tokens = '.var_export(self::TOKENS, true).';$targets = array_keys($tokens);'.<<<'PHP'
 function function_exists($name) { return false; }
 function opendir($path) { return false; }
@@ -94,7 +94,6 @@ function preg_match($pattern, $subject, &$matches) {
     return $GLOBALS['evidence'];
 }
 function collect($target, $evidence, $captures = 'native') {
-    unset($GLOBALS['PMSS_LAST_FORK_DIAG_AT'], $GLOBALS['PMSS_LAST_FORK_DIAG_CONTEXT']);
     $GLOBALS['target'] = $target; $GLOBALS['evidence'] = $evidence; $GLOBALS['captures'] = $captures;
     $GLOBALS['reads'] = [
         '/proc/meminfo' => "CommitLimit: 6144 kB\nCommitted_AS: 5120 kB\nSwapTotal: 4096 kB\nSwapFree: 0 kB\nMemTotal: 2048 kB\nMemAvailable: 1024 kB\n",
@@ -103,9 +102,7 @@ function collect($target, $evidence, $captures = 'native') {
         '/sys/fs/cgroup//memory.current' => '1048576', '/sys/fs/cgroup//memory.max' => '2097152',
         '/sys/fs/cgroup//memory.events' => "oom_kill 2\noom 0\n",
     ];
-    $logs = [];
-    pmssDumpForkDiagnostics('matcher-fixture', static function ($line) use (&$logs) { $logs[] = $line; });
-    return array_slice($logs, 1);
+    return \pmssTestingForkDiagnosticsCapture(__NAMESPACE__.'\\pmssDumpForkDiagnostics', 'matcher-fixture');
 }
 PHP
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandDiagnostics.php', 'ForkMatcherFixture', ['values.php'])

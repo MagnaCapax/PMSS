@@ -78,7 +78,7 @@ PHP
     /** Intercept only acquisition; no directory, kernel file or cgroup is read. */
     private function observe(string $script): array
     {
-        $load = 'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
+        $load = 'require_once '.var_export(__DIR__.'/RuntimeForkDiagnosticsFixture.php', true).';'
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandDiagnostics.php', 'ForkEntryFixture');
         return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('ForkEntryFixture', ['observe']).<<<'PHP'
 function opendir($path) {
@@ -90,13 +90,10 @@ function closedir($handle) { observe('close'); \fclose($handle); }
 function is_readable($path) { return false; }
 function pmssCgroupSelfPath() { return observe('cgroup', ''); }
 function scan(array $entries): array {
-    unset($GLOBALS['PMSS_LAST_FORK_DIAG_AT'], $GLOBALS['PMSS_LAST_FORK_DIAG_CONTEXT']);
     $GLOBALS['events'] = [];
     $GLOBALS['entries'] = $entries;
-    $logs = [];
-    pmssDumpForkDiagnostics('entry-fixture', static function ($line) use (&$logs) { $logs[] = $line; });
-    // Omit the live PID/UID line; retain all later diagnostics and scan events.
-    return [array_slice($logs, 1), $GLOBALS['events'], $GLOBALS['entries']];
+    $logs = \pmssTestingForkDiagnosticsCapture(__NAMESPACE__.'\\pmssDumpForkDiagnostics', 'entry-fixture');
+    return [$logs, $GLOBALS['events'], $GLOBALS['entries']];
 }
 PHP
             .$load.$script);

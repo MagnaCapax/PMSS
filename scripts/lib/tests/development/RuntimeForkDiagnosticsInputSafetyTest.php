@@ -8,7 +8,7 @@ class RuntimeForkDiagnosticsInputSafetyTest extends TestCase
 {
     public function testCorruptKernelReadsRetainUnavailableResults(): void
     {
-        $load = 'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
+        $load = 'require_once '.var_export(__DIR__.'/RuntimeForkDiagnosticsFixture.php', true).';'
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandDiagnostics.php', 'ForkInputFixture', ['values.php']);
         $results = $this->pmssRunInlinePhpJson(<<<'PHP'
 namespace ForkInputFixture;
@@ -55,8 +55,6 @@ $cases = array_merge(['valid', 'leading', 'middle', 'trailing', 'only-nul', 'fai
     array_keys($boundaryCases), array_map(static function ($name) { return 'oversized-'.$name; }, array_keys($single)),
     array_map(static function ($name) { return 'procs-'.$name; }, array_keys($malformed)));
 foreach ($cases as $case) {
-    // Reset the diagnostic throttle so each case exercises the same reads.
-    unset($GLOBALS['PMSS_LAST_FORK_DIAG_AT'], $GLOBALS['PMSS_LAST_FORK_DIAG_CONTEXT']);
     $GLOBALS['reads'] = $valid;
     foreach ($GLOBALS['reads'] as $path => &$raw) {
         if ($case === 'leading') $raw = "\0".$raw;
@@ -81,10 +79,8 @@ foreach ($cases as $case) {
     // Keep valid siblings while refusing a non-text process list at the later cgroup read.
     if (strpos($case, 'procs-') === 0) $GLOBALS['reads']['/sys/fs/cgroup//cgroup.procs'] = $malformed[substr($case, 6)];
     $GLOBALS['limits'] = [];
-    $logs = [];
-    pmssDumpForkDiagnostics($case, static function ($line) use (&$logs) { $logs[] = $line; });
-    // The first line has live PID/UID metadata, unrelated to input interpretation.
-    $results[$case] = ['logs' => array_slice($logs, 1), 'limits' => $GLOBALS['limits']];
+    $logs = \pmssTestingForkDiagnosticsCapture(__NAMESPACE__.'\\pmssDumpForkDiagnostics', $case);
+    $results[$case] = ['logs' => $logs, 'limits' => $GLOBALS['limits']];
 }
 return [$results, ftell($stream)];
 }));
