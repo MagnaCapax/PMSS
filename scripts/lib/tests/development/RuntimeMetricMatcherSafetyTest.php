@@ -6,6 +6,30 @@ require_once __DIR__.'/../common/TestCase.php';
 
 class RuntimeMetricMatcherSafetyTest extends TestCase
 {
+    public function testOnlyNativeSummaryMatchCanPublishAnAverage(): void
+    {
+        $this->assertSame(array_fill(0, 33, null), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$rows = [];
+foreach (['partial', 'empty', 'missing'] as $summaryCaptures) {
+    foreach ([false, null, 0, true, '1', 1.0, 2, -1, [], [1], 'matched'] as $summaryResult) {
+        $rows[] = pmssIopingAverageMsFromOutput('min/avg/max/mdev = 0 ms / 1.25 ms / 2 ms / 0 ms');
+    }
+}
+echo json_encode($rows);
+PHP));
+    }
+
+    public function testNativeSummaryMatchingKeepsUnitsZeroAndNoMatch(): void
+    {
+        $this->assertSame([0.0, 0.125, 2.5, 500.0, null], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$rows = [];
+foreach (['0 ms', '125 us', '2.5 MS', '.5 S', 'invalid'] as $average) {
+    $rows[] = pmssIopingAverageMsFromOutput('min/avg/max/mdev = 0 ms / '.$average.' / 3 ms / 0 ms');
+}
+echo json_encode($rows, JSON_PRESERVE_ZERO_FRACTION);
+PHP));
+    }
+
     public function testFailedIopingExtractionCannotPublishPartialSamples(): void
     {
         $this->assertSame(array_fill(0, 15, []), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
@@ -51,11 +75,12 @@ PHP));
 
     public function testEarlyRefusalsAndBareDurationsDoNotNeedExtraction(): void
     {
-        $this->assertSame([[[], null, null, null, null, 0.0, 42.0], 0],
+        $this->assertSame([[[], null, null, null, null, null, 0.0, 42.0], 0],
             $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $calls = 0;
 echo json_encode([[
     pmssIopingSamplesMsFromOutput("time=1 ms\0"),
+    pmssIopingAverageMsFromOutput("min/avg/max/mdev = 0 ms / 1 ms / 2 ms / 0 ms\0"),
     pmssSystemdTimeSpanUsec("1s\0"), pmssSystemdTimeSpanUsec(''),
     pmssSystemdTimeSpanUsec('infinity'), pmssSystemdTimeSpanUsec('invalid'),
     pmssSystemdTimeSpanUsec('0'), pmssSystemdTimeSpanUsec(' 42 '),
@@ -65,10 +90,11 @@ PHP));
 
     public function testMatcherThrowablesRetainTheirIdentity(): void
     {
-        $this->assertSame([true, true, true, true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 6, true), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ([new \RuntimeException('matcher fault'), new \Error('matcher fault')] as $fault) {
-    foreach (['pmssIopingSamplesMsFromOutput' => 'time=1 ms', 'pmssSystemdTimeSpanUsec' => '1s'] as $name => $raw) {
+    foreach (['pmssIopingSamplesMsFromOutput' => 'time=1 ms', 'pmssSystemdTimeSpanUsec' => '1s',
+        'pmssIopingAverageMsFromOutput' => 'min/avg/max/mdev = 0 ms / 1 ms / 2 ms / 0 ms'] as $name => $raw) {
         [, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\'.$name, [$raw]);
         $rows[] = $caught === $fault;
     }
@@ -85,6 +111,18 @@ PHP));
 $mode = 'native';
 $calls = 0;
 $fault = null;
+$summaryResult = $summaryCaptures = 'native';
+function preg_match($pattern, $subject, &$matches = null) {
+    // Other metric syntax checks retain native matching and the existing extraction trace.
+    if (strpos($pattern, '/min\\/avg') !== 0) return \preg_match($pattern, $subject, $matches);
+    ++$GLOBALS['calls'];
+    if ($GLOBALS['fault'] !== null) throw $GLOBALS['fault'];
+    $result = \preg_match($pattern, $subject, $matches);
+    // Keep populated captures on refusal too; status alone must gate their consumption.
+    if ($GLOBALS['summaryCaptures'] === 'empty') $matches = [];
+    if ($GLOBALS['summaryCaptures'] === 'missing') $matches = null;
+    return $GLOBALS['summaryResult'] === 'native' ? $result : $GLOBALS['summaryResult'];
+}
 function preg_match_all($pattern, $subject, &$matches, $flags = 0) {
     ++$GLOBALS['calls'];
     if ($GLOBALS['fault'] !== null) throw $GLOBALS['fault'];

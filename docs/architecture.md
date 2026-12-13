@@ -57,9 +57,11 @@ Keep the canonical installer/update details under `docs/install.md` and
   retain the empty requested-property map without conversion hooks or partial
   snapshots. `SystemdPropertyCaptureSafetyTest` covers this boundary with an
   intercepted executor; valid captures retain filtering, order and precedence.
-  Time-span extraction and `runtime/ioping.php` sample parsing check matcher
-  failure before consuming captures. Failed extraction retains the unavailable
-  `null` duration or empty sample list, including partially populated captures;
+  Time-span extraction and `runtime/ioping.php` sample and summary parsing check
+  matcher failure before consuming captures. Summary parsing requires native
+  integer `1`; malformed truthy observations cannot certify an average, even
+  with populated captures. Failed extraction retains the unavailable
+  `null` duration/average or empty sample list, including partially populated captures;
   successful parsing, units, ordering and rounding stay unchanged (ADR 0220).
   `RuntimeMetricMatcherSafetyTest` injects matcher failures and throwables;
   execution stays on the testing machine, with changed-file PHP syntax checks here.

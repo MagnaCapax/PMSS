@@ -71,7 +71,8 @@ function pmssIopingAverageMsFromOutput(string $output): ?float
 {
     // A valid-looking summary must not hide corruption elsewhere in the output.
     if (strpos($output, "\0") !== false) return null;
-    if (!preg_match('/min\/avg\/max\/mdev\s*=\s*[^\/]+\/\s*([0-9]+(?:\.[0-9]*)?|\.[0-9]+)\s*(us|ms|s)\s*\//i', $output, $m)) return null;
+    // Only a native successful match authorizes consuming summary captures.
+    if (preg_match('/min\/avg\/max\/mdev\s*=\s*[^\/]+\/\s*([0-9]+(?:\.[0-9]*)?|\.[0-9]+)\s*(us|ms|s)\s*\//i', $output, $m) !== 1) return null;
     return pmssFiniteFloat(pmssIopingValueToMs((float) $m[1], $m[2]));
 }
 
