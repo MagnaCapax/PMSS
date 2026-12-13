@@ -20,18 +20,17 @@ class NetworkFireqosDependencyTest extends TestCase
         $root = $this->pmssMakeTempDir('pmss-fireqos-dependency-', 0700);
         $emptyPath = $this->pmssMakeTempDir('pmss-fireqos-empty-path-', 0700);
         // Capture logging in the child so the fixture cannot write operator logs.
-        $script = <<<'PHP'
+        $result = $this->pmssRunInlinePhpJson(<<<'PHP'
 function logMessage(string $message, array $context = []): void { $GLOBALS['logs'][] = $message; }
-PHP;
-        $script .= 'require '.var_export($this->pmssRepoPath('scripts/lib/network/fireqos.php'), true).';';
-        $script .= 'putenv('.var_export('PATH='.$emptyPath, true).');'.<<<'PHP'
+PHP
+            .'require '.var_export($this->pmssRepoPath('scripts/lib/network/fireqos.php'), true).';'
+            .'putenv('.var_export('PATH='.$emptyPath, true).');'.<<<'PHP'
 $GLOBALS['logs'] = [];
 $config = "interface eth0\nrate 1000\n";
 $result = networkApplyFireqos($config);
 echo json_encode(['result' => $result, 'logs' => $GLOBALS['logs'],
     'config' => file_get_contents(getenv('PMSS_FIREQOS_CONFIG_PATH'))]);
-PHP;
-        $result = $this->pmssRunInlinePhpJson($script, [
+PHP, [
             'PMSS_TEST_MODE' => '1',
             'PMSS_FIREQOS_CONFIG_PATH' => $root.'/fireqos.conf',
             'PMSS_FIREQOS_LOG_PATH' => $root.'/fireqos.log',

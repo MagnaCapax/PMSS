@@ -61,7 +61,16 @@ class ArpKeepaliveTest extends TestCase
     public function testSocketBoundaryValidationAndCleanupWithoutNetworkAccess(): void
     {
         // Replace socket creation with a memory stream; record every request and close.
-        $script = 'namespace ArpSocketFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        $cases = array_chunk(['', 'localhost', '::1', '999.1.1.1', '10.0.0.9:10', "10.0.0.9\n", "\0".'10.0.0.9', "10.0.0.9\0"], 1);
+        $expected = array_fill(0, count($cases), [false, [], [], 0, false, true]);
+        foreach ([[true, 1, ''], [false, false, ''], [false, 0, ''], [false, 1, ''],
+            [false, 1, 'RuntimeException'], [false, 1, 'Error']] as [$openFails, $writeResult, $failureType]) {
+            $cases[] = ['10.0.0.9', $openFails, $writeResult, $failureType];
+            $expected[] = [$failureType !== '' ? null : (!$openFails && $writeResult === 1),
+                [['udp://10.0.0.9:9', 1]], $openFails ? [] : ['k'], $openFails ? 0 : 1, false, true];
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            'namespace ArpSocketFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 use function pmssTestingOperationCapture;
 function stream_socket_client($address, &$errno, &$errstr, $timeout) {
     $GLOBALS['requests'][] = [$address, $timeout];
@@ -76,17 +85,9 @@ function fclose($handle) {
     ++$GLOBALS['closes'];
     return \fclose($handle);
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/arpKeepalive.php', 'ArpSocketFixture');
-        $cases = array_chunk(['', 'localhost', '::1', '999.1.1.1', '10.0.0.9:10', "10.0.0.9\n", "\0".'10.0.0.9', "10.0.0.9\0"], 1);
-        $expected = array_fill(0, count($cases), [false, [], [], 0, false, true]);
-        foreach ([[true, 1, ''], [false, false, ''], [false, 0, ''], [false, 1, ''],
-            [false, 1, 'RuntimeException'], [false, 1, 'Error']] as [$openFails, $writeResult, $failureType]) {
-            $cases[] = ['10.0.0.9', $openFails, $writeResult, $failureType];
-            $expected[] = [$failureType !== '' ? null : (!$openFails && $writeResult === 1),
-                [['udp://10.0.0.9:9', 1]], $openFails ? [] : ['k'], $openFails ? 0 : 1, false, true];
-        }
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/arpKeepalive.php', 'ArpSocketFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case) {
     [$ip, $GLOBALS['openFails'], $GLOBALS['writeResult'], $failureType] = $case + [1 => false, 2 => 1, 3 => ''];
@@ -99,8 +100,7 @@ foreach ($cases as $case) {
         is_resource($GLOBALS['socket']), $caught === $GLOBALS['failure']];
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testEmptyRouteOutputIsTreatedAsNotOnLink(): void

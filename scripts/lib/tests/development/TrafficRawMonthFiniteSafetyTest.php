@@ -53,17 +53,16 @@ class TrafficRawMonthFiniteSafetyTest extends TestCase
     public function testRootOwnedReaderRejectsNonFiniteMonthAndKeepsFinitePayloadBytes(): void
     {
         // Intercept metadata and data acquisition, so this needs neither root nor host files.
-        $script = 'namespace TrafficMonthFiniteFixture;require_once '.
-            var_export($this->pmssRepoPath('scripts/lib/traffic/storage.php'), true).';';
-        $script .= <<<'PHP'
+        $this->assertSame(array_fill(0, 12, true), $this->pmssRunInlinePhpJson(
+            'namespace TrafficMonthFiniteFixture;require_once '.
+            var_export($this->pmssRepoPath('scripts/lib/traffic/storage.php'), true).';'.<<<'PHP'
 function stat($path) { return ['uid' => 0, 'gid' => 0, 'mode' => 0100640]; }
 function posix_getgrgid($gid) { return ['name' => 'root']; }
 function pmssReadSerializedArrayFile($path) {
     return unserialize($GLOBALS['serialized'], ['allowed_classes' => false]);
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/traffic/storage.php', 'TrafficMonthFiniteFixture');
-        $script .= <<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/traffic/storage.php', 'TrafficMonthFiniteFixture').<<<'PHP'
 $rows = [];
 foreach ([INF, -INF, NAN, '1e309', '-1e309', '9e99999', '-9e99999'] as $month) {
     $serialized = serialize(['raw' => ['month' => $month, 'week' => 1024]]);
@@ -76,8 +75,7 @@ foreach ([0, '0', -12, '1536.4', PHP_FLOAT_MAX] as $month) {
     $rows[] = pmssTrafficReadRootOwnedStatsPayload('/fixture/stats/fixtur01', 'fixtur01') === $payload;
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 12, true), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testSerializedDisplayReaderKeepsItsZeroFallbackAndFiniteRounding(): void

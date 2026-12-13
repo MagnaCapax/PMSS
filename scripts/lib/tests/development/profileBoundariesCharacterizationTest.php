@@ -8,7 +8,7 @@ class ProfileBoundariesCharacterizationTest extends TestCase
 {
     private function fixture(string $body): array
     {
-        $script = 'namespace ProfileBoundaryFixture; require_once '
+        $result = $this->pmssExecInlinePhp('namespace ProfileBoundaryFixture; require_once '
             .var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 function microtime($asFloat) { return ++$GLOBALS['tick'] / 8; }
 function logmsg($message) { $GLOBALS['trace'][] = ['logmsg', $message]; }
@@ -23,11 +23,10 @@ function pmssFileWriteComplete(...$args) { $GLOBALS['trace'][] = ['write', $args
 $GLOBALS['tick'] = 0;
 $GLOBALS['trace'] = [];
 $GLOBALS['PMSS_PROFILE'] = [];
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/runtime/profile.php',
-            'ProfileBoundaryFixture', ['profileCallables.php', 'profileSummary.php', 'commands.php']);
-        $script .= 'namespace ProfileBoundaryFixture; '.$body;
-        $result = $this->pmssExecInlinePhp($script);
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/runtime/profile.php',
+            'ProfileBoundaryFixture', ['profileCallables.php', 'profileSummary.php', 'commands.php'])
+            .'namespace ProfileBoundaryFixture; '.$body);
         $this->assertSame(0, $result['rc'], $result['output']);
         return $this->pmssDecodeJsonArray($result['output'], $result['output']);
     }

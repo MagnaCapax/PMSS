@@ -9,59 +9,61 @@ class LogStdoutDuplicateTest extends TestCase
 {
     public function testMissingAndScalarStreamConstantsReturnFalse(): void
     {
-        $script = 'require_once '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+        $this->assertSame([false, false, false, false],
+            $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/log.php',
+            'require_once '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
 \PMSS\Testing\ProcessFixture\warningsThrow();
 $results = [];
 foreach (['', 'PMSS_TEST_UNDEFINED_LOG_STREAM', 'PHP_INT_MAX', 'PHP_VERSION'] as $stream) {
     $results[] = pmssLogStreamIsFile($stream, '/dev/null');
 }
 echo json_encode($results);
-PHP;
-        $this->assertSame([false, false, false, false],
-            $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/log.php', $script, [], '2>&1'));
+PHP, [], '2>&1'));
     }
 
     public function testClosedStandardStreamsReturnFalse(): void
     {
         // Only child streams are closed; the suite's own output remains available.
         foreach (['STDOUT' => 'STDERR', 'STDERR' => 'STDOUT'] as $stream => $reportStream) {
-            $script = 'require_once '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'
+            $this->assertSame([false], $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/log.php',
+                'require_once '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'
                 .'\\PMSS\\Testing\\ProcessFixture\\warningsThrow();'
                 .'fclose('.$stream.'); fwrite('.$reportStream.', json_encode([pmssLogStreamIsFile('
-                .var_export($stream, true).", '/dev/null')]));";
-            $this->assertSame([false], $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/log.php', $script, [], '2>&1'));
+                .var_export($stream, true).", '/dev/null')]));", [], '2>&1'));
         }
     }
 
     public function testMalformedPathsReturnFalseBeforeMetadataProbes(): void
     {
-        $script = <<<'PHP'
+        $this->assertSame(array_fill(0, 6, false), $this->pmssRunInlinePhpJson(<<<'PHP'
 namespace LogStreamPathFixture;
 function fstat($handle) { throw new \RuntimeException('unexpected stream probe'); }
 function stat($path) { throw new \RuntimeException('unexpected path probe'); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/log.php',
-            'LogStreamPathFixture', ['log/append.php']);
-        $script .= <<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/log.php',
+            'LogStreamPathFixture', ['log/append.php']).<<<'PHP'
 $results = [];
 foreach (['', "\0", "\0/unused/log", "/unused/log\0", "/unused/lo\0g", "/unused/log\0suffix"] as $path) {
     $results[] = pmssLogStreamIsFile('STDOUT', $path);
 }
 echo json_encode($results);
-PHP;
-        $this->assertSame(array_fill(0, 6, false), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testOnlyCompleteMatchingMetadataSuppressesConsoleMirroring(): void
     {
         // Intercept both observations; no stream or path is modified by these faults.
-        $script = \PMSS\Testing\ProcessFixture\source('LogStreamIdentityFixture', ['observe', 'operationObserve', 'warningsThrow']).<<<'PHP'
+        $expected = array_fill(0, 18, [false, ['stream', '/unused/log']]);
+        foreach ([true, false, false, false, true, false] as $result) {
+            $expected[] = [$result, ['stream', '/unused/log']];
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('LogStreamIdentityFixture', ['observe', 'operationObserve', 'warningsThrow']).<<<'PHP'
 function fstat($handle) { return observe('stream', $GLOBALS['open']); }
 function stat($path) { return observe($path, $GLOBALS['file']); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/log.php',
-            'LogStreamIdentityFixture', ['log/append.php']);
-        $script .= <<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/log.php',
+            'LogStreamIdentityFixture', ['log/append.php']).<<<'PHP'
 warningsThrow();
 $valid = ['dev' => 1, 'ino' => 2];
 $pairs = $results = [];
@@ -76,12 +78,7 @@ foreach (array_merge($pairs, [[$valid, $valid], [$valid, ['dev' => 3, 'ino' => 2
     $results[] = operationObserve(__NAMESPACE__.'\\pmssLogStreamIsFile', ['STDOUT', '/unused/log']);
 }
 echo json_encode($results);
-PHP;
-        $expected = array_fill(0, 18, [false, ['stream', '/unused/log']]);
-        foreach ([true, false, false, false, true, false] as $result) {
-            $expected[] = [$result, ['stream', '/unused/log']];
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testLineIsWrittenOnceWhenOutputIsAppendedToTheLogFile(): void
