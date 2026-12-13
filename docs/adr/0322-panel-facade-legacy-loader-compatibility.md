@@ -664,6 +664,22 @@ consolidation remains unmet. Cumulative runtime LOC delta 0; concepts delta 0.
 Only this audit record changed; no PHP/shell files or symbols changed.
 Documentation whitespace review applies; tests remain on the testing VM/CI.
 
+The recheck at `fbc918796` tokenized 2,347 PHP files outside selected bundled
+trees, finding 15,774 function declarations including closures. Variable/literal
+body fingerprints and significant-line comparisons across extension-selected
+PHP, shell, JavaScript, CSS and HTML sources included older code and tests.
+Reviewed matches included the three facade preflights, import lists, catalogs,
+process launch policies and cleanup-fixture drivers. These searches identify
+candidates; they neither establish interchangeable behavior nor exclude other
+duplication. The facade sources and legacy-loader test retain the delivery
+prerequisite and absent-batch-API contract above. Direct development test
+references to `processFixture.php` and `inputFixture.php` number 270 and 160,
+respectively, exceeding the lane's 100-test limit before transitive users.
+The architectural stop applies: no consolidation was implemented, cumulative
+runtime LOC delta 0 and concepts delta 0. Only this record changed; no symbols
+were deleted or renamed. Documentation whitespace review applies; no PHP/shell
+syntax checks apply, and test execution remains on the testing VM/CI.
+
 ## References
 
 - #1254
