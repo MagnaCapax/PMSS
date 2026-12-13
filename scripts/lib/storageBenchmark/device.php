@@ -47,6 +47,10 @@ function storageBenchmarkDdSeqread(string $path, int $count, int $skip): array
     // Keep fields on one line with a complete unit; only native success certifies captures.
     if ($rc === 0 && !pmssFilesystemPathHasNulByte($so) && !pmssFilesystemPathHasNulByte($se)
         && preg_match('/[ \t]([0-9.]+)[ \t]+s,[ \t]+([0-9.]+)[ \t]+MB\/s[ \t]*(?:\r?\n|\z)/', $line, $match) === 1) {
+        // Native summary captures are text; refuse incomplete or corrupt shapes before numeric decoding.
+        if (!is_array($match) || !is_string($match[1] ?? null) || !is_string($match[2] ?? null)) {
+            return ['rc' => $rc, 'mbps' => null, 'secs' => null];
+        }
         $secs = pmssFiniteNonNegativeFloat($match[1]);
         $mbps = pmssFiniteNonNegativeFloat($match[2]);
         if ($secs !== null && $mbps !== null) return ['rc' => $rc, 'mbps' => $mbps, 'secs' => $secs];

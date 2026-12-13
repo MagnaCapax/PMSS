@@ -366,6 +366,13 @@ exit status. Valid summaries, stderr precedence and command bytes stay unchanged
 commands; execution stays on the testing machine, with changed-file PHP syntax
 checks on the devbox.
 
+The dd summary decoder also requires an array containing both textual numeric
+captures before decoding either measurement. Missing or malformed captures keep
+the unavailable result without offset hooks or partial numeric parsing. Native
+summary captures retain their values and publication shape (ADR 0189).
+`StorageBenchmarkDdCaptureShapeSafetyTest` injects capture faults with memory
+streams; execution stays on the testing machine, with changed-file PHP lint here.
+
 The shared fio executor also enforces the CLI's positive size and duration bounds
 before quoting, allocating output or launching a job. A nonpositive size or
 effective integer duration returns the existing `fio failed` result. Positive
