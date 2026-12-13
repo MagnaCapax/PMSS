@@ -647,6 +647,23 @@ in the tracked tree; the devbox lesson is separate. Documentation whitespace
 review applies; no PHP/shell files or symbols changed. Test execution stays on
 the testing VM/CI; cooling-period and protected harness files are unchanged.
 
+The subsequent recheck at `7ab458b8b` inventoried 5,507 tracked paths and
+selected 3,711 sources, including bundled and extensionless code: 2,645 PHP,
+92 shell and 974 other sources. Six-significant-line comparisons (140-byte
+minimum, variables normalized, lines over 2,000 bytes omitted) examined 237,949
+windows and found 527 groups spanning at least three files. Seven groups had
+three paths outside the selected bundled/test trees; all seven overlapped the
+three facade fallbacks above. These fingerprints do not exclude other duplication.
+
+Source review and `testLegacyLoaderLoadsCompleteGroupsInOrder()` reconfirmed
+the delivery prerequisite and absent-batch-API contract. Reviewed observation
+fixtures already use shared primitives; 269 development test files directly name
+`processFixture.php` and 158 name `inputFixture.php`, exceeding the lane's
+100-test selection limit before transitive users. The architectural stop applies;
+consolidation remains unmet. Cumulative runtime LOC delta 0; concepts delta 0.
+Only this audit record changed; no PHP/shell files or symbols changed.
+Documentation whitespace review applies; tests remain on the testing VM/CI.
+
 ## References
 
 - #1254
