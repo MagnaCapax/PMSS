@@ -48,6 +48,19 @@ Keep the canonical installer/update details under `docs/install.md` and
   no behavior lock added; the simplification objective remains unmet. Only this
   documentation record changed. Cooling-period and protected harness files remain
   unchanged; test execution stays on the testing VM/CI.
+  The subsequent recheck at `8ca8c679e` also inspected service-port allocation,
+  config backup retention, cgroup CLI planning, disk-iostat acquisition and
+  publication, network rule application, durable account configuration, and
+  customer panel frame/action code. Port allocation already shares locked
+  assignment transactions; iostat already separates discovery, parsing, probes
+  and publication; resource windows and days already share bucket arithmetic.
+  The action-script contract requires external heal allowlist/sync-list delivery
+  before activating extracted siblings (ADRs 0022 and 0099); the local skeleton
+  inventory does not establish that prerequisite. No safe, substantial
+  net-negative arc was established within this run's budget. The uncertainty
+  stop applies again: runtime LOC delta 0, concepts delta 0, no new behavior
+  lock, and the simplification objective remains unmet. This recheck changes
+  documentation only; tests remain on the testing VM/CI.
 - **scripts/lib/runtime/system.php** rejects empty and NUL-containing systemd
   runtime-directory paths before the directory probe, retaining the unavailable
   `false` result. Valid paths keep their exact bytes and require native `true`
