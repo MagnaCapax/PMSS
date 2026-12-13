@@ -59,6 +59,11 @@ function pmssStorageHealthRaidEntriesParse(string $mdstat, string $timestamp): a
             $entries[$last]['flags'][] = 'rebuild_in_progress';
             $entries[$last]['operation'] = $operation[1];
             $entries[$last]['resync'] = $trimmed;
+        } elseif (!empty($entries) && pmssStorageHealthRaidDetailDegradedState($trimmed) === true) {
+            // Real /proc/mdstat prints the [n/m] [UU_] summary on the blocks
+            // line below the array line, not in the array detail; a degraded
+            // member summary there marks the array just the same.
+            if (!in_array('degraded', $entries[$last]['flags'], true)) $entries[$last]['flags'][] = 'degraded';
         }
     }
     // Keep RAID's field order and repeated activity flags in the persisted payload.
