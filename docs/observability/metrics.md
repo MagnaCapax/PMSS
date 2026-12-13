@@ -72,3 +72,27 @@ Cumulative runtime LOC delta: 0; concepts delta: 0. No new behavior lock was
 added; the simplification objective remains unmet. Runtime, cooling-period and
 protected harness files are unchanged. Documentation diff/whitespace review
 applies; PHP/shell syntax checks do not apply, and tests remain with the testing VM/CI.
+
+### Architectural survey: memory-stat reader policies
+
+The 2026-12-13 whole-tree survey also examined host-statistics, diagnostic,
+configuration-backup and resource-counter modules beyond recent changes.
+`pmssResourceLogReadMemoryStatFields()` in `resources/v1Counters.php` retains
+the first numeric row for a requested field. Overflow consumes that field
+without exporting a value, so a later duplicate cannot repair it. Its
+`pmssObservedLineColumns()` traversal rejects NUL bytes before trimming.
+`pmssResourceLogReadMemoryBreakdown()` in `resources/counters.php` instead
+overwrites earlier accepted values, casts numeric text directly to integers,
+and selects a candidate path only after collecting the complete field map.
+It uses `pmssConfigTextRows()`, with different normalization behavior.
+
+A shared traversal would still need these separate policies. Diagnostics already
+uses one recursive collector ([ADR 0193](../adr/0193-diagnostic-snapshot-responsibility-boundaries.md));
+critical-config retention already derives count expiry directly from sorted
+positions, independently of age ([ADR 0201](../adr/0201-critical-config-backup-responsibility-boundaries.md)).
+No safe, substantial net-negative arc was established within 20 files/2,000
+changed lines; the uncertainty stop applies. Cumulative runtime LOC delta: 0;
+concepts delta: 0. No new behavior lock was added, and the simplification objective
+remains unmet. Runtime, cooling-period and protected harness files are unchanged.
+Documentation whitespace review applies; no PHP/shell syntax checks apply.
+Test execution remains with the testing VM/CI.
