@@ -62,4 +62,8 @@ if (!is_dir($home.'/session')) {
     $sessionCommand = pmssBuildUserShellCommand($user, 'mkdir -m 755 -p -- '.escapeshellarg($home.'/session'));
     $sessionResult = pmssUserWatchdogCommandRun($sessionCommand, 15, $user, 'rtorrent');
     if ($sessionResult['timed_out']) exit(1);
+    // Keep the historical start attempt, but expose a failed prerequisite to operators.
+    if ($sessionResult['rc'] !== 0) {
+        logmsg("[WARN] Failed to create rTorrent session directory for {$user} (rc={$sessionResult['rc']})");
+    }
 }

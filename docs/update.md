@@ -93,6 +93,12 @@ restart of a running instance and logs a per-account warning. Disabled and
 suspended account stops still run. Normal-space restart behavior is unchanged;
 a stopped service may still receive a start attempt.
 
+rTorrent prelaunch logs a warning when its bounded session-directory creation
+command returns a nonzero status without timing out. The existing start attempt
+continues; timeouts still stop prelaunch. `RtorrentSessionCreateResultSafetyTest`
+covers command arguments, diagnostics and continuation with intercepted operations.
+Execution belongs on the testing machine; devbox verification checks PHP syntax only.
+
 Common flags:
 
 ```
