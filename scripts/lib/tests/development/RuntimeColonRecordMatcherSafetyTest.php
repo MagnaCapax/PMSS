@@ -2,10 +2,9 @@
 /** Verify colon-record matcher refusal and lookup order without host file access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-final class RuntimeColonRecordMatcherSafetyTest extends TestCase
+final class RuntimeColonRecordMatcherSafetyTest extends InputObservationTestCase
 {
     public function testMatcherFailureStopsBeforePathProbeOrRecordRead(): void
     {
@@ -99,8 +98,7 @@ PHP));
     /** Intercept scripts/lib/runtime/filesystemRead.php matching, path probes and record acquisition. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('RuntimeColonRecordMatcherFixture',
-            ['observe', 'operationObserve', 'caseKinds', 'warningsThrow']).<<<'PHP'
+        return $this->pmssObservationFixture('RuntimeColonRecordMatcherFixture', 'scripts/lib/runtime/filesystemRead.php', <<<'PHP'
 $GLOBALS['matching'] = $GLOBALS['readable'] = true;
 // Synthetic records keep all observations in memory, including cases with matching account names.
 $GLOBALS['records'] = ['fixtur01:x:1:2', 'fixtur02:x:3:4'];
@@ -113,8 +111,7 @@ function file($path, $flags) { return observe(['read', $path, $flags], $GLOBALS[
 function lookupObserve($name = 'fixtur01', $minimum = 2, $skip = true) {
     return operationObserve(__NAMESPACE__.'\\pmssColonRecordFieldsLookup', ['/fixture/records', $name, $minimum, $skip]);
 }
-warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemRead.php', 'RuntimeColonRecordMatcherFixture');
+        , ['observe', 'operationObserve', 'caseKinds', 'warningsThrow']);
     }
 }

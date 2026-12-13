@@ -2,10 +2,9 @@
 /** Verify scripts/lib/runtime/filesystemStream.php and pmssSupport/localFilesystem.php against write retirement. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-final class RuntimeStreamWriteLifetimeSafetyTest extends TestCase
+final class RuntimeStreamWriteLifetimeSafetyTest extends InputObservationTestCase
 {
     /** Complete and partial writes must stop after retirement without claiming success or retrying. */
     public function testRetiredStreamsCannotCertifyCompletion(): void
@@ -92,7 +91,8 @@ PHP));
     /** Intercept fwrite only; native stream probes expose stale-handle retries. */
     private function fixture(string $prefix): string
     {
-        return \PMSS\Testing\ProcessFixture\source('StreamWriteLifetimeFixture', ['warningsThrow']).<<<'PHP'
+        return $this->pmssObservationFixture('StreamWriteLifetimeFixture', $prefix === 'pmss'
+            ? 'scripts/lib/runtime/filesystemStream.php' : 'etc/skel/bin/pmssSupport/localFilesystem.php', <<<'PHP'
 function fwrite($handle, $payload) {
     $GLOBALS['events'][] = ['write', $payload];
     $count = \fwrite($handle, substr($payload, 0, $GLOBALS['chunk']));
@@ -102,11 +102,8 @@ function fwrite($handle, $payload) {
     }
     return $count;
 }
-warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace($prefix === 'pmss'
-            ? 'scripts/lib/runtime/filesystemStream.php' : 'etc/skel/bin/pmssSupport/localFilesystem.php',
-            'StreamWriteLifetimeFixture')
+        , ['warningsThrow'])
             .'$writer = '.var_export('StreamWriteLifetimeFixture\\'.$prefix.'StreamWriteAll', true).';';
     }
 }

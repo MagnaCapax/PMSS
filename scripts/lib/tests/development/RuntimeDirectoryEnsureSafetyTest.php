@@ -2,10 +2,9 @@
 /** Verify directory assurance observations and ordering without host filesystem access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class RuntimeDirectoryEnsureSafetyTest extends TestCase
+class RuntimeDirectoryEnsureSafetyTest extends InputObservationTestCase
 {
     /** Corrupt presence observations must not authorize directory creation. */
     public function testMalformedInitialProbesFailBeforeCreation(): void
@@ -95,7 +94,7 @@ PHP));
     /** Load scripts/lib/runtime/filesystem.php beside fully intercepted directory I/O. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('RuntimeDirectoryEnsureFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return $this->pmssObservationFixture('RuntimeDirectoryEnsureFixture', 'scripts/lib/runtime/filesystem.php', <<<'PHP'
 function is_dir($path) {
     $phase = 'probe'.++$GLOBALS['probes'];
     return observe(['probe', $path], array_shift($GLOBALS['presence']), $phase);
@@ -109,9 +108,7 @@ function invalidValues() {
     return [null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'false', [], [true],
         new \stdClass(), new class { public function __toString() { throw new \RuntimeException('Unexpected conversion'); } }];
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php',
-            'RuntimeDirectoryEnsureFixture');
+        );
     }
 }

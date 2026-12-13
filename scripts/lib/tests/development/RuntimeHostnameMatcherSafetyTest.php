@@ -2,10 +2,9 @@
 /** Verify hostname matcher evidence, grammar and probe order without host access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-final class RuntimeHostnameMatcherSafetyTest extends TestCase
+final class RuntimeHostnameMatcherSafetyTest extends InputObservationTestCase
 {
     public function testWhitespaceMatcherFailureRefusesBeforeIpv4OrShapeChecks(): void
     {
@@ -95,8 +94,7 @@ PHP));
     /** Intercept scripts/lib/runtime/filesystemHost.php with child-local observation shims. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('RuntimeHostnameMatcherFixture',
-            ['observe', 'operationObserve', 'caseKinds', 'warningsThrow']).<<<'PHP'
+        return $this->pmssObservationFixture('RuntimeHostnameMatcherFixture', 'scripts/lib/runtime/filesystemHost.php', <<<'PHP'
 $GLOBALS['results'] = [];
 function preg_match($pattern, $subject) {
     $phase = $pattern === '/\s/' ? 'space' : 'shape';
@@ -107,8 +105,7 @@ function filter_var($value, $filter, $flags) { observe('ipv4'); return \filter_v
 function hostnameObserve($hostname = 'node.example.test', $allow = true) {
     return operationObserve(__NAMESPACE__.'\\pmssHostnameIsValid', [$hostname, $allow]);
 }
-warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemHost.php', 'RuntimeHostnameMatcherFixture');
+        , ['observe', 'operationObserve', 'caseKinds', 'warningsThrow']);
     }
 }
