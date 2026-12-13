@@ -2,10 +2,9 @@
 /** Guard consumed nested report values in scripts/lib/storageHealth/common.php before history replacement. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class StorageHealthHistoryNestedSafetyTest extends TestCase
+class StorageHealthHistoryNestedSafetyTest extends InputObservationTestCase
 {
     public function testMalformedNestedValuesRetainHistoryWithoutConversionOrConsumption(): void
     {
@@ -98,10 +97,8 @@ PHP));
     /** Intercept JSONL traversal and promote warnings; report projections remain the real implementation. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('StorageHistoryNestedFixture', ['observe', 'operationObserve'])
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageHealth/reportRows.php'), true).';'
-            .\PMSS\Testing\ProcessFixture\jsonLineEntriesSource().'\PMSS\Testing\ProcessFixture\warningsThrow();'
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/common.php', 'StorageHistoryNestedFixture');
+        return $this->pmssInputObservationFixture('StorageHistoryNestedFixture', 'scripts/lib/storageHealth/common.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageHealth/reportRows.php'), true).';'
+            .\PMSS\Testing\ProcessFixture\jsonLineEntriesSource());
     }
 }

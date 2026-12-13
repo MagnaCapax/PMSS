@@ -2,10 +2,9 @@
 /** Verify size and closure evidence in scripts/lib/runtime/filesystemRead.php without host I/O. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class RuntimeFileReadMetadataSafetyTest extends TestCase
+class RuntimeFileReadMetadataSafetyTest extends InputObservationTestCase
 {
     public function testMalformedSizesCloseWithoutReadingOrPublishingMetadata(): void
     {
@@ -65,9 +64,8 @@ PHP));
     /** Intercept acquisition, reads and closure; the shared helper detects leaks before cleanup. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('RuntimeReadMetadataFixture', ['observe', 'releaseThenObserve'])
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime/filesystem.php'), true).';'
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('RuntimeReadMetadataFixture', 'scripts/lib/runtime/filesystemRead.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime/filesystem.php'), true).';'.<<<'PHP'
 function clearstatcache($clear, $path) {}
 function lstat($path) { return ['mode' => 0100600, 'nlink' => 1]; }
 function pmssRegularFileOpenVerified($path, $entry, &$opened) {
@@ -92,9 +90,7 @@ function readObserve($size, $limit = 16, $close = true, $bytes = 'data') {
     return [$value, $metadata['size'] ?? null, $metadata === $GLOBALS['stat'],
         $GLOBALS['events'], $live, $caught === null];
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace(
-            'scripts/lib/runtime/filesystemRead.php', 'RuntimeReadMetadataFixture');
+            , ['observe', 'releaseThenObserve']);
     }
 }

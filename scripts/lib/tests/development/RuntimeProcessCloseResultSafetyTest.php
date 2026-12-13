@@ -2,10 +2,9 @@
 /** Verify native exit-status evidence in scripts/lib/runtime/commandProcess.php with memory-only process shims. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class RuntimeProcessCloseResultSafetyTest extends TestCase
+class RuntimeProcessCloseResultSafetyTest extends InputObservationTestCase
 {
     /** Malformed close results cannot certify success, use a status fallback or consume input containers. */
     public function testMalformedCloseResultsRetainUnknownExitCode(): void
@@ -56,8 +55,7 @@ PHP));
     /** Reuse process-fixture ownership and fault capture; no native child is launched or signalled. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('ProcessCloseResultFixture')
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('ProcessCloseResultFixture', 'scripts/lib/runtime/commandProcess.php', <<<'PHP'
 function get_resource_type($handle) {
     return $handle === $GLOBALS['process'] ? 'process' : \get_resource_type($handle);
 }
@@ -70,8 +68,7 @@ function closeObserve($result, $status, $failure = null) {
     [$code, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssProcessCloseExitCode', [$process, $status]);
     return [$code, $caught === $failure, $live, $GLOBALS['events']];
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandProcess.php', 'ProcessCloseResultFixture');
+            , ['caseStart', 'processOpen', 'operationCaptureAndClose', 'releaseThenObserve']);
     }
 }

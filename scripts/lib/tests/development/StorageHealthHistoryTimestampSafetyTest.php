@@ -2,10 +2,9 @@
 /** Verify storage-health history timestamp guards before report selection without filesystem access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class StorageHealthHistoryTimestampSafetyTest extends TestCase
+class StorageHealthHistoryTimestampSafetyTest extends InputObservationTestCase
 {
     public function testMalformedTimestampsCannotReplaceHistoryOrEnterTheReport(): void
     {
@@ -57,10 +56,7 @@ PHP
     /** Intercept scripts/lib/storageHealth/common.php traversal; reportModel.php stays pure. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('StorageHistoryTimestampFixture', ['observe', 'operationObserve'])
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
-            .\PMSS\Testing\ProcessFixture\jsonLineEntriesSource().'\PMSS\Testing\ProcessFixture\warningsThrow();'
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/common.php',
-            'StorageHistoryTimestampFixture');
+        return $this->pmssInputObservationFixture('StorageHistoryTimestampFixture', 'scripts/lib/storageHealth/common.php',
+            \PMSS\Testing\ProcessFixture\jsonLineEntriesSource());
     }
 }

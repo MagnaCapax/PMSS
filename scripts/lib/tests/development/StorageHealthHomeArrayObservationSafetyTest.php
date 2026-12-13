@@ -2,10 +2,9 @@
 /** Verify home-array observation types in scripts/lib/storageHealth/raidHome.php without host reads. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class StorageHealthHomeArrayObservationSafetyTest extends TestCase
+class StorageHealthHomeArrayObservationSafetyTest extends InputObservationTestCase
 {
     public function testMalformedRowsInvalidateTheWholeTableWithoutConversionsOrLookups(): void
     {
@@ -97,15 +96,12 @@ PHP));
     /** Intercept both filesystem observations; global runtime helpers retain their normal implementation. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('StorageHomeArrayObservationFixture', ['observe', 'operationObserve'])
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageHealth/common.php'), true).';'
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('StorageHomeArrayObservationFixture', 'scripts/lib/storageHealth/raidHome.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageHealth/common.php'), true).';'.<<<'PHP'
 function file($path, $flags) { return observe(['read', $path, $flags], $GLOBALS['mounts'], 'read'); }
 function realpath($path) { return observe(['canonical', $path], $GLOBALS['canonical'], 'canonical'); }
 $canonical = false;
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace(
-            'scripts/lib/storageHealth/raidHome.php', 'StorageHomeArrayObservationFixture');
+        );
     }
 }

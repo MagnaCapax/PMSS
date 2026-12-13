@@ -2,17 +2,15 @@
 /** Verify executable evidence for timeout wrapping without host probes or child processes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-final class RuntimeTimeoutExecutableEvidenceSafetyTest extends TestCase
+final class RuntimeTimeoutExecutableEvidenceSafetyTest extends InputObservationTestCase
 {
     /** Load scripts/lib/runtime/commandTimeout.php beside intercepted probes and loggers. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('TimeoutExecutableEvidenceFixture', ['observe', 'operationObserve'])
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('TimeoutExecutableEvidenceFixture', 'scripts/lib/runtime/commandTimeout.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'.<<<'PHP'
 function is_executable($path) { return observe($path, $GLOBALS['probes'][$path]); }
 function function_exists($name) { return $name === 'logmsg' && $GLOBALS['logger']; }
 function logmsg($message) { observe(['logmsg', $message], null, 'log'); }
@@ -24,9 +22,8 @@ function wrapObserve($first, $second, $seconds = 2, $logger = true) {
 }
 $warning = 'WARNING: coreutils timeout not found -- command runs WITHOUT process-group '
     .'containment; a daemonizing grandchild can survive its timeout (ADR 0035)';
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandTimeout.php', 'TimeoutExecutableEvidenceFixture');
+        );
     }
 
     public function testMalformedEvidenceCannotSelectEitherExecutable(): void

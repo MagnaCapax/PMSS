@@ -2,10 +2,9 @@
 /** Verify command working-directory evidence without filesystem probes or child launches. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class RuntimeCommandCwdEvidenceSafetyTest extends TestCase
+class RuntimeCommandCwdEvidenceSafetyTest extends InputObservationTestCase
 {
     private const FAILURE = ['rc' => 17, 'stdout' => '', 'stderr' => 'unsafe proc_open cwd',
         'timed_out' => false, 'launch_failed' => true, 'pipe_failed' => false];
@@ -84,9 +83,8 @@ PHP));
     /** Intercept scripts/lib/runtime/commandProcess.php before any real process can be acquired. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('CommandCwdEvidenceFixture', ['observe', 'operationObserve', 'caseKinds'])
-            .'require_once '.var_export(dirname(__DIR__, 2).'/runtime/filesystem.php', true).';'
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('CommandCwdEvidenceFixture', 'scripts/lib/runtime/commandProcess.php',
+            'require_once '.var_export(dirname(__DIR__, 2).'/runtime/filesystem.php', true).';'.<<<'PHP'
 function is_dir($path) { return observe(['directory', $path], $GLOBALS['directory'], 'directory'); }
 function pmssCommandProcessGroupWrap($command, $timeout) { return observe(['wrap', $command, $timeout], $command, 'wrap'); }
 function pmssProcessPipeDescriptorSpec() { return observe('descriptor', [0 => ['pipe', 'r']]); }
@@ -101,8 +99,7 @@ function captureObserve($cwd, $inherited) {
 }
 $GLOBALS['directory'] = true;
 // Suppressed warnings must fail the fixture too, rather than hide an invalid observation.
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandProcess.php', 'CommandCwdEvidenceFixture');
+            , ['observe', 'operationObserve', 'caseKinds']);
     }
 }

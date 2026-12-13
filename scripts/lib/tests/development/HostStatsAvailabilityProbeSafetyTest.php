@@ -2,10 +2,9 @@
 /** Verify host-statistics availability gates without kernel reads or disk probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-final class HostStatsAvailabilityProbeSafetyTest extends TestCase
+final class HostStatsAvailabilityProbeSafetyTest extends InputObservationTestCase
 {
     public function testMalformedAvailabilityCannotAuthorizeAcquisition(): void
     {
@@ -90,9 +89,8 @@ PHP));
     /** Load both real collectors beside intercepted acquisition; retain their shared parsers. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('HostStatsAvailabilityFixture', ['observe', 'operationObserve', 'caseKinds'])
-            .'require_once '.var_export(dirname(__DIR__, 2).'/systemStats.php', true).';require_once '
-            .var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('HostStatsAvailabilityFixture', 'scripts/lib/systemStats/observe.php',
+            'require_once '.var_export(dirname(__DIR__, 2).'/systemStats.php', true).';'.<<<'PHP'
 function functionName($kind) {
     return ['stats' => 'pmssSystemStatsPsiRead', 'disk' => 'pmssDiskIostatReadPsiFullAvg300', 'latency' => 'pmssSystemStatsIopingMs'][$kind];
 }
@@ -104,9 +102,7 @@ function file_get_contents($path) { return observe(['read', $path], "some avg10=
 function pmssReadRegularFileContents($path) { return file_get_contents($path); }
 function pmssIopingMedianMs($path, $keep) { return observe(['latency', $path, $keep], 1.25, 'acquire'); }
 $GLOBALS['available'] = true; $GLOBALS['mode'] = false;
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/systemStats/observe.php',
-            'HostStatsAvailabilityFixture', ['../diskIostat/observe.php']);
+            , ['observe', 'operationObserve', 'caseKinds'], ['../diskIostat/observe.php']);
     }
 }

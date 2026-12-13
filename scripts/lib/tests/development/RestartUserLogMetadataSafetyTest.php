@@ -2,11 +2,10 @@
 /** Verify restart audit metadata refusals and cleanup without host filesystem operations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
-class RestartUserLogMetadataSafetyTest extends TestCase
+class RestartUserLogMetadataSafetyTest extends InputObservationTestCase
 {
     /** Neither one corrupt identity nor two matching corrupt identities authorize appends. */
     public function testMalformedIdentityFieldsStopBeforeMutation(): void
@@ -107,9 +106,8 @@ PHP);
     /** Intercept scripts/lib/user/restartLog.php; only fixture-owned memory handles are opened. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('RestartAuditMetadataFixture', ['observe', 'operationObserve'])
-            .'require_once '.var_export(dirname(__DIR__, 2).'/runtime/filesystem.php', true).';'
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('RestartAuditMetadataFixture', 'scripts/lib/user/restartLog.php',
+            'require_once '.var_export(dirname(__DIR__, 2).'/runtime/filesystem.php', true).';'.<<<'PHP'
 function pmssPathSegmentsAreSafe($path, $missing) { return true; }
 function is_link($path) { return false; }
 function is_dir($path) { return true; }
@@ -130,8 +128,7 @@ function auditObserve($opened, $linked, $created) {
     [$result, $events] = operationObserve(__NAMESPACE__.'\\pmssRestartUserLogWrite', [['outcome' => 'test'], '/fixture/restart.log']);
     return [$result, $events, is_resource($GLOBALS['handle']), $GLOBALS['bytes']];
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/restartLog.php', 'RestartAuditMetadataFixture');
+        );
     }
 }

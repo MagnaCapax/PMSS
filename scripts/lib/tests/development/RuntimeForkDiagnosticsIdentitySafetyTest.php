@@ -2,10 +2,9 @@
 /** Verify identity probe evidence in scripts/lib/runtime/commandDiagnostics.php without host observations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class RuntimeForkDiagnosticsIdentitySafetyTest extends TestCase
+class RuntimeForkDiagnosticsIdentitySafetyTest extends InputObservationTestCase
 {
     public function testMalformedIdentitiesKeepValidSiblingsWithoutConversion(): void
     {
@@ -81,8 +80,8 @@ PHP
     /** Intercept all identity and host probes; only memory streams enter the fixture. */
     private function observe(string $script): array
     {
-        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('ForkIdentityFixture', ['observe'])
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssInputObservationFixture('ForkIdentityFixture',
+            'scripts/lib/runtime/commandDiagnostics.php', <<<'PHP'
 function function_exists($name) { return observe('exists:'.$name, $GLOBALS['available'][$name]); }
 function getmypid() { return observe('getmypid', $GLOBALS['values']['getmypid'], 'getmypid'); }
 function posix_geteuid() { return observe('posix_geteuid', $GLOBALS['values']['posix_geteuid'], 'posix_geteuid'); }
@@ -98,9 +97,8 @@ function collect(array $values, array $available = []): array {
     pmssDumpForkDiagnostics(' identity-fixture ', static function ($line) { $GLOBALS['logs'][] = $line; });
     return [$GLOBALS['logs'], $GLOBALS['events']];
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandDiagnostics.php', 'ForkIdentityFixture')
+            , ['observe'])
             .$script);
     }
 

@@ -2,22 +2,18 @@
 /** Verify directBandwidth.php current-state reads before convergence, previews or writes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class CgroupBandwidthReadSafetyTest extends TestCase
+class CgroupBandwidthReadSafetyTest extends InputObservationTestCase
 {
     public function testMalformedReadsCannotAuthorizeCapsOrHideCorruption(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('CgroupBandwidthReadFixture', ['observe', 'operationObserve'])
-            .'require '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
+        $script = $this->pmssInputObservationFixture('CgroupBandwidthReadFixture', 'scripts/lib/cgroup/directBandwidth.php', <<<'PHP'
 function pmssCgroupDirectWritableFileTarget($path) { return observe('target', true); }
 function file_get_contents($path) { return observe('read', $GLOBALS['raw']); }
 function file_put_contents($path, $value) { return observe(['write', $value], strlen($value), 'write'); }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpFileWriteCompleteShim()
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directBandwidth.php', 'CgroupBandwidthReadFixture').<<<'PHP'
+            .$this->pmssInlinePhpFileWriteCompleteShim()).<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('8:0 5000000', static function ($containers, $stream) {
     $failures = [];
     // Corruption anywhere in the capture must be refused, including trim-removable edge NULs.

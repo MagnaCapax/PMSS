@@ -2,10 +2,9 @@
 /** Verify top-level storage-health report metadata cannot corrupt retained history. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class StorageHealthHistoryMetadataSafetyTest extends TestCase
+class StorageHealthHistoryMetadataSafetyTest extends InputObservationTestCase
 {
     private const FIELDS = ['severity', 'kname', 'size', 'model', 'array', 'level', 'state', 'detail', 'operation', 'message'];
 
@@ -72,9 +71,7 @@ PHP));
     /** Intercept scripts/lib/storageHealth/common.php traversal with in-memory records. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('StorageHistoryMetadataFixture', ['observe', 'operationObserve'])
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
-            .\PMSS\Testing\ProcessFixture\jsonLineEntriesSource().'\PMSS\Testing\ProcessFixture\warningsThrow();'
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/common.php', 'StorageHistoryMetadataFixture');
+        return $this->pmssInputObservationFixture('StorageHistoryMetadataFixture', 'scripts/lib/storageHealth/common.php',
+            \PMSS\Testing\ProcessFixture\jsonLineEntriesSource());
     }
 }

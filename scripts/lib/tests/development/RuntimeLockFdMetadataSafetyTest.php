@@ -2,10 +2,9 @@
 /** Verify lock descriptor identity metadata before exporting child closures. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class RuntimeLockFdMetadataSafetyTest extends TestCase
+class RuntimeLockFdMetadataSafetyTest extends InputObservationTestCase
 {
     public function testMalformedHandleMetadataClearsStaleClosuresBeforeScanning(): void
     {
@@ -71,9 +70,8 @@ PHP));
     /** Intercept scripts/lib/runtime/locks.php observations; no proc reads or descriptor closes run. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('RuntimeLockFdMetadataFixture', ['observe', 'operationObserve']).'require '
-            .var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
-            .'require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
+        return $this->pmssInputObservationFixture('RuntimeLockFdMetadataFixture', 'scripts/lib/runtime/lockDescriptors.php',
+            'require '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
             .'$GLOBALS["invalidValues"] = '.var_export(self::INVALID_VALUES, true).';'.<<<'PHP'
 $GLOBALS['stream'] = \pmssTestingMemoryStreamCreate();
 // Keep environment projection, trace and caller ownership in one observation.
@@ -97,8 +95,7 @@ function stat($path) {
     // The leading-zero alias exercises deduplication after numeric descriptor conversion.
     return observe($entry, in_array($entry, ['3', '03', '9'], true) ? $GLOBALS['handleStat'] : $GLOBALS['candidateStat']);
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/lockDescriptors.php', 'RuntimeLockFdMetadataFixture');
+        );
     }
 }
