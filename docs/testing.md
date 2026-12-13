@@ -626,6 +626,26 @@ cooling-period files and protected harness paths remain unchanged. Documentation
 diff/whitespace review applies; no PHP/shell files or symbols changed. Execution
 stays on the testing machine/CI.
 
+The 2026-12-13 mode-3 survey inspected resource accumulation, stored-payload
+projection and customer rendering alongside storage benchmarks, diagnostics,
+tracker cleanup, MOTD, service configuration and path safety. Resource samples
+default missing legacy operation counters, while stored window projections
+require finite values and report current readings retain separate casts/defaults.
+Customer projection preserves saved displays except for the derived CPU month;
+short CPU windows use durations and daily CPU uses hours. Existing
+`StatsResourceContractTest::testDisplayFallbacksPreserveSavedValuesAndStrictUnitBoundaries()`
+and `testCpuAndDailySeriesKeepTheirDistinctConversions()` lock the customer
+differences (ADR 0156). Storage benchmarks already share fio publication and dd
+offset selection (ADR 0178); caller-specific schemas alone do not establish
+another duplicated execution flow. No safe, complete net-negative arc was
+established within 20 files/2,000 changed lines, so the uncertainty stop applies.
+This survey does not exclude other refactoring opportunities. Cumulative runtime
+LOC delta 0; concepts delta 0; no new behavior lock; simplification remains unmet.
+Only this documentation and an untracked devbox lesson changed. Runtime, tests,
+cooling-period files and protected harness paths remain unchanged. Documentation
+diff/whitespace review applies; no PHP/shell files or symbols changed. Test
+execution remains on the testing VM/CI.
+
 The DRY survey at `8eb8950d8` inventoried 5,461 tracked paths and selected
 3,744 source candidates by extension, PHP prefix or language shebang. Five-line
 variable-normalized windows (140-byte minimum) across 1,089 paths outside known
