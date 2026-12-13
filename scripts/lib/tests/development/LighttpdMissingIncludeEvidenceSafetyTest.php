@@ -15,7 +15,7 @@ class LighttpdMissingIncludeEvidenceSafetyTest extends TestCase
     /** Intercept every service, filesystem and logging boundary of the real recovery function. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('MissingIncludeEvidenceFixture', ['operationObserve', 'observe']).<<<'PHP'
+        return \PMSS\Testing\ProcessFixture\source('MissingIncludeEvidenceFixture', ['operationObserve', 'observe']).<<<'PHP'
 function pmssUserWatchdogBackoffPath(...$args) { return '/fixture/runtime/watchdog'; }
 function pmssPathTargetIsSafe(...$args) { return true; }
 function pmssUserWatchdogProcessRunning(...$args) { return false; }
@@ -47,38 +47,37 @@ function attempt($probe, $repair, $initial = [false, true], $ready = [true, true
     return operationObserve(__NAMESPACE__.'\\pmssLighttpdWatchdogCustomConfigRecover',
         ['fixtur01', '/home/fixtur01', '/home/fixtur01/.lighttpd.conf', false]);
 }
-PHP;
-        return $script.\pmssTestingFunctionExports(['pmssLighttpdWatchdogCustomConfigRecover'], 'MissingIncludeEvidenceFixture');
+PHP
+            .\pmssTestingFunctionExports(['pmssLighttpdWatchdogCustomConfigRecover'], 'MissingIncludeEvidenceFixture');
     }
 
     public function testMalformedOrSuccessfulParseStatusesCannotRequestRepair(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 15, [false, ['fragment', 'reset']]), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ([null, false, true, '0', '1', '1suffix', '', 0, 0.0, 1.0, INF, NAN, [], [1], new \stdClass()] as $rc) {
     $rows[] = attempt(['rc' => $rc, 'timed_out' => false], ['rc' => 0, 'timed_out' => false]);
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 15, [false, ['fragment', 'reset']]), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testUncertainTimeoutsAndPartialParseRecordsCannotRequestRepair(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 13, [false, ['fragment', 'reset']]), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ([null, true, 0, 1, '', '0', 'false', 0.0, [], new \stdClass()] as $timeout) {
     $rows[] = attempt(['rc' => 1, 'timed_out' => $timeout], ['rc' => 0, 'timed_out' => false]);
 }
 foreach ([[], ['rc' => 1], ['timed_out' => false]] as $probe) $rows[] = attempt($probe, []);
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 13, [false, ['fragment', 'reset']]), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testRepairCompletionRequiresNativeSuccessAndExplicitNoTimeout(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $events = array_merge(self::REPAIR, [['log', 'lighttpd missing include preparation failed']]);
+        $this->assertSame(array_fill(0, 24, [false, $events]), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ([null, false, true, '0', '1', 0.0, 1.0, [], new \stdClass(), 1, -1] as $rc) {
     $rows[] = attempt(['rc' => 1, 'timed_out' => false], ['rc' => $rc, 'timed_out' => false]);
@@ -90,24 +89,11 @@ foreach ([[], ['rc' => 0], ['timed_out' => false]] as $repair) {
     $rows[] = attempt(['rc' => 1, 'timed_out' => false], $repair);
 }
 echo json_encode($rows);
-PHP;
-        $events = array_merge(self::REPAIR, [['log', 'lighttpd missing include preparation failed']]);
-        $this->assertSame(array_fill(0, 24, [false, $events]), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testNativeFailuresKeepStrictRepairAndBothIncludePostconditions(): void
     {
-        $script = $this->fixture().<<<'PHP'
-$rows = [];
-foreach ([1, 2, 255, -1] as $rc) {
-    foreach ([[false, true], [true, false], [false, false]] as $initial) {
-        foreach ([[true, true], [false, true], [true, false], [false, false]] as $ready) {
-            $rows[] = attempt(['rc' => $rc, 'timed_out' => false], ['rc' => 0, 'timed_out' => false], $initial, $ready);
-        }
-    }
-}
-echo json_encode($rows);
-PHP;
         $expected = [];
         foreach ([1, 2, 255, -1] as $rc) {
             foreach ([[false, true], [true, false], [false, false]] as $initial) {
@@ -122,13 +108,23 @@ PHP;
                 }
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$rows = [];
+foreach ([1, 2, 255, -1] as $rc) {
+    foreach ([[false, true], [true, false], [false, false]] as $initial) {
+        foreach ([[true, true], [false, true], [true, false], [false, false]] as $ready) {
+            $rows[] = attempt(['rc' => $rc, 'timed_out' => false], ['rc' => 0, 'timed_out' => false], $initial, $ready);
+        }
+    }
+}
+echo json_encode($rows);
+PHP));
     }
 
     public function testExistingIncludesKeepFragmentFallbackWithoutRepair(): void
     {
-        $script = $this->fixture().'echo json_encode(attempt('.var_export(self::FAILED, true).','
-            .var_export(self::SUCCESS, true).',[true, true]));';
-        $this->assertSame([false, ['custom', 'directory', 'fragment', 'reset']], $this->pmssRunInlinePhpJson($script));
+        $this->assertSame([false, ['custom', 'directory', 'fragment', 'reset']],
+            $this->pmssRunInlinePhpJson($this->fixture().'echo json_encode(attempt('.var_export(self::FAILED, true).','
+            .var_export(self::SUCCESS, true).',[true, true]));'));
     }
 }

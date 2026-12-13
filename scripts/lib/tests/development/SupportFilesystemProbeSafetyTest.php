@@ -10,7 +10,7 @@ final class SupportFilesystemProbeSafetyTest extends TestCase
     /** Every probe requires a native boolean before any later operation is attempted. */
     public function testMalformedObservationsStopAtTheFailingBoundary(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame([[], true, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $context = \stream_context_create();
 $text = \pmssTestingStringableValue('1', new \Error('unexpected conversion'));
 foreach ([null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'false', [], [true], new \stdClass(), $context, $text] as $value) {
@@ -24,14 +24,13 @@ foreach ([null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'false', [], [
     check('LockFilePathIsSafe', ['file' => $value], false, ['link', 'exists', 'file']);
 }
 echo json_encode([$GLOBALS['failures'], is_resource($context), $text->calls]);
-PHP;
-        $this->assertSame([[], true, 0], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Native outcomes keep exact paths, creation modes, race recovery and short-circuit order. */
     public function testNativeBooleansPreserveResultsAndIoArguments(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 foreach ([false, true] as $first) foreach ([false, true] as $created) foreach ([false, true] as $last) {
     foreach ([0700, 0750, 0755, 0777] as $mode) {
         $phases = $first ? ['dir1'] : ($created ? ['dir1', 'mkdir'] : ['dir1', 'mkdir', 'dir2']);
@@ -47,28 +46,26 @@ foreach ([false, true] as $file) foreach ([false, true] as $link) foreach ([fals
         $phases, ' relative target/ ');
 }
 echo json_encode($GLOBALS['failures']);
-PHP;
-        $this->assertSame([], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Invalid raw paths must not probe or mutate even with favorable observations. */
     public function testEmptyAndNulPathsRefuseBeforeIo(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 foreach (['', "\0", "\0/fixture", "/fixture\0", "/fix\0ture"] as $path) {
     foreach (['DirEnsureExists', 'RegularFilePathIsReadable', 'LockFilePathIsSafe'] as $suffix) {
         check($suffix, [], false, [], $path);
     }
 }
 echo json_encode($GLOBALS['failures']);
-PHP;
-        $this->assertSame([], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Fault objects propagate unchanged and prevent later probes or mutations. */
     public function testProbeAndCreationFaultsRetainIdentity(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $failures = [];
 foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
     foreach (['DirEnsureExists' => ['dir1', 'mkdir', 'dir2'], 'RegularFilePathIsReadable' => ['file', 'link'],
@@ -84,15 +81,14 @@ foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
     }
 }
 echo json_encode($failures);
-PHP;
-        $this->assertSame([], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Load both independently delivered modules beside fully intercepted filesystem primitives. */
     private function fixture(): string
     {
         $namespace = 'SupportFilesystemProbeFixture';
-        $script = \PMSS\Testing\ProcessFixture\source($namespace, ['observe', 'operationObserve'])
+        return \PMSS\Testing\ProcessFixture\source($namespace, ['observe', 'operationObserve'])
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 $GLOBALS['failures'] = [];
 function probe($phase, $path) { return observe([$phase, $path], $GLOBALS['probes'][$phase], $phase); }
@@ -113,8 +109,8 @@ function check($suffix, array $probes, $expected, array $phases, $path = '/fixtu
     }
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', $namespace)
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', $namespace)
             .$this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/localFilesystem.php', $namespace);
     }
 }

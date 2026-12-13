@@ -9,7 +9,10 @@ class NetworkFireqosObservationTypeSafetyTest extends TestCase
 {
     public function testNonTextObservationsKeepFallbacksWithoutConversionOrConsumption(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $later = ['fixtur02' => ['uid' => 1002, 'cap' => null]];
+        $fallback = ['fixtur01' => ['uid' => 1001, 'cap' => 90]] + $later;
+        $this->assertSame([array_fill(0, 18, [[$later, $this->events(false)], [$fallback, $this->events()]]),
+            true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('1001', static function ($containers) {
     $rows = [];
     foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $value) {
@@ -17,16 +20,18 @@ echo json_encode(\pmssTestingTextContainerCapture('1001', static function ($cont
     }
     return $rows;
 }));
-PHP;
-        $later = ['fixtur02' => ['uid' => 1002, 'cap' => null]];
-        $fallback = ['fixtur01' => ['uid' => 1001, 'cap' => 90]] + $later;
-        $this->assertSame([array_fill(0, 18, [[$later, $this->events(false)], [$fallback, $this->events()]]),
-            true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testTextObservationsRetainDecimalBoundsAndRawByteValidation(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $expected = [];
+        foreach ([[1001, 25], [1001, 25], [0, 1], [PHP_INT_MAX, PHP_INT_MAX],
+            [1001, 90], [1001, 90], [1001, 90], [null, null]] as [$uid, $cap]) {
+            $caps = $uid === null ? [] : ['fixtur01' => ['uid' => $uid, 'cap' => $cap]];
+            $expected[] = [$caps + ['fixtur02' => ['uid' => 1002, 'cap' => null]], $this->events($uid !== null)];
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ([['1001', '25'], [" \t001001\r\n", " \t0025\r\n"], ['0', '1'],
     [(string) PHP_INT_MAX, (string) PHP_INT_MAX], ['1001', ''],
@@ -34,14 +39,7 @@ foreach ([['1001', '25'], [" \t001001\r\n", " \t0025\r\n"], ['0', '1'],
     $rows[] = capsObserve($uid, $cap);
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ([[1001, 25], [1001, 25], [0, 1], [PHP_INT_MAX, PHP_INT_MAX],
-            [1001, 90], [1001, 90], [1001, 90], [null, null]] as [$uid, $cap]) {
-            $caps = $uid === null ? [] : ['fixtur01' => ['uid' => $uid, 'cap' => $cap]];
-            $expected[] = [$caps + ['fixtur02' => ['uid' => 1002, 'cap' => null]], $this->events($uid !== null)];
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Pin command bytes, refusal order and the verified marker's owner/read bound. */

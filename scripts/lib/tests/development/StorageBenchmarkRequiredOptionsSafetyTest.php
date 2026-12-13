@@ -8,7 +8,8 @@ class StorageBenchmarkRequiredOptionsSafetyTest extends StorageBenchmarkFioTestC
 {
     public function testEveryMissingKeyCombinationFailsBeforeSideEffects(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 32, [['ok' => false, 'error' => 'fio failed'], []]),
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 $keys = ['name', 'rw', 'iodepth', 'numjobs', 'direct'];
 // Convert undefined-key warnings to failures, even on the PHP 7.3 baseline.
@@ -24,21 +25,11 @@ try {
     restore_error_handler();
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 32, [['ok' => false, 'error' => 'fio failed'], []]),
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testPresentNullAndFalseValuesKeepTheirLegacyConversions(): void
     {
-        $script = $this->fixture().<<<'PHP'
-$rows = [];
-foreach (\pmssTestingFieldMutations($job, ['name', 'rw', 'iodepth', 'numjobs', 'direct'],
-    [null, false, 0, '']) as [, $options]) {
-    $rows[] = fioObserve('/fixture/data', 4096, 3, $options);
-}
-echo json_encode($rows);
-PHP;
         $expected = [];
         foreach (\pmssTestingFieldMutations(['name' => "'fixture'", 'rw' => "'read'", 'iodepth' => 1,
             'numjobs' => 1, 'direct' => 1], ['name', 'rw', 'iodepth', 'numjobs', 'direct'],
@@ -46,23 +37,29 @@ PHP;
             $options[$key] = in_array($key, ['name', 'rw'], true) ? ($options[$key] === 0 ? "'0'" : "''") : 0;
             $expected[] = $this->expected($options);
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$rows = [];
+foreach (\pmssTestingFieldMutations($job, ['name', 'rw', 'iodepth', 'numjobs', 'direct'],
+    [null, false, 0, '']) as [, $options]) {
+    $rows[] = fioObserve('/fixture/data', 4096, 3, $options);
+}
+echo json_encode($rows);
+PHP));
     }
 
     public function testCompleteJobsKeepOptionalDefaultsAndExplicitOptions(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $options = ['name' => "'fixture'", 'rw' => "'read'", 'iodepth' => 1, 'numjobs' => 1, 'direct' => 1];
+        $this->assertSame([$this->expected($options), $this->expected($options),
+            $this->expected($options, 7, " --bs='4k' --bssplit='4k/100' --rwmixread=95 --readonly")],
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ([[], ['runtime' => null, 'bs' => null, 'bssplit' => null, 'rwmixread' => null, 'readonly' => null],
     ['runtime' => 7, 'bs' => '4k', 'bssplit' => '4k/100', 'rwmixread' => 95, 'readonly' => true]] as $options) {
     $rows[] = fioObserve('/fixture/data', 4096, 3, array_replace($job, $options));
 }
 echo json_encode($rows);
-PHP;
-        $options = ['name' => "'fixture'", 'rw' => "'read'", 'iodepth' => 1, 'numjobs' => 1, 'direct' => 1];
-        $this->assertSame([$this->expected($options), $this->expected($options),
-            $this->expected($options, 7, " --bs='4k' --bssplit='4k/100' --rwmixread=95 --readonly")],
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Pin command bytes, measurement shape and the allocation-to-cleanup sequence. */

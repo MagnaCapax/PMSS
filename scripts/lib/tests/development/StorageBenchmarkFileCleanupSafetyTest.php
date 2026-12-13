@@ -10,7 +10,27 @@ class StorageBenchmarkFileCleanupSafetyTest extends TestCase
     public function testFailuresCleanBeforePropagationAndShutdownRetainsItsRetry(): void
     {
         $stages = ['free', 'reserve', 'register', 'lookup', 'preallocate', 'catalog', 'base', 'jobs', 'after-yield', null];
-        $script = \PMSS\Testing\ProcessFixture\source('BenchmarkFileCleanupFixture').<<<'PHP'
+        $expected = [];
+        foreach ($stages as $stage) foreach (['owned', 'replacement', 'unlink-false'] as $kind) {
+            $trace = array_slice($stages, 0, -1);
+            if ($stage !== null) $trace = array_slice($trace, 0, array_search($stage, $trace, true) + 1);
+            $reserved = !in_array($stage, ['free', 'reserve'], true);
+            if ($reserved) {
+                $trace[] = 'cleanup';
+                if ($kind !== 'replacement') $trace[] = 'unlink';
+            }
+            $stillPresent = $reserved && $kind !== 'owned';
+            $expectedBefore = [$stillPresent, $trace];
+            if ($reserved && $stage !== 'register') {
+                $trace[] = 'cleanup';
+                if ($kind === 'unlink-false') $trace[] = 'unlink';
+            }
+            array_push($expected, ...array_fill(0, 2, [$stage === null ? [['ready', 1, 2, 3, 4, 5, 6]] : null, true, $expectedBefore,
+                $reserved && ($kind === 'replacement' || ($kind === 'unlink-false' && $stage === 'register')), $trace,
+            ]));
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('BenchmarkFileCleanupFixture').<<<'PHP'
 function storageBenchmarkRequireCommandField($command, $label, $digits) { return observe('free', 1000); }
 function random_bytes($length) { return str_repeat('a', $length); }
 function fopen($path, $mode) {
@@ -42,10 +62,10 @@ function storageBenchmarkFioJobsRun(...$arguments) {
         [1, 2, 3, 4, 5, 6])];
     observe('after-yield');
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php',
-            'BenchmarkFileCleanupFixture', ['../storageBenchmark/file.php']);
-        $script .= '$stages = '.var_export($stages, true).';'.<<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php',
+            'BenchmarkFileCleanupFixture', ['../storageBenchmark/file.php'])
+            .'$stages = '.var_export($stages, true).';'.<<<'PHP'
 $rows = [];
 foreach ($stages as $stage) {
     foreach (['owned', 'replacement', 'unlink-false'] as $kind) {
@@ -64,26 +84,6 @@ foreach ($stages as $stage) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ($stages as $stage) foreach (['owned', 'replacement', 'unlink-false'] as $kind) {
-            $trace = array_slice($stages, 0, -1);
-            if ($stage !== null) $trace = array_slice($trace, 0, array_search($stage, $trace, true) + 1);
-            $reserved = !in_array($stage, ['free', 'reserve'], true);
-            if ($reserved) {
-                $trace[] = 'cleanup';
-                if ($kind !== 'replacement') $trace[] = 'unlink';
-            }
-            $stillPresent = $reserved && $kind !== 'owned';
-            $expectedBefore = [$stillPresent, $trace];
-            if ($reserved && $stage !== 'register') {
-                $trace[] = 'cleanup';
-                if ($kind === 'unlink-false') $trace[] = 'unlink';
-            }
-            array_push($expected, ...array_fill(0, 2, [$stage === null ? [['ready', 1, 2, 3, 4, 5, 6]] : null, true, $expectedBefore,
-                $reserved && ($kind === 'replacement' || ($kind === 'unlink-false' && $stage === 'register')), $trace,
-            ]));
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }
