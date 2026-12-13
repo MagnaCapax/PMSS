@@ -182,6 +182,22 @@ The mounted-device job runner lives with its catalogs and shared executors in
 The legacy mounted-device entrypoint retains its signature and delegates to
 the shared execution flow (ADR 0189).
 
+The 2026-12-13 mode-3 survey rechecked whole-tree PHP size rankings, then
+inspected CLI helpers, updater services, resource statistics, tracker cleanup,
+MOTD, benchmark execution and diagnostic collection beyond recent commits.
+Benchmark file/member/mounted-device callers already share
+`storageBenchmarkFioJobsRun()`; both device modes share
+`storageBenchmarkDdTestRun()` (ADR 0178). Diagnostics already traverse nested
+specifications through `pmssAgentDiagnosticsSpecCollect()`. Moving their remaining
+mode-specific presentation alone did not establish fewer execution concepts.
+The largest first-party PHP library in that ranking, `wireguard/guides.php`,
+retains the documented [credential-transport prerequisite](refactoring.md).
+Selection stopped without a safe, substantial net-negative arc: runtime LOC
+delta 0; concepts delta 0; no new behavior lock. The simplification objective
+remains unmet. Runtime, tests, cooling-period files and the protected harness
+are unchanged; documentation diff/whitespace review applies, with test execution
+left to the testing VM/CI.
+
 Shared account-statistics helpers return `null` for non-finite percentage inputs,
 percentage overflow, and overflowing rTorrent ratios. Finite calculations retain
 their values, including uncapped percentages; ratio overflow leaves accepted RPC
