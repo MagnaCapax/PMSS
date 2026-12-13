@@ -60,6 +60,14 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   No complete net-negative arc was established within 20 files/2,000 changed lines;
   the uncertainty stop leaves runtime LOC and concepts deltas at 0, without a new
   behavior lock. This records an unsuccessful selection, not a completed refactor.
+  The 2026-12-13 recheck also inspected SCGI transport and codecs, host statistics,
+  storage benchmarks, MOTD and provisioning runtime. In `rtorrent/scgi/transport.php`,
+  `rtorrentScgiSend()` returns accumulated response bytes after `fread()` returns
+  false, whereas timeout metadata returns false for the entire call. Preserve
+  that distinction before sharing read-failure handling. The guide candidate
+  again reached the documented credential-transport prerequisite, triggering the
+  architectural stop. Runtime LOC delta 0; concepts delta 0; no behavior lock
+  added. The net-negative objective remains unmet; tests stay on the testing VM/CI.
 - [ ] Establish a complete termination-flow reduction before extracting its
   repeated port-release entries. `scripts/terminateUser.php` still owns account
   preflight, resume proof, confirmation, bounded cleanup, synchronous purge and
