@@ -476,6 +476,15 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   its callers. Preserve held-lock ownership and close-after-unlock-fault behavior;
   resolve the [ADR 0022](adr/0022-guiv-delivered-customer-files-must-be-self-contained.md)
   delivery prerequisite before replacing these four copies.
+  The 2026-12-13 mode-3 review also considered splitting the complete native
+  stop/toggle-start state machine out of `scriptsIncAppProcess.php`.
+  [ADR 0182](adr/0182-qbittorrent-webui-migration-version.md) explicitly retains
+  those functions in the independently healed file and documents removal of
+  abandoned AppStop/TorrentClientStart parts. This is an intentional size
+  exception, not an unowned extraction opportunity. The architectural stop
+  applies: runtime LOC delta 0; concepts delta 0; no new behavior lock, so the
+  simplification objective remains unmet. No runtime, cooling-period or harness
+  files changed; documentation diff review only, with tests left to the testing VM/CI.
   The devbox recheck at `392c3d81d` inventoried 5,457 tracked paths and 3,738
   source candidates by extension, PHP prefix or shell/PHP shebang. Outside named
   bundled, development and protected harness paths, variable-normalized four/seven
