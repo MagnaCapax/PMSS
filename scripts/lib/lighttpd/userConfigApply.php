@@ -88,6 +88,16 @@ function pmssUserConfigLighttpdConfigureUser(
     $dockerTransmissionPort = pmssLighttpdDockerClientPort($thisUser, 'transmission');
 
     if ($directoriesReady) {
+        // Retire only the named interim workaround, as the account (ADR 0121).
+        // Numbered backups preserve earlier retirements without loading either fragment.
+        $webdavReliefPath = $customDir.'/pmss-webdav-public-relief.conf';
+        clearstatcache(true, $webdavReliefPath);
+        if (is_file($webdavReliefPath) || is_link($webdavReliefPath)) {
+            runStep('Retiring legacy WebDAV public relief fragment', pmssBuildUserShellCommand($thisUser,
+                'mv -T --backup=numbered -- '.escapeshellarg($webdavReliefPath).' '
+                .escapeshellarg($homeDir.'/.lighttpd/pmss-webdav-public-relief.conf.retired')));
+        }
+
         // PMSS-managed proxy fragments under ~/.lighttpd/custom.d/
         foreach ([
             'rclone' => $rclonePort,

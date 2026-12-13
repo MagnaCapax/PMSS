@@ -33,6 +33,22 @@ class LighttpdConfigRefreshResultTest extends TestCase
         }
     }
 
+    public function testWebdavReliefRetiresByNameOnlyAfterDirectoryPreparation(): void
+    {
+        foreach (['file', 'link', 'dangling', 'directory', 'missing'] as $relief) {
+            foreach (['ready', 'public-link', 'custom-directory'] as $kind) {
+                $result = $this->refreshFixture($kind, [], $relief);
+                $retires = $kind === 'ready' && in_array($relief, ['file', 'link', 'dangling'], true);
+                $this->assertSame($retires ? ['fixtur01'] : [], $result['retirementUsers'], $kind.' '.$relief);
+                $this->assertSame(!$retires && $relief !== 'missing', $result['reliefPresent']);
+                $this->assertSame($retires ? $relief : 'earlier retirement', $result['retired']);
+                $this->assertSame($retires && $relief !== 'file', $result['retiredLink']);
+                $this->assertSame($retires ? 'earlier retirement' : null, $result['retiredBackup']);
+                $this->assertSame('unrelated fragment', $result['otherFragment']);
+            }
+        }
+    }
+
     public function testConfigAndPhpIniWriteFailuresKeepLegacySuccessUnlessStrict(): void
     {
         // Before 07d20869 the CLI ignored even main-config write failures.
@@ -91,7 +107,7 @@ class LighttpdConfigRefreshResultTest extends TestCase
         }
     }
 
-    private function refreshFixture(string $kind, array $arguments = []): array
+    private function refreshFixture(string $kind, array $arguments = [], string $relief = 'missing'): array
     {
         $home = $this->pmssMakeTempDir('pmss-lighttpd-refresh-');
         mkdir($home.'/www', 0755);
@@ -103,6 +119,20 @@ class LighttpdConfigRefreshResultTest extends TestCase
                 $home.($kind === 'lighttpd-link' ? '/.lighttpd' : '/www/public'));
         } elseif ($kind === 'custom-directory') {
             mkdir($home.'/.lighttpd/custom', 0755, true);
+        }
+        // Refused directory preparation must leave even a known legacy fragment untouched.
+        if ($kind !== 'lighttpd-link') {
+            $custom = $home.'/.lighttpd/custom.d';
+            $this->pmssEnsureDir($custom);
+            $this->pmssWriteFile($custom.'/other.conf', 'unrelated fragment');
+            $this->pmssWriteFile($home.'/.lighttpd/pmss-webdav-public-relief.conf.retired', 'earlier retirement');
+            $path = $custom.'/pmss-webdav-public-relief.conf';
+            if ($relief === 'file') $this->pmssWriteFile($path, $relief);
+            if ($relief === 'directory') mkdir($path);
+            if ($relief === 'link' || $relief === 'dangling') {
+                if ($relief === 'link') $this->pmssWriteFile($home.'/relief-target', $relief);
+                symlink($home.'/relief-target', $path);
+            }
         }
         $script = <<<'PHP'
 namespace LighttpdRefreshFixture;
@@ -150,6 +180,19 @@ function is_readable($path) { return false; }
 function file_get_contents($path) { return \file_get_contents($GLOBALS['template']); }
 function glob($pattern) { return []; }
 function exec(...$args) { throw new \RuntimeException('Unexpected external command'); }
+function is_file($path) { return \is_file(str_replace('/home/fixtur01', $GLOBALS['home'], $path)); }
+function is_link($path) { return \is_link(str_replace('/home/fixtur01', $GLOBALS['home'], $path)); }
+function clearstatcache($realpath = false, $path = '') {
+    \clearstatcache($realpath, str_replace('/home/fixtur01', $GLOBALS['home'], $path));
+}
+function pmssBuildUserShellCommand($user, $command) {
+    if ($user !== 'fixtur01') throw new \RuntimeException('Unexpected retirement account');
+    $GLOBALS['retirementUsers'][] = $user;
+    return str_replace('/home/fixtur01', $GLOBALS['home'], $command);
+}
+function runStep($label, $command) {
+    \exec($command, $output, $rc); return $rc;
+}
 function pmssDetectDistro() { return ['version' => 11]; }
 function pmssManagedUsersSelectFromCommand($command, $user, $options) {
     return \pmssManagedUsersSelectFromList(['fixtur01', 'fixtur02'], $user, $options);
@@ -158,6 +201,7 @@ function pmssRunCliEntrypointWithArgv(...$args) {}
 PHP;
         $script .= '$GLOBALS["home"] = '.var_export($home, true).';';
         $script .= '$GLOBALS["kind"] = '.var_export($kind, true).';';
+        $script .= '$GLOBALS["relief"] = '.var_export($relief, true).';';
         $script .= '$GLOBALS["arguments"] = '.var_export($arguments, true).';';
         $script .= '$GLOBALS["template"] = '.var_export($this->pmssRepoPath('etc/seedbox/config/template.lighttpd'), true).';';
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/userConfigApply.php', 'LighttpdRefreshFixture');
@@ -167,17 +211,30 @@ PHP;
         $script .= 'eval('.var_export('namespace LighttpdRefreshFixture;'.substr($source, strpos($source, '<?php') + 5), true).');';
         $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';';
         $script .= <<<'PHP'
-$GLOBALS['attempted'] = $GLOBALS['writes'] = $GLOBALS['auxiliary'] = [];
+$GLOBALS['attempted'] = $GLOBALS['writes'] = $GLOBALS['auxiliary'] = $GLOBALS['retirementUsers'] = [];
 \define('PMSS_TEST_MODE', true);
 \putenv('PMSS_TEST_MODE=1');
 [$rc, $output] = \pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssUserConfigLighttpdMain', [array_merge(['userConfigLighttpd.php'], $GLOBALS['arguments'])]);
+// Reapplying a successfully retired fragment must not touch the retained backup again.
+if ($GLOBALS['kind'] === 'ready' && in_array($GLOBALS['relief'], ['file', 'link', 'dangling'], true)) {
+    \pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssUserConfigLighttpdMain', [['userConfigLighttpd.php', 'fixtur01']]);
+}
+$reliefPath = $GLOBALS['home'].'/.lighttpd/custom.d/pmss-webdav-public-relief.conf';
+$retiredPath = $GLOBALS['home'].'/.lighttpd/pmss-webdav-public-relief.conf.retired';
+$retired = \is_link($retiredPath) ? (\file_exists($retiredPath) ? \file_get_contents($retiredPath) : 'dangling')
+    : (\is_file($retiredPath) ? \file_get_contents($retiredPath) : null);
 // Ignore the successful second account's auxiliary activity and success line.
 echo json_encode(['rc' => $rc, 'attempted' => $GLOBALS['attempted'], 'writes' => $GLOBALS['writes'],
     'config' => \is_file($GLOBALS['home'].'/.lighttpd.conf') ? \file_get_contents($GLOBALS['home'].'/.lighttpd.conf') : null,
     'auxiliary' => $GLOBALS['auxiliary'], 'output' => preg_replace('/^\[user:fixtur02\].*\n/m', '', $output),
     'linkChanged' => in_array($GLOBALS['kind'], ['public-link', 'public-relative', 'dangling-public', 'lighttpd-link'], true)
         && !\is_link($GLOBALS['home'].($GLOBALS['kind'] === 'lighttpd-link' ? '/.lighttpd' : '/www/public')),
-    'elsewhere' => \scandir($GLOBALS['home'].'/elsewhere')]);
+    'elsewhere' => \scandir($GLOBALS['home'].'/elsewhere'),
+    'retirementUsers' => $GLOBALS['retirementUsers'], 'reliefPresent' => \file_exists($reliefPath) || \is_link($reliefPath),
+    'retired' => $retired, 'retiredLink' => \is_link($retiredPath),
+    'retiredBackup' => \is_file($retiredPath.'.~1~') ? \file_get_contents($retiredPath.'.~1~') : null,
+    'otherFragment' => \is_file($GLOBALS['home'].'/.lighttpd/custom.d/other.conf')
+        ? \file_get_contents($GLOBALS['home'].'/.lighttpd/custom.d/other.conf') : null]);
 PHP;
         return $this->pmssRunInlinePhpJson($script);
     }

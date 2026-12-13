@@ -133,6 +133,14 @@ $HTTP["url"] =~ "^/webdav-##username($|/)" {
 
 # Allow read access, but make www read-only to prevent common footguns.
 ##PMSS_WEBDAV_WWW_POLICY##
+# mod_webdav describes the managed www/public link itself, so listings alone go through
+# the target. Keep this limited to PROPFIND: for other methods an alias below the WebDAV
+# root makes DELETE remove the folder contents and breaks COPY/MOVE destinations.
+$HTTP["request-method"] == "PROPFIND" {
+    $HTTP["url"] =~ "^/webdav-##username/www/public($|/)" {
+        alias.url = ( "/webdav-##username/www/public" => "/home/##username/.local/share/pmss/public" )
+    }
+}
 # PMSS_WEBDAV_END
 
 $HTTP["url"] =~ "^/owncloud/data/" {

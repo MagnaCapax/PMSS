@@ -3,7 +3,7 @@
  * Configuration Syntax Validation Test Suite
  *
  * Validates that rendered configuration templates produce syntactically correct
- * configs that the actual daemons will accept. Uses real binaries (lighttpd -t,
+ * configs that the actual daemons will accept. Uses real binaries (lighttpd -tt,
  * nginx -t) when available for authoritative validation.
  *
  * These tests catch issues that regex-based validation might miss, such as:
@@ -92,10 +92,15 @@ class ConfigSyntaxValidationTest extends TestCase
      */
     private function renderLighttpdTemplate(): string
     {
+        require_once dirname(__DIR__, 2).'/lighttpd/configRender.php';
+        $policy = '';
+        $this->pmssWithEnv(['PMSS_HOME_DIR' => $this->tempDir], static function () use (&$policy) {
+            $policy = \pmssWebdavWwwPolicyBlock('fixtur01');
+        });
         // Substitute placeholders with valid test values
         return str_replace(
             array('##username', '##serverPort', '##PMSS_WEBDAV_WWW_POLICY##', '##PMSS_AGENT_WEB_LOGIN_REQUIRE##'),
-            array('testuser', '30000', '', ''),
+            array('fixtur01', '30000', $policy, ''),
             $this->pmssReadRepoFile('etc/seedbox/config/template.lighttpd')
         );
     }
@@ -105,7 +110,7 @@ class ConfigSyntaxValidationTest extends TestCase
     // =========================================================================
 
     /**
-     * TEST: Rendered lighttpd config passes lighttpd -t syntax check.
+     * TEST: Rendered lighttpd config passes lighttpd -tt module-level syntax check.
      *
      * Uses the actual lighttpd binary to validate config syntax. This catches
      * errors like missing commas, invalid directives, and malformed blocks
@@ -120,15 +125,26 @@ class ConfigSyntaxValidationTest extends TestCase
         }
 
         require_once dirname(__DIR__, 2).'/lighttpd/pikkumiesUi.php';
-        $config = $this->renderLighttpdTemplate().\pmssLighttpdHermesUiBlock('testuser', 24000)
-            .\pmssLighttpdPikkumiesUiBlock('testuser').\pmssLighttpdPikkumiesHermesBlock('testuser');
+        $config = $this->renderLighttpdTemplate().\pmssLighttpdHermesUiBlock('fixtur01', 24000)
+            .\pmssLighttpdPikkumiesUiBlock('fixtur01').\pmssLighttpdPikkumiesHermesBlock('fixtur01');
+        // Keep required includes inside the fixture so parsing reaches module validation.
+        $home = $this->tempDir.'/home';
+        $this->pmssWriteFile($home.'/.lighttpd/custom', '');
+        $this->pmssEnsureDir($home.'/.lighttpd/custom.d');
+        $this->pmssEnsureDir($home.'/.lighttpd/upload');
+        $this->pmssEnsureDir($home.'/www/public');
+        $this->pmssWriteFile($home.'/.lighttpd/.htpasswd', '');
+        $config = str_replace('/home/fixtur01/', $home.'/', $config);
+        // The synthetic account need not exist in the testing machine's passwd database.
+        $config = preg_replace('/^server\.(username|groupname)\s*=.*$/m', '', $config);
         $configFile = $this->tempDir.'/lighttpd-test.conf';
         file_put_contents($configFile, $config);
 
-        // lighttpd -t -f <config> tests syntax without starting
-        // Note: lighttpd -t may still fail due to missing modules/paths, so we
-        // check specifically for syntax errors vs runtime errors
-        $result = $this->pmssExecShellCommand(escapeshellcmd($this->lighttpdBinary).' -t -f '.escapeshellarg($configFile));
+        // -tt also initializes modules: alias ordering errors are invisible to -t.
+        $result = $this->pmssExecShellCommand(escapeshellcmd($this->lighttpdBinary).' -tt -f '.escapeshellarg($configFile));
+        if (preg_match("/dlopen.*failed|(?:can't|cannot) load plugin|loading plugins finally failed/i", $result['output'])) {
+            throw new SkipTest('lighttpd module missing: '.$result['output']);
+        }
 
         // Syntax errors we care about (the bugs we're preventing)
         $syntaxErrors = array(
@@ -137,6 +153,7 @@ class ConfigSyntaxValidationTest extends TestCase
             'duplicate config-variable',    // Duplicate directive
             'expected an assignment',       // Parse error
             'unexpected end of file',       // Unbalanced braces
+            'will never match',             // A shorter alias shadows a longer one
         );
 
         $this->assertOutputOmitsSyntaxErrors($result['output'], $syntaxErrors, 'lighttpd');
@@ -148,7 +165,7 @@ class ConfigSyntaxValidationTest extends TestCase
         $config = $this->renderLighttpdTemplate();
         $this->assertStringContainsString('"mod_accesslog"', $config, 'Access logging must stay enabled');
         foreach (['server.errorlog' => 'error.log', 'accesslog.filename' => 'access.log'] as $key => $file) {
-            $expected = '"|exec /bin/cat >> /home/testuser/.lighttpd/'.$file.'"';
+            $expected = '"|exec /bin/cat >> /home/fixtur01/.lighttpd/'.$file.'"';
             $this->assertMatches('/^'.preg_quote($key, '/').'\\s*=\\s*'.preg_quote($expected, '/').'$/m', $config,
                 $key.' must append through the per-user piped logger'
             );
@@ -211,7 +228,7 @@ class ConfigSyntaxValidationTest extends TestCase
                 // Substitute placeholders
                 $rendered = str_replace(
                     array('##user##', '##port##', '##host##', '##ssl_block##'),
-                    array('testuser', '30000', 'test.example.com', ''),
+                    array('fixtur01', '30000', 'test.example.com', ''),
                     $block
                 );
                 // Inline WebDAV proxy params so nginx -t validates the real scoped directives.
