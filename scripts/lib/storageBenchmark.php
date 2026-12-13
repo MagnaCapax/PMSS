@@ -67,8 +67,9 @@ function storageBenchmarkCommandFieldRead(string $command, bool $positiveInt = f
     if (!is_string($stderr) || pmssFilesystemPathHasNulByte($stderr)) return null;
     $raw = $result['stdout'];
     $value = trim($raw);
+    // Failed matching cannot certify an intact single-line command field.
     if (pmssFilesystemPathHasNulByte($raw)
-        || $value === '' || preg_match('/[\r\n\0]/', $value) === 1
+        || $value === '' || preg_match('/[\r\n\0]/', $value) !== 0
         || ($positiveInt && (pmssUnsignedDecimalIntParse($value) ?? 0) <= 0)) {
         return null;
     }

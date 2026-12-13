@@ -910,6 +910,12 @@ Keep the canonical installer/update details under `docs/install.md` and
   integer bounds and device-size reads stay unchanged.
   `StorageBenchmarkCaptureSafetyTest` covers these boundaries with intercepted
   captures, without launching commands or reading devices.
+  Single-line command fields also require native no-match evidence before numeric
+  validation. Matcher failures retain the unavailable `null` result and the required
+  field wrapper's existing diagnostic; matcher throwables propagate unchanged.
+  `StorageBenchmarkFieldMatcherSafetyTest` intercepts captures and matching to
+  cover these paths and successful field bytes on the testing machine. Devbox
+  verification checks changed-file PHP syntax only.
 
 ## Package Strategy
 - Per-release bootstrap baselines live under `scripts/lib/update/dpkg/`; the installer only ensures core tools. System-level apps are built via update-step2 modules, while per-account media-stack apps stay in the skeleton/user maintenance tooling.
