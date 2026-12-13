@@ -715,6 +715,17 @@ delta 0 and concepts delta 0. No runtime, test or cooling-period files changed;
 no symbols were deleted or renamed. Documentation whitespace review applies;
 test execution remains on the testing VM/CI. The devbox lesson is separate.
 
+The recheck at `48bdce702` compared normalized significant-line windows across
+tracked sources and 60-token windows across 1,028 selected runtime PHP files
+and 1,316 test files outside selected bundled trees. Reviewed runtime matches
+were table shapes and these three legacy-loader fallbacks; fingerprints do not
+exclude other duplication. The customer statistics contract and
+`testLegacyLoaderLoadsCompleteGroupsInOrder()` still require independent delivery
+and an absent batch API with the legacy loader. The architectural stop applies:
+consolidation remains unmet; cumulative runtime LOC delta 0; concepts delta 0.
+Only this audit record changed; no symbols were deleted or renamed, and no
+PHP/shell syntax checks apply. Tests remain on the testing VM/CI.
+
 ## References
 
 - #1254
