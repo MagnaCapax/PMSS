@@ -2763,6 +2763,12 @@ customer UID, audit result shape, live-client refusal and disk precheck remain.
   Requiring `appsLsioCatalog.php` remains standalone and returns the same ordered
   `name`, `title`, `description`, `category`, `image`, and `guide` fields; its source
   stores the first four fields and derives both links from `name`.
+- Catalog refactoring must preserve both the returned array and the generated
+  source contract. `appsCatalogCharacterizationTest` locks serialized field order,
+  exact generator reproduction of the delivered snapshot, and loading without
+  panel dependencies. ADR 0174 already consolidates the page traversals and
+  derived URLs; the snapshot's static record count is not evidence of additional
+  execution paths that can be removed by moving or reformatting its data.
 - Install and bulk-start controls call the shared media-stack actions directly. Loading, error, and recovery controls apply boolean UI state; absent controls and payloads retain their existing no-op behavior.
 - Both `welcome.php?status=1` and `apps.php?status=1` emit the same live tmux, native-process, marker, and media-stack auth state; both are read-only. `?log=APP` reads only the selected media app's own log, capped at 16 KiB, twenty lines, and 300 characters per line with HTML escaping.
 - Catalogued toggle-app rows render Open disabled even when the app process is running. The browser enables the link only after a successful GET to that app's panel route, with caching disabled and a five-second timeout. HTTP errors (including the pre-reload 404), network failures and timeouts keep it disabled and retry after two seconds while the button remains on the page. Initial rows, refreshed rows and completed actions share this check (Refs #1247).
