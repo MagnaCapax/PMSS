@@ -11,8 +11,8 @@ function storageBenchmarkRequireJsonLogPath(string $jsonLog): void { $jsonDir = 
 function storageBenchmarkRequireTargetDir(string $targetDir, bool $writable = true): string
 {
     $path = rtrim($targetDir, '/');
-    // Quoted leading hyphens still become options in the subsequent stat/df probes.
-    if ($path === '' || $path[0] === '-' || preg_match('/[\r\n\0]/', $path) === 1
+    // Quoted leading hyphens still become options; only native no-match evidence clears raw bytes.
+    if ($path === '' || $path[0] === '-' || preg_match('/[\r\n\0]/', $path) !== 0
         || !pmssPathSegmentsAreSafe($path, true, true, true, true)) storageBenchmarkFail("Error: unsafe target directory: {$targetDir}\n");
     // Unknown directory/access evidence must not authorize file reservation or preallocation.
     if (is_dir($path) !== true || ($writable && is_writable($path) !== true)) storageBenchmarkFail('Error: target '.($writable ? 'not writable' : 'not found').": {$targetDir}\n");

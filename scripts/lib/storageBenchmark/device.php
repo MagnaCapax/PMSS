@@ -4,8 +4,9 @@
 /** Return true only for raw block-device paths safe to pass to read-only probes. */
 function storageBenchmarkDevicePathIsSafe(string $path): bool
 {
+    // Failed matching proves neither safe device bytes nor permission to inspect the path.
     return strpos($path, '/dev/') === 0
-        && preg_match('/[\r\n\0]/', $path) !== 1
+        && preg_match('/[\r\n\0]/', $path) === 0
         && pmssPathSegmentsAreSafe($path, false, false);
 }
 
@@ -43,9 +44,9 @@ function storageBenchmarkDdSeqread(string $path, int $count, int $skip): array
     $line = trim($raw);
     // A failed read can leave a partial transfer summary; it is not a measurement.
     // Neither stream may hide corrupt bytes behind a valid summary in the selected stream.
-    // Keep measurement fields on one line and require a complete throughput unit.
+    // Keep fields on one line with a complete unit; only native success certifies captures.
     if ($rc === 0 && !pmssFilesystemPathHasNulByte($so) && !pmssFilesystemPathHasNulByte($se)
-        && preg_match('/[ \t]([0-9.]+)[ \t]+s,[ \t]+([0-9.]+)[ \t]+MB\/s[ \t]*(?:\r?\n|\z)/', $line, $match)) {
+        && preg_match('/[ \t]([0-9.]+)[ \t]+s,[ \t]+([0-9.]+)[ \t]+MB\/s[ \t]*(?:\r?\n|\z)/', $line, $match) === 1) {
         $secs = pmssFiniteNonNegativeFloat($match[1]);
         $mbps = pmssFiniteNonNegativeFloat($match[2]);
         if ($secs !== null && $mbps !== null) return ['rc' => $rc, 'mbps' => $mbps, 'secs' => $secs];

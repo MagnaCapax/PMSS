@@ -28,6 +28,13 @@ Keep the canonical installer/update details under `docs/install.md` and
    documented in [`docs/update.md`](./update.md#phase-2--scriptsutilupdate-step2php).
 
 ## Key Modules
+- Storage benchmark target and device guards require native no-match evidence
+  before filesystem inspection, free-space discovery or file reservation.
+  The `dd` summary decoder requires native match success before consuming captures.
+  Matcher failures retain existing unsafe-target or unavailable-measurement results;
+  successful inputs, commands and output shapes remain unchanged (ADR 0189).
+  `StorageBenchmarkMatcherEvidenceSafetyTest` intercepts these boundaries without
+  host probes; tests run on the testing machine, with changed-file PHP lint here.
 - The 2026-12-13 mode-3 survey reviewed older terminal-statistics, resource and
   traffic aggregation, customer-statistics rendering, and application installers
   beyond the recent-file candidates. Resource daily totals omit the first observed
