@@ -11,9 +11,23 @@ class LiveStatsTailCompletionSafetyTest extends TestCase
     {
         $cases = ['valid', 'empty', 'partial', 'whitespace', 'size-false', 'seek-false', 'read-false',
             'size-throw', 'seek-throw', 'read-throw'];
+        $expected = [];
+        foreach (['true', 'false', 'exception', 'error'] as $close) {
+            foreach ($cases as $case) {
+                $events = ['size'];
+                if (strpos($case, 'size-') !== 0) $events[] = ['seek', 1024];
+                if (strpos($case, 'size-') !== 0 && strpos($case, 'seek-') !== 0) $events[] = ['read', 1024];
+                $events[] = 'close';
+                $line = $close === 'true' && $case === 'valid' ? 'latest'
+                    : ($close === 'true' && $case === 'whitespace' ? ' last ' : null);
+                // Throwing phases run once for each throwable family, with identical observations.
+                array_push($expected, ...array_fill(0, substr($case, -6) === '-throw' ? 2 : 1,
+                    [$line, true, $events, 0]));
+            }
+        }
         // All path probes are intercepted; only fixture-owned memory streams open.
-        $script = \PMSS\Testing\ProcessFixture\source('LiveStatsTailCompletionFixture', ['caseFailures', 'observe']);
-        $script .= <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('LiveStatsTailCompletionFixture', ['caseFailures', 'observe']).<<<'PHP'
 function is_link($path) { return false; }
 function is_file($path) { return true; }
 function pmssRegularFileOpenVerified($path) {
@@ -35,9 +49,9 @@ function fclose($handle) {
     return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'],
         $result instanceof \Throwable ? $result : null, $result === true, 'close');
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/liveStats.php', 'LiveStatsTailCompletionFixture');
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/liveStats.php', 'LiveStatsTailCompletionFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ([true, false, new \RuntimeException('close'), new \Error('close')] as $closeResult) {
     foreach ($cases as $case) {
@@ -52,21 +66,6 @@ foreach ([true, false, new \RuntimeException('close'), new \Error('close')] as $
     }
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach (['true', 'false', 'exception', 'error'] as $close) {
-            foreach ($cases as $case) {
-                $events = ['size'];
-                if (strpos($case, 'size-') !== 0) $events[] = ['seek', 1024];
-                if (strpos($case, 'size-') !== 0 && strpos($case, 'seek-') !== 0) $events[] = ['read', 1024];
-                $events[] = 'close';
-                $line = $close === 'true' && $case === 'valid' ? 'latest'
-                    : ($close === 'true' && $case === 'whitespace' ? ' last ' : null);
-                // Throwing phases run once for each throwable family, with identical observations.
-                array_push($expected, ...array_fill(0, substr($case, -6) === '-throw' ? 2 : 1,
-                    [$line, true, $events, 0]));
-            }
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

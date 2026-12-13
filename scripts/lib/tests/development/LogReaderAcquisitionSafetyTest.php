@@ -21,8 +21,26 @@ class LogReaderAcquisitionSafetyTest extends TestCase
         $cases = ['valid', 'hardlink', 'missing', 'fifo', 'directory', 'symlink', 'empty-metadata',
             'open-false', 'stat-false', 'inode-changed', 'device-changed', 'fifo-substituted',
             'snapshot-throw', 'open-throw', 'stat-throw', 'read-throw'];
+        $rows = [];
+        foreach (['json', 'nginx'] as $reader) foreach ($cases as $case) {
+            $success = in_array($case, ['valid', 'hardlink'], true);
+            $opened = !in_array($case, ['missing', 'fifo', 'directory', 'symlink', 'empty-metadata', 'snapshot-throw'], true);
+            $acquired = $opened && !in_array($case, ['open-false', 'open-throw'], true);
+            $expected = ['snapshot'];
+            if ($opened) $expected[] = 'open';
+            if ($acquired) $expected[] = 'stat';
+            if ($success || $case === 'read-throw') $expected[] = 'read';
+            if ($success) $expected[] = 'read';
+            if ($acquired) $expected[] = 'close';
+            $throws = substr($case, -6) === '-throw';
+            array_push($rows, ...array_fill(0, $throws ? 2 : 1,
+                [$throws ? null : ($reader === 'json' ? $success : []), true, false, $expected, $opened ? ['rbn'] : [],
+                $success && $reader === 'json' ? [['event' => 'ready']] : [],
+                $success && $reader === 'nginx' ? 1 : 0]));
+        }
         // Memory streams and namespaced metadata faults never open a FIFO or change the log.
-        $script = \PMSS\Testing\ProcessFixture\source('LogReaderAcquisitionFixture', ['observe', 'releaseThenObserve', 'caseFailures']).<<<'PHP'
+        $this->assertSame($rows, $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('LogReaderAcquisitionFixture', ['observe', 'releaseThenObserve', 'caseFailures']).<<<'PHP'
 function lstat($path) {
     $GLOBALS['snapshot'] = \lstat($path);
     $stat = \pmssTestingFileMetadataSnapshot($GLOBALS['snapshot'], $GLOBALS['case'],
@@ -43,13 +61,13 @@ function fstat($handle) {
 function fgets($handle) { observe('read', null); return \fgets($handle); }
 function fclose($handle) { return releaseThenObserve('close', $handle, true); }
 function pmssAtomicJsonFileWrite($path, $payload, $mode) { $GLOBALS['published'][] = $payload; return true; }
-PHP;
-        $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';';
-        // Use the real inode matcher, JSON decoder and nginx cursor logic in both paths.
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'LogReaderAcquisitionFixture',
-            ['filesystemStream.php', '../log.php', '../log/text.php', '../log/json.php', '../log/append.php',
-                '../log/jsonFiles.php', '../lighttpd/watchdogNginxLogReader.php']);
-        $script .= '[$cases, $path, $statePath] = '.var_export([$cases, $path, $root.'/state.json'], true).';'.<<<'PHP'
+PHP
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
+            // Use the real inode matcher, JSON decoder and nginx cursor logic in both paths.
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'LogReaderAcquisitionFixture',
+                ['filesystemStream.php', '../log.php', '../log/text.php', '../log/json.php', '../log/append.php',
+                    '../log/jsonFiles.php', '../lighttpd/watchdogNginxLogReader.php'])
+            .'[$cases, $path, $statePath] = '.var_export([$cases, $path, $root.'/state.json'], true).';'.<<<'PHP'
 $results = [];
 foreach (['json', 'nginx'] as $reader) {
     foreach ($cases as $case) {
@@ -65,25 +83,7 @@ foreach (['json', 'nginx'] as $reader) {
     }
 }
 echo json_encode($results);
-PHP;
-        $rows = [];
-        foreach (['json', 'nginx'] as $reader) foreach ($cases as $case) {
-            $success = in_array($case, ['valid', 'hardlink'], true);
-            $opened = !in_array($case, ['missing', 'fifo', 'directory', 'symlink', 'empty-metadata', 'snapshot-throw'], true);
-            $acquired = $opened && !in_array($case, ['open-false', 'open-throw'], true);
-            $expected = ['snapshot'];
-            if ($opened) $expected[] = 'open';
-            if ($acquired) $expected[] = 'stat';
-            if ($success || $case === 'read-throw') $expected[] = 'read';
-            if ($success) $expected[] = 'read';
-            if ($acquired) $expected[] = 'close';
-            $throws = substr($case, -6) === '-throw';
-            array_push($rows, ...array_fill(0, $throws ? 2 : 1,
-                [$throws ? null : ($reader === 'json' ? $success : []), true, false, $expected, $opened ? ['rbn'] : [],
-                $success && $reader === 'json' ? [['event' => 'ready']] : [],
-                $success && $reader === 'nginx' ? 1 : 0]));
-        }
-        $this->assertSame($rows, $this->pmssRunInlinePhpJson($script));
+PHP));
         $this->assertSame("{\"event\":\"ready\"}\n", file_get_contents($path));
     }
 

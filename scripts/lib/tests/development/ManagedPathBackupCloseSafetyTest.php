@@ -37,7 +37,8 @@ class ManagedPathBackupCloseSafetyTest extends TestCase
                 }
             }
         }
-        $script = \PMSS\Testing\ProcessFixture\source('ManagedBackupCloseFixture', ['observe', 'releaseThenObserve', 'operationObserve']).<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('ManagedBackupCloseFixture', ['observe', 'releaseThenObserve', 'operationObserve']).<<<'PHP'
 // Acquisition and copying are isolated; only real memory streams are opened.
 function pmssManagedPathIsSafe($path, $label, $logger) { return true; }
 function clearstatcache($all, $path) {}
@@ -67,9 +68,9 @@ function date($format) { return 'stamp'; }
 function pmssWriteManagedPathFile($path, $contents, $label, $logger, $owner, $group, $mode, $failure) {
     return observe(['write', $path, $contents, $mode], true, 'write');
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/managedPathBackup.php', 'ManagedBackupCloseFixture');
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/managedPathBackup.php', 'ManagedBackupCloseFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$operation, $snapshot, $sourceClosed, $targetClosed]) {
     $GLOBALS['handles'] = []; $logs = [];
@@ -83,7 +84,6 @@ foreach ($cases as [$operation, $snapshot, $sourceClosed, $targetClosed]) {
     $rows[] = [$result, $caught === null, $live, $events, $logs];
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

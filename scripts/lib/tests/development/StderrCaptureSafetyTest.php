@@ -9,7 +9,36 @@ class StderrCaptureSafetyTest extends TestCase
 {
     public function testBothCommandHelpersCloseCaptureOnDiagnosticFailures(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('StderrCaptureFixture', ['observe', 'caseFailures']).<<<'PHP'
+        $expected = [];
+        foreach (['account', 'publish'] as $helper) {
+            $stderrStage = $helper === 'account' ? 'stderr' : 'publish-stderr';
+            $launchStage = $helper === 'account' ? 'launch' : 'publish-launch';
+            $childStage = $helper === 'account' ? 'child' : 'publish';
+            $diagnostics = ['rewind', 'read', 'sanitize', 'close'];
+            $trace = array_merge(['launch'], $diagnostics);
+            $cases = [
+                'success' => [true, '', $trace, 300],
+                'child-failed' => [false, 'stage='.$childStage.' rc=23 stderr=diagnostic', $trace, 300],
+                'unavailable' => [false, 'stage='.$stderrStage.' rc=not-started', [], null],
+                'unlink-failed' => [false, 'stage='.$stderrStage.' rc=not-started stderr=diagnostic', $diagnostics, 300],
+                'launch-failed' => [false, 'stage='.$launchStage.' rc=not-started stderr=diagnostic', $trace, 300],
+                'rewind-failed' => [false, 'stage='.$childStage.' rc=23', ['launch', 'rewind', 'close'], null],
+                'read-failed' => [false, 'stage='.$childStage.' rc=23', $trace, 300],
+            ];
+            foreach (['launch', 'rewind', 'read', 'sanitize'] as $phase) {
+                $events = $phase === 'launch' ? $trace
+                    : array_merge(array_slice($trace, 0, array_search($phase, $trace, true) + 1), ['close']);
+                $reason = $phase === 'launch' ? 'stage='.$launchStage.' rc=not-started stderr=diagnostic'
+                    : 'stage='.$childStage.' rc=23';
+                $cases[$phase] = [null, $reason, $events, $phase === 'rewind' ? null : 300];
+            }
+            foreach ($cases as $case => [$ok, $reason, $events, $length]) {
+                array_push($expected, ...array_fill(0, $ok === null ? 2 : 1,
+                    [$helper, $case, $ok, true, false, $reason, $events, $length, false]));
+            }
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('StderrCaptureFixture', ['observe', 'caseFailures']).<<<'PHP'
 // Account validation stays hermetic, including on hosts without POSIX functions.
 function function_exists($name) { return in_array($name, ['posix_getpwnam', 'posix_geteuid'], true) || \function_exists($name); }
 function posix_getpwnam($name) { return ['uid' => 12345]; }
@@ -42,10 +71,9 @@ function fclose($handle) {
     if ($handle === $GLOBALS['capture']) $GLOBALS['events'][] = 'close';
     return \fclose($handle);
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/accountPath.php',
-            'StderrCaptureFixture', ['rootStagePublish.php', '../runtime/commandProcess.php']);
-        $script .= <<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/accountPath.php',
+                'StderrCaptureFixture', ['rootStagePublish.php', '../runtime/commandProcess.php']).<<<'PHP'
 $results = [];
 foreach (['account', 'publish'] as $helper) {
     foreach (['success', 'child-failed', 'unavailable', 'unlink-failed', 'launch-failed', 'rewind-failed', 'read-failed',
@@ -65,35 +93,6 @@ foreach (['account', 'publish'] as $helper) {
     }
 }
 echo json_encode($results);
-PHP;
-        $expected = [];
-        foreach (['account', 'publish'] as $helper) {
-            $stderrStage = $helper === 'account' ? 'stderr' : 'publish-stderr';
-            $launchStage = $helper === 'account' ? 'launch' : 'publish-launch';
-            $childStage = $helper === 'account' ? 'child' : 'publish';
-            $diagnostics = ['rewind', 'read', 'sanitize', 'close'];
-            $trace = array_merge(['launch'], $diagnostics);
-            $cases = [
-                'success' => [true, '', $trace, 300],
-                'child-failed' => [false, 'stage='.$childStage.' rc=23 stderr=diagnostic', $trace, 300],
-                'unavailable' => [false, 'stage='.$stderrStage.' rc=not-started', [], null],
-                'unlink-failed' => [false, 'stage='.$stderrStage.' rc=not-started stderr=diagnostic', $diagnostics, 300],
-                'launch-failed' => [false, 'stage='.$launchStage.' rc=not-started stderr=diagnostic', $trace, 300],
-                'rewind-failed' => [false, 'stage='.$childStage.' rc=23', ['launch', 'rewind', 'close'], null],
-                'read-failed' => [false, 'stage='.$childStage.' rc=23', $trace, 300],
-            ];
-            foreach (['launch', 'rewind', 'read', 'sanitize'] as $phase) {
-                $events = $phase === 'launch' ? $trace
-                    : array_merge(array_slice($trace, 0, array_search($phase, $trace, true) + 1), ['close']);
-                $reason = $phase === 'launch' ? 'stage='.$launchStage.' rc=not-started stderr=diagnostic'
-                    : 'stage='.$childStage.' rc=23';
-                $cases[$phase] = [null, $reason, $events, $phase === 'rewind' ? null : 300];
-            }
-            foreach ($cases as $case => [$ok, $reason, $events, $length]) {
-                array_push($expected, ...array_fill(0, $ok === null ? 2 : 1,
-                    [$helper, $case, $ok, true, false, $reason, $events, $length, false]));
-            }
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

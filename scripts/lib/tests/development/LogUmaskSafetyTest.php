@@ -9,7 +9,37 @@ class LogUmaskSafetyTest extends TestCase
 {
     public function testLogOperationsRestoreUmaskAndPreserveOutcomes(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('LogUmaskFixture', ['caseKinds']).<<<'PHP'
+        $cases = $expected = [];
+        foreach (['create', 'append'] as $kind) {
+            foreach ($kind === 'create' ? [0600, 0644] : [null, 0600, 0644] as $mode) {
+                foreach ([0022, 0077] as $initial) {
+                    $faults = $kind === 'create' ? ['open', 'close'] : ['format', 'write', 'chmod'];
+                    // False closure must refuse creation before inspecting or authorizing the log.
+                    $resultsWithoutThrow = $kind === 'create' ? ['ok', 'open-false', 'close-false'] : ['ok', 'write-false'];
+                    foreach (array_merge($resultsWithoutThrow, $faults) as $stage) {
+                        if ($stage === 'chmod' && $mode === null) continue;
+                        $throws = in_array($stage, $faults, true);
+                        $cases[] = [$kind, $mode, $initial, $stage, $throws];
+                        $mask = $mode === null ? $initial : 0777 & ~$mode;
+                        $events = $kind === 'create'
+                            ? [['open', $mask, ['/fixture/events.log', 'x']]]
+                            : [['format', $mask, ['ignored']]];
+                        if ($kind === 'create' && !in_array($stage, ['open', 'open-false'], true)) {
+                            $events[] = ['close', $initial, []];
+                        } elseif ($kind === 'append' && $stage !== 'format') {
+                            $events[] = ['write', $mask, ['/fixture/events.log', 'stamp!ready'.PHP_EOL, FILE_APPEND | LOCK_EX]];
+                            if ($stage !== 'write' && $stage !== 'write-false' && $mode !== null) {
+                                $events[] = ['chmod', $initial, ['/fixture/events.log', $mode]];
+                            }
+                        }
+                        array_push($expected, ...array_fill(0, $throws ? 2 : 1, [$throws ? null : $stage === 'ok', $initial,
+                            $mode === null ? [] : [$mask, $initial], $events, true, true]));
+                    }
+                }
+            }
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('LogUmaskFixture', ['caseKinds']).<<<'PHP'
 function observe($stage, array $request = [], $result = null) {
     return \PMSS\Testing\ProcessFixture\observe([$stage, \umask(), $request], $result, $stage);
 }
@@ -46,39 +76,10 @@ function pmssFileWriteComplete($path, $bytes, $flags) {
     return observe('write', [$path, $bytes, $flags], $GLOBALS['stage'] !== 'write-false');
 }
 function chmod($path, $mode) { return observe('chmod', [$path, $mode], true); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemStream.php',
-            'LogUmaskFixture', ['../log.php', '../log/text.php', '../log/json.php', '../log/append.php', '../log/jsonFiles.php']);
-        $cases = $expected = [];
-        foreach (['create', 'append'] as $kind) {
-            foreach ($kind === 'create' ? [0600, 0644] : [null, 0600, 0644] as $mode) {
-                foreach ([0022, 0077] as $initial) {
-                    $faults = $kind === 'create' ? ['open', 'close'] : ['format', 'write', 'chmod'];
-                    // False closure must refuse creation before inspecting or authorizing the log.
-                    $resultsWithoutThrow = $kind === 'create' ? ['ok', 'open-false', 'close-false'] : ['ok', 'write-false'];
-                    foreach (array_merge($resultsWithoutThrow, $faults) as $stage) {
-                        if ($stage === 'chmod' && $mode === null) continue;
-                        $throws = in_array($stage, $faults, true);
-                        $cases[] = [$kind, $mode, $initial, $stage, $throws];
-                        $mask = $mode === null ? $initial : 0777 & ~$mode;
-                        $events = $kind === 'create'
-                            ? [['open', $mask, ['/fixture/events.log', 'x']]]
-                            : [['format', $mask, ['ignored']]];
-                        if ($kind === 'create' && !in_array($stage, ['open', 'open-false'], true)) {
-                            $events[] = ['close', $initial, []];
-                        } elseif ($kind === 'append' && $stage !== 'format') {
-                            $events[] = ['write', $mask, ['/fixture/events.log', 'stamp!ready'.PHP_EOL, FILE_APPEND | LOCK_EX]];
-                            if ($stage !== 'write' && $stage !== 'write-false' && $mode !== null) {
-                                $events[] = ['chmod', $initial, ['/fixture/events.log', $mode]];
-                            }
-                        }
-                        array_push($expected, ...array_fill(0, $throws ? 2 : 1, [$throws ? null : $stage === 'ok', $initial,
-                            $mode === null ? [] : [$mask, $initial], $events, true, true]));
-                    }
-                }
-            }
-        }
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemStream.php',
+                'LogUmaskFixture', ['../log.php', '../log/text.php', '../log/json.php', '../log/append.php', '../log/jsonFiles.php'])
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as [$kind, $mode, $initial, $stage, $throws])
 foreach (caseKinds([$stage => 'boundary failure'], $throws) as $type) {
@@ -96,7 +97,6 @@ foreach (caseKinds([$stage => 'boundary failure'], $throws) as $type) {
     } finally { \umask($previous); }
 }
 echo json_encode($results);
-PHP;
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }
