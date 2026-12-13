@@ -104,6 +104,21 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   stopped under the uncertainty rule: runtime LOC delta 0, concepts delta 0,
   no behavior lock added; the requested simplification remains unmet.
 - [ ] Establish a complete reduction before another statistics/reporting split.
+  The 2026-12-13 mode-3 counter-reader review compared
+  `pmssLiveStatsNodeCountersParse()` with `pmssSystemStatsCpuCountersFromRaw()`.
+  Live statistics accept four CPU counters, pad missing counted fields, ignore
+  guest fields when summing, and reject NUL bytes anywhere in each observation.
+  The system-statistics reader requires five counters on the first row and
+  converts every supplied counter; it does not apply the live reader's whole-text
+  NUL policy. `LiveStatsObservationInputSafetyTest` and `SystemStatsCollectTest`
+  already characterize these boundaries. Sharing either decoder directly would
+  change accepted input. Customer-command extraction also needs dependency
+  delivery while preserving ADR 0098's root refusal and section-local failures.
+  No safe, substantial reduction was established within 20 files/2,000 changed
+  lines, so selection stopped under the uncertainty rule. Cumulative runtime LOC
+  delta 0; concepts delta 0; no new behavior lock; the objective remains unmet.
+  Runtime, tests, cooling-period files and protected harness paths are unchanged;
+  only documentation whitespace review applies, with tests left to the testing VM/CI.
   The 2026-12-09 bounded source survey covered older account-integrity,
   service-port allocation, config-backup, transfer-category, traffic-report,
   storage-report, installer and customer-statistics code beyond the recent-file
