@@ -2247,3 +2247,20 @@ concepts delta 0; no new behavior lock added; the simplification objective remai
 unmet. Runtime, tests, cooling-period files and protected harness paths remain
 unchanged. Documentation diff/whitespace review applies; test execution stays
 on the testing VM/CI.
+
+A further mode-3 survey compared the cgroup-v1 acquisition and projection
+modules with disk-iostat and host-statistics readers, alongside older installer,
+panel, provisioning and reporting owners. The v1 readers are not interchangeable:
+`resources/v1Counters.php` omits scalar sentinels, while its key/value reader lets
+the first digit-only row claim a field even when that value overflows.
+`resources/v1Blkio.php` instead sums valid per-device rows and rejects a sum at
+the sentinel. `resources/v1.php` already shares source traversal and preserves
+the BFQ-read/throttle-write recovery; `resources/v1Billing.php` requires both
+operation counters before publishing the IO baseline. Telemetry deliberately
+retains partial observations. Collapsing those policies into one generic reader
+would require an equivalence proof this survey did not establish.
+The safety-uncertainty stop applies: no substantial net-negative arc or new
+behavior lock was implemented. Cumulative runtime LOC delta 0; concepts delta 0;
+the simplification objective remains unmet. Only this survey record changed;
+runtime, tests, cooling-period files and protected harness paths are unchanged.
+Documentation diff/whitespace review applies; tests remain on the testing VM/CI.
