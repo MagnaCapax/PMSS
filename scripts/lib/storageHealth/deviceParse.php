@@ -108,6 +108,8 @@ function pmssStorageHealthMetricsParse(array $chunks, array $patterns, array $me
         if (!is_string($chunk) || pmssFilesystemPathHasNulByte($chunk)) continue;
         foreach ($patterns as $pattern => $targets) {
             if (preg_match($pattern, $chunk, $matches) !== 1) continue;
+            // A successful rule may omit its counter group; absent captures cannot replace metrics.
+            if (!is_array($matches) || !is_string($matches[1] ?? null)) continue;
             // Oversized probe counters are unavailable, never saturated measurements.
             $value = pmssUnsignedDecimalIntParse($matches[1]);
             foreach ($targets as $target) $metrics[$target] = $value;

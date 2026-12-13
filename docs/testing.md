@@ -719,6 +719,14 @@ covers scalar/container refusals, untouched resources and conversion hooks, and
 readability throwable identity; existing native-success cases retain command bytes
 and parsed entries. Execute fixtures on testing machines; devbox checks PHP syntax.
 
+`StorageHealthMetricCaptureSafetyTest` covers direct calls to the shared parser
+in `storageHealth/deviceParse.php` with native matches lacking counter group 1.
+Rules without capturing groups and unmatched optional groups leave existing
+metrics untouched and continue with subsequent rules/chunks. Present string
+captures retain decimal validation, empty/overflow nulls, zero, target aliases
+and ordered overwrite behavior. Warnings become exceptions in these hermetic
+cases; run them on the testing machine, with changed-file PHP syntax checks here.
+
 ### Lint Opt-ins (safe defaults)
 - To run all lints locally without impacting dev hosts:
   - `PMSS_LINT_CAMEL=1 scripts/testing/test-all.sh`
