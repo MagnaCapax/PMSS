@@ -662,6 +662,25 @@ remains unmet. These heuristics do not exclude other duplication.
 Documentation diff/whitespace review applies; no PHP/shell files or symbols
 changed. Tests remain on the testing VM/CI; the devbox lesson records the boundary.
 
+### Customer archive publication characterization
+
+`CustomerBackupTransactionTest::testScheduledAndSnapshotPublicationKeepTheirDistinctContracts()`
+locks the two callers of `pmssCustomerBackupArchiveWrite()` in
+`etc/skel/www/scriptsIncBackup.php`. Scheduled backups require exclusive `xb`
+part-file creation, nonempty output, an unoccupied final name and final archive
+verification; pre-restore snapshots retain `wb` creation and accept the fixture's
+empty-output, final-name collision and verification cases. The archive namespace
+test also pins scheduled-only part-file collision avoidance and the shared
+100-name limit. ADR 0200 already unifies both transactions; removing their policy
+branches would change these characterized results. ADR 0022 also constrains
+extracting customer helpers to new files through the external guiv delivery set.
+
+The mode-3 survey stopped without establishing a safe, substantial net-negative
+arc. Cumulative runtime LOC delta 0; concepts delta 0; no new behavior lock was
+added, and the simplification objective remains unmet. This documentation records
+existing locks, not executed results. No PHP/shell files or symbols changed;
+tests remain on the testing VM/CI and devbox verification is diff review only.
+
 ### Lint Opt-ins (safe defaults)
 - To run all lints locally without impacting dev hosts:
   - `PMSS_LINT_CAMEL=1 scripts/testing/test-all.sh`
