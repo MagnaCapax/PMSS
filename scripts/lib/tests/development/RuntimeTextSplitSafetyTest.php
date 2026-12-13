@@ -19,10 +19,10 @@ PHP));
 
     public function testSuccessfulArraysKeepTheirKeysAndBytes(): void
     {
-        $this->assertSame([[], [''], [7 => " raw\r", 2 => "\0", 9 => '0']],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $cases = [[], [''], [7 => " raw\r", 2 => "\0", 9 => '0']];
+        $this->assertSame($cases, $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
-foreach ([[], [''], [7 => " raw\r", 2 => "\0", 9 => '0']] as $splitResult) {
+foreach ($cases as $splitResult) {
     $rows[] = pmssTextLines('ignored');
 }
 echo json_encode($rows);
@@ -46,16 +46,18 @@ PHP));
 
     public function testNativeSplitsPreserveLineGrammarAndArgumentForwarding(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$ok = true;
-foreach ([['', -1, ['']], ["a\r\nb\nc", -1, ['a', 'b', 'c']],
-    ["a\n\n", -1, ['a', '', '']], [" \t#0\n0\na\rb\0", -1, [" \t#0", '0', "a\rb\0"]],
-    ["a\r\nb\nc", 2, ['a', "b\nc"]], ["a\nb", 1, ["a\nb"]]] as [$text, $limit, $expected]) {
+        $cases = [['', -1, ['']], ["a\r\nb\nc", -1, ['a', 'b', 'c']],
+            ["a\n\n", -1, ['a', '', '']], [" \t#0\n0\na\rb\0", -1, [" \t#0", '0', "a\rb\0"]],
+            ["a\r\nb\nc", 2, ['a', "b\nc"]], ["a\nb", 1, ["a\nb"]]];
+        $expected = [];
+        foreach ($cases as [$text, $limit, $lines]) $expected[] = [$lines, [['/\r?\n/', $text, $limit, 0]]];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
+$rows = [];
+foreach ($cases as [$text, $limit]) {
     $calls = [];
-    $ok = pmssTextLines($text, $limit) === $expected
-        && $calls === [['/\r?\n/', $text, $limit, 0]] && $ok;
+    $rows[] = [pmssTextLines($text, $limit), $calls];
 }
-echo json_encode([$ok]);
+echo json_encode($rows);
 PHP));
     }
 

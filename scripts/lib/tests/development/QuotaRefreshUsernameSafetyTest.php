@@ -34,17 +34,15 @@ PHP);
     public function testValidLegacyNamesKeepCommandsPublicationAndOverQuotaStatus(): void
     {
         // qatst names belong to existing-account validation, independently of create-only gates.
-        $expected = [];
-        foreach (['fixtur01', 'fixtur99', 'qatst001'] as $user) {
-            foreach ([0, 1] as $rc) $expected[] = [true, $this->validTrace($user, $rc)];
+        $cases = $expected = [];
+        foreach (['fixtur01', 'fixtur99', 'qatst001'] as $user) foreach ([0, 1] as $rc) {
+            $cases[] = [$user, $rc];
+            $expected[] = [true, $this->validTrace($user, $rc)];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
-foreach (['fixtur01', 'fixtur99', 'qatst001'] as $user) {
-    foreach ([0, 1] as $rc) {
-        $GLOBALS['rc'] = $rc;
-        $results[] = operationObserve(__NAMESPACE__.'\\pmssQuotaSnapshotRefreshUser', [$user, $log]);
-    }
+foreach ($cases as [$user, $rc]) {
+    $results[] = operationObserve(__NAMESPACE__.'\\pmssQuotaSnapshotRefreshUser', [$user, $log]);
 }
 echo json_encode($results);
 PHP));

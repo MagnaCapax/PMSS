@@ -35,25 +35,25 @@ PHP));
 
     public function testNativeMatchingRetainsPathGrammarAndShortCircuitOrder(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$failures = [];
-foreach ([
-    ['', false, []], ['/target.php', false, []],
-    ['target.php', true, ['match', 'relative']],
-    ['util/nested-name_1.php', true, ['match', 'relative']],
-    ["util/two words' file.php", true, ['match', 'relative']],
-    ['../target.php', false, ['match', 'relative']],
-    ['util/../target.php', false, ['match', 'relative']],
-    ['util/./target.php', false, ['match', 'relative']],
-    ['util//target.php', false, ['match', 'relative']],
-    ['util/target.php/', false, ['match', 'relative']],
-    ["util\\target.php", false, ['match']], ["util/target\r.php", false, ['match']],
-    ["util/target\n.php", false, ['match']], ["util/target\0.php", false, ['match']],
-] as $index => [$path, $expected, $events]) {
-    if (operationObserve(__NAMESPACE__.'\\pmssCliEntrypointRelativePathIsSafe', [$path])
-        !== [$expected, $events]) $failures[] = $index;
-}
-echo json_encode($failures);
+        $cases = [
+            ['', false, []], ['/target.php', false, []],
+            ['target.php', true, ['match', 'relative']],
+            ['util/nested-name_1.php', true, ['match', 'relative']],
+            ["util/two words' file.php", true, ['match', 'relative']],
+            ['../target.php', false, ['match', 'relative']],
+            ['util/../target.php', false, ['match', 'relative']],
+            ['util/./target.php', false, ['match', 'relative']],
+            ['util//target.php', false, ['match', 'relative']],
+            ['util/target.php/', false, ['match', 'relative']],
+            ["util\\target.php", false, ['match']], ["util/target\r.php", false, ['match']],
+            ["util/target\n.php", false, ['match']], ["util/target\0.php", false, ['match']],
+        ];
+        $expected = [];
+        foreach ($cases as [, $valid, $events]) $expected[] = [$valid, $events];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$paths = '.var_export(array_column($cases, 0), true).';'.<<<'PHP'
+$rows = [];
+foreach ($paths as $path) $rows[] = operationObserve(__NAMESPACE__.'\\pmssCliEntrypointRelativePathIsSafe', [$path]);
+echo json_encode($rows);
 PHP));
     }
 

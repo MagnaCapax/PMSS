@@ -40,16 +40,17 @@ PHP));
     /** Successful no-matches preserve raw paths, encoding flags and append-open arguments. */
     public function testNativeNoMatchPreservesBoundaryArguments(): void
     {
+        $paths = ['/fixture/audit.log', 'audit.log', '/fixture/with space/audit.log', ' audit.log '];
         $expected = [];
-        foreach (['/fixture/audit.log', 'audit.log', '/fixture/with space/audit.log', ' audit.log '] as $path) {
+        foreach ($paths as $path) {
             $segments = ['segments', $path, true];
             $expected[] = [false, ['match', $segments, ['encode', ['outcome' => 'test'], JSON_UNESCAPED_SLASHES],
                 $segments, ['open', $path, 'ab', 0137]]];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$paths = '.var_export($paths, true).';'.<<<'PHP'
 $GLOBALS['nativeMatch'] = true;
 $rows = [];
-foreach (['/fixture/audit.log', 'audit.log', '/fixture/with space/audit.log', ' audit.log '] as $path) $rows[] = auditObserve($path);
+foreach ($paths as $path) $rows[] = auditObserve($path);
 echo \json_encode($rows);
 PHP));
     }

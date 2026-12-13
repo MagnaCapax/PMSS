@@ -26,29 +26,29 @@ PHP));
 
     public function testNativeNoMatchPreservesNormalizationAndPreparationOrder(): void
     {
+        $paths = ['/fixture', '/fixture/', 'fixture', 'fixture/-nested', ' spaced fixture '];
         $expected = [];
-        foreach (['/fixture', '/fixture/', 'fixture', 'fixture/-nested', ' spaced fixture '] as $path) {
+        foreach ($paths as $path) {
             $expected[] = [[rtrim($path, '/'), null, ['segments', 'directory', 'writable']],
                 [null, 'stop before allocation', [['free', 'df -PB1 '.escapeshellarg($path)
                     .' | awk '.escapeshellarg('NR==2 {print $4}')]]], [true, null, ['segments']]];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$paths = '.var_export($paths, true).';'.<<<'PHP'
 $evidence = 0;
 $rows = [];
-foreach (['/fixture', '/fixture/', 'fixture', 'fixture/-nested', ' spaced fixture '] as $path) $rows[] = paths($path);
+foreach ($paths as $path) $rows[] = paths($path);
 echo json_encode($rows);
 PHP));
     }
 
     public function testNativeForbiddenBytesKeepTheirExistingRefusals(): void
     {
+        $paths = ["/fixture\r", "/fixture\n", "/fixture\0", '/fixture'];
         $expected = [];
-        foreach (["/fixture\r", "/fixture\n", "/fixture\0", '/fixture'] as $path) {
-            $expected[] = $this->refusals($path);
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        foreach ($paths as $path) $expected[] = $this->refusals($path);
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$paths = '.var_export($paths, true).';'.<<<'PHP'
 $rows = [];
-foreach (["/fixture\r", "/fixture\n", "/fixture\0", '/fixture'] as $path) {
+foreach ($paths as $path) {
     $evidence = $path === '/fixture' ? 1 : 'native';
     $rows[] = paths($path, '/dev'.$path);
 }
