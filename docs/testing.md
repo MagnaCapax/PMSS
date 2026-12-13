@@ -4,6 +4,14 @@ PMSS splits tests into two tiers:
 - Development: `php scripts/lib/tests/development/Runner.php` — hermetic, fast, no network/system mutation.
 - Production: `php scripts/lib/tests/production/Runner.php` — read-only probes on live hosts after provisioning.
 
+`RuntimeTextSplitSafetyTest` intercepts `preg_split()` in
+`scripts/lib/runtime/config.php`. Failed or non-array line-split observations
+return no rows instead of violating the array return type; text-line and text-row
+generators therefore yield nothing. Valid split arrays retain keys and bytes,
+LF/CRLF handling and bounded remainders. Conversion hooks remain unused and
+splitter throwables propagate unchanged. Execute these fixtures only on a testing
+machine; devbox checks changed-file PHP syntax (ADR 0220).
+
 `SystemStatsHostPressureInputSafetyTest` checks NUL insertion at every byte boundary
 of a slash-delimited PSI record in `scripts/lib/systemStats/hostPressure.php`.
 Corruption anywhere retains the unavailable PSI metric while independent latency

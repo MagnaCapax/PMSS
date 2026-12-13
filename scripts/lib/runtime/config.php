@@ -24,7 +24,12 @@ function pmssConfigLines(array $lines, array $commentPrefixes = ['#']): \Generat
 }
 
 /** Split LF/CRLF text, retaining whitespace, comments, empty fields and lone CR bytes. */
-function pmssTextLines(string $text, int $limit = -1): array { return preg_split('/\r?\n/', $text, $limit); }
+function pmssTextLines(string $text, int $limit = -1): array
+{
+    $lines = preg_split('/\r?\n/', $text, $limit);
+    // Failed splitting supplies no rows, just like the checked column splitter below.
+    return is_array($lines) ? $lines : [];
+}
 
 /** Split LF/CRLF text into filtered lines without losing source indices. */
 function pmssConfigTextLines(string $text, array $commentPrefixes = ['#']): \Generator { return pmssConfigLines(pmssTextLines($text), $commentPrefixes); }
