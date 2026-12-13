@@ -78,7 +78,8 @@ class LighttpdNginxCursorInputSafetyTest extends TestCase
     /** Intercept scripts/lib/lighttpd/watchdogNginxLogReader.php using memory-only observations. */
     private function observe(array $cases): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('NginxCursorFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('NginxCursorFixture', ['observe', 'operationObserve']).<<<'PHP'
 function pmssRegularFilePathIsReadable($path) { return true; }
 function pmssPathTargetIsSafe($path, $links, $missing) { return true; }
 function pmssRegularFileOpenVerified($path, $entry, &$metadata) {
@@ -94,9 +95,9 @@ function fclose($handle) { observe('close'); return \fclose($handle); }
 function pmssAtomicJsonFileWrite($path, $state, $mode) {
     observe('write'); $GLOBALS['published'][] = [$path, $state, $mode]; return true;
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/watchdogNginxLogReader.php', 'NginxCursorFixture');
-        $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/watchdogNginxLogReader.php', 'NginxCursorFixture')
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
             .'$cases = '.var_export($cases, true).';$GLOBALS["text"] = '.var_export(self::LINE, true).';'.<<<'PHP'
 \PMSS\Testing\ProcessFixture\warningsThrow();
 $rows = [];
@@ -124,7 +125,6 @@ foreach ($cases as $case) {
 }
 restore_error_handler();
 echo json_encode($rows);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 }

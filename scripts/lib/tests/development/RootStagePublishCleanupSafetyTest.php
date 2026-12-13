@@ -14,54 +14,6 @@ class RootStagePublishCleanupSafetyTest extends TestCase
             'reap+terminate-false', 'reap+terminate-unavailable', 'reap+reaped', 'reap+rewind',
             'reap+read', 'reap+sanitize', 'reap+capture-close', 'reap+terminate+capture-close',
             'reap+reap-retry', 'reap+reap-retry+capture-close'];
-        $script = \PMSS\Testing\ProcessFixture\source('RootStagePublishCleanupFixture').<<<'PHP'
-// All process operations are intercepted; only memory streams are acquired.
-function function_exists($name) { return $name !== 'proc_terminate' || $GLOBALS['case'] !== 'reap+terminate-unavailable'; }
-function tmpfile() { return pipeOpen(0, 'capture'); }
-function stream_get_meta_data($handle) { return observeFirst('metadata', ['uri' => '/fixture/stderr']); }
-function unlink($path) { return observeFirst('unlink', $GLOBALS['case'] !== 'unlink-false'); }
-function proc_open($command, $descriptors, &$pipes) {
-    observeFirst('launch');
-    $GLOBALS['launch'] = [$command, $descriptors[0], $descriptors[1], $descriptors[2] === $GLOBALS['handles'][0]];
-    if ($GLOBALS['case'] === 'launch-false') return false;
-    return processOpen($pipes, []);
-}
-function proc_terminate($process) {
-    if ($process !== $GLOBALS['process']) throw new \LogicException('Unowned process');
-    return observeFirst('terminate', $GLOBALS['case'] !== 'reap+terminate-false');
-}
-function proc_close($process) {
-    if ($process !== $GLOBALS['process']) throw new \LogicException('Unowned process');
-    observeFirst('reap');
-    // A second reap failure must still allow the outer diagnostic cleanup.
-    if ($GLOBALS['counts']['reap'] === 2 && isset($GLOBALS['faults']['reap-retry'])) throw $GLOBALS['faults']['reap-retry'];
-    \fclose($process);
-    return observeFirst('reaped', $GLOBALS['case'] === 'child-false' ? 23 : 0);
-}
-function rewind($handle) { return observeFirst('rewind', true); }
-function fread($handle, $length) { $GLOBALS['readLength'] = $length; return observeFirst('read', ' diagnostic '); }
-function pmssLogControlCharactersReplace($value) { return observeFirst('sanitize', $value); }
-function fclose($handle) { observeFirst('capture-close'); return \fclose($handle); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/rootStagePublish.php',
-            'RootStagePublishCleanupFixture', ['../runtime/commandProcess.php']);
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
-$results = [];
-foreach ($cases as $case) {
-    foreach (caseKinds(caseFaultKeys($case, ['success', 'terminate-unavailable'])) as $kind) {
-        // Distinct throwable objects expose which combined fault took precedence.
-        $GLOBALS['counts'] = [];
-        $GLOBALS['launch'] = $GLOBALS['readLength'] = null; $failure = 'stale';
-        [$ok, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssRootStagePublishRun', ['fixture-command', &$failure]);
-        $results[] = [$ok, $caught === ($GLOBALS['faults'] === [] ? null : end($GLOBALS['faults'])),
-            array_map('is_resource', [$GLOBALS['process'], $GLOBALS['handles'][0] ?? null]), $failure,
-            $GLOBALS['events'], $GLOBALS['launch'], $GLOBALS['readLength']];
-        // Even a failing implementation must not retain the fixture's memory streams.
-        resourcesClose();
-    }
-}
-echo json_encode($results);
-PHP;
         $expected = [];
         foreach ($cases as $case) {
             $ordinary = in_array($case, ['success', 'child-false', 'unlink-false', 'launch-false'], true);
@@ -101,6 +53,54 @@ PHP;
             ];
             array_push($expected, $row, $row);
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('RootStagePublishCleanupFixture').<<<'PHP'
+// All process operations are intercepted; only memory streams are acquired.
+function function_exists($name) { return $name !== 'proc_terminate' || $GLOBALS['case'] !== 'reap+terminate-unavailable'; }
+function tmpfile() { return pipeOpen(0, 'capture'); }
+function stream_get_meta_data($handle) { return observeFirst('metadata', ['uri' => '/fixture/stderr']); }
+function unlink($path) { return observeFirst('unlink', $GLOBALS['case'] !== 'unlink-false'); }
+function proc_open($command, $descriptors, &$pipes) {
+    observeFirst('launch');
+    $GLOBALS['launch'] = [$command, $descriptors[0], $descriptors[1], $descriptors[2] === $GLOBALS['handles'][0]];
+    if ($GLOBALS['case'] === 'launch-false') return false;
+    return processOpen($pipes, []);
+}
+function proc_terminate($process) {
+    if ($process !== $GLOBALS['process']) throw new \LogicException('Unowned process');
+    return observeFirst('terminate', $GLOBALS['case'] !== 'reap+terminate-false');
+}
+function proc_close($process) {
+    if ($process !== $GLOBALS['process']) throw new \LogicException('Unowned process');
+    observeFirst('reap');
+    // A second reap failure must still allow the outer diagnostic cleanup.
+    if ($GLOBALS['counts']['reap'] === 2 && isset($GLOBALS['faults']['reap-retry'])) throw $GLOBALS['faults']['reap-retry'];
+    \fclose($process);
+    return observeFirst('reaped', $GLOBALS['case'] === 'child-false' ? 23 : 0);
+}
+function rewind($handle) { return observeFirst('rewind', true); }
+function fread($handle, $length) { $GLOBALS['readLength'] = $length; return observeFirst('read', ' diagnostic '); }
+function pmssLogControlCharactersReplace($value) { return observeFirst('sanitize', $value); }
+function fclose($handle) { observeFirst('capture-close'); return \fclose($handle); }
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/rootStagePublish.php',
+                'RootStagePublishCleanupFixture', ['../runtime/commandProcess.php'])
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
+$results = [];
+foreach ($cases as $case) {
+    foreach (caseKinds(caseFaultKeys($case, ['success', 'terminate-unavailable'])) as $kind) {
+        // Distinct throwable objects expose which combined fault took precedence.
+        $GLOBALS['counts'] = [];
+        $GLOBALS['launch'] = $GLOBALS['readLength'] = null; $failure = 'stale';
+        [$ok, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssRootStagePublishRun', ['fixture-command', &$failure]);
+        $results[] = [$ok, $caught === ($GLOBALS['faults'] === [] ? null : end($GLOBALS['faults'])),
+            array_map('is_resource', [$GLOBALS['process'], $GLOBALS['handles'][0] ?? null]), $failure,
+            $GLOBALS['events'], $GLOBALS['launch'], $GLOBALS['readLength']];
+        // Even a failing implementation must not retain the fixture's memory streams.
+        resourcesClose();
+    }
+}
+echo json_encode($results);
+PHP));
     }
 }

@@ -9,29 +9,6 @@ class RtorrentPortReservationCleanupSafetyTest extends TestCase
 {
     public function testExclusiveReservationsRollBackAfterCloseAndReadabilityFaults(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RtorrentPortReservationCleanupFixture', ['caseKinds', 'observe', 'operationMessageTrace', 'pipeOpen', 'releaseThenObserve']).<<<'PHP'
-class RuntimeException extends \RuntimeException {}
-function pmssPathTargetIsSafe($path, $absolute) { return true; }
-function pmssDirEnsureExists($path, $mode) { return true; }
-function rand($start, $end) { return $start; }
-function is_link($path) { return $GLOBALS['case'] === 'linked'; }
-function fopen($path, $mode) {
-    observe('open');
-    $GLOBALS['open'] = [$path, $mode];
-    if (in_array($GLOBALS['case'], ['open-failed', 'occupied'], true)) return false;
-    return pipeOpen(0, 'reservation');
-}
-function pmssPathExistsOrLink($path) { return observe('exists', $GLOBALS['case'] === 'occupied'); }
-function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS['case'] !== 'close-false'); }
-function pmssRegularFilePathIsReadable($path) {
-    return observe('readable', $GLOBALS['case'] !== 'unreadable');
-}
-function unlink($path) {
-    $GLOBALS['removed'][] = $path;
-    return observe('unlink', $GLOBALS['case'] !== 'unlink-false');
-}
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/portReservation.php', 'RtorrentPortReservationCleanupFixture');
         $cases = [];
         foreach (['success', 'close-false', 'unreadable', 'open-failed', 'occupied', 'linked'] as $case) {
             $cases[] = [$case, '', ''];
@@ -71,7 +48,31 @@ PHP;
             array_push($expected, ...array_fill(0, $phase === '' ? 1 : 2,
                 [$message === null ? 4000 : null, $message, true, false, $events, $open, $removed]));
         }
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('RtorrentPortReservationCleanupFixture', ['caseKinds', 'observe', 'operationMessageTrace', 'pipeOpen', 'releaseThenObserve']).<<<'PHP'
+class RuntimeException extends \RuntimeException {}
+function pmssPathTargetIsSafe($path, $absolute) { return true; }
+function pmssDirEnsureExists($path, $mode) { return true; }
+function rand($start, $end) { return $start; }
+function is_link($path) { return $GLOBALS['case'] === 'linked'; }
+function fopen($path, $mode) {
+    observe('open');
+    $GLOBALS['open'] = [$path, $mode];
+    if (in_array($GLOBALS['case'], ['open-failed', 'occupied'], true)) return false;
+    return pipeOpen(0, 'reservation');
+}
+function pmssPathExistsOrLink($path) { return observe('exists', $GLOBALS['case'] === 'occupied'); }
+function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS['case'] !== 'close-false'); }
+function pmssRegularFilePathIsReadable($path) {
+    return observe('readable', $GLOBALS['case'] !== 'unreadable');
+}
+function unlink($path) {
+    $GLOBALS['removed'][] = $path;
+    return observe('unlink', $GLOBALS['case'] !== 'unlink-false');
+}
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/portReservation.php', 'RtorrentPortReservationCleanupFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$case, $phase, $cleanupType])
 foreach (caseKinds($phase === '' ? [] : [$phase], $phase !== '', ' failure') as $type) {
@@ -83,7 +84,6 @@ foreach (caseKinds($phase === '' ? [] : [$phase], $phase !== '', ' failure') as 
         ['/fixture/ports', 'scgi', 4000, 4000], $GLOBALS['faults']['unlink'] ?? $GLOBALS['faults'][$phase] ?? null), [$GLOBALS['open'], $GLOBALS['removed']]);
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

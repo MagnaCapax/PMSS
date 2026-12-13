@@ -35,7 +35,15 @@ final class PortManagerScanCompletionSafetyTest extends TestCase
                 $cases[] = ['normal', $failAt, $class];
             }
         }
-        $script = \PMSS\Testing\ProcessFixture\source('PortManagerScanCompletionFixture', ['observeNumbered', 'operationObserve']).<<<'PHP'
+        $expected = [];
+        foreach ($cases as [$mode, $failAt]) {
+            [$ports, $complete, $events] = $failAt > 0
+                ? [null, false, array_slice($allEvents, 0, $failAt)] : $plans[$mode];
+            // No callback may observe stale success, even while the second scan runs.
+            $expected[] = [$ports, $complete, true, $events, array_fill(0, count($events), false)];
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('PortManagerScanCompletionFixture', ['observeNumbered', 'operationObserve']).<<<'PHP'
 // Every host boundary is synthetic; no directory, reservation or socket is opened.
 function boundary($stage) {
     $GLOBALS['observed'][] = $GLOBALS['complete'];
@@ -61,9 +69,9 @@ function pmssPortManagerReadAssignedPort($path) {
     boundary('decode-managed-'.basename($path));
     return ['a' => 24000, 'b' => 26000, 'c' => null][basename($path)];
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/portManager/state.php', 'PortManagerScanCompletionFixture');
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/portManager/state.php', 'PortManagerScanCompletionFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as [$mode, $failAt, $class]) {
     // Reusing true models a caller that already completed an earlier scan.
@@ -78,14 +86,6 @@ foreach ($cases as [$mode, $failAt, $class]) {
         $caught === $GLOBALS['failure'], $events, $GLOBALS['observed']];
 }
 echo json_encode($results);
-PHP;
-        $expected = [];
-        foreach ($cases as [$mode, $failAt]) {
-            [$ports, $complete, $events] = $failAt > 0
-                ? [null, false, array_slice($allEvents, 0, $failAt)] : $plans[$mode];
-            // No callback may observe stale success, even while the second scan runs.
-            $expected[] = [$ports, $complete, true, $events, array_fill(0, count($events), false)];
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

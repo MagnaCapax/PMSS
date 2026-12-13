@@ -8,7 +8,24 @@ class RtorrentReservationCloseSafetyTest extends TestCase
 {
     public function testRollbackRetriesLiveStreamsAndStillRemovesAfterRetryFaults(): void
     {
-        $script = 'namespace RtorrentReservationCloseFixture; require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        $cases = $expected = [];
+        foreach (['before', 'after'] as $firstStage) {
+            foreach (['RuntimeException', 'Error'] as $firstType) {
+                foreach (['', 'before', 'after'] as $retryStage) {
+                    foreach ($retryStage === '' ? [''] : ['RuntimeException', 'Error'] as $retryType) {
+                        foreach (['true', 'false', 'RuntimeException', 'Error'] as $unlinkType) {
+                            $cases[] = [$firstStage, $firstType, $retryStage, $retryType, $unlinkType];
+                            $events = [['open', '/fixture/ports/scgi/4000', 'x'], ['close', 1]];
+                            if ($firstStage === 'before') $events[] = ['close', 2];
+                            $events[] = ['unlink', '/fixture/ports/scgi/4000'];
+                            $expected[] = [null, true, $firstStage === 'before' && $retryStage === 'before', $events];
+                        }
+                    }
+                }
+            }
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            'namespace RtorrentReservationCloseFixture; require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamOperationCapture;
 function pmssPathTargetIsSafe($path, $absolute) { return true; }
 function pmssDirEnsureExists($path, $mode) { return true; }
@@ -34,25 +51,9 @@ function unlink($path) {
     if ($GLOBALS['unlinkFault'] !== null) throw $GLOBALS['unlinkFault'];
     return $GLOBALS['unlinkResult'];
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/portReservation.php', 'RtorrentReservationCloseFixture');
-        $cases = $expected = [];
-        foreach (['before', 'after'] as $firstStage) {
-            foreach (['RuntimeException', 'Error'] as $firstType) {
-                foreach (['', 'before', 'after'] as $retryStage) {
-                    foreach ($retryStage === '' ? [''] : ['RuntimeException', 'Error'] as $retryType) {
-                        foreach (['true', 'false', 'RuntimeException', 'Error'] as $unlinkType) {
-                            $cases[] = [$firstStage, $firstType, $retryStage, $retryType, $unlinkType];
-                            $events = [['open', '/fixture/ports/scgi/4000', 'x'], ['close', 1]];
-                            if ($firstStage === 'before') $events[] = ['close', 2];
-                            $events[] = ['unlink', '/fixture/ports/scgi/4000'];
-                            $expected[] = [null, true, $firstStage === 'before' && $retryStage === 'before', $events];
-                        }
-                    }
-                }
-            }
-        }
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/portReservation.php', 'RtorrentReservationCloseFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$firstStage, $firstType, $retryStage, $retryType, $unlinkType]) {
     $GLOBALS['firstStage'] = $firstStage; $GLOBALS['retryStage'] = $retryStage;
@@ -67,7 +68,6 @@ foreach ($cases as [$firstStage, $firstType, $retryStage, $retryType, $unlinkTyp
     $rows[] = [$result, $caught === $expected, (bool) $live, $GLOBALS['events']];
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

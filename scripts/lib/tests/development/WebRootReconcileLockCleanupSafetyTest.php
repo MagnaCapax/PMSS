@@ -11,7 +11,8 @@ class WebRootReconcileLockCleanupSafetyTest extends TestCase
     public function testSummaryFaultsCannotSkipLockRelease(): void
     {
         // Export the real controller and formatter; all system boundaries are memory-only stubs.
-        $script = \PMSS\Testing\ProcessFixture\source('WebRootLockCleanupFixture', ['caseKinds']).<<<'PHP'
+        $results = $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('WebRootLockCleanupFixture', ['caseKinds']).<<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamOperationCapture;
 function pmssUserContextIdentity($ctx) { return ['fixtur01', '/fixture/homes/fixtur01']; }
 function pmssResolvePathFromEnv($key, $default) { return $default; }
@@ -51,9 +52,8 @@ function pmssLockHandleRelease($handle) {
     \fclose($handle);
     if ($GLOBALS['releaseFault']) throw $GLOBALS['faults']['release'];
 }
-PHP;
-        $script .= \pmssTestingFunctionExports(['pmssUserReconcileWebRoot', 'pmssUserWebRootReconcileLogSummary'], 'WebRootLockCleanupFixture');
-        $script .= <<<'PHP'
+PHP
+            .\pmssTestingFunctionExports(['pmssUserReconcileWebRoot', 'pmssUserWebRootReconcileLogSummary'], 'WebRootLockCleanupFixture').<<<'PHP'
 $results = [];
 $cases = ['success' => ['ok', false, false], 'unsafe' => ['unsafe', false, false],
     'busy' => ['busy', false, false], 'acquire' => ['acquire', false, false],
@@ -79,8 +79,7 @@ foreach ($cases as $case => [$mode, $summaryFault, $releaseFault]) {
     }
 }
 echo json_encode($results);
-PHP;
-        $results = $this->pmssRunInlinePhpJson($script);
+PHP);
         $this->assertSame(28, count($results));
         foreach ($results as [$case, $mode, $kind, $result, $failure, $live, $events, $arguments, $summaries, $released]) {
             $label = $case.'/'.$kind;
