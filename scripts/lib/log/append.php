@@ -113,7 +113,10 @@ function pmssLogStreamIsFile(string $stream, string $path): bool
     // Closed standard streams and non-stream constants cannot supply inode metadata.
     if (!defined($stream) || !pmssStreamHandleIsOpen($handle = constant($stream))) return false;
     $open = @fstat($handle);
+    // Metadata callbacks may retire the borrowed stream; stale identities cannot suppress mirroring.
+    if (!pmssStreamHandleIsOpen($handle)) return false;
     $file = @stat($path);
+    if (!pmssStreamHandleIsOpen($handle)) return false;
     // Only native stat identities can suppress the console copy; matching corrupt fields prove nothing.
     return is_array($open) && is_array($file)
         && is_int($open['dev'] ?? null) && is_int($open['ino'] ?? null)

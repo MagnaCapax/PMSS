@@ -632,6 +632,10 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   observations before identifying the console stream with the log file, so an
   incomplete snapshot cannot suppress console mirroring. Valid observations
   retain strict comparison, the zero-inode refusal and existing deduplication.
+  The borrowed stream is rechecked after each metadata observation; retirement
+  returns false without certifying stale identities or closing another stream.
+  `LogStreamLifetimeSafetyTest` covers both retirement boundaries, throwable
+  identity and surviving caller ownership with memory streams.
   `LogStdoutDuplicateTest` covers these boundaries with isolated metadata probes;
   execution remains on testing machines.
 
