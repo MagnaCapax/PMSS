@@ -628,6 +628,20 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   LOC delta 0; concepts delta 0. No runtime, cooling-period or harness edits;
   documentation diff review only, with test execution left to the testing VM/CI.
 
+  The 2026-12-13 mode-4 devbox recheck scanned 3,696 tracked PHP, shell and
+  JavaScript files. Variable-normalized nine-line comparisons outside named
+  bundled trees selected the three facade fallbacks. Runtime token windows
+  (35 and 65 tokens, variables/literals normalized) also selected catalogs,
+  imports and shorter caller-specific setup. A separate four-line comparison
+  across 63 non-bundled shell/JavaScript/C/Lua/Perl or extensionless sources
+  found no three-file group at 100 normalized bytes. These thresholds do not
+  prove equivalence or exclude other duplication. Reading all three facades,
+  ADR 0322 and `PanelFacadeLoaderCompatibilityTest` reconfirmed the unresolved
+  delivery prerequisite and absent-batch-API contract. The architectural stop
+  applies: consolidation remains unmet, cumulative runtime LOC delta 0 and
+  concepts delta 0. No runtime, cooling-period or harness changes; documentation
+  whitespace review only, with test execution left to the testing VM/CI.
+
 ## Recently Completed
 
 - Single-run locking for updates is implemented (lock + JSON events) in `ab31f8b`.
