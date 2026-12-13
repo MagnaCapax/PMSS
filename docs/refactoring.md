@@ -2295,3 +2295,21 @@ concepts delta 0. Only this audit record changed; cooling-period and protected
 harness paths are unchanged. Documentation diff/whitespace review applies;
 no PHP/shell syntax checks or deleted-symbol searches apply. Tests remain on
 the testing VM/CI.
+
+The mode-4 recheck at `0ea7dc244` inventoried 5,517 tracked paths and selected
+3,813 source files by extension, PHP prefix or shebang, including bundled and
+extensionless sources. Six-significant-line windows (140-byte minimum, variable
+normalization, lines over 2,000 bytes omitted) examined 243,689 windows and found
+928 groups spanning at least three files. Seven groups spanned three paths
+outside the selected bundled and test/testing trees; all seven overlapped the
+three panel-loader fallbacks. These fingerprints identify candidates without
+proving equivalence or excluding duplication outside their thresholds.
+
+Review of the three facades, customer statistics contract and
+`PanelFacadeLoaderCompatibilityTest::testLegacyLoaderLoadsCompleteGroupsInOrder()`
+reconfirmed ADR 0322's independent-delivery prerequisite and absent-batch-API
+contract. The architectural stop applies: consolidation remains unmet.
+Cumulative runtime LOC delta 0; concepts delta 0. Only this audit record changed;
+no PHP/shell files or symbols changed. Documentation diff/whitespace review
+applies; tests remain on the testing VM/CI. Cooling-period and protected harness
+paths remain unchanged.
