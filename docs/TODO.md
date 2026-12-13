@@ -364,6 +364,13 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   credential-transport prerequisite in `docs/refactoring.md`. No complete safe
   net-negative arc was established before the architectural stop: runtime LOC
   delta 0, concepts delta 0, no new behavior lock; the objective remains unmet.
+  The 2026-12-13 mode-3 review revisited the panel after surveying statistics,
+  diagnostics, installers and web-config owners outside the recent-file list.
+  The two-file readback and external delivery prerequisite remain unchanged;
+  splitting the panel alone would add dependencies without proving delivery.
+  The architectural stop applies: runtime LOC delta 0, concepts delta 0, no
+  new behavior lock; the net-negative objective remains unmet. No runtime or
+  test files changed; test execution stays on the testing VM/CI.
   This also blocks splitting `scriptsIncActionJs.php`: [ADR 0099](adr/0099-scriptsinc-split-into-guiv-delivered-parts.md)
   requires new part names in both the external allowlist and sync list before
   loader dependencies change. `pmssUserPanelHelperFiles()` cannot prove either.
