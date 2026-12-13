@@ -383,6 +383,23 @@ Consolidation remains unmet: cumulative runtime LOC delta 0; concepts delta 0.
 Only this audit record changed; no PHP/shell syntax or deleted-symbol checks
 apply. Diff/whitespace review applies; tests remain on the testing VM/CI.
 
+Resource and traffic daily aggregation retain different policies despite their
+similar rolling-window loops. `ResourceStatsAccumulator::addSample()` in
+`scripts/lib/resources/accumulator.php` excludes the first encountered day from
+daily totals; `TrafficStatsProcessor::processUser()` in
+`scripts/lib/traffic/processor.php` includes that day when its samples meet the
+month threshold. Existing behavior locks are
+`resourceStatsAccumulatorTest.php::testDailyResultsSkipFirstDaySamples()` and
+`trafficStatsProcessorTest.php::testDailyTotalsMatchMonthlyWindowAcrossTrafficModes()`
+under `scripts/lib/tests/development/`. The resource fixture also locks five
+serialized payloads. See [ADR 0057](adr/0057-resource-aggregation-uses-persisted-payload.md)
+for the first-day contract and [ADR 0188](adr/0188-statistics-dispatch-boundary.md)
+for the shared dispatcher and retained detached API. The mode-3 survey established
+no safe, substantial net-negative restructuring, so the uncertainty stop applies.
+Runtime LOC delta 0; concepts delta 0; no new behavior lock was added. The
+simplification objective remains unmet. This record changes no runtime or tests;
+verification is diff review, with test execution left to the testing VM/CI.
+
 ## 6. Preserve dpkg Baseline
 Before altering anything under `scripts/lib/update/dpkg`, review the full capture
 workflow documented in [`docs/dpkg-baseline.md`](./dpkg-baseline.md). The
