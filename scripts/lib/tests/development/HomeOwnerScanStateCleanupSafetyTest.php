@@ -19,7 +19,7 @@ class HomeOwnerScanStateCleanupSafetyTest extends TestCase
     /** Intercept scripts/lib/user/homeOwnerScanStateWrite.php without touching host state or locks. */
     private function results(array $cases): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('HomeOwnerScanStateCleanupFixture',
+        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('HomeOwnerScanStateCleanupFixture',
             ['caseKinds', 'caseObserve', 'observe', 'releaseThenObserve']).<<<'PHP'
 function pmssEnsureSafeDir($dir, $mode) {
     $GLOBALS['requests'][] = [$dir, $mode];
@@ -42,10 +42,10 @@ function pmssWriteManagedFile($path, $bytes, $owner, $group, $mode) {
     return caseObserve(basename($path) === 'state.json' ? 'write-state' : 'write-summary');
 }
 function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS['case'] !== 'close-false'); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace(
-            'scripts/lib/user/homeOwnerScanStateWrite.php', 'HomeOwnerScanStateCleanupFixture');
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace(
+                'scripts/lib/user/homeOwnerScanStateWrite.php', 'HomeOwnerScanStateCleanupFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$writer, $case, $faults])
 foreach (caseKinds($faults, $faults !== []) as $kind) {
@@ -58,8 +58,7 @@ foreach (caseKinds($faults, $faults !== []) as $kind) {
     $rows[] = [$result, $caught === $GLOBALS['lastFault'], $live, $GLOBALS['events'], $GLOBALS['writes'], $GLOBALS['requests']];
 }
 echo json_encode($rows);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 
     public function testSuccessAndOrdinaryRefusalsKeepTheirResultsAndOrder(): void

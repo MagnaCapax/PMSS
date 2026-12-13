@@ -47,16 +47,6 @@ class StorageBenchmarkMdSyncFaultSafetyTest extends TestCase
     public function testCompletedPreflightRetainsIdleAndAllBusyActivityRecords(): void
     {
         $actions = ['idle', 'resync', 'recover', 'check', 'repair', 'reshape'];
-        $script = $this->fixture().'$actions = '.var_export($actions, true).';'.<<<'PHP'
-$rows = [];
-foreach ($actions as $action) {
-    caseStart([], null);
-    $GLOBALS['action'] = $action;
-    $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkIdlePreflight',
-        ['/fixture/evidence.jsonl', ['run_id' => 'fixture'], '/fixture/target', 100, 85]);
-}
-echo json_encode($rows);
-PHP;
         $expected = [];
         foreach ($actions as $action) {
             $idle = $action === 'idle';
@@ -66,13 +56,22 @@ PHP;
             $expected[] = [$idle, array_merge(self::PREFLIGHT_EVENTS, self::SCAN_EVENTS,
                 [['append', '/fixture/evidence.jsonl', $entry]])];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$actions = '.var_export($actions, true).';'.<<<'PHP'
+$rows = [];
+foreach ($actions as $action) {
+    caseStart([], null);
+    $GLOBALS['action'] = $action;
+    $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkIdlePreflight',
+        ['/fixture/evidence.jsonl', ['run_id' => 'fixture'], '/fixture/target', 100, 85]);
+}
+echo json_encode($rows);
+PHP));
     }
 
     /** Capture both throwable families using the existing fixture primitives. */
     private function observe(array $phases, bool $preflight): array
     {
-        $script = $this->fixture().'$phases = '.var_export($phases, true).';$preflight = '
+        return $this->pmssRunInlinePhpJson($this->fixture().'$phases = '.var_export($phases, true).';$preflight = '
             .var_export($preflight, true).';'.<<<'PHP'
 $rows = [];
 $function = $preflight ? 'storageBenchmarkIdlePreflight' : 'storageBenchmarkMdSyncBusy';
@@ -87,8 +86,7 @@ foreach ($phases as $phase) {
     }
 }
 echo json_encode($rows);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 
     /** Export scripts/lib/storageBenchmark.php scan/caller functions beside intercepted boundaries. */

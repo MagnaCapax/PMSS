@@ -9,8 +9,29 @@ class LogReaderCompletionSafetyTest extends TestCase
 {
     public function testCompletionRequiresEofAndClosureWithoutChangingThrowablePrecedence(): void
     {
+        $expected = [];
+        $row = ['event' => 'ready'];
+        foreach (['true', 'false', 'exception', 'error'] as $close) {
+            foreach (['valid', 'read-false', 'open-false', 'open', 'read', 'decode', 'handler', 'eof'] as $stage) {
+                $throwing = in_array($stage, ['open', 'read', 'decode', 'handler', 'eof'], true);
+                $acquired = $stage !== 'open' && $stage !== 'open-false';
+                $events = ['open'];
+                if ($acquired) $events[] = 'read';
+                if (in_array($stage, ['valid', 'decode', 'handler', 'eof'], true)) $events[] = 'decode';
+                if (in_array($stage, ['valid', 'handler', 'eof'], true)) $events[] = 'handler';
+                if ($stage === 'valid' || $stage === 'eof') $events[] = 'read';
+                if (in_array($stage, ['valid', 'read-false', 'eof'], true)) $events[] = 'eof';
+                if ($acquired) $events[] = 'close';
+                $closeThrows = $acquired && in_array($close, ['exception', 'error'], true);
+                $result = $throwing || $closeThrows ? null : ($stage === 'valid' && $close === 'true');
+                $entry = [$result, true, false, $events, in_array($stage, ['valid', 'eof'], true) ? [$row] : []];
+                foreach ($throwing ? [0, 1] : [0] as $unused) $expected[] = $entry;
+            }
+        }
+        $expected[] = [[$row], $row];
         // Intercept acquisition and I/O: never read a host log or invoke a system command.
-        $script = \PMSS\Testing\ProcessFixture\source('LogReaderCompletionFixture', ['observe', 'caseFailures']).<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('LogReaderCompletionFixture', ['observe', 'caseFailures']).<<<'PHP'
 function pmssLogWritePathIsSafe($path) { return true; }
 function pmssRegularFilePathIsReadable($path) { return true; }
 function pmssRegularFileOpenVerified($path) {
@@ -28,9 +49,8 @@ function fclose($handle) {
     return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'],
         $GLOBALS['closeResult'] instanceof \Throwable ? $GLOBALS['closeResult'] : null, $GLOBALS['closeResult'] === true, 'close');
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/log/jsonFiles.php', 'LogReaderCompletionFixture');
-        $script .= <<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/log/jsonFiles.php', 'LogReaderCompletionFixture').<<<'PHP'
 $results = [];
 foreach ([true, false, new \RuntimeException('close'), new \Error('close')] as $closeResult) {
     foreach (['valid', 'read-false', 'open-false', 'open', 'read', 'decode', 'handler', 'eof'] as $stage) {
@@ -55,27 +75,6 @@ foreach ([true, false, new \RuntimeException('close'), new \Error('close')] as $
 $GLOBALS['stage'] = 'valid'; $GLOBALS['faults'] = []; $GLOBALS['closeResult'] = false;
 $results[] = [pmssJsonLineFileRead('/fixture/events.jsonl'), pmssJsonLineFileLast('/fixture/events.jsonl')];
 echo json_encode($results);
-PHP;
-        $expected = [];
-        $row = ['event' => 'ready'];
-        foreach (['true', 'false', 'exception', 'error'] as $close) {
-            foreach (['valid', 'read-false', 'open-false', 'open', 'read', 'decode', 'handler', 'eof'] as $stage) {
-                $throwing = in_array($stage, ['open', 'read', 'decode', 'handler', 'eof'], true);
-                $acquired = $stage !== 'open' && $stage !== 'open-false';
-                $events = ['open'];
-                if ($acquired) $events[] = 'read';
-                if (in_array($stage, ['valid', 'decode', 'handler', 'eof'], true)) $events[] = 'decode';
-                if (in_array($stage, ['valid', 'handler', 'eof'], true)) $events[] = 'handler';
-                if ($stage === 'valid' || $stage === 'eof') $events[] = 'read';
-                if (in_array($stage, ['valid', 'read-false', 'eof'], true)) $events[] = 'eof';
-                if ($acquired) $events[] = 'close';
-                $closeThrows = $acquired && in_array($close, ['exception', 'error'], true);
-                $result = $throwing || $closeThrows ? null : ($stage === 'valid' && $close === 'true');
-                $entry = [$result, true, false, $events, in_array($stage, ['valid', 'eof'], true) ? [$row] : []];
-                foreach ($throwing ? [0, 1] : [0] as $unused) $expected[] = $entry;
-            }
-        }
-        $expected[] = [[$row], $row];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }
