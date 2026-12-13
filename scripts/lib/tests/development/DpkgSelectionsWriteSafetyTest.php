@@ -36,7 +36,13 @@ class DpkgSelectionsWriteSafetyTest extends TestCase
     {
         foreach (['RuntimeException', 'Error'] as $class) {
             foreach (['payload', 'write'] as $boundary) {
-                $script = 'namespace DpkgStagingFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+                $expected = [['create', 'pmss-selections-']];
+                if ($boundary === 'write') {
+                    $expected[] = ['write', '/fixture/staged', "fixture-package\tinstall".PHP_EOL, LOCK_EX];
+                }
+                $expected[] = ['unlink', '/fixture/staged'];
+                $this->assertSame(['same' => true, 'trace' => $expected], $this->pmssRunInlinePhpJson(
+                    'namespace DpkgStagingFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 use function pmssTestingOperationCapture;
 function pmssCreatePrivateTempFile($prefix) { $GLOBALS['trace'][] = ['create', $prefix]; return '/fixture/staged'; }
 function implode($separator, $lines) {
@@ -49,19 +55,13 @@ function pmssFileWriteComplete($path, $payload, $flags) {
 }
 function unlink($path) { $GLOBALS['trace'][] = ['unlink', $path]; return true; }
 function logMessage($message) { $GLOBALS['trace'][] = ['log', $message]; }
-PHP;
-                $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/dpkgBaseline.php', 'DpkgStagingFixture');
-                $script .= '$class = '.var_export($class, true).'; $GLOBALS["failure"] = new $class("staging fault");'
+PHP
+                    .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/dpkgBaseline.php', 'DpkgStagingFixture')
+                    .'$class = '.var_export($class, true).'; $GLOBALS["failure"] = new $class("staging fault");'
                     .'$GLOBALS["boundary"] = '.var_export($boundary, true).';'
-                    .'$GLOBALS["trace"] = []; $lines = ["fixture-package\tinstall"];';
-                $script .= '[, $caught] = pmssTestingOperationCapture(__NAMESPACE__."\\\\pmssWriteSanitisedDpkgSelectionsTempFile", [$lines]);'
-                    .'echo json_encode(["same" => $caught === $GLOBALS["failure"], "trace" => $GLOBALS["trace"]]);';
-                $expected = [['create', 'pmss-selections-']];
-                if ($boundary === 'write') {
-                    $expected[] = ['write', '/fixture/staged', "fixture-package\tinstall".PHP_EOL, LOCK_EX];
-                }
-                $expected[] = ['unlink', '/fixture/staged'];
-                $this->assertSame(['same' => true, 'trace' => $expected], $this->pmssRunInlinePhpJson($script));
+                    .'$GLOBALS["trace"] = []; $lines = ["fixture-package\tinstall"];'
+                    .'[, $caught] = pmssTestingOperationCapture(__NAMESPACE__."\\\\pmssWriteSanitisedDpkgSelectionsTempFile", [$lines]);'
+                    .'echo json_encode(["same" => $caught === $GLOBALS["failure"], "trace" => $GLOBALS["trace"]]);'));
             }
         }
     }
@@ -73,14 +73,14 @@ PHP;
             throw new SkipTest('File-size fault injection requires POSIX and PCNTL');
         }
         $directory = $this->pmssMakeTempDir('pmss-dpkg-write-', 0700);
-        $script = 'function logMessage(string $message, array $context = []): void { $GLOBALS["logs"][] = $message; }'
+        return $this->pmssRunInlinePhpJson(
+            'function logMessage(string $message, array $context = []): void { $GLOBALS["logs"][] = $message; }'
             .'require '.var_export(dirname(__DIR__, 2).'/update/dpkgSelections.php', true).';'
             .'$GLOBALS["logs"] = [];'
             .'if (!pcntl_signal(SIGXFSZ, SIG_IGN) || !posix_setrlimit(POSIX_RLIMIT_FSIZE, '.$limit.', '.$limit.')) { exit(2); }'
             .'$path = pmssWriteSanitisedDpkgSelectionsTempFile('.var_export($lines, true).');'
             .'echo json_encode(["path" => $path, "files" => glob(sys_get_temp_dir()."/pmss-selections-*"),'
             .'"payload" => $path === null ? null : file_get_contents($path),'
-            .'"mode" => $path === null ? null : fileperms($path) & 0777, "logs" => $GLOBALS["logs"]]);';
-        return $this->pmssRunInlinePhpJson($script, ['TMPDIR' => $directory]);
+            .'"mode" => $path === null ? null : fileperms($path) & 0777, "logs" => $GLOBALS["logs"]]);', ['TMPDIR' => $directory]);
     }
 }

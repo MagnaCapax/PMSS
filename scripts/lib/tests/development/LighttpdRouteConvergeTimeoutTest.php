@@ -22,7 +22,8 @@ class LighttpdRouteConvergeTimeoutTest extends TestCase
                     $timedOut || $case === 'backoff'];
             }
         }
-        $script = 'namespace LighttpdRouteDeadlineFixture; $GLOBALS["runtime"] = '.var_export($runtime, true).';'.<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            'namespace LighttpdRouteDeadlineFixture; $GLOBALS["runtime"] = '.var_export($runtime, true).';'.<<<'PHP'
 function pmssRuntimeDir() { return $GLOBALS['runtime']; }
 function time() { return 2000000000; }
 function pmssEnvFlagEnabled($key) { return false; }
@@ -39,11 +40,11 @@ function pmssCommandPipedCapture($shell, $command, $seconds, $limit, $log) {
     return $GLOBALS['reply'];
 }
 function runStep($label, $command) { $GLOBALS['nginx'][] = $command; return 0; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/watchdogTimeout.php', 'LighttpdRouteDeadlineFixture');
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/watchdogConfig.php',
-            'LighttpdRouteDeadlineFixture', ['hermesUiConverge.php', 'transmissionProxy.php']);
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/watchdogTimeout.php', 'LighttpdRouteDeadlineFixture')
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/watchdogConfig.php',
+                'LighttpdRouteDeadlineFixture', ['hermesUiConverge.php', 'transmissionProxy.php'])
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$route, $case]) {
     $marker = pmssUserWatchdogBackoffPath('fixtur01', 'lighttpd');
@@ -62,8 +63,7 @@ foreach ($cases as [$route, $case]) {
         pmssUserWatchdogBackoffActive('fixtur01', 'lighttpd')];
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
         $source = $this->pmssReadRepoFile('scripts/cron/checkLighttpdInstances.php');
         $this->assertSame(3, substr_count($source, 'pmssLighttpdWatchdogConfigRefresh($thisUser)'));
     }

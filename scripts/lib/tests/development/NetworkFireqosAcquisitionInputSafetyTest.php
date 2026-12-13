@@ -73,8 +73,8 @@ class NetworkFireqosAcquisitionInputSafetyTest extends TestCase
     /** Load the real facade beside command and marker shims; no account or filesystem lookup runs. */
     private function observe(array $cases): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('FireqosAcquisitionInputFixture', ['observe', 'operationObserve']);
-        $script .= <<<'PHP'
+        return $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('FireqosAcquisitionInputFixture', ['observe', 'operationObserve']).<<<'PHP'
 function pmssResolvePathFromEnv($key, $default) {
     return observe(['path', $key, $default], '/fixture/state', 'path');
 }
@@ -87,9 +87,9 @@ function pmssReadRegularFileContentsVerified($path, $owner, $limit) {
     return observe(['read', $path, $owner, $limit], $GLOBALS['storedCap'], 'read');
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/network/fireqos.php', 'FireqosAcquisitionInputFixture');
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/network/fireqos.php', 'FireqosAcquisitionInputFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case) {
     $GLOBALS['uidOutputs'] = [$case[0], "1002\n"];
@@ -101,7 +101,6 @@ foreach ($cases as $case) {
 }
 restore_error_handler();
 echo json_encode($rows);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 }
