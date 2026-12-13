@@ -68,6 +68,18 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   again reached the documented credential-transport prerequisite, triggering the
   architectural stop. Runtime LOC delta 0; concepts delta 0; no behavior lock
   added. The net-negative objective remains unmet; tests stay on the testing VM/CI.
+  A further mode-3 review found distinct watchdog age policies:
+  `rtorrentProcessCheckStaleState()` retains signed ages and records missing state;
+  `rtorrentProcessEscalationRetryState()` clamps age and retry interval, accepts
+  JSON/legacy markers and reports missing state without writing it;
+  `rtorrentProcessUnresponsiveGraceState()` applies two bounded restart-age bands.
+  `rtorrentWatchdogDecisionTest.php` already characterizes escalation formats and
+  restart-grace boundaries. Preserve these differences and the existing shared
+  transition effects in [ADR 0212](adr/0212-rtorrent-watchdog-transition-boundaries.md).
+  No safe, substantial net-negative arc was established; the uncertainty stop
+  applies. Cumulative runtime LOC delta 0; concepts delta 0; no new behavior lock;
+  the simplification objective remains unmet. Documentation diff review only;
+  no runtime, cooling-period or harness changes; tests remain on the testing VM/CI.
 - [ ] Establish a complete termination-flow reduction before extracting its
   repeated port-release entries. `scripts/terminateUser.php` still owns account
   preflight, resume proof, confirmation, bounded cleanup, synchronous purge and
