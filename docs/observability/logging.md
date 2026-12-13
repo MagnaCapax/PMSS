@@ -17,6 +17,15 @@ Long-running PMSS operations should emit structured logs for traceability.
 - Updater `runStep()` and profiling helpers already write JSON lines to `/var/log/pmss-update.jsonl`.
 - Other scripts should align to these fields when emitting JSON for consistency.
 
+Fork diagnostics in `scripts/lib/runtime/commandDiagnostics.php` read one byte
+beyond each accepted sample cap to detect oversized sources before trimming.
+Truncated prefixes cannot certify kernel values, cgroup events or process counts;
+oversized samples use the existing unavailable fields or omitted sections. Complete
+samples at or below the cap retain their diagnostic text and acquisition order.
+`RuntimeForkDiagnosticsInputSafetyTest` models native read truncation and covers
+below-limit, exact-limit and oversized sources with independent valid siblings.
+Tests run on the testing machine; devbox checks changed-file PHP syntax only.
+
 The restart audit writer in `scripts/lib/user/restartLog.php` requires native
 `true` results from locking, flushing and closing. A malformed lock result skips
 the append; a malformed flush or close result retains the existing `false`

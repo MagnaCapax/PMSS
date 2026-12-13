@@ -33,8 +33,8 @@ function pmssDumpForkDiagnostics(string $context, ?callable $logger = null): voi
         if (is_readable($path) !== true) {
             return null;
         }
-        $data = @file_get_contents($path, false, null, 0, $maxBytes);
-        // Only bounded acquired text may reach parsing; reject corruption before trimming or coercion.
+        $data = @file_get_contents($path, false, null, 0, $maxBytes + 1);
+        // One extra byte detects truncated prefixes; reject oversize/corruption before trimming.
         if (!is_string($data) || strlen($data) > $maxBytes || strpos($data, "\0") !== false) {
             return null;
         }

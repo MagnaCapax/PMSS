@@ -71,7 +71,7 @@ PHP
                 ($stage === 'kernel' && $available ? '32768' : 'n/a').' threads_max=n/a loadavg=n/a'];
             $expectedReads = []; $expectedProbes = $kernelProbes;
             if ($stage === 'kernel') {
-                if ($available) $expectedReads[] = ['/proc/sys/kernel/pid_max', 0, 4096];
+                if ($available) $expectedReads[] = ['/proc/sys/kernel/pid_max', 0, 4097];
             } else {
                 $expectedProbes[] = ['directory', '/sys/fs/cgroup/'];
                 if ($stage !== 'directory' || $available) $expectedProbes[] = ['readable', '/sys/fs/cgroup//cgroup.procs'];
@@ -82,7 +82,7 @@ PHP
                     $expectedProbes[] = ['directory', '/sys/fs/cgroup/unified/'];
                 }
                 if ($available) {
-                    $expectedReads = [['/sys/fs/cgroup//pids.max', 0, 4096], ['/sys/fs/cgroup//cgroup.procs', 0, 262144]];
+                    $expectedReads = [['/sys/fs/cgroup//pids.max', 0, 4097], ['/sys/fs/cgroup//cgroup.procs', 0, 262145]];
                     $expectedProbes[] = ['readable', '/sys/fs/cgroup//cgroup.procs'];
                     $expectedLogs[] = '[FORK] diag: cgroup path=/ dir=/sys/fs/cgroup/ procs=2 pids=n/a/16';
                 }

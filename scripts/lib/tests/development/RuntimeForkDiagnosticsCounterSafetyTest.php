@@ -61,7 +61,7 @@ PHP
                 $values[] = $label.'='.($key === $field ? $formatted : '1.0MiB');
             }
             if ($values !== []) $expected[] = '[FORK] diag: mem '.implode(' ', $values);
-            $expectedRows[] = [$expected, [['/proc/meminfo', 0, 16384]]];
+            $expectedRows[] = [$expected, [['/proc/meminfo', 0, 16385]]];
         }
         $this->assertSame($expectedRows, $rows);
     }

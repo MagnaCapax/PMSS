@@ -18,7 +18,8 @@ function is_dir($path) { return $path === '/sys/fs/cgroup/'; }
 function is_readable($path) { return array_key_exists($path, $GLOBALS['reads']); }
 function file_get_contents($path, $includePath, $context, $offset, $length) {
     $GLOBALS['limits'][$path] = [$offset, $length];
-    return $GLOBALS['reads'][$path];
+    $raw = $GLOBALS['reads'][$path];
+    return is_string($raw) ? substr($raw, $offset, $length) : $raw;
 }
 function pmssCgroupSelfPath() { return '/'; }
 function pmssTextLines($raw) { return preg_split('/\r?\n/', $raw); }
@@ -66,8 +67,8 @@ foreach ($cases as $case) {
         elseif ($case === 'empty') $raw = '';
         elseif ($case === 'whitespace') $raw = " \t\r\n";
         elseif (array_key_exists($case, $malformed)) $raw = $malformed[$case];
-        // Padding trims away, so only the raw read length can reject an oversized observation.
-        elseif (array_key_exists($case, $boundaryCases)) $raw = str_pad($raw, ($bounds[$path] ?? 4096) + $boundaryCases[$case], ' ', STR_PAD_LEFT);
+        // Keep a plausible prefix: native truncation must not turn oversized input into valid text.
+        elseif (array_key_exists($case, $boundaryCases)) $raw = str_pad($raw, ($bounds[$path] ?? 4096) + $boundaryCases[$case], ' ');
     }
     unset($raw);
     // One corrupt source must not discard independent valid observations.
@@ -75,7 +76,7 @@ foreach ($cases as $case) {
     if (isset($single[$sourceCase])) {
         $path = $single[$sourceCase];
         $GLOBALS['reads'][$path] = $case === $sourceCase ? $GLOBALS['reads'][$path]."\0"
-            : str_pad($GLOBALS['reads'][$path], ($bounds[$path] ?? 4096) + 1, ' ', STR_PAD_LEFT);
+            : str_pad($GLOBALS['reads'][$path], ($bounds[$path] ?? 4096) + 1, ' ');
     }
     // Keep valid siblings while refusing a non-text process list at the later cgroup read.
     if (strpos($case, 'procs-') === 0) $GLOBALS['reads']['/sys/fs/cgroup//cgroup.procs'] = $malformed[substr($case, 6)];
@@ -113,21 +114,21 @@ PHP
             elseif ($sourceCase === 'processes-only' || strpos($case, 'procs-') === 0) $expected[3] = str_replace(' procs=2', '', $expected[3]);
             elseif ($sourceCase === 'events-only') $expected[3] = str_replace(' mem.events.oom=1 mem.events.oom_kill=2', '', $expected[3]);
             elseif ($sourceCase === 'pid-only') $expected[0] = str_replace('pid_max=32768', 'pid_max=n/a', $expected[0]);
-            // Refusals must retain acquisition order and each bounded-read size.
+            // Each accepted-byte cap needs one extra byte to detect truncation, in the same read order.
             $this->assertSame(['logs' => array_values($expected), 'limits' => [
-                '/proc/sys/kernel/pid_max' => [0, 4096],
-                '/proc/sys/kernel/threads-max' => [0, 4096],
-                '/proc/loadavg' => [0, 4096],
-                '/proc/self/limits' => [0, 16384],
-                '/proc/meminfo' => [0, 16384],
-                '/sys/fs/cgroup//pids.max' => [0, 4096],
-                '/sys/fs/cgroup//pids.current' => [0, 4096],
-                '/sys/fs/cgroup//pids.events' => [0, 4096],
-                '/sys/fs/cgroup//memory.max' => [0, 4096],
-                '/sys/fs/cgroup//memory.current' => [0, 4096],
-                '/sys/fs/cgroup//memory.events' => [0, 4096],
+                '/proc/sys/kernel/pid_max' => [0, 4097],
+                '/proc/sys/kernel/threads-max' => [0, 4097],
+                '/proc/loadavg' => [0, 4097],
+                '/proc/self/limits' => [0, 16385],
+                '/proc/meminfo' => [0, 16385],
+                '/sys/fs/cgroup//pids.max' => [0, 4097],
+                '/sys/fs/cgroup//pids.current' => [0, 4097],
+                '/sys/fs/cgroup//pids.events' => [0, 4097],
+                '/sys/fs/cgroup//memory.max' => [0, 4097],
+                '/sys/fs/cgroup//memory.current' => [0, 4097],
+                '/sys/fs/cgroup//memory.events' => [0, 4097],
             ] + ($validCase || $partial
-                ? ['/sys/fs/cgroup//cgroup.procs' => [0, 262144]] : [])], $result, $case);
+                ? ['/sys/fs/cgroup//cgroup.procs' => [0, 262145]] : [])], $result, $case);
         }
     }
 }
