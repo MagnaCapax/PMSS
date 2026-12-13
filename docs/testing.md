@@ -201,7 +201,8 @@ Archive, FileBot, inode-rewrite, integer-setting, completion-marker and paired
 stat/write fixtures use the same composition path. Completion-marker source
 assembly belongs to its fixture factory, keeping the library load in one place.
 Media-watchdog, CLI-resolution, timeout-executable, stream-close, storage-space,
-FireQOS, dpkg-staging and route-convergence fixtures also compose single-use
+FireQOS, quota-refresh, cgroup-policy, update-logging, private-removal-status,
+dpkg-staging and route-convergence fixtures also compose single-use
 programs at consumption. Buffers remain where a loop reuses or extends them;
 source bytes, module order, case matrices, environments and assertions stay
 unchanged. Execute on testing machines; devbox checks changed-file PHP syntax.

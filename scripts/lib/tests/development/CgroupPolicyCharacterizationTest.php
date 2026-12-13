@@ -77,11 +77,10 @@ class CgroupPolicyCharacterizationTest extends TestCase
 
     public function testPureIoPolicyLoadsWithoutReadCapOrHostDevicePolicy(): void
     {
-        $script = <<<'PHP'
+        $this->assertSame([['IOReadIOPSMax=/dev/fixtur01 17'], false, false],
+            $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/cgroup/ioPolicy.php', <<<'PHP'
 echo json_encode([pmssCgroupPolicyIoPairs(['readIops' => 17], '/dev/fixtur01'),
     function_exists('pmssCgroupPolicyDerivedReadIopsCap'), function_exists('pmssCgroupPolicyMountBfqActive')]);
-PHP;
-        $this->assertSame([['IOReadIOPSMax=/dev/fixtur01 17'], false, false],
-            $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/cgroup/ioPolicy.php', $script));
+PHP));
     }
 }

@@ -87,7 +87,8 @@ PHP
     /** Export scripts/lib/runtime/filesystemTemp.php cleanup with isolated validation and executors. */
     private function fixture(string $body): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('PrivateTempRemovalStatusFixture', ['caseKinds', 'observe', 'operationObserve']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('PrivateTempRemovalStatusFixture', ['caseKinds', 'observe', 'operationObserve']).<<<'PHP'
 function pmssPrivateTempDirRealpath($path, $prefix, $logger) {
     return observe(['validate', $path, $prefix], $GLOBALS['canonical'], 'validate');
 }
@@ -109,8 +110,7 @@ function removalObserve($status, $mode = 'custom') {
 $GLOBALS['canonical'] = '/fixture/pmss-temp-token';
 $GLOBALS['available'] = true;
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        return $this->pmssRunInlinePhpJson($script
+PHP
             .\pmssTestingFunctionExports(['pmssRemovePrivateTempDir'], 'PrivateTempRemovalStatusFixture').$body);
     }
 }

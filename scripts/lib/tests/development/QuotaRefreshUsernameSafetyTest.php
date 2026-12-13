@@ -15,18 +15,16 @@ class QuotaRefreshUsernameSafetyTest extends TestCase
             ' fixtur01', 'fixtur01 ', "fixtur01\n", "fixtur01\r", "fixtur01\t",
             "\0", "\0fixtur01", "fixtur\0".'01', "fixtur01\0", "fixtur01\0suffix",
             "fixtur'1", 'fixtur;1'];
-        $script = $this->fixture();
-        $script .= '$users = '.var_export($users, true).';';
-        $script .= <<<'PHP'
+        // One fixed diagnostic must not echo control bytes or use a malformed account-log path.
+        $observed = $this->pmssRunInlinePhpJson($this->fixture()
+            .'$users = '.var_export($users, true).';'.<<<'PHP'
 $results = [];
 foreach ($users as $user) $results[] = operationObserve(__NAMESPACE__.'\\pmssQuotaSnapshotRefreshUser', [$user, $log]);
 // Invalid names must not stop the sweep or prevent the next valid account's refresh.
 echo json_encode(array_merge([$results], operationObserve('pmssQuotaSweepRun', [array_merge($users, ['fixtur01']),
     static function ($user) use ($log) { return pmssQuotaSnapshotRefreshUser($user, $log); }, $log])));
-PHP;
-        // One fixed diagnostic must not echo control bytes or use a malformed account-log path.
+PHP);
         $refusal = ['log', 'Refusing quota refresh: invalid username'];
-        $observed = $this->pmssRunInlinePhpJson($script);
         $this->assertSame(array_fill(0, count($users), [true, [$refusal]]), $observed[0]);
         $this->assertSame(0, $observed[1]);
         $this->assertSame(array_merge(array_fill(0, count($users), $refusal),
@@ -36,7 +34,11 @@ PHP;
     public function testValidLegacyNamesKeepCommandsPublicationAndOverQuotaStatus(): void
     {
         // qatst names belong to existing-account validation, independently of create-only gates.
-        $script = $this->fixture().<<<'PHP'
+        $expected = [];
+        foreach (['fixtur01', 'fixtur99', 'qatst001'] as $user) {
+            foreach ([0, 1] as $rc) $expected[] = [true, $this->validTrace($user, $rc)];
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $results = [];
 foreach (['fixtur01', 'fixtur99', 'qatst001'] as $user) {
     foreach ([0, 1] as $rc) {
@@ -45,19 +47,14 @@ foreach (['fixtur01', 'fixtur99', 'qatst001'] as $user) {
     }
 }
 echo json_encode($results);
-PHP;
-        $expected = [];
-        foreach (['fixtur01', 'fixtur99', 'qatst001'] as $user) {
-            foreach ([0, 1] as $rc) $expected[] = [true, $this->validTrace($user, $rc)];
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Intercept all account I/O while retaining the production username validator. */
     private function fixture(): string
     {
         // The real include supplies validation and pure transforms; namespace shims own all I/O.
-        $script = \PMSS\Testing\ProcessFixture\source('QuotaRefreshUsernameFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return \PMSS\Testing\ProcessFixture\source('QuotaRefreshUsernameFixture', ['observe', 'operationObserve']).<<<'PHP'
 function realpath($path) { return observe(['home', $path], $path, 'home'); }
 function pmssReadRegularFileContents($path) { return observe(['read', $path], '', 'read'); }
 function pmssQuotaReportCapture($command) {
@@ -73,8 +70,8 @@ function pmssUserLifecycleContextLog($domain, $action, $user, $context) {
 function pmssUserLog($user, $message) { observe(['userlog', $user, $message], null, 'userlog'); }
 $GLOBALS['rc'] = 0;
 $log = static function ($message) { observe(['log', $message], null, 'log'); };
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/snapshotRefresh.php',
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/snapshotRefresh.php',
             'QuotaRefreshUsernameFixture');
     }
 

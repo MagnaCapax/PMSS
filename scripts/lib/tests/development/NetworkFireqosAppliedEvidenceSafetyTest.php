@@ -49,7 +49,10 @@ PHP));
 
     public function testCorruptTextUsesSameRebuildAndVerificationFallback(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        // String observations reach the decoder; neither corrupt observation may certify convergence.
+        $rows = array_fill(0, 6, [$this->expected(true, true), $this->expected(false, false, true)]);
+        $rows[] = ['', [['read', '/fixture/policy'], 'decode']];
+        $this->assertSame($rows, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach (["\0".$valid, $valid."\0", "# ignored\0comment\n".$valid,
     str_replace('25Mbit', "25Mbit\0", $valid), '', " \t\r\n"] as $text) {
@@ -57,11 +60,7 @@ foreach (["\0".$valid, $valid."\0", "# ignored\0comment\n".$valid,
 }
 $rows[] = reconcileObserve([$valid]);
 echo json_encode($rows);
-PHP;
-        // String observations reach the decoder; neither corrupt observation may certify convergence.
-        $rows = array_fill(0, 6, [$this->expected(true, true), $this->expected(false, false, true)]);
-        $rows[] = ['', [['read', '/fixture/policy'], 'decode']];
-        $this->assertSame($rows, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     private function expected(bool $verified, bool $firstText = false, bool $secondText = false): array

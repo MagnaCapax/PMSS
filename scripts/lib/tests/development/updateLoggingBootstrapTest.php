@@ -88,12 +88,11 @@ class UpdateLoggingBootstrapTest extends TestCase
     private function emitJsonLog(string $statement, string $bootstrap = ''): array
     {
         $path = $this->pmssMakeTempPath('pmss-update-log-', '.jsonl');
-        $script = $bootstrap.'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).'; '
+        trim($this->pmssRunRepoInlinePhpRequire('scripts/lib/update.php',
+            $bootstrap.'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).'; '
             .'putenv('.var_export('PMSS_JSON_LOG='.$path, true).'); '
             .'$GLOBALS["PMSS_JSON_LOG_PATH"] = null; '
-            .'pmssTestingStdoutCapture(static function () { '.$statement.' });';
-
-        trim($this->pmssRunRepoInlinePhpRequire('scripts/lib/update.php', $script, $this->pmssTestModeEnv()));
+            .'pmssTestingStdoutCapture(static function () { '.$statement.' });', $this->pmssTestModeEnv()));
 
         $decoded = pmssJsonLineFileLast($path);
         $this->assertTrue(is_array($decoded), 'Expected the JSON log line to decode into an array');
