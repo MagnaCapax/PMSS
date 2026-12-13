@@ -414,6 +414,13 @@ but all three already delegate release to `pmssTestingMemoryStreamClose()`.
 Their remaining predicates select scenario-specific faults; matching wrappers
 alone do not establish another missing shared implementation.
 
+Five observation fixtures now reuse existing source assembly helpers: RAID
+discovery uses `InputObservationTestCase`, metric and stream-close fixtures use
+the namespace loader's ordered modules, and lock-path fixtures use ordered
+function exports with their prefix substitution. Keep shims, input matrices,
+warning boundaries around observations and assertions local. Runtime code and
+the protected harness are unchanged; tests run on the testing VM/CI.
+
 The mode-4 survey at `e91342b6a` inventoried 5,499 tracked paths and identified
 3,702 sources by PHP/shell/JavaScript extension or PHP/shebang prefix. Line,
 embedded-fixture and runtime-function comparisons selected further candidates;

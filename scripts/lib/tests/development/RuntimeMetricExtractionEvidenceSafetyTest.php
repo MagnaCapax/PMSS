@@ -96,7 +96,7 @@ function preg_match_all($pattern, $subject, &$matches, $flags = 0) {
         $matches, $GLOBALS['captureMode'], $GLOBALS['matchResult']);
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/ioping.php', 'RuntimeMetricExtractionFixture')
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/systemdProperties.php', 'RuntimeMetricExtractionFixture');
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/ioping.php',
+                'RuntimeMetricExtractionFixture', ['systemdProperties.php']);
     }
 }

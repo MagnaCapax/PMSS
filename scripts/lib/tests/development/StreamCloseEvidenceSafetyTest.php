@@ -93,10 +93,7 @@ $operations = [
     [__NAMESPACE__.'\\pmssLighttpdAccessLogTrimFile', ['/fixture/access.log', 64, null]],
 ];
 PHP;
-        foreach (['scripts/lib/storageBenchmark/file.php', 'scripts/lib/liveStats.php',
-            'scripts/lib/lighttpd/accessLog.php'] as $path) {
-            $script .= $this->pmssInlinePhpLibraryInNamespace($path, 'StreamCloseEvidenceFixture');
-        }
-        return $script;
+        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark/file.php',
+            'StreamCloseEvidenceFixture', ['../liveStats.php', '../lighttpd/accessLog.php']);
     }
 }

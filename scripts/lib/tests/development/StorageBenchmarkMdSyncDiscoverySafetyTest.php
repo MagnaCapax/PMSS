@@ -2,10 +2,9 @@
 /** Guard RAID activity discovery in scripts/lib/storageBenchmark.php without host filesystem probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class StorageBenchmarkMdSyncDiscoverySafetyTest extends TestCase
+class StorageBenchmarkMdSyncDiscoverySafetyTest extends InputObservationTestCase
 {
     public function testMalformedDiscoveryContainersNeverReachPathProbesOrIteratorHooks(): void
     {
@@ -94,8 +93,7 @@ PHP));
     /** Intercept scripts/lib/storageBenchmark.php discovery and reads; no command or disk access occurs. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('BenchmarkMdSyncDiscoveryFixture', ['observe', 'operationObserve'])
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('BenchmarkMdSyncDiscoveryFixture', 'scripts/lib/storageBenchmark.php', <<<'PHP'
 function glob($pattern) { return observe(['glob', $pattern], $GLOBALS['paths'], 'glob'); }
 function is_readable($path) {
     return observe(['readable', $path], array_key_exists($path, $GLOBALS['availability'])
@@ -111,12 +109,10 @@ function scanObserve($paths, array $availability = [], array $contents = []): ar
         '/fixture/sys/block/md2/md/sync_action' => "reshape\n"];
     return operationObserve(__NAMESPACE__.'\\storageBenchmarkMdSyncBusy', ['/fixture/sys/block///']);
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 $path = '/fixture/sys/block/md0/md/sync_action';
 $later = '/fixture/sys/block/md1/md/sync_action';
 $last = '/fixture/sys/block/md2/md/sync_action';
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php',
-            'BenchmarkMdSyncDiscoveryFixture');
+        );
     }
 }

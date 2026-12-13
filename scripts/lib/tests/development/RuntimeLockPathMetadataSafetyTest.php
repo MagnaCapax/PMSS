@@ -108,9 +108,8 @@ function matchObserve($supplied = false) {
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP;
         // Normalize only fixture-local names so both copies share the same adversarial scenarios.
-        foreach (['StreamHandleIsOpen', 'FilesystemStatSameInode', 'LockFileHandleMatchesPath'] as $suffix) {
-            $script .= \pmssTestingFunctionExport($prefix.$suffix, $namespace, [$prefix => 'pmss']);
-        }
-        return $script.\pmssTestingFunctionExport('pmssLockFileAcquire', $namespace);
+        return $script.\pmssTestingFunctionExports([$prefix.'StreamHandleIsOpen',
+            $prefix.'FilesystemStatSameInode', $prefix.'LockFileHandleMatchesPath'], $namespace, [$prefix => 'pmss'])
+            .\pmssTestingFunctionExport('pmssLockFileAcquire', $namespace);
     }
 }

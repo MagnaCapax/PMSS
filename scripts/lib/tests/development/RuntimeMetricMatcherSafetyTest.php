@@ -127,7 +127,7 @@ function preg_match_all($pattern, $subject, &$matches, $flags = 0) {
         $matches, $GLOBALS['mode'], $GLOBALS['mode'] === 'native' ? 'native' : false);
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/ioping.php', 'RuntimeMetricMatcherFixture')
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/systemdProperties.php', 'RuntimeMetricMatcherFixture');
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/ioping.php',
+                'RuntimeMetricMatcherFixture', ['systemdProperties.php']);
     }
 }
