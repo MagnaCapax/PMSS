@@ -1,5 +1,25 @@
 # Refactoring Guidelines
 
+`scripts/startRtorrent` retains argument validation, prerequisite checks and the
+account start-lock lifetime. Its ordered `rtorrent/startLaunch.php`,
+`startPreflight.php` and `startRecovery.php` parts own command/stability helpers,
+prelaunch readiness, and startup diagnostics/config recovery. The phase includes
+execute in the entrypoint's existing scope; no alternate entrypoint or mode is
+introduced. One process gate handles rTorrent then executor discovery, retaining
+running-process precedence over probe errors, exact diagnostics and skip/failure
+statuses. Snapshot acquisition uses `rtorrentProcessPsOutput()` without adopting
+the different formatting/failure-warning contract of `rtorrentProcessSnapshot()`.
+The redundant `rtorrentexecute` substring test is covered by the broader existing
+`rtorrent` match. ADRs 0086 and 0219 still govern lock and quarantine policy.
+`RtorrentStartPreflightCharacterizationTest`, `RtorrentStartRecoveryCharacterizationTest`
+and the existing launch-failure tests share a memory-only fixture covering probe
+order/statuses, snapshot bytes, marker order, quarantine refusal, executor
+retirement, retry backoff and failed/stable/unstable retries. No real process is
+started or signalled by that fixture. Runtime physical LOC delta: -3; concepts
+delta: -2 (one duplicated process gate and one private ps capture removed).
+Tests run on the testing VM/CI; devbox verification is changed-file PHP syntax
+and source-reference review only.
+
 Command output mirroring in `runtime/commandPipes.php` checks the borrowed console
 sink before output, between output and flushing, and after flushing. Retired sinks,
 incomplete stderr writes and non-native flush success use the existing stream-failure

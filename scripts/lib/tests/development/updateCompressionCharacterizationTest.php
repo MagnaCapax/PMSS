@@ -7,9 +7,9 @@ class UpdateCompressionCharacterizationTest extends TestCase
 {
     public function testStartRtorrentReusesSharedProcessLookups(): void
     {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/startRtorrent', [
-            "pmssUserWatchdogProcessPids(\$user, '^rtorrent', [], \$rtorrentRc, \$rtorrentOut)",
-            "rtorrentProcessExecutorPids(\$user, \$executorRc, \$executorOut)['all']",
+        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/rtorrent/startPreflight.php', [
+            "pmssUserWatchdogProcessPids(\$user, '^rtorrent', [], \$rc, \$output)",
+            "rtorrentProcessExecutorPids(\$user, \$rc, \$output)['all']",
         ]);
         $this->pmssAssertRepoFileNotContainsString('scripts/lib/rtorrent/process.php', 'function rtorrentProcess'.'PgrepExact(');
     }

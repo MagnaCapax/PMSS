@@ -87,7 +87,7 @@ class SetupPermissionsLocalnetTraversalContractTest extends TestCase
 
     public function testStartRtorrentKeepsLocalnetReadabilityPreflightAndHint(): void
     {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/startRtorrent', [
+        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/rtorrent/startPreflight.php', [
             "pmssBuildUserShellCommand(\$user, 'test -r '.escapeshellarg(\$localnet), '/bin/sh')",
             "@filesize(\$localnet) === 0",
             'is empty; rTorrent will likely fail with a localnet ip filter error.',
@@ -97,15 +97,17 @@ class SetupPermissionsLocalnetTraversalContractTest extends TestCase
 
     public function testStartRtorrentRefreshesExecutorThroughManagedWriter(): void
     {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/startRtorrent', [
+        $this->pmssAssertRepoFileContainsAllStrings('scripts/startRtorrent', [
             "require_once __DIR__.'/lib/lighttpd/userFileWrite.php';",
+        ]);
+        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/rtorrent/startPreflight.php', [
             'pmssReplaceAccountFile($user, $home, $executor, $skelData, 0755, true)',
         ], ['@copy($skelExecutor, $executor)']);
     }
 
     public function testStartRtorrentCreatesSessionAsAccountUser(): void
     {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/startRtorrent', [
+        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/rtorrent/startPreflight.php', [
             "pmssBuildUserShellCommand(\$user, 'mkdir -m 755 -p -- '.escapeshellarg(\$home.'/session'))",
         ], ["@chown(\$home.'/session', \$user)"]);
     }
