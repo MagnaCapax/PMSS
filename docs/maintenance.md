@@ -427,6 +427,23 @@ Runtime LOC delta 0; concepts delta 0; no new behavior lock was added. The
 simplification objective remains unmet. This record changes no runtime or tests;
 verification is diff review, with test execution left to the testing VM/CI.
 
+The subsequent mode-3 diagnostic survey inspected older owners beyond the
+recent-file list. `agentDiagnostics/collect.php` already uses one recursive
+dispatcher, retaining raw file bytes, command-text fallbacks and separate
+lines/JSON failure projections. Under `scripts/lib/`, `diskIostat/observe.php`
+exposes nullable measurements while `systemStats/observe.php` formats log fields;
+their PSI metric parser is already shared. `motd/health.php` retains historical
+RAID/NVMe warnings but latest-per-device SMART records. Port assignment and
+preference replacement in `portManager/selection.php` retain separate lock
+windows and keep an existing reservation when a preference is unavailable.
+These distinctions need characterization before further consolidation. No safe,
+substantial net-negative arc was established within 20 files/2,000 changed lines;
+the uncertainty stop applies. Cumulative runtime LOC delta 0; concepts delta 0;
+no new behavior lock was added, so the simplification objective remains unmet.
+Only this documentation record changed. Diff/whitespace review applies; no
+changed PHP/shell files or deleted symbols require checks. Tests remain on the
+testing VM/CI; cooling-period files and the protected harness remain untouched.
+
 ## 6. Preserve dpkg Baseline
 Before altering anything under `scripts/lib/update/dpkg`, review the full capture
 workflow documented in [`docs/dpkg-baseline.md`](./dpkg-baseline.md). The
