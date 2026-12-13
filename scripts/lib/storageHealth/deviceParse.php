@@ -13,6 +13,8 @@ require_once __DIR__.'/reportModel.php';
  */
 function pmssStorageHealthParseSmartctlOutput(string $out, array $disk, ?array $prevMetrics, string $timestamp): array
 {
+    // Direct callers must not recover health, standby or counters from corrupt probe text.
+    if (pmssFilesystemPathHasNulByte($out)) $out = '';
     $entry = pmssStorageHealthDeviceEntryBuild('smart', $disk, $timestamp, 1);
 
     $metrics = ['health' => 'UNKNOWN'] + array_fill_keys(['reallocated', 'pending', 'udma_crc', 'temp_c', 'power_on_hours', 'link_errors'], null);
@@ -61,6 +63,8 @@ function pmssStorageHealthParseSmartctlOutput(string $out, array $disk, ?array $
 /** Parse one nonempty probe response; snapshots own device eligibility and command execution. */
 function pmssStorageHealthParseNvmeOutput(string $out, array $disk, ?array $previous, string $timestamp): array
 {
+    // Keep the existing empty-input metric shape when called without acquisition guards.
+    if (pmssFilesystemPathHasNulByte($out)) $out = '';
     $metrics = pmssStorageHealthMetricsParse([$out], [
         '/critical_warning\\s*:\\s*(\\d+)/i' => ['critical_warnings'],
         '/media_errors\\s*:\\s*(\\d+)/i' => ['media_errors'],

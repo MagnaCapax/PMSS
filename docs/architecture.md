@@ -875,6 +875,12 @@ Keep the canonical installer/update details under `docs/install.md` and
   unavailable-output result. Valid text retains SMART exit-code bitmask handling,
   timeout findings and standby status. `StorageHealthSmartOutputSafetyTest` covers
   these boundaries with injected probes on the testing machine.
+  Direct SMART/NVMe parser calls also reject NUL-containing text before health,
+  standby or metric extraction, retaining each parser's empty-input record and
+  nullable metrics. Acquisition keeps its separate unavailable results above.
+  Valid text, match precedence, field order and findings remain unchanged.
+  `StorageHealthDeviceTextSafetyTest` covers direct parsing without host probes;
+  execution stays on the testing machine, with changed-file PHP syntax checks here.
 - **scripts/lib/storageBenchmark.php** – Stable CLI and guarded probe facade.
   `storageBenchmark/cli.php` owns option policy, `file.php` owns reservation and
   inode-checked cleanup, `device.php` owns member-device reads, and `fio.php`
