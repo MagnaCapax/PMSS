@@ -42,6 +42,8 @@ function pmssCommandOutputPipesDrain(array $pipes, int $timeoutSec, float $start
     // Validate both channels before consuming either; invalid handles must not
     // turn a partial launch/cleanup failure into a PHP stream-operation fatal.
     if (!pmssStreamHandleIsOpen($pipes[1] ?? null) || !pmssStreamHandleIsOpen($pipes[2] ?? null)) return ['stdout' => '', 'stderr' => $streamSelectError, 'timed_out' => false];
+    // An unusable origin cannot enforce a deadline; unbounded capture leaves it unused.
+    if ($timeoutSec > 0 && !is_finite($startedAt)) return ['stdout' => '', 'stderr' => $streamSelectError, 'timed_out' => false];
 
     while (true) {
         $read = [];
@@ -121,9 +123,11 @@ function pmssCommandOutputPipesDrain(array $pipes, int $timeoutSec, float $start
         foreach ([1, 2] as $index) {
             if (!pmssStreamHandleIsOpen($pipes[$index])) { $streamFailed = true; break 2; }
         }
-        if ($timeoutSec > 0 && (microtime(true) - $startedAt) > $timeoutSec) {
-            $timedOut = true;
-            break;
+        if ($timeoutSec > 0) {
+            $now = microtime(true);
+            // Corrupt clock observations must not coerce values or silently disable the deadline.
+            if (!is_float($now) || !is_finite($now)) { $streamFailed = true; break; }
+            if (($now - $startedAt) > $timeoutSec) { $timedOut = true; break; }
         }
     }
 

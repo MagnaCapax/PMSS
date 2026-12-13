@@ -260,6 +260,15 @@ unchanged. `UserSliceMemswPipeEvidenceSafetyTest` intercepts process operations
 with memory streams; execution belongs on the testing machine, with changed-file
 PHP syntax checks on the devbox.
 
+Bounded command-pipe draining rejects non-finite start times before observing
+either pipe and requires finite native floating-point clock readings before
+deadline arithmetic. Invalid observations use the existing stream-failure result,
+retaining captured bytes, optional diagnostics, mirroring and caller-owned streams.
+Finite clocks retain the strict deadline comparison, including backward readings;
+unbounded capture leaves the clock unused. `RuntimeCommandPipeClockSafetyTest`
+covers these cases and throwable identity with memory streams on the testing
+machine; devbox verification checks changed-file PHP syntax only.
+
 Shared slice setup keeps host sizing, I/O directives, related drop-ins and live
 limit refresh in separate modules behind `systemdSlicesEnsure.php` (ADR 0192).
 The manager's descriptor and log-namespace files share one ordered publication
