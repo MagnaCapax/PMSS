@@ -27,10 +27,17 @@ function pmssStartRtorrentLaunch(string $user, string $home, string $executor): 
     }
 
     $result = pmssUserWatchdogCommandRun($cmd, 60, $user, 'rtorrent');
+    // Validate command evidence before concatenation or diagnostic interpolation.
+    if (!is_int($result['rc'] ?? null) || !is_bool($result['timed_out'] ?? null)
+        || !is_string($result['stdout'] ?? null) || !is_string($result['stderr'] ?? null)) {
+        logmsg("[WARN] Malformed rTorrent launcher result for {$user}; custom config failure counter unchanged");
+        return false;
+    }
     $output = trim($result['stdout']."\n".$result['stderr']);
     // A failed screen/account launch is not evidence against the custom rc.
+    // Only native no-match evidence rules out the known screen diagnostics.
     if ($result['timed_out'] || $result['rc'] !== 0
-        || preg_match('/not the owner of|Cannot make directory/i', $output)) {
+        || preg_match('/not the owner of|Cannot make directory/i', $output) !== 0) {
         logmsg("[WARN] rTorrent launcher failed for {$user} (rc={$result['rc']}): {$output}; custom config failure counter unchanged");
         return false;
     }

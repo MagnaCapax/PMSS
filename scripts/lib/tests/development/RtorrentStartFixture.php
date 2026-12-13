@@ -70,7 +70,15 @@ function pmssUserWatchdogCommandRun(...$args) {
     $GLOBALS['result']['launches']++;
     $GLOBALS['result']['events'][] = 'launch';
     $GLOBALS['result']['exportedBeforeLaunch'] = $GLOBALS['result']['exported'] > 0;
+    if (array_key_exists('commandResult', $GLOBALS['case'])) return $GLOBALS['case']['commandResult'];
     return (array_shift($GLOBALS['case']['commands']) ?? $GLOBALS['case']['command']) + ['rc' => 0, 'timed_out' => false, 'stdout' => '', 'stderr' => ''];
+}
+// Override only launcher diagnostics; other matchers retain native behavior.
+function preg_match($pattern, $subject, &$matches = null) {
+    if ($pattern === '/not the owner of|Cannot make directory/i' && array_key_exists('launchMatch', $GLOBALS['case'])) {
+        return $GLOBALS['case']['launchMatch'];
+    }
+    return \preg_match($pattern, $subject, $matches);
 }
 function pmssUserWatchdogTimeoutSeconds($seconds) { return $seconds; }
 function pmssUserWatchdogBackoffRecord(...$args) {}
@@ -113,6 +121,11 @@ function usleep($duration) { $GLOBALS['result']['events'][] = ['sleep', $duratio
 $GLOBALS['case'] += ['commands' => [], 'backoffs' => [], 'stability' => []];
 $GLOBALS['result'] = ['count' => $GLOBALS['case']['count'], 'custom' => true, 'quarantines' => 0, 'launches' => 0, 'messages' => [], 'exit' => null, 'exported' => 0, 'exportedBeforeLaunch' => false, 'probes' => [], 'snapshots' => [], 'events' => []];
 register_shutdown_function(function () { echo json_encode($GLOBALS['result']); });
+if (!empty($GLOBALS['case']['strictErrors'])) {
+    set_error_handler(static function ($severity, $message, $file, $line) {
+        throw new \ErrorException($message, 0, $severity, $file, $line);
+    });
+}
 $argc = 2;
 $argv = ['startRtorrent', 'fixtur01'];
 PHP;

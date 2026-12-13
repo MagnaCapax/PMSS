@@ -95,4 +95,48 @@ final class RtorrentLaunchFailureTest extends TestCase
         $result = $this->observe(['executor' => false, 'cleanup' => false, 'count' => 3]);
         $this->pmssAssertArraySubsetSame(['launches' => 0, 'count' => 3, 'custom' => true], $result);
     }
+
+    /** Malformed command fields cannot be converted into launch or config-failure evidence. */
+    public function testMalformedCommandFieldsStopBeforeProcessObservation(): void
+    {
+        foreach (['rc' => [null, false, true, 0.0, '0', [], [0]],
+            'timed_out' => [null, 0, 1, '', '0', [], [false]],
+            'stdout' => [null, false, true, 0, 1.5, [], ['fixture']],
+            'stderr' => [null, false, true, 0, 1.5, [], ['fixture']]] as $field => $samples) {
+            foreach ([true, false] as $executor) foreach ($samples as $value) {
+                $result = $this->observe(['executor' => $executor, 'strictErrors' => true, 'count' => 3,
+                    'command' => [$field => $value], 'polls' => [[1234], []]]);
+                $this->pmssAssertArraySubsetSame(['exit' => 1, 'launches' => 1, 'count' => 3,
+                    'custom' => true, 'quarantines' => 0, 'snapshots' => []], $result);
+                $this->pmssAssertMessagesContain($result['messages'], 'Malformed rTorrent launcher result');
+                $this->assertSame(false, in_array('wait', $result['events'], true));
+            }
+        }
+    }
+
+    /** Absence is not a successful empty stream, zero exit or non-timeout observation. */
+    public function testMissingCommandFieldsCannotAuthorizeConfigAccounting(): void
+    {
+        $valid = ['rc' => 0, 'timed_out' => false, 'stdout' => '', 'stderr' => ''];
+        foreach (array_keys($valid) as $field) {
+            $command = $valid;
+            unset($command[$field]);
+            $result = $this->observe(['commandResult' => $command, 'strictErrors' => true, 'count' => 3]);
+            $this->pmssAssertArraySubsetSame(['exit' => 1, 'count' => 3, 'custom' => true, 'snapshots' => []], $result);
+            $this->pmssAssertMessagesContain($result['messages'], 'Malformed rTorrent launcher result');
+        }
+    }
+
+    /** Matcher failure cannot certify a diagnostic-free launch, even with observable PIDs. */
+    public function testOnlyNativeNoMatchCanPassLauncherDiagnostics(): void
+    {
+        foreach ([false, null, true, '0', '1', 0.0, 1.0, 1, 2, -1, [], [0]] as $status) {
+            $result = $this->observe(['launchMatch' => $status, 'strictErrors' => true, 'count' => 3,
+                'polls' => [[1234], []]]);
+            $this->pmssAssertArraySubsetSame(['exit' => 1, 'count' => 3, 'custom' => true,
+                'quarantines' => 0, 'snapshots' => []], $result);
+            $this->pmssAssertMessagesContain($result['messages'], 'launcher failed');
+            $this->assertSame(false, in_array('wait', $result['events'], true));
+        }
+    }
 }
