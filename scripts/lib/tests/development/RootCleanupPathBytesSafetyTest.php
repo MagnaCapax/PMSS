@@ -10,7 +10,8 @@ class RootCleanupPathBytesSafetyTest extends TestCase
     /** Intercept scripts/lib/rootCleanup/collect.php path, metadata and command boundaries. */
     private function fixture(string $body): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RootCleanupPathBytesFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('RootCleanupPathBytesFixture', ['observe', 'operationObserve']).<<<'PHP'
 function is_file($path) { return observe(['file', $path], $GLOBALS['file'], 'file'); }
 function is_dir($path) { return observe(['directory', $path], $GLOBALS['directory'], 'directory'); }
 function filesize($path) { return observe(['size', $path], $GLOBALS['size'], 'size'); }
@@ -20,10 +21,9 @@ function measure($path, $file = false, $directory = true, $size = false, $output
     $GLOBALS['size'] = $size; $GLOBALS['output'] = $output;
     return operationObserve(__NAMESPACE__.'\\pmssSafeRootCleanupPathBytes', [$path]);
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rootCleanup/collect.php',
-            'RootCleanupPathBytesFixture');
-        return $this->pmssRunInlinePhpJson($script.$body);
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/rootCleanup/collect.php',
+                'RootCleanupPathBytesFixture').$body);
     }
 
     /** Invalid selectors must stop before any file, directory, metadata or command probe. */

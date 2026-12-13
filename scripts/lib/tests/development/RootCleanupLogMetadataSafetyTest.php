@@ -11,7 +11,8 @@ class RootCleanupLogMetadataSafetyTest extends TestCase
     /** Intercept scripts/lib/rootCleanup/collect.php filesystem and iterator boundaries. */
     private function fixture(string $body): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RootCleanupLogMetadataFixture', ['operationObserve'])
+        return $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('RootCleanupLogMetadataFixture', ['operationObserve'])
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
             .\pmssTestingDirectoryIteratorSource('$rows', <<<'PHP'
 $rows = [];
@@ -46,10 +47,9 @@ function collect($kind, $fields) {
     return array_merge(operationObserve(__NAMESPACE__.'\\'.($kind === 'atop'
         ? 'pmssSafeRootCleanupCollectAtopLogs' : 'pmssSafeRootCleanupCollectRotatedLogs'), [1, 100000]), [$path]);
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rootCleanup/collect.php',
-            'RootCleanupLogMetadataFixture');
-        return $this->pmssRunInlinePhpJson($script.$body);
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/rootCleanup/collect.php',
+                'RootCleanupLogMetadataFixture').$body);
     }
 
     /** An unusable timestamp cannot reach path authorization or size lookup. */

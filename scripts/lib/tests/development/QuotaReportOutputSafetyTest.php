@@ -9,13 +9,6 @@ class QuotaReportOutputSafetyTest extends TestCase
 {
     public function testCorruptReportsFailWhileTextAndTimeoutContractsRemainIntact(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('QuotaReportOutputSafetyFixture', ['observe', 'operationObserve']).<<<'PHP'
-function microtime($asFloat) { return array_shift($GLOBALS['clock']); }
-function pmssLockChildClosePrefix() { return 'fixture-close-fds; '; }
-function pmssCommandCapture($command, $timeout) { return observe([$command, $timeout], $GLOBALS['response'], 'capture'); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/snapshotReport.php',
-            'QuotaReportOutputSafetyFixture');
         $header = 'Disk quotas for user fixtur01 (uid 1000):';
         $row = '  /dev/example 10K* 9K 20K 2 10 20';
         $text = $header."\n".$row."\n";
@@ -47,7 +40,17 @@ PHP;
                 }
             }
         }
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+        $this->assertSame(array_map(static function (array $report): array {
+            return [$report, [['fixture-close-fds; fixture-quota', 5]]];
+        }, $expected), $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('QuotaReportOutputSafetyFixture', ['observe', 'operationObserve']).<<<'PHP'
+function microtime($asFloat) { return array_shift($GLOBALS['clock']); }
+function pmssLockChildClosePrefix() { return 'fixture-close-fds; '; }
+function pmssCommandCapture($command, $timeout) { return observe([$command, $timeout], $GLOBALS['response'], 'capture'); }
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/snapshotReport.php',
+                'QuotaReportOutputSafetyFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as [$stdout, $rc, $elapsed]) {
     $GLOBALS['clock'] = [100.0, 100.0 + $elapsed];
@@ -55,9 +58,6 @@ foreach ($cases as [$stdout, $rc, $elapsed]) {
     $results[] = operationObserve(__NAMESPACE__.'\\pmssQuotaReportCapture', ['fixture-quota', 5]);
 }
 echo json_encode($results);
-PHP;
-        $this->assertSame(array_map(static function (array $report): array {
-            return [$report, [['fixture-close-fds; fixture-quota', 5]]];
-        }, $expected), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

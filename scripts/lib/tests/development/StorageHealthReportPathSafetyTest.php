@@ -56,16 +56,16 @@ class StorageHealthReportPathSafetyTest extends TestCase
     /** Intercept scripts/lib/storageHealth/report.php reads and diagnostics through existing fixtures. */
     private function observe(array $arguments, bool $exists): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('StorageHealthReportPathFixture', ['observe', 'operationObserve'])
+        return $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('StorageHealthReportPathFixture', ['observe', 'operationObserve'])
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function is_file($path) { return observe(['file', $path], $GLOBALS['exists'], 'file'); }
 function pmssStorageHealthReadLastEntries($path) { return observe(['read', $path], [], 'read'); }
 function pmssCliReturnWithStderr($message, $exitCode = 1) { return observe(['error', $message, $exitCode], $exitCode, 'error'); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/report.php',
-            'StorageHealthReportPathFixture');
-        $script .= '$arguments = '.var_export($arguments, true).'; $GLOBALS["exists"] = '.var_export($exists, true).';';
-        $script .= <<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/report.php',
+                'StorageHealthReportPathFixture')
+            .'$arguments = '.var_export($arguments, true).'; $GLOBALS["exists"] = '.var_export($exists, true).';'.<<<'PHP'
 $rows = [];
 \PMSS\Testing\ProcessFixture\warningsThrow();
 try {
@@ -78,7 +78,6 @@ try {
     restore_error_handler();
 }
 echo json_encode($rows);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 }
