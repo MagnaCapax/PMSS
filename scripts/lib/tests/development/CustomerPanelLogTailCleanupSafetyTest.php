@@ -12,8 +12,30 @@ class CustomerPanelLogTailCleanupSafetyTest extends TestCase
     {
         $cases = ['valid', 'small', 'empty', 'missing', 'symlink', 'size-false', 'open-false', 'seek-false',
             'read-false', 'open-throw', 'seek-throw', 'read-throw', 'close-throw', 'read-close-throw'];
+        $expected = [];
+        foreach (['panel', 'apps'] as $reader) foreach ($cases as $case) {
+            $refused = $case === 'missing' || ($reader === 'panel' && $case === 'size-false')
+                || ($reader === 'apps' && $case === 'symlink');
+            $events = [];
+            if (!$refused) {
+                $events[] = ['open', '/fixture/'.($reader === 'panel' ? '.install-media-stack.log'
+                    : '.config/jellyfin/log/jellyfin.log'), 'rb'];
+                if (!in_array($case, ['open-false', 'open-throw'], true)) {
+                    if (!in_array($case, ['small', 'size-false'], true)) {
+                        $events[] = ['seek', $reader === 'panel' ? -6000 : -16384, SEEK_END];
+                    }
+                    if ($case !== 'seek-throw') $events[] = ['read', $reader === 'panel' ? -1 : 16384];
+                    $events[] = ['close'];
+                }
+            }
+            $expectedResult = strpos($case, 'throw') !== false ? null
+                : ($refused || in_array($case, ['open-false', 'read-false', 'empty'], true) ? ''
+                    : ($reader === 'panel' ? "<tail>&\nsecond\n" : "&lt;tail&gt;&amp;\nsecond"));
+            $expected[] = $row = [$expectedResult, true, false, $events];
+            if (strpos($case, 'throw') !== false) $expected[] = $row;
+        }
         // Export just the two readers; no customer files or processes are touched.
-        $script = \PMSS\Testing\ProcessFixture\source('CustomerPanelLogTailFixture', ['caseKinds']).<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('CustomerPanelLogTailFixture', ['caseKinds']).<<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingMemoryStreamClose, pmssTestingStreamOperationCapture;
 function pmssCustomerHomePath($home, $relative) { return $home.'/'.$relative; }
 function pmssCustomerAppsMediaIdsRead() { return ['jellyfin']; }
@@ -43,9 +65,9 @@ function fclose($handle) {
     return pmssTestingMemoryStreamClose($handle, $GLOBALS['events'],
         in_array($GLOBALS['case'], ['close-throw', 'read-close-throw'], true) ? $GLOBALS['faults']['close'] : null);
 }
-PHP;
-        $script .= \pmssTestingFunctionExports(['pmssMediaStackPanelLogTailRead', 'pmssAppsLogTailRead'], 'CustomerPanelLogTailFixture');
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+PHP
+            .\pmssTestingFunctionExports(['pmssMediaStackPanelLogTailRead', 'pmssAppsLogTailRead'], 'CustomerPanelLogTailFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach (['panel', 'apps'] as $reader) {
     foreach ($cases as $case) {
@@ -59,29 +81,6 @@ foreach (['panel', 'apps'] as $reader) {
     }
 }
 echo json_encode($results);
-PHP;
-        $expected = [];
-        foreach (['panel', 'apps'] as $reader) foreach ($cases as $case) {
-            $refused = $case === 'missing' || ($reader === 'panel' && $case === 'size-false')
-                || ($reader === 'apps' && $case === 'symlink');
-            $events = [];
-            if (!$refused) {
-                $events[] = ['open', '/fixture/'.($reader === 'panel' ? '.install-media-stack.log'
-                    : '.config/jellyfin/log/jellyfin.log'), 'rb'];
-                if (!in_array($case, ['open-false', 'open-throw'], true)) {
-                    if (!in_array($case, ['small', 'size-false'], true)) {
-                        $events[] = ['seek', $reader === 'panel' ? -6000 : -16384, SEEK_END];
-                    }
-                    if ($case !== 'seek-throw') $events[] = ['read', $reader === 'panel' ? -1 : 16384];
-                    $events[] = ['close'];
-                }
-            }
-            $expectedResult = strpos($case, 'throw') !== false ? null
-                : ($refused || in_array($case, ['open-false', 'read-false', 'empty'], true) ? ''
-                    : ($reader === 'panel' ? "<tail>&\nsecond\n" : "&lt;tail&gt;&amp;\nsecond"));
-            $expected[] = $row = [$expectedResult, true, false, $events];
-            if (strpos($case, 'throw') !== false) $expected[] = $row;
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

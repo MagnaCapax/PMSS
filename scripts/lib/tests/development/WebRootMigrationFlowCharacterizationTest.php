@@ -13,7 +13,7 @@ class WebRootMigrationFlowCharacterizationTest extends TestCase
         // Implementation: scripts/lib/update/users/webRootMigration.php.
         // Account guards stay in scripts/lib/update/users/webRootAccount.php and
         // scripts/lib/update/users/webRootMutation.php; all operations below are intercepted.
-        $script = \PMSS\Testing\ProcessFixture\source('WebRootMigrationFlowFixture', ['observe']).<<<'PHP'
+        $rows = $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('WebRootMigrationFlowFixture', ['observe']).<<<'PHP'
 function pmssUserWebRootMigrationRelativeTarget($home, $source, $target) {
     return $GLOBALS['mode'] === 'unsafe' ? null : '../durable/state';
 }
@@ -46,9 +46,8 @@ function pmssUserWebRootMigrationRun($user, $home, $paths, $command) {
 function pmssUserWebRootMigrationLog($user, $logger, $message) {
     observe(['log', $user, $message], null, 'log');
 }
-PHP;
-        $script .= \pmssTestingFunctionExport('pmssUserMigrateWebRootPath', 'WebRootMigrationFlowFixture');
-        $script .= <<<'PHP'
+PHP
+            .\pmssTestingFunctionExport('pmssUserMigrateWebRootPath', 'WebRootMigrationFlowFixture').<<<'PHP'
 $rows = [];
 foreach (['success', 'snapshot-null', 'snapshot-mismatch', 'link-false', 'rollback-false',
     'verify-rollback-false', 'source-race', 'move-false', 'conflict', 'prepare-false', 'unsafe', 'before-null'] as $mode) {
@@ -57,8 +56,7 @@ foreach (['success', 'snapshot-null', 'snapshot-mismatch', 'link-false', 'rollba
     $rows[$mode] = $GLOBALS['events'];
 }
 echo json_encode($rows);
-PHP;
-        $rows = $this->pmssRunInlinePhpJson($script);
+PHP);
         $this->assertSame(12, count($rows));
         $source = '/fixture/home/www/state';
         $target = '/fixture/home/durable/state';

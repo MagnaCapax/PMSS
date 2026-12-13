@@ -10,51 +10,6 @@ class RecreateWriteProbeSafetyTest extends TestCase
 {
     public function testProbeReleasesResourcesAndPreservesResults(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RecreateProbeFixture', ['observe', 'caseFailures', 'releaseThenObserve']).<<<'PHP'
-function is_dir($path) { return observe('directory', $GLOBALS['case'] !== 'missing'); }
-function is_link($path) { return observe('link', $GLOBALS['case'] === 'linked'); }
-function random_bytes($length) { return observe('random', str_repeat('a', $length)); }
-function fopen($path, $mode) {
-    $GLOBALS['opens'][] = [$path, $mode, umask()];
-    observe('open', null);
-    if ($GLOBALS['case'] === 'open-failed') return false;
-    $GLOBALS['exists'] = true;
-    return $GLOBALS['handles'][] = \pmssTestingMemoryStreamCreate();
-}
-function fwrite($handle, $payload) {
-    $GLOBALS['payloads'][] = [$payload, umask()];
-    return observe('write', ['write-failed' => false, 'write-short' => 0][$GLOBALS['case']] ?? 1);
-}
-function fflush($handle) { return observe('flush', $GLOBALS['case'] !== 'flush-failed'); }
-function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS['case'] !== 'close-failed'); }
-function unlink($path) {
-    $GLOBALS['unlinks'][] = $path;
-    $removed = observe('unlink', $GLOBALS['case'] !== 'unlink-failed');
-    if ($removed) $GLOBALS['exists'] = false;
-    return $removed;
-}
-PHP;
-        $script .= \pmssTestingFunctionExports(['pmssFileOpenWithUmask', 'pmssRecreateRequireWritableDirectories'], 'RecreateProbeFixture',
-            ['Throwable' => '\\Throwable', 'RuntimeException' => '\\RuntimeException']);
-        $observe = <<<'PHP'
-$results = [];
-foreach ($inputs as $case => $phase) {
-    foreach (caseFailures($case, $phase) as $failure) {
-        $GLOBALS['opens'] = []; $GLOBALS['payloads'] = []; $GLOBALS['unlinks'] = [];
-        $GLOBALS['exists'] = false;
-        $oldUmask = umask(0022);
-        try {
-            // Count leaks before native cleanup; the process mask remains observable.
-            [, $caught, $live] = \pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssRecreateRequireWritableDirectories',
-                $GLOBALS['handles'], [['/fixture/first', '/fixture/second']]);
-            $results[] = [$case, $caught === $failure, $caught === null ? null : $caught->getMessage(),
-                (bool) $live, $GLOBALS['exists'], umask(), $GLOBALS['events'], $GLOBALS['opens'],
-                $GLOBALS['payloads'], $GLOBALS['unlinks']];
-        } finally { umask($oldUmask); }
-    }
-}
-echo json_encode($results);
-PHP;
         $trace = ['directory', 'link', 'random', 'open', 'write', 'flush', 'close', 'unlink'];
         $inputs = $expected = [];
         foreach (['success', 'missing', 'linked', 'open-failed', 'write-failed', 'write-short',
@@ -82,6 +37,50 @@ PHP;
                 in_array($case, ['unlink', 'unlink-failed'], true), 0022, $events, $opens, $payloads, $unlinks]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            $script.'$inputs = '.var_export($inputs, true).';'.$observe));
+            \PMSS\Testing\ProcessFixture\source('RecreateProbeFixture', ['observe', 'caseFailures', 'releaseThenObserve']).<<<'PHP'
+function is_dir($path) { return observe('directory', $GLOBALS['case'] !== 'missing'); }
+function is_link($path) { return observe('link', $GLOBALS['case'] === 'linked'); }
+function random_bytes($length) { return observe('random', str_repeat('a', $length)); }
+function fopen($path, $mode) {
+    $GLOBALS['opens'][] = [$path, $mode, umask()];
+    observe('open', null);
+    if ($GLOBALS['case'] === 'open-failed') return false;
+    $GLOBALS['exists'] = true;
+    return $GLOBALS['handles'][] = \pmssTestingMemoryStreamCreate();
+}
+function fwrite($handle, $payload) {
+    $GLOBALS['payloads'][] = [$payload, umask()];
+    return observe('write', ['write-failed' => false, 'write-short' => 0][$GLOBALS['case']] ?? 1);
+}
+function fflush($handle) { return observe('flush', $GLOBALS['case'] !== 'flush-failed'); }
+function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS['case'] !== 'close-failed'); }
+function unlink($path) {
+    $GLOBALS['unlinks'][] = $path;
+    $removed = observe('unlink', $GLOBALS['case'] !== 'unlink-failed');
+    if ($removed) $GLOBALS['exists'] = false;
+    return $removed;
+}
+PHP
+            .\pmssTestingFunctionExports(['pmssFileOpenWithUmask', 'pmssRecreateRequireWritableDirectories'], 'RecreateProbeFixture',
+                ['Throwable' => '\\Throwable', 'RuntimeException' => '\\RuntimeException'])
+            .'$inputs = '.var_export($inputs, true).';'.<<<'PHP'
+$results = [];
+foreach ($inputs as $case => $phase) {
+    foreach (caseFailures($case, $phase) as $failure) {
+        $GLOBALS['opens'] = []; $GLOBALS['payloads'] = []; $GLOBALS['unlinks'] = [];
+        $GLOBALS['exists'] = false;
+        $oldUmask = umask(0022);
+        try {
+            // Count leaks before native cleanup; the process mask remains observable.
+            [, $caught, $live] = \pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssRecreateRequireWritableDirectories',
+                $GLOBALS['handles'], [['/fixture/first', '/fixture/second']]);
+            $results[] = [$case, $caught === $failure, $caught === null ? null : $caught->getMessage(),
+                (bool) $live, $GLOBALS['exists'], umask(), $GLOBALS['events'], $GLOBALS['opens'],
+                $GLOBALS['payloads'], $GLOBALS['unlinks']];
+        } finally { umask($oldUmask); }
+    }
+}
+echo json_encode($results);
+PHP));
     }
 }
