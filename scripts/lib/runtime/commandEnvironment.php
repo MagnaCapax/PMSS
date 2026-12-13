@@ -5,6 +5,10 @@
 function pmssCommandWithTimeout(int $seconds, callable $callback, array $arguments = [])
 {
     $previousTimeout = getenv('PMSS_COMMAND_TIMEOUT');
+    // Work requires a restorable snapshot; malformed observations must not reach conversion hooks.
+    if ($previousTimeout !== false && !is_string($previousTimeout)) {
+        throw new \RuntimeException('Unable to read command timeout override');
+    }
     // Never launch work under a deadline that failed to install.
     if (putenv('PMSS_COMMAND_TIMEOUT='.(string) $seconds) !== true) {
         throw new \RuntimeException('Unable to set command timeout override');

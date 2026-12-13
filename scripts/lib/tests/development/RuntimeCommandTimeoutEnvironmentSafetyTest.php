@@ -6,6 +6,26 @@ require_once __DIR__.'/../common/TestCase.php';
 
 class RuntimeCommandTimeoutEnvironmentSafetyTest extends TestCase
 {
+    /** Refuse an unusable saved environment before mutation, callbacks or attempted restoration. */
+    public function testMalformedReadsCannotAuthorizeEnvironmentWritesOrWork(): void
+    {
+        $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+echo json_encode(\pmssTestingTextContainerCapture('900', static function ($containers, $stream) {
+    $failures = [];
+    foreach (array_merge([null, true, 0, 1, -1, 0.0, 1.5, INF, -INF, NAN], $containers) as $key => $prior) {
+        [$result, $error] = run($prior, [true, true]);
+        $unchanged = $GLOBALS['active'] === $prior
+            || (is_float($prior) && is_nan($prior) && is_nan($GLOBALS['active']));
+        if ($result !== null || !$error instanceof \RuntimeException
+            || $error->getMessage() !== 'Unable to read command timeout override'
+            || $GLOBALS['events'] !== [['get', 'PMSS_COMMAND_TIMEOUT']] || $GLOBALS['writes'] !== 0
+            || !$unchanged || !is_resource($stream) || ftell($stream) !== 0) $failures[] = $key;
+    }
+    return $failures;
+}));
+PHP));
+    }
+
     public function testFailedWritesCannotAuthorizeCallbackOrSuccessfulCompletion(): void
     {
         $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'

@@ -4,6 +4,14 @@ PMSS splits tests into two tiers:
 - Development: `php scripts/lib/tests/development/Runner.php` — hermetic, fast, no network/system mutation.
 - Production: `php scripts/lib/tests/production/Runner.php` — read-only probes on live hosts after provisioning.
 
+`RuntimeCommandTimeoutEnvironmentSafetyTest` intercepts environment reads and
+writes in `scripts/lib/runtime/commandEnvironment.php`. A saved override must be
+string text or native `false` before temporary installation or callback dispatch;
+malformed observations raise `RuntimeException` without conversion or mutation.
+The fixture also covers exact unset/empty/string restoration, write refusals,
+callback results and throwable identity. Execute it only on a testing machine;
+devbox verification is changed-file PHP syntax only (ADR 0273).
+
 `RuntimeTextSplitSafetyTest` intercepts `preg_split()` in
 `scripts/lib/runtime/config.php`. Failed or non-array line-split observations
 return no rows instead of violating the array return type; text-line and text-row
