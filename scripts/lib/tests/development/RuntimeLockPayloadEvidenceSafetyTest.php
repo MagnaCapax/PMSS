@@ -2,10 +2,9 @@
 /** Verify native success gates for locked payload replacement without host filesystem writes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class RuntimeLockPayloadEvidenceSafetyTest extends TestCase
+class RuntimeLockPayloadEvidenceSafetyTest extends InputObservationTestCase
 {
     /** Unknown seek/truncate observations must stop mutation; unknown flush cannot certify completion. */
     public function testMalformedBooleanObservationsStopAtTheirBoundary(): void
@@ -93,8 +92,7 @@ PHP));
     /** Load scripts/lib/runtime/locks.php beside intercepted memory-stream I/O only. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('RuntimeLockPayloadFixture', ['observe', 'operationObserve'])
-            .'require '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('RuntimeLockPayloadFixture', 'scripts/lib/runtime/locks.php', <<<'PHP'
 function rewind($handle) {
     $result = observe('rewind', $GLOBALS['results']['rewind']);
     if ($result === true) \rewind($handle);
@@ -124,9 +122,7 @@ function payloadObserve(array $results = [], string $payload = 'fresh', array $f
         return [$result, $caught === ($faults === [] ? null : reset($faults)), $open, $events, \stream_get_contents($handle)];
     } finally { \fclose($handle); }
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/locks.php',
-            'RuntimeLockPayloadFixture', ['filesystemStream.php']);
+            , ['observe', 'operationObserve'], ['filesystemStream.php']);
     }
 }

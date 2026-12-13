@@ -2,10 +2,9 @@
 /** Verify support-local filesystem probe guards and runtime parity without host filesystem I/O. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-final class SupportFilesystemProbeSafetyTest extends TestCase
+final class SupportFilesystemProbeSafetyTest extends InputObservationTestCase
 {
     /** Every probe requires a native boolean before any later operation is attempted. */
     public function testMalformedObservationsStopAtTheFailingBoundary(): void
@@ -86,9 +85,7 @@ PHP));
     /** Load both independently delivered modules beside fully intercepted filesystem primitives. */
     private function fixture(): string
     {
-        $namespace = 'SupportFilesystemProbeFixture';
-        return \PMSS\Testing\ProcessFixture\source($namespace, ['caseKinds', 'observe', 'operationObserve'])
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('SupportFilesystemProbeFixture', 'scripts/lib/runtime/filesystem.php', <<<'PHP'
 $GLOBALS['failures'] = [];
 function probe($phase, $path) { return observe([$phase, $path], $GLOBALS['probes'][$phase], $phase); }
 function is_dir($path) { return probe('dir'.++$GLOBALS['dirs'], $path); }
@@ -107,9 +104,8 @@ function check($suffix, array $probes, $expected, array $phases, $path = '/fixtu
         if ($actual !== [$expected, $events]) $GLOBALS['failures'][] = [$prefix, $suffix, $actual, $events];
     }
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', $namespace)
-            .$this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/localFilesystem.php', $namespace);
+            , ['caseKinds', 'observe', 'operationObserve'])
+            .$this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/localFilesystem.php', 'SupportFilesystemProbeFixture');
     }
 }

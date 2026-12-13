@@ -1018,6 +1018,11 @@ leak observation precedes explicit memory-stream cleanup. These helpers are used
 only by tests. Shared primitives are imported; runtime functions retain local I/O shims.
 Parent-owned stream, cleanup and input-boundary cases are embedded with `var_export()`
 rather than private JSON environment channels; child processes retain their I/O interception.
+Live-stat text, lock acquisition/payload, path-probe, benchmark identity/report,
+support-filesystem and memsw-pipe fixtures use `testing/InputObservationTestCase.php`
+for ordered imports, input helpers, shims, warning promotion and namespaced libraries.
+Callers retain import lists, dependency order, sibling modules and all cases/assertions;
+the support-local module still loads independently after the runtime module.
 Creation, dashboard-start/status, Docker launch/report, BFQ, FireQOS, quota-header,
 session-reset CLI and account-command fixtures likewise embed parent-owned inputs;
 runtime environment overrides remain explicit.

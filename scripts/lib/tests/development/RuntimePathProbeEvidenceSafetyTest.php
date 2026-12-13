@@ -2,10 +2,9 @@
 /** Verify regular-file and lock-target path evidence without host filesystem access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class RuntimePathProbeEvidenceSafetyTest extends TestCase
+class RuntimePathProbeEvidenceSafetyTest extends InputObservationTestCase
 {
     /** A corrupt file-type result must not reach the later symlink probe. */
     public function testMalformedRegularFileProbesRefuseBeforeSymlinkInspection(): void
@@ -106,9 +105,7 @@ PHP));
     /** Load scripts/lib/runtime/filesystem.php beside intercepted read-only probes. */
     private function fixture(): string
     {
-        $namespace = 'RuntimePathProbeEvidenceFixture';
-        return \PMSS\Testing\ProcessFixture\source($namespace, ['observe', 'operationObserve'])
-            .'require '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('RuntimePathProbeEvidenceFixture', 'scripts/lib/runtime/filesystem.php', <<<'PHP'
 function is_file($path) { return observe(['file', $path], $GLOBALS['probes']['file'], 'file'); }
 function is_link($path) { return observe(['link', $path], $GLOBALS['probes']['link'], 'link'); }
 function file_exists($path) { return observe(['exists', $path], $GLOBALS['probes']['exists'], 'exists'); }
@@ -121,8 +118,7 @@ function invalidValues() {
         new \stdClass(), \stream_context_create(), \pmssTestingStringableValue('0'),
         \pmssTestingStringableValue('0', new \RuntimeException('Unexpected conversion'))];
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', $namespace);
+        );
     }
 }

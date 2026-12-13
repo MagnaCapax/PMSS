@@ -2,10 +2,9 @@
 /** Verify saved benchmark report availability evidence without host filesystem access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class StorageBenchmarkReportAvailabilitySafetyTest extends TestCase
+class StorageBenchmarkReportAvailabilitySafetyTest extends InputObservationTestCase
 {
     public function testMalformedAvailabilityCannotAuthorizeJsonReadsOrConversionHooks(): void
     {
@@ -79,10 +78,8 @@ PHP));
     /** Intercept scripts/lib/storageBenchmark/report.php availability, reads and diagnostics. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('BenchmarkReportAvailabilityFixture',
-            ['observe', 'operationObserve', 'caseKinds']).'require_once '
-            .var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';require_once '
-            .var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('BenchmarkReportAvailabilityFixture', 'scripts/lib/storageBenchmark/report.php',
+            'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function is_file($path) { return observe(['file', $path], $GLOBALS['available'], 'file'); }
 function pmssJsonLineFileRead($path) { return observe(['read', $path], [], 'read'); }
 function pmssCliReturnWithStderr($message, $rc = 1) { return observe(['error', $message, $rc], $rc, 'error'); }
@@ -91,9 +88,7 @@ function reportObserve($path) {
         [__NAMESPACE__.'\\storageBenchmarkShowLast', [$path]]);
     return array_merge($capture, [$events]);
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark/report.php',
-                'BenchmarkReportAvailabilityFixture');
+            , ['observe', 'operationObserve', 'caseKinds']);
     }
 }

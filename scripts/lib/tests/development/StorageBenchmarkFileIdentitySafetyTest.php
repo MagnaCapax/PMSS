@@ -2,17 +2,15 @@
 /** Verify benchmark inode identity types before reservation or removal, without filesystem mutations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class StorageBenchmarkFileIdentitySafetyTest extends TestCase
+class StorageBenchmarkFileIdentitySafetyTest extends InputObservationTestCase
 {
     /** Intercept scripts/lib/storageBenchmark/file.php I/O; only memory streams are acquired. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('BenchmarkFileIdentityFixture', ['observe', 'operationObserve']).'require_once '
-            .var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';require_once '.
-            var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('BenchmarkFileIdentityFixture', 'scripts/lib/storageBenchmark/file.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'.<<<'PHP'
 function fopen($path, $mode) {
     observe(['open', $path, $mode], null, 'open');
     return $GLOBALS['handle'] = \pmssTestingMemoryStreamCreate();
@@ -26,10 +24,8 @@ function pmssFilesystemStatSameInode($left, $right) {
     return \pmssFilesystemStatSameInode($left, $right);
 }
 function unlink($path) { return observe('unlink', true); }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace(
-            'scripts/lib/storageBenchmark/file.php', 'BenchmarkFileIdentityFixture');
+        );
     }
 
     public function testMalformedMetadataCannotReserveOrAuthorizeRemoval(): void

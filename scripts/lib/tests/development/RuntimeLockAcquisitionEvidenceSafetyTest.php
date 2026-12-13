@@ -2,10 +2,9 @@
 /** Verify native lock acquisition evidence and contention cleanup using intercepted memory streams. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class RuntimeLockAcquisitionEvidenceSafetyTest extends TestCase
+class RuntimeLockAcquisitionEvidenceSafetyTest extends InputObservationTestCase
 {
     /** Unknown lock results must not clear busy, even if they are truthy. */
     public function testMalformedObservationsRetainBusyAndStreamOwnershipPolicy(): void
@@ -80,8 +79,7 @@ PHP));
     /** Load scripts/lib/runtime/locks.php acquisition; no disk opens or real locks occur. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('RuntimeLockAcquisitionFixture', ['observe', 'operationObserve'])
-            .'require '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('RuntimeLockAcquisitionFixture', 'scripts/lib/runtime/filesystemStream.php', <<<'PHP'
 function pmssLockFilePathIsSafe($path) { return observe('safe', true); }
 function pmssDirEnsureExists($path, $mode) { return observe(['parent', $path, $mode], true, 'parent'); }
 function pmssLockFileHandleMatchesPath($handle, $path) { return observe('match', true); }
@@ -105,9 +103,7 @@ function acquisitionObserve($status, $nonBlocking, $closeOnBusy, $parent = false
         \pmssTestingStreamLeaksClose([$GLOBALS['acquired']]);
     }
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemStream.php',
-                'RuntimeLockAcquisitionFixture', ['locks.php']);
+            , ['observe', 'operationObserve'], ['locks.php']);
     }
 }

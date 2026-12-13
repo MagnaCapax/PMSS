@@ -2,10 +2,9 @@
 /** Verify stdin and close evidence in scripts/lib/cgroup/userSliceMemsw.php without processes or sysfs writes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class UserSliceMemswPipeEvidenceSafetyTest extends TestCase
+class UserSliceMemswPipeEvidenceSafetyTest extends InputObservationTestCase
 {
     public function testInvalidStdinIsNeverUsedAndTheOwnedChildIsReaped(): void
     {
@@ -67,9 +66,7 @@ PHP));
     /** Keep native stream identity checks while intercepting every process operation. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('MemswPipeEvidenceFixture',
-            ['caseStart', 'caseKinds', 'observe', 'processOpen', 'releaseThenObserve', 'resourcesLive', 'resourcesClose'])
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('MemswPipeEvidenceFixture', 'scripts/lib/runtime/commandProcess.php', <<<'PHP'
 function proc_open($command, $descriptor, &$pipes) {
     observe('open');
     $process = processOpen($pipes, ['stdin']);
@@ -92,9 +89,8 @@ function proc_close($handle) {
     if ($handle !== $GLOBALS['process']) throw new \LogicException('Unowned child');
     return releaseThenObserve('reap', $handle, 0);
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandProcess.php',
-                'MemswPipeEvidenceFixture', ['../cgroup/userSliceMemsw.php']);
+            , ['caseStart', 'caseKinds', 'observe', 'processOpen', 'releaseThenObserve', 'resourcesLive', 'resourcesClose'],
+            ['../cgroup/userSliceMemsw.php']);
     }
 }
