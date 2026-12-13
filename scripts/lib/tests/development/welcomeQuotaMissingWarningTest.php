@@ -268,6 +268,54 @@ final class welcomeQuotaMissingWarningTest extends TestCase
         $this->assertStringContainsAllStrings(array('Over your storage quota', 'You are allowed to burst quota up to 7 days.'), $home['alerts']);
     }
 
+    /** Storage bar: blue under 75%, yellow from 75%, amber from 90%, red over 100%; the upgrade link stays at 90%. */
+    public function testWelcomeHomeStorageBarStepsYellowAtSeventyFiveAmberAtNinetyRedOverHundred(): void
+    {
+        // Percent is used/total rounded to one decimal: 749 of 1000 B reads 74.9%, 750 reads 75.0%.
+        $cases = array(
+            array(749, '74.9% used', 's-base', false),
+            array(750, '75.0% used', 't-note', false),
+            array(899, '89.9% used', 't-note', false),
+            array(900, '90.0% used', 't-warn', true),
+            array(1000, '100.0% used', 't-warn', true),
+            array(1001, '100.1% used', 't-bad', true),
+        );
+        foreach ($cases as $case) {
+            list($used, $label, $tone, $linked) = $case;
+            $home = $this->renderWelcomeHome(array('hardLimit' => 2000, 'totalSpace' => 1000, 'usedBytes' => $used), null, 0, array(), 42);
+            $forbidden = array_map(function ($other) { return 'class="'.$other.'"'; }, array_values(array_diff(array('s-base', 't-note', 't-warn', 't-bad'), array($tone))));
+            $linkParts = array('Add storage', 'type=configoptions&amp;id=42');
+            $this->assertStringContainsAndOmitsStrings(array_merge(array($label, 'class="'.$tone.'"'), $linked ? $linkParts : array()),
+                array_merge($forbidden, $linked ? array() : $linkParts), $home['quota'], $label.': ');
+        }
+
+        // Without a billing service the amber bar carries no upgrade link.
+        $unbilled = $this->renderWelcomeHome(array('hardLimit' => 2000, 'totalSpace' => 1000, 'usedBytes' => 950), null, 0);
+        $this->assertStringContainsAndOmitsStrings(array('95.0% used', 'class="t-warn"'), array('Add storage'), $unbilled['quota']);
+    }
+
+    /** The yellow step is storage only: the traffic and memory bars keep blue until their own 80% amber. */
+    public function testWelcomeHomeTrafficAndMemoryBarsHaveNoYellowStep(): void
+    {
+        $traffic = $this->renderWelcomeHome(array(), 768000, 1000, array(), 42);
+        $this->assertStringContainsAndOmitsStrings(array('75.0% · ', 'class="s-base"'), array('t-note', 't-warn', 'Add traffic'), $traffic['traffic']);
+
+        $memory = $this->pmssRunInlinePhpRequire($this->makeWelcomeUsageFixture(),
+            'echo pmssWelcomeHomeMemoryMetricHtmlBuild(array("limitBytes" => 1000, "processBytes" => 750, "cacheBytes" => null, "currentBytes" => 750));',
+            [], '2>&1');
+        $this->assertStringContainsAndOmitsStrings(array('75.0% used', 'class="s-base"'), array('t-note', 't-warn'), $memory);
+
+        $tones = $this->pmssRunInlinePhpRequireJson($this->makeWelcomeUsageFixture(),
+            'echo json_encode(array(pmssWelcomeHomeTone(79.9, 80), pmssWelcomeHomeTone(80.0, 80), pmssWelcomeHomeTone(100.0, 80), pmssWelcomeHomeTone(100.1, 80)));',
+            [], '2>&1');
+        $this->assertSame(array('s-base', 't-warn', 't-warn', 't-bad'), $tones);
+    }
+
+    public function testWelcomeHomeYellowToneHasItsOwnColorToken(): void
+    {
+        $this->pmssAssertRepoFileContainsAndOmitsStrings('etc/skel/www/welcome.php', array('--note:#', '.h-bar .t-note{background:var(--note)}', '.h-bar .t-warn{background:var(--warn)}'));
+    }
+
     public function testWelcomeOverQuotaAlertNamesTheAccountsOwnGraceDeadline(): void
     {
         $until = time() + 3 * 86400 - 600;

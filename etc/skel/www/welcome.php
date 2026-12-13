@@ -1172,7 +1172,7 @@ function gaugeColor($percent) {
 function pmssWelcomeHomeCss()
 {
     return <<<'CSS'
-:root{--bg:#0d131b;--surface:#141c27;--surface-2:#1a2433;--line:#243143;--text:#e6edf3;--muted:#9aa9bc;--faint:#7a899c;--accent:#4fc3f7;--ok:#3fb950;--warn:#d29922;--bad:#f85149;color-scheme:dark}
+:root{--bg:#0d131b;--surface:#141c27;--surface-2:#1a2433;--line:#243143;--text:#e6edf3;--muted:#9aa9bc;--faint:#7a899c;--accent:#4fc3f7;--ok:#3fb950;--note:#f0e04a;--warn:#d29922;--bad:#f85149;color-scheme:dark}
 .h-body{margin:0;background:var(--bg);color:var(--text);font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,"Helvetica Neue",Arial,sans-serif}
 .h-body *{box-sizing:border-box}
 .h a{color:var(--accent);text-decoration:none}.h a:hover{text-decoration:underline}
@@ -1208,7 +1208,7 @@ function pmssWelcomeHomeCss()
 .h-metric-v span{margin-left:5px;color:var(--muted);font-size:12px;font-weight:400}
 .h-bar{display:flex;height:6px;overflow:hidden;border-radius:3px;background:#0b1119}
 .h-bar i{display:block;height:100%}.h-bar-none{background:transparent}
-.h-bar .s-base{background:var(--accent)}.h-bar .s-cache{background:#4b5b70}.h-bar .t-warn{background:var(--warn)}.h-bar .t-bad{background:var(--bad)}
+.h-bar .s-base{background:var(--accent)}.h-bar .s-cache{background:#4b5b70}.h-bar .t-note{background:var(--note)}.h-bar .t-warn{background:var(--warn)}.h-bar .t-bad{background:var(--bad)}
 .h-metric-m{margin-top:6px;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;line-height:1.4}
 .h-metric-m b{color:var(--warn);font-weight:600}
 /* Ask bar (Pikkumies) */
@@ -1450,10 +1450,16 @@ function pmssWelcomeHomeMetricHtmlBuild($label, $valueHtml, $ofText, array $segm
         .'<div class="h-metric-m">'.$metaHtml.'</div></div>';
 }
 
-/** Bar tone follows the thresholds the usage alerts use (90% disk, 80% traffic), always next to a number. */
-function pmssWelcomeHomeTone($percent, $warnAt)
+/**
+ * Bar tone, always next to a number. Amber (t-warn) starts at the thresholds the usage alerts use (90% disk, 80% traffic)
+ * and red (t-bad) is over 100%. $noteAt is an optional earlier yellow step (t-note) with no alert behind it: only the
+ * storage bar sets it (75%); null leaves the bar blue until $warnAt.
+ */
+function pmssWelcomeHomeTone($percent, $warnAt, $noteAt = null)
 {
-    return $percent > 100 ? 't-bad' : ($percent >= $warnAt ? 't-warn' : 's-base');
+    if ($percent > 100) return 't-bad';
+    if ($percent >= $warnAt) return 't-warn';
+    return $noteAt !== null && $percent >= $noteAt ? 't-note' : 's-base';
 }
 
 function pmssWelcomeHomeUpgradeLink($billingServiceId, $text)
@@ -1466,11 +1472,14 @@ function pmssWelcomeHomeQuotaMetricHtmlBuild(array $quota, $billingServiceId)
     if ($quota['state'] === 'none' || $quota['state'] === 'missing') {
         return pmssWelcomeHomeMetricHtmlBuild('Storage', '—', '', array(), $quota['state'] === 'missing' ? 'Quota info is missing' : 'Open from the panel to see usage');
     }
+    // Yellow from 75% is an early notice only; the upgrade link and amber start at 90%, the disk usage alert's threshold.
+    $noteAt = 75;
+    $warnAt = 90;
     $meta = number_format($quota['percent'], 1).'% used';
     if ($quota['state'] === 'over') $meta .= ' · burst limit '.pmssFormatBytes($quota['hard'], 2, 0, true);
-    if ($quota['percent'] >= 90 && (int) $billingServiceId > 0) $meta .= ' · '.pmssWelcomeHomeUpgradeLink($billingServiceId, 'Add storage');
+    if ($quota['percent'] >= $warnAt && (int) $billingServiceId > 0) $meta .= ' · '.pmssWelcomeHomeUpgradeLink($billingServiceId, 'Add storage');
     return pmssWelcomeHomeMetricHtmlBuild('Storage', pmssFormatBytes($quota['used'], 2, 0, true), 'of '.pmssFormatBytes($quota['total'], 2, 0, true),
-        array(array(pmssWelcomeHomeTone($quota['percent'], 90), $quota['percent'])), $meta);
+        array(array(pmssWelcomeHomeTone($quota['percent'], $warnAt, $noteAt), $quota['percent'])), $meta);
 }
 
 function pmssWelcomeHomeTrafficMetricHtmlBuild(array $traffic, $billingServiceId)
