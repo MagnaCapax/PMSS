@@ -10,6 +10,15 @@ bytes. `IopingTargetInputSafetyTest` covers these boundaries and replacement fau
 without host probes; execution stays on the testing machine, with changed-file
 PHP syntax checks on the devbox.
 
+Ioping sample and systemd duration extraction require a native positive integer
+match count before consuming captures. Malformed counts and zero matches retain
+the empty sample list or unavailable duration/quota, even when captures remain
+populated. Valid units, ordering, zero values, bare durations and quota projection
+stay unchanged within [ADR 0220's observation boundaries](adr/0220-runtime-value-and-command-observation-boundaries.md).
+`RuntimeMetricExtractionEvidenceSafetyTest` covers counts, non-conversion,
+extraction bypasses and throwable identity without host probes. Execute it on the
+testing machine; devbox verification is changed-file PHP syntax only.
+
 Network rule maintenance retains `scripts/lib/network/iptables.php` as the
 application facade (ADR 0179). `network/monitoringRules.php` owns accounting and
 loopback-owner rule generation; `network/rules.php` owns command parsing and
