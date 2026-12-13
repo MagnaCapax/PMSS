@@ -67,7 +67,8 @@ function pmssStorageHealthParseNvmeOutput(string $out, array $disk, ?array $prev
         '/num_err_log_entries\\s*:\\s*(\\d+)/i' => ['num_err_log_entries'],
         '/percentage_used\\s*:\\s*(\\d+)/i' => ['percentage_used'],
     ], array_fill_keys(['critical_warnings', 'temperature', 'media_errors', 'num_err_log_entries', 'percentage_used'], null));
-    if (preg_match('/temperature\\s*:\\s*([0-9]+)\\s*([KC])?/i', $out, $matches)) {
+    // Only native match success authorizes temperature captures and unit conversion.
+    if (preg_match('/temperature\\s*:\\s*([0-9]+)\\s*([KC])?/i', $out, $matches) === 1) {
         // Validate the raw sample before Kelvin conversion can hide a saturated cast.
         $temperature = pmssUnsignedDecimalIntParse($matches[1]);
         $metrics['temperature'] = $temperature === null ? null

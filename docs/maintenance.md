@@ -229,6 +229,14 @@ still printed, and the profiler records each step with `status=SKIP`.
 
 ## 3. Capture Structured Logs
 
+Storage-health parsing requires native matcher success before consuming NVMe
+temperature or mdstat array captures. Bitmap absence requires a native no-match;
+matcher failure leaves the observation unknown (ADRs 0173 and 0265). Valid
+measurements, units, array payloads and findings retain their existing behavior.
+`StorageHealthMatcherEvidenceSafetyTest` covers failed/partial matching, native
+results and throwable identity without host probes. Execution belongs on the
+testing machine; the devbox checks changed-file PHP syntax only.
+
 MOTD storage warnings ignore health-log records whose device labels, RAID fields
 or flags, or NVMe metrics contain malformed nested containers. Other accepted
 records remain available, including later lines. Valid warning text, encounter

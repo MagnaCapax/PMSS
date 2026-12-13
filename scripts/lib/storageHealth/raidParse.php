@@ -12,10 +12,12 @@ function pmssStorageHealthRaidBitmapParse(string $detail): ?bool
         return null;
     }
     // mdadm omits the field when absent; internal and external bitmaps both emit it.
-    if (preg_match('/^[ \t]*Intent Bitmap[ \t]*:[ \t]*([^\r\n]*)/m', $detail, $matches) === 1) {
+    $matched = preg_match('/^[ \t]*Intent Bitmap[ \t]*:[ \t]*([^\r\n]*)/m', $detail, $matches);
+    if ($matched === 1) {
         return trim($matches[1]) === '' ? null : true;
     }
-    return false;
+    // Only a native no-match proves absence; matcher failure leaves the bitmap unknown.
+    return $matched === 0 ? false : null;
 }
 
 /** Return unknown when mdstat has no member summary; counts and missing members both matter. */
@@ -42,7 +44,8 @@ function pmssStorageHealthRaidEntriesParse(string $mdstat, string $timestamp): a
     if (pmssFilesystemPathHasNulByte($mdstat)) return [];
     $entries = [];
     foreach (pmssConfigTextLines($mdstat, []) as $trimmed) {
-        if (preg_match('/^(md\\d+)\\s*:\\s*(\\w+)\\s+(raid\\d)\\s+(.*)$/', $trimmed, $matches)) {
+        // Failed matching cannot certify an array from partially populated captures.
+        if (preg_match('/^(md\\d+)\\s*:\\s*(\\w+)\\s+(raid\\d)\\s+(.*)$/', $trimmed, $matches) === 1) {
             $entries[] = [
                 'timestamp' => $timestamp,
                 'kind' => 'raid',
