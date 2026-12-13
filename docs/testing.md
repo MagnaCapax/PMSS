@@ -704,6 +704,13 @@ added, and the simplification objective remains unmet. This documentation record
 existing locks, not executed results. No PHP/shell files or symbols changed;
 tests remain on the testing VM/CI and devbox verification is diff review only.
 
+SMART acquisition in `storageHealth/deviceProbe.php` requires native `true` from
+the readability probe before command lookup or device access. Unknown observations
+use the existing unreadable-device entry. `StorageHealthSmartInventorySafetyTest`
+covers scalar/container refusals, untouched resources and conversion hooks, and
+readability throwable identity; existing native-success cases retain command bytes
+and parsed entries. Execute fixtures on testing machines; devbox checks PHP syntax.
+
 ### Lint Opt-ins (safe defaults)
 - To run all lints locally without impacting dev hosts:
   - `PMSS_LINT_CAMEL=1 scripts/testing/test-all.sh`

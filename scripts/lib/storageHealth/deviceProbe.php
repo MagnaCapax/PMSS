@@ -27,8 +27,9 @@ function pmssStorageHealthSnapshotSmart(array $disk, array $last, string $timest
     $dev = (string) ($disk['path'] ?? '');
     // Refuse unusable path bytes before filesystem access or shell quoting.
     // A readable relative filename can still become a smartctl option after shell quoting.
+    // Only native readability evidence may authorize command lookup and a device probe.
     $failure = $invalidFields !== [] || $dev === '' || pmssFilesystemPathHasNulByte($dev) || strpos($dev, '-') === 0
-        || !is_readable($dev) ? ['device_unreadable', 'device unreadable']
+        || is_readable($dev) !== true ? ['device_unreadable', 'device unreadable']
         : (pmssCommandPath('smartctl') === '' ? ['smartctl_missing', 'smartctl missing'] : null);
     if ($failure !== null) {
         return pmssStorageHealthEntryFinalize(pmssStorageHealthDeviceEntryBuild('smart', $disk, $timestamp, 1), [$failure[0]], $failure[1]);

@@ -7,6 +7,37 @@ require_once __DIR__.'/../../testing/processFixture.php';
 
 class StorageHealthSmartInventorySafetyTest extends TestCase
 {
+    /** Unknown readability cannot authorize lookup or probing, even when truthy. */
+    public function testReadabilityRequiresNativeTrueAndPreservesProbeFaults(): void
+    {
+        $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
+echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
+    $disk = ['path' => '/fixture/device'];
+    $arguments = [$disk, [], 'fixture'];
+    $probe = __NAMESPACE__.'\\pmssStorageHealthSnapshotSmart';
+    $expected = \pmssStorageHealthEntryFinalize(
+        \pmssStorageHealthDeviceEntryBuild('smart', $disk, 'fixture', 1),
+        ['device_unreadable'], 'device unreadable');
+    $events = [['readable', '/fixture/device']];
+    $failures = [];
+    foreach (array_merge([false, null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'true'],
+        $containers) as $index => $value) {
+        $GLOBALS['readable'] = $value;
+        if (operationObserve($probe, $arguments) !== [$expected, $events]) $failures[] = $index;
+    }
+    // Faults retain their original identity and stop acquisition at the same boundary.
+    foreach ([new \RuntimeException('readability fault'), new \Error('readability fault')] as $failure) {
+        $GLOBALS['faults'] = ['readable' => $failure];
+        [[$result, $caught], $observed] = operationObserve('pmssTestingOperationCapture', [$probe, $arguments]);
+        if ($result !== null || $caught !== $failure || $observed !== $events) $failures[] = get_class($failure);
+    }
+    unset($GLOBALS['faults'], $GLOBALS['readable']);
+    if (!is_resource($stream) || ftell($stream) !== 0) $failures[] = 'consumed stream';
+    return $failures;
+}));
+PHP));
+    }
+
     public function testMalformedInventoryUsesUnreadableEntryBeforeAcquisition(): void
     {
         $this->assertSame([array_fill(0, 65, [true, true]), true], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
@@ -87,7 +118,9 @@ PHP));
         return \PMSS\Testing\ProcessFixture\source('SmartInventorySafetyFixture', ['observe', 'operationObserve']).'require_once '.
             var_export($this->pmssRepoPath('scripts/lib/storageHealth.php'), true).'; require_once '.
             var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
-function is_readable($path) { return observe(['readable', $path], true, 'readable'); }
+function is_readable($path) {
+    return observe(['readable', $path], array_key_exists('readable', $GLOBALS) ? $GLOBALS['readable'] : true, 'readable');
+}
 function pmssCommandPath($name) { return observe(['lookup', $name], '/fixture/smartctl', 'lookup'); }
 function pmssStorageHealthProbeCommand($kind, $name, $command) {
     return observe(['probe', $kind, $name, $command], ['command' => $command, 'lock_exit_code' => 75], 'probe');
