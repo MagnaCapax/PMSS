@@ -381,6 +381,19 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   required by [ADR 0022](adr/0022-guiv-delivered-customer-files-must-be-self-contained.md);
   the operator-side qBittorrent copy cannot supply customer PHP (ADR 0016).
   The 2026-12-03 tracked-source DRY scan stopped at this prerequisite.
+  The 2026-12-13 mode-4 recheck inventoried 5,499 tracked paths, selecting
+  3,797 sources by extension, PHP prefix or shebang, including bundled code.
+  Eight-significant-line variable-normalized windows (200-byte minimum) found
+  827 overlapping three-file fingerprints. A separate 40-token comparison across
+  1,028 non-bundled, non-test PHP paths normalized variables and literals;
+  its 44 fingerprints spanned three file sets: these process selectors, legacy
+  panel-loader fallbacks and customer terminate/reap cleanup. Fingerprints do
+  not establish equivalence or exclude other duplication. Source review retained
+  the selector policies above and ADRs 0022/0322's delivery prerequisites.
+  Architectural/uncertainty stop: consolidation remains unmet; cumulative runtime
+  LOC delta 0, concepts delta 0. Only this record changed; documentation diff and
+  whitespace review apply. No symbols were deleted or PHP/shell files changed;
+  tests remain on the testing VM/CI, with cooling-period and harness paths intact.
 - [ ] Before sharing child-process cleanup across `etc/skel/bin/dockerLsioSeedHttp.php`,
   `etc/skel/bin/pmssAccountAgent.php` and `etc/skel/www/toggleAppRuntime.php`,
   verify a common helper's delivery to both account trees. Preserve each caller's
