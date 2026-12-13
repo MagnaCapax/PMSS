@@ -126,6 +126,16 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   alone would not remove these concepts. No complete reduction was established;
   the uncertainty stop leaves runtime LOC and concepts deltas at 0, without a
   new behavior lock. This records an unsuccessful selection, not completion.
+  The 2026-12-13 mode-3 devbox survey also inspected system-status probes,
+  sysctl preparation, rTorrent SCGI, customer statistics and client-store
+  helpers beyond the recent-file list. System status already shares catalog
+  evaluation and row projection ([ADR 0155](adr/0155-system-status-report-boundaries.md));
+  component-only calls deliberately skip version probes. Root security-log
+  cleanup rechecks free space before each candidate, unlike ordinary cleanup.
+  No safe net-negative arc was established: uncertainty stop, runtime LOC delta
+  0, concepts delta 0, no new behavior lock; simplification remains unmet.
+  Only this record changed; documentation whitespace review applies, and tests
+  remain on the testing VM/CI. No cooling-period or harness file changed.
   The port allocator recheck also found a transaction boundary that a future
   dispatch consolidation must preserve: `portManager/cli.php` reports allocation
   after `pmssPortManagerAssignServicePort()` releases its lock, but release
