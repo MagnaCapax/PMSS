@@ -3,6 +3,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 /** First-run capture faults use memory streams; no Docker command or signal runs. */
 class DockerLsioSeedCaptureSafetyTest extends TestCase
@@ -61,16 +62,12 @@ PHP;
             $input = in_array($case, ['empty-input', 'launch-failed'], true) ? null : "fixture-input\n";
             array_push($expected, ...array_fill(0, $keys === [] ? 1 : 2, [$result, true, false, $events, $launch, $input]));
         }
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$case, $keys]) foreach (caseKinds($keys, $keys !== []) as $kind) {
+        $script .= \pmssTestingProcessKeyedRowsSource($cases, <<<'PHP'
     $GLOBALS['case'] = $case;
     $GLOBALS['input'] = null;
     $rows[] = array_merge(operationTrace(__NAMESPACE__.'\\pmssDockerLsioSeedCapture',
         [['docker', 'exec', 'fixture-app', 'two words'], $case === 'empty-input' ? '' : "fixture-input\n"]), [$GLOBALS['launch'], $GLOBALS['input']]);
-}
-echo json_encode($rows);
-PHP;
+PHP);
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

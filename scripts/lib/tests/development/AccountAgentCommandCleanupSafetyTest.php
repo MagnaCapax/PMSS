@@ -4,6 +4,7 @@ namespace PMSS\Tests;
 require_once __DIR__.'/../common/TestCase.php';
 // processFixtureCapture.php records leaks before native fixture teardown.
 require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 /** Account command faults use memory streams; no child is launched or signalled. */
 class AccountAgentCommandCleanupSafetyTest extends TestCase
@@ -50,13 +51,9 @@ function proc_terminate($process) { return observe('terminate', $GLOBALS['case']
 function proc_close($process) { return release('reap', $process, 7); }
 PHP
             .$this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssAccountAgent.php', 'AccountAgentCommandCleanupFixture')
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$case, $keys]) foreach (caseKinds($keys, $keys !== []) as $kind) {
+            .\pmssTestingProcessKeyedRowsSource($cases, <<<'PHP'
     $rows[] = array_merge(operationTrace(__NAMESPACE__.'\\pmssAgentRun',
         [['fixture-command', 'two words'], ['PMSS_FIXTURE' => 'yes']]), [$GLOBALS['launch']]);
-}
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

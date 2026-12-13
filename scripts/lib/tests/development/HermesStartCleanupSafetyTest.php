@@ -3,6 +3,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssHermesRuntime.php';
 
 /** PID capture in etc/skel/bin/pmssHermesRuntime.php never launches a real process here. */
@@ -77,17 +78,13 @@ PHP;
                 ? [[$paths['pid'], "12345\n"], [$paths['port'], "24000\n"]] : [];
             array_push($expected, ...array_fill(0, $keys === [] ? 1 : 2, [$message, true, false, $events, $writes, $launch]));
         }
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$case, $keys]) foreach (caseKinds($keys, $keys !== []) as $kind) {
+        $script .= \pmssTestingProcessKeyedRowsSource($cases, <<<'PHP'
     $GLOBALS['case'] = $case;
     $GLOBALS['writes'] = [];
     $trace = operationMessageTrace(__NAMESPACE__.'\\pmssHermesStart', [$paths],
         $keys === [] ? null : $GLOBALS['faults'][end($keys)]);
     $rows[] = array_merge(array_slice($trace, 1), [$GLOBALS['writes'], $GLOBALS['launch']]);
-}
-echo json_encode($rows);
-PHP;
+PHP);
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

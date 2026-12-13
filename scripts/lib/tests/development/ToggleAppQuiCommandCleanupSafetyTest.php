@@ -3,6 +3,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 /** Memory-only CLI capture faults in etc/skel/www/toggleAppRuntime.php. */
 class ToggleAppQuiCommandCleanupSafetyTest extends TestCase
@@ -72,16 +73,12 @@ PHP;
             $input = in_array('write', $events, true) ? "fixture-service-secret\n" : null;
             array_push($expected, ...array_fill(0, $keys === [] ? 1 : 2, [$result, true, false, $events, $launch, $input]));
         }
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$case, $keys]) foreach (caseKinds($keys, $keys !== []) as $kind) {
+        $script .= \pmssTestingProcessKeyedRowsSource($cases, <<<'PHP'
     $GLOBALS['case'] = $case;
     $GLOBALS['input'] = null;
     $rows[] = array_merge(operationTrace(__NAMESPACE__.'\\pmssToggleAppQuiAccountCommand',
         ['/fixture/qui binary', '/fixture/qui config', 'fixtur01', 'fixture-service-secret', 'create-user']), [$GLOBALS['launch'], $GLOBALS['input']]);
-}
-echo json_encode($rows);
-PHP;
+PHP);
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
     }
 }

@@ -3,6 +3,15 @@
 
 require_once __DIR__.'/filesystem.php';
 
+/** Emit keyed process-case rows with caller-imported caseKinds(), retaining child top-level scope. */
+function pmssTestingProcessKeyedRowsSource(array $cases, string $body): string
+{
+    // Top-level destructuring must keep publishing case variables to the shims' $GLOBALS.
+    return '$cases = '.var_export($cases, true).'; $rows = [];'
+        .'foreach ($cases as [$case, $keys]) foreach (caseKinds($keys, $keys !== []) as $kind) {'
+        .$body."\n}\necho json_encode(\$rows);";
+}
+
 /** Capture result/message pairs, rethrowing faults outside the caller's original catch boundary. */
 function pmssTestingOperationMessageCapture(callable $operation, array $arguments = [], string $caughtClass = \Throwable::class): array
 {
