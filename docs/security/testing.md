@@ -73,6 +73,23 @@ event traces, error formatting and resource cleanup remain caller-owned.
 
 ## Customer command cleanup consolidation prerequisite
 
+The mode-4 recheck at `cfff77ba5` inventoried 5,513 tracked paths and selected
+3,717 source files by extension, PHP prefix or shebang, including bundled and
+extensionless sources. Variable-normalized three- and four-significant-line
+windows across 1,094 paths outside selected bundled and test/harness trees
+(95- and 115-byte minimums) found 14 and 12 overlapping three-file groups.
+Matches included facade preflights, iterator construction, imports and frontend
+setup; fingerprints do not establish equivalence or exclude other duplication.
+Ownership inspection, release manifests, fixture copying and standalone snapshot
+validation retain different traversal responsibilities. Reading the three
+facades and `PanelFacadeLoaderCompatibilityTest::testLegacyLoaderLoadsCompleteGroupsInOrder()`
+reconfirmed [ADR 0322](../adr/0322-panel-facade-legacy-loader-compatibility.md):
+the legacy loader must work without the batch API or a newly delivered helper.
+The architectural stop applies; no consolidation was implemented. Cumulative
+runtime LOC delta 0; concepts delta 0; the simplification objective remains unmet.
+Cooling-period and protected harness files are unchanged. Documentation whitespace
+review applies; no PHP/shell files or symbols changed, and tests remain on CI/the VM.
+
 The duplicate account command cleanup remains blocked by the delivery prerequisite
 in [ADR 0022](../adr/0022-guiv-delivered-customer-files-must-be-self-contained.md)
 and `docs/TODO.md`. Before extraction, retain the memory-stream fault coverage in
