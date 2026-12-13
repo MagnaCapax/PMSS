@@ -25,6 +25,13 @@ throwable cleanup remain unchanged. `RestartUserLogCloseSafetyTest` covers these
 boundaries with memory streams; tests run on the testing machine, with changed-file
 PHP syntax checks on the devbox.
 
+The restart audit path's control-byte check requires a native integer `0`
+before path validation, JSON encoding or filesystem access. Failed or malformed
+matcher observations return `false`; matcher exceptions and errors propagate
+unchanged. Valid paths retain their exact bytes and existing audit behavior.
+`RestartUserLogPathMatcherSafetyTest` intercepts matching and acquisition without
+host I/O; execution stays on the testing machine, with changed-file PHP lint here.
+
 Snapshot logging in `scripts/lib/runtime/snapshot.php` requires native `true`
 from private-mode enforcement and an available serialization lock before invoking
 the collection callback. False or malformed mode or lock results retain status 1,

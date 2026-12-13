@@ -4,8 +4,8 @@ require_once dirname(__DIR__).'/pathSafety.php';
 /** Append exactly one safe JSON audit record for a restart invocation. */
 function pmssRestartUserLogWrite(array $record, string $path = '/var/log/pmss/restartUser.log'): bool
 {
-    // Reject malformed input before creating the log directory or target file.
-    if (preg_match('/[\r\n\0]/', $path) === 1 || !pmssPathSegmentsAreSafe($path, true)) return false;
+    // Only a successful no-match authorizes path probes or creation of an audit target.
+    if (preg_match('/[\r\n\0]/', $path) !== 0 || !pmssPathSegmentsAreSafe($path, true)) return false;
     $json = json_encode($record, JSON_UNESCAPED_SLASHES);
     if (!is_string($json)) return false;
 
