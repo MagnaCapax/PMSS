@@ -669,6 +669,19 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   concepts delta 0. No runtime, cooling-period or harness changes; documentation
   whitespace review only, with test execution left to the testing VM/CI.
 
+  The mode-4 recheck at `872b4d64e` inventoried 5,516 tracked paths and
+  selected 3,814 sources by extension, PHP prefix or shebang. Complete-body
+  comparisons across all 2,644 PHP files found two variable-normalized groups
+  of at least 35 tokens with three or more copies, both in bundled login adapters.
+  Additional literal normalization outside selected bundled trees matched test
+  shapes. Eight-significant-line comparisons across 1,129 non-test, non-bundled
+  PHP/shell/JavaScript/CSS files found seven overlapping three-file groups, all
+  in these facade fallbacks. These thresholds do not exclude other duplication.
+  Source and legacy-loader assertion review reconfirmed ADR 0322's delivery
+  prerequisite. The architectural stop applies: consolidation remains unmet;
+  cumulative runtime LOC delta 0; concepts delta 0. Only this record changed;
+  documentation whitespace review applies, with tests left to the testing VM/CI.
+
 ## Recently Completed
 
 - Single-run locking for updates is implemented (lock + JSON events) in `ab31f8b`.
