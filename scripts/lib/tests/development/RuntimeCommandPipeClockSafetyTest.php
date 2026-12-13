@@ -102,9 +102,9 @@ function microtime($asFloat) {
     return $GLOBALS['now'];
 }
 function clockObserve($start, $now, $timeout = 10, $limit = 0, $mirror = false, $diagnostic = 'stream failed', $fault = null) {
-    $GLOBALS['events'] = $GLOBALS['faults'] = []; $GLOBALS['done'] = false; $GLOBALS['polls'] = 0;
-    $GLOBALS['now'] = $now; $GLOBALS['clockFault'] = $fault; $GLOBALS['mirroredError'] = '';
-    $pipes = $GLOBALS['pipes'] = [1 => \pmssTestingMemoryStreamCreate(), 2 => \pmssTestingMemoryStreamCreate()];
+    $GLOBALS['events'] = $GLOBALS['faults'] = []; $GLOBALS['done'] = false;
+    $GLOBALS['now'] = $now; $GLOBALS['clockFault'] = $fault;
+    $pipes = pipesStart();
     [[$result, $caught], $mirrored] = \pmssTestingStdoutCapture('pmssTestingOperationCapture',
         [__NAMESPACE__.'\\pmssCommandOutputPipesDrain', [$pipes, $timeout, $start, $limit, $mirror, $diagnostic]]);
     $live = \pmssTestingStreamLeaksClose($pipes);

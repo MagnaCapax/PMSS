@@ -57,14 +57,13 @@ PHP
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as $case) {
-    $GLOBALS['pipes'] = [1 => \pmssTestingMemoryStreamCreate(), 2 => \pmssTestingMemoryStreamCreate()];
-    $GLOBALS['steps'] = $case['steps']; $GLOBALS['eof'] = [1 => false, 2 => false];
-    $GLOBALS['selects'] = 0; $GLOBALS['reads'] = []; $GLOBALS['mirroredError'] = '';
+    $pipes = pipesStart();
+    $GLOBALS['steps'] = $case['steps']; $GLOBALS['eof'] = [1 => false, 2 => false]; $GLOBALS['selects'] = 0;
     [$observation, $mirroredOutput] = \pmssTestingStdoutCapture('pmssTestingOperationMessageCapture',
         [__NAMESPACE__.'\\pmssCommandOutputPipesDrain',
-            [$GLOBALS['pipes'], $case['timeout'], 100.0, $case['limit'], $case['mirror'], $case['diagnostic']]]);
+            [$pipes, $case['timeout'], 100.0, $case['limit'], $case['mirror'], $case['diagnostic']]]);
     // Draining borrows the streams; observe ownership before shared fixture cleanup.
-    $live = \pmssTestingStreamLeaksClose($GLOBALS['pipes']);
+    $live = \pmssTestingStreamLeaksClose($pipes);
     $results[] = [$observation, $GLOBALS['selects'], $GLOBALS['reads'], $live,
         $mirroredOutput, $GLOBALS['mirroredError']];
 }

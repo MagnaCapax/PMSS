@@ -87,9 +87,7 @@ $failures = [];
 foreach ([[1 => '+out', 2 => '+err'], [1 => '', 2 => '']] as $suffix) foreach ([false, true] as $expired) {
 foreach ($cases as $case) foreach ([0, 3] as $limit) foreach (['', 'stream failed'] as $diagnostic) {
     foreach ([false, true] as $mirror) foreach ([0, 10] as $timeout) {
-        $GLOBALS['polls'] = 0;
-        $GLOBALS['reads'] = []; $GLOBALS['mirroredError'] = '';
-        $pipes = [1 => \pmssTestingMemoryStreamCreate(), 2 => \pmssTestingMemoryStreamCreate()];
+        $pipes = pipesStart();
         try {
             $text = $GLOBALS['prefix'];
             foreach ($case[3] as $slot) $text[$slot] .= $GLOBALS['suffix'][$slot];

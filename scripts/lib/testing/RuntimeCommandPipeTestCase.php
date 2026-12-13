@@ -15,6 +15,11 @@ abstract class RuntimeCommandPipeTestCase extends TestCase
             .var_export(__DIR__.'/outputFixture.php', true).';'.<<<'PHP'
 function fwrite($stream, $chunk) { $GLOBALS['mirroredError'] .= $chunk; return strlen($chunk); }
 function fflush($stream) { return true; }
+/** Begin one memory-only drain case; callers retain fault state and survivor checks before cleanup. */
+function pipesStart(): array {
+    $GLOBALS['polls'] = 0; $GLOBALS['reads'] = []; $GLOBALS['mirroredError'] = '';
+    return $GLOBALS['pipes'] = [1 => \pmssTestingMemoryStreamCreate(), 2 => \pmssTestingMemoryStreamCreate()];
+}
 PHP
             .$shims.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', $namespace);
     }

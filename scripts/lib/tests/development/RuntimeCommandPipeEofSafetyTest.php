@@ -37,8 +37,7 @@ echo json_encode(\pmssTestingTextContainerCapture('1', static function ($contain
             foreach ([['', ''], ["out\0bytes\n", "err\0bytes\n"]] as $text) {
                 $GLOBALS['text'] = [1 => $text[0], 2 => $text[1]];
                 $GLOBALS['eof'] = [1 => $other, 2 => $other]; $GLOBALS['eof'][$slot] = $value;
-                $GLOBALS['polls'] = 0; $GLOBALS['reads'] = []; $GLOBALS['mirroredError'] = '';
-                $pipes = $GLOBALS['pipes'] = [1 => \pmssTestingMemoryStreamCreate(), 2 => \pmssTestingMemoryStreamCreate()];
+                $pipes = pipesStart();
                 try {
                     // The first poll captures both streams. Only native false may request a second read.
                     $malformed = !is_bool($value);

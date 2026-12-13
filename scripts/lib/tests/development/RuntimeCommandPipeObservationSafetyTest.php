@@ -39,8 +39,7 @@ echo json_encode(\pmssTestingTextContainerCapture('1', static function ($contain
         foreach ([1, 2] as $slot) foreach ([0, 3] as $limit) foreach (['', 'stream failed'] as $diagnostic) {
             foreach ([false, true] as $mirror) {
                 $GLOBALS['field'] = $field; $GLOBALS['value'] = $value; $GLOBALS['slot'] = $slot;
-                $GLOBALS['phase'] = 0; $GLOBALS['mirroredError'] = '';
-                $pipes = $GLOBALS['pipes'] = [1 => \pmssTestingMemoryStreamCreate(), 2 => \pmssTestingMemoryStreamCreate()];
+                $GLOBALS['phase'] = 0; $pipes = pipesStart();
                 try {
                     // Expect complete prefix bytes independently of the polling implementation.
                     $stdout = $limit > 0 ? substr($GLOBALS['text'][1], -$limit) : $GLOBALS['text'][1];
@@ -88,8 +87,7 @@ $failures = []; $count = 0;
 foreach ([0, 1, 8191, 8192] as $size) foreach ([1, 2] as $slot)
 foreach ([0, 3] as $limit) foreach ([false, true] as $mirror) {
     $GLOBALS['chunk'] = $chunk = substr(str_repeat("x\0", 4096), 0, $size);
-    $GLOBALS['slot'] = $slot; $GLOBALS['reads'] = []; $GLOBALS['polls'] = 0; $GLOBALS['mirroredError'] = '';
-    $pipes = $GLOBALS['pipes'] = [1 => \pmssTestingMemoryStreamCreate(), 2 => \pmssTestingMemoryStreamCreate()];
+    $GLOBALS['slot'] = $slot; $pipes = pipesStart();
     try {
         [$actual, $mirrored] = \pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssCommandOutputPipesDrain',
             [$pipes, 0, 100.0, $limit, $mirror, 'stream failed']);
