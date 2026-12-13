@@ -2313,3 +2313,17 @@ Cumulative runtime LOC delta 0; concepts delta 0. Only this audit record changed
 no PHP/shell files or symbols changed. Documentation diff/whitespace review
 applies; tests remain on the testing VM/CI. Cooling-period and protected harness
 paths remain unchanged.
+
+The 2026-12-13 mode-3 recheck inspected older subsystem owners alongside the
+candidate list and searched exact five-significant-line PHP windows across
+operator libraries, including pairs rather than requiring three matching files.
+Matches included account identity-drop scaffolding, stderr excerpt cleanup and
+recursive-iterator construction; these fragments alone do not prove equivalent
+surrounding policies. The largest library candidate remains WireGuard guide
+provisioning. Reading its bootstrap and address-sync paths reconfirmed the
+credential-transport prerequisite documented above, so the architectural stop
+applies before implementation. Cumulative runtime LOC delta 0; concepts delta 0;
+no new behavior lock was added, and the simplification objective remains unmet.
+Only this record changed. Documentation diff/whitespace review applies; no
+PHP/shell syntax checks or deleted-symbol searches apply. Tests remain on the
+testing VM/CI; cooling-period and protected harness paths remain unchanged.
