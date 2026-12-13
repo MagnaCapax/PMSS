@@ -410,9 +410,9 @@ Once a split is present in the baseline, list its modules explicitly rather than
 retaining existence guards or function-source slicing for the former unsplit layout.
 
 Check automated-lane test selection before extending a shared fixture module.
-At `80ecdf0ad`, literal filename searches found 139 development files naming
-`inputFixture.php` and 243 naming `processFixture.php` or
-`processFixtureCapture.php`. Both already exceed this lane's 100-selected-test
+At `0f2d3542f`, literal filename searches found 159 development files naming
+`inputFixture.php` and 271 naming `processFixture.php`.
+Both already exceed this lane's 100-selected-test
 limit before indirect consumers are traced. Consolidating setup into these
 modules therefore needs a landing outside that scope limit; a new parallel
 helper solely to evade selection would not justify duplicating their operation.
@@ -429,6 +429,19 @@ The facades and compatibility fixture retain [ADR 0322's delivery prerequisite](
 and absent-batch-API contract. The architectural stop applies: no extraction or new behavior lock;
 runtime LOC delta 0 and concepts delta 0. Consolidation remains unmet. Runtime,
 cooling-period and protected harness files stay untouched. Only documentation changed; tests stay on CI/the VM.
+
+The mode-4 survey at `0f2d3542f` selected 3,713 source candidates from 5,509
+tracked paths by PHP/shell/JavaScript extension, PHP prefix or shebang.
+Four-significant-line variable-normalized windows across 1,093 paths outside
+selected bundled and test/harness trees found 11 overlapping three-file groups.
+Literal-normalized windows and PHP body comparisons, including embedded fixture
+source, also selected candidates; these fingerprints do not prove equivalence
+or exclude other duplication. Review of the three facades and the legacy-loader
+test reconfirmed ADR 0322's delivery prerequisite. The architectural stop applies:
+no extraction, cumulative runtime LOC delta 0, concepts delta 0; consolidation
+remains unmet. Documentation diff/whitespace review applies; no PHP/shell files
+or symbols changed. Tests remain on the testing VM/CI; the devbox lesson records
+the boundary. Cooling-period and protected harness files remain unchanged.
 
 Refactor selection must also inspect existing source-location dependencies:
 `QbittorrentWatchdogPortsTest` slices `pmssPortManagerRequestServicePort()` from
