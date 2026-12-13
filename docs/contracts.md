@@ -143,6 +143,12 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   optional-probe order and exception propagation stay unchanged.
   `RuntimeForkDiagnosticsIdentitySafetyTest` intercepts these observations;
   execution stays on the testing machine, with changed-file PHP lint here.
+  Memory-counter and cgroup-event extraction requires native integer `1` from
+  the matcher before consuming captures. Failed, absent or malformed match
+  evidence omits only the affected field, even with plausible captures present.
+  Native matching preserves diagnostic bytes, field order and valid siblings;
+  matcher throwables propagate unchanged. `RuntimeForkDiagnosticsMatcherSafetyTest`
+  covers these boundaries without host probes on the testing machine.
 
 - `pmssCliEntrypointScriptResolve()` requires nonempty, NUL-free canonical path
   strings before probing a base directory or target script. Directory/file probes

@@ -82,12 +82,12 @@ function pmssDumpForkDiagnostics(string $context, ?callable $logger = null): voi
 
     $meminfoRaw = $readTrim('/proc/meminfo', 16384);
     if ($meminfoRaw !== null) {
-        // Render only representable counters, retaining the established diagnostic order.
+        // Native matches alone authorize representable counters in the established diagnostic order.
         $wanted = ['MemAvailable' => 'avail', 'MemTotal' => 'total', 'SwapFree' => 'swap_free',
             'SwapTotal' => 'swap_total', 'Committed_AS' => 'committed', 'CommitLimit' => 'commit_limit'];
         $vals = [];
         foreach ($wanted as $key => $label) {
-            if (preg_match('/^'.$key.':\s+([0-9]+)\s+kB$/m', $meminfoRaw, $match)
+            if (preg_match('/^'.$key.':\s+([0-9]+)\s+kB$/m', $meminfoRaw, $match) === 1
                 && ($value = pmssUnsignedDecimalIntParse($match[1])) !== null) {
                 $vals[] = $label.'='.sprintf('%0.1fMiB', $value / 1024.0);
             }
@@ -142,7 +142,7 @@ function pmssDumpForkDiagnostics(string $context, ?callable $logger = null): voi
                 $line .= sprintf(' %s=%s/%s', $label, $group === 'memory' ? $fmtBytes($values['current']) : ($values['current'] ?? 'n/a'), $group === 'memory' ? $fmtBytes($values['max']) : ($values['max'] ?? 'n/a'));
             }
             foreach ($events as $event) {
-                if ($values['events'] !== null && preg_match('/^'.$event.'\s+([0-9]+)$/m', $values['events'], $m)) $line .= ' '.$label.'.events.'.$event.'='.$m[1];
+                if ($values['events'] !== null && preg_match('/^'.$event.'\s+([0-9]+)$/m', $values['events'], $m) === 1) $line .= ' '.$label.'.events.'.$event.'='.$m[1];
             }
         }
         $log($line);
