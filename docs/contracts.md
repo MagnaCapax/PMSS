@@ -2671,6 +2671,16 @@ Automation often invokes these utilities; below are expected inputs and effects.
   still leaves `pmssWelcomeRequireLocalHelpers()` undefined, as asserted by
   `testLegacyLoaderLoadsCompleteGroupsInOrder()`. Defining a facade-local batch
   replacement would change that observable contract (ADR 0322).
+  The DRY recheck at `63f8fb4ae` inventoried 3,808 source paths among 5,510
+  tracked paths. Four-line comparisons across 1,107 first-party runtime sources
+  (90-byte minimum, variable normalization) found 17 three-file window groups;
+  named-function comparisons across 1,033 PHP-bearing runtime paths found no
+  three-file group of at least 35 tokens after variable/identifier/literal
+  normalization. These thresholds do not exclude other duplication. Reviewing
+  the facades and compatibility test reconfirmed the delivery prerequisite
+  above; the architectural stop applies. No extraction was made: runtime LOC
+  delta 0, concepts delta 0; consolidation remains unmet. Cooling-period and
+  protected harness files stay unchanged; tests remain on the testing VM/CI.
 - `statsLive.php` (loaded by `stats.php` through `pmssWelcomeRequireLocalHelper()`; the block is simply absent when the helper has not arrived) prints
   the "Node load vs. your share" block from two root-written artifacts: `/var/lib/pmss/public/node-live.json` (node sums) and
   `/var/lib/pmss/live/<own user>.json` (own samples, `root:<user> 0640`). Customers never receive another account's samples (ADR 0126).
