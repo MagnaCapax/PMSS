@@ -2,18 +2,15 @@
 /** Verify selection integrity in scripts/lib/runtime/commandPipes.php using memory-only observations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/RuntimeCommandPipeTestCase.php';
 
-class RuntimeCommandPipeSelectionSafetyTest extends TestCase
+class RuntimeCommandPipeSelectionSafetyTest extends RuntimeCommandPipeTestCase
 {
     /** Refuse inconsistent counts and foreign, duplicated or retired streams before consuming any selection. */
     public function testSelectionEvidencePreservesCaptureAndCallerOwnership(): void
     {
         $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
-            'namespace CommandPipeSelectionFixture; require '
-            .var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';require '
-            .var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';require '
-            .var_export($this->pmssRepoPath('scripts/lib/testing/processFixture.php'), true).';'.<<<'PHP'
+            $this->pmssCommandPipeFixture('CommandPipeSelectionFixture', <<<'PHP'
 function microtime($asFloat = false) { return 100.0; }
 function feof($stream) {
     $slot = array_search($stream, $GLOBALS['pipes'], true);
@@ -34,11 +31,9 @@ function fread($stream, $length) {
     $GLOBALS['reads'][] = $slot;
     return $GLOBALS['phase'] < 3 ? $GLOBALS['prefix'][$slot] : $GLOBALS['suffix'][$slot];
 }
-function fwrite($stream, $chunk) { $GLOBALS['mirroredError'] .= $chunk; return strlen($chunk); }
-function fflush($stream) { return true; }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', 'CommandPipeSelectionFixture').<<<'PHP'
+        ).<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers, $unread) {
     $pipes = $GLOBALS['pipes'] = [1 => \pmssTestingMemoryStreamCreate(), 2 => \pmssTestingMemoryStreamCreate()];
     $foreign = \pmssTestingMemoryStreamCreate('foreign bytes');

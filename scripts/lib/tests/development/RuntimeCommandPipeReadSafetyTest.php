@@ -2,9 +2,9 @@
 /** Verify command pipe read failures and capture compatibility with memory-only I/O. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/RuntimeCommandPipeTestCase.php';
 
-class RuntimeCommandPipeReadSafetyTest extends TestCase
+class RuntimeCommandPipeReadSafetyTest extends RuntimeCommandPipeTestCase
 {
     public function testReadFailuresUseTheSelectFailurePathWithoutPollingAgain(): void
     {
@@ -31,8 +31,7 @@ class RuntimeCommandPipeReadSafetyTest extends TestCase
                 $this->captureCaseAdd($cases, $expected, [[1, 'output'], [2, 'error'], null], 3, $diagnostic, $mirror, 0);
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson('namespace CommandPipeReadFixture; require '
-            .var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->pmssCommandPipeFixture('CommandPipeReadFixture', <<<'PHP'
 function microtime($asFloat = false) { return 100.0; }
 function feof($stream) {
     return $GLOBALS['eof'][array_search($stream, $GLOBALS['pipes'], true)];
@@ -53,10 +52,8 @@ function fread($stream, $length) {
     if (!empty($GLOBALS['readStep'][2])) $GLOBALS['eof'][$slot] = true;
     return $chunk;
 }
-function fwrite($stream, $chunk) { $GLOBALS['mirroredError'] .= $chunk; return strlen($chunk); }
-function fflush($stream) { return true; }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', 'CommandPipeReadFixture')
+        )
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as $case) {

@@ -2,16 +2,14 @@
 /** Verify borrowed command-pipe lifetime boundaries with memory streams and intercepted polling. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/RuntimeCommandPipeTestCase.php';
 
-final class RuntimeCommandPipeLifetimeSafetyTest extends TestCase
+final class RuntimeCommandPipeLifetimeSafetyTest extends RuntimeCommandPipeTestCase
 {
     /** Load scripts/lib/runtime/commandPipes.php's drainer beside deterministic stream callbacks. */
     private function fixture(): string
     {
-        return 'namespace CommandPipeLifetimeFixture; require_once '
-            .var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';require_once '
-            .var_export($this->pmssRepoPath('scripts/lib/testing/processFixture.php'), true).';'.<<<'PHP'
+        return $this->pmssCommandPipeFixture('CommandPipeLifetimeFixture', <<<'PHP'
 function closeAt($phase, $slot) {
     [$selected, $trigger, $target] = $GLOBALS['case'];
     $poll = in_array($phase, ['eof', 'retired'], true) ? 1 : 2;
@@ -49,8 +47,6 @@ function fread($stream, $length) {
     closeAt('read', $slot);
     return $GLOBALS['polls'] === 1 ? $GLOBALS['prefix'][$slot] : $GLOBALS['suffix'][$slot];
 }
-function fwrite($stream, $chunk) { $GLOBALS['mirroredError'] .= $chunk; return strlen($chunk); }
-function fflush($stream) { return true; }
 function microtime($asFloat = false) {
     // Let retirement coincide with an expired deadline without sleeping or launching a child.
     return $GLOBALS['expired'] && (!\is_resource($GLOBALS['pipes'][1]) || !\is_resource($GLOBALS['pipes'][2]))
@@ -58,7 +54,7 @@ function microtime($asFloat = false) {
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', 'CommandPipeLifetimeFixture');
+        );
     }
 
     public function testClosedChannelsUseStreamFailureWithoutLosingCapturedBytesOrOtherStreams(): void

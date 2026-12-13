@@ -2,18 +2,15 @@
 /** Verify command-pipe observation types before reads, concatenation or mirroring. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/RuntimeCommandPipeTestCase.php';
 
-class RuntimeCommandPipeObservationSafetyTest extends TestCase
+class RuntimeCommandPipeObservationSafetyTest extends RuntimeCommandPipeTestCase
 {
     public function testMalformedObservationsRetainCapturedBytesAndCallerOwnership(): void
     {
         // The shared capture also proves no conversion hooks or input-stream consumption ran.
         $this->assertSame([[688, []], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('CommandPipeObservationFixture', ['observe'])
-            .'require '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
-            .'require '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'.<<<'PHP'
+            $this->pmssCommandPipeFixture('CommandPipeObservationFixture', <<<'PHP'
 function microtime($asFloat = false) { return 100.0; }
 function feof($stream) { return false; }
 function stream_select(&$read, &$write, &$except, $seconds, $microseconds) {
@@ -28,11 +25,9 @@ function fread($stream, $length) {
     return observe(['read', $slot, $length], $GLOBALS['phase'] < 3
         ? $GLOBALS['text'][$slot] : $GLOBALS['value'], 'read');
 }
-function fwrite($stream, $chunk) { $GLOBALS['mirroredError'] .= $chunk; return strlen($chunk); }
-function fflush($stream) { return true; }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', 'CommandPipeObservationFixture').<<<'PHP'
+        ).<<<'PHP'
 $GLOBALS['text'] = [1 => "out\0bytes\n", 2 => "err\0bytes\n"];
 echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
     $failures = []; $count = 0;
@@ -76,8 +71,7 @@ PHP));
     /** Native reads through the requested byte limit retain binary bytes, tails and mirror sinks. */
     public function testReadSizeBoundaryPreservesValidCapture(): void
     {
-        $this->assertSame([32, []], $this->pmssRunInlinePhpJson('namespace CommandPipeReadSizeFixture; require '
-            .var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'.<<<'PHP'
+        $this->assertSame([32, []], $this->pmssRunInlinePhpJson($this->pmssCommandPipeFixture('CommandPipeReadSizeFixture', <<<'PHP'
 function feof($stream) { return $GLOBALS['reads'] !== []; }
 function stream_select(&$read, &$write, &$except, $seconds, $microseconds) {
     ++$GLOBALS['polls'];
@@ -88,10 +82,8 @@ function fread($stream, $length) {
     $GLOBALS['reads'][] = [array_search($stream, $GLOBALS['pipes'], true), $length];
     return $GLOBALS['chunk'];
 }
-function fwrite($stream, $chunk) { $GLOBALS['mirroredError'] .= $chunk; return strlen($chunk); }
-function fflush($stream) { return true; }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', 'CommandPipeReadSizeFixture').<<<'PHP'
+        ).<<<'PHP'
 $failures = []; $count = 0;
 foreach ([0, 1, 8191, 8192] as $size) foreach ([1, 2] as $slot)
 foreach ([0, 3] as $limit) foreach ([false, true] as $mirror) {
