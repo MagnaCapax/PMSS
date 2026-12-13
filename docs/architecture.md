@@ -655,6 +655,11 @@ Keep the canonical installer/update details under `docs/install.md` and
   legacy repair and `maintenanceAccount.php` owns account convergence. Optional
   checks share ordered phase/exit-policy metadata, and summary accounting feeds
   both the return value and JSON event directly (ADR 0275).
+  Resume signatures remain distinct from the incomplete-run marker in
+  `runtime/userMaintenanceState.php`: completion markers authorize per-account
+  resume skips, while the timestamped JSON marker records a skipped maintenance
+  tail and is cleared by a complete summary. Their path predicates, payloads and
+  lifecycle decisions must survive any consolidation of their similar writes.
   `filesystem.php` retains ordered skeleton delivery. Its path maintenance,
   guarded text patches and legacy panel-index repair live in `filesystemPaths.php`,
   `filesystemPatch.php` and `panelCompatibility.php`. `panelFiles.php` supplies
