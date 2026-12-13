@@ -2,6 +2,19 @@
 
 This short checklist makes it easy to rehearse and diagnose an update.
 
+The mode-3 quota survey retained the customer readers' separate contracts.
+`index.php::pmssLocalFrameQuotaSizeToBytes()` removes every `*`, permits whitespace
+before a unit and returns integer bytes; its quota payload requires a parseable
+hard limit. `statsAccountResourcesState.php::pmssAccountResourcesQuotaParse()`
+accepts only a trailing `*`, rejects nonfinite or integer-range-overflowing sizes,
+returns floats and does not parse the hard-limit token. Sharing one acceptance
+policy would change existing behavior or relax validation. The older quota
+maintenance and snapshot modules were also reviewed, alongside statistics,
+provisioning and service helpers; no safe, substantial net-negative arc was
+established. The uncertainty stop applies: runtime LOC delta 0, concepts delta 0,
+no new behavior lock; the simplification objective remains unmet. Runtime and
+tests are unchanged; test execution stays on the testing VM/CI.
+
 The ioping probe requires string evidence from lock-name replacement before
 resolving a lock path or launching capture. Non-text observations retain the
 unavailable result without conversion or stream consumption. Native replacement
