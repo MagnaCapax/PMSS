@@ -11,7 +11,10 @@ class StorageBenchmarkMdSyncValueSafetyTest extends TestCase
 
     public function testNonTextReadsSkipConversionAndContinueScanning(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $expected = array_merge(...array_fill(0, 18, [
+            [null, $this->scanEvents(['md0'])], ['md1 recover', $this->scanEvents(['md0', 'md1'])],
+        ]));
+        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 \PMSS\Testing\ProcessFixture\warningsThrow();
 echo json_encode(\pmssTestingTextContainerCapture('resync', static function ($containers) use ($first, $second, $third) {
     $rows = [];
@@ -24,16 +27,13 @@ echo json_encode(\pmssTestingTextContainerCapture('resync', static function ($co
     }
     return $rows;
 }));
-PHP;
-        $expected = array_merge(...array_fill(0, 18, [
-            [null, $this->scanEvents(['md0'])], ['md1 recover', $this->scanEvents(['md0', 'md1'])],
-        ]));
-        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testNulValuesCannotBecomeRecognizedActivitiesAfterTrimming(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 25, [null, $this->scanEvents(['md0'])]),
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ($actions as $action) {
     foreach (["\0".$action, $action."\0", " \0".$action."\0\n", $action."\0suffix",
@@ -43,14 +43,16 @@ foreach ($actions as $action) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 25, [null, $this->scanEvents(['md0'])]),
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testValidActivityNamesKeepWhitespaceNormalizationAndResultBytes(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $expected = [];
+        foreach (self::ACTIONS as $action) {
+            $expected = array_merge($expected, array_fill(0, 3, ['md0 '.$action, $this->scanEvents(['md0'])]));
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ($actions as $action) {
     foreach ([$action, $action."\n", " \t".$action."\r\n"] as $raw) {
@@ -59,17 +61,18 @@ foreach ($actions as $action) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach (self::ACTIONS as $action) {
-            $expected = array_merge($expected, array_fill(0, 3, ['md0 '.$action, $this->scanEvents(['md0'])]));
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testUnavailableAndInactiveValuesKeepNullAndContinueToTheFirstBusyArray(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $expected = array_merge(...array_fill(0, 7, [
+            [null, $this->scanEvents(['md0'])], ['md1 recover', $this->scanEvents(['md0', 'md1'])],
+        ]));
+        $events = $this->scanEvents(['md0', 'md1']);
+        array_splice($events, 2, 1);
+        $expected[] = ['md1 reshape', $events];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ([false, '', " \t\r\n", "idle\n", "frozen\n", "unknown\n", "\0resync\0\n"] as $raw) {
     // Test both no activity and a later busy array; a third busy array must never be read.
@@ -84,14 +87,7 @@ $GLOBALS['values'] = [$first => 'resync', $second => 'reshape'];
 $GLOBALS['unreadable'] = $first;
 $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkMdSyncBusy', ['/fixture/sys/block']);
 echo json_encode($rows);
-PHP;
-        $expected = array_merge(...array_fill(0, 7, [
-            [null, $this->scanEvents(['md0'])], ['md1 recover', $this->scanEvents(['md0', 'md1'])],
-        ]));
-        $events = $this->scanEvents(['md0', 'md1']);
-        array_splice($events, 2, 1);
-        $expected[] = ['md1 reshape', $events];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Pin discovery and observation order independently of the scan implementation. */

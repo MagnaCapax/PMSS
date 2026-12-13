@@ -9,7 +9,13 @@ class StorageBenchmarkHomeDeviceEvidenceSafetyTest extends TestCase
 {
     public function testMalformedBooleanObservationsCannotCertifyDeviceOrMdStatus(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
+        $expected = array_merge(
+            array_fill(0, 20, $this->expected('device', null, 'mount device is not a readable block device')),
+            array_fill(0, 20, $this->expected('directory', null, 'unable to read md array status')),
+            array_fill(0, 20, $this->expected('exists', null, 'unable to read md array status'))
+        );
+        // No object conversion or stream consumption is needed to reject non-booleans.
+        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
 \PMSS\Testing\ProcessFixture\warningsThrow();
 echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers) use ($resolve) {
     $rows = [];
@@ -22,19 +28,22 @@ echo json_encode(\pmssTestingTextContainerCapture('1', static function ($contain
     }
     return $rows;
 }));
-PHP;
-        $expected = array_merge(
-            array_fill(0, 20, $this->expected('device', null, 'mount device is not a readable block device')),
-            array_fill(0, 20, $this->expected('directory', null, 'unable to read md array status')),
-            array_fill(0, 20, $this->expected('exists', null, 'unable to read md array status'))
-        );
-        // No object conversion or stream consumption is needed to reject non-booleans.
-        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testNativeBooleansKeepProbeOrderMetadataAndMissingCounterPolicy(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
+        $md = ['array_state' => 'clean', 'degraded' => 0, 'level' => 'raid0'];
+        $this->assertSame([
+            $this->expected('device', null, 'mount device is not a readable block device'),
+            $this->expected('directory'),
+            $this->expected('exists', $md),
+            $this->expected('exists', null, 'unable to read md array status'),
+            $this->expected('exists', array_replace($md, ['level' => 'linear'])),
+            $this->expected('exists', null, 'unable to read md array status'),
+            $this->expected('status', array_replace($md, ['degraded' => 2])),
+            $this->expected('status', array_replace($md, ['level' => 'raid10'])),
+        ], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
 $rows = [];
 // Missing counters are tolerated only for nonredundant arrays; present counters skip the existence probe.
 foreach ([['device' => false], ['directory' => false], [], ['exists' => true],
@@ -46,18 +55,7 @@ foreach ([['device' => false], ['directory' => false], [], ['exists' => true],
     $rows[] = operationObserve($resolve);
 }
 echo json_encode($rows);
-PHP;
-        $md = ['array_state' => 'clean', 'degraded' => 0, 'level' => 'raid0'];
-        $this->assertSame([
-            $this->expected('device', null, 'mount device is not a readable block device'),
-            $this->expected('directory'),
-            $this->expected('exists', $md),
-            $this->expected('exists', null, 'unable to read md array status'),
-            $this->expected('exists', array_replace($md, ['level' => 'linear'])),
-            $this->expected('exists', null, 'unable to read md array status'),
-            $this->expected('status', array_replace($md, ['degraded' => 2])),
-            $this->expected('status', array_replace($md, ['level' => 'raid10'])),
-        ], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Pin the result fields and the last permitted observation independently of the inspector. */

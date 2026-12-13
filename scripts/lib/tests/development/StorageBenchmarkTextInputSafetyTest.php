@@ -8,7 +8,8 @@ class StorageBenchmarkTextInputSafetyTest extends StorageBenchmarkFioTestCase
 {
     public function testContainersCannotReachQuotingAllocationOrExecution(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame([array_fill(0, 24, [['ok' => false, 'error' => 'fio failed'], []]), true, false],
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $stream = pmssTestingMemoryStreamCreate();
 $closed = pmssTestingClosedMemoryStreamCreate();
 \PMSS\Testing\ProcessFixture\warningsThrow();
@@ -25,32 +26,33 @@ try {
     fclose($stream);
 }
 echo json_encode([$rows, $streamStillOpen, is_resource($closed)]);
-PHP;
-        $this->assertSame([array_fill(0, 24, [['ok' => false, 'error' => 'fio failed'], []]), true, false],
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testScalarsKeepQuotedCommandBytesResultAndCleanup(): void
     {
         $values = ['fixture', '', "a'b", " spaced \t", 0, 12, 1.5, false, true];
-        $script = $this->fixture().'$values = '.var_export($values, true).';'.<<<'PHP'
+        $expected = [];
+        foreach (\pmssTestingFieldMutations(['name' => "'fixture'", 'rw' => "'read'", 'bs' => "'4k'", 'bssplit' => "'4k/100'"],
+            ['name', 'rw', 'bs', 'bssplit'],
+            ["'fixture'", "''", "'a'\\''b'", "' spaced \t'", "'0'", "'12'", "'1.5'", "''", "'1'", "'fixture'"]) as [, $options]) $expected[] = $this->expected($options);
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$values = '.var_export($values, true).';'.<<<'PHP'
 $rows = [];
 $values[] = pmssTestingStringableValue('fixture');
 foreach (\pmssTestingFieldMutations($job, ['name', 'rw', 'bs', 'bssplit'], $values) as [, $options]) {
     $rows[] = fioObserve('/fixture/data', 4096, 1, $options);
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach (\pmssTestingFieldMutations(['name' => "'fixture'", 'rw' => "'read'", 'bs' => "'4k'", 'bssplit' => "'4k/100'"],
-            ['name', 'rw', 'bs', 'bssplit'],
-            ["'fixture'", "''", "'a'\\''b'", "' spaced \t'", "'0'", "'12'", "'1.5'", "''", "'1'", "'fixture'"]) as [, $options]) $expected[] = $this->expected($options);
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testTextQuotingThrowablesKeepIdentityAndCleanup(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $expected = [];
+        foreach ([1, 3, 4, 5] as $quotes) {
+            foreach ([0, 1] as $_) $expected[] = [true, array_merge(['allocate'], array_fill(0, $quotes, 'quote'), ['unlink'])];
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 $value = pmssTestingStringableValue('fixture');
 foreach (\pmssTestingFieldMutations($job, ['name', 'rw', 'bs', 'bssplit'], [$value]) as [, $options]) {
@@ -61,26 +63,20 @@ foreach (\pmssTestingFieldMutations($job, ['name', 'rw', 'bs', 'bssplit'], [$val
     }
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ([1, 3, 4, 5] as $quotes) {
-            foreach ([0, 1] as $_) $expected[] = [true, array_merge(['allocate'], array_fill(0, $quotes, 'quote'), ['unlink'])];
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testMissingAndNullOptionalTextOptionsKeepOmission(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 4, $this->expected(['name' => "'fixture'", 'rw' => "'read'"])),
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ([[], ['bs' => null], ['bssplit' => null], ['bs' => null, 'bssplit' => null]] as $options) {
     unset($job['bs'], $job['bssplit']);
     $rows[] = fioObserve('/fixture/data', 4096, 1, array_replace($job, $options));
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 4, $this->expected(['name' => "'fixture'", 'rw' => "'read'"])),
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Pin the complete command and successful payload independently of fio's argument casts. */

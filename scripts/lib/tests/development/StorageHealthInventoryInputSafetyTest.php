@@ -59,7 +59,11 @@ class StorageHealthInventoryInputSafetyTest extends TestCase
 
     public function testCommandReaderRejectsMalformedCaptureFieldsWithoutConversions(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $disk = ['path' => '/dev/sda', 'kname' => 'sda', 'rota' => 1,
+            'model' => 'FixtureModel', 'serial' => 'FIXTURESER', 'size' => '1T'];
+        $events = [['lsblk -dn -o KNAME,TYPE,ROTA,MODEL,SERIAL,SIZE', 30]];
+        $this->assertSame(array_merge(array_fill(0, 31, [[], $events]), array_fill(0, 9, [[$disk], $events])),
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 \PMSS\Testing\ProcessFixture\warningsThrow();
 $row = 'sda disk 1 FixtureModel FIXTURESER 1T';
 $object = \pmssTestingStringableValue('', new \RuntimeException('Unexpected conversion'));
@@ -79,17 +83,16 @@ foreach ($cases as $result) {
 fclose($stream);
 restore_error_handler();
 echo json_encode($rows);
-PHP;
-        $disk = ['path' => '/dev/sda', 'kname' => 'sda', 'rota' => 1,
-            'model' => 'FixtureModel', 'serial' => 'FIXTURESER', 'size' => '1T'];
-        $events = [['lsblk -dn -o KNAME,TYPE,ROTA,MODEL,SERIAL,SIZE', 30]];
-        $this->assertSame(array_merge(array_fill(0, 31, [[], $events]), array_fill(0, 9, [[$disk], $events])),
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testCommandReaderKeepsFailureResultsAndExactCaptureArguments(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $disk = ['path' => '/dev/sda', 'kname' => 'sda', 'rota' => 1,
+            'model' => 'FixtureModel', 'serial' => 'FIXTURESER', 'size' => '1T'];
+        $events = [['lsblk -dn -o KNAME,TYPE,ROTA,MODEL,SERIAL,SIZE', 30]];
+        $this->assertSame(array_merge([[[$disk], $events]], array_fill(0, 6, [[], $events])),
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $row = 'sda disk 1 FixtureModel FIXTURESER 1T';
 $entries = [];
 // A successful process can still return corrupt data; failed partial data stays unavailable.
@@ -99,22 +102,16 @@ foreach ([[0, $row], [0, "\0".$row], [0, $row."\0"], [0, ''],
     $entries[] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthDiskInventoryRead');
 }
 echo json_encode($entries);
-PHP;
-        $disk = ['path' => '/dev/sda', 'kname' => 'sda', 'rota' => 1,
-            'model' => 'FixtureModel', 'serial' => 'FIXTURESER', 'size' => '1T'];
-        $events = [['lsblk -dn -o KNAME,TYPE,ROTA,MODEL,SERIAL,SIZE', 30]];
-        $this->assertSame(array_merge([[[$disk], $events]], array_fill(0, 6, [[], $events])),
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Share scripts/lib/storageHealth/common.php capture interception without device or command access. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('StorageInventoryInputFixture', ['observe', 'operationObserve'])
+        return \PMSS\Testing\ProcessFixture\source('StorageInventoryInputFixture', ['observe', 'operationObserve'])
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function pmssCommandCapture($command, $timeout) { return observe([$command, $timeout], $GLOBALS['result'], 'capture'); }
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace(
-            'scripts/lib/storageHealth/common.php', 'StorageInventoryInputFixture');
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/common.php', 'StorageInventoryInputFixture');
     }
 }
