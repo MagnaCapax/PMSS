@@ -619,6 +619,13 @@ Keep the canonical installer/update details under `docs/install.md` and
   stream and its metadata unchanged. `VerifiedOpenMetadataSafetyTest` covers
   refusal, exception/error precedence and ownership with memory streams;
   execution stays on testing machines, with changed-file PHP lint on the devbox.
+- **scripts/lib/log/append.php** requires a native no-match for forbidden path
+  bytes, native directory presence and native symlink absence before accepting a
+  log target. Failed or malformed observations retain the existing false result;
+  valid paths keep trimming, probe order and append behavior (ADR 0266).
+  `LogWritePathEvidenceSafetyTest` intercepts these observations without host
+  probes or writes; execution stays on the testing machine, with changed-file
+  PHP syntax checks on the devbox.
 - **scripts/lib/log.php** and **lighttpd/watchdogNginxLogReader.php** snapshot regular
   logs before non-blocking acquisition and verify the opened device/inode before
   reading. Failed snapshots, opens and inode checks retain their false/empty

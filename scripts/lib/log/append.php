@@ -4,8 +4,8 @@
 /** Validate a log write target before appending data. */
 function pmssLogWritePathIsSafe(string $path): bool
 {
-    // Check raw bytes before trim() can hide a malformed filesystem target.
-    if (preg_match('/[\r\n\0]/', $path) === 1 || ($path = trim($path)) === '') {
+    // Only a successful no-match permits trimming and probing the raw filesystem target.
+    if (preg_match('/[\r\n\0]/', $path) !== 0 || ($path = trim($path)) === '') {
         return false;
     }
 
@@ -14,7 +14,8 @@ function pmssLogWritePathIsSafe(string $path): bool
     }
 
     $directory = dirname($path);
-    return $directory !== '' && is_dir($directory) && !is_link($directory);
+    // Unknown directory or link evidence must retain the unsafe-path result.
+    return $directory !== '' && is_dir($directory) === true && is_link($directory) === false;
 }
 
 /** Prepare a log parent directory without crossing unsafe path segments. */
