@@ -80,3 +80,21 @@ to the empty string, the helper returns:
 `userConfigCliCharacterizationTest::testResourceModesKeepRawCreationAndUpdatePresenceSemantics()`
 locks this matrix. These are intermediate parser results, before resource policy
 application; sharing the traversal does not make the three projections interchangeable.
+
+## Store write boundaries
+
+[`UserConfigStore`](../scripts/lib/user/userConfigStore.php) exposes three
+different write contracts:
+
+| Method | Canonical record | Customer cache |
+| --- | --- | --- |
+| `set()` | Replaces the payload, retaining the current `bonusPercent`, `bonusTrafficGiB` and `planDisplay` values; incoming values for these keys are discarded. | No write |
+| `setValue()` | Changes or removes one allowed provisioning/billing value in an existing record. | No write |
+| `persist()` | Calls `set()` and stops if that fails. | Attempts to write the supplied payload after canonical success. |
+
+Both canonical mutation methods use the per-user lock and validate the resulting
+record before writing. `persist()` returns true after canonical success even
+when the cache cannot be written; it does not reload the canonical record before
+building that cache. Consequently, its supplied payload and the canonical record
+can differ for the three retained provisioning keys. A shared setter must preserve
+these input, publication and return-value distinctions.
