@@ -96,3 +96,26 @@ concepts delta: 0. No new behavior lock was added, and the simplification object
 remains unmet. Runtime, cooling-period and protected harness files are unchanged.
 Documentation whitespace review applies; no PHP/shell syntax checks apply.
 Test execution remains with the testing VM/CI.
+
+### Architectural survey: iostat projections
+
+The 2026-12-13 mode-3 survey inspected older host statistics, resource and traffic
+processing, application updates and provisioning helpers alongside the supplied
+candidates. In `diskIostat/sample.php`, `pmssDiskIostatLatestReport()` already
+shares final-header selection. Disk projection preserves cell strings and uses
+`'0'` for missing columns; CPU projection validates percentages and returns
+nullable floats. `DiskIostatReportCharacterizationTest::testDiskCellsRetainBytesRatherThanCpuNumericPolicy()`
+explicitly distinguishes those policies for malformed, negative, exponential,
+out-of-range and padded decimal cells. The test was read, not executed here.
+Combining the projections under one numeric/default policy would change behavior.
+
+[ADR 0162](../adr/0162-host-statistics-parsing-boundaries.md) already shares PSI
+validation while preserving consumer formatting, and
+[ADR 0226](../adr/0226-host-statistics-observation-and-publication.md) separates
+acquisition from parsing and publication. Further file moves alone would not
+remove a runtime concept. No safe, substantial net-negative arc was established
+within 20 files/2,000 changed lines; the uncertainty stop applies. Cumulative
+runtime LOC delta: 0; concepts delta: 0. No new behavior lock was added; the
+simplification objective remains unmet. Runtime, cooling-period and protected
+harness files are unchanged. Documentation whitespace review applies; no PHP or
+shell file changed, so no syntax checks apply. Tests remain with the testing VM/CI.
