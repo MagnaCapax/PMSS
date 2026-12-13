@@ -630,6 +630,23 @@ the tracked tree; the devbox lesson is separate. Documentation whitespace review
 applies; no PHP/shell files or symbols changed. Tests remain on the testing VM/CI;
 cooling-period and protected harness files remain untouched.
 
+## DRY review (2026-12-13)
+
+The mode-4 inventory selected 3,708 tracked sources by PHP, shell, JavaScript
+or Perl extension, PHP prefix or shebang, including extensionless commands.
+Function and significant-line fingerprints were candidate searches, not proof
+of equivalent behavior or absence of other duplication. Reviewed argv quoting
+spans operator runtime, customer-local support and the protected common harness;
+it does not supply three eligible callers in one delivery boundary.
+
+Reading all three panel facades and the legacy-loader compatibility assertion
+reconfirmed the independent-delivery prerequisite above. The architectural stop
+applies before introducing a shared dependency. Consolidation remains unmet:
+cumulative runtime LOC delta 0; concepts delta 0. Only this audit record changed
+in the tracked tree; the devbox lesson is separate. Documentation whitespace
+review applies; no PHP/shell files or symbols changed. Test execution stays on
+the testing VM/CI; cooling-period and protected harness files are unchanged.
+
 ## References
 
 - #1254
