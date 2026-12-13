@@ -697,6 +697,24 @@ Only this audit record changed in the tracked tree; the devbox lesson is separat
 Documentation whitespace review applies; no PHP/shell files or symbols changed.
 Tests remain on the testing VM/CI; cooling-period and protected paths are untouched.
 
+The recheck at `595b30068` inventoried 5,520 tracked paths and selected 3,816
+sources by extension, PHP prefix or shebang, including bundled and extensionless
+code. Six-significant-line windows (140-byte minimum, variable normalization,
+lines over 2,000 bytes omitted) examined 244,373 windows and found 932 groups
+spanning at least three files. Seven groups spanned three paths outside selected
+bundled and test/testing trees; all seven overlapped these facade fallbacks.
+Shorter token comparisons also selected process checks. Reviewed cleanup fixtures
+already call shared process or memory-stream primitives; their surrounding
+scenarios differ. Direct development-test references to `processFixture.php`
+and `inputFixture.php` number 277 and 161, exceeding this lane's 100-test limit.
+These fingerprints neither establish equivalence nor exclude other duplication.
+The facade sources, customer statistics contract and legacy-loader assertion
+retain the delivery prerequisite and absent-batch-API contract above. The
+architectural stop applies: consolidation remains unmet, cumulative runtime LOC
+delta 0 and concepts delta 0. No runtime, test or cooling-period files changed;
+no symbols were deleted or renamed. Documentation whitespace review applies;
+test execution remains on the testing VM/CI. The devbox lesson is separate.
+
 ## References
 
 - #1254
