@@ -71,7 +71,7 @@ class LighttpdAccessLogSizeSafetyTest extends TestCase
     /** Intercept scripts/lib/lighttpd/accessLog.php using private memory streams and no host paths. */
     private function observe(array $cases): array
     {
-        $script = \PMSS\Testing\LighttpdAccessLogFixture\source('AccessLogSizeFixture',
+        return $this->pmssRunInlinePhpJson(\PMSS\Testing\LighttpdAccessLogFixture\source('AccessLogSizeFixture',
             ['flock', 'pmssLockFileHandleMatchesPath', 'fseek', 'fgets', 'ftruncate', 'fflush', 'fclose', 'clearstatcache', 'filesize']).<<<'PHP'
 function flock($handle, $operation) { return observe('lock', $GLOBALS['phase'] !== 'lock'); }
 function pmssLockFileHandleMatchesPath($handle, $path, $stat, &$opened) {
@@ -84,9 +84,9 @@ function fclose($handle) { \fclose($handle); return observe('close', $GLOBALS['p
 function clearstatcache(...$args) { observe(array_merge(['cache'], $args), null, 'cache'); }
 function filesize($path) { return observe(['size', $path], $GLOBALS['size'], 'size'); }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/accessLog.php', 'AccessLogSizeFixture');
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/accessLog.php', 'AccessLogSizeFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case) {
     $GLOBALS['phase'] = $case['phase'] ?? '';
@@ -100,7 +100,6 @@ foreach ($cases as $case) {
     $rows[] = [$result, $events, is_resource($GLOBALS['handle']), $failure !== null && $caught === $failure];
 }
 echo json_encode($rows);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 }

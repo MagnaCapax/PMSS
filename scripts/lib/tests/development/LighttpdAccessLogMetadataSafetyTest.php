@@ -11,20 +11,18 @@ class LighttpdAccessLogMetadataSafetyTest extends TestCase
     /** A direct age probe must refuse unusable size evidence before touching its stream. */
     public function testAgeProbeRejectsMalformedSizesBeforeReading(): void
     {
-        $script = <<<'PHP'
+        $this->assertSame(array_fill(0, 11, false), $this->pmssRunInlinePhpJson(<<<'PHP'
 namespace AccessLogAgeMetadataFixture;
 function fseek(...$args) { throw new \RuntimeException('unexpected read'); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/accessLog.php', 'AccessLogAgeMetadataFixture');
-        $script .= <<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/accessLog.php', 'AccessLogAgeMetadataFixture').<<<'PHP'
 $rows = [];
 foreach ([null, false, true, '128', 128.5, 1.0, -1, 0, [], [1]] as $size) {
     $rows[] = pmssLighttpdAccessLogIsStale(null, ['size' => $size, 'mtime' => 1], 86400, 1800000000);
 }
 $rows[] = pmssLighttpdAccessLogIsStale(null, ['mtime' => 1], 86400, 1800000000);
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 11, false), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Use an oversize log so unsafe casts or link defaults would otherwise reach truncation. */
@@ -99,9 +97,9 @@ PHP;
     /** Intercept scripts/lib/lighttpd/accessLog.php; every acquired stream is private memory. */
     private function observe(array $cases): array
     {
-        $script = \PMSS\Testing\LighttpdAccessLogFixture\source('AccessLogMetadataFixture');
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/accessLog.php', 'AccessLogMetadataFixture');
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+        return $this->pmssRunInlinePhpJson(\PMSS\Testing\LighttpdAccessLogFixture\source('AccessLogMetadataFixture')
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/accessLog.php', 'AccessLogMetadataFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case) {
     [$stat, $threshold, $cap] = $case;
@@ -112,7 +110,6 @@ foreach ($cases as $case) {
     $rows[] = [$result, $events, $GLOBALS['contents'], is_resource($GLOBALS['handle'])];
 }
 echo json_encode($rows);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 }

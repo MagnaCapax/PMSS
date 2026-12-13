@@ -77,7 +77,8 @@ class BlockDeviceLeavesDiscoveryScopeSafetyTest extends TestCase
     /** Intercept all filesystem calls and record the caller's globber and visits. */
     private function walk(string $phase, array $paths, string $root = '/fixture/sys'): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('BlockDeviceLeavesScopeFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('BlockDeviceLeavesScopeFixture', ['observe', 'operationObserve']).<<<'PHP'
 function is_dir($path) {
     return observe(['dir', $path], !($GLOBALS['phase'] === 'parent' && $path === $GLOBALS['root'].'/sda1'), 'dir');
 }
@@ -91,9 +92,9 @@ function glob($pattern) {
         || $pattern === $root.'/top0/slaves/*' ? $paths : [], 'glob');
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/blockDeviceLeaves.php', 'BlockDeviceLeavesScopeFixture');
-        $script .= '$phase = '.var_export($phase, true).'; $root = '.var_export($root, true)
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/blockDeviceLeaves.php', 'BlockDeviceLeavesScopeFixture')
+            .'$phase = '.var_export($phase, true).'; $root = '.var_export($root, true)
             .'; $paths = '.var_export($paths, true).';'.<<<'PHP'
 $rows = [];
 foreach ($paths as $value) {
@@ -101,7 +102,6 @@ foreach ($paths as $value) {
         $root, __NAMESPACE__.'\\glob', static function ($name) { observe(['visit', $name], null, 'visit'); }]);
 }
 echo json_encode($rows);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 }

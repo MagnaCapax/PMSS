@@ -32,7 +32,8 @@ class VerifiedOpenMetadataSafetyTest extends TestCase
         }
         foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
             // Intercept metadata and cleanup faults using private memory handles.
-            $script = \PMSS\Testing\ProcessFixture\source('VerifiedOpenMetadataFixture', ['observe', 'operationObserve']).str_replace('__PREFIX__', $prefix, <<<'PHP'
+            $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+                \PMSS\Testing\ProcessFixture\source('VerifiedOpenMetadataFixture', ['observe', 'operationObserve']).str_replace('__PREFIX__', $prefix, <<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
 function clearstatcache($clear, $path) { observe('cache'); }
 function lstat($path) { return observe('lstat', $GLOBALS['snapshot']); }
@@ -60,10 +61,9 @@ function __PREFIX__LockFileHandleMatchesPath($handle, $path, $entry, &$metadata)
     return $GLOBALS['match'];
 }
 PHP
-            );
-            $script .= \pmssTestingFunctionExports([$prefix.'RegularFileOpenVerified', $prefix.'StreamHandleIsOpen'],
-                'VerifiedOpenMetadataFixture');
-            $script .= '$cases = '.var_export($cases, true).';'.str_replace('__OPENER__', $prefix.'RegularFileOpenVerified', <<<'PHP'
+            )
+                .\pmssTestingFunctionExports([$prefix.'RegularFileOpenVerified', $prefix.'StreamHandleIsOpen'], 'VerifiedOpenMetadataFixture')
+                .'$cases = '.var_export($cases, true).';'.str_replace('__OPENER__', $prefix.'RegularFileOpenVerified', <<<'PHP'
 $results = [];
 $GLOBALS['snapshot'] = ['mode' => 0100644, 'dev' => 1, 'ino' => 2];
 foreach ($cases as [$match, $cleanup, $supplied, $retired]) {
@@ -85,8 +85,7 @@ foreach ($cases as [$match, $cleanup, $supplied, $retired]) {
 }
 echo json_encode($results);
 PHP
-            );
-            $this->assertSame($expected, $this->pmssRunInlinePhpJson($script), $prefix.' acquisition');
+            )), $prefix.' acquisition');
         }
     }
 }

@@ -9,7 +9,8 @@ class AccountIntegrityTailMetadataSafetyTest extends TestCase
 {
     public function testMalformedMetadataClosesBeforeSeekingReadingOrLookingUpMtime(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 23, [null, true, 0, ['link', 'file', 'open', 'stat', 'close'], [], []]),
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 $values = [null, true, 0, 1, 0.0, '', '12', [], new \stdClass()];
 $sizes = [null, false, true, -1, PHP_INT_MIN, 0.0, 1.0, INF, NAN, '', '0', '12', [], new \stdClass()];
@@ -17,9 +18,7 @@ foreach (array_merge($values, array_map(static function ($size) { return ['size'
     $rows[] = runTail($metadata, "discard\nkeep\n", 5);
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 23, [null, true, 0, ['link', 'file', 'open', 'stat', 'close'], [], []]),
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testNativeSizesKeepOffsetsByteLimitsPartialLinesAndFieldOrder(): void
@@ -28,11 +27,6 @@ PHP;
             [5, "keep\n", 10, "keep\n", false], [13, "discard\nkeep\n", 7, "keep\n", true],
             [13, "discard\nkeep\n", 5, '', true], [8, 'longline', 3, '', true],
             [PHP_INT_MAX, '', 5, '', true], [PHP_INT_MAX, "keep\n", PHP_INT_MAX, "keep\n", false]];
-        $script = $this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$size, $content, $limit]) $rows[] = runTail(['size' => $size], $content, $limit);
-echo json_encode($rows);
-PHP;
         $expected = [];
         foreach ($cases as [$size, $content, $limit, $text, $truncated]) {
             $events = ['link', 'file', 'open', 'stat'];
@@ -40,49 +34,41 @@ PHP;
             $expected[] = [['text' => $text, 'truncated' => $truncated, 'mtime' => 123], true, 0,
                 array_merge($events, ['read', 'close', 'mtime']), $truncated ? [$size - $limit] : [], [$limit]];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
+$rows = [];
+foreach ($cases as [$size, $content, $limit]) $rows[] = runTail(['size' => $size], $content, $limit);
+echo json_encode($rows);
+PHP));
     }
 
     public function testNativeStatFailureAndFalseCloseKeepLegacyReadResults(): void
     {
-        $script = $this->fixture().<<<'PHP'
-echo json_encode([runTail(false, "discard\nkeep\n", 5),
-    runTail(['size' => 13], "discard\nkeep\n", 7, false)]);
-PHP;
         $this->assertSame([
             [['text' => 'disca', 'truncated' => false, 'mtime' => 123], true, 0,
                 ['link', 'file', 'open', 'stat', 'read', 'close', 'mtime'], [], [5]],
             [['text' => "keep\n", 'truncated' => true, 'mtime' => 123], true, 0,
                 ['link', 'file', 'open', 'stat', 'seek', 'read', 'close', 'mtime'], [6], [7]],
-        ], $this->pmssRunInlinePhpJson($script));
+        ], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+echo json_encode([runTail(false, "discard\nkeep\n", 5),
+    runTail(['size' => 13], "discard\nkeep\n", 7, false)]);
+PHP));
     }
 
     public function testMetadataRefusalStillPropagatesCloseFaults(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 2, [null, true, 0, ['link', 'file', 'open', 'stat', 'close'], [], []]),
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ([new \RuntimeException('close'), new \Error('close')] as $failure) {
     $rows[] = runTail(['size' => -1], "keep\n", 5, true, $failure);
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 2, [null, true, 0, ['link', 'file', 'open', 'stat', 'close'], [], []]),
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Timestamp observations must not invent freshness through scalar or container conversion. */
     public function testMtimeTypesRetainNativeTimestampsAndFailedLookupFallback(): void
     {
-        $script = $this->fixture().<<<'PHP'
-$rows = [];
-foreach ([null, true, 0.0, 1.0, 1.5, INF, -INF, NAN, '', '0', '123', [], [123], new \stdClass(),
-    false, 0, -1, 123, PHP_INT_MIN, PHP_INT_MAX] as $mtime) {
-    $GLOBALS['mtime'] = $mtime;
-    $rows[] = runTail(['size' => 5], "keep\n", 5);
-    $rows[] = runTail(['size' => 13], "discard\nkeep\n", 7);
-}
-echo json_encode($rows);
-PHP;
         $expected = [];
         // Negative native timestamps remain valid, and only native false retains the legacy zero.
         foreach (array_merge(array_fill(0, 14, null), [0, 0, -1, 123, PHP_INT_MIN, PHP_INT_MAX]) as $mtime) {
@@ -94,13 +80,22 @@ PHP;
                     $truncated ? [6] : [], [$truncated ? 7 : 5]];
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$rows = [];
+foreach ([null, true, 0.0, 1.0, 1.5, INF, -INF, NAN, '', '0', '123', [], [123], new \stdClass(),
+    false, 0, -1, 123, PHP_INT_MIN, PHP_INT_MAX] as $mtime) {
+    $GLOBALS['mtime'] = $mtime;
+    $rows[] = runTail(['size' => 5], "keep\n", 5);
+    $rows[] = runTail(['size' => 13], "discard\nkeep\n", 7);
+}
+echo json_encode($rows);
+PHP));
     }
 
     /** Intercept scripts/lib/accountIntegrity/logs.php; only private memory streams perform native I/O. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('AccountIntegrityTailMetadataFixture',
+        return \PMSS\Testing\ProcessFixture\source('AccountIntegrityTailMetadataFixture',
             ['caseStart', 'observe', 'releaseThenObserve']).<<<'PHP'
 \PMSS\Testing\ProcessFixture\warningsThrow();
 function is_link($path) { return observe('link', false); }
@@ -131,8 +126,7 @@ function runTail($metadata, string $content, int $limit, bool $closed = true, $f
         __NAMESPACE__.'\\pmssAccountIntegrityTailRead', $GLOBALS['handles'], ['/fixture/log', $limit]);
     return [$result, $caught === $failure, $live, $GLOBALS['events'], $GLOBALS['offsets'], $GLOBALS['lengths']];
 }
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace(
-            'scripts/lib/accountIntegrity/logs.php', 'AccountIntegrityTailMetadataFixture');
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/accountIntegrity/logs.php', 'AccountIntegrityTailMetadataFixture');
     }
 }

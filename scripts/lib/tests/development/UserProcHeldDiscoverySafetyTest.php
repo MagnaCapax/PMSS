@@ -9,20 +9,22 @@ class UserProcHeldDiscoverySafetyTest extends TestCase
 {
     public function testMalformedRootsCannotReachFilesystemDiscovery(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 7, [null, []]), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach (['', "\0", "\0/fixture/proc", "/fixture/proc\0", "/fixture/\0proc",
     "/fixture/proc\0suffix", " \0/fixture/proc\0\n"] as $root) {
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssUserProcHeldBlocks', [1500, 7, $root, $statReader]);
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 7, [null, []]), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testMalformedPidNamesCannotAliasRepresentableProcesses(): void
     {
-        $script = $this->fixture().<<<'PHP'
+        $expected = array_merge(...array_fill(0, 15, [
+            [null, $this->discoveryEvents()], [8, $this->discoveryEvents(12345)],
+        ]));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach (['', '0', '00', '1', '0001', '-2', '+2', '2.0', '2e3', ' 2', '2 ', "2\0",
     PHP_INT_MAX.'0', '000'.PHP_INT_MAX.'0', str_repeat('9', 80)] as $entry) {
@@ -32,30 +34,25 @@ foreach (['', '0', '00', '1', '0001', '-2', '+2', '2.0', '2e3', ' 2', '2 ', "2\0
     }
 }
 echo json_encode($rows);
-PHP;
-        $expected = array_merge(...array_fill(0, 15, [
-            [null, $this->discoveryEvents()], [8, $this->discoveryEvents(12345)],
-        ]));
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testValidPidBoundsAndLeadingZerosKeepNormalizedPaths(): void
     {
         $cases = [['2', 2], ['0002', 2], ['12345', 12345], ['00012345', 12345],
             [(string) PHP_INT_MAX, PHP_INT_MAX], ['000'.PHP_INT_MAX, PHP_INT_MAX]];
-        $script = $this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
+        $expected = [];
+        foreach ($cases as [, $pid]) {
+            $expected[] = [8, $this->discoveryEvents($pid)];
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$entry]) {
     $GLOBALS['pids'] = [$entry];
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssUserProcHeldBlocks', [1500, 7, '/fixture/proc', $statReader]);
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ($cases as [, $pid]) {
-            $expected[] = [8, $this->discoveryEvents($pid)];
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Pin ordering and normalized paths independently of the discovery implementation. */
@@ -71,7 +68,7 @@ PHP;
     /** Load scripts/lib/user/userProcHeldBlocks.php with every process observation intercepted. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('UserProcHeldDiscoveryFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return \PMSS\Testing\ProcessFixture\source('UserProcHeldDiscoveryFixture', ['observe', 'operationObserve']).<<<'PHP'
 function is_dir($path) { return observe(['directory', $path], true, 'directory'); }
 function pmssDirectoryEntriesRead($path) {
     return observe(['entries', $path], substr($path, -3) === '/fd' ? ['3'] : ($GLOBALS['pids'] ?? []), 'entries');
@@ -80,8 +77,7 @@ function pmssUserConfigProcStatusUid($pid, $root) { return observe(['uid', $pid,
 $statReader = static function ($path) {
     return observe(['stat', $path], ['dev' => 7, 'ino' => 10, 'nlink' => 0, 'uid' => 1500, 'blocks' => 8], 'stat');
 };
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace(
-            'scripts/lib/user/userProcHeldBlocks.php', 'UserProcHeldDiscoveryFixture');
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/userProcHeldBlocks.php', 'UserProcHeldDiscoveryFixture');
     }
 }

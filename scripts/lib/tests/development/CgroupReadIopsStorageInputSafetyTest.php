@@ -12,14 +12,14 @@ class CgroupReadIopsStorageInputSafetyTest extends TestCase
     {
         $roots = ['', "\0", "\0/fixture/sys", "/fixture/s\0ys", "/fixture/sys\0", "/fixture/sys\0ignored"];
         $devices = ['sda', 'md0', 'nvme0n1', 'dm-0', 'missing', 'bad name'];
-        $script = <<<'PHP'
+        $this->assertSame(array_fill(0, count($roots) * count($devices), [false, null]), $this->pmssRunInlinePhpJson(<<<'PHP'
 namespace ReadIopsStorageRootFixture;
 function is_dir($path) { throw new \RuntimeException('Unexpected directory probe'); }
 function file_get_contents($path) { throw new \RuntimeException('Unexpected content probe'); }
 function pmssBlockDeviceLeaves() { throw new \RuntimeException('Unexpected topology probe'); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/readIopsStorage.php', 'ReadIopsStorageRootFixture');
-        $script .= '$roots = '.var_export($roots, true).'; $devices = '.var_export($devices, true).';'.<<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/readIopsStorage.php', 'ReadIopsStorageRootFixture')
+            .'$roots = '.var_export($roots, true).'; $devices = '.var_export($devices, true).';'.<<<'PHP'
 $rows = [];
 foreach ($roots as $root) {
     foreach ($devices as $device) {
@@ -28,8 +28,7 @@ foreach ($roots as $root) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, count($roots) * count($devices), [false, null]), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Test raw corruption before trim, including bytes outside the apparent flag. */
