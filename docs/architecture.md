@@ -72,6 +72,16 @@ Keep the canonical installer/update details under `docs/install.md` and
   stop applies again: runtime LOC delta 0, concepts delta 0, no new behavior
   lock, and the simplification objective remains unmet. This recheck changes
   documentation only; tests remain on the testing VM/CI.
+  The 2026-12-14 devbox recheck inspected storage report selection/cell/layout
+  modules, host-statistics parsing/acquisition/publication, resource CLI metadata
+  and projections, pinned installer helpers, and the phase-2 entrypoint.
+  These sources already separate those responsibilities; the reviewed phase-2
+  ordering and shutdown guards do not establish redundant execution paths.
+  No substantial safe reduction was established, so the safety-uncertainty stop
+  applies. Runtime LOC delta: 0; concepts delta: 0; no behavior lock added.
+  The net-negative objective remains unmet. This record changes documentation
+  only; cooling-period files and the protected harness remain unchanged.
+  No PHP/shell syntax checks apply; tests remain on the testing VM/CI.
 - **scripts/lib/runtime/system.php** rejects empty and NUL-containing systemd
   runtime-directory paths before the directory probe, retaining the unavailable
   `false` result. Valid paths keep their exact bytes and require native `true`
