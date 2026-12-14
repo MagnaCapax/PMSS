@@ -1,18 +1,18 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** Exercise log acquisition with memory streams, without opening host logs. */
-class IoCeilingHistorySafetyTest extends TestCase
+class IoCeilingHistorySafetyTest extends InputObservationTestCase
 {
     public function testHistoryValidatesOpenedInodesAndClosesEveryAcquiredStream(): void
     {
         $cases = ['valid', 'hardlink', 'unsafe', 'missing', 'not-regular', 'open-failed', 'stat-failed',
             'inode-changed', 'device-changed', 'fifo-substituted', 'seek-failed', 'read-failed', 'empty', 'partial'];
         foreach (['lstat', 'open', 'stat', 'seek', 'read', 'close'] as $phase) $cases[] = $phase.'-throw';
-        $script = \PMSS\Testing\ProcessFixture\source('IoCeilingHistoryFixture', ['caseFailures']).<<<'PHP'
+        // Use the shared inode matcher itself, rather than a fixture acceptance stub.
+        $script = $this->pmssObservationLibraryFixture('IoCeilingHistoryFixture', 'scripts/lib/runtime/filesystem.php', <<<'PHP'
 function observe($phase, $value) {
     return $GLOBALS['rotation'] ? \PMSS\Testing\ProcessFixture\observe($phase, $value) : $value;
 }
@@ -52,11 +52,9 @@ function fclose($handle) {
     \fclose($handle);
     return observe('close', true);
 }
-PHP;
-        $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';';
-        // Use the shared inode matcher itself, rather than a fixture acceptance stub.
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'IoCeilingHistoryFixture',
-            ['filesystemStream.php', '../cgroup/ioCeilingHistory.php']);
+PHP
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';',
+            ['caseFailures'], ['filesystemStream.php', '../cgroup/ioCeilingHistory.php']);
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as $case) {

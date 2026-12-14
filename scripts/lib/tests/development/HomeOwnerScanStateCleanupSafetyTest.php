@@ -2,12 +2,11 @@
 /** Verify ownership-scan writer lock cleanup, publication order and unchanged failure results. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 // Also load the existing scripts/lib/user/homeOwnerScanState.php facade for dependency coverage.
 require_once __DIR__.'/../../user/homeOwnerScanState.php';
 
-class HomeOwnerScanStateCleanupSafetyTest extends TestCase
+class HomeOwnerScanStateCleanupSafetyTest extends InputObservationTestCase
 {
     /** Both entrypoints keep their original sequence, including encoding before short-circuit writes. */
     private const TRACES = [
@@ -19,8 +18,8 @@ class HomeOwnerScanStateCleanupSafetyTest extends TestCase
     /** Intercept scripts/lib/user/homeOwnerScanStateWrite.php without touching host state or locks. */
     private function results(array $cases): array
     {
-        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('HomeOwnerScanStateCleanupFixture',
-            ['caseKinds', 'caseObserve', 'observe', 'releaseThenObserve']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture(
+            'HomeOwnerScanStateCleanupFixture', 'scripts/lib/user/homeOwnerScanStateWrite.php', <<<'PHP'
 function pmssEnsureSafeDir($dir, $mode) {
     $GLOBALS['requests'][] = [$dir, $mode];
     return caseObserve('directory');
@@ -43,8 +42,7 @@ function pmssWriteManagedFile($path, $bytes, $owner, $group, $mode) {
 }
 function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS['case'] !== 'close-false'); }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace(
-                'scripts/lib/user/homeOwnerScanStateWrite.php', 'HomeOwnerScanStateCleanupFixture')
+            , ['caseKinds', 'caseObserve', 'observe', 'releaseThenObserve'])
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$writer, $case, $faults])

@@ -2,10 +2,9 @@
 /** Verify short quota reads cannot authorize fresh files without opened-inode size evidence. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class QuotaHeaderShortReadSafetyTest extends TestCase
+class QuotaHeaderShortReadSafetyTest extends InputObservationTestCase
 {
     public function testShortReadsRequireVerifiedTruncationAndAlwaysClose(): void
     {
@@ -55,7 +54,7 @@ class QuotaHeaderShortReadSafetyTest extends TestCase
             $expected[] = [$commands, true, false, $events];
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('QuotaHeaderShortReadFixture', ['observe']).<<<'PHP'
+            $this->pmssObservationLibraryFixture('QuotaHeaderShortReadFixture', 'scripts/lib/quota/recovery.php', <<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamOperationCapture;
 // Only private memory streams are acquired; quota commands and live files are never used.
 function is_file($path) { return true; }
@@ -79,7 +78,7 @@ function pmssQuotaCommandRun($command, $runner) {
     return ['rc' => 0, 'output' => $GLOBALS['type'].' quota on /home (/dev/fixture0) is off'];
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/recovery.php', 'QuotaHeaderShortReadFixture')
+            , ['observe'])
             .'$cases = json_decode('.var_export(json_encode($cases, JSON_PRESERVE_ZERO_FRACTION), true).', true);'.<<<'PHP'
 $results = [];
 foreach ($cases as [$type, $header, $stat, $statFault, $closeFault, $closed]) {

@@ -1,11 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** Unpublished parts in etc/skel/www/scriptsIncBackup.php are cleaned after thrown I/O. */
-class CustomerBackupPartCleanupSafetyTest extends TestCase
+class CustomerBackupPartCleanupSafetyTest extends InputObservationTestCase
 {
     public function testUnpublishedPartsAreRemovedAfterStreamCleanupAndPublishedArchivesStayAlone(): void
     {
@@ -36,7 +35,7 @@ class CustomerBackupPartCleanupSafetyTest extends TestCase
             'file' => array_slice($verified, 0, -1),
             'link' => $verified,
         ];
-        $script = \PMSS\Testing\ProcessFixture\source('CustomerBackupPartCleanupFixture', ['caseObserve', 'caseKinds', 'caseFaultKeys']).<<<'PHP'
+        $script = $this->pmssObservationLibraryFixture('CustomerBackupPartCleanupFixture', 'etc/skel/www/scriptsIncBackup.php', <<<'PHP'
 function function_exists($name) { return false; }
 // Only memory streams are real; no archive process or filesystem mutation is performed.
 function fopen($path, $mode) {
@@ -57,8 +56,8 @@ function filesize($path) { return caseObserve('size', 42); }
 function is_file($path) { return caseObserve('file'); }
 function is_link($path) { return caseObserve('link', false); }
 function unlink($path) { $GLOBALS['removed'][] = $path; return caseObserve('unlink'); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/www/scriptsIncBackup.php', 'CustomerBackupPartCleanupFixture');
+PHP
+            , ['caseObserve', 'caseKinds', 'caseFaultKeys']);
         $script .= '$cases = '.var_export(array_keys($cases), true).';';
         $script .= <<<'PHP'
 $rows = [];

@@ -1,12 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/update/apps/remoteBinary/artifact.php';
 
 /** Exercise checksum acquisition without downloads or installation. */
-class PinnedArtifactChecksumSafetyTest extends TestCase
+class PinnedArtifactChecksumSafetyTest extends InputObservationTestCase
 {
     public function testRegularLinksAndEmptyFilesKeepTheirChecksums(): void
     {
@@ -28,7 +27,8 @@ class PinnedArtifactChecksumSafetyTest extends TestCase
         $cases = ['valid', 'missing', 'fifo', 'device', 'open-failed', 'stat-failed',
             'inode-changed', 'device-changed', 'fifo-substituted', 'read-failed', 'short-read', 'long-read'];
         foreach (['stat', 'open', 'opened-stat', 'read', 'close'] as $phase) $cases[] = $phase.'-throw';
-        $script = \PMSS\Testing\ProcessFixture\source('PinnedArtifactChecksumFixture', ['caseFailures', 'observe', 'releaseThenObserve']).<<<'PHP'
+        // Exercise the shared inode matcher with injected fstat failures.
+        $script = $this->pmssObservationLibraryFixture('PinnedArtifactChecksumFixture', 'scripts/lib/runtime/filesystem.php', <<<'PHP'
 function stat($path) {
     $stat = \pmssTestingFileMetadataSnapshot(['dev' => 1, 'ino' => 2, 'mode' => 0100644, 'size' => 7],
         $GLOBALS['case'], ['fifo' => 0010644, 'device' => 0020644]);
@@ -53,11 +53,9 @@ function hash_update_stream($hash, $handle) {
         + ($GLOBALS['case'] === 'long-read' ? 1 : 0);
 }
 function fclose($handle) { return releaseThenObserve('close', $handle, true); }
-PHP;
-        $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';';
-        // Exercise the shared inode matcher with injected fstat failures.
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'PinnedArtifactChecksumFixture',
-            ['filesystemStream.php', '../update/apps/remoteBinary/artifact.php']);
+PHP
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';',
+            ['caseFailures', 'observe', 'releaseThenObserve'], ['filesystemStream.php', '../update/apps/remoteBinary/artifact.php']);
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as $case) {
