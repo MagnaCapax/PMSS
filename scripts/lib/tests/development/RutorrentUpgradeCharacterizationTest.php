@@ -40,7 +40,7 @@ class RutorrentUpgradeCharacterizationTest extends TestCase
     private function observe(bool $durable, array $state = []): array
     {
         $state += ['durable' => $durable, 'expected' => sha1('new'), 'index' => 'old', 'backup' => false, 'unexpectedLink' => false];
-        $script = 'namespace RutorrentUpgradeFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
+        return $this->pmssRunInlinePhpJson('namespace RutorrentUpgradeFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function pmssUserContextIdentity($ctx) { return [$ctx['user'], $ctx['home']]; }
 function pmssReadRegularFileContentsVerified($path, $owner, $limit) { return $GLOBALS['state']['index']; }
 function file_exists($path) { return $GLOBALS['state']['backup']; }
@@ -60,18 +60,16 @@ function pmssRutorrentInstallSkeletonTree($user, $home, $source, $destination, $
 }
 function updateRutorrentConfig($user, $port) { $GLOBALS['steps'][] = ['config', $user, $port]; }
 function pmssUserEntryChmodCommand($path, $mode, $recursive) { return 'mode '.$path.' '.$mode.' '.(int) $recursive; }
-PHP;
+PHP
         // The focused module leaves the intercepted account commands in the fixture namespace.
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/users/rutorrentUpgrade.php',
-            'RutorrentUpgradeFixture; use \\RuntimeException');
-        $script .= '$GLOBALS["state"] = '.var_export($state, true).'; $GLOBALS["steps"] = [];';
-        $script .= <<<'PHP'
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/users/rutorrentUpgrade.php',
+                'RutorrentUpgradeFixture; use \\RuntimeException')
+            .'$GLOBALS["state"] = '.var_export($state, true).'; $GLOBALS["steps"] = [];'.<<<'PHP'
 [[, $error], $output] = \pmssTestingStdoutCapture('pmssTestingOperationMessageCapture',
     [__NAMESPACE__.'\\pmssUserUpgradeRutorrent', [['user' => 'fixtur01', 'home' => '/fixture/home/fixtur01',
         'rutorrent_index_sha' => $GLOBALS['state']['expected']]], \RuntimeException::class]);
 echo json_encode([$GLOBALS['steps'], $error, $output]);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 
     private function expectedSteps(bool $durable): array

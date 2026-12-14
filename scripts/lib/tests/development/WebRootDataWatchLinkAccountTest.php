@@ -75,19 +75,17 @@ class WebRootDataWatchLinkAccountTest extends FunctionObservationTestCase
         foreach (['update.php', 'update/users/context.php', 'update/users/filesystem.php', 'update/users/webRoot.php'] as $file) {
             $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/'.$file, true).';';
         }
-        $script .= <<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('DataWatchLinkFixture', ['pmssUserEnsureWebRootSymlinks'], $script.<<<'PHP'
 function logMessage($message) { $GLOBALS['logs'][] = $message; }
 function pmssUserWebRootMigrationRun($user, $home, $paths, $command, $input = null) {
     $GLOBALS['runs'][] = [$paths, $command];
     if ($GLOBALS['mode'] === 'race') symlink($GLOBALS['plant'], $paths[0]);
     return $GLOBALS['mode'] !== 'refuse' && \pmssUserWebRootMigrationRun($user, $home, $paths, $command, $input);
 }
-PHP;
-        $script = $this->pmssObservationFunctionsFixture('DataWatchLinkFixture', ['pmssUserEnsureWebRootSymlinks'], $script, [])
+PHP, [])
             .'$GLOBALS["runs"] = $GLOBALS["logs"] = []; $GLOBALS["mode"] = '.var_export($mode, true).';'
             .'$GLOBALS["plant"] = '.var_export($plant, true).'; pmssUserEnsureWebRootSymlinks(["user" => '
             .var_export(basename($this->home), true).', "home" => '.var_export($this->home, true).']);'
-            .'ob_end_clean(); echo json_encode([$GLOBALS["runs"], $GLOBALS["logs"]]);';
-        return $this->pmssRunInlinePhpJson($script, ['PMSS_HOME_DIR' => $this->homeRoot]);
+            .'ob_end_clean(); echo json_encode([$GLOBALS["runs"], $GLOBALS["logs"]]);', ['PMSS_HOME_DIR' => $this->homeRoot]);
     }
 }

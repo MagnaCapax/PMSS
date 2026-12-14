@@ -96,15 +96,14 @@ class UserWebRootReconcilePermissionsTest extends TestCase
             }
         }
         chmod($skel, 0770);
-        $script = 'namespace WebRootPermissionsFixture; require '.var_export(dirname(__DIR__, 2).'/update/users.php', true).';'
+        return $this->pmssRunInlinePhpJson('namespace WebRootPermissionsFixture; require '.var_export(dirname(__DIR__, 2).'/update/users.php', true).';'
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'
             .'require '.var_export(dirname(__DIR__, 2).'/user/permissionsApply.php', true).';'
             .'require '.var_export(dirname(__DIR__, 2).'/user/permissionsPolicy.php', true).';'
             .'require_once '.var_export(dirname(__DIR__, 2).'/shell.php', true).';'
             .'$home='.var_export($home, true).';$account='.var_export($account, true).';'
             .'$mode='.var_export($mode, true).';$rc='.$rc.';'
-            .\pmssTestingFunctionExport('pmssUserReconcileWebRoot', 'WebRootPermissionsFixture');
-        $script .= <<<'PHP'
+            .\pmssTestingFunctionExport('pmssUserReconcileWebRoot', 'WebRootPermissionsFixture').<<<'PHP'
 function runUserStep($user, $description, $command) {
     global $home, $account, $rc, $steps;
     $steps[] = ['command' => $command, 'config' => file_get_contents($home.'/www/rutorrent/conf/config.php')];
@@ -142,8 +141,7 @@ echo json_encode(['ok' => $ok, 'second' => $second, 'steps' => $steps, 'messages
     'metadata' => $metadata, 'account' => $account, 'lockReleased' => $lockReleased, 'customer' => file_get_contents($home.'/data/customer.txt'),
     'panelHash' => @hash_file('sha256', $home.'/www/index.php'), 'emptySize' => @filesize($home.'/www/empty.php'),
     'expectedCommand' => \pmssBuildCommand('/scripts/util/userPermissions.php', [$account['name']])]);
-PHP;
-        return $this->pmssRunInlinePhpJson($script, ['PMSS_HOME_DIR' => $homeRoot, 'PMSS_SKEL_DIR' => $skel,
+PHP, ['PMSS_HOME_DIR' => $homeRoot, 'PMSS_SKEL_DIR' => $skel,
             'PMSS_CONFIG_DIR' => $config, 'PMSS_USER_WEB_ROOT_LOCK_DIR' => $locks, 'PMSS_LOG_DIR' => $root.'/logs']);
     }
 }

@@ -78,7 +78,7 @@ PHP
             array_push($expected, ...array_fill(0, $fault === '' ? 1 : 2,
                 [$fault !== '' ? null : $case === 'ok', true, $events, null]));
         }
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script.'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as [$path, $case, $fault])
 foreach (caseKinds([$fault => 'publication fault'], $fault !== '') as $type) {
@@ -87,7 +87,6 @@ foreach (caseKinds([$fault => 'publication fault'], $fault !== '') as $type) {
     $results[] = [$result, $caught === $GLOBALS['faults'][$fault], $GLOBALS['events'], $GLOBALS['temporary']];
 }
 echo json_encode($results);
-PHP;
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }
