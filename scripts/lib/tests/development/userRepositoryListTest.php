@@ -46,9 +46,7 @@ function file($path, $flags) {
 }
 function pmssUserAccountLookup($name) { return $name === 'fixtur09' ? null : ['name' => $name]; }
 PHP
-        );
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/users.php', 'ProvisionedDiscoveryFixture');
-        $script .= <<<'PHP'
+        ).$this->pmssInlinePhpLibraryInNamespace('scripts/lib/users.php', 'ProvisionedDiscoveryFixture').<<<'PHP'
 $store = new UserConfigStore();
 echo json_encode(['all' => users::listHomeUsers(), 'provisioned' => users::listHomeUsers(true),
     'invalidRecord' => $store->hasRecord('../fixtur02')]);

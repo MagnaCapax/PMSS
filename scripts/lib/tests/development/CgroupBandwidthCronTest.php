@@ -42,17 +42,17 @@ function openlog(...$args) {}
 function syslog(...$args) {}
 function closelog() {}
 PHP
-            .$this->pmssInlinePhpFileWriteCompleteShim(), ['directThrottleApply.php']);
-        $script .= '$GLOBALS["mode"] = '.var_export($mode, true).'; $argv = '.var_export($args, true).';';
-        $script .= <<<'PHP'
+            .$this->pmssInlinePhpFileWriteCompleteShim(), ['directThrottleApply.php'])
+            .'$GLOBALS["mode"] = '.var_export($mode, true).'; $argv = '.var_export($args, true).';'.<<<'PHP'
 $GLOBALS['writes'] = $GLOBALS['audits'] = []; $GLOBALS['summary'] = null;
 \pmssTestingStdoutShutdownCapture(static function () { return json_encode([$GLOBALS['writes'], $GLOBALS['audits'], $GLOBALS['summary']]); });
 PHP;
         $source = $this->pmssReadRepoFile('scripts/lib/cgroup/directIopsCycle.php');
         $source = substr($source, strpos($source, '<?php') + 5);
         $source = str_replace(['declare(strict_types=1);', '__DIR__'], ['', var_export($this->pmssRepoPath('scripts/lib/cgroup'), true)], $source);
-        $script .= $source.'exit(pmssCgroupIopsCycle(in_array("--dry-run", $argv ?? [], true), in_array("--census", $argv ?? [], true)));';
-        $result = $this->pmssExecInlinePhp($script, ['PMSS_DRY_RUN' => $mode === 'envdry' ? '1' : '0'], '2>/dev/null');
+        $result = $this->pmssExecInlinePhp($script.$source
+            .'exit(pmssCgroupIopsCycle(in_array("--dry-run", $argv ?? [], true), in_array("--census", $argv ?? [], true)));',
+            ['PMSS_DRY_RUN' => $mode === 'envdry' ? '1' : '0'], '2>/dev/null');
         return array_merge($this->pmssDecodeJsonArray($result['output']), [$result['rc']]);
     }
 

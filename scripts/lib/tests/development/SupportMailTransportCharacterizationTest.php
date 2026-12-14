@@ -8,7 +8,7 @@ class SupportMailTransportCharacterizationTest extends LibraryFixtureTestCase
 {
     public function testSmtpWireBytesReplyBoundariesAndCleanup(): void
     {
-        $script = $this->pmssLibraryFixture('SupportSmtpFixture', 'etc/skel/bin/pmssSupport/envelope.php',
+        $rows = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('SupportSmtpFixture', 'etc/skel/bin/pmssSupport/envelope.php',
             ' require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 use function pmssTestingOperationCapture;
 class RuntimeException extends \RuntimeException {}
@@ -38,8 +38,7 @@ function fclose($stream) {
     ++$GLOBALS['closes'];
     if ($GLOBALS['case'] === 'close-throw') throw $GLOBALS['fault'];
 }
-PHP, ['smtp.php']);
-        $script .= <<<'PHP'
+PHP, ['smtp.php']).<<<'PHP'
 $rows = [];
 foreach (['ok', 'forwarded', 'multiline', 'host', 'connect', 'invalid', 'greeting', 'recipient', 'body', 'quit',
     'eof', 'timeout', 'command-write', 'body-write', 'quit-write', 'read-throw', 'close-throw'] as $case) {
@@ -67,8 +66,7 @@ foreach (['ok', 'forwarded', 'multiline', 'host', 'connect', 'invalid', 'greetin
         $GLOBALS['writes'], $GLOBALS['reads'], $GLOBALS['closes']];
 }
 echo json_encode($rows);
-PHP;
-        $rows = $this->pmssRunInlinePhpJson($script);
+PHP);
         $wire = [["EHLO fixture.invalid\r\n", 'support SMTP command'],
             ["MAIL FROM:<sender@example.invalid>\r\n", 'support SMTP command'],
             ["RCPT TO:<support@example.invalid>\r\n", 'support SMTP command'],
@@ -96,7 +94,7 @@ PHP;
 
     public function testSendmailPipeOrderStatusesAndOriginalThrowables(): void
     {
-        $script = $this->pmssLibraryFixture('SupportSendmailFixture', 'etc/skel/bin/pmssSupport/envelope.php',
+        $rows = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('SupportSendmailFixture', 'etc/skel/bin/pmssSupport/envelope.php',
             ' require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 use function pmssTestingOperationCapture;
 class RuntimeException extends \RuntimeException {}
@@ -124,8 +122,7 @@ function stream_get_contents($stream) {
     if ($GLOBALS['case'] === 'read') throw $GLOBALS['fault'];
     return $GLOBALS['case'] === 'read-false' ? false : " diagnostic \n";
 }
-PHP, ['sendmail.php']);
-        $script .= <<<'PHP'
+PHP, ['sendmail.php']).<<<'PHP'
 $rows = [];
 foreach (['ok', 'open', 'exit', 'write', 'read', 'read-false'] as $case) {
     $GLOBALS['case'] = $case;
@@ -139,8 +136,7 @@ foreach (['ok', 'open', 'exit', 'write', 'read', 'read-false'] as $case) {
         is_resource($GLOBALS['process']), $GLOBALS['command'], $GLOBALS['events']];
 }
 echo json_encode($rows);
-PHP;
-        $rows = $this->pmssRunInlinePhpJson($script);
+PHP);
         $command = ["'/fixture/send mail' -t -i", ['fixture', 'w']];
         $write = ['write', "message\n", 'support mail message to sendmail'];
         foreach (['ok', 'read-false', 'exit', 'write', 'read'] as $case) {

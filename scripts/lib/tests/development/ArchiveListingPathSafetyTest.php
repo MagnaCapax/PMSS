@@ -43,7 +43,7 @@ final class ArchiveListingPathSafetyTest extends LibraryFixtureTestCase
     /** Inline each consumer while replacing only its shared external listing dependency. */
     private function fixture(array $paths, array $members = []): array
     {
-        $script = $this->pmssLibraryFixture('ArchiveListingPathFixture',
+        return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('ArchiveListingPathFixture',
             'scripts/lib/torrentClients/storeInstall.php', <<<'PHP'
 define('PMSS_TEST_MODE', true);
 function pmssPinnedRemoteArchiveMembersRead($pathsCommand, $detailsCommand): array {
@@ -51,12 +51,11 @@ function pmssPinnedRemoteArchiveMembersRead($pathsCommand, $detailsCommand): arr
     return $GLOBALS['members'];
 }
 PHP
-            .'$GLOBALS["calls"] = []; $GLOBALS["members"] = '.var_export($members, true).';', ['transmissionWebArchive.php']);
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apps/pikkumiesAgentboard.php', 'ArchiveListingPathFixture');
-        $script .= '$results = []; foreach ('.var_export($paths, true).' as $path) {'
+            .'$GLOBALS["calls"] = []; $GLOBALS["members"] = '.var_export($members, true).';', ['transmissionWebArchive.php'])
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apps/pikkumiesAgentboard.php', 'ArchiveListingPathFixture')
+            .'$results = []; foreach ('.var_export($paths, true).' as $path) {'
             .'$results[] = [pmssTorrentClientsStoreArchiveIsSafe($path), '
             .'pmssTorrentClientsTransmissionWebArchiveList($path), pmssPikkumiesAgentboardArchiveMembersSafe($path)];'
-            .'} echo json_encode(["results" => $results, "calls" => $GLOBALS["calls"]]);';
-        return $this->pmssRunInlinePhpJson($script);
+            .'} echo json_encode(["results" => $results, "calls" => $GLOBALS["calls"]]);');
     }
 }
