@@ -60,17 +60,15 @@ final class NetworkPortHolderTest extends LibraryFixtureTestCase
 
     public function testCacheReadsEachFamilyOnceIncludingFailuresAndRejectsOtherPaths(): void
     {
-        $script = $this->pmssLibraryFixture('PortTableCacheFixture', 'scripts/lib/network/portHolder.php', <<<'PHP'
+        $this->assertSame([['fixture', 'fixture', null, null, null, null], ['/proc/net/tcp', '/proc/net/tcp6']],
+            $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('PortTableCacheFixture', 'scripts/lib/network/portHolder.php', <<<'PHP'
 function file_get_contents($path) { $GLOBALS['reads'][] = $path; return substr($path, -1) === '6' ? false : 'fixture'; }
 $reads = [];
 PHP
-        );
-        $script .= <<<'PHP'
+        ).<<<'PHP'
 $results = [];
 foreach (['tcp', 'tcp', 'tcp6', 'tcp6', '../tcp', 'udp'] as $family) $results[] = pmssNetworkPortSocketTableRead($family);
 echo json_encode([$results, $reads]);
-PHP;
-        $this->assertSame([['fixture', 'fixture', null, null, null, null], ['/proc/net/tcp', '/proc/net/tcp6']],
-            $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

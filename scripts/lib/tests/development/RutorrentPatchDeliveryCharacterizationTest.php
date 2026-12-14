@@ -9,8 +9,8 @@ class RutorrentPatchDeliveryCharacterizationTest extends LibraryFixtureTestCase
     public function testPatchWriterReceivesExactOrderedSingleReplacementRequests(): void
     {
         $expected = $this->expectedRequests();
-        $script = $this->fixture().'; pmssUserMaintainRutorrentPhpCompatibility(["home" => "/fixture/home/fixtur01"]); echo json_encode($GLOBALS["requests"]);';
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture()
+            .'; pmssUserMaintainRutorrentPhpCompatibility(["home" => "/fixture/home/fixtur01"]); echo json_encode($GLOBALS["requests"]);'));
     }
 
     public function testWriterThrowablesStopBeforeTheNextPatchWithoutChangingTheError(): void
@@ -18,12 +18,12 @@ class RutorrentPatchDeliveryCharacterizationTest extends LibraryFixtureTestCase
         $expected = $this->expectedRequests();
         foreach ([0, 1, 8, 9, 10, 11, 12, 13, 14, 15, 16] as $at) {
             foreach (['RuntimeException', 'Error'] as $type) {
-                $script = $this->fixture().'; $GLOBALS["failAt"] = '.$at.'; $GLOBALS["failure"] = new \\'.$type.'("fixture failure");'.<<<'PHP'
+                $this->assertSame([true, array_slice($expected, 0, $at + 1)],
+                    $this->pmssRunInlinePhpJson($this->fixture().'; $GLOBALS["failAt"] = '.$at.'; $GLOBALS["failure"] = new \\'.$type.'("fixture failure");'.<<<'PHP'
 [, $error] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserMaintainRutorrentPhpCompatibility',
     [['home' => '/fixture/home/fixtur01']]);
 echo json_encode([$error === $GLOBALS['failure'], $GLOBALS['requests']]);
-PHP;
-                $this->assertSame([true, array_slice($expected, 0, $at + 1)], $this->pmssRunInlinePhpJson($script));
+PHP));
             }
         }
     }

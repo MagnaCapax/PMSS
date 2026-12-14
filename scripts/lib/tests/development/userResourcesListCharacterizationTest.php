@@ -8,7 +8,7 @@ final class UserResourcesListCharacterizationTest extends LibraryFixtureTestCase
     /** Run the real listing with read-only observations replaced in a child namespace. */
     private function listing(array $args, array $users = ['fixtur01', 'missing'], int $uid = 0): array
     {
-        $script = $this->pmssLibraryFixture('PMSS\\ResourceListingFixture', 'scripts/lib/user/resourcesList.php', <<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('PMSS\\ResourceListingFixture', 'scripts/lib/user/resourcesList.php', <<<'PHP'
 function posix_getuid() { return $GLOBALS['fixtureUid']; }
 function is_dir($path) { return false; }
 function pmssListManagedUsers($command) { return $GLOBALS['fixtureUsers']; }
@@ -23,9 +23,8 @@ class UserConfigStore {
 }
 PHP
             .'$GLOBALS["fixtureUsers"] = '.var_export($users, true).';$GLOBALS["fixtureUid"] = '.$uid.';',
-            ['resourcesListModel.php', 'resourcesListDisplay.php', '../testing/outputFixture.php']);
-        $script .= 'echo json_encode(pmssTestingStdoutCapture(__NAMESPACE__."\\\\pmssUserResourcesListMain", ['.var_export(array_merge(['listing'], $args), true).']));';
-        return $this->pmssRunInlinePhpJson($script, [], '');
+            ['resourcesListModel.php', 'resourcesListDisplay.php', '../testing/outputFixture.php'])
+            .'echo json_encode(pmssTestingStdoutCapture(__NAMESPACE__."\\\\pmssUserResourcesListMain", ['.var_export(array_merge(['listing'], $args), true).']));', [], '');
     }
 
     public function testTextLayoutsPreserveHeadersWidthsAndFieldOrder(): void

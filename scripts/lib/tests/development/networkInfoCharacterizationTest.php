@@ -8,16 +8,14 @@ class NetworkInfoCharacterizationTest extends LibraryFixtureTestCase
     public function testCommandProbesRejectMalformedOutputWithoutChangingValidCommands(): void
     {
         // Stub every shell call so malformed names can never reach a real probe.
-        $script = $this->pmssLibraryFixture('NetworkProbeFixture', 'scripts/lib/network/linkSpeed.php', <<<'PHP'
+        $result = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('NetworkProbeFixture', 'scripts/lib/network/linkSpeed.php', <<<'PHP'
 function networkLoadConfig() { return $GLOBALS['config']; }
 function file_get_contents($path) { return false; }
 function shell_exec($command) { $GLOBALS['commands'][] = $command; return $GLOBALS['raw']; }
 $GLOBALS['commands'] = [];
 $GLOBALS['config'] = ['interface' => 'fixture0', 'speed' => 1000];
 PHP
-        );
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/networkInfo.php', 'NetworkProbeFixture');
-        $script .= <<<'PHP'
+        ).$this->pmssInlinePhpLibraryInNamespace('scripts/lib/networkInfo.php', 'NetworkProbeFixture').<<<'PHP'
 $results = [];
 foreach (['', 'Speed: Unknown!', 'Speed: -1Mb/s', 'Speed: 0Mb/s',
     'Speed: '.PHP_INT_MAX.'0Mb/s', 'Speed: 000'.PHP_INT_MAX.'0Mb/s',
@@ -39,8 +37,7 @@ foreach (["\0route9", "route9\0", "rou\0te9", " \0route9\t", "route9\0\n", " \tr
 }
 echo json_encode(['speeds' => $results, 'commands' => $speedCommands,
     'rejectedCalls' => $rejectedCalls, 'routes' => $routes, 'routeCommands' => $GLOBALS['commands']]);
-PHP;
-        $result = $this->pmssRunInlinePhpJson($script, ['PMSS_NETWORK_SYS_CLASS_NET_DIR' => null]);
+PHP, ['PMSS_NETWORK_SYS_CLASS_NET_DIR' => null]);
         $this->pmssAssertArraySubsetSame([
             'speeds' => [0, 0, 0, 0, 0, 0, 1000, PHP_INT_MAX, 0, 0, 0, 0, 0], 'rejectedCalls' => 0,
             'commands' => array_fill(0, 8, "/sbin/ethtool 'fixture0' 2>/dev/null"),
