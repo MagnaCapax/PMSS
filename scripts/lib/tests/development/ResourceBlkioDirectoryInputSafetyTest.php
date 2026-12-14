@@ -2,11 +2,10 @@
 /** Verify blkio directory refusals and source selection without host counter reads. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/resources/v1Blkio.php';
 
-class ResourceBlkioDirectoryInputSafetyTest extends TestCase
+class ResourceBlkioDirectoryInputSafetyTest extends FunctionObservationTestCase
 {
     public function testUnusableDirectoriesNeverReachEitherCounterReader(): void
     {
@@ -95,13 +94,13 @@ class ResourceBlkioDirectoryInputSafetyTest extends TestCase
     private function observe(array $cases): array
     {
         // Only counter acquisition is substituted; the actual selection logic is exercised.
-        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('ResourceBlkioDirectoryInputFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('ResourceBlkioDirectoryInputFixture',
+            ['pmssFilesystemPathHasNulByte', 'pmssResourceLogReadBlkioBytesWithSource'], <<<'PHP'
 function pmssResourceLogReadBlkioReadWrite($path, $devices) {
     $index = count($GLOBALS['events']);
     return observe([$path, $devices], $GLOBALS['case']['reads'][$index] ?? null, 'read');
 }
-PHP
-            .\pmssTestingFunctionExports(['pmssFilesystemPathHasNulByte', 'pmssResourceLogReadBlkioBytesWithSource'], 'ResourceBlkioDirectoryInputFixture')
+PHP)
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case) {

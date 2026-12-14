@@ -1296,6 +1296,13 @@ callers retain file guards, schema checks, and missing/malformed-data fallbacks.
 
 ## Helper Extraction Rules
 
+Web-root lock cleanup, blkio selection, iptables input, rTorrent readiness and mdadm
+root-input fixtures use `FunctionObservationTestCase::pmssObservationFunctionsFixture()`
+for imports, caller setup and ordered exports. Embedded PHP, export order, warning
+policy, scenarios and assertions stay unchanged; production runtime LOC delta: 0;
+test LOC delta: -10; behavior concepts delta: 0; duplicated assembly sites: -5.
+Tests run on the testing VM/CI; devbox checks changed-file PHP syntax only.
+
 Fourteen input-observation fixtures share `testing/InputObservationTestCase.php`
 for ordered observation imports, child-local input helpers, caller shims, warning
 promotion and namespaced library loading. Callers retain namespaces, import order,

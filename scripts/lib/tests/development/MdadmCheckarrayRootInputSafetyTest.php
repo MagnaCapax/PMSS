@@ -2,11 +2,10 @@
 /** Verify mdadm sysfs root refusals and valid I/O contracts without host reads or writes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/mdadmCheckarray.php';
 
-class MdadmCheckarrayRootInputSafetyTest extends TestCase
+class MdadmCheckarrayRootInputSafetyTest extends FunctionObservationTestCase
 {
     public function testUnusableRootsKeepMdstatFallbackWithoutAnySysfsIo(): void
     {
@@ -66,7 +65,11 @@ class MdadmCheckarrayRootInputSafetyTest extends TestCase
     /** Intercept scripts/lib/mdadmCheckarray/plan.php and scripts/lib/mdadmCheckarray/command.php I/O. */
     private function observe(array $cases): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('MdadmCheckarrayRootInputFixture', ['observe']).<<<'PHP'
+        // Export the real helpers so only filesystem effects are substituted.
+        return $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('MdadmCheckarrayRootInputFixture', [
+            'pmssFilesystemPathHasNulByte', 'pmssUnsignedDecimalIntParse', 'pmssUnsignedDecimalIntFieldsParse',
+            'pmssStorageHealthRaidDetailDegradedState', 'pmssMdadmCheckarrayArrayNameIsSafe',
+            'pmssMdadmCheckarrayEntryDegradedState', 'pmssMdadmCheckarrayRequestIdle'], <<<'PHP'
 function file_get_contents($path) {
     return observe(['read', $path], $GLOBALS['case']['raw'] ?? "0\n", 'read');
 }
@@ -76,13 +79,8 @@ function file_exists($path) {
 function pmssFileWriteComplete($path, $bytes) {
     return observe(['write', $path, $bytes], $GLOBALS['case']['write'] ?? true, 'write');
 }
-PHP;
-        // Export the real helpers so only filesystem effects are substituted.
-        $script .= \pmssTestingFunctionExports(['pmssFilesystemPathHasNulByte', 'pmssUnsignedDecimalIntParse', 'pmssUnsignedDecimalIntFieldsParse',
-            'pmssStorageHealthRaidDetailDegradedState', 'pmssMdadmCheckarrayArrayNameIsSafe',
-            'pmssMdadmCheckarrayEntryDegradedState', 'pmssMdadmCheckarrayRequestIdle'], 'MdadmCheckarrayRootInputFixture');
-        $script .= '$cases = '.var_export($cases, true).';';
-        $script .= <<<'PHP'
+PHP, ['observe'])
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case) {
     $GLOBALS['case'] = $case;
@@ -93,7 +91,6 @@ foreach ($cases as $case) {
     $rows[] = [$state, $idle, $GLOBALS['events']];
 }
 echo json_encode($rows);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 }

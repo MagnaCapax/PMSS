@@ -1,18 +1,18 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/update/users/webRootReconcile.php';
 
 /** Lock cleanup in scripts/lib/update/users/webRootReconcile.php; testing machines only. */
-class WebRootReconcileLockCleanupSafetyTest extends TestCase
+class WebRootReconcileLockCleanupSafetyTest extends FunctionObservationTestCase
 {
     public function testSummaryFaultsCannotSkipLockRelease(): void
     {
         // Export the real controller and formatter; all system boundaries are memory-only stubs.
         $results = $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('WebRootLockCleanupFixture', ['caseKinds']).<<<'PHP'
+            $this->pmssObservationFunctionsFixture('WebRootLockCleanupFixture',
+                ['pmssUserReconcileWebRoot', 'pmssUserWebRootReconcileLogSummary'], <<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamOperationCapture;
 function pmssUserContextIdentity($ctx) { return ['fixtur01', '/fixture/homes/fixtur01']; }
 function pmssResolvePathFromEnv($key, $default) { return $default; }
@@ -52,8 +52,7 @@ function pmssLockHandleRelease($handle) {
     \fclose($handle);
     if ($GLOBALS['releaseFault']) throw $GLOBALS['faults']['release'];
 }
-PHP
-            .\pmssTestingFunctionExports(['pmssUserReconcileWebRoot', 'pmssUserWebRootReconcileLogSummary'], 'WebRootLockCleanupFixture').<<<'PHP'
+PHP, ['caseKinds']).<<<'PHP'
 $results = [];
 $cases = ['success' => ['ok', false, false], 'unsafe' => ['unsafe', false, false],
     'busy' => ['busy', false, false], 'acquire' => ['acquire', false, false],

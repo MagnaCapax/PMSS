@@ -2,19 +2,19 @@
 /** Verify raw NUL rejection before iptables normalization without firewall or log operations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/network/iptables.php';
 
-class NetworkIptablesRawInputSafetyTest extends TestCase
+class NetworkIptablesRawInputSafetyTest extends FunctionObservationTestCase
 {
     private const RULE = '-A OUTPUT -j ACCEPT';
 
     /** Export scripts/lib/network/iptables.php and rules.php helpers beside isolated host shims. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('NetworkIptablesRawInputFixture', ['observe', 'operationObserve'])
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'
+        return $this->pmssObservationFunctionsFixture('NetworkIptablesRawInputFixture', [
+            'networkIptablesCommandSafe', 'networkRunIptables', 'networkParseMonitoringCommands',
+        ], 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'
             .'require_once '.var_export(dirname(__DIR__, 2).'/network/iptables.php', true).';'.<<<'PHP'
 function exec($command, &$output, &$rc) {
     observe(['exec', $command], null, 'exec');
@@ -22,10 +22,7 @@ function exec($command, &$output, &$rc) {
     $rc = $GLOBALS['status'] ?? 0;
 }
 function networkIptablesLog($level, $message) { observe(['log', $level, $message], null, 'log'); }
-PHP
-            .\pmssTestingFunctionExports([
-            'networkIptablesCommandSafe', 'networkRunIptables', 'networkParseMonitoringCommands',
-        ], 'NetworkIptablesRawInputFixture');
+PHP);
     }
 
     public function testRunnerRejectsNulAtEveryNormalizationBoundary(): void

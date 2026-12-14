@@ -1,25 +1,24 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/rtorrent/process.php';
 
 /** Lock processReadiness.php using a virtual clock and no real sleeps or /proc reads. */
-final class RtorrentProcessReadinessCharacterizationTest extends TestCase
+final class RtorrentProcessReadinessCharacterizationTest extends FunctionObservationTestCase
 {
     private function readinessTrace(array $case): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RtorrentReadinessFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('RtorrentReadinessFixture', [
+            'rtorrentProcessPidParse', 'rtorrentProcessNormalizePids', 'rtorrentProcessWaitForStablePids',
+            'rtorrentProcessRecentReboot', 'rtorrentProcessStaggerDelay'], <<<'PHP'
 function microtime($asFloat) { return $GLOBALS['now']; }
 function usleep($micros) { observe(['sleep', $micros], null, 'sleep'); $GLOBALS['now'] += $micros / 1000000; }
 function file_get_contents($path) { return observe(['read', $path], $GLOBALS['case']['uptime'], 'read'); }
 function crc32($user) { return observe(['hash', $user], $GLOBALS['case']['hash'], 'hash'); }
-PHP;
-        $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';';
-        $script .= \pmssTestingFunctionExports(['rtorrentProcessPidParse', 'rtorrentProcessNormalizePids', 'rtorrentProcessWaitForStablePids',
-            'rtorrentProcessRecentReboot', 'rtorrentProcessStaggerDelay'], 'RtorrentReadinessFixture');
-        $script .= '$GLOBALS["case"] = '.var_export($case, true).';'.<<<'PHP'
+PHP
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';')
+            .'$GLOBALS["case"] = '.var_export($case, true).';'.<<<'PHP'
 $GLOBALS['now'] = 100.0;
 [[$result, $error], $events] = operationObserve('pmssTestingOperationSnapshot', [static function (array $case) {
     if ($case['action'] === 'stable') {
@@ -34,8 +33,7 @@ $GLOBALS['now'] = 100.0;
     return rtorrentProcessStaggerDelay('fixtur01', $case['max']);
 }, [$GLOBALS['case']]]);
 echo json_encode([$error ?? $result, $events]);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 
     public function testStartupAndSurvivalKeepProbeAndSleepOrder(): void
