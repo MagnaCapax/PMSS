@@ -1,12 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/user/watchdog.php';
 
 /** Freeze watchdog records and dispatch order without starting account services. */
-class UserWatchdogBoundariesCharacterizationTest extends TestCase
+class UserWatchdogBoundariesCharacterizationTest extends InputObservationTestCase
 {
     public function testServiceSpecsKeepKeyOrderAndOptionalValueSemantics(): void
     {
@@ -57,7 +56,7 @@ class UserWatchdogBoundariesCharacterizationTest extends TestCase
 
     public function testDispatchKeepsObservationCallbacksGatesAndOutputInOrder(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('UserWatchdogDispatchFixture', ['operationObserve']).<<<'PHP'
+        $script = $this->pmssObservationLibraryFixture('UserWatchdogDispatchFixture', 'scripts/lib/user/watchdog.php', <<<'PHP'
 function pmssValidateUsername($name) { return $name === 'fixture'; }
 function pmssUserWatchdogProcessRunning($user, $service) { $GLOBALS['events'][] = 'probe'; return false; }
 function pmssUserWatchdogBackoffActive($user, $service) { $GLOBALS['events'][] = 'backoff'; return $GLOBALS['case']['backoff']; }
@@ -66,9 +65,8 @@ function pmssUserWatchdogGatedStartRecord($user, $spec) { $GLOBALS['events'][] =
 function pmssUserWatchdogCommandRun($command, $seconds, $user, $service) { $GLOBALS['events'][] = [$command, $seconds, $user, $service]; return ['rc' => 7]; }
 function pmssUserLog($user, $message) { $GLOBALS['events'][] = ['log', $user, $message]; }
 function pmssResolvePathFromEnv($key, $default) { return '/fixture-home'; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/watchdog.php',
-            'UserWatchdogDispatchFixture', ['../testing/outputFixture.php']);
+PHP
+        , ['operationObserve'], ['../testing/outputFixture.php']);
         $script .= <<<'PHP'
 $results = [];
 foreach ([[], ['running' => true], ['backoff' => true], ['allowed' => false], ['record' => false], ['empty' => true], ['discover' => true]] as $case) {

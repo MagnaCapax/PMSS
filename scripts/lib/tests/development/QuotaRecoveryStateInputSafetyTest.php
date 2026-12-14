@@ -1,11 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** Check quota observations and header completion without live quota I/O. */
-class QuotaRecoveryStateInputSafetyTest extends TestCase
+class QuotaRecoveryStateInputSafetyTest extends InputObservationTestCase
 {
     public function testHeaderCompletionGuardsFreshFileRecovery(): void
     {
@@ -21,7 +20,7 @@ class QuotaRecoveryStateInputSafetyTest extends TestCase
             }
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('QuotaHeaderCompletionFixture', ['caseKinds', 'fault', 'releaseThenObserve']).<<<'PHP'
+            $this->pmssObservationLibraryFixture('QuotaHeaderCompletionFixture', 'scripts/lib/quota/recovery.php', <<<'PHP'
 function is_file($path) { return true; }
 function fopen($path, $mode) { return $GLOBALS['stream'] = \pmssTestingMemoryStreamCreate(); }
 function fread($handle, $length) {
@@ -37,7 +36,7 @@ function pmssQuotaCommandRun(...$args) {
     return ['rc' => 0, 'output' => 'user quota on /home (/dev/fixture0) is off'];
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/recovery.php', 'QuotaHeaderCompletionFixture').<<<'PHP'
+            , ['caseKinds', 'fault', 'releaseThenObserve']).<<<'PHP'
 $results = [];
 foreach ([hex2bin('111fc0d900000000'), hex2bin('111fc0d901000000'),
     hex2bin('111fc0d902000000'), hex2bin('2719c0d900000000'), str_repeat("\0", 8), '', 'short', false] as $header) {

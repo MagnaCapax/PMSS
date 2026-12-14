@@ -2,10 +2,9 @@
 /** Characterize Docker repository bytes and failure gates using in-memory I/O. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class RepositoryDockerCharacterizationTest extends TestCase
+class RepositoryDockerCharacterizationTest extends InputObservationTestCase
 {
     public function testLegacySourceDisablingPreservesBytesAndTrailingLinePolicy(): void
     {
@@ -63,7 +62,7 @@ class RepositoryDockerCharacterizationTest extends TestCase
 
     private function fixture(array $state): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RepositoryDockerFixture', ['observe']).<<<'PHP'
+        $script = $this->pmssObservationLibraryFixture('RepositoryDockerFixture', 'scripts/lib/update/repositories.php', <<<'PHP'
 function logmsg($message) { observe(['log', $message], null, 'log'); }
 function pmssResolvePathFromEnv($key, $default) { return $key === 'PMSS_APT_KEYRING_DIR' ? '/keys' : $default; }
 function is_file($path) { return isset($GLOBALS['files'][$path]); }
@@ -82,9 +81,8 @@ function file_put_contents($path, $content) {
 }
 function chmod($path, $mode) { return observe(['chmod', $path, $mode], true, 'chmod'); }
 function unlink($path) { observe(['unlink', $path], null, 'unlink'); unset($GLOBALS['files'][$path]); return true; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/repositories.php',
-            'RepositoryDockerFixture', ['repositoryDocker.php']);
+PHP
+        , ['observe'], ['repositoryDocker.php']);
         $script .= '$GLOBALS["state"] = '.var_export($state, true).'; $GLOBALS["events"] = [];'
             .'$GLOBALS["files"] = ["/etc/apt/sources.list.d/docker.list" => $GLOBALS["state"]["source"] ?? false];'
             .'if (empty($GLOBALS["state"]["missingKey"])) $GLOBALS["files"]["/keys/docker.gpg"] = "public-key";'

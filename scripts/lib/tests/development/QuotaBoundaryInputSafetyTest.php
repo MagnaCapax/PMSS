@@ -2,10 +2,9 @@
 /** Verify quota selector and header-path guards with intercepted I/O and memory streams. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class QuotaBoundaryInputSafetyTest extends TestCase
+class QuotaBoundaryInputSafetyTest extends InputObservationTestCase
 {
     public function testFilesystemSelectorsAreCheckedBeforeCaptureAndKeepReportCaching(): void
     {
@@ -21,11 +20,10 @@ class QuotaBoundaryInputSafetyTest extends TestCase
         }
         $failure = ['rc' => 2, 'lines' => [], 'timed_out' => false];
         $this->assertSame([[array_fill(0, 9, $failure), []], $expected], $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('QuotaSelectorInputFixture', ['observe']).<<<'PHP'
+            $this->pmssObservationLibraryFixture('QuotaSelectorInputFixture', 'scripts/lib/quota/snapshotUsage.php', <<<'PHP'
 function pmssQuotaReportCapture($command) { return observe($command, $GLOBALS['report']); }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/snapshotUsage.php',
-                'QuotaSelectorInputFixture')
+            , ['observe'])
             .'$filesystems = '.var_export($filesystems, true).';'.<<<'PHP'
 $GLOBALS['events'] = [];
 $GLOBALS['report'] = ['rc' => 0, 'lines' => ['fixture report'], 'timed_out' => false];
@@ -62,7 +60,7 @@ PHP));
         }
         // Exercise scripts/lib/quota/recovery.php without opening host paths.
         $this->assertSame([array_fill(0, 12, [false, []]), $expected], $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('QuotaHeaderPathInputFixture', ['observe', 'operationObserve']).<<<'PHP'
+            $this->pmssObservationLibraryFixture('QuotaHeaderPathInputFixture', 'scripts/lib/quota/recovery.php', <<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
 function is_file($path) { return observe(['is_file', $path], true, 'is_file'); }
 function fopen($path, $mode) {
@@ -75,8 +73,7 @@ function fread($handle, $length) {
 }
 function fclose($handle) { observe(['close'], null, 'close'); return \fclose($handle); }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/recovery.php',
-                'QuotaHeaderPathInputFixture')
+            , ['observe', 'operationObserve'])
             .'$paths = '.var_export($paths, true).';'.<<<'PHP'
 $invalid = $valid = [];
 foreach (['user', 'group'] as $type) {

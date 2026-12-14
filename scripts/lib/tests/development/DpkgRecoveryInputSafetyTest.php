@@ -2,10 +2,9 @@
 /** Verify raw status-row safety in scripts/lib/update/dpkgRecovery.php without package commands. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class DpkgRecoveryInputSafetyTest extends TestCase
+class DpkgRecoveryInputSafetyTest extends InputObservationTestCase
 {
     private const QUERY = "dpkg-query -W -f='\${db:Status-Abbrev} \${Package}\\n' 2>/dev/null";
 
@@ -84,7 +83,7 @@ class DpkgRecoveryInputSafetyTest extends TestCase
         $operation = 'DpkgRecoveryInputFixture\\'.($recover ? 'pmssCompletePendingDpkg' : 'pmssDpkgReinstallRequiredPackages');
         // Library includes define helpers only; command execution stays in this namespace.
         return $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('DpkgRecoveryInputFixture', ['observe', 'operationObserve']).<<<'PHP'
+            $this->pmssObservationLibraryFixture('DpkgRecoveryInputFixture', 'scripts/lib/update/dpkgRecovery.php', <<<'PHP'
 function exec($command, &$output, &$rc) {
     observe(['query', $command], null, 'query');
     $output = explode("\n", (string) $GLOBALS['status']);
@@ -97,7 +96,7 @@ function dpkgCmd($arguments) { return 'dpkg '.$arguments; }
 function pmssSystemdRuntimeAvailable() { return false; }
 function runStep($description, $command) { return observe(['step', $description, $command], 0, 'step'); }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/dpkgRecovery.php', 'DpkgRecoveryInputFixture')
+            , ['observe', 'operationObserve'])
             .'$GLOBALS["status"] = '.var_export($status, true).';'
             .'$GLOBALS["queryRc"] = '.var_export($queryRc, true).';'
             .'echo json_encode(operationObserve('.var_export($operation, true).'));');
