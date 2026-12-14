@@ -11,11 +11,11 @@ final class PortManagerCharacterizationTest extends TestCase
     {
         $script = 'require '.var_export($this->pmssRepoPath('scripts/lib/tests/fixtures/portManagerCharacterization.php'), true).';';
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/portManager.php', 'PortManagerCharacterization',
-            ['portManager/selection.php', 'portManager/assignment.php', 'portManager/cli.php']);
+            ['network/portProbe.php', 'portManager/selection.php', 'portManager/assignment.php', 'portManager/cli.php']);
         $script .= '$GLOBALS["scenario"] = '.var_export($scenario, true).'; $GLOBALS["present"] = '.var_export($present, true).';';
         $script .= <<<'PHP'
 \ob_start();
-try { $rc = \PortManagerCharacterization\pmssPortManagerMain(['portManager.php', ACTION, 'alice', 'rclone']); }
+try { $rc = \PortManagerCharacterization\pmssPortManagerMain(['portManager.php', ACTION, 'fixtur01', 'rclone']); }
 catch (\Throwable $error) { $rc = $error->getMessage(); }
 $stdout = \ob_get_clean();
 echo json_encode([$rc, $stdout, $GLOBALS['stderr'], $GLOBALS['events']]);
@@ -25,7 +25,7 @@ PHP;
 
     private function audit(string $action, ?int $port, string $status, string $message): array
     {
-        return ['port', $action, 'alice', ['status' => $status, 'service' => 'rclone', 'port' => $port, 'message' => $message]];
+        return ['port', $action, 'fixtur01', ['status' => $status, 'service' => 'rclone', 'port' => $port, 'message' => $message]];
     }
 
     public function testViewAndReleaseKeepTheirDistinctStoredValuePolicies(): void
@@ -93,7 +93,7 @@ PHP;
         mkdir($root.'/legacy/scgi');
         mkdir($root.'/managed');
         foreach (['26000', '28000', 'invalid'] as $name) file_put_contents($root.'/legacy/scgi/'.$name, '');
-        foreach (['lighttpd-alice' => "24567\n", 'rclone-alice' => "26000\n", 'invalid' => 'bad'] as $name => $payload) file_put_contents($root.'/managed/'.$name, $payload);
+        foreach (['lighttpd-fixtur01' => "24567\n", 'rclone-fixtur01' => "26000\n", 'invalid' => 'bad'] as $name => $payload) file_put_contents($root.'/managed/'.$name, $payload);
         $complete = null;
         $this->assertSame([26000 => true, 28000 => true, 24567 => true], \pmssPortManagerUsedPorts($root.'/managed', $root.'/legacy', $complete));
         $this->assertSame(true, $complete);

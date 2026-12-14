@@ -6,6 +6,8 @@
  * @author PMSS Team
  */
 
+require_once __DIR__.'/../network/portProbe.php';
+
 /** Confirm that a candidate can bind on loopback and every IPv4 interface. */
 function pmssPortManagerPortIsAvailable(int $port): bool
 {
@@ -13,22 +15,7 @@ function pmssPortManagerPortIsAvailable(int $port): bool
         return false;
     }
 
-    foreach (array('127.0.0.1', '0.0.0.0') as $address) {
-        $errno = 0;
-        $error = '';
-        $server = @stream_socket_server(
-            sprintf('tcp://%s:%d', $address, $port),
-            $errno,
-            $error,
-            STREAM_SERVER_BIND | STREAM_SERVER_LISTEN
-        );
-        if ($server === false) {
-            return false;
-        }
-        fclose($server);
-    }
-
-    return true;
+    return pmssNetworkPortBindIsAvailable($port);
 }
 
 /**

@@ -8,6 +8,7 @@
  */
 require_once __DIR__.'/../lib/lighttpd/userConfigApply.php';
 require_once __DIR__.'/../lib/lighttpd/watchdogErrorPage.php';
+require_once __DIR__.'/../lib/lighttpd/watchdogPortHolder.php';
 require_once __DIR__.'/../lib/lighttpd/watchdogNginxLogReader.php';
 require_once __DIR__.'/../lib/lighttpd/watchdogSocketProbe.php';
 require_once __DIR__.'/../lib/lighttpd/watchdogPhpCgiDrift.php';
@@ -34,8 +35,8 @@ $users = $selection['users'];
 $homeRoot = pmssResolvePathFromEnv('PMSS_HOME_DIR', '/home');
 $watchdogWebRoot = pmssResolvePathFromEnv('PMSS_LIGHTTPD_WATCHDOG_WEB_ROOT', '/var/www');
 $nginxRecoveryActions = array();
+$portDir = rtrim(pmssResolvePathFromEnv('PMSS_PORT_MANAGER_DIR', '/etc/seedbox/runtime/ports'), '/');
 if ($argUserRaw === '') {
-    $portDir = rtrim(pmssResolvePathFromEnv('PMSS_PORT_MANAGER_DIR', '/etc/seedbox/runtime/ports'), '/');
     $nginxUsersByPort = array();
     foreach ($users as $username) {
         if (pmssUserServicesParked($username, $homeRoot) || !pmssUserLighttpdEnabled($username)) {
@@ -131,8 +132,7 @@ foreach($users AS $thisUser) {
 
     if ($socketError || !$lighttpdRunningBeforeRestart || $nginxRecoveryRequired) {
         $watchdogReason = pmssLighttpdWatchdogDetectReason($thisUser, $homeDir, $configPath, $socketError);
-        pmssLighttpdWatchdogWriteErrorPage($thisUser, $watchdogReason, $watchdogWebRoot);
-        pmssUserLog($thisUser, 'lighttpd watchdog: ' . $watchdogReason);
+        pmssLighttpdWatchdogUnhealthyReport($thisUser, $portDir, $lighttpdRunningBeforeRestart, $watchdogReason, $watchdogWebRoot);
     } else {
         pmssLighttpdWatchdogDeleteErrorPage($thisUser, $watchdogWebRoot);
     }

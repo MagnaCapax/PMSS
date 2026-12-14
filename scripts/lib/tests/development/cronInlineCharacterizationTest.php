@@ -95,9 +95,8 @@ class CronInlineCharacterizationTest extends TestCase
             "require_once __DIR__.'/../lib/lighttpd/watchdogSocketProbe.php';",
             "pmssUserLighttpdEnabled(\$thisUser)",
             "pmssLighttpdWatchdogDeleteErrorPage(\$thisUser, \$watchdogWebRoot)",
-            'pmssLighttpdWatchdogWriteErrorPage(',
             'pmssLighttpdWatchdogDetectReason(',
-            "'lighttpd watchdog: ' . \$watchdogReason",
+            'pmssLighttpdWatchdogUnhealthyReport($thisUser, $portDir, $lighttpdRunningBeforeRestart, $watchdogReason, $watchdogWebRoot)',
             'pmssLighttpdWatchdogSocketRestartRequired($thisUser, $homeDir, $socketPaths, $phpCgiRunning)',
             'pmssLighttpdWatchdogRestartVerify($homeDir, $socketPaths)',
             '$restartVerification[\'status\'] !== \'healthy\'',
@@ -122,6 +121,12 @@ class CronInlineCharacterizationTest extends TestCase
             'pmssLighttpdWatchdogSocketProbeWithRetry($socketPath);',
             "pmssLighttpdWatchdogListeningSocketSnapshot(\$homeDir)['paths']",
             'pmssLighttpdWatchdogSocketFailureIsStaleIndex(',
+        ]);
+        // The diagnosis page and log line moved intact behind the unhealthy-report helper (#1106).
+        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/lighttpd/watchdogPortHolder.php', [
+            "'pmssLighttpdWatchdogWriteErrorPage'",
+            "'lighttpd watchdog: '.(\$detail ?? \$reason)",
+            "'pmssUserLog'",
         ]);
     }
 

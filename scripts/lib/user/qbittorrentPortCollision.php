@@ -3,31 +3,18 @@
  * @license GPL-3.0-only
  */
 require_once __DIR__.'/../userLifecycle.php';
+require_once __DIR__.'/../network/portHolder.php';
 
 /** Match only IPv4 listeners reachable through the existing loopback proxy. */
 function pmssQbittorrentPortHasForeignListener(string $table, int $port, int $uid): bool
 {
-    if (!pmssNetworkPortInRange($port, 1024) || $uid < 1) return false;
-    foreach (explode("\n", $table) as $line) {
-        $fields = pmssObservedLineColumns($line, 10);
-        if ($fields === [] || $fields[3] !== '0A'
-            || !ctype_digit($fields[9]) || $fields[9] === '0') continue;
-        // A saturated integer cast cannot establish another account's ownership.
-        $owner = pmssUnsignedDecimalIntParse($fields[7]);
-        if ($owner === null) continue;
-        if (preg_match('/\A(?:0100007F|00000000):([0-9A-Fa-f]{4})\z/', $fields[1], $match) !== 1) continue;
-        // Same-UID launchers and stray instances are not cross-account collisions.
-        if (hexdec($match[1]) === $port && $owner !== $uid) return true;
-    }
-    return false;
+    return pmssNetworkPortForeignListenerUid($table, $port, $uid) !== null;
 }
 
 /** One snapshot per watchdog process avoids a kernel table read per account. */
 function pmssQbittorrentPortSocketTableRead(): ?string
 {
-    static $table = null;
-    if ($table === null) $table = @file_get_contents('/proc/net/tcp');
-    return is_string($table) ? $table : null;
+    return pmssNetworkPortSocketTableRead();
 }
 
 /** Log positive foreign-owner evidence without changing ports, configs or process state. */

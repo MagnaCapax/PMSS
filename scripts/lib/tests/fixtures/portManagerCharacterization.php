@@ -10,7 +10,7 @@ $GLOBALS['present'] = true;
 $GLOBALS['scenario'] = '';
 $GLOBALS['contexts'] = 0;
 
-function pmssValidateUsername($user) { return $user === 'alice'; }
+function pmssValidateUsername($user) { return $user === 'fixtur01'; }
 function pmssPortManagerServiceNameIsValid($service) { return in_array($service, ['lighttpd', 'rclone'], true); }
 function pmssPortManagerAssignmentContext($user, $service, &$status = null) {
     $phase = ++$GLOBALS['contexts'];
