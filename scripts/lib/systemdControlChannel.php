@@ -7,6 +7,7 @@
  */
 
 require_once __DIR__.'/runtime.php';
+require_once __DIR__.'/systemdControlChannelRecord.php';
 require_once __DIR__.'/update/runtime/commands.php';
 
 /** Return an empty reason only when both control-channel calls work. */
@@ -22,13 +23,15 @@ function pmssSystemdControlChannelFailure(callable $capture): string
 }
 
 /** Repair in dependency order, then verify through the same functional probes. */
-function pmssSystemdControlChannelCheck(callable $capture, callable $step, callable $log): int
+function pmssSystemdControlChannelCheck(callable $capture, callable $step, callable $log, ?callable $record = null): int
 {
     $failure = pmssSystemdControlChannelFailure($capture);
     if ($failure === '') {
+        pmssSystemdControlChannelRecordUpdate($record, '', $log);
         return 0;
     }
 
+    pmssSystemdControlChannelRecordUpdate($record, $failure, $log);
     $log('control channel failed: '.$failure.'; starting recovery');
     foreach ([
         ['Reexecuting systemd control channel', 'systemctl daemon-reexec'],
@@ -43,6 +46,7 @@ function pmssSystemdControlChannelCheck(callable $capture, callable $step, calla
     }
 
     $failure = pmssSystemdControlChannelFailure($capture);
+    if ($failure === '') pmssSystemdControlChannelRecordUpdate($record, '', $log);
     $log($failure === '' ? 'control channel recovered' : 'control channel still failed: '.$failure);
     return $failure === '' ? 0 : 1;
 }

@@ -454,6 +454,7 @@ final class SystemStatusCharacterizationTest extends TestCase
                 'Virtualenv: pyLoad binary|OK|/opt/pyload/bin/pyload',
                 'CLI symlink: flexget|OK|/usr/local/bin/flexget -> /opt/flexget/bin/flexget',
                 'CLI symlink: pyLoad|OK|/usr/local/bin/pyload -> /opt/pyload/bin/pyload',
+                'systemd control channel|OK|no failure record',
                 'Component: os.codename|OK|bookworm',
                 'Component: apt.sources|OK|contains bookworm',
                 'Component: bin.rtorrent|OK|/usr/bin/rtorrent',

@@ -6,7 +6,7 @@
 declare(strict_types=1);
 
 require_once __DIR__.'/runtime.php';
-pmssRequireRelativeFiles(__DIR__.'/systemStatus', ['render.php', 'probes.php']);
+pmssRequireRelativeFiles(__DIR__.'/systemStatus', ['render.php', 'probes.php', 'controlChannel.php']);
 
 /** Return the component report without running version or system-only probes. */
 function pmssComponentStatusChecks(array $dependencies = []): array
@@ -123,6 +123,7 @@ function pmssStatusChecks(array $context, bool $includeSystem): array
             : pmssStatus($label, $actual === $expected ? 'OK' : 'WARN', $actual === $expected ? sprintf('%s -> %s', $link, $actual) : sprintf('%s -> %s (expected %s)', $link, $actual, $expected));
     }
 
+    $checks[] = pmssSystemStatusControlChannelCheck($isFile, $readFile);
     foreach ($probeViews['component'] as $entry) $checks[] = pmssStatus('Component: '.(string) $entry['name'], (string) $entry['status'], (string) ($entry['detail'] ?? ''));
 
     return $checks;

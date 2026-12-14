@@ -18,4 +18,4 @@ if (!pmssSystemdRuntimeAvailable()) {
 
 $lock = pmssCronLockAcquire('systemdControlChannelCheck');
 $log = static function (string $message): void { echo pmssLogFormatTimestampedLine($message, 'c', ' systemd-control-channel: '); };
-exit(pmssSystemdControlChannelCheck('pmssCommandCapture', 'runStep', $log));
+exit(pmssSystemdControlChannelCheck('pmssCommandCapture', 'runStep', $log, 'pmssSystemdControlChannelRecordIo'));
