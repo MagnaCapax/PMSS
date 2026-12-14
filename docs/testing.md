@@ -604,6 +604,11 @@ Staging cleanup, heartbeat, inode identity, IOPS schema, package-baseline and lo
 fixtures use the same composition, with scenario preparation before execution.
 Keep embedded bytes, export order, scenario matrices, assertions and cleanup unchanged.
 
+Fio baseline, capture and cleanup fixtures, file-cleanup faults and invocation
+matching use `InputObservationTestCase::pmssObservationLibraryFixture()` for
+ordered imports, setup and library loading. Warning handlers remain in caller
+setup; file-cleanup imports name only the primitives its scenarios use.
+
 Storage-history fixtures share `ProcessFixture\jsonLineEntriesSource()` from
 `testing/processFixtureCapture.php` for child-local JSONL interception. It retains
 read-event timing, ordered callbacks and the true result. Storage, FireQOS and

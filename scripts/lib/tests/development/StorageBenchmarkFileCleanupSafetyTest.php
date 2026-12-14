@@ -1,11 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** File-backed benchmark faults release reservations without running disk probes. */
-class StorageBenchmarkFileCleanupSafetyTest extends TestCase
+class StorageBenchmarkFileCleanupSafetyTest extends InputObservationTestCase
 {
     public function testFailuresCleanBeforePropagationAndShutdownRetainsItsRetry(): void
     {
@@ -30,7 +29,7 @@ class StorageBenchmarkFileCleanupSafetyTest extends TestCase
             ]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('BenchmarkFileCleanupFixture').<<<'PHP'
+            $this->pmssObservationLibraryFixture('BenchmarkFileCleanupFixture', 'scripts/lib/runtime/filesystem.php', <<<'PHP'
 function storageBenchmarkRequireCommandField($command, $label, $digits) { return observe('free', 1000); }
 function random_bytes($length) { return str_repeat('a', $length); }
 function fopen($path, $mode) {
@@ -63,8 +62,7 @@ function storageBenchmarkFioJobsRun(...$arguments) {
     observe('after-yield');
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php',
-            'BenchmarkFileCleanupFixture', ['../storageBenchmark/file.php'])
+            , ['caseKinds', 'observe'], ['../storageBenchmark/file.php'])
             .'$stages = '.var_export($stages, true).';'.<<<'PHP'
 $rows = [];
 foreach ($stages as $stage) {

@@ -2,10 +2,9 @@
 /** Verify shell invocation matcher evidence in scripts/lib/runtime/commandEnvironment.php without launching commands. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-final class RuntimeCommandInvocationMatcherSafetyTest extends TestCase
+final class RuntimeCommandInvocationMatcherSafetyTest extends InputObservationTestCase
 {
     public function testUnknownSyntaxCannotAuthorizeExecOrPathRewrites(): void
     {
@@ -110,7 +109,7 @@ PHP));
     /** Intercept observations in a child namespace; no environment changes or shell execution. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('InvocationMatcherFixture', ['observe', 'caseKinds']).<<<'PHP'
+        return $this->pmssObservationLibraryFixture('InvocationMatcherFixture', 'scripts/lib/runtime/commandEnvironment.php', <<<'PHP'
 $GLOBALS['results'] = [];
 $GLOBALS['path'] = false;
 function preg_match($pattern, $subject, &$matches = null) {
@@ -123,6 +122,6 @@ function preg_match($pattern, $subject, &$matches = null) {
 function getenv($key) { observe('getenv'); return $GLOBALS['path']; }
 function pmssLockChildClosePrefix() { observe('locks'); return 'close-fds; '; }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandEnvironment.php', 'InvocationMatcherFixture');
+        , ['observe', 'caseKinds']);
     }
 }
