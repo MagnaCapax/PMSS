@@ -2,10 +2,9 @@
 /** Verify native boolean evidence at the mounted-device inspection boundary without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class StorageBenchmarkHomeDeviceEvidenceSafetyTest extends TestCase
+class StorageBenchmarkHomeDeviceEvidenceSafetyTest extends InputObservationTestCase
 {
     public function testMalformedBooleanObservationsCannotCertifyDeviceOrMdStatus(): void
     {
@@ -16,7 +15,6 @@ class StorageBenchmarkHomeDeviceEvidenceSafetyTest extends TestCase
         );
         // No object conversion or stream consumption is needed to reject non-booleans.
         $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-\PMSS\Testing\ProcessFixture\warningsThrow();
 echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers) use ($resolve) {
     $rows = [];
     // Isolate each boundary so an earlier refusal cannot hide a later coercion.
@@ -76,9 +74,8 @@ PHP));
     /** Intercept scripts/lib/storageBenchmark/homeDeviceInspection.php observations without host I/O. */
     private function fixtureScript(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('BenchmarkHomeDeviceEvidenceFixture', ['observe', 'operationObserve'])
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('BenchmarkHomeDeviceEvidenceFixture',
+            'scripts/lib/storageBenchmark.php', <<<'PHP'
 function file_get_contents($path) { return observe(['read', $path], $GLOBALS['metadata'][basename($path)], 'read'); }
 function is_dir($path) { return observe(['directory', $path], $GLOBALS['probes']['directory'], 'directory'); }
 function file_exists($path) { return observe(['exists', $path], $GLOBALS['probes']['exists'], 'exists'); }
@@ -90,7 +87,6 @@ $resolve = static function () {
         static function ($path) { return observe(['size', $path], 1048576, 'size'); });
 };
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace(
-            'scripts/lib/storageBenchmark/homeDeviceInspection.php', 'BenchmarkHomeDeviceEvidenceFixture');
+        , ['observe', 'operationObserve'], ['storageBenchmark/homeDeviceInspection.php']);
     }
 }

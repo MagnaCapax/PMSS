@@ -2,10 +2,9 @@
 /** Verify dd capture stream types and unchanged publication without running storage probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class StorageBenchmarkDdCaptureSafetyTest extends TestCase
+class StorageBenchmarkDdCaptureSafetyTest extends InputObservationTestCase
 {
     public function testMalformedStreamsCannotPublishOrInvokeTextConversion(): void
     {
@@ -106,8 +105,8 @@ PHP));
     /** Intercept scripts/lib/storageBenchmark/device.php execution; acquire only memory streams. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('BenchmarkDdCaptureFixture', ['observe', 'caseKinds', 'operationObserve']).'require_once '
-            .var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('BenchmarkDdCaptureFixture',
+            'scripts/lib/storageBenchmark.php', <<<'PHP'
 function runCommand($command, $verbose) {
     $GLOBALS['PMSS_LAST_COMMAND_OUTPUT'] = observe([$command, $verbose], $GLOBALS['capture'], 'execute');
     return $GLOBALS['capture']['rc'];
@@ -117,10 +116,8 @@ function observeCapture($capture) {
     [$dd, $events] = operationObserve(__NAMESPACE__.'\\storageBenchmarkDdSeqread', ['/dev/fixture', 2, 3]);
     return [$dd, storageBenchmarkDdResultEntry(['device' => '/dev/fixture'], 'fixture-dd', 2, 3, $dd), $events];
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 $summary = '2097152 bytes copied, 0.5 s, 2.1 MB/s';
 PHP
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark/device.php', 'BenchmarkDdCaptureFixture');
+        , ['observe', 'caseKinds', 'operationObserve'], ['storageBenchmark/device.php']);
     }
 }

@@ -2,11 +2,10 @@
 /** Verify saved benchmark report path refusals and unchanged valid-path observations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
-require_once __DIR__.'/../../testing/processFixture.php';
 
-class StorageBenchmarkReportPathSafetyTest extends TestCase
+class StorageBenchmarkReportPathSafetyTest extends InputObservationTestCase
 {
     /** Both probe outcomes exercise identical path bytes except for the absolute filename. */
     private const PATHS = ['/fixture/report.jsonl', 'relative.jsonl', '-h', '0', ' report.jsonl ', "tab\tfile"];
@@ -45,16 +44,16 @@ class StorageBenchmarkReportPathSafetyTest extends TestCase
     /** Intercept scripts/lib/storageBenchmark/report.php probes and diagnostics without host I/O. */
     private function observe(array $paths, bool $exists): array
     {
-        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('BenchmarkReportPathFixture', ['observe', 'operationObserve']).'require_once '
+        return $this->pmssRunInlinePhpJson($this->pmssObservationFixture('BenchmarkReportPathFixture',
+            'scripts/lib/storageBenchmark/report.php', 'require_once '
             .var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function is_file($path) { return observe(['file', $path], $GLOBALS['exists'], 'file'); }
 function pmssJsonLineFileRead($path) { return observe(['read', $path], [], 'read'); }
 function pmssCliReturnWithStderr($message, $exitCode = 1) { return observe(['error', $message, $exitCode], $exitCode, 'error'); }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark/report.php', 'BenchmarkReportPathFixture')
+        )
             .'$paths = '.var_export($paths, true).'; $GLOBALS["exists"] = '.var_export($exists, true).';'.<<<'PHP'
 $rows = [];
-\PMSS\Testing\ProcessFixture\warningsThrow();
 try {
     foreach ($paths as $path) {
         [$captured, $events] = operationObserve('pmssTestingStdoutCapture', [__NAMESPACE__.'\\storageBenchmarkShowLast', [$path]]);

@@ -2,10 +2,9 @@
 /** Verify RAID activity raw-value guards and scan ordering through isolated filesystem probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class StorageBenchmarkMdSyncValueSafetyTest extends TestCase
+class StorageBenchmarkMdSyncValueSafetyTest extends InputObservationTestCase
 {
     private const ACTIONS = ['resync', 'recover', 'check', 'repair', 'reshape'];
 
@@ -15,7 +14,6 @@ class StorageBenchmarkMdSyncValueSafetyTest extends TestCase
             [null, $this->scanEvents(['md0'])], ['md1 recover', $this->scanEvents(['md0', 'md1'])],
         ]));
         $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-\PMSS\Testing\ProcessFixture\warningsThrow();
 echo json_encode(\pmssTestingTextContainerCapture('resync', static function ($containers) use ($scan) {
     return $scan(array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers));
 }));
@@ -89,8 +87,8 @@ PHP));
     /** Load scripts/lib/storageBenchmark.php with all RAID discovery and reads intercepted. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('BenchmarkMdSyncValueFixture', ['observe', 'operationObserve']).'require_once '
-            .var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';$actions = '.var_export(self::ACTIONS, true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('BenchmarkMdSyncValueFixture', 'scripts/lib/storageBenchmark.php',
+            '$actions = '.var_export(self::ACTIONS, true).';'.<<<'PHP'
 function glob($pattern) { return observe(['glob', $pattern], array_keys($GLOBALS['values']), 'glob'); }
 function is_readable($path) { return observe(['readable', $path], ($GLOBALS['unreadable'] ?? null) !== $path, 'readable'); }
 function file_get_contents($path) { return observe(['read', $path], $GLOBALS['values'][$path], 'read'); }
@@ -108,7 +106,6 @@ $scan = static function (array $values) use ($first, $second, $third): array {
     return $rows;
 };
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php',
-            'BenchmarkMdSyncValueFixture');
+        );
     }
 }

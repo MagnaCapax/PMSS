@@ -2,17 +2,14 @@
 /** Verify mounted-device md status completeness with intercepted observations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class StorageBenchmarkMdStatusSafetyTest extends TestCase
+class StorageBenchmarkMdStatusSafetyTest extends InputObservationTestCase
 {
     /** Load the inspector in isolation; no command, sysfs read or device probe runs. */
     private function fixtureScript(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('BenchmarkMdStatusFixture', ['observe', 'operationObserve']).'require_once '.
-            var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).";\n"
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('BenchmarkMdStatusFixture', 'scripts/lib/storageBenchmark.php', <<<'PHP'
 function file_get_contents($path) { return observe($path, $GLOBALS['metadata'][basename($path)], 'read'); }
 function is_dir($path) { return true; }
 function file_exists($path) { return false; }
@@ -23,8 +20,7 @@ $resolve = static function () {
         static function ($path) { return 1048576; });
 };
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace(
-            'scripts/lib/storageBenchmark/homeDeviceInspection.php', 'BenchmarkMdStatusFixture');
+        , ['observe', 'operationObserve'], ['storageBenchmark/homeDeviceInspection.php']);
     }
 
     public function testNonTextSysfsReadsCannotCertifyRotationOrMdStatus(): void
@@ -43,7 +39,6 @@ PHP
             }
         }
         $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-\PMSS\Testing\ProcessFixture\warningsThrow();
 echo json_encode(\pmssTestingTextContainerCapture('0', static function ($containers) use ($resolve) {
     // false is a native read failure; its raid0/linear missing-counter policy is covered separately.
     $rows = [];
