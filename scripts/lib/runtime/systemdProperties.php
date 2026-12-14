@@ -8,6 +8,8 @@ require_once __DIR__.'/values.php';
 /** @param array<int, string> $propertyNames @return array<string, string> */
 function pmssParseSystemdPropertyOutput(array $propertyNames, string $output): array
 {
+    // Container keys cannot authorize a partial capture or invoke conversion hooks.
+    foreach ($propertyNames as $propertyName) if (!is_scalar($propertyName) && $propertyName !== null) return [];
     $properties = array_fill_keys($propertyNames, '');
     // Reject a corrupt capture before trim can turn it into usable properties.
     if (strpos($output, "\0") !== false) {
@@ -49,6 +51,8 @@ function pmssMapSystemdIntProperties(array $properties, array $fieldMap, array $
 {
     $values = [];
     foreach ($fieldMap as $propertyName => $outputField) {
+        // Refuse malformed destination keys before offset assignment can warn or throw.
+        if (!is_scalar($outputField) && $outputField !== null) return null;
         $raw = $properties[$propertyName] ?? '';
         // A malformed value must not invoke object conversion or become a defaulted counter.
         if (!is_scalar($raw)) return null;

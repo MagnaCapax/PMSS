@@ -101,6 +101,11 @@ Keep the canonical installer/update details under `docs/install.md` and
   retain the empty requested-property map without conversion hooks or partial
   snapshots. `SystemdPropertyCaptureSafetyTest` covers this boundary with an
   intercepted executor; valid captures retain filtering, order and precedence.
+  Requested and projected property keys reject containers and resources before
+  key conversion or assignment, returning an empty capture or unavailable projection.
+  Scalar/null key behavior, duplicate precedence and ordering remain unchanged.
+  `SystemdPropertyKeyInputSafetyTest` covers these boundaries without host I/O;
+  tests run on the testing VM/CI, with changed-file PHP syntax checks here.
   Time-span extraction and `runtime/ioping.php` sample and summary parsing check
   matcher failure before consuming captures. Summary parsing requires native
   integer `1`; malformed truthy observations cannot certify an average, even
