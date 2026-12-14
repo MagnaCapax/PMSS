@@ -1,11 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** A cron job whose output is appended to its own log file must not get each Logger line twice. */
-class LogStdoutDuplicateTest extends TestCase
+class LogStdoutDuplicateTest extends InputObservationTestCase
 {
     public function testMissingAndScalarStreamConstantsReturnFalse(): void
     {
@@ -58,12 +57,11 @@ PHP));
             $expected[] = [$result, ['stream', '/unused/log']];
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('LogStreamIdentityFixture', ['observe', 'operationObserve', 'warningsThrow']).<<<'PHP'
+            $this->pmssObservationLibraryFixture('LogStreamIdentityFixture', 'scripts/lib/log.php', <<<'PHP'
 function fstat($handle) { return observe('stream', $GLOBALS['open']); }
 function stat($path) { return observe($path, $GLOBALS['file']); }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/log.php',
-            'LogStreamIdentityFixture', ['log/append.php']).<<<'PHP'
+            , ['observe', 'operationObserve', 'warningsThrow'], ['log/append.php']).<<<'PHP'
 warningsThrow();
 $valid = ['dev' => 1, 'ino' => 2];
 $pairs = $results = [];

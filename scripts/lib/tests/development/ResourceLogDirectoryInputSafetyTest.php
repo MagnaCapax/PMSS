@@ -2,11 +2,10 @@
 /** Verify resource log directory refusal and path forwarding before file or command access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/runtime/commandShell.php';
 
-class ResourceLogDirectoryInputSafetyTest extends TestCase
+class ResourceLogDirectoryInputSafetyTest extends InputObservationTestCase
 {
     public function testUnusableDirectoriesNeverReachPathChecksOrCommands(): void
     {
@@ -70,7 +69,7 @@ PHP));
     /** Intercept scripts/lib/resources.php path probes, command lookup and capture without host I/O. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('ResourceLogDirectoryInputFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return $this->pmssObservationLibraryFixture('ResourceLogDirectoryInputFixture', 'scripts/lib/resources.php', <<<'PHP'
 function pmssPathTargetIsSafe($path, $directory, $parent) {
     return observe(['safe', $path, $directory, $parent], $GLOBALS['safe'], 'safe');
 }
@@ -86,7 +85,7 @@ function readDirectory($directory, $user, $limit) {
     return [pmssResourceLogFilePath($directory, $user), $stats->getData($user, $limit)];
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/resources.php', 'ResourceLogDirectoryInputFixture').<<<'PHP'
+            ).<<<'PHP'
 set_error_handler(static function ($severity, $message) { throw new \RuntimeException($message); });
 $GLOBALS['safe'] = true;
 PHP;

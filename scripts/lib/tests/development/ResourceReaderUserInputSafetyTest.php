@@ -2,11 +2,10 @@
 /** Verify resource reader account guards before file or command access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/resources/show.php';
 
-class ResourceReaderUserInputSafetyTest extends TestCase
+class ResourceReaderUserInputSafetyTest extends InputObservationTestCase
 {
     public function testMalformedInputsNeverConvertOrReachReaders(): void
     {
@@ -67,7 +66,8 @@ PHP));
     /** Intercept all data probes in scripts/lib/resources.php and resources/show.php. */
     private function readerFixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('ResourceReaderUserInputFixture', ['observe', 'operationObserve']).'require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
+        return $this->pmssObservationLibraryFixture('ResourceReaderUserInputFixture', 'scripts/lib/resources.php',
+            'require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function pmssPathTargetIsSafe($path, $allowMissing, $regular) {
     return observe(['safe', $path, $allowMissing, $regular], true, 'safe');
 }
@@ -80,7 +80,7 @@ function pmssReadSerializedArrayFile($path) {
         ['raw' => array_fill_keys(['month', 'week', 'day', 'hour'], 1.0)]) : null, 'read');
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/resources.php', 'ResourceReaderUserInputFixture', ['resources/show.php']).<<<'PHP'
+            , ['observe', 'operationObserve'], ['resources/show.php']).<<<'PHP'
 set_error_handler(static function ($severity, $message, $file, $line) {
     if (error_reporting() & $severity) throw new \ErrorException($message, 0, $severity, $file, $line);
     return false;

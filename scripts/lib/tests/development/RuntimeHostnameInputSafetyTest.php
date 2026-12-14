@@ -1,13 +1,12 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/runtime.php';
 
 /** Hostname file-boundary coverage for scripts/lib/runtime/filesystemHost.php. */
-class RuntimeHostnameInputSafetyTest extends TestCase
+class RuntimeHostnameInputSafetyTest extends InputObservationTestCase
 {
     public function testUnusablePathsReturnBeforeFileIo(): void
     {
@@ -17,11 +16,11 @@ class RuntimeHostnameInputSafetyTest extends TestCase
             $expected[] = [$value, ['/fixture/hostname']];
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('RuntimeHostnamePathFixture', ['observe', 'operationObserve']).<<<'PHP'
+            $this->pmssObservationLibraryFixture('RuntimeHostnamePathFixture', 'scripts/lib/runtime/filesystemHost.php', <<<'PHP'
 function pmssFilesystemPathHasNulByte($path) { return strpos($path, "\0") !== false; }
 function file_get_contents($path) { return observe($path, $GLOBALS['contents']); }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemHost.php', 'RuntimeHostnamePathFixture').<<<'PHP'
+            ).<<<'PHP'
 $rows = [];
 foreach (['', "\0", "\0/fixture/hostname", "/fixture/hostname\0", "/fixture/host\0name"] as $path) {
     foreach (['', ' fallback.example.test '] as $default) {

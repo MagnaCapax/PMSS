@@ -2,10 +2,9 @@
 /** Verify process-scan entries in scripts/lib/runtime/commandDiagnostics.php without host reads. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class RuntimeForkDiagnosticsEntrySafetyTest extends TestCase
+class RuntimeForkDiagnosticsEntrySafetyTest extends InputObservationTestCase
 {
     public function testMalformedDirectoryHandlesKeepTheUnavailableCountWithoutReadOrClose(): void
     {
@@ -78,9 +77,8 @@ PHP
     /** Intercept only acquisition; no directory, kernel file or cgroup is read. */
     private function observe(string $script): array
     {
-        $load = 'require_once '.var_export(__DIR__.'/RuntimeForkDiagnosticsFixture.php', true).';'
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandDiagnostics.php', 'ForkEntryFixture');
-        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('ForkEntryFixture', ['observe']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('ForkEntryFixture',
+            'scripts/lib/runtime/commandDiagnostics.php', <<<'PHP'
 function opendir($path) {
     return observe('open', array_key_exists('openResult', $GLOBALS)
         ? $GLOBALS['openResult'] : \pmssTestingMemoryStreamCreate());
@@ -96,7 +94,7 @@ function scan(array $entries): array {
     return [$logs, $GLOBALS['events'], $GLOBALS['entries']];
 }
 PHP
-            .$load.$script);
+            .'require_once '.var_export(__DIR__.'/RuntimeForkDiagnosticsFixture.php', true).';', ['observe']).$script);
     }
 
     private function expected(string $count, array $events, array $remaining): array
