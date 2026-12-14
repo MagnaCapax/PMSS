@@ -1,11 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** Lock update-step2.php's package phase without executing package or service commands. */
-class UpdatePackagePhaseCharacterizationTest extends TestCase
+class UpdatePackagePhaseCharacterizationTest extends InputObservationTestCase
 {
     /** Expected command and log bytes from the original inline package phase. */
     private const HEALTHY_TRACE = [
@@ -91,7 +90,7 @@ class UpdatePackagePhaseCharacterizationTest extends TestCase
     /** Namespace shims record effects; the real module supplies all phase ordering and policy. */
     private function phaseRun(array $options): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('PackagePhaseFixture', ['observe']).<<<'PHP'
+        $shims = <<<'PHP'
 function record(array $row) { observe($row, null, count($GLOBALS['events'])); }
 function aptCmd($args) { return 'APT '.$args; }
 function runStep($label, $command) { record(['run', $label, $command]); return 9; }
@@ -110,10 +109,10 @@ function pmssLogJson($payload) { record(['json', $payload]); }
 function putenv($assignment) { record(['env', $assignment]); return true; }
 PHP;
         $options += ['baseline' => [true], 'recover' => [true], 'after' => ['docker-ce' => '1'], 'version' => 12, 'message' => ''];
-        $script .= '$GLOBALS["options"] = '.var_export($options, true).'; $GLOBALS["events"] = []; $GLOBALS["PMSS_PACKAGES_READY"] = false;';
-        $script .= '$failureClass = $GLOBALS["options"]["throwClass"] ?? "RuntimeException"; $GLOBALS["failure"] = new $failureClass("phase fault");';
-        $script .= '$GLOBALS["faults"] = [($GLOBALS["options"]["throwAt"] ?? -1) => $GLOBALS["failure"]];';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/packagePhase.php', 'PackagePhaseFixture');
+        $shims .= '$GLOBALS["options"] = '.var_export($options, true).'; $GLOBALS["events"] = []; $GLOBALS["PMSS_PACKAGES_READY"] = false;';
+        $shims .= '$failureClass = $GLOBALS["options"]["throwClass"] ?? "RuntimeException"; $GLOBALS["failure"] = new $failureClass("phase fault");';
+        $shims .= '$GLOBALS["faults"] = [($GLOBALS["options"]["throwAt"] ?? -1) => $GLOBALS["failure"]];';
+        $script = $this->pmssObservationLibraryFixture('PackagePhaseFixture', 'scripts/lib/update/packagePhase.php', $shims, ['observe']);
         $script .= '[, $caught] = pmssTestingOperationCapture(__NAMESPACE__."\\\\pmssUpdateStep2PackagePhase", [["name" => "debian", "repoVersion" => $GLOBALS["options"]["version"],'
             .'"baselineVersion" => $GLOBALS["options"]["version"] > 0 ? $GLOBALS["options"]["version"] : null, "repoMessage" => $GLOBALS["options"]["message"]], ["docker-ce" => "1"]]);'
             .'if ($caught !== null && $caught !== $GLOBALS["failure"]) throw $caught;'

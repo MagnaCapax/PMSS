@@ -1,15 +1,14 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** Stop transactions in scripts/lib/user/qbittorrentWebUiAuthState.php own their marker stream. */
-class QbittorrentWebUiStopCleanupSafetyTest extends TestCase
+class QbittorrentWebUiStopCleanupSafetyTest extends InputObservationTestCase
 {
     public function testStopTransactionClosesThroughIoAndCallbackFaults(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('QbittorrentWebUiStopCleanupFixture').<<<'PHP'
+        $script = $this->pmssObservationLibraryFixture('QbittorrentWebUiStopCleanupFixture', 'scripts/lib/user/qbittorrentWebUiAuthState.php', <<<'PHP'
 // Files, locks, process observations and signals are synthetic; only a memory stream is real.
 function is_dir($path) { return true; }
 function stat($path) { return ['uid' => 0, 'mode' => 0040700]; }
@@ -29,8 +28,8 @@ function ftruncate($handle, $length) { return caseObserve('truncate'); }
 function fflush($handle) { return caseObserve('flush'); }
 function pmssQbittorrentWebUiAuthPidIsNative($pid, $ops) { return caseObserve('native'); }
 function fclose($handle) { \fclose($handle); return caseObserve('close'); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/qbittorrentWebUiAuthState.php', 'QbittorrentWebUiStopCleanupFixture');
+PHP
+            , \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS);
         $script .= <<<'PHP'
 $ordinary = ['success' => 'stop', 'open-false' => 'state-failed', 'lock-false' => 'state-failed',
     'stat-false' => 'state-failed', 'state-write-false' => 'state-failed', 'config-false' => 'write-failed',

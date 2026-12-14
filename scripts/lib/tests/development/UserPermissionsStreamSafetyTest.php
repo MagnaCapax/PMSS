@@ -1,15 +1,14 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** Isolate metadata inspection and mutation; no account files or permissions change. */
-class UserPermissionsStreamSafetyTest extends TestCase
+class UserPermissionsStreamSafetyTest extends InputObservationTestCase
 {
     public function testOpenedMetadataRepairsCloseStreamsAcrossEveryInspectionBoundary(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('PermissionsStreamFixture', ['caseFailures']).<<<'PHP'
+        $script = $this->pmssObservationLibraryFixture('PermissionsStreamFixture', 'scripts/lib/user/permissionsApply.php', <<<'PHP'
 // Only php://temp is opened; all filesystem observations and mutations are stubs.
 function pmssUserFileOpenVerified($path, $mode) {
     $GLOBALS['events'][] = ['open', $path, $mode];
@@ -29,8 +28,8 @@ function chgrp($path, $group) { return inspect('chgrp', $GLOBALS['case'] !== 'fa
 function pmssUserLog($user, $message) { $GLOBALS['events'][] = ['log']; }
 function pmssUserPermissionsFailed($command) { $GLOBALS['events'][] = ['failed']; }
 function fclose($handle) { return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events']); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/permissionsApply.php', 'PermissionsStreamFixture');
+PHP
+            , ['caseFailures']);
         $observe = <<<'PHP'
 $results = [];
 foreach ($inputs as $repair => $cases) {

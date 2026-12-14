@@ -1,16 +1,15 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** Socket fault injection uses memory streams and never opens a real connection. */
-class RtorrentScgiTransportSafetyTest extends TestCase
+class RtorrentScgiTransportSafetyTest extends InputObservationTestCase
 {
     public function testMalformedPathsStopBeforeFilesystemSocketAndQueueProbes(): void
     {
         $runtime = var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true);
-        $script = \PMSS\Testing\ProcessFixture\source('ScgiPathInputFixture', ['observe']).<<<'PHP'
+        $script = $this->pmssObservationLibraryFixture('ScgiPathInputFixture', 'scripts/lib/rtorrent/scgi/transport.php', <<<'PHP'
 // Record every system boundary; these fixtures never inspect or connect to a host socket.
 function file_exists($path) { return observe(['exists', $path], true, 'exists'); }
 function filetype($path) { return observe(['type', $path], 'socket', 'type'); }
@@ -22,10 +21,8 @@ function exec($command, &$output, &$rc) {
     $output = ['u_str LISTEN 1 2 '.$GLOBALS['path'].' 12345 * 0'];
     $rc = 0;
 }
-PHP;
-        $script .= "require {$runtime};";
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/scgi/transport.php',
-            'ScgiPathInputFixture', ['queue.php']);
+PHP
+            ."require {$runtime};", ['observe'], ['queue.php']);
         $paths = ['', "\0", "\0/fixture/scgi.socket", "/fixture/scgi\0.socket", "/fixture/scgi.socket\0",
             '/fixture/scgi.socket', 'relative.socket', '/fixture/slot name.socket', "/fixture/scgi.socket\n"];
         $script .= '$paths = '.var_export($paths, true).';'.<<<'PHP'
@@ -54,7 +51,7 @@ PHP;
 
     public function testSocketLifetimePreservesReturnsArgumentsAndThrownObjects(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('ScgiTransportFixture', ['observe', 'caseFailures']).<<<'PHP'
+        $script = $this->pmssObservationLibraryFixture('ScgiTransportFixture', 'scripts/lib/rtorrent/scgi/transport.php', <<<'PHP'
 function file_exists($path) { return observe('exists', $GLOBALS['case'] !== 'missing'); }
 function filetype($path) { return observe('type', $GLOBALS['case'] === 'regular' ? 'file' : 'socket'); }
 function fsockopen($endpoint, $port, &$errno, &$errstr, $timeout) {
@@ -77,8 +74,8 @@ function fread($handle, $length) {
 }
 function stream_get_meta_data($handle) { return observe('meta', ['timed_out' => $GLOBALS['case'] === 'timed-out']); }
 function fclose($handle) { return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'], null, true, 'close'); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/scgi/transport.php', 'ScgiTransportFixture');
+PHP
+            , ['observe', 'caseFailures']);
         $prefix = ['exists', 'type', 'open', 'timeout', 'write'];
         $read = ['eof', 'read', 'meta'];
         $cases = [

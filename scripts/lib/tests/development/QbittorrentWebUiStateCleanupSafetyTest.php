@@ -1,15 +1,14 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** Marker readers in scripts/lib/user/qbittorrentWebUiAuthState.php own every acquired stream. */
-class QbittorrentWebUiStateCleanupSafetyTest extends TestCase
+class QbittorrentWebUiStateCleanupSafetyTest extends InputObservationTestCase
 {
     public function testMarkerReadersCloseThroughMetadataAndIoFaults(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('QbittorrentWebUiStateCleanupFixture').<<<'PHP'
+        $script = $this->pmssObservationLibraryFixture('QbittorrentWebUiStateCleanupFixture', 'scripts/lib/user/qbittorrentWebUiAuthState.php', <<<'PHP'
 function step($phase, $value = true) {
     observe($phase);
     return in_array($GLOBALS['case'], [$phase.'-false', $phase.'-state-failed'], true) ? false : $value;
@@ -35,8 +34,8 @@ function fwrite($handle, $payload) { $GLOBALS['payloads'][] = $payload; return s
 function ftruncate($handle, $length) { return step('truncate'); }
 function fflush($handle) { return step('flush'); }
 function fclose($handle) { \fclose($handle); return step('close'); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/qbittorrentWebUiAuthState.php', 'QbittorrentWebUiStateCleanupFixture');
+PHP
+            , \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS);
         $script .= <<<'PHP'
 $ordinary = [
     'active' => ['success' => true, 'path-false' => false, 'open-false' => false, 'lock-false' => false,

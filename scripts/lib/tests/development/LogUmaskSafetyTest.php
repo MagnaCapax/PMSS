@@ -1,11 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** Process-state fault coverage for scripts/lib/log.php without filesystem writes. */
-class LogUmaskSafetyTest extends TestCase
+class LogUmaskSafetyTest extends InputObservationTestCase
 {
     public function testLogOperationsRestoreUmaskAndPreserveOutcomes(): void
     {
@@ -39,7 +38,7 @@ class LogUmaskSafetyTest extends TestCase
             }
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('LogUmaskFixture', ['caseKinds']).<<<'PHP'
+            $this->pmssObservationLibraryFixture('LogUmaskFixture', 'scripts/lib/runtime/filesystemStream.php', <<<'PHP'
 function observe($stage, array $request = [], $result = null) {
     return \PMSS\Testing\ProcessFixture\observe([$stage, \umask(), $request], $result, $stage);
 }
@@ -77,8 +76,7 @@ function pmssFileWriteComplete($path, $bytes, $flags) {
 }
 function chmod($path, $mode) { return observe('chmod', [$path, $mode], true); }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemStream.php',
-                'LogUmaskFixture', ['../log.php', '../log/text.php', '../log/json.php', '../log/append.php', '../log/jsonFiles.php'])
+            , ['caseKinds'], ['../log.php', '../log/text.php', '../log/json.php', '../log/append.php', '../log/jsonFiles.php'])
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as [$kind, $mode, $initial, $stage, $throws])

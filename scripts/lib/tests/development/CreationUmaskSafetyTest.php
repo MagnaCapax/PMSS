@@ -1,17 +1,16 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../runtime/filesystemStream.php';
 require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssSupport/localFilesystem.php';
 
 /** Creation faults in user/directories.php and pmssSupport/diagnostics.php use memory-only I/O. */
-class CreationUmaskSafetyTest extends TestCase
+class CreationUmaskSafetyTest extends InputObservationTestCase
 {
     public function testCreationRestoresUmaskBeforeReturningLoggingOrPropagating(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('CreationUmaskFixture', ['caseStart']).<<<'PHP'
+        $script = $this->pmssObservationLibraryFixture('CreationUmaskFixture', 'scripts/lib/user/directories.php', <<<'PHP'
 class RuntimeException extends \RuntimeException {}
 function function_exists($name) {
     if (in_array($name, ['pmssEnsureDir', 'pmssEnsureUserHomeDir'], true)) {
@@ -57,9 +56,8 @@ function pmssSupportStreamWriteAll($handle, $bytes, $label) { observe('write', [
 function fflush($handle) { observe('flush'); return true; }
 function fclose($handle) { observe('close'); return \fclose($handle); }
 function pmssSupportLocalRegularFilePathIsReadable($path) { return true; }
-PHP;
-        $script .= \pmssTestingFunctionExport('pmssSupportLocalFileOpenWithUmask', 'CreationUmaskFixture');
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/directories.php', 'CreationUmaskFixture', ['directoryManaged.php']);
+PHP
+            .\pmssTestingFunctionExport('pmssSupportLocalFileOpenWithUmask', 'CreationUmaskFixture'), ['caseStart'], ['directoryManaged.php']);
         $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/diagnostics.php', 'CreationUmaskFixture');
         $observe = <<<'PHP'
 $results = [];

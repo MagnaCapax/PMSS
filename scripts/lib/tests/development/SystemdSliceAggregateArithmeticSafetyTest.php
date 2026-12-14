@@ -2,11 +2,10 @@
 /** Guard integer arithmetic in scripts/lib/update/systemPrep/systemdSliceAggregate.php. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/update/systemPrep/systemdSliceAggregate.php';
 
-class SystemdSliceAggregateArithmeticSafetyTest extends TestCase
+class SystemdSliceAggregateArithmeticSafetyTest extends InputObservationTestCase
 {
     public function testExtremeCountersKeepExactBoundsWithoutFloatPromotion(): void
     {
@@ -45,10 +44,8 @@ class SystemdSliceAggregateArithmeticSafetyTest extends TestCase
 
     public function testInstallerRefusesOverflowBeforeSizingOrPublication(): void
     {
-        $load = $this->pmssInlinePhpLibraryInNamespace(
-            'scripts/lib/update/systemPrep/systemdSliceAggregate.php', 'AggregateArithmeticFixture'
-        );
-        $rows = $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('AggregateArithmeticFixture', ['observe', 'operationObserve']).<<<'PHP'
+        $rows = $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('AggregateArithmeticFixture',
+            'scripts/lib/update/systemPrep/systemdSliceAggregate.php', <<<'PHP'
 // Every observation and write stays in memory; no host paths or systemd are used.
 function is_file($path) { return true; }
 function file_get_contents($path) { return "[Slice]\nMemoryMax=%%USER_SLICE_AGGREGATE_MEMORY_MAX%%M\n"; }
@@ -59,7 +56,7 @@ function pmssRefreshManagedPathFile($path, $body, $label, $log, $options, &$read
     $ready = true;
 }
 PHP
-            .$load.<<<'PHP'
+            ).<<<'PHP'
 $rows = [];
 foreach ([[PHP_INT_MAX, 1], [PHP_INT_MAX - 1, 2], [1, PHP_INT_MAX],
     [PHP_INT_MAX, PHP_INT_MAX], [PHP_INT_MAX - 1024, 1025],

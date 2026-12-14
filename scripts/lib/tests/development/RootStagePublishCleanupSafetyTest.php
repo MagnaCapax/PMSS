@@ -1,11 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** Publication faults must release the acquired child before diagnostic capture. */
-class RootStagePublishCleanupSafetyTest extends TestCase
+class RootStagePublishCleanupSafetyTest extends InputObservationTestCase
 {
     public function testReapingFaultsAttemptOwnedChildCleanupBeforeStderrInspection(): void
     {
@@ -54,7 +53,7 @@ class RootStagePublishCleanupSafetyTest extends TestCase
             array_push($expected, $row, $row);
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('RootStagePublishCleanupFixture').<<<'PHP'
+            $this->pmssObservationLibraryFixture('RootStagePublishCleanupFixture', 'scripts/lib/lighttpd/rootStagePublish.php', <<<'PHP'
 // All process operations are intercepted; only memory streams are acquired.
 function function_exists($name) { return $name !== 'proc_terminate' || $GLOBALS['case'] !== 'reap+terminate-unavailable'; }
 function tmpfile() { return pipeOpen(0, 'capture'); }
@@ -83,8 +82,7 @@ function fread($handle, $length) { $GLOBALS['readLength'] = $length; return obse
 function pmssLogControlCharactersReplace($value) { return observeFirst('sanitize', $value); }
 function fclose($handle) { observeFirst('capture-close'); return \fclose($handle); }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/rootStagePublish.php',
-                'RootStagePublishCleanupFixture', ['../runtime/commandProcess.php'])
+            , \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS, ['../runtime/commandProcess.php'])
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as $case) {

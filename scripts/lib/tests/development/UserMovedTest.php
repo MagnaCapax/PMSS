@@ -1,12 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/user/moved.php';
 
 /** Exercise moved argument, persistence, predicate, and reversible lifecycle contracts. */
-class UserMovedTest extends TestCase
+class UserMovedTest extends InputObservationTestCase
 {
     protected function pmssTempDirFixtureArguments(): array { return ['tempDir', 'pmss-moved-']; }
 
@@ -117,7 +116,7 @@ class UserMovedTest extends TestCase
 
     public function testStopsManagedAppsWithoutSignallingSshOrWritingHomeMarkers(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('MovedStopFixture', ['observe', 'operationObserve']).<<<'PHP'
+        $script = $this->pmssObservationLibraryFixture('MovedStopFixture', 'scripts/lib/user/moved.php', <<<'PHP'
 function rtorrentProcessKillManagedPids($user, $signal) { $GLOBALS['events'][] = ['rtorrent', $user, $signal]; }
 function pmssUserWatchdogTerminateProcesses($user, $names) { $GLOBALS['events'][] = ['processes', $names]; }
 function pmssToggleAppCatalogRead() { return [['watchdogProcess' => 'slskd']]; }
@@ -127,8 +126,8 @@ function pmssBuildUserShellCommand($user, $command) { return 'account:'.$user.' 
 function pmssUserLifecycleStep($action, $user, $step, $command, $dryRun) {
     return observe([$step, $command], 0, 'step');
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/moved.php', 'MovedStopFixture');
+PHP
+        );
         $script .= 'echo json_encode(operationObserve(__NAMESPACE__."\\\\pmssUserMovedStopServices", ["mvdtst"]));';
         [$rc, $events] = $this->pmssRunInlinePhpJson($script, [], '2>&1');
         $this->assertSame(0, $rc);

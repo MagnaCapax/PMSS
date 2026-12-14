@@ -2,10 +2,9 @@
 /** Verify quota display deduplication and runtime refresh age without host I/O. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class QuotaSnapshotUnchangedTest extends TestCase
+class QuotaSnapshotUnchangedTest extends InputObservationTestCase
 {
     /** Intercept publication and metadata while executing the real snapshot facade. */
     private function writeObserve(array $scenario = []): array
@@ -13,7 +12,7 @@ class QuotaSnapshotUnchangedTest extends TestCase
         $scenario += ['context' => true, 'previous' => 'Disk quotas: unchanged', 'content' => 'Disk quotas: unchanged',
             'metadata' => ['mode' => 0100640, 'gid' => 1020], 'euid' => 0, 'publish' => true,
             'stamp' => true, 'directory_ok' => true, 'directory' => ['uid' => 0, 'mode' => 0040755], 'mode' => 0640];
-        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('QuotaUnchangedFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('QuotaUnchangedFixture', 'scripts/lib/quotaSnapshot.php', <<<'PHP'
 function pmssRootStageContext($path) { return $GLOBALS['case']['context'] ? ['/home', '/home/fixtur01', 'fixtur01'] : null; }
 function pmssResolvePathFromEnv($key, $default) { return $default; }
 function posix_getgrnam($group) { return ['gid' => 1020]; }
@@ -31,7 +30,7 @@ function pmssWriteManagedFile($path, $content, $owner, $group, $mode) {
     return observe(['stamp', $path, $content, $owner, $group, $mode], $GLOBALS['case']['stamp'], 'stamp');
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/quotaSnapshot.php', 'QuotaUnchangedFixture')
+            )
             .'$GLOBALS["case"] = '.var_export($scenario, true).';'
             .'echo json_encode(operationObserve(__NAMESPACE__."\\\\pmssQuotaSnapshotWrite", '
             .'["/home/fixtur01/.quota", $GLOBALS["case"]["content"], $GLOBALS["case"]["mode"]]));');

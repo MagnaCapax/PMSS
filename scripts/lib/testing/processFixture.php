@@ -5,8 +5,11 @@ namespace PMSS\Testing\ProcessFixture;
 
 require_once __DIR__.'/processFixtureCapture.php';
 
+/** Keep the full process-fixture import list shared with library assemblers. */
+const SOURCE_FUNCTIONS = ['caseStart', 'caseKinds', 'caseFailures', 'caseFaultKeys', 'caseObserve', 'operationCapture', 'operationCaptureAndClose', 'fault', 'observe', 'observeFirst', 'launchRecord', 'processOpen', 'pipeOpen', 'release', 'releaseThenObserve', 'resourcesLive', 'resourcesClose'];
+
 /** Import fixture primitives beside caller-owned shims, retaining optional local adapters. */
-function source(string $namespace, array $functions = ['caseStart', 'caseKinds', 'caseFailures', 'caseFaultKeys', 'caseObserve', 'operationCapture', 'operationCaptureAndClose', 'fault', 'observe', 'observeFirst', 'launchRecord', 'processOpen', 'pipeOpen', 'release', 'releaseThenObserve', 'resourcesLive', 'resourcesClose']): string
+function source(string $namespace, array $functions = SOURCE_FUNCTIONS): string
 {
     return 'namespace '.$namespace.';require_once '.\var_export(__FILE__, true).';'
         .'use function pmssTestingOperationCapture;use function '.__NAMESPACE__.'\\{'.implode(', ', $functions).'};';

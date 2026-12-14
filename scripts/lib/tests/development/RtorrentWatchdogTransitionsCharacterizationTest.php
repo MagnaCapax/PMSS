@@ -1,15 +1,14 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** Lock transition side effects without opening sockets, launching commands or signaling processes. */
-final class RtorrentWatchdogTransitionsCharacterizationTest extends TestCase
+final class RtorrentWatchdogTransitionsCharacterizationTest extends InputObservationTestCase
 {
     private function aliveTrace(array $case): array
     {
-        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('RtorrentTransitionFixture', ['operationObserve']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('RtorrentTransitionFixture', 'scripts/lib/rtorrent/watchdogScgi.php', <<<'PHP'
 function record($event, ...$args) { $GLOBALS['events'][] = array_merge([$event], $args); }
 function time() { return 1000; }
 function is_file($path) { return false; }
@@ -40,7 +39,7 @@ function pmssCheckRtorrentCleanupStaleSocket(...$args) { record('cleanup', ...$a
 function rtorrentProcessStart($user, $callback, $marker) { record('start', $user, $marker); return 1; }
 function rtorrentProcessRestart($user, $pids, $executors, $callback, $debug) { record('restart', $user, $pids, $executors, $debug); return 1; }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/watchdogScgi.php', 'RtorrentTransitionFixture')
+            , ['operationObserve'])
             .'$GLOBALS["case"] = '.var_export($case, true).';'.<<<'PHP'
 echo json_encode(operationObserve(__NAMESPACE__.'\\pmssCheckRtorrentHandleAliveProcess', ['fixtur01', [77], [
     'unresponsive' => 'unresponsive', 'acceptQueueWedge' => 'wedge', 'startMarker' => 'started',

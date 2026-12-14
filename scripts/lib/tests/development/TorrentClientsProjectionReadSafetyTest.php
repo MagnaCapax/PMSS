@@ -1,15 +1,14 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** Exercise projection read boundaries without accessing the installed catalog. */
-final class TorrentClientsProjectionReadSafetyTest extends TestCase
+final class TorrentClientsProjectionReadSafetyTest extends InputObservationTestCase
 {
     private function fixture(string $body): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('ProjectionReadSafetyFixture', ['observe', 'operationObserve']).<<<'PHP'
+        $script = $this->pmssObservationLibraryFixture('ProjectionReadSafetyFixture', 'etc/skel/www/configureTorrentClientsVersion.php', <<<'PHP'
 function is_file($path) { return observe(['file', $path], $GLOBALS['file'] ?? true, 'file'); }
 function is_link($path) { return $GLOBALS['link'] ?? false; }
 function is_readable($path) { return $GLOBALS['readable'] ?? true; }
@@ -18,9 +17,8 @@ function file_get_contents($path, $include = false, $context = null, $offset = 0
     $raw = observe(['read', $path, $include, $context, $offset, $length], $GLOBALS['raw'], 'read');
     return is_string($raw) && $length !== null ? substr($raw, $offset, $length) : $raw;
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace(
-            'etc/skel/www/configureTorrentClientsVersion.php', 'ProjectionReadSafetyFixture');
+PHP
+        );
         return $this->pmssRunInlinePhpJson($script.$body);
     }
 
