@@ -2,16 +2,16 @@
 /** Lock media-stack relaunch records, selection order and decision probe order. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-final class MediaStackBootPlanCharacterizationTest extends TestCase
+final class MediaStackBootPlanCharacterizationTest extends InputObservationTestCase
 {
     /** Load scripts/lib/mediaStackBootRelaunch.php with its plan module, or the unsplit baseline. */
     private function plans(array $cases, bool $traceDates = false): array
     {
         $module = 'mediaStackBootPlan.php';
-        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('MediaStackBootPlanFixture', ['operationObserve']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('MediaStackBootPlanFixture',
+            'scripts/lib/mediaStackBootRelaunch.php', <<<'PHP'
 function strtotime($timestamp) {
     if ($GLOBALS['traceDates']) $GLOBALS['events'][] = ['timestamp', $timestamp];
     return \strtotime($timestamp);
@@ -25,8 +25,7 @@ function rtorrentProcessStaggerDelay($user, $max) {
     return 30;
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/mediaStackBootRelaunch.php',
-            'MediaStackBootPlanFixture', is_file(__DIR__.'/../../'.$module) ? [$module] : [])
+            , ['operationObserve'], is_file(__DIR__.'/../../'.$module) ? [$module] : [])
             .'$GLOBALS["traceDates"] = '.var_export($traceDates, true).';'
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];

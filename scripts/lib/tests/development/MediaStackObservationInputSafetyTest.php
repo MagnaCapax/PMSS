@@ -2,11 +2,10 @@
 /** Verify media-stack observation boundaries without account files or tmux processes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
-require_once __DIR__.'/../../testing/processFixture.php';
 
-final class MediaStackObservationInputSafetyTest extends TestCase
+final class MediaStackObservationInputSafetyTest extends InputObservationTestCase
 {
     private const COMMAND = 'cd "$HOME/.bin/Sonarr" && dotnet Sonarr.dll';
     private const QUERY = "tmux list-panes -s -t '=sonarr' -F '#{pane_start_command}'";
@@ -91,14 +90,15 @@ final class MediaStackObservationInputSafetyTest extends TestCase
     /** Intercept all system boundaries; only the real observation functions run in the child. */
     private function observe(string $function, array $cases): array
     {
-        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('MediaStackObservationInputFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('MediaStackObservationInputFixture',
+            'scripts/lib/mediaStackWatchdogObserve.php', <<<'PHP'
 function is_dir($path) { return observe(['directory', $path], $path === '/fixture/home/.config/sonarr', 'directory'); }
 function is_file($path) { return observe(['file', $path], $path === '/fixture/home/.bin/Radarr/Radarr.dll', 'file'); }
 function pmssValidateUsername($user) { return $user === 'fixtur01'; }
 function pmssBuildUserShellCommand($user, $query) { return observe(['shell', $user, $query], 'fixture-command', 'shell'); }
 function pmssCommandCapture($command, $timeout) { return observe(['capture', $command, $timeout], $GLOBALS['capture'], 'capture'); }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/mediaStackWatchdogObserve.php', 'MediaStackObservationInputFixture')
+            )
             .'$function = '.var_export($function, true).'; $cases = '.var_export($cases, true).';'.<<<'PHP'
 set_error_handler(static function ($severity, $message) { throw new \RuntimeException($message); });
 $rows = [];

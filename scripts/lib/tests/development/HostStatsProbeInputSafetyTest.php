@@ -2,10 +2,9 @@
 /** Verify host-stat latency selectors and journal link observations without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class HostStatsProbeInputSafetyTest extends TestCase
+class HostStatsProbeInputSafetyTest extends InputObservationTestCase
 {
     /** A directory shim claiming success cannot rescue a malformed selector. */
     public function testMalformedLatencySelectorsNeverReachDirectoryOrLatencyProbes(): void
@@ -82,7 +81,8 @@ class HostStatsProbeInputSafetyTest extends TestCase
     /** Load scripts/lib/systemStats/observe.php beside acquisition shims, retaining its guards and parsers. */
     private function observe(array $cases): array
     {
-        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('HostStatsProbeInputFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('HostStatsProbeInputFixture',
+            'scripts/lib/systemStats/observe.php', <<<'PHP'
 function pmssTestModeEnabled() { return observe(['mode'], $GLOBALS['case']['mode'] ?? false); }
 function is_dir($path) { return observe(['directory', $path], $GLOBALS['case']['directory'] ?? true); }
 function pmssIopingMedianMs($path, $keep) { return observe(['latency', $path, $keep], $GLOBALS['case']['value'] ?? null); }
@@ -93,7 +93,7 @@ function pmssReadRegularFileContents($path) {
 function readlink($path) { return observe(['link', $path], $GLOBALS['case']['link']); }
 function scandir($path) { return observe(['scan', $path], $GLOBALS['case']['entries'] ?? ['md1-8']); }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/systemStats/observe.php', 'HostStatsProbeInputFixture')
+            )
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case) {

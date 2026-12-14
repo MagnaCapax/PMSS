@@ -2,11 +2,10 @@
 /** Lock scripts/lib/network/fireqosReconcile.php diagnostics, rebuild bytes and verification. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/network/fireqos.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 
-class NetworkFireqosReconcileCharacterizationTest extends TestCase
+class NetworkFireqosReconcileCharacterizationTest extends InputObservationTestCase
 {
     public function testCronDelegatesAfterAccountThrottleReconciliation(): void
     {
@@ -31,8 +30,8 @@ class NetworkFireqosReconcileCharacterizationTest extends TestCase
             [true, ['class group users', $changed], 0, "FireQOS drift: fixtur02: added, fixtur01: added, users group missing or unreadable\nsetupNetwork exit 0\nverify mismatch\n"],
         ] as [$binary, $reads, $rc, $expected]) {
             $result = $this->pmssRunInlinePhpJson(
-                \PMSS\Testing\ProcessFixture\source('FireqosReconcileFixture', ['observe', 'operationObserve'])
-                .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'
+                $this->pmssObservationLibraryFixture('FireqosReconcileFixture', 'scripts/lib/network/fireqosRender.php',
+                'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'
                 .'$GLOBALS["case"] = '.var_export(compact('binary', 'reads', 'rc'), true).';'.<<<'PHP'
 function pmssCommandPath($binary) { return observe(['binary', $binary], $GLOBALS['case']['binary'] ? '/fixture/fireqos' : '', 'binary'); }
 function networkFireqosUserCaps($config, $users) {
@@ -43,8 +42,7 @@ function file_get_contents($path) { return observe(['read', $path], array_shift(
 function pmssLogFormatTimestampedLine($message) { return $message."\n"; }
 function exec($command, &$output, &$rc) { observe(['exec', $command], null, 'exec'); $rc = $GLOBALS['case']['rc']; }
 PHP
-                .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/network/fireqosRender.php',
-                    'FireqosReconcileFixture', ['fireqosReconcile.php']).<<<'PHP'
+                , ['observe', 'operationObserve'], ['fireqosReconcile.php']).<<<'PHP'
 [$captured, $events] = operationObserve('pmssTestingStdoutCapture',
     [__NAMESPACE__.'\\networkFireqosReconcile', [['throttle' => ['max' => 90]], ['fixtur01', 'fixtur02']]]);
 echo json_encode([$captured[1], $events, $GLOBALS['case']['reads']]);

@@ -1,17 +1,16 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/systemStats.php';
 require_once dirname(__DIR__, 2).'/diskIostat.php';
 
 /** Lock the host-statistics projections before separating parsers from I/O. */
-class HostStatsCharacterizationTest extends TestCase
+class HostStatsCharacterizationTest extends InputObservationTestCase
 {
     public function testCollectionKeepsProbeOrderMemoryDefaultsAndIopingGate(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('HostStatsCollectionFixture', ['observe', 'operationObserve']).<<<'PHP'
+        $script = $this->pmssObservationLibraryFixture('HostStatsCollectionFixture', 'scripts/lib/systemStats.php', <<<'PHP'
 function pmssTestModeEnabled() { return true; }
 function pmssReadRegularFileContents($path) {
     $GLOBALS['events'][] = $path;
@@ -26,8 +25,8 @@ function pmssSystemStatsIopingMs($path) { return observe($path, '1.2ms'); }
 function pmssSystemStatsTopMemoryProcesses() { return observe('ps', 'cron:1K'); }
 function pmssSystemStatsPsiRead($path) { return observe($path, 'na'); }
 function pmssSystemStatsJbd2HomeRead() { return observe('jbd2', 'na'); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/systemStats.php', 'HostStatsCollectionFixture');
+PHP
+        );
         $observe = <<<'PHP'
 echo json_encode(operationObserve(__NAMESPACE__.'\\pmssSystemStatsCollect'));
 PHP;
@@ -71,8 +70,9 @@ PHP;
 
     public function testInjectedIostatRunnerKeepsPublicationAndExceptionBoundaries(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('HostStatsRunnerFixture', ['observe', 'operationObserve'])
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
+        // Every observation and write is intercepted; no host probe or managed file is touched.
+        $script = $this->pmssObservationLibraryFixture('HostStatsRunnerFixture', 'scripts/lib/diskIostat.php',
+            'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 class RuntimeException extends \RuntimeException {}
 function pmssDiskIostatDiscoverDevices() { return observe('discover', []); }
 function pmssDiskIostatSampleDevices($devices) { return observe('sample', $devices); }
@@ -86,9 +86,8 @@ function pmssPathTargetIsSafe($path, $directory, $missing) { return true; }
 function date($format) { return 'fixture-time'; }
 function pmssFileWriteComplete($path, $content, $flags) { return observe(['write', $path, $content, $flags], $GLOBALS['writeOk'], 'write'); }
 function copy($source, $target) { return observe(['copy', $source, $target], true, 'copy'); }
-PHP;
-        // Every observation and write is intercepted; no host probe or managed file is touched.
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/diskIostat.php', 'HostStatsRunnerFixture', ['diskIostat/snapshot.php']);
+PHP
+        , ['observe', 'operationObserve'], ['diskIostat/snapshot.php']);
         $observe = <<<'PHP'
 [[$observed, $output], $events] = operationObserve('pmssTestingStdoutCapture', ['pmssTestingOperationMessageCapture',
     [__NAMESPACE__.'\\pmssDiskIostatMain', [static function ($command) use ($mode) {

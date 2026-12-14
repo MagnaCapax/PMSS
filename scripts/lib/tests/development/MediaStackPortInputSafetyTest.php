@@ -2,16 +2,15 @@
 /** Verify corrupt media-stack port observations without accessing account files or ports. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-final class MediaStackPortInputSafetyTest extends TestCase
+final class MediaStackPortInputSafetyTest extends InputObservationTestCase
 {
     /** Intercept every observation and refuse accidental reservation or publication. */
     private function observe(array $cases): array
     {
         return $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('MediaStackPortInputFixture', ['observe', 'operationObserve']).<<<'PHP'
+            $this->pmssObservationLibraryFixture('MediaStackPortInputFixture', 'scripts/lib/mediaStackPorts.php', <<<'PHP'
 function realpath($path) { return observe(['realpath', $path], $path, 'realpath'); }
 function filesize($path) {
     return observe(['filesize', $path], $GLOBALS['content'] === null ? false : strlen($GLOBALS['content']), 'filesize');
@@ -24,7 +23,7 @@ function is_link($path) { return observe(['is_link', $path], false, 'is_link'); 
 function pmssPortManagerAssignServicePort() { throw new \RuntimeException('Unexpected allocation'); }
 function pmssReplaceAccountFileWithLegacyFallback() { throw new \RuntimeException('Unexpected publication'); }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/mediaStackPorts.php', 'MediaStackPortInputFixture')
+            )
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 set_error_handler(static function ($severity, $message) { throw new \RuntimeException($message); });
 $results = [];

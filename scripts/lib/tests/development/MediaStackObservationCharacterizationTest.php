@@ -2,16 +2,15 @@
 /** Lock media-stack snapshot records, failure counters and ordered observation effects. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-final class MediaStackObservationCharacterizationTest extends TestCase
+final class MediaStackObservationCharacterizationTest extends InputObservationTestCase
 {
     /** Load scripts/lib/mediaStackWatchdog.php with its observation module, or the unsplit baseline. */
     private function source(): string
     {
         $module = 'mediaStackWatchdogObserve.php';
-        return \PMSS\Testing\ProcessFixture\source('MediaStackObservationFixture', ['operationObserve']).<<<'PHP'
+        return $this->pmssObservationLibraryFixture('MediaStackObservationFixture', 'scripts/lib/mediaStackWatchdog.php', <<<'PHP'
 function date($format) { return 'fixture-clock'; }
 function is_file($path) {
     $GLOBALS['events'][] = ['file', $path];
@@ -23,8 +22,7 @@ function is_dir($path) {
 }
 function pmssValidateUsername($user) { return $user === 'fixtur01'; }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/mediaStackWatchdog.php',
-            'MediaStackObservationFixture', is_file(__DIR__.'/../../'.$module) ? [$module] : []);
+            , ['operationObserve'], is_file(__DIR__.'/../../'.$module) ? [$module] : []);
     }
 
     private function snapshots(array $cases): array

@@ -1057,9 +1057,13 @@ same-named `$GLOBALS` entries, which already share PHP's global symbol table.
 Case resets and function- or callback-local publication remain explicit, as
 described in `docs/refactoring.md`.
 Stream fixtures likewise require `scripts/lib/testing/filesystem.php` and import
-its global helpers directly. FireQOS and host-stat probe fixtures load runtime
-modules with `pmssInlinePhpLibraryInNamespace()` beside intercepted I/O shims;
-selective exports remain where a whole module would redeclare caller-owned shims.
+its global helpers directly. Media-stack, host-statistics, FireQOS and
+cgroup-throttle fixtures use `InputObservationTestCase::pmssObservationLibraryFixture()`
+for imports, caller-owned setup and ordered library loading. Selective exports
+remain where whole-module loading would redeclare caller-owned shims.
+Production runtime LOC delta: 0; test LOC delta: -14; behavior concepts delta: 0.
+Fourteen duplicate assembly sites now use the existing shared owner.
+Tests run on the testing VM/CI; devbox checks PHP syntax and source preservation.
 Single-call process observations pass the namespaced callable and its arguments
 directly to `operationCapture()`, including explicit references for output arguments.
 Keep callbacks that perform several operations or select different operations local.

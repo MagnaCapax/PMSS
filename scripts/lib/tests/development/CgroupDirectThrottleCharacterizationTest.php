@@ -1,23 +1,21 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** Lock directApply.php's set/clear results and I/O order using memory-only sysfs observations. */
-class CgroupDirectThrottleCharacterizationTest extends TestCase
+class CgroupDirectThrottleCharacterizationTest extends InputObservationTestCase
 {
     private function observe(array $cases): array
     {
         // Pure fixture helpers stay global; only runtime exports need the local I/O shims.
-        $script = \PMSS\Testing\ProcessFixture\source('CgroupDirectThrottleFixture', ['observe', 'operationObserve']).<<<'PHP'
+        $script = $this->pmssObservationLibraryFixture('CgroupDirectThrottleFixture', 'scripts/lib/cgroup/directApply.php', <<<'PHP'
 function is_file($path) { return observe('file', $GLOBALS['state']['exists'] ?? true); }
 function is_writable($path) { return observe('writable', $GLOBALS['state']['writable'] ?? true); }
 function file_get_contents($path) { return observe('read', $GLOBALS['state']['raw'] ?? '8:0 100'); }
 function file_put_contents($path, $value) { return observe(['write', $value], $GLOBALS['state']['writeResult'] ?? strlen($value), 'write'); }
-PHP;
-        $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/cgroup/policy.php'), true).';';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directApply.php', 'CgroupDirectThrottleFixture');
+PHP
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/cgroup/policy.php'), true).';');
         $script .= '$cases = '.var_export($cases, true).';';
         $script .= <<<'PHP'
 $observed = [];

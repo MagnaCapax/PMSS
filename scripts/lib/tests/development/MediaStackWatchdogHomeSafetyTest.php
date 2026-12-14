@@ -2,11 +2,10 @@
 /** Verify media-watchdog home boundaries without account files or service operations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
-require_once __DIR__.'/../../testing/processFixture.php';
 
-final class MediaStackWatchdogHomeSafetyTest extends TestCase
+final class MediaStackWatchdogHomeSafetyTest extends InputObservationTestCase
 {
     public function testMalformedHomesNeverReachFilesystemProbes(): void
     {
@@ -101,7 +100,8 @@ final class MediaStackWatchdogHomeSafetyTest extends TestCase
     /** Load scripts/lib/mediaStackWatchdog.php with every reachable system boundary intercepted. */
     private function observe(string $suffix, array $cases): array
     {
-        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('MediaStackWatchdogHomeFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('MediaStackWatchdogHomeFixture',
+            'scripts/lib/mediaStackWatchdog.php', <<<'PHP'
 function is_dir($path) { return observe(['directory', $path], $GLOBALS['values']['directory'], 'directory'); }
 function is_link($path) { return observe(['link', $path], $GLOBALS['values']['link'], 'link'); }
 function is_file($path) { return observe(['file', $path], $GLOBALS['values']['file'], 'file'); }
@@ -113,7 +113,7 @@ function pmssReadRegularFileContentsVerified($path, $uid, $limit) {
 }
 function pmssValidateUsername($user) { return $user === 'fixtur01'; }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/mediaStackWatchdog.php', 'MediaStackWatchdogHomeFixture')
+            )
             .'$suffix = '.var_export($suffix, true).'; $cases = '.var_export($cases, true).';'.<<<'PHP'
 set_error_handler(static function ($severity, $message) { throw new \RuntimeException($message); });
 $rows = [];

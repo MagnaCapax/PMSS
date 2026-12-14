@@ -2,11 +2,10 @@
 /** Verify kernel-observation path refusals and forwarding without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 
-class HostStatsObservationPathSafetyTest extends TestCase
+class HostStatsObservationPathSafetyTest extends InputObservationTestCase
 {
     private const PSI = "some avg10=0 avg300=4.25\nfull avg300=0.567\n";
     private const CONTENTION = ['psiSomeAvg300' => 4.25, 'procsBlocked' => 0,
@@ -101,8 +100,8 @@ class HostStatsObservationPathSafetyTest extends TestCase
     private function observe(array $cases): array
     {
         // The real parsers and path guard remain active; only acquisition is replaced.
-        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('HostStatsObservationPathFixture', ['observe', 'operationObserve'])
-            .'require '.var_export(dirname(__DIR__, 2).'/diskIostat.php', true).';'
+        return $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('HostStatsObservationPathFixture',
+            'scripts/lib/systemStats/observe.php', 'require '.var_export(dirname(__DIR__, 2).'/diskIostat.php', true).';'
             .'$GLOBALS["psi"] = '.var_export(self::PSI, true).';'.<<<'PHP'
 function is_readable($path) { return observe(['readable', $path], ($GLOBALS['case']['state'] ?? 'ok') !== 'unreadable'); }
 function file_get_contents($path) { return observe(['file', $path], ($GLOBALS['case']['state'] ?? 'ok') === 'missing' ? false : $GLOBALS['psi']); }
@@ -120,8 +119,7 @@ function pmssProcMeminfoFieldsRead($path) {
 function readlink($path) { return observe(['link', $path], '../../devices/md1'); }
 function scandir($path) { return observe(['scan', $path], ['.', '..', 'md1-8']); }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/systemStats/observe.php',
-            'HostStatsObservationPathFixture', ['../diskIostat/observe.php'])
+            , ['observe', 'operationObserve'], ['../diskIostat/observe.php'])
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 $functions = ['text' => 'pmssSystemStatsPsiRead', 'number' => 'pmssDiskIostatReadPsiFullAvg300',

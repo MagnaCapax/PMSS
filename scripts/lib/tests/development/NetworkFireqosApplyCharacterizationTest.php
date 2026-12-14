@@ -2,10 +2,9 @@
 /** Lock scripts/lib/network/fireqosApply.php publication, activation bytes and retirement order. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class NetworkFireqosApplyCharacterizationTest extends TestCase
+class NetworkFireqosApplyCharacterizationTest extends InputObservationTestCase
 {
     public function testEveryPublicationAndActivationBoundary(): void
     {
@@ -15,8 +14,8 @@ class NetworkFireqosApplyCharacterizationTest extends TestCase
             ['write', $config, "POLICY\n", 0644], ['binary', 'fireqos']];
         foreach (['config-dir', 'log-dir', 'write', 'missing', 'success', 'failed', 'rename', 'throw'] as $mode) {
             $result = $this->pmssRunInlinePhpJson(
-                \PMSS\Testing\ProcessFixture\source('FireqosApplyFixture', ['observe', 'operationObserve'])
-                .'$GLOBALS["mode"] = '.var_export($mode, true).';'.<<<'PHP'
+                $this->pmssObservationLibraryFixture('FireqosApplyFixture', 'scripts/lib/network/fireqosApply.php',
+                '$GLOBALS["mode"] = '.var_export($mode, true).';'.<<<'PHP'
 function pmssResolvePathFromEnv($key, $default) { return $key === 'PMSS_FIREQOS_CONFIG_PATH' ? '/fixture/config/policy' : '/fixture/log/output'; }
 function pmssDirEnsureExists($path, $mode) {
     return observe(['dir', $path, $mode], $GLOBALS['mode'] !== ($mode === 0755 ? 'config-dir' : 'log-dir'), 'dir');
@@ -34,7 +33,7 @@ function file_put_contents($path, $bytes, $flags) { return observe(['append', $p
 function rename($from, $to) { return observe(['rename', $from, $to], $GLOBALS['mode'] !== 'rename', 'rename'); }
 function unlink($path) { return observe(['unlink', $path], false, 'unlink'); }
 PHP
-                .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/network/fireqosApply.php', 'FireqosApplyFixture').<<<'PHP'
+                ).<<<'PHP'
 [$captured, $events] = operationObserve('pmssTestingOperationSnapshot', [__NAMESPACE__.'\\networkApplyFireqos', ["POLICY\n"]]);
 echo json_encode(array_merge($captured, [$events]));
 PHP);

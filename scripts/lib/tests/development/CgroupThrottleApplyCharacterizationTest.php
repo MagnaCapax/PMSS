@@ -2,22 +2,21 @@
 /** Lock directThrottleApply.php reporting and read-clear traces without host I/O. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class CgroupThrottleApplyCharacterizationTest extends TestCase
+class CgroupThrottleApplyCharacterizationTest extends InputObservationTestCase
 {
     private function observe(array $cases, bool $clear = false): array
     {
-        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('CgroupThrottleApplyFixture', ['observe']).'require_once '
-            .var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'.<<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('CgroupThrottleApplyFixture',
+            'scripts/lib/cgroup/directThrottleApply.php', 'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'.<<<'PHP'
 function syslog($level, $message) { observe(['log', $level, $message], null, 'log'); }
 function pmssCgroupDirectAudit(...$args) { return observe(array_merge(['audit'], $args), false, 'audit'); }
 function is_file($path) { return observe('file', $GLOBALS['case']['exists'] ?? true); }
 function file_get_contents($path) { return observe('read', $GLOBALS['case']['held'] ?? '8:0 30'); }
 function pmssIopsClearThrottle($path, $device, $dry) { return observe(['clear', $device, $dry], $GLOBALS['case']['result'], 'clear'); }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directThrottleApply.php', 'CgroupThrottleApplyFixture')
+            , ['observe'])
             .'$cases = '.var_export($cases, true).'; $clear = '.var_export($clear, true).';'.<<<'PHP'
 $rows = [];
 $operation = __NAMESPACE__.'\\'.($clear ? 'pmssCgroupIopsReadClear' : 'pmssCgroupThrottleResultLog');

@@ -2,19 +2,18 @@
 /** Verify media-stack boot observation boundaries without reading host proc files. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-final class MediaStackBootInputSafetyTest extends TestCase
+final class MediaStackBootInputSafetyTest extends InputObservationTestCase
 {
     /** Intercept every reader call while loading the real scripts/lib/mediaStackBootRelaunch.php. */
     private function observe(array $cases): array
     {
-        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('MediaStackBootInputFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('MediaStackBootInputFixture',
+            'scripts/lib/mediaStackBootRelaunch.php', <<<'PHP'
 function file_get_contents($path) { return observe($path, $GLOBALS['raw'], 'read'); }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace(
-                'scripts/lib/mediaStackBootRelaunch.php', 'MediaStackBootInputFixture')
+            )
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as [$reader, $path, $raw]) {
