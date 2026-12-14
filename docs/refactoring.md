@@ -2447,3 +2447,18 @@ delta 0; no new behavior lock; the simplification objective remains unmet.
 Only this record changed. Documentation diff/whitespace review applies; no
 PHP/shell files or symbols changed. Tests remain on the testing VM/CI, and
 cooling-period and protected harness files remain unchanged.
+
+The next mode-3 devbox survey compared the tracked runtime size inventory with
+older statistics, CLI presentation, cgroup planning and durable account-config
+owners. Status commands already share `pmssStatusEmit()`; cgroup sizing already
+separates pure arithmetic from IO planning and application. A config-store
+consolidation must preserve `set()` retaining stored `VALUE_KEYS`, `persist()`
+projecting its caller's payload into the home cache, and `setMovedUntil()` writing
+only the authoritative store. `applyFallbacks()` normalizes both before and after
+its RAM fallback; collapsing those stages needs a behavior-equivalence proof.
+This survey established no safe, substantial net-negative arc within the
+20-file/2,000-line budget, so the uncertainty stop applies. Cumulative runtime
+LOC delta 0; concepts delta 0; no new behavior lock; simplification remains unmet.
+Only this survey record changed. Diff/whitespace review applies; no PHP/shell
+files or symbols changed. Test execution stays on the testing VM/CI, and
+cooling-period and protected harness files remain unchanged.
