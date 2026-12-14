@@ -120,3 +120,24 @@ One non-userdocs entry is added, `5.2.4.10-ee-lt1.2-not-for-private-trackers`,
 re-hosted on pulsedmedia.com and pinned by sha256. Its label, release parsing and
 downgrade handling are in [ADR 0184](0184-qbittorrent-enhanced-edition-entry.md).
 The userdocs rules above do not apply to it.
+
+## Amendment 2026-12-14: 5.3.0-lt1.2 re-pinned to upstream revision 3
+
+userdocs rebuilds a release in place, under the same tag and asset names, when Qt,
+Boost or OpenSSL changes, and raises the `revision` in its `dependency-version.json`
+(its README, "Build Revisions"). On 2026-11-23 the `release-5.3.0_v1.2.20` assets
+were rebuilt that way: revision 2 (Qt 6.12.0, the bytes hashed on 2026-10-24)
+became revision 3 (Qt 6.12.1), and every update refused the old pin (#1371). The
+pin now holds the revision 3 x86_64 digest,
+`6474a48feaa2827da16f1c53a9903b06b990f49aadb2fa9d662fab572c2a0253`. That value is the digest
+GitHub records for the asset, it has a build-provenance attestation from upstream's
+own release workflow (read through the attestations API; the signature was not
+verified here), and a fresh download on a test machine hashed to it and ran as
+qBittorrent v5.3.0. Hosts that hold revision 2 replace it on their next update.
+
+The latest release of each libtorrent family gets these rebuilds, so this entry
+will fail its pin again on the next Qt, Boost or OpenSSL change. The fix each
+time is the same check (the revision bump, GitHub's digest, the attestation and a
+test download) before a new pin, or dropping the entry when the change cannot be
+explained. Re-hosting on pulsedmedia.com remains the later operator step above
+and would end the drift.
