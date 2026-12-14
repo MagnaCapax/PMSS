@@ -3,10 +3,13 @@
 The 2026-12-14 mode-3 survey inspected older installer, status, resource,
 configuration and customer-panel sources beyond the recent-file candidates.
 The selected 767-line `etc/skel/www/userMediaStackPanel.php` decomposition
-stopped at the existing delivery boundary before implementation: its required
-siblings would need the explicit inventory in `scripts/lib/update/users/filesystem.php`,
-which this run's cooling period freezes. The two-file readback in
-`pmssUserMediaStackPanelDeliveryCheck()` does not establish sibling availability.
+stopped at the existing delivery boundary before implementation. The current
+cooling list does not freeze `scripts/lib/update/users/filesystem.php`; changing
+that explicit inventory alone would still leave the external delivery prerequisite
+unresolved. The readback in `scripts/lib/update/users/panelCompatibility.php`
+checks exactly `mediaStack.php` and `userMediaStackPanel.php`, not extracted
+siblings. No `retrieve.php`, `version.php` or `guiFrames.php` source is present
+in this checkout to establish the external delivery changes.
 [The delivery contract](contracts.md) and
 [ADR 0322](adr/0322-panel-facade-legacy-loader-compatibility.md) also require
 external retrieval allowlisting and dependency-before-caller delivery under
