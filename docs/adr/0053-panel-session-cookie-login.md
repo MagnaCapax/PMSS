@@ -51,8 +51,9 @@ Password changes write bcrypt (`$2y$`) to the per-user htpasswd file so
 lighttpd, the PHP panel verifier, and rclone can all use the new entry. Existing
 `$apr1$` entries are verified in place, without being rewritten by an update or
 login, so Configure saves and opt-in session login work before the next password
-change writes a bcrypt entry. Unsuspend continues to copy the shadow
-hash verbatim; its compatibility with every reader requires separate validation.
+change writes a bcrypt entry. Unsuspend replaces a populated account web-login
+line only with a `$2b$` or `$2y$` shadow hash; missing or empty account lines still
+receive the shadow hash (proposed ADR 0117 amendment, GH #1334).
 
 Logout acts only for the session owner (Amended 2026-11): the logout page stays a
 public handler in the Lua gate so a signed-in owner can reach it, and it checks

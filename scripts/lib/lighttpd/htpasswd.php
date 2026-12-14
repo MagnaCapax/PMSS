@@ -16,10 +16,13 @@ const PMSS_USER_HTPASSWD_MAX_BYTES = 65536;
  * Write a crypt()-compatible htpasswd entry for a managed user.
  *
  * Existing entries for the same user are replaced atomically so repeated syncs
- * converge on one credential line without duplicating the account.
+ * converge on one credential line without duplicating the account. Keep mode
+ * preserves a populated account line, but only after the verified read succeeds.
+ * Outcome is written/kept on success and null on failure.
  */
-function pmssUserHtpasswdHashWrite(string $htpasswdPath, string $username, string $passwordHash, string $owner): bool
+function pmssUserHtpasswdHashWrite(string $htpasswdPath, string $username, string $passwordHash, string $owner, bool $keepExisting = false, ?string &$outcome = null): bool
 {
+    $outcome = null;
     $username = trim($username);
     if (
         !pmssUserFilePathIsSafe($htpasswdPath)
@@ -59,6 +62,10 @@ function pmssUserHtpasswdHashWrite(string $htpasswdPath, string $username, strin
         }
 
         if (strpos($line, $username.':') === 0) {
+            if ($keepExisting && explode(':', $line, 3)[1] !== '') {
+                $outcome = 'kept';
+                return true;
+            }
             if (!$replaced) {
                 $updatedLines[] = $entry;
                 $replaced = true;
@@ -78,20 +85,29 @@ function pmssUserHtpasswdHashWrite(string $htpasswdPath, string $username, strin
     if (is_array($account) && is_file($htpasswdPath) && !is_link($htpasswdPath)
         && @fileowner($htpasswdPath) !== $account['uid']) {
         // Existing installations can carry an older owner; normalize it once.
-        return pmssWriteUserFile($htpasswdPath, $content, $owner, 0640);
+        $written = pmssWriteUserFile($htpasswdPath, $content, $owner, 0640);
+    } else {
+        $written = pmssReplaceAccountFile($owner, dirname(dirname($htpasswdPath)), $htpasswdPath, $content, 0640);
     }
+    $outcome = $written ? 'written' : null;
+    return $written;
+}
 
-    return pmssReplaceAccountFile($owner, dirname(dirname($htpasswdPath)), $htpasswdPath, $content, 0640);
+/** Shadow formats portable across lighttpd, the PHP panel and rclone (ADR 0117). */
+function pmssUserHtpasswdShadowHashPortable(string $hash): bool
+{
+    return strpos($hash, '$2b$') === 0 || strpos($hash, '$2y$') === 0;
 }
 
 /**
- * Mirror the active shadow hash into the per-user htpasswd file.
+ * Mirror portable shadow hashes; otherwise keep a populated account web login.
  *
- * Lighttpd's htpasswd backend accepts crypt()-compatible hashes, so matching
- * the unlocked shadow entry restores one canonical credential after unsuspend.
+ * No plaintext is available to re-hash for the PHP panel and rclone readers.
+ * Missing/empty account lines still take the shadow hash, portable or otherwise.
  */
-function pmssUserHtpasswdSyncFromShadow(string $username, string $shadowPath = '/etc/shadow', ?string $htpasswdPath = null): bool
+function pmssUserHtpasswdSyncFromShadow(string $username, string $shadowPath = '/etc/shadow', ?string $htpasswdPath = null, ?string &$outcome = null): bool
 {
+    $outcome = null;
     $homeRoot = pmssDirPathResolve(null, 'PMSS_HOME_DIR', '/home');
 
     $passwordHash = pmssUserShadowPasswordHashRead($username, $shadowPath);
@@ -103,7 +119,8 @@ function pmssUserHtpasswdSyncFromShadow(string $username, string $shadowPath = '
         $htpasswdPath = $homeRoot.'/'.$username.'/.lighttpd/.htpasswd';
     }
 
-    return pmssUserHtpasswdHashWrite($htpasswdPath, $username, $passwordHash, $username);
+    return pmssUserHtpasswdHashWrite($htpasswdPath, $username, $passwordHash, $username,
+        !pmssUserHtpasswdShadowHashPortable($passwordHash), $outcome);
 }
 
 /**
@@ -128,5 +145,6 @@ function pmssUserHtpasswdRestoreIfMissing(string $username, string $homeDir, str
         return false;
     }
 
-    return pmssUserHtpasswdSyncFromShadow($username, $shadowPath, $htpasswdPath);
+    return pmssUserHtpasswdSyncFromShadow($username, $shadowPath, $htpasswdPath, $outcome)
+        && $outcome === 'written';
 }

@@ -26,6 +26,38 @@ On Debian major version 11 or newer, `changePw.php` generates one `$2y$` hash wi
 - Shadow remains root protected; htpasswd retains the account-owned managed writer and mode. Neither plaintext nor hash is passed on the shadow updater command line. The per-user htpasswd is readable by the account and services using it, so a copied hash exposes offline guessing potential if that account is compromised; reusing the existing file does not widen access.
 - Internal callers pass the account credential to changePw, qBittorrent, and htpasswd on stdin.
 
+## Amendment (Proposed): preserve populated web-login entries on unsuspend (GH #1334)
+
+Unsuspend replaces an existing non-empty account web-login hash only with a
+`$2b$` or `$2y$` shadow hash. Other shadow formats can destroy the only entry
+the PHP panel and rclone can check, and no plaintext is available to re-hash.
+The writer's keep mode uses the account's own line from the verified read;
+unrelated lines and empty hash fields do not count. Unsafe or unreadable files
+remain failures, not successful keeps. Explicit password writes retain replacement.
+
+Restore-if-missing can still write a non-portable shadow hash into an absent
+file, which is better than no file. Missing or empty account lines likewise
+receive the shadow hash. This guard repairs no existing yescrypt entry: the
+password must be set again through the password tool, which writes both stores.
+After a plain Unix-only `passwd`, unsuspend no longer replaces a populated web
+login with a non-portable hash; replacing a known password uses `changePw.php`.
+
+An unusable stored format still refuses authentication. Configure explains the
+format problem, says nothing changed and asks for the account password to be
+set again. Sign-in retains its generic refusal. Both log only the constant
+`reason=unsupported-hash`, never a password or hash.
+
+Security review: htpasswd exposure permits offline guessing and a recovered
+account password can expose the panel, account files and SSH access. The account
+credential remains hashed, separate service credentials remain separate, and
+the managed writer retains mode `0640` and account ownership. No new listener,
+public endpoint or shadow access from customer PHP is introduced. Lighttpd's
+[CVE-2015-3200](https://security-tracker.debian.org/tracker/CVE-2015-3200)
+(authentication log injection) and
+[CVE-2011-4362](https://security-tracker.debian.org/tracker/CVE-2011-4362)
+(authentication parser out-of-bounds read) reinforce constant diagnostics and
+retaining the existing parser, CSRF, comparison and filesystem guards.
+
 ## References
 
 - `docs/contracts.md`: changePw command contract.

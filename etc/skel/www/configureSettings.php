@@ -121,17 +121,20 @@ function pmssConfigureSettingsStateRead($home)
 function pmssConfigureActionApply($home, $action, $request, $ops = array())
 {
     $paths = pmssPanelSessionPaths($home);
+    $unsupportedHash = false;
     // These actions can run account commands or publish the username, so they need the account password.
     $highImpact = in_array($action, array('customFrames', 'rtorrentCustom', 'rtorrentRestore', 'webCertsUsername', 'torrentClientSwitch', 'hermesShowLogin', 'pikkumiesHermesShowLogin'), true)
         || (function_exists('pmssAppOwnerSettingsActions') && in_array($action, pmssAppOwnerSettingsActions(), true));
     if ($highImpact && (!isset($request['password']) || !is_string($request['password'])
-        || !pmssPanelSessionPasswordValid($paths, pmssPanelSessionUsername($home), $request['password']))) {
-        $result = array('ok' => false, 'status' => 403, 'message' => 'The password you entered was not accepted. Nothing was changed.');
+        || !pmssPanelSessionPasswordValid($paths, pmssPanelSessionUsername($home), $request['password'], $unsupportedHash))) {
+        $result = array('ok' => false, 'status' => 403, 'message' => $unsupportedHash
+            ? 'The stored password format cannot be checked here. Nothing was changed. The account password has to be set again.'
+            : 'The password you entered was not accepted. Nothing was changed.');
     } else {
         $result = pmssConfigureActionRun($home, $action, $request, $ops);
     }
     pmssPanelSessionLog($paths, 'configure action='.preg_replace('/[^a-zA-Z]/', '', (string) $action)
-        .' status='.($result['ok'] ? 'ok' : 'fail'));
+        .' status='.($result['ok'] ? 'ok' : 'fail').($unsupportedHash ? ' reason=unsupported-hash' : ''));
     return $result;
 }
 

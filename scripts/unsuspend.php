@@ -98,14 +98,17 @@ pmssUserLifecycleRunSteps('unsuspend', $username, array(
     array('set_expiry', 'usermod --expiredate '.escapeshellarg($farFuture).' '.escapeshellarg($username)),
 ), false);
 
-$htpasswdSynced = pmssUserHtpasswdSyncFromShadow($username);
+$htpasswdOutcome = null;
+$htpasswdSynced = pmssUserHtpasswdSyncFromShadow($username, '/etc/shadow', null, $htpasswdOutcome);
 pmssUserLifecycleContextLogStatusMessage(
     'unsuspend',
     'sync_htpasswd_shadow',
     $username,
     $htpasswdSynced ? 'OK' : 'WARN',
     $htpasswdSynced
-        ? 'Resynced per-user htpasswd from unlocked shadow hash'
+        ? ($htpasswdOutcome === 'kept'
+            ? 'Kept existing per-user htpasswd entry; shadow hash is not portable across web readers'
+            : 'Resynced per-user htpasswd from unlocked shadow hash')
         : 'Unable to resync per-user htpasswd from unlocked shadow hash'
 );
 if (!$htpasswdSynced) {

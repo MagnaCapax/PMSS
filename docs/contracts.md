@@ -3011,6 +3011,12 @@ customer UID, audit result shape, live-client refusal and disk precheck remain.
   - Behavior: Unlocks the account, restores and validates the active web root,
     refreshes nginx, starts lighttpd directly, and verifies that both the
     user-owned `lighttpd` and `php-cgi` processes remain running.
+  - Web-login sync (ADR 0117): replaces a populated account htpasswd line only
+    with a `$2b$` or `$2y$` shadow hash; otherwise keeps that line and logs `OK`.
+    Missing/empty account lines still receive the shadow hash. Unsafe or unreadable
+    files log the existing warning. Existing yescrypt entries need the account
+    password set again through `changePw.php`; plain Unix-only `passwd` followed
+    by unsuspend no longer replaces a populated web login with a non-portable hash.
   - Failure: Still attempts the existing rTorrent start, then exits non-zero when
     the web-stack launch or process verification fails.
   - Output: With non-TTY stdout, emits empty heartbeat lines during silent steps. TTY output is unchanged.

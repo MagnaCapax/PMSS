@@ -65,29 +65,38 @@ function pmssPanelSessionApr1Hash(string $password, string $salt): string
     return '$apr1$'.$salt.'$'.$encoded;
 }
 
-function pmssPanelSessionPasswordMatchesHash(string $password, string $hash): bool
+/** Report unusable stored formats for diagnostics only; comparison still decides access. */
+function pmssPanelSessionPasswordMatchesHash(string $password, string $hash, ?bool &$unsupportedHash = null): bool
 {
+    $unsupportedHash = false;
     if ($hash === '' || strpbrk($hash, "\r\n\0") !== false) {
         return false;
     }
 
     // PHP crypt() does not implement Apache's apr1 dialect.
     if (strpos($hash, '$apr1$') === 0) {
-        if (strpos($password, "\0") !== false
-            || preg_match('~^\$apr1\$([./0-9A-Za-z]{1,8})\$[./0-9A-Za-z]{22}$~D', $hash, $matches) !== 1) {
+        if (preg_match('~^\$apr1\$([./0-9A-Za-z]{1,8})\$[./0-9A-Za-z]{22}$~D', $hash, $matches) !== 1) {
+            $unsupportedHash = true;
+            return false;
+        }
+        if (strpos($password, "\0") !== false) {
             return false;
         }
         $computed = pmssPanelSessionApr1Hash($password, $matches[1]);
     } else {
         $computed = crypt($password, $hash);
+        // PHP 8 returns "*0"/"*1" for a format it cannot compute; PHP 7 falls back to 13-character DES instead.
+        // A checkable stored hash always yields a result of its own length, so both cases flag here.
+        $unsupportedHash = !is_string($computed) || strpos($computed, '*') === 0 || strlen($computed) !== strlen($hash);
     }
     return is_string($computed) && hash_equals($hash, $computed);
 }
 
-function pmssPanelSessionPasswordValid(array $paths, string $username, string $password): bool
+function pmssPanelSessionPasswordValid(array $paths, string $username, string $password, ?bool &$unsupportedHash = null): bool
 {
+    $unsupportedHash = false;
     $hash = pmssPanelSessionHtpasswdHashRead($paths, $username);
-    return $hash !== null && pmssPanelSessionPasswordMatchesHash($password, $hash);
+    return $hash !== null && pmssPanelSessionPasswordMatchesHash($password, $hash, $unsupportedHash);
 }
 
 function pmssPanelSessionReturnUrl(string $username, $value): string
@@ -131,9 +140,10 @@ function pmssPanelSessionLoginAttempt(array $request, array $paths, string $user
         pmssPanelSessionLog($paths, 'login status=fail reason=csrf failed='.$failed);
         return ['ok' => false, 'status' => 403, 'headers' => [], 'message' => 'Invalid request token', 'failed' => $failed];
     }
-    if (!pmssPanelSessionPasswordValid($paths, $username, $password)) {
+    if (!pmssPanelSessionPasswordValid($paths, $username, $password, $unsupportedHash)) {
         $failed = pmssPanelSessionFailedIncrement($paths, $now);
-        pmssPanelSessionLog($paths, 'login status=fail reason=password failed='.$failed);
+        pmssPanelSessionLog($paths, 'login status=fail reason=password failed='.$failed
+            .($unsupportedHash ? ' reason=unsupported-hash' : ''));
         return ['ok' => false, 'status' => 401, 'headers' => [], 'message' => 'Invalid password', 'failed' => $failed];
     }
 

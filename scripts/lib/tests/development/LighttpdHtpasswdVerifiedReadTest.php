@@ -11,7 +11,7 @@ require_once dirname(__DIR__, 2).'/lighttpd/htpasswd.php';
  */
 final class LighttpdHtpasswdVerifiedReadTest extends TestCase
 {
-    private const OTHER_TEXT = "other:unrelated-line\n";
+    private const OTHER_TEXT = "fixtur01:existing-hash\n";
 
     protected function pmssTempDirFixtureArguments(): array { return ['tempDir', 'pmss-htpasswd-verified-']; }
 
@@ -23,7 +23,7 @@ final class LighttpdHtpasswdVerifiedReadTest extends TestCase
     }
 
     /** Write fixtur01's entry through the real writer with the path-safety pre-check stubbed open. */
-    private function write(string $path): bool
+    private function write(string $path, bool $keepExisting = false): bool
     {
         $script = <<<'PHP'
 namespace HtpasswdVerifiedReadFixture;
@@ -34,9 +34,13 @@ function is_file($path) { return \file_exists($path); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/htpasswd.php', 'HtpasswdVerifiedReadFixture');
         $script .= <<<'PHP'
-echo json_encode(['ok' => pmssUserHtpasswdHashWrite(getenv('PMSS_TEST_PATH'), 'fixtur01', '$6$new$hash', getenv('PMSS_TEST_OWNER'))]);
+$outcome = 'kept';
+$ok = pmssUserHtpasswdHashWrite(getenv('PMSS_TEST_PATH'), 'fixtur01', '$6$new$hash', getenv('PMSS_TEST_OWNER'), getenv('PMSS_TEST_KEEP') === '1', $outcome);
+echo json_encode(['ok' => $ok, 'outcome' => $outcome]);
 PHP;
-        $result = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_PATH' => $path, 'PMSS_TEST_OWNER' => $this->pmssCurrentOwner()]);
+        $result = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_PATH' => $path,
+            'PMSS_TEST_OWNER' => $this->pmssCurrentOwner(), 'PMSS_TEST_KEEP' => $keepExisting ? '1' : '0']);
+        if ($result['ok'] === false) $this->assertSame(null, $result['outcome']);
         return $result['ok'] === true;
     }
 
@@ -66,6 +70,7 @@ PHP;
         $this->pmssCreateSymlinkOrSkip($other, $path);
 
         $this->assertFalse($this->write($path));
+        $this->assertFalse($this->write($path, true));
         $this->assertSame(self::OTHER_TEXT, file_get_contents($other));
         $this->assertTrue(is_link($path));
     }
@@ -78,6 +83,7 @@ PHP;
         }
 
         $this->assertFalse($this->write($path));
+        $this->assertFalse($this->write($path, true));
         $this->assertSame(0010000, fileperms($path) & 0170000, 'the FIFO must be left in place');
     }
 
@@ -91,16 +97,18 @@ PHP;
         }
 
         $this->assertFalse($this->write($path));
+        $this->assertFalse($this->write($path, true));
         $this->assertSame(self::OTHER_TEXT, file_get_contents($other));
     }
 
     public function testOversizeFileIsRefusedUnread(): void
     {
         $path = $this->target();
-        $big = "fixtur02:".str_repeat('a', PMSS_USER_HTPASSWD_MAX_BYTES)."\n";
+        $big = "fixtur01:".str_repeat('a', PMSS_USER_HTPASSWD_MAX_BYTES)."\n";
         file_put_contents($path, $big);
 
         $this->assertFalse($this->write($path));
+        $this->assertFalse($this->write($path, true));
         $this->assertSame(strlen($big), filesize($path));
     }
 
