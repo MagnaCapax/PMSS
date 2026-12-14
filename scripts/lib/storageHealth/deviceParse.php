@@ -32,6 +32,8 @@ function pmssStorageHealthParseSmartctlOutput(string $out, array $disk, ?array $
         if (preg_match($healthPattern, $out, $m) !== 1) {
             continue;
         }
+        // Corrupt captures leave health unknown and allow the alternate health line to recover.
+        if (!is_array($m) || !is_string($m[1] ?? null)) continue;
         $metrics['health'] = $health = strtoupper(trim($m[1]));
         break;
     }
@@ -72,7 +74,10 @@ function pmssStorageHealthParseNvmeOutput(string $out, array $disk, ?array $prev
         '/percentage_used\\s*:\\s*(\\d+)/i' => ['percentage_used'],
     ], array_fill_keys(['critical_warnings', 'temperature', 'media_errors', 'num_err_log_entries', 'percentage_used'], null));
     // Only native match success authorizes temperature captures and unit conversion.
-    if (preg_match('/temperature\\s*:\\s*([0-9]+)\\s*([KC])?/i', $out, $matches) === 1) {
+    if (preg_match('/temperature\\s*:\\s*([0-9]+)\\s*([KC])?/i', $out, $matches) === 1
+        && is_array($matches) && is_string($matches[1] ?? null)
+        && (!isset($matches[2]) || is_string($matches[2]))) {
+        // Missing optional units retain Celsius; malformed captures cannot enter scalar conversion.
         // Validate the raw sample before Kelvin conversion can hide a saturated cast.
         $temperature = pmssUnsignedDecimalIntParse($matches[1]);
         $metrics['temperature'] = $temperature === null ? null
