@@ -1040,7 +1040,7 @@ servarr_install_from_url() {
 
 	mkdir -p "$data_dir"
 	managed_install_path_reset "$install_dir/$install_name"
-	media_stack_app_processes_kill "$install_name"
+	media_stack_app_processes_kill "$app"
 	log_info "${install_name} URL: $download_url"
 
 	echo "Downloading...${app^^}"
@@ -1603,25 +1603,44 @@ bashrc_custom_media_stack_blocks_strip() {
 }
 
 media_stack_app_processes_kill() {
-	local pattern="$1" username="${2:-$USERNAME}" pid comm ancestors=" " ancestor
+	local app="$1" username="${2:-$USERNAME}" uid pids pid
 
 	if [[ $DRY_RUN -eq 1 ]]; then
-		log_info "[dry-run] would stop processes matching $pattern"
+		log_info "[dry-run] would stop $app processes"
 		return 0
 	fi
-	command -v pgrep >/dev/null 2>&1 || return 0
-	# The launcher chain (ssh, bash -c, nohup, screen, tmux window) carries the
-	# installer's argv too, so spare every ancestor, not only the installer itself.
-	ancestor=$$
-	while [[ "$ancestor" =~ ^[0-9]+$ && "$ancestor" -gt 1 ]]; do
-		ancestors+="$ancestor "
-		ancestor=$(ps -o ppid= -p "$ancestor" 2>/dev/null | tr -d ' ' || true)
-	done
-	# Match app command lines, but preserve the shell and the shared tmux server.
-	for pid in $(pgrep -f -u "$username" -- "$pattern" 2>/dev/null); do
-		[[ "$pid" == "$BASHPID" || "$ancestors" == *" $pid "* ]] && continue
-		comm=$(ps -o comm= -p "$pid" 2>/dev/null) || continue
-		[[ "$comm" == tmux* ]] && continue
+	command -v php >/dev/null 2>&1 || return 0
+	uid=$(id -u "$username" 2>/dev/null) || return 0
+	# Stop only this account's copy of the app the installer manages (ADR 0379): an executable
+	# inside the app's ~/.bin directory, or dotnet/python3 running the app's managed entry file,
+	# resolved against the process's own working directory. A command line that only names the
+	# app (an editor, a log tail, a separate copy, the tmux server, this installer) is no proof.
+	# shellcheck disable=SC2016 # Reason: the single-quoted text is PHP source; the shell must not expand it.
+	pids=$(php -r '
+    $apps = ["jellyfin" => ["jellyfin", "jellyfin.dll", "dotnet"], "radarr" => ["Radarr", "Radarr.dll", "dotnet"],
+        "sonarr" => ["Sonarr", "Sonarr.dll", "dotnet"], "prowlarr" => ["Prowlarr", "Prowlarr.dll", "dotnet"],
+        "sabnzbd" => ["sabnzbd", "sabnzbd/SABnzbd.py", "python3"], "cloudplow" => ["cloudplow", "cloudplow/cloudplow.py", "python3"],
+        "autobrr" => ["autobrr", "", ""]];
+    if (!isset($apps[$argv[1]])) { fwrite(STDERR, "unknown media-stack app: ".$argv[1]."\n"); exit(1); }
+    list($dir, $entry, $interpreter) = $apps[$argv[1]];
+    $dir = (realpath($argv[2]) ?: $argv[2])."/.bin/".$dir;
+    $ns = @readlink("/proc/self/ns/mnt");
+    foreach (glob("/proc/[0-9]*", GLOB_ONLYDIR) ?: [] as $proc) {
+        if (@fileowner($proc) !== (int) $argv[3] || @readlink($proc."/ns/mnt") !== $ns || basename($proc) == getmypid()) { continue; }
+        $exe = preg_replace("/ \\(deleted\\)$/", "", (string) @readlink($proc."/exe"));
+        $match = $exe !== "" && strpos($exe, $dir."/") === 0;
+        if (!$match && $entry !== "" && preg_match("/^".$interpreter."(\\.[0-9]+)?$/", basename($exe))) {
+            $arg = explode("\0", (string) @file_get_contents($proc."/cmdline"))[1] ?? "";
+            $cwd = preg_replace("/ \\(deleted\\)$/", "", (string) @readlink($proc."/cwd"));
+            $path = substr($arg, 0, 1) === "/" ? $arg : $cwd."/".$arg;
+            $match = $arg !== "" && (realpath($path) ?: $path) === $dir."/".$entry;
+        }
+        if ($match) { echo basename($proc), "\n"; }
+    }' "$app" "$HOME" "$uid") || {
+		log_err "Could not select $app processes to stop"
+		return 1
+	}
+	for pid in $pids; do
 		kill -9 "$pid" 2>/dev/null || true
 	done
 	return 0
@@ -1639,7 +1658,7 @@ media_stack_uninstall_default_data_notice() {
 		[[ -d "$dir" && ! -L "$dir" ]] || continue
 		printf -v quoted '%q' "$dir"
 		log_warn "Not removed: $dir (the app's own default data folder, not created by this installer)."
-		log_warn "Review it, and remove it yourself if you no longer need it: rm -rf -- $quoted"
+		log_warn "Review it; stop any copy of $app that still uses it, then remove it yourself if you no longer need it: rm -rf -- $quoted"
 	done
 }
 
@@ -1653,12 +1672,8 @@ media_stack_uninstall() {
 			if command -v tmux >/dev/null 2>&1; then
 				media_stack_session_kill_owned "$app"
 			fi
+			media_stack_app_processes_kill "$app" "$username"
 		done
-		if command -v pgrep >/dev/null 2>&1; then
-			for app in jellyfin.dll SABnzbd.py Radarr.dll Prowlarr.dll Sonarr.dll cloudplow.py autobrr; do
-				media_stack_app_processes_kill "$app" "$username"
-			done
-		fi
 	else
 		log_info "[dry-run] would stop media stack tmux sessions and app processes"
 	fi
@@ -2743,10 +2758,8 @@ media_stack_secure_marker_print() {
 }
 
 media_stack_stop_app_for_auth() {
-	local session="$1" process_pattern="$2"
-
-	media_stack_session_kill_owned "$session"
-	media_stack_app_processes_kill "$process_pattern"
+	media_stack_session_kill_owned "$1"
+	media_stack_app_processes_kill "$1"
 }
 
 media_stack_secure_sabnzbd() {
@@ -2780,7 +2793,7 @@ media_stack_secure_sabnzbd() {
 		return 1
 	fi
 
-	media_stack_stop_app_for_auth "$app" "SABnzbd.py"
+	media_stack_stop_app_for_auth "$app"
 	media_stack_start_tmux_app "$app" "$HOME/.bin/sabnzbd/sabnzbd/SABnzbd.py" \
 		". $HOME/.bin/sabnzbd/bin/activate && cd \"$HOME/.bin/sabnzbd/sabnzbd\" && nice -n 19 python3 SABnzbd.py -b 0 -f $config_file 2>&1 | tee -a \"$datadir/sabnzbd.log\"" \
 		"SABnzbd not found at $HOME/.bin/sabnzbd/sabnzbd/SABnzbd.py"
@@ -2804,7 +2817,7 @@ media_stack_secure_servarr() {
 
 	port=$(pick_existing_or_reserved_port "$(existing_port_from_xml_tag "$config_file" "Port")" "$app")
 	password=$(media_stack_credentials_password_for_app "$app")
-	media_stack_stop_app_for_auth "$app" "$dll"
+	media_stack_stop_app_for_auth "$app"
 	if ! servarr_auth_seed "$app" "$install_name" "$dll" "$port" "$api_version" "$password" "$extra_args"; then
 		log_err "${install_name} auth seeding failed"
 		return 1
@@ -2825,7 +2838,7 @@ media_stack_secure_autobrr() {
 	AUTOBRR_PASSWORD=$(media_stack_credentials_password_for_app "$app")
 	AUTOBRR_SESSION_SECRET=$(media_stack_credentials_password_for_app autobrr_session)
 	autobrr_configure "$datadir/config.toml" "$port" "$AUTOBRR_SESSION_SECRET"
-	media_stack_stop_app_for_auth "$app" "$HOME/.bin/autobrr/autobrr"
+	media_stack_stop_app_for_auth "$app"
 	if ! autobrr_auth_seed "$datadir" "$AUTOBRR_PASSWORD" "$port"; then
 		log_err "Autobrr auth seeding failed"
 		return 1
@@ -2861,7 +2874,7 @@ media_stack_secure_jellyfin() {
 	jellyfin_xml_tag_set "$syscfg" ServerConfiguration BaseUrl "/public-${USERNAME}/${app}"
 	jellyfin_encoding_ffmpeg_set
 
-	media_stack_stop_app_for_auth "$app" "jellyfin.dll"
+	media_stack_stop_app_for_auth "$app"
 	if ! jellyfin_auth_seed "$JELLYFIN_PASSWORD" "$jellyfin_port"; then
 		log_err "Jellyfin auth seeding failed"
 		return 1

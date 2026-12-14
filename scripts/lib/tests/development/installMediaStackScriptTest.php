@@ -1544,6 +1544,8 @@ LIGHTTPD;
         $this->assertStringContainsString('PMSS media stack uninstall complete.', $output);
         $this->assertStringContainsString('Not removed: '.$home.'/.config/Prowlarr', $output);
         $this->assertStringContainsString('rm -rf -- '.$home.'/.config/Prowlarr', $output);
+        // Uninstall no longer stops a separately started copy, so the notice says to stop it first (#1324).
+        $this->assertStringContainsString('stop any copy of Prowlarr that still uses it, then remove it', $output);
         $this->assertSame("keep\n", (string) file_get_contents($home.'/.config/Prowlarr/prowlarr.db'));
         $this->assertFalse(file_exists($home.'/.config/prowlarr'), 'the managed lowercase folder is still removed');
         // A symlink and an absent folder are neither named nor touched.
@@ -2297,76 +2299,88 @@ BASH
         ], $output);
     }
 
-    public function testAppProcessKillPreservesTmuxShellAndDryRun(): void
+    /**
+     * Start real processes in each shape the installer launches, plus processes whose command line only names an
+     * app, run $action, and report each one as "<name> stopped|alive" (survivors are then killed).
+     */
+    private function appProcessStopRun(string $home, string $action): string
     {
-        $home = $this->pmssMakeTempDir('pmss-media-stack-process-kill-');
-        $trace = $home.'/trace.log';
-        $functions = $this->pmssExtractShellFunctions($this->script, array('media_stack_app_processes_kill'));
-        $script = implode("\n", array(
-            '#!/usr/bin/env bash',
-            'set -euo pipefail',
-            'USERNAME=fixtur01 DRY_RUN=0 NO_MATCH=0',
-            'TRACE='.escapeshellarg($trace),
-            'log_info() { echo "log:$*" >> "$TRACE"; }',
-            'pgrep() {',
-            '  [[ "$*" == "-f -u fixtur01 -- jellyfin.dll" ]] || return 2',
-            '  [[ "$NO_MATCH" == 0 ]] || return 1',
-            '  printf "41001\\n%s\\n41002\\n41003\\n" "$$"',
-            '}',
-            'ps() {',
-            '  case "$4" in 41001) echo "tmux: server" ;; *) echo "dotnet" ;; esac',
-            '}',
-            'kill() { echo "kill:$*" >> "$TRACE"; }',
-            $functions,
-            'media_stack_app_processes_kill jellyfin.dll',
-            'DRY_RUN=1; media_stack_app_processes_kill jellyfin.dll',
-            'DRY_RUN=0 NO_MATCH=1; media_stack_app_processes_kill jellyfin.dll',
-            'echo completed',
-            '',
-        ));
-
-        $output = $this->pmssRunShellHarness($script);
-        $this->assertStringContainsString('completed', $output);
-        $this->assertSame(
-            "kill:-9 41002\nkill:-9 41003\nlog:[dry-run] would stop processes matching jellyfin.dll\n",
-            (string) file_get_contents($trace)
-        );
+        $fix = $this->pmssMakeTempDir('pmss-media-stack-process-fix-');
+        foreach (['.bin/dotnet/dotnet', '.bin/autobrr/autobrr'] as $binary) {
+            $this->pmssEnsureDir(dirname($home.'/'.$binary));
+            $this->assertTrue(copy('/usr/bin/tail', $home.'/'.$binary) && chmod($home.'/'.$binary, 0755));
+        }
+        foreach (['py/python3', 'opt/dotnet/dotnet'] as $binary) {
+            $this->pmssEnsureDir(dirname($fix.'/'.$binary));
+            $this->assertTrue(copy('/usr/bin/tail', $fix.'/'.$binary) && chmod($fix.'/'.$binary, 0755));
+        }
+        $this->pmssWriteFiles($home, array_fill_keys(['.bin/Radarr/Radarr.dll', '.bin/Sonarr/Sonarr.dll',
+            '.bin/Prowlarr/Prowlarr.dll', '.bin/jellyfin/jellyfin.dll', '.bin/sabnzbd/sabnzbd/SABnzbd.py',
+            '.bin/cloudplow/cloudplow/cloudplow.py', '.config/autobrr/autobrr.log', '.config/autobrr/config.toml',
+            '.config/sabnzbd/sabnzbd.log'], "x\n"));
+        $this->pmssWriteFiles($fix, ['opt/Radarr/Radarr.dll' => "x\n"]);
+        $launch = [
+            'radarr' => 'cd "$HOME/.bin/Radarr" && exec "$HOME/.bin/dotnet/dotnet" Radarr.dll -f',
+            'sonarr-alias' => 'cd / && exec "$HOME/.bin/dotnet/dotnet" "$HOME/.bin/Sonarr/Sonarr.dll" -f',
+            'prowlarr' => 'cd "$HOME/.bin/Prowlarr" && exec "$HOME/.bin/dotnet/dotnet" Prowlarr.dll -f',
+            'jellyfin' => 'cd "$HOME/.bin/jellyfin" && exec "$HOME/.bin/dotnet/dotnet" jellyfin.dll -f',
+            'sabnzbd' => 'cd "$HOME/.bin/sabnzbd/sabnzbd" && exec "$FIX/py/python3" SABnzbd.py -f',
+            'cloudplow' => 'exec "$FIX/py/python3" "$HOME/.bin/cloudplow/cloudplow/cloudplow.py" -f',
+            'autobrr' => 'exec "$HOME/.bin/autobrr/autobrr" -f "$HOME/.config/autobrr/autobrr.log"',
+            'config-tail' => 'exec tail -f "$HOME/.config/autobrr/config.toml"',
+            'log-tail' => 'exec tail -f "$HOME/.config/sabnzbd/sabnzbd.log"',
+            'opt-copy' => 'cd "$FIX/opt/Radarr" && exec "$FIX/opt/dotnet/dotnet" "$FIX/opt/Radarr/Radarr.dll" -f',
+            'launcher' => 'exec -a "bash -c install-media-stack.sh Radarr.dll SABnzbd.py autobrr" sleep 60',
+            'entry-reader' => 'cd "$HOME/.bin/sabnzbd/sabnzbd" && exec tail -f SABnzbd.py',
+        ];
+        $lines = ['#!/usr/bin/env bash', 'set -uo pipefail', 'export HOME='.escapeshellarg($home), 'FIX='.escapeshellarg($fix)];
+        foreach ($launch as $name => $command) {
+            // disown: the shell must not print a "Killed" job notice into the report.
+            $lines[] = '( '.$command.' ) </dev/null >/dev/null 2>&1 & echo "'.$name.' $!" >>"$FIX/pids"; disown';
+        }
+        $lines[] = 'sleep 0.5';
+        $lines[] = $action;
+        $lines[] = 'sleep 0.5';
+        $lines[] = 'while read -r name pid; do';
+        $lines[] = '  state=$(cut -d" " -f3 "/proc/$pid/stat" 2>/dev/null || echo X)';
+        $lines[] = '  if [[ "$state" == Z || "$state" == X ]]; then echo "$name stopped"; else echo "$name alive"; kill -9 "$pid"; fi';
+        $lines[] = 'done <"$FIX/pids"';
+        $lines[] = 'wait 2>/dev/null || true';
+        return $this->pmssRunShellHarness(implode("\n", $lines)."\n");
     }
 
-    public function testAppProcessKillPreservesInstallerLauncherChain(): void
+    public function testUninstallStopsOnlyTheInstallersAppProcesses(): void
     {
-        $home = $this->pmssMakeTempDir('pmss-media-stack-process-kill-launcher-');
-        $trace = $home.'/trace.log';
-        $functions = $this->pmssExtractShellFunctions($this->script, array('media_stack_app_processes_kill'));
-        // `ssh host 'bash install-media-stack.sh --apps=sabnzbd'` puts the app name
-        // into the argv of the installer's parent (52001) and grandparent (52002).
-        $script = implode("\n", array(
-            '#!/usr/bin/env bash',
-            'set -euo pipefail',
-            'USERNAME=fixtur01 DRY_RUN=0',
-            'TRACE='.escapeshellarg($trace),
-            'log_info() { :; }',
-            'pgrep() {',
-            '  [[ "$*" == "-f -u fixtur01 -- sabnzbd" ]] || return 2',
-            '  printf "52002\\n52001\\n%s\\n41002\\n" "$$"',
-            '}',
-            'ps() {',
-            '  if [[ "$2" == "ppid=" ]]; then',
-            '    case "$4" in 52001) echo " 52002" ;; 52002) echo " 1" ;; *) echo " 52001" ;; esac',
-            '    return 0',
-            '  fi',
-            '  echo "python3"',
-            '}',
-            'kill() { echo "kill:$*" >> "$TRACE"; }',
-            $functions,
-            'media_stack_app_processes_kill sabnzbd',
-            'echo completed',
-            '',
-        ));
+        $bin = $this->pmssMakeTempDir('pmss-media-stack-process-bin-');
+        $this->pmssWriteExecutableFile($bin.'/tmux', "#!/usr/bin/env bash\nexit 0\n");
+        $uninstall = 'PATH='.escapeshellarg($bin).':/usr/bin:/bin /bin/bash '
+            .escapeshellarg($this->pmssRepoPath('etc/skel/install-media-stack.sh')).' --uninstall';
 
-        $output = $this->pmssRunShellHarness($script);
-        $this->assertStringContainsString('completed', $output);
-        $this->assertSame("kill:-9 41002\n", (string) file_get_contents($trace));
+        // A command line that only names an app is no proof of the installer's process (#1324).
+        $output = $this->appProcessStopRun($this->pmssMakeTempDir('pmss-media-stack-process-home-'), $uninstall.' >/dev/null 2>&1');
+        $this->assertSame(implode("\n", ['radarr stopped', 'sonarr-alias stopped', 'prowlarr stopped', 'jellyfin stopped',
+            'sabnzbd stopped', 'cloudplow stopped', 'autobrr stopped', 'config-tail alive', 'log-tail alive',
+            'opt-copy alive', 'launcher alive', 'entry-reader alive']), $output);
+
+        $dry = $this->appProcessStopRun($this->pmssMakeTempDir('pmss-media-stack-process-dry-'), $uninstall.' --dry-run | grep -c "would stop media stack tmux sessions and app processes"');
+        $this->assertSame("1\n".implode(" alive\n", ['radarr', 'sonarr-alias', 'prowlarr', 'jellyfin', 'sabnzbd', 'cloudplow',
+            'autobrr', 'config-tail', 'log-tail', 'opt-copy', 'launcher', 'entry-reader']).' alive', $dry);
+    }
+
+    public function testAppProcessStopFollowsARemovedInstallDirectoryAndStopsOneApp(): void
+    {
+        $home = $this->pmssMakeTempDir('pmss-media-stack-process-one-');
+        $functions = $this->pmssExtractShellFunctions($this->script, ['media_stack_app_processes_kill']);
+        $prefix = 'log_err() { echo "err:$*"; }; USERNAME=$(id -un) DRY_RUN=0';
+        $harness = $this->pmssMakeTempDir('pmss-media-stack-process-fn-').'/functions.sh';
+        $this->pmssWriteFile($harness, $prefix."\n".$functions."\n");
+        // A rerun removes ~/.bin/Prowlarr before it stops the old process, whose cwd then reads "(deleted)".
+        $output = $this->appProcessStopRun($home, '. '.escapeshellarg($harness).' && rm -rf "$HOME/.bin/Prowlarr" && '
+            .'media_stack_app_processes_kill prowlarr && media_stack_app_processes_kill radarr && '
+            .'{ media_stack_app_processes_kill sickrage || echo "rc=$?"; }');
+        $this->assertSame("unknown media-stack app: sickrage\nerr:Could not select sickrage processes to stop\nrc=1\n"
+            ."radarr stopped\nsonarr-alias alive\nprowlarr stopped\n".implode(" alive\n", ['jellyfin', 'sabnzbd', 'cloudplow',
+            'autobrr', 'config-tail', 'log-tail', 'opt-copy', 'launcher', 'entry-reader']).' alive', $output);
     }
 
     public function testServarrInstallHelperRunsSharedDownloadAndConfigSequence(): void
@@ -2401,7 +2415,7 @@ BASH
 
         $this->assertOrderedStrings(array(
             'reset:'.$home.'/.bin/Radarr',
-            'kill-app:Radarr',
+            'kill-app:radarr',
             'info:Radarr URL: https://example.invalid/updatefile?os=linux',
             'fetch:https://example.invalid/updatefile?os=linux|Radarr.tar.gz',
             'verify:Radarr.tar.gz|updatefile',
