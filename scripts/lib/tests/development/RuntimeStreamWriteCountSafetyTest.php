@@ -2,10 +2,9 @@
 /** Verify bounded progress in scripts/lib/runtime/filesystemStream.php and etc/skel/bin/pmssSupport/localFilesystem.php. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class RuntimeStreamWriteCountSafetyTest extends TestCase
+class RuntimeStreamWriteCountSafetyTest extends InputObservationTestCase
 {
     public function testMalformedOrOversizedProgressStopsBeforeAnotherWrite(): void
     {
@@ -89,16 +88,14 @@ PHP);
         foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
             // Intercept only fwrite; memory-stream checks and caller cleanup remain native.
             $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-                \PMSS\Testing\ProcessFixture\source('RuntimeStreamWriteCountFixture', ['observe', 'operationObserve'])
-                .<<<'PHP'
+                $this->pmssObservationLibraryFixture('RuntimeStreamWriteCountFixture', $prefix === 'pmss'
+                    ? 'scripts/lib/runtime/filesystemStream.php' : 'etc/skel/bin/pmssSupport/localFilesystem.php', <<<'PHP'
 function fwrite($handle, $bytes) {
     if ($GLOBALS['results'] === []) throw new \RuntimeException('Unexpected write retry');
     return observe(['write', $bytes], array_shift($GLOBALS['results']), 'write');
 }
 PHP
-                .$this->pmssInlinePhpLibraryInNamespace($prefix === 'pmss'
-                    ? 'scripts/lib/runtime/filesystemStream.php' : 'etc/skel/bin/pmssSupport/localFilesystem.php',
-                    'RuntimeStreamWriteCountFixture')
+                )
                 .'$writer = '.var_export('RuntimeStreamWriteCountFixture\\'.$prefix.'StreamWriteAll', true).';'.$script), $prefix);
         }
     }

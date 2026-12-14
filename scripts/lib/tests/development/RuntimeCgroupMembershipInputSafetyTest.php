@@ -2,21 +2,19 @@
 /** Verify membership-file evidence for scripts/lib/runtime/system.php without host reads. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-final class RuntimeCgroupMembershipInputSafetyTest extends TestCase
+final class RuntimeCgroupMembershipInputSafetyTest extends InputObservationTestCase
 {
     /** Load the real selectors beside an intercepted membership-file reader. */
     private function fixtureScript(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('CgroupMembershipFixture', ['observe']).'require_once '
+        return $this->pmssObservationLibraryFixture('CgroupMembershipFixture', 'scripts/lib/runtime/system.php', 'require_once '
             .var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';require_once '
             .var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function file($path, $flags) { return observe([$path, $flags], $GLOBALS['lines'], 'read'); }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/system.php',
-            'CgroupMembershipFixture');
+        , ['observe']);
     }
 
     public function testMalformedRowsInvalidateTheWholeSnapshotWithoutConversion(): void

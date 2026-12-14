@@ -1,10 +1,9 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class StorageBenchmarkHomeDeviceInputSafetyTest extends TestCase
+class StorageBenchmarkHomeDeviceInputSafetyTest extends InputObservationTestCase
 {
     /** Pin the shared refusal payload independently of the resolver. */
     private const REFUSED_DEVICE = ['device' => null, 'rota' => null, 'size' => null,
@@ -13,7 +12,8 @@ class StorageBenchmarkHomeDeviceInputSafetyTest extends TestCase
     /** Isolate every observation: no command, sysfs read or real device probe runs. */
     private function fixtureScript(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('BenchmarkHomeDeviceInputFixture', ['observe', 'operationObserve'])."require_once ".
+        return $this->pmssObservationLibraryFixture('BenchmarkHomeDeviceInputFixture',
+            'scripts/lib/storageBenchmark/homeDeviceInspection.php', "require_once ".
             var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).";\n".<<<'PHP'
 function storageBenchmarkCommandFieldRead($command) {
     return observe(['command', $command], '/dev/fixture', 'command');
@@ -29,8 +29,7 @@ $resolve = static function (array $arguments) use ($deviceCheck, $canonicalPath,
         array_merge($arguments, [$deviceCheck, $canonicalPath, $sizeRead]));
 };
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace(
-            'scripts/lib/storageBenchmark/homeDeviceInspection.php', 'BenchmarkHomeDeviceInputFixture');
+        );
     }
 
     public function testNulRootsAreRefusedBeforeAnyObservation(): void

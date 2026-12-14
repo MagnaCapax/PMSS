@@ -2,17 +2,15 @@
 /** Verify mount-identity evidence in scripts/lib/storageHealth/space.php without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class StorageHealthSpaceDeviceEvidenceSafetyTest extends TestCase
+class StorageHealthSpaceDeviceEvidenceSafetyTest extends InputObservationTestCase
 {
     /** Intercept native stat and capture operations; keep the actual snapshot and parser. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('StorageSpaceDeviceEvidenceFixture', ['observe', 'operationObserve'])
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/space.php', 'StorageSpaceDeviceEvidenceFixture')
+        return $this->pmssObservationLibraryFixture('StorageSpaceDeviceEvidenceFixture', 'scripts/lib/storageHealth/space.php',
+            'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';')
             .<<<'PHP'
 function stat($path) { return observe(['stat', $path], $GLOBALS['stats'][$path], 'stat'); }
 function device($path) { return observe(['device', $path], $GLOBALS['ids'][$path], 'device'); }

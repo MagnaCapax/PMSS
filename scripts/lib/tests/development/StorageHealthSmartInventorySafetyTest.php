@@ -2,10 +2,9 @@
 /** Verify SMART inventory type guards without device access or command execution. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class StorageHealthSmartInventorySafetyTest extends TestCase
+class StorageHealthSmartInventorySafetyTest extends InputObservationTestCase
 {
     /** Unknown readability cannot authorize lookup or probing, even when truthy. */
     public function testReadabilityRequiresNativeTrueAndPreservesProbeFaults(): void
@@ -114,7 +113,7 @@ PHP));
     /** Intercept scripts/lib/storageHealth/deviceProbe.php filesystem and probe boundaries. */
     private function fixtureScript(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('SmartInventorySafetyFixture', ['caseKinds', 'observe', 'operationObserve']).'require_once '.
+        return $this->pmssObservationLibraryFixture('SmartInventorySafetyFixture', 'scripts/lib/storageHealth/deviceProbe.php', 'require_once '.
             var_export($this->pmssRepoPath('scripts/lib/storageHealth.php'), true).'; require_once '.
             var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function is_readable($path) {
@@ -128,7 +127,6 @@ function pmssCommandCapture($command, $timeout) {
     return observe(['capture', $command, $timeout], ['rc' => 0, 'stdout' => "SMART Health Status: PASSED\n", 'stderr' => ''], 'capture');
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/deviceProbe.php',
-            'SmartInventorySafetyFixture');
+        , ['caseKinds', 'observe', 'operationObserve']);
     }
 }

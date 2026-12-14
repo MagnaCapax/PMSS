@@ -3,9 +3,9 @@ namespace PMSS\Tests;
 
 require_once dirname(__DIR__, 2).'/runtime/commandPipes.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class RuntimeCommandPipesSafetyTest extends TestCase
+class RuntimeCommandPipesSafetyTest extends InputObservationTestCase
 {
     public function testPipeCleanupSkipsAlreadyClosedAndInvalidHandles(): void
     {
@@ -21,15 +21,14 @@ class RuntimeCommandPipesSafetyTest extends TestCase
     public function testPipeCleanupAttemptsEveryCloseAndRethrowsFirstFailure(): void
     {
         $this->assertSame(array_fill(0, 28, [true, 0, [0, 1, 2], null]), $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('CommandPipeCloseFixture', ['operationObserve']).<<<'PHP'
+            $this->pmssObservationLibraryFixture('CommandPipeCloseFixture', 'scripts/lib/runtime/commandPipes.php', <<<'PHP'
 function fclose($handle) {
     $index = array_search($handle, $GLOBALS['handles'], true);
     return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'], $GLOBALS['failures'][$index] ?? null,
         !$GLOBALS['returnFalse'], $index);
 }
 PHP
-            .'require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', 'CommandPipeCloseFixture').<<<'PHP'
+            .'require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';', ['operationObserve']).<<<'PHP'
 $results = [];
 foreach ([[], [0], [1], [2], [0, 1], [1, 2], [2, 0, 1]] as $slots) {
     foreach ([false, true] as $errorFirst) {
