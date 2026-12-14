@@ -1,16 +1,16 @@
 <?php
-/** Build memory-only snapshot setup and callback capture for boundary fixtures. */
+/** Assemble memory-only snapshot boundaries with shared setup, warning promotion and library loading. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 trait RuntimeSnapshotFixture
 {
     /** Keep host-state stubs common while each caller owns its stream and fault boundaries. */
-    private function snapshotFixtureSource(string $namespace, array $functions): string
+    private function snapshotFixtureSource(string $namespace, array $functions, string $shims): string
     {
-        return \PMSS\Testing\ProcessFixture\source($namespace, $functions)
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'.<<<'PHP'
+        return $this->pmssObservationFixture($namespace, 'scripts/lib/runtime/snapshot.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'.<<<'PHP'
 function posix_geteuid() { return 0; }
 function umask($mask) { $previous = $GLOBALS['mask']; $GLOBALS['mask'] = $mask; return $previous; }
 function pmssResolvePathFromEnv(...$args) { return '/fixture/snapshot.log'; }
@@ -28,6 +28,7 @@ function snapshotCapture($status, $closeEarly, string $bytes, $failure = null) {
     // Observe leaks before native fixture cleanup and retain exact injected-fault identity.
     return [$result, $caught === $failure, $live, $GLOBALS['mask'], $GLOBALS['events'], $GLOBALS['bytes']];
 }
-PHP;
+PHP
+            .$shims, $functions);
     }
 }

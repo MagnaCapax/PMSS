@@ -2,10 +2,9 @@
 /** Verify callback result evidence in scripts/lib/runtime/snapshot.php with memory-only boundaries. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/RuntimeSnapshotFixture.php';
 
-class RuntimeSnapshotResultSafetyTest extends TestCase
+class RuntimeSnapshotResultSafetyTest extends InputObservationTestCase
 {
     use RuntimeSnapshotFixture;
 
@@ -65,8 +64,8 @@ PHP));
     /** Intercept host state and pathname work; the callback writes only to a private memory stream. */
     private function fixture(): string
     {
-        return $this->snapshotFixtureSource('SnapshotResultFixture', ['caseStart', 'observe', 'releaseThenObserve'])
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
+        return $this->snapshotFixtureSource('SnapshotResultFixture', ['caseStart', 'observe', 'releaseThenObserve'],
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function pmssLockFileHandleMatchesPath(...$args) { return true; }
 function chmod(...$args) { return true; }
 function flock(...$args) { return true; }
@@ -84,8 +83,7 @@ function snapshotObserve($status, $closeEarly, $flushed, $closed, $failure = nul
     if ($failure !== null) $GLOBALS['faults']['close'] = $failure;
     return snapshotCapture($status, $closeEarly, "snapshot\n", $failure);
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/snapshot.php', 'SnapshotResultFixture');
+        );
     }
 }

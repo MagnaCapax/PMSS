@@ -2,10 +2,9 @@
 /** Verify snapshot flush stream lifetimes in scripts/lib/runtime/snapshot.php using memory-only boundaries. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/RuntimeSnapshotFixture.php';
 
-final class RuntimeSnapshotFlushLifetimeSafetyTest extends TestCase
+final class RuntimeSnapshotFlushLifetimeSafetyTest extends InputObservationTestCase
 {
     use RuntimeSnapshotFixture;
 
@@ -54,7 +53,7 @@ PHP));
     /** Stub paths and process state; native memory-stream probes expose accidental stale-handle use. */
     private function fixture(): string
     {
-        return $this->snapshotFixtureSource('SnapshotFlushLifetimeFixture', ['caseStart', 'observe']).<<<'PHP'
+        return $this->snapshotFixtureSource('SnapshotFlushLifetimeFixture', ['caseStart', 'observe'], <<<'PHP'
 function pmssLockFileHandleMatchesPath(...$args) { return true; }
 function chmod(...$args) { return true; }
 function flock(...$args) { return true; }
@@ -75,8 +74,7 @@ function snapshotObserve($retire, $flushed, $status = 0, $closeEarly = false, $f
     if ($failure !== null) $GLOBALS['faults']['flush'] = $failure;
     return snapshotCapture($status, $closeEarly, "snapshot\0bytes\n", $failure);
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/snapshot.php', 'SnapshotFlushLifetimeFixture');
+        );
     }
 }

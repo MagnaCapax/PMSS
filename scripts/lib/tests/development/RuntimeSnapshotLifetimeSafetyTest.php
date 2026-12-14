@@ -2,10 +2,9 @@
 /** Verify snapshot setup stream lifetimes without host filesystem or process-state changes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/RuntimeSnapshotFixture.php';
 
-class RuntimeSnapshotLifetimeSafetyTest extends TestCase
+class RuntimeSnapshotLifetimeSafetyTest extends InputObservationTestCase
 {
     use RuntimeSnapshotFixture;
 
@@ -88,7 +87,7 @@ PHP
     /** Intercept every path and umask operation; only independent memory streams reach native I/O. */
     private function fixture(): string
     {
-        return $this->snapshotFixtureSource('SnapshotLifetimeFixture', ['caseStart', 'observe']).<<<'PHP'
+        return $this->snapshotFixtureSource('SnapshotLifetimeFixture', ['caseStart', 'observe'], <<<'PHP'
 function function_exists($name) { return $name === 'flock' ? !$GLOBALS['unlocked'] : \function_exists($name); }
 function stage($phase, $result = true) {
     // Retire before returning or throwing, just as a stream wrapper may do during setup.
@@ -114,8 +113,7 @@ function snapshotObserve($retire = null, $unlocked = false, $failure = null, $op
     if (\pmssStreamHandleIsOpen($GLOBALS['stream'])) $GLOBALS['handles'][] = $GLOBALS['stream'];
     return snapshotCapture($status, $closeEarly, "snapshot\0bytes\n", $failure);
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/snapshot.php', 'SnapshotLifetimeFixture');
+        );
     }
 }

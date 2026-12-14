@@ -2,10 +2,9 @@
 /** Verify setup and completion in scripts/lib/runtime/snapshot.php using memory streams. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/RuntimeSnapshotFixture.php';
 
-class RuntimeSnapshotCompletionSafetyTest extends TestCase
+class RuntimeSnapshotCompletionSafetyTest extends InputObservationTestCase
 {
     use RuntimeSnapshotFixture;
 
@@ -102,7 +101,7 @@ PHP
     /** Stub pathname work and process state; only private memory streams reach native I/O. */
     private function fixture(): string
     {
-        return $this->snapshotFixtureSource('RuntimeSnapshotCompletionFixture', ['caseStart', 'caseKinds', 'observe', 'releaseThenObserve']).<<<'PHP'
+        return $this->snapshotFixtureSource('RuntimeSnapshotCompletionFixture', ['caseStart', 'caseKinds', 'observe', 'releaseThenObserve'], <<<'PHP'
 function function_exists($name) { return $name === 'flock' ? !($GLOBALS['unlocked'] ?? false) : \function_exists($name); }
 function pmssLockFileHandleMatchesPath(...$args) { return true; }
 function chmod(...$args) { return array_key_exists('mode', $GLOBALS['statuses']) ? $GLOBALS['statuses']['mode'] : true; }
@@ -120,8 +119,7 @@ function snapshotObserve($status = 0, $closeEarly = false, $statuses = [], $faul
     $GLOBALS['statuses'] = $statuses; $GLOBALS['faults'] = $faults;
     return snapshotCapture($status, $closeEarly, "snapshot\n", $faults['close'] ?? $faults['flush'] ?? $faults['callback'] ?? null);
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/snapshot.php', 'RuntimeSnapshotCompletionFixture');
+        );
     }
 }
