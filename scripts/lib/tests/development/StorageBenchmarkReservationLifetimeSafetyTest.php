@@ -2,18 +2,17 @@
 /** Guard benchmark reservation stream lifetimes without filesystem mutations or commands. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class StorageBenchmarkReservationLifetimeSafetyTest extends TestCase
+class StorageBenchmarkReservationLifetimeSafetyTest extends InputObservationTestCase
 {
     private const OPEN = ['open', '/fixture/reserved.dat', 'x'];
 
     /** Intercept scripts/lib/storageBenchmark/file.php acquisition and metadata with memory streams. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('BenchmarkReservationLifetimeFixture',
-            ['observe', 'operationObserve', 'caseKinds']).'require_once '
+        return $this->pmssObservationFixture('BenchmarkReservationLifetimeFixture', 'scripts/lib/storageBenchmark/file.php',
+            'require_once '
             .var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';require_once '
             .var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function fopen($path, $mode) {
@@ -29,14 +28,12 @@ function fclose($handle) {
     \fclose($handle);
     return observe('close', $GLOBALS['closeResult']);
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 $GLOBALS['openResult'] = 'stream';
 $GLOBALS['retire'] = false;
 $GLOBALS['metadata'] = ['dev' => 7, 'ino' => 19];
 $GLOBALS['closeResult'] = true;
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark/file.php',
-                'BenchmarkReservationLifetimeFixture');
+            , ['observe', 'operationObserve', 'caseKinds']);
     }
 
     public function testMalformedOpensCannotReachMetadataOrClosure(): void

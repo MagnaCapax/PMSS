@@ -2,9 +2,9 @@
 /** Verify supplied home-RAID activity records in both delivery trees without host observations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class StorageHealthHomeActivityInputSafetyTest extends TestCase
+class StorageHealthHomeActivityInputSafetyTest extends InputObservationTestCase
 {
     /** Keep operator and customer readers independent while running the same boundary cases. */
     private const SOURCES = ['scripts/lib/storageHealth/raidHome.php', 'etc/skel/www/storageHealthRaid.php'];
@@ -84,10 +84,9 @@ PHP;
     /** Only the mount reader and canonical lookup are intercepted; parsing uses the shipped helper. */
     private function fixture(string $path): string
     {
-        return 'namespace StorageHomeActivityInputFixture;'
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageHealth/common.php'), true).';'
+        return $this->pmssObservationFixture('StorageHomeActivityInputFixture', $path,
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageHealth/common.php'), true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/processFixture.php'), true).';'
             .'require_once '.var_export($this->pmssRepoPath('etc/skel/www/storageHealthRaidDisplay.php'), true).';'.<<<'PHP'
 function file($path, $flags) {
     if ($path !== '/fixture/mounts' || $flags !== FILE_IGNORE_NEW_LINES) throw new \RuntimeException('Unexpected mount read');
@@ -95,8 +94,7 @@ function file($path, $flags) {
 }
 function realpath($path) { return false; }
 function pmssCustomerFileRead($path, $allowProc) { throw new \RuntimeException('Unexpected snapshot read'); }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace($path, 'StorageHomeActivityInputFixture');
+        );
     }
 }

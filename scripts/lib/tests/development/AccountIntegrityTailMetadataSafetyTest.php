@@ -2,10 +2,9 @@
 /** Verify account-integrity tail metadata guards without opening host logs. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class AccountIntegrityTailMetadataSafetyTest extends TestCase
+class AccountIntegrityTailMetadataSafetyTest extends InputObservationTestCase
 {
     public function testMalformedMetadataClosesBeforeSeekingReadingOrLookingUpMtime(): void
     {
@@ -95,9 +94,7 @@ PHP));
     /** Intercept scripts/lib/accountIntegrity/logs.php; only private memory streams perform native I/O. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('AccountIntegrityTailMetadataFixture',
-            ['caseStart', 'observe', 'releaseThenObserve']).<<<'PHP'
-\PMSS\Testing\ProcessFixture\warningsThrow();
+        return $this->pmssObservationFixture('AccountIntegrityTailMetadataFixture', 'scripts/lib/accountIntegrity/logs.php', <<<'PHP'
 function is_link($path) { return observe('link', false); }
 function is_file($path) { return observe('file', true); }
 function fopen($path, $mode) {
@@ -127,6 +124,6 @@ function runTail($metadata, string $content, int $limit, bool $closed = true, $f
     return [$result, $caught === $failure, $live, $GLOBALS['events'], $GLOBALS['offsets'], $GLOBALS['lengths']];
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/accountIntegrity/logs.php', 'AccountIntegrityTailMetadataFixture');
+            , ['caseStart', 'observe', 'releaseThenObserve']);
     }
 }

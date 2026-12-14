@@ -2,11 +2,10 @@
 /** Guard nonfinite free-byte history in scripts/lib/storageHealth/common.php without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../storageHealth/common.php';
 
-class StorageHealthHistoryFiniteBytesSafetyTest extends TestCase
+class StorageHealthHistoryFiniteBytesSafetyTest extends InputObservationTestCase
 {
     public function testNonfiniteBytesRetainHistoryAndAllowLaterRecovery(): void
     {
@@ -76,9 +75,7 @@ PHP));
     /** Intercept scripts/lib/storageHealth/common.php history traversal and reject unexpected warnings. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('StorageHistoryFiniteBytesFixture', ['observe', 'operationObserve'])
-            .\PMSS\Testing\ProcessFixture\jsonLineEntriesSource().'\PMSS\Testing\ProcessFixture\warningsThrow();'
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/common.php',
-            'StorageHistoryFiniteBytesFixture');
+        return $this->pmssObservationFixture('StorageHistoryFiniteBytesFixture', 'scripts/lib/storageHealth/common.php',
+            \PMSS\Testing\ProcessFixture\jsonLineEntriesSource());
     }
 }

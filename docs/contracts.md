@@ -3273,6 +3273,11 @@ applying the [fixture compression guidance](refactoring.md).
   Restore, readiness, throttle, reconfiguration and watchdog fixtures compose it
   with their existing stdout or throwable capture; resource observations and
   ordered traces remain in each scenario.
+  Account-log metadata, benchmark reservation, FireQOS applied-cap, finite-history
+  and home-RAID activity fixtures share `InputObservationTestCase::pmssObservationFixture()`
+  for imports, local setup, warning promotion and namespaced library loading.
+  Their dependency prefixes, shims, inputs and assertions remain caller-owned;
+  warning promotion still precedes loading the intercepted library.
 - Stream-close fixtures share `pmssTestingMemoryStreamClose()` for event recording,
   native release, throwable identity and boolean results. Its default tuple event
   and successful result stay compatible; callers retain scalar/index events,

@@ -2,12 +2,11 @@
 /** Verify FireQOS applied-cap evidence without reading policies or rebuilding network rules. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/network/fireqos.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 
-class NetworkFireqosAppliedEvidenceSafetyTest extends TestCase
+class NetworkFireqosAppliedEvidenceSafetyTest extends InputObservationTestCase
 {
     public function testNulAnywhereInPolicyCannotCertifyAppliedCaps(): void
     {
@@ -77,8 +76,8 @@ PHP));
     /** Intercept scripts/lib/network/fireqosReconcile.php I/O; use the real fireqosRender.php decoder. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('FireqosAppliedEvidenceFixture', ['observe', 'operationObserve'])
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/network/fireqos.php'), true).';'
+        return $this->pmssObservationFixture('FireqosAppliedEvidenceFixture', 'scripts/lib/network/fireqosReconcile.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/network/fireqos.php'), true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'.<<<'PHP'
 function pmssCommandPath($binary) { return '/fixture/fireqos'; }
@@ -97,9 +96,8 @@ function reconcileObserve(array $reads): array {
         [__NAMESPACE__.'\\networkFireqosReconcile', [[], ['fixtur01']]]);
     return [$captured[1], $events];
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 $valid = "class group users\nclass fixtur01 ceil 25Mbit\nclass group end\n";
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/network/fireqosReconcile.php', 'FireqosAppliedEvidenceFixture');
+        );
     }
 }
