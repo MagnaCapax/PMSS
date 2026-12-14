@@ -8,8 +8,9 @@
  * 1. INPUT VALIDATION: Ensures usernames and paths are strictly validated before
  *    being used in config generation, preventing injection attacks.
  *
- * 2. PATH TRAVERSAL DEFENSE: Verifies that directory traversal attempts via
- *    various encoding schemes are blocked by the dotfile deny rule.
+ * 2. ENCODED DOT SEGMENTS: Checks that encoded dot segments, once decoded, are
+ *    refused by the dot-path condition. Traversal out of the alias is stopped by
+ *    lighttpd's path normalisation, not by that condition.
  *
  * 3. CONFIGURATION INTEGRITY: Ensures generated configs are syntactically correct
  *    and do not leak sensitive patterns when edge cases occur.
@@ -351,33 +352,6 @@ class WebdavSecurityTest extends TestCase
         foreach ($encodedAttacks as $encoded => $decoded) {
             $this->assertTrue($this->anyMatches($patterns, '/webdav-testuser/'.$decoded.'x'), "Decoded '$encoded' -> '$decoded'");
         }
-    }
-
-    /**
-     * TEST 10: Double-encoding bypass documentation
-     *
-     * HARDENS: Documents double-encoding attack vector.
-     *
-     * ADVERSARIAL: Attacker uses %252e%252e%252f for double-decode.
-     */
-    public function testDoubleEncodingBypassDocumentation(): void
-    {
-        $doubleEncoded = '%252e%252e%252f';
-        $this->assertStringNotContainsString('/.', $doubleEncoded);
-    }
-
-    /**
-     * TEST 11: Null byte injection documentation
-     *
-     * HARDENS: Documents null byte injection vector.
-     *
-     * ADVERSARIAL: Attacker uses %00 for path truncation.
-     */
-    public function testNullByteInjectionDocumentation(): void
-    {
-        $nullByteAttack = "/webdav-user/file%00.txt";
-        $this->assertTrue(strpos($nullByteAttack, '%00') !== false,
-            'Null byte attack documented - lighttpd rejects these with 400');
     }
 
     // =========================================================================
@@ -764,9 +738,6 @@ LIGHTTPD;
      */
     public function testMarkerFileLocationNotWebAccessible(): void
     {
-        $markerPath = '/home/testuser/.lighttpd/webdav.www-writable';
-
-        $this->assertStringContainsString('/.lighttpd/', $markerPath);
         $patterns = $this->denyPatterns($this->webdavBlock($this->renderUserConfig()), 'HTTP["url"]');
         $this->assertTrue($this->anyMatches($patterns, '/webdav-testuser/.lighttpd/webdav.www-writable'));
     }

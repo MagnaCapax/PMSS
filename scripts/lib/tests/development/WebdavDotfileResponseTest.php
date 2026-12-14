@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/lighttpd/configRender.php';
 
 class WebdavDotfileResponseTest extends TestCase
 {
@@ -31,8 +32,13 @@ class WebdavDotfileResponseTest extends TestCase
         // Use the actual managed block so the former inert suffix rule fails this test.
         $template = $this->pmssReadRepoFile('etc/seedbox/config/template.lighttpd');
         $this->assertSame(1, preg_match('/^# PMSS_WEBDAV_BEGIN$(.*?)^# PMSS_WEBDAV_END$/ms', $template, $match));
-        $policy = str_replace(['##username', '/home/fixtur01/', '##PMSS_WEBDAV_WWW_POLICY##'],
-            ['fixtur01', $dir.'/home/', ''], $match[1]);
+        // The default read-only www policy, rendered as on a host without the writable marker.
+        $www = '';
+        $this->pmssWithEnv(['PMSS_HOME_DIR' => $dir], static function () use (&$www): void {
+            $www = \pmssWebdavWwwPolicyBlock('fixtur01');
+        });
+        $policy = str_replace(['##PMSS_WEBDAV_WWW_POLICY##', '##username', '/home/fixtur01/'],
+            [$www, 'fixtur01', $dir.'/home/'], $match[1]);
         $port = $this->freePort();
         $config = 'server.modules = ( "mod_access", "mod_auth", "mod_authn_file", "mod_alias", "mod_webdav" )'."\n"
             .'server.bind = "127.0.0.1"'."\n".'server.port = '.$port."\n"
@@ -67,6 +73,16 @@ class WebdavDotfileResponseTest extends TestCase
                     $this->assertSame('403', $this->status($curl, $method, $base.'data/control.txt', $base.$path), $method.' Destination '.$path);
                 }
             }
+            // The account root refuses DELETE and MOVE; nested paths keep working (controls above).
+            foreach (['DELETE', 'MOVE'] as $method) {
+                $this->assertSame('403', $this->status($curl, $method, $base, $base.'data/root-copy/'), $method.' account root');
+            }
+            // LOCK cannot create a resource in read-only www; www/public keeps LOCK.
+            $this->assertSame('403', $this->status($curl, 'LOCK', $base.'www/lock-probe.txt'), 'LOCK in read-only www');
+            $lock = $this->status($curl, 'LOCK', $base.'www/public/lock-probe.txt');
+            $this->assertTrue(in_array($lock, ['200', '201'], true), 'LOCK in www/public, got '.$lock);
+            $this->assertFalse(file_exists($dir.'/home/www/lock-probe.txt'), 'Denied LOCK must not create a file');
+            $this->assertFalse(file_exists($dir.'/home/data/root-copy'), 'Denied MOVE must not create a target');
             foreach ($files as $file) {
                 $this->assertSame("fixture\n", file_get_contents($dir.'/home/'.$file), 'Preserved '.$file);
             }
@@ -113,6 +129,12 @@ class WebdavDotfileResponseTest extends TestCase
             .' -X '.escapeshellarg($method).' -H "Depth: 0"';
         if ($method === 'PUT') {
             $command .= ' --data-binary "replacement"';
+        }
+        if ($method === 'LOCK') {
+            // A LOCK without a body is a refresh; ask for a new exclusive write lock.
+            $command .= ' -H "Content-Type: application/xml" --data-binary '.escapeshellarg('<?xml version="1.0"?>'
+                .'<D:lockinfo xmlns:D="DAV:"><D:lockscope><D:exclusive/></D:lockscope>'
+                .'<D:locktype><D:write/></D:locktype></D:lockinfo>');
         }
         if ($destination !== '') {
             $command .= ' -H '.escapeshellarg('Destination: '.$destination);
