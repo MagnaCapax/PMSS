@@ -1,13 +1,12 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 // processFixtureCapture.php records leaks before native fixture teardown.
-require_once __DIR__.'/../../testing/processFixture.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 
 /** Account command faults use memory streams; no child is launched or signalled. */
-class AccountAgentCommandCleanupSafetyTest extends TestCase
+class AccountAgentCommandCleanupSafetyTest extends InputObservationTestCase
 {
     public function testCommandFaultsAttemptEveryOwnedCleanupStage(): void
     {
@@ -37,7 +36,7 @@ class AccountAgentCommandCleanupSafetyTest extends TestCase
         foreach ($cases as [, $keys, $events, $result])
             array_push($expected, ...array_fill(0, $keys === [] ? 1 : 2, [$result, true, false, $events, $launch]));
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('AccountAgentCommandCleanupFixture', ['caseKinds', 'launchRecord', 'observe', 'operationTrace', 'processOpen', 'release']).<<<'PHP'
+            $this->pmssObservationLibraryFixture('AccountAgentCommandCleanupFixture', 'etc/skel/bin/pmssAccountAgent.php', <<<'PHP'
 function proc_open($command, $descriptor, &$pipes, $cwd, $env) {
     launchRecord([$command, $descriptor, $cwd, $env], false);
     if ($GLOBALS['case'] === 'launch-failed') return false;
@@ -50,7 +49,7 @@ function stream_get_contents($handle) {
 function proc_terminate($process) { return observe('terminate', $GLOBALS['case'] !== 'terminate-failed'); }
 function proc_close($process) { return release('reap', $process, 7); }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssAccountAgent.php', 'AccountAgentCommandCleanupFixture')
+            , ['caseKinds', 'launchRecord', 'observe', 'operationTrace', 'processOpen', 'release'])
             .\pmssTestingProcessKeyedRowsSource($cases, <<<'PHP'
     $rows[] = array_merge(operationTrace(__NAMESPACE__.'\\pmssAgentRun',
         [['fixture-command', 'two words'], ['PMSS_FIXTURE' => 'yes']]), [$GLOBALS['launch']]);

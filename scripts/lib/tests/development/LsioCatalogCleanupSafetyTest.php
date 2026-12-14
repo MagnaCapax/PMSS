@@ -1,11 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** Catalog publication faults use simulated files, without changing a real snapshot. */
-class LsioCatalogCleanupSafetyTest extends TestCase
+class LsioCatalogCleanupSafetyTest extends InputObservationTestCase
 {
     public function testUnpublishedFilesAreRemovedBeforeReturningOrPropagating(): void
     {
@@ -36,7 +35,7 @@ class LsioCatalogCleanupSafetyTest extends TestCase
                 [$message !== null ? null : $stage === '', true, $message,
                     $cleanup !== '', $stage === '' ? $body : 'previous', $events]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('LsioCatalogCleanupFixture', ['caseKinds']).<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('LsioCatalogCleanupFixture', 'scripts/dev/appsLsioCatalogBuild.php', <<<'PHP'
 function observe($stage, array $arguments) {
     return \PMSS\Testing\ProcessFixture\observe(array_merge([$stage], $arguments), $stage === 'unlink'
         ? $GLOBALS['cleanup'] !== 'false' : ($stage !== $GLOBALS['stage'] || $GLOBALS['outcome'] !== 'false'), $stage);
@@ -63,7 +62,7 @@ function unlink($path) {
     return true;
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/dev/appsLsioCatalogBuild.php', 'LsioCatalogCleanupFixture')
+            , ['caseKinds'])
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as [$stage, $outcome, $cleanup, $body])

@@ -1,12 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/update/users/webRootReconcile.php';
 
 /** Full-restore staging in scripts/lib/update/users/webRootReconcile.php; intercepted I/O only. */
-class WebRootReconcileFullCleanupSafetyTest extends TestCase
+class WebRootReconcileFullCleanupSafetyTest extends FunctionObservationTestCase
 {
     public function testFullRestoreRetainsOnlyPublishedStagesThroughFaults(): void
     {
@@ -47,7 +46,7 @@ class WebRootReconcileFullCleanupSafetyTest extends TestCase
             array_push($expected, ...array_fill(0, 2,
                 [$result, $trace, $owned, $published, $message, in_array('copy', $trace, true) ? 1 : 0, true]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('WebRootFullCleanupFixture', ['caseObserve', 'caseKinds']).<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('WebRootFullCleanupFixture', ['pmssUserWebRootReconcileFull'], <<<'PHP'
 // No host filesystem or account operation is executed by this fixture.
 function random_bytes($length) { caseObserve('random'); return str_repeat("\xaa", $length); }
 function pmssPathAbsoluteStringIsSafe($path, $options) { return caseObserve('path'); }
@@ -97,7 +96,7 @@ function pmssUserWebRootMigrationLog($user, $logger, $message) {
     caseObserve('log');
 }
 PHP
-            .\pmssTestingFunctionExport('pmssUserWebRootReconcileFull', 'WebRootFullCleanupFixture')
+            , ['caseObserve', 'caseKinds'])
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$case, $phases]) {

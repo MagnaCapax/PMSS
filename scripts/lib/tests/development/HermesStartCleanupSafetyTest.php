@@ -1,17 +1,16 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssHermesRuntime.php';
 
 /** PID capture in etc/skel/bin/pmssHermesRuntime.php never launches a real process here. */
-class HermesStartCleanupSafetyTest extends TestCase
+class HermesStartCleanupSafetyTest extends FunctionObservationTestCase
 {
     public function testLaunchFaultsAttemptAllPipeClosesAndReaping(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('HermesStartCleanupFixture', ['caseKinds', 'launchRecord', 'observe', 'operationMessageTrace', 'processOpen', 'release']).<<<'PHP'
+        $script = $this->pmssObservationFunctionsFixture('HermesStartCleanupFixture', ['pmssHermesStartCommand', 'pmssHermesStart'], <<<'PHP'
 class RuntimeException extends \RuntimeException {}
 function is_file($path) { return true; }
 function is_link($path) { return false; }
@@ -40,8 +39,8 @@ function file_put_contents($path, $payload) {
 }
 function pmssHermesBackendReady($paths, $port) { return observe('ready', true); }
 function pmssHermesRelayStart(...$args) { $GLOBALS['events'][] = 'relay'; return true; }
-PHP;
-        $script .= \pmssTestingFunctionExports(['pmssHermesStartCommand', 'pmssHermesStart'], 'HermesStartCleanupFixture');
+PHP
+            , ['caseKinds', 'launchRecord', 'observe', 'operationMessageTrace', 'processOpen', 'release']);
         $paths = \pmssHermesPaths('/fixture/fixtur01');
         $script .= '$paths = '.var_export($paths, true).';';
         $capture = ['open', 'close-0', 'read', 'close-1', 'close-2', 'reap'];

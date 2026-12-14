@@ -1,12 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/update/services/systemd/recovery.php';
 
 /** Fault injection for scripts/lib/update/services/systemd/recovery.php; no host actions. */
-class RequiredServicesLockCleanupSafetyTest extends TestCase
+class RequiredServicesLockCleanupSafetyTest extends InputObservationTestCase
 {
     public function testEnvironmentFaultsCannotSkipOwnedLockRelease(): void
     {
@@ -17,7 +16,7 @@ class RequiredServicesLockCleanupSafetyTest extends TestCase
             'export-restore' => ['export', 'restore'], 'step-restore' => ['step', 'restore'],
             'restore-release' => ['restore', 'release'], 'step-restore-release' => ['step', 'restore', 'release'],
             'shutdown' => [], 'restore-false' => []];
-        $script = \PMSS\Testing\ProcessFixture\source('RequiredServicesCleanupFixture', ['caseKinds', 'observe', 'operationCaptureAndClose', 'pipeOpen', 'releaseThenObserve']).<<<'PHP'
+        $script = $this->pmssObservationLibraryFixture('RequiredServicesCleanupFixture', 'scripts/lib/update/services/systemd/recovery.php', <<<'PHP'
 function pmssSystemdRuntimeAvailable() { return observe('runtime', $GLOBALS['case'] !== 'no-runtime'); }
 function pmssLockFileAcquire($path, $nonBlocking, $mode, $parents, $closeOnBusy, &$busy) {
     $GLOBALS['arguments'] = [$path, $nonBlocking, $mode, $parents, $closeOnBusy];
@@ -43,8 +42,8 @@ function pmssLockHandleRelease($handle) {
     $GLOBALS['releasedOwned'] = $handle === $GLOBALS['handle'] && is_resource($handle);
     releaseThenObserve('release', $handle);
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/services/systemd/recovery.php', 'RequiredServicesCleanupFixture');
+PHP
+            , ['caseKinds', 'observe', 'operationCaptureAndClose', 'pipeOpen', 'releaseThenObserve']);
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case => $stages) {

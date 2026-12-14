@@ -1,12 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/appsRuntime.php';
 
 /** Stream cleanup in etc/skel/www/appsRuntime.php and userMediaStackPanel.php. */
-class CustomerPanelLogTailCleanupSafetyTest extends TestCase
+class CustomerPanelLogTailCleanupSafetyTest extends FunctionObservationTestCase
 {
     public function testTailIoFaultsCloseStreamsAndPreserveResults(): void
     {
@@ -35,7 +34,7 @@ class CustomerPanelLogTailCleanupSafetyTest extends TestCase
             if (strpos($case, 'throw') !== false) $expected[] = $row;
         }
         // Export just the two readers; no customer files or processes are touched.
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('CustomerPanelLogTailFixture', ['caseKinds']).<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('CustomerPanelLogTailFixture', ['pmssMediaStackPanelLogTailRead', 'pmssAppsLogTailRead'], <<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingMemoryStreamClose, pmssTestingStreamOperationCapture;
 function pmssCustomerHomePath($home, $relative) { return $home.'/'.$relative; }
 function pmssCustomerAppsMediaIdsRead() { return ['jellyfin']; }
@@ -66,7 +65,7 @@ function fclose($handle) {
         in_array($GLOBALS['case'], ['close-throw', 'read-close-throw'], true) ? $GLOBALS['faults']['close'] : null);
 }
 PHP
-            .\pmssTestingFunctionExports(['pmssMediaStackPanelLogTailRead', 'pmssAppsLogTailRead'], 'CustomerPanelLogTailFixture')
+            , ['caseKinds'])
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach (['panel', 'apps'] as $reader) {

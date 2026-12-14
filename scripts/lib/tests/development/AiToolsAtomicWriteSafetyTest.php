@@ -1,15 +1,14 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** File publication boundaries without creating files or installing AI tools. */
-class AiToolsAtomicWriteSafetyTest extends TestCase
+class AiToolsAtomicWriteSafetyTest extends InputObservationTestCase
 {
     public function testDestinationGuardsAndPublicationKeepTheirContracts(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('AiToolsAtomicWriteFixture', ['caseKinds']).<<<'PHP'
+        $script = $this->pmssObservationLibraryFixture('AiToolsAtomicWriteFixture', 'scripts/lib/update/apps/aiToolsCodex.php', <<<'PHP'
 function observe($stage, array $args = []) {
     return \PMSS\Testing\ProcessFixture\observe([$stage, $args], $GLOBALS['case'] !== $stage.'-false', $stage);
 }
@@ -32,8 +31,8 @@ function rename($from, $to) {
 }
 function is_file($path) { observe('inspect', [$path]); return $GLOBALS['temporary'] === $path; }
 function unlink($path) { observe('remove', [$path]); $GLOBALS['temporary'] = null; return true; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apps/aiToolsCodex.php', 'AiToolsAtomicWriteFixture');
+PHP
+            , ['caseKinds']);
         $cases = [];
         foreach (['', "\0", "\0/fixture/tool", "/fixture/to\0ol", "/fixture/tool\0",
             "/fixture/tool\0suffix", "/fixt\0ure/tool"] as $path) {

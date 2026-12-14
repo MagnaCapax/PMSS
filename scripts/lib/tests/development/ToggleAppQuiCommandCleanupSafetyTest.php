@@ -1,16 +1,15 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 
 /** Memory-only CLI capture faults in etc/skel/www/toggleAppRuntime.php. */
-class ToggleAppQuiCommandCleanupSafetyTest extends TestCase
+class ToggleAppQuiCommandCleanupSafetyTest extends InputObservationTestCase
 {
     public function testCapturePreservesResultsAndCleansUpOwnedResourcesOnThrowables(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('ToggleQuiCommandFixture', ['caseKinds', 'fault', 'launchRecord', 'observe', 'operationTrace', 'processOpen', 'release']).<<<'PHP'
+        $script = $this->pmssObservationLibraryFixture('ToggleQuiCommandFixture', 'etc/skel/www/toggleAppRuntime.php', <<<'PHP'
 function proc_open($command, $spec, &$pipes) {
     launchRecord([$command, $spec]);
     if ($GLOBALS['case'] === 'open-false') return false;
@@ -32,8 +31,8 @@ function stream_get_contents($handle) {
 function fclose($handle) { return release('close-'.$GLOBALS['names'][(int) $handle], $handle, $GLOBALS['case'] !== 'close-false'); }
 function proc_terminate($process) { return observe('terminate', $GLOBALS['case'] !== 'terminate-false'); }
 function proc_close($process) { return release('reap', $process, $GLOBALS['case'] === 'exit-failed' ? 9 : 0); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/www/toggleAppRuntime.php', 'ToggleQuiCommandFixture');
+PHP
+            , ['caseKinds', 'fault', 'launchRecord', 'observe', 'operationTrace', 'processOpen', 'release']);
         $normal = ['open', 'write', 'close-0', 'read-1', 'read-2', 'close-1', 'close-2', 'reap'];
         $output = "stdout\0\nstderr\n";
         $cases = [['success', [], $normal, [true, $output]],

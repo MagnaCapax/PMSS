@@ -1,12 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/lighttpd/userFileWrite.php';
 
 /** Immutable restoration in scripts/lib/lighttpd/rootStage.php survives publication faults. */
-class RootStageImmutableCleanupSafetyTest extends TestCase
+class RootStageImmutableCleanupSafetyTest extends FunctionObservationTestCase
 {
     public function testFailedPublicationRestoresOnlyTheOldInodeBeforeStageCleanup(): void
     {
@@ -50,7 +49,7 @@ class RootStageImmutableCleanupSafetyTest extends TestCase
             array_push($expected, $row, $row);
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('RootStageImmutableCleanupFixture', ['caseObserve', 'caseKinds', 'caseFaultKeys', 'operationCaptureAndClose', 'pipeOpen']).<<<'PHP'
+            $this->pmssObservationFunctionsFixture('RootStageImmutableCleanupFixture', ['pmssRootStageFileWrite'], <<<'PHP'
 // All filesystem and process operations are intercepted; only memory streams are real.
 function pmssRootStageContext($path) { return ['/fixture', '/fixture/fixtur01', 'fixtur01']; }
 function function_exists($name) { return true; }
@@ -87,7 +86,7 @@ function pmssRootStageImmutableSet($path, $expected, $enable) {
 function unlink($path) { return caseObserve('unlink'); }
 function rmdir($path) { return caseObserve('rmdir'); }
 PHP
-            .\pmssTestingFunctionExport('pmssRootStageFileWrite', 'RootStageImmutableCleanupFixture')
+            , ['caseObserve', 'caseKinds', 'caseFaultKeys', 'operationCaptureAndClose', 'pipeOpen'])
             .'$cases = '.var_export(array_keys($cases), true).';'.<<<'PHP'
 $rows = [];
 $GLOBALS['old'] = ['dev' => 7, 'ino' => 11, 'mode' => 0100640, 'nlink' => 1];

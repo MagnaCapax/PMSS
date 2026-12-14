@@ -1,19 +1,18 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/scriptsIncAppProcess.php';
 
 /** Fault coverage for streams owned by etc/skel/www/scriptsIncAppProcess.php. */
-class CustomerAppProcessCleanupSafetyTest extends TestCase
+class CustomerAppProcessCleanupSafetyTest extends FunctionObservationTestCase
 {
     public function testNativeHeaderInspectionClosesBeforeScanningOrRethrowing(): void
     {
         $cases = ['native', 'script', 'env', 'empty', 'short', 'missing', 'open-false', 'read-false',
             'read-throw', 'close-throw', 'read-close-throw'];
         // Export only the reader; memory streams and synthetic proc results avoid host observations.
-        $script = \PMSS\Testing\ProcessFixture\source('CustomerAppHeaderFixture', ['caseKinds']).<<<'PHP'
+        $script = $this->pmssObservationFunctionsFixture('CustomerAppHeaderFixture', ['pmssCustomerNativePidsRead'], <<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingMemoryStreamClose, pmssTestingStreamOperationCapture;
 function readlink($path) { return 'fixture-mount'; }
 function realpath($path) {
@@ -35,8 +34,8 @@ function fclose($handle) {
         in_array($GLOBALS['case'], ['close-throw', 'read-close-throw'], true) ? $GLOBALS['faults']['close'] : null);
 }
 function glob($pattern, $flags) { $GLOBALS['events'][] = ['scan', $pattern, $flags]; return []; }
-PHP;
-        $script .= \pmssTestingFunctionExport('pmssCustomerNativePidsRead', 'CustomerAppHeaderFixture');
+PHP
+            , ['caseKinds']);
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as $case) {
@@ -72,7 +71,7 @@ PHP;
             'open-throw', 'lock-throw', 'launch-throw', 'selected-throw', 'unlock-throw', 'close-throw',
             'launch-unlock-throw', 'unlock-close-throw', 'launch-close-throw'];
         // Deluge uses the same lock lifetime without loading qBittorrent configuration helpers.
-        $script = \PMSS\Testing\ProcessFixture\source('CustomerAppLockFixture', ['caseKinds']).<<<'PHP'
+        $script = $this->pmssObservationFunctionsFixture('CustomerAppLockFixture', ['pmssCustomerTorrentClientToggleStart'], <<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingMemoryStreamClose, pmssTestingStreamOperationCapture;
 function is_dir($path) { return $GLOBALS['case'] !== 'no-directory'; }
 function is_link($path) {
@@ -97,8 +96,8 @@ function fclose($handle) {
     return pmssTestingMemoryStreamClose($handle, $GLOBALS['events'],
         strpos($GLOBALS['case'], 'close-throw') !== false ? $GLOBALS['faults']['close'] : null);
 }
-PHP;
-        $script .= \pmssTestingFunctionExport('pmssCustomerTorrentClientToggleStart', 'CustomerAppLockFixture');
+PHP
+            , ['caseKinds']);
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as $case) {

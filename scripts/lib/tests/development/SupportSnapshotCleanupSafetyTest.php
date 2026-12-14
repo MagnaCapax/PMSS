@@ -1,15 +1,14 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** Snapshot cleanup faults use memory streams and never create account files. */
-class SupportSnapshotCleanupSafetyTest extends TestCase
+class SupportSnapshotCleanupSafetyTest extends InputObservationTestCase
 {
     public function testIncompleteSnapshotRemovalSurvivesCloseFailures(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('SupportSnapshotCleanupFixture', ['caseKinds', 'observe', 'operationMessageTrace', 'pipeOpen', 'releaseThenObserve']).<<<'PHP'
+        $script = $this->pmssObservationLibraryFixture('SupportSnapshotCleanupFixture', 'etc/skel/bin/pmssSupport/diagnostics.php', <<<'PHP'
 class RuntimeException extends \RuntimeException {}
 // Isolate account paths, modes and ownership from the host filesystem.
 function is_dir($path) { return true; }
@@ -39,8 +38,8 @@ function unlink($path) {
     return observe('unlink', $GLOBALS['case'] !== 'unlink-false');
 }
 function pmssSupportLocalRegularFilePathIsReadable($path) { return observe('verify', true); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/diagnostics.php', 'SupportSnapshotCleanupFixture');
+PHP
+            , ['caseKinds', 'observe', 'operationMessageTrace', 'pipeOpen', 'releaseThenObserve']);
         $cases = [['ok', '', ''], ['open-false', '', ''], ['flush-false', '', ''], ['close-false', '', '']];
         // Check both throwable families at each boundary and during combined failures.
         foreach (['write', 'flush', 'close'] as $phase) $cases[] = ['ok', $phase, ''];

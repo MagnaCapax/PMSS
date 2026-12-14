@@ -2,16 +2,15 @@
 /** Lock account-task UID policy, numeric discovery and ionice command bytes without invoking commands. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/update/ioPriorityAccountPolicy.php';
 
-final class IoPriorityAccountTasksCharacterizationTest extends TestCase
+final class IoPriorityAccountTasksCharacterizationTest extends InputObservationTestCase
 {
     /** Exercise scripts/lib/update/ioPriorityAccountTasks.php with in-memory directory and command observations. */
     private function observe(string $helper, array $scenario): array
     {
-        $run = $this->pmssExecInlinePhpWithTempStderr(\PMSS\Testing\ProcessFixture\source('PMSS\\IoPriorityTasksFixture', ['observe', 'operationObserve']).<<<'PHP'
+        $run = $this->pmssExecInlinePhpWithTempStderr($this->pmssObservationLibraryFixture('PMSS\\IoPriorityTasksFixture', 'scripts/lib/update/ioPriorityAccountTasks.php', <<<'PHP'
 function pmssDirectoryEntriesRead($path) { return observe(['list', $path], $GLOBALS['scenario']['entries'], 'list'); }
 function exec($command, &$output, &$rc) {
     observe([$command, $output, $rc], null, 'exec');
@@ -19,7 +18,7 @@ function exec($command, &$output, &$rc) {
 }
 PHP
             .'require '.var_export($this->pmssRepoPath('scripts/lib/runtime/commandShell.php'), true).';'
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/ioPriorityAccountTasks.php', 'PMSS\\IoPriorityTasksFixture')
+            , ['observe', 'operationObserve'])
             .'$GLOBALS["scenario"] = '.var_export($scenario, true).';'
             .'echo json_encode(operationObserve(__NAMESPACE__.'.var_export('\\'.$helper, true).', '
             .'['.var_export($helper === 'pmssIoPriorityNumericEntries' ? '/fixture/proc' : 4000, true).']));');

@@ -2,10 +2,9 @@
 /** Lock account I/O pass checkpoint bytes, log order and fail-soft boundaries with in-memory operations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-final class IoPriorityAccountDemoteCheckpointCharacterizationTest extends TestCase
+final class IoPriorityAccountDemoteCheckpointCharacterizationTest extends InputObservationTestCase
 {
     private const PATH = '/fixture/state/ioPriorityAccountDemote';
     private const SUMMARY = 'I/O class pass: checked=1 realtime=1 demoted=1 failed=0 unread=0';
@@ -21,7 +20,7 @@ final class IoPriorityAccountDemoteCheckpointCharacterizationTest extends TestCa
         $result = array_replace(['checked' => 1, 'realtime' => 1, 'demoted' => 1, 'failed' => 0, 'unread' => 0,
             'truncated' => '', 'lastPid' => 4000, 'lines' => ['demoted task 4000 of process 4000']], $scenario['result'] ?? []);
         $run = $this->pmssExecInlinePhpWithTempStderr(
-            \PMSS\Testing\ProcessFixture\source('PMSS\\IoPriorityCheckpointFixture', ['observeNumbered', 'caseStart', 'operationObserve']).<<<'PHP'
+            $this->pmssObservationLibraryFixture('PMSS\\IoPriorityCheckpointFixture', 'scripts/lib/update/ioPriorityAccountDemote.php', <<<'PHP'
 function pmssStateDir() { return '/fixture/state'; }
 function pmssReadRegularFileContentsVerified($path, $owner, $limit) {
     return observeNumbered(['state', $path, $owner, $limit], $GLOBALS['scenario']['state'] ?? null);
@@ -32,7 +31,7 @@ function pmssWriteManagedPathFile($path, $bytes, $label, $log, $uid, $gid, $mode
     return observeNumbered(['write', $path, $bytes, $label, $uid, $gid, $mode, is_callable($log)], $GLOBALS['scenario']['written'] ?? true);
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/ioPriorityAccountDemote.php', 'PMSS\\IoPriorityCheckpointFixture')
+            , ['observeNumbered', 'caseStart', 'operationObserve'])
             .'$GLOBALS["scenario"] = '.var_export($scenario, true).'; $GLOBALS["result"] = '.var_export($result, true).';'
             .'caseStart(["fixture" => "checkpoint failure"], $GLOBALS["scenario"]["throwType"] ?? null);'
             .'$GLOBALS["faults"] = isset($GLOBALS["scenario"]["throwAt"]) ? [$GLOBALS["scenario"]["throwAt"] => $GLOBALS["faults"]["fixture"]] : [];'

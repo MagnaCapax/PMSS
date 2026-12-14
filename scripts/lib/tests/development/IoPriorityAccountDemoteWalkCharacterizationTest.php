@@ -2,10 +2,9 @@
 /** Lock account I/O demotion traversal, probe order and interruption boundaries without host I/O. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-final class IoPriorityAccountDemoteWalkCharacterizationTest extends TestCase
+final class IoPriorityAccountDemoteWalkCharacterizationTest extends InputObservationTestCase
 {
     private const STATUS = "PPid:\t1000\nUid:\t1000\t1000\t1000\t1000\n";
     private const PATH = '/fixture/proc/4000/task/4000/status';
@@ -16,14 +15,14 @@ final class IoPriorityAccountDemoteWalkCharacterizationTest extends TestCase
     /** Load scripts/lib/update/ioPriorityAccountDemoteWalk.php and ioPriorityAccountTasks.php beside intercepted I/O. */
     private function observe(array $scenario = []): array
     {
-        $run = $this->pmssExecInlinePhpWithTempStderr(\PMSS\Testing\ProcessFixture\source('PMSS\\IoPriorityWalkFixture', ['observeNumbered', 'caseStart']).<<<'PHP'
+        $run = $this->pmssExecInlinePhpWithTempStderr($this->pmssObservationLibraryFixture('PMSS\\IoPriorityWalkFixture', 'scripts/lib/update/ioPriorityAccountTasks.php', <<<'PHP'
 function pmssDirectoryEntriesRead($path) {
     return observeNumbered(['list', $path], ['4000']);
 }
 function file_get_contents($path) { return observeNumbered(['status', $path], array_shift($GLOBALS['status'])); }
 PHP
             .'require '.var_export($this->pmssRepoPath('scripts/lib/update/ioPriorityAccountPolicy.php'), true).';'
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/ioPriorityAccountTasks.php', 'PMSS\\IoPriorityWalkFixture', ['ioPriorityAccountDemoteWalk.php'])
+            , ['observeNumbered', 'caseStart'], ['ioPriorityAccountDemoteWalk.php'])
             .'$scenario = '.var_export($scenario, true).';'
             .'caseStart(["fixture" => "probe failure"], $scenario["throwType"] ?? null);'
             .'$GLOBALS["faults"] = isset($scenario["throwAt"]) ? [$scenario["throwAt"] => $GLOBALS["faults"]["fixture"]] : [];'
