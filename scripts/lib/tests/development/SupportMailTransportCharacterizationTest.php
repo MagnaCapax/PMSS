@@ -1,14 +1,15 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Memory-only transport traces for pmssSupport/smtp.php and pmssSupport/sendmail.php. */
-class SupportMailTransportCharacterizationTest extends TestCase
+class SupportMailTransportCharacterizationTest extends LibraryFixtureTestCase
 {
     public function testSmtpWireBytesReplyBoundariesAndCleanup(): void
     {
-        $script = 'namespace SupportSmtpFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        $script = $this->pmssLibraryFixture('SupportSmtpFixture', 'etc/skel/bin/pmssSupport/envelope.php',
+            ' require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 use function pmssTestingOperationCapture;
 class RuntimeException extends \RuntimeException {}
 function stream_socket_client($address, &$errno, &$error, $timeout) {
@@ -37,8 +38,7 @@ function fclose($stream) {
     ++$GLOBALS['closes'];
     if ($GLOBALS['case'] === 'close-throw') throw $GLOBALS['fault'];
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/envelope.php', 'SupportSmtpFixture', ['smtp.php']);
+PHP, ['smtp.php']);
         $script .= <<<'PHP'
 $rows = [];
 foreach (['ok', 'forwarded', 'multiline', 'host', 'connect', 'invalid', 'greeting', 'recipient', 'body', 'quit',
@@ -96,7 +96,8 @@ PHP;
 
     public function testSendmailPipeOrderStatusesAndOriginalThrowables(): void
     {
-        $script = 'namespace SupportSendmailFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        $script = $this->pmssLibraryFixture('SupportSendmailFixture', 'etc/skel/bin/pmssSupport/envelope.php',
+            ' require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 use function pmssTestingOperationCapture;
 class RuntimeException extends \RuntimeException {}
 function pmssSupportLocalProcessPipeDescriptorSpec($mode) { return ['fixture', $mode]; }
@@ -123,8 +124,7 @@ function stream_get_contents($stream) {
     if ($GLOBALS['case'] === 'read') throw $GLOBALS['fault'];
     return $GLOBALS['case'] === 'read-false' ? false : " diagnostic \n";
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/envelope.php', 'SupportSendmailFixture', ['sendmail.php']);
+PHP, ['sendmail.php']);
         $script .= <<<'PHP'
 $rows = [];
 foreach (['ok', 'open', 'exit', 'write', 'read', 'read-false'] as $case) {

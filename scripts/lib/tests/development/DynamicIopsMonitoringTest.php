@@ -1,11 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/cgroup/dynamicIopsShadow.php';
 
 /** Counterfactual shares and iowait are observations, never writer inputs. */
-class DynamicIopsMonitoringTest extends TestCase
+class DynamicIopsMonitoringTest extends LibraryFixtureTestCase
 {
     public function testOldHistoryWithoutIowaitRetainsBlend(): void
     {
@@ -54,8 +54,8 @@ class DynamicIopsMonitoringTest extends TestCase
 
     public function testCycleRecordHasExplicitSchemaVersion(): void
     {
-        $this->assertSame([true, 2], $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace DynamicIopsSchemaFixture;
+        $this->assertSame([true, 2], $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('DynamicIopsSchemaFixture',
+            'scripts/lib/cgroup/dynamicIopsShadow.php', <<<'PHP'
 function pmssCgroupPolicyMountSourceResolve($mount) { return '/dev/fixture'; }
 function pmssCgroupPolicyDeviceMajorMinorResolve($device) { return null; }
 function pmssCgroupPolicyHomeDeviceIsMdBacked($device) { return false; }
@@ -68,8 +68,7 @@ function pmssRunSnapshotLogTask($script, $env, $path, $callback) {
     $h = fopen('php://memory', 'w+');
     $rc = $callback($h); rewind($h); $GLOBALS['row'] = json_decode(stream_get_contents($h), true); fclose($h); return $rc;
 }
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/dynamicIopsShadow.php', 'DynamicIopsSchemaFixture')
+PHP)
             .'echo json_encode([pmssDynamicIopsShadowCycle([], ["cgroup" => ["dynamicIops" => ["mode" => "enforce"]]]), $GLOBALS["row"]["schema_version"]]);',
             ['PMSS_DRY_RUN' => '0']));
     }

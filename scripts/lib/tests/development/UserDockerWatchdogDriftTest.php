@@ -1,15 +1,14 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Version drift can restart only a positively observed idle account daemon. */
-class UserDockerWatchdogDriftTest extends TestCase
+class UserDockerWatchdogDriftTest extends LibraryFixtureTestCase
 {
     public function testDriftDecisionsWithHermeticAccountAndCommandObservations(): void
     {
-        $script = <<<'PHP'
-namespace DockerWatchdogFixture;
+        $script = $this->pmssLibraryFixture('DockerWatchdogFixture', 'scripts/lib/user/docker/watchdog.php', <<<'PHP'
 function userDockerAccountInfo($user) { return $GLOBALS['account']; }
 function pmssUserWatchdogBackoffActive($user, $service) { return $GLOBALS['backoff']; }
 function file_exists($path) { $GLOBALS['paths'][] = $path; return $GLOBALS['socket']; }
@@ -19,8 +18,7 @@ function pmssUserWatchdogCommandRun($command, $seconds, $user, $service) {
     if ($GLOBALS['replies'] === []) throw new \RuntimeException('Unexpected probe');
     return array_shift($GLOBALS['replies']);
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/docker/watchdog.php', 'DockerWatchdogFixture');
+PHP);
         $script .= <<<'PHP'
 $ok = static function ($out) { return ['rc' => 0, 'stdout' => $out]; };
 $failed = ['rc' => 1, 'stdout' => ''];

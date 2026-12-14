@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/arpKeepalive.php';
 
-class ArpKeepaliveTest extends TestCase
+class ArpKeepaliveTest extends LibraryFixtureTestCase
 {
     private const ARP_HEADER = "IP address       HW type     Flags       HW address            Mask     Device\n";
 
@@ -70,7 +70,8 @@ class ArpKeepaliveTest extends TestCase
                 [['udp://10.0.0.9:9', 1]], $openFails ? [] : ['k'], $openFails ? 0 : 1, false, true];
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            'namespace ArpSocketFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+            $this->pmssLibraryFixture('ArpSocketFixture', 'scripts/lib/arpKeepalive.php',
+                ' require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 use function pmssTestingOperationCapture;
 function stream_socket_client($address, &$errno, &$errstr, $timeout) {
     $GLOBALS['requests'][] = [$address, $timeout];
@@ -85,8 +86,7 @@ function fclose($handle) {
     ++$GLOBALS['closes'];
     return \fclose($handle);
 }
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/arpKeepalive.php', 'ArpSocketFixture')
+PHP)
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case) {

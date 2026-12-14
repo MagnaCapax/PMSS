@@ -1,7 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/user/rootlessDockerConfig.php';
 
 /**
@@ -9,18 +9,16 @@ require_once dirname(__DIR__, 2).'/user/rootlessDockerConfig.php';
  * the opened inode: a single-link, regular, size-bounded file. The path checks
  * before the read are stubbed open here, so each case exercises the read's own checks.
  */
-final class RootlessDockerConfigVerifiedReadTest extends TestCase
+final class RootlessDockerConfigVerifiedReadTest extends LibraryFixtureTestCase
 {
     private const OTHER_TEXT = '{"other":"unrelated"}';
 
     /** Run the converge with its path-safety pre-check stubbed open. */
     private function converge(string $home): array
     {
-        $script = <<<'PHP'
-namespace RootlessDockerVerifiedReadFixture;
+        $script = $this->pmssLibraryFixture('RootlessDockerVerifiedReadFixture', 'scripts/lib/user/rootlessDockerConfig.php', <<<'PHP'
 function pmssLockFilePathIsSafe($path) { return true; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/rootlessDockerConfig.php', 'RootlessDockerVerifiedReadFixture');
+PHP);
         $script .= '$home = '.var_export($home, true).';'.<<<'PHP'
 $uid = (int) posix_geteuid();
 echo json_encode(pmssUserRootlessDockerConfigConverge('fixtur01', $home, $uid, 0, ['create_when_missing' => true, 'invalid_json_as_empty' => true]));

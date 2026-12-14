@@ -2,9 +2,9 @@
 /** Verify bounded target Eternals hold retries and diagnostics without account commands. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-class UserTransferEternalHoldTest extends TestCase
+class UserTransferEternalHoldTest extends LibraryFixtureTestCase
 {
     public function testSuccessfulHoldStopsRetriesImmediately(): void
     {
@@ -72,8 +72,8 @@ class UserTransferEternalHoldTest extends TestCase
     /** Run the real helper with intercepted account command construction, execution and logs. */
     private function hold(array $codes, int $listRc = 0, string $stdout = 'pm1 stopped', string $stderr = ''): array
     {
-        return $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace TransferEternalHoldFixture;
+        return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('TransferEternalHoldFixture',
+            'scripts/lib/userTransfer/eternalHold.php', <<<'PHP'
 function pmssBuildUserShellNoPamCommand($user, $command) { return 'account:'.$user.' '.$command; }
 function pmssLogWhitespaceCollapse($text) { return preg_replace('/\s+/', ' ', $text); }
 function logMessage($message) { $GLOBALS['logs'][] = $message; }
@@ -86,8 +86,7 @@ function runStep($label, $command) {
     if (!$GLOBALS['codes']) throw new \LogicException('Unexpected hold attempt');
     return array_shift($GLOBALS['codes']);
 }
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/userTransfer/eternalHold.php', 'TransferEternalHoldFixture')
+PHP)
             .'$codes = '.var_export($codes, true).'; $listRc = '.$listRc.';'
             .'$stdout = '.var_export($stdout, true).'; $stderr = '.var_export($stderr, true).';'
             .'$calls = $logs = []; $rc = pmssUserTransferTargetEternalHold("fixtur01", 1800000000);'

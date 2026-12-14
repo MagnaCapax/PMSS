@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Real private paths and locks, with inert commands and captured diagnostics. */
-class IsolationStateRecheckTest extends TestCase
+class IsolationStateRecheckTest extends LibraryFixtureTestCase
 {
     public function testCorrectStateIsSilentIncludingTheKernelInvisibleSpelling(): void
     {
@@ -120,13 +120,11 @@ class IsolationStateRecheckTest extends TestCase
     private function observe(array $options): array
     {
         $root = $this->pmssMakeTempDir('pmss-isolation-recheck-', 0700);
-        $script = 'namespace IsolationRecheckFixture; require_once '
+        $script = $this->pmssLibraryFixture('IsolationRecheckFixture', 'scripts/lib/update/systemPrep/isolationRecheck.php', ' require_once '
             .var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 use RuntimeException;
 function logMessage($message) { $GLOBALS['logs'][] = $message; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/systemPrep/isolationRecheck.php',
-            'IsolationRecheckFixture');
+PHP);
         $script .= '$root = '.var_export($root, true).'; $options = '.var_export($options + [
             'mountOptions' => 'rw,hidepid=2', 'homeMode' => 0741, 'homeLink' => false,
             'recordMode' => 0640, 'recordLink' => false, 'lock' => '', 'dryRun' => false,

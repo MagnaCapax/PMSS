@@ -1,16 +1,15 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Verify empty managed-user selections without touching nginx or /etc. */
-class NginxEmptyUsersSetupTest extends TestCase
+class NginxEmptyUsersSetupTest extends LibraryFixtureTestCase
 {
     private function runSelection(array $selection, array $arguments = []): array
     {
         $root = $this->pmssMakeTempDir('pmss-nginx-empty-users-');
         $script = <<<'PHP'
-namespace NginxEmptyUsersFixture;
 $GLOBALS['selection'] = __SELECTION__;
 $GLOBALS['template'] = __TEMPLATE__;
 $GLOBALS['target'] = __TARGET__;
@@ -30,13 +29,11 @@ function pmssCreateNginxConfigTestAndMaybeRestart(bool $restart, bool $reload = 
     return 0;
 }
 PHP;
-        $script = str_replace(
+        $script = $this->pmssLibraryFixture('NginxEmptyUsersFixture', 'scripts/lib/nginxConfig/main.php', str_replace(
             ['__SELECTION__', '__TEMPLATE__', '__TARGET__'],
             [var_export($selection, true), var_export($this->pmssRepoPath('etc/seedbox/config/template.nginx-site-default'), true), var_export($root.'/default', true)],
             $script
-        );
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/nginxConfig/main.php',
-            'NginxEmptyUsersFixture', ['../testing/outputFixture.php']);
+        ), ['../testing/outputFixture.php']);
         $script .= '[$rc] = pmssTestingStdoutCapture(__NAMESPACE__."\\\\pmssCreateNginxConfigMain", ['.var_export(array_merge(['createNginxConfig.php'], $arguments), true).']);';
         $script .= 'echo json_encode(["rc" => $rc, "setupCalls" => $GLOBALS["setupCalls"], "configTestCalls" => $GLOBALS["configTestCalls"], "site" => \file_exists($GLOBALS["target"]) ? \file_get_contents($GLOBALS["target"]) : null]);';
         return $this->pmssRunInlinePhpJson($script);

@@ -2,10 +2,10 @@
 /** Lock the managed-path facade and backup-before-write bytes, modes and outcomes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/update/managedPath.php';
 
-class ManagedPathTransactionCharacterizationTest extends TestCase
+class ManagedPathTransactionCharacterizationTest extends LibraryFixtureTestCase
 {
     public function testFacadeRetainsEveryPublicHelper(): void
     {
@@ -25,9 +25,9 @@ class ManagedPathTransactionCharacterizationTest extends TestCase
             $this->pmssWriteFile(\pmssManagedPathBackupCandidate($path, $timestamp, $attempt), "occupied\n");
         }
         // Pin only the child clock so fixture preparation cannot cross a timestamp boundary.
-        $script = 'namespace ManagedPathFullBackupFixture; function date($format) { return '.var_export($timestamp, true).'; }'
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/update/managedPath.php'), true).';'
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/managedPathBackup.php', 'ManagedPathFullBackupFixture')
+        $script = $this->pmssLibraryFixture('ManagedPathFullBackupFixture', 'scripts/lib/update/managedPathBackup.php',
+            ' function date($format) { return '.var_export($timestamp, true).'; }'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/update/managedPath.php'), true).';')
             .'$path = '.var_export($path, true).';'.<<<'PHP'
 $messages = [];
 $logger = static function ($line) use (&$messages) { $messages[] = $line; };

@@ -1,21 +1,19 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** A rootless Docker launch reports OK even when dockerd dies during start-up; the next tick must say so. */
-class UserDockerWatchdogLaunchTest extends TestCase
+class UserDockerWatchdogLaunchTest extends LibraryFixtureTestCase
 {
     /** Run the observer for a sequence of ticks and report each tick's log lines and marker state. */
     private function ticks(array $ticks, array $setup = [], array $preFiles = []): array
     {
         $root = $this->pmssMakeTempDir('pmss-docker-launch-');
-        $script = <<<'PHP'
-namespace DockerLaunchFixture;
+        $script = $this->pmssLibraryFixture('DockerLaunchFixture', 'scripts/lib/user/docker/watchdog.php', <<<'PHP'
 function userDockerCollectPids($user, $debug, &$checkOk) { $checkOk = $GLOBALS['checkOk']; return $GLOBALS['pids']; }
 function pmssUserLog($user, $message) { $GLOBALS['userLogs'][] = $user.': '.$message; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/docker/watchdog.php', 'DockerLaunchFixture');
+PHP);
         $script .= '[$root, $ticks, $setup, $preFiles] = '.var_export([$root, $ticks, $setup, $preFiles], true).';'.<<<'PHP'
 mkdir($root.'/runtime', 0700);
 putenv('PMSS_RUNTIME_DIR='.$root.'/runtime');

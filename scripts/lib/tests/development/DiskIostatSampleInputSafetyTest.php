@@ -2,10 +2,10 @@
 /** Guard scripts/lib/diskIostat/sample.php raw captures without running host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/diskIostat.php';
 
-class DiskIostatSampleInputSafetyTest extends TestCase
+class DiskIostatSampleInputSafetyTest extends LibraryFixtureTestCase
 {
     public function testCorruptCapturesCannotSupplyDiskOrCpuFields(): void
     {
@@ -48,8 +48,8 @@ class DiskIostatSampleInputSafetyTest extends TestCase
     public function testCorruptCaptureSkipsSupplementalProbesAndPublication(): void
     {
         // Inline the real parser and controller; every downstream host effect is a refusal.
-        $this->assertSame([[0, "No iostat Device header found\n"], ['fixture-iostat']], $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace DiskIostatSampleSafetyFixture;
+        $this->assertSame([[0, "No iostat Device header found\n"], ['fixture-iostat']], $this->pmssRunInlinePhpJson(
+            $this->pmssLibraryFixture('DiskIostatSampleSafetyFixture', 'scripts/lib/diskIostat.php', <<<'PHP'
 class RuntimeException extends \RuntimeException {}
 function pmssDiskIostatDiscoverDevices() { return ['sda']; }
 function pmssDiskIostatSampleDevices($devices) { return $devices; }
@@ -61,9 +61,7 @@ function pmssProcMeminfoFieldsRead($path) { throw new \RuntimeException('unexpec
 function pmssPathTargetIsSafe($path, $directory, $missing) { throw new \RuntimeException('unexpected publication'); }
 function pmssFileWriteComplete($path, $content, $flags = 0) { throw new \RuntimeException('unexpected write'); }
 function copy($source, $target) { throw new \RuntimeException('unexpected copy'); }
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/diskIostat.php', 'DiskIostatSampleSafetyFixture',
-            ['diskIostat/sample.php', 'diskIostat/observe.php', 'testing/outputFixture.php']).<<<'PHP'
+PHP, ['diskIostat/sample.php', 'diskIostat/observe.php', 'testing/outputFixture.php']).<<<'PHP'
 $calls = [];
 $runner = static function ($command) use (&$calls) {
     $calls[] = $command;

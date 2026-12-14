@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Exercise real zero-user TLS setup with in-memory host files (Refs #942). */
-class NginxEmptyUsersTlsSetupTest extends TestCase
+class NginxEmptyUsersTlsSetupTest extends LibraryFixtureTestCase
 {
     /** The complete file set required by the existing certificate guard. */
     private const CERTIFICATE_PATHS = [
@@ -17,8 +17,7 @@ class NginxEmptyUsersTlsSetupTest extends TestCase
     /** Keep template rendering real while intercepting host I/O and activation. */
     private function runSetup(array $states = [], int $configTestRc = 0, int $runs = 1): array
     {
-        $script = 'namespace NginxEmptyUsersTlsFixture;'
-            .' $GLOBALS["repo"] = '.var_export($this->pmssRepoPath(''), true).';'
+        $script = ' $GLOBALS["repo"] = '.var_export($this->pmssRepoPath(''), true).';'
             .' $GLOBALS["states"] = '.var_export(array_replace(array_fill_keys(self::CERTIFICATE_PATHS, 'readable'), $states), true).';'
             .' $GLOBALS["configTestRc"] = '.$configTestRc.';';
         $script .= <<<'PHP'
@@ -70,7 +69,7 @@ function pmssCreateNginxConfigTestAndMaybeRestart($restart, $reload = false) {
     return $GLOBALS['configTestRc'];
 }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/nginxConfig/setup.php', 'NginxEmptyUsersTlsFixture', [
+        $script = $this->pmssLibraryFixture('NginxEmptyUsersTlsFixture', 'scripts/lib/nginxConfig/setup.php', $script, [
             'setupFilesystem.php', 'setupTls.php', 'setupDefaultSite.php', 'setupAccountUi.php', 'main.php',
         ]);
         $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';';

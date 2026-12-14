@@ -1086,6 +1086,14 @@ Restart-audit, watchdog-lock, rsyslog-candidate and three command-cleanup fixtur
 also reuse this assembler, with unused default imports removed. Embedded PHP,
 warning policy, library order and assertions stay unchanged. Runtime LOC delta: 0;
 test LOC delta: -7; behavior concepts delta: 0; duplicate assembly sites: -6.
+Fifteen namespace/setup/library builders across thirteen ARP, cgroup, I/O,
+isolation, managed-path, nginx, mail, Docker and transfer suites reuse
+`LibraryFixtureTestCase::pmssLibraryFixture()`. Includes, shims and module order
+stay caller-owned; the separate snapshot/audit loads retain their exact paths.
+Static source comparison preserves nowdoc bodies apart from the extracted namespace,
+ordered library arguments and assertion-call order. Runtime LOC delta: 0; test PHP
+LOC delta: -18; behavior concepts delta: 0. Tests run on the testing VM/CI;
+devbox checks changed-file PHP syntax only, plus source-preservation review.
 Single-call process observations pass the namespaced callable and its arguments
 directly to `operationCapture()`, including explicit references for output arguments.
 Keep callbacks that perform several operations or select different operations local.
