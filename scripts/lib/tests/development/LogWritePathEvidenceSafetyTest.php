@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/matcherFixture.php';
 
 final class LogWritePathEvidenceSafetyTest extends InputObservationTestCase
 {
@@ -93,14 +94,11 @@ PHP));
     /** Intercept scripts/lib/log/append.php checks; the real path guard owns their ordering. */
     private function fixture(): string
     {
-        return $this->pmssObservationFixture('LogWritePathEvidenceFixture', 'scripts/lib/log/append.php', <<<'PHP'
+        return $this->pmssObservationFixture('LogWritePathEvidenceFixture', 'scripts/lib/log/append.php',
+            \pmssTestingMatcherResultSource('$GLOBALS[\'results\'][\'match\'] !== \'native\'', '$GLOBALS[\'results\'][\'match\']',
+                '$GLOBALS[\'matched\'] = $subject; observe(\'match\');').<<<'PHP'
 $results = ['match' => 0, 'segments' => true, 'target' => true, 'directory' => true, 'link' => false];
 $paths = $faults = [];
-function preg_match($pattern, $path) {
-    $GLOBALS['matched'] = $path;
-    observe('match');
-    return $GLOBALS['results']['match'] === 'native' ? \preg_match($pattern, $path) : $GLOBALS['results']['match'];
-}
 function pmssPathSegmentsAreSafe($path, $absolute) { $GLOBALS['paths'][] = $path; return observe('segments', $GLOBALS['results']['segments']); }
 function pmssLockFilePathIsSafe($path) { $GLOBALS['paths'][] = $path; return observe('target', $GLOBALS['results']['target']); }
 function is_dir($path) { $GLOBALS['paths'][] = $path; return observe('directory', $GLOBALS['results']['directory']); }

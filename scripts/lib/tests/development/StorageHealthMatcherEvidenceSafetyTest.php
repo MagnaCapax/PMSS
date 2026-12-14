@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/matcherFixture.php';
 
 class StorageHealthMatcherEvidenceSafetyTest extends InputObservationTestCase
 {
@@ -99,20 +100,18 @@ PHP));
     private function fixture(): string
     {
         return $this->pmssObservationFixture('StorageHealthMatcherFixture', 'scripts/lib/storageHealth/deviceParse.php',
-            'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/matcherFixture.php'), true).';'.<<<'PHP'
+            \pmssTestingMatcherEvidenceSource('$GLOBALS[\'captures\']', '$GLOBALS[\'status\']', <<<'PHP'
+$selected = ($GLOBALS['target'] === 'temperature' && strpos($pattern, '/temperature') === 0)
+    || ($GLOBALS['target'] === 'array' && strpos($pattern, '/^(md') === 0)
+    || ($GLOBALS['target'] === 'bitmap' && strpos($pattern, 'Intent Bitmap') !== false);
+if (!$selected) return \preg_match($pattern, $subject, $matches);
+fault('match');
+PHP
+            ).<<<'PHP'
 $status = $captures = 'native';
 $nvme = 'temperature : 343 K';
 $detail = "Raid Level : raid1\nState : clean\nIntent Bitmap : Internal";
 $mdstat = 'md1 : active raid1 sda1[0] sdb1[1] [2/2] [UU]';
-function preg_match($pattern, $subject, &$matches = null) {
-    $selected = ($GLOBALS['target'] === 'temperature' && strpos($pattern, '/temperature') === 0)
-        || ($GLOBALS['target'] === 'array' && strpos($pattern, '/^(md') === 0)
-        || ($GLOBALS['target'] === 'bitmap' && strpos($pattern, 'Intent Bitmap') !== false);
-    if ($selected) fault('match');
-    $native = \preg_match($pattern, $subject, $matches);
-    if (!$selected) return $native;
-    return \pmssTestingMatcherEvidence($native, $matches, $GLOBALS['captures'], $GLOBALS['status']);
-}
 function parseObserve($target) {
     $GLOBALS['target'] = $target;
     if ($target === 'bitmap') return pmssStorageHealthRaidBitmapParse($GLOBALS['detail']);

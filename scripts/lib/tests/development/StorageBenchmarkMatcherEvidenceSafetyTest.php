@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/matcherFixture.php';
 require_once __DIR__.'/../../storageBenchmark.php';
 
 class StorageBenchmarkMatcherEvidenceSafetyTest extends FunctionObservationTestCase
@@ -101,14 +102,9 @@ PHP));
         return $this->pmssObservationFunctionsFixture('BenchmarkMatcherEvidenceFixture', ['storageBenchmarkRequireTargetDir', 'storageBenchmarkRunFileTests',
                 'storageBenchmarkDevicePathIsSafe', 'storageBenchmarkDdSeqread'],
             'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/matcherFixture.php'), true).';'
+            .\pmssTestingMatcherEvidenceSource('$GLOBALS[\'captureMode\']', '$GLOBALS[\'evidence\']', 'fault(\'match\');')
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'.<<<'PHP'
 $evidence = 'native'; $captureMode = 'populated';
-function preg_match($pattern, $subject, &$matches = null) {
-    fault('match');
-    return \pmssTestingMatcherEvidence(\preg_match($pattern, $subject, $matches),
-        $matches, $GLOBALS['captureMode'], $GLOBALS['evidence']);
-}
 function pmssPathSegmentsAreSafe(...$arguments) { $GLOBALS['events'][] = 'segments'; return true; }
 function is_dir($path) { $GLOBALS['events'][] = 'directory'; return true; }
 function is_writable($path) { $GLOBALS['events'][] = 'writable'; return true; }

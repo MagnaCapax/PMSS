@@ -1115,6 +1115,13 @@ Root-cleanup age, metadata and discovery safety fixtures share that module's
 `pmssTestingDirectoryIteratorSource()` for their in-memory directory and iterator
 classes. Entry construction and acquisition observations remain local, preserving
 fault order, constructor arguments and the existing assertions without host I/O.
+Matcher fixtures share `testing/matcherFixture.php` for selected result overrides,
+capture replacement and independent capture/status projection. Native capture
+generators share declarations and argument forwarding; result-only overrides keep
+native matching lazy. Ten suites replace eleven local matcher declarations while
+retaining their selections, observation order, fault identity and test methods.
+Production runtime LOC delta: 0; behavior concepts delta: 0; combined test/support
+PHP delta: -4. Tests run on the testing VM/CI; devbox checks changed-file PHP syntax.
 Traffic and storage NUL-refusal fixtures use that module's `pmssTestingNulInsertions()`
 for every byte boundary, retaining explicit compound corruption and ignored-text cases.
 Restart-audit and held-block metadata matrices reuse `pmssTestingFieldMutations()`;

@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/matcherFixture.php';
 
 final class RuntimeCliPathMatcherSafetyTest extends InputObservationTestCase
 {
@@ -87,12 +88,9 @@ PHP));
     private function fixture(): string
     {
         return $this->pmssObservationFixture('RuntimeCliPathMatcherFixture', 'scripts/lib/runtime/cli.php',
-            'require_once '.var_export($this->pmssRepoPath('scripts/lib/pathSafety.php'), true).';'.<<<'PHP'
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/pathSafety.php'), true).';'
+            .\pmssTestingMatcherResultSource('array_key_exists(\'matchResult\', $GLOBALS)', '$GLOBALS[\'matchResult\']', 'observe(\'match\');').<<<'PHP'
 class RuntimeException extends \RuntimeException {}
-function preg_match($pattern, $subject) {
-    observe('match');
-    return array_key_exists('matchResult', $GLOBALS) ? $GLOBALS['matchResult'] : \preg_match($pattern, $subject);
-}
 function pmssPathRelativeStringIsSafe($path) {
     observe('relative');
     return \pmssPathRelativeStringIsSafe($path);

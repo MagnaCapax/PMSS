@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/matcherFixture.php';
 
 final class RestartUserLogPathMatcherSafetyTest extends InputObservationTestCase
 {
@@ -86,14 +87,11 @@ PHP));
     /** Intercept scripts/lib/user/restartLog.php; successful validation ends at a refused fake open. */
     private function fixture(): string
     {
-        return $this->pmssObservationFixture('RestartAuditPathMatcherFixture', 'scripts/lib/user/restartLog.php', <<<'PHP'
+        return $this->pmssObservationFixture('RestartAuditPathMatcherFixture', 'scripts/lib/user/restartLog.php',
+            \pmssTestingMatcherResultSource('!$GLOBALS[\'nativeMatch\']', '$GLOBALS[\'matchResult\']', 'observe(\'match\');').<<<'PHP'
 caseStart([], null);
 $GLOBALS['nativeMatch'] = false; $GLOBALS['matchResult'] = 0; $GLOBALS['pathSafe'] = true;
 $GLOBALS['encodeFails'] = false;
-function preg_match($pattern, $subject) {
-    observe('match');
-    return $GLOBALS['nativeMatch'] ? \preg_match($pattern, $subject) : $GLOBALS['matchResult'];
-}
 function pmssPathSegmentsAreSafe($path, $relative) { return observe(['segments', $path, $relative], $GLOBALS['pathSafe'], 'segments'); }
 function json_encode($record, $flags) {
     observe(['encode', $record, $flags], null, 'encode');

@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/matcherFixture.php';
 
 final class RuntimeColonRecordMatcherSafetyTest extends InputObservationTestCase
 {
@@ -90,14 +91,11 @@ PHP));
     /** Intercept scripts/lib/runtime/filesystemRead.php matching, path probes and record acquisition. */
     private function fixture(): string
     {
-        return $this->pmssObservationFixture('RuntimeColonRecordMatcherFixture', 'scripts/lib/runtime/filesystemRead.php', <<<'PHP'
+        return $this->pmssObservationFixture('RuntimeColonRecordMatcherFixture', 'scripts/lib/runtime/filesystemRead.php',
+            \pmssTestingMatcherResultSource('!$GLOBALS[\'matching\']', 'false', 'observe(\'match\');').<<<'PHP'
 $GLOBALS['matching'] = $GLOBALS['readable'] = true;
 // Synthetic records keep all observations in memory, including cases with matching account names.
 $GLOBALS['records'] = ['fixtur01:x:1:2', 'fixtur02:x:3:4'];
-function preg_match($pattern, $subject) {
-    observe('match');
-    return $GLOBALS['matching'] ? \preg_match($pattern, $subject) : false;
-}
 function pmssRegularFilePathIsReadable($path) { return observe('probe', $GLOBALS['readable']); }
 function file($path, $flags) { return observe(['read', $path, $flags], $GLOBALS['records'], 'read'); }
 function lookupObserve($name = 'fixtur01', $minimum = 2, $skip = true) {

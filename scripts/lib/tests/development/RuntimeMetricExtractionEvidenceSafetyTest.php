@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/matcherFixture.php';
 
 final class RuntimeMetricExtractionEvidenceSafetyTest extends LibraryFixtureTestCase
 {
@@ -84,17 +85,12 @@ PHP));
     private function fixture(): string
     {
         return $this->pmssLibraryFixture('RuntimeMetricExtractionFixture', 'scripts/lib/runtime/ioping.php',
-            'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/matcherFixture.php'), true).';'.<<<'PHP'
+            \pmssTestingMatcherEvidenceSource('$GLOBALS[\'captureMode\']', '$GLOBALS[\'matchResult\']',
+                '++$GLOBALS[\'calls\']; if ($GLOBALS[\'fault\'] !== null) throw $GLOBALS[\'fault\'];', true).<<<'PHP'
 $matchResult = 'native';
 $captureMode = 'partial';
 $fault = null;
 $calls = 0;
-function preg_match_all($pattern, $subject, &$matches, $flags = 0) {
-    ++$GLOBALS['calls'];
-    if ($GLOBALS['fault'] !== null) throw $GLOBALS['fault'];
-    return \pmssTestingMatcherEvidence(\preg_match_all($pattern, $subject, $matches, $flags),
-        $matches, $GLOBALS['captureMode'], $GLOBALS['matchResult']);
-}
 PHP, ['systemdProperties.php']);
     }
 }

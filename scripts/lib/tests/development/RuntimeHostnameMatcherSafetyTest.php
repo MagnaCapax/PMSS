@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/matcherFixture.php';
 
 final class RuntimeHostnameMatcherSafetyTest extends InputObservationTestCase
 {
@@ -87,13 +88,10 @@ PHP));
     /** Intercept scripts/lib/runtime/filesystemHost.php with child-local observation shims. */
     private function fixture(): string
     {
-        return $this->pmssObservationFixture('RuntimeHostnameMatcherFixture', 'scripts/lib/runtime/filesystemHost.php', <<<'PHP'
+        return $this->pmssObservationFixture('RuntimeHostnameMatcherFixture', 'scripts/lib/runtime/filesystemHost.php',
+            \pmssTestingMatcherResultSource('array_key_exists($phase, $GLOBALS[\'results\'])', '$GLOBALS[\'results\'][$phase]',
+                '$phase = $pattern === \'/\\s/\' ? \'space\' : \'shape\'; observe($phase);').<<<'PHP'
 $GLOBALS['results'] = [];
-function preg_match($pattern, $subject) {
-    $phase = $pattern === '/\s/' ? 'space' : 'shape';
-    observe($phase);
-    return array_key_exists($phase, $GLOBALS['results']) ? $GLOBALS['results'][$phase] : \preg_match($pattern, $subject);
-}
 function filter_var($value, $filter, $flags) { observe('ipv4'); return \filter_var($value, $filter, $flags); }
 function hostnameObserve($hostname = 'node.example.test', $allow = true) {
     return operationObserve(__NAMESPACE__.'\\pmssHostnameIsValid', [$hostname, $allow]);

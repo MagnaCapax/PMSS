@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/matcherFixture.php';
 
 final class RuntimeCommandInvocationCaptureSafetyTest extends LibraryFixtureTestCase
 {
@@ -84,17 +85,13 @@ PHP));
     private function fixture(): string
     {
         return $this->pmssLibraryFixture('InvocationCaptureFixture', 'scripts/lib/runtime/commandEnvironment.php',
-            'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
+            .\pmssTestingMatcherCaptureSource('$GLOBALS[\'replaceCaptures\'] && strpos($pattern, \'A-Za-z_\') !== false',
+                'if (strpos($pattern, \'PATH=\') !== false) ++$GLOBALS[\'pathMatches\'];').<<<'PHP'
 $GLOBALS['replaceCaptures'] = false;
 $GLOBALS['path'] = false;
 $GLOBALS['fault'] = null;
 $GLOBALS['pathMatches'] = $GLOBALS['locks'] = 0;
-function preg_match($pattern, $subject, &$matches = null) {
-    if (strpos($pattern, 'PATH=') !== false) ++$GLOBALS['pathMatches'];
-    $result = \preg_match($pattern, $subject, $matches);
-    if ($GLOBALS['replaceCaptures'] && strpos($pattern, 'A-Za-z_') !== false) $matches = $GLOBALS['captures'];
-    return $result;
-}
 function getenv($key) { if ($GLOBALS['fault'] !== null) throw $GLOBALS['fault']; return $GLOBALS['path']; }
 function pmssLockChildClosePrefix() { ++$GLOBALS['locks']; return 'close-fds; '; }
 function environment() {

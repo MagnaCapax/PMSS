@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/matcherFixture.php';
 
 class RuntimeMetricMatcherSafetyTest extends LibraryFixtureTestCase
 {
@@ -107,25 +108,18 @@ PHP));
     private function fixture(): string
     {
         return $this->pmssLibraryFixture('RuntimeMetricMatcherFixture', 'scripts/lib/runtime/ioping.php',
-            'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/matcherFixture.php'), true).';'.<<<'PHP'
+            \pmssTestingMatcherEvidenceSource('$GLOBALS[\'summaryCaptures\']', '$GLOBALS[\'summaryResult\']', <<<'PHP'
+// Other metric syntax checks retain native matching and the existing extraction trace.
+if (strpos($pattern, '/min\\/avg') !== 0) return \preg_match($pattern, $subject, $matches);
+++$GLOBALS['calls'];
+if ($GLOBALS['fault'] !== null) throw $GLOBALS['fault'];
+PHP
+            ).\pmssTestingMatcherEvidenceSource('$GLOBALS[\'mode\']', '$GLOBALS[\'mode\'] === \'native\' ? \'native\' : false',
+                '++$GLOBALS[\'calls\']; if ($GLOBALS[\'fault\'] !== null) throw $GLOBALS[\'fault\'];', true).<<<'PHP'
 $mode = 'native';
 $calls = 0;
 $fault = null;
 $summaryResult = $summaryCaptures = 'native';
-function preg_match($pattern, $subject, &$matches = null) {
-    // Other metric syntax checks retain native matching and the existing extraction trace.
-    if (strpos($pattern, '/min\\/avg') !== 0) return \preg_match($pattern, $subject, $matches);
-    ++$GLOBALS['calls'];
-    if ($GLOBALS['fault'] !== null) throw $GLOBALS['fault'];
-    return \pmssTestingMatcherEvidence(\preg_match($pattern, $subject, $matches),
-        $matches, $GLOBALS['summaryCaptures'], $GLOBALS['summaryResult']);
-}
-function preg_match_all($pattern, $subject, &$matches, $flags = 0) {
-    ++$GLOBALS['calls'];
-    if ($GLOBALS['fault'] !== null) throw $GLOBALS['fault'];
-    return \pmssTestingMatcherEvidence(\preg_match_all($pattern, $subject, $matches, $flags),
-        $matches, $GLOBALS['mode'], $GLOBALS['mode'] === 'native' ? 'native' : false);
-}
 PHP, ['systemdProperties.php']);
     }
 }
