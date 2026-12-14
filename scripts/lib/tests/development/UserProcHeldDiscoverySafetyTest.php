@@ -2,10 +2,9 @@
 /** Verify quota proc discovery boundaries without reading host processes or descriptors. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class UserProcHeldDiscoverySafetyTest extends TestCase
+class UserProcHeldDiscoverySafetyTest extends InputObservationTestCase
 {
     public function testMalformedRootsCannotReachFilesystemDiscovery(): void
     {
@@ -68,7 +67,7 @@ PHP));
     /** Load scripts/lib/user/userProcHeldBlocks.php with every process observation intercepted. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('UserProcHeldDiscoveryFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return $this->pmssObservationLibraryFixture('UserProcHeldDiscoveryFixture', 'scripts/lib/user/userProcHeldBlocks.php', <<<'PHP'
 function is_dir($path) { return observe(['directory', $path], true, 'directory'); }
 function pmssDirectoryEntriesRead($path) {
     return observe(['entries', $path], substr($path, -3) === '/fd' ? ['3'] : ($GLOBALS['pids'] ?? []), 'entries');
@@ -78,6 +77,6 @@ $statReader = static function ($path) {
     return observe(['stat', $path], ['dev' => 7, 'ino' => 10, 'nlink' => 0, 'uid' => 1500, 'blocks' => 8], 'stat');
 };
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/userProcHeldBlocks.php', 'UserProcHeldDiscoveryFixture');
+        );
     }
 }

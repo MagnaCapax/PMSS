@@ -2,10 +2,9 @@
 /** Verify quota refresh username guards and unchanged valid-account I/O without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class QuotaRefreshUsernameSafetyTest extends TestCase
+class QuotaRefreshUsernameSafetyTest extends InputObservationTestCase
 {
     public function testInvalidNamesAreRejectedBeforeAnyAccountOperation(): void
     {
@@ -52,7 +51,7 @@ PHP));
     private function fixture(): string
     {
         // The real include supplies validation and pure transforms; namespace shims own all I/O.
-        return \PMSS\Testing\ProcessFixture\source('QuotaRefreshUsernameFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return $this->pmssObservationLibraryFixture('QuotaRefreshUsernameFixture', 'scripts/lib/quota/snapshotRefresh.php', <<<'PHP'
 function realpath($path) { return observe(['home', $path], $path, 'home'); }
 function pmssReadRegularFileContents($path) { return observe(['read', $path], '', 'read'); }
 function pmssQuotaReportCapture($command) {
@@ -69,8 +68,7 @@ function pmssUserLog($user, $message) { observe(['userlog', $user, $message], nu
 $GLOBALS['rc'] = 0;
 $log = static function ($message) { observe(['log', $message], null, 'log'); };
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/snapshotRefresh.php',
-            'QuotaRefreshUsernameFixture');
+        );
     }
 
     /** Preserve the exact successful trace, including root-before-display publication. */

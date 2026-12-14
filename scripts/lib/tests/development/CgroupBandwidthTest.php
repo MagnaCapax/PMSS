@@ -2,11 +2,10 @@
 /** Verify opt-in bandwidth planning and guarded directBandwidth.php writes without host I/O. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../cgroup/directBandwidth.php';
 
-class CgroupBandwidthTest extends TestCase
+class CgroupBandwidthTest extends InputObservationTestCase
 {
     public function testDecimalUnitsAndRepresentableBoundaries(): void
     {
@@ -54,13 +53,12 @@ class CgroupBandwidthTest extends TestCase
 
     private function observe(array $cases): array
     {
-        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('CgroupBandwidthFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('CgroupBandwidthFixture', 'scripts/lib/cgroup/directBandwidth.php', <<<'PHP'
 function pmssCgroupDirectWritableFileTarget($path) { return observe('target', $GLOBALS['case']['target'] ?? true); }
 function file_get_contents($path) { return observe('read', $GLOBALS['case']['raw'] ?? "8:1 999\n8:0 100"); }
 function file_put_contents($path, $value) { return observe(['write', $value], $GLOBALS['case']['bytes'] ?? strlen($value), 'write'); }
 PHP
-            .$this->pmssInlinePhpFileWriteCompleteShim()
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directBandwidth.php', 'CgroupBandwidthFixture')
+            .$this->pmssInlinePhpFileWriteCompleteShim())
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case) {

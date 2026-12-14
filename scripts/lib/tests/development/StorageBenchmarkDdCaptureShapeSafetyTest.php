@@ -2,10 +2,9 @@
 /** Verify dd summary capture shapes before numeric decoding without storage probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class StorageBenchmarkDdCaptureShapeSafetyTest extends TestCase
+class StorageBenchmarkDdCaptureShapeSafetyTest extends InputObservationTestCase
 {
     public function testMalformedCapturesCannotDecodeEitherMeasurementOrInvokeHooks(): void
     {
@@ -73,7 +72,7 @@ PHP));
     /** Intercept scripts/lib/storageBenchmark/device.php execution, matching and numeric decoding. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('BenchmarkDdCaptureShapeFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return $this->pmssObservationLibraryFixture('BenchmarkDdCaptureShapeFixture', 'scripts/lib/storageBenchmark/device.php', <<<'PHP'
 function runCommand($command, $verbose) {
     if ($command !== "dd if='/dev/fixture' of=/dev/null bs=1M count=2 skip=3 iflag=direct 2>&1"
         || $verbose !== true) throw new \RuntimeException('unexpected command');
@@ -98,7 +97,6 @@ function measurement($captures, $native = false) {
 $GLOBALS['summary'] = 'copied, 0.5 s, 2.1 MB/s';
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark/device.php', 'BenchmarkDdCaptureShapeFixture');
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';');
     }
 }

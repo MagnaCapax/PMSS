@@ -2,10 +2,9 @@
 /** Verify ioping target refusal and valid command forwarding without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class IopingTargetInputSafetyTest extends TestCase
+class IopingTargetInputSafetyTest extends InputObservationTestCase
 {
     public function testMalformedTargetsStopBeforeAcquisitionAcrossAllWrappers(): void
     {
@@ -123,7 +122,7 @@ PHP));
     /** Intercept scripts/lib/runtime/ioping.php acquisition while using real quoting helpers. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('IopingTargetInputFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return $this->pmssObservationLibraryFixture('IopingTargetInputFixture', 'scripts/lib/runtime/ioping.php', <<<'PHP'
 function pmssCommandPath($name) {
     return observe(['lookup', $name], $name === 'flock' && !$GLOBALS['flock'] ? '' : '/fixture/bin/'.$name, 'lookup');
 }
@@ -141,8 +140,6 @@ function pmssCommandCapture($command, $timeout) {
 }
 $GLOBALS['flock'] = false;
 PHP
-            .'require_once '.var_export(dirname(__DIR__, 2).'/runtime.php', true).';'
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/ioping.php',
-            'IopingTargetInputFixture');
+            .'require_once '.var_export(dirname(__DIR__, 2).'/runtime.php', true).';');
     }
 }

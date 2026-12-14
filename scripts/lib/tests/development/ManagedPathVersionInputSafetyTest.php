@@ -2,15 +2,14 @@
 /** Guard completion-marker inputs in scripts/lib/update/managedPath.php without host I/O. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class ManagedPathVersionInputSafetyTest extends TestCase
+class ManagedPathVersionInputSafetyTest extends InputObservationTestCase
 {
     /** Keep every read and publication in memory, retaining the real marker controller. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('ManagedVersionInputFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return $this->pmssObservationLibraryFixture('ManagedVersionInputFixture', 'scripts/lib/update/managedPath.php', <<<'PHP'
 function file_get_contents($path) { return observe(['read', $path], $GLOBALS['contents'], 'read'); }
 function pmssWriteManagedPathFile(...$args) { return observe(['write', $args], $GLOBALS['writeResult'], 'write'); }
 function collect($path, $contents, $writeResult = true, $readFailure = null, $writeFailure = null) {
@@ -28,7 +27,7 @@ function collect($path, $contents, $writeResult = true, $readFailure = null, $wr
     return [$result, $events, $logs, $caught === ($readFailure ?? $writeFailure)];
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/managedPath.php', 'ManagedVersionInputFixture');
+        );
     }
 
     public function testMalformedSourcesNeverPublishCompletion(): void
