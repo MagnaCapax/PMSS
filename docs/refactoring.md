@@ -1,5 +1,21 @@
 # Refactoring Guidelines
 
+The 2026-12-14 mode-3 survey inspected older installer, status, resource,
+configuration and customer-panel sources beyond the recent-file candidates.
+The selected 767-line `etc/skel/www/userMediaStackPanel.php` decomposition
+stopped at the existing delivery boundary before implementation: its required
+siblings would need the explicit inventory in `scripts/lib/update/users/filesystem.php`,
+which this run's cooling period freezes. The two-file readback in
+`pmssUserMediaStackPanelDeliveryCheck()` does not establish sibling availability.
+[The delivery contract](contracts.md) and
+[ADR 0322](adr/0322-panel-facade-legacy-loader-compatibility.md) also require
+external retrieval allowlisting and dependency-before-caller delivery under
+ADR 0022. The architectural stop applies; no runtime split or behavior lock was
+added. Cumulative runtime LOC delta: 0; concepts delta: 0; the net-negative
+objective remains unmet. Only this record changed; protected and cooling-period
+files remain untouched. Documentation diff/whitespace review applies; no PHP,
+shell or symbols changed, and test execution remains on the testing VM/CI.
+
 Fourteen observation suites share `InputObservationTestCase::pmssObservationLibraryFixture()`
 for ordered namespace imports, caller-owned setup and isolated library loading.
 The warning-promoting observation helpers delegate to that same assembly; callers
