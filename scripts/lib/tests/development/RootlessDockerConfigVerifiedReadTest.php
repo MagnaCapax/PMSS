@@ -16,14 +16,13 @@ final class RootlessDockerConfigVerifiedReadTest extends LibraryFixtureTestCase
     /** Run the converge with its path-safety pre-check stubbed open. */
     private function converge(string $home): array
     {
-        $script = $this->pmssLibraryFixture('RootlessDockerVerifiedReadFixture', 'scripts/lib/user/rootlessDockerConfig.php', <<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('RootlessDockerVerifiedReadFixture', 'scripts/lib/user/rootlessDockerConfig.php', <<<'PHP'
 function pmssLockFilePathIsSafe($path) { return true; }
-PHP);
-        $script .= '$home = '.var_export($home, true).';'.<<<'PHP'
+PHP
+            ).'$home = '.var_export($home, true).';'.<<<'PHP'
 $uid = (int) posix_geteuid();
 echo json_encode(pmssUserRootlessDockerConfigConverge('fixtur01', $home, $uid, 0, ['create_when_missing' => true, 'invalid_json_as_empty' => true]));
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 
     private function configHome(): string

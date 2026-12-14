@@ -22,7 +22,13 @@ PHP, [], ["'pmssRootGuardSignal'" => "__NAMESPACE__.'\\\\pmssRootGuardSignal'"])
 
     public function testAuditBytesCountsAndInjectedSignalOrder(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
+        $this->assertSame([3, [
+            ['scan', ['/fixture/proc', '/fixture/install', '/fixture/net']], ['signal', 201, 9],
+            ['log', '###PMSS_ROOT_GUARD_ALERT action=killed pid=201 uid=0 app=Radarr exe=/opt/Radarr/app predicate=uid0,default_port'],
+            ['log', '###PMSS_ROOT_GUARD_ALERT action=observed_unknown_root_process pid=202 uid=0 exe=/fixture/unknown predicate=uid0'],
+            ['signal', 203, 9],
+            ['log', '###PMSS_ROOT_GUARD_ALERT action=kill_failed pid=203 uid=1046 app=Sonarr exe=/opt/Sonarr/app predicate=default_port'],
+        ]], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
 $processes = [
     201 => ['app' => 'Radarr', 'uid' => 0, 'exe' => '/opt/Radarr/app', 'action' => 'kill', 'predicate' => 'uid0,default_port'],
     202 => ['app' => null, 'uid' => 0, 'exe' => '/fixture/unknown', 'action' => 'alert', 'predicate' => 'uid0'],
@@ -33,19 +39,15 @@ $count = pmssRootGuardAuditAndKill(static function ($message) { $GLOBALS['events
         $GLOBALS['events'][] = ['signal', $pid, $signal]; return $pid === 201 ? 1 : 0;
     }, '/fixture/net');
 echo json_encode([$count, $events]);
-PHP;
-        $this->assertSame([3, [
-            ['scan', ['/fixture/proc', '/fixture/install', '/fixture/net']], ['signal', 201, 9],
-            ['log', '###PMSS_ROOT_GUARD_ALERT action=killed pid=201 uid=0 app=Radarr exe=/opt/Radarr/app predicate=uid0,default_port'],
-            ['log', '###PMSS_ROOT_GUARD_ALERT action=observed_unknown_root_process pid=202 uid=0 exe=/fixture/unknown predicate=uid0'],
-            ['signal', 203, 9],
-            ['log', '###PMSS_ROOT_GUARD_ALERT action=kill_failed pid=203 uid=1046 app=Sonarr exe=/opt/Sonarr/app predicate=default_port'],
-        ]], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testEmptyAuditIsSilentAndDefaultSignalRemainsGroupAware(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
+        $this->assertSame([0, [['scan', ['/proc', '/opt', '/proc/net']]], 1, [
+            ['scan', ['/proc', '/opt', '/proc/net']], ['pgid', 201], ['kill', -201, 9],
+            ['log', '###PMSS_ROOT_GUARD_ALERT action=killed pid=201 uid=0 app=Radarr exe=/opt/Radarr/app predicate=uid0'],
+        ]], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
 $processes = [];
 $log = static function ($message) { $GLOBALS['events'][] = ['log', $message]; };
 $empty = pmssRootGuardAuditAndKill($log);
@@ -55,11 +57,7 @@ $processes = [201 => ['app' => 'Radarr', 'uid' => 0, 'exe' => '/opt/Radarr/app',
 $hasPgid = true; $pgid = 201; $result = true;
 $count = pmssRootGuardAuditAndKill($log);
 echo json_encode([$empty, $emptyEvents, $count, $events]);
-PHP;
-        $this->assertSame([0, [['scan', ['/proc', '/opt', '/proc/net']]], 1, [
-            ['scan', ['/proc', '/opt', '/proc/net']], ['pgid', 201], ['kill', -201, 9],
-            ['log', '###PMSS_ROOT_GUARD_ALERT action=killed pid=201 uid=0 app=Radarr exe=/opt/Radarr/app predicate=uid0'],
-        ]], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Strict identity authorizes the negative PID; all other observations retain direct-PID signaling. */
@@ -76,20 +74,20 @@ PHP;
                 }
             }
         }
-        $script = $this->fixtureScript().'$cases = '.var_export($cases, true).';'.<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixtureScript().'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$hasPgid, $pgid, $result]) {
     $events = [];
     $rows[] = [pmssRootGuardSignal(201, 9), $events];
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testSignalAndLoggerFaultsStopTheAuditAtTheOriginalBoundary(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
+        $row = [true, [['scan', ['/fixture/proc', '/opt', '/fixture/net']], ['signal', 201, 9]]];
+        $this->assertSame([$row, $row], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
 $processes = [201 => ['app' => 'Radarr', 'uid' => 0, 'exe' => '/opt/Radarr/app', 'action' => 'kill', 'predicate' => 'uid0'],
     202 => ['app' => null, 'uid' => 0, 'exe' => '/fixture/unknown', 'action' => 'alert', 'predicate' => 'uid0']];
 $rows = [];
@@ -106,8 +104,6 @@ foreach (['signal', 'log'] as $fault) {
     } catch (\Throwable $caught) { $rows[] = [$caught === $error, $events]; }
 }
 echo json_encode($rows);
-PHP;
-        $row = [true, [['scan', ['/fixture/proc', '/opt', '/fixture/net']], ['signal', 201, 9]]];
-        $this->assertSame([$row, $row], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

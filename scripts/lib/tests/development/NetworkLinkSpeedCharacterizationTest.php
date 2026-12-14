@@ -18,12 +18,15 @@ class NetworkLinkSpeedCharacterizationTest extends LibraryFixtureTestCase
 
     public function testConfiguredCapsKeepLegacyCastsAndUnknownSpeedDefaults(): void
     {
-        $script = $this->pmssLibraryFixture('NetworkCapFixture', 'scripts/lib/networkInfo.php', <<<'PHP'
+        $this->assertSame(['included' => ['probe0', 42], 'results' => [
+            [0, []], [-1, []], [0, []], [1234, []], [0, []],
+            [2500, ['probe0']], [2500, ['probe0']], [1000, ['probe0']],
+        ]], $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('NetworkCapFixture', 'scripts/lib/networkInfo.php', <<<'PHP'
 function networkLoadConfig() { return $GLOBALS['config']; }
 function getDetectedLinkSpeed($iface) { $GLOBALS['calls'][] = $iface; return $GLOBALS['physical']; }
 $GLOBALS['config'] = ['interface' => 'probe0', 'speed' => 42];
-PHP);
-        $script .= <<<'PHP'
+PHP
+        ).<<<'PHP'
 $included = [$link, $linkSpeed];
 $results = [];
 foreach ([[['speed' => 0], 10000], [['speed' => -1], 10000],
@@ -35,16 +38,21 @@ foreach ([[['speed' => 0], 10000], [['speed' => -1], 10000],
     $results[] = [getLinkSpeed('probe0'), $GLOBALS['calls']];
 }
 echo json_encode(['included' => $included, 'results' => $results]);
-PHP;
-        $this->assertSame(['included' => ['probe0', 42], 'results' => [
-            [0, []], [-1, []], [0, []], [1234, []], [0, []],
-            [2500, ['probe0']], [2500, ['probe0']], [1000, ['probe0']],
-        ]], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testPhysicalObservationHasOneOrderedFallbackAndNoIncludeTimeProbes(): void
     {
-        $script = $this->pmssLibraryFixture('NetworkLinkSpeedFixture', 'scripts/lib/network/linkSpeed.php', <<<'PHP'
+        $sysfs = ['sysfs', '/sys/class/net/eth0/speed'];
+        $fixture = ['sysfs', '/fixture/net/eth0/speed'];
+        $fallback = [$sysfs, ['ethtool', "/sbin/ethtool 'eth0' 2>/dev/null"]];
+        $this->assertSame(['included' => [], 'results' => [
+            [10000, [$sysfs]], [2500, $fallback], [2500, $fallback],
+            [2500, $fallback], [2500, $fallback],
+            [0, [$fixture]], [0, [$fixture]], [1000, [$fixture]], [0, [$fixture]],
+            [2500, $fallback], [2500, $fallback], [2500, $fallback],
+            [0, []], [0, []],
+        ]], $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('NetworkLinkSpeedFixture', 'scripts/lib/network/linkSpeed.php', <<<'PHP'
 function getenv($key) {
     if ($key !== 'PMSS_NETWORK_SYS_CLASS_NET_DIR') throw new \RuntimeException('unexpected environment key');
     return $GLOBALS['override'];
@@ -58,8 +66,8 @@ function shell_exec($command) {
     return 'Speed: 2500Mb/s';
 }
 $GLOBALS['calls'] = [];
-PHP);
-        $script .= <<<'PHP'
+PHP
+        ).<<<'PHP'
 $included = $GLOBALS['calls'];
 $results = [];
 foreach ([
@@ -76,16 +84,6 @@ foreach ([
     $results[] = [getDetectedLinkSpeed($iface), $GLOBALS['calls']];
 }
 echo json_encode(['included' => $included, 'results' => $results]);
-PHP;
-        $sysfs = ['sysfs', '/sys/class/net/eth0/speed'];
-        $fixture = ['sysfs', '/fixture/net/eth0/speed'];
-        $fallback = [$sysfs, ['ethtool', "/sbin/ethtool 'eth0' 2>/dev/null"]];
-        $this->assertSame(['included' => [], 'results' => [
-            [10000, [$sysfs]], [2500, $fallback], [2500, $fallback],
-            [2500, $fallback], [2500, $fallback],
-            [0, [$fixture]], [0, [$fixture]], [1000, [$fixture]], [0, [$fixture]],
-            [2500, $fallback], [2500, $fallback], [2500, $fallback],
-            [0, []], [0, []],
-        ]], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }
