@@ -26,6 +26,16 @@ Keep the canonical installer/update details under `docs/install.md` and
 3. **update-step2.php** – Orchestrator that consumes the staged tree and runs
    modules under `scripts/lib/update/`. Responsibilities and ordering are
    documented in [`docs/update.md`](./update.md#phase-2--scriptsutilupdate-step2php).
+   A phase extraction also needs to migrate source-sensitive behavior locks:
+   `updateStep2ProfilingCoverageTest` pins batch count/order and expands the
+   package-phase call in place; `UpdateStep2DpkgRecoveryOrderTest`,
+   `UpdateStep2WebRefreshGuardTest` and `cgroupBfqUpdateFinalRestoreTest` pin
+   ordering or wiring directly in the entrypoint. Moving statements alone
+   does not preserve those tests. The mode-3 devbox survey established no safe,
+   substantial net-negative arc within 20 files/2,000 changed lines and stopped
+   under the uncertainty rule. Runtime LOC delta: 0; concepts delta: 0;
+   no new behavior lock was added, and the simplification objective remains unmet.
+   Only documentation changed; test execution remains on the testing VM/CI.
 
 ## Key Modules
 - `scripts/lib/pathSafety.php` retains distinct lexical, traversal and target
