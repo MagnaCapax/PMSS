@@ -56,6 +56,48 @@ class SystemdControlChannelTest extends TestCase
         $this->assertSame(['loginctl list-sessions', 15], $commands[1]);
     }
 
+    public function testVersionProbeRejectsMalformedEvidenceWithoutConversion(): void
+    {
+        $text = new class {
+            public function __toString(): string { throw new \Error('unexpected conversion'); }
+        };
+        $arrayLike = new class(['rc' => 0, 'stdout' => 'Version=252']) extends \ArrayObject {
+            public function offsetExists($key): bool { throw new \Error('unexpected lookup'); }
+        };
+        $cases = [null, false, true, 0, 1, '', 'capture', new \stdClass(), $arrayLike, []];
+        foreach ([null, false, 252, [], $text, "Version=252\0", "\0\nVersion=252"] as $output) {
+            $cases[] = ['rc' => 0, 'stdout' => $output];
+        }
+        foreach ($cases as $result) {
+            $commands = [];
+            $capture = static function ($command, $timeout) use ($result, &$commands) {
+                $commands[] = [$command, $timeout];
+                return $result;
+            };
+            $this->assertSame('systemctl_version', \pmssSystemdControlChannelFailure($capture));
+            $this->assertSame([['systemctl show --property=Version', 15]], $commands);
+        }
+    }
+
+    public function testSessionProbeRequiresNativeArrayAndExactSuccessCode(): void
+    {
+        foreach ([null, false, true, 0, '', new \stdClass(), new \ArrayObject(['rc' => 0]),
+            [], ['rc' => null], ['rc' => false], ['rc' => '0'], ['rc' => 0.0], ['rc' => 124]] as $result) {
+            $commands = [];
+            $capture = static function ($command, $timeout) use ($result, &$commands) {
+                $commands[] = [$command, $timeout];
+                return count($commands) === 1 ? ['rc' => 0, 'stdout' => "Version=252\n"] : $result;
+            };
+            $this->assertSame('loginctl_sessions', \pmssSystemdControlChannelFailure($capture));
+            $this->assertSame([['systemctl show --property=Version', 15], ['loginctl list-sessions', 15]], $commands);
+        }
+        // A successful session listing needs no stdout field, including on older systemd releases.
+        $commands = [];
+        $this->assertSame('', \pmssSystemdControlChannelFailure($this->captureSequence([
+            ['rc' => 0, 'stdout' => 'Version=247'], ['rc' => 0],
+        ], $commands)));
+    }
+
     public function testRecoveryUsesDependencyOrderAndReprobes(): void
     {
         $commands = []; $steps = []; $logs = [];

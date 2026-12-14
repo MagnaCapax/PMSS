@@ -14,12 +14,15 @@ require_once __DIR__.'/update/runtime/commands.php';
 function pmssSystemdControlChannelFailure(callable $capture): string
 {
     $version = $capture('systemctl show --property=Version', 15);
-    if (($version['rc'] ?? 1) !== 0 || preg_match('/^Version=\S+/m', (string) ($version['stdout'] ?? '')) !== 1) {
+    // Only native capture evidence may establish health; never invoke lookup or conversion hooks.
+    if (!is_array($version) || ($version['rc'] ?? 1) !== 0 || !is_string($version['stdout'] ?? null)
+        || strpos($version['stdout'], "\0") !== false || preg_match('/^Version=\S+/m', $version['stdout']) !== 1) {
         return 'systemctl_version';
     }
 
     $sessions = $capture('loginctl list-sessions', 15);
-    return ($sessions['rc'] ?? 1) === 0 ? '' : 'loginctl_sessions';
+    // Session-list output is advisory; retain the exit-code-only success contract.
+    return is_array($sessions) && ($sessions['rc'] ?? 1) === 0 ? '' : 'loginctl_sessions';
 }
 
 /** Repair in dependency order, then verify through the same functional probes. */
