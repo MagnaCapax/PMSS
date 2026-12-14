@@ -46,7 +46,21 @@ class LiveStatsLastLineSafetyTest extends TestCase
     {
         $cases = ['valid', 'hardlink', 'missing', 'not-regular', 'symlink', 'empty-metadata', 'open-failed',
             'stat-failed', 'inode-changed', 'device-changed', 'fifo-substituted', 'lstat-throw', 'open-throw', 'stat-throw'];
-        $script = 'namespace LiveStatsTailAcquisitionFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+        $rows = [];
+        foreach ($cases as $case) {
+            $success = in_array($case, ['valid', 'hardlink'], true);
+            $opened = !in_array($case, ['missing', 'not-regular', 'symlink', 'empty-metadata', 'lstat-throw'], true);
+            $acquired = $opened && !in_array($case, ['open-failed', 'open-throw'], true);
+            $expected = ['lstat'];
+            if ($opened) $expected[] = 'open';
+            if ($acquired) $expected[] = 'stat';
+            if ($success) $expected = array_merge($expected, ['stat', 'seek', 'read']);
+            if ($acquired) $expected[] = 'close';
+            array_push($rows, ...array_fill(0, substr($case, -6) === '-throw' ? 2 : 1,
+                [$success ? 'latest' : null, true, false, $expected, $opened ? ['rbn'] : []]));
+        }
+        $this->assertSame($rows, $this->pmssRunInlinePhpJson(
+            'namespace LiveStatsTailAcquisitionFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
 use function PMSS\Testing\ProcessFixture\{caseFailures, observe, releaseThenObserve};
 function is_link($path) { return false; }
 function is_file($path) { return true; }
@@ -71,12 +85,12 @@ function filesize($path) { throw new \RuntimeException('unexpected pathname size
 function fseek($handle, $offset) { return observe('seek', \fseek($handle, $offset)); }
 function stream_get_contents($handle, $length) { return observe('read', \stream_get_contents($handle, $length)); }
 function fclose($handle) { return releaseThenObserve('close', $handle, true); }
-PHP;
-        $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';';
+PHP
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
         // Exercise the shared inode matcher with injected metadata, rather than replacing it.
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'LiveStatsTailAcquisitionFixture',
-            ['filesystemStream.php', '../liveStats.php']);
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'LiveStatsTailAcquisitionFixture',
+            ['filesystemStream.php', '../liveStats.php'])
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as $case) {
     foreach (caseFailures($case) as $failure) {
@@ -85,21 +99,7 @@ foreach ($cases as $case) {
     }
 }
 echo json_encode($results);
-PHP;
-        $rows = [];
-        foreach ($cases as $case) {
-            $success = in_array($case, ['valid', 'hardlink'], true);
-            $opened = !in_array($case, ['missing', 'not-regular', 'symlink', 'empty-metadata', 'lstat-throw'], true);
-            $acquired = $opened && !in_array($case, ['open-failed', 'open-throw'], true);
-            $expected = ['lstat'];
-            if ($opened) $expected[] = 'open';
-            if ($acquired) $expected[] = 'stat';
-            if ($success) $expected = array_merge($expected, ['stat', 'seek', 'read']);
-            if ($acquired) $expected[] = 'close';
-            array_push($rows, ...array_fill(0, substr($case, -6) === '-throw' ? 2 : 1,
-                [$success ? 'latest' : null, true, false, $expected, $opened ? ['rbn'] : []]));
-        }
-        $this->assertSame($rows, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testTailReadStaysBoundedWhenTheLogGrows(): void
@@ -113,8 +113,8 @@ function stream_get_contents($handle, $length = -1) {
     \file_put_contents($GLOBALS['path'], $GLOBALS['append'], FILE_APPEND);
     return \stream_get_contents($handle, $length);
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/liveStats.php', 'LiveStatsTailGrowthFixture');
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/liveStats.php', 'LiveStatsTailGrowthFixture');
         $observe = <<<'PHP'
 $result = pmssLiveStatsLastLine($GLOBALS['path']);
 echo json_encode([$result, $GLOBALS['length'], !is_resource($GLOBALS['handle'])]);
@@ -159,7 +159,7 @@ PHP;
     private function faultResult(string $operation, string $type): array
     {
         $runtime = var_export(dirname(__DIR__, 2).'/runtime.php', true);
-        $script = <<<'PHP'
+        return $this->pmssRunInlinePhpJson(<<<'PHP'
 namespace LiveStatsTailFixture;
 function is_link($path) { return false; }
 function is_file($path) { return true; }
@@ -175,17 +175,16 @@ function filesize($path) { throw new \RuntimeException('unexpected pathname size
 function fseek($handle, $offset) { ++$GLOBALS['seeks']; return failAt('seek', 0); }
 function stream_get_contents($handle) { ++$GLOBALS['reads']; return failAt('read', "latest\n"); }
 function fclose($handle) { ++$GLOBALS['closes']; return \fclose($handle); }
-PHP;
-        $script .= "require {$runtime};".$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'LiveStatsTailFixture');
-        $script .= 'require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemStream.php', 'LiveStatsTailFixture', ['../liveStats.php']);
-        $script .= '[$GLOBALS["operation"], $type] = '.var_export([$operation, $type], true).';'.<<<'PHP'
+PHP
+            ."require {$runtime};".$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'LiveStatsTailFixture')
+            .'require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemStream.php', 'LiveStatsTailFixture', ['../liveStats.php'])
+            .'[$GLOBALS["operation"], $type] = '.var_export([$operation, $type], true).';'.<<<'PHP'
 $GLOBALS['failure'] = $type === '' ? null : new $type('tail failure');
 $GLOBALS['stats'] = $GLOBALS['seeks'] = $GLOBALS['reads'] = $GLOBALS['closes'] = 0;
 [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssLiveStatsLastLine', ['/unused/log']);
 echo json_encode([$result, $caught === $GLOBALS['failure'], $GLOBALS['closes'],
     is_resource($GLOBALS['stream']), $GLOBALS['seeks'], $GLOBALS['reads']]);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 }

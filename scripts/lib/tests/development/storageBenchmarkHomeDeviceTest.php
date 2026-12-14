@@ -202,22 +202,21 @@ class StorageBenchmarkHomeDeviceTest extends TestCase
 
     public function testFioReadonlyIsOptIn(): void
     {
-        $script = <<<'PHP'
+        $commands = $this->pmssRunInlinePhpJson(<<<'PHP'
 namespace HomeFioFixture;
 function pmssCreatePrivateTempFile($prefix) { return $GLOBALS['path']; }
 function runCommand($command, $verbose) { $GLOBALS['command'] = $command; return 0; }
 function file_get_contents($path) { return '{"jobs":[{"read":{"bw_bytes":1048576,"iops":10}}]}'; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php', 'HomeFioFixture', ['storageBenchmark/fio.php']);
-        $script .= '$GLOBALS["path"] = '.var_export($this->pmssMakeTempPath('pmss-home-fio-'), true).';'.<<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php', 'HomeFioFixture', ['storageBenchmark/fio.php'])
+            .'$GLOBALS["path"] = '.var_export($this->pmssMakeTempPath('pmss-home-fio-'), true).';'.<<<'PHP'
 $job = ['name' => 'test', 'rw' => 'read', 'bs' => '1M', 'iodepth' => 1, 'numjobs' => 1, 'direct' => 1];
 fioRun('/dev/example', 1048576, 1, $job);
 $ordinary = $GLOBALS['command'];
 $job['readonly'] = true;
 fioRun('/dev/example', 1048576, 1, $job);
 echo json_encode([$ordinary, $GLOBALS['command']]);
-PHP;
-        $commands = $this->pmssRunInlinePhpJson($script);
+PHP);
         $this->assertStringNotContainsString('--readonly', $commands[0]);
         $this->assertSame($commands[0].' --readonly', $commands[1]);
     }

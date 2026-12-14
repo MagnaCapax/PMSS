@@ -85,9 +85,9 @@ function pmssCommandCapture($command, $timeout) {
     $GLOBALS['calls'][] = [$command, $timeout];
     return $GLOBALS['capture'];
 }
-PHP;
-        $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/runtime.php', true).';';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandLookup.php', 'IopingCaptureFixture', ['ioping.php']);
+PHP
+            .'require_once '.var_export(dirname(__DIR__, 2).'/runtime.php', true).';'
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandLookup.php', 'IopingCaptureFixture', ['ioping.php']);
         $observe = <<<'PHP'
 $GLOBALS['calls'] = [];
 $results = [];

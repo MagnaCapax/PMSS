@@ -116,7 +116,7 @@ final class StorageHealthSnapshotNvmeTest extends TestCase
     public function testNulProbeOutputIsDiscardedBeforeParsing(): void
     {
         // Intercept capture and parsing: no nvme command or device is accessed.
-        $script = <<<'PHP'
+        $this->assertSame(array_fill(0, 13, [true, true, true]), array_values($this->pmssRunInlinePhpJson(<<<'PHP'
 namespace NvmeProbeOutputFixture;
 function pmssCommandPath($command) { return '/fixture/nvme'; }
 function pmssStorageHealthProbeCommand($kind, $kname, $command) { return ['command' => $command]; }
@@ -128,10 +128,9 @@ function pmssStorageHealthParseNvmeOutput($out, $disk, $previous, $timestamp) {
     ++$GLOBALS['parseCalls'];
     return \pmssStorageHealthParseNvmeOutput($out, $disk, $previous, $timestamp);
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/deviceProbe.php',
-            'NvmeProbeOutputFixture');
-        $script .= <<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/deviceProbe.php',
+            'NvmeProbeOutputFixture').<<<'PHP'
 $disk = ['path' => '/dev/nvme0n1', 'kname' => 'nvme0n1'];
 $previous = ['media_errors' => 2];
 $healthy = "critical_warning : 0\ntemperature : 42 C\nmedia_errors : 5\n";
@@ -161,8 +160,7 @@ foreach ($cases as $label => [$output, $unavailable]) {
         $GLOBALS['capture'] === [["nvme smart-log '/dev/nvme0n1' 2>/dev/null", 20]]];
 }
 echo json_encode($results);
-PHP;
-        $this->assertSame(array_fill(0, 13, [true, true, true]), array_values($this->pmssRunInlinePhpJson($script)));
+PHP)));
     }
 
     public function testSnapshotNvmeParsesMetricsAndFlags(): void
