@@ -89,6 +89,7 @@ class UserTransferRsyncExcludesTest extends TestCase
             '.trafficDataIngress', '.trafficDataIngressLocal', 'rTorrentLog', '.bonusQuota', '.bonusTraffic',
             '.trafficLimit', '.resourceData', '.billingId', '.billingServiceId', '.billingClientId',
             '.mcxPikkumies/pikkumies/local/file', '.hermes/file',
+            '.bashrc', '.rtorrentExecute.php', 'radarr-sonarr.txt', 'bin/support', 'bin/pmssSupport/mail.php',
         ];
         foreach (['', 'data/x/'] as $prefix) {
             foreach (array_merge($homeState, ['upload.pmss-tmp-123', 'dir.pmss-tmp-456/file']) as $path) {
@@ -98,6 +99,12 @@ class UserTransferRsyncExcludesTest extends TestCase
         // Exact state names must not swallow neighbouring customer files either.
         $this->pmssWriteFile($source.'/.rtorrent.rc.custom', 'custom');
         $this->pmssWriteFile($source.'/data/x/rTorrentLog.backup', 'backup');
+        // The target's freshly provisioned helper survives; customer shell files beside it still move (#1350).
+        $this->pmssWriteFile($source.'/.rtorrentRestart.php', 'source helper');
+        $this->pmssWriteFile($target.'/.rtorrentRestart.php', 'target helper');
+        foreach (['.bashrc.custom', '.bashrc.user', 'bin/customer-tool'] as $path) {
+            $this->pmssWriteFile($source.'/'.$path, $path);
+        }
         // Cross-seeding shares inodes across directories; equal bytes alone do not make a hardlink.
         $this->pmssWriteFile($source.'/data/payload', 'linked payload');
         $this->assertTrue(link($source.'/data/payload', $source.'/data/x/payload'));
@@ -125,6 +132,10 @@ class UserTransferRsyncExcludesTest extends TestCase
             }
         }
         $this->assertSame('custom', file_get_contents($target.'/.rtorrent.rc.custom'));
+        $this->assertSame('target helper', file_get_contents($target.'/.rtorrentRestart.php'));
+        foreach (['.bashrc.custom', '.bashrc.user', 'bin/customer-tool'] as $path) {
+            $this->assertSame($path, file_get_contents($target.'/'.$path), 'customer file missing: '.$path);
+        }
         $this->assertSame('backup', file_get_contents($target.'/data/x/rTorrentLog.backup'));
         $this->assertSame('linked payload', file_get_contents($target.'/data/x/payload'));
         $this->assertSame('linked payload', file_get_contents($target.'/data/independent'));

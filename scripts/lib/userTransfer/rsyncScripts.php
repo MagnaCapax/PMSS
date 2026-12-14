@@ -57,10 +57,33 @@ function pmssUserTransferSenderFiltersXattrs(?string $version): bool
     return version_compare($part[1].'.'.$part[2].'.'.($part[3] ?? '0'), '3.1.3', '>=');
 }
 
+/**
+ * Home-level files the updater delivers from /etc/skel and overwrites whenever they differ
+ * (the non-www entries of pmssUserApplySkeletonFiles()). The target was just provisioned with
+ * the current copies, so the source's older ones must not replace them (#1350).
+ */
+function pmssUserTransferTargetOwnedHomeFiles(): array
+{
+    $bin = ['mediaStackProwlarr.sh', 'mediaStackRadarr.sh', 'docker-install-lsio', 'dockerInstallLsio.php',
+        'dockerInstallLsioTorrent.php', 'dockerLsioSeed.php', 'dockerLsioSeedHttp.php', 'docker-install-wireguard.sh',
+        'docker-reclaim-ownership', 'pmssOpenClawProvider.php', 'pmssOpenClawKokkoArchive.php', 'pmssOpenClawKokko.php',
+        'install-openclaw', 'install-hermes', 'pmssHermesCli.php', 'pmssAccountAgent.php', 'pmssHermesRuntime.php',
+        'pmssHermesRelay.php', 'pmssHermesInstall.php', 'pikkumiesHermesUi.php', 'pikkumiesHermesAuth.php',
+        'pikkumiesHermesRuntime.php', 'install-pikkumies.sh', 'linuxserverInstall.sh', 'support', 'createWebPublicCerts',
+        'userShowLimits'];
+    $support = ['localFilesystem', 'localRead', 'localPath', 'localProcess', 'localValue', 'identity', 'collect', 'stream',
+        'config', 'envelope', 'sendmail', 'smtp', 'diagnostics', 'mail', 'request', 'supportCommand'];
+    return array_merge(['.rtorrentExecute.php', '.rtorrentRestart.php', '.rtorrentThrottleInit.php', '.bashrc',
+        'install-media-stack.sh', 'install-ai-tools.sh', '.scriptsInc.php', 'radarr-sonarr.txt'],
+        array_map(static function (string $name): string { return 'bin/'.$name; }, $bin),
+        array_map(static function (string $name): string { return 'bin/pmssSupport/'.$name.'.php'; }, $support));
+}
+
 function pmssUserTransferBuildRsyncMain(array $cfg): string
 {
     // Home-level state must not hide customer data with the same names deeper in the tree.
-    return pmssUserTransferBuildRsyncCommand($cfg, ['/home/'.$cfg['remoteUser'].'/'], [
+    $targetOwned = array_map(static function (string $path): string { return '/'.$path; }, pmssUserTransferTargetOwnedHomeFiles());
+    return pmssUserTransferBuildRsyncCommand($cfg, ['/home/'.$cfg['remoteUser'].'/'], array_merge([
         '/.rtorrent.rc', '/.config/qBittorrent/qBittorrent.conf', '/.qbittorrentPort', '/.config/pmss-user.json', '/.config/deluge/core.conf',
         '/.config/deluge/web.conf', '/.cache', '/www', '/session', '/www/rutorrent/share',
         '/.lighttpd', '/.logs', '/.local', '/.lighttpd.conf', '/.quota', '/.rtorrentExecuteRun', '/.trafficData',
@@ -69,7 +92,7 @@ function pmssUserTransferBuildRsyncMain(array $cfg): string
         '/.billingId', '/.billingServiceId', '/.billingClientId',
         '/.mcxPikkumies/pikkumies/local',
         '/.hermes',
-    ]);
+    ], $targetOwned));
 }
 
 function pmssUserTransferBuildRsyncFinal(array $cfg): string

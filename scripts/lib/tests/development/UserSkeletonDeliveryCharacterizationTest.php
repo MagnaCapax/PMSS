@@ -51,6 +51,18 @@ class UserSkeletonDeliveryCharacterizationTest extends TestCase
         $this->assertSame(['log', '[user:fixtur01] Root-stage skeleton delivery summary: 2 delivered, 1 failed'], end($result['events']));
     }
 
+    /** A home-level file the updater owns is never carried from a transfer source (#1350). */
+    public function testTransferKeepsTargetCopiesOfEveryHomeLevelManifestFile(): void
+    {
+        require_once dirname(__DIR__, 2).'/userTransfer/rsyncScripts.php';
+        $result = $this->trace('pmssUserApplySkeletonFiles', 'pmssUserApplySkeletonFiles(["user" => "fixtur01", "home" => "/fixture/home/fixtur01"]);');
+        $homeLevel = array_values(array_filter($result['files'], static function (string $file): bool { return strpos($file, 'www/') !== 0; }));
+        $targetOwned = \pmssUserTransferTargetOwnedHomeFiles();
+        sort($homeLevel);
+        sort($targetOwned);
+        $this->assertSame($homeLevel, $targetOwned);
+    }
+
     public function testWatchdogPreservesAllTargetSourceAndLabelArguments(): void
     {
         $result = $this->trace('pmssCheckGuiMain', '$GLOBALS["rc"] = pmssCheckGuiMain([]);');
