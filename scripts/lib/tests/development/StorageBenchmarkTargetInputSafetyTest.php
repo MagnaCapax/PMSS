@@ -98,7 +98,6 @@ $rows = [];
 // Surface notices as failures, including accidental indexing of an empty target.
 \PMSS\Testing\ProcessFixture\warningsThrow();
 foreach ($cases as $case) {
-    $GLOBALS['case'] = $case;
     [[$result, $error], $events] = operationObserve('pmssTestingOperationMessageCapture',
         [__NAMESPACE__.'\\storageBenchmarkRequireTargetDir', [$case[0], $case[1]], \RuntimeException::class]);
     $rows[] = [$result, $error, $events];

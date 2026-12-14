@@ -66,7 +66,6 @@ foreach ($cases as $case) {
     foreach ([true, false] as $scheduled) {
         if (!$scheduled && in_array($case, ['mode', 'exists', 'published-mode', 'stat', 'size', 'file', 'link'], true)) continue;
         foreach (caseKinds(caseFaultKeys($case, ['ok'])) as $kind) {
-            $GLOBALS['case'] = $case;
             $GLOBALS['removed'] = []; $GLOBALS['out'] = $GLOBALS['pipe'] = null;
             $size = null;
             [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssCustomerBackupArchiveWrite',

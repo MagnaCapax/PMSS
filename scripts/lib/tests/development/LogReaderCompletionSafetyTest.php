@@ -56,8 +56,7 @@ foreach ([true, false, new \RuntimeException('close'), new \Error('close')] as $
     foreach (['valid', 'read-false', 'open-false', 'open', 'read', 'decode', 'handler', 'eof'] as $stage) {
         $throwing = in_array($stage, ['open', 'read', 'decode', 'handler', 'eof'], true);
         foreach (caseFailures($stage, $throwing ? $stage : null) as $failure) {
-            $GLOBALS['stage'] = $stage;
-            $GLOBALS['closeResult'] = $closeResult; $GLOBALS['handle'] = null;
+            $GLOBALS['handle'] = null;
             $seen = [];
             [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssJsonLineFileEach',
                 ['/fixture/events.jsonl', static function ($row) use (&$seen) {

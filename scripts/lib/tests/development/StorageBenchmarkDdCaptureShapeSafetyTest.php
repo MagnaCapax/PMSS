@@ -45,7 +45,6 @@ PHP));
 $valid = true;
 foreach (['copied, 0.5 s, 2.1 MB/s', 'copied, 0 s, 0 MB/s',
     "copied, 00.50\ts,\t002.10 MB/s\n", 'copied, .5 s, 2.1 MB/s'] as $summary) {
-    $GLOBALS['summary'] = $summary;
     \preg_match('/[ \t]([0-9.]+)[ \t]+s,[ \t]+([0-9.]+)[ \t]+MB\/s/', $summary, $expected);
     [$result, $events] = operationObserve(__NAMESPACE__.'\measurement', [null, true]);
     $valid = $valid && $result === ['rc' => 0, 'mbps' => (float) $expected[2], 'secs' => (float) $expected[1]]

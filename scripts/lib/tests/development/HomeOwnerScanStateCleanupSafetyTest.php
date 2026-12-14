@@ -49,7 +49,6 @@ PHP
 $rows = [];
 foreach ($cases as [$writer, $case, $faults])
 foreach (caseKinds($faults, $faults !== []) as $kind) {
-    $GLOBALS['case'] = $case;
     $GLOBALS['writes'] = $GLOBALS['requests'] = [];
     $commit = $writer === 'commit';
     [$result, $caught, $live] = \pmssTestingStreamOperationCapture(

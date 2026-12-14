@@ -55,7 +55,6 @@ PHP;
 $rows = [];
 foreach ($cases as $case) {
     foreach (caseKinds(caseFaultKeys($case, ['success'])) as $kind) {
-        $GLOBALS['case'] = $case;
         $GLOBALS['removed'] = $GLOBALS['directories'] = [];
         $GLOBALS['open'] = $GLOBALS['content'] = null;
         $failure = 'stale';

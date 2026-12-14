@@ -73,7 +73,6 @@ PHP
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$number, $raw]) {
-    $GLOBALS['raw'] = $raw;
     foreach ([false, true] as $injected) {
         $rows[] = $number
             ? operationObserve(__NAMESPACE__.'\\pmssCgroupPolicyDeviceMajorMinorResolve',
