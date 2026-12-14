@@ -132,8 +132,7 @@ class NginxPublicNameNoArgsLogTest extends TestCase
     /** Render the three public templates and a main-host block under the template's logging section. */
     private function render(bool $upstream): array
     {
-        // An unprivileged test account's PATH may omit /usr/sbin, where Debian installs nginx.
-        $nginx = is_executable('/usr/sbin/nginx') ? '/usr/sbin/nginx' : trim((string) shell_exec('command -v nginx'));
+        $nginx = $this->pmssFindNginx();
         $curl = trim((string) shell_exec('command -v curl'));
         if ($nginx === '' || $curl === '') {
             throw new SkipTest('Needs nginx and curl on the testing machine');

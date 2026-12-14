@@ -451,7 +451,7 @@ FIXTURE;
 
     public function testGeneratedPanelLocationsParseWhenNginxIsAvailable(): void
     {
-        $nginx = trim((string) @shell_exec('command -v nginx 2>/dev/null'));
+        $nginx = $this->pmssFindNginx();
         if ($nginx === '') throw new SkipTest('nginx is unavailable');
         $root = $this->pmssMakeTempDir('pmss-panel-nginx-', 0700);
         $panel = strstr($this->pmssReadRepoFile('etc/seedbox/config/template.nginx-user'), 'location /user-##username/', true);

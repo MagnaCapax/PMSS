@@ -364,6 +364,12 @@ abstract class TestCase
         return is_string($base) && $base !== '' ? $base : sys_get_temp_dir();
     }
 
+    /** Path of the nginx binary, or '' when absent: an unprivileged test account's PATH may omit /usr/sbin, where Debian installs it. */
+    protected function pmssFindNginx(): string
+    {
+        return is_executable('/usr/sbin/nginx') ? '/usr/sbin/nginx' : trim((string) shell_exec('command -v nginx 2>/dev/null'));
+    }
+
     /** Create a unique temporary directory for hermetic tests. */
     protected function pmssMakeTempDir(string $prefix, int $mode = 0755): string
     {

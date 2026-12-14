@@ -26,8 +26,7 @@ class NginxPublicListingPrivacyTest extends TestCase
     /** Run the rendered HTTP and HTTPS location bodies over private sockets on the testing machine. */
     public function testNginxFiltersRootAndNestedListingsButPreservesOtherContent(): void
     {
-        // An unprivileged test account's PATH may omit /usr/sbin, where Debian installs nginx.
-        $nginx = is_executable('/usr/sbin/nginx') ? '/usr/sbin/nginx' : trim((string) shell_exec('command -v nginx'));
+        $nginx = $this->pmssFindNginx();
         $curl = trim((string) shell_exec('command -v curl'));
         if ($nginx === '' || $curl === '') {
             throw new SkipTest('Needs nginx with http_sub_module and curl on the testing machine');

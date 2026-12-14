@@ -25,7 +25,7 @@ class NginxDefaultTlsTemplateTest extends TestCase
 
     public function testRenderedFixturePassesNginxSyntaxWhenAvailable(): void
     {
-        $nginx = trim((string) shell_exec('command -v nginx'));
+        $nginx = $this->pmssFindNginx();
         if ($nginx === '') {
             throw new SkipTest('nginx binary unavailable');
         }
