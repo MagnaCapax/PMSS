@@ -210,23 +210,6 @@ class ManagedPathTest extends TestCase
         $this->pmssAssertMessagesContain($messages, 'timestamped backup paths already exist for '.$path);
     }
 
-    public function testManagedWritePreservesOriginalWhenBackupCandidatesAreFull(): void
-    {
-        $path = $this->pmssMakeTempDir('pmss-env-write-backup-full-').'/managed.conf';
-        $this->pmssWriteFile($path, "before\n");
-        $timestamp = date('YmdHis');
-        for ($attempt = 0; $attempt < 10; $attempt++) {
-            $this->pmssWriteFile(\pmssManagedPathBackupCandidate($path, $timestamp, $attempt), "occupied\n");
-        }
-        $messages = [];
-
-        $this->assertFalse(\pmssWriteManagedPathFileWithBackup(
-            $path, ['after'], 'test target', $this->pmssMakeArrayLogger($messages)
-        ));
-        $this->assertEquals("before\n", file_get_contents($path));
-        $this->pmssAssertMessagesContain($messages, 'timestamped backup paths already exist for '.$path);
-    }
-
     public function testManagedWriteWithBackupRejectsSymlinkTarget(): void
     {
         $root = $this->pmssMakeTempDir('pmss-env-write-backup-link-');

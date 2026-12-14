@@ -16,6 +16,35 @@ class ManagedPathTransactionCharacterizationTest extends TestCase
         }
     }
 
+    public function testManagedWritePreservesOriginalWhenBackupCandidatesAreFull(): void
+    {
+        $path = $this->pmssMakeTempDir('pmss-env-write-backup-full-').'/managed.conf';
+        $this->pmssWriteFile($path, "before\n");
+        $timestamp = '20260102030407';
+        for ($attempt = 0; $attempt < 10; $attempt++) {
+            $this->pmssWriteFile(\pmssManagedPathBackupCandidate($path, $timestamp, $attempt), "occupied\n");
+        }
+        // Pin only the child clock so fixture preparation cannot cross a timestamp boundary.
+        $script = 'namespace ManagedPathFullBackupFixture; function date($format) { return '.var_export($timestamp, true).'; }'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/update/managedPath.php'), true).';'
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/managedPathBackup.php', 'ManagedPathFullBackupFixture')
+            .'$path = '.var_export($path, true).';'.<<<'PHP'
+$messages = [];
+$logger = static function ($line) use (&$messages) { $messages[] = $line; };
+$result = pmssWriteManagedPathFileWithBackup($path, ['after'], 'test target', $logger);
+echo json_encode([$result, $messages]);
+PHP;
+        [$result, $messages] = $this->pmssRunInlinePhpJson($script);
+
+        $this->assertFalse($result);
+        $this->assertEquals("before\n", file_get_contents($path));
+        $this->pmssAssertMessagesContain($messages, 'timestamped backup paths already exist for '.$path);
+        $this->assertSame(10, count(glob($path.'.pmss-backup-*') ?: []));
+        for ($attempt = 0; $attempt < 10; $attempt++) {
+            $this->assertSame("occupied\n", file_get_contents(\pmssManagedPathBackupCandidate($path, $timestamp, $attempt)));
+        }
+    }
+
     public function testBackupPublicationSnapshot(): void
     {
         $root = $this->pmssMakeTempDir('pmss-managed-transaction-');

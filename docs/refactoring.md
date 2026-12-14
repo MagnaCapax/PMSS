@@ -1253,6 +1253,14 @@ unless cleanup itself throws, retaining PHP's usual exception precedence.
 `ManagedPathBackupSafetyTest` checks these fault paths with memory streams on
 the testing machine; normal warnings, copy bytes and successful backups stay unchanged.
 
+The exhausted-backup write scenario lives in `ManagedPathTransactionCharacterizationTest`
+and pins the child namespace's clock through the existing library loader. All ten
+occupied candidates therefore match the writer's timestamp regardless of wall-clock
+rollover. Refusal, original contents and warning assertions remain intact; the
+scenario also checks that every occupied backup retains its bytes. Production
+timestamp selection and collision handling are unchanged. Tests run on the testing
+machine; devbox verification checks changed-file PHP syntax only.
+
 Snapshot log writers ignore invalid, closed, and non-stream handles without
 consuming unrelated resources. Task cleanup tolerates a callback closing its
 stream, so its return value or original exception survives and the prior umask
