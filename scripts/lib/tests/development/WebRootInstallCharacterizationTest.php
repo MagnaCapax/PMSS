@@ -2,10 +2,10 @@
 namespace PMSS\Tests;
 
 /** Characterize streamed web-root installation commands, bytes and accounting. */
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/update/users/webRootReconcile.php';
 
-class WebRootInstallCharacterizationTest extends TestCase
+class WebRootInstallCharacterizationTest extends FunctionObservationTestCase
 {
     public function testLegacyIncludesExposeTheCompleteRecoverySurfaceWithoutOutput(): void
     {
@@ -28,7 +28,8 @@ class WebRootInstallCharacterizationTest extends TestCase
     public function testStreamedInstallRetainsCommandsBytesRefusalsAndFaults(): void
     {
         // Export the real installer; no account command or filesystem mutation runs here.
-        $script = 'namespace WebRootInstallFixture; require_once '.var_export(dirname(__DIR__, 2).'/runtime/commandShell.php', true).';'
+        $script = $this->pmssObservationFunctionsFixture('WebRootInstallFixture', ['pmssUserWebRootReconcileInstallFile'],
+            'require_once '.var_export(dirname(__DIR__, 2).'/runtime/commandShell.php', true).';'
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 use function pmssTestingOperationCapture;
 function pmssReadRegularFileContents($path) {
@@ -41,8 +42,7 @@ function pmssUserWebRootMigrationRun($user, $home, $paths, $command, $content) {
     if ($GLOBALS['mode'] === 'run-throw') throw $GLOBALS['fault'];
     return $GLOBALS['mode'] !== 'refused';
 }
-PHP;
-        $script .= \pmssTestingFunctionExport('pmssUserWebRootReconcileInstallFile', 'WebRootInstallFixture');
+PHP, []);
         $script .= <<<'PHP'
 $results = [];
 foreach (['success', 'refused', 'missing', 'no-account', 'read-throw', 'run-throw'] as $mode) {

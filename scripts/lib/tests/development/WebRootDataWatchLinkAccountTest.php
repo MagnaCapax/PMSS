@@ -1,13 +1,13 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/update.php';
 require_once dirname(__DIR__, 2).'/update/users/filesystem.php';
 require_once dirname(__DIR__, 2).'/testing/filesystem.php';
 
 /** www/data and www/watch are restored by the account runner, never by root, and found links stay (#1362). */
-class WebRootDataWatchLinkAccountTest extends TestCase
+class WebRootDataWatchLinkAccountTest extends FunctionObservationTestCase
 {
     private $homeRoot;
     private $home;
@@ -71,7 +71,7 @@ class WebRootDataWatchLinkAccountTest extends TestCase
     /** Run the real writer in a child that records each account run; race plants a link first. */
     private function ensure(string $mode, string $plant = ''): array
     {
-        $script = 'namespace DataWatchLinkFixture; ob_start();';
+        $script = 'ob_start();';
         foreach (['update.php', 'update/users/context.php', 'update/users/filesystem.php', 'update/users/webRoot.php'] as $file) {
             $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/'.$file, true).';';
         }
@@ -83,7 +83,7 @@ function pmssUserWebRootMigrationRun($user, $home, $paths, $command, $input = nu
     return $GLOBALS['mode'] !== 'refuse' && \pmssUserWebRootMigrationRun($user, $home, $paths, $command, $input);
 }
 PHP;
-        $script .= \pmssTestingFunctionExport('pmssUserEnsureWebRootSymlinks', 'DataWatchLinkFixture')
+        $script = $this->pmssObservationFunctionsFixture('DataWatchLinkFixture', ['pmssUserEnsureWebRootSymlinks'], $script, [])
             .'$GLOBALS["runs"] = $GLOBALS["logs"] = []; $GLOBALS["mode"] = '.var_export($mode, true).';'
             .'$GLOBALS["plant"] = '.var_export($plant, true).'; pmssUserEnsureWebRootSymlinks(["user" => '
             .var_export(basename($this->home), true).', "home" => '.var_export($this->home, true).']);'

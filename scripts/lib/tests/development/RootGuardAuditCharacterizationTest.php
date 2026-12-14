@@ -2,23 +2,22 @@
 /** Lock audit bytes, callback order and process-group signaling in scripts/lib/arrRootGuard.php. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/arrRootGuard.php';
 
-final class RootGuardAuditCharacterizationTest extends TestCase
+final class RootGuardAuditCharacterizationTest extends FunctionObservationTestCase
 {
     private function fixtureScript(): string
     {
-        $script = 'namespace RootGuardAuditFixture;'.<<<'PHP'
+        // Rebind the global callback literal to the exported helper beside the signal shims.
+        return $this->pmssObservationFunctionsFixture('RootGuardAuditFixture',
+            ['pmssRootGuardAuditAndKill', 'pmssRootGuardSignal'], <<<'PHP'
 function pmssRootGuardScan(...$args) { $GLOBALS['events'][] = ['scan', $args]; return $GLOBALS['processes']; }
 function function_exists($name) { return $GLOBALS['hasPgid']; }
 function posix_getpgid($pid) { $GLOBALS['events'][] = ['pgid', $pid]; return $GLOBALS['pgid']; }
 function posix_kill($pid, $signal) { $GLOBALS['events'][] = ['kill', $pid, $signal]; return $GLOBALS['result']; }
 $events = [];
-PHP;
-        // Rebind the global callback literal to the exported helper beside the signal shims.
-        return $script.\pmssTestingFunctionExports(['pmssRootGuardAuditAndKill', 'pmssRootGuardSignal'],
-            'RootGuardAuditFixture', ["'pmssRootGuardSignal'" => "__NAMESPACE__.'\\\\pmssRootGuardSignal'"]);
+PHP, [], ["'pmssRootGuardSignal'" => "__NAMESPACE__.'\\\\pmssRootGuardSignal'"]);
     }
 
     public function testAuditBytesCountsAndInjectedSignalOrder(): void

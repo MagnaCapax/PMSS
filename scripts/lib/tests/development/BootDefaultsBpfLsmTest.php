@@ -2,10 +2,10 @@
 /** Cover BPF-LSM convergence in scripts/lib/update/systemPrep/bootDefaultsGrub.php. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/update/systemPrep.php';
 
-class BootDefaultsBpfLsmTest extends TestCase
+class BootDefaultsBpfLsmTest extends FunctionObservationTestCase
 {
     private const DEFAULTS = 'landlock,lockdown,yama,integrity,apparmor';
     private const ACTIVE = "lockdown,capability,landlock,yama,apparmor,ima,evm\n";
@@ -72,11 +72,9 @@ class BootDefaultsBpfLsmTest extends TestCase
     public function testBootDefaultsPersistsBeforeActivation(): void
     {
         // Export scripts/lib/update/systemPrep/bootDefaults.php; all host I/O is intercepted.
-        $library = 'require_once '.var_export($this->pmssRepoPath('scripts/lib/update/systemPrep.php'), true).';'
-            .\pmssTestingFunctionExports(['pmssEnsureBootDefaults', 'pmssBootDefaultsEnsureBpfLsm'], 'BootBpfFixture');
         foreach ([true, false] as $writeOk) {
-            $result = $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace BootBpfFixture;
+            $result = $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('BootBpfFixture',
+                ['pmssEnsureBootDefaults', 'pmssBootDefaultsEnsureBpfLsm'], <<<'PHP'
 function pmssBootDefaultsEnsureProcHidepid($path, $log) {}
 function is_readable($path) { return true; }
 function file($path, $flags) { return ['GRUB_CMDLINE_LINUX_DEFAULT="quiet"']; }
@@ -92,7 +90,8 @@ function pmssWriteManagedPathFileWithBackup($path, $lines, $kind, $log) {
 }
 function pmssBootDefaultsApplyGrubChanges($changed, $path, $option, $log) { $GLOBALS['activated'] = $changed; }
 PHP
-                .$library.'$GLOBALS["writeOk"] = '.var_export($writeOk, true).';'
+                .'require_once '.var_export($this->pmssRepoPath('scripts/lib/update/systemPrep.php'), true).';', [])
+                .'$GLOBALS["writeOk"] = '.var_export($writeOk, true).';'
                 .'\BootBpfFixture\pmssEnsureBootDefaults(static function ($message) {});'
                 .'echo json_encode([$GLOBALS["written"], $GLOBALS["activated"], $GLOBALS["reads"]]);');
             $this->pmssAssertArraySubsetSame([0 => ['/etc/default/grub', [

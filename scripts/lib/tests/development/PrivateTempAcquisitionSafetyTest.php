@@ -1,15 +1,16 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../runtime/filesystem.php';
 
 /** Exercise scripts/lib/runtime/filesystemTemp.php acquisition with memory-only filesystem faults. */
-class PrivateTempAcquisitionSafetyTest extends TestCase
+class PrivateTempAcquisitionSafetyTest extends FunctionObservationTestCase
 {
     private function observe(array $cases): array
     {
-        $script = 'namespace PrivateTempAcquisitionFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        $script = $this->pmssObservationFunctionsFixture('PrivateTempAcquisitionFixture', ['pmssPrivateTempPrefixIsSafe', 'pmssCreatePrivateTempFile', 'pmssCreatePrivateTempDir'],
+            'require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 use function pmssTestingOperationCapture;
 function operation($name) {
     $GLOBALS['calls'][$name] = ($GLOBALS['calls'][$name] ?? 0) + 1;
@@ -58,8 +59,7 @@ function mkdir($path, $mode) {
 function chmod($path, $mode) { $GLOBALS['modes']['chmod'] = $mode; return operation('chmod'); }
 function pmssPrivateTempDirRealpath($path, $prefix) { return operation('directory-verify') ? $path : null; }
 function rmdir($path) { $GLOBALS['cleanup'][] = 'rmdir'; $GLOBALS['node'] = null; return true; }
-PHP;
-        $script .= \pmssTestingFunctionExports(['pmssPrivateTempPrefixIsSafe', 'pmssCreatePrivateTempFile', 'pmssCreatePrivateTempDir'], 'PrivateTempAcquisitionFixture');
+PHP, []);
         $script .= '$cases = '.var_export($cases, true).';';
         $script .= <<<'PHP'
 $rows = [];

@@ -2,23 +2,23 @@
 /** Lock scan results and read order across scripts/lib/arrRootGuard.php and arrRootGuard/proc.php. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/arrRootGuard.php';
 
-final class RootGuardSelectionCharacterizationTest extends TestCase
+final class RootGuardSelectionCharacterizationTest extends FunctionObservationTestCase
 {
     /** Intercept every proc operation; no host processes, sockets or filesystem entries are inspected. */
     private function fixtureScript(): string
     {
-        $script = 'namespace RootGuardSelectionFixture; require_once '
+        return $this->pmssObservationFunctionsFixture('RootGuardSelectionFixture',
+            ['pmssRootGuardScan', 'pmssRootGuardProcessUid', 'pmssRootGuardListeningSocketInodes',
+                'pmssRootGuardProcessHasListeningPort'], 'require_once '
             .var_export($this->pmssRepoPath('scripts/lib/arrRootGuard.php'), true).';'.<<<'PHP'
 function glob($path, $flags = 0) { $GLOBALS['events'][] = 'glob '.$path; return $GLOBALS['paths'][$path] ?? []; }
 function readlink($path) { $GLOBALS['events'][] = 'link '.$path; return $GLOBALS['links'][$path] ?? false; }
 function file_get_contents($path) { $GLOBALS['events'][] = 'read '.$path; return $GLOBALS['status'][$path] ?? false; }
 function file($path, $flags) { $GLOBALS['events'][] = 'table '.$path; return $GLOBALS['tables'][$path] ?? false; }
-PHP;
-        return $script.\pmssTestingFunctionExports(['pmssRootGuardScan', 'pmssRootGuardProcessUid',
-            'pmssRootGuardListeningSocketInodes', 'pmssRootGuardProcessHasListeningPort'], 'RootGuardSelectionFixture');
+PHP, []);
     }
 
     public function testScanSnapshotAndAcquisitionOrder(): void

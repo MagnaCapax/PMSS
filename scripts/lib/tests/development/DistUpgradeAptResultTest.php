@@ -1,14 +1,14 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/update/distUpgrade.php';
 
 /**
  * The apt phase of a dist-upgrade must report failure when apt fails, so update.php stops with
  * EXIT_DIST instead of logging "Dist-upgrade complete" on a host that never upgraded.
  */
-class DistUpgradeAptResultTest extends TestCase
+class DistUpgradeAptResultTest extends FunctionObservationTestCase
 {
     public function testOnlyTheFullUpgradeResultDecidesTheAptPhase(): void
     {
@@ -61,14 +61,16 @@ class DistUpgradeAptResultTest extends TestCase
             'error' => [null, null, '7200', \Error::class],
         ] as $scenario => [$aptTimeout, $callerTimeout, $seen, $throw]) {
             // Exercise scripts/lib/runtime/commandEnvironment.php through the locked wrapper with a recording runner.
-            $run = $this->pmssRunInlinePhpJson('namespace DistUpgradeAptDeadline; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'
+            $run = $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('DistUpgradeAptDeadline',
+                ['pmssCommandWithTimeout', 'pmssDistUpgradeAptTimeoutSeconds', 'pmssDistUpgradeRunLockedCommand'],
+                'require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'
                 .($aptTimeout === null ? 'putenv("PMSS_DIST_UPGRADE_APT_TIMEOUT");' : 'putenv("PMSS_DIST_UPGRADE_APT_TIMEOUT='.$aptTimeout.'");')
                 .($callerTimeout === null ? 'putenv("PMSS_COMMAND_TIMEOUT");' : 'putenv("PMSS_COMMAND_TIMEOUT='.$callerTimeout.'");')
                 .'$GLOBALS["seen"] = null; $GLOBALS["throw"] = '.var_export($throw, true).';'
                 .'function pmssEnvReadDigits($key) { return (($v = getenv($key)) !== false && ctype_digit($v)) ? (int) $v : null; }'
                 .'function pmssDistUpgradeWaitForLocksOrLog($message) { return true; }'
-                .'function runCommand($command, $verbose, $logger, $tty) { $GLOBALS["seen"] = (string) getenv("PMSS_COMMAND_TIMEOUT"); if ($class = $GLOBALS["throw"]) { throw new $class("x"); } return 0; }'
-                .\pmssTestingFunctionExports(['pmssCommandWithTimeout', 'pmssDistUpgradeAptTimeoutSeconds', 'pmssDistUpgradeRunLockedCommand'], 'DistUpgradeAptDeadline', ["'runCommand'" => var_export('DistUpgradeAptDeadline\\runCommand', true)])
+                .'function runCommand($command, $verbose, $logger, $tty) { $GLOBALS["seen"] = (string) getenv("PMSS_COMMAND_TIMEOUT"); if ($class = $GLOBALS["throw"]) { throw new $class("x"); } return 0; }',
+                [], ["'runCommand'" => var_export('DistUpgradeAptDeadline\\runCommand', true)])
                 .'[$rc, $error] = pmssTestingOperationCapture(__NAMESPACE__."\\\\pmssDistUpgradeRunLockedCommand", ["apt-get full-upgrade", "lock"]);'
                 .'$after = getenv("PMSS_COMMAND_TIMEOUT");'
                 .'echo json_encode(["rc" => $error === null ? $rc : get_class($error), "seen" => $GLOBALS["seen"], "after" => $after === false ? "unset" : $after]);');
@@ -79,16 +81,16 @@ class DistUpgradeAptResultTest extends TestCase
     /** Run the real apt-phase functions against scripted command results. */
     private function runAptPhase(array $rcs): array
     {
-        return $this->pmssRunInlinePhpJson('namespace DistUpgradeAptResult;'
-            .'$GLOBALS["rcs"] = '.var_export($rcs, true).'; $GLOBALS["commands"] = []; $GLOBALS["logs"] = [];'
+        return $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('DistUpgradeAptResult',
+            ['pmssExecuteUpgrade', 'pmssRunUpgradeWithRecovery'],
+            '$GLOBALS["rcs"] = '.var_export($rcs, true).'; $GLOBALS["commands"] = []; $GLOBALS["logs"] = [];'
             .'function pmssDistUpgradeAptEnv() { return ["ENV", false]; }'
             .'function pmssDistUpgradeAptCommand($env, $action) { return $env." apt-get ".$action; }'
             .'function logMessage($message) { $GLOBALS["logs"][] = $message; }'
             .'function pmssDistUpgradeRunLockedCommand($command, $lockMessage, $inheritTty = false) {'
             .'  $GLOBALS["commands"][] = $command;'
             .'  if (!empty($GLOBALS["rcs"][$command])) { return array_shift($GLOBALS["rcs"][$command]); }'
-            .'  return 0; }'
-            .\pmssTestingFunctionExports(['pmssExecuteUpgrade', 'pmssRunUpgradeWithRecovery'], 'DistUpgradeAptResult')
+            .'  return 0; }', [])
             .'echo json_encode(["result" => pmssExecuteUpgrade(), "commands" => $GLOBALS["commands"], "logs" => $GLOBALS["logs"]]);');
     }
 }

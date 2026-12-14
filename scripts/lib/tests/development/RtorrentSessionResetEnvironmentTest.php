@@ -1,16 +1,16 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../runtime/filesystem.php';
 
 /** Simulate storage and account failures without probing the host or launching services. */
-final class RtorrentSessionResetEnvironmentTest extends TestCase
+final class RtorrentSessionResetEnvironmentTest extends FunctionObservationTestCase
 {
     private function observe(array $case, bool $missing = false): array
     {
-        return $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace RtorrentSessionEnvironmentFixture;
+        return $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('RtorrentSessionEnvironmentFixture',
+            ['pmssPathExistsOrLink'], <<<'PHP'
 function rtorrentProcessUserTargetPathIsSafe(...$args) { return $GLOBALS['case']['safe'] ?? true; }
 function is_dir($path) { return $GLOBALS['case']['sessionExists'] ?? true; }
 function disk_free_space($path) { $GLOBALS['spacePaths'][] = $path; return array_shift($GLOBALS['case']['space']); }
@@ -37,8 +37,7 @@ function pmssCheckRtorrentStaggerAfterRecentReboot(...$args) { return true; }
 function rtorrentProcessStart(...$args) { $GLOBALS['events'][] = 'start'; return 0; }
 function pmssCheckRtorrentHandleEscalatedStartFailure(...$args) { $GLOBALS['events'][] = 'escalate'; }
 function pmssUserLog($user, $message) { $GLOBALS['accountLog'][] = [$user, $message]; }
-PHP
-            .\pmssTestingFunctionExport('pmssPathExistsOrLink', 'RtorrentSessionEnvironmentFixture')
+PHP, [])
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/sessionResetPreflight.php',
                 'RtorrentSessionEnvironmentFixture', ['watchdogMissing.php'])
             .'$GLOBALS["case"] = '.var_export($case + ['space' => [1048576, 1048576]], true)

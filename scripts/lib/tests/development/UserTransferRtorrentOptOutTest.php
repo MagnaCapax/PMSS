@@ -1,11 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/userTransfer/rtorrentRestart.php';
 
 /** GH#869: restart requests honour opt-out before marker writes or execution. */
-class UserTransferRtorrentOptOutTest extends TestCase
+class UserTransferRtorrentOptOutTest extends FunctionObservationTestCase
 {
     public function testOptOutStopsRealAndDryRunRequestsIncludingLinkedMarkers(): void
     {
@@ -46,8 +46,8 @@ class UserTransferRtorrentOptOutTest extends TestCase
         }
 
         // Export the real request function; replace every mutating operation with a recorder.
-        $script = <<<'PHP'
-namespace TransferRtorrentOptOutFixture;
+        $script = $this->pmssObservationFunctionsFixture('TransferRtorrentOptOutFixture',
+            ['pmssUserTransferRequestRtorrentRestart'], <<<'PHP'
 function logMessage($message) { $GLOBALS['events'][] = ['log', $message]; }
 function pmssEnvFlagEnabled($key) { return $GLOBALS['dryRun']; }
 function pmssUserTransferIsPathWithinHome($path, $home) { return true; }
@@ -63,8 +63,7 @@ function is_file($path) {
     if (\is_link($path)) throw new \RuntimeException('Unexpected symlink target probe');
     return \is_file($path);
 }
-PHP;
-        $script .= \pmssTestingFunctionExport('pmssUserTransferRequestRtorrentRestart', 'TransferRtorrentOptOutFixture');
+PHP, []);
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$home, $dryRun]) {

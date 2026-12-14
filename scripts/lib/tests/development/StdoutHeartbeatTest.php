@@ -1,11 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/runtime/stdoutHeartbeat.php';
 
-final class StdoutHeartbeatTest extends TestCase
+final class StdoutHeartbeatTest extends FunctionObservationTestCase
 {
     public function testTtyDecisionAndIntervalGuard(): void
     {
@@ -28,8 +28,7 @@ final class StdoutHeartbeatTest extends TestCase
     /** Failed observations must not publish a child PID or leave its handle behind. */
     public function testStartChecksParentPidAndChildStatus(): void
     {
-        $script = <<<'PHP'
-namespace HeartbeatStatusFixture;
+        $script = $this->pmssObservationFunctionsFixture('HeartbeatStatusFixture', ['pmssProcessTerminateAndClose'], <<<'PHP'
 function getmypid() { return $GLOBALS['parent']; }
 function proc_open($command, $descriptor, &$pipes) {
     ++$GLOBALS['opened'];
@@ -39,8 +38,7 @@ function proc_get_status($process) { return $GLOBALS['status']; }
 function register_shutdown_function($callback) {}
 function proc_terminate($process) { ++$GLOBALS['stopped']; return true; }
 function proc_close($process) { ++$GLOBALS['closed']; return \proc_close($process); }
-PHP;
-        $script .= \pmssTestingFunctionExport('pmssProcessTerminateAndClose', 'HeartbeatStatusFixture');
+PHP, []);
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/stdoutHeartbeat.php', 'HeartbeatStatusFixture');
         $observe = <<<'PHP'
 $GLOBALS['opened'] = $GLOBALS['stopped'] = $GLOBALS['closed'] = 0;

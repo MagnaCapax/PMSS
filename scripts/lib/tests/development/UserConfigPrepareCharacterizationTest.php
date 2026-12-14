@@ -2,14 +2,14 @@
 /** Characterize scripts/lib/user/userConfigPrepare.php without account or service mutations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/user/userConfigRuntime.php';
 
-class UserConfigPrepareCharacterizationTest extends TestCase
+class UserConfigPrepareCharacterizationTest extends FunctionObservationTestCase
 {
     public function testModesPersistenceAndRefusalsRetainTheirTrace(): void
     {
-        $script = 'namespace UserConfigPrepareFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';';
+        $script = 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';';
         foreach (['user/userConfigCli.php', 'cli/optionParser.php', 'user/bonusQuota.php', 'user/userConfigRuntime.php'] as $file) {
             $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/'.$file, true).';';
         }
@@ -44,7 +44,7 @@ function runStep($label, $command) {
     $GLOBALS['events'][] = [$label, $command]; return $GLOBALS['case'] === 'refresh-failed' ? 1 : 0;
 }
 PHP;
-        $script .= \pmssTestingFunctionExports(['pmssUserConfigPrepare', 'pmssUserConfigWelcomeOnlyPersist'], 'UserConfigPrepareFixture', [
+        $script = $this->pmssObservationFunctionsFixture('UserConfigPrepareFixture', ['pmssUserConfigPrepare', 'pmssUserConfigWelcomeOnlyPersist'], $script, [], [
             'die(' => 'fixtureDie(', 'exit(0)' => 'fixtureExit(0)',
             'InvalidArgumentException' => '\\InvalidArgumentException',
         ]);

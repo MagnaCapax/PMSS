@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/update/systemPrep/systemdSlicesEnsure.php';
 
-class SystemdSlicesCharacterizationTest extends TestCase
+class SystemdSlicesCharacterizationTest extends FunctionObservationTestCase
 {
     /** Snapshot complete setup traces, including bytes, diagnostics and failure boundaries. */
     public function testSetupPreservesPolicyAndOperationOrder(): void
@@ -65,14 +65,14 @@ class SystemdSlicesCharacterizationTest extends TestCase
         ];
         foreach ($cases as $caseName => $options) {
             // Reflect the actual production helpers with in-memory dependencies.
-            $script = 'namespace SystemdSlicesCharacterization; require '.var_export($this->pmssRepoPath('scripts/lib/tests/fixtures/systemdSlicesCharacterization.php'), true).';';
             $functions = ['pmssNumericInt', 'pmssIntAdd', 'pmssCgroupPolicyPositiveIntSetting', 'pmssCgroupPolicyIoPairs', 'pmssCgroupPolicyIoPairSpecs', 'pmssCgroupPolicyPositiveValue',
                 'pmssConfigTextRows', 'pmssConfigRows', 'pmssConfigLineColumns', 'pmssConfigLineTrimmed', 'pmssTextLines'];
             foreach (get_defined_functions()['user'] as $name) {
                 $function = new \ReflectionFunction($name);
                 if (strpos(basename($function->getFileName()), 'systemdSlice') === 0) $functions[] = $name;
             }
-            $script .= \pmssTestingFunctionExports($functions, 'SystemdSlicesCharacterization');
+            $script = $this->pmssObservationFunctionsFixture('SystemdSlicesCharacterization', $functions,
+                'require '.var_export($this->pmssRepoPath('scripts/lib/tests/fixtures/systemdSlicesCharacterization.php'), true).';', []);
             $script .= '$GLOBALS["sliceCase"] = '.var_export($options, true).'; $GLOBALS["sliceTrace"] = [];';
             $script .= 'pmssEnsureSystemdSlices(static function ($message) { record(["log", $message]); });';
             $trace = $this->pmssRunInlinePhpJson($script.'echo json_encode($GLOBALS["sliceTrace"]);');

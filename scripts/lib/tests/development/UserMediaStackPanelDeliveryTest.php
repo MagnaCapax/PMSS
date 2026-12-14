@@ -1,13 +1,13 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/update.php';
 require_once dirname(__DIR__, 2).'/update/users.php';
 
 /** Readback regressions for the coupled account panel files (Refs #953). */
-class UserMediaStackPanelDeliveryTest extends TestCase
+class UserMediaStackPanelDeliveryTest extends FunctionObservationTestCase
 {
     private $home;
     private $skel;
@@ -92,8 +92,7 @@ class UserMediaStackPanelDeliveryTest extends TestCase
     public function testEnvironmentReturnsIncompleteReasonAfterHandlers(): void
     {
         // Export only the controller; its ordinary service work is recorded in memory.
-        $script = <<<'PHP'
-namespace MediaStackDeliveryFixture;
+        $script = $this->pmssObservationFunctionsFixture('MediaStackDeliveryFixture', ['pmssUpdateUserEnvironment'], <<<'PHP'
 function pmssBuildUserWebRootContext($user, $sha, &$reason) { return $GLOBALS['ctx']; }
 function pmssUserReconcileWebRoot($ctx) { return true; }
 function pmssBuildUserContext($user, $sha, &$reason) { return $GLOBALS['ctx']; }
@@ -102,11 +101,10 @@ function pmssUserEnvironmentHandlers() { return [__NAMESPACE__.'\\fixtureHandler
 function fixtureHandler($ctx) { $GLOBALS['handled'] = true; }
 function pmssTorrentClientsPostSetupConverge($user, $home) {}
 function pmssUserMediaStackPanelDeliveryCheck($ctx) { return \pmssUserMediaStackPanelDeliveryCheck($ctx); }
-PHP;
-        $script .= 'require '.var_export($this->pmssRepoPath('scripts/lib/update.php'), true).';'
+PHP
+            .'require '.var_export($this->pmssRepoPath('scripts/lib/update.php'), true).';'
             .'require '.var_export($this->pmssRepoPath('scripts/lib/update/users.php'), true).';'
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'
-            .\pmssTestingFunctionExport('pmssUpdateUserEnvironment', 'MediaStackDeliveryFixture');
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';', []);
         $this->pmssWriteRelativeFile($this->home, 'www/userMediaStackPanel.php', '<?php // stale sibling');
         $script .= '$GLOBALS["ctx"] = '.var_export($this->context(), true).'; $reason = null;'
             .'[$ok] = pmssTestingStdoutCapture(__NAMESPACE__."\\\\pmssUpdateUserEnvironment", ["fixtur01", "", &$reason]);'

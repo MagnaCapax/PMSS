@@ -2,10 +2,10 @@
 /** Host observation fixtures keep dpkg and free-space probes inside child fakes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/update/systemPrep/kernelPin.php';
 
-class KernelPinStateTest extends TestCase
+class KernelPinStateTest extends FunctionObservationTestCase
 {
     public function testInjectedPathsHoldAndDkmsRegistrations(): void
     {
@@ -17,17 +17,16 @@ class KernelPinStateTest extends TestCase
             'dkms/wireguard/source' => '', 'dkms/zfs/source' => '', 'dkms/dkms_dbversion' => '3',
             'wireguard-only/wireguard/source' => '',
         ]);
-        $script = <<<'PHP'
-namespace KernelPinStateFixture;
+        $script = $this->pmssObservationFunctionsFixture('KernelPinStateFixture',
+            ['pmssDetectDistro', 'pmssPinnedKernelState'], <<<'PHP'
 function pmssPackageStatus($name) { $GLOBALS['queries'][] = ['status', $name]; return 'install ok installed'; }
 function pmssPackageVersion($name) { $GLOBALS['queries'][] = ['version', $name]; return \PMSS_KERNEL_PIN_VERSION; }
 function disk_free_space($path) { $GLOBALS['spaces'][] = $path; return 2000 * 1048576; }
 function function_exists($name) { return false; }
-PHP;
-        $result = $this->pmssRunInlinePhpJson($script
+PHP
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/update/systemPrep/kernelPin.php'), true).';'
-            .'function logmsg($message) {}'
-            .\pmssTestingFunctionExports(['pmssDetectDistro', 'pmssPinnedKernelState'], 'KernelPinStateFixture')
+            .'function logmsg($message) {}', []);
+        $result = $this->pmssRunInlinePhpJson($script
             .'$GLOBALS["queries"] = $GLOBALS["spaces"] = $rows = [];'
             .'foreach ('.var_export([[],
                 ['PMSS_KERNEL_PIN_HOLD_PATH' => $dir.'/missing', 'PMSS_KERNEL_PIN_DKMS_PATH' => $dir.'/missing'],
@@ -58,18 +57,16 @@ PHP;
     public function testMissingBpfPlannerRefusesWithoutAnInstaller(): void
     {
         // Do not load systemPrep: absence of #1303 must prevent package installation.
-        $script = <<<'PHP'
-namespace KernelPinRefusalFixture;
+        $script = $this->pmssObservationFunctionsFixture('KernelPinRefusalFixture', ['pmssEnsurePinnedKernel'], <<<'PHP'
 function pmssPinnedKernelState() {
     return ['distro' => ['name' => 'debian', 'version' => 12], 'status' => '', 'version' => '',
         'hold' => null, 'dkms' => [], 'bootFree' => 2000 * 1048576, 'rootFree' => 2000 * 1048576,
         'bpfPlanner' => \function_exists('pmssBootDefaultsEnsureBpfLsm')];
 }
 function pmssInstallPinnedRemoteDebPackage(...$args) { throw new \RuntimeException('must not install'); }
-PHP;
+PHP
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/update/systemPrep/kernelPin.php'), true).';', []);
         $result = $this->pmssRunInlinePhpJson($script
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/update/systemPrep/kernelPin.php'), true).';'
-            .\pmssTestingFunctionExport('pmssEnsurePinnedKernel', 'KernelPinRefusalFixture')
             .'$logs = []; pmssEnsurePinnedKernel(static function ($message) use (&$logs) { $logs[] = $message; });'
             .'echo json_encode($logs);');
         $this->assertSame(['[SKIP] Pinned kernel: refusal: #1303 BPF LSM planner pmssBootDefaultsEnsureBpfLsm is absent'], $result);

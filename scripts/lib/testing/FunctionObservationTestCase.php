@@ -7,11 +7,12 @@ require_once __DIR__.'/processFixture.php';
 
 abstract class FunctionObservationTestCase extends TestCase
 {
-    /** Preserve imports, setup and ordered exports, including warning policy, substitutions and strict declarations. */
+    /** Preserve setup, substitutions and strict exports; an empty list omits observation imports. */
     protected function pmssObservationFunctionsFixture(string $namespace, array $names, string $shims,
         array $functions = ['observe', 'operationObserve'], array $replacements = [], bool $strict = false): string
     {
-        return \PMSS\Testing\ProcessFixture\source($namespace, $functions).$shims
+        return ($functions === [] ? 'namespace '.$namespace.';'
+            : \PMSS\Testing\ProcessFixture\source($namespace, $functions)).$shims
             .\pmssTestingFunctionExports($names, $namespace, $replacements, $strict);
     }
 }

@@ -2,15 +2,15 @@
 /** Exercise delivery with intercepted state, installer and boot preparation. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/update/systemPrep/kernelPin.php';
 
-class KernelPinApplyTest extends TestCase
+class KernelPinApplyTest extends FunctionObservationTestCase
 {
     private function apply(array $scenario): array
     {
-        return $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace KernelPinApplyFixture;
+        return $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('KernelPinApplyFixture',
+            ['pmssEnsurePinnedKernel'], <<<'PHP'
 function pmssPinnedKernelState() { return []; }
 function pmssPinnedKernelPlan($state) {
     return ['action' => isset($GLOBALS['case']['skip']) ? 'skip' : 'install', 'reason' => $GLOBALS['case']['skip'] ?? ''];
@@ -23,8 +23,7 @@ function pmssPinnedKernelBootPrepare(...$args) { $GLOBALS['events'][] = ['prepar
 function is_file($path) { $GLOBALS['reads'][] = $path; return !in_array($path, $GLOBALS['case']['missing'] ?? [], true); }
 function file_get_contents($path) { $GLOBALS['reads'][] = $path; return $GLOBALS['case']['menu'] ?? \PMSS_KERNEL_PIN_RELEASE; }
 PHP
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/update/systemPrep/kernelPin.php'), true).';'
-            .\pmssTestingFunctionExport('pmssEnsurePinnedKernel', 'KernelPinApplyFixture')
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/update/systemPrep/kernelPin.php'), true).';', [])
             .'$GLOBALS["case"] = '.var_export($scenario, true).'; $GLOBALS["events"] = $GLOBALS["reads"] = $logs = [];'
             .'pmssEnsurePinnedKernel(static function ($message) use (&$logs) { $logs[] = $message; });'
             .'echo json_encode([$GLOBALS["events"], $logs, $GLOBALS["reads"]]);');

@@ -2,15 +2,15 @@
 /** Verify transfer GPU deny convergence precedes service restarts without host operations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/userTransfer/postSetup.php';
 
-class UserTransferGpuPolicyTest extends TestCase
+class UserTransferGpuPolicyTest extends FunctionObservationTestCase
 {
     public function testNormalTransfersRepairDeniesBeforeServicesAndRecoverySkipsSetup(): void
     {
         // Export only the controller; every filesystem, command and service boundary is intercepted.
-        $script = 'namespace TransferGpuFixture; require_once '
+        $script = $this->pmssObservationFunctionsFixture('TransferGpuFixture', ['pmssUserTransferPostSetup'], 'require_once '
             .var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function pmssUserTransferRewriteRtorrentSessionPaths(...$args) {}
 function pmssUserTransferPreserveQbittorrentCategories(...$args) {}
@@ -28,8 +28,7 @@ function pmssUserTransferRequestRtorrentRestart(...$args) { $GLOBALS['events'][]
 function pmssUserTransferRequestQbittorrentRestart(...$args) { $GLOBALS['events'][] = 'qbittorrent'; }
 function pmssUserTransferRequestLighttpdReload(...$args) { $GLOBALS['events'][] = 'lighttpd'; }
 function pmssUserTransferVerifyCompleteness(...$args) { $GLOBALS['events'][] = 'completeness'; }
-PHP;
-        $script .= \pmssTestingFunctionExport('pmssUserTransferPostSetup', 'TransferGpuFixture');
+PHP, []);
         $script .= <<<'PHP'
 $results = [];
 foreach ([
