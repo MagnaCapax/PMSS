@@ -53,7 +53,6 @@ PHP));
         $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $failures = [];
 foreach ([false, '', '0', '/fixture/bin', '/fixture/with space', "/fixture/quote'bin"] as $path) {
-    $GLOBALS['path'] = $path;
     $prefix = $path === false || $path === '' ? '' : 'PATH='.escapeshellarg($path).' ';
     foreach (['A=1 dpkg --configure -a' => 'A=1 exec dpkg --configure -a',
         ' A=1 B=0 apt-get update' => ' A=1 B=0 exec apt-get update',
@@ -73,7 +72,6 @@ PHP));
         $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $failures = [];
 foreach ([new \RuntimeException('environment fault'), new \Error('environment fault')] as $fault) {
-    $GLOBALS['fault'] = $fault;
     $GLOBALS['locks'] = 0;
     [$value, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssCommandBashInvocation', ['apt-get update']);
     if ($value !== null || $caught !== $fault || $GLOBALS['locks'] !== 0) $failures[] = get_class($fault);

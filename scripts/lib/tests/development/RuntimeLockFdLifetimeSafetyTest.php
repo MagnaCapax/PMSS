@@ -69,7 +69,7 @@ PHP
 $rows = [];
 foreach ($stops as $stop) foreach ($types as $type) {
     $GLOBALS['stream'] = \pmssTestingMemoryStreamCreate('state');
-    $GLOBALS['events'] = []; $GLOBALS['stop'] = $stop;
+    $GLOBALS['events'] = [];
     $GLOBALS['failure'] = $type === null ? null : new $type('observation failure');
     putenv('PMSS_UPDATE_LOCK_FDS=41');
     try {

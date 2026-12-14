@@ -66,7 +66,6 @@ PHP));
 $rows = [];
 foreach ([[false, 'apt-get update'], ['', 'apt-get update'],
     ['/fixture/bin', 'apt-get update | cat'], ['/fixture/bin', 'printf ok']] as [$path, $command]) {
-    $GLOBALS['path'] = $path;
     $GLOBALS['events'] = [];
     pmssCommandBashInvocation($command);
     $rows[] = $GLOBALS['events'];

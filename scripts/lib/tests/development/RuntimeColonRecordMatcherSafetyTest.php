@@ -48,7 +48,6 @@ foreach ([
     [['fixtur01:x', 'fixtur01:x:1:2'], 4, null],
     [['', 'fixtur01 :x', false, ['fixtur01:x'], 'fixtur01: x :'], 2, ['fixtur01', ' x ', '']],
 ] as $index => [$records, $minimum, $expected]) {
-    $GLOBALS['records'] = $records;
     foreach ([false, true] as $skip) {
         // Acquisition flags are passed through; the shim supplies the selected rows unchanged.
         $events = ['match', 'probe', ['read', '/fixture/records', FILE_IGNORE_NEW_LINES | ($skip ? FILE_SKIP_EMPTY_LINES : 0)]];

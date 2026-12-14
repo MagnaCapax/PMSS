@@ -86,8 +86,8 @@ PHP
 $failures = []; $count = 0;
 foreach ([0, 1, 8191, 8192] as $size) foreach ([1, 2] as $slot)
 foreach ([0, 3] as $limit) foreach ([false, true] as $mirror) {
-    $GLOBALS['chunk'] = $chunk = substr(str_repeat("x\0", 4096), 0, $size);
-    $GLOBALS['slot'] = $slot; $pipes = pipesStart();
+    $chunk = substr(str_repeat("x\0", 4096), 0, $size);
+    $pipes = pipesStart();
     try {
         [$actual, $mirrored] = \pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssCommandOutputPipesDrain',
             [$pipes, 0, 100.0, $limit, $mirror, 'stream failed']);

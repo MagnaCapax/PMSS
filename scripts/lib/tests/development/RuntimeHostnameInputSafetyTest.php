@@ -30,7 +30,6 @@ foreach (['', "\0", "\0/fixture/hostname", "/fixture/hostname\0", "/fixture/host
     }
 }
 foreach ([false, " Node.Example.Test\r\n", '', "node\0.example.test"] as $contents) {
-    $GLOBALS['contents'] = $contents;
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssHostnameRead', [' fallback.example.test ', '/fixture/hostname']);
 }
 echo json_encode($rows);
