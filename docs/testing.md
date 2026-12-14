@@ -390,6 +390,10 @@ exporter defines these shims beside the intercepted library; function imports al
 do not intercept calls compiled in that library's separate eval. Caller-selected
 overrides retain their fault boundaries, close ordering, case matrices and assertions.
 
+Eight capture shims across six runtime and storage suites share
+`testing/matcherFixture.php` source assembly. Selectors, pre-match faults, native
+statuses, by-reference captures and match-all flags retain their caller-owned policy.
+
 Torrent-client operation fixtures use `TestCase::pmssMakeCallbacks($results,
 $events)` for callbacks that return a fixed value and, when an event array is
 passed, append their operation name to it. Results remain explicit, including

@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/matcherFixture.php';
 
 final class SystemdPropertyDecodedCaptureSafetyTest extends InputObservationTestCase
 {
@@ -104,19 +105,11 @@ PHP));
 $override = false;
 $captures = null;
 $GLOBALS['faults'] = [];
-function preg_match($pattern, $subject, &$matches = null) {
-    observe('match', null, 'match');
-    $result = \preg_match($pattern, $subject, $matches);
-    if ($GLOBALS['override'] && $pattern === '/(\d+)\s*$/') $matches = $GLOBALS['captures'];
-    return $result;
-}
-function preg_match_all($pattern, $subject, &$matches, $flags = 0) {
-    observe('extract', null, 'extract');
-    $result = \preg_match_all($pattern, $subject, $matches, $flags);
-    if ($GLOBALS['override']) $matches = $GLOBALS['captures'];
-    return $result;
-}
 PHP
+            .\pmssTestingMatcherCaptureSource('$GLOBALS[\'override\'] && $pattern === \'/(\\d+)\\s*$/\'',
+                'observe(\'match\', null, \'match\');')
+            .\pmssTestingMatcherCaptureSource('$GLOBALS[\'override\']', 'observe(\'extract\', null, \'extract\');',
+                '$GLOBALS[\'captures\']', true)
         );
     }
 }

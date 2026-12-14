@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/matcherFixture.php';
 
 class StorageHealthRaidCaptureSafetyTest extends InputObservationTestCase
 {
@@ -119,16 +120,15 @@ $capture = 'native';
 $detail = "Raid Level : raid1\nState : clean\nIntent Bitmap : Internal";
 $membersText = '[2/2] [UU]';
 $mdstat = 'md1 : active raid1 sda1[0] [2/1] [U_]';
-function preg_match($pattern, $subject, &$matches = null) {
-    $selected = ($GLOBALS['target'] === 'bitmap' && strpos($pattern, 'Intent Bitmap') !== false)
+PHP
+            .\pmssTestingMatcherCaptureSource('$selected && $GLOBALS[\'capture\'] !== \'native\'', <<<'PHP'
+$selected = ($GLOBALS['target'] === 'bitmap' && strpos($pattern, 'Intent Bitmap') !== false)
         || ($GLOBALS['target'] === 'members' && strpos($pattern, '([U_]+)') !== false)
         || ($GLOBALS['target'] === 'array' && strpos($pattern, '/^(md') === 0)
         || ($GLOBALS['target'] === 'activity' && strpos($pattern, 'check|resync') !== false);
-    if ($selected) fault('match');
-    $result = \preg_match($pattern, $subject, $matches);
-    if ($selected && $GLOBALS['capture'] !== 'native') $matches = $GLOBALS['capture'];
-    return $result;
-}
+if ($selected) fault('match');
+PHP
+                , '$GLOBALS[\'capture\']').<<<'PHP'
 function parseObserve($target) {
     $GLOBALS['target'] = $target;
     if ($target === 'bitmap') return pmssStorageHealthRaidBitmapParse($GLOBALS['detail']);

@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once dirname(__DIR__, 2).'/testing/InputObservationTestCase.php';
+require_once dirname(__DIR__, 2).'/testing/matcherFixture.php';
 
 class RuntimeIopingCaptureSafetyTest extends InputObservationTestCase
 {
@@ -89,17 +90,9 @@ PHP));
         return $this->pmssInputObservationFixture('RuntimeIopingCaptureFixture', 'scripts/lib/runtime/ioping.php', <<<'PHP'
 $override = false;
 $captures = null;
-function preg_match($pattern, $subject, &$matches = null) {
-    $result = \preg_match($pattern, $subject, $matches);
-    if ($GLOBALS['override']) $matches = $GLOBALS['captures'];
-    return $result;
-}
-function preg_match_all($pattern, $subject, &$matches, $flags = 0) {
-    $result = \preg_match_all($pattern, $subject, $matches, $flags);
-    if ($GLOBALS['override']) $matches = $GLOBALS['captures'];
-    return $result;
-}
 PHP
+            .\pmssTestingMatcherCaptureSource('$GLOBALS[\'override\']')
+            .\pmssTestingMatcherCaptureSource('$GLOBALS[\'override\']', '', '$GLOBALS[\'captures\']', true)
             , ['operationObserve'], ['values.php']);
     }
 }

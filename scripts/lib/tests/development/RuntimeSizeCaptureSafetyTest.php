@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/matcherFixture.php';
 
 class RuntimeSizeCaptureSafetyTest extends InputObservationTestCase
 {
@@ -85,13 +86,9 @@ PHP));
 $override = false;
 $captures = null;
 $fault = null;
-function preg_match($pattern, $subject, &$matches = null) {
-    if ($GLOBALS['fault'] !== null) throw $GLOBALS['fault'];
-    $result = \preg_match($pattern, $subject, $matches);
-    if ($GLOBALS['override']) $matches = $GLOBALS['captures'];
-    return $result;
-}
 PHP
+            .\pmssTestingMatcherCaptureSource('$GLOBALS[\'override\']',
+                'if ($GLOBALS[\'fault\'] !== null) throw $GLOBALS[\'fault\'];')
         , ['operationObserve']);
     }
 }

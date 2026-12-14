@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/matcherFixture.php';
 
 class StorageHealthDeviceCaptureSafetyTest extends InputObservationTestCase
 {
@@ -115,15 +116,15 @@ PHP));
 $capture = 'native';
 $firstOnly = false;
 $nvme = "critical_warning : 1\ntemperature : 343 K";
-function preg_match($pattern, $subject, &$matches = null) {
-    $selected = $GLOBALS['target'] === 'smart' ? strpos($pattern, '/SMART') === 0
+PHP
+            .\pmssTestingMatcherCaptureSource('$selected && $GLOBALS[\'capture\'] !== \'native\''
+                .' && (!$GLOBALS[\'firstOnly\'] || strpos($pattern, \'overall-health\') !== false)'
+                , <<<'PHP'
+$selected = $GLOBALS['target'] === 'smart' ? strpos($pattern, '/SMART') === 0
         : strpos($pattern, '/temperature') === 0;
-    if ($selected) fault('match');
-    $result = \preg_match($pattern, $subject, $matches);
-    if ($selected && $GLOBALS['capture'] !== 'native'
-        && (!$GLOBALS['firstOnly'] || strpos($pattern, 'overall-health') !== false)) $matches = $GLOBALS['capture'];
-    return $result;
-}
+if ($selected) fault('match');
+PHP
+                , '$GLOBALS[\'capture\']').<<<'PHP'
 function parseObserve($kind) {
     $GLOBALS['target'] = $kind;
     if ($kind === 'nvme') {

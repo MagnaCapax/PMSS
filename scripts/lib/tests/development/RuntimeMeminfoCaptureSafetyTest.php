@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/matcherFixture.php';
 
 class RuntimeMeminfoCaptureSafetyTest extends InputObservationTestCase
 {
@@ -101,13 +102,9 @@ $lines = $GLOBALS['faults'] = [];
 function pmssReadRegularFileNonEmptyLines($path) {
     return observe(['read', $path], $GLOBALS['lines'], 'read');
 }
-function preg_match($pattern, $subject, &$matches = null) {
-    observe(['match', $subject], null, 'match');
-    $result = \preg_match($pattern, $subject, $matches);
-    if ($GLOBALS['override'] && $subject === 'MemTotal: 2048 kB') $matches = $GLOBALS['captures'];
-    return $result;
-}
 PHP
+            .\pmssTestingMatcherCaptureSource('$GLOBALS[\'override\'] && $subject === \'MemTotal: 2048 kB\'',
+                'observe([\'match\', $subject], null, \'match\');')
             , ['observe', 'operationObserve'], ['values.php']);
     }
 }
