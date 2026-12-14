@@ -18,7 +18,9 @@ class MediaStackStartupWaitTest extends TestCase
                     ."\nMODE=".escapeshellarg($mode)."\nWAIT=".escapeshellarg($wait)."\n"
                     .$this->pmssExtractShellFunctions($source, ['servarr_seed_log_fatal',
                         'media_stack_wait_http_ok', 'servarr_api_key_curl_config_wait'])."\n";
+                // SECONDS keeps counting wall-clock seconds after an assignment; as a plain variable the sleep stub alone drives it.
                 $shell .= <<<'BASH'
+unset SECONDS
 SECONDS=0 TICKS=0
 log_err() { :; }
 printf history >"$HOME/log"
