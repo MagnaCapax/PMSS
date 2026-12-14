@@ -28,6 +28,17 @@ Keep the canonical installer/update details under `docs/install.md` and
    documented in [`docs/update.md`](./update.md#phase-2--scriptsutilupdate-step2php).
 
 ## Key Modules
+- `scripts/lib/pathSafety.php` retains distinct lexical, traversal and target
+  policies. Absolute-string validation rejects interior empty segments and permits
+  root only by option; filesystem traversal permits empty segments by default but
+  rejects root after trailing-slash removal. Traversal accepts the exact FHS
+  symlink targets, while optional immediate-parent validation still rejects a
+  symlinked parent. Sharing these checks requires preserving both their accepted
+  inputs and filesystem observation order. The mode-3 path-safety review stopped
+  under the safety-uncertainty rule without establishing a substantial safe
+  restructuring. Runtime LOC delta: 0; concepts delta: 0; no new behavior lock;
+  the simplification objective remains unmet. This record changes documentation
+  only; tests remain on the testing VM/CI and protected paths remain unchanged.
 - Storage benchmark target and device guards require native no-match evidence
   before filesystem inspection, free-space discovery or file reservation.
   The `dd` summary decoder requires native match success before consuming captures.
