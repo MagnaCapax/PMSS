@@ -1,11 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** Backup fault injection uses memory streams, without touching managed files. */
-class ManagedPathBackupSafetyTest extends TestCase
+class ManagedPathBackupSafetyTest extends InputObservationTestCase
 {
     public function testBackupClosesStreamsAndPreservesOutcomes(): void
     {
@@ -52,7 +51,7 @@ class ManagedPathBackupSafetyTest extends TestCase
                 [$case, $expected, true, 0, $events, $logs, $opens, $mode, $unlinks]));
         }
         $this->assertSame($expectedRows, $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('ManagedBackupFixture', ['caseFailures', 'observe', 'releaseThenObserve']).<<<'PHP'
+            $this->pmssObservationLibraryFixture('ManagedBackupFixture', 'scripts/lib/update/managedPath.php', <<<'PHP'
 // Keep path validation hermetic while exercising the real backup controller.
 function is_dir($path) { return true; }
 function is_link($path) { return false; }
@@ -96,8 +95,8 @@ function unlink($path) {
     return $GLOBALS['unlinkResult'];
 }
 PHP
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/managedPath.php', 'ManagedBackupFixture', ['managedPathWrite.php', 'managedPathBackup.php'])
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';',
+            ['caseFailures', 'observe', 'releaseThenObserve'], ['managedPathWrite.php', 'managedPathBackup.php'])
             .'$inputs = '.var_export($inputs, true).';'.<<<'PHP'
 $results = [];
 foreach ($inputs as $case => $phase) {

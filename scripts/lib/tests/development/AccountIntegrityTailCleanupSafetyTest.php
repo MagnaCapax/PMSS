@@ -2,15 +2,14 @@
 /** Verify account-integrity tail stream cleanup and unchanged bounded-read results with memory fixtures. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class AccountIntegrityTailCleanupSafetyTest extends TestCase
+class AccountIntegrityTailCleanupSafetyTest extends InputObservationTestCase
 {
     /** Intercept scripts/lib/accountIntegrity/logs.php I/O without opening host logs. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('AccountIntegrityTailCleanupFixture', ['caseStart', 'caseKinds', 'caseObserve', 'observe', 'releaseThenObserve']).<<<'PHP'
+        return $this->pmssObservationLibraryFixture('AccountIntegrityTailCleanupFixture', 'scripts/lib/accountIntegrity/logs.php', <<<'PHP'
 function is_link($path) { return observe('link', $GLOBALS['case'] === 'link'); }
 function is_file($path) { return observe('file', $GLOBALS['case'] !== 'missing'); }
 function fopen($path, $mode) {
@@ -23,9 +22,7 @@ function fseek($handle, $offset) { return observe('seek', $GLOBALS['case'] === '
 function stream_get_contents($handle, $length) { return caseObserve('read', \stream_get_contents($handle, $length)); }
 function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS['case'] !== 'close-false'); }
 function filemtime($path) { return observe('mtime', 123); }
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace(
-                'scripts/lib/accountIntegrity/logs.php', 'AccountIntegrityTailCleanupFixture');
+PHP, ['caseStart', 'caseKinds', 'caseObserve', 'observe', 'releaseThenObserve']);
     }
 
     public function testObservationFaultsCloseBeforePropagatingAndCleanupFaultsKeepPrecedence(): void

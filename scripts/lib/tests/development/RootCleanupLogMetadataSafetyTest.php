@@ -2,19 +2,18 @@
 /** Verify root-cleanup log discovery refuses unavailable metadata without accessing host logs. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
-class RootCleanupLogMetadataSafetyTest extends TestCase
+class RootCleanupLogMetadataSafetyTest extends InputObservationTestCase
 {
     /** Intercept scripts/lib/rootCleanup/collect.php filesystem and iterator boundaries. */
     private function fixture(string $body): array
     {
         return $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('RootCleanupLogMetadataFixture', ['operationObserve'])
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
-            .\pmssTestingDirectoryIteratorSource('$rows', <<<'PHP'
+            $this->pmssObservationLibraryFixture('RootCleanupLogMetadataFixture', 'scripts/lib/rootCleanup/collect.php',
+                'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
+                .\pmssTestingDirectoryIteratorSource('$rows', <<<'PHP'
 $rows = [];
 foreach (array_keys($GLOBALS['files']) as $path) $rows[] = new FileInfo($path);
 PHP
@@ -47,9 +46,7 @@ function collect($kind, $fields) {
     return array_merge(operationObserve(__NAMESPACE__.'\\'.($kind === 'atop'
         ? 'pmssSafeRootCleanupCollectAtopLogs' : 'pmssSafeRootCleanupCollectRotatedLogs'), [1, 100000]), [$path]);
 }
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/rootCleanup/collect.php',
-                'RootCleanupLogMetadataFixture').$body);
+PHP, ['operationObserve']).$body);
     }
 
     /** An unusable timestamp cannot reach path authorization or size lookup. */

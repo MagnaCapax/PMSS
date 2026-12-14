@@ -1,11 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** Verify acquisition ownership without opening or removing managed files. */
-class ManagedFileHandleSafetyTest extends TestCase
+class ManagedFileHandleSafetyTest extends InputObservationTestCase
 {
     public function testVerificationFailuresCloseStreamsBeforeOwnershipTransfers(): void
     {
@@ -13,7 +12,8 @@ class ManagedFileHandleSafetyTest extends TestCase
         $cases = ['success' => 4, 'open-failed' => 0, 'entry-regular-failed' => 2,
             'mismatch' => 3, 'opened-regular-failed' => 4];
         foreach ($checks as $position => $phase) $cases[$phase] = $position + 1;
-        $script = \PMSS\Testing\ProcessFixture\source('ManagedHandleFixture', ['caseFailures', 'observe']).<<<'PHP'
+        $script = $this->pmssObservationLibraryFixture('ManagedHandleFixture',
+            'scripts/lib/runtime/filesystemStream.php', <<<'PHP'
 function pmssUserFilePathIsSafe($path) { return true; }
 function lstat($path) {
     return $GLOBALS['afterOpen'] ? observe('entry-stat', []) : [];
@@ -37,9 +37,7 @@ function fopen($path, $mode) {
 function pmssPathExistsOrLink($path) { return false; }
 function fclose($handle) { return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'], null, true, 'close'); }
 function unlink($path) { $GLOBALS['unlinks'][] = $path; return true; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemStream.php',
-            'ManagedHandleFixture', ['../lighttpd/userFileHandle.php']);
+PHP, ['caseFailures', 'observe'], ['../lighttpd/userFileHandle.php']);
         $script .= '$checks = '.var_export($checks, true).';$cases = '.var_export(array_keys($cases), true).';'.<<<'PHP'
 $results = [];
 $oldUmask = umask(0022);

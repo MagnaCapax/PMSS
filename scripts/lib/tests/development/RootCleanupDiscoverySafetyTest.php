@@ -2,17 +2,17 @@
 /** Verify root-cleanup iterator acquisition and entry faults without reading host logs. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
-class RootCleanupDiscoverySafetyTest extends TestCase
+class RootCleanupDiscoverySafetyTest extends InputObservationTestCase
 {
     /** Intercept scripts/lib/rootCleanup/collect.php at its directory and entry boundaries. */
     private function fixture(string $body): array
     {
-        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('RootCleanupDiscoveryFixture', ['observe'])
-            .\pmssTestingDirectoryIteratorSource("[new FileInfo('first'), new FileInfo('second')]",
+        return $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture(
+            'RootCleanupDiscoveryFixture', 'scripts/lib/rootCleanup/collect.php',
+            \pmssTestingDirectoryIteratorSource("[new FileInfo('first'), new FileInfo('second')]",
                 "observe('open'); \$GLOBALS['arguments'][] = [\$path, \$flags];",
                 "observe('wrap'); \$GLOBALS['arguments'][] = [\$mode, \$flags];").<<<'PHP'
 function is_dir($path) { return observe('directory', $GLOBALS['directory']); }
@@ -35,9 +35,7 @@ function collect($phase = '', $kind = '\RuntimeException', $directory = true, $r
     [$result, $error] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssSafeRootCleanupCollectRotatedLogs', [1, 100000]);
     return [$result, $error === null ? null : $error === $GLOBALS['failure'], $GLOBALS['events'], $GLOBALS['arguments']];
 }
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/rootCleanup/collect.php',
-                'RootCleanupDiscoveryFixture').$body);
+PHP, ['observe']).$body);
     }
 
     public function testAcquisitionFailuresReturnNoCandidatesBeforeEntryInspection(): void

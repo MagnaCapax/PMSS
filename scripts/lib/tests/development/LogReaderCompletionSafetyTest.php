@@ -2,10 +2,9 @@
 /** Exercise JSON Lines completion and cleanup faults with isolated memory streams. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class LogReaderCompletionSafetyTest extends TestCase
+class LogReaderCompletionSafetyTest extends InputObservationTestCase
 {
     public function testCompletionRequiresEofAndClosureWithoutChangingThrowablePrecedence(): void
     {
@@ -31,7 +30,7 @@ class LogReaderCompletionSafetyTest extends TestCase
         $expected[] = [[$row], $row];
         // Intercept acquisition and I/O: never read a host log or invoke a system command.
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('LogReaderCompletionFixture', ['observe', 'caseFailures']).<<<'PHP'
+            $this->pmssObservationLibraryFixture('LogReaderCompletionFixture', 'scripts/lib/log/jsonFiles.php', <<<'PHP'
 function pmssLogWritePathIsSafe($path) { return true; }
 function pmssRegularFilePathIsReadable($path) { return true; }
 function pmssRegularFileOpenVerified($path) {
@@ -49,8 +48,7 @@ function fclose($handle) {
     return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'],
         $GLOBALS['closeResult'] instanceof \Throwable ? $GLOBALS['closeResult'] : null, $GLOBALS['closeResult'] === true, 'close');
 }
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/log/jsonFiles.php', 'LogReaderCompletionFixture').<<<'PHP'
+PHP, ['observe', 'caseFailures']).<<<'PHP'
 $results = [];
 foreach ([true, false, new \RuntimeException('close'), new \Error('close')] as $closeResult) {
     foreach (['valid', 'read-false', 'open-false', 'open', 'read', 'decode', 'handler', 'eof'] as $stage) {

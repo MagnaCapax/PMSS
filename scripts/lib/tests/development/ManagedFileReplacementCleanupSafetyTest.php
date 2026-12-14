@@ -1,11 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** Unpublished staging cleanup in scripts/lib/lighttpd/userFileReplace.php survives close faults. */
-class ManagedFileReplacementCleanupSafetyTest extends TestCase
+class ManagedFileReplacementCleanupSafetyTest extends InputObservationTestCase
 {
     public function testCloseFaultsStillAttemptStagingRemovalWithoutRemovingPublishedFiles(): void
     {
@@ -40,7 +39,8 @@ class ManagedFileReplacementCleanupSafetyTest extends TestCase
             ];
             array_push($expected, $row, $row);
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('ManagedReplacementCleanupFixture', ['caseObserve', 'caseKinds', 'caseFaultKeys', 'fault', 'operationCaptureAndClose', 'pipeOpen']).<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            $this->pmssObservationLibraryFixture('ManagedReplacementCleanupFixture', 'scripts/lib/lighttpd/userFileReplace.php', <<<'PHP'
 // Only memory streams are real; no filesystem path is opened, renamed or removed.
 function pmssManagedAccountHomePath($path) { return false; }
 function pmssUserFilePathIsSafe($path) {
@@ -73,8 +73,7 @@ function fclose($handle) {
     return !in_array('close-false', explode('+', $GLOBALS['case']), true);
 }
 function unlink($path) { $GLOBALS['unlinks'][] = $path; return caseObserve('unlink'); }
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/userFileReplace.php', 'ManagedReplacementCleanupFixture')
+PHP, ['caseObserve', 'caseKinds', 'caseFaultKeys', 'fault', 'operationCaptureAndClose', 'pipeOpen'])
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case) {

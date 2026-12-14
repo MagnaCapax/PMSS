@@ -2,17 +2,16 @@
 /** Verify root-cleanup age guards and exact cutoff boundaries without host log access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
-class RootCleanupAgeInputSafetyTest extends TestCase
+class RootCleanupAgeInputSafetyTest extends InputObservationTestCase
 {
     /** Intercept scripts/lib/rootCleanup/collect.php discovery and metadata reads. */
     private function fixture(string $body): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RootCleanupAgeInputFixture', ['observe', 'operationObserve'])
-            .\pmssTestingDirectoryIteratorSource('[new FileInfo()]', "observe('open', null);").<<<'PHP'
+        $script = $this->pmssObservationLibraryFixture('RootCleanupAgeInputFixture', 'scripts/lib/rootCleanup/collect.php',
+            \pmssTestingDirectoryIteratorSource('[new FileInfo()]', "observe('open', null);").<<<'PHP'
 function is_dir($path) { return observe('directory', true); }
 function glob($pattern) { return observe('glob', [$GLOBALS['path']]); }
 function is_file($path) { return observe('file', true); }
@@ -33,9 +32,7 @@ function collect($kind, $days, $now, $mtime = 0) {
     return operationObserve(__NAMESPACE__.'\\'.($kind === 'atop'
         ? 'pmssSafeRootCleanupCollectAtopLogs' : 'pmssSafeRootCleanupCollectRotatedLogs'), [$days, $now]);
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rootCleanup/collect.php',
-            'RootCleanupAgeInputFixture');
+PHP, ['observe', 'operationObserve']);
         return $this->pmssRunInlinePhpJson($script.$body);
     }
 

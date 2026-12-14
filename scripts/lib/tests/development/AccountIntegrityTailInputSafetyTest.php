@@ -2,16 +2,14 @@
 /** Verify account-integrity tail input refusals before I/O and unchanged positive-cap reads. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class AccountIntegrityTailInputSafetyTest extends TestCase
+class AccountIntegrityTailInputSafetyTest extends InputObservationTestCase
 {
     /** Intercept scripts/lib/accountIntegrity/logs.php without opening host log paths. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('AccountIntegrityTailInputFixture',
-            ['caseStart', 'observe', 'releaseThenObserve']).<<<'PHP'
+        return $this->pmssObservationLibraryFixture('AccountIntegrityTailInputFixture', 'scripts/lib/accountIntegrity/logs.php', <<<'PHP'
 function is_link($path) { return observe('link', false); }
 function is_file($path) { return observe('file', true); }
 function fopen($path, $mode) {
@@ -27,9 +25,7 @@ function stream_get_contents($handle, $length) {
 }
 function fclose($handle) { return releaseThenObserve('close', $handle, true); }
 function filemtime($path) { return observe('mtime', 123); }
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace(
-                'scripts/lib/accountIntegrity/logs.php', 'AccountIntegrityTailInputFixture');
+PHP, ['caseStart', 'observe', 'releaseThenObserve']);
     }
 
     public function testInvalidCapsAndPathsReturnNullBeforeFilesystemAccess(): void

@@ -1,13 +1,12 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/log.php';
 require_once dirname(__DIR__, 2).'/lighttpd/watchdogNginxLogReader.php';
 
 /** Log acquisition must finish before consumers or recovery-state writers run. */
-class LogReaderAcquisitionSafetyTest extends TestCase
+class LogReaderAcquisitionSafetyTest extends InputObservationTestCase
 {
     public function testBothReadersRefuseReplacementsAndCloseAcquiredStreams(): void
     {
@@ -40,7 +39,8 @@ class LogReaderAcquisitionSafetyTest extends TestCase
         }
         // Memory streams and namespaced metadata faults never open a FIFO or change the log.
         $this->assertSame($rows, $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('LogReaderAcquisitionFixture', ['observe', 'releaseThenObserve', 'caseFailures']).<<<'PHP'
+            // Use the real inode matcher, JSON decoder and nginx cursor logic in both paths.
+            $this->pmssObservationLibraryFixture('LogReaderAcquisitionFixture', 'scripts/lib/runtime/filesystem.php', <<<'PHP'
 function lstat($path) {
     $GLOBALS['snapshot'] = \lstat($path);
     $stat = \pmssTestingFileMetadataSnapshot($GLOBALS['snapshot'], $GLOBALS['case'],
@@ -62,11 +62,10 @@ function fgets($handle) { observe('read', null); return \fgets($handle); }
 function fclose($handle) { return releaseThenObserve('close', $handle, true); }
 function pmssAtomicJsonFileWrite($path, $payload, $mode) { $GLOBALS['published'][] = $payload; return true; }
 PHP
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
-            // Use the real inode matcher, JSON decoder and nginx cursor logic in both paths.
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'LogReaderAcquisitionFixture',
-                ['filesystemStream.php', '../log.php', '../log/text.php', '../log/json.php', '../log/append.php',
-                    '../log/jsonFiles.php', '../lighttpd/watchdogNginxLogReader.php'])
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';',
+            ['observe', 'releaseThenObserve', 'caseFailures'],
+            ['filesystemStream.php', '../log.php', '../log/text.php', '../log/json.php', '../log/append.php',
+                '../log/jsonFiles.php', '../lighttpd/watchdogNginxLogReader.php'])
             .'[$cases, $path, $statePath] = '.var_export([$cases, $path, $root.'/state.json'], true).';'.<<<'PHP'
 $results = [];
 foreach (['json', 'nginx'] as $reader) {

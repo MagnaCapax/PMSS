@@ -2,16 +2,15 @@
 /** Verify root-cleanup byte measurements reject corrupt observations without host I/O. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class RootCleanupPathBytesSafetyTest extends TestCase
+class RootCleanupPathBytesSafetyTest extends InputObservationTestCase
 {
     /** Intercept scripts/lib/rootCleanup/collect.php path, metadata and command boundaries. */
     private function fixture(string $body): array
     {
         return $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('RootCleanupPathBytesFixture', ['observe', 'operationObserve']).<<<'PHP'
+            $this->pmssObservationLibraryFixture('RootCleanupPathBytesFixture', 'scripts/lib/rootCleanup/collect.php', <<<'PHP'
 function is_file($path) { return observe(['file', $path], $GLOBALS['file'], 'file'); }
 function is_dir($path) { return observe(['directory', $path], $GLOBALS['directory'], 'directory'); }
 function filesize($path) { return observe(['size', $path], $GLOBALS['size'], 'size'); }
@@ -21,9 +20,7 @@ function measure($path, $file = false, $directory = true, $size = false, $output
     $GLOBALS['size'] = $size; $GLOBALS['output'] = $output;
     return operationObserve(__NAMESPACE__.'\\pmssSafeRootCleanupPathBytes', [$path]);
 }
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/rootCleanup/collect.php',
-                'RootCleanupPathBytesFixture').$body);
+PHP, ['observe', 'operationObserve']).$body);
     }
 
     /** Invalid selectors must stop before any file, directory, metadata or command probe. */

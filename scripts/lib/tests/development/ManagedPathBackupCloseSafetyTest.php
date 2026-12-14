@@ -2,11 +2,10 @@
 /** Verify backup metadata and both close results before publication or managed-file replacement. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
-class ManagedPathBackupCloseSafetyTest extends TestCase
+class ManagedPathBackupCloseSafetyTest extends InputObservationTestCase
 {
     public function testCloseFailuresCannotAuthorizeBackupOrReplacement(): void
     {
@@ -38,7 +37,7 @@ class ManagedPathBackupCloseSafetyTest extends TestCase
             }
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('ManagedBackupCloseFixture', ['observe', 'releaseThenObserve', 'operationObserve']).<<<'PHP'
+            $this->pmssObservationLibraryFixture('ManagedBackupCloseFixture', 'scripts/lib/update/managedPathBackup.php', <<<'PHP'
 // Acquisition and copying are isolated; only real memory streams are opened.
 function pmssManagedPathIsSafe($path, $label, $logger) { return true; }
 function clearstatcache($all, $path) {}
@@ -68,8 +67,7 @@ function date($format) { return 'stamp'; }
 function pmssWriteManagedPathFile($path, $contents, $label, $logger, $owner, $group, $mode, $failure) {
     return observe(['write', $path, $contents, $mode], true, 'write');
 }
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/managedPathBackup.php', 'ManagedBackupCloseFixture')
+PHP, ['observe', 'releaseThenObserve', 'operationObserve'])
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$operation, $snapshot, $sourceClosed, $targetClosed]) {
