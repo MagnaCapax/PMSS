@@ -2,10 +2,9 @@
 /** Verify restart audit completion and cleanup using memory streams without account operations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class RestartUserLogCloseSafetyTest extends TestCase
+class RestartUserLogCloseSafetyTest extends InputObservationTestCase
 {
     /** Lock refusal skips output; flush refusal cannot certify a completed audit record. */
     public function testMalformedLockAndFlushResultsCannotReportSuccess(): void
@@ -98,8 +97,7 @@ PHP)));
     /** Intercept scripts/lib/user/restartLog.php; native close releases only fixture-owned memory. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('RestartAuditCloseFixture',
-            ['caseStart', 'caseKinds', 'observe', 'operationTrace']).<<<'PHP'
+        return $this->pmssObservationLibraryFixture('RestartAuditCloseFixture', 'scripts/lib/user/restartLog.php', <<<'PHP'
 function pmssPathSegmentsAreSafe($path, $missing) { return true; }
 function is_link($path) { return false; }
 function is_dir($path) { return true; }
@@ -134,6 +132,6 @@ function auditObserve($closed, $created, $falseAt = '', $reset = true, array $st
         [['user' => 'fixtur01', 'outcome' => 'success'], '/fixture/restart.log']), [$GLOBALS['payloads']]);
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/restartLog.php', 'RestartAuditCloseFixture');
+            , ['caseStart', 'caseKinds', 'observe', 'operationTrace']);
     }
 }

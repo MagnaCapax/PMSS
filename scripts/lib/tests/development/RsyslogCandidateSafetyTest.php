@@ -1,15 +1,15 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** Candidate lifetime faults without creating files or invoking rsyslog. */
-class RsyslogCandidateSafetyTest extends TestCase
+class RsyslogCandidateSafetyTest extends InputObservationTestCase
 {
     public function testCandidateCleanupCoversPreparationAndPreservesOperationOrder(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('RsyslogCandidateFixture').<<<'PHP'
+        $script = $this->pmssObservationLibraryFixture('RsyslogCandidateFixture',
+            'scripts/lib/update/services/logging/rsyslog.php', <<<'PHP'
 function pmssResolvePathFromEnv(...$args) { return '/fixture/rsyslog.conf'; }
 function pmssReadRegularFileContents($path) { return "module(load=\"imklog\")\n"; }
 function pmssManagedPathIsSafe(...$args) { return true; }
@@ -34,8 +34,8 @@ function pmssCreateManagedPathBackup(...$args) { observe('backup'); return '/fix
 function pmssReplaceUserFilePreservingMetadata($path, $body) { observe('publish'); return true; }
 function pmssSystemdActionSkipReason(...$args) { return 'test'; }
 function pmssSystemdActionSkip(...$args) { observe('restart-gate'); return true; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/services/logging/rsyslog.php', 'RsyslogCandidateFixture');
+PHP
+            , ['caseKinds', 'observe']);
         $warnings = [
             'allocate-false' => '[WARN] Unable to prepare rsyslog configuration candidate',
             'allocate-empty' => '[WARN] Unable to prepare rsyslog configuration candidate',

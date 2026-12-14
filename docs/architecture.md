@@ -1064,6 +1064,10 @@ remain where whole-module loading would redeclare caller-owned shims.
 Production runtime LOC delta: 0; test LOC delta: -14; behavior concepts delta: 0.
 Fourteen duplicate assembly sites now use the existing shared owner.
 Tests run on the testing VM/CI; devbox checks PHP syntax and source preservation.
+Restart-audit, watchdog-lock, rsyslog-candidate and three command-cleanup fixtures
+also reuse this assembler, with unused default imports removed. Embedded PHP,
+warning policy, library order and assertions stay unchanged. Runtime LOC delta: 0;
+test LOC delta: -7; behavior concepts delta: 0; duplicate assembly sites: -6.
 Single-call process observations pass the namespaced callable and its arguments
 directly to `operationCapture()`, including explicit references for output arguments.
 Keep callbacks that perform several operations or select different operations local.

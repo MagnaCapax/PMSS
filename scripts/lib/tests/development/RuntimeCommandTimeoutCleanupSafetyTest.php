@@ -2,10 +2,9 @@
 /** Verify timeout finalization releases its child after termination faults without real processes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class RuntimeCommandTimeoutCleanupSafetyTest extends TestCase
+class RuntimeCommandTimeoutCleanupSafetyTest extends InputObservationTestCase
 {
     public function testTimeoutFinalizationReapsBeforeLoggingAndPreservesFaultPrecedence(): void
     {
@@ -29,7 +28,7 @@ class RuntimeCommandTimeoutCleanupSafetyTest extends TestCase
         }
         // Load the real finalizer and shared cleanup into the process interception namespace.
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('CommandTimeoutCleanupFixture').<<<'PHP'
+            $this->pmssObservationLibraryFixture('CommandTimeoutCleanupFixture', 'scripts/lib/runtime/commandProcess.php', <<<'PHP'
 function pmssCommandTimeoutTerminate($process) { return observe('terminate', $GLOBALS['signal']); }
 function proc_close($process) { return release('reap', $process, $GLOBALS['closeResult']); }
 function microtime($asFloat) { return observe('clock', 12.5); }
@@ -38,8 +37,7 @@ function pmssTimeoutFireLog(...$arguments) {
     observe('log');
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandProcess.php',
-                'CommandTimeoutCleanupFixture', ['commandTimeoutClose.php'])
+            , ['caseKinds', 'operationCaptureAndClose', 'observe', 'processOpen', 'release'], ['commandTimeoutClose.php'])
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$signal, $closeResult, $phases])

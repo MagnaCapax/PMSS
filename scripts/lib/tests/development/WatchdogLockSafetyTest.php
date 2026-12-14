@@ -1,17 +1,16 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** Verify scripts/lib/user/watchdogProcess.php lock ownership using memory streams only. */
-class WatchdogLockSafetyTest extends TestCase
+class WatchdogLockSafetyTest extends InputObservationTestCase
 {
     public function testLockOwnershipTransfersOnlyAfterDescriptorExport(): void
     {
         $cases = ['success' => ['acquire', 'export'], 'busy' => ['acquire'],
             'acquire' => ['acquire'], 'export' => ['acquire', 'export', 'close']];
-        $script = \PMSS\Testing\ProcessFixture\source('WatchdogLockFixture', ['caseKinds', 'observe']).<<<'PHP'
+        $script = $this->pmssObservationLibraryFixture('WatchdogLockFixture', 'scripts/lib/user/watchdogProcess.php', <<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
 function pmssLockFileAcquire($path, $nonBlocking) {
     $GLOBALS['arguments'] = [$path, $nonBlocking];
@@ -26,8 +25,8 @@ function pmssLockHandleExportChildCloseFds($handle) {
     \PMSS\Testing\ProcessFixture\fault('export');
 }
 function fclose($handle) { return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'], null, true, 'close'); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/watchdogProcess.php', 'WatchdogLockFixture');
+PHP
+            , ['caseKinds', 'observe']);
         $script .= '$cases = '.var_export(array_keys($cases), true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as $case)

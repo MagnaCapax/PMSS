@@ -1,11 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** Capture faults use memory streams; no child, signal, clock delay or host I/O. */
-class RuntimeCommandCaptureCleanupSafetyTest extends TestCase
+class RuntimeCommandCaptureCleanupSafetyTest extends InputObservationTestCase
 {
     public function testReadyChildIsReleasedAfterObservationAndFinalizationFaults(): void
     {
@@ -42,7 +41,7 @@ class RuntimeCommandCaptureCleanupSafetyTest extends TestCase
             }
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('CommandCaptureCleanupFixture').<<<'PHP'
+            $this->pmssObservationLibraryFixture('CommandCaptureCleanupFixture', 'scripts/lib/runtime/commandProcess.php', <<<'PHP'
 function pmssCommandProcessGroupWrap($command, $timeout) { return $command; }
 function pmssProcessPipeDescriptorSpec() { return [0 => [], 1 => [], 2 => []]; }
 function proc_open($command, $descriptor, &$pipes, $cwd = null, $env = null) {
@@ -76,7 +75,7 @@ function pmssCommandTimeoutClose($process, ...$unused) {
     return releaseThenObserve('timeout-log', $process, 124);
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandProcess.php', 'CommandCaptureCleanupFixture')
+            , ['caseKinds', 'operationCaptureAndClose', 'observe', 'processOpen', 'releaseThenObserve'])
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$inherited, $seconds, $timeout, $phases])

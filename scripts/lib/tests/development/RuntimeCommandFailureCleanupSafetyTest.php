@@ -1,11 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** Pipe setup faults use memory streams; no command or signal reaches the host. */
-class RuntimeCommandFailureCleanupSafetyTest extends TestCase
+class RuntimeCommandFailureCleanupSafetyTest extends InputObservationTestCase
 {
     public function testFailedPipeSetupAttemptsEveryCleanupStage(): void
     {
@@ -59,7 +58,7 @@ class RuntimeCommandFailureCleanupSafetyTest extends TestCase
             array_push($expected, ...array_fill(0, $phases === [] ? 1 : 2, [$result, true, false, $events]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('CommandFailureCleanupFixture').<<<'PHP'
+            $this->pmssObservationLibraryFixture('CommandFailureCleanupFixture', 'scripts/lib/runtime/commandPipes.php', <<<'PHP'
 function pmssCommandProcessGroupWrap($command, $timeout) { return $command; }
 function proc_open($command, $descriptor, &$pipes, $cwd, $env) {
     observe('open');
@@ -88,7 +87,7 @@ function proc_terminate($process) { return observe('terminate', !$GLOBALS['retur
 function proc_close($process) { return releaseThenObserve('reap', $process, -1); }
 PHP
             // Keep the real all-pipe cleanup traversal inside the process fixture.
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', 'CommandFailureCleanupFixture', ['commandProcess.php'])
+            , ['caseKinds', 'operationCaptureAndClose', 'observe', 'processOpen', 'pipeOpen', 'releaseThenObserve'], ['commandProcess.php'])
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$case, $phases, $returnFalse])
