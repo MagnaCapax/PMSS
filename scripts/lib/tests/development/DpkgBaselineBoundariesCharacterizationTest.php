@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Lock baseline preference and diagnostics without reading host package state. */
-class DpkgBaselineBoundariesCharacterizationTest extends TestCase
+class DpkgBaselineBoundariesCharacterizationTest extends LibraryFixtureTestCase
 {
     public function testBaselinePreferenceAndFallbackWarningBytes(): void
     {
@@ -27,8 +27,8 @@ class DpkgBaselineBoundariesCharacterizationTest extends TestCase
             [13, [13], ['selections-debian13.txt'], 'selections-debian13.txt', []],
         ] as $case) {
             // Inject directory entries and readability; the production selector supplies all policy.
-            $this->assertSame(['path' => $case[3], 'logs' => $case[4]], $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace DpkgBaselineFixture;
+            $this->assertSame(['path' => $case[3], 'logs' => $case[4]], $this->pmssRunInlinePhpJson(
+                $this->pmssLibraryFixture('DpkgBaselineFixture', 'scripts/lib/update/dpkgBaseline.php', <<<'PHP'
 function glob($pattern) {
     return array_map(static function ($major) use ($pattern) {
         return dirname($pattern).'/selections-debian'.$major.'.txt';
@@ -37,8 +37,7 @@ function glob($pattern) {
 function is_readable($path) { return in_array(basename($path), $GLOBALS['readable'], true); }
 PHP
                 .'$GLOBALS["majors"] = '.var_export($case[1], true).';'
-                .'$GLOBALS["readable"] = '.var_export($case[2], true).'; $logs = [];'
-                .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/dpkgBaseline.php', 'DpkgBaselineFixture')
+                .'$GLOBALS["readable"] = '.var_export($case[2], true).'; $logs = [];')
                 .'$path = pmssSelectDpkgSelectionsBaseline('.var_export($case[0], true).', static function ($line) use (&$logs) { $logs[] = $line; });'
                 .'echo json_encode(["path" => $path === null ? null : basename($path), "logs" => $logs]);'));
         }

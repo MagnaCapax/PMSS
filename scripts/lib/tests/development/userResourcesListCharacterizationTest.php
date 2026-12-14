@@ -1,15 +1,14 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-final class UserResourcesListCharacterizationTest extends TestCase
+final class UserResourcesListCharacterizationTest extends LibraryFixtureTestCase
 {
     /** Run the real listing with read-only observations replaced in a child namespace. */
     private function listing(array $args, array $users = ['fixtur01', 'missing'], int $uid = 0): array
     {
-        $script = <<<'PHP'
-namespace PMSS\ResourceListingFixture;
+        $script = $this->pmssLibraryFixture('PMSS\\ResourceListingFixture', 'scripts/lib/user/resourcesList.php', <<<'PHP'
 function posix_getuid() { return $GLOBALS['fixtureUid']; }
 function is_dir($path) { return false; }
 function pmssListManagedUsers($command) { return $GLOBALS['fixtureUsers']; }
@@ -22,11 +21,9 @@ function pmssReadUserTrafficMonth($path) { return 12800; }
 class UserConfigStore {
     public function get($user) { return ['quota' => 20, 'quotaBurst' => 0, 'suspended' => true]; }
 }
-PHP;
-        $script .= '$GLOBALS["fixtureUsers"] = '.var_export($users, true).';';
-        $script .= '$GLOBALS["fixtureUid"] = '.$uid.';';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/resourcesList.php',
-            'PMSS\\ResourceListingFixture', ['resourcesListModel.php', 'resourcesListDisplay.php', '../testing/outputFixture.php']);
+PHP
+            .'$GLOBALS["fixtureUsers"] = '.var_export($users, true).';$GLOBALS["fixtureUid"] = '.$uid.';',
+            ['resourcesListModel.php', 'resourcesListDisplay.php', '../testing/outputFixture.php']);
         $script .= 'echo json_encode(pmssTestingStdoutCapture(__NAMESPACE__."\\\\pmssUserResourcesListMain", ['.var_export(array_merge(['listing'], $args), true).']));';
         return $this->pmssRunInlinePhpJson($script, [], '');
     }

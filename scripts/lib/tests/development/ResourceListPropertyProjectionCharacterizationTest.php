@@ -2,9 +2,9 @@
 /** Lock resource-list property types, field order and observation order. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-final class ResourceListPropertyProjectionCharacterizationTest extends TestCase
+final class ResourceListPropertyProjectionCharacterizationTest extends LibraryFixtureTestCase
 {
     /** Different decoders deliberately retain different numeric acceptance rules. */
     private const PROPERTIES = ['MemoryHigh' => '1073741824', 'MemoryMax' => 'infinity', 'CPUWeight' => '2.9',
@@ -15,16 +15,14 @@ final class ResourceListPropertyProjectionCharacterizationTest extends TestCase
     /** Replace host observations while executing the complete resourcesListModel.php projection. */
     private function entry(array $properties): array
     {
-        return $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace ResourcePropertyFixture;
+        return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('ResourcePropertyFixture', 'scripts/lib/user/resourcesListModel.php', <<<'PHP'
 function is_dir($path) { $GLOBALS['calls'][] = ['directory', $path]; return false; }
 function pmssQuotaFilesLimit($quota) { $GLOBALS['calls'][] = ['quota', $quota]; return ['soft' => 15000, 'hard' => 18750]; }
 function pmssIntegerSettingRuntimeUserPath($key, $user) { return $key.'/'.$user; }
 function pmssTrafficLimitReadGiBFile($path) { $GLOBALS['calls'][] = ['limit', $path]; return 50; }
 function pmssTrafficStatsPath($user) { return 'traffic/'.$user; }
 function pmssReadUserTrafficMonth($path) { $GLOBALS['calls'][] = ['traffic', $path]; return 12800; }
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/resourcesListModel.php', 'ResourcePropertyFixture')
+PHP)
             .'$GLOBALS["calls"] = []; $props = '.var_export($properties, true).';'.<<<'PHP'
 echo json_encode([pmssUserResourcesListEntryBuild('fixtur01', ['uid' => 1001], $props,
     ['quota' => 20, 'quotaBurst' => 0, 'suspended' => true]), $GLOBALS['calls']]);

@@ -2,15 +2,14 @@
 /** Verify live-statistics tails use the opened inode after isolated log rotation. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-class LiveStatsTailRotationSafetyTest extends TestCase
+class LiveStatsTailRotationSafetyTest extends LibraryFixtureTestCase
 {
     public function testRotatedPathsCannotSupplyTheOpenedLogsSeekOffset(): void
     {
         // Rotate after real verified acquisition, before the tail reader measures its file.
-        $script = <<<'PHP'
-namespace LiveStatsTailRotationFixture;
+        $script = $this->pmssLibraryFixture('LiveStatsTailRotationFixture', 'scripts/lib/liveStats.php', <<<'PHP'
 function pmssRegularFileOpenVerified($path) {
     $handle = \pmssRegularFileOpenVerified($path);
     if ($handle === false) throw new \RuntimeException('fixture open failed');
@@ -20,8 +19,7 @@ function pmssRegularFileOpenVerified($path) {
     \clearstatcache(true, $path);
     return $handle;
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/liveStats.php', 'LiveStatsTailRotationFixture');
+PHP);
         // A missing, empty, shorter or longer replacement must not move the old inode's tail.
         foreach ([null, '', "replacement\n", str_repeat("replacement\n", 1000)] as $replacement) {
             $path = $this->pmssMakeTempDir('pmss-tail-rotation-').'/log';

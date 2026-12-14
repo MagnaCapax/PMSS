@@ -1,15 +1,14 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Isolate userConfigPersistence.php publication; no host paths are read or written. */
-class UserConfigPersistenceCharacterizationTest extends TestCase
+class UserConfigPersistenceCharacterizationTest extends LibraryFixtureTestCase
 {
     public function testPublicationRetainsPreparationOwnershipModesAndFailureOrder(): void
     {
-        $script = <<<'PHP'
-namespace UserConfigPersistenceFixture;
+        $script = $this->pmssLibraryFixture('UserConfigPersistenceFixture', 'scripts/lib/user/userConfigPersistence.php', <<<'PHP'
 function pmssManagedAccountHomePath($path) { return $GLOBALS['home']; }
 function pmssRootStageContext($path) { $GLOBALS['calls'][] = ['context', $path]; return $GLOBALS['case'] === 'unprivileged' ? null : ['context']; }
 function pmssAccountHomeIdentity($path) { $GLOBALS['calls'][] = ['identity', $path]; return $GLOBALS['case'] === 'identity' ? null : ['/home/fixtur01', 'fixtur01', 7]; }
@@ -19,8 +18,7 @@ function pmssAccountDirectoryEnsure(...$args) { $GLOBALS['calls'][] = ['account-
 function pmssDirEnsureExists(...$args) { $GLOBALS['calls'][] = ['directory', $args]; return $GLOBALS['case'] !== 'directory'; }
 function pmssJsonEncodePretty($payload) { $GLOBALS['calls'][] = ['encode', $payload]; return $GLOBALS['case'] === 'encode' ? null : '{"quota":5}'; }
 function pmssWriteManagedFile(...$args) { $GLOBALS['calls'][] = ['write', $args]; return $GLOBALS['case'] !== 'write'; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/userConfigPersistence.php', 'UserConfigPersistenceFixture');
+PHP);
         $observe = <<<'PHP'
 $results = [];
 foreach ($inputs as [$home, $case]) {

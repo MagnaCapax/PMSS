@@ -619,6 +619,10 @@ Reflected file-observation fixtures use
 imports, caller-owned setup and function exports. Keep shim bytes, warning timing,
 substitutions, export order, scenarios and assertions at each caller.
 
+Namespace-only live-stat tail, resource-list, configuration-publication and package-baseline
+fixtures use `LibraryFixtureTestCase::pmssLibraryFixture()` to assemble caller-owned
+setup before ordered library loading. Scenarios and assertions remain with each caller.
+
 Fio baseline, capture and cleanup fixtures, file-cleanup faults and invocation
 matching use `InputObservationTestCase::pmssObservationLibraryFixture()` for
 ordered imports, setup and library loading. Warning handlers remain in caller
