@@ -2,12 +2,11 @@
 /** Verify native stat modes in the operator and customer-local regular-file predicates and readers. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../runtime/filesystem.php';
 require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssSupport/localRead.php';
 
-class RegularFileStatModeSafetyTest extends TestCase
+class RegularFileStatModeSafetyTest extends FunctionObservationTestCase
 {
     public function testMalformedModesAndSnapshotsRefuseWithoutConversion(): void
     {
@@ -72,8 +71,9 @@ PHP);
             $namespace = 'RegularFileStatModeFixture';
             // The operator reader's cleanup also needs its live-stream predicate in the isolated child.
             $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-                \PMSS\Testing\ProcessFixture\source($namespace, ['observe'])
-                .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
+                $this->pmssObservationFunctionsFixture($namespace, ['pmssStreamHandleIsOpen', $prefix.'UserFileStatIsSingleRegular',
+                    $prefix.'FilesystemPathHasNulByte', $prefix.'RegularFileRead'],
+                    'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
                 .'$predicate = '.var_export($namespace.'\\'.$prefix.'UserFileStatIsSingleRegular', true).';'
                 .'$reader = '.var_export($namespace.'\\'.$prefix.'RegularFileRead', true).';'
                 .str_replace('@prefix@', $prefix, <<<'PHP'
@@ -103,9 +103,7 @@ function readObserve($reader, $mode, $atOpen) {
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-                )
-                .\pmssTestingFunctionExports(['pmssStreamHandleIsOpen', $prefix.'UserFileStatIsSingleRegular',
-                    $prefix.'FilesystemPathHasNulByte', $prefix.'RegularFileRead'], $namespace).$script), $prefix);
+                ), ['observe']).$script), $prefix);
         }
     }
 }

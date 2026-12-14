@@ -2,11 +2,10 @@
 /** Verify workload bounds before allocation in scripts/lib/storageBenchmark/file.php with intercepted operations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/storageBenchmark/file.php';
 
-class StorageBenchmarkFileBoundsSafetyTest extends TestCase
+class StorageBenchmarkFileBoundsSafetyTest extends FunctionObservationTestCase
 {
     public function testMalformedTargetsStopBeforeProbingOrReservation(): void
     {
@@ -89,8 +88,8 @@ PHP));
     /** Substitute every host operation; no files, shutdown hooks, signals or commands are used. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('BenchmarkFileBoundsFixture', ['observe', 'operationObserve'])
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
+        return $this->pmssObservationFunctionsFixture('BenchmarkFileBoundsFixture', ['storageBenchmarkRunFileTests'],
+            'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function storageBenchmarkFail($message) { throw new \RuntimeException($message); }
 function storageBenchmarkRequireCommandField($command, $label, $positive) {
     return observe(['free', $command, $label, $positive], '1000', 'free');
@@ -117,7 +116,6 @@ function fileObserve($size, $runtime, $target = '/fixture') {
     return array_merge($captured, [$events]);
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP
-            .\pmssTestingFunctionExports(['storageBenchmarkRunFileTests'], 'BenchmarkFileBoundsFixture');
+PHP);
     }
 }

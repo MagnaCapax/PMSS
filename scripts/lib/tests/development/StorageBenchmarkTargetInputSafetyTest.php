@@ -2,11 +2,10 @@
 /** Verify benchmark target refusal and path forwarding without host filesystem probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/storageBenchmark.php';
 
-class StorageBenchmarkTargetInputSafetyTest extends TestCase
+class StorageBenchmarkTargetInputSafetyTest extends FunctionObservationTestCase
 {
     public function testMalformedAndOptionShapedTargetsFailBeforeFilesystemProbes(): void
     {
@@ -79,8 +78,8 @@ class StorageBenchmarkTargetInputSafetyTest extends TestCase
     /** Export scripts/lib/storageBenchmark/cli.php validation into intercepted filesystem operations. */
     private function observe(array $cases): array
     {
-        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('BenchmarkTargetInputFixture', ['observe', 'operationObserve'])
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('BenchmarkTargetInputFixture', ['storageBenchmarkRequireTargetDir'],
+            'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function storageBenchmarkFail($message) { throw new \RuntimeException($message); }
 function pmssPathSegmentsAreSafe(...$arguments) {
     return observe(array_merge(['segments'], $arguments), $GLOBALS['case'][2] ?? true, 'segments');
@@ -91,8 +90,7 @@ function is_dir($path) {
 function is_writable($path) {
     return observe(['writable', $path], array_key_exists(4, $GLOBALS['case']) ? $GLOBALS['case'][4] : true, 'writable');
 }
-PHP
-            .\pmssTestingFunctionExports(['storageBenchmarkRequireTargetDir'], 'BenchmarkTargetInputFixture')
+PHP)
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 // Surface notices as failures, including accidental indexing of an empty target.

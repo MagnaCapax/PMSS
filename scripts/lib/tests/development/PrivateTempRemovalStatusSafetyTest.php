@@ -2,11 +2,10 @@
 /** Verify private workspace cleanup runner statuses without filesystem mutations or command execution. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../runtime/filesystem.php';
-require_once __DIR__.'/../../testing/processFixture.php';
 
-class PrivateTempRemovalStatusSafetyTest extends TestCase
+class PrivateTempRemovalStatusSafetyTest extends FunctionObservationTestCase
 {
     public function testMalformedStatusesCannotCertifySuccessfulCleanup(): void
     {
@@ -88,7 +87,8 @@ PHP
     private function fixture(string $body): array
     {
         return $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('PrivateTempRemovalStatusFixture', ['caseKinds', 'observe', 'operationObserve']).<<<'PHP'
+            $this->pmssObservationFunctionsFixture('PrivateTempRemovalStatusFixture', ['pmssRemovePrivateTempDir'],
+                <<<'PHP'
 function pmssPrivateTempDirRealpath($path, $prefix, $logger) {
     return observe(['validate', $path, $prefix], $GLOBALS['canonical'], 'validate');
 }
@@ -110,7 +110,6 @@ function removalObserve($status, $mode = 'custom') {
 $GLOBALS['canonical'] = '/fixture/pmss-temp-token';
 $GLOBALS['available'] = true;
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP
-            .\pmssTestingFunctionExports(['pmssRemovePrivateTempDir'], 'PrivateTempRemovalStatusFixture').$body);
+PHP, ['caseKinds', 'observe', 'operationObserve']).$body);
     }
 }

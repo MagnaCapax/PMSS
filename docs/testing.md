@@ -604,6 +604,11 @@ Staging cleanup, heartbeat, inode identity, IOPS schema, package-baseline and lo
 fixtures use the same composition, with scenario preparation before execution.
 Keep embedded bytes, export order, scenario matrices, assertions and cleanup unchanged.
 
+Reflected file-observation fixtures use
+`FunctionObservationTestCase::pmssObservationFunctionsFixture()` for ordered
+imports, caller-owned setup and function exports. Keep shim bytes, warning timing,
+substitutions, export order, scenarios and assertions at each caller.
+
 Fio baseline, capture and cleanup fixtures, file-cleanup faults and invocation
 matching use `InputObservationTestCase::pmssObservationLibraryFixture()` for
 ordered imports, setup and library loading. Warning handlers remain in caller

@@ -2,12 +2,11 @@
 namespace PMSS\Tests;
 
 /** Verify rejected regular-file acquisition clears metadata before cleanup in both filesystem copies. */
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../runtime/filesystemStream.php';
 require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssSupport/localFilesystem.php';
 
-class VerifiedOpenMetadataSafetyTest extends TestCase
+class VerifiedOpenMetadataSafetyTest extends FunctionObservationTestCase
 {
     public function testMetadataTransfersOnlyWithVerifiedStreams(): void
     {
@@ -33,7 +32,8 @@ class VerifiedOpenMetadataSafetyTest extends TestCase
         foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
             // Intercept metadata and cleanup faults using private memory handles.
             $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-                \PMSS\Testing\ProcessFixture\source('VerifiedOpenMetadataFixture', ['observe', 'operationObserve']).str_replace('__PREFIX__', $prefix, <<<'PHP'
+                $this->pmssObservationFunctionsFixture('VerifiedOpenMetadataFixture', [$prefix.'RegularFileOpenVerified', $prefix.'StreamHandleIsOpen'],
+                    str_replace('__PREFIX__', $prefix, <<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
 function clearstatcache($clear, $path) { observe('cache'); }
 function lstat($path) { return observe('lstat', $GLOBALS['snapshot']); }
@@ -61,8 +61,7 @@ function __PREFIX__LockFileHandleMatchesPath($handle, $path, $entry, &$metadata)
     return $GLOBALS['match'];
 }
 PHP
-            )
-                .\pmssTestingFunctionExports([$prefix.'RegularFileOpenVerified', $prefix.'StreamHandleIsOpen'], 'VerifiedOpenMetadataFixture')
+                    ))
                 .'$cases = '.var_export($cases, true).';'.str_replace('__OPENER__', $prefix.'RegularFileOpenVerified', <<<'PHP'
 $results = [];
 $GLOBALS['snapshot'] = ['mode' => 0100644, 'dev' => 1, 'ino' => 2];

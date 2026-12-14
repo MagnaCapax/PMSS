@@ -1,12 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../user/recreateRestoreSafety.php';
 
 /** Fault coverage for scripts/lib/user/recreateRestoreSafety.php without real probe files. */
-class RecreateWriteProbeSafetyTest extends TestCase
+class RecreateWriteProbeSafetyTest extends FunctionObservationTestCase
 {
     public function testProbeReleasesResourcesAndPreservesResults(): void
     {
@@ -37,7 +36,8 @@ class RecreateWriteProbeSafetyTest extends TestCase
                 in_array($case, ['unlink', 'unlink-failed'], true), 0022, $events, $opens, $payloads, $unlinks]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('RecreateProbeFixture', ['observe', 'caseFailures', 'releaseThenObserve']).<<<'PHP'
+            $this->pmssObservationFunctionsFixture('RecreateProbeFixture', ['pmssFileOpenWithUmask', 'pmssRecreateRequireWritableDirectories'],
+                <<<'PHP'
 function is_dir($path) { return observe('directory', $GLOBALS['case'] !== 'missing'); }
 function is_link($path) { return observe('link', $GLOBALS['case'] === 'linked'); }
 function random_bytes($length) { return observe('random', str_repeat('a', $length)); }
@@ -60,9 +60,7 @@ function unlink($path) {
     if ($removed) $GLOBALS['exists'] = false;
     return $removed;
 }
-PHP
-            .\pmssTestingFunctionExports(['pmssFileOpenWithUmask', 'pmssRecreateRequireWritableDirectories'], 'RecreateProbeFixture',
-                ['Throwable' => '\\Throwable', 'RuntimeException' => '\\RuntimeException'])
+PHP, ['observe', 'caseFailures', 'releaseThenObserve'], ['Throwable' => '\\Throwable', 'RuntimeException' => '\\RuntimeException'])
             .'$inputs = '.var_export($inputs, true).';'.<<<'PHP'
 $results = [];
 foreach ($inputs as $case => $phase) {

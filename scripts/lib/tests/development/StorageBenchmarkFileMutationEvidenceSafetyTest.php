@@ -2,12 +2,11 @@
 /** Verify native mutation evidence in scripts/lib/storageBenchmark/file.php without disk or signal operations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/runtime.php';
 require_once dirname(__DIR__, 2).'/storageBenchmark/file.php';
 
-class StorageBenchmarkFileMutationEvidenceSafetyTest extends TestCase
+class StorageBenchmarkFileMutationEvidenceSafetyTest extends FunctionObservationTestCase
 {
     private const SIGNALS = ['SIGTERM' => 101, 'SIGINT' => 102, 'SIGHUP' => 103];
     private const CLEANUP = ['clear', 'current', 'unlink'];
@@ -15,7 +14,11 @@ class StorageBenchmarkFileMutationEvidenceSafetyTest extends TestCase
     /** Intercept every operation; exported guards retain their real implementation. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('BenchmarkFileMutationEvidenceFixture', ['observe', 'operationObserve', 'caseKinds']).<<<'PHP'
+        return $this->pmssObservationFunctionsFixture('BenchmarkFileMutationEvidenceFixture', [
+            'pmssFilesystemPathHasNulByte', 'pmssFilesystemStatSameInode', 'storageBenchmarkFileCleanup',
+            'storageBenchmarkSignalExitInstall', 'storageBenchmarkRunFileTests',
+        ],
+            <<<'PHP'
 function clearstatcache($clear, $path) { observe('clear'); }
 function lstat($path) { return observe('current', $GLOBALS['current']); }
 function unlink($path) { return observe('unlink', $GLOBALS['removed']); }
@@ -40,10 +43,7 @@ $GLOBALS['selectedSignal'] = null;
 $GLOBALS['missing'] = [];
 $malformed = [false, null, 0, 1, -1, 0.0, 1.0, '1', 'true', [], [true], new \stdClass()];
 PHP
-            .'$GLOBALS["signals"] = '.var_export(self::SIGNALS, true).';'.\pmssTestingFunctionExports([
-            'pmssFilesystemPathHasNulByte', 'pmssFilesystemStatSameInode', 'storageBenchmarkFileCleanup',
-            'storageBenchmarkSignalExitInstall', 'storageBenchmarkRunFileTests',
-        ], 'BenchmarkFileMutationEvidenceFixture');
+            .'$GLOBALS["signals"] = '.var_export(self::SIGNALS, true).';', ['observe', 'operationObserve', 'caseKinds']);
     }
 
     public function testOnlyNativeRemovalSuccessCertifiesCleanup(): void

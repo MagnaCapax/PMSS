@@ -2,12 +2,11 @@
 /** Verify borrowed-stream lifetimes in scripts/lib/runtime/filesystem.php and pmssSupport/localFilesystem.php. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../runtime.php';
-require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssSupport/localFilesystem.php';
 
-class RuntimeFileIdentityLifetimeSafetyTest extends TestCase
+class RuntimeFileIdentityLifetimeSafetyTest extends FunctionObservationTestCase
 {
     public function testRetiredStreamsStopBeforeLaterProbesAndMetadataPublication(): void
     {
@@ -85,7 +84,9 @@ PHP));
     /** Intercept path probes; native memory-stream operations expose stale-handle use. */
     private function observeCopy(string $script, string $prefix): array
     {
-        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('FileIdentityLifetimeFixture', ['observe']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('FileIdentityLifetimeFixture', [$prefix.'StreamHandleIsOpen', $prefix.'FilesystemStatSameInode',
+                $prefix.'LockFileHandleMatchesPath'],
+            <<<'PHP'
 $GLOBALS['opened'] = $GLOBALS['named'] = ['dev' => 7, 'ino' => 19];
 function probe($phase, $result) {
     if (($GLOBALS['retireAt'] ?? null) === $phase) \fclose($GLOBALS['stream']);
@@ -110,9 +111,7 @@ function check($supplied) {
     }
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP
-            .\pmssTestingFunctionExports([$prefix.'StreamHandleIsOpen', $prefix.'FilesystemStatSameInode',
-                $prefix.'LockFileHandleMatchesPath'], 'FileIdentityLifetimeFixture')
+PHP, ['observe'])
             .'$GLOBALS["matcher"] = '.var_export('FileIdentityLifetimeFixture\\'.$prefix.'LockFileHandleMatchesPath', true).';'.$script);
     }
 }

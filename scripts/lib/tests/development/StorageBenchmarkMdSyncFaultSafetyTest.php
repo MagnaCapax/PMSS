@@ -2,11 +2,10 @@
 /** Characterize RAID observation faults and idle-evidence publication without host I/O. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../storageBenchmark.php';
-require_once __DIR__.'/../../testing/processFixture.php';
 
-class StorageBenchmarkMdSyncFaultSafetyTest extends TestCase
+class StorageBenchmarkMdSyncFaultSafetyTest extends FunctionObservationTestCase
 {
     /** Both callers inject the same scan faults in observation order. */
     private const SCAN_PHASES = ['glob', 'readable:md0', 'read:md0', 'readable:md1', 'read:md1', 'readable:md2', 'read:md2'];
@@ -91,8 +90,8 @@ PHP);
     /** Export scripts/lib/storageBenchmark.php scan/caller functions beside intercepted boundaries. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('BenchmarkMdSyncFaultFixture',
-            ['caseStart', 'caseKinds', 'observe', 'operationObserve']).<<<'PHP'
+        return $this->pmssObservationFunctionsFixture('BenchmarkMdSyncFaultFixture', ['pmssFilesystemPathHasNulByte', 'storageBenchmarkMdSyncBusy', 'storageBenchmarkIdlePreflight'],
+            <<<'PHP'
 function glob($pattern) {
     return observe(['glob', $pattern], ['/fixture/sys/block/md0/md/sync_action',
         '/fixture/sys/block/md1/md/sync_action', '/fixture/sys/block/md2/md/sync_action'], 'glob');
@@ -107,8 +106,6 @@ function storageBenchmarkIostatUtilPctRead($path) { return observe(['util', $pat
 function pmssEnvTrimmed($name, $default) { return observe(['root', $name, $default], '/fixture/sys/block', 'root'); }
 function storageBenchmarkAppendJsonLine($path, $entry) { observe(['append', $path, $entry], null, 'append'); }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP
-            .\pmssTestingFunctionExports(['pmssFilesystemPathHasNulByte', 'storageBenchmarkMdSyncBusy', 'storageBenchmarkIdlePreflight'],
-                'BenchmarkMdSyncFaultFixture');
+PHP, ['caseStart', 'caseKinds', 'observe', 'operationObserve']);
     }
 }

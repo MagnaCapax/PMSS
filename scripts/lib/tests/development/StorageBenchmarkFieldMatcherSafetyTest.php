@@ -2,11 +2,10 @@
 /** Verify benchmark command-field matcher evidence without commands or filesystem probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../storageBenchmark.php';
 
-class StorageBenchmarkFieldMatcherSafetyTest extends TestCase
+class StorageBenchmarkFieldMatcherSafetyTest extends FunctionObservationTestCase
 {
     /** Unknown results cannot authorize either a text field or a positive integer. */
     public function testUnknownEvidenceUsesExistingUnavailableAndRequiredFieldFailures(): void
@@ -88,8 +87,9 @@ PHP));
     /** Export scripts/lib/storageBenchmark.php's reader and its required-field consumer beside shims. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('BenchmarkFieldMatcherFixture', ['caseKinds', 'observe', 'operationObserve'])
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
+        return $this->pmssObservationFunctionsFixture('BenchmarkFieldMatcherFixture', ['storageBenchmarkCommandFieldRead',
+                'storageBenchmarkRequireCommandField'],
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'.<<<'PHP'
 $capture = ['rc' => 0, 'stdout' => " \t001048576\r\n", 'stderr' => 'diagnostic'];
 $evidence = 'native'; $faults = [];
@@ -111,8 +111,6 @@ function fieldObserve($positive, $required) {
     return [$value, $caught === null ? null : $caught->getMessage(), $events];
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP
-            .\pmssTestingFunctionExports(['storageBenchmarkCommandFieldRead',
-                'storageBenchmarkRequireCommandField'], 'BenchmarkFieldMatcherFixture');
+PHP, ['caseKinds', 'observe', 'operationObserve']);
     }
 }

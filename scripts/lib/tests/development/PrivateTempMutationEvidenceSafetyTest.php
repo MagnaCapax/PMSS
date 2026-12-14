@@ -2,11 +2,10 @@
 /** Verify native mutation success before private temporary directory ownership transfers. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../runtime/filesystem.php';
-require_once __DIR__.'/../../testing/processFixture.php';
 
-class PrivateTempMutationEvidenceSafetyTest extends TestCase
+class PrivateTempMutationEvidenceSafetyTest extends FunctionObservationTestCase
 {
     public function testMalformedMutationResultsCannotAuthorizeLaterWorkOrForeignCleanup(): void
     {
@@ -61,7 +60,8 @@ PHP));
     /** Intercept scripts/lib/runtime/filesystemTemp.php mutations without filesystem operations. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('PrivateTempMutationFixture', ['observe', 'operationObserve', 'caseKinds']).<<<'PHP'
+        return $this->pmssObservationFunctionsFixture('PrivateTempMutationFixture', ['pmssPrivateTempPrefixIsSafe', 'pmssCreatePrivateTempDir'],
+            <<<'PHP'
 function pmssCreatePrivateTempFile($prefix) { return observe('allocate', '/fixture/pmss-temp-token'); }
 function unlink($path) {
     $result = observe('unlink', $GLOBALS['phase'] === 'unlink' ? $GLOBALS['value'] : true);
@@ -87,8 +87,6 @@ function mutationObserve($phase, $value) {
     return [$result, $GLOBALS['node'], $events];
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP
-            .\pmssTestingFunctionExports(['pmssPrivateTempPrefixIsSafe', 'pmssCreatePrivateTempDir'],
-                'PrivateTempMutationFixture');
+PHP, ['observe', 'operationObserve', 'caseKinds']);
     }
 }

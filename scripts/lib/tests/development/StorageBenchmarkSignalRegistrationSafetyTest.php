@@ -2,18 +2,20 @@
 /** Guard signal-registration failures in scripts/lib/storageBenchmark/file.php without signals or disk probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/storageBenchmark/file.php';
-require_once __DIR__.'/../../testing/processFixture.php';
 
-class StorageBenchmarkSignalRegistrationSafetyTest extends TestCase
+class StorageBenchmarkSignalRegistrationSafetyTest extends FunctionObservationTestCase
 {
     private const SIGNALS = ['SIGTERM' => 101, 'SIGINT' => 102, 'SIGHUP' => 103];
 
     /** Export the real controller while substituting every process and filesystem operation. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('BenchmarkSignalRegistrationFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return $this->pmssObservationFunctionsFixture('BenchmarkSignalRegistrationFixture', [
+            'storageBenchmarkSignalExitInstall', 'storageBenchmarkRunFileTests',
+        ],
+            <<<'PHP'
 function function_exists($name) { return !in_array($name, $GLOBALS['missing'], true); }
 function defined($name) { return isset($GLOBALS['signals'][$name]); }
 function constant($name) { return $GLOBALS['signals'][$name]; }
@@ -37,9 +39,7 @@ $GLOBALS['missing'] = [];
 $GLOBALS['failedSignal'] = null;
 $GLOBALS['failure'] = null;
 PHP
-            .'$GLOBALS["signals"] = '.var_export(self::SIGNALS, true).';'.\pmssTestingFunctionExports([
-            'storageBenchmarkSignalExitInstall', 'storageBenchmarkRunFileTests',
-        ], 'BenchmarkSignalRegistrationFixture');
+            .'$GLOBALS["signals"] = '.var_export(self::SIGNALS, true).';');
     }
 
     public function testRegistrationFailureCleansBeforePropagationAndKeepsShutdownRetry(): void

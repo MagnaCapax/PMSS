@@ -2,11 +2,10 @@
 /** Guard repair evidence in scripts/lib/lighttpd/watchdogCustomConfig.php without host effects. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/lighttpd/watchdogCustomConfig.php';
 
-class LighttpdMissingIncludeEvidenceSafetyTest extends TestCase
+class LighttpdMissingIncludeEvidenceSafetyTest extends FunctionObservationTestCase
 {
     private const FAILED = ['rc' => 1, 'timed_out' => false];
     private const SUCCESS = ['rc' => 0, 'timed_out' => false];
@@ -15,7 +14,8 @@ class LighttpdMissingIncludeEvidenceSafetyTest extends TestCase
     /** Intercept every service, filesystem and logging boundary of the real recovery function. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('MissingIncludeEvidenceFixture', ['operationObserve', 'observe']).<<<'PHP'
+        return $this->pmssObservationFunctionsFixture('MissingIncludeEvidenceFixture', ['pmssLighttpdWatchdogCustomConfigRecover'],
+            <<<'PHP'
 function pmssUserWatchdogBackoffPath(...$args) { return '/fixture/runtime/watchdog'; }
 function pmssPathTargetIsSafe(...$args) { return true; }
 function pmssUserWatchdogProcessRunning(...$args) { return false; }
@@ -47,8 +47,7 @@ function attempt($probe, $repair, $initial = [false, true], $ready = [true, true
     return operationObserve(__NAMESPACE__.'\\pmssLighttpdWatchdogCustomConfigRecover',
         ['fixtur01', '/home/fixtur01', '/home/fixtur01/.lighttpd.conf', false]);
 }
-PHP
-            .\pmssTestingFunctionExports(['pmssLighttpdWatchdogCustomConfigRecover'], 'MissingIncludeEvidenceFixture');
+PHP, ['operationObserve', 'observe']);
     }
 
     public function testMalformedOrSuccessfulParseStatusesCannotRequestRepair(): void

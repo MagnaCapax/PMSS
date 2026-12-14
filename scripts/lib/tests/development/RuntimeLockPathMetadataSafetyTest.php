@@ -2,12 +2,11 @@
 /** Verify native lock-path identity evidence and rejection cleanup without host filesystem access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../runtime.php';
-require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssSupport/localFilesystem.php';
 
-class RuntimeLockPathMetadataSafetyTest extends TestCase
+class RuntimeLockPathMetadataSafetyTest extends FunctionObservationTestCase
 {
     public function testMalformedObservedIdentitiesRefuseWithoutConvertingOrClosingCallerStreams(): void
     {
@@ -81,8 +80,10 @@ PHP;
     private function fixture(string $prefix = 'pmss'): string
     {
         $namespace = 'RuntimeLockPathMetadataFixture';
-        $script = \PMSS\Testing\ProcessFixture\source($namespace, ['observe', 'operationObserve'])
-            .'require '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
+        // Normalize only fixture-local names so both copies share the same adversarial scenarios.
+        return $this->pmssObservationFunctionsFixture($namespace, [$prefix.'StreamHandleIsOpen',
+            $prefix.'FilesystemStatSameInode', $prefix.'LockFileHandleMatchesPath'],
+            'require '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 $GLOBALS['stream'] = \pmssTestingMemoryStreamCreate('state');
 function invalidSnapshots() {
     $values = [null, false, true, '', '0', '1', '1suffix', "1\0", 0.0, 1.0, 1.5, INF, -INF, NAN,
@@ -106,10 +107,7 @@ function matchObserve($supplied = false) {
         $events, is_resource($GLOBALS['stream']), \ftell($GLOBALS['stream'])];
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        // Normalize only fixture-local names so both copies share the same adversarial scenarios.
-        return $script.\pmssTestingFunctionExports([$prefix.'StreamHandleIsOpen',
-            $prefix.'FilesystemStatSameInode', $prefix.'LockFileHandleMatchesPath'], $namespace, [$prefix => 'pmss'])
+PHP, ['observe', 'operationObserve'], [$prefix => 'pmss'])
             .\pmssTestingFunctionExport('pmssLockFileAcquire', $namespace);
     }
 }

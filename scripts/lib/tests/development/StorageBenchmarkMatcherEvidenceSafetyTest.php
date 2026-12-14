@@ -2,11 +2,10 @@
 /** Verify storage benchmark matcher evidence without host probes or benchmark execution. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../storageBenchmark.php';
 
-class StorageBenchmarkMatcherEvidenceSafetyTest extends TestCase
+class StorageBenchmarkMatcherEvidenceSafetyTest extends FunctionObservationTestCase
 {
     public function testUnknownNoMatchEvidenceStopsAllThreePathBoundaries(): void
     {
@@ -99,8 +98,9 @@ PHP));
      */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('BenchmarkMatcherEvidenceFixture', ['caseKinds', 'fault', 'operationObserve'])
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'
+        return $this->pmssObservationFunctionsFixture('BenchmarkMatcherEvidenceFixture', ['storageBenchmarkRequireTargetDir', 'storageBenchmarkRunFileTests',
+                'storageBenchmarkDevicePathIsSafe', 'storageBenchmarkDdSeqread'],
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/matcherFixture.php'), true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'.<<<'PHP'
 $evidence = 'native'; $captureMode = 'populated';
@@ -134,8 +134,6 @@ function paths($path = '/fixture', $device = '/dev/fixture') {
     return $rows;
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP
-            .\pmssTestingFunctionExports(['storageBenchmarkRequireTargetDir', 'storageBenchmarkRunFileTests',
-                'storageBenchmarkDevicePathIsSafe', 'storageBenchmarkDdSeqread'], 'BenchmarkMatcherEvidenceFixture');
+PHP, ['caseKinds', 'fault', 'operationObserve']);
     }
 }
