@@ -2055,7 +2055,13 @@ Service hostnames in guides require a root-owned billing ID entry.
 Key-derivation consolidation retains the credential-transport prerequisite in
 [`docs/refactoring.md`](refactoring.md). Server and client derivation currently
 pass private key material through shell command text to `pmssCommandCapture()`;
-moving those helpers alone would preserve that transport. Review transport and
+the shared path is `wgKeyMaterialResolve()` in
+[`wireguard.php`](../scripts/lib/wireguard.php), then
+[`runtime/commands.php`](../scripts/lib/runtime/commands.php) constructs the
+`bash -c` argument and [`runtime/commandProcess.php`](../scripts/lib/runtime/commandProcess.php)
+passes it to `proc_open()`. The review therefore includes the shared capture
+boundary, not only the two derivation helpers. Moving those helpers alone would
+preserve that transport. Review transport and
 characterize overrides, validation, diagnostics, modes and cleanup before
 restructuring it. Source inspection does not establish deployed cross-account
 visibility of process arguments.
