@@ -93,7 +93,7 @@ class LighttpdSocketRetryCharacterizationTest extends LibraryFixtureTestCase
 
     public function testNativeConnectionRejectsMalformedPathsBeforeOpeningASocket(): void
     {
-        $script = $this->pmssLibraryFixture('SocketPathFixture', 'scripts/lib/lighttpd/watchdogSocketProbe.php', <<<'PHP'
+        $results = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('SocketPathFixture', 'scripts/lib/lighttpd/watchdogSocketProbe.php', <<<'PHP'
 function fsockopen($path, $port, &$errno, &$errstr, $timeout) {
     throw new \LogicException('Malformed path reached socket transport');
 }
@@ -104,8 +104,7 @@ foreach (['', "\0", "\0/socket", "/soc\0ket", "/socket\0", "/socket\0ignored"] a
     $results[] = pmssLighttpdWatchdogSocketConnect($path, 7);
 }
 echo json_encode($results);
-PHP;
-        $results = $this->pmssRunInlinePhpJson($script);
+PHP);
         $this->assertSame(['ok' => false, 'errno' => 0, 'errstr' => 'socket path missing'], $results[0]);
         foreach (array_slice($results, 1) as $result) {
             $this->assertSame(['ok' => false, 'errno' => 0, 'errstr' => 'socket path invalid'], $result);
@@ -115,7 +114,7 @@ PHP;
 
     public function testNativeConnectionSuccessAlsoRequiresCleanErrorFieldsAndClosesTheStream(): void
     {
-        $script = $this->pmssLibraryFixture('SocketTransportFixture', 'scripts/lib/lighttpd/watchdogSocketProbe.php', <<<'PHP'
+        $results = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('SocketTransportFixture', 'scripts/lib/lighttpd/watchdogSocketProbe.php', <<<'PHP'
 function fsockopen($path, $port, &$errno, &$errstr, $timeout) {
     $GLOBALS['args'] = [$path, $port, $timeout];
     [$open, $errno, $errstr] = $GLOBALS['case'];
@@ -134,8 +133,7 @@ foreach ([[true, 0, ''], [false, 111, 'refused'], [true, 111, ''], [true, 0, 'wa
     }
 }
 echo json_encode($results);
-PHP;
-        $results = $this->pmssRunInlinePhpJson($script);
+PHP);
         foreach ([[true, 0, '', 1], [false, 111, 'refused', 0], [false, 111, '', 1],
             [false, 0, 'warning', 1], [false, 0, '', 0], [false, 0, '', 1]] as $i => $case) {
             foreach (['/socket', '/socket with spaces', 'relative.socket', ' /socket ', '/socket-0'] as $j => $path) {

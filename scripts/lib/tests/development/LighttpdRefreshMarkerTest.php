@@ -14,7 +14,7 @@ class LighttpdRefreshMarkerTest extends LibraryFixtureTestCase
                 mkdir($root.'/'.$user.'/'.$directory, 0755, true);
             }
         }
-        $script = $this->pmssLibraryFixture('LighttpdMarkerFixture', 'scripts/lib/update/userMaintenance.php', <<<'PHP'
+        $runs = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('LighttpdMarkerFixture', 'scripts/lib/update/userMaintenance.php', <<<'PHP'
 class RuntimeException extends \RuntimeException {}
 class UserConfigStore {}
 class users { public static function listHomeUsers() { return ['fixtur01', 'fixtur02']; } }
@@ -66,8 +66,7 @@ foreach ([1, 1, 0] as $fixtur01Rc) {
         'fixtur01MarkerExists' => \file_exists($GLOBALS['root'].'/state/fixtur01')];
 }
 echo json_encode($runs);
-PHP;
-        $runs = $this->pmssRunInlinePhpJson($script);
+PHP);
         foreach ([0, 1] as $index) {
             $this->pmssAssertArraySubsetSame(['total' => 2, 'processed' => 2, 'skipped' => 0, 'skip_reasons' => []], $runs[$index]['summary']);
             $this->pmssAssertArraySubsetSame(['status' => 'warn', 'marked' => [false, true], 'fixtur01MarkerExists' => false], $runs[$index]);

@@ -48,7 +48,7 @@ class LighttpdSocketHealthCharacterizationTest extends LibraryFixtureTestCase
                 [false, $prefix."php-cgi socket probe failed for user: account; consecutive failures 1/3.\n".$deferred,
                     [$probe('/socket-0'), $snapshot, $record]]],
         ];
-        $script = $this->pmssLibraryFixture('SocketHealthFixture', 'scripts/lib/lighttpd/watchdogSocketHealth.php',
+        $results = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('SocketHealthFixture', 'scripts/lib/lighttpd/watchdogSocketHealth.php',
             'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function pmssLighttpdWatchdogSocketProbeWithRetry($path) {
     $GLOBALS['trace'][] = ['probe', $path];
@@ -64,8 +64,8 @@ function pmssLighttpdWatchdogRecordSocketFailure($user) {
 }
 function pmssLighttpdWatchdogClearSocketFailure($user) { $GLOBALS['trace'][] = ['clear', $user]; }
 PHP
-            .'require '.var_export($this->pmssRepoPath('scripts/lib/lighttpd/watchdogSocketProbe.php'), true).';');
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+            .'require '.var_export($this->pmssRepoPath('scripts/lib/lighttpd/watchdogSocketProbe.php'), true).';')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as $name => $case) {
     [$running, $paths, $GLOBALS['probes'], $GLOBALS['listeners'], $GLOBALS['failure']] = $case;
@@ -75,21 +75,20 @@ foreach ($cases as $name => $case) {
     $results[$name] = [$restart, $output, $GLOBALS['trace']];
 }
 echo json_encode($results);
-PHP;
-        $results = $this->pmssRunInlinePhpJson($script);
+PHP);
         foreach ($cases as $name => $case) $this->assertSame($case[5], $results[$name], $name);
     }
 
     public function testProbeExceptionsStopWithoutRecordingOrClearingFailureState(): void
     {
-        $script = $this->pmssLibraryFixture('SocketHealthExceptionFixture', 'scripts/lib/lighttpd/watchdogSocketHealth.php',
+        $this->assertSame([[true, ''], [true, '']], $this->pmssRunInlinePhpJson(
+            $this->pmssLibraryFixture('SocketHealthExceptionFixture', 'scripts/lib/lighttpd/watchdogSocketHealth.php',
             'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true)
             .';require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 function pmssLighttpdWatchdogSocketProbeWithRetry($path) { throw $GLOBALS['failure']; }
 function pmssLighttpdWatchdogRecordSocketFailure($user) { throw new \LogicException('unexpected write'); }
 function pmssLighttpdWatchdogClearSocketFailure($user) { throw new \LogicException('unexpected clear'); }
-PHP);
-        $script .= <<<'PHP'
+PHP).<<<'PHP'
 $results = [];
 foreach ([new \RuntimeException('probe'), new \Error('probe')] as $failure) {
     $GLOBALS['failure'] = $failure;
@@ -98,13 +97,12 @@ foreach ([new \RuntimeException('probe'), new \Error('probe')] as $failure) {
     $results[] = [$caught === $failure, $output];
 }
 echo json_encode($results);
-PHP;
-        $this->assertSame([[true, ''], [true, '']], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testFailureStateRequiresCompletePersistenceBeforeRestart(): void
     {
-        $script = $this->pmssLibraryFixture('SocketStateFixture', 'scripts/lib/lighttpd/watchdogSocketState.php', <<<'PHP'
+        $results = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('SocketStateFixture', 'scripts/lib/lighttpd/watchdogSocketState.php', <<<'PHP'
 function pmssValidateUsername($user) { return $user === 'account'; }
 function pmssPathAbsoluteStringIsSafe($path) { return true; }
 function pmssPathTargetIsSafe(...$args) { return true; }
@@ -114,8 +112,7 @@ function pmssFileWriteComplete($path, $payload, $flags) {
     $GLOBALS['trace'][] = ['write', $path, $payload, $flags];
     return $GLOBALS['case'][2];
 }
-PHP);
-        $script .= <<<'PHP'
+PHP).<<<'PHP'
 $results = [];
 foreach ([[false, 2, true], [true, 2, false], [true, 0, true], [true, 2, true], [true, -2, true]] as $case) {
     $GLOBALS['case'] = $case;
@@ -123,11 +120,10 @@ foreach ([[false, 2, true], [true, 2, false], [true, 0, true], [true, 2, true], 
     $results[] = [pmssLighttpdWatchdogRecordSocketFailure('account', ['runtimeDir' => '/runtime', 'threshold' => 3]), $GLOBALS['trace']];
 }
 echo json_encode($results);
-PHP;
+PHP);
         $path = '/runtime/checkLighttpdInstances-socket-account.count';
         $directory = ['directory', '/runtime', 0755];
         $read = ['read', $path];
-        $results = $this->pmssRunInlinePhpJson($script);
         foreach ([['wait', 0, [$directory]], ['wait', 0, [$directory, $read, ['write', $path, '3', LOCK_EX]]],
             ['wait', 1, [$directory, $read, ['write', $path, '1', LOCK_EX]]],
             ['restart', 3, [$directory, $read, ['write', $path, '3', LOCK_EX]]],

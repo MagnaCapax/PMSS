@@ -8,28 +8,6 @@ class UserConfigPersistenceCharacterizationTest extends LibraryFixtureTestCase
 {
     public function testPublicationRetainsPreparationOwnershipModesAndFailureOrder(): void
     {
-        $script = $this->pmssLibraryFixture('UserConfigPersistenceFixture', 'scripts/lib/user/userConfigPersistence.php', <<<'PHP'
-function pmssManagedAccountHomePath($path) { return $GLOBALS['home']; }
-function pmssRootStageContext($path) { $GLOBALS['calls'][] = ['context', $path]; return $GLOBALS['case'] === 'unprivileged' ? null : ['context']; }
-function pmssAccountHomeIdentity($path) { $GLOBALS['calls'][] = ['identity', $path]; return $GLOBALS['case'] === 'identity' ? null : ['/home/fixtur01', 'fixtur01', 7]; }
-function posix_geteuid() { return 8; }
-function is_dir($path) { return $GLOBALS['case'] === 'existing'; }
-function pmssAccountDirectoryEnsure(...$args) { $GLOBALS['calls'][] = ['account-directory', $args]; return $GLOBALS['case'] !== 'account-directory'; }
-function pmssDirEnsureExists(...$args) { $GLOBALS['calls'][] = ['directory', $args]; return $GLOBALS['case'] !== 'directory'; }
-function pmssJsonEncodePretty($payload) { $GLOBALS['calls'][] = ['encode', $payload]; return $GLOBALS['case'] === 'encode' ? null : '{"quota":5}'; }
-function pmssWriteManagedFile(...$args) { $GLOBALS['calls'][] = ['write', $args]; return $GLOBALS['case'] !== 'write'; }
-PHP);
-        $observe = <<<'PHP'
-$results = [];
-foreach ($inputs as [$home, $case]) {
-    $GLOBALS['calls'] = [];
-    $path = $home ? '/home/fixtur01/.config/pmss-user.json' : '/fixture/config/users/fixtur01.json';
-    $group = $home ? 'fixtur01' : 'root';
-    $result = pmssUserConfigJsonWrite($path, ['quota' => 5], 0640, 'root', $group);
-    $results[] = [$result, $GLOBALS['calls']];
-}
-echo json_encode($results);
-PHP;
         $inputs = $results = [];
         foreach ([false, true] as $home)
         foreach (['success', 'directory', 'identity', 'unprivileged', 'existing', 'account-directory', 'encode', 'write'] as $case) {
@@ -50,6 +28,28 @@ PHP;
             }
             $results[] = [$prepared && !in_array($case, ['encode', 'write'], true), $expected];
         }
-        $this->assertSame($results, $this->pmssRunInlinePhpJson($script.'$inputs = '.var_export($inputs, true).';'.$observe));
+        $this->assertSame($results, $this->pmssRunInlinePhpJson(
+            $this->pmssLibraryFixture('UserConfigPersistenceFixture', 'scripts/lib/user/userConfigPersistence.php', <<<'PHP'
+function pmssManagedAccountHomePath($path) { return $GLOBALS['home']; }
+function pmssRootStageContext($path) { $GLOBALS['calls'][] = ['context', $path]; return $GLOBALS['case'] === 'unprivileged' ? null : ['context']; }
+function pmssAccountHomeIdentity($path) { $GLOBALS['calls'][] = ['identity', $path]; return $GLOBALS['case'] === 'identity' ? null : ['/home/fixtur01', 'fixtur01', 7]; }
+function posix_geteuid() { return 8; }
+function is_dir($path) { return $GLOBALS['case'] === 'existing'; }
+function pmssAccountDirectoryEnsure(...$args) { $GLOBALS['calls'][] = ['account-directory', $args]; return $GLOBALS['case'] !== 'account-directory'; }
+function pmssDirEnsureExists(...$args) { $GLOBALS['calls'][] = ['directory', $args]; return $GLOBALS['case'] !== 'directory'; }
+function pmssJsonEncodePretty($payload) { $GLOBALS['calls'][] = ['encode', $payload]; return $GLOBALS['case'] === 'encode' ? null : '{"quota":5}'; }
+function pmssWriteManagedFile(...$args) { $GLOBALS['calls'][] = ['write', $args]; return $GLOBALS['case'] !== 'write'; }
+PHP
+            ).'$inputs = '.var_export($inputs, true).';'.<<<'PHP'
+$results = [];
+foreach ($inputs as [$home, $case]) {
+    $GLOBALS['calls'] = [];
+    $path = $home ? '/home/fixtur01/.config/pmss-user.json' : '/fixture/config/users/fixtur01.json';
+    $group = $home ? 'fixtur01' : 'root';
+    $result = pmssUserConfigJsonWrite($path, ['quota' => 5], 0640, 'root', $group);
+    $results[] = [$result, $GLOBALS['calls']];
+}
+echo json_encode($results);
+PHP));
     }
 }

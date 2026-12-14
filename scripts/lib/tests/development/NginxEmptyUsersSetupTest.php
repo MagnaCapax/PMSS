@@ -9,7 +9,10 @@ class NginxEmptyUsersSetupTest extends LibraryFixtureTestCase
     private function runSelection(array $selection, array $arguments = []): array
     {
         $root = $this->pmssMakeTempDir('pmss-nginx-empty-users-');
-        $script = <<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('NginxEmptyUsersFixture', 'scripts/lib/nginxConfig/main.php', str_replace(
+            ['__SELECTION__', '__TEMPLATE__', '__TARGET__'],
+            [var_export($selection, true), var_export($this->pmssRepoPath('etc/seedbox/config/template.nginx-site-default'), true), var_export($root.'/default', true)],
+            <<<'PHP'
 $GLOBALS['selection'] = __SELECTION__;
 $GLOBALS['template'] = __TEMPLATE__;
 $GLOBALS['target'] = __TARGET__;
@@ -28,15 +31,10 @@ function pmssCreateNginxConfigTestAndMaybeRestart(bool $restart, bool $reload = 
     $GLOBALS['configTestCalls'][] = [$restart, $reload];
     return 0;
 }
-PHP;
-        $script = $this->pmssLibraryFixture('NginxEmptyUsersFixture', 'scripts/lib/nginxConfig/main.php', str_replace(
-            ['__SELECTION__', '__TEMPLATE__', '__TARGET__'],
-            [var_export($selection, true), var_export($this->pmssRepoPath('etc/seedbox/config/template.nginx-site-default'), true), var_export($root.'/default', true)],
-            $script
-        ), ['../testing/outputFixture.php']);
-        $script .= '[$rc] = pmssTestingStdoutCapture(__NAMESPACE__."\\\\pmssCreateNginxConfigMain", ['.var_export(array_merge(['createNginxConfig.php'], $arguments), true).']);';
-        $script .= 'echo json_encode(["rc" => $rc, "setupCalls" => $GLOBALS["setupCalls"], "configTestCalls" => $GLOBALS["configTestCalls"], "site" => \file_exists($GLOBALS["target"]) ? \file_get_contents($GLOBALS["target"]) : null]);';
-        return $this->pmssRunInlinePhpJson($script);
+PHP
+        ), ['../testing/outputFixture.php'])
+            .'[$rc] = pmssTestingStdoutCapture(__NAMESPACE__."\\\\pmssCreateNginxConfigMain", ['.var_export(array_merge(['createNginxConfig.php'], $arguments), true).']);'
+            .'echo json_encode(["rc" => $rc, "setupCalls" => $GLOBALS["setupCalls"], "configTestCalls" => $GLOBALS["configTestCalls"], "site" => \file_exists($GLOBALS["target"]) ? \file_get_contents($GLOBALS["target"]) : null]);');
     }
 
     public function testEmptyListingRefreshesDefaultSiteAndTestsConfig(): void
