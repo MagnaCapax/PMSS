@@ -2,6 +2,15 @@
 
 This short checklist makes it easy to rehearse and diagnose an update.
 
+Systemd property decoding in `scripts/lib/runtime/systemdProperties.php` requires
+array captures and textual fields before length checks, numeric casts or unit
+lookup. A malformed trailing integer or duration component retains the existing
+unavailable `null` result; a duration never publishes its earlier partial sum.
+Native matching, the 15-digit trailing-integer bound, time units, rounding and
+CPU-quota projection stay unchanged. `SystemdPropertyDecodedCaptureSafetyTest` injects
+captures and faults without host queries; execution stays on the testing machine,
+with changed-file PHP syntax checks on the devbox.
+
 The mode-3 quota survey retained the customer readers' separate contracts.
 `index.php::pmssLocalFrameQuotaSizeToBytes()` removes every `*`, permits whitespace
 before a unit and returns integer bytes; its quota payload requires a parseable

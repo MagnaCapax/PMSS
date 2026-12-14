@@ -77,7 +77,9 @@ function pmssSystemdPropertyTrailingInt($value): ?int
     if ($value === '' || $value === '[not set]' || stripos($value, 'infinity') !== false) {
         return null;
     }
-    if (preg_match('/(\d+)\s*$/', $value, $matches) !== 1 || strlen($matches[1]) > 15) {
+    if (preg_match('/(\d+)\s*$/', $value, $matches) !== 1) return null;
+    // Native success cannot authorize missing or non-text captures for length checks and casts.
+    if (!is_array($matches) || !is_string($matches[1] ?? null) || strlen($matches[1]) > 15) {
         return null;
     }
     $parsed = (int) $matches[1];
@@ -102,11 +104,15 @@ function pmssSystemdTimeSpanUsec(string $value): ?float
 
     // Syntax success alone cannot certify extraction; require a native positive match count.
     $count = preg_match_all('/(\d+(?:\.\d+)?)(us|ms|min|s|h)/i', $value, $parts, PREG_SET_ORDER);
-    if (!is_int($count) || $count < 1) return null;
+    if (!is_int($count) || $count < 1 || !is_array($parts) || $parts === []) return null;
     $multipliers = ['us' => 1, 'ms' => 1000, 's' => 1000000, 'min' => 60000000, 'h' => 3600000000];
     $usec = 0.0;
     foreach ($parts as $part) {
-        $usec += (float) $part[1] * $multipliers[strtolower($part[2])];
+        // A corrupt row invalidates the whole duration, including any earlier valid components.
+        if (!is_array($part) || !is_string($part[1] ?? null) || !is_string($part[2] ?? null)) return null;
+        $unit = strtolower($part[2]);
+        if (!isset($multipliers[$unit])) return null;
+        $usec += (float) $part[1] * $multipliers[$unit];
     }
     return is_finite($usec) ? $usec : null;
 }
