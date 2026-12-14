@@ -2,9 +2,9 @@
 /** Verify native extraction evidence in scripts/lib/runtime/commandDiagnostics.php without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-class RuntimeForkDiagnosticsMatcherSafetyTest extends TestCase
+class RuntimeForkDiagnosticsMatcherSafetyTest extends LibraryFixtureTestCase
 {
     private const TOKENS = ['MemAvailable' => 'avail=1.0MiB', 'MemTotal' => 'total=2.0MiB',
         'SwapFree' => 'swap_free=0.0MiB', 'SwapTotal' => 'swap_total=4.0MiB',
@@ -75,8 +75,8 @@ PHP
     /** Keep native capture generation and all untargeted matches; intercept every host observation. */
     private function observe(string $script): array
     {
-        return $this->pmssRunInlinePhpJson('namespace ForkMatcherFixture;require_once '
-            .var_export(__DIR__.'/RuntimeForkDiagnosticsFixture.php', true).';'
+        return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('ForkMatcherFixture', 'scripts/lib/runtime/commandDiagnostics.php',
+            'require_once '.var_export(__DIR__.'/RuntimeForkDiagnosticsFixture.php', true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/matcherFixture.php'), true).';'
             .'$tokens = '.var_export(self::TOKENS, true).';$targets = array_keys($tokens);'.<<<'PHP'
 function function_exists($name) { return false; }
@@ -103,8 +103,6 @@ function collect($target, $evidence, $captures = 'native') {
     ];
     return \pmssTestingForkDiagnosticsCapture(__NAMESPACE__.'\\pmssDumpForkDiagnostics', 'matcher-fixture');
 }
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandDiagnostics.php', 'ForkMatcherFixture', ['values.php'])
-            .$script);
+PHP, ['values.php']).$script);
     }
 }

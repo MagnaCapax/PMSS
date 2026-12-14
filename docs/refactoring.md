@@ -2424,3 +2424,10 @@ delta 0; concepts delta 0; no new behavior lock; simplification remains unmet.
 Only this survey record changed. Documentation diff/whitespace review applies;
 no PHP/shell files or symbols changed. Test execution stays on the testing VM/CI;
 cooling-period and protected harness paths remain unchanged.
+
+Thirteen library fixture builders across twelve runtime safety suites share
+`LibraryFixtureTestCase::pmssLibraryFixture()` for namespace, setup and ordered loading.
+Caller-owned includes, shims, warning policy, scenarios and assertions stay local.
+Runtime LOC delta: 0; test-support delta: +14; test delta: -23; PHP delta: -9.
+Behavior concepts delta: 0; assembly implementations: 13 → 1. Tests run on the
+testing VM/CI; devbox checks changed-file PHP syntax and source preservation.

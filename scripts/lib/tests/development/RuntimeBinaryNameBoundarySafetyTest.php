@@ -2,10 +2,10 @@
 /** Verify complete binary-name validation and guarded watchdog command construction. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/runtime/commandLookup.php';
 
-class RuntimeBinaryNameBoundarySafetyTest extends TestCase
+class RuntimeBinaryNameBoundarySafetyTest extends LibraryFixtureTestCase
 {
     public function testValidNamesKeepTheirExistingGrammar(): void
     {
@@ -84,8 +84,8 @@ PHP));
     /** Intercept every command; no lookup, account probe or signal runs on the host. */
     private function fixture(): string
     {
-        return 'namespace RuntimeBinaryNameBoundaryFixture; require_once '
-            .var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'.<<<'PHP'
+        return $this->pmssLibraryFixture('RuntimeBinaryNameBoundaryFixture', 'scripts/lib/runtime/commandLookup.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'.<<<'PHP'
 function pmssValidateUsername($username) { return $username === 'fixtur01'; }
 function passthru($command) { $GLOBALS['commands'][] = $command; }
 function shell_exec($command) {
@@ -93,8 +93,6 @@ function shell_exec($command) {
     return "/fixture/bin/php\n";
 }
 function is_executable($path) { $GLOBALS['probes'][] = $path; return true; }
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandLookup.php', 'RuntimeBinaryNameBoundaryFixture')
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/watchdogProcess.php', 'RuntimeBinaryNameBoundaryFixture');
+PHP, ['../user/watchdogProcess.php']);
     }
 }

@@ -2,15 +2,14 @@
 /** Verify deleted-executable ownership and link evidence without host process access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-final class RuntimeProcessExeEvidenceSafetyTest extends TestCase
+final class RuntimeProcessExeEvidenceSafetyTest extends LibraryFixtureTestCase
 {
     /** Intercept the default readers so both ownership snapshots exercise the production closure. */
     private function fixtureScript(): string
     {
-        return <<<'PHP'
-namespace RuntimeProcessExeEvidenceFixture;
+        return $this->pmssLibraryFixture('RuntimeProcessExeEvidenceFixture', 'scripts/lib/runtime/processExe.php', <<<'PHP'
 function clearstatcache($realpath, $path) { $GLOBALS['events'][] = ['clear', $realpath, $path]; }
 function stat($path) { $GLOBALS['events'][] = ['stat', $path]; return array_shift($GLOBALS['stats']); }
 function readlink($path) { $GLOBALS['events'][] = ['link', $path]; return $GLOBALS['links'][$path] ?? false; }
@@ -25,8 +24,7 @@ $links = ['/proc/4242/exe' => '/usr/bin/php-cgi8.2 (deleted)',
     '/proc/4242/ns/mnt' => 'mnt:[123]', '/proc/self/ns/mnt' => 'mnt:[123]'];
 $ownerEvents = [['clear', true, '/proc/4242'], ['stat', '/proc/4242']];
 $linkEvents = [['link', '/proc/4242/exe'], ['link', '/proc/4242/ns/mnt'], ['link', '/proc/self/ns/mnt']];
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/processExe.php', 'RuntimeProcessExeEvidenceFixture');
+PHP);
     }
 
     public function testMalformedOwnerSnapshotsCannotBecomeRootAtEitherCheckpoint(): void

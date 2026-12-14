@@ -2,9 +2,9 @@
 /** Verify runtime metric matcher failures without commands or host observations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-class RuntimeMetricMatcherSafetyTest extends TestCase
+class RuntimeMetricMatcherSafetyTest extends LibraryFixtureTestCase
 {
     public function testOnlyNativeSummaryMatchCanPublishAnAverage(): void
     {
@@ -106,8 +106,8 @@ PHP));
     /** Intercept extraction in scripts/lib/runtime/ioping.php and systemdProperties.php. */
     private function fixture(): string
     {
-        return 'namespace RuntimeMetricMatcherFixture;require_once '
-            .var_export($this->pmssRepoPath('scripts/lib/testing/matcherFixture.php'), true).';'.<<<'PHP'
+        return $this->pmssLibraryFixture('RuntimeMetricMatcherFixture', 'scripts/lib/runtime/ioping.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/matcherFixture.php'), true).';'.<<<'PHP'
 $mode = 'native';
 $calls = 0;
 $fault = null;
@@ -126,8 +126,6 @@ function preg_match_all($pattern, $subject, &$matches, $flags = 0) {
     return \pmssTestingMatcherEvidence(\preg_match_all($pattern, $subject, $matches, $flags),
         $matches, $GLOBALS['mode'], $GLOBALS['mode'] === 'native' ? 'native' : false);
 }
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/ioping.php',
-                'RuntimeMetricMatcherFixture', ['systemdProperties.php']);
+PHP, ['systemdProperties.php']);
     }
 }

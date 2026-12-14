@@ -2,9 +2,9 @@
 /** Verify representable memory counters in scripts/lib/runtime/commandDiagnostics.php. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-class RuntimeForkDiagnosticsCounterSafetyTest extends TestCase
+class RuntimeForkDiagnosticsCounterSafetyTest extends LibraryFixtureTestCase
 {
     public function testMemoryCountersRejectOverflowWithoutDiscardingValidSiblings(): void
     {
@@ -19,8 +19,8 @@ class RuntimeForkDiagnosticsCounterSafetyTest extends TestCase
             'long' => [str_repeat('9', 1000), null], 'padded-overflow' => ['000'.$firstOverflow, null],
             'negative' => ['-1', null], 'signed' => ['+1', null], 'fraction' => ['1.5', null],
             'exponent' => ['1e3', null], 'empty' => ['', null], 'all-overflow' => [$firstOverflow, null]];
-        $rows = $this->pmssRunInlinePhpJson('namespace ForkCounterFixture;require_once '
-            .var_export(__DIR__.'/RuntimeForkDiagnosticsFixture.php', true).';'.<<<'PHP'
+        $rows = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('ForkCounterFixture', 'scripts/lib/runtime/commandDiagnostics.php',
+            'require_once '.var_export(__DIR__.'/RuntimeForkDiagnosticsFixture.php', true).';'.<<<'PHP'
 // Intercept all host observations; the test reads no real proc or cgroup files.
 function opendir($path) { return false; }
 function is_readable($path) { return $path === '/proc/meminfo'; }
@@ -29,9 +29,7 @@ function file_get_contents($path, $includePath, $context, $offset, $length) {
     return $GLOBALS['meminfo'];
 }
 function pmssCgroupSelfPath() { return ''; }
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandDiagnostics.php', 'ForkCounterFixture', ['values.php'])
-            .'$fields = '.var_export(array_keys($fields), true).';$cases = '.var_export($cases, true).';'.<<<'PHP'
+PHP, ['values.php']).'$fields = '.var_export(array_keys($fields), true).';$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case => [$raw]) {
     foreach ($fields as $field) {

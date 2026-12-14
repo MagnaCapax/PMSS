@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Faults in scripts/lib/runtime/commandPipes.php use memory streams, never child processes. */
-class RuntimeCommandPipeCloseRetrySafetyTest extends TestCase
+class RuntimeCommandPipeCloseRetrySafetyTest extends LibraryFixtureTestCase
 {
     public function testLiveCloseFailuresRetryOnceAndRetainTheFirstThrowable(): void
     {
@@ -25,8 +25,8 @@ class RuntimeCommandPipeCloseRetrySafetyTest extends TestCase
                 }
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson('namespace CommandPipeCloseRetryFixture; require '.
-            var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('CommandPipeCloseRetryFixture',
+            'scripts/lib/runtime/commandPipes.php', 'require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingClosedMemoryStreamCreate, pmssTestingStreamOperationCapture;
 function fclose($handle) {
     $slot = array_search($handle, $GLOBALS['handles'], true);
@@ -45,9 +45,7 @@ function fclose($handle) {
     }
     return $mode !== 'closed-false';
 }
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', 'CommandPipeCloseRetryFixture')
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
+PHP).'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as [$mode, $slots, $errorFirst]) {
     $GLOBALS['handles'] = $GLOBALS['events'] = $GLOBALS['failures'] = [];
@@ -74,8 +72,8 @@ PHP));
     /** A nonthrowing close that never retires its stream must fail after the bounded retry. */
     public function testExhaustedRetriesReportFailureAndStillCloseEveryOtherPipe(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson('namespace CommandPipeCloseExhaustionFixture; require '.
-            var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('CommandPipeCloseExhaustionFixture',
+            'scripts/lib/runtime/commandPipes.php', 'require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function fclose($handle) {
     $slot = array_search($handle, $GLOBALS['handles'], true);
     $GLOBALS['events'][] = $slot;
@@ -84,9 +82,7 @@ function fclose($handle) {
     if ($slot === $GLOBALS['faultSlot']) throw $GLOBALS['fault'];
     return true;
 }
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', 'CommandPipeCloseExhaustionFixture')
-            .<<<'PHP'
+PHP).<<<'PHP'
 $failures = [];
 foreach ([false, null, true, 0, 1, 1.0, '1', [], ['unused']] as $valueIndex => $value)
 foreach ([[], [0], [1], [2], [0, 2], [0, 1, 2]] as $slots)

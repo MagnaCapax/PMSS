@@ -2,9 +2,9 @@
 /** Verify deadline environment writes in scripts/lib/runtime/commandEnvironment.php without changing the environment. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-class RuntimeCommandTimeoutEnvironmentSafetyTest extends TestCase
+class RuntimeCommandTimeoutEnvironmentSafetyTest extends LibraryFixtureTestCase
 {
     /** Refuse an unusable saved environment before mutation, callbacks or attempted restoration. */
     public function testMalformedReadsCannotAuthorizeEnvironmentWritesOrWork(): void
@@ -97,8 +97,8 @@ PHP));
     /** Intercept every environment operation; no command or real environment mutation occurs. */
     private function fixture(): string
     {
-        return 'namespace TimeoutEnvironmentFixture; require_once '
-            .var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
+        return $this->pmssLibraryFixture('TimeoutEnvironmentFixture', 'scripts/lib/runtime/commandEnvironment.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function getenv($key) {
     $GLOBALS['events'][] = ['get', $key];
     if ($GLOBALS['phase'] === 'get') throw $GLOBALS['fault'];
@@ -126,7 +126,6 @@ function run($prior, $statuses, $value = 17, $phase = null, $fault = null, $seco
             return $value;
         }, ['argument', 0, false, null]]);
 }
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandEnvironment.php', 'TimeoutEnvironmentFixture');
+PHP);
     }
 }

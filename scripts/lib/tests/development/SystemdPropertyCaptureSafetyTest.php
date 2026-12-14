@@ -2,24 +2,21 @@
 /** Verify systemd property capture shapes without launching commands or converting malformed values. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-final class SystemdPropertyCaptureSafetyTest extends TestCase
+final class SystemdPropertyCaptureSafetyTest extends LibraryFixtureTestCase
 {
     /** Intercept only acquisition; keep the real property parser and integer projection. */
     private function captureScript(): string
     {
-        return <<<'PHP'
-namespace SystemdPropertyCaptureFixture;
+        return $this->pmssLibraryFixture('SystemdPropertyCaptureFixture', 'scripts/lib/systemdSliceProperties.php', <<<'PHP'
 function exec($command, &$lines, &$exitCode) {
     $GLOBALS['commands'][] = $command;
     [$result, $lines, $exitCode] = $GLOBALS['capture'];
     return $result;
 }
 PHP
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
-            .$this->pmssInlinePhpLibraryInNamespace(
-            'scripts/lib/systemdSliceProperties.php', 'SystemdPropertyCaptureFixture');
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';');
     }
 
     public function testMalformedCapturesCannotCertifyPartialPropertiesOrConvertValues(): void

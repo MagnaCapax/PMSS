@@ -2,9 +2,9 @@
 /** Verify native extraction counts in runtime/ioping.php and runtime/systemdProperties.php without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-final class RuntimeMetricExtractionEvidenceSafetyTest extends TestCase
+final class RuntimeMetricExtractionEvidenceSafetyTest extends LibraryFixtureTestCase
 {
     public function testMalformedCountsCannotPublishPopulatedOrMissingCaptures(): void
     {
@@ -83,8 +83,8 @@ PHP));
     /** Intercept only extraction; syntax matching, numeric parsing and capture generation stay native. */
     private function fixture(): string
     {
-        return 'namespace RuntimeMetricExtractionFixture;require_once '
-            .var_export($this->pmssRepoPath('scripts/lib/testing/matcherFixture.php'), true).';'.<<<'PHP'
+        return $this->pmssLibraryFixture('RuntimeMetricExtractionFixture', 'scripts/lib/runtime/ioping.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/matcherFixture.php'), true).';'.<<<'PHP'
 $matchResult = 'native';
 $captureMode = 'partial';
 $fault = null;
@@ -95,8 +95,6 @@ function preg_match_all($pattern, $subject, &$matches, $flags = 0) {
     return \pmssTestingMatcherEvidence(\preg_match_all($pattern, $subject, $matches, $flags),
         $matches, $GLOBALS['captureMode'], $GLOBALS['matchResult']);
 }
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/ioping.php',
-                'RuntimeMetricExtractionFixture', ['systemdProperties.php']);
+PHP, ['systemdProperties.php']);
     }
 }

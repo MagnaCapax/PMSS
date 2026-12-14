@@ -2,9 +2,9 @@
 /** Verify capture and PATH evidence in scripts/lib/runtime/commandEnvironment.php without shell execution. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-final class RuntimeCommandInvocationCaptureSafetyTest extends TestCase
+final class RuntimeCommandInvocationCaptureSafetyTest extends LibraryFixtureTestCase
 {
     /** A native success status cannot replace absent, incomplete or non-text capture data. */
     public function testMalformedCapturesLeaveTheOriginalCommandIntact(): void
@@ -83,8 +83,8 @@ PHP));
     /** Only observation seams are intercepted; parsing and quoting use native PHP. */
     private function fixture(): string
     {
-        return 'namespace InvocationCaptureFixture; require_once '
-            .var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
+        return $this->pmssLibraryFixture('InvocationCaptureFixture', 'scripts/lib/runtime/commandEnvironment.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 $GLOBALS['replaceCaptures'] = false;
 $GLOBALS['path'] = false;
 $GLOBALS['fault'] = null;
@@ -104,7 +104,6 @@ function expected($body, $exports = null) {
     $exports = $exports ?? environment();
     return '/bin/bash -lc '.escapeshellarg('close-fds; '.($exports === '' ? '' : 'export '.$exports.'; ').$body);
 }
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandEnvironment.php', 'InvocationCaptureFixture');
+PHP);
     }
 }

@@ -2,9 +2,9 @@
 /** Verify console-mirror failures in runtime/commandPipes.php with intercepted output and memory pipes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-final class RuntimeCommandMirrorSafetyTest extends TestCase
+final class RuntimeCommandMirrorSafetyTest extends LibraryFixtureTestCase
 {
     /** Coercion and tail limits cannot turn failed completion into successful collection. */
     public function testMalformedWriteAndFlushResultsRetainCaptureWithoutAnotherPoll(): void
@@ -74,8 +74,8 @@ PHP));
     /** Intercept only console operations; real stream probes protect caller-owned memory pipes. */
     private function mirrorObservations(string $script): array
     {
-        return $this->pmssRunInlinePhpJson('namespace CommandMirrorFixture;require_once '
-            .var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'.<<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('CommandMirrorFixture', 'scripts/lib/runtime/commandPipes.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'.<<<'PHP'
 function pmssStreamHandleIsOpen($handle) {
     // Virtual retirement leaves the test process's real standard streams untouched.
     return ($handle === STDOUT || $handle === STDERR) ? $GLOBALS['sinkLive'] : \pmssStreamHandleIsOpen($handle);
@@ -132,7 +132,6 @@ function check($slot, $phase, $value, $retire, $fault, $failed, $mirror = true, 
             && is_resource($pipes[1]) && is_resource($pipes[2]);
     } finally { \pmssTestingStreamLeaksClose($pipes); } // Only the fixture closes borrowed survivors.
 }
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', 'CommandMirrorFixture').$script);
+PHP).$script);
     }
 }
