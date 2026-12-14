@@ -1219,6 +1219,63 @@ SNAP;
         $this->assertSame("durable\0bytes", file_get_contents($share.'/users/'.$user.'/payload'));
     }
 
+    /** Restored routes older than a running lighttpd must reach the watchdog's restart check (#1370). */
+    public function testLighttpdReloadRequestMakesRestoredConfigNewerThanRunningProcess(): void
+    {
+        require_once dirname(__DIR__, 3).'/lib/lighttpd/userDirectoriesPrepare.php';
+        $user = posix_getpwuid(posix_geteuid())['name'];
+        $base = $this->pmssMakeTempDir('pmss-transfer-lighttpd-');
+        $home = $base.'/home';
+        $old = 1759276800; // the source's restore date
+        $fragment = $this->pmssWriteFile($home.'/.lighttpd/custom.d/media-stack.conf', 'route bytes');
+        $custom = $this->pmssWriteFile($home.'/.lighttpd/custom', 'custom bytes');
+        $config = $this->pmssWriteFile($home.'/.lighttpd.conf', 'main config');
+        foreach ([$fragment, $custom, $config, $home.'/.lighttpd/custom.d'] as $path) {
+            touch($path, $old);
+        }
+        $started = (float) (time() - 60); // lighttpd was already running when the move finished
+        clearstatcache();
+        $this->assertFalse(\pmssLighttpdConfigNewerThanProcess($home, $config, $started));
+
+        // A dry run changes nothing.
+        $this->pmssCaptureStdout(static function () use ($home, $user): void {
+            \pmssUserTransferRequestLighttpdReload($home, $user);
+        }, ['PMSS_DRY_RUN' => '1', 'PMSS_LOG_DIR' => $base]);
+        clearstatcache();
+        $this->assertFalse(\pmssLighttpdConfigNewerThanProcess($home, $config, $started));
+
+        [, $output] = $this->pmssCaptureStdout(static function () use ($home, $user): void {
+            \pmssUserTransferRequestLighttpdReload($home, $user);
+        }, ['PMSS_DRY_RUN' => '0', 'PMSS_LOG_DIR' => $base]);
+        clearstatcache();
+        $this->assertStringContainsString('watchdog will restart lighttpd', $output);
+        $this->assertTrue(\pmssLighttpdConfigNewerThanProcess($home, $config, $started));
+        $this->assertSame('route bytes', file_get_contents($fragment));
+        $this->assertSame('custom bytes', file_get_contents($custom));
+        $this->assertSame($old, filemtime($config), 'the main config is not touched');
+
+        // A linked .lighttpd is refused and its target left as it was; a missing file is never created.
+        $outside = $base.'/outside';
+        $this->pmssWriteFile($outside.'/custom', 'outside');
+        touch($outside.'/custom', $old);
+        $linked = $base.'/linked';
+        $this->pmssEnsureDir($linked);
+        symlink($outside, $linked.'/.lighttpd');
+        [, $output] = $this->pmssCaptureStdout(static function () use ($linked, $user): void {
+            \pmssUserTransferRequestLighttpdReload($linked, $user);
+        }, ['PMSS_DRY_RUN' => '0', 'PMSS_LOG_DIR' => $base]);
+        clearstatcache();
+        $this->assertStringContainsString('Skipping lighttpd reload request', $output);
+        $this->assertSame($old, filemtime($outside.'/custom'));
+        $bare = $base.'/bare';
+        $this->pmssEnsureDir($bare.'/.lighttpd');
+        $this->pmssCaptureStdout(static function () use ($bare, $user): void {
+            \pmssUserTransferRequestLighttpdReload($bare, $user);
+        }, ['PMSS_DRY_RUN' => '0', 'PMSS_LOG_DIR' => $base]);
+        $this->assertFalse(file_exists($bare.'/.lighttpd/custom'));
+        $this->assertFalse(file_exists($bare.'/.lighttpd/custom.d'));
+    }
+
     public function testRtorrentRestartScriptUsesLiveUserProcessFallback(): void
     {
         $this->pmssAssertRepoFileContainsAllStrings('etc/skel/.rtorrentRestart.php', [

@@ -26,6 +26,7 @@ function pmssUserTransferRenameRutorrentShare(...$args) { $GLOBALS['events'][] =
 function pmssUserTransferVerifyPayloadOwnership(...$args) { $GLOBALS['events'][] = 'ownership'; }
 function pmssUserTransferRequestRtorrentRestart(...$args) { $GLOBALS['events'][] = 'rtorrent'; }
 function pmssUserTransferRequestQbittorrentRestart(...$args) { $GLOBALS['events'][] = 'qbittorrent'; }
+function pmssUserTransferRequestLighttpdReload(...$args) { $GLOBALS['events'][] = 'lighttpd'; }
 function pmssUserTransferVerifyCompleteness(...$args) { $GLOBALS['events'][] = 'completeness'; }
 PHP;
         $script .= \pmssTestingFunctionExport('pmssUserTransferPostSetup', 'TransferGpuFixture');
@@ -47,7 +48,7 @@ foreach ([
 echo json_encode($results);
 PHP;
         $start = ['permissions', ['denies', 'logMessage']];
-        $finish = ['rtorrent', 'qbittorrent', 'completeness'];
+        $finish = ['rtorrent', 'qbittorrent', 'lighttpd', 'completeness'];
         $normal = array_merge($start, ['clients'], $finish);
         $renamed = array_merge($start, ['clients', 'rename', 'ownership'], $finish);
         $this->assertSame([

@@ -55,9 +55,37 @@ function pmssUserTransferPostSetup(array $cfg, string $home, array $scratchPaths
     }
     pmssUserTransferRequestRtorrentRestart($home, $localUser);
     pmssUserTransferRequestQbittorrentRestart($home, $localUser);
+    pmssUserTransferRequestLighttpdReload($home, $localUser);
 
     // Advisory only: keep exit-code semantics while surfacing suspiciously incomplete copies.
     pmssUserTransferVerifyCompleteness($cfg, $home, $scratchPaths['expect'], $scratchPaths['remoteSizeScript']);
+}
+
+/**
+ * The final pass restores ~/.lighttpd/custom and custom.d with the source's old mtimes, so the running per-user
+ * lighttpd never looks older than its config and keeps serving without the restored routes. Touch them as the
+ * account; the watchdog's config-newer-than-process check then restarts lighttpd through its guarded path (#1370).
+ */
+function pmssUserTransferRequestLighttpdReload(string $home, string $localUser): void
+{
+    $lighttpdDir = rtrim($home, '/').'/.lighttpd';
+    clearstatcache(true, $lighttpdDir);
+    if (is_link($lighttpdDir) || !is_dir($lighttpdDir)) {
+        logMessage('[INFO] Skipping lighttpd reload request (no .lighttpd directory)');
+        return;
+    }
+    if (pmssEnvFlagEnabled('PMSS_DRY_RUN')) {
+        logMessage('[SKIP] Requesting lighttpd reload (dry run)');
+        return;
+    }
+    $paths = [$lighttpdDir.'/custom', $lighttpdDir.'/custom.d'];
+    // -c creates nothing that is missing; -h changes a link itself, never its target.
+    $command = 'touch -c -h -- '.implode(' ', array_map('escapeshellarg', $paths));
+    if (pmssAccountPathRun($localUser, $home, $paths, $command)) {
+        logMessage('[OK] Restored lighttpd config marked newer; watchdog will restart lighttpd');
+        return;
+    }
+    logMessage('[WARN] Unable to mark restored lighttpd config newer as account');
 }
 
 function pmssUserTransferRenameRutorrentShare(string $home, string $remoteUser, string $localUser): void
