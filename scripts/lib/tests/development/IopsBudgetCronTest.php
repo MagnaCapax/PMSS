@@ -58,21 +58,20 @@ function pmssRunSnapshotLogTask($script, $env, $path, $callback) {
     $handle = fopen('php://memory', 'w+'); $rc = $callback($handle); rewind($handle);
     $GLOBALS['state']['audits'][] = json_decode(stream_get_contents($handle), true); fclose($handle); return $rc;
 }
-PHP;
-        // Inline the production helpers so their file operations resolve to the intercepted namespace above.
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directApply.php', 'IopsBudgetCronFixture', ['directThrottleApply.php']);
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/iopsLimit.php', 'IopsBudgetCronFixture');
-        $script .= '$GLOBALS["options"] = '.var_export($options, true).'; $argv = '.var_export($args, true).';';
-        $script .= <<<'PHP'
+PHP
+            // Inline the production helpers so their file operations resolve to the intercepted namespace above.
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directApply.php', 'IopsBudgetCronFixture', ['directThrottleApply.php'])
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/iopsLimit.php', 'IopsBudgetCronFixture')
+            .'$GLOBALS["options"] = '.var_export($options, true).'; $argv = '.var_export($args, true).';'.<<<'PHP'
 $GLOBALS['state'] = ['kernel' => $GLOBALS['options']['kernel'], 'files' => $GLOBALS['options']['files'],
     'writes' => [], 'audits' => [], 'notices' => []];
 \pmssTestingStdoutShutdownCapture(static function () { return json_encode($GLOBALS['state']); });
 PHP;
         $source = $this->pmssReadRepoFile('scripts/lib/cgroup/directIopsCycle.php');
-        $source = substr($source, strpos($source, '<?php') + 5);
-        $source = str_replace(['declare(strict_types=1);', '__DIR__'], ['', var_export($this->pmssRepoPath('scripts/lib/cgroup'), true)], $source);
-        $script .= $source.'exit(pmssCgroupIopsCycle(in_array("--dry-run", $argv ?? [], true), in_array("--census", $argv ?? [], true)));';
-        return $this->pmssRunInlinePhpJson($script, ['PMSS_DRY_RUN' => '0']);
+        return $this->pmssRunInlinePhpJson($script.str_replace(['declare(strict_types=1);', '__DIR__'],
+            ['', var_export($this->pmssRepoPath('scripts/lib/cgroup'), true)], substr($source, strpos($source, '<?php') + 5))
+            .'exit(pmssCgroupIopsCycle(in_array("--dry-run", $argv ?? [], true), in_array("--census", $argv ?? [], true)));',
+            ['PMSS_DRY_RUN' => '0']);
     }
 
     public function testHeldCapSurvivesRepeatedCronRunsAndNormalCapChanges(): void

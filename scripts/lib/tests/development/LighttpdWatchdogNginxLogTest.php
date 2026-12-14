@@ -15,7 +15,7 @@ class LighttpdWatchdogNginxLogTest extends InputObservationTestCase
         $state = json_encode(['device' => $stat['dev'], 'inode' => $stat['ino'], 'offset' => 0, 'users' => []]);
         $this->pmssWriteFile($statePath, $state);
         // Namespace interception keeps fault injection away from global runtime helpers.
-        $script = $this->pmssObservationLibraryFixture('NginxReadFixture', 'scripts/lib/runtime/filesystemStream.php', <<<'PHP'
+        $results = $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('NginxReadFixture', 'scripts/lib/runtime/filesystemStream.php', <<<'PHP'
 function fopen($path, $mode) {
     return $GLOBALS['handle'] = $GLOBALS['stage'] === 'open-false' ? false : \fopen($path, $mode);
 }
@@ -38,9 +38,9 @@ function pmssLighttpdWatchdogNginxEventParse($line) { fault('parse'); return \pm
 function ftell($handle) { fault('tell'); return $GLOBALS['stage'] === 'tell-false' ? false : \ftell($handle); }
 function fclose($handle) { $GLOBALS['closes']++; return \fclose($handle); }
 PHP
-        , ['fault']);
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/watchdogNginxLogReader.php', 'NginxReadFixture');
-        $script .= '[$logPath, $statePath] = '.var_export([$logPath, $statePath], true).';'.<<<'PHP'
+        , ['fault'])
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/watchdogNginxLogReader.php', 'NginxReadFixture')
+            .'[$logPath, $statePath] = '.var_export([$logPath, $statePath], true).';'.<<<'PHP'
 $original = file_get_contents($statePath);
 $logLine = file_get_contents($logPath);
 $results = [];
@@ -64,8 +64,7 @@ foreach (['stat', 'path-stat', 'state', 'seek', 'read', 'parse', 'tell', 'open-f
 }
 file_put_contents($logPath, $logLine);
 echo json_encode($results);
-PHP;
-        $results = $this->pmssRunInlinePhpJson($script);
+PHP);
         $this->assertSame(26, count($results));
         foreach ($results as $case => $result) {
             // Snapshot failures now precede acquisition, so no stream needs closing.

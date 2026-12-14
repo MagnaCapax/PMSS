@@ -8,7 +8,7 @@ final class QbittorrentManagedUpdateTest extends LibraryFixtureTestCase
 {
     public function testUpdateGateUsesAccountPidsAfterAuthAndContinuesOtherMaintenance(): void
     {
-        $script = $this->pmssLibraryFixture('ManagedProcFixture', 'scripts/lib/user/qbittorrentAccountProcess.php', <<<'PHP'
+        $runs = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('ManagedProcFixture', 'scripts/lib/user/qbittorrentAccountProcess.php', <<<'PHP'
 // Model a same-UID user service in another mount namespace without a config mount.
 function posix_getpwuid($uid) { return false; }
 function glob(...$args) { return ['/proc/101']; }
@@ -19,8 +19,8 @@ function file_get_contents($path) {
 }
 function realpath($path) { throw new \RuntimeException('must not resolve account config'); }
 function file(...$args) { throw new \RuntimeException('must not inspect config mounts'); }
-PHP);
-        $script .= $this->pmssLibraryFixture('ManagedUpdateFixture', 'scripts/lib/update/users/http.php', <<<'PHP'
+PHP)
+            .$this->pmssLibraryFixture('ManagedUpdateFixture', 'scripts/lib/update/users/http.php', <<<'PHP'
 function pmssUserContextIdentity($ctx) { return [$ctx['user'], $ctx['home']]; }
 function runUserStep(...$args) { return 0; }
 function pmssUserLog($user, $message) { $GLOBALS['logs'][] = $message; }
@@ -40,8 +40,7 @@ function pmssQbittorrentApplyManagedConfig($user, $path, &$keys) {
 function pmssDelugeApplyManagedConfig(...$args) { $GLOBALS['calls'][] = 'deluge'; return false; }
 function file_exists($path) { return false; }
 function is_dir($path) { return true; }
-PHP);
-        $script .= <<<'PHP'
+PHP).<<<'PHP'
 $runs = [];
 foreach ([
     [false, ['uid' => 424242], [], true],
@@ -61,8 +60,7 @@ foreach ([
         'pidArgs' => $GLOBALS['pidArgs'], 'writeArgs' => $GLOBALS['writeArgs']];
 }
 echo json_encode($runs);
-PHP;
-        $runs = $this->pmssRunInlinePhpJson($script);
+PHP);
         foreach ([0, 5] as $i) {
             $this->assertSame(['auth', 'account', 'pids', 'managed', 'deluge'], $runs[$i]['calls']);
         }

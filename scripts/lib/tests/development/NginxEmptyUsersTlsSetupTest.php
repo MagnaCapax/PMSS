@@ -17,10 +17,10 @@ class NginxEmptyUsersTlsSetupTest extends LibraryFixtureTestCase
     /** Keep template rendering real while intercepting host I/O and activation. */
     private function runSetup(array $states = [], int $configTestRc = 0, int $runs = 1): array
     {
-        $script = ' $GLOBALS["repo"] = '.var_export($this->pmssRepoPath(''), true).';'
+        return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('NginxEmptyUsersTlsFixture', 'scripts/lib/nginxConfig/setup.php',
+            ' $GLOBALS["repo"] = '.var_export($this->pmssRepoPath(''), true).';'
             .' $GLOBALS["states"] = '.var_export(array_replace(array_fill_keys(self::CERTIFICATE_PATHS, 'readable'), $states), true).';'
-            .' $GLOBALS["configTestRc"] = '.$configTestRc.';';
-        $script .= <<<'PHP'
+            .' $GLOBALS["configTestRc"] = '.$configTestRc.';'.<<<'PHP'
 // Service paths stay in memory; only repository templates are read from disk.
 $GLOBALS['files'] = [
     '/etc/nginx/sites-available/default' => 'stale snakeoil site',
@@ -68,15 +68,13 @@ function pmssCreateNginxConfigTestAndMaybeRestart($restart, $reload = false) {
     ];
     return $GLOBALS['configTestRc'];
 }
-PHP;
-        $script = $this->pmssLibraryFixture('NginxEmptyUsersTlsFixture', 'scripts/lib/nginxConfig/setup.php', $script, [
+PHP, [
             'setupFilesystem.php', 'setupTls.php', 'setupDefaultSite.php', 'setupAccountUi.php', 'main.php',
-        ]);
-        $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';';
-        $script .= '$results = []; for ($i = 0; $i < '.$runs.'; ++$i) {'
+        ])
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'
+            .'$results = []; for ($i = 0; $i < '.$runs.'; ++$i) {'
             .' $results[] = \\pmssTestingStdoutCapture(__NAMESPACE__."\\\\pmssCreateNginxConfigMain", [["createNginxConfig.php", "--reload"]])[0]; }'
-            .' echo json_encode(["results" => $results, "tests" => $GLOBALS["tests"]]);';
-        return $this->pmssRunInlinePhpJson($script);
+            .' echo json_encode(["results" => $results, "tests" => $GLOBALS["tests"]]);');
     }
 
     public function testCompleteCertificateReplacesSnakeoilBeforeValidationAndReload(): void

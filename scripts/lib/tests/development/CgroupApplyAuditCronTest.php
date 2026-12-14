@@ -57,17 +57,17 @@ $GLOBALS['writes'] = $GLOBALS['audits'] = []; $GLOBALS['summary'] = null;
 PHP;
         // The real writer lives in the library; run it in this namespace so its I/O stays in the fixture.
         $library = $this->pmssReadRepoFile('scripts/lib/cgroup/directApply.php');
-        $script .= substr($library, (int) strpos($library, 'function pmssIopsWriteThrottle'));
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directThrottleApply.php', 'CgroupAuditCronFixture');
+        $script .= substr($library, (int) strpos($library, 'function pmssIopsWriteThrottle'))
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directThrottleApply.php', 'CgroupAuditCronFixture');
         if ($cron === 'cgroupIopsLimitApply') {
             $script .= str_replace(['<?php', 'declare(strict_types=1);', '__DIR__'],
                 ['', '', var_export($this->pmssRepoPath('scripts/lib/cgroup'), true)], $this->pmssReadRepoFile('scripts/lib/cgroup/directIopsCycle.php'));
         }
         $source = $this->pmssReadRepoFile('scripts/cron/'.$cron.'.php');
         // Append the cron body and exit paths inside the existing fixture namespace.
-        $script .= str_replace(['declare(strict_types=1);', '__DIR__'], ['', var_export($this->pmssRepoPath('scripts/cron'), true)],
-            substr($source, strpos($source, '<?php') + 5));
-        $result = $this->pmssExecInlinePhp($script, ['PMSS_DRY_RUN' => '0'], '2>/dev/null');
+        $result = $this->pmssExecInlinePhp($script.str_replace(['declare(strict_types=1);', '__DIR__'],
+            ['', var_export($this->pmssRepoPath('scripts/cron'), true)], substr($source, strpos($source, '<?php') + 5)),
+            ['PMSS_DRY_RUN' => '0'], '2>/dev/null');
         return array_merge($this->pmssDecodeJsonArray($result['output']), [$result['rc']]);
     }
 
