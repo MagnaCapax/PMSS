@@ -2,11 +2,10 @@
 /** Verify native command-pipe setup evidence with memory streams and intercepted process operations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../runtime/commandPipes.php';
-require_once __DIR__.'/../../testing/processFixture.php';
 
-class RuntimeCommandSetupEvidenceSafetyTest extends TestCase
+class RuntimeCommandSetupEvidenceSafetyTest extends FunctionObservationTestCase
 {
     /** Unknown setup results cannot authorize draining, even when truthy or returned after closing stdin. */
     public function testMalformedSetupResultsRetainFailureAndCleanupContracts(): void
@@ -52,8 +51,10 @@ PHP));
     /** Inline scripts/lib/runtime/commandProcess.php beside fake OS operations and the real pipe cleanup. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('CommandSetupEvidenceFixture')
-            .'require '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
+        // Export only descriptor/cleanup functions so the drain shim cannot be redeclared.
+        return $this->pmssObservationFunctionsFixture('CommandSetupEvidenceFixture',
+            ['pmssProcessPipeDescriptorSpec', 'pmssProcessPipesClose'],
+            'require '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function pmssCommandProcessGroupWrap($command, $timeout) { return $command; }
 function proc_open($command, $descriptor, &$pipes, $cwd = null, $env = null) {
     observe('open');
@@ -93,10 +94,8 @@ function setupObserve($stage, $value, $stdinLive) {
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-        // Export only descriptor/cleanup functions so the drain shim cannot be redeclared.
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime/commandPipes.php'), true).';'
-            .\pmssTestingFunctionExports(['pmssProcessPipeDescriptorSpec', 'pmssProcessPipesClose'],
-            'CommandSetupEvidenceFixture')
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime/commandPipes.php'), true).';',
+            \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS)
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandProcess.php', 'CommandSetupEvidenceFixture');
     }
 }

@@ -1,16 +1,16 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/configureTorrentClientsSwitch.php';
 
 /** Memory-only lock faults for etc/skel/www/configureTorrentClientsSwitch.php. */
-class TorrentClientsOtherSwitchLockCleanupSafetyTest extends TestCase
+class TorrentClientsOtherSwitchLockCleanupSafetyTest extends FunctionObservationTestCase
 {
     public function testSwitchOwnsLockAcrossAcquisitionCallbacksAndRecoveryFaults(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('OtherSwitchCleanupFixture').<<<'PHP'
+        $script = $this->pmssObservationFunctionsFixture('OtherSwitchCleanupFixture',
+            ['pmssConfigureTorrentClientOtherSwitch'], <<<'PHP'
 function step($stage, $value = true) {
     $count = $GLOBALS['counts'][$stage] = ($GLOBALS['counts'][$stage] ?? 0) + 1;
     if ($count > 1) $stage .= '-rollback';
@@ -44,8 +44,8 @@ function fclose($handle) {
     \fclose($handle);
     return step('close', $GLOBALS['mode'] !== 'cleanup-false');
 }
-PHP;
-        $script .= \pmssTestingFunctionExport('pmssConfigureTorrentClientOtherSwitch', 'OtherSwitchCleanupFixture');
+PHP
+        , \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS);
         $script .= <<<'PHP'
 $rows = [];
 foreach (['deluge', 'transmission', 'rtorrent'] as $client) foreach ([false, true] as $legacy) {

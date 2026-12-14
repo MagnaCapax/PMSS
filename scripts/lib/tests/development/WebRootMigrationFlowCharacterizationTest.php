@@ -2,18 +2,18 @@
 namespace PMSS\Tests;
 
 /** Characterize durable web-root migration ordering, rollback and diagnostics. */
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/update/users/webRoot.php';
 
-class WebRootMigrationFlowCharacterizationTest extends TestCase
+class WebRootMigrationFlowCharacterizationTest extends FunctionObservationTestCase
 {
     public function testMigrationRetainsVerificationLinkAndRollbackBoundaries(): void
     {
         // Implementation: scripts/lib/update/users/webRootMigration.php.
         // Account guards stay in scripts/lib/update/users/webRootAccount.php and
         // scripts/lib/update/users/webRootMutation.php; all operations below are intercepted.
-        $rows = $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('WebRootMigrationFlowFixture', ['observe']).<<<'PHP'
+        $rows = $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('WebRootMigrationFlowFixture',
+            ['pmssUserMigrateWebRootPath'], <<<'PHP'
 function pmssUserWebRootMigrationRelativeTarget($home, $source, $target) {
     return $GLOBALS['mode'] === 'unsafe' ? null : '../durable/state';
 }
@@ -47,7 +47,7 @@ function pmssUserWebRootMigrationLog($user, $logger, $message) {
     observe(['log', $user, $message], null, 'log');
 }
 PHP
-            .\pmssTestingFunctionExport('pmssUserMigrateWebRootPath', 'WebRootMigrationFlowFixture').<<<'PHP'
+            , ['observe']).<<<'PHP'
 $rows = [];
 foreach (['success', 'snapshot-null', 'snapshot-mismatch', 'link-false', 'rollback-false',
     'verify-rollback-false', 'source-race', 'move-false', 'conflict', 'prepare-false', 'unsafe', 'before-null'] as $mode) {

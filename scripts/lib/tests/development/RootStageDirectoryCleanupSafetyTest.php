@@ -1,12 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/lighttpd/userFileWrite.php';
 
 /** Cleanup faults in scripts/lib/lighttpd/rootStage.php must still attempt directory removal. */
-class RootStageDirectoryCleanupSafetyTest extends TestCase
+class RootStageDirectoryCleanupSafetyTest extends FunctionObservationTestCase
 {
     public function testDirectoryCleanupRunsAfterFileRemovalFailuresAndPreservesThrowables(): void
     {
@@ -14,7 +13,7 @@ class RootStageDirectoryCleanupSafetyTest extends TestCase
             'group-false', 'publish-false', 'unlink-false', 'rmdir-false', 'write', 'close', 'publish',
             'unlink', 'rmdir', 'write+unlink', 'close+unlink', 'publish+unlink',
             'unlink+rmdir', 'write+unlink+rmdir'];
-        $script = \PMSS\Testing\ProcessFixture\source('RootStageDirectoryCleanupFixture', ['caseObserve', 'caseKinds', 'caseFaultKeys', 'operationCaptureAndClose', 'pipeOpen', 'releaseThenObserve']).<<<'PHP'
+        $script = $this->pmssObservationFunctionsFixture('RootStageDirectoryCleanupFixture', ['pmssRootStageFileWrite'], <<<'PHP'
 // Intercept every filesystem/publication operation; only memory streams are real.
 function pmssRootStageContext($path) { return ['/fixture', '/fixture/fixtur01', 'fixtur01']; }
 function function_exists($name) { return true; }
@@ -49,8 +48,8 @@ function pmssRootStagePublishRun($command, &$failure) {
 }
 function unlink($path) { $GLOBALS['removed'][] = $path; return caseObserve('unlink'); }
 function rmdir($path) { $GLOBALS['directories'][] = $path; return caseObserve('rmdir'); }
-PHP;
-        $script .= \pmssTestingFunctionExport('pmssRootStageFileWrite', 'RootStageDirectoryCleanupFixture');
+PHP
+        , ['caseObserve', 'caseKinds', 'caseFaultKeys', 'operationCaptureAndClose', 'pipeOpen', 'releaseThenObserve']);
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case) {

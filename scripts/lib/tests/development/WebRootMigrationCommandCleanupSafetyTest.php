@@ -1,12 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/update/users/webRoot.php';
 
 /** Owned-child cleanup for scripts/lib/update/users/webRoot.php; testing machines only. */
-class WebRootMigrationCommandCleanupSafetyTest extends TestCase
+class WebRootMigrationCommandCleanupSafetyTest extends FunctionObservationTestCase
 {
     public function testFallbackReapsOwnedChildrenAfterFaultsAndRetainsItsGuards(): void
     {
@@ -39,7 +38,8 @@ class WebRootMigrationCommandCleanupSafetyTest extends TestCase
             array_push($expected, $row, $row);
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('WebRootMigrationCommandCleanupFixture').<<<'PHP'
+            $this->pmssObservationFunctionsFixture('WebRootMigrationCommandCleanupFixture',
+            ['pmssProcessTerminateAndClose', 'pmssUserWebRootMigrationRun'], <<<'PHP'
 // These probes never consult real accounts, homes or processes.
 function function_exists($name) { return $name !== 'proc_terminate' || $GLOBALS['case'] !== 'reap+terminate-unavailable'; }
 function posix_geteuid() { return $GLOBALS['case'] === 'root-refused' ? 0 : 2001; }
@@ -68,7 +68,7 @@ function proc_close($process) {
     return observeFirst('reaped', $GLOBALS['case'] === 'child-false' ? 23 : 0);
 }
 PHP
-            .\pmssTestingFunctionExports(['pmssProcessTerminateAndClose', 'pmssUserWebRootMigrationRun'], 'WebRootMigrationCommandCleanupFixture')
+            , \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS)
             .'$ordinary = '.var_export($ordinary, true).';$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as $case) {

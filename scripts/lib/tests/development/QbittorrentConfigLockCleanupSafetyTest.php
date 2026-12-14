@@ -1,14 +1,13 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/user/qbittorrentStoppedConfig.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/qbittorrentStoppedConfig.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/qbittorrentResolverLaunch.php';
 
 /** Exercise account operation-lock ownership without real accounts, files or processes. */
-class QbittorrentConfigLockCleanupSafetyTest extends TestCase
+class QbittorrentConfigLockCleanupSafetyTest extends FunctionObservationTestCase
 {
     public function testCleanupPreservesReturnsOrderingAndThrowablePrecedence(): void
     {
@@ -17,7 +16,9 @@ class QbittorrentConfigLockCleanupSafetyTest extends TestCase
             'work-unlock' => ['work', 'unlock'], 'unlock-close' => ['unlock', 'close'], 'work-close' => ['work', 'close'],
             'notice' => ['notice'], 'retry' => [], 'refused' => [], 'missing' => [], 'resolve' => ['resolve'],
             'start' => ['start'], 'held' => [], 'held-work' => ['work']];
-        $script = \PMSS\Testing\ProcessFixture\source('QbittorrentLockFixture').<<<'PHP'
+        // Dependencies are stubbed; retain each function's actual lock and launch control flow.
+        $script = $this->pmssObservationFunctionsFixture('QbittorrentLockFixture',
+            ['pmssQbittorrentConfigLocked', 'pmssQbittorrentFrontendConfigLocked', 'pmssTorrentClientResolverLaunch'], <<<'PHP'
 function is_dir($path) { return true; }
 function is_link($path) { return substr($path, -8) === '/default'; }
 function file_exists($path) { return in_array($GLOBALS['case'], ['refused', 'notice'], true); }
@@ -51,10 +52,8 @@ function pmssQbittorrentFrontendStart($home, $launch, $ops) {
     observe('start');
     return $launch();
 }
-PHP;
-        // Dependencies are stubbed; retain each function's actual lock and launch control flow.
-        $script .= \pmssTestingFunctionExports(['pmssQbittorrentConfigLocked', 'pmssQbittorrentFrontendConfigLocked',
-            'pmssTorrentClientResolverLaunch'], 'QbittorrentLockFixture', [
+PHP
+        , \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS, [
             "require_once __DIR__.'/configureTorrentClients.php';" => '',
         ]);
         $observe = <<<'PHP'

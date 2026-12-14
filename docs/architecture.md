@@ -1069,6 +1069,9 @@ remain where whole-module loading would redeclare caller-owned shims.
 Production runtime LOC delta: 0; test LOC delta: -14; behavior concepts delta: 0.
 Fourteen duplicate assembly sites now use the existing shared owner.
 Tests run on the testing VM/CI; devbox checks PHP syntax and source preservation.
+Eleven more account-command, web-root, torrent-lock, pipe-setup, package and
+customer-discovery fixtures reuse the existing function-export or library assembler.
+Import lists, setup order, substitutions, warning policy and assertions remain caller-owned.
 Restart-audit, watchdog-lock, rsyslog-candidate and three command-cleanup fixtures
 also reuse this assembler, with unused default imports removed. Embedded PHP,
 warning policy, library order and assertions stay unchanged. Runtime LOC delta: 0;

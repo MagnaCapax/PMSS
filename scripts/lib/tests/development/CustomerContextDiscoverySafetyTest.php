@@ -1,12 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/testing/customerContext/files.php';
 
 /** Stream ownership for scripts/lib/testing/customerContext/files.php. */
-class CustomerContextDiscoverySafetyTest extends TestCase
+class CustomerContextDiscoverySafetyTest extends InputObservationTestCase
 {
     public function testShebangReadFaultsCloseStreamsBeforePropagating(): void
     {
@@ -22,7 +21,8 @@ class CustomerContextDiscoverySafetyTest extends TestCase
         }
         // Only the iterator reads the fixture directory; injected I/O uses memory streams.
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('CustomerContextDiscoveryFixture', ['caseKinds']).<<<'PHP'
+            $this->pmssObservationLibraryFixture('CustomerContextDiscoveryFixture',
+            'scripts/lib/testing/customerContext/files.php', <<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingMemoryStreamClose, pmssTestingStreamOperationCapture;
 class DirectoryIterator extends \DirectoryIterator {}
 function fopen($path, $mode) {
@@ -41,7 +41,7 @@ function fclose($handle) {
         in_array($GLOBALS['case'], ['close-throw', 'read-close-throw'], true) ? $GLOBALS['faults']['close'] : null);
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/testing/customerContext/files.php', 'CustomerContextDiscoveryFixture')
+            , ['caseKinds'])
             .'[$root, $cases] = '.var_export([$root, $cases], true).';'.<<<'PHP'
 $discovery = new class {
     use PmssCustomerContextFiles { shebangPhpFiles as public discover; }

@@ -1,12 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/configureTorrentClientsVersion.php';
 
 /** The switch lock tells a busy switch from a lock that cannot be created. */
-final class TorrentClientsSwitchLockTest extends TestCase
+final class TorrentClientsSwitchLockTest extends FunctionObservationTestCase
 {
     public function testLockOpensThenReportsABusySwitch(): void
     {
@@ -34,7 +33,8 @@ final class TorrentClientsSwitchLockTest extends TestCase
         $cases = ['ok', 'created', 'mkdir-false', 'link', 'open-false', 'quota', 'space', 'busy', 'close-false',
             'open-throw', 'lock-throw', 'close-throw', 'lock-close-throw'];
         // In-memory handles keep fault coverage independent of accounts and live switch locks.
-        $script = \PMSS\Testing\ProcessFixture\source('TorrentSwitchLockFixture', ['caseKinds']).<<<'PHP'
+        $script = $this->pmssObservationFunctionsFixture('TorrentSwitchLockFixture',
+            ['pmssConfigureTorrentClientLockOpen', 'pmssConfigureTorrentClientOutOfSpace'], <<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
 function is_dir($path) { return !in_array($GLOBALS['case'], ['created', 'mkdir-false'], true); }
 function mkdir($path, $mode, $recursive) {
@@ -63,8 +63,8 @@ function fclose($handle) {
         in_array($GLOBALS['case'], ['close-throw', 'lock-close-throw'], true) ? $GLOBALS['faults']['close'] : null,
         $GLOBALS['case'] !== 'close-false');
 }
-PHP;
-        $script .= \pmssTestingFunctionExports(['pmssConfigureTorrentClientLockOpen', 'pmssConfigureTorrentClientOutOfSpace'], 'TorrentSwitchLockFixture');
+PHP
+        , ['caseKinds']);
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case) {

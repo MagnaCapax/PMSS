@@ -1,17 +1,16 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/runtime/commandProcess.php';
 
 /** Account command faults must release acquired resources without launching children. */
-class AccountPathCommandCleanupSafetyTest extends TestCase
+class AccountPathCommandCleanupSafetyTest extends FunctionObservationTestCase
 {
     public function testCommandFaultsCloseStdinReapChildAndRetainDiagnostics(): void
     {
         $results = $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('AccountCommandCleanupFixture').<<<'PHP'
+            $this->pmssObservationFunctionsFixture('AccountCommandCleanupFixture', ['pmssProcessTerminateAndClose'], <<<'PHP'
 // Keep identity, path validation and every process operation inside the fixture.
 function function_exists($name) { return true; }
 function posix_getpwnam($name) { return ['uid' => 12345]; }
@@ -59,7 +58,7 @@ function rewind($handle) { return observeFirst('rewind', true); }
 function fread($handle, $length) { return observeFirst('read', ' diagnostic '); }
 function pmssLogControlCharactersReplace($value) { return $value; }
 PHP
-            .\pmssTestingFunctionExport('pmssProcessTerminateAndClose', 'AccountCommandCleanupFixture')
+            , \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS)
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/accountPath.php', 'AccountCommandCleanupFixture')
             .<<<'PHP'
 $results = [];
