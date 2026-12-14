@@ -1,15 +1,15 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** The docker stop scan treats "account runs no processes" as a clean scan and still fails on a real ps error. */
-class UserDockerStopScanNoProcessesTest extends TestCase
+class UserDockerStopScanNoProcessesTest extends LibraryFixtureTestCase
 {
     public function testEmptyPsResultIsCleanAndErrorsStillFail(): void
     {
-        $results = $this->pmssRunInlinePhpJson('namespace DockerStopScanFixture; require_once '
-            .var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
+        $results = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('DockerStopScanFixture', 'scripts/lib/user/docker/stop.php',
+            'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function pmssUserLog($user, $message) { $GLOBALS['logs'][] = $message; }
 function pmssCliExitWithStderr($message, $code) { throw new \RuntimeException(trim($message)); }
 function exec($command, &$lines = null, &$rc = null) {
@@ -19,7 +19,7 @@ function exec($command, &$lines = null, &$rc = null) {
     return '';
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/docker/stop.php', 'DockerStopScanFixture').<<<'PHP'
+        ).<<<'PHP'
 $cases = [
     'no-processes' => [1, []],
     'ps-error' => [1, ['error: user name does not exist']],

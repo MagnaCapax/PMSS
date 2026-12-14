@@ -1,12 +1,12 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/runtime.php';
 
 /** Exercise latency parsing without executing a probe or reading host metrics. */
-class IopingOutputSafetyTest extends TestCase
+class IopingOutputSafetyTest extends LibraryFixtureTestCase
 {
     public function testSummaryPreservesUnitsWhitespaceAndZero(): void
     {
@@ -75,8 +75,7 @@ class IopingOutputSafetyTest extends TestCase
     public function testProbeRequiresSuccessfulCaptureBeforeParsingEitherOutputStream(): void
     {
         // Intercept lookup and capture: no ioping, flock or host lock is executed.
-        $script = <<<'PHP'
-namespace IopingCaptureFixture;
+        $script = $this->pmssLibraryFixture('IopingCaptureFixture', 'scripts/lib/runtime/commandLookup.php', <<<'PHP'
 function shell_exec($command) {
     return strpos($command, "'flock'") !== false && !$GLOBALS['flock'] ? '' : PHP_BINARY;
 }
@@ -86,8 +85,7 @@ function pmssCommandCapture($command, $timeout) {
     return $GLOBALS['capture'];
 }
 PHP
-            .'require_once '.var_export(dirname(__DIR__, 2).'/runtime.php', true).';'
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandLookup.php', 'IopingCaptureFixture', ['ioping.php']);
+            .'require_once '.var_export(dirname(__DIR__, 2).'/runtime.php', true).';', ['ioping.php']);
         $observe = <<<'PHP'
 $GLOBALS['calls'] = [];
 $results = [];

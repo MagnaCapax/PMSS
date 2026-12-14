@@ -2,9 +2,9 @@
 /** Verify cgroup-v1 root refusals and valid-root probes without reading host counters. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-class ResourceV1RootInputSafetyTest extends TestCase
+class ResourceV1RootInputSafetyTest extends LibraryFixtureTestCase
 {
     public function testMalformedRootsCannotReachCounterOrPressureReaders(): void
     {
@@ -64,8 +64,8 @@ PHP));
     /** Load real collectors behind reader stubs, including scripts/lib/resources/v1.php. */
     private function rootFixture(): string
     {
-        return <<<'PHP'
-namespace ResourceV1RootFixture;
+        // The global includes define dependencies; these namespaced readers own every probe.
+        return $this->pmssLibraryFixture('ResourceV1RootFixture', 'scripts/lib/resources/v1.php', <<<'PHP'
 function pmssResourceLogReadSysfsCounter($path) {
     $GLOBALS['calls'][] = ['scalar', $path];
     return basename($path) === 'cpuacct.usage' ? 7 : null;
@@ -83,8 +83,6 @@ function pmssReadRegularFileContents($path) {
     return null;
 }
 PHP
-        // The global includes define dependencies; these namespaced readers own every probe.
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/resources/v1.php', 'ResourceV1RootFixture',
-            ['v1Billing.php', 'metrics.php']);
+        , ['v1Billing.php', 'metrics.php']);
     }
 }

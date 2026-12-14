@@ -2,15 +2,14 @@
 /** Verify GRUB detector input guards and bounded log reads with intercepted filesystem calls. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-class BootGrubInputSafetyTest extends TestCase
+class BootGrubInputSafetyTest extends LibraryFixtureTestCase
 {
     /** Load scripts/lib/update/systemPrep/bootGrubStale.php without reading host evidence. */
     private function fixture(string $body): string
     {
-        return <<<'PHP'
-namespace BootGrubInputFixture;
+        return $this->pmssLibraryFixture('BootGrubInputFixture', 'scripts/lib/update/systemPrep/bootGrubStale.php', <<<'PHP'
 function is_file($path) {
     $GLOBALS['calls'][] = ['file', $path];
     return $GLOBALS['present'] ?? true;
@@ -25,8 +24,6 @@ function file_get_contents($path, $includePath = false, $context = null, $offset
     return $text === false || $length === null ? $text : substr($text, $offset, $length);
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace(
-            'scripts/lib/update/systemPrep/bootGrubStale.php', 'BootGrubInputFixture'
         ).$body;
     }
 

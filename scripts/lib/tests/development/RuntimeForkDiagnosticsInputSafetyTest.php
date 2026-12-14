@@ -1,17 +1,14 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Isolated kernel-read boundaries in scripts/lib/runtime/commandDiagnostics.php. */
-class RuntimeForkDiagnosticsInputSafetyTest extends TestCase
+class RuntimeForkDiagnosticsInputSafetyTest extends LibraryFixtureTestCase
 {
     public function testCorruptKernelReadsRetainUnavailableResults(): void
     {
-        $load = 'require_once '.var_export(__DIR__.'/RuntimeForkDiagnosticsFixture.php', true).';'
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandDiagnostics.php', 'ForkInputFixture', ['values.php']);
-        $results = $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace ForkInputFixture;
+        $results = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('ForkInputFixture', 'scripts/lib/runtime/commandDiagnostics.php', <<<'PHP'
 // Every observation is synthetic; neither /proc nor cgroups are read.
 function opendir($path) { return false; }
 function is_dir($path) { return $path === '/sys/fs/cgroup/'; }
@@ -25,7 +22,7 @@ function pmssCgroupSelfPath() { return '/'; }
 function pmssTextLines($raw) { return preg_split('/\r?\n/', $raw); }
 function pmssLogWhitespaceCollapse($raw) { return preg_replace('/\s+/', ' ', $raw); }
 PHP
-            .$load.<<<'PHP'
+            .'require_once '.var_export(__DIR__.'/RuntimeForkDiagnosticsFixture.php', true).';', ['values.php']).<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('1048576', static function ($containers, $stream) {
 $valid = [
     '/proc/sys/kernel/pid_max' => " 32768\n",

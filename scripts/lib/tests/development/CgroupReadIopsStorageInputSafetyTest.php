@@ -2,23 +2,23 @@
 /** Cover sysfs root and rotational input guards in scripts/lib/cgroup/readIopsStorage.php. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once __DIR__.'/../../cgroup/readIopsStorage.php';
 
-class CgroupReadIopsStorageInputSafetyTest extends TestCase
+class CgroupReadIopsStorageInputSafetyTest extends LibraryFixtureTestCase
 {
     /** Name-derived classes cannot rescue a missing or corrupt sysfs selector. */
     public function testUnusableSysfsRootsRefuseBeforeProbingOrNameClassification(): void
     {
         $roots = ['', "\0", "\0/fixture/sys", "/fixture/s\0ys", "/fixture/sys\0", "/fixture/sys\0ignored"];
         $devices = ['sda', 'md0', 'nvme0n1', 'dm-0', 'missing', 'bad name'];
-        $this->assertSame(array_fill(0, count($roots) * count($devices), [false, null]), $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace ReadIopsStorageRootFixture;
+        $this->assertSame(array_fill(0, count($roots) * count($devices), [false, null]), $this->pmssRunInlinePhpJson(
+            $this->pmssLibraryFixture('ReadIopsStorageRootFixture', 'scripts/lib/cgroup/readIopsStorage.php', <<<'PHP'
 function is_dir($path) { throw new \RuntimeException('Unexpected directory probe'); }
 function file_get_contents($path) { throw new \RuntimeException('Unexpected content probe'); }
 function pmssBlockDeviceLeaves() { throw new \RuntimeException('Unexpected topology probe'); }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/readIopsStorage.php', 'ReadIopsStorageRootFixture')
+            )
             .'$roots = '.var_export($roots, true).'; $devices = '.var_export($devices, true).';'.<<<'PHP'
 $rows = [];
 foreach ($roots as $root) {

@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/storageHealth.php';
 
-final class StorageHealthSnapshotNvmeTest extends TestCase
+final class StorageHealthSnapshotNvmeTest extends LibraryFixtureTestCase
 {
     public function testParsedProbeCountersMustFitBeforeTemperatureConversion(): void
     {
@@ -116,8 +116,8 @@ final class StorageHealthSnapshotNvmeTest extends TestCase
     public function testNulProbeOutputIsDiscardedBeforeParsing(): void
     {
         // Intercept capture and parsing: no nvme command or device is accessed.
-        $this->assertSame(array_fill(0, 13, [true, true, true]), array_values($this->pmssRunInlinePhpJson(<<<'PHP'
-namespace NvmeProbeOutputFixture;
+        $this->assertSame(array_fill(0, 13, [true, true, true]), array_values($this->pmssRunInlinePhpJson(
+            $this->pmssLibraryFixture('NvmeProbeOutputFixture', 'scripts/lib/storageHealth/deviceProbe.php', <<<'PHP'
 function pmssCommandPath($command) { return '/fixture/nvme'; }
 function pmssStorageHealthProbeCommand($kind, $kname, $command) { return ['command' => $command]; }
 function pmssCommandCapture($command, $timeout) {
@@ -129,8 +129,7 @@ function pmssStorageHealthParseNvmeOutput($out, $disk, $previous, $timestamp) {
     return \pmssStorageHealthParseNvmeOutput($out, $disk, $previous, $timestamp);
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/deviceProbe.php',
-            'NvmeProbeOutputFixture').<<<'PHP'
+            ).<<<'PHP'
 $disk = ['path' => '/dev/nvme0n1', 'kname' => 'nvme0n1'];
 $previous = ['media_errors' => 2];
 $healthy = "critical_warning : 0\ntemperature : 42 C\nmedia_errors : 5\n";

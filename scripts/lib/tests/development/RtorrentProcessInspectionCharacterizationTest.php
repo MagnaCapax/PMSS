@@ -1,14 +1,16 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Lock processInspection.php and processRows.php without executing ps or sending signals. */
-final class RtorrentProcessInspectionCharacterizationTest extends TestCase
+final class RtorrentProcessInspectionCharacterizationTest extends LibraryFixtureTestCase
 {
     private function probeTrace(array $case): array
     {
-        return $this->pmssRunInlinePhpJson('namespace RtorrentInspectionFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        // Load discovery and decoding beside the intercepted ps executor.
+        return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('RtorrentInspectionFixture', 'scripts/lib/rtorrent/processInspection.php',
+            'require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 function exec($command, &$output, &$rc) {
     $GLOBALS['commands'][] = $command;
     if (!empty($GLOBALS['case']['throw'])) throw new \RuntimeException('probe failure');
@@ -16,10 +18,7 @@ function exec($command, &$output, &$rc) {
     $rc = $GLOBALS['case']['rc'];
 }
 PHP
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
-            // Load discovery and decoding beside the intercepted ps executor.
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/processInspection.php',
-                'RtorrentInspectionFixture', ['processRows.php'])
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';', ['processRows.php'])
             .'$GLOBALS["case"] = '.var_export($case, true).';'.<<<'PHP'
 $GLOBALS['commands'] = [];
 $rc = 77;

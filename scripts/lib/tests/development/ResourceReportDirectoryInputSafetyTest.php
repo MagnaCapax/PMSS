@@ -2,10 +2,10 @@
 /** Verify resource report directory guards and path forwarding without filesystem probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/resources/show.php';
 
-class ResourceReportDirectoryInputSafetyTest extends TestCase
+class ResourceReportDirectoryInputSafetyTest extends LibraryFixtureTestCase
 {
     public function testUnusableDirectoriesKeepMissingAccountsWithoutReading(): void
     {
@@ -66,14 +66,12 @@ PHP));
     /** Intercept the scripts/lib/resources/show.php read boundary; use the real row projection. */
     private function fixture(): string
     {
-        return <<<'PHP'
-namespace ResourceReportDirectoryInputFixture;
+        return $this->pmssLibraryFixture('ResourceReportDirectoryInputFixture', 'scripts/lib/resources/show.php', <<<'PHP'
 function pmssReadSerializedArrayFile($path) {
     $GLOBALS['reads'][] = $path;
     return basename($path) === 'fixtur01' ? array_fill_keys(\ResourceStatsAccumulator::RAW_METRICS,
         ['raw' => array_fill_keys(['month', 'week', 'day', 'hour'], 1.0)]) : null;
 }
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/resources/show.php', 'ResourceReportDirectoryInputFixture');
+PHP);
     }
 }

@@ -5,10 +5,10 @@
 
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/certbotRenewal.php';
 
-class CertbotRenewalLogTest extends TestCase
+class CertbotRenewalLogTest extends LibraryFixtureTestCase
 {
     public function testParsesSuccessSummary(): void
     {
@@ -97,7 +97,8 @@ class CertbotRenewalLogTest extends TestCase
     public function testWholeFileReadsStayBoundedWhenSizeFailsOrBecomesStale(): void
     {
         // Real fixture reads with only metadata and the read boundary intercepted.
-        $script = 'namespace CertbotBoundedReadFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        $script = $this->pmssLibraryFixture('CertbotBoundedReadFixture', 'scripts/lib/certbotRenewal.php',
+            'require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 use function pmssTestingOperationCapture;
 function filesize($path) {
     $GLOBALS['stats']++;
@@ -112,8 +113,7 @@ function file_get_contents($path, $includePath = false, $context = null, $offset
     }
     return $length === null ? \file_get_contents($path) : \file_get_contents($path, false, null, $offset, $length);
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/certbotRenewal.php', 'CertbotBoundedReadFixture');
+PHP);
         $observe = <<<'PHP'
 $GLOBALS['stats'] = 0;
 $GLOBALS['reads'] = [];
@@ -144,7 +144,8 @@ PHP;
     public function testTailReadFailuresCloseStreamAndPreserveExceptions(): void
     {
         // Intercept only the failing boundaries; open, seek and close real temp files.
-        $script = 'namespace CertbotTailFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        $script = $this->pmssLibraryFixture('CertbotTailFixture', 'scripts/lib/certbotRenewal.php',
+            'require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 use function pmssTestingOperationCapture;
 function fseek($handle, $offset) {
     $GLOBALS['handle'] = $handle;
@@ -161,8 +162,7 @@ function stream_get_contents($handle, $length = -1) {
     }
     return \stream_get_contents($handle, $length);
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/certbotRenewal.php', 'CertbotTailFixture');
+PHP);
         $observe = <<<'PHP'
 $GLOBALS['failure'] = strpos($GLOBALS['mode'], 'error') !== false
     ? new \Error('injected failure') : new \RuntimeException('injected failure');

@@ -1,9 +1,9 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-class NetworkIptablesWriteSafetyTest extends TestCase
+class NetworkIptablesWriteSafetyTest extends LibraryFixtureTestCase
 {
     public function testIncompleteWritesSkipRestoreAndRemoveTemporaryFile(): void
     {
@@ -64,7 +64,8 @@ class NetworkIptablesWriteSafetyTest extends TestCase
     private function applyFixture(string $mode, string $target = 'all'): array
     {
         // Namespace stubs isolate the system boundary; temporary files and cleanup are real.
-        return $this->pmssRunInlinePhpJson('namespace IptablesWriteFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('IptablesWriteFixture', 'scripts/lib/network/iptables.php',
+            'require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 use function pmssTestingOperationCapture;
 function pmssCreatePrivateTempFile($prefix) {
     return $GLOBALS['path'] = \pmssCreatePrivateTempFile($prefix);
@@ -91,8 +92,7 @@ function runCommand($command, $verbose, $logger) {
     return $GLOBALS['mode'] === 'commandFail' ? 7 : 0;
 }
 PHP
-            .$this->pmssInlinePhpFileWriteCompleteShim()
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/network/iptables.php', 'IptablesWriteFixture', ['restoreRules.php'])
+            .$this->pmssInlinePhpFileWriteCompleteShim(), ['restoreRules.php'])
             .'[$GLOBALS["mode"], $output] = '.var_export([$mode, $target === 'output'], true).';'.<<<'PHP'
 $GLOBALS['throwable'] = $GLOBALS['mode'] === 'commandError'
     ? new \Error($GLOBALS['mode']) : new \RuntimeException($GLOBALS['mode']);

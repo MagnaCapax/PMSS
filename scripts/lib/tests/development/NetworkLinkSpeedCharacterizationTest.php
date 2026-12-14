@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Lock probe precedence and bytes without reading sysfs or launching ethtool. */
-class NetworkLinkSpeedCharacterizationTest extends TestCase
+class NetworkLinkSpeedCharacterizationTest extends LibraryFixtureTestCase
 {
     public function testConsumersUseTheSharedInterfaceBoundary(): void
     {
@@ -18,13 +18,11 @@ class NetworkLinkSpeedCharacterizationTest extends TestCase
 
     public function testConfiguredCapsKeepLegacyCastsAndUnknownSpeedDefaults(): void
     {
-        $script = <<<'PHP'
-namespace NetworkCapFixture;
+        $script = $this->pmssLibraryFixture('NetworkCapFixture', 'scripts/lib/networkInfo.php', <<<'PHP'
 function networkLoadConfig() { return $GLOBALS['config']; }
 function getDetectedLinkSpeed($iface) { $GLOBALS['calls'][] = $iface; return $GLOBALS['physical']; }
 $GLOBALS['config'] = ['interface' => 'probe0', 'speed' => 42];
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/networkInfo.php', 'NetworkCapFixture');
+PHP);
         $script .= <<<'PHP'
 $included = [$link, $linkSpeed];
 $results = [];
@@ -46,8 +44,7 @@ PHP;
 
     public function testPhysicalObservationHasOneOrderedFallbackAndNoIncludeTimeProbes(): void
     {
-        $script = <<<'PHP'
-namespace NetworkLinkSpeedFixture;
+        $script = $this->pmssLibraryFixture('NetworkLinkSpeedFixture', 'scripts/lib/network/linkSpeed.php', <<<'PHP'
 function getenv($key) {
     if ($key !== 'PMSS_NETWORK_SYS_CLASS_NET_DIR') throw new \RuntimeException('unexpected environment key');
     return $GLOBALS['override'];
@@ -61,8 +58,7 @@ function shell_exec($command) {
     return 'Speed: 2500Mb/s';
 }
 $GLOBALS['calls'] = [];
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/network/linkSpeed.php', 'NetworkLinkSpeedFixture');
+PHP);
         $script .= <<<'PHP'
 $included = $GLOBALS['calls'];
 $results = [];

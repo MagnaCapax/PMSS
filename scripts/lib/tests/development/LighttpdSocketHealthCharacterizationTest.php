@@ -1,11 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/lighttpd/watchdogSocketProbe.php';
 
 /** Lock the former inline cron decision, including diagnostic bytes and side-effect order. */
-class LighttpdSocketHealthCharacterizationTest extends TestCase
+class LighttpdSocketHealthCharacterizationTest extends LibraryFixtureTestCase
 {
     public function testSocketDecisionTraces(): void
     {
@@ -48,7 +48,8 @@ class LighttpdSocketHealthCharacterizationTest extends TestCase
                 [false, $prefix."php-cgi socket probe failed for user: account; consecutive failures 1/3.\n".$deferred,
                     [$probe('/socket-0'), $snapshot, $record]]],
         ];
-        $script = 'namespace SocketHealthFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
+        $script = $this->pmssLibraryFixture('SocketHealthFixture', 'scripts/lib/lighttpd/watchdogSocketHealth.php',
+            'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function pmssLighttpdWatchdogSocketProbeWithRetry($path) {
     $GLOBALS['trace'][] = ['probe', $path];
     return array_shift($GLOBALS['probes']);
@@ -62,9 +63,8 @@ function pmssLighttpdWatchdogRecordSocketFailure($user) {
     return $GLOBALS['failure'];
 }
 function pmssLighttpdWatchdogClearSocketFailure($user) { $GLOBALS['trace'][] = ['clear', $user]; }
-PHP;
-        $script .= 'require '.var_export($this->pmssRepoPath('scripts/lib/lighttpd/watchdogSocketProbe.php'), true).';';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/watchdogSocketHealth.php', 'SocketHealthFixture');
+PHP
+            .'require '.var_export($this->pmssRepoPath('scripts/lib/lighttpd/watchdogSocketProbe.php'), true).';');
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as $name => $case) {
@@ -82,13 +82,13 @@ PHP;
 
     public function testProbeExceptionsStopWithoutRecordingOrClearingFailureState(): void
     {
-        $script = 'namespace SocketHealthExceptionFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true)
+        $script = $this->pmssLibraryFixture('SocketHealthExceptionFixture', 'scripts/lib/lighttpd/watchdogSocketHealth.php',
+            'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true)
             .';require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 function pmssLighttpdWatchdogSocketProbeWithRetry($path) { throw $GLOBALS['failure']; }
 function pmssLighttpdWatchdogRecordSocketFailure($user) { throw new \LogicException('unexpected write'); }
 function pmssLighttpdWatchdogClearSocketFailure($user) { throw new \LogicException('unexpected clear'); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/watchdogSocketHealth.php', 'SocketHealthExceptionFixture');
+PHP);
         $script .= <<<'PHP'
 $results = [];
 foreach ([new \RuntimeException('probe'), new \Error('probe')] as $failure) {
@@ -104,8 +104,7 @@ PHP;
 
     public function testFailureStateRequiresCompletePersistenceBeforeRestart(): void
     {
-        $script = <<<'PHP'
-namespace SocketStateFixture;
+        $script = $this->pmssLibraryFixture('SocketStateFixture', 'scripts/lib/lighttpd/watchdogSocketState.php', <<<'PHP'
 function pmssValidateUsername($user) { return $user === 'account'; }
 function pmssPathAbsoluteStringIsSafe($path) { return true; }
 function pmssPathTargetIsSafe(...$args) { return true; }
@@ -115,8 +114,7 @@ function pmssFileWriteComplete($path, $payload, $flags) {
     $GLOBALS['trace'][] = ['write', $path, $payload, $flags];
     return $GLOBALS['case'][2];
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/watchdogSocketState.php', 'SocketStateFixture');
+PHP);
         $script .= <<<'PHP'
 $results = [];
 foreach ([[false, 2, true], [true, 2, false], [true, 0, true], [true, 2, true], [true, -2, true]] as $case) {

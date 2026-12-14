@@ -2,14 +2,14 @@
 /** Verify watchdog liveness excludes zombies using intercepted process observations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-class WatchdogProcessLivenessTest extends TestCase
+class WatchdogProcessLivenessTest extends LibraryFixtureTestCase
 {
     public function testZombieMatchesCannotSuppressRecoveryWhileLiveAndUnknownMatchesDo(): void
     {
-        $results = $this->pmssRunInlinePhpJson('namespace WatchdogLivenessFixture; require_once '.
-            var_export($this->pmssRepoPath('scripts/lib/user/identity.php'), true).';'.<<<'PHP'
+        $results = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('WatchdogLivenessFixture', 'scripts/lib/user/watchdogProcess.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/user/identity.php'), true).';'.<<<'PHP'
 function exec($command, &$output, &$rc) {
     $GLOBALS['commands'][] = $command;
     $output = $GLOBALS['case'][0];
@@ -21,7 +21,7 @@ function file_get_contents($path) {
     return $GLOBALS['case'][2][$path];
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/watchdogProcess.php', 'WatchdogLivenessFixture').<<<'PHP'
+        ).<<<'PHP'
 $zombie = "Name:\tdeluged\nState:\tZ (zombie)\n";
 $sleeping = "Name:\tdeluged\nState:\tS (sleeping)\n";
 $cases = [
