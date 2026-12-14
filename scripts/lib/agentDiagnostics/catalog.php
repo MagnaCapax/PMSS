@@ -73,6 +73,10 @@ function pmssAgentDiagnosticsSectionSpecs(string $user = ''): array
             'psi_io' => ['type' => 'command', 'command' => 'cat /proc/pressure/io 2>/dev/null', 'format' => 'lines'],
             'psi_cpu' => ['type' => 'command', 'command' => 'cat /proc/pressure/cpu 2>/dev/null', 'format' => 'lines'],
             'stats_log_tail' => ['type' => 'command', 'command' => 'tail -6 /var/log/pmss/system-stats.log 2>/dev/null', 'format' => 'lines'],
+            // CPU the hypervisor withheld from this guest: %steal of the newest diskIostat sample (120 s, every 5 minutes).
+            'cpu_steal' => ['type' => 'command', 'command' => 'php -r \'$d=@unserialize((string)@file_get_contents("/var/run/pmss/iostat"),["allowed_classes"=>false]); $ok=is_array($d) && is_numeric($d["cpuStealPct"] ?? null) && is_int($d["time"] ?? null); echo json_encode(["steal_pct"=>$ok ? (float)$d["cpuStealPct"] : null, "time"=>$ok ? $d["time"] : null]);\' 2>/dev/null', 'format' => 'json'],
+            // Guest memory the hypervisor's balloon holds (0 without a balloon driver).
+            'balloon_held_mib' => ['type' => 'command', 'command' => 'php -r \'require "/scripts/lib/update/systemPrep/hostEnvironment.php"; echo pmssBalloonHeldMiB();\' 2>/dev/null', 'format' => 'text', 'fallback' => 'unknown'],
         ],
         'cgroup' => [
             'docker_daemon_config' => ['type' => 'php', 'path' => 'util/dockerDaemonConfigCheck.php', 'format' => 'json'],
