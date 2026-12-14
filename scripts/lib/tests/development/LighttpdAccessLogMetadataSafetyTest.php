@@ -2,20 +2,20 @@
 /** Verify access-log metadata cannot authorize truncation through missing fields or scalar casts. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once __DIR__.'/../../testing/lighttpdAccessLogFixture.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
-class LighttpdAccessLogMetadataSafetyTest extends TestCase
+class LighttpdAccessLogMetadataSafetyTest extends LibraryFixtureTestCase
 {
     /** A direct age probe must refuse unusable size evidence before touching its stream. */
     public function testAgeProbeRejectsMalformedSizesBeforeReading(): void
     {
-        $this->assertSame(array_fill(0, 11, false), $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace AccessLogAgeMetadataFixture;
+        $this->assertSame(array_fill(0, 11, false), $this->pmssRunInlinePhpJson(
+            $this->pmssLibraryFixture('AccessLogAgeMetadataFixture', 'scripts/lib/lighttpd/accessLog.php', <<<'PHP'
 function fseek(...$args) { throw new \RuntimeException('unexpected read'); }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/accessLog.php', 'AccessLogAgeMetadataFixture').<<<'PHP'
+            ).<<<'PHP'
 $rows = [];
 foreach ([null, false, true, '128', 128.5, 1.0, -1, 0, [], [1]] as $size) {
     $rows[] = pmssLighttpdAccessLogIsStale(null, ['size' => $size, 'mtime' => 1], 86400, 1800000000);
@@ -97,8 +97,8 @@ PHP));
     /** Intercept scripts/lib/lighttpd/accessLog.php; every acquired stream is private memory. */
     private function observe(array $cases): array
     {
-        return $this->pmssRunInlinePhpJson(\PMSS\Testing\LighttpdAccessLogFixture\source('AccessLogMetadataFixture')
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/accessLog.php', 'AccessLogMetadataFixture')
+        return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('AccessLogMetadataFixture', 'scripts/lib/lighttpd/accessLog.php',
+            \PMSS\Testing\LighttpdAccessLogFixture\source('AccessLogMetadataFixture'))
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case) {

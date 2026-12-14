@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Verify HTTP failures reach the real maintenance marker decision and step profiler. */
-class LighttpdRefreshMarkerTest extends TestCase
+class LighttpdRefreshMarkerTest extends LibraryFixtureTestCase
 {
     public function testFailedLighttpdStepRemainsUnmarkedAndRetriesWhileCompletedUsersResume(): void
     {
@@ -14,8 +14,7 @@ class LighttpdRefreshMarkerTest extends TestCase
                 mkdir($root.'/'.$user.'/'.$directory, 0755, true);
             }
         }
-        $script = <<<'PHP'
-namespace LighttpdMarkerFixture;
+        $script = $this->pmssLibraryFixture('LighttpdMarkerFixture', 'scripts/lib/update/userMaintenance.php', <<<'PHP'
 class RuntimeException extends \RuntimeException {}
 class UserConfigStore {}
 class users { public static function listHomeUsers() { return ['fixtur01', 'fixtur02']; } }
@@ -47,13 +46,11 @@ function pmssUpdateUserEnvironment($user, $sha, &$reason) {
     $GLOBALS['continued'][$user][] = 'later environment handlers';
     return true;
 }
-PHP;
-        $script .= '$GLOBALS["root"] = '.var_export($root, true).';';
-        $script .= '\putenv("PMSS_TEST_MODE=1"); \putenv("PMSS_DRY_RUN=0"); \putenv("PMSS_DOCKER_PACKAGES_CHANGED=0");';
-        $script .= '\putenv("PMSS_LOG_DIR=".$GLOBALS["root"]); \putenv("PMSS_USER_REFRESH_STATE_DIR=".$GLOBALS["root"]."/state");';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/userMaintenance.php', 'LighttpdMarkerFixture',
-            ['users/refreshState.php', 'users/legacyCpuQuota.php', 'users/maintenanceAccount.php', 'users/http.php', '../testing/outputFixture.php']);
-        $script .= <<<'PHP'
+PHP
+            .'$GLOBALS["root"] = '.var_export($root, true).';'
+            .'\putenv("PMSS_TEST_MODE=1"); \putenv("PMSS_DRY_RUN=0"); \putenv("PMSS_DOCKER_PACKAGES_CHANGED=0");'
+            .'\putenv("PMSS_LOG_DIR=".$GLOBALS["root"]); \putenv("PMSS_USER_REFRESH_STATE_DIR=".$GLOBALS["root"]."/state");',
+            ['users/refreshState.php', 'users/legacyCpuQuota.php', 'users/maintenanceAccount.php', 'users/http.php', '../testing/outputFixture.php']).<<<'PHP'
 $runs = [];
 foreach ([1, 1, 0] as $fixtur01Rc) {
     $GLOBALS['results'] = ['fixtur01' => $fixtur01Rc, 'fixtur02' => 0];

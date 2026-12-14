@@ -2,9 +2,9 @@
 /** Verify route repair deadlines and shared backoff without launching commands. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-class LighttpdRouteConvergeTimeoutTest extends TestCase
+class LighttpdRouteConvergeTimeoutTest extends LibraryFixtureTestCase
 {
     public function testRouteRepairsShareDeadlineFailuresAndBackoff(): void
     {
@@ -23,7 +23,8 @@ class LighttpdRouteConvergeTimeoutTest extends TestCase
             }
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            'namespace LighttpdRouteDeadlineFixture; $GLOBALS["runtime"] = '.var_export($runtime, true).';'.<<<'PHP'
+            $this->pmssLibraryFixture('LighttpdRouteDeadlineFixture', 'scripts/lib/user/watchdogTimeout.php',
+            '$GLOBALS["runtime"] = '.var_export($runtime, true).';'.<<<'PHP'
 function pmssRuntimeDir() { return $GLOBALS['runtime']; }
 function time() { return 2000000000; }
 function pmssEnvFlagEnabled($key) { return false; }
@@ -41,7 +42,7 @@ function pmssCommandPipedCapture($shell, $command, $seconds, $limit, $log) {
 }
 function runStep($label, $command) { $GLOBALS['nginx'][] = $command; return 0; }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/watchdogTimeout.php', 'LighttpdRouteDeadlineFixture')
+            )
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/watchdogConfig.php',
                 'LighttpdRouteDeadlineFixture', ['hermesUiConverge.php', 'transmissionProxy.php'])
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'

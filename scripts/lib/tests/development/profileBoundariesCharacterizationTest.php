@@ -1,14 +1,14 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Lock profiling bytes and event order without running commands or publishing reports. */
-class ProfileBoundariesCharacterizationTest extends TestCase
+class ProfileBoundariesCharacterizationTest extends LibraryFixtureTestCase
 {
     private function fixture(string $body): array
     {
-        $result = $this->pmssExecInlinePhp('namespace ProfileBoundaryFixture; require_once '
+        $result = $this->pmssExecInlinePhp($this->pmssLibraryFixture('ProfileBoundaryFixture', 'scripts/lib/update/runtime/profile.php', 'require_once '
             .var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 function microtime($asFloat) { return ++$GLOBALS['tick'] / 8; }
 function logmsg($message) { $GLOBALS['trace'][] = ['logmsg', $message]; }
@@ -24,8 +24,7 @@ $GLOBALS['tick'] = 0;
 $GLOBALS['trace'] = [];
 $GLOBALS['PMSS_PROFILE'] = [];
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/runtime/profile.php',
-            'ProfileBoundaryFixture', ['profileCallables.php', 'profileSummary.php', 'commands.php'])
+            , ['profileCallables.php', 'profileSummary.php', 'commands.php'])
             .'namespace ProfileBoundaryFixture; '.$body);
         $this->assertSame(0, $result['rc'], $result['output']);
         return $this->pmssDecodeJsonArray($result['output'], $result['output']);

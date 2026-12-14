@@ -2,11 +2,11 @@
 /** Verify finite monthly usage in scripts/lib/traffic/storage.php before consumers use it. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/user/traffic.php';
 
-class TrafficRawMonthFiniteSafetyTest extends TestCase
+class TrafficRawMonthFiniteSafetyTest extends LibraryFixtureTestCase
 {
     private const NON_FINITE = [INF, -INF, NAN, '1e309', '-1e309', '9e99999', '-9e99999'];
 
@@ -54,7 +54,7 @@ class TrafficRawMonthFiniteSafetyTest extends TestCase
     {
         // Intercept metadata and data acquisition, so this needs neither root nor host files.
         $this->assertSame(array_fill(0, 12, true), $this->pmssRunInlinePhpJson(
-            'namespace TrafficMonthFiniteFixture;require_once '.
+            $this->pmssLibraryFixture('TrafficMonthFiniteFixture', 'scripts/lib/traffic/storage.php', 'require_once '.
             var_export($this->pmssRepoPath('scripts/lib/traffic/storage.php'), true).';'.<<<'PHP'
 function stat($path) { return ['uid' => 0, 'gid' => 0, 'mode' => 0100640]; }
 function posix_getgrgid($gid) { return ['name' => 'root']; }
@@ -62,7 +62,7 @@ function pmssReadSerializedArrayFile($path) {
     return unserialize($GLOBALS['serialized'], ['allowed_classes' => false]);
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/traffic/storage.php', 'TrafficMonthFiniteFixture').<<<'PHP'
+            ).<<<'PHP'
 $rows = [];
 foreach ([INF, -INF, NAN, '1e309', '-1e309', '9e99999', '-9e99999'] as $month) {
     $serialized = serialize(['raw' => ['month' => $month, 'week' => 1024]]);

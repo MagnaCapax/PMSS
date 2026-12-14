@@ -1,11 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/lighttpd/watchdogSocketProbe.php';
 
 /** Characterize both retry consumers without socket connections, commands or real sleeps. */
-class LighttpdSocketRetryCharacterizationTest extends TestCase
+class LighttpdSocketRetryCharacterizationTest extends LibraryFixtureTestCase
 {
     public function testConnectionAndListenerRetriesShareTheirLegacyCadence(): void
     {
@@ -93,14 +93,12 @@ class LighttpdSocketRetryCharacterizationTest extends TestCase
 
     public function testNativeConnectionRejectsMalformedPathsBeforeOpeningASocket(): void
     {
-        $script = <<<'PHP'
-namespace SocketPathFixture;
+        $script = $this->pmssLibraryFixture('SocketPathFixture', 'scripts/lib/lighttpd/watchdogSocketProbe.php', <<<'PHP'
 function fsockopen($path, $port, &$errno, &$errstr, $timeout) {
     throw new \LogicException('Malformed path reached socket transport');
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/watchdogSocketProbe.php', 'SocketPathFixture');
-        $script .= <<<'PHP'
+PHP
+        ).<<<'PHP'
 $results = [];
 foreach (['', "\0", "\0/socket", "/soc\0ket", "/socket\0", "/socket\0ignored"] as $path) {
     $results[] = pmssLighttpdWatchdogSocketConnect($path, 7);
@@ -117,17 +115,15 @@ PHP;
 
     public function testNativeConnectionSuccessAlsoRequiresCleanErrorFieldsAndClosesTheStream(): void
     {
-        $script = <<<'PHP'
-namespace SocketTransportFixture;
+        $script = $this->pmssLibraryFixture('SocketTransportFixture', 'scripts/lib/lighttpd/watchdogSocketProbe.php', <<<'PHP'
 function fsockopen($path, $port, &$errno, &$errstr, $timeout) {
     $GLOBALS['args'] = [$path, $port, $timeout];
     [$open, $errno, $errstr] = $GLOBALS['case'];
     return $GLOBALS['handle'] = $open ? \fopen('php://temp', 'w+') : false;
 }
 function fclose($handle) { $GLOBALS['closed']++; return \fclose($handle); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/watchdogSocketProbe.php', 'SocketTransportFixture');
-        $script .= <<<'PHP'
+PHP
+        ).<<<'PHP'
 $results = [];
 foreach ([[true, 0, ''], [false, 111, 'refused'], [true, 111, ''], [true, 0, 'warning'], [false, 0, ''], [true, '0', '']] as $case) {
     $GLOBALS['case'] = $case;

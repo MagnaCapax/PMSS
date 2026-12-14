@@ -2,10 +2,10 @@
 /** Verify native mutation evidence in scripts/lib/lighttpd/accessLog.php with isolated memory streams. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once __DIR__.'/../../testing/lighttpdAccessLogFixture.php';
 
-class LighttpdAccessLogMutationSafetyTest extends TestCase
+class LighttpdAccessLogMutationSafetyTest extends LibraryFixtureTestCase
 {
     /** Malformed file types must not reach open, locking or truncation. */
     public function testUnusableModesRefuseBeforeOpening(): void
@@ -72,7 +72,8 @@ class LighttpdAccessLogMutationSafetyTest extends TestCase
     /** Substitute every path probe and use only memory streams for native mutations. */
     private function observe(array $cases): array
     {
-        return $this->pmssRunInlinePhpJson(\PMSS\Testing\LighttpdAccessLogFixture\source('AccessLogMutationFixture',
+        return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('AccessLogMutationFixture', 'scripts/lib/lighttpd/accessLog.php',
+            \PMSS\Testing\LighttpdAccessLogFixture\source('AccessLogMutationFixture',
             ['lstat', 'flock', 'ftruncate', 'fflush', 'clearstatcache', 'filesize']).<<<'PHP'
 function lstat($path) {
     return observe('stat', ['mode' => array_key_exists('mode', $GLOBALS['case']) ? $GLOBALS['case']['mode'] : 0100600]);
@@ -87,7 +88,7 @@ function clearstatcache(...$args) { observe('cache'); }
 function filesize($path) { return observe('size', 0); }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/accessLog.php', 'AccessLogMutationFixture')
+        )
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case) {

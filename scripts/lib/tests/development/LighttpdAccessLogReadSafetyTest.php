@@ -2,10 +2,10 @@
 /** Verify access-log age reads cannot authorize truncation after acquisition failures. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once __DIR__.'/../../testing/lighttpdAccessLogFixture.php';
 
-class LighttpdAccessLogReadSafetyTest extends TestCase
+class LighttpdAccessLogReadSafetyTest extends LibraryFixtureTestCase
 {
     private const LINE = "[01/Jan/2030:00:00:00 +0000] fixture entry\n";
     private const SKIPPED = ['status' => 'skip', 'reason' => 'below_threshold', 'sizeBefore' => 128];
@@ -66,7 +66,8 @@ class LighttpdAccessLogReadSafetyTest extends TestCase
     /** Intercept scripts/lib/lighttpd/accessLog.php with private memory streams and fixed eligibility. */
     private function observe(array $cases): array
     {
-        return $this->pmssRunInlinePhpJson(\PMSS\Testing\LighttpdAccessLogFixture\source('AccessLogReadFixture', ['fseek', 'fgets']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('AccessLogReadFixture', 'scripts/lib/lighttpd/accessLog.php',
+            \PMSS\Testing\LighttpdAccessLogFixture\source('AccessLogReadFixture', ['fseek', 'fgets']).<<<'PHP'
 function fseek($handle, $offset) {
     observe('seek');
     return array_key_exists('seek', $GLOBALS['case']) ? $GLOBALS['case']['seek'] : \fseek($handle, $offset);
@@ -76,7 +77,7 @@ function fgets($handle, $limit) {
     return array_key_exists('read', $GLOBALS['case']) ? $GLOBALS['case']['read'] : \fgets($handle, $limit);
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/accessLog.php', 'AccessLogReadFixture')
+        )
             .'$cases = '.var_export($cases, true).';$line = '.var_export(self::LINE, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case) {

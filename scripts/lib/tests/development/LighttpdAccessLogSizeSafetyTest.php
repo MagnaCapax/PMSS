@@ -2,10 +2,10 @@
 /** Verify access-log completion requires acquired size evidence after stream cleanup. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once __DIR__.'/../../testing/lighttpdAccessLogFixture.php';
 
-class LighttpdAccessLogSizeSafetyTest extends TestCase
+class LighttpdAccessLogSizeSafetyTest extends LibraryFixtureTestCase
 {
     /** Successful work retains cache invalidation and original path bytes before the final read. */
     private const EVENTS = ['open', 'lock', 'identity', 'truncate', 'flush', 'close',
@@ -71,7 +71,8 @@ class LighttpdAccessLogSizeSafetyTest extends TestCase
     /** Intercept scripts/lib/lighttpd/accessLog.php using private memory streams and no host paths. */
     private function observe(array $cases): array
     {
-        return $this->pmssRunInlinePhpJson(\PMSS\Testing\LighttpdAccessLogFixture\source('AccessLogSizeFixture',
+        return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('AccessLogSizeFixture', 'scripts/lib/lighttpd/accessLog.php',
+            \PMSS\Testing\LighttpdAccessLogFixture\source('AccessLogSizeFixture',
             ['flock', 'pmssLockFileHandleMatchesPath', 'fseek', 'fgets', 'ftruncate', 'fflush', 'fclose', 'clearstatcache', 'filesize']).<<<'PHP'
 function flock($handle, $operation) { return observe('lock', $GLOBALS['phase'] !== 'lock'); }
 function pmssLockFileHandleMatchesPath($handle, $path, $stat, &$opened) {
@@ -85,7 +86,7 @@ function clearstatcache(...$args) { observe(array_merge(['cache'], $args), null,
 function filesize($path) { return observe(['size', $path], $GLOBALS['size'], 'size'); }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/accessLog.php', 'AccessLogSizeFixture')
+        )
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case) {

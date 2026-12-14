@@ -2,9 +2,9 @@
 /** Characterize repository refresh order, stamp policy, and throwable boundaries. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-class RepositoryRefreshCharacterizationTest extends TestCase
+class RepositoryRefreshCharacterizationTest extends LibraryFixtureTestCase
 {
     public function testExistingSourcesAlwaysRefreshWithoutPublishingSuccessStamp(): void
     {
@@ -47,7 +47,7 @@ class RepositoryRefreshCharacterizationTest extends TestCase
 
     private function fixture(array $state): array
     {
-        $script = 'namespace RepositoryRefreshFixture; require_once '
+        $script = $this->pmssLibraryFixture('RepositoryRefreshFixture', 'scripts/lib/update/apt.php', 'require_once '
             .var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 function logmsg($message) {}
 function logMessage($message) { $GLOBALS['events'][] = ['log', $message]; }
@@ -87,9 +87,8 @@ function runStep($description, $command) {
     return $GLOBALS['state']['rc'] ?? 0;
 }
 function touch($path) { $GLOBALS['events'][] = ['touch', $path]; return true; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apt.php', 'RepositoryRefreshFixture',
-            ['repositories.php', 'aptSources.php', 'aptMaintenance.php', 'repositoryDocker.php', 'repositorySonarr.php']);
+PHP
+            , ['repositories.php', 'aptSources.php', 'aptMaintenance.php', 'repositoryDocker.php', 'repositorySonarr.php']);
         $script .= '$GLOBALS["state"] = '.var_export($state, true).'; $GLOBALS["events"] = []; $GLOBALS["started"] = [];'
             .'$GLOBALS["files"] = ["/sources.list" => "current"];'
             .'foreach (["jessie", "buster", "bullseye", "bookworm", "trixie"] as $suite) $GLOBALS["files"]["/config/template.sources.".$suite] = $suite;'
