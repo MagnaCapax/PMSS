@@ -380,6 +380,14 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   [the statistics dispatch contract](contracts.md). The architectural stop
   applies before retiring that mode: runtime LOC delta 0, concepts delta 0,
   no new behavior lock; simplification remains unmet.
+  The 2026-12-14 recheck additionally found a `spawnWorkers()` override in
+  `scripts/lib/tests/common/TrafficTestCase.php`, which is protected by the
+  devbox harness freeze. Preserve that fixture and the inherited dispatch
+  assertions when evaluating another target. The broader installer, runtime,
+  provisioning and web-configuration review established no safe substantial
+  arc within 20 files/2,000 changed lines. The uncertainty stop leaves runtime
+  LOC delta 0 and concepts delta 0, without a new behavior lock; the requested
+  simplification remains unmet. Tests stay on the testing machine/CI.
 - [ ] Audit string matching patterns across codebase for truncation bugs and typos. Found `.rtorrentexecut` typo (missing 'e') in process.php; similar issues may exist in other `strpos()`, `preg_match()`, or filename pattern checks. Check process name matching, config file patterns, and path validations.
 - [ ] Before extracting new required helpers from `etc/skel/www/welcome.php` or
   `userMediaStackPanel.php`, establish delivery closure against the external
