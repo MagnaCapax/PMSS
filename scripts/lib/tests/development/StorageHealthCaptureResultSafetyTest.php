@@ -2,11 +2,10 @@
 /** Verify SMART, NVMe and RAID capture-result guards without device or command access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../storageHealth.php';
 
-class StorageHealthCaptureResultSafetyTest extends TestCase
+class StorageHealthCaptureResultSafetyTest extends InputObservationTestCase
 {
     public function testRaidInventoryRequiresTextBeforeParsingOrProbing(): void
     {
@@ -53,7 +52,7 @@ PHP));
         // Pin the 52 full probe records and five SMART-only empty captures independently.
         $this->assertSame(array_merge(array_fill(0, 52, [true, true, true, true]), array_fill(0, 5, [true])),
             array_values($this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('StorageHealthCaptureResultFixture', ['observe', 'operationObserve']).'require_once '.
+            $this->pmssObservationLibraryFixture('StorageHealthCaptureResultFixture', 'scripts/lib/storageHealth/deviceProbe.php', 'require_once '.
             var_export($this->pmssRepoPath('scripts/lib/storageHealth.php'), true).';require_once '.
             var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function is_readable($path) { return true; }
@@ -72,8 +71,7 @@ function snapshots($disk) {
         pmssStorageHealthSnapshotRaid('fixture', '/fixture/mdstat')];
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/deviceProbe.php',
-            'StorageHealthCaptureResultFixture', ['raid.php']).<<<'PHP'
+            , ['observe', 'operationObserve'], ['raid.php']).<<<'PHP'
 \PMSS\Testing\ProcessFixture\warningsThrow();
 $disk = ['path' => '/dev/nvme0n1', 'kname' => 'nvme0n1'];
 $mdstat = "md1 : active raid1 sda1[0] [2/2] [UU]\nmd2 : active raid1 sdb1[0] [2/2] [UU]\n".

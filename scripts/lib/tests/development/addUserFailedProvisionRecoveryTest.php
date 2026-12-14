@@ -1,13 +1,12 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/user/add/provisioningRuntime.php';
 require_once dirname(__DIR__, 2).'/user/add/orphanCleanup.php';
 require_once dirname(__DIR__, 2).'/user/add/failureRollback.php';
 
-final class AddUserFailedProvisionRecoveryTest extends TestCase
+final class AddUserFailedProvisionRecoveryTest extends InputObservationTestCase
 {
     public function testLatestProvisionSummaryReadsNewestJsonLineForUser(): void
     {
@@ -39,7 +38,7 @@ final class AddUserFailedProvisionRecoveryTest extends TestCase
         $content = implode("\n", $lines)."\n";
         $this->pmssWriteFile($path, $content);
         // Faults use memory streams; no provisioning, service or cleanup action runs.
-        $script = \PMSS\Testing\ProcessFixture\source('ProvisionLogSafetyFixture', ['caseFailures', 'observe', 'releaseThenObserve']).<<<'PHP'
+        $script = $this->pmssObservationLibraryFixture('ProvisionLogSafetyFixture', 'scripts/lib/runtime/filesystem.php', <<<'PHP'
 function lstat($path) {
     $GLOBALS['snapshot'] = \lstat($path);
     $stat = \pmssTestingFileMetadataSnapshot($GLOBALS['snapshot'], $GLOBALS['case'],
@@ -67,9 +66,9 @@ function fgets($handle) {
 }
 function feof($handle) { return observe('eof', $GLOBALS['case'] === 'eof-false' ? false : \feof($handle)); }
 function fclose($handle) { return releaseThenObserve('close', $handle, true); }
-PHP;
-        $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'ProvisionLogSafetyFixture', ['filesystemStream.php']);
+PHP
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';',
+            ['caseFailures', 'observe', 'releaseThenObserve'], ['filesystemStream.php']);
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/add/orphanCleanup.php', 'ProvisionLogSafetyFixture');
         $script .= <<<'PHP'
 $results = [];

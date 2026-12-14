@@ -2,9 +2,9 @@
 namespace PMSS\Tests;
 
 require_once dirname(__DIR__, 2).'/lighttpd/accessLog.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class LighttpdAccessLogTest extends TestCase
+class LighttpdAccessLogTest extends InputObservationTestCase
 {
     protected function pmssTempDirFixtureArguments(): array { return ['tempDir', 'pmss-lighttpd-access-log-']; }
 
@@ -74,7 +74,7 @@ class LighttpdAccessLogTest extends TestCase
     public function testTrimFileClosesHandleAndReportsIoFailures(): void
     {
         // Namespace shims expose stream failures without touching the runner's handles.
-        $script = \PMSS\Testing\ProcessFixture\source('LighttpdAccessLogTrimFixture', ['fault']).<<<'PHP'
+        $script = $this->pmssObservationLibraryFixture('LighttpdAccessLogTrimFixture', 'scripts/lib/lighttpd/accessLog.php', <<<'PHP'
 function pmssUserFilePathIsSafe($path) { return true; }
 function pmssRegularFilePathIsReadable($path) { return true; }
 function fopen($path, $mode) {
@@ -103,11 +103,8 @@ function fclose($handle) {
     fault('close-throw');
     return $GLOBALS['stage'] === 'close-false' ? false : $closed;
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace(
-            'scripts/lib/lighttpd/accessLog.php',
-            'LighttpdAccessLogTrimFixture'
-        );
+PHP
+        , ['fault']);
         $script .= '$path = '.var_export($this->pmssMakeTempPath('pmss-lighttpd-access-log-io-'), true).';'.<<<'PHP'
 $results = [];
 foreach (['open-false', 'lock-false', 'identity-false', 'truncate-false', 'flush-false',

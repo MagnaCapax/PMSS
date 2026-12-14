@@ -2,10 +2,9 @@
 namespace PMSS\Tests;
 
 require_once dirname(__DIR__, 2).'/lighttpd/watchdogNginxLogReader.php';
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class LighttpdWatchdogNginxLogTest extends TestCase
+class LighttpdWatchdogNginxLogTest extends InputObservationTestCase
 {
     public function testReaderClosesStreamOnExceptionalAndEarlyExits(): void
     {
@@ -16,7 +15,7 @@ class LighttpdWatchdogNginxLogTest extends TestCase
         $state = json_encode(['device' => $stat['dev'], 'inode' => $stat['ino'], 'offset' => 0, 'users' => []]);
         $this->pmssWriteFile($statePath, $state);
         // Namespace interception keeps fault injection away from global runtime helpers.
-        $script = \PMSS\Testing\ProcessFixture\source('NginxReadFixture', ['fault']).<<<'PHP'
+        $script = $this->pmssObservationLibraryFixture('NginxReadFixture', 'scripts/lib/runtime/filesystemStream.php', <<<'PHP'
 function fopen($path, $mode) {
     return $GLOBALS['handle'] = $GLOBALS['stage'] === 'open-false' ? false : \fopen($path, $mode);
 }
@@ -38,8 +37,8 @@ function fgets($handle) { fault('read'); return $GLOBALS['stage'] === 'read-fals
 function pmssLighttpdWatchdogNginxEventParse($line) { fault('parse'); return \pmssLighttpdWatchdogNginxEventParse($line); }
 function ftell($handle) { fault('tell'); return $GLOBALS['stage'] === 'tell-false' ? false : \ftell($handle); }
 function fclose($handle) { $GLOBALS['closes']++; return \fclose($handle); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemStream.php', 'NginxReadFixture');
+PHP
+        , ['fault']);
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/watchdogNginxLogReader.php', 'NginxReadFixture');
         $script .= '[$logPath, $statePath] = '.var_export([$logPath, $statePath], true).';'.<<<'PHP'
 $original = file_get_contents($statePath);

@@ -1,16 +1,15 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** Permission convergence traces use synthetic observations and never run a repair command. */
-class UserPermissionsFlowCharacterizationTest extends TestCase
+class UserPermissionsFlowCharacterizationTest extends InputObservationTestCase
 {
     /** Freeze phase order, independent owner/mode guards and ordinary failed repair results. */
     public function testRepairTraceAndEveryThrowableBoundary(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('PermissionFlowFixture', ['observeNumbered']).<<<'PHP'
+        $script = $this->pmssObservationLibraryFixture('PermissionFlowFixture', 'scripts/lib/user/permissions.php', <<<'PHP'
 function pmssUserPermissionsHomePrepare($user, $home, $ids) { observeNumbered(['prepare', $user, $home, $ids]); }
 function pmssTrafficDataPaths($user) { return ['normal' => '/fixture/normal', 'local' => '/fixture/missing']; }
 function pmssUserPermissionsPolicy($user, $paths) {
@@ -41,8 +40,8 @@ function pmssUserPermissionsModeApply($user, $home, $uid, $path, $mode, $recursi
     observeNumbered(['mode', $path, $mode, $recursive, $strip]);
 }
 function file_exists($path) { observeNumbered(['exists', $path]); return $GLOBALS['ssh']; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/permissions.php', 'PermissionFlowFixture');
+PHP
+        , ['observeNumbered']);
         $script .= <<<'PHP'
 $results = [];
 foreach ([false, true] as $ssh) {

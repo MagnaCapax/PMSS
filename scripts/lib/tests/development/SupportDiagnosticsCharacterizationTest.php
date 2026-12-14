@@ -1,16 +1,15 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/testing/outputFixture.php';
 
 /** Lock pmssSupport/collect.php bytes and observation order without reading account files. */
-class SupportDiagnosticsCharacterizationTest extends TestCase
+class SupportDiagnosticsCharacterizationTest extends InputObservationTestCase
 {
     public function testIdentitySelectionRetainsEnvironmentPasswdAndFallbackPrecedence(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('SupportIdentityFixture', ['observe', 'operationObserve']).<<<'PHP'
+        $script = $this->pmssObservationLibraryFixture('SupportIdentityFixture', 'etc/skel/bin/pmssSupport/identity.php', <<<'PHP'
 function function_exists($name) { return true; }
 function pmssSupportLocalResolvePathFromEnv($key, $default) { return $GLOBALS['root']; }
 function getenv($name) { return $GLOBALS['env'][$name] ?? false; }
@@ -23,8 +22,8 @@ function pmssSupportLocalPathTargetIsSafe($path, $directory) {
     return observe(['safe', $path, $directory],
         $GLOBALS['case'] !== 'unsafe-all' && ($GLOBALS['case'] !== 'unsafe-home' || $path === '/passwd/home'), 'safe');
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/identity.php', 'SupportIdentityFixture');
+PHP
+        );
         $script .= <<<'PHP'
 $rows = [];
 foreach (['environment', 'unsafe-home', 'mismatched-home', 'unsafe-user', 'invalid-passwd', 'invalid-root', 'unsafe-all'] as $case) {
@@ -53,7 +52,7 @@ PHP;
 
     public function testDiagnosticsRecordAndTextRetainTheirObservationOrder(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('SupportCollectFixture', ['observe', 'operationObserve']).<<<'PHP'
+        $script = $this->pmssObservationLibraryFixture('SupportCollectFixture', 'etc/skel/bin/pmssSupport/collect.php', <<<'PHP'
 class InvalidArgumentException extends \InvalidArgumentException {}
 function pmssSupportIdentityRead() {
     return observe('identity', ['username' => 'fixtur01', 'home' => '/fixture/fixtur01']);
@@ -72,8 +71,8 @@ function pmssSupportOwnBillingMarkerRead($home, $names) {
 function is_file($path) { return $GLOBALS['case'] !== 'absent'; }
 function file_get_contents($path) { return observe(['read', $path], "  git/main@fixture\n", 'read'); }
 function gmdate($format) { return '2001-02-03T04:05:06+00:00'; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/collect.php', 'SupportCollectFixture');
+PHP
+        );
         $script .= <<<'PHP'
 $results = [];
 foreach (['stored', 'markers', 'absent'] as $case) {

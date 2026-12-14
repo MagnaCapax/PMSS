@@ -1,21 +1,19 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** Lock scripts/lib/nginxConfig/setup.php ordering without touching service paths. */
-class NginxSetupFlowCharacterizationTest extends TestCase
+class NginxSetupFlowCharacterizationTest extends InputObservationTestCase
 {
     /** Real setup code, with every host read, mutation and command intercepted. */
     private function runSetup(array $options = []): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('NginxSetupFlowFixture', ['observe'])
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/nginxUserHosts.php'), true).';'
+        $script = $this->pmssObservationLibraryFixture('NginxSetupFlowFixture', 'scripts/lib/nginxConfig/setup.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/nginxUserHosts.php'), true).';'
             .' $GLOBALS["options"] = '.var_export($options, true).'; $GLOBALS["faults"] = [];'
             .'if (isset($GLOBALS["options"]["throw"])) { $class = $GLOBALS["options"]["throwClass"] ?? "RuntimeException";'
-            .'$GLOBALS["faults"][$GLOBALS["options"]["throw"]] = new $class("fixture fault"); }';
-        $script .= <<<'PHP'
+            .'$GLOBALS["faults"][$GLOBALS["options"]["throw"]] = new $class("fixture fault"); }'.<<<'PHP'
 $GLOBALS['events'] = $GLOBALS['warnings'] = [];
 function record(array $event) { observe($event, null, $event[0]); }
 function file_get_contents($path) {
@@ -68,8 +66,8 @@ function pmssWriteManagedFile($path, $content, $owner, $group, $mode) {
     return $GLOBALS['options']['managed'] ?? true;
 }
 function pmssNginxUserSubdomainTemplates() { record(['subdomains']); return ['public' => 'public', 'publicSuspended' => 'suspended', 'publicMoved' => 'moved']; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/nginxConfig/setup.php', 'NginxSetupFlowFixture', [
+PHP
+        , ['observe'], [
             'setupFilesystem.php', 'setupTls.php', 'setupDefaultSite.php', 'setupAccountUi.php',
         ]);
         $script .= '[$context, $fault] = \\pmssTestingOperationSnapshot(__NAMESPACE__."\\\\pmssCreateNginxConfigSetup");'

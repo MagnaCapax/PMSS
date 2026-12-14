@@ -2,11 +2,10 @@
 /** Characterize reconfiguration limits and service commands without filesystem or process actions. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/user/userConfigRuntime.php';
 
-class UserConfigEffectsCharacterizationTest extends TestCase
+class UserConfigEffectsCharacterizationTest extends InputObservationTestCase
 {
     public function testServiceCommandsAndNonfatalCgroupFailureKeepTheirOrder(): void
     {
@@ -57,8 +56,8 @@ PHP;
 
     public function testLimitsRemainFailSoftAndDoNotWriteAfterPreparationFailure(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('UserConfigLimitsFixture', ['observe', 'operationObserve']).'require_once '
-            .var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
+        $script = $this->pmssObservationLibraryFixture('UserConfigLimitsFixture', 'scripts/lib/user/userConfigLimits.php',
+            'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function fwrite($handle, $message) { $GLOBALS['stderr'] .= $message; return strlen($message); }
 function pmssAddUserBonusQuotaPersist($user, $home) { return observe('bonus', $GLOBALS['case'] !== 'bonus'); }
 function userApplyTrafficLimit($user) { observe('traffic'); }
@@ -74,8 +73,8 @@ function pmssIntegerSettingTargetModesPersist($targets, $limit, &$error, $invali
     if ($GLOBALS['case'] === 'persist') { $error = 'fixture failure'; return false; }
     return true;
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/userConfigLimits.php', 'UserConfigLimitsFixture');
+PHP
+        );
         $script .= <<<'PHP'
 $rows = [];
 foreach (['absent', 'null', 'zero', 'bonus', 'targets', 'directory', 'persist', 'throw'] as $GLOBALS['case']) {

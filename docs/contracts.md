@@ -3304,6 +3304,10 @@ applying the [fixture compression guidance](refactoring.md).
   Heartbeat status/cleanup, port-reservation cleanup, memsw process cleanup and
   stderr-capture fixtures also use it, retaining explicit import lists and sibling
   module order. Heartbeat status checks promote warnings only after library loading.
+  Support identity/diagnostics, permission convergence, nginx setup/log reading,
+  access-log trimming, configuration limits, provisioning-log reads, storage-health
+  captures and benchmark command-input fixtures use the same assembly. Explicit
+  imports, additional library loads and warning timing remain caller-owned.
 - Stream-close fixtures share `pmssTestingMemoryStreamClose()` for event recording,
   native release, throwable identity and boolean results. Its default tuple event
   and successful result stay compatible; callers retain scalar/index events,

@@ -1,10 +1,9 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class StorageBenchmarkCommandInputTest extends TestCase
+class StorageBenchmarkCommandInputTest extends InputObservationTestCase
 {
     public function testMdSyncRejectsNulRootsBeforeFilesystemDiscovery(): void
     {
@@ -48,14 +47,13 @@ PHP));
     {
         // Stub every side effect: these cases must never launch fio or create a file.
         $this->assertSame(array_fill(0, 22, [['ok' => false, 'error' => 'fio failed'], []]),
-            $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('BenchmarkCommandInputFixture', ['observe', 'operationObserve']).<<<'PHP'
+            $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('BenchmarkCommandInputFixture', 'scripts/lib/storageBenchmark.php', <<<'PHP'
 function pmssCreatePrivateTempFile($prefix) { return observe('allocate', '/unused/fio.json'); }
 function runCommand($command, $verbose) { return observe('execute', 0); }
 function file_get_contents($path) { return observe('read', '{"jobs":[{}]}'); }
 function unlink($path) { return observe('unlink', true); }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php',
-            'BenchmarkCommandInputFixture', ['storageBenchmark/fio.php']).<<<'PHP'
+            , ['observe', 'operationObserve'], ['storageBenchmark/fio.php']).<<<'PHP'
 $job = ['name' => 'fixture', 'rw' => 'read', 'bs' => '4k', 'bssplit' => '4k/100',
     'iodepth' => 1, 'numjobs' => 1, 'direct' => 1];
 $cases = [];
@@ -134,14 +132,13 @@ PHP));
                 'raw' => ['jobs' => [['read' => ['bw_bytes' => 1048576, 'iops' => 2]]]]]],
             ['fio-', [$command, true], ['read', '/unused/fio.json'], ['unlink', '/unused/fio.json']],
         ], [true, true, true]], $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('BenchmarkValidCommandFixture', ['observe', 'operationObserve']).<<<'PHP'
+            $this->pmssObservationLibraryFixture('BenchmarkValidCommandFixture', 'scripts/lib/storageBenchmark.php', <<<'PHP'
 function pmssCreatePrivateTempFile($prefix) { return observe($prefix, '/unused/fio.json'); }
 function runCommand($command, $verbose) { return observe([$command, $verbose], 0, 'execute'); }
 function file_get_contents($path) { return observe(['read', $path], '{"jobs":[{"read":{"bw_bytes":1048576,"iops":2}}]}', 'read'); }
 function unlink($path) { return observe(['unlink', $path], true, 'unlink'); }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php',
-            'BenchmarkValidCommandFixture', ['storageBenchmark/fio.php']).<<<'PHP'
+            , ['observe', 'operationObserve'], ['storageBenchmark/fio.php']).<<<'PHP'
 $job = ['name' => 'fixture name', 'rw' => 'randrw', 'bs' => '4k', 'bssplit' => '4k/100',
     'rwmixread' => 95, 'iodepth' => 2, 'numjobs' => 3, 'direct' => 1, 'runtime' => 7, 'readonly' => true];
 $ordinary = operationObserve(__NAMESPACE__.'\\fioRun', ["relative file's data", 4096, 1, $job]);
@@ -166,15 +163,14 @@ PHP));
                 [["dd if={$quoted} of=/dev/null bs=1M count=2 skip=3 iflag=direct 2>&1", true]]];
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('BenchmarkDdInputFixture', ['observe', 'operationObserve']).<<<'PHP'
+            $this->pmssObservationLibraryFixture('BenchmarkDdInputFixture', 'scripts/lib/storageBenchmark.php', <<<'PHP'
 function runCommand($command, $verbose) {
     observe([$command, $verbose], null, 'execute');
     $GLOBALS['PMSS_LAST_COMMAND_OUTPUT'] = ['stdout' => "1048576 bytes copied, 0.5 s, 2.1 MB/s\n", 'stderr' => ''];
     return 0;
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php',
-            'BenchmarkDdInputFixture', ['storageBenchmark/device.php']).<<<'PHP'
+            , ['observe', 'operationObserve'], ['storageBenchmark/device.php']).<<<'PHP'
 $cases = [];
 foreach (['', "\0", "\0/unused/data", "/unused/data\0", "/unused/da\0ta", "/unused/data\0suffix",
     '/dev/fixture', 'relative file', "relative file's data"] as $path) {
