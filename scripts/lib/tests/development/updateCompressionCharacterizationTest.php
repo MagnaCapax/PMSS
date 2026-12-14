@@ -136,8 +136,8 @@ class UpdateCompressionCharacterizationTest extends TestCase
         require_once dirname(__DIR__, 3).'/lib/nginxConfig/templates.php';
         $templates = \pmssNginxUserSubdomainTemplates();
         $this->assertSame(['public', 'publicSuspended', 'publicMoved'], array_keys($templates));
-        $this->assertSame('6e20c14f77230945c86831ecfedaebdab241c3eb1f4c74f351586b594e4f4e78', hash('sha256', $templates['public']));
-        $this->assertSame('fbad0d59cc6f243a41b0aa7a142a8766f49c795a779c6a236f92675c9bfcc5e5', hash('sha256', $templates['publicSuspended']));
+        $this->assertSame('562e54e7183fbd6de13d659299cc2c8174d33e866e646aabad6c65c2394e31b1', hash('sha256', $templates['public']));
+        $this->assertSame('8ae468bc6787aabac1692d50a0216193ed1ee3ba8166233cfce1dc9d4d1cbe6f', hash('sha256', $templates['publicSuspended']));
     }
 
     public function testUpdateStep2OwnsWebStackConfiguration(): void

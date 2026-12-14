@@ -42,6 +42,8 @@ class NginxPublicListingPrivacyTest extends TestCase
             'include /etc/nginx/proxy_params;' => 'proxy_set_header Host $host;',
             'include /etc/nginx/webdav_proxy_params;' => 'proxy_set_header Host $host;',
             'root /var/www/acme-challenge;' => 'root '.$dir.';',
+            // The log format lives in nginx.conf; NginxPublicNameNoArgsLogTest covers logging.
+            'access_log /var/log/nginx/access.log pmss_public_noargs;' => 'access_log off;',
         ]);
         $listing = '<title>Index of $uri</title><h2>Index of $uri</h2>'
             .'<a href="file.txt">/public-fixtur01/file.txt</a><code>$uri</code><p>$http_accept_encoding</p>';

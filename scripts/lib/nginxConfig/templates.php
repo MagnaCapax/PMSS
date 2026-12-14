@@ -42,6 +42,7 @@ NGINX;
 server {
     listen 80;
     server_name ##host##;
+    access_log /var/log/nginx/access.log pmss_public_noargs;
 
     # ACME HTTP-01 challenge for opt-in per-name certificates (ADR 0039).
     # Served from a fixed root-owned webroot so certbot runs --webroot and never
@@ -66,6 +67,7 @@ server {
 server {
     listen 443 ssl;
     server_name ##host##;
+    access_log /var/log/nginx/access.log pmss_public_noargs;
 
 ##ssl_block##
     location / {
@@ -90,6 +92,7 @@ NGINX;
 server {
     listen 80;
     server_name ##host##;
+    access_log /var/log/nginx/access.log pmss_public_noargs;
     root /var/www;
 
 ##suspended_locations##
@@ -98,6 +101,7 @@ server {
 server {
     listen 443 ssl;
     server_name ##host##;
+    access_log /var/log/nginx/access.log pmss_public_noargs;
     root /var/www;
 
 ##ssl_block##
