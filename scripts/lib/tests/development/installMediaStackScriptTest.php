@@ -2306,31 +2306,29 @@ BASH
     private function appProcessStopRun(string $home, string $action): string
     {
         $fix = $this->pmssMakeTempDir('pmss-media-stack-process-fix-');
-        foreach (['.bin/dotnet/dotnet', '.bin/autobrr/autobrr'] as $binary) {
-            $this->pmssEnsureDir(dirname($home.'/'.$binary));
-            $this->assertTrue(copy('/usr/bin/tail', $home.'/'.$binary) && chmod($home.'/'.$binary, 0755));
-        }
-        foreach (['py/python3', 'opt/dotnet/dotnet'] as $binary) {
-            $this->pmssEnsureDir(dirname($fix.'/'.$binary));
-            $this->assertTrue(copy('/usr/bin/tail', $fix.'/'.$binary) && chmod($fix.'/'.$binary, 0755));
+        // The stand-in interpreters are copies of the PHP binary (a coreutils copy can be a multicall binary that
+        // refuses an unknown name); the stand-in entry files are PHP scripts that keep the process alive.
+        foreach ([$home.'/.bin/dotnet/dotnet', $home.'/.bin/autobrr/autobrr', $fix.'/py/python3', $fix.'/opt/dotnet/dotnet'] as $binary) {
+            $this->pmssEnsureDir(dirname($binary));
+            $this->assertTrue(copy(PHP_BINARY, $binary) && chmod($binary, 0755));
         }
         $this->pmssWriteFiles($home, array_fill_keys(['.bin/Radarr/Radarr.dll', '.bin/Sonarr/Sonarr.dll',
             '.bin/Prowlarr/Prowlarr.dll', '.bin/jellyfin/jellyfin.dll', '.bin/sabnzbd/sabnzbd/SABnzbd.py',
-            '.bin/cloudplow/cloudplow/cloudplow.py', '.config/autobrr/autobrr.log', '.config/autobrr/config.toml',
-            '.config/sabnzbd/sabnzbd.log'], "x\n"));
-        $this->pmssWriteFiles($fix, ['opt/Radarr/Radarr.dll' => "x\n"]);
+            '.bin/cloudplow/cloudplow/cloudplow.py', '.config/autobrr/config.toml', '.config/sabnzbd/sabnzbd.log'],
+            "<?php sleep(60);\n"));
+        $this->pmssWriteFiles($fix, ['opt/Radarr/Radarr.dll' => "<?php sleep(60);\n"]);
         $launch = [
-            'radarr' => 'cd "$HOME/.bin/Radarr" && exec "$HOME/.bin/dotnet/dotnet" Radarr.dll -f',
-            'sonarr-alias' => 'cd / && exec "$HOME/.bin/dotnet/dotnet" "$HOME/.bin/Sonarr/Sonarr.dll" -f',
-            'prowlarr' => 'cd "$HOME/.bin/Prowlarr" && exec "$HOME/.bin/dotnet/dotnet" Prowlarr.dll -f',
-            'jellyfin' => 'cd "$HOME/.bin/jellyfin" && exec "$HOME/.bin/dotnet/dotnet" jellyfin.dll -f',
-            'sabnzbd' => 'cd "$HOME/.bin/sabnzbd/sabnzbd" && exec "$FIX/py/python3" SABnzbd.py -f',
-            'cloudplow' => 'exec "$FIX/py/python3" "$HOME/.bin/cloudplow/cloudplow/cloudplow.py" -f',
-            'autobrr' => 'exec "$HOME/.bin/autobrr/autobrr" -f "$HOME/.config/autobrr/autobrr.log"',
+            'radarr' => 'cd "$HOME/.bin/Radarr" && exec "$HOME/.bin/dotnet/dotnet" Radarr.dll',
+            'sonarr-alias' => 'cd / && exec "$HOME/.bin/dotnet/dotnet" "$HOME/.bin/Sonarr/Sonarr.dll"',
+            'prowlarr' => 'cd "$HOME/.bin/Prowlarr" && exec "$HOME/.bin/dotnet/dotnet" Prowlarr.dll',
+            'jellyfin' => 'cd "$HOME/.bin/jellyfin" && exec "$HOME/.bin/dotnet/dotnet" jellyfin.dll',
+            'sabnzbd' => 'cd "$HOME/.bin/sabnzbd/sabnzbd" && exec "$FIX/py/python3" SABnzbd.py -b 0',
+            'cloudplow' => 'exec "$FIX/py/python3" "$HOME/.bin/cloudplow/cloudplow/cloudplow.py" run',
+            'autobrr' => 'exec "$HOME/.bin/autobrr/autobrr" -r "sleep(60);"',
             'config-tail' => 'exec tail -f "$HOME/.config/autobrr/config.toml"',
             'log-tail' => 'exec tail -f "$HOME/.config/sabnzbd/sabnzbd.log"',
-            'opt-copy' => 'cd "$FIX/opt/Radarr" && exec "$FIX/opt/dotnet/dotnet" "$FIX/opt/Radarr/Radarr.dll" -f',
-            'launcher' => 'exec -a "bash -c install-media-stack.sh Radarr.dll SABnzbd.py autobrr" sleep 60',
+            'opt-copy' => 'cd "$FIX/opt/Radarr" && exec "$FIX/opt/dotnet/dotnet" "$FIX/opt/Radarr/Radarr.dll"',
+            'launcher' => 'exec -a "bash -c install-media-stack.sh Radarr.dll SABnzbd.py autobrr" '.escapeshellarg(PHP_BINARY).' -r "sleep(60);"',
             'entry-reader' => 'cd "$HOME/.bin/sabnzbd/sabnzbd" && exec tail -f SABnzbd.py',
         ];
         $lines = ['#!/usr/bin/env bash', 'set -uo pipefail', 'export HOME='.escapeshellarg($home), 'FIX='.escapeshellarg($fix)];
@@ -2339,11 +2337,13 @@ BASH
             $lines[] = '( '.$command.' ) </dev/null >/dev/null 2>&1 & echo "'.$name.' $!" >>"$FIX/pids"; disown';
         }
         $lines[] = 'sleep 0.5';
+        $lines[] = 'running() { [[ "$(cut -d" " -f3 "/proc/$1/stat" 2>/dev/null || echo X)" != [ZX] ]]; }';
+        // A fixture that exits on its own would read as "stopped": prove each one runs before the stop.
+        $lines[] = 'while read -r name pid; do running "$pid" || echo "$name was not running before the stop"; done <"$FIX/pids"';
         $lines[] = $action;
         $lines[] = 'sleep 0.5';
         $lines[] = 'while read -r name pid; do';
-        $lines[] = '  state=$(cut -d" " -f3 "/proc/$pid/stat" 2>/dev/null || echo X)';
-        $lines[] = '  if [[ "$state" == Z || "$state" == X ]]; then echo "$name stopped"; else echo "$name alive"; kill -9 "$pid"; fi';
+        $lines[] = '  if running "$pid"; then echo "$name alive"; kill -9 "$pid"; else echo "$name stopped"; fi';
         $lines[] = 'done <"$FIX/pids"';
         $lines[] = 'wait 2>/dev/null || true';
         return $this->pmssRunShellHarness(implode("\n", $lines)."\n");
