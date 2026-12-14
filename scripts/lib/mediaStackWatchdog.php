@@ -84,6 +84,13 @@ function pmssMediaStackWatchdogRunUser(string $username, string $homeRoot = '/ho
     }
 
     $previous = pmssJsonFileReadAssoc($path, true) ?? array();
+    // Parked accounts (suspended, no web root, moved; ADR 0131) are never probed: suspension kills their processes
+    // and expires the account, so each su only logged a FAILED SU (#1376). Their apps read as not running, as before.
+    if (pmssUserServicesParked($username, $homeRoot)) {
+        $probe = static function (): bool {
+            return false;
+        };
+    }
     $status = pmssMediaStackWatchdogSnapshot($username, $apps, $previous, $probe, $home);
     // Latch first: the relaunch record is published with the snapshot, and only a successful write may launch.
     $boot = $boot ?? pmssMediaStackBootRelaunchContext();

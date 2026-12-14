@@ -90,7 +90,7 @@ class MediaStackWatchdogTest extends TestCase
         $homeRoot = $this->pmssMakeTempDir('media-stack-watchdog-run-');
         $home = $homeRoot.'/fixtur01';
         $this->pmssWriteFiles($home, ['.config/jellyfin/config/network.xml' => '<NetworkConfiguration />',
-            '.config/sonarr/config.xml' => '<Config />']);
+            '.config/sonarr/config.xml' => '<Config />', 'www/index.html' => 'x']);
 
         $status = \pmssMediaStackWatchdogRunUser('fixtur01', $homeRoot, self::pmssMakeCallbacks(['probe' => true])['probe']);
 
@@ -105,7 +105,7 @@ class MediaStackWatchdogTest extends TestCase
         // but it always writes the "PMSS Media stack aliases" block into ~/.bashrc.custom.
         $homeRoot = $this->pmssMakeTempDir('media-stack-watchdog-nojellyfin-');
         $home = $homeRoot.'/fixtur01';
-        $this->pmssWriteFiles($home, ['.config/sonarr/config.xml' => '<Config />',
+        $this->pmssWriteFiles($home, ['.config/sonarr/config.xml' => '<Config />', 'www/index.html' => 'x',
             '.bashrc.custom' => "export FOO=1\n# PMSS Media stack aliases (updated Nov 2025)\nalias sonarr='true'\n"]);
 
         $status = \pmssMediaStackWatchdogRunUser('fixtur01', $homeRoot, self::pmssMakeCallbacks(['probe' => true])['probe']);
@@ -120,12 +120,47 @@ class MediaStackWatchdogTest extends TestCase
         $homeRoot = $this->pmssMakeTempDir('media-stack-watchdog-noaliases-');
         $home = $homeRoot.'/fixtur01';
         $this->pmssWriteFiles($home, ['.config/jellyfin/config/network.xml' => '<NetworkConfiguration />',
-            '.config/sonarr/config.xml' => '<Config />', '.bashrc.custom' => "export FOO=1\n"]);
+            '.config/sonarr/config.xml' => '<Config />', '.bashrc.custom' => "export FOO=1\n", 'www/index.html' => 'x']);
 
         $status = \pmssMediaStackWatchdogRunUser('fixtur01', $homeRoot, self::pmssMakeCallbacks(['probe' => true])['probe']);
 
         $this->assertSame('running', $status['apps']['sonarr']['state']);
         $this->assertTrue(is_file($home.'/.media-stack-status.json'));
+    }
+
+    public function testSuspendedAccountIsPublishedWithoutAnyProbe(): void
+    {
+        // Suspension expires the account and kills its processes: a probe could only log a FAILED SU (#1376).
+        $homeRoot = $this->pmssMakeTempDir('media-stack-watchdog-suspended-');
+        $home = $homeRoot.'/fixtur01';
+        $this->pmssWriteFiles($home, ['.config/jellyfin/config/network.xml' => '<NetworkConfiguration />',
+            '.config/sonarr/config.xml' => '<Config />', 'www-disabled/index.html' => 'x']);
+        $probes = [];
+
+        $status = \pmssMediaStackWatchdogRunUser('fixtur01', $homeRoot, self::pmssMakeCallbacks(['probe' => true], $probes)['probe']);
+
+        $this->assertSame([], $probes);
+        $this->assertSame('stopped', $status['apps']['sonarr']['state']);
+        $this->assertEquals($status, \pmssJsonFileReadAssoc($home.'/.media-stack-status.json', true));
+    }
+
+    public function testMovedAccountIsPublishedWithoutAnyProbe(): void
+    {
+        $homeRoot = $this->pmssMakeTempDir('media-stack-watchdog-moved-');
+        $home = $homeRoot.'/fixtur01';
+        $this->pmssWriteFiles($home, ['.config/jellyfin/config/network.xml' => '<NetworkConfiguration />',
+            '.config/sonarr/config.xml' => '<Config />', 'www/index.html' => 'x']);
+        $configDir = $this->pmssMakeTempDir('media-stack-watchdog-moved-config-');
+        $this->pmssWriteRelativeFile($configDir, 'users/fixtur01.json', json_encode(array('movedUntil' => '2099-01-01')));
+        $probes = [];
+        $status = null;
+
+        $this->pmssWithEnv(array('PMSS_CONFIG_DIR' => $configDir), function () use ($homeRoot, &$probes, &$status): void {
+            $status = \pmssMediaStackWatchdogRunUser('fixtur01', $homeRoot, self::pmssMakeCallbacks(['probe' => true], $probes)['probe']);
+        });
+
+        $this->assertSame([], $probes);
+        $this->assertSame('stopped', $status['apps']['sonarr']['state']);
     }
 
     public function testAppDirectoriesWithNeitherMarkerAreNotObserved(): void
