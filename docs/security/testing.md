@@ -243,6 +243,21 @@ remains unmet. Cumulative runtime LOC delta 0; concepts delta 0. No runtime file
 or symbols changed. Documentation diff/whitespace review applies; PHP/shell
 syntax checks are inapplicable and tests remain on CI/the testing VM.
 
+The 2026-12-14 mode-4 recheck inventoried 5,542 tracked files and selected
+3,746 PHP, shell and JavaScript source paths by extension, PHP prefix or shebang,
+including bundled and extensionless sources. Variable-normalized six-significant-
+line windows (140-byte minimum) found 605 overlapping three-file groups;
+12 spanned three paths outside selected bundled and test/testing trees.
+Comparing 4,009 embedded fixture function bodies also matched three customer
+close adapters already delegating to `pmssTestingMemoryStreamClose()`.
+These fingerprints neither establish interchangeable behavior nor exclude other
+duplication. The inspected facade fallbacks retain [ADR 0322's delivery
+prerequisite](../adr/0322-panel-facade-legacy-loader-compatibility.md), and
+`PanelFacadeLoaderCompatibilityTest` requires the batch API to remain absent
+with the legacy loader. The architectural stop applies: no consolidation was
+implemented; runtime LOC delta 0; concepts delta 0. Only this record changed;
+tests remain on the testing VM/CI and protected paths remain untouched.
+
 ## Production Probes (read-only)
 - Validate presence/versions of binaries and services.
 - Confirm repo sources and apt metadata hashes when safe.
