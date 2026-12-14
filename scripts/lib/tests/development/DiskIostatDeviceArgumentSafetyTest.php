@@ -2,11 +2,10 @@
 /** Guard iostat device arguments against option injection without running probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/diskIostat.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 
-class DiskIostatDeviceArgumentSafetyTest extends TestCase
+class DiskIostatDeviceArgumentSafetyTest extends InputObservationTestCase
 {
     public function testFixtureCaptureKeepsResultsReferencesAndExceptionClasses(): void
     {
@@ -29,13 +28,14 @@ class DiskIostatDeviceArgumentSafetyTest extends TestCase
     public function testOptionShapedDevicesFailBeforeBinaryLookupOrQuoting(): void
     {
         $this->assertSame(array_fill(0, 48, [false, 'Unsafe block device name for iostat', []]),
-            $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('DiskIostatDeviceArgumentFixture', ['observe', 'operationObserve']).'require_once '
+            $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('DiskIostatDeviceArgumentFixture',
+            'scripts/lib/diskIostat/devices.php', 'require_once '
             .var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 class RuntimeException extends \RuntimeException {}
 function pmssCommandPath($name) { return observe(['lookup', $name], '/fixture/iostat', 'lookup'); }
 function escapeshellarg($value) { observe(['quote', $value], null, 'quote'); return \escapeshellarg($value); }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/diskIostat/devices.php', 'DiskIostatDeviceArgumentFixture').<<<'PHP'
+            ).<<<'PHP'
 $results = [];
 foreach (['-', '--', '--help', '-V', '-x', '-123', '-disk.name', '--disk_name'] as $device) {
     foreach (['', '/fixture/iostat'] as $binary) {

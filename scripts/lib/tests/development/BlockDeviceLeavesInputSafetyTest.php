@@ -2,16 +2,15 @@
 /** Verify block-device topology input guards without probing the host filesystem. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class BlockDeviceLeavesInputSafetyTest extends TestCase
+class BlockDeviceLeavesInputSafetyTest extends InputObservationTestCase
 {
     /** Intercept filesystem operations and both callbacks in the topology walker. */
     private function walk(array $cases): array
     {
         return $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('BlockDeviceLeavesInputFixture', ['observe', 'operationObserve']).<<<'PHP'
+            $this->pmssObservationLibraryFixture('BlockDeviceLeavesInputFixture', 'scripts/lib/blockDeviceLeaves.php', <<<'PHP'
 function is_dir($path) {
     return observe(['is_dir', $path], $GLOBALS['mode'] !== 'missing', 'is_dir');
 }
@@ -19,7 +18,7 @@ function is_file($path) {
     return observe(['is_file', $path], false, 'is_file');
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/blockDeviceLeaves.php', 'BlockDeviceLeavesInputFixture')
+            )
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $globber = static function ($pattern) {
     return observe(['glob', $pattern], $GLOBALS['mode'] === 'failed' ? false : [], 'glob');

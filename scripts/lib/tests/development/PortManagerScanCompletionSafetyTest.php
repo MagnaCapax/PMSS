@@ -2,10 +2,9 @@
 /** Verify combined port-scan completion across namespace refusals and throwables. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-final class PortManagerScanCompletionSafetyTest extends TestCase
+final class PortManagerScanCompletionSafetyTest extends InputObservationTestCase
 {
     public function testCompletionRequiresBothNamespaceScansToFinish(): void
     {
@@ -43,7 +42,7 @@ final class PortManagerScanCompletionSafetyTest extends TestCase
             $expected[] = [$ports, $complete, true, $events, array_fill(0, count($events), false)];
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('PortManagerScanCompletionFixture', ['observeNumbered', 'operationObserve']).<<<'PHP'
+            $this->pmssObservationLibraryFixture('PortManagerScanCompletionFixture', 'scripts/lib/portManager/state.php', <<<'PHP'
 // Every host boundary is synthetic; no directory, reservation or socket is opened.
 function boundary($stage) {
     $GLOBALS['observed'][] = $GLOBALS['complete'];
@@ -70,13 +69,12 @@ function pmssPortManagerReadAssignedPort($path) {
     return ['a' => 24000, 'b' => 26000, 'c' => null][basename($path)];
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/portManager/state.php', 'PortManagerScanCompletionFixture')
+            , ['observeNumbered', 'operationObserve'])
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as [$mode, $failAt, $class]) {
     // Reusing true models a caller that already completed an earlier scan.
     $GLOBALS['complete'] = true;
-    $GLOBALS['mode'] = $mode;
     $GLOBALS['observed'] = [];
     $GLOBALS['failure'] = $class === null ? null : new $class('fixture scan fault');
     $GLOBALS['faults'] = [$failAt => $GLOBALS['failure']];

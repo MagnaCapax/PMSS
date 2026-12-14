@@ -2,12 +2,11 @@
 /** Verify SMART/NVMe target refusal and command forwarding without device or process access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/storageHealth.php';
 
-class StorageHealthProbeTargetSafetyTest extends TestCase
+class StorageHealthProbeTargetSafetyTest extends InputObservationTestCase
 {
     public function testEmptyAndNulTargetsCannotReachFilesystemOrProbeAcquisition(): void
     {
@@ -87,7 +86,7 @@ class StorageHealthProbeTargetSafetyTest extends TestCase
     private function observe(string $backend, array $paths, bool $readable = true, bool $available = true): array
     {
         return $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('StorageProbeTargetFixture', ['observe', 'operationObserve']).<<<'PHP'
+            $this->pmssObservationLibraryFixture('StorageProbeTargetFixture', 'scripts/lib/storageHealth/deviceProbe.php', <<<'PHP'
 function is_readable($path) { return observe(['readable', $path], $GLOBALS['readable'], 'readable'); }
 function pmssCommandPath($name) { return observe(['lookup', $name], $GLOBALS['available'] ? '/fixture/'.$name : '', 'lookup'); }
 function pmssStorageHealthProbeCommand($kind, $name, $command) {
@@ -98,7 +97,7 @@ function pmssCommandCapture($command, $timeout) {
 }
 PHP
         // Production parsers load normally; only acquisition operations are replaced.
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/deviceProbe.php', 'StorageProbeTargetFixture')
+            )
             .'$paths = '.var_export($paths, true).';'
             .'$GLOBALS["readable"] = '.var_export($readable, true).';'
             .'$GLOBALS["available"] = '.var_export($available, true).';'

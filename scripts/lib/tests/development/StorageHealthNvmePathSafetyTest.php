@@ -1,13 +1,12 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/storageHealth.php';
 
 /** Inventory boundary coverage for scripts/lib/storageHealth/deviceProbe.php. */
-class StorageHealthNvmePathSafetyTest extends TestCase
+class StorageHealthNvmePathSafetyTest extends InputObservationTestCase
 {
     public function testMalformedPathValuesReturnUnavailableBeforeCommandLookup(): void
     {
@@ -46,7 +45,7 @@ PHP));
     {
         // Isolate the boundary without launching nvme or accessing a device.
         $this->assertSame(array_fill(0, 12, [true, true, true]), $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('NvmeMetadataValueFixture', ['observe', 'operationObserve']).<<<'PHP'
+            $this->pmssObservationLibraryFixture('NvmeMetadataValueFixture', 'scripts/lib/storageHealth/deviceProbe.php', <<<'PHP'
 function pmssCommandPath($command) { return '/fixture/nvme'; }
 function pmssStorageHealthProbeCommand($kind, $kname, $command) {
     return observe([$kind, $kname, $command], ['command' => $command], 'probe');
@@ -55,8 +54,7 @@ function pmssCommandCapture($command, $timeout) {
     return observe([$command, $timeout], ['rc' => 0, 'stdout' => "temperature : 42 C\nmedia_errors : 0\n"], 'capture');
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/deviceProbe.php',
-            'NvmeMetadataValueFixture').<<<'PHP'
+            ).<<<'PHP'
 $rows = [[]];
 foreach ([null, false, true, 0, 1, 1.5, NAN, INF, -INF, '', 'fixture'] as $value) {
     $rows[] = array_fill_keys(['kname', 'model', 'serial', 'rota', 'size'], $value);

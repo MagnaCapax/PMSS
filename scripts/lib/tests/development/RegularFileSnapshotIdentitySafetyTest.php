@@ -2,11 +2,10 @@
 /** Verify native identity evidence before regular-file acquisition in both filesystem copies. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
-class RegularFileSnapshotIdentitySafetyTest extends TestCase
+class RegularFileSnapshotIdentitySafetyTest extends InputObservationTestCase
 {
     public function testMalformedSnapshotsCannotAuthorizeAnOpenEvenWhenHandleMetadataWouldMatch(): void
     {
@@ -57,7 +56,8 @@ class RegularFileSnapshotIdentitySafetyTest extends TestCase
     {
         $namespace = 'RegularFileSnapshotIdentityFixture';
         // Keep the real matcher so identical malformed observations expose the original gap.
-        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source($namespace, ['observe', 'operationObserve']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture($namespace,
+            $prefix === 'pmss' ? 'scripts/lib/runtime/filesystem.php' : 'etc/skel/bin/pmssSupport/localFilesystem.php', <<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
 function clearstatcache($clear, $path) { observe('cache'); }
 function lstat($path) { return observe('lstat', $GLOBALS['snapshot']); }
@@ -67,9 +67,7 @@ function fopen($path, $mode) {
 }
 function fstat($handle) { return observe('fstat', $GLOBALS['snapshot']); }
 PHP
-            .($prefix === 'pmss'
-            ? $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', $namespace, ['filesystemStream.php'])
-            : $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/localFilesystem.php', $namespace))
+            , ['observe', 'operationObserve'], $prefix === 'pmss' ? ['filesystemStream.php'] : [])
             .'$snapshots = '.var_export($snapshots, true).';'.str_replace('__OPENER__', $prefix.'RegularFileOpenVerified', <<<'PHP'
 $results = [];
 foreach ($snapshots as $snapshot) {
