@@ -23,6 +23,12 @@ function pmssHomeOwnerScanResidualRootPaths(): array
         '.torrentThrottle' => 'scripts/lib/user/traffic.php root-owned integer setting',
         '.iopsLimit' => 'scripts/lib/user/iopsLimit.php root-owned integer setting',
         '.config/welcome-message.html' => 'scripts/lib/welcomeMessage.php pmssWriteManagedFile root:account',
+        // Status and config copies the panel reads; each writer publishes through the root stage (#1362).
+        '.oomKillStatus' => 'scripts/lib/resources/oomStatus.php pmssOomStatusProject root:account 0640',
+        '.readLimit' => 'scripts/lib/cgroup/readLimitStatus.php pmssReadLimitStatusPublish root:account 0640',
+        '.config/pmss-user.json' => 'scripts/lib/user/userConfigStore.php pmssUserConfigJsonWrite root:account 0640',
+        '.systemd-user-status.json' => 'scripts/lib/userSystemdWatchdog.php pmssAtomicJsonFileWrite root:root 0644',
+        '.media-stack-status.json' => 'scripts/lib/mediaStackWatchdog.php pmssAtomicJsonFileWrite root:root 0644',
     ];
 }
 
@@ -59,10 +65,13 @@ function pmssHomeOwnerScanRootPaths(): array
     return $paths;
 }
 
-/** True when a root-owned regular file at this home-relative path is one PMSS keeps there. */
-function pmssHomeOwnerScanRootPathAllowed(string $relative, array $allowed): bool
+/**
+ * True when a root-owned regular file at this home-relative path is one PMSS keeps there. A setuid or
+ * setgid bit is never expected: the root stage that publishes these files refuses any mode above 0777.
+ */
+function pmssHomeOwnerScanRootPathAllowed(string $relative, array $allowed, string $mode): bool
 {
-    return isset($allowed[$relative]);
+    return isset($allowed[$relative]) && ctype_digit($mode) && (octdec($mode) & 06000) === 0;
 }
 
 /** Longest home-relative path text kept in a finding; a longer path is cut and carries a short hash of the whole path. */
@@ -108,7 +117,7 @@ function pmssHomeOwnerScanClassify(array $entry, array $allowed): ?array
     if ($entry['path'] === '') {
         return ['class' => 'home-owner', 'path' => '', 'uid' => $entry['uid'], 'fingerprint' => $print];
     }
-    if ($entry['uid'] === 0 && $entry['type'] === 'f' && pmssHomeOwnerScanRootPathAllowed($entry['path'], $allowed)) {
+    if ($entry['uid'] === 0 && $entry['type'] === 'f' && pmssHomeOwnerScanRootPathAllowed($entry['path'], $allowed, $entry['mode'])) {
         return null;
     }
     $class = $entry['uid'] === 0 ? 'root-owned' : 'foreign-owned';

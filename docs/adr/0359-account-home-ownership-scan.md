@@ -37,7 +37,9 @@ What is a finding, per home, from metadata only (owner, group, mode, type; file 
 - `root-owned` / `foreign-owned`: an entry whose owner is not the account and not in the account's
   subordinate uid ranges (`/etc/subuid`; rootless containers own files there), unless it is a regular
   file at one of the exact root-owned paths in the allowlist. A root-owned directory or symlink at a
-  listed name, or the listed name owned by another account, is still a finding.
+  listed name, or the listed name owned by another account, is still a finding, and so is a listed
+  file with a setuid or setgid bit: no PMSS writer gives one, the root stage refuses modes above 0777
+  (#1362).
 - `home-owner`: the home directory itself is not owned by its account.
 - `setgid`: a regular file with the setgid bit whose group is not the account's group or a subordinate gid.
 - `filecap`: an executable file the account owns that carries a file capability (`getcap`). A capability

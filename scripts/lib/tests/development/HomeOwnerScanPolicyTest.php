@@ -28,6 +28,32 @@ class HomeOwnerScanPolicyTest extends TestCase
         'lib/user/homeOwnerScanStateWrite.php' => [3, '/var/lib/pmss/ownership-scan'],
     ];
 
+    /** Writer calls that reach a root owner with no literal 'root' on the line; in a home they publish through the root stage (#1362). */
+    private const ROOT_STAGE_WRITERS = [
+        'lib/resources/oomStatus.php' => [1, 'home .oomKillStatus: residual'],
+        'lib/cgroup/readLimitStatus.php' => [1, 'home .readLimit: residual'],
+        'lib/user/userConfigStore.php' => [2, 'home .config/pmss-user.json: residual; /etc/seedbox/config/users'],
+        'lib/userSystemdWatchdog.php' => [1, 'home .systemd-user-status.json: residual'],
+        'lib/mediaStackWatchdog.php' => [1, 'home .media-stack-status.json: residual'],
+        'lib/resources/processor.php' => [1, 'home .resourceData: residual'],
+        'lib/traffic/storage.php' => [2, 'home traffic data: permissionsPolicy'],
+        'lib/quotaSnapshot.php' => [1, 'home .quota: permissionsPolicy'],
+        'lib/user/integerSetting.php' => [2, 'home root-owned integer settings: registry, residual'],
+        'lib/update/users/rootStageDelivery.php' => [1, 'over-quota skeleton delivery, handed back by the permission refresh (ADR 0207)'],
+        'lib/lighttpd/userFileSerialized.php' => [1, 'helper: callers above'],
+        'lib/lighttpd/userFileWrite.php' => [1, 'helper: callers above'],
+        'lib/lighttpd/userFileReplace.php' => [2, 'helper: callers above'],
+        'lib/lighttpd/userFileMetadata.php' => [1, 'helper: callers above'],
+        'lib/user/qbittorrentResume.php' => [1, '/run/pmss/qbittorrent-resume'],
+        'lib/lighttpd/watchdogCustomConfig.php' => [1, 'lighttpd watchdog runtime state'],
+        'lib/lighttpd/watchdogNginxLogReader.php' => [1, 'lighttpd watchdog runtime state'],
+        'lib/cgroup/ioCeilingHistory.php' => [2, '/var/run/pmss and /var/lib/pmss'],
+        'lib/cgroup/dynamicIopsShadow.php' => [2, '/var/run/pmss and /var/lib/pmss'],
+        'lib/cgroup/dynamicIopsContention.php' => [1, '/var/run/pmss'],
+        'cron/liveStatsLog.php' => [1, '/var/run/pmss/liveStats'],
+        'util/remote/fleetCompare.php' => [1, 'host fleet-compare file, not a home'],
+    ];
+
     private function entry(string $path, int $uid = 0, string $type = 'f', string $kind = 'o'): array
     {
         return ['kind' => $kind, 'uid' => $uid, 'gid' => 1000, 'mode' => '640', 'type' => $type, 'path' => $path];
@@ -76,7 +102,7 @@ class HomeOwnerScanPolicyTest extends TestCase
     public function testNewRootOwnedWriterTripsTheInventoryUntilItIsClassified(): void
     {
         $root = dirname(__DIR__, 3);
-        $found = [];
+        $found = $staged = [];
         foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS)) as $file) {
             $relative = substr((string) $file, strlen($root) + 1);
             if (substr($relative, -4) !== '.php' || strpos($relative, 'lib/tests/') === 0) {
@@ -87,12 +113,38 @@ class HomeOwnerScanPolicyTest extends TestCase
             if ($count > 0) {
                 $found[$relative] = $count;
             }
+            $count = count(preg_grep('/(?<!function )\b(pmssRootStageFileWrite|pmssManagedSerializedTargetsWrite|pmssUserConfigJsonWrite|pmssAtomicJsonFileWrite)\(/', $lines));
+            if ($count > 0) {
+                $staged[$relative] = $count;
+            }
         }
         $pinned = array_map(static function (array $row): int { return $row[0]; }, self::ROOT_OWNER_WRITERS);
         ksort($found);
         ksort($pinned);
         $this->assertSame($pinned, $found, 'A root-owned writer appeared or went away. If it writes inside /home/<user>, add its name to '
             .'pmssHomeOwnerScanResidualRootPaths() (or its registry) first; then record it in ROOT_OWNER_WRITERS.');
+        $pinned = array_map(static function (array $row): int { return $row[0]; }, self::ROOT_STAGE_WRITERS);
+        ksort($staged);
+        ksort($pinned);
+        $this->assertSame($pinned, $staged, 'A root-stage writer call appeared or went away; classify it as above, then record it in ROOT_STAGE_WRITERS.');
+    }
+
+    public function testRootWrittenStatusFilesAreAllowedOnlyAsPlainRootFiles(): void
+    {
+        $allowed = \pmssHomeOwnerScanRootPaths();
+        foreach (['.oomKillStatus', '.readLimit', '.config/pmss-user.json', '.systemd-user-status.json', '.media-stack-status.json'] as $name) {
+            $this->assertSame(null, \pmssHomeOwnerScanClassify($this->entry($name), $allowed), $name);
+            $this->assertSame('root-owned', \pmssHomeOwnerScanClassify($this->entry($name, 0, 'd'), $allowed)['class'], $name);
+            $this->assertSame('root-owned', \pmssHomeOwnerScanClassify($this->entry($name, 0, 'l'), $allowed)['class'], $name);
+            $this->assertSame('foreign-owned', \pmssHomeOwnerScanClassify($this->entry($name, 1234), $allowed)['class'], $name);
+            foreach (['4755', '2640'] as $mode) {
+                $this->assertSame('root-owned', \pmssHomeOwnerScanClassify(['mode' => $mode] + $this->entry($name), $allowed)['class'], $name.' '.$mode);
+            }
+        }
+        foreach (['www/public', 'www/rutorrent/share', '.oomKillStatus.bak', 'x/.readLimit', '.config/pmss-user.json.tmp'] as $name) {
+            $this->assertSame('root-owned', \pmssHomeOwnerScanClassify($this->entry($name, 0, 'l'), $allowed)['class'], $name);
+            $this->assertSame('root-owned', \pmssHomeOwnerScanClassify($this->entry($name), $allowed)['class'], $name);
+        }
     }
 
     public function testClassifyAllowsOnlyRegularRootFilesOnTheList(): void
