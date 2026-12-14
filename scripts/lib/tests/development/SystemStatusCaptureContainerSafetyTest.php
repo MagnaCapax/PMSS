@@ -2,17 +2,16 @@
 /** Verify scripts/lib/systemStatus/probes.php capture containers without host probes or command execution. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../systemStatus/probes.php';
-require_once __DIR__.'/../../testing/processFixture.php';
 
-final class SystemStatusCaptureContainerSafetyTest extends TestCase
+final class SystemStatusCaptureContainerSafetyTest extends FunctionObservationTestCase
 {
     /** Export the strict context resolver beside a capture shim and fixed host selectors. */
     private function fixtureScript(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('SystemStatusCaptureContainerFixture', ['observe', 'operationObserve', 'warningsThrow'])
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/systemStatus.php'), true).';'
+        return $this->pmssObservationFunctionsFixture('SystemStatusCaptureContainerFixture', ['pmssStatusContextResolve'],
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/systemStatus.php'), true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function pmssResolvePathFromEnv($key, $default) { return '/fixture/sources'; }
 function getDistroCodename() { return 'bookworm'; }
@@ -25,8 +24,7 @@ function runObserve($response, $dependencies = []) {
     return operationObserve($run, ['fixture version']);
 }
 warningsThrow();
-PHP
-            .\pmssTestingFunctionExport('pmssStatusContextResolve', 'SystemStatusCaptureContainerFixture', [], true);
+PHP, ['observe', 'operationObserve', 'warningsThrow'], [], true);
     }
 
     public function testMalformedContainersCannotSupplyOutputOrInvokeLookupHooks(): void

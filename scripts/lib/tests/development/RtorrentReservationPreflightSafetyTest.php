@@ -1,16 +1,16 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 3).'/cron/rtorrentPortReservationsReconcile.php';
 
 /** Exercise scripts/cron/rtorrentPortReservationsReconcile.php with in-memory probes. */
-class RtorrentReservationPreflightSafetyTest extends TestCase
+class RtorrentReservationPreflightSafetyTest extends FunctionObservationTestCase
 {
     public function testPreflightReleasesDirectoryAndPreservesResultsAndExceptions(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('ReservationPreflightFixture').<<<'PHP'
+        // Export the actual cron controller; stubs own every filesystem and reconciliation boundary.
+        $script = $this->pmssObservationFunctionsFixture('ReservationPreflightFixture', ['pmssRtorrentPortReservationsReconcileMain'], <<<'PHP'
 function is_dir($path) { return $GLOBALS['case'] !== 'missing-home'; }
 function is_link($path) { return $GLOBALS['case'] === 'linked-home'; }
 function opendir($path) {
@@ -33,9 +33,7 @@ function pmssJsonEncodeSafe($payload) {
     observe('encode');
     return $GLOBALS['case'] === 'encode-failed' ? false : json_encode($payload);
 }
-PHP;
-        // Export the actual cron controller; stubs own every filesystem and reconciliation boundary.
-        $script .= \pmssTestingFunctionExport('pmssRtorrentPortReservationsReconcileMain', 'ReservationPreflightFixture');
+PHP, \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS);
         $cases = [];
         foreach (['missing-home', 'linked-home', 'open-failed', 'unreadable-passwd', 'invalid-passwd',
             'success', 'reconcile-error', 'encode-failed'] as $case) {

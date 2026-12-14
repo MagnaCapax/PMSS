@@ -64,6 +64,9 @@ precedes native fixture cleanup. These fixtures run only on testing machines.
 Torrent-client operation-lock and WebUI marker fixtures use the same case,
 observation and stream primitives; their I/O shims, rollback cases, throwable
 identity checks and expected traces stay at the callers.
+Web-root copy/rollback, reservation preflight, relay cleanup and status-capture
+fixtures share `testing/FunctionObservationTestCase.php` for ordered reflected
+assembly, retaining import lists, conditional shims and strict declarations.
 
 Timeout finalization in `runtime/commandTimeoutClose.php`, loaded through
 `runtime/commandTimeout.php`, uses the shared terminate-and-reap helper so a

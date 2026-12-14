@@ -2,17 +2,16 @@
 /** Verify durable web-root rollback through intercepted migration faults. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/update/users/webRoot.php';
 
-class WebRootMigrationRollbackSafetyTest extends TestCase
+class WebRootMigrationRollbackSafetyTest extends FunctionObservationTestCase
 {
     public function testMovedTreesRetainGuardedRollbackUntilLinkingSucceeds(): void
     {
         // Implementation: scripts/lib/update/users/webRootMigration.php.
         // Every filesystem and account mutation is intercepted; no real paths are touched.
-        $script = \PMSS\Testing\ProcessFixture\source('WebRootMigrationRollbackFixture').<<<'PHP'
+        $script = $this->pmssObservationFunctionsFixture('WebRootMigrationRollbackFixture', ['pmssUserMigrateWebRootPath'], <<<'PHP'
 function pmssUserWebRootMigrationRelativeTarget(...$args) { return '../durable/state'; }
 function pmssUserWebRootMigrationParentSafe(...$args) { return true; }
 function is_link($path) { return false; }
@@ -49,8 +48,7 @@ function pmssUserWebRootMigrationRun($user, $home, $paths, $command) {
     return $GLOBALS['linked'] = caseObserve('link');
 }
 function pmssUserWebRootMigrationLog(...$args) { observe('log'); }
-PHP;
-        $script .= \pmssTestingFunctionExport('pmssUserMigrateWebRootPath', 'WebRootMigrationRollbackFixture');
+PHP, \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS);
         $normal = ['before', 'move', 'after', 'link-check', 'link', 'log'];
         // Pre-move faults own no rollback; later faults restore only an absent source.
         $cases = [

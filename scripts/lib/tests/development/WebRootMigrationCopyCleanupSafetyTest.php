@@ -1,16 +1,16 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/update/users/webRoot.php';
 
 /** Staging ownership in scripts/lib/update/users/webRoot.php; no real copies or removals. */
-class WebRootMigrationCopyCleanupSafetyTest extends TestCase
+class WebRootMigrationCopyCleanupSafetyTest extends FunctionObservationTestCase
 {
     public function testCopyFaultsCleanOnlyUnpublishedStagingAndPreserveOrdinaryOrdering(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('WebRootMigrationCopyCleanupFixture').<<<'PHP'
+        $script = $this->pmssObservationFunctionsFixture('WebRootMigrationCopyCleanupFixture',
+            ['pmssUserMigrateWebRootBasenameCollapsePath'], <<<'PHP'
 // Every filesystem/account operation is intercepted; paths are synthetic observations.
 function pmssPathExistsOrLink($path) { return $path === '/fixture/home/misfile'; }
 function pmssUserWebRootMigrationRelativeTarget(...$args) { return '../durable/state'; }
@@ -65,8 +65,7 @@ function pmssUserWebRootMigrationLog($user, $logger, $message) {
     $GLOBALS['message'] = $message;
     observe('log');
 }
-PHP;
-        $script .= \pmssTestingFunctionExport('pmssUserMigrateWebRootBasenameCollapsePath', 'WebRootMigrationCopyCleanupFixture');
+PHP, \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS);
         $normal = ['copy', 'snapshot', 'conflict', 'target', 'rename', 'log'];
         $traces = ['success' => $normal, 'preflight-conflict' => ['log'],
             'copy-false' => ['copy', 'cleanup', 'log'], 'snapshot-null' => ['copy', 'snapshot', 'cleanup', 'log'],

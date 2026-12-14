@@ -1,12 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssHermesRelay.php';
 
 /** Synchronous relay stream ownership; no sockets, account files or processes are used. */
-class HermesRelayCleanupSafetyTest extends TestCase
+class HermesRelayCleanupSafetyTest extends FunctionObservationTestCase
 {
     public function testAcquiredStreamsCloseOnInspectionAndExchangeFaults(): void
     {
@@ -69,7 +68,8 @@ class HermesRelayCleanupSafetyTest extends TestCase
     /** Fixture-native operations expose only synthetic bytes and memory-stream lifetime. */
     private function fixture(string $operation): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('HermesCleanupFixture', ['caseStart']).<<<'PHP'
+        $script = $this->pmssObservationFunctionsFixture('HermesCleanupFixture', array_merge(['pmssHermesRelayConnect', 'pmssHermesRelayReady',
+            'pmssHermesRelayLoginCookies', 'pmssHermesRelayLogin'], $operation === 'claim' ? ['pmssHermesRelayTokenClaim'] : []), <<<'PHP'
 function observe($phase, $value) {
     return \PMSS\Testing\ProcessFixture\observe($phase, $value,
         $phase === 'close' && $GLOBALS['closeFault'] ? 'close' : ($GLOBALS['phase'] === $phase ? 'operation' : ''));
@@ -106,10 +106,8 @@ function lstat($path) { return ['mode' => 0700 | (substr($path, -7) === '/tokens
 function fstat($handle) { return observe('stat', $GLOBALS['case'] === 'stat-false' ? false : lstat('/fixture/token')); }
 function unlink($path) { return observe('unlink', $GLOBALS['case'] !== 'unlink-false'); }
 function pmssHermesRelayPassword($path) { return 'fixture-service-secret'; }
-PHP;
-        if ($operation !== 'claim') $script .= 'function pmssHermesRelayTokenClaim($directory, $token) { return true; }';
-        $script .= \pmssTestingFunctionExports(array_merge(['pmssHermesRelayConnect', 'pmssHermesRelayReady',
-            'pmssHermesRelayLoginCookies', 'pmssHermesRelayLogin'], $operation === 'claim' ? ['pmssHermesRelayTokenClaim'] : []), 'HermesCleanupFixture');
+PHP
+            .($operation !== 'claim' ? 'function pmssHermesRelayTokenClaim($directory, $token) { return true; }' : ''), ['caseStart']);
         $script .= '$GLOBALS["operation"] = '.var_export($operation, true).';';
         $script .= <<<'PHP'
 [$GLOBALS['case'], $GLOBALS['phase'], $kind, $GLOBALS['closeFault']] = \json_decode(getenv('PMSS_TEST_RELAY'), true);
