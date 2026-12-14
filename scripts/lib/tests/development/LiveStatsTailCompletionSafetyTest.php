@@ -2,10 +2,9 @@
 /** Verify live-statistics tail completion with isolated stream and closure faults. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class LiveStatsTailCompletionSafetyTest extends TestCase
+class LiveStatsTailCompletionSafetyTest extends InputObservationTestCase
 {
     public function testTailPublicationRequiresSuccessfulClosure(): void
     {
@@ -27,7 +26,7 @@ class LiveStatsTailCompletionSafetyTest extends TestCase
         }
         // All path probes are intercepted; only fixture-owned memory streams open.
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('LiveStatsTailCompletionFixture', ['caseFailures', 'observe']).<<<'PHP'
+            $this->pmssObservationLibraryFixture('LiveStatsTailCompletionFixture', 'scripts/lib/liveStats.php', <<<'PHP'
 function is_link($path) { return false; }
 function is_file($path) { return true; }
 function pmssRegularFileOpenVerified($path) {
@@ -50,7 +49,7 @@ function fclose($handle) {
         $result instanceof \Throwable ? $result : null, $result === true, 'close');
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/liveStats.php', 'LiveStatsTailCompletionFixture')
+            , ['caseFailures', 'observe'])
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ([true, false, new \RuntimeException('close'), new \Error('close')] as $closeResult) {

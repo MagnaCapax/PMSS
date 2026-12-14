@@ -2,11 +2,10 @@
 /** Verify resource tail counts reject containers and handles while preserving scalar command arguments. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/runtime/commandShell.php';
 
-class ResourceTailInputSafetyTest extends TestCase
+class ResourceTailInputSafetyTest extends InputObservationTestCase
 {
     public function testMalformedCountsUseMinimumWithoutConversionOrHandleChanges(): void
     {
@@ -66,13 +65,13 @@ PHP
     /** Intercept scripts/lib/resources.php path checks and command execution, with no host reads. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('ResourceTailInputFixture', ['observe', 'operationObserve'])
-            .'require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
+        return $this->pmssObservationLibraryFixture('ResourceTailInputFixture', 'scripts/lib/resources.php',
+            'require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function pmssPathTargetIsSafe($path, $allowMissing, $regular) { return true; }
 function pmssCommandPath($command) { return '/fixture/'.$command; }
 function pmssCommandCapture($command, $timeout) { return observe([$command, $timeout], ['rc' => 0, 'stdout' => " sample\n"], 'capture'); }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/resources.php', 'ResourceTailInputFixture').<<<'PHP'
+            ).<<<'PHP'
 set_error_handler(static function ($severity, $message) { throw new \RuntimeException($message); });
 $stats = new resourceStatistics(['resource_dir' => '/fixture/resources']);
 PHP;

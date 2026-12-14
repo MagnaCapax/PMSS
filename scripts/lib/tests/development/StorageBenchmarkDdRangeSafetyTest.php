@@ -2,20 +2,18 @@
 /** Verify read-only dd block-count boundaries without launching commands or reading devices. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class StorageBenchmarkDdRangeSafetyTest extends TestCase
+class StorageBenchmarkDdRangeSafetyTest extends InputObservationTestCase
 {
     /** Capture command bytes and supply a summary entirely within the fixture. */
     private function observe(array $cases): array
     {
         return $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('BenchmarkDdRangeFixture', ['observe', 'operationObserve']).<<<'PHP'
+            $this->pmssObservationLibraryFixture('BenchmarkDdRangeFixture', 'scripts/lib/storageBenchmark/device.php', <<<'PHP'
 function runCommand($command, $verbose) { return observe([$command, $verbose], 0, 'execute'); }
 PHP
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark/device.php', 'BenchmarkDdRangeFixture')
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';')
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$count, $skip]) {

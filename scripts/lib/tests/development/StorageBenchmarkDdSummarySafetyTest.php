@@ -2,25 +2,22 @@
 /** Verify complete single-line dd measurement fields with intercepted command output. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class StorageBenchmarkDdSummarySafetyTest extends TestCase
+class StorageBenchmarkDdSummarySafetyTest extends InputObservationTestCase
 {
     /** Load scripts/lib/storageBenchmark/device.php without reading devices or starting dd. */
     private function observe(array $cases): array
     {
         return $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('BenchmarkDdSummaryFixture', ['observe', 'operationObserve']).<<<'PHP'
+            $this->pmssObservationLibraryFixture('BenchmarkDdSummaryFixture', 'scripts/lib/storageBenchmark/device.php', <<<'PHP'
 function runCommand($command, $verbose) {
     [$rc, $stdout, $stderr] = observe([$command, $verbose], $GLOBALS['capture'], 'execute');
     $GLOBALS['PMSS_LAST_COMMAND_OUTPUT'] = ['stdout' => $stdout, 'stderr' => $stderr];
     return $rc;
 }
 PHP
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark/device.php',
-                'BenchmarkDdSummaryFixture')
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';')
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $capture) {

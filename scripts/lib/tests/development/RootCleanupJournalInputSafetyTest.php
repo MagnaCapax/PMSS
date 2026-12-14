@@ -2,20 +2,18 @@
 /** Verify root-cleanup journal selectors reject corrupt machine IDs without host I/O. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class RootCleanupJournalInputSafetyTest extends TestCase
+class RootCleanupJournalInputSafetyTest extends InputObservationTestCase
 {
     /** Intercept scripts/lib/rootCleanup/collect.php machine-ID acquisition, preserving raw bytes. */
     private function fixture(array $inputs): array
     {
         return $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('RootCleanupJournalInputFixture', ['observe', 'operationObserve']).<<<'PHP'
+            $this->pmssObservationLibraryFixture('RootCleanupJournalInputFixture', 'scripts/lib/rootCleanup/collect.php', <<<'PHP'
 function file_get_contents($path) { return observe(['read', $path], $GLOBALS['raw'], 'read'); }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/rootCleanup/collect.php',
-                'RootCleanupJournalInputFixture')
+            )
             .'$inputs = '.var_export($inputs, true).';'.<<<'PHP'
 $rows = [];
 foreach ($inputs as $raw) {

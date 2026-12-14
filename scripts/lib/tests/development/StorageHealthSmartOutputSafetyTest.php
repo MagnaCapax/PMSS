@@ -1,18 +1,17 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** Corrupt text at scripts/lib/storageHealth/deviceProbe.php must never prove device health. */
-class StorageHealthSmartOutputSafetyTest extends TestCase
+class StorageHealthSmartOutputSafetyTest extends InputObservationTestCase
 {
     public function testCorruptOutputUsesUnavailableResultAndValidTextKeepsItsContract(): void
     {
         // No real device, command lookup, lock or process is used by this fixture.
         $this->assertSame(array_fill(0, 242, ['snapshot contract' => true,
             'command and timeout contract' => true]), array_values($this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('SmartOutputSafetyFixture', ['observe', 'operationObserve']).'require_once '.
+            $this->pmssObservationLibraryFixture('SmartOutputSafetyFixture', 'scripts/lib/storageHealth/deviceProbe.php', 'require_once '.
             var_export($this->pmssRepoPath('scripts/lib/storageHealth.php'), true).';'.<<<'PHP'
 function is_readable($path) { return observe(['readable', $path], true, 'readable'); }
 function pmssCommandPath($name) { return observe(['lookup', $name], '/fixture/smartctl', 'lookup'); }
@@ -21,7 +20,7 @@ function pmssStorageHealthProbeCommand($kind, $name, $command) {
 }
 function pmssCommandCapture($command, $timeout) { return observe(['capture', $command, $timeout], $GLOBALS['response'], 'capture'); }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/deviceProbe.php', 'SmartOutputSafetyFixture').<<<'PHP'
+            ).<<<'PHP'
 $disk = ['path' => "/dev/fixture disk's data", 'kname' => 'sdq', 'model' => 'Fixture', 'rota' => 1];
 $stamp = '2025-01-01T00:00:00+00:00';
 $last = ['smart::'.$disk['path'] => ['metrics' => ['udma_crc' => 2, 'pending' => 0]]];
