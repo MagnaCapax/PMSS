@@ -1,14 +1,14 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-class RuntimeForkDiagnosticsTest extends TestCase
+class RuntimeForkDiagnosticsTest extends LibraryFixtureTestCase
 {
     public function testProcessScanClosesDirectoryAndPreservesResults(): void
     {
-        $load = $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandDiagnostics.php', 'ForkScanFixture');
-        $results = $this->pmssRunInlinePhpJson('namespace ForkScanFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        $results = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('ForkScanFixture', 'scripts/lib/runtime/commandDiagnostics.php',
+            'require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 use function pmssTestingOperationCapture;
 function opendir($path) { return $GLOBALS['scanOpen'] ? \pmssTestingMemoryStreamCreate() : false; }
 function readdir($handle) {
@@ -20,8 +20,7 @@ function closedir($handle) { $GLOBALS['scanClosed'][] = 'directory-handle'; \fcl
 // Keep diagnostics hermetic: no host reads or cgroup traversal.
 function is_readable($path) { return false; }
 function pmssCgroupSelfPath() { return ''; }
-PHP
-            .$load.<<<'PHP'
+PHP).<<<'PHP'
 $results = [];
 foreach (['success', 'empty', 'open-failure', 'exception', 'error'] as $case) {
     $GLOBALS['scanOpen'] = $case !== 'open-failure';

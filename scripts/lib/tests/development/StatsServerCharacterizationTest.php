@@ -2,15 +2,13 @@
 /** Lock customer server-report text and probe ordering using synthetic observations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-final class StatsServerCharacterizationTest extends TestCase
+final class StatsServerCharacterizationTest extends LibraryFixtureTestCase
 {
     public function testServerReportKeepsBytesAndReadBoundaries(): void
     {
-        $load = $this->pmssInlinePhpLibraryInNamespace('etc/skel/www/statsServer.php', 'StatsServerFixture');
-        $results = $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace StatsServerFixture;
+        $results = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('StatsServerFixture', 'etc/skel/www/statsServer.php', <<<'PHP'
 function pmssInfoShellExec($command, $label) {
     $GLOBALS['trace'][] = [$command, $label];
     return $GLOBALS['uptime'];
@@ -19,8 +17,7 @@ function pmssCustomerFileRead($path, $verified) {
     $GLOBALS['trace'][] = [$path, $verified];
     return $GLOBALS['files'][$path] ?? null;
 }
-PHP
-            .$load.<<<'PHP'
+PHP).<<<'PHP'
 $results = [];
 $memory = "MemTotal: 2048 kB\nMemAvailable: 1024 kB\nSwapTotal: 4096 kB\nSwapFree: 3072 kB\n";
 $some = 'some avg10=1.20 avg60=2.30 avg300=3.40';

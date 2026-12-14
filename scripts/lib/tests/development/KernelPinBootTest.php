@@ -2,10 +2,10 @@
 /** Target-kernel boot defaults preserve activation pins and the managed-write gate. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/update/systemPrep.php';
 
-class KernelPinBootTest extends TestCase
+class KernelPinBootTest extends LibraryFixtureTestCase
 {
     private const DEFAULTS = 'landlock,lockdown,yama,integrity,apparmor';
 
@@ -34,7 +34,6 @@ class KernelPinBootTest extends TestCase
             'grub' => "GRUB_DEFAULT='1>2'\nGRUB_CMDLINE_LINUX_DEFAULT=\"quiet\"\n",
         ]);
         $script = <<<'PHP'
-namespace KernelPinBootFixture;
 function pmssWriteManagedPathFileWithBackup($path, $lines, $kind, $log) {
     $GLOBALS['events'][] = ['write', $path, $lines, $kind]; return $GLOBALS['writeOk'];
 }
@@ -43,9 +42,8 @@ function pmssBootDefaultsApplyGrubChanges($changed, $path, $option, $log) {
 }
 PHP;
         foreach ([true, false] as $writeOk) {
-            $result = $this->pmssRunInlinePhpJson($script
-                .'require_once '.var_export($this->pmssRepoPath('scripts/lib/update/systemPrep.php'), true).';'
-                .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/systemPrep/kernelPinBoot.php', 'KernelPinBootFixture')
+            $result = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('KernelPinBootFixture', 'scripts/lib/update/systemPrep/kernelPinBoot.php',
+                $script.'require_once '.var_export($this->pmssRepoPath('scripts/lib/update/systemPrep.php'), true).';')
                 .'$GLOBALS["events"] = []; $GLOBALS["writeOk"] = '.var_export($writeOk, true).';'
                 .'pmssPinnedKernelBootPrepare('.var_export($dir, true).', '.var_export($dir.'/grub', true).', static function ($message) {});'
                 .'echo json_encode($GLOBALS["events"]);');

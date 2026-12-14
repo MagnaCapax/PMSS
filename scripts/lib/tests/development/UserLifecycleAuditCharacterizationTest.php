@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Freeze audit payloads and web-stack observations without writing logs or starting services. */
-class UserLifecycleAuditCharacterizationTest extends TestCase
+class UserLifecycleAuditCharacterizationTest extends LibraryFixtureTestCase
 {
     public function testAuditMergeOrderAndTextBytes(): void
     {
@@ -73,8 +73,8 @@ PHP;
 
     private function auditHarness(string $body): array
     {
-        $script = 'namespace LifecycleAuditFixture; require_once '.var_export($this->pmssRepoPath('scripts/lib/userLifecycle.php'), true).';';
-        $script .= <<<'PHP'
+        $script = $this->pmssLibraryFixture('LifecycleAuditFixture', 'scripts/lib/userLifecycle.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/userLifecycle.php'), true).';'.<<<'PHP'
 $GLOBALS['events'] = []; $GLOBALS['allowed'] = true; $GLOBALS['argv'] = ['fixture.php', 'fixtur01'];
 function pmssUserLogAllowed() { return $GLOBALS['allowed']; }
 function pmssJsonLineAppend($path, $payload) { $GLOBALS['events'][] = ['json', $payload]; }
@@ -86,9 +86,7 @@ function date($format) { return 'fixed'; }
 function getenv($key) {
     return ['SUDO_USER' => 'operator', 'SSH_CONNECTION' => 'connection', 'PMSS_CORRELATION_ID' => 'correlation'][$key] ?? false;
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/userLifecycle.php', 'LifecycleAuditFixture',
-            ['user/lifecycleLog.php', 'user/lifecycleServices.php']);
+PHP, ['user/lifecycleLog.php', 'user/lifecycleServices.php']);
         return $this->pmssRunInlinePhpJson($script.$body);
     }
 }

@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/agentDiagnostics.php';
 
-class AgentDiagnosticsCharacterizationTest extends TestCase
+class AgentDiagnosticsCharacterizationTest extends FunctionObservationTestCase
 {
     /** Lock decoding, fallback and wrapping, including their format-specific precedence. */
     public function testResultShapes(): void
@@ -103,14 +103,13 @@ class AgentDiagnosticsCharacterizationTest extends TestCase
     /** Reflect the live implementation into an isolated process with in-memory probes. */
     private function collect(array $spec, array $result, $raw = false): array
     {
-        $script = 'namespace DiagnosticsCharacterization; require '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
+        $script = $this->pmssObservationFunctionsFixture('DiagnosticsCharacterization', array_filter(get_defined_functions()['user'], static function ($name): bool {
+            return strpos(strtolower($name), 'pmssagentdiagnostics') === 0 && strtolower($name) !== 'pmssagentdiagnosticsphpscript';
+        }), 'require '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
             .'const PMSS_AGENT_DIAGNOSTICS_COMMAND_TIMEOUT_DEFAULT = 60;'
             .'function pmssCommandCapture(...$args) { $GLOBALS["trace"][] = array_merge(["command"], $args); return $GLOBALS["result"]; }'
             .'function pmssAgentDiagnosticsPhpScript(...$args) { $GLOBALS["trace"][] = array_merge(["php"], $args); return $GLOBALS["result"]; }'
-            .'function file_get_contents($path) { $GLOBALS["trace"][] = ["file", $path]; return $GLOBALS["raw"]; }';
-        $script .= \pmssTestingFunctionExports(array_filter(get_defined_functions()['user'], static function ($name): bool {
-            return strpos(strtolower($name), 'pmssagentdiagnostics') === 0 && strtolower($name) !== 'pmssagentdiagnosticsphpscript';
-        }), 'DiagnosticsCharacterization', [], true);
+            .'function file_get_contents($path) { $GLOBALS["trace"][] = ["file", $path]; return $GLOBALS["raw"]; }', [], [], true);
         $script .= '$GLOBALS["trace"] = []; $GLOBALS["result"] = '.var_export($result, true).'; $GLOBALS["raw"] = '.var_export($raw, true).';';
         return $this->pmssRunInlinePhpJson($script.'echo json_encode(["value" => pmssAgentDiagnosticsSpecCollect('.var_export($spec, true).'), "trace" => $GLOBALS["trace"]]);');
     }

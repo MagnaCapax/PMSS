@@ -2,14 +2,13 @@
 /** Verify stopped-only qBittorrent managed writes during HTTP maintenance. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-final class QbittorrentManagedUpdateTest extends TestCase
+final class QbittorrentManagedUpdateTest extends LibraryFixtureTestCase
 {
     public function testUpdateGateUsesAccountPidsAfterAuthAndContinuesOtherMaintenance(): void
     {
-        $script = <<<'PHP'
-namespace ManagedProcFixture;
+        $script = $this->pmssLibraryFixture('ManagedProcFixture', 'scripts/lib/user/qbittorrentAccountProcess.php', <<<'PHP'
 // Model a same-UID user service in another mount namespace without a config mount.
 function posix_getpwuid($uid) { return false; }
 function glob(...$args) { return ['/proc/101']; }
@@ -20,10 +19,8 @@ function file_get_contents($path) {
 }
 function realpath($path) { throw new \RuntimeException('must not resolve account config'); }
 function file(...$args) { throw new \RuntimeException('must not inspect config mounts'); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/qbittorrentAccountProcess.php', 'ManagedProcFixture');
-        $script .= <<<'PHP'
-namespace ManagedUpdateFixture;
+PHP);
+        $script .= $this->pmssLibraryFixture('ManagedUpdateFixture', 'scripts/lib/update/users/http.php', <<<'PHP'
 function pmssUserContextIdentity($ctx) { return [$ctx['user'], $ctx['home']]; }
 function runUserStep(...$args) { return 0; }
 function pmssUserLog($user, $message) { $GLOBALS['logs'][] = $message; }
@@ -43,8 +40,7 @@ function pmssQbittorrentApplyManagedConfig($user, $path, &$keys) {
 function pmssDelugeApplyManagedConfig(...$args) { $GLOBALS['calls'][] = 'deluge'; return false; }
 function file_exists($path) { return false; }
 function is_dir($path) { return true; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/users/http.php', 'ManagedUpdateFixture');
+PHP);
         $script .= <<<'PHP'
 $runs = [];
 foreach ([

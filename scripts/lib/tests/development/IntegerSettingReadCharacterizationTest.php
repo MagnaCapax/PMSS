@@ -72,13 +72,12 @@ PHP));
     {
         $paths = ['', "\0", "\0/fixture/limit", "/fixture/\0limit", "/fixture/limit\0", " /fixture/limit\0 \t"];
         // Use the runtime guard itself; every filesystem operation is a failing stub.
-        $this->assertSame(array_fill(0, count($paths) * 3, null), $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace IntegerSettingPathFixture;
+        $this->assertSame(array_fill(0, count($paths) * 3, null), $this->pmssRunInlinePhpJson(
+            $this->pmssObservationFunctionsFixture('IntegerSettingPathFixture', ['pmssFilesystemPathHasNulByte', 'pmssIntegerSettingFileReadOrNull'], <<<'PHP'
 function clearstatcache($real, $path) { throw new \RuntimeException('unexpected cache access'); }
 function lstat($path) { throw new \RuntimeException('unexpected metadata access'); }
 function pmssIntegerSettingFileParse($path, $parser) { throw new \RuntimeException('unexpected file read'); }
-PHP
-            .\pmssTestingFunctionExports(['pmssFilesystemPathHasNulByte', 'pmssIntegerSettingFileReadOrNull'], 'IntegerSettingPathFixture')
+PHP, [])
             .'$paths = '.var_export($paths, true).';'.<<<'PHP'
 $results = [];
 $parser = static function () { throw new \RuntimeException('unexpected parser call'); };

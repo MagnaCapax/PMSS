@@ -2,14 +2,13 @@
 /** Cover kernel bind probe extraction and allocator range policy with socket-free shims. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-final class NetworkPortProbeTest extends TestCase
+final class NetworkPortProbeTest extends LibraryFixtureTestCase
 {
     public function testBothAddressesAndAllocatorPolicyRemainIntactWithoutOpeningSockets(): void
     {
         $script = <<<'PHP'
-namespace PortProbeFixture;
 require_once REPO_PORT_MANAGER;
 function stream_socket_server($address, &$errno, &$error, $flags) {
     $GLOBALS['trace'][] = [$address, $flags];
@@ -19,8 +18,7 @@ function fclose($stream) { $GLOBALS['trace'][] = ['close', 'fixture-stream']; re
 $results = [];
 PHP;
         $script = str_replace('REPO_PORT_MANAGER', var_export($this->pmssRepoPath('scripts/lib/portManager.php'), true), $script);
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/network/portProbe.php', 'PortProbeFixture');
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/portManager/selection.php', 'PortProbeFixture');
+        $script = $this->pmssLibraryFixture('PortProbeFixture', 'scripts/lib/network/portProbe.php', $script, ['../portManager/selection.php']);
         $script .= <<<'PHP'
 foreach (['none', '127.0.0.1', '0.0.0.0'] as $fail) {
     $trace = []; $result = pmssNetworkPortBindIsAvailable(45678); $results[] = [$result, $trace];
@@ -48,8 +46,8 @@ PHP;
     /** Use live memory streams while intercepting bind results and close acknowledgements. */
     private function safetyFixture(): string
     {
-        return 'namespace PortProbeSafetyFixture; require_once '
-            .var_export($this->pmssRepoPath('scripts/lib/portManager.php'), true).';'.<<<'PHP'
+        return $this->pmssLibraryFixture('PortProbeSafetyFixture', 'scripts/lib/network/portProbe.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/portManager.php'), true).';'.<<<'PHP'
 function stream_socket_server($address, &$errno, &$error, $flags) {
     $GLOBALS['binds'][] = [$address, $flags, $errno, $error];
     return $GLOBALS['servers'][count($GLOBALS['binds']) - 1];
@@ -60,8 +58,7 @@ function fclose($stream) {
     if (isset($GLOBALS['fault'])) throw $GLOBALS['fault'];
     return $GLOBALS['closeResults'][count($GLOBALS['closes']) - 1];
 }
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/network/portProbe.php', 'PortProbeSafetyFixture');
+PHP);
     }
 
     public function testMalformedOrRetiredBindResultsStopBeforeCloseOrNextAddress(): void

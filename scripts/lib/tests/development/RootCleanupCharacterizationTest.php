@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 3).'/util/safeRootCleanup.php';
 
-class RootCleanupCharacterizationTest extends TestCase
+class RootCleanupCharacterizationTest extends FunctionObservationTestCase
 {
     /** Pin discovery order independently of cleanup results and apply-mode actions. */
     private const DISCOVERY_TRACE = [['scan', '/var/log', \FilesystemIterator::SKIP_DOTS],
@@ -267,12 +267,11 @@ class RootCleanupCharacterizationTest extends TestCase
     /** Reflect the actual helpers into an isolated process with every host operation stubbed. */
     private function cleanupRun(array $args, array $options = []): array
     {
-        $script = 'namespace RootCleanupCharacterization; require '.var_export($this->pmssRepoPath('scripts/lib/tests/fixtures/rootCleanupCharacterization.php'), true).';';
-        $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';';
-        $script .= 'require '.var_export($this->pmssRepoPath('scripts/lib/rootCleanup/cli.php'), true).';';
-        $script .= \pmssTestingFunctionExports(array_filter(get_defined_functions()['user'], static function ($name): bool {
+        $script = $this->pmssObservationFunctionsFixture('RootCleanupCharacterization', array_filter(get_defined_functions()['user'], static function ($name): bool {
             return strpos($name, 'pmsssaferootcleanup') === 0;
-        }), 'RootCleanupCharacterization');
+        }), 'require '.var_export($this->pmssRepoPath('scripts/lib/tests/fixtures/rootCleanupCharacterization.php'), true).';'
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'
+            .'require '.var_export($this->pmssRepoPath('scripts/lib/rootCleanup/cli.php'), true).';', []);
         $script .= '$GLOBALS["cleanupOptions"] = '.var_export($options, true).';'
             .'$GLOBALS["cleanupTrace"] = []; $GLOBALS["cleanupApplying"] = false; $GLOBALS["cleanupFreedBytes"] = 0;'
             .'$GLOBALS["cleanupFiles"] = '.var_export(["/var/log/syslog.1" => 20, "/var/log/atop/atop_20260101" => 30]

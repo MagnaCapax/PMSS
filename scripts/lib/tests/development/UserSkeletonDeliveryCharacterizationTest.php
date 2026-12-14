@@ -1,11 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 3).'/cron/checkGui.php';
 
 /** Lock the filesystem.php facade and checkGui.php sequences without touching account files. */
-class UserSkeletonDeliveryCharacterizationTest extends TestCase
+class UserSkeletonDeliveryCharacterizationTest extends FunctionObservationTestCase
 {
     public function testFacadeLoadsEveryMaintenanceResponsibility(): void
     {
@@ -106,7 +106,6 @@ class UserSkeletonDeliveryCharacterizationTest extends TestCase
     private function trace(string $entry, string $call): array
     {
         $script = <<<'PHP'
-namespace UserSkeletonDeliveryFixture;
 $GLOBALS['files'] = $GLOBALS['events'] = [];
 $GLOBALS['content'] = null;
 $GLOBALS['rc'] = null;
@@ -142,8 +141,8 @@ PHP;
         if ($entry === 'pmssUserPatchWritableStrings') {
             $script = str_replace("function pmssUserPatchWritableStrings(\$path, \$patches) { \$GLOBALS['events'][] = ['patch', \$path, count(\$patches)]; }", '', $script);
         }
-        $script .= \pmssTestingFunctionExports(array_merge($entry === 'pmssUserPatchWritableStrings'
-            ? ['pmssUserPatchWritableFile'] : [], ['pmssUserPanelHelperFiles', $entry]), 'UserSkeletonDeliveryFixture');
+        $script = $this->pmssObservationFunctionsFixture('UserSkeletonDeliveryFixture', array_merge($entry === 'pmssUserPatchWritableStrings'
+            ? ['pmssUserPatchWritableFile'] : [], ['pmssUserPanelHelperFiles', $entry]), $script, []);
         return $this->pmssRunInlinePhpJson($script.$call.'echo json_encode(array_intersect_key($GLOBALS, array_flip(["files", "events", "content", "rc"])));');
     }
 }
