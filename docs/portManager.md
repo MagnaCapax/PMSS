@@ -19,6 +19,15 @@ slots and rejects candidates already bound on loopback or any IPv4 interface.
 Assignments are guarded by a shared lock to avoid concurrent collisions and
 mirrored to the shared user logs when available.
 
+The shared kernel bind probe requires a live stream and native `true` from its
+close operation for each address. Malformed or retired handles and failed close
+acknowledgements return the existing unavailable `false` result before another
+address is probed. Successful probes retain loopback-before-wildcard order,
+port ranges and socket flags; operation exceptions still propagate unchanged.
+`NetworkPortProbeTest` covers these boundaries with memory streams and intercepted
+socket creation. Test execution stays on the testing machine; devbox verification
+uses changed-file PHP syntax checks only.
+
 Library allocation and preference reconciliation retain different transaction
 sequences. `pmssPortManagerAssignServicePort()` returns a valid existing
 assignment before scanning reservations, even if a different preferred port was

@@ -17,8 +17,9 @@ function pmssNetworkPortBindIsAvailable(int $port): bool
             $error,
             STREAM_SERVER_BIND | STREAM_SERVER_LISTEN
         );
-        if ($server === false) return false;
-        fclose($server);
+        // Only a live stream and a confirmed close establish a completed bind probe.
+        if (!is_resource($server) || get_resource_type($server) !== 'stream') return false;
+        if (fclose($server) !== true) return false;
     }
     return true;
 }
