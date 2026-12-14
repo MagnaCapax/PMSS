@@ -2,16 +2,14 @@
 /** Verify native TTY evidence in scripts/lib/runtime/system.php without terminal or process probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-final class RuntimeTtyProbeEvidenceSafetyTest extends TestCase
+final class RuntimeTtyProbeEvidenceSafetyTest extends InputObservationTestCase
 {
     /** Load the real stream guard and terminal selector beside intercepted native probes. */
     private function fixtureScript(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('RuntimeTtyEvidenceFixture', ['observe', 'operationObserve']).'require_once '
-            .var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('RuntimeTtyEvidenceFixture', 'scripts/lib/runtime/system.php', <<<'PHP'
 function function_exists($name) {
     if (($GLOBALS['retireAt'] ?? null) === $name) \fclose($GLOBALS['stream']);
     return observe(['available', $name], in_array($name, $GLOBALS['available'], true), 'available');
@@ -25,8 +23,7 @@ function posix_isatty($stream) {
     return observe(['probe', 'posix_isatty'], $GLOBALS['evidence'], 'probe');
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/system.php',
-            'RuntimeTtyEvidenceFixture', ['filesystemStream.php']);
+            , ['observe', 'operationObserve'], ['filesystemStream.php']);
     }
 
     public function testMalformedProbeEvidenceRetainsFallbackWithoutConversionOrSecondProbe(): void
@@ -88,7 +85,6 @@ PHP));
     {
         $this->assertSame([20, []], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
 $failures = []; $count = 0;
-\PMSS\Testing\ProcessFixture\warningsThrow();
 foreach ([['stream_isatty', 'posix_isatty'], ['posix_isatty']] as $available) {
     $probe = $available[0];
     $stages = $probe === 'stream_isatty' ? ['stream_isatty', 'probe']

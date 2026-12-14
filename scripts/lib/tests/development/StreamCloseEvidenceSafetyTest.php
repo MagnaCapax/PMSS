@@ -2,10 +2,9 @@
 /** Verify native closure evidence before reservation, tail or access-log completion. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class StreamCloseEvidenceSafetyTest extends TestCase
+class StreamCloseEvidenceSafetyTest extends InputObservationTestCase
 {
     /** Pin destructive-work order independently of its result decoder. */
     private const TRIM_EVENTS = ['open', 'lock', 'identity', 'truncate', 'flush', 'close'];
@@ -63,8 +62,7 @@ PHP));
     /** Intercept all three modules' filesystem boundaries; only private memory streams open. */
     private function fixture(): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('StreamCloseEvidenceFixture', ['observe', 'operationObserve', 'caseKinds', 'releaseThenObserve']).'require_once '
-            .var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('StreamCloseEvidenceFixture', 'scripts/lib/storageBenchmark/file.php', <<<'PHP'
 function is_link($path) { return false; }
 function is_file($path) { return true; }
 function pmssUserFilePathIsSafe($path) { return true; }
@@ -86,14 +84,12 @@ function fflush($handle) { return observe('flush', true); }
 function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS['closeResult']); }
 function clearstatcache($clear, $path) { observe('cache'); }
 function filesize($path) { return observe('size', 0); }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 $operations = [
     [__NAMESPACE__.'\\storageBenchmarkFileReserve', ['/fixture/reserved.dat']],
     [__NAMESPACE__.'\\pmssLiveStatsLastLine', ['/fixture/resources.log']],
     [__NAMESPACE__.'\\pmssLighttpdAccessLogTrimFile', ['/fixture/access.log', 64, null]],
 ];
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark/file.php',
-            'StreamCloseEvidenceFixture', ['../liveStats.php', '../lighttpd/accessLog.php']);
+PHP
+            , ['observe', 'operationObserve', 'caseKinds', 'releaseThenObserve'], ['../liveStats.php', '../lighttpd/accessLog.php']);
     }
 }

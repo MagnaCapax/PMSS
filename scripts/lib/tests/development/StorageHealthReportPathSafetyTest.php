@@ -2,11 +2,10 @@
 /** Verify storage-health report path refusal and valid/default path contracts without host I/O. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
-require_once __DIR__.'/../../testing/processFixture.php';
 
-class StorageHealthReportPathSafetyTest extends TestCase
+class StorageHealthReportPathSafetyTest extends InputObservationTestCase
 {
     public function testCorruptPathsCannotReachFileProbesOrHistoryReads(): void
     {
@@ -56,18 +55,16 @@ class StorageHealthReportPathSafetyTest extends TestCase
     /** Intercept scripts/lib/storageHealth/report.php reads and diagnostics through existing fixtures. */
     private function observe(array $arguments, bool $exists): array
     {
-        return $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('StorageHealthReportPathFixture', ['observe', 'operationObserve'])
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssObservationFixture('StorageHealthReportPathFixture',
+            'scripts/lib/storageHealth/report.php', 'require_once '
+            .var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function is_file($path) { return observe(['file', $path], $GLOBALS['exists'], 'file'); }
 function pmssStorageHealthReadLastEntries($path) { return observe(['read', $path], [], 'read'); }
 function pmssCliReturnWithStderr($message, $exitCode = 1) { return observe(['error', $message, $exitCode], $exitCode, 'error'); }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/report.php',
-                'StorageHealthReportPathFixture')
+        )
             .'$arguments = '.var_export($arguments, true).'; $GLOBALS["exists"] = '.var_export($exists, true).';'.<<<'PHP'
 $rows = [];
-\PMSS\Testing\ProcessFixture\warningsThrow();
 try {
     foreach ($arguments as $options) {
         [$captured, $events] = operationObserve('pmssTestingStdoutCapture',

@@ -2,16 +2,14 @@
 /** Verify quiet status evidence in scripts/lib/runtime/system.php without systemd or command execution. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-final class RuntimeSystemdQuietStatusSafetyTest extends TestCase
+final class RuntimeSystemdQuietStatusSafetyTest extends InputObservationTestCase
 {
     /** Load the real gates and wrappers beside intercepted runtime and execution observations. */
     private function fixtureScript(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('RuntimeSystemdQuietFixture', ['caseKinds', 'observe', 'operationObserve']).'require_once '
-            .var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('RuntimeSystemdQuietFixture', 'scripts/lib/runtime/system.php', <<<'PHP'
 function is_dir($path) { return observe(['runtime', $path], $GLOBALS['available'], 'runtime'); }
 function exec($command, &$output, &$rc) {
     observe(['execute', $command], null, 'execute');
@@ -22,7 +20,7 @@ $GLOBALS['available'] = $GLOBALS['assignStatus'] = true;
 $GLOBALS['status'] = 0;
 $GLOBALS['result'] = '';
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/system.php', 'RuntimeSystemdQuietFixture');
+            , ['caseKinds', 'observe', 'operationObserve']);
     }
 
     public function testMalformedExecutionCannotCertifySuccessOrConsumeInputs(): void
@@ -57,7 +55,6 @@ foreach (['', '0', 'ignored output', " \t\r\n", "ignored\0output"] as $result) {
 }
 // An executor that does not publish an exit status must not leave an undefined read or reuse success.
 $GLOBALS['assignStatus'] = false;
-\PMSS\Testing\ProcessFixture\warningsThrow();
 if (pmssSystemdUnitQuietStatus('is-active', 'fixture.service') !== false) $failures[] = 'missing status';
 restore_error_handler();
 echo json_encode($failures);

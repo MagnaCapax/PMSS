@@ -2,23 +2,21 @@
 /** Verify runtime availability evidence without executable or systemd host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-final class RuntimeAvailabilityProbeSafetyTest extends TestCase
+final class RuntimeAvailabilityProbeSafetyTest extends InputObservationTestCase
 {
     /** Load the real gates beside intercepted probes; retain global runtime dependencies. */
     private function fixtureScript(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('RuntimeAvailabilityFixture', ['observe', 'operationObserve']).'require_once '
+        return $this->pmssObservationFixture('RuntimeAvailabilityFixture', 'scripts/lib/runtime/system.php', 'require_once '
             .var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';require_once '
             .var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function shell_exec($command) { return observe(['lookup', $command], $GLOBALS['resolved'], 'lookup'); }
 function is_executable($path) { return observe(['executable', $path], $GLOBALS['evidence'], 'executable'); }
 function is_dir($path) { return observe(['directory', $path], $GLOBALS['evidence'], 'directory'); }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/system.php',
-            'RuntimeAvailabilityFixture', ['commandLookup.php']);
+            , ['observe', 'operationObserve'], ['commandLookup.php']);
     }
 
     public function testOnlyNativeTrueEstablishesExecutableOrRuntimeAvailability(): void
