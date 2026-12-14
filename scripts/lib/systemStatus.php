@@ -86,7 +86,9 @@ function pmssStatusChecks(array $context, bool $includeSystem): array
     $codenameCheck = pmssStatus('OS codename', $codename === '' ? 'WARN' : 'OK', $codename === '' ? 'VERSION_CODENAME missing' : $codename);
     $sourcesExist = $isFile($sourcesPath);
     $sources = $sourcesExist ? $readFile($sourcesPath) : '';
-    $componentSourcesMatch = $sourcesExist && ($codename === '' || stripos($sources, $codename) !== false);
+    // Only intact text can establish a match; never convert filesystem observations.
+    $componentSourcesMatch = $sourcesExist && is_string($sources) && !pmssFilesystemPathHasNulByte($sources)
+        && ($codename === '' || stripos($sources, $codename) !== false);
 
     $probeViews['component'] = array_merge([
         ['name' => 'os.codename'] + $codenameCheck,
@@ -118,7 +120,8 @@ function pmssStatusChecks(array $context, bool $includeSystem): array
             continue;
         }
         $actual = $readLink($link);
-        $checks[] = $actual === ''
+        // Failed or corrupt reads share the existing unreadable-target warning.
+        $checks[] = !is_string($actual) || $actual === '' || pmssFilesystemPathHasNulByte($actual)
             ? pmssStatus($label, 'WARN', sprintf('%s symlink target unreadable', $link))
             : pmssStatus($label, $actual === $expected ? 'OK' : 'WARN', $actual === $expected ? sprintf('%s -> %s', $link, $actual) : sprintf('%s -> %s (expected %s)', $link, $actual, $expected));
     }

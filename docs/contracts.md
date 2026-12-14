@@ -2638,6 +2638,13 @@ Automation often invokes these utilities; below are expected inputs and effects.
     `OpenVPN service`: OK for `openvpn@openvpn` active (running), WARN for any other
     state, such as `activating (auto-restart)` with its restart count; no row when the
     unit is not installed, systemd gives no answer, or it is stopped and disabled.
+  - Filesystem text evidence: `scripts/lib/systemStatus.php` requires NUL-free
+    strings before matching source-list contents or formatting CLI symlink targets.
+    Malformed source reads use the existing codename-mismatch warning in both
+    reports; malformed link reads use the unreadable-target warning. Valid text,
+    row order, single-read behavior and callback exception propagation are unchanged
+    (ADR 0155). `SystemStatusFilesystemTextSafetyTest` covers these boundaries with
+    injected callbacks; execution stays on the testing VM/CI.
 
 - ~/bin/support <message> (etc/skel/bin/pmssSupport/supportCommand.php)
   - Behavior: Saves a read-only support snapshot under `/home/<user>/.support/requests/` and submits the same snapshot to the configured support inbox.
