@@ -14,6 +14,8 @@ function pmssStorageHealthRaidBitmapParse(string $detail): ?bool
     // mdadm omits the field when absent; internal and external bitmaps both emit it.
     $matched = preg_match('/^[ \t]*Intent Bitmap[ \t]*:[ \t]*([^\r\n]*)/m', $detail, $matches);
     if ($matched === 1) {
+        // A successful status cannot certify a missing or non-text bitmap field.
+        if (!is_array($matches) || !is_string($matches[1] ?? null)) return null;
         return trim($matches[1]) === '' ? null : true;
     }
     // Only a native no-match proves absence; matcher failure leaves the bitmap unknown.
@@ -26,10 +28,12 @@ function pmssStorageHealthRaidDetailDegradedState(string $detail): ?bool
     // A valid member summary cannot certify a corrupt surrounding observation.
     if (pmssFilesystemPathHasNulByte($detail)) return null;
     if (preg_match('/\[(\d+)\/(\d+)\]\s*\[([U_]+)\]/', $detail, $matches) !== 1) return null;
+    // Validate the member capture before offset access or string conversion.
+    if (!is_array($matches) || !is_string($matches[3] ?? null)) return null;
     // Missing members remain decisive even when the numeric summary is corrupt.
     if (strpos($matches[3], '_') !== false) return true;
     // Saturated casts can make distinct oversized counts falsely appear healthy.
-    $counts = pmssUnsignedDecimalIntFieldsParse([$matches[1], $matches[2]]);
+    $counts = pmssUnsignedDecimalIntFieldsParse([$matches[1] ?? null, $matches[2] ?? null]);
     return $counts === null ? null : $counts[0] !== $counts[1];
 }
 
@@ -46,6 +50,9 @@ function pmssStorageHealthRaidEntriesParse(string $mdstat, string $timestamp): a
     foreach (pmssConfigTextLines($mdstat, []) as $trimmed) {
         // Failed matching cannot certify an array from partially populated captures.
         if (preg_match('/^(md\\d+)\\s*:\\s*(\\w+)\\s+(raid\\d)\\s+(.*)$/', $trimmed, $matches) === 1) {
+            // Incomplete headers cannot publish an array or supply detail to the member parser.
+            if (!is_array($matches) || !is_string($matches[1] ?? null) || !is_string($matches[2] ?? null)
+                || !is_string($matches[3] ?? null) || !is_string($matches[4] ?? null)) continue;
             $entries[] = [
                 'timestamp' => $timestamp,
                 'kind' => 'raid',
@@ -59,6 +66,8 @@ function pmssStorageHealthRaidEntriesParse(string $mdstat, string $timestamp): a
             ];
             $last = count($entries) - 1;
         } elseif (!empty($entries) && preg_match('/\b(check|resync|recovery|reshape)\b/', $trimmed, $operation) === 1) {
+            // Unusable activity captures leave the independently observed array findings intact.
+            if (!is_array($operation) || !is_string($operation[1] ?? null)) continue;
             $entries[$last]['flags'][] = 'rebuild_in_progress';
             $entries[$last]['operation'] = $operation[1];
             $entries[$last]['resync'] = $trimmed;

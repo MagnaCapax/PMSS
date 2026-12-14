@@ -1637,6 +1637,13 @@ iptables helpers:
   any raw mount-table row before normalization or selecting `/home`, returning
   its existing `null` unavailable result. Valid whitespace, CRLF, array payloads,
   probe commands and bitmap findings retain their contracts.
+  RAID parsers require array captures with string fields before consuming bitmap,
+  member, array-header or activity matches. Malformed captures retain unknown
+  bitmap/member state or omit the affected header/activity; existing degradation
+  remains intact. Missing members still prove degradation when counts are unusable.
+  Valid payload order and duplicate activity flags remain unchanged.
+  `StorageHealthRaidCaptureSafetyTest` covers these boundaries without host I/O;
+  execution stays on the testing machine, with changed-file PHP syntax checks here.
 
 - Live-statistics text counters in `scripts/lib/liveStats.php` must fit PHP integers
   before conversion. Oversized CPU ticks or their sum, memory KiB-to-byte
