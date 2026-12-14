@@ -45,6 +45,7 @@ class HomeOwnerScanPolicyTest extends TestCase
         'lib/lighttpd/userFileReplace.php' => [2, 'helper: callers above'],
         'lib/lighttpd/userFileMetadata.php' => [1, 'helper: callers above'],
         'lib/user/qbittorrentResume.php' => [1, '/run/pmss/qbittorrent-resume'],
+        'lib/systemdControlChannelRecord.php' => [1, 'runtime dir systemd-control-channel-failure.json, not a home'],
         'lib/lighttpd/watchdogCustomConfig.php' => [1, 'lighttpd watchdog runtime state'],
         'lib/lighttpd/watchdogNginxLogReader.php' => [1, 'lighttpd watchdog runtime state'],
         'lib/cgroup/ioCeilingHistory.php' => [2, '/var/run/pmss and /var/lib/pmss'],
