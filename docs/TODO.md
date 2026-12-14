@@ -98,7 +98,9 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   The 2026-12-10 whole-tree size survey selected the 904-line
   `development/lib/codex-common.sh`, whose `codex_scan_frozen_paths()` explicitly
   protects `development/` against pipeline self-modification. Its existing
-  command-transport and runner modules do not authorize another extraction.
+  command-transport and runner modules do not authorize another extraction:
+  [ADR 0056](adr/0056-development-runner-preserves-protected-work.md) explicitly
+  prohibits autonomous edits even though the runner preserves protected work.
   Host-statistics PSI parsing and Deluge patch dispatch already have shared
   owners; splitting them alone did not establish fewer concepts. Selection
   stopped under the uncertainty rule: runtime LOC delta 0, concepts delta 0,
