@@ -4,6 +4,13 @@ Security for PMSS emphasizes defense-in-depth on a shared host.
 
 ## Negative Tests
 - Invalid/edge inputs for parsers (spec parsing, config readers) must return safe defaults or explicit errors.
+- Deleted-executable observations in `scripts/lib/runtime/processExe.php` require
+  native nonnegative UID metadata at both ownership checks and NUL-free executable
+  and matching namespace links. Malformed evidence retains the existing no-drift
+  result; valid reads retain their order, prefix policy and final owner recheck
+  (ADR 0314). `RuntimeProcessExeEvidenceSafetyTest` intercepts the default stat and
+  link readers without inspecting host processes. Execute it on the testing VM/CI;
+  devbox verification is changed-file PHP syntax only.
 - Resource metering's `pmssResourceLogManagedUserUids()` skips non-scalar list
   entries before string conversion or UID lookup. `ResourceManagedUserInputSafetyTest`
   covers arrays, objects, live/closed resources and continuation to valid entries

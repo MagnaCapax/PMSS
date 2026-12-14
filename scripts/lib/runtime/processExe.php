@@ -29,7 +29,8 @@ function pmssProcessExeDeleted(
     $ownerUid = $ownerUid ?? static function (string $path): ?int {
         clearstatcache(true, $path);
         $entry = @stat($path);
-        return is_array($entry) && isset($entry['uid']) ? (int) $entry['uid'] : null;
+        // Only a native UID can establish ownership; coercion can turn corrupt evidence into root.
+        return is_array($entry) && is_int($entry['uid'] ?? null) && $entry['uid'] >= 0 ? $entry['uid'] : null;
     };
     $procRoot = rtrim($procRoot, '/');
     $procPid = $procRoot.'/'.$pid;
@@ -40,7 +41,8 @@ function pmssProcessExeDeleted(
     }
     $exe = $readlink($procPid.'/exe');
     $suffix = ' (deleted)';
-    if (!is_string($exe) || strlen($exe) <= strlen($suffix) || substr($exe, -strlen($suffix)) !== $suffix) {
+    if (!is_string($exe) || strpos($exe, "\0") !== false
+        || strlen($exe) <= strlen($suffix) || substr($exe, -strlen($suffix)) !== $suffix) {
         return false;
     }
     if (strpos(substr($exe, 0, -strlen($suffix)), $exePrefix) !== 0) {
@@ -48,7 +50,9 @@ function pmssProcessExeDeleted(
     }
     $processNamespace = $readlink($procPid.'/ns/mnt');
     $hostNamespace = $readlink($procRoot.'/self/ns/mnt');
-    if (!is_string($processNamespace) || $processNamespace === '' || $processNamespace !== $hostNamespace) {
+    // Equal corrupt link text is not evidence that the two mount namespaces match.
+    if (!is_string($processNamespace) || $processNamespace === ''
+        || strpos($processNamespace, "\0") !== false || $processNamespace !== $hostNamespace) {
         return false;
     }
 
