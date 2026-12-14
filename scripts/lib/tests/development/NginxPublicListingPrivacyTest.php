@@ -2,10 +2,10 @@
 /** Verify public-vhost listing labels without changing upstream paths or unrelated content. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/WebServerTestCase.php';
 require_once dirname(__DIR__, 2).'/nginxConfig/templates.php';
 
-class NginxPublicListingPrivacyTest extends TestCase
+class NginxPublicListingPrivacyTest extends WebServerTestCase
 {
     /** Both listeners retain the confinement prefix and remove both listing-label occurrences. */
     public function testBothPublicLocationsKeepTheirUpstreamBoundary(): void
@@ -54,49 +54,26 @@ class NginxPublicListingPrivacyTest extends TestCase
             .' location = /public-fixtur01/plain { default_type text/plain; return 200 \'Index of /public-fixtur01/\'; }'
             .' location = /public-fixtur01/custom.html { default_type text/html; return 200 \''.$custom.'\'; } }';
         // Keep daemon logs, pid and temporary request/response files in the private fixture.
-        $temps = '';
-        foreach (['client_body', 'proxy', 'fastcgi', 'uwsgi', 'scgi'] as $temp) {
-            $temps .= $temp.'_temp_path '.$dir.'/'.$temp.";\n";
-        }
+        $temps = $this->pmssNginxFixtureTempPaths($dir);
         $config = "daemon off; master_process off;\npid ".$dir."/nginx.pid;\nlock_file ".$dir."/nginx.lock;\nerror_log stderr;\nevents {}\n"
             ."http { access_log off; limit_conn_zone \$binary_remote_addr zone=addr:1m;\n"
             .$temps.$servers.$upstream."\n}\n";
         $path = $this->pmssWriteFile($dir.'/nginx.conf', $config);
-        $process = proc_open('exec '.escapeshellarg($nginx).' -p '.escapeshellarg($dir.'/').' -c '.escapeshellarg($path),
-            [0 => ['file', '/dev/null', 'r'], 1 => ['file', $dir.'/stdout.log', 'w'], 2 => ['file', $dir.'/stderr.log', 'w']], $pipes);
-        $this->assertTrue(is_resource($process), 'Could not start fixture nginx');
-        try {
-            $this->waitForSocket($dir.'/http.sock', $dir);
-            foreach (['http', 'https'] as $listener) {
-                foreach (['/', '/folder/', '/folder/deep/', '/user-fixtur01/', '/__pmss-ui-c-agentboard/'] as $uri) {
-                    $body = $this->request($curl, $dir.'/'.$listener.'.sock', $uri);
-                    $this->assertStringContainsAndOmitsStrings(['<title>Index of '.$uri.'</title>', '<h2>Index of '.$uri.'</h2>'],
-                        ['Index of /public-fixtur01/'], $body);
-                    $this->assertStringContainsAllStrings(['<a href="file.txt">/public-fixtur01/file.txt</a>',
-                        '<code>/public-fixtur01'.$uri.'</code>', '<p></p>' => 'Upstream Accept-Encoding must be empty'], $body);
+        $this->pmssWebServerFixtureRun($this->pmssNginxFixtureCommand($nginx, $dir, $path), $dir,
+            'Could not start fixture nginx', function () use ($curl, $dir, $custom): void {
+                $this->pmssNginxFixtureWaitForSocket($dir.'/http.sock', $dir);
+                foreach (['http', 'https'] as $listener) {
+                    foreach (['/', '/folder/', '/folder/deep/', '/user-fixtur01/', '/__pmss-ui-c-agentboard/'] as $uri) {
+                        $body = $this->request($curl, $dir.'/'.$listener.'.sock', $uri);
+                        $this->assertStringContainsAndOmitsStrings(['<title>Index of '.$uri.'</title>', '<h2>Index of '.$uri.'</h2>'],
+                            ['Index of /public-fixtur01/'], $body);
+                        $this->assertStringContainsAllStrings(['<a href="file.txt">/public-fixtur01/file.txt</a>',
+                            '<code>/public-fixtur01'.$uri.'</code>', '<p></p>' => 'Upstream Accept-Encoding must be empty'], $body);
+                    }
+                    $this->assertSame('Index of /public-fixtur01/', $this->request($curl, $dir.'/'.$listener.'.sock', '/plain'));
+                    $this->assertSame($custom, $this->request($curl, $dir.'/'.$listener.'.sock', '/custom.html'));
                 }
-                $this->assertSame('Index of /public-fixtur01/', $this->request($curl, $dir.'/'.$listener.'.sock', '/plain'));
-                $this->assertSame($custom, $this->request($curl, $dir.'/'.$listener.'.sock', '/custom.html'));
-            }
-        } finally {
-            // Stop only the foreground child acquired above, before removing fixture files.
-            proc_terminate($process);
-            proc_close($process);
-        }
-    }
-
-    /** Bound startup and include only this fixture's diagnostic on failure. */
-    private function waitForSocket(string $socket, string $dir): void
-    {
-        for ($i = 0; $i < 50; $i++) {
-            $connection = @stream_socket_client('unix://'.$socket, $errno, $error, 0.1);
-            if (is_resource($connection)) {
-                fclose($connection);
-                return;
-            }
-            usleep(100000);
-        }
-        $this->fail('Fixture nginx did not listen: '.substr((string) @file_get_contents($dir.'/stderr.log'), -1200));
+            });
     }
 
     /** Advertise compression to prove the proxy clears it, without inherited proxy settings or curl config. */

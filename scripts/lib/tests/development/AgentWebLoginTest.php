@@ -9,9 +9,10 @@
 
 namespace PMSS\Tests;
 
+require_once dirname(__DIR__, 2).'/testing/WebServerTestCase.php';
 require_once dirname(__DIR__, 3).'/util/userConfigLighttpd.php';
 
-class AgentWebLoginTest extends TestCase
+class AgentWebLoginTest extends WebServerTestCase
 {
     private const AGENT_LOGIN = 'pm-väinämöinen-KOFNOLICCOANHBJJCJAA';
 
@@ -123,30 +124,25 @@ class AgentWebLoginTest extends TestCase
             .'auth.backend = "htpasswd"'."\n".'auth.backend.htpasswd.userfile = "'.$dir.'/.htpasswd"'."\n"
             .$block[0]."\n");
 
-        $process = proc_open('exec '.escapeshellarg($lighttpd).' -D -f '.escapeshellarg($dir.'/lighttpd.conf'),
-            [0 => ['file', '/dev/null', 'r'], 1 => ['file', $dir.'/stdout.log', 'w'], 2 => ['file', $dir.'/stderr.log', 'w']], $pipes);
-        $this->assertTrue(is_resource($process), 'lighttpd did not start');
-        try {
-            $this->waitForPort($port, $dir);
-            $panel = 'http://127.0.0.1:'.$port.'/user-testuser/index.html';
-            $webdav = 'http://127.0.0.1:'.$port.'/webdav-testuser/index.html';
-            $cases = [
-                ['account login on the panel (bcrypt control)', $panel, 'testuser', $accountPassword, '200'],
-                ['UTF-8 agent login on the panel', $panel, self::AGENT_LOGIN, $agentPassword, '200'],
-                ['UTF-8 agent login, wrong password', $panel, self::AGENT_LOGIN, $agentPassword.'x', '401'],
-                ['ASCII-folded agent name', $panel, str_replace(['ä', 'ö'], ['a', 'o'], self::AGENT_LOGIN), $agentPassword, '401'],
-                ['no credentials', $panel, '', '', '401'],
-                ['UTF-8 agent login on WebDAV', $webdav, self::AGENT_LOGIN, $agentPassword, '401'],
-                ['account login on WebDAV', $webdav, 'testuser', $accountPassword, '200'],
-            ];
-            foreach ($cases as $i => [$label, $url, $login, $password, $expected]) {
-                $this->assertSame($expected, $this->curlStatus($curl, $dir.'/curl-'.$i.'.cfg', $url, $login, $password),
-                    $label.'; lighttpd error log: '.substr((string) @file_get_contents($dir.'/error.log'), -800));
-            }
-        } finally {
-            proc_terminate($process);
-            proc_close($process);
-        }
+        $this->pmssWebServerFixtureRun(escapeshellarg($lighttpd).' -D -f '.escapeshellarg($dir.'/lighttpd.conf'),
+            $dir, 'lighttpd did not start', function () use ($port, $dir, $curl, $accountPassword, $agentPassword): void {
+                $this->waitForPort($port, $dir);
+                $panel = 'http://127.0.0.1:'.$port.'/user-testuser/index.html';
+                $webdav = 'http://127.0.0.1:'.$port.'/webdav-testuser/index.html';
+                $cases = [
+                    ['account login on the panel (bcrypt control)', $panel, 'testuser', $accountPassword, '200'],
+                    ['UTF-8 agent login on the panel', $panel, self::AGENT_LOGIN, $agentPassword, '200'],
+                    ['UTF-8 agent login, wrong password', $panel, self::AGENT_LOGIN, $agentPassword.'x', '401'],
+                    ['ASCII-folded agent name', $panel, str_replace(['ä', 'ö'], ['a', 'o'], self::AGENT_LOGIN), $agentPassword, '401'],
+                    ['no credentials', $panel, '', '', '401'],
+                    ['UTF-8 agent login on WebDAV', $webdav, self::AGENT_LOGIN, $agentPassword, '401'],
+                    ['account login on WebDAV', $webdav, 'testuser', $accountPassword, '200'],
+                ];
+                foreach ($cases as $i => [$label, $url, $login, $password, $expected]) {
+                    $this->assertSame($expected, $this->curlStatus($curl, $dir.'/curl-'.$i.'.cfg', $url, $login, $password),
+                        $label.'; lighttpd error log: '.substr((string) @file_get_contents($dir.'/error.log'), -800));
+                }
+            });
     }
 
     private function binary(array $paths): ?string

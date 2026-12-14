@@ -1,9 +1,9 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/WebServerTestCase.php';
 
-class NginxDefaultTlsTemplateTest extends TestCase
+class NginxDefaultTlsTemplateTest extends WebServerTestCase
 {
     public function testDefaultSiteInheritsProtocolsAndKeepsOnlyExistingAeadCiphers(): void
     {
@@ -48,14 +48,12 @@ class NginxDefaultTlsTemplateTest extends TestCase
             $this->pmssReadRepoFile('etc/seedbox/config/template.nginx-site-default-ssl')
         );
         // Unprivileged syntax check: no system log, temp or low-port access from a CI runner.
-        $temps = '';
-        foreach (['client_body', 'proxy', 'fastcgi', 'uwsgi', 'scgi'] as $temp) $temps .= "{$temp}_temp_path {$dir}/{$temp};\n";
+        $temps = $this->pmssNginxFixtureTempPaths($dir);
         $config = "pid {$dir}/nginx.pid;\nerror_log stderr;\nevents {}\nhttp {\naccess_log off;\n".$temps
             ."ssl_protocols TLSv1.2 TLSv1.3;\nserver { listen 127.0.0.1:".random_int(40000, 49999)." ssl;\n"
             .$site."\n}\n}\n";
         $path = $this->pmssWriteFile($dir.'/nginx.conf', $config);
-        $command = escapeshellarg($nginx).' -t -p '.escapeshellarg($dir.'/')
-            .' -c '.escapeshellarg($path).' 2>&1';
+        $command = $this->pmssNginxFixtureCommand($nginx, $dir, $path, true).' 2>&1';
         $result = $this->pmssExecShellCommand($command, [], '');
         $this->assertSame(0, $result['rc'], $result['output']);
     }

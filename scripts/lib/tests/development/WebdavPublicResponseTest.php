@@ -2,10 +2,10 @@
 /** Verify managed public-link listings without changing other WebDAV methods. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/WebServerTestCase.php';
 require_once __DIR__.'/webdavPublicFixture.php';
 
-class WebdavPublicResponseTest extends TestCase
+class WebdavPublicResponseTest extends WebServerTestCase
 {
     use WebdavPublicFixture;
 

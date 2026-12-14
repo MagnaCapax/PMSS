@@ -75,24 +75,19 @@ trait WebdavPublicFixture
             throw new SkipTest('lighttpd '.$this->webdavVersion.': missing fixture module: '.$check['output']);
         }
         $this->assertSame(0, $check['rc'], 'lighttpd '.$this->webdavVersion.': '.$check['output']);
-        $process = proc_open('exec '.$command.' -D', [0 => ['file', '/dev/null', 'r'],
-            1 => ['file', $dir.'/stdout.log', 'w'], 2 => ['file', $dir.'/stderr.log', 'w']], $pipes);
-        $this->assertTrue(is_resource($process), 'Could not start fixture lighttpd');
-        try {
-            $ready = false;
-            for ($i = 0; $i < 50; $i++) {
-                $socket = @fsockopen('127.0.0.1', $port, $errno, $error, 0.1);
-                if (is_resource($socket)) { fclose($socket); $ready = true; break; }
-                usleep(100000);
-            }
-            $this->assertTrue($ready, 'lighttpd '.$this->webdavVersion.' did not listen: '
-                .substr((string) @file_get_contents($dir.'/stderr.log'), -800)
-                .substr((string) @file_get_contents($dir.'/error.log'), -800));
-            return $probe();
-        } finally {
-            proc_terminate($process);
-            proc_close($process);
-        }
+        return $this->pmssWebServerFixtureRun($command.' -D', $dir, 'Could not start fixture lighttpd',
+            function () use ($dir, $port, $probe) {
+                $ready = false;
+                for ($i = 0; $i < 50; $i++) {
+                    $socket = @fsockopen('127.0.0.1', $port, $errno, $error, 0.1);
+                    if (is_resource($socket)) { fclose($socket); $ready = true; break; }
+                    usleep(100000);
+                }
+                $this->assertTrue($ready, 'lighttpd '.$this->webdavVersion.' did not listen: '
+                    .substr((string) @file_get_contents($dir.'/stderr.log'), -800)
+                    .substr((string) @file_get_contents($dir.'/error.log'), -800));
+                return $probe();
+            });
     }
 
     /** Use XML Content-Type explicitly (#1104), bounded I/O and no inherited proxy. */

@@ -1,9 +1,9 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/WebServerTestCase.php';
 
-class MediaStackNginxRedirectTest extends TestCase
+class MediaStackNginxRedirectTest extends WebServerTestCase
 {
     private const PUBLIC_SESSION_COOKIE_APPS = [
         'sabnzbd',
@@ -102,46 +102,38 @@ class MediaStackNginxRedirectTest extends TestCase
             .' location = /path { return 302 /radarr/; }'
             .' location = /installer { return 302 /public-fixtur01/autobrr/; }'
             .' location = /tilde { return 302 /~fixtur01/x; } }';
-        $temps = '';
-        foreach (['client_body', 'proxy', 'fastcgi', 'uwsgi', 'scgi'] as $temp) {
-            $temps .= $temp.'_temp_path '.$dir.'/'.$temp.";\n";
-        }
+        $temps = $this->pmssNginxFixtureTempPaths($dir);
         $conf = $this->pmssWriteFile($dir.'/nginx.conf', "daemon off; master_process off;\npid $dir/nginx.pid;\nlock_file $dir/nginx.lock;\n"
             ."error_log stderr;\nevents {}\nhttp { access_log off; limit_conn_zone \$binary_remote_addr zone=addr:1m;\n$temps"
             .'server { listen unix:'.$dir."/front.sock default_server; server_name _;\n$locations\n}\n$upstream\n}\n");
-        $test = $this->pmssExecShellCommand(escapeshellarg($nginx).' -t -p '.escapeshellarg($dir.'/').' -c '.escapeshellarg($conf));
+        $test = $this->pmssExecShellCommand($this->pmssNginxFixtureCommand($nginx, $dir, $conf, true));
         $this->assertSame(0, $test['rc'], 'nginx -t on the rendered blocks: '.$test['output']);
-        $process = proc_open('exec '.escapeshellarg($nginx).' -p '.escapeshellarg($dir.'/').' -c '.escapeshellarg($conf),
-            [0 => ['file', '/dev/null', 'r'], 1 => ['file', $dir.'/stdout.log', 'w'], 2 => ['file', $dir.'/stderr.log', 'w']], $pipes);
-        $this->assertTrue(is_resource($process), 'Could not start fixture nginx');
-        try {
-            for ($i = 0; $i < 50 && !file_exists($dir.'/front.sock'); $i++) {
-                usleep(100000);
-            }
-            foreach (['/public-fixtur01', '/~fixtur01'] as $p) {
-                // nginx makes a rewritten Location absolute on the request's own scheme and host
-                // (absolute_redirect defaults on, as in production); untouched ones keep their form.
-                $own = 'http://localhost'.$p;
-                foreach ([
-                    ['/ext', 'localhost', 'https://indexer.example/api?t=get&id=7'],
-                    ['/own-https', 'localhost', $own.'/prowlarr/login'],
-                    ['/own-https', 'Seedbox.Example:8443', 'http://seedbox.example'.$p.'/prowlarr/login'],
-                    ['/own-http', 'localhost', $own.'/sonarr/'],
-                    ['/path', 'localhost', $own.'/radarr/'],
-                    ['/installer', 'localhost', '/public-fixtur01/autobrr/'],
-                    ['/tilde', 'localhost', '/~fixtur01/x'],
-                ] as [$uri, $host, $expected]) {
-                    $result = $this->pmssExecShellCommand(escapeshellarg($curl).' -q --noproxy "*" --max-time 3 -sS -o /dev/null -D - --unix-socket '
-                        .escapeshellarg($dir.'/front.sock').' -H '.escapeshellarg('Host: '.$host).' '.escapeshellarg('http://localhost'.$p.$uri));
-                    $this->assertSame(1, preg_match('/^Location: (\S+)\r?$/mi', $result['output'], $m), $p.$uri.': '.$result['output']
-                        .substr((string) @file_get_contents($dir.'/stderr.log'), -600));
-                    $this->assertSame($expected, $m[1], $p.$uri.' with Host '.$host.' gave '.$m[1]);
+        $this->pmssWebServerFixtureRun($this->pmssNginxFixtureCommand($nginx, $dir, $conf), $dir,
+            'Could not start fixture nginx', function () use ($curl, $dir): void {
+                for ($i = 0; $i < 50 && !file_exists($dir.'/front.sock'); $i++) {
+                    usleep(100000);
                 }
-            }
-        } finally {
-            proc_terminate($process);
-            proc_close($process);
-        }
+                foreach (['/public-fixtur01', '/~fixtur01'] as $p) {
+                    // nginx makes a rewritten Location absolute on the request's own scheme and host
+                    // (absolute_redirect defaults on, as in production); untouched ones keep their form.
+                    $own = 'http://localhost'.$p;
+                    foreach ([
+                        ['/ext', 'localhost', 'https://indexer.example/api?t=get&id=7'],
+                        ['/own-https', 'localhost', $own.'/prowlarr/login'],
+                        ['/own-https', 'Seedbox.Example:8443', 'http://seedbox.example'.$p.'/prowlarr/login'],
+                        ['/own-http', 'localhost', $own.'/sonarr/'],
+                        ['/path', 'localhost', $own.'/radarr/'],
+                        ['/installer', 'localhost', '/public-fixtur01/autobrr/'],
+                        ['/tilde', 'localhost', '/~fixtur01/x'],
+                    ] as [$uri, $host, $expected]) {
+                        $result = $this->pmssExecShellCommand(escapeshellarg($curl).' -q --noproxy "*" --max-time 3 -sS -o /dev/null -D - --unix-socket '
+                            .escapeshellarg($dir.'/front.sock').' -H '.escapeshellarg('Host: '.$host).' '.escapeshellarg('http://localhost'.$p.$uri));
+                        $this->assertSame(1, preg_match('/^Location: (\S+)\r?$/mi', $result['output'], $m), $p.$uri.': '.$result['output']
+                            .substr((string) @file_get_contents($dir.'/stderr.log'), -600));
+                        $this->assertSame($expected, $m[1], $p.$uri.' with Host '.$host.' gave '.$m[1]);
+                    }
+                }
+            });
     }
 
     public function testProxyParamsForwardOriginalScheme(): void

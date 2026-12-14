@@ -2,11 +2,11 @@
 /** Public account names log the request path without its query string or Referer (ADR 0378, Refs #1368). */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/WebServerTestCase.php';
 require_once dirname(__DIR__, 2).'/nginxConfig/templates.php';
 require_once dirname(__DIR__, 2).'/lighttpd/watchdogNginxLog.php';
 
-class NginxPublicNameNoArgsLogTest extends TestCase
+class NginxPublicNameNoArgsLogTest extends WebServerTestCase
 {
     private const QUERY = '?q=zzQuerySecret&x=1';
     private const REFERER = 'https://ref.example/zzRefSecret';
@@ -47,7 +47,7 @@ class NginxPublicNameNoArgsLogTest extends TestCase
     public function testUc10RenderedConfigPassesNginxConfigTest(): void
     {
         [$nginx, , $dir, $path] = $this->render(true);
-        $test = $this->pmssExecShellCommand(escapeshellarg($nginx).' -t -p '.escapeshellarg($dir.'/').' -c '.escapeshellarg($path));
+        $test = $this->pmssExecShellCommand($this->pmssNginxFixtureCommand($nginx, $dir, $path, true));
         $this->assertSame(0, $test['rc'], 'nginx -t: '.$test['output']);
         $this->assertStringContainsString('test is successful', $test['output']);
     }
@@ -151,10 +151,7 @@ class NginxPublicNameNoArgsLogTest extends TestCase
                 '/var/log/nginx/access.log' => $dir.'/access.log',
             ])."\n";
         }
-        $temps = '';
-        foreach (['client_body', 'proxy', 'fastcgi', 'uwsgi', 'scgi'] as $temp) {
-            $temps .= $temp.'_temp_path '.$dir.'/'.$temp.";\n";
-        }
+        $temps = $this->pmssNginxFixtureTempPaths($dir);
         $config = "daemon off; master_process off;\npid {$dir}/nginx.pid;\nlock_file {$dir}/nginx.lock;\nerror_log stderr;\nevents {}\n"
             ."http {\n".str_replace('/var/log/nginx/access.log', $dir.'/access.log', $this->loggingSection())."\n"
             ."limit_conn_zone \$binary_remote_addr zone=addr:1m;\n".$temps.$servers
@@ -167,37 +164,18 @@ class NginxPublicNameNoArgsLogTest extends TestCase
     private function serve(array $requests, bool $upstream = true): array
     {
         [$nginx, $curl, $dir, $path] = $this->render($upstream);
-        $process = proc_open('exec '.escapeshellarg($nginx).' -p '.escapeshellarg($dir.'/').' -c '.escapeshellarg($path),
-            [0 => ['file', '/dev/null', 'r'], 1 => ['file', $dir.'/stdout.log', 'w'], 2 => ['file', $dir.'/stderr.log', 'w']], $pipes);
-        $this->assertTrue(is_resource($process), 'Could not start fixture nginx');
-        try {
-            $this->waitForSocket($dir.'/c8.sock', $dir);
-            foreach ($requests as $request) {
-                $command = escapeshellarg($curl).' -q --noproxy "*" --max-time 3 -sS -o /dev/null --unix-socket '
-                    .escapeshellarg($dir.'/'.$request[0].'.sock').' -e '.escapeshellarg(self::REFERER);
-                foreach ($request[2] ?? [] as $argument) $command .= ' '.escapeshellarg($argument);
-                $result = $this->pmssExecShellCommand($command.' '.escapeshellarg('http://localhost'.$request[1].self::QUERY));
-                $this->assertSame(0, $result['rc'], $request[0].': '.$result['output']);
-            }
-            return $this->waitForLines($dir.'/access.log', count($requests));
-        } finally {
-            proc_terminate($process);
-            proc_close($process);
-        }
-    }
-
-    /** Bound startup and include only this fixture's diagnostic on failure. */
-    private function waitForSocket(string $socket, string $dir): void
-    {
-        for ($i = 0; $i < 50; $i++) {
-            $connection = @stream_socket_client('unix://'.$socket, $errno, $error, 0.1);
-            if (is_resource($connection)) {
-                fclose($connection);
-                return;
-            }
-            usleep(100000);
-        }
-        $this->fail('Fixture nginx did not listen: '.substr((string) @file_get_contents($dir.'/stderr.log'), -1200));
+        return $this->pmssWebServerFixtureRun($this->pmssNginxFixtureCommand($nginx, $dir, $path), $dir,
+            'Could not start fixture nginx', function () use ($curl, $dir, $requests): array {
+                $this->pmssNginxFixtureWaitForSocket($dir.'/c8.sock', $dir);
+                foreach ($requests as $request) {
+                    $command = escapeshellarg($curl).' -q --noproxy "*" --max-time 3 -sS -o /dev/null --unix-socket '
+                        .escapeshellarg($dir.'/'.$request[0].'.sock').' -e '.escapeshellarg(self::REFERER);
+                    foreach ($request[2] ?? [] as $argument) $command .= ' '.escapeshellarg($argument);
+                    $result = $this->pmssExecShellCommand($command.' '.escapeshellarg('http://localhost'.$request[1].self::QUERY));
+                    $this->assertSame(0, $result['rc'], $request[0].': '.$result['output']);
+                }
+                return $this->waitForLines($dir.'/access.log', count($requests));
+            });
     }
 
     /** nginx writes the access line after the response, so wait briefly for every request's line. */
