@@ -1,16 +1,16 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 
 /** First-run capture faults use memory streams; no Docker command or signal runs. */
-class DockerLsioSeedCaptureSafetyTest extends TestCase
+class DockerLsioSeedCaptureSafetyTest extends InputObservationTestCase
 {
     public function testCaptureContractsAndOwnedResourceCleanup(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('DockerLsioSeedCaptureFixture', ['caseKinds', 'launchRecord', 'observe', 'operationTrace', 'processOpen', 'release']).<<<'PHP'
+        $script = $this->pmssObservationLibraryFixture('DockerLsioSeedCaptureFixture',
+            'etc/skel/bin/dockerLsioSeedHttp.php', <<<'PHP'
 function pmssDockerInstallLsioShellCommand($command) { return implode(' ', array_map('escapeshellarg', $command)); }
 function proc_open($command, $spec, &$pipes) {
     launchRecord([$command, $spec], false);
@@ -28,8 +28,7 @@ function stream_get_contents($handle) {
 }
 function proc_terminate($process) { return observe('terminate', $GLOBALS['case'] !== 'terminate-failed'); }
 function proc_close($process) { return release('reap', $process, $GLOBALS['case'] === 'exit-failed' ? 7 : 0); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/dockerLsioSeedHttp.php', 'DockerLsioSeedCaptureFixture');
+PHP, ['caseKinds', 'launchRecord', 'observe', 'operationTrace', 'processOpen', 'release']);
         $normal = ['open', 'write', 'close-0', 'read', 'close-1', 'reap'];
         $readFault = ['open', 'write', 'close-0', 'read', 'close-1', 'terminate', 'reap'];
         $cases = [['success', [], $normal, "fixture output\0\n"],

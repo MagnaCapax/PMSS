@@ -4,6 +4,12 @@ PMSS splits tests into two tiers:
 - Development: `php scripts/lib/tests/development/Runner.php` — hermetic, fast, no network/system mutation.
 - Production: `php scripts/lib/tests/production/Runner.php` — read-only probes on live hosts after provisioning.
 
+File-open umask, IOPS-tail metadata, pinned version-marker, Docker seed-capture
+and backup restore-probe fixtures reuse `InputObservationTestCase` library assembly.
+Imports, shims, module order, warning policy, scenarios and assertions stay local.
+Runtime LOC delta: 0; test LOC delta: -8; duplicate assembly sites: -5; behavior
+concepts delta: 0. Devbox checks PHP syntax; execution stays on the testing VM/CI.
+
 `RuntimeMeminfoCaptureSafetyTest` intercepts reads and matching in
 `scripts/lib/runtime/filesystemHost.php`. Malformed capture containers or non-text
 field/counter captures are skipped before decoding or key insertion, retaining

@@ -1,11 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** Exercise restore's process observation with in-memory handles and recorded reads. */
-class CustomerBackupRestoreProbeTest extends TestCase
+class CustomerBackupRestoreProbeTest extends InputObservationTestCase
 {
     public function testProcessScanClosesOnReturnsAndPreservesReadExceptions(): void
     {
@@ -26,7 +25,7 @@ class CustomerBackupRestoreProbeTest extends TestCase
             $rows[] = [$case, $throws ? null : $case === 'match', $throws, false, $expected];
         }
         $this->assertSame(array_merge($rows, $rows), $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('RestoreProcessProbeFixture', ['observe', 'operationObserve']).<<<'PHP'
+            $this->pmssObservationLibraryFixture('RestoreProcessProbeFixture', 'etc/skel/www/scriptsIncRestore.php', <<<'PHP'
 function function_exists($name) { return $name === 'posix_geteuid' && $GLOBALS['case'] !== 'no-posix'; }
 function posix_geteuid() { return 1000; }
 function failAt($stage) {
@@ -51,8 +50,7 @@ function pmssCustomerFileRead($path, $safe) {
 function closedir($handle) {
     \pmssTestingMemoryStreamClose($handle, $GLOBALS['events']);
 }
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace('etc/skel/www/scriptsIncRestore.php', 'RestoreProcessProbeFixture')
+PHP)
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ([new \RuntimeException('fixture failure'), new \Error('fixture failure')] as $failure) {

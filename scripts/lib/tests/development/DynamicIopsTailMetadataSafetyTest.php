@@ -2,10 +2,9 @@
 /** Verify opened-size boundaries in scripts/lib/cgroup/dynamicIopsShadow.php without host log access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class DynamicIopsTailMetadataSafetyTest extends TestCase
+class DynamicIopsTailMetadataSafetyTest extends InputObservationTestCase
 {
     public function testMalformedOpenedSizesCloseBeforeSeekingOrReading(): void
     {
@@ -99,7 +98,8 @@ PHP));
     /** Intercept acquisition and metadata; native I/O touches private memory streams only. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('DynamicIopsTailMetadataFixture', ['observe', 'releaseThenObserve']).<<<'PHP'
+        return $this->pmssObservationLibraryFixture('DynamicIopsTailMetadataFixture',
+            'scripts/lib/runtime/filesystem.php', <<<'PHP'
 function pmssPathTargetIsSafe(...$args) { return true; }
 function lstat($path) { return ['mode' => 0100600, 'nlink' => 1]; }
 function pmssRegularFileOpenVerified($path, $stat, &$opened) {
@@ -124,8 +124,6 @@ function runTail(array $faults = [], $expectedFailure = null): array {
         __NAMESPACE__.'\\pmssDynamicIopsTailLines', $GLOBALS['handles'], ['/fixture/history']);
     return [$value, $caught === $expectedFailure, $GLOBALS['events'], $live];
 }
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php',
-                'DynamicIopsTailMetadataFixture', ['../cgroup/dynamicIopsShadow.php']);
+PHP, ['observe', 'releaseThenObserve'], ['../cgroup/dynamicIopsShadow.php']);
     }
 }

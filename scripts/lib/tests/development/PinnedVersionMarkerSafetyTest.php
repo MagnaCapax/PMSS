@@ -2,11 +2,10 @@
 /** Exercise pinned version-marker acquisition and cleanup without installing applications. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/update/apps/remoteBinary.php';
 
-class PinnedVersionMarkerSafetyTest extends TestCase
+class PinnedVersionMarkerSafetyTest extends InputObservationTestCase
 {
     public function testRegularMarkersKeepWhitespaceHardLinksAndBinarySymlinks(): void
     {
@@ -46,7 +45,9 @@ class PinnedVersionMarkerSafetyTest extends TestCase
             array_push($rows, ...array_fill(0, $throws ? 2 : 1, [$throws ? null : $case === 'valid', true, 0, $expected,
                 in_array('open', $expected, true) && $case !== 'open-throw' ? ['rbn'] : []]));
         }
-        $this->assertSame($rows, $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('PinnedVersionMarkerFixture', ['caseFailures', 'observe', 'releaseThenObserve']).<<<'PHP'
+        // Inline the existing opener so real inode checks run against injected metadata.
+        $this->assertSame($rows, $this->pmssRunInlinePhpJson(
+            $this->pmssObservationLibraryFixture('PinnedVersionMarkerFixture', 'scripts/lib/runtime/filesystem.php', <<<'PHP'
 function is_file($path) { return observe('binary', $GLOBALS['case'] !== 'binary-missing'); }
 function lstat($path) {
     $stat = \pmssTestingFileMetadataSnapshot(['dev' => 1, 'ino' => 2, 'mode' => 0100644, 'size' => 7],
@@ -75,10 +76,8 @@ function fclose($handle) {
     return releaseThenObserve('close', $handle, $GLOBALS['case'] !== 'close-failed');
 }
 PHP
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
-        // Inline the existing opener so real inode checks run against injected metadata.
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'PinnedVersionMarkerFixture',
-            ['filesystemStream.php', '../update/apps/remoteBinary.php'])
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';',
+            ['caseFailures', 'observe', 'releaseThenObserve'], ['filesystemStream.php', '../update/apps/remoteBinary.php'])
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as $case) {

@@ -1,11 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** Check runtime/filesystemStream.php and pmssSupport/localFilesystem.php with memory-only opens. */
-class FileOpenUmaskInputSafetyTest extends TestCase
+class FileOpenUmaskInputSafetyTest extends InputObservationTestCase
 {
     public function testMalformedOpensDoNotChangeUmaskOrReachTheOpener(): void
     {
@@ -65,7 +64,8 @@ PHP;
     /** Isolate opener faults and process-mask observations with memory streams only. */
     private function openFixture(string $prefix): string
     {
-        $script = \PMSS\Testing\ProcessFixture\source('FileOpenUmaskFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return $this->pmssObservationLibraryFixture('FileOpenUmaskFixture', $prefix === 'pmss'
+            ? 'scripts/lib/runtime/filesystemStream.php' : 'etc/skel/bin/pmssSupport/localFilesystem.php', <<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
 function umask($mask) {
     $previous = observe(['umask', $mask], $GLOBALS['mask'], 'umask');
@@ -78,9 +78,7 @@ function fopen($path, $mode) {
     if ($GLOBALS['outcome'] === 'false') return false;
     return $GLOBALS['stream'] = pmssTestingMemoryStreamCreate();
 }
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace($prefix === 'pmss'
-            ? 'scripts/lib/runtime/filesystemStream.php' : 'etc/skel/bin/pmssSupport/localFilesystem.php', 'FileOpenUmaskFixture')
+PHP)
             .'$opener = '.var_export('FileOpenUmaskFixture\\'.$prefix.'FileOpenWithUmask', true).';';
     }
 
