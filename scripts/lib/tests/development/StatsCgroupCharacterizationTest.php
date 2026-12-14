@@ -2,15 +2,14 @@
 /** Lock customer cgroup source precedence and fallback probe order without host reads. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-final class StatsCgroupCharacterizationTest extends TestCase
+final class StatsCgroupCharacterizationTest extends LibraryFixtureTestCase
 {
     public function testBaseReportKeepsCounterOrderAndProcessFallbacks(): void
     {
-        $load = $this->pmssInlinePhpLibraryInNamespace('etc/skel/www/statsCgroup.php', 'StatsBaseFixture', ['statsState.php']);
-        $results = $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace StatsBaseFixture;
+        $results = $this->pmssRunInlinePhpJson(
+            $this->pmssLibraryFixture('StatsBaseFixture', 'etc/skel/www/statsCgroup.php', <<<'PHP'
 function function_exists($name) { return \function_exists(__NAMESPACE__.'\\'.$name); }
 function pmssCustomerCgroupMemoryRead($uid, $dir) {
     return ['memory_current' => 42, 'memory_high' => null, 'memory_max' => 0];
@@ -18,7 +17,7 @@ function pmssCustomerCgroupMemoryRead($uid, $dir) {
 function pmssCustomerCgroupCounterPaths(...$arguments) { return []; }
 function pmssCustomerCgroupCounterRead($paths) { return 7; }
 PHP
-            .$load.<<<'PHP'
+            , ['statsState.php']).<<<'PHP'
 $results = [];
 foreach (['filled', 'empty', 'zero', 'process-error', 'uid-error', 'uid-invalid'] as $case) {
     $trace = [];
@@ -50,9 +49,8 @@ PHP
 
     public function testDiscoveryKeepsExplicitCandidateAndSelfEntryPrecedence(): void
     {
-        $load = $this->pmssInlinePhpLibraryInNamespace('etc/skel/www/statsCgroup.php', 'StatsCgroupFixture');
-        $results = $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace StatsCgroupFixture;
+        $results = $this->pmssRunInlinePhpJson(
+            $this->pmssLibraryFixture('StatsCgroupFixture', 'etc/skel/www/statsCgroup.php', <<<'PHP'
 function function_exists($name) { return \function_exists(__NAMESPACE__.'\\'.$name); }
 function pmssCustomerCgroupDirOwnsMemoryController($path) {
     $GLOBALS['trace'][] = ['probe', $path];
@@ -63,7 +61,7 @@ function pmssCustomerCgroupSelfEntries($path) {
     return [['controllers' => ['memory'], 'path' => '/fixture-slice']];
 }
 PHP
-            .$load.<<<'PHP'
+            ).<<<'PHP'
 $results = [];
 foreach (['explicit', 'candidate', 'memory', 'unified', 'unavailable'] as $case) {
     $GLOBALS['trace'] = [];

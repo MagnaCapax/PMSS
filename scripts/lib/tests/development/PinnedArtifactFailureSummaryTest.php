@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Exercise shutdown reporting with real private fixtures and no network or installation. */
-class PinnedArtifactFailureSummaryTest extends TestCase
+class PinnedArtifactFailureSummaryTest extends LibraryFixtureTestCase
 {
     public function testEveryAcquisitionFailureRemainsVisibleAfterLaterSteps(): void
     {
@@ -50,10 +50,10 @@ class PinnedArtifactFailureSummaryTest extends TestCase
     private function fixture(array $cases, bool $dryRun = false): string
     {
         $root = $this->pmssMakeTempDir('pmss-artifact-summary-', 0700);
-        $script = 'namespace PinnedArtifactFailureFixture; $root = '.var_export($root, true).';'
-            .'$cases = '.var_export($cases, true).'; $dryRun = '.var_export($dryRun, true).';';
         // Only the download runner and temp-file failure are injected; hashing and cleanup are real.
-        $script .= <<<'PHP'
+        $script = $this->pmssLibraryFixture('PinnedArtifactFailureFixture', 'scripts/lib/update/apps/remoteBinary/artifact.php',
+            ' $root = '.var_export($root, true).';'
+            .'$cases = '.var_export($cases, true).'; $dryRun = '.var_export($dryRun, true).';'.<<<'PHP'
 function logmsg(string $message): void { echo $message."\n"; }
 function logMessage(string $message): void { echo $message."\n"; }
 function pmssEnvFlagEnabled(string $name): bool { return $GLOBALS['dryRun']; }
@@ -70,8 +70,8 @@ function runStep(string $description, string $path): int
     else file_put_contents($path, 'payload');
     return 0;
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apps/remoteBinary/artifact.php', 'PinnedArtifactFailureFixture');
+PHP
+        );
         $script .= <<<'PHP'
 foreach ($cases as [$mode, $label]) {
     $url = $mode === 'url' ? 'http://example.invalid/artifact' : 'https://example.invalid/artifact';

@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Exercise the real installer with recorded paths and no package or network operations. */
-class IprangeInstallerTest extends TestCase
+class IprangeInstallerTest extends LibraryFixtureTestCase
 {
     public function testExistingDistroAndLocalBinariesPreventSourceBuilds(): void
     {
@@ -49,8 +49,7 @@ class IprangeInstallerTest extends TestCase
     /** Stub only the installer boundaries; the original top-level return flow still runs. */
     private function fixture(array $paths, bool $ready = true, string $missing = ''): array
     {
-        $script = <<<'PHP'
-namespace IprangeInstallerFixture;
+        $script = $this->pmssLibraryFixture('IprangeInstallerFixture', 'scripts/lib/update/apps/iprange.php', <<<'PHP'
 function file_exists($path) {
     $GLOBALS['result']['paths'][] = $path;
     return in_array($path, $GLOBALS['paths'], true);
@@ -64,12 +63,11 @@ function pmssRunPinnedRemoteArchiveStep(...$arguments) {
     $GLOBALS['result']['builds'][] = $arguments;
     return true;
 }
-PHP;
-        $script .= '$GLOBALS["paths"] = '.var_export($paths, true).';';
-        $script .= '$GLOBALS["missing"] = '.var_export($missing, true).';';
-        $script .= '$GLOBALS["PMSS_PACKAGES_READY"] = '.var_export($ready, true).';';
-        $script .= '$GLOBALS["result"] = ["paths" => [], "packages" => [], "logs" => [], "builds" => []];';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apps/iprange.php', 'IprangeInstallerFixture');
+PHP
+            .'$GLOBALS["paths"] = '.var_export($paths, true).';'
+            .'$GLOBALS["missing"] = '.var_export($missing, true).';'
+            .'$GLOBALS["PMSS_PACKAGES_READY"] = '.var_export($ready, true).';'
+            .'$GLOBALS["result"] = ["paths" => [], "packages" => [], "logs" => [], "builds" => []];');
         return $this->pmssRunInlinePhpJson($script.'echo json_encode($GLOBALS["result"]);');
     }
 }

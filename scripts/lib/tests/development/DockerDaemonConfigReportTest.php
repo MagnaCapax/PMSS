@@ -2,10 +2,10 @@
 /** Hermetic Docker daemon-age, ownership and report integration fixtures. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/agentDiagnostics/dockerDaemonConfigReport.php';
 
-final class DockerDaemonConfigReportTest extends TestCase
+final class DockerDaemonConfigReportTest extends LibraryFixtureTestCase
 {
     public function testDaemonAgeNotesAndCountersRespectHierarchyAndOldestProcess(): void
     {
@@ -53,16 +53,16 @@ final class DockerDaemonConfigReportTest extends TestCase
     {
         $home = $this->pmssMakeTempDir('pmss-docker-config-owner-');
         $path = $this->pmssWriteFile($home.'/.config/docker/daemon.json', '{}');
-        $script = <<<'PHP'
-namespace DockerConfigOwnershipFixture;
+        $script = $this->pmssLibraryFixture('DockerConfigOwnershipFixture',
+            'scripts/lib/agentDiagnostics/dockerDaemonConfig.php', <<<'PHP'
 function lstat($path) {
     $foreign = $GLOBALS['kind'] === 'directory' && basename($path) === 'docker';
     return ['mode' => 0040700, 'uid' => $GLOBALS['uid'] + ($foreign ? 1 : 0)];
 }
 function is_readable($path) { return $GLOBALS['kind'] !== 'home'; }
 function is_file($path) { return true; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/agentDiagnostics/dockerDaemonConfig.php', 'DockerConfigOwnershipFixture');
+PHP
+        );
         $script .= '$home = '.var_export($home, true).';'.<<<'PHP'
 $result = [];
 // Directory stats simulate account ownership; the real file has a different UID.

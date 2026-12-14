@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Close-fault rollback in scripts/lib/rtorrent/portReservation.php uses only memory streams. */
-class RtorrentReservationCloseSafetyTest extends TestCase
+class RtorrentReservationCloseSafetyTest extends LibraryFixtureTestCase
 {
     public function testRollbackRetriesLiveStreamsAndStillRemovesAfterRetryFaults(): void
     {
@@ -25,7 +25,8 @@ class RtorrentReservationCloseSafetyTest extends TestCase
             }
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            'namespace RtorrentReservationCloseFixture; require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+            $this->pmssLibraryFixture('RtorrentReservationCloseFixture', 'scripts/lib/rtorrent/portReservation.php',
+            ' require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamOperationCapture;
 function pmssPathTargetIsSafe($path, $absolute) { return true; }
 function pmssDirEnsureExists($path, $mode) { return true; }
@@ -52,7 +53,7 @@ function unlink($path) {
     return $GLOBALS['unlinkResult'];
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/portReservation.php', 'RtorrentReservationCloseFixture')
+            )
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$firstStage, $firstType, $retryStage, $retryType, $unlinkType]) {

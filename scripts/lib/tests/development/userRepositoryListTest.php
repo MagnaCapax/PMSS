@@ -1,11 +1,13 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+
 // Match the on-disk path and class name for the filesystem helper; both
 // file and class are named `userFilesystem` on case-sensitive systems.
 require_once dirname(__DIR__, 2).'/user/userFilesystem.php';
 
-class UserRepositoryListTest extends TestCase
+class UserRepositoryListTest extends LibraryFixtureTestCase
 {
     public function testListHomeUsers(): void
     {
@@ -28,9 +30,8 @@ class UserRepositoryListTest extends TestCase
         ]);
         $this->assertTrue(symlink($root.'/missing', $root.'/config/users/fixtur06.json'));
         $this->assertTrue(symlink($root.'/missing', $root.'/home/fixtur07/.rtorrent.rc'));
-        $script = 'namespace ProvisionedDiscoveryFixture; require_once '
-            .var_export($this->pmssRepoPath('scripts/lib/user/userRepository.php'), true).';';
-        $script .= <<<'PHP'
+        $script = $this->pmssLibraryFixture('ProvisionedDiscoveryFixture', 'scripts/lib/user/userFilesystem.php',
+            ' require_once '.var_export($this->pmssRepoPath('scripts/lib/user/userRepository.php'), true).';'.<<<'PHP'
 class UserConfigStore extends \UserConfigStore {}
 class UserRepository extends \UserRepository {}
 // Only discovery inputs are synthetic; config/marker observations use real temp files.
@@ -44,8 +45,8 @@ function file($path, $flags) {
     return $rows;
 }
 function pmssUserAccountLookup($name) { return $name === 'fixtur09' ? null : ['name' => $name]; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/userFilesystem.php', 'ProvisionedDiscoveryFixture');
+PHP
+        );
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/users.php', 'ProvisionedDiscoveryFixture');
         $script .= <<<'PHP'
 $store = new UserConfigStore();

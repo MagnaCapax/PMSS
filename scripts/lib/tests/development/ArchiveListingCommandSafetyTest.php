@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Guard paired archive-listing commands with intercepted execution and no tar launches. */
-final class ArchiveListingCommandSafetyTest extends TestCase
+final class ArchiveListingCommandSafetyTest extends LibraryFixtureTestCase
 {
     public function testMalformedCommandsRefuseBothListingsBeforeExecution(): void
     {
@@ -57,8 +57,8 @@ final class ArchiveListingCommandSafetyTest extends TestCase
     /** Load scripts/lib/update/apps/remoteBinary/archive.php behind a recording exec shim. */
     private function fixture(array $commands, array $responses = []): array
     {
-        return $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace ArchiveListingCommandFixture;
+        return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('ArchiveListingCommandFixture',
+            'scripts/lib/update/apps/remoteBinary/archive.php', <<<'PHP'
 function exec($command, &$output, &$rc) {
     $GLOBALS['calls'][] = $command;
     $response = array_shift($GLOBALS['responses']);
@@ -67,8 +67,7 @@ function exec($command, &$output, &$rc) {
     return '';
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apps/remoteBinary/archive.php',
-                'ArchiveListingCommandFixture')
+            )
             .'$GLOBALS["calls"] = []; $GLOBALS["responses"] = '.var_export($responses, true).';'
             .'$members = pmssPinnedRemoteArchiveMembersRead(...'.var_export($commands, true).');'
             .'echo json_encode(["members" => $members, "calls" => $GLOBALS["calls"]]);');

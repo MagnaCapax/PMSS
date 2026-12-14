@@ -2,13 +2,14 @@
 /** Verify directBandwidth.php integration in cgroupIopsLimitApply.php with in-memory host boundaries. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-class CgroupBandwidthCronTest extends TestCase
+class CgroupBandwidthCronTest extends LibraryFixtureTestCase
 {
     private function cycle(string $mode, array $args = []): array
     {
-        $script = 'namespace CgroupBandwidthCronFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
+        $script = $this->pmssLibraryFixture('CgroupBandwidthCronFixture', 'scripts/lib/cgroup/directBandwidth.php',
+            ' require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function pmssCgroupDirectRequireRuntime($message) {}
 function pmssCgroupPolicyLoad() { return ['cgroup' => ['bandwidthEnforce' => $GLOBALS['mode'] !== 'off']]; }
 function pmssCgroupPolicyMountSourceResolve($mount) { return '/dev/fixture'; }
@@ -40,9 +41,8 @@ function pmssCgroupDirectFinishCycle($dryRun, $total, $written, $skipped, $error
 function openlog(...$args) {}
 function syslog(...$args) {}
 function closelog() {}
-PHP;
-        $script .= $this->pmssInlinePhpFileWriteCompleteShim();
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directBandwidth.php', 'CgroupBandwidthCronFixture', ['directThrottleApply.php']);
+PHP
+            .$this->pmssInlinePhpFileWriteCompleteShim(), ['directThrottleApply.php']);
         $script .= '$GLOBALS["mode"] = '.var_export($mode, true).'; $argv = '.var_export($args, true).';';
         $script .= <<<'PHP'
 $GLOBALS['writes'] = $GLOBALS['audits'] = []; $GLOBALS['summary'] = null;

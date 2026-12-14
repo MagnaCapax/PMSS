@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Archive filename guards run before the recording listing boundary; no tar or download runs. */
-final class ArchiveListingPathSafetyTest extends TestCase
+final class ArchiveListingPathSafetyTest extends LibraryFixtureTestCase
 {
     public function testMalformedFilenamesFailWithoutListingAnyArchive(): void
     {
@@ -43,17 +43,15 @@ final class ArchiveListingPathSafetyTest extends TestCase
     /** Inline each consumer while replacing only its shared external listing dependency. */
     private function fixture(array $paths, array $members = []): array
     {
-        $script = <<<'PHP'
-namespace ArchiveListingPathFixture;
+        $script = $this->pmssLibraryFixture('ArchiveListingPathFixture',
+            'scripts/lib/torrentClients/storeInstall.php', <<<'PHP'
 define('PMSS_TEST_MODE', true);
 function pmssPinnedRemoteArchiveMembersRead($pathsCommand, $detailsCommand): array {
     $GLOBALS['calls'][] = [$pathsCommand, $detailsCommand];
     return $GLOBALS['members'];
 }
-PHP;
-        $script .= '$GLOBALS["calls"] = []; $GLOBALS["members"] = '.var_export($members, true).';';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/torrentClients/storeInstall.php',
-            'ArchiveListingPathFixture', ['transmissionWebArchive.php']);
+PHP
+            .'$GLOBALS["calls"] = []; $GLOBALS["members"] = '.var_export($members, true).';', ['transmissionWebArchive.php']);
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apps/pikkumiesAgentboard.php', 'ArchiveListingPathFixture');
         $script .= '$results = []; foreach ('.var_export($paths, true).' as $path) {'
             .'$results[] = [pmssTorrentClientsStoreArchiveIsSafe($path), '

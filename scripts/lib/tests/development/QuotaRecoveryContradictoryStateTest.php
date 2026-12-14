@@ -2,9 +2,9 @@
 /** Verify contradictory quota state cannot authorize a recovery recount. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-class QuotaRecoveryContradictoryStateTest extends TestCase
+class QuotaRecoveryContradictoryStateTest extends LibraryFixtureTestCase
 {
     public function testContradictionsRetainRefusalAndValidReportsKeepCommands(): void
     {
@@ -40,16 +40,14 @@ class QuotaRecoveryContradictoryStateTest extends TestCase
         $cases[] = [false, $both, 0, '', '', [], []];
         $cases[] = [true, $both, 0, $off."user quota on /home (/dev/fixture0) is on\n", '', ['quotacheck -avugmn'], []];
 
-        $script = <<<'PHP'
-namespace QuotaContradictoryStateFixture;
+        $script = $this->pmssLibraryFixture('QuotaContradictoryStateFixture', 'scripts/lib/quota/commands.php', <<<'PHP'
 function pmssQuotaHomeDeclaredTypes($log, $path, $context) { return $GLOBALS['types']; }
 function is_file($path) {
     $GLOBALS['headers'][] = $path;
     return false;
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/commands.php',
-            'QuotaContradictoryStateFixture', ['recovery.php']);
+PHP
+            , ['recovery.php']);
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as [$quotaOffOk, $types, $rc, $stdout, $stderr]) {

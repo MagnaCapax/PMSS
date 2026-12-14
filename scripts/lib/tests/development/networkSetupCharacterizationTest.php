@@ -1,11 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/network/setup.php';
 
 /** Freeze network setup policy bytes and uplink decisions without touching networking. */
-class NetworkSetupCharacterizationTest extends TestCase
+class NetworkSetupCharacterizationTest extends LibraryFixtureTestCase
 {
     public function testFirewallRuleOrderAndMonitoringSuffixStayExact(): void
     {
@@ -84,7 +84,8 @@ RULES;
             [['interface' => 'bad!'], '', '', null, "Error: Unsafe configured network interface\n", ['setupNetwork: unsafe configured interface name'], ['normalize:bad!']],
             [[], '', '', null, "Error: Could not determine primary interface\n", [], ['primary']],
         ] as [$config, $primary, $routes, $result, $stdout, $logs, $calls]) {
-            $script = 'namespace NetworkSetupFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
+            $script = $this->pmssLibraryFixture('NetworkSetupFixture', 'scripts/lib/network/uplink.php',
+                ' require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function detectPrimaryInterface() { $GLOBALS['calls'][] = 'primary'; return $GLOBALS['input']['primary']; }
 function pmssNetworkInterfaceNameNormalize($name) {
     $GLOBALS['calls'][] = 'normalize:'.$name;
@@ -97,8 +98,8 @@ function shell_exec($command) {
 function getLinkSpeed($name) { $GLOBALS['calls'][] = 'speed:'.$name; return 1000; }
 function getDetectedLinkSpeed($name) { $GLOBALS['calls'][] = 'detected:'.$name; return 10000; }
 function logMessage($message) { $GLOBALS['logs'][] = $message; }
-PHP;
-            $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/network/uplink.php', 'NetworkSetupFixture');
+PHP
+            );
             $script .= '$GLOBALS["input"] = '.var_export(compact('config', 'primary', 'routes'), true).';';
             $script .= <<<'PHP'
 $GLOBALS['calls'] = $GLOBALS['logs'] = [];

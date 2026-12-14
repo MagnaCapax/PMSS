@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Exercise actual filesystem short writes without running package commands. */
-class DpkgSelectionsWriteSafetyTest extends TestCase
+class DpkgSelectionsWriteSafetyTest extends LibraryFixtureTestCase
 {
     public function testStagingRejectsIncompleteWritesAndRemovesTemporaryFiles(): void
     {
@@ -42,7 +42,8 @@ class DpkgSelectionsWriteSafetyTest extends TestCase
                 }
                 $expected[] = ['unlink', '/fixture/staged'];
                 $this->assertSame(['same' => true, 'trace' => $expected], $this->pmssRunInlinePhpJson(
-                    'namespace DpkgStagingFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+                    $this->pmssLibraryFixture('DpkgStagingFixture', 'scripts/lib/update/dpkgBaseline.php',
+                    ' require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 use function pmssTestingOperationCapture;
 function pmssCreatePrivateTempFile($prefix) { $GLOBALS['trace'][] = ['create', $prefix]; return '/fixture/staged'; }
 function implode($separator, $lines) {
@@ -56,7 +57,7 @@ function pmssFileWriteComplete($path, $payload, $flags) {
 function unlink($path) { $GLOBALS['trace'][] = ['unlink', $path]; return true; }
 function logMessage($message) { $GLOBALS['trace'][] = ['log', $message]; }
 PHP
-                    .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/dpkgBaseline.php', 'DpkgStagingFixture')
+                    )
                     .'$class = '.var_export($class, true).'; $GLOBALS["failure"] = new $class("staging fault");'
                     .'$GLOBALS["boundary"] = '.var_export($boundary, true).';'
                     .'$GLOBALS["trace"] = []; $lines = ["fixture-package\tinstall"];'

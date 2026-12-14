@@ -1,19 +1,19 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/pathSafety.php';
 
 /** Corrupt rewrite paths must be refused before probing or mutating any file. */
-class InodeSafeRewriteInputSafetyTest extends TestCase
+class InodeSafeRewriteInputSafetyTest extends LibraryFixtureTestCase
 {
     public function testNulInputsSkipFilesystemAccessAndRewriteCallback(): void
     {
-        $this->assertSame(array_fill(0, 15, [false, false]), $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace InodeSafeRewriteInputFixture;
+        $this->assertSame(array_fill(0, 15, [false, false]), $this->pmssRunInlinePhpJson(
+            $this->pmssLibraryFixture('InodeSafeRewriteInputFixture', 'scripts/lib/runtime/filesystem.php', <<<'PHP'
 function clearstatcache($clear, $path) { throw new \RuntimeException('unexpected filesystem access'); }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'InodeSafeRewriteInputFixture')
+            )
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/pathSafety.php', 'InodeSafeRewriteInputFixture').<<<'PHP'
 $results = [];
 $invalid = ["\0", "\0/fixture/state", "/fixture/sta\0te", "/fixture/state\0", "/fixture/state\0suffix"];

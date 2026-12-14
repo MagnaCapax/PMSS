@@ -1,11 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/update/apps/remoteBinary.php';
 
 /** FileBot is judged by the package database; its binary is never run to ask for a version. */
-class FilebotInstallerPackageStateTest extends TestCase
+class FilebotInstallerPackageStateTest extends LibraryFixtureTestCase
 {
     public function testPackageStateJudgesCurrentStaleAndForeignInstalls(): void
     {
@@ -47,8 +47,8 @@ class FilebotInstallerPackageStateTest extends TestCase
     /** Run the real installer entry with recording dependencies; nothing downloads or runs. */
     private function fixture(string $status, string $version, bool $gateOpens = true): array
     {
-        return $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace FilebotFixture;
+        return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('FilebotFixture',
+            'scripts/lib/update/apps/filebot.php', <<<'PHP'
 function pmssPackageStatus($package) { return $GLOBALS['state']['status']; }
 function pmssPackageVersion($package) { return $GLOBALS['state']['version']; }
 function logmsg($message) { $GLOBALS['result']['logs'][] = $message; }
@@ -62,8 +62,7 @@ function pmssInstallPinnedRemoteDebPackage(...$arguments) {
 }
 PHP
             .'$GLOBALS["state"] = '.var_export(['status' => $status, 'version' => $version, 'gate' => $gateOpens], true).';'
-            .'$GLOBALS["result"] = ["probes" => [], "installs" => [], "logs" => []];'
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apps/filebot.php', 'FilebotFixture')
+            .'$GLOBALS["result"] = ["probes" => [], "installs" => [], "logs" => []];')
             .'echo json_encode($GLOBALS["result"]);');
     }
 }

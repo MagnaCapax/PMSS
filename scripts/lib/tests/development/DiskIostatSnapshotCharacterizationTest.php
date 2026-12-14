@@ -2,9 +2,9 @@
 /** Characterize scripts/lib/diskIostat/snapshot.php publication bytes, gates and fault order. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-class DiskIostatSnapshotCharacterizationTest extends TestCase
+class DiskIostatSnapshotCharacterizationTest extends LibraryFixtureTestCase
 {
     private const PATHS = ['snapshot', 'history', 'raw-history'];
     private const SERIALIZED = 'a:3:{s:9:"diskAwait";s:2:"01";s:10:"cpuBusyPct";N;s:4:"time";i:123;}';
@@ -12,8 +12,8 @@ class DiskIostatSnapshotCharacterizationTest extends TestCase
     /** Intercept every operation so neither successful publication nor failures touch disk. */
     private function observe(int $unsafe = -1, int $failed = -1, int $thrown = -1): array
     {
-        return $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace DiskIostatSnapshotFixture;
+        return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('DiskIostatSnapshotFixture',
+            'scripts/lib/diskIostat/snapshot.php', <<<'PHP'
 function date($format) { $GLOBALS['events'][] = ['date', $format]; return 'fixture-time'; }
 function pmssPathTargetIsSafe($path, $directory, $missing) {
     $index = $GLOBALS['guards']++;
@@ -28,7 +28,7 @@ function pmssFileWriteComplete($path, $data, $flags) {
 }
 function fwrite($stream, $message) { $GLOBALS['events'][] = ['stderr', $message]; return strlen($message); }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/diskIostat/snapshot.php', 'DiskIostatSnapshotFixture')
+            )
             .'[$GLOBALS["unsafe"], $GLOBALS["failed"], $GLOBALS["thrown"]] = '.var_export([$unsafe, $failed, $thrown], true).';'.<<<'PHP'
 $GLOBALS['events'] = [];
 $GLOBALS['guards'] = $GLOBALS['writes'] = 0;

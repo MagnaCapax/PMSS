@@ -2,9 +2,9 @@
 /** Characterize ruTorrent patch delivery bytes, ordering and interruption boundaries. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-class RutorrentPatchDeliveryCharacterizationTest extends TestCase
+class RutorrentPatchDeliveryCharacterizationTest extends LibraryFixtureTestCase
 {
     public function testPatchWriterReceivesExactOrderedSingleReplacementRequests(): void
     {
@@ -31,7 +31,8 @@ PHP;
     /** Sentinels isolate the pre-existing RPC catalog, whose complete bytes have their own snapshot, and the erasedata browser patch, which UserRutorrentErasedataDeliveryTest locks. */
     private function fixture(): string
     {
-        return 'namespace RutorrentPatchFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        return $this->pmssLibraryFixture('RutorrentPatchFixture', 'scripts/lib/update/users/rutorrentCompatibility.php',
+            ' require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 $GLOBALS['requests'] = [];
 function pmssUserRutorrentRpcCompatibilityPatches() { return [['rpc/sentinel.php', 'rpc legacy', 'rpc patched']]; }
 function pmssUserRutorrentEraseDataActionPatches() { return [['plugins/erasedata/init.js', 'erase legacy', 'erase patched']]; }
@@ -40,8 +41,7 @@ function pmssUserPatchWritableStrings($path, $replacements) {
     if (isset($GLOBALS['failAt']) && count($GLOBALS['requests']) - 1 === $GLOBALS['failAt']) throw $GLOBALS['failure'];
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace(
-            'scripts/lib/update/users/rutorrentCompatibility.php', 'RutorrentPatchFixture');
+        );
     }
 
     /** Literal pre-refactor writer requests; whitespace inside patch anchors is significant. */

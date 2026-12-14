@@ -2,16 +2,14 @@
 /** Render live-statistics labels and legends using synthetic customer data only. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-class LiveStatsRenderTest extends TestCase
+class LiveStatsRenderTest extends LibraryFixtureTestCase
 {
     public function testTrendCopyWithKnownUnknownAndMissingSamples(): void
     {
-        $load = $this->pmssInlinePhpLibraryInNamespace('etc/skel/www/statsLiveModel.php', 'LiveStatsRenderFixture',
-            ['statsLiveVisual.php', 'statsLive.php']);
-        $results = $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace LiveStatsRenderFixture;
+        $results = $this->pmssRunInlinePhpJson(
+            $this->pmssLibraryFixture('LiveStatsRenderFixture', 'etc/skel/www/statsLiveModel.php', <<<'PHP'
 // Intercept identity and ring reads so the renderer never observes the host.
 function function_exists($name) { return $name === 'posix_getpwuid' || \function_exists($name); }
 function posix_geteuid() { return 1000; }
@@ -20,7 +18,8 @@ function is_link($path) { return false; }
 function is_file($path) { return isset($GLOBALS['rings'][$path]); }
 function file_get_contents($path) { return json_encode(['samples' => $GLOBALS['rings'][$path]]); }
 PHP
-            .$load.'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
+            , ['statsLiveVisual.php', 'statsLive.php'])
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 $results = [];
 foreach (['known', 'unknown', 'old-ring', 'latest-missing', 'latest-zero',
     'inbound-unknown', 'outbound-unknown', 'no-own-samples', 'collecting'] as $case) {

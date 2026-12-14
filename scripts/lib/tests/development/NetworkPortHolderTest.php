@@ -2,10 +2,10 @@
 /** Cover service-neutral port owner parsing and cached table reads without host access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once __DIR__.'/../../network/portHolder.php';
 
-final class NetworkPortHolderTest extends TestCase
+final class NetworkPortHolderTest extends LibraryFixtureTestCase
 {
     private function row(string $address = '0100007F', string $owner = '1002', string $state = '0A', string $inode = '123'): string
     {
@@ -60,12 +60,11 @@ final class NetworkPortHolderTest extends TestCase
 
     public function testCacheReadsEachFamilyOnceIncludingFailuresAndRejectsOtherPaths(): void
     {
-        $script = <<<'PHP'
-namespace PortTableCacheFixture;
+        $script = $this->pmssLibraryFixture('PortTableCacheFixture', 'scripts/lib/network/portHolder.php', <<<'PHP'
 function file_get_contents($path) { $GLOBALS['reads'][] = $path; return substr($path, -1) === '6' ? false : 'fixture'; }
 $reads = [];
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/network/portHolder.php', 'PortTableCacheFixture');
+PHP
+        );
         $script .= <<<'PHP'
 $results = [];
 foreach (['tcp', 'tcp', 'tcp6', 'tcp6', '../tcp', 'udp'] as $family) $results[] = pmssNetworkPortSocketTableRead($family);

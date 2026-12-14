@@ -1,22 +1,21 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-class NetworkInfoCharacterizationTest extends TestCase
+class NetworkInfoCharacterizationTest extends LibraryFixtureTestCase
 {
     public function testCommandProbesRejectMalformedOutputWithoutChangingValidCommands(): void
     {
         // Stub every shell call so malformed names can never reach a real probe.
-        $script = <<<'PHP'
-namespace NetworkProbeFixture;
+        $script = $this->pmssLibraryFixture('NetworkProbeFixture', 'scripts/lib/network/linkSpeed.php', <<<'PHP'
 function networkLoadConfig() { return $GLOBALS['config']; }
 function file_get_contents($path) { return false; }
 function shell_exec($command) { $GLOBALS['commands'][] = $command; return $GLOBALS['raw']; }
 $GLOBALS['commands'] = [];
 $GLOBALS['config'] = ['interface' => 'fixture0', 'speed' => 1000];
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/network/linkSpeed.php', 'NetworkProbeFixture');
+PHP
+        );
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/networkInfo.php', 'NetworkProbeFixture');
         $script .= <<<'PHP'
 $results = [];

@@ -1,11 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/update/distro.php';
 
 /** Preserve phase-2 distro projection and read-only package query protocols. */
-class UpdatePackageContextCharacterizationTest extends TestCase
+class UpdatePackageContextCharacterizationTest extends LibraryFixtureTestCase
 {
     public function testDistroContextRetainsSelectionAndDeferredDiagnosticBytes(): void
     {
@@ -31,15 +31,13 @@ class UpdatePackageContextCharacterizationTest extends TestCase
         foreach (['pmssPackageStatus' => 'Status', 'pmssPackageVersion' => 'Version'] as $function => $field) {
             foreach ([[0, ['  installed  ', 'ignored'], 'installed'], [0, [], ''], [0, ['   '], ''],
                 [1, ['plausible partial result'], ''], [124, ['timed out'], '']] as [$rc, $rows, $expected]) {
-                $script = <<<'PHP'
-namespace PackageQueryFixture;
+                $script = $this->pmssLibraryFixture('PackageQueryFixture', 'scripts/lib/update/packageState.php', <<<'PHP'
 function exec($command, &$output, &$rc) {
     $GLOBALS['commands'][] = $command;
     $output = $GLOBALS['rows']; $rc = $GLOBALS['rc'];
 }
-PHP;
-                $script .= '$GLOBALS["commands"] = []; $GLOBALS["rows"] = '.var_export($rows, true).'; $GLOBALS["rc"] = '.$rc.';';
-                $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/packageState.php', 'PackageQueryFixture');
+PHP
+                    .'$GLOBALS["commands"] = []; $GLOBALS["rows"] = '.var_export($rows, true).'; $GLOBALS["rc"] = '.$rc.';');
                 $script .= '$value = '.$function.'("fixtur-pkg\x27suffix"); echo json_encode([$value, $GLOBALS["commands"]]);';
                 $this->assertSame([$expected, ["dpkg-query -W -f='\${".$field."}' 'fixtur-pkg'\\''suffix' 2>/dev/null"]],
                     $this->pmssRunInlinePhpJson($script));
@@ -57,15 +55,13 @@ PHP;
             [[[], 1], [['unrecognized policy output'], 0], true, 2],
             [[[], 1], [[' Candidate: 1.2'], 1], false, 2],
         ] as [$inventory, $policy, $expected, $calls]) {
-            $script = <<<'PHP'
-namespace PackageAvailableFixture;
+            $script = $this->pmssLibraryFixture('PackageAvailableFixture', 'scripts/lib/update/packageState.php', <<<'PHP'
 function exec($command, &$output, &$rc) {
     $GLOBALS['commands'][] = $command;
     [$output, $rc] = array_shift($GLOBALS['responses']);
 }
-PHP;
-            $script .= '$GLOBALS["commands"] = []; $GLOBALS["responses"] = '.var_export([$inventory, $policy], true).';';
-            $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/packageState.php', 'PackageAvailableFixture');
+PHP
+                .'$GLOBALS["commands"] = []; $GLOBALS["responses"] = '.var_export([$inventory, $policy], true).';');
             $script .= '$first = pmssPackageAvailable("fixtur-pkg:amd64"); $second = pmssPackageAvailable("fixtur-pkg:amd64");'
                 .'echo json_encode([$first, $second, $GLOBALS["commands"]]);';
             $commands = ['apt-cache pkgnames 2>/dev/null'];
