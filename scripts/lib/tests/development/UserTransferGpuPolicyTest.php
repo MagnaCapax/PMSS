@@ -9,8 +9,15 @@ class UserTransferGpuPolicyTest extends FunctionObservationTestCase
 {
     public function testNormalTransfersRepairDeniesBeforeServicesAndRecoverySkipsSetup(): void
     {
+        $start = ['permissions', ['denies', 'logMessage']];
+        $finish = ['rtorrent', 'qbittorrent', 'lighttpd', 'completeness'];
+        $normal = array_merge($start, ['clients'], $finish);
+        $renamed = array_merge($start, ['clients', 'rename', 'ownership'], $finish);
         // Export only the controller; every filesystem, command and service boundary is intercepted.
-        $script = $this->pmssObservationFunctionsFixture('TransferGpuFixture', ['pmssUserTransferPostSetup'], 'require_once '
+        $this->assertSame([
+            [$normal, null], [$renamed, null], [$renamed, null], [[], null], [[], null],
+            [$start, 'deny boundary'], [$start, 'deny boundary'],
+        ], $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('TransferGpuFixture', ['pmssUserTransferPostSetup'], 'require_once '
             .var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function pmssUserTransferRewriteRtorrentSessionPaths(...$args) {}
 function pmssUserTransferPreserveQbittorrentCategories(...$args) {}
@@ -28,8 +35,7 @@ function pmssUserTransferRequestRtorrentRestart(...$args) { $GLOBALS['events'][]
 function pmssUserTransferRequestQbittorrentRestart(...$args) { $GLOBALS['events'][] = 'qbittorrent'; }
 function pmssUserTransferRequestLighttpdReload(...$args) { $GLOBALS['events'][] = 'lighttpd'; }
 function pmssUserTransferVerifyCompleteness(...$args) { $GLOBALS['events'][] = 'completeness'; }
-PHP, []);
-        $script .= <<<'PHP'
+PHP, []).<<<'PHP'
 $results = [];
 foreach ([
     ['fixtur01', [], false], ['fixtur02', [], false], ['fixtur02', ['into' => null], false],
@@ -45,15 +51,7 @@ foreach ([
     $results[] = [$GLOBALS['events'], $error];
 }
 echo json_encode($results);
-PHP;
-        $start = ['permissions', ['denies', 'logMessage']];
-        $finish = ['rtorrent', 'qbittorrent', 'lighttpd', 'completeness'];
-        $normal = array_merge($start, ['clients'], $finish);
-        $renamed = array_merge($start, ['clients', 'rename', 'ownership'], $finish);
-        $this->assertSame([
-            [$normal, null], [$renamed, null], [$renamed, null], [[], null], [[], null],
-            [$start, 'deny boundary'], [$start, 'deny boundary'],
-        ], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testPostSetupConvergesBeforeTargetContainersStart(): void

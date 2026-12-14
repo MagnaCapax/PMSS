@@ -9,7 +9,7 @@ class SupportDiagnosticsCharacterizationTest extends InputObservationTestCase
 {
     public function testIdentitySelectionRetainsEnvironmentPasswdAndFallbackPrecedence(): void
     {
-        $script = $this->pmssObservationLibraryFixture('SupportIdentityFixture', 'etc/skel/bin/pmssSupport/identity.php', <<<'PHP'
+        $rows = $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('SupportIdentityFixture', 'etc/skel/bin/pmssSupport/identity.php', <<<'PHP'
 function function_exists($name) { return true; }
 function pmssSupportLocalResolvePathFromEnv($key, $default) { return $GLOBALS['root']; }
 function getenv($name) { return $GLOBALS['env'][$name] ?? false; }
@@ -22,9 +22,7 @@ function pmssSupportLocalPathTargetIsSafe($path, $directory) {
     return observe(['safe', $path, $directory],
         $GLOBALS['case'] !== 'unsafe-all' && ($GLOBALS['case'] !== 'unsafe-home' || $path === '/passwd/home'), 'safe');
 }
-PHP
-        );
-        $script .= <<<'PHP'
+PHP).<<<'PHP'
 $rows = [];
 foreach (['environment', 'unsafe-home', 'mismatched-home', 'unsafe-user', 'invalid-passwd', 'invalid-root', 'unsafe-all'] as $case) {
     $GLOBALS['case'] = $case;
@@ -35,8 +33,7 @@ foreach (['environment', 'unsafe-home', 'mismatched-home', 'unsafe-user', 'inval
     $rows[$case] = operationObserve(__NAMESPACE__.'\\pmssSupportIdentityRead');
 }
 echo json_encode($rows);
-PHP;
-        $rows = $this->pmssRunInlinePhpJson($script);
+PHP);
         $this->assertSame([['username' => 'fixtur01', 'home' => '/fixture/fixtur01'],
             [['safe', '/fixture/fixtur01', true]]], $rows['environment']);
         $this->assertSame([['username' => 'fixtur01', 'home' => '/passwd/home'],
@@ -52,7 +49,7 @@ PHP;
 
     public function testDiagnosticsRecordAndTextRetainTheirObservationOrder(): void
     {
-        $script = $this->pmssObservationLibraryFixture('SupportCollectFixture', 'etc/skel/bin/pmssSupport/collect.php', <<<'PHP'
+        $results = $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('SupportCollectFixture', 'etc/skel/bin/pmssSupport/collect.php', <<<'PHP'
 class InvalidArgumentException extends \InvalidArgumentException {}
 function pmssSupportIdentityRead() {
     return observe('identity', ['username' => 'fixtur01', 'home' => '/fixture/fixtur01']);
@@ -71,9 +68,7 @@ function pmssSupportOwnBillingMarkerRead($home, $names) {
 function is_file($path) { return $GLOBALS['case'] !== 'absent'; }
 function file_get_contents($path) { return observe(['read', $path], "  git/main@fixture\n", 'read'); }
 function gmdate($format) { return '2001-02-03T04:05:06+00:00'; }
-PHP
-        );
-        $script .= <<<'PHP'
+PHP).<<<'PHP'
 $results = [];
 foreach (['stored', 'markers', 'absent'] as $case) {
     $GLOBALS['case'] = $case;
@@ -87,8 +82,7 @@ foreach (['stored', 'markers', 'absent'] as $case) {
     }]);
 }
 echo json_encode($results);
-PHP;
-        $results = $this->pmssRunInlinePhpJson($script);
+PHP);
         foreach (['stored', 'markers', 'absent'] as $index => $case) {
             $service = $case === 'stored' ? 42 : ($case === 'markers' ? 7 : 0);
             $client = $case === 'stored' ? 99 : ($case === 'markers' ? 9 : 0);

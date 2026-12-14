@@ -13,7 +13,35 @@ class RootStageDirectoryCleanupSafetyTest extends FunctionObservationTestCase
             'group-false', 'publish-false', 'unlink-false', 'rmdir-false', 'write', 'close', 'publish',
             'unlink', 'rmdir', 'write+unlink', 'close+unlink', 'publish+unlink',
             'unlink+rmdir', 'write+unlink+rmdir'];
-        $script = $this->pmssObservationFunctionsFixture('RootStageDirectoryCleanupFixture', ['pmssRootStageFileWrite'], <<<'PHP'
+        $expected = [];
+        $stage = '/fixture/.pmss-root-stage-'.str_repeat('61', 12);
+        $normal = ['mkdir', 'inspect', 'open', 'write', 'flush', 'close', 'owner', 'group', 'mode', 'publish'];
+        foreach ($cases as $case) {
+            $ordinary = $case === 'success' || strpos($case, '-false') !== false;
+            $phase = explode('+', str_replace('-false', '', $case))[0];
+            $trace = $normal;
+            if (in_array($phase, $normal, true)) {
+                $trace = array_slice($normal, 0, array_search($phase, $normal, true) + 1);
+                if (in_array($phase, ['write', 'flush'], true)) $trace[] = 'close';
+            }
+            if ($case !== 'mkdir-false') array_push($trace, 'unlink', 'rmdir');
+            $opened = !in_array($case, ['mkdir-false', 'inspect-false'], true);
+            $expectedStage = ['mkdir' => 'mkdir', 'inspect' => 'stage-check', 'open' => 'open',
+                'write' => 'write', 'flush' => 'write', 'close' => 'write', 'group' => 'group',
+                'publish' => 'immutable-clear'][$phase] ?? null;
+            $expectedFailure = $case === 'publish-false' ? 'stage=publish rc=23'
+                : ($expectedStage === null ? '' : 'stage='.$expectedStage.' rc=not-started');
+            $row = [$ordinary ? !in_array($case, ['mkdir-false', 'inspect-false', 'open-false',
+                    'write-false', 'flush-false', 'close-false', 'group-false', 'publish-false'], true) : null,
+                true, false, $expectedFailure, $trace,
+                $case === 'mkdir-false' ? [] : [$stage.'/file'], $case === 'mkdir-false' ? [] : [$stage],
+                [$stage, 0700], $opened ? [$stage.'/file', 'x+b'] : null,
+                $opened && $case !== 'open-false' ? 'fixture bytes' : null,
+            ];
+            array_push($expected, $row, $row);
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            $this->pmssObservationFunctionsFixture('RootStageDirectoryCleanupFixture', ['pmssRootStageFileWrite'], <<<'PHP'
 // Intercept every filesystem/publication operation; only memory streams are real.
 function pmssRootStageContext($path) { return ['/fixture', '/fixture/fixtur01', 'fixtur01']; }
 function function_exists($name) { return true; }
@@ -49,8 +77,8 @@ function pmssRootStagePublishRun($command, &$failure) {
 function unlink($path) { $GLOBALS['removed'][] = $path; return caseObserve('unlink'); }
 function rmdir($path) { $GLOBALS['directories'][] = $path; return caseObserve('rmdir'); }
 PHP
-        , ['caseObserve', 'caseKinds', 'caseFaultKeys', 'operationCaptureAndClose', 'pipeOpen', 'releaseThenObserve']);
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+        , ['caseObserve', 'caseKinds', 'caseFaultKeys', 'operationCaptureAndClose', 'pipeOpen', 'releaseThenObserve'])
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case) {
     foreach (caseKinds(caseFaultKeys($case, ['success'])) as $kind) {
@@ -65,34 +93,6 @@ foreach ($cases as $case) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        $stage = '/fixture/.pmss-root-stage-'.str_repeat('61', 12);
-        $normal = ['mkdir', 'inspect', 'open', 'write', 'flush', 'close', 'owner', 'group', 'mode', 'publish'];
-        foreach ($cases as $case) {
-            $ordinary = $case === 'success' || strpos($case, '-false') !== false;
-            $phase = explode('+', str_replace('-false', '', $case))[0];
-            $trace = $normal;
-            if (in_array($phase, $normal, true)) {
-                $trace = array_slice($normal, 0, array_search($phase, $normal, true) + 1);
-                if (in_array($phase, ['write', 'flush'], true)) $trace[] = 'close';
-            }
-            if ($case !== 'mkdir-false') array_push($trace, 'unlink', 'rmdir');
-            $opened = !in_array($case, ['mkdir-false', 'inspect-false'], true);
-            $expectedStage = ['mkdir' => 'mkdir', 'inspect' => 'stage-check', 'open' => 'open',
-                'write' => 'write', 'flush' => 'write', 'close' => 'write', 'group' => 'group',
-                'publish' => 'immutable-clear'][$phase] ?? null;
-            $expectedFailure = $case === 'publish-false' ? 'stage=publish rc=23'
-                : ($expectedStage === null ? '' : 'stage='.$expectedStage.' rc=not-started');
-            $row = [$ordinary ? !in_array($case, ['mkdir-false', 'inspect-false', 'open-false',
-                    'write-false', 'flush-false', 'close-false', 'group-false', 'publish-false'], true) : null,
-                true, false, $expectedFailure, $trace,
-                $case === 'mkdir-false' ? [] : [$stage.'/file'], $case === 'mkdir-false' ? [] : [$stage],
-                [$stage, 0700], $opened ? [$stage.'/file', 'x+b'] : null,
-                $opened && $case !== 'open-false' ? 'fixture bytes' : null,
-            ];
-            array_push($expected, $row, $row);
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

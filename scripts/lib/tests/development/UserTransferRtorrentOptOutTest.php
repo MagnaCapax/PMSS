@@ -46,7 +46,7 @@ class UserTransferRtorrentOptOutTest extends FunctionObservationTestCase
         }
 
         // Export the real request function; replace every mutating operation with a recorder.
-        $script = $this->pmssObservationFunctionsFixture('TransferRtorrentOptOutFixture',
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('TransferRtorrentOptOutFixture',
             ['pmssUserTransferRequestRtorrentRestart'], <<<'PHP'
 function logMessage($message) { $GLOBALS['events'][] = ['log', $message]; }
 function pmssEnvFlagEnabled($key) { return $GLOBALS['dryRun']; }
@@ -63,8 +63,7 @@ function is_file($path) {
     if (\is_link($path)) throw new \RuntimeException('Unexpected symlink target probe');
     return \is_file($path);
 }
-PHP, []);
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+PHP, []).'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$home, $dryRun]) {
     $GLOBALS['events'] = []; $GLOBALS['dryRun'] = $dryRun;
@@ -72,8 +71,7 @@ foreach ($cases as [$home, $dryRun]) {
     $rows[] = $GLOBALS['events'];
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
         foreach ($cases as [$home]) {
             if (is_link($home.'/.rtorrentDisable') || is_file($home.'/.rtorrentDisable')) {
                 $this->assertSame('pending', file_get_contents($home.'/www/.rtorrentRestart'));

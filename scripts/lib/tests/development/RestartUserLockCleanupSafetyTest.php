@@ -26,7 +26,23 @@ class RestartUserLockCleanupSafetyTest extends InputObservationTestCase
             ['path-close', null, false, ['path-recreate', 'close'], 'prior', $first.' path-recreate close', null],
             ['acquire-close', null, false, ['acquire-recreate', 'close'], 'prior', $both.' close', null],
         ];
-        $script = $this->pmssObservationLibraryFixture('RestartUserLockCleanupFixture', 'scripts/lib/user/restart.php', <<<'PHP'
+        $expected = [];
+        foreach ($cases as [$case, , , , $expectedReason, $trace, $expectedResult]) {
+            $events = explode(' ', $trace);
+            $success = $case === 'success';
+            $closed = in_array('close', $events, true);
+            $live = $success ? ['restart' => true, 'recreate' => true] : ($closed ? ['restart' => false] : []);
+            $expectedArguments = [];
+            foreach (['restart' => 'Restart', 'recreate' => 'Recreate'] as $which => $label) {
+                if (in_array('acquire-'.$which, $events, true)) {
+                    $expectedArguments[] = ['/fixture/locks/pmss-user'.$label.'-fixtur01.lock', true, 'c', false, true, false];
+                }
+            }
+            array_push($expected, ...array_fill(0, 2,
+                [$expectedReason, $expectedResult, true, $live, $success, $closed, $events, $expectedArguments]));
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            $this->pmssObservationLibraryFixture('RestartUserLockCleanupFixture', 'scripts/lib/user/restart.php', <<<'PHP'
 function pmssRuntimeLockPath($name) {
     return observe(strpos($name, 'pmss-userRestart-') === 0 ? 'path-restart' : 'path-recreate', '/fixture/locks/'.$name);
 }
@@ -43,9 +59,7 @@ function fclose($handle) {
     return releaseThenObserve('close', $handle, $GLOBALS['case'] !== 'close-false');
 }
 PHP
-            , \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS);
-        $script .= '$cases = '.var_export($cases, true).';';
-        $script .= <<<'PHP'
+            , \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS).'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$case, $falseAt, $busy, $stages]) {
     foreach (caseKinds($stages, true, ' fault') as $kind) {
@@ -64,22 +78,6 @@ foreach ($cases as [$case, $falseAt, $busy, $stages]) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ($cases as [$case, , , , $expectedReason, $trace, $expectedResult]) {
-            $events = explode(' ', $trace);
-            $success = $case === 'success';
-            $closed = in_array('close', $events, true);
-            $live = $success ? ['restart' => true, 'recreate' => true] : ($closed ? ['restart' => false] : []);
-            $expectedArguments = [];
-            foreach (['restart' => 'Restart', 'recreate' => 'Recreate'] as $which => $label) {
-                if (in_array('acquire-'.$which, $events, true)) {
-                    $expectedArguments[] = ['/fixture/locks/pmss-user'.$label.'-fixtur01.lock', true, 'c', false, true, false];
-                }
-            }
-            array_push($expected, ...array_fill(0, 2,
-                [$expectedReason, $expectedResult, true, $live, $success, $closed, $events, $expectedArguments]));
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

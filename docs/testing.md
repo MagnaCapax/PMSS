@@ -236,6 +236,9 @@ dpkg-staging and route-convergence fixtures also compose single-use
 programs at consumption. Buffers remain where a loop reuses or extends them;
 source bytes, module order, case matrices, environments and assertions stay
 unchanged. Execute on testing machines; devbox checks changed-file PHP syntax.
+Support diagnostics, transfer GPU policy and rTorrent opt-out, staged-directory
+cleanup and restart-lock fixtures use this path too, retaining their scenario
+matrices, exact child-source bytes and cleanup assertions.
 
 Array-shaped JSON outputs use `TestCase::pmssDecodeJsonArray()`; JSON fixture
 files use `pmssReadJsonArrayFile()`. Keep exit-status checks, scenario assertions
