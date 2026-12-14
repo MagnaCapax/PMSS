@@ -2,10 +2,9 @@
 /** Verify storage-health matcher evidence without commands, devices or host observations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class StorageHealthMatcherEvidenceSafetyTest extends TestCase
+class StorageHealthMatcherEvidenceSafetyTest extends InputObservationTestCase
 {
     public function testMalformedStatusesCannotCertifyCapturedMeasurementsOrArrays(): void
     {
@@ -99,8 +98,8 @@ PHP));
     /** Intercept scripts/lib/storageHealth/deviceParse.php and raidParse.php matching only. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('StorageHealthMatcherFixture', ['caseKinds', 'fault', 'warningsThrow'])
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/matcherFixture.php'), true).';'.<<<'PHP'
+        return $this->pmssObservationFixture('StorageHealthMatcherFixture', 'scripts/lib/storageHealth/deviceParse.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/matcherFixture.php'), true).';'.<<<'PHP'
 $status = $captures = 'native';
 $nvme = 'temperature : 343 K';
 $detail = "Raid Level : raid1\nState : clean\nIntent Bitmap : Internal";
@@ -120,9 +119,7 @@ function parseObserve($target) {
     if ($target === 'array') return pmssStorageHealthRaidEntriesParse($GLOBALS['mdstat'], 'fixture');
     return pmssStorageHealthParseNvmeOutput($GLOBALS['nvme'], [], null, 'fixture')['metrics']['temperature'];
 }
-warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/deviceParse.php', 'StorageHealthMatcherFixture')
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/raidParse.php', 'StorageHealthMatcherFixture');
+            , ['caseKinds', 'fault', 'warningsThrow'], ['raidParse.php']);
     }
 }

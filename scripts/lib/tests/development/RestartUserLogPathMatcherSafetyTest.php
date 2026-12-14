@@ -2,10 +2,9 @@
 /** Verify restart audit path matcher evidence before serialization or filesystem access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-final class RestartUserLogPathMatcherSafetyTest extends TestCase
+final class RestartUserLogPathMatcherSafetyTest extends InputObservationTestCase
 {
     /** A failed or malformed observation cannot authorize even the first path probe. */
     public function testOnlyNativeZeroAuthorizesPathValidation(): void
@@ -87,8 +86,7 @@ PHP));
     /** Intercept scripts/lib/user/restartLog.php; successful validation ends at a refused fake open. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('RestartAuditPathMatcherFixture',
-            ['caseStart', 'caseKinds', 'observe', 'operationObserve', 'operationTrace']).<<<'PHP'
+        return $this->pmssObservationFixture('RestartAuditPathMatcherFixture', 'scripts/lib/user/restartLog.php', <<<'PHP'
 caseStart([], null);
 $GLOBALS['nativeMatch'] = false; $GLOBALS['matchResult'] = 0; $GLOBALS['pathSafe'] = true;
 $GLOBALS['encodeFails'] = false;
@@ -109,8 +107,7 @@ function pmssFileOpenWithUmask($path, $mode, $mask) { return observe(['open', $p
 function auditObserve($path = '/fixture/audit.log', $record = ['outcome' => 'test']) {
     return operationObserve(__NAMESPACE__.'\\pmssRestartUserLogWrite', [$record, $path]);
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/restartLog.php', 'RestartAuditPathMatcherFixture');
+            , ['caseStart', 'caseKinds', 'observe', 'operationObserve', 'operationTrace']);
     }
 }

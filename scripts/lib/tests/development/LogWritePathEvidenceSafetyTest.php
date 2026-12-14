@@ -2,10 +2,9 @@
 /** Verify log target evidence and refusal order without host probes or writes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-final class LogWritePathEvidenceSafetyTest extends TestCase
+final class LogWritePathEvidenceSafetyTest extends InputObservationTestCase
 {
     public function testMatcherFailureCannotAuthorizePathProbes(): void
     {
@@ -101,8 +100,7 @@ PHP));
     /** Intercept scripts/lib/log/append.php checks; the real path guard owns their ordering. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('LogWritePathEvidenceFixture',
-            ['observe', 'operationObserve', 'caseKinds', 'warningsThrow']).<<<'PHP'
+        return $this->pmssObservationFixture('LogWritePathEvidenceFixture', 'scripts/lib/log/append.php', <<<'PHP'
 $results = ['match' => 0, 'segments' => true, 'target' => true, 'directory' => true, 'link' => false];
 $paths = $faults = [];
 function preg_match($pattern, $path) {
@@ -114,8 +112,7 @@ function pmssPathSegmentsAreSafe($path, $absolute) { $GLOBALS['paths'][] = $path
 function pmssLockFilePathIsSafe($path) { $GLOBALS['paths'][] = $path; return observe('target', $GLOBALS['results']['target']); }
 function is_dir($path) { $GLOBALS['paths'][] = $path; return observe('directory', $GLOBALS['results']['directory']); }
 function is_link($path) { $GLOBALS['paths'][] = $path; return observe('link', $GLOBALS['results']['link']); }
-warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/log/append.php', 'LogWritePathEvidenceFixture');
+            , ['observe', 'operationObserve', 'caseKinds', 'warningsThrow']);
     }
 }

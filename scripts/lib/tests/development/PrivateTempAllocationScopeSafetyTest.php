@@ -2,10 +2,9 @@
 /** Verify temporary allocation scope before candidate probes, cleanup or directory conversion. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class PrivateTempAllocationScopeSafetyTest extends TestCase
+class PrivateTempAllocationScopeSafetyTest extends InputObservationTestCase
 {
     /** Foreign allocator results cannot authorize even guarded cleanup in either caller. */
     public function testOutOfScopeAllocationsStopBeforeCandidateProbes(): void
@@ -74,8 +73,8 @@ PHP));
     /** Intercept scripts/lib/runtime/filesystemTemp.php without host filesystem operations. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('PrivateTempAllocationScopeFixture', ['observe', 'operationObserve'])
-            .'require_once '.var_export(dirname(__DIR__, 2).'/runtime/filesystem.php', true).';'.<<<'PHP'
+        return $this->pmssObservationFixture('PrivateTempAllocationScopeFixture', 'scripts/lib/runtime/filesystemTemp.php',
+            'require_once '.var_export(dirname(__DIR__, 2).'/runtime/filesystem.php', true).';'.<<<'PHP'
 function sys_get_temp_dir() { return '/fixture'; }
 function realpath($path) {
     return observe($path === '/fixture' ? 'base-real' : 'candidate-real',
@@ -97,9 +96,7 @@ function allocationObserve($kind, $allocated, $canonical) {
     return operationObserve(__NAMESPACE__.'\\'.($kind === 'file'
         ? 'pmssCreatePrivateTempFile' : 'pmssCreatePrivateTempDir'), ['pmss-temp-']);
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace(
-            'scripts/lib/runtime/filesystemTemp.php', 'PrivateTempAllocationScopeFixture');
+        );
     }
 }

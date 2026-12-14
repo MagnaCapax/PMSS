@@ -2,10 +2,9 @@
 /** Verify directory lifetimes in scripts/lib/runtime/commandDiagnostics.php without host reads. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class RuntimeForkDiagnosticsLifetimeSafetyTest extends TestCase
+class RuntimeForkDiagnosticsLifetimeSafetyTest extends InputObservationTestCase
 {
     public function testRetiredDirectoriesDiscardCountsWithoutAnotherReadOrClose(): void
     {
@@ -66,8 +65,8 @@ PHP
     /** Intercept acquisition and reads; native memory-stream operations expose stale-handle use. */
     private function observe(string $script): array
     {
-        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('ForkLifetimeFixture', ['observe'])
-            .'require_once '.var_export(__DIR__.'/RuntimeForkDiagnosticsFixture.php', true).';'.<<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssObservationFixture('ForkLifetimeFixture', 'scripts/lib/runtime/commandDiagnostics.php',
+            'require_once '.var_export(__DIR__.'/RuntimeForkDiagnosticsFixture.php', true).';'.<<<'PHP'
 function opendir($path) { return $GLOBALS['directory'] = observe('open', \fopen('php://memory', 'w+')); }
 function readdir($handle) {
     \ftell($handle);
@@ -84,9 +83,8 @@ function scan(array $entries): array {
     $logs = \pmssTestingForkDiagnosticsCapture(__NAMESPACE__.'\\pmssDumpForkDiagnostics', 'lifetime-fixture');
     return [$logs, $GLOBALS['events'], $GLOBALS['entries'], is_resource($GLOBALS['directory'])];
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandDiagnostics.php', 'ForkLifetimeFixture')
+            , ['observe'])
             .$script);
     }
 

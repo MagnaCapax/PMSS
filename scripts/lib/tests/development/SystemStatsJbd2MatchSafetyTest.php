@@ -2,10 +2,9 @@
 /** Verify journal matcher failure handling and unchanged selection without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-final class SystemStatsJbd2MatchSafetyTest extends TestCase
+final class SystemStatsJbd2MatchSafetyTest extends InputObservationTestCase
 {
     public function testMatcherFailureRetainsUnavailableSelectorWithoutWarnings(): void
     {
@@ -92,8 +91,7 @@ PHP));
     /** Intercept scripts/lib/systemStats/jbd2.php matching and all observer filesystem reads. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('SystemStatsJbd2MatchFixture',
-            ['observe', 'operationObserve', 'caseKinds', 'warningsThrow']).<<<'PHP'
+        return $this->pmssObservationFixture('SystemStatsJbd2MatchFixture', 'scripts/lib/systemStats/jbd2.php', <<<'PHP'
 function preg_grep($pattern, $entries) {
     observe('match');
     return $GLOBALS['matching'] ? \preg_grep($pattern, $entries) : false;
@@ -105,9 +103,7 @@ function pmssReadRegularFileContents($path) {
 }
 function readlink($path) { return observe('link', '../../devices/md1'); }
 function scandir($path) { return observe('scan', $GLOBALS['entries']); }
-warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/systemStats/jbd2.php', 'SystemStatsJbd2MatchFixture')
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/systemStats/observe.php', 'SystemStatsJbd2MatchFixture');
+            , ['observe', 'operationObserve', 'caseKinds', 'warningsThrow'], ['observe.php']);
     }
 }

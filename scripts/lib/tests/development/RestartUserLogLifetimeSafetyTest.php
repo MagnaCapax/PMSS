@@ -2,10 +2,9 @@
 /** Verify restart audit stream lifetime in scripts/lib/user/restartLog.php without host I/O. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class RestartUserLogLifetimeSafetyTest extends TestCase
+class RestartUserLogLifetimeSafetyTest extends InputObservationTestCase
 {
     /** Every retiring callback stops the append without retrying the stream or claiming completion. */
     public function testRetirementStopsAtEveryAuditBoundary(): void
@@ -76,8 +75,8 @@ PHP));
     /** Intercept all host operations; only fixture-owned memory streams reach native stream calls. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('RestartAuditLifetimeFixture', ['caseStart', 'observe', 'operationTrace'])
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime/filesystem.php'), true).';'.<<<'PHP'
+        return $this->pmssObservationFixture('RestartAuditLifetimeFixture', 'scripts/lib/user/restartLog.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime/filesystem.php'), true).';'.<<<'PHP'
 function pmssPathSegmentsAreSafe(...$args) { return true; }
 function is_link($path) { return false; }
 function is_dir($path) { return true; }
@@ -113,8 +112,7 @@ function auditObserve($retireAt, $created, $kind = null) {
     return operationTrace(__NAMESPACE__.'\\pmssRestartUserLogWrite',
         [['user' => 'fixtur01', 'outcome' => 'success'], '/fixture/restart.log']);
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/restartLog.php', 'RestartAuditLifetimeFixture');
+            , ['caseStart', 'observe', 'operationTrace']);
     }
 }

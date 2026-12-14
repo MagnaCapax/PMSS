@@ -2,10 +2,9 @@
 /** Verify fio job-result refusal and publication ordering without commands or filesystem writes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class StorageBenchmarkJobResultSafetyTest extends TestCase
+class StorageBenchmarkJobResultSafetyTest extends InputObservationTestCase
 {
     public function testMalformedResultsStopBeforePublicationYieldOrTheNextJob(): void
     {
@@ -81,8 +80,8 @@ PHP));
     /** Load scripts/lib/storageBenchmark/jobs.php beside in-memory runner and log observations. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('BenchmarkJobResultFixture', ['observe', 'operationObserve', 'warningsThrow'])
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'.<<<'PHP'
+        return $this->pmssObservationFixture('BenchmarkJobResultFixture', 'scripts/lib/storageBenchmark/jobs.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'.<<<'PHP'
 function storageBenchmarkAppendJsonLine($path, $entry) { observe(['append', $path, $entry]); }
 function consume($fallback = 'unknown'): void {
     $runner = static function ($path, $size, $runtime, $job) {
@@ -97,8 +96,7 @@ function consume($fallback = 'unknown'): void {
         observe(['yield', $name, $result]);
     }
 }
-warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark/jobs.php', 'BenchmarkJobResultFixture');
+            , ['observe', 'operationObserve', 'warningsThrow']);
     }
 }

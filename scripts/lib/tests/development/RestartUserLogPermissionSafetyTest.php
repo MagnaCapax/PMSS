@@ -2,10 +2,9 @@
 /** Verify restart audit permission evidence and cleanup without host filesystem operations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class RestartUserLogPermissionSafetyTest extends TestCase
+class RestartUserLogPermissionSafetyTest extends InputObservationTestCase
 {
     /** A failed lookup cannot pass the writable-bit mask as zero; containers are never coerced. */
     public function testMalformedPermissionsRefuseBeforeOpeningEitherKindOfLog(): void
@@ -100,7 +99,7 @@ PHP));
     /** Intercept scripts/lib/user/restartLog.php; only fixture-owned memory streams perform native I/O. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('RestartAuditPermissionFixture', ['caseStart', 'observe', 'operationTrace']).<<<'PHP'
+        return $this->pmssObservationFixture('RestartAuditPermissionFixture', 'scripts/lib/user/restartLog.php', <<<'PHP'
 function pmssPathSegmentsAreSafe(...$args) { return true; }
 function is_link($path) { return false; }
 function is_dir($path) { return !$GLOBALS['missing']; }
@@ -126,8 +125,7 @@ function auditObserve(array $statuses = [], bool $created = false, bool $missing
     $GLOBALS['faults'] = $faults; $GLOBALS['payloads'] = [];
     return array_merge(operationTrace(__NAMESPACE__.'\\pmssRestartUserLogWrite', [['outcome' => 'test'], $path]), [$GLOBALS['payloads']]);
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/restartLog.php', 'RestartAuditPermissionFixture');
+            , ['caseStart', 'observe', 'operationTrace']);
     }
 }

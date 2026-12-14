@@ -2,10 +2,9 @@
 /** Verify dd job-result refusal and publication ordering without commands or filesystem writes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class StorageBenchmarkDdJobResultSafetyTest extends TestCase
+class StorageBenchmarkDdJobResultSafetyTest extends InputObservationTestCase
 {
     public function testMalformedResultsStopBeforePublicationOrDisplay(): void
     {
@@ -89,8 +88,8 @@ PHP));
     /** Load scripts/lib/storageBenchmark/jobs.php beside in-memory runner and log observations. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('BenchmarkDdJobResultFixture', ['observe', 'operationObserve', 'warningsThrow'])
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'.<<<'PHP'
+        return $this->pmssObservationFixture('BenchmarkDdJobResultFixture', 'scripts/lib/storageBenchmark/jobs.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'.<<<'PHP'
 function storageBenchmarkAppendJsonLine($path, $entry) { observe(['append', $path, $entry], null, 'append'); }
 function consume() {
     $runner = static function ($path, $count, $skip) {
@@ -106,8 +105,7 @@ function consume() {
     }
 }
 $GLOBALS['faults'] = [];
-warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark/jobs.php', 'BenchmarkDdJobResultFixture');
+            , ['observe', 'operationObserve', 'warningsThrow']);
     }
 }

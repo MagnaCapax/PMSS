@@ -2,10 +2,9 @@
 /** Verify process-handle lifetimes in scripts/lib/runtime/stdoutHeartbeat.php without real children. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-final class StdoutHeartbeatLifetimeSafetyTest extends TestCase
+final class StdoutHeartbeatLifetimeSafetyTest extends InputObservationTestCase
 {
     /** Retired children cannot be polled, retained or cleaned up twice. */
     public function testRetirementStopsBeforePollingOrOwnershipTransfer(): void
@@ -63,8 +62,7 @@ PHP));
     private function observe(string $script): array
     {
         return $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('HeartbeatLifetimeFixture',
-            ['observe', 'processOpen', 'warningsThrow']).<<<'PHP'
+            $this->pmssObservationFixture('HeartbeatLifetimeFixture', 'scripts/lib/runtime/stdoutHeartbeat.php', <<<'PHP'
 function getmypid() { return 1234; }
 function proc_open($command, $descriptor, &$pipes) {
     observe('open');
@@ -104,10 +102,8 @@ function check($phase, $retire, $running, $failure = null) {
         unset($GLOBALS['PMSS_STDOUT_HEARTBEAT_PROCESS']);
     }
 }
-warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/stdoutHeartbeat.php',
-                'HeartbeatLifetimeFixture', ['commandProcess.php'])
+            , ['observe', 'processOpen', 'warningsThrow'], ['commandProcess.php'])
             .$script);
     }
 }

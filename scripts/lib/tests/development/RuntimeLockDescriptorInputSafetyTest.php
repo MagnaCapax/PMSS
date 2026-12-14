@@ -2,10 +2,9 @@
 /** Verify descriptor input boundaries in scripts/lib/runtime/lockDescriptors.php without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-final class RuntimeLockDescriptorInputSafetyTest extends TestCase
+final class RuntimeLockDescriptorInputSafetyTest extends InputObservationTestCase
 {
     public function testMalformedDirectoryEvidenceClearsExportsWithoutScanning(): void
     {
@@ -75,8 +74,8 @@ PHP));
     /** Intercept only boundary observations; source helpers retain their real parsing dependencies. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('LockDescriptorInputFixture', ['warningsThrow'])
-            .'require '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
+        return $this->pmssObservationFixture('LockDescriptorInputFixture', 'scripts/lib/runtime/lockDescriptors.php',
+            'require '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
             .<<<'PHP'
 function is_dir($path) { $GLOBALS['events'][] = 'directory'; return $GLOBALS['directory']; }
 function fstat($handle) { $GLOBALS['events'][] = 'handle'; return ['dev' => 7, 'ino' => 19]; }
@@ -84,8 +83,7 @@ function pmssDirectoryEntriesRead($path) { $GLOBALS['events'][] = 'scan'; return
 function stat($path) { $GLOBALS['events'][] = basename($path); return ['dev' => 7, 'ino' => 19]; }
 // Interception permits corrupt observations that a native environment cannot carry intact.
 function getenv($key) { return $GLOBALS['rawFds']; }
-warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/lockDescriptors.php', 'LockDescriptorInputFixture');
+            , ['warningsThrow']);
     }
 }

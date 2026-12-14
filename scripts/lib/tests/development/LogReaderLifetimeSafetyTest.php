@@ -2,10 +2,9 @@
 /** Verify JSON Lines reader lifetime and completion evidence with memory-only observations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class LogReaderLifetimeSafetyTest extends TestCase
+class LogReaderLifetimeSafetyTest extends InputObservationTestCase
 {
     public function testRetiredReadersStopWithoutMaskingFaultsOrClosingTwice(): void
     {
@@ -74,7 +73,7 @@ PHP));
     /** Intercept scripts/lib/log/jsonFiles.php without opening a host file or launching a command. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('LogReaderLifetimeFixture', ['observe']).<<<'PHP'
+        return $this->pmssObservationFixture('LogReaderLifetimeFixture', 'scripts/lib/log/jsonFiles.php', <<<'PHP'
 function pmssLogWritePathIsSafe($path) { return true; }
 function pmssRegularFilePathIsReadable($path) { return true; }
 function pmssRegularFileOpenVerified($path) {
@@ -104,8 +103,7 @@ function readerObserve($case) {
     if ($live) \fclose($GLOBALS['handle']);
     return [$result, $caught === ($case['failure'] ?? null), $live, $GLOBALS['events'], $seen];
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/log/jsonFiles.php', 'LogReaderLifetimeFixture');
+            , ['observe']);
     }
 }

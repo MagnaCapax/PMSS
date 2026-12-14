@@ -2,10 +2,9 @@
 /** Verify scripts/lib/runtime/locks.php payload lifetime gates using intercepted memory-stream operations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-final class RuntimeLockPayloadLifetimeSafetyTest extends TestCase
+final class RuntimeLockPayloadLifetimeSafetyTest extends InputObservationTestCase
 {
     /** A successful callback cannot authorize another stage after retiring the borrowed stream. */
     public function testRetiredStreamsStopBeforeLaterIoOrSuccess(): void
@@ -33,7 +32,7 @@ final class RuntimeLockPayloadLifetimeSafetyTest extends TestCase
         }
         // Load the payload writer and stream helpers; no filesystem paths or real locks are used.
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('LockPayloadLifetimeFixture', ['warningsThrow']).<<<'PHP'
+            $this->pmssObservationFixture('LockPayloadLifetimeFixture', 'scripts/lib/runtime/locks.php', <<<'PHP'
 function retire($phase, $handle, $result) {
     $GLOBALS['events'][] = $phase;
     if ($GLOBALS['phase'] === $phase) {
@@ -48,10 +47,8 @@ function rewind($handle) { return retire('rewind', $handle, \rewind($handle)); }
 function ftruncate($handle, $length) { return retire('truncate', $handle, \ftruncate($handle, $length)); }
 function fwrite($handle, $payload) { return retire('write', $handle, \fwrite($handle, $payload)); }
 function fflush($handle) { return retire('flush', $handle, \fflush($handle)); }
-warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/locks.php',
-            'LockPayloadLifetimeFixture', ['filesystemStream.php']).'[$payloads, $types] = '.var_export([$payloads, $types], true).';'.<<<'PHP'
+            , ['warningsThrow'], ['filesystemStream.php']).'[$payloads, $types] = '.var_export([$payloads, $types], true).';'.<<<'PHP'
 $rows = [];
 foreach ($payloads as $payload) foreach ($types as $type) {
     foreach (['rewind', 'truncate', 'write', 'flush', 'none'] as $phase) {

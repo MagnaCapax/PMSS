@@ -2,10 +2,9 @@
 /** Verify acquisition/release lifetimes in scripts/lib/runtime/locks.php using memory streams. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class RuntimeLockLifecycleLifetimeSafetyTest extends TestCase
+class RuntimeLockLifecycleLifetimeSafetyTest extends InputObservationTestCase
 {
     /** Retired handles must neither reach another I/O stage nor transfer to the caller. */
     public function testAcquisitionRefusesStreamsRetiredDuringValidationOrLocking(): void
@@ -80,7 +79,7 @@ PHP));
     /** Intercept only lock boundaries; native memory-stream I/O detects stale-handle use. */
     private function observe(string $script): array
     {
-        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('LockLifecycleLifetimeFixture', ['observe']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssObservationFixture('LockLifecycleLifetimeFixture', 'scripts/lib/runtime/filesystemStream.php', <<<'PHP'
 function probe($phase, $handle) {
     \stream_get_meta_data($handle);
     if ($GLOBALS['retire'] && $GLOBALS['phase'] === $phase) \fclose($handle);
@@ -110,9 +109,7 @@ function check($phase, $retire, $status, $failure = null, $closeOnBusy = true, $
         \pmssTestingStreamLeaksClose([$GLOBALS['stream']]);
     }
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemStream.php',
-                'LockLifecycleLifetimeFixture', ['locks.php']).$script);
+            , ['observe'], ['locks.php']).$script);
     }
 }

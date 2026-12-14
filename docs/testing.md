@@ -527,6 +527,14 @@ Process-fixture `caseStart()` accepts phase lists or keyed message maps, with a
 null kind for ordinary runs. `caseKinds()` shares that reset for ordered exceptions
 and errors, or one ordinary run, forwarding an optional message suffix to `caseStart()`.
 Keep scenario selection and custom observations local; use `source()` for child imports.
+When imports and shims precede unconditional warning promotion and namespaced
+library loading, use `InputObservationTestCase::pmssObservationFixture()` for
+that complete sequence. Nineteen log, lock, temporary-path, heartbeat, diagnostic,
+benchmark, storage-health and journal fixtures share this assembler. Keep imports,
+prerequisite includes, shim bytes, sibling-module order, scenarios and assertions
+at callers; use its module list for ordered sibling loads. The assembler and
+protected harness remain unchanged. Execute fixtures only on the testing VM/CI;
+devbox verification is changed-file PHP syntax and source review.
 Traffic-limit, build-probe and ioping fixtures reuse that source/observation setup;
 port-scan fixtures use `observeNumbered()` for positional faults while retaining
 completion snapshots and throwable identity. Ioping conversion traps and seeded

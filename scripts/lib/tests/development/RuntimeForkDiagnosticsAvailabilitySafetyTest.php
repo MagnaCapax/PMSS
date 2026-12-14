@@ -2,15 +2,14 @@
 /** Verify native availability evidence in scripts/lib/runtime/commandDiagnostics.php without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class RuntimeForkDiagnosticsAvailabilitySafetyTest extends TestCase
+class RuntimeForkDiagnosticsAvailabilitySafetyTest extends InputObservationTestCase
 {
     public function testOnlyNativeTrueAuthorizesKernelReadsAndCgroupSelection(): void
     {
-        $results = $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('ForkAvailabilityFixture', ['observe'])
-            .'require_once '.var_export(__DIR__.'/RuntimeForkDiagnosticsFixture.php', true).';'.<<<'PHP'
+        $results = $this->pmssRunInlinePhpJson($this->pmssObservationFixture('ForkAvailabilityFixture', 'scripts/lib/runtime/commandDiagnostics.php',
+            'require_once '.var_export(__DIR__.'/RuntimeForkDiagnosticsFixture.php', true).';'.<<<'PHP'
 function opendir($path) { return false; }
 function pmssCgroupSelfPath() { return $GLOBALS['stage'] === 'kernel' ? '' : '/'; }
 function is_dir($path) {
@@ -33,9 +32,8 @@ function file_get_contents($path, $includePath, $context, $offset, $length) {
     return ['/proc/sys/kernel/pid_max' => " 32768\n", '/sys/fs/cgroup//pids.max' => " 16\n",
         '/sys/fs/cgroup//cgroup.procs' => "1\n2\n"][$path];
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandDiagnostics.php', 'ForkAvailabilityFixture')
+            , ['observe'])
             .<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
     $cases = ['true' => true, 'false' => false, 'null' => null, 'zero' => 0, 'one' => 1,

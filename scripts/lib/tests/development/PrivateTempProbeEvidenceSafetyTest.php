@@ -2,10 +2,9 @@
 /** Verify native filesystem probe evidence before temporary-workspace allocation or removal. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class PrivateTempProbeEvidenceSafetyTest extends TestCase
+class PrivateTempProbeEvidenceSafetyTest extends InputObservationTestCase
 {
     /** Pin refusal order and cleanup independently of the intercepted implementation. */
     private const REFUSALS = [
@@ -70,8 +69,8 @@ PHP));
     /** Intercept scripts/lib/runtime/filesystemTemp.php; no host filesystem probes or mutations occur. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('PrivateTempProbeFixture', ['observe', 'operationObserve'])
-            .'require_once '.var_export(dirname(__DIR__, 2).'/runtime/filesystem.php', true).';'.<<<'PHP'
+        return $this->pmssObservationFixture('PrivateTempProbeFixture', 'scripts/lib/runtime/filesystemTemp.php',
+            'require_once '.var_export(dirname(__DIR__, 2).'/runtime/filesystem.php', true).';'.<<<'PHP'
 function probe($phase, $native) {
     return observe($phase, $GLOBALS['phase'] === $phase ? $GLOBALS['value'] : $native);
 }
@@ -105,9 +104,8 @@ function probeObserve($phase, $value) {
     [$result, $events] = operationObserve(__NAMESPACE__.'\\'.$function, $arguments);
     return [$result, $GLOBALS['node'], $events];
 }
-\PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemTemp.php', 'PrivateTempProbeFixture')
+        )
             .'$phases = '.var_export(array_keys(self::REFUSALS), true).';';
     }
 }

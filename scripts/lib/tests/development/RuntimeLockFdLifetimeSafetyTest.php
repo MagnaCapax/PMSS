@@ -2,10 +2,9 @@
 /** Verify lock descriptor discovery lifetimes with intercepted observations and memory streams. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-final class RuntimeLockFdLifetimeSafetyTest extends TestCase
+final class RuntimeLockFdLifetimeSafetyTest extends InputObservationTestCase
 {
     /** Retired streams invalidate even earlier matches, without another probe or a stale export. */
     public function testRetirementAtEveryObservationClearsTheExport(): void
@@ -43,7 +42,7 @@ final class RuntimeLockFdLifetimeSafetyTest extends TestCase
     /** Load scripts/lib/runtime/lockDescriptors.php beside intercepted lifetime observations. */
     private function observe(array $stops, array $types): array
     {
-        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('LockFdLifetimeFixture', ['warningsThrow']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssObservationFixture('LockFdLifetimeFixture', 'scripts/lib/runtime/lockDescriptors.php', <<<'PHP'
 function probe($phase, $result) {
     $GLOBALS['events'][] = $phase;
     if (count($GLOBALS['events']) === $GLOBALS['stop']) {
@@ -63,10 +62,8 @@ function stat($path) {
     $entry = basename($path);
     return probe($entry, ['dev' => 7, 'ino' => $entry === '4' ? 20 : 19]);
 }
-warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/lockDescriptors.php',
-                'LockFdLifetimeFixture', ['filesystemStream.php'])
+            , ['warningsThrow'], ['filesystemStream.php'])
             .'require '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
             .'[$stops, $types] = '.var_export([$stops, $types], true).';'.<<<'PHP'
 $rows = [];

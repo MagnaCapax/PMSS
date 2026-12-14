@@ -2,10 +2,9 @@
 /** Verify CLI entrypoint path matcher evidence without filesystem access or script execution. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-final class RuntimeCliPathMatcherSafetyTest extends TestCase
+final class RuntimeCliPathMatcherSafetyTest extends InputObservationTestCase
 {
     public function testOnlyNativeNoMatchMayReachRelativePathValidation(): void
     {
@@ -91,9 +90,8 @@ PHP));
     /** Intercept scripts/lib/runtime/cli.php matching and resolution; use the real lexical path rules. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('RuntimeCliPathMatcherFixture',
-            ['observe', 'operationObserve', 'caseKinds', 'warningsThrow'])
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/pathSafety.php'), true).';'.<<<'PHP'
+        return $this->pmssObservationFixture('RuntimeCliPathMatcherFixture', 'scripts/lib/runtime/cli.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/pathSafety.php'), true).';'.<<<'PHP'
 class RuntimeException extends \RuntimeException {}
 function preg_match($pattern, $subject) {
     observe('match');
@@ -106,8 +104,7 @@ function pmssPathRelativeStringIsSafe($path) {
 function realpath($path) { observe(['realpath', $path]); return $path; }
 function is_dir($path) { observe(['directory', $path]); return true; }
 function is_file($path) { observe(['file', $path]); return true; }
-warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/cli.php', 'RuntimeCliPathMatcherFixture');
+            , ['observe', 'operationObserve', 'caseKinds', 'warningsThrow']);
     }
 }
