@@ -2431,3 +2431,19 @@ Caller-owned includes, shims, warning policy, scenarios and assertions stay loca
 Runtime LOC delta: 0; test-support delta: +14; test delta: -23; PHP delta: -9.
 Behavior concepts delta: 0; assembly implementations: 13 → 1. Tests run on the
 testing VM/CI; devbox checks changed-file PHP syntax and source preservation.
+
+The subsequent 2026-12-14 mode-3 review compared older statistics, diagnostic,
+terminal-report, installer and network owners with the supplied candidates.
+`resourceStatistics::getData()` bounds reads to 10,080 lines, resolves `tail`,
+uses a five-second capture deadline and rejects nonzero exit status;
+`trafficStatistics::getData()` instead retains its direct shell invocation,
+5,050-line default and minimum-only count clamp. Sharing their acquisition
+requires preserving those differences, not adopting either reader's policy.
+Their processors already share discovery and dispatch; resource daily totals
+omit the first observed day while traffic totals use the month threshold.
+No safe, substantial net-negative arc was established within 20 files/2,000
+changed lines. The uncertainty stop applies: runtime LOC delta 0; concepts
+delta 0; no new behavior lock; the simplification objective remains unmet.
+Only this record changed. Documentation diff/whitespace review applies; no
+PHP/shell files or symbols changed. Tests remain on the testing VM/CI, and
+cooling-period and protected harness files remain unchanged.
