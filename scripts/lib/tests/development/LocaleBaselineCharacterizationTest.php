@@ -1,12 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/update/systemPrep.php';
 
 /** Locks scripts/lib/update/systemPrep/locale.php without reading or changing host locale state. */
-class LocaleBaselineCharacterizationTest extends TestCase
+class LocaleBaselineCharacterizationTest extends FunctionObservationTestCase
 {
     private const LINE = 'en_US.UTF-8 UTF-8';
     private const DEFAULTS = "LANG=en_US.UTF-8\nLC_TIME=en_US.UTF-8\n";
@@ -21,7 +20,8 @@ class LocaleBaselineCharacterizationTest extends TestCase
         $scenario['files'] = ($scenario['files'] ?? []) + ['/etc/locale.gen' => self::LINE."\n",
             '/etc/default/locale' => self::DEFAULTS, '/etc/timezone' => "Europe/Helsinki\n"];
         $scenario += ['available' => ['en_US.utf8']];
-        $run = $this->pmssExecInlinePhpWithTempStderr(\PMSS\Testing\ProcessFixture\source('PMSS\\LocaleBaselineFixture', ['observeNumbered', 'caseStart']).<<<'PHP'
+        $run = $this->pmssExecInlinePhpWithTempStderr($this->pmssObservationFunctionsFixture('PMSS\\LocaleBaselineFixture',
+            ['pmssEnsureLocaleBaseline'], <<<'PHP'
 function file_get_contents($path) { observeNumbered(['read', $path]); return $GLOBALS['scenario']['files'][$path]; }
 function exec($command, &$output) { observeNumbered(['exec', $command]); $output = $GLOBALS['scenario']['available']; return false; }
 function logMessage($message) { observeNumbered(['log', $message]); }
@@ -29,8 +29,7 @@ function runStep($label, $command) { observeNumbered(['step', $label, $command])
 function pmssLocaleGenWriteComplete($path, $content) { observeNumbered(['write', $path, $content]); return $GLOBALS['scenario']['write'] ?? true; }
 function motdGenerate() { observeNumbered(['motd']); }
 PHP
-            .'require '.var_export($this->pmssRepoPath('scripts/lib/runtime/config.php'), true).';'
-            .\pmssTestingFunctionExport('pmssEnsureLocaleBaseline', 'PMSS\\LocaleBaselineFixture', [
+            .'require '.var_export($this->pmssRepoPath('scripts/lib/runtime/config.php'), true).';', ['observeNumbered', 'caseStart'], [
                 "require_once dirname(__DIR__).'/../motd/Generator.php';" => '',
                 "require_once dirname(__DIR__, 3).'/motd/Generator.php';" => '',
                 '\\Motd::motdGenerate();' => 'motdGenerate();',

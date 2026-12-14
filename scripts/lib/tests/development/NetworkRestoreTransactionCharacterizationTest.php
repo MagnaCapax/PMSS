@@ -2,11 +2,10 @@
 /** Lock scripts/lib/network/restoreRules.php transaction bytes and refusal order without host operations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/network/iptables.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
 
-class NetworkRestoreTransactionCharacterizationTest extends TestCase
+class NetworkRestoreTransactionCharacterizationTest extends FunctionObservationTestCase
 {
     public function testTransactionModesRetainEmptyRulesOrderingAndFailureResults(): void
     {
@@ -56,14 +55,14 @@ class NetworkRestoreTransactionCharacterizationTest extends TestCase
 
     private function transaction(bool $outputOnly, array $filter, array $nat, bool $restored = true): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('NetworkTransactionFixture', ['observe', 'operationObserve']).<<<'PHP'
+        // Export the stable facades on either revision; only the refactored tree needs the shared module.
+        $script = $this->pmssObservationFunctionsFixture('NetworkTransactionFixture',
+            ['networkApplyIptablesAtomically', 'networkReplaceOutputRulesAtomically'], <<<'PHP'
 function networkIptablesLog($level, $message) { observe(['log', $level, $message], null, 'log'); }
 function networkIptablesRestore($data, $noflush = false) {
     return observe(['restore', $data, $noflush], $GLOBALS['restored'], 'restore');
 }
-PHP;
-        // Export the stable facades on either revision; only the refactored tree needs the shared module.
-        $script .= \pmssTestingFunctionExports(['networkApplyIptablesAtomically', 'networkReplaceOutputRulesAtomically'], 'NetworkTransactionFixture')
+PHP)
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/network/rules.php', 'NetworkTransactionFixture');
         if (function_exists('networkIptablesRuleSetsApply')) {
             $script .= \pmssTestingFunctionExport('networkIptablesRuleSetsApply', 'NetworkTransactionFixture');

@@ -1,16 +1,15 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/user/directories.php';
 
 /** Characterize user/directoryAccount.php through the existing public helper. */
-class DirectoryAccountCharacterizationTest extends TestCase
+class DirectoryAccountCharacterizationTest extends FunctionObservationTestCase
 {
     private function runFixture(array $options): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('DirectoryAccountFixture', ['observe', 'operationObserve']).<<<'PHP'
+        $script = $this->pmssObservationFunctionsFixture('DirectoryAccountFixture', ['pmssAccountDirectoryEnsure'], <<<'PHP'
 function pmssPathTargetIsSafe(...$arguments) { return true; }
 function pmssPathSegmentsAreSafe(...$arguments) { return true; }
 function is_dir($path) { return true; }
@@ -21,8 +20,7 @@ function lstat($path) { return $GLOBALS['options']['existing'] ? ['mode' => 0700
 function pmssAccountPathRun($user, $home, $paths, $command) {
     return observe([$user, $home, $paths, $command], $GLOBALS['options']['success'], 'run');
 }
-PHP;
-        $script .= \pmssTestingFunctionExport('pmssAccountDirectoryEnsure', 'DirectoryAccountFixture');
+PHP);
         $script .= '$GLOBALS["options"] = '.var_export($options + [
             'existing' => false, 'success' => true, 'path' => '/fixture/one/two', 'mode' => 0755,
         ], true).';'.<<<'PHP'

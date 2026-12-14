@@ -1,16 +1,17 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/lighttpd/userFileWrite.php';
 
 /** Ownership policy in scripts/lib/lighttpd/userFileReplace.php; no host metadata is changed. */
-class UserFileOwnershipFallbackTest extends TestCase
+class UserFileOwnershipFallbackTest extends FunctionObservationTestCase
 {
     public function testFreshPortMarkersInheritParentOwnershipBeforePublication(): void
     {
-        $rows = $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('UserFileOwnershipFixture', ['observe']).<<<'PHP'
+        $rows = $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('UserFileOwnershipFixture',
+            ['pmssReplaceUserFilePreservingMetadata', 'pmssUserFilePrepareMetadata',
+                'pmssUserFileOwnershipSet', 'pmssNetworkPortInRange', 'pmssNetworkPortFileWrite'], <<<'PHP'
 // Synthetic entries distinguish the directory's metadata from existing file metadata.
 function pmssManagedAccountHomePath($path) { return $GLOBALS['managed']; }
 function posix_geteuid() { return $GLOBALS['uid']; }
@@ -38,9 +39,7 @@ function pmssReplaceAccountFile($user, $home, $path, $content, $mode, $legacy) {
     $GLOBALS['bytes'] = $content;
     return $GLOBALS['published'] = true;
 }
-PHP
-            .\pmssTestingFunctionExports(['pmssReplaceUserFilePreservingMetadata', 'pmssUserFilePrepareMetadata',
-                'pmssUserFileOwnershipSet', 'pmssNetworkPortInRange', 'pmssNetworkPortFileWrite'], 'UserFileOwnershipFixture').<<<'PHP'
+PHP, ['observe']).<<<'PHP'
 $rows = [];
 foreach (['fresh', 'existing', 'nonroot', 'parent-unreadable', 'occupied',
     'mode', 'owner', 'group', 'invalid-mode', '.rclonePort', '.qbittorrentPort'] as $case) {

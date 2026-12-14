@@ -1,17 +1,18 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/user/directories.php';
 
 /** Lock directories.php, directoryManaged.php and directoryAccount.php without host mutations. */
-class DirectoryConvergenceCharacterizationTest extends TestCase
+class DirectoryConvergenceCharacterizationTest extends FunctionObservationTestCase
 {
     /** Export the actual implementation beside memory-only filesystem and account probes. */
     private function runFixture(array $options): array
     {
-        $script = \PMSS\Testing\ProcessFixture\source('DirectoryConvergenceFixture', ['observe', 'operationObserve']).<<<'PHP'
+        // The same public-API trace can characterize the unsplit implementation on the testing VM.
+        $script = $this->pmssObservationFunctionsFixture('DirectoryConvergenceFixture',
+            array_filter(['pmssEnsureDir', 'pmssDirectoryManagedEnsure'], 'function_exists'), <<<'PHP'
 function function_exists($name) { return strpos($name, 'posix_') === 0 || \function_exists($name); }
 function posix_geteuid() { return $GLOBALS['options']['root'] ? 0 : 99; }
 function posix_getpwnam($name) { return observe(['user', $name], ['uid' => $GLOBALS['options']['wantedUid'] ?? 0, 'gid' => 41], 'user'); }
@@ -34,10 +35,7 @@ function mkdir($path, $mode) { throw new \RuntimeException('unexpected creation'
 function pmssAccountDirectoryEnsure(...$arguments) {
     return observe(['delegate', array_slice($arguments, 0, 5)], false, 'delegate');
 }
-PHP;
-        // The same public-API trace can characterize the unsplit implementation on the testing VM.
-        $script .= \pmssTestingFunctionExports(array_filter(['pmssEnsureDir', 'pmssDirectoryManagedEnsure'],
-            'function_exists'), 'DirectoryConvergenceFixture');
+PHP);
         $script .= '$GLOBALS["options"] = '.var_export($options + [
             'root' => true, 'mode' => 0700, 'uid' => 77, 'gid' => 88,
             'chmod' => true, 'chown' => true, 'chgrp' => true, 'throwGroup' => '',

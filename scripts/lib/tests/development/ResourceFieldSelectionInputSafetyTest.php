@@ -2,11 +2,10 @@
 /** Verify resource field selectors refuse malformed entries before conversion or acquisition. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/resources/v1.php';
 
-class ResourceFieldSelectionInputSafetyTest extends TestCase
+class ResourceFieldSelectionInputSafetyTest extends FunctionObservationTestCase
 {
     public function testMalformedEntriesRefuseTheWholeSelectionBeforeAnyRead(): void
     {
@@ -71,8 +70,9 @@ PHP
     /** Export scripts/lib/resources/v1.php and scripts/lib/resources/v1Counters.php behind I/O stubs. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('ResourceFieldSelectionInputFixture', ['observe', 'operationObserve'])
-            .'require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
+        return $this->pmssObservationFunctionsFixture('ResourceFieldSelectionInputFixture',
+            ['pmssResourceLogReadMemoryStatFields', 'pmssResourceV1ReadMetrics'],
+            'require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 set_error_handler(static function ($severity, $message) { throw new \RuntimeException($message); });
 function pmssReadRegularFileContents($path) {
     return observe(['read', $path], "rss 7\nrss 9\nswap 0\n0 4\n", 'read');
@@ -81,8 +81,6 @@ function pmssResourceLogReadSysfsCounter($path) { return observe(['scalar', $pat
 function pmssResourceLogReadBlkioBytesWithSource($path, $bfq, $throttle, $devices) { return observe(['blkio', $path], null, 'blkio'); }
 PHP
         // The child needs real parsing helpers and the global counter sentinel as well.
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/resources/v1.php'), true).';'
-            .\pmssTestingFunctionExports(['pmssResourceLogReadMemoryStatFields', 'pmssResourceV1ReadMetrics'],
-            'ResourceFieldSelectionInputFixture');
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/resources/v1.php'), true).';');
     }
 }

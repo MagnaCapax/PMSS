@@ -1,12 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/user/integerSetting.php';
 
 /** Locks integerSetting.php, integerSettingRead.php and integerSettingValue.php without host I/O. */
-class IntegerSettingReadCharacterizationTest extends TestCase
+class IntegerSettingReadCharacterizationTest extends FunctionObservationTestCase
 {
     public function testReadersRetainDefaultsParserInputsAndObservationOrder(): void
     {
@@ -41,16 +40,15 @@ class IntegerSettingReadCharacterizationTest extends TestCase
         }
         // Export by reflection so the same behavior lock runs against the original facade too.
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('IntegerSettingReadFixture', ['observe', 'fault', 'operationObserve']).<<<'PHP'
+            $this->pmssObservationFunctionsFixture('IntegerSettingReadFixture', array_filter([
+                'pmssFilesystemPathHasNulByte', 'pmssIntegerSettingFileRead', 'pmssIntegerSettingFileReadOrNull', 'pmssIntegerSettingFileParse',
+            ], 'function_exists'), <<<'PHP'
 function clearstatcache($real, $path) { observe(['clear', $real, $path], null, 'clear'); }
 function lstat($path) { return observe(['stat', $path], $GLOBALS['present'] ? [] : false, 'stat'); }
 function pmssReadRegularFileContentsVerified($path, $owner, $max) {
     return observe(['read', $path, $owner, $max], $GLOBALS['contents'], 'read');
 }
-PHP
-            .\pmssTestingFunctionExports(array_filter([
-                'pmssFilesystemPathHasNulByte', 'pmssIntegerSettingFileRead', 'pmssIntegerSettingFileReadOrNull', 'pmssIntegerSettingFileParse',
-            ], 'function_exists'), 'IntegerSettingReadFixture')
+PHP, ['observe', 'fault', 'operationObserve'])
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as [$nullable, $present, $contents, $parsed, $default, $stage, $errorType]) {
