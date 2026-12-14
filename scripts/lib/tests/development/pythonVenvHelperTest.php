@@ -7,6 +7,59 @@ require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 
 class PythonVenvHelperTest extends TestCase
 {
+    /** Venv python stub line: `python -m pip --version` answers like a real pip. */
+    private const PIP_VERSION_STUB = "if [ \"\$3\" = --version ]; then echo 'pip 24.0 from /venv'; fi\n";
+    private const PIP_ERR = '[ERR] pyLoad virtualenv missing pip after ensurepip; ensure python3-venv is installed and rerun update';
+
+    public function testRealVenvWithEmptyPipFilesIsRebuiltToAWorkingPip(): void
+    {
+        $python = \pmssCommandPath('python3');
+        $venvDir = $this->pmssMakeTempDir('pmss-python-venv-empty-pip-').'/venv';
+        $pip = \pmssBuildCommand($venvDir.'/bin/python', ['-m', 'pip', '--version']).' 2>/dev/null';
+        if ($python !== '') exec(\pmssBuildCommand($python, ['-m', 'venv', $venvDir]).' 2>&1', $created, $createRc);
+        $pipFiles = glob($venvDir.'/lib/python3*/site-packages/pip/__*.py') ?: [];
+        if ($pipFiles === []) throw new SkipTest('python3 venv with ensurepip unavailable');
+        foreach ($pipFiles as $file) file_put_contents($file, ''); // the reported state; metadata still says installed
+        exec($pip, $before, $beforeRc);
+        $this->assertSame([0, []], [$beforeRc, $before], 'empty pip exits 0 silently');
+        $messages = [];
+        // No index: the later tooling upgrade may fail offline; the repaired pip is what is asserted.
+        $this->pmssWithEnv(['PIP_NO_INDEX' => '1'], function () use (&$messages, $venvDir): void {
+            \pmssPythonVenvEnsure($venvDir, 'pyLoad', $this->pmssMakeArrayLogger($messages));
+        });
+        exec($pip, $after, $afterRc);
+        $this->assertSame([0, 1], [$afterRc, preg_match('/\Apip [0-9]/', (string) ($after[0] ?? ''))], 'pip works after repair');
+        $this->assertTrue(!in_array(self::PIP_ERR, $messages, true));
+    }
+
+    public function testSilentPipIsRebuiltWithVenvClearWhenEnsurepipDoesNotHelp(): void
+    {
+        $messages = [];
+        $venvDir = $this->pmssMakeTempDir('pmss-python-venv-silent-pip-');
+        $this->pmssWriteExecutableFile($venvDir.'/bin/python', "#!/bin/sh\n[ -f ".escapeshellarg($venvDir.'/rebuilt')." ] && ".self::PIP_VERSION_STUB."exit 0\n");
+        $stubPath = $this->pmssMakeExecutableStub('python3', "#!/bin/sh\n[ \"\$3\" = --clear ] && : > \"\$4/rebuilt\"\nexit 0\n", 'pmss-python-clear-');
+        $this->pmssResetRuntimeProfile();
+        $this->pmssWithPathPrefix($stubPath, function () use (&$messages, $venvDir): void {
+            $this->assertSame($venvDir.'/bin/python', \pmssPythonVenvEnsure($venvDir, 'FlexGet', $this->pmssMakeArrayLogger($messages)));
+        });
+        $this->assertEquals([], $messages);
+        $this->assertTrue($this->pmssFindProfileCommand('Bootstrapping pip in FlexGet virtualenv') !== null);
+        $this->assertSame(\pmssBuildCommand($stubPath.'/python3', ['-m', 'venv', '--clear', $venvDir]), $this->pmssFindProfileCommand('Rebuilding FlexGet virtualenv'));
+    }
+
+    public function testSymlinkedVenvIsNeverClearedThroughTheLink(): void
+    {
+        $messages = [];
+        $root = $this->pmssMakeTempDir('pmss-python-venv-linked-');
+        $this->pmssWriteExecutableFiles($root.'/target', ['bin/python' => "#!/bin/sh\nexit 0\n", 'keep' => 'data']);
+        $this->pmssCreateSymlinkOrSkip($root.'/target', $root.'/venv');
+        $stubPath = $this->pmssMakeExecutableStub('python3', "#!/bin/sh\n[ \"\$3\" = --clear ] && rm -f \"\$4/keep\"\nexit 0\n", 'pmss-python-link-');
+        $this->pmssWithPathPrefix($stubPath, function () use (&$messages, $root): void {
+            $this->assertSame('', \pmssPythonVenvEnsure($root.'/venv', 'pyLoad', $this->pmssMakeArrayLogger($messages)));
+        });
+        $this->assertTrue(is_file($root.'/target/keep') && in_array(self::PIP_ERR, $messages, true), 'link target keeps its contents');
+    }
+
     public function testCustomMissingPythonWarningOverridesDefaultLabelMessage(): void
     {
         $messages = [];
@@ -63,7 +116,7 @@ class PythonVenvHelperTest extends TestCase
     {
         $messages = [];
         $venvDir = $this->pmssMakeTempDir('pmss-python-venv-missing-cli-');
-        $this->pmssWriteExecutableFile($venvDir.'/bin/python', "#!/bin/sh\nexit 0\n");
+        $this->pmssWriteExecutableFile($venvDir.'/bin/python', "#!/bin/sh\n".self::PIP_VERSION_STUB."exit 0\n");
         $stubPath = $this->pmssMakeExecutableStub('python3', "#!/bin/sh\nexit 0\n", 'pmss-python-path-');
         $linkPath = $this->pmssMakeTempFile('pmss-flexget-link-');
 
@@ -87,7 +140,7 @@ class PythonVenvHelperTest extends TestCase
     {
         $messages = [];
         $venvDir = $this->pmssMakeTempDir('pmss-python-venv-link-cli-');
-        $this->pmssWriteExecutableFile($venvDir.'/bin/python', "#!/bin/sh\nexit 0\n");
+        $this->pmssWriteExecutableFile($venvDir.'/bin/python', "#!/bin/sh\n".self::PIP_VERSION_STUB."exit 0\n");
         $stubPath = $this->pmssMakeExecutableStub('python3', "#!/bin/sh\nexit 0\n", 'pmss-python-path-');
         $cliBin = $venvDir.'/bin/pyload';
         $linkPath = $this->pmssMakeTempDir('pmss-python-link-dir-').'/pyload';
@@ -107,7 +160,7 @@ class PythonVenvHelperTest extends TestCase
             );
         });
 
-        $this->assertEquals([], $messages);
+        $this->assertEquals([null, []], [$this->pmssFindProfileCommand('Bootstrapping pip'), $messages]);
         $this->assertTrue(is_link($linkPath), 'Expected installer to create a CLI symlink');
         $this->assertEquals($cliBin, readlink($linkPath));
         $this->assertSame(
@@ -120,7 +173,7 @@ class PythonVenvHelperTest extends TestCase
     {
         $messages = [];
         $venvDir = $this->pmssMakeTempDir('pmss-python-venv-link-fail-');
-        $this->pmssWriteExecutableFile($venvDir.'/bin/python', "#!/bin/sh\nexit 0\n");
+        $this->pmssWriteExecutableFile($venvDir.'/bin/python', "#!/bin/sh\n".self::PIP_VERSION_STUB."exit 0\n");
         $cliBin = $venvDir.'/bin/pyload';
         $this->pmssWriteExecutableFile($cliBin, "#!/bin/sh\nexit 0\n");
         $linkPath = $venvDir.'/missing-parent/pyload';
@@ -143,7 +196,7 @@ class PythonVenvHelperTest extends TestCase
         $messages = [];
         $venvDir = $this->pmssMakeTempDir('pmss-python-venv-failed-install-');
         $this->pmssWriteExecutableFiles($venvDir.'/bin', [
-            'python' => "#!/bin/sh\nif [ \"\$5\" = bad-package ]; then exit 23; fi\nexit 0\n",
+            'python' => "#!/bin/sh\n".self::PIP_VERSION_STUB."if [ \"\$5\" = bad-package ]; then exit 23; fi\nexit 0\n",
             'pyload' => "#!/bin/sh\nexit 0\n",
         ]);
         $linkPath = $this->pmssMakeTempDir('pmss-python-failed-link-').'/pyload';
@@ -174,7 +227,7 @@ class PythonVenvHelperTest extends TestCase
         $messages = [];
         $venvDir = $this->pmssMakeTempDir('pmss-python-venv-failed-tooling-');
         $this->pmssWriteExecutableFiles($venvDir.'/bin', [
-            'python' => "#!/bin/sh\nif [ \"\$5\" = pip ]; then exit 23; fi\nexit 0\n",
+            'python' => "#!/bin/sh\n".self::PIP_VERSION_STUB."if [ \"\$5\" = pip ]; then exit 23; fi\nexit 0\n",
             'pyload' => "#!/bin/sh\nexit 0\n",
         ]);
         $linkPath = $this->pmssMakeTempDir('pmss-python-tooling-link-').'/pyload';

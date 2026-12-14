@@ -26,6 +26,16 @@ function pmssPythonVenvBaseInputsAreSafe(string $venvDir, string $label, callabl
     return true;
 }
 
+/** True only when the venv python exists and pip reports a version, not just exit 0. */
+function pmssPythonVenvPipWorks(string $pythonBin): bool
+{
+    if (!is_file($pythonBin)) return false;
+    $out = [];
+    exec(pmssBuildCommand($pythonBin, ['-m', 'pip', '--version']).' 2>/dev/null', $out, $rc);
+
+    return $rc === 0 && preg_match('/\Apip [0-9]/', (string) ($out[0] ?? '')) === 1;
+}
+
 /**
  * Ensure a Python 3 venv exists at $venvDir with pip usable and upgraded.
  *
@@ -54,21 +64,21 @@ function pmssPythonVenvEnsure(
     }
 
     $pythonBin = rtrim($venvDir, '/').'/bin/python';
-    if (!is_file($pythonBin)) {
-        $log('[WARN] '.$label.' virtualenv missing python binary after creation');
-        return '';
-    }
-
-    // Determine if pip is actually importable, not just if a script exists.
-    exec(pmssBuildCommand($pythonBin, ['-m', 'pip', '--version']).' 1>/dev/null 2>&1', $out, $rc);
-    if ($rc !== 0) {
+    $usable = pmssPythonVenvPipWorks($pythonBin);
+    if (!$usable && is_file($pythonBin)) {
         runStep('Bootstrapping pip in '.$label.' virtualenv', pmssBuildCommand($pythonBin, ['-m', 'ensurepip', '--upgrade', '--default-pip']));
         // Emit minimal debug context to help diagnose odd hosts.
         runStep('Debug '.$label.' ensurepip context', pmssBuildCommand($pythonBin, ['-c', 'import sys,ensurepip; print(sys.version); print(getattr(ensurepip,"__file__","n/a"))']));
-        exec(pmssBuildCommand($pythonBin, ['-m', 'pip', '--version']).' 1>/dev/null 2>&1', $out, $rc);
+        $usable = pmssPythonVenvPipWorks($pythonBin);
+    }
+    // ensurepip keeps a pip whose files are empty when its metadata still says installed.
+    // venv --clear empties the directory itself, so never through a link (it would follow it).
+    if (!$usable && !is_link(rtrim($venvDir, '/')) && is_dir($venvDir)) {
+        runStep('Rebuilding '.$label.' virtualenv', pmssBuildCommand($python, ['-m', 'venv', '--clear', $venvDir]));
+        $usable = pmssPythonVenvPipWorks($pythonBin);
     }
 
-    if ($rc !== 0) {
+    if (!$usable) {
         $log('[ERR] '.$label.' virtualenv missing pip after ensurepip; ensure python3-venv is installed and rerun update');
         // List venv bin dir to aid debugging.
         @runStep('Debug '.$label.' venv bin listing', pmssBuildCommand('ls', ['-la', dirname($pythonBin)]).' || true');
