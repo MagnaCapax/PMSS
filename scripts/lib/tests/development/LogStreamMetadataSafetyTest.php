@@ -2,10 +2,9 @@
 /** Verify native log stream identities before console mirroring can be suppressed. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class LogStreamMetadataSafetyTest extends TestCase
+class LogStreamMetadataSafetyTest extends InputObservationTestCase
 {
     /** Pin scripts/lib/testing/processFixtureCapture.php result, trace and throwable contracts. */
     public function testOperationObserverResetsTraceAndPreservesResultsAndFaults(): void
@@ -78,13 +77,12 @@ PHP));
     /** Intercept scripts/lib/log/append.php metadata without probing or modifying real files. */
     private function fixtureScript(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('LogStreamMetadataFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return $this->pmssObservationLibraryFixture('LogStreamMetadataFixture', 'scripts/lib/log.php', <<<'PHP'
 function fstat($handle) { return observe('stream', $GLOBALS['open']); }
 function stat($path) { return observe($path, $GLOBALS['file']); }
 PHP
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/log.php',
-                'LogStreamMetadataFixture', ['log/append.php']).<<<'PHP'
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';',
+            ['observe', 'operationObserve'], ['log/append.php']).<<<'PHP'
 \PMSS\Testing\ProcessFixture\warningsThrow();
 $valid = ['dev' => 1, 'ino' => 2];
 PHP;

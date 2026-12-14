@@ -2,10 +2,9 @@
 /** Guard nginx watchdog cursor publication and recovery actions after stream observation failures. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class LighttpdNginxReaderCloseSafetyTest extends TestCase
+class LighttpdNginxReaderCloseSafetyTest extends InputObservationTestCase
 {
     private const MODES = ['failure', 'healthy', 'partial', 'baseline', 'rotation', 'empty', 'escalation'];
 
@@ -91,8 +90,8 @@ class LighttpdNginxReaderCloseSafetyTest extends TestCase
     /** Intercept scripts/lib/lighttpd/watchdogNginxLogReader.php without log paths or service operations. */
     private function observe(array $cases): array
     {
-        return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('NginxReaderCloseFixture',
-            ['caseStart', 'observe', 'releaseThenObserve', 'operationTrace']).<<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('NginxReaderCloseFixture',
+            'scripts/lib/lighttpd/watchdogNginxLogReader.php', <<<'PHP'
 function pmssRegularFilePathIsReadable($path) { return true; }
 function pmssPathTargetIsSafe($path, $links, $missing) { return true; }
 function pmssRegularFileOpenVerified($path, $entry, &$metadata) {
@@ -117,8 +116,7 @@ function pmssAtomicJsonFileWrite($path, $state, $mode) {
     $GLOBALS['published'][] = [$path, $state, $mode];
     return true;
 }
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/watchdogNginxLogReader.php', 'NginxReaderCloseFixture')
+PHP, ['caseStart', 'observe', 'releaseThenObserve', 'operationTrace'])
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 \PMSS\Testing\ProcessFixture\warningsThrow();
 $rows = [];

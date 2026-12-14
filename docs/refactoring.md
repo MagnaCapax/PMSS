@@ -1,5 +1,15 @@
 # Refactoring Guidelines
 
+Fourteen observation suites share `InputObservationTestCase::pmssObservationLibraryFixture()`
+for ordered namespace imports, caller-owned setup and isolated library loading.
+The warning-promoting observation helpers delegate to that same assembly; callers
+with different warning policies retain their exact handler and dependency order.
+Scenario catalogs, shims, imports, module order and assertions stay with each suite.
+Production runtime LOC delta: 0; test-support delta: +8; test delta: -31;
+combined PHP delta: -23. Behavior concepts delta: 0; assembly implementations: 15 → 1.
+Tests run on the testing VM/CI; devbox checks changed-file PHP syntax and source
+preservation. The protected harness and cooling-period files are unchanged.
+
 `scripts/startRtorrent` retains argument validation, prerequisite checks and the
 account start-lock lifetime. Its ordered `rtorrent/startLaunch.php`,
 `startPreflight.php` and `startRecovery.php` parts own command/stability helpers,

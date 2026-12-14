@@ -2,10 +2,9 @@
 /** Verify borrowed log stream lifetime across metadata observations using memory streams. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class LogStreamLifetimeSafetyTest extends TestCase
+class LogStreamLifetimeSafetyTest extends InputObservationTestCase
 {
     public function testRetiredStreamsCannotCertifyMatchingOrMalformedMetadata(): void
     {
@@ -80,8 +79,7 @@ PHP));
     /** Intercept scripts/lib/log/append.php metadata without touching standard streams or host files. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('LogStreamLifetimeFixture',
-            ['observe', 'releaseThenObserve', 'caseKinds', 'warningsThrow']).<<<'PHP'
+        return $this->pmssObservationLibraryFixture('LogStreamLifetimeFixture', 'scripts/lib/log.php', <<<'PHP'
 // Borrow a memory stream in place of the child's real console stream.
 function constant($name) { return $GLOBALS['handle']; }
 function fstat($handle) {
@@ -95,7 +93,6 @@ function stat($path) {
 warningsThrow();
 $valid = ['dev' => 7, 'ino' => 19];
 $events = $faults = [];
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/log.php', 'LogStreamLifetimeFixture', ['log/append.php']);
+PHP, ['observe', 'releaseThenObserve', 'caseKinds', 'warningsThrow'], ['log/append.php']);
     }
 }

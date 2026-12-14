@@ -2,12 +2,11 @@
 /** Cover raw inventory rejection in scripts/lib/storageHealth/common.php without device probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/storageHealth/common.php';
 
-class StorageHealthInventoryInputSafetyTest extends TestCase
+class StorageHealthInventoryInputSafetyTest extends InputObservationTestCase
 {
     private const ROW = 'sda disk 1 FixtureModel FIXTURESER 1T';
     private const DISK = ['path' => '/dev/sda', 'kname' => 'sda', 'rota' => 1,
@@ -105,11 +104,10 @@ PHP));
     /** Share scripts/lib/storageHealth/common.php capture interception without device or command access. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('StorageInventoryInputFixture', ['observe', 'operationObserve'])
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
+        return $this->pmssObservationLibraryFixture('StorageInventoryInputFixture', 'scripts/lib/storageHealth/common.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function pmssCommandCapture($command, $timeout) { return observe([$command, $timeout], $GLOBALS['result'], 'capture'); }
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/common.php', 'StorageInventoryInputFixture')
+PHP)
             .'$row = '.var_export(self::ROW, true).';';
     }
 }

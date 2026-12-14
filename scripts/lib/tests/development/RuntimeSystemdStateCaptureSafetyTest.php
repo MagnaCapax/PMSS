@@ -2,21 +2,19 @@
 /** Verify state capture evidence in scripts/lib/runtime/system.php without systemd or command execution. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-final class RuntimeSystemdStateCaptureSafetyTest extends TestCase
+final class RuntimeSystemdStateCaptureSafetyTest extends InputObservationTestCase
 {
     /** Load scripts/lib/runtime/system.php beside intercepted runtime and shell observations. */
     private function fixtureScript(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('RuntimeSystemdStateFixture', ['observe', 'operationObserve']).'require_once '
+        return $this->pmssObservationLibraryFixture('RuntimeSystemdStateFixture', 'scripts/lib/runtime/system.php', 'require_once '
             .var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function is_dir($path) { return observe(['runtime', $path], $GLOBALS['available'], 'runtime'); }
 function shell_exec($command) { return observe(['capture', $command], $GLOBALS['state'], 'capture'); }
 $GLOBALS['available'] = true;
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/system.php', 'RuntimeSystemdStateFixture');
+PHP);
     }
 
     public function testMalformedCapturesKeepEmptyFallbackWithoutConversionOrConsumption(): void

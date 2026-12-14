@@ -19,8 +19,16 @@ abstract class InputObservationTestCase extends TestCase
     protected function pmssObservationFixture(string $namespace, string $library, string $shims,
         array $functions = ['observe', 'operationObserve'], array $modules = []): string
     {
+        return $this->pmssObservationLibraryFixture($namespace, $library,
+            $shims."\n\\PMSS\\Testing\\ProcessFixture\\warningsThrow();", $functions, $modules);
+    }
+
+    /** Assemble imports, caller-owned setup and libraries without changing the caller's warning policy. */
+    protected function pmssObservationLibraryFixture(string $namespace, string $library, string $shims,
+        array $functions = ['observe', 'operationObserve'], array $modules = []): string
+    {
         return \PMSS\Testing\ProcessFixture\source($namespace, $functions)
-            .$shims."\n\\PMSS\\Testing\\ProcessFixture\\warningsThrow();"
+            .$shims
             .$this->pmssInlinePhpLibraryInNamespace($library, $namespace, $modules);
     }
 }

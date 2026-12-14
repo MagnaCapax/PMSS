@@ -2,10 +2,9 @@
 /** Verify regular-file read completion and metadata publication with isolated stream faults. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class RuntimeFileReadCompletionSafetyTest extends TestCase
+class RuntimeFileReadCompletionSafetyTest extends InputObservationTestCase
 {
     public function testContentsAndMetadataRequireSuccessfulClosure(): void
     {
@@ -28,8 +27,8 @@ class RuntimeFileReadCompletionSafetyTest extends TestCase
         }
         // Intercept every path probe and acquisition; only private memory streams are opened.
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('RuntimeReadCompletionFixture', ['observe', 'releaseThenObserve']).'require_once '.
-            var_export($this->pmssRepoPath('scripts/lib/runtime/filesystem.php'), true).";\n".<<<'PHP'
+            $this->pmssObservationLibraryFixture('RuntimeReadCompletionFixture', 'scripts/lib/runtime/filesystemRead.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime/filesystem.php'), true).";\n".<<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamOperationCapture;
 function clearstatcache($clear, $path) {}
 function lstat($path) { return $GLOBALS['stat']; }
@@ -46,8 +45,7 @@ function stream_get_contents($handle, $length = -1) {
     return $contents;
 }
 function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS['closeResult'] === true); }
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemRead.php', 'RuntimeReadCompletionFixture')
+PHP, ['observe', 'releaseThenObserve'])
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$bytes, $stat, $limit, $close, $read, $retired]) {

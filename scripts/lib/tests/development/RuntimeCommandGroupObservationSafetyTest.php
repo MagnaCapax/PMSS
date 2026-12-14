@@ -2,16 +2,15 @@
 /** Verify process-group identity and signal observations without launching or signaling processes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-final class RuntimeCommandGroupObservationSafetyTest extends TestCase
+final class RuntimeCommandGroupObservationSafetyTest extends InputObservationTestCase
 {
     /** Load the real gates beside intercepted OS calls and memory-stream process handles. */
     private function fixtureScript(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('CommandGroupObservationFixture', ['observe', 'processOpen', 'operationObserve'])
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
+        return $this->pmssObservationLibraryFixture('CommandGroupObservationFixture', 'scripts/lib/runtime/commandTimeout.php',
+            'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function get_resource_type($handle) {
     return $handle === ($GLOBALS['process'] ?? null) ? 'process' : \get_resource_type($handle);
 }
@@ -22,9 +21,7 @@ function posix_kill($pid, $signal) { return observe(['group', $pid, $signal], $G
 function proc_terminate($process, $signal) { return observe(['child', $signal], true, 'child'); }
 function microtime($asFloat) { throw new \RuntimeException('Invalid handle reached timeout clock'); }
 $missing = [];
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandTimeout.php',
-            'CommandGroupObservationFixture');
+PHP, ['observe', 'processOpen', 'operationObserve']);
     }
 
     public function testMalformedStatusCannotAuthorizeAGroupLookup(): void

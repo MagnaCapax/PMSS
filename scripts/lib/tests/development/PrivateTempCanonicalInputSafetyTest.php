@@ -2,10 +2,9 @@
 /** Guard allocated and canonical workspace paths before probes, ownership transfer or removal. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class PrivateTempCanonicalInputSafetyTest extends TestCase
+class PrivateTempCanonicalInputSafetyTest extends InputObservationTestCase
 {
     public function testMalformedCanonicalObservationsRefuseWithoutConversionOrRemoval(): void
     {
@@ -86,8 +85,8 @@ PHP));
     /** Intercept scripts/lib/runtime/filesystemTemp.php without filesystem writes or shell execution. */
     private function fixtureScript(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('PrivateTempCanonicalFixture', ['observe', 'operationObserve'])
-            .'require_once '.var_export(dirname(__DIR__, 2).'/runtime/filesystem.php', true).';'
+        return $this->pmssObservationLibraryFixture('PrivateTempCanonicalFixture', 'scripts/lib/runtime/filesystemTemp.php',
+            'require_once '.var_export(dirname(__DIR__, 2).'/runtime/filesystem.php', true).';'
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function sys_get_temp_dir() { return '/fixture'; }
 function realpath($path) {
@@ -118,8 +117,6 @@ function runCase($mode, $canonical) {
         static function ($description, $command) { return observe(['run', $description, $command], 0); }]];
     return operationObserve(__NAMESPACE__.'\\'.$function, $arguments);
 }
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace(
-            'scripts/lib/runtime/filesystemTemp.php', 'PrivateTempCanonicalFixture');
+PHP);
     }
 }

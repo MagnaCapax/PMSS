@@ -2,10 +2,9 @@
 /** Cover BFQ scheduler observation guards in scripts/lib/cgroup/readIopsStorage.php. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class CgroupBfqSchedulerInputSafetyTest extends TestCase
+class CgroupBfqSchedulerInputSafetyTest extends InputObservationTestCase
 {
     /** Malformed observations cannot prove either scheduler state or invoke conversion hooks. */
     public function testMalformedSchedulerReadsKeepUnknownResultWithoutConversion(): void
@@ -85,15 +84,13 @@ PHP
     /** Intercept all topology and file observations; no sysfs or command execution is needed. */
     private function fixtureScript(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('BfqSchedulerInputFixture', ['observe', 'operationObserve'])
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
+        return $this->pmssObservationLibraryFixture('BfqSchedulerInputFixture', 'scripts/lib/cgroup/readIopsStorage.php',
+            'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function pmssBlockDeviceLeaves($device, $root, $globber) {
     return observe(['topology', $device, $root], ['leaves' => array_keys($GLOBALS['schedulers']), 'complete' => true], 'topology');
 }
 function is_readable($path) { return observe(['readable', $path], $GLOBALS['readable'] ?? true, 'readable'); }
 function file_get_contents($path) { return observe(['read', $path], $GLOBALS['schedulers'][basename(dirname($path, 2))], 'read'); }
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace(
-            'scripts/lib/cgroup/readIopsStorage.php', 'BfqSchedulerInputFixture');
+PHP);
     }
 }

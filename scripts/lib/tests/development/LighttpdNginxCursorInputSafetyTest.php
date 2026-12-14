@@ -2,10 +2,9 @@
 /** Guard saved nginx watchdog cursor and recovery fields before coercion and seeking. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class LighttpdNginxCursorInputSafetyTest extends TestCase
+class LighttpdNginxCursorInputSafetyTest extends InputObservationTestCase
 {
     /** A complete malformed cursor must not consume evidence or authorize recovery. */
     public function testMalformedCursorFieldsCloseWithoutSeekingReadingOrPublishing(): void
@@ -79,7 +78,7 @@ class LighttpdNginxCursorInputSafetyTest extends TestCase
     private function observe(array $cases): array
     {
         return $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('NginxCursorFixture', ['observe', 'operationObserve']).<<<'PHP'
+            $this->pmssObservationLibraryFixture('NginxCursorFixture', 'scripts/lib/lighttpd/watchdogNginxLogReader.php', <<<'PHP'
 function pmssRegularFilePathIsReadable($path) { return true; }
 function pmssPathTargetIsSafe($path, $links, $missing) { return true; }
 function pmssRegularFileOpenVerified($path, $entry, &$metadata) {
@@ -95,8 +94,7 @@ function fclose($handle) { observe('close'); return \fclose($handle); }
 function pmssAtomicJsonFileWrite($path, $state, $mode) {
     observe('write'); $GLOBALS['published'][] = [$path, $state, $mode]; return true;
 }
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/watchdogNginxLogReader.php', 'NginxCursorFixture')
+PHP)
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
             .'$cases = '.var_export($cases, true).';$GLOBALS["text"] = '.var_export(self::LINE, true).';'.<<<'PHP'
 \PMSS\Testing\ProcessFixture\warningsThrow();

@@ -2,10 +2,9 @@
 /** Verify complete-write path refusals and writer contracts without filesystem writes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class RuntimeFileWriteInputSafetyTest extends TestCase
+class RuntimeFileWriteInputSafetyTest extends InputObservationTestCase
 {
     public function testUnusablePathsNeverReachEitherWriter(): void
     {
@@ -53,12 +52,11 @@ PHP
     private function writeFixture(): string
     {
         // Load the actual facade into the interception namespace; its includes stay library-relative.
-        return \PMSS\Testing\ProcessFixture\source('RuntimeFileWriteFixture', ['observe', 'operationObserve']).<<<'PHP'
+        return $this->pmssObservationLibraryFixture('RuntimeFileWriteFixture', 'scripts/lib/runtime/filesystem.php', <<<'PHP'
 function file_put_contents($path, $bytes, $flags) { return observe(['native', $path, $bytes, $flags], $GLOBALS['result'], 'write'); }
 $writer = static function ($path, $bytes) {
     return observe(['callback', $path, $bytes, func_num_args()], $GLOBALS['result'], 'write');
 };
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'RuntimeFileWriteFixture');
+PHP);
     }
 }

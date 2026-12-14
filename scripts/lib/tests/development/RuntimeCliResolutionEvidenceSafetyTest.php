@@ -2,15 +2,14 @@
 /** Verify canonical path and probe evidence in scripts/lib/runtime/cli.php without host filesystem access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-final class RuntimeCliResolutionEvidenceSafetyTest extends TestCase
+final class RuntimeCliResolutionEvidenceSafetyTest extends InputObservationTestCase
 {
     /** Intercept only acquisition; retain the real resolver, path rules and exception messages. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('CliResolutionEvidenceFixture', ['operationObserve']).'require_once '
+        return $this->pmssObservationLibraryFixture('CliResolutionEvidenceFixture', 'scripts/lib/runtime/cli.php', 'require_once '
             .var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).'; require_once '
             .var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 // The separately evaluated library keeps its namespace without inheriting outer imports.
@@ -29,8 +28,7 @@ function resolveObserve($base = '/fixture/base', $relative = 'util/target.php') 
 $base = '/fixture/canonical'; $script = '/fixture/canonical/util/target.php';
 $directory = $file = true;
 PHP
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/cli.php', 'CliResolutionEvidenceFixture');
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';', ['operationObserve']);
     }
 
     public function testMalformedCanonicalPathsStopBeforeProbesOrConversion(): void

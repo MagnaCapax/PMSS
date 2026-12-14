@@ -2,11 +2,10 @@
 /** Verify ioping capture evidence and timeout fallbacks without launching probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
-class IopingCaptureSafetyTest extends TestCase
+class IopingCaptureSafetyTest extends InputObservationTestCase
 {
     public function testMalformedContainersStatusesAndConsumedFieldsRemainUnavailable(): void
     {
@@ -97,7 +96,7 @@ PHP));
     /** Intercept scripts/lib/runtime/ioping.php lookup and capture; no host command or lock is used. */
     private function fixture(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('IopingCaptureSafetyFixture', ['observe', 'operationObserve']).'require_once '
+        return $this->pmssObservationLibraryFixture('IopingCaptureSafetyFixture', 'scripts/lib/runtime/ioping.php', 'require_once '
             .var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function pmssCommandPath($name) { return $name === 'ioping' ? '/fixture/bin/ioping' : ''; }
 function pmssCommandCapture($command, $timeout) {
@@ -111,7 +110,6 @@ function captureObserve($capture) {
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .'require_once '.var_export(dirname(__DIR__, 2).'/runtime.php', true).';'
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/ioping.php', 'IopingCaptureSafetyFixture');
+            .'require_once '.var_export(dirname(__DIR__, 2).'/runtime.php', true).';');
     }
 }

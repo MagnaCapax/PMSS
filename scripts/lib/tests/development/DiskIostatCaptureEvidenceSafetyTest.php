@@ -2,17 +2,16 @@
 /** Verify scripts/lib/diskIostat.php capture evidence before parsing or publication. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-final class DiskIostatCaptureEvidenceSafetyTest extends TestCase
+final class DiskIostatCaptureEvidenceSafetyTest extends InputObservationTestCase
 {
     private const PREFIX = [['discover'], ['sample', ['sda']], ['build', ['sda']], ['capture', 'fixture-iostat', 180]];
 
     /** Isolate the controller: observe every downstream effect without host probes or writes. */
     private function fixtureScript(): string
     {
-        return \PMSS\Testing\ProcessFixture\source('DiskIostatCaptureEvidenceFixture', ['operationObserve', 'warningsThrow']).<<<'PHP'
+        return $this->pmssObservationLibraryFixture('DiskIostatCaptureEvidenceFixture', 'scripts/lib/diskIostat.php', <<<'PHP'
 class RuntimeException extends \RuntimeException {}
 function pmssDiskIostatDiscoverDevices() { $GLOBALS['events'][] = ['discover']; return ['sda']; }
 function pmssDiskIostatSampleDevices($devices) { $GLOBALS['events'][] = ['sample', $devices]; return $devices; }
@@ -36,8 +35,8 @@ function collect($response, $runner = null) {
 }
 PHP
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/diskIostat.php', 'DiskIostatCaptureEvidenceFixture');
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';',
+            ['operationObserve', 'warningsThrow']);
     }
 
     public function testMalformedFieldsStopBeforeParsingWithoutConversionOrStreamConsumption(): void
