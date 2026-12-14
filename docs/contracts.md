@@ -2139,7 +2139,7 @@ trust checks, commands, diagnostics and failure behavior are preserved.
   - Refuses unsafe stale binary paths and stops before package installation if removal fails.
 
 - openvpn.php
-  - Seeds EasyRSA into `/etc/openvpn/easy-rsa`, writes vars, builds server certs/DH, renews an expired or soon-expiring server leaf under the existing CA after a PKI backup, renders server config from template, restarts service; writes client `.ovpn` and `ca.crt` to `/home`, packs `openvpn-config.tgz` into skeleton and updates user homes.
+  - Seeds EasyRSA into `/etc/openvpn/easy-rsa`, writes vars, builds server certs/DH, renews an expired or soon-expiring server leaf under the existing CA after a PKI backup, regenerates a missing, empty or undecodable `pki/dh.pem` under the existing CA after a PKI backup (checked on every run, including the already-configured fast path, so a file that OpenVPN cannot load never survives an update), renders server config from template, restarts service; writes client `.ovpn` and `ca.crt` to `/home`, packs `openvpn-config.tgz` into skeleton and updates user homes.
   - Client profiles and artifact names use the hostname as given when it contains a dot; bare hostnames gain `.pulsedmedia.com`. The system status artifact probe uses the same rule.
 
 - rclone.php
@@ -2629,7 +2629,10 @@ Automation often invokes these utilities; below are expected inputs and effects.
 
 - scripts/util/systemTest.php
   - Behavior: Read-only probe of system readiness (binary versions, config presence);
-    intended post-provision.
+    intended post-provision. When `/etc/openvpn/openvpn.conf` exists it also reports
+    `OpenVPN service`: OK for `openvpn@openvpn` active (running), WARN for any other
+    state, such as `activating (auto-restart)` with its restart count; no row when the
+    unit is not installed, systemd gives no answer, or it is stopped and disabled.
 
 - ~/bin/support <message> (etc/skel/bin/pmssSupport/supportCommand.php)
   - Behavior: Saves a read-only support snapshot under `/home/<user>/.support/requests/` and submits the same snapshot to the configured support inbox.

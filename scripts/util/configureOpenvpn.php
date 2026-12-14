@@ -15,6 +15,7 @@
 
 require_once __DIR__.'/../lib/update/runtime/commands.php';
 require_once __DIR__.'/../lib/openvpn/certificates.php';
+require_once __DIR__.'/../lib/openvpn/dhParameters.php';
 // Shared runtime helpers are loaded directly above; package installation for
 // OpenVPN/EasyRSA remains owned by the central package phase.
 
@@ -42,16 +43,22 @@ $bundleTgz    = '/etc/skel/www/openvpn-config.tgz';
 $serverCert   = $easyRsaDir.'/pki/issued/server.crt';
 $serverCertificateRenewalPlan = pmssOpenvpnServerCertificateRenewalPlan($serverCert);
 $serverCertificateRenewalNeeded = (bool) $serverCertificateRenewalPlan['renew'];
+// An empty or corrupt pki/dh.pem crash-loops OpenVPN, so it must also defeat the fast path.
+$dhRepairPlan = pmssOpenvpnDhParametersRepairPlan($easyRsaDir);
 
 // Fast-path using the same binary/config/artifact checks expected by systemTest.
 $alreadyConfigured = pmssCommandPath('openvpn') !== ''
     && is_file($serverConf)
     && is_file($serverCert)
     && !$serverCertificateRenewalNeeded
+    && !$dhRepairPlan['repair']
     && (!$clientArtifactsEnabled || (is_file($clientOvpn) && is_file($clientCrt) && is_file($bundleTgz)));
 if ($alreadyConfigured) {
     pmssLogStatus('SKIP', 'OpenVPN already configured; skipping provisioning', 0);
     return;
+}
+if ($dhRepairPlan['repair']) {
+    logmsg('[INFO] OpenVPN DH parameters '.$dhRepairPlan['reason'].'; regeneration required');
 }
 if ($serverCertificateRenewalNeeded) {
     logmsg('[INFO] OpenVPN server certificate '.$serverCertificateRenewalPlan['reason'].'; renewal required');
@@ -129,6 +136,17 @@ if ($serverCertificateRenewalNeeded && file_exists($easyRsaDir.'/easyrsa') && fi
         }
     } else {
         logmsg('[WARN] OpenVPN server certificate renewal skipped because PKI backup failed');
+    }
+}
+
+// 5c) Replace unusable DH parameters under the existing CA; step 5 just built them for a new PKI.
+$dhRepairPlan = pmssOpenvpnDhParametersRepairPlan($easyRsaDir);
+if ($dhRepairPlan['repair']) {
+    $dhRepairCommand = pmssOpenvpnDhParametersRepairCommand($easyRsaDir);
+    if ($dhRepairCommand === '') {
+        logmsg('[WARN] OpenVPN DH parameter repair skipped because command construction failed');
+    } else {
+        runStep('Regenerating OpenVPN DH parameters ('.$dhRepairPlan['reason'].') after PKI backup', $dhRepairCommand);
     }
 }
 

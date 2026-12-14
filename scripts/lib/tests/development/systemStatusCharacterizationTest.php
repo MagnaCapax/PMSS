@@ -669,6 +669,30 @@ final class SystemStatusCharacterizationTest extends TestCase
         }
     }
 
+    public function testSystemStatusReportsAnOpenvpnRestartLoopRightAfterTheClientArtifacts(): void
+    {
+        $dependencies = $this->buildSystemStatusDependencies();
+        $baseIsFile = $dependencies['isFile'];
+        $baseRunCommand = $dependencies['runCommand'];
+        $dependencies['isFile'] = static function (string $path) use ($baseIsFile): bool {
+            return $path === '/etc/openvpn/openvpn.conf' || $baseIsFile($path);
+        };
+        $dependencies['runCommand'] = static function (string $command) use ($baseRunCommand): string {
+            return strpos($command, 'systemctl show openvpn@openvpn') === 0
+                ? "LoadState=loaded\nActiveState=activating\nSubState=auto-restart\nUnitFileState=enabled\nNRestarts=746589"
+                : $baseRunCommand($command);
+        };
+
+        $checks = pmssSystemStatusChecks($dependencies);
+        $names = array_column($checks, 'name');
+        $artifacts = array_search('OpenVPN client artifacts', $names, true);
+
+        $this->assertSame('OpenVPN service', $names[$artifacts + 1]);
+        $this->assertSame('WARN', $checks[$artifacts + 1]['status']);
+        $this->assertStringContainsString('activating (auto-restart)', $checks[$artifacts + 1]['detail']);
+        $this->assertSame(count(pmssSystemStatusChecks($this->buildSystemStatusDependencies())) + 1, count($checks), 'one extra row only');
+    }
+
     public function testCliScriptsUseSharedComponentStatusHelper(): void
     {
         $componentSource = $this->pmssReadRepoFile('scripts/util/componentStatus.php');

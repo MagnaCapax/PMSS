@@ -52,6 +52,30 @@ function pmssSystemStatusOpenvpnClientArtifactCheck(callable $isFile, string $ho
         : pmssStatus('OpenVPN client artifacts', 'WARN', 'missing: '.implode(', ', $missing));
 }
 
+/**
+ * Check that a configured OpenVPN server is running rather than restart-looping.
+ *
+ * Returns null when there is nothing to judge: no server config, no systemd
+ * answer, a unit that is not installed, or one that is stopped and disabled on purpose.
+ */
+function pmssSystemStatusOpenvpnServiceCheck(callable $isFile, callable $runCommand): ?array
+{
+    if (!$isFile('/etc/openvpn/openvpn.conf')) return null;
+    $show = $runCommand('systemctl show openvpn@openvpn -p LoadState -p ActiveState -p SubState -p UnitFileState -p NRestarts 2>/dev/null');
+    $property = static function (string $name) use ($show): string {
+        return is_string($show) && preg_match('/^'.$name.'=(\S*)$/m', $show, $match) === 1 ? $match[1] : '';
+    };
+    $active = $property('ActiveState'); $sub = $property('SubState');
+    if ($active === '' || $property('LoadState') === 'not-found') return null;
+    if ($active === 'active' && $sub === 'running') return pmssStatus('OpenVPN service', 'OK', 'openvpn@openvpn active (running)');
+    if ($active === 'inactive' && $property('UnitFileState') === 'disabled') return null;
+    $restarts = $property('NRestarts');
+    return pmssStatus('OpenVPN service', 'WARN', sprintf(
+        'openvpn@openvpn %s (%s)%s; configured but not running, see journalctl -u openvpn@openvpn',
+        $active, $sub === '' ? 'unknown' : $sub, $restarts === '' ? '' : ', '.$restarts.' automatic restarts'
+    ));
+}
+
 /** Collect an ordered report, projecting shared observations only once. */
 function pmssStatusChecks(array $context, bool $includeSystem): array
 {
@@ -78,6 +102,8 @@ function pmssStatusChecks(array $context, bool $includeSystem): array
         $checks[] = pmssStatus('Sources codename match', $componentSourcesMatch ? 'OK' : 'WARN', $componentSourcesMatch ? 'sources.list references '.$codename : sprintf('%s not present in sources.list', $codename));
     }
     $checks[] = pmssSystemStatusOpenvpnClientArtifactCheck($isFile, (string) $readFile('/etc/hostname'));
+    $openvpnService = pmssSystemStatusOpenvpnServiceCheck($isFile, $context['runCommand']);
+    if ($openvpnService !== null) $checks[] = $openvpnService;
     $apps = ['flexget' => ['FlexGet', 'flexget'], 'pyload' => ['pyLoad', 'pyLoad']];
     foreach ($apps as $app => [$label]) {
         $path = '/opt/'.$app.'/bin/'.$app;
