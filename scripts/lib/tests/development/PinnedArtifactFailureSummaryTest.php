@@ -51,7 +51,8 @@ class PinnedArtifactFailureSummaryTest extends LibraryFixtureTestCase
     {
         $root = $this->pmssMakeTempDir('pmss-artifact-summary-', 0700);
         // Only the download runner and temp-file failure are injected; hashing and cleanup are real.
-        $script = $this->pmssLibraryFixture('PinnedArtifactFailureFixture', 'scripts/lib/update/apps/remoteBinary/artifact.php',
+        $result = $this->pmssExecInlinePhp($this->pmssLibraryFixture('PinnedArtifactFailureFixture',
+            'scripts/lib/update/apps/remoteBinary/artifact.php',
             ' $root = '.var_export($root, true).';'
             .'$cases = '.var_export($cases, true).'; $dryRun = '.var_export($dryRun, true).';'.<<<'PHP'
 function logmsg(string $message): void { echo $message."\n"; }
@@ -71,8 +72,7 @@ function runStep(string $description, string $path): int
     return 0;
 }
 PHP
-        );
-        $script .= <<<'PHP'
+        ).<<<'PHP'
 foreach ($cases as [$mode, $label]) {
     $url = $mode === 'url' ? 'http://example.invalid/artifact' : 'https://example.invalid/artifact';
     $pin = $mode === 'pin' ? 'invalid' : ($mode === 'checksum' ? str_repeat('a', 64) : hash('sha256', 'payload'));
@@ -83,8 +83,7 @@ foreach ($cases as [$mode, $label]) {
     echo 'result='.json_encode($result)."\n";
 }
 echo "later steps finished\n";
-PHP;
-        $result = $this->pmssExecInlinePhp($script);
+PHP);
         $this->assertSame(0, $result['rc'], $result['output']);
         $this->assertSame([], glob($root.'/*'), 'Artifacts must be cleaned before shutdown reporting');
         return $result['output'];

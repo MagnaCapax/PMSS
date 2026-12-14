@@ -47,7 +47,8 @@ class RepositoryRefreshCharacterizationTest extends LibraryFixtureTestCase
 
     private function fixture(array $state): array
     {
-        $script = $this->pmssLibraryFixture('RepositoryRefreshFixture', 'scripts/lib/update/apt.php', 'require_once '
+        return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('RepositoryRefreshFixture',
+            'scripts/lib/update/apt.php', 'require_once '
             .var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 function logmsg($message) {}
 function logMessage($message) { $GLOBALS['events'][] = ['log', $message]; }
@@ -88,12 +89,11 @@ function runStep($description, $command) {
 }
 function touch($path) { $GLOBALS['events'][] = ['touch', $path]; return true; }
 PHP
-            , ['repositories.php', 'aptSources.php', 'aptMaintenance.php', 'repositoryDocker.php', 'repositorySonarr.php']);
-        $script .= '$GLOBALS["state"] = '.var_export($state, true).'; $GLOBALS["events"] = []; $GLOBALS["started"] = [];'
+            , ['repositories.php', 'aptSources.php', 'aptMaintenance.php', 'repositoryDocker.php', 'repositorySonarr.php'])
+            .'$GLOBALS["state"] = '.var_export($state, true).'; $GLOBALS["events"] = []; $GLOBALS["started"] = [];'
             .'$GLOBALS["files"] = ["/sources.list" => "current"];'
             .'foreach (["jessie", "buster", "bullseye", "bookworm", "trixie"] as $suite) $GLOBALS["files"]["/config/template.sources.".$suite] = $suite;'
             .'[$result, $error] = \\pmssTestingOperationSnapshot(__NAMESPACE__."\\\\pmssRefreshRepositories", ["debian", $GLOBALS["state"]["version"], __NAMESPACE__."\\\\logMessage"]);'
-            .'echo json_encode(["result" => $result, "events" => $GLOBALS["events"], "error" => $error[1] ?? null]);';
-        return $this->pmssRunInlinePhpJson($script);
+            .'echo json_encode(["result" => $result, "events" => $GLOBALS["events"], "error" => $error[1] ?? null]);');
     }
 }

@@ -47,7 +47,7 @@ PHP
             [false, 0, ['lighttpd', 'php-cgi'], 0, []],
             [false, 7, ['lighttpd', 'php-cgi'], 0, []],
         ] as $case) {
-            $script = '$case = '.var_export($case, true).';'.<<<'PHP'
+            $result = $this->auditHarness('$case = '.var_export($case, true).';'.<<<'PHP'
 $checks = [];
 $rc = pmssUserLifecycleWebStackStartAndVerify('unsuspend', 'fixtur01', $case[0],
     static function ($action, $user, $step, $command, $dry) use ($case): int { return $case[1]; },
@@ -56,8 +56,7 @@ $rc = pmssUserLifecycleWebStackStartAndVerify('unsuspend', 'fixtur01', $case[0],
         return in_array($process, $case[2], true);
     });
 echo json_encode(['rc' => $rc, 'checks' => $checks, 'events' => $GLOBALS['events']]);
-PHP;
-            $result = $this->auditHarness($script);
+PHP);
             $this->pmssAssertArraySubsetSame(['rc' => $case[3], 'checks' => $case[0] ? [] : ['lighttpd', 'php-cgi']], $result);
             if ($case[4] === null) {
                 $this->assertSame([], $result['events']);
@@ -73,7 +72,8 @@ PHP;
 
     private function auditHarness(string $body): array
     {
-        $script = $this->pmssLibraryFixture('LifecycleAuditFixture', 'scripts/lib/userLifecycle.php',
+        return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('LifecycleAuditFixture',
+            'scripts/lib/userLifecycle.php',
             'require_once '.var_export($this->pmssRepoPath('scripts/lib/userLifecycle.php'), true).';'.<<<'PHP'
 $GLOBALS['events'] = []; $GLOBALS['allowed'] = true; $GLOBALS['argv'] = ['fixture.php', 'fixtur01'];
 function pmssUserLogAllowed() { return $GLOBALS['allowed']; }
@@ -86,7 +86,6 @@ function date($format) { return 'fixed'; }
 function getenv($key) {
     return ['SUDO_USER' => 'operator', 'SSH_CONNECTION' => 'connection', 'PMSS_CORRELATION_ID' => 'correlation'][$key] ?? false;
 }
-PHP, ['user/lifecycleLog.php', 'user/lifecycleServices.php']);
-        return $this->pmssRunInlinePhpJson($script.$body);
+PHP, ['user/lifecycleLog.php', 'user/lifecycleServices.php']).$body);
     }
 }

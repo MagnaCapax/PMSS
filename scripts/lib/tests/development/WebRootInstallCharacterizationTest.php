@@ -17,18 +17,19 @@ class WebRootInstallCharacterizationTest extends FunctionObservationTestCase
             'pmssUserMigrateWebRootBasenameCollapsePath', 'pmssUserMigrateWebRootPath',
             'pmssUserMigrateWebRootState', 'pmssUserWebRootReconcileInstallFile',
             'pmssUserWebRootReconcileFull', 'pmssUserWebRootReconcileLogSummary', 'pmssUserReconcileWebRoot'];
-        $script = 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'
+        $this->assertSame(['', array_fill(0, count($functions), true)], $this->pmssRunInlinePhpJson(
+            'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'
             .'[, $output] = pmssTestingStdoutCapture(static function () { require '.var_export(dirname(__DIR__, 2).'/update/users/webRoot.php', true)
             .';require '.var_export(dirname(__DIR__, 2).'/update/users/webRootReconcile.php', true)
             .'; }); echo json_encode([$output,array_map("function_exists",'
-            .var_export($functions, true).')]);';
-        $this->assertSame(['', array_fill(0, count($functions), true)], $this->pmssRunInlinePhpJson($script));
+            .var_export($functions, true).')]);'));
     }
 
     public function testStreamedInstallRetainsCommandsBytesRefusalsAndFaults(): void
     {
         // Export the real installer; no account command or filesystem mutation runs here.
-        $script = $this->pmssObservationFunctionsFixture('WebRootInstallFixture', ['pmssUserWebRootReconcileInstallFile'],
+        [$rows, $withoutStats] = $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture(
+            'WebRootInstallFixture', ['pmssUserWebRootReconcileInstallFile'],
             'require_once '.var_export(dirname(__DIR__, 2).'/runtime/commandShell.php', true).';'
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 use function pmssTestingOperationCapture;
@@ -42,8 +43,7 @@ function pmssUserWebRootMigrationRun($user, $home, $paths, $command, $content) {
     if ($GLOBALS['mode'] === 'run-throw') throw $GLOBALS['fault'];
     return $GLOBALS['mode'] !== 'refused';
 }
-PHP, []);
-        $script .= <<<'PHP'
+PHP, []).<<<'PHP'
 $results = [];
 foreach (['success', 'refused', 'missing', 'no-account', 'read-throw', 'run-throw'] as $mode) {
     foreach (['', "panel\0\xff\n"] as $body) foreach ([false, true] as $noReplace) {
@@ -70,8 +70,7 @@ $stats = null;
 $ok = pmssUserWebRootReconcileInstallFile('/fixture/skel/panel.php', '/fixture/home/www/panel.php',
     0755, false, $stats, 'fixtur01', '/fixture/home');
 echo json_encode([$results, [$ok, $stats]]);
-PHP;
-        [$rows, $withoutStats] = $this->pmssRunInlinePhpJson($script);
+PHP);
         $this->assertSame([[true, null], 48], [$withoutStats, count($rows)]);
         foreach ($rows as [$mode, $body, $noReplace, $result, $stats, $events, $caught]) {
             $throws = in_array($mode, ['read-throw', 'run-throw'], true);

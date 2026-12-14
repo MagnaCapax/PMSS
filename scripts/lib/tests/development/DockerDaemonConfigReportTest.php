@@ -53,8 +53,9 @@ final class DockerDaemonConfigReportTest extends LibraryFixtureTestCase
     {
         $home = $this->pmssMakeTempDir('pmss-docker-config-owner-');
         $path = $this->pmssWriteFile($home.'/.config/docker/daemon.json', '{}');
-        $script = $this->pmssLibraryFixture('DockerConfigOwnershipFixture',
-            'scripts/lib/agentDiagnostics/dockerDaemonConfig.php', <<<'PHP'
+        $this->assertSame(['config_dir_foreign_owner', 'unchecked', 'unchecked'],
+            $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('DockerConfigOwnershipFixture',
+                'scripts/lib/agentDiagnostics/dockerDaemonConfig.php', <<<'PHP'
 function lstat($path) {
     $foreign = $GLOBALS['kind'] === 'directory' && basename($path) === 'docker';
     return ['mode' => 0040700, 'uid' => $GLOBALS['uid'] + ($foreign ? 1 : 0)];
@@ -62,8 +63,7 @@ function lstat($path) {
 function is_readable($path) { return $GLOBALS['kind'] !== 'home'; }
 function is_file($path) { return true; }
 PHP
-        );
-        $script .= '$home = '.var_export($home, true).';'.<<<'PHP'
+            ).'$home = '.var_export($home, true).';'.<<<'PHP'
 $result = [];
 // Directory stats simulate account ownership; the real file has a different UID.
 $GLOBALS['uid'] = \fileowner($home) + 1;
@@ -72,9 +72,7 @@ foreach (['directory', 'file', 'home'] as $kind) {
     $result[] = pmssDockerDaemonConfigInspect(['uid' => $GLOBALS['uid'], 'dir' => $home])['reason'];
 }
 echo json_encode($result);
-PHP;
-        $this->assertSame(['config_dir_foreign_owner', 'unchecked', 'unchecked'],
-            $this->pmssRunInlinePhpJson($script));
+PHP));
         $this->assertSame('{}', file_get_contents($path));
     }
 
@@ -91,19 +89,18 @@ PHP;
     public function testEmptyCliPrintsCountsBeforeFailingWithoutHostQueries(): void
     {
         $source = $this->pmssReadRepoFile('scripts/util/dockerDaemonConfigCheck.php');
-        $script = <<<'PHP'
+        $root = $this->pmssMakeTempDir('pmss-docker-config-empty-cli-');
+        $harness = $root.'/check.php';
+        $this->pmssWriteExecutablePhpFile($harness, <<<'PHP'
 namespace DockerConfigEmptyCliFixture;
 class UserConfigStore {}
 function pmssTestModeEnabled() { return true; }
 function pmssRequireHomeMounted($context) {}
 function pmssManagedHomeUsersList() { return []; }
 function pmssCgroupMode() { return 'v1'; }
-PHP;
-        $script .= str_replace('__DIR__', var_export(dirname($this->pmssRepoPath('scripts/util/dockerDaemonConfigCheck.php')), true),
-            substr($source, strpos($source, '<?php') + 5));
-        $root = $this->pmssMakeTempDir('pmss-docker-config-empty-cli-');
-        $harness = $root.'/check.php';
-        $this->pmssWriteExecutablePhpFile($harness, $script);
+PHP
+            .str_replace('__DIR__', var_export(dirname($this->pmssRepoPath('scripts/util/dockerDaemonConfigCheck.php')), true),
+                substr($source, strpos($source, '<?php') + 5)));
         $result = $this->pmssExecShellCommand($this->pmssBuildArgvCommand([PHP_BINARY, $harness]), [], '2>/dev/null');
         $this->assertSame(1, $result['rc']);
         $this->pmssAssertArraySubsetSame(['enumerated' => 0, 'docker_enabled' => 0, 'checked' => 0, 'unchecked' => 0,
