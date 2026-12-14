@@ -4,6 +4,14 @@ PMSS splits tests into two tiers:
 - Development: `php scripts/lib/tests/development/Runner.php` — hermetic, fast, no network/system mutation.
 - Production: `php scripts/lib/tests/production/Runner.php` — read-only probes on live hosts after provisioning.
 
+`RuntimeMeminfoCaptureSafetyTest` intercepts reads and matching in
+`scripts/lib/runtime/filesystemHost.php`. Malformed capture containers or non-text
+field/counter captures are skipped before decoding or key insertion, retaining
+valid siblings, duplicate precedence and the missing-total zero fallback. Native
+captures keep units, leading zeroes, integer bounds and ordering; observation
+throwables retain their identity. Run it on the testing machine; devbox checks
+changed-file PHP syntax only.
+
 `RuntimeCommandTimeoutEnvironmentSafetyTest` intercepts environment reads and
 writes in `scripts/lib/runtime/commandEnvironment.php`. A saved override must be
 string text or native `false` before temporary installation or callback dispatch;

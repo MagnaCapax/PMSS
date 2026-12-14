@@ -9,6 +9,9 @@ function pmssProcMeminfoFieldsRead(string $path = '/proc/meminfo'): array
         if (strpos($line, "\0") !== false) continue;
         // Require a complete kernel counter, not a numeric prefix of corrupt text.
         if (preg_match('/\A(\w+):\s+(\d+)(?:\s+kB)?\s*\z/', $line, $matches) !== 1) continue;
+        // Only textual field and counter captures may reach decoding or become array keys.
+        if (!is_array($matches) || !is_string($matches[1] ?? null)
+            || !is_string($matches[2] ?? null)) continue;
         // An oversized sample cannot prove available memory; retain missing-field fallbacks.
         $value = pmssUnsignedDecimalIntParse($matches[2]);
         if ($value !== null) $fields[$matches[1]] = $value;
