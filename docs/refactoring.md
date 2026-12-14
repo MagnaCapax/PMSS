@@ -2363,3 +2363,17 @@ no new behavior lock was added, and the simplification objective remains unmet.
 Only this record changed. Documentation diff/whitespace review applies; no
 PHP/shell syntax checks or deleted-symbol searches apply. Tests remain on the
 testing VM/CI; cooling-period and protected harness paths remain unchanged.
+
+The 2026-12-14 mode-3 survey reviewed the tracked source-size inventory and
+older quota, cleanup, tracker, MOTD, traffic/resource reporting, iostat,
+read-IOPS allocation, installer, service and web-rendering owners. The socket
+watchdog's retry cadence is already shared; connection success and post-restart
+listener coverage retain separate evidence policies, and ADR 0209 explicitly
+preserves the stale-index path's two state clears. Read-IOPS allocation already
+shares charged-pool and water-fill traversal across its two projections.
+No safe, substantial net-negative restructuring was established within the
+20-file/2,000-line budget. The uncertainty stop applies: cumulative runtime LOC
+delta 0; concepts delta 0; no new behavior lock; simplification remains unmet.
+Only this survey record changed. Documentation diff/whitespace review applies;
+no PHP/shell files or symbols changed. Test execution stays on the testing VM/CI;
+cooling-period and protected harness paths remain unchanged.
