@@ -85,15 +85,8 @@ PHP));
             foreach ([0, 1] as $kind) $expected[] = [null, true, $events];
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
-foreach (['match', 'segments', 'target', 'directory', 'link'] as $phase) {
-    foreach (caseKinds([$phase => 'path observation fault']) as $kind) {
-        [[$value, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-            [__NAMESPACE__.'\\pmssLogWritePathIsSafe', ['/fixture/events.log']]);
-        $rows[] = [$value, $caught === $faults[$phase], $events];
-    }
-}
-echo json_encode($rows);
+echo json_encode(operationFaultRows(array_fill_keys(['match', 'segments', 'target', 'directory', 'link'],
+    'path observation fault'), __NAMESPACE__.'\\pmssLogWritePathIsSafe', ['/fixture/events.log']));
 PHP));
     }
 
@@ -113,6 +106,6 @@ function pmssLockFilePathIsSafe($path) { $GLOBALS['paths'][] = $path; return obs
 function is_dir($path) { $GLOBALS['paths'][] = $path; return observe('directory', $GLOBALS['results']['directory']); }
 function is_link($path) { $GLOBALS['paths'][] = $path; return observe('link', $GLOBALS['results']['link']); }
 PHP
-            , ['observe', 'operationObserve', 'caseKinds', 'warningsThrow']);
+            , ['observe', 'operationObserve', 'operationFaultRows', 'warningsThrow']);
     }
 }

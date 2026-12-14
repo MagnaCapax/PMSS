@@ -79,15 +79,8 @@ PHP));
             foreach ([0, 1] as $kind) $expected[] = [null, true, $events];
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
-foreach (['space', 'ipv4', 'shape'] as $phase) {
-    foreach (caseKinds([$phase => 'matcher fault']) as $kind) {
-        [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-            [__NAMESPACE__.'\\pmssHostnameIsValid', ['node.example.test']]);
-        $rows[] = [$result, $caught === $GLOBALS['faults'][$phase], $events];
-    }
-}
-echo json_encode($rows);
+echo json_encode(operationFaultRows(array_fill_keys(['space', 'ipv4', 'shape'], 'matcher fault'),
+    __NAMESPACE__.'\\pmssHostnameIsValid', ['node.example.test']));
 PHP));
     }
 
@@ -106,6 +99,6 @@ function hostnameObserve($hostname = 'node.example.test', $allow = true) {
     return operationObserve(__NAMESPACE__.'\\pmssHostnameIsValid', [$hostname, $allow]);
 }
 PHP
-        , ['observe', 'operationObserve', 'caseKinds', 'warningsThrow']);
+        , ['observe', 'operationObserve', 'operationFaultRows', 'warningsThrow']);
     }
 }

@@ -82,15 +82,8 @@ PHP));
             foreach ([0, 1] as $kind) $expected[] = [null, true, $events];
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
-foreach (['match', 'probe', 'read'] as $phase) {
-    foreach (caseKinds([$phase => 'observation fault']) as $type) {
-        [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-            [__NAMESPACE__.'\\pmssColonRecordFieldsLookup', ['/fixture/records', 'fixtur01']]);
-        $rows[] = [$result, $caught === $GLOBALS['faults'][$phase], $events];
-    }
-}
-echo json_encode($rows);
+echo json_encode(operationFaultRows(array_fill_keys(['match', 'probe', 'read'], 'observation fault'),
+    __NAMESPACE__.'\\pmssColonRecordFieldsLookup', ['/fixture/records', 'fixtur01']));
 PHP));
     }
 
@@ -111,6 +104,6 @@ function lookupObserve($name = 'fixtur01', $minimum = 2, $skip = true) {
     return operationObserve(__NAMESPACE__.'\\pmssColonRecordFieldsLookup', ['/fixture/records', $name, $minimum, $skip]);
 }
 PHP
-        , ['observe', 'operationObserve', 'caseKinds', 'warningsThrow']);
+        , ['observe', 'operationObserve', 'operationFaultRows', 'warningsThrow']);
     }
 }

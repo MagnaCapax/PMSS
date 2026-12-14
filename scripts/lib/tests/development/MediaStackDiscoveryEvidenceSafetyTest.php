@@ -72,11 +72,9 @@ PHP
             [true, ['directory', 'file']], [true, ['directory', 'file']]],
             $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
-foreach (['directory', 'file'] as $phase) {
-    foreach (caseKinds([$phase => 'fixture fault']) as $type) {
-        [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\discoveryObserve', [false, false]);
-        $rows[] = [$result === null && $caught === $GLOBALS['faults'][$phase], $GLOBALS['events']];
-    }
+foreach (operationFaultRows(array_fill_keys(['directory', 'file'], 'fixture fault'),
+    __NAMESPACE__.'\\discoveryObserve', [false, false]) as [$result, $sameFault, $events]) {
+    $rows[] = [$result === null && $sameFault, $events];
 }
 echo json_encode($rows);
 PHP
@@ -101,6 +99,6 @@ function discoveryObserve($directory, $file) {
     return operationObserve(static function () { return array_keys(pmssMediaStackWatchdogExpectedApps('/fixture/home')); });
 }
 PHP
-        , ['observe', 'caseKinds', 'operationObserve']);
+        , ['observe', 'operationFaultRows', 'operationObserve']);
     }
 }

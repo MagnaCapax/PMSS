@@ -75,13 +75,9 @@ PHP));
             $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach (['pmssCliEntrypointRelativePathIsSafe', 'pmssCliEntrypointScriptResolve'] as $function) {
-    foreach (caseKinds(['match' => 'path matcher fault']) as $kind) {
-        $arguments = $function === 'pmssCliEntrypointScriptResolve'
-            ? ['/fixture/base', 'util/target.php'] : ['util/target.php'];
-        [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-            [__NAMESPACE__.'\\'.$function, $arguments]);
-        $rows[] = [$result, $caught === $GLOBALS['faults']['match'], $events];
-    }
+    $arguments = $function === 'pmssCliEntrypointScriptResolve'
+        ? ['/fixture/base', 'util/target.php'] : ['util/target.php'];
+    array_push($rows, ...operationFaultRows(['match' => 'path matcher fault'], __NAMESPACE__.'\\'.$function, $arguments));
 }
 echo json_encode($rows);
 PHP));
@@ -105,6 +101,6 @@ function realpath($path) { observe(['realpath', $path]); return $path; }
 function is_dir($path) { observe(['directory', $path]); return true; }
 function is_file($path) { observe(['file', $path]); return true; }
 PHP
-            , ['observe', 'operationObserve', 'caseKinds', 'warningsThrow']);
+            , ['observe', 'operationObserve', 'operationFaultRows', 'warningsThrow']);
     }
 }

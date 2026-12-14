@@ -78,13 +78,8 @@ PHP));
         $this->assertSame(array_fill(0, 2, [null, true, ['match']]),
             $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $GLOBALS['matching'] = true;
-$rows = [];
-foreach (caseKinds(['match' => 'matching fault']) as $type) {
-    [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-        [__NAMESPACE__.'\\pmssSystemStatsJbd2DirectoryFor', ['md1', ['md1-8']]]);
-    $rows[] = [$result, $caught === $GLOBALS['faults']['match'], $events];
-}
-echo json_encode($rows);
+echo json_encode(operationFaultRows(['match' => 'matching fault'],
+    __NAMESPACE__.'\\pmssSystemStatsJbd2DirectoryFor', ['md1', ['md1-8']]));
 PHP));
     }
 
@@ -104,6 +99,6 @@ function pmssReadRegularFileContents($path) {
 function readlink($path) { return observe('link', '../../devices/md1'); }
 function scandir($path) { return observe('scan', $GLOBALS['entries']); }
 PHP
-            , ['observe', 'operationObserve', 'caseKinds', 'warningsThrow'], ['observe.php']);
+            , ['observe', 'operationObserve', 'operationFaultRows', 'warningsThrow'], ['observe.php']);
     }
 }

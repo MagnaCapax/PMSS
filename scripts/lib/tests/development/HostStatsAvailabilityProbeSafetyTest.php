@@ -73,13 +73,12 @@ PHP));
         $this->assertSame(array_fill(0, 12, true), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $checks = [];
 foreach (['stats', 'disk', 'latency'] as $kind) foreach (['gate', 'acquire'] as $stage) {
-    foreach (caseKinds([$stage => 'probe failure']) as $type) {
-        [[$value, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-            [__NAMESPACE__.'\\'.functionName($kind), ['/fixture/target']]);
+    foreach (operationFaultRows([$stage => 'probe failure'], __NAMESPACE__.'\\'.functionName($kind), ['/fixture/target'])
+        as [$value, $sameFault, $events]) {
         $expected = gateEvents($kind, '/fixture/target');
         if ($stage === 'acquire') $expected[] = $kind === 'latency'
             ? ['latency', '/fixture/target', true] : ['read', '/fixture/target'];
-        $checks[] = $value === null && $caught === $GLOBALS['faults'][$stage] && $events === $expected;
+        $checks[] = $value === null && $sameFault && $events === $expected;
     }
 }
 echo json_encode($checks);
@@ -103,6 +102,6 @@ function pmssReadRegularFileContents($path) { return file_get_contents($path); }
 function pmssIopingMedianMs($path, $keep) { return observe(['latency', $path, $keep], 1.25, 'acquire'); }
 $GLOBALS['available'] = true; $GLOBALS['mode'] = false;
 PHP
-            , ['observe', 'operationObserve', 'caseKinds'], ['../diskIostat/observe.php']);
+            , ['observe', 'operationObserve', 'operationFaultRows'], ['../diskIostat/observe.php']);
     }
 }

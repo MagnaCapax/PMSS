@@ -82,15 +82,9 @@ PHP));
             foreach ([0, 1] as $unused) $expected[] = [null, true, $events];
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
 $GLOBALS['path'] = '/fixture/bin';
-foreach (['apt', 'compound', 'assignment', 'path'] as $phase) {
-    foreach (caseKinds([$phase => 'matcher fault']) as $kind) {
-        [$value, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssCommandBashInvocation', ['apt-get update']);
-        $rows[] = [$value, $caught === $GLOBALS['faults'][$phase], $GLOBALS['events']];
-    }
-}
-echo json_encode($rows);
+echo json_encode(operationFaultRows(array_fill_keys(['apt', 'compound', 'assignment', 'path'], 'matcher fault'),
+    __NAMESPACE__.'\\pmssCommandBashInvocation', ['apt-get update']));
 PHP));
     }
 
@@ -122,6 +116,6 @@ function preg_match($pattern, $subject, &$matches = null) {
 function getenv($key) { observe('getenv'); return $GLOBALS['path']; }
 function pmssLockChildClosePrefix() { observe('locks'); return 'close-fds; '; }
 PHP
-        , ['observe', 'caseKinds']);
+        , ['observe', 'operationFaultRows']);
     }
 }

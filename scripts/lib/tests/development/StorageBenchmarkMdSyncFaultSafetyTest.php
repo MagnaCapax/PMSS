@@ -71,19 +71,13 @@ PHP));
     {
         return $this->pmssRunInlinePhpJson($this->fixture().'$phases = '.var_export($phases, true).';$preflight = '
             .var_export($preflight, true).';'.<<<'PHP'
-$rows = [];
 $function = $preflight ? 'storageBenchmarkIdlePreflight' : 'storageBenchmarkMdSyncBusy';
 $arguments = $preflight ? ['/fixture/evidence.jsonl', ['run_id' => 'fixture'], '/fixture/target', 100, 85]
     : ['/fixture/sys/block///'];
-foreach ($phases as $phase) {
-    foreach (caseKinds([$phase => 'observation fault']) as $kind) {
-        $GLOBALS['action'] = 'resync';
-        [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-            [__NAMESPACE__.'\\'.$function, $arguments]);
-        $rows[] = [$result, $caught === $GLOBALS['faults'][$phase], $events];
-    }
-}
-echo json_encode($rows);
+echo json_encode(operationFaultRows(array_fill_keys($phases, 'observation fault'), static function () use ($function, $arguments) {
+    $GLOBALS['action'] = 'resync';
+    return (__NAMESPACE__.'\\'.$function)(...$arguments);
+}));
 PHP);
     }
 
@@ -106,6 +100,6 @@ function storageBenchmarkIostatUtilPctRead($path) { return observe(['util', $pat
 function pmssEnvTrimmed($name, $default) { return observe(['root', $name, $default], '/fixture/sys/block', 'root'); }
 function storageBenchmarkAppendJsonLine($path, $entry) { observe(['append', $path, $entry], null, 'append'); }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP, ['caseStart', 'caseKinds', 'observe', 'operationObserve']);
+PHP, ['caseStart', 'operationFaultRows', 'observe', 'operationObserve']);
     }
 }
