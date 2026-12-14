@@ -2646,11 +2646,11 @@ media_stack_start_apps() {
 	media_stack_start_servarr_app "radarr" "Radarr" "Radarr.dll" "--nobrowser"
 	media_stack_start_servarr_app "prowlarr" "Prowlarr" "Prowlarr.dll" "--nobrowser"
 	media_stack_start_tmux_app "sabnzbd" "$HOME/.bin/sabnzbd/sabnzbd/SABnzbd.py" \
-		"source $HOME/.bin/sabnzbd/bin/activate && cd \"$HOME/.bin/sabnzbd/sabnzbd\" && nice -n 19 python3 SABnzbd.py -b 0 -f $HOME/.config/sabnzbd/sabnzbd.ini 2>&1 | tee -a \"$HOME/.config/sabnzbd/sabnzbd.log\"" \
+		". $HOME/.bin/sabnzbd/bin/activate && cd \"$HOME/.bin/sabnzbd/sabnzbd\" && nice -n 19 python3 SABnzbd.py -b 0 -f $HOME/.config/sabnzbd/sabnzbd.ini 2>&1 | tee -a \"$HOME/.config/sabnzbd/sabnzbd.log\"" \
 		"SABnzbd not found at $HOME/.bin/sabnzbd/sabnzbd/SABnzbd.py"
 	if media_stack_cloudplow_config_ensure; then
 		media_stack_start_tmux_app "cloudplow" "$HOME/.bin/cloudplow/cloudplow/cloudplow.py" \
-			"source $HOME/.bin/cloudplow/bin/activate && python3 $HOME/.bin/cloudplow/cloudplow/cloudplow.py run --config=$HOME/.config/cloudplow/config.json --loglevel=DEBUG --cachefile=$HOME/.config/cloudplow/cache.db --logfile=$HOME/.config/cloudplow/cloudplow.log" \
+			". $HOME/.bin/cloudplow/bin/activate && python3 $HOME/.bin/cloudplow/cloudplow/cloudplow.py run --config=$HOME/.config/cloudplow/config.json --loglevel=DEBUG --cachefile=$HOME/.config/cloudplow/cache.db --logfile=$HOME/.config/cloudplow/cloudplow.log" \
 			"Cloudplow not found at $HOME/.bin/cloudplow/cloudplow/cloudplow.py"
 	fi
 	media_stack_start_tmux_app "autobrr" "$HOME/.bin/autobrr/autobrr" \
@@ -2782,7 +2782,7 @@ media_stack_secure_sabnzbd() {
 
 	media_stack_stop_app_for_auth "$app" "SABnzbd.py"
 	media_stack_start_tmux_app "$app" "$HOME/.bin/sabnzbd/sabnzbd/SABnzbd.py" \
-		"source $HOME/.bin/sabnzbd/bin/activate && cd \"$HOME/.bin/sabnzbd/sabnzbd\" && nice -n 19 python3 SABnzbd.py -b 0 -f $config_file 2>&1 | tee -a \"$datadir/sabnzbd.log\"" \
+		". $HOME/.bin/sabnzbd/bin/activate && cd \"$HOME/.bin/sabnzbd/sabnzbd\" && nice -n 19 python3 SABnzbd.py -b 0 -f $config_file 2>&1 | tee -a \"$datadir/sabnzbd.log\"" \
 		"SABnzbd not found at $HOME/.bin/sabnzbd/sabnzbd/SABnzbd.py"
 	media_stack_secure_marker_print "$app"
 }
@@ -3263,8 +3263,8 @@ alias sonarr='\''tmux new-session -d -s "sonarr" "export DOTNET_ROOT=\"$HOME/.bi
 alias radarr='\''tmux new-session -d -s "radarr" "export DOTNET_ROOT=\"$HOME/.bin/dotnet\"; \"$HOME/.bin/dotnet/dotnet\" \"$HOME/.bin/Radarr/Radarr.dll\" --nobrowser --data=\"$HOME/.config/radarr\""'\''
 alias prowlarr='\''tmux new-session -d -s "prowlarr" "export DOTNET_ROOT=\"$HOME/.bin/dotnet\"; \"$HOME/.bin/dotnet/dotnet\" \"$HOME/.bin/Prowlarr/Prowlarr.dll\" --nobrowser --data=\"$HOME/.config/prowlarr\""'\''
 
-alias cloudplow='\''tmux new-session -d -s "cloudplow" "source $HOME/.bin/cloudplow/bin/activate && python3 $HOME/.bin/cloudplow/cloudplow/cloudplow.py run --config=$HOME/.config/cloudplow/config.json --loglevel=DEBUG --cachefile=$HOME/.config/cloudplow/cache.db --logfile=$HOME/.config/cloudplow/cloudplow.log"'\''
-alias sabnzbd='\''tmux new-session -d -s "sabnzbd" "source $HOME/.bin/sabnzbd/bin/activate && nice -n 19 python3 $HOME/.bin/sabnzbd/sabnzbd/SABnzbd.py -b 0 -f $HOME/.config/sabnzbd/sabnzbd.ini"'\''' 'PMSS Media stack aliases'
+alias cloudplow='\''tmux new-session -d -s "cloudplow" ". $HOME/.bin/cloudplow/bin/activate && python3 $HOME/.bin/cloudplow/cloudplow/cloudplow.py run --config=$HOME/.config/cloudplow/config.json --loglevel=DEBUG --cachefile=$HOME/.config/cloudplow/cache.db --logfile=$HOME/.config/cloudplow/cloudplow.log"'\''
+alias sabnzbd='\''tmux new-session -d -s "sabnzbd" ". $HOME/.bin/sabnzbd/bin/activate && nice -n 19 python3 $HOME/.bin/sabnzbd/sabnzbd/SABnzbd.py -b 0 -f $HOME/.config/sabnzbd/sabnzbd.ini"'\''' 'PMSS Media stack aliases'
 
 # Lighttpd config (use $HOSTNAME)
 if [[ $DRY_RUN -eq 0 ]]; then
