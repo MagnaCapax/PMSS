@@ -23,6 +23,14 @@ bytes. `IopingTargetInputSafetyTest` covers these boundaries and replacement fau
 without host probes; execution stays on the testing machine, with changed-file
 PHP syntax checks on the devbox.
 
+The shared size decoder in `scripts/lib/runtime/values.php` requires an array
+with string magnitude and unit captures before numeric conversion or unit lookup.
+Malformed capture shapes retain the unavailable `null` result without offset or
+conversion hooks. Native captures, including the empty unit, retain size options,
+zero values, overflow rejection and MiB projection (ADR 0220).
+`RuntimeSizeCaptureSafetyTest` intercepts matching without host probes; execute
+it on the testing machine, with changed-file PHP syntax checks on the devbox.
+
 Ioping sample and systemd duration extraction require a native positive integer
 match count before consuming captures. Malformed counts and zero matches retain
 the empty sample list or unavailable duration/quota, even when captures remain

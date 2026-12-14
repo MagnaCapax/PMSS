@@ -58,6 +58,9 @@ function pmssParseSizeToBytes(string $value, bool $wholeNumberOnly = false, bool
     $numberPattern = $wholeNumberOnly ? '[0-9]+' : '[0-9]+(?:\.[0-9]+)?';
     $suffixPattern = $allowBareBinarySuffix ? '(?:i?B?)?' : '(?:i?B)?';
     if (preg_match('/^('.$numberPattern.')\s*([KMGTPE]?)'.$suffixPattern.'$/i', $value, $matches) !== 1) return null;
+    // A successful status alone cannot supply the textual magnitude and optional unit.
+    if (!is_array($matches) || !is_string($matches[1] ?? null)
+        || !is_string($matches[2] ?? null)) return null;
     $powers = ['' => 0, 'K' => 1, 'M' => 2, 'G' => 3, 'T' => 4, 'P' => 5, 'E' => 6];
     $bytes = (float) $matches[1] * pow(1024, $powers[strtoupper($matches[2])]);
     // Both decimal conversion and unit scaling can overflow; unavailable sizes stay nullable.
