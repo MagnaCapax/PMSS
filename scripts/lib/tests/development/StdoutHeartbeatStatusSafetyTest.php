@@ -2,19 +2,17 @@
 /** Verify native running evidence in scripts/lib/runtime/stdoutHeartbeat.php without real children. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once dirname(__DIR__, 2).'/testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-final class StdoutHeartbeatStatusSafetyTest extends TestCase
+final class StdoutHeartbeatStatusSafetyTest extends InputObservationTestCase
 {
     /** Malformed acquisition cannot publish a child or transfer ownership of a foreign resource. */
     public function testNonProcessAcquisitionSkipsRegistrationPollingAndCleanup(): void
     {
         // Shared capture also checks closed handles, conversion hooks and retained stream ownership.
         $this->assertSame([[20, []], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('HeartbeatAcquisitionFixture', ['warningsThrow'])
-            .'require_once '
-            .var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
+            $this->pmssObservationLibraryFixture('HeartbeatAcquisitionFixture', 'scripts/lib/runtime/stdoutHeartbeat.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function getmypid() { return 1234; }
 function proc_open($command, $descriptor, &$pipes) {
     $GLOBALS['events'][] = 'open';
@@ -25,7 +23,7 @@ function proc_get_status($process) { throw new \RuntimeException('Unexpected pol
 function proc_terminate($process) { throw new \RuntimeException('Unexpected termination'); }
 function proc_close($process) { throw new \RuntimeException('Unexpected reaping'); }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/stdoutHeartbeat.php', 'HeartbeatAcquisitionFixture').<<<'PHP'
+            , ['warningsThrow']).<<<'PHP'
 warningsThrow();
 echo json_encode(\pmssTestingTextContainerCapture('process', static function ($containers, $stream) {
     $context = \stream_context_create();
@@ -61,9 +59,8 @@ PHP));
         $rows = array_fill(0, 18, [null, false, false, null, false, false, $events]);
         $rows[] = [42, true, true, null, false, false, $events];
         $this->assertSame([$rows, 0, true, 0], $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('HeartbeatRunningFixture',
-                ['caseStart', 'observe', 'processOpen', 'releaseThenObserve', 'resourcesLive', 'resourcesClose', 'warningsThrow'])
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
+            $this->pmssObservationLibraryFixture('HeartbeatRunningFixture', 'scripts/lib/runtime/stdoutHeartbeat.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function getmypid() { return 1234; }
 function proc_open($command, $descriptor, &$pipes) {
     observe(['open', $command, $descriptor], null, 'open');
@@ -75,8 +72,7 @@ function proc_get_status($process) { return observe('status', $GLOBALS['status']
 function proc_terminate($process) { return observe('terminate', true); }
 function proc_close($process) { return releaseThenObserve('close', $process, 0); }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/stdoutHeartbeat.php',
-                'HeartbeatRunningFixture', ['commandProcess.php']).<<<'PHP'
+            , ['caseStart', 'observe', 'processOpen', 'releaseThenObserve', 'resourcesLive', 'resourcesClose', 'warningsThrow'], ['commandProcess.php']).<<<'PHP'
 warningsThrow();
 $object = \pmssTestingStringableValue('1', new \RuntimeException('Unexpected conversion'));
 $stream = \pmssTestingMemoryStreamCreate('fixture bytes');

@@ -1,11 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** Heartbeat ownership faults use memory streams without spawning or signalling a child. */
-final class StdoutHeartbeatCleanupSafetyTest extends TestCase
+final class StdoutHeartbeatCleanupSafetyTest extends InputObservationTestCase
 {
     public function testStartupAndStopFaultsStillReleaseTheChild(): void
     {
@@ -31,7 +30,8 @@ final class StdoutHeartbeatCleanupSafetyTest extends TestCase
                 [$started ? 42 : null, null, $started ? true : null, false, false,
                     $events, [true, true], true, $failure === '' ? null : $failure.' failure', true]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('HeartbeatCleanupFixture', ['caseKinds', 'observe', 'operationCapture', 'processOpen', 'releaseThenObserve', 'resourcesClose']).<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            $this->pmssObservationLibraryFixture('HeartbeatCleanupFixture', 'scripts/lib/runtime/stdoutHeartbeat.php', <<<'PHP'
 function getmypid() { return 1234; }
 function proc_open($command, $descriptor, &$pipes) {
     observe('open');
@@ -49,8 +49,7 @@ function proc_close($process) {
     return releaseThenObserve('close', $process, 0);
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/stdoutHeartbeat.php',
-            'HeartbeatCleanupFixture', ['commandProcess.php'])
+            , ['caseKinds', 'observe', 'operationCapture', 'processOpen', 'releaseThenObserve', 'resourcesClose'], ['commandProcess.php'])
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$phase, $cleanupPhase, $cleanupType])

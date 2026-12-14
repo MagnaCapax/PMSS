@@ -2,10 +2,9 @@
 /** Verify owned-child recovery after reap faults in scripts/lib/cgroup/userSliceMemsw.php. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
-class UserSliceMemswProcessCleanupSafetyTest extends TestCase
+class UserSliceMemswProcessCleanupSafetyTest extends InputObservationTestCase
 {
     public function testReapFaultsRetainOwnershipCleanupAndThrowablePrecedence(): void
     {
@@ -24,7 +23,7 @@ class UserSliceMemswProcessCleanupSafetyTest extends TestCase
             array_push($expected, ...array_fill(0, 2, [$case === 'success' ? true : null, true, $events, false, false]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('MemswProcessCleanupFixture', ['caseKinds', 'observe', 'processOpen', 'releaseThenObserve', 'resourcesClose']).<<<'PHP'
+            $this->pmssObservationLibraryFixture('MemswProcessCleanupFixture', 'scripts/lib/runtime/commandProcess.php', <<<'PHP'
 // In-memory handles replace the pipe and child; no process or sysfs operation runs.
 function function_exists($name) { return $name !== 'proc_terminate' || $GLOBALS['case'] !== 'unavailable'; }
 function proc_open($command, $descriptor, &$pipes) {
@@ -47,8 +46,7 @@ function proc_close($handle) {
     return observe($stage, 0);
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandProcess.php',
-                'MemswProcessCleanupFixture', ['../cgroup/userSliceMemsw.php'])
+            , ['caseKinds', 'observe', 'processOpen', 'releaseThenObserve', 'resourcesClose'], ['../cgroup/userSliceMemsw.php'])
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case => $stages) {

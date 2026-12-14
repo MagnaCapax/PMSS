@@ -1,11 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** Diagnostic faults must not retain private stderr descriptors or launch real children. */
-class StderrCaptureSafetyTest extends TestCase
+class StderrCaptureSafetyTest extends InputObservationTestCase
 {
     public function testBothCommandHelpersCloseCaptureOnDiagnosticFailures(): void
     {
@@ -38,7 +37,7 @@ class StderrCaptureSafetyTest extends TestCase
             }
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('StderrCaptureFixture', ['observe', 'caseFailures']).<<<'PHP'
+            $this->pmssObservationLibraryFixture('StderrCaptureFixture', 'scripts/lib/lighttpd/accountPath.php', <<<'PHP'
 // Account validation stays hermetic, including on hosts without POSIX functions.
 function function_exists($name) { return in_array($name, ['posix_getpwnam', 'posix_geteuid'], true) || \function_exists($name); }
 function posix_getpwnam($name) { return ['uid' => 12345]; }
@@ -72,8 +71,7 @@ function fclose($handle) {
     return \fclose($handle);
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/accountPath.php',
-                'StderrCaptureFixture', ['rootStagePublish.php', '../runtime/commandProcess.php']).<<<'PHP'
+            , ['observe', 'caseFailures'], ['rootStagePublish.php', '../runtime/commandProcess.php']).<<<'PHP'
 $results = [];
 foreach (['account', 'publish'] as $helper) {
     foreach (['success', 'child-failed', 'unavailable', 'unlink-failed', 'launch-failed', 'rewind-failed', 'read-failed',

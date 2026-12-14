@@ -1,11 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** Exercise scripts/lib/rtorrent/portReservation.php without allocating real ports or files. */
-class RtorrentPortReservationCleanupSafetyTest extends TestCase
+class RtorrentPortReservationCleanupSafetyTest extends InputObservationTestCase
 {
     public function testExclusiveReservationsRollBackAfterCloseAndReadabilityFaults(): void
     {
@@ -49,7 +48,7 @@ class RtorrentPortReservationCleanupSafetyTest extends TestCase
                 [$message === null ? 4000 : null, $message, true, false, $events, $open, $removed]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('RtorrentPortReservationCleanupFixture', ['caseKinds', 'observe', 'operationMessageTrace', 'pipeOpen', 'releaseThenObserve']).<<<'PHP'
+            $this->pmssObservationLibraryFixture('RtorrentPortReservationCleanupFixture', 'scripts/lib/rtorrent/portReservation.php', <<<'PHP'
 class RuntimeException extends \RuntimeException {}
 function pmssPathTargetIsSafe($path, $absolute) { return true; }
 function pmssDirEnsureExists($path, $mode) { return true; }
@@ -71,7 +70,7 @@ function unlink($path) {
     return observe('unlink', $GLOBALS['case'] !== 'unlink-false');
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/portReservation.php', 'RtorrentPortReservationCleanupFixture')
+            , ['caseKinds', 'observe', 'operationMessageTrace', 'pipeOpen', 'releaseThenObserve'])
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$case, $phase, $cleanupType])

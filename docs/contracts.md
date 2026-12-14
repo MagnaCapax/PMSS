@@ -3298,6 +3298,9 @@ applying the [fixture compression guidance](refactoring.md).
   completion-marker and bandwidth-write fixtures use `pmssObservationLibraryFixture()`
   for the same assembly with caller-owned warning policy. Imports, dependency
   order, shims, scenarios and assertions stay unchanged.
+  Heartbeat status/cleanup, port-reservation cleanup, memsw process cleanup and
+  stderr-capture fixtures also use it, retaining explicit import lists and sibling
+  module order. Heartbeat status checks promote warnings only after library loading.
 - Stream-close fixtures share `pmssTestingMemoryStreamClose()` for event recording,
   native release, throwable identity and boolean results. Its default tuple event
   and successful result stay compatible; callers retain scalar/index events,
