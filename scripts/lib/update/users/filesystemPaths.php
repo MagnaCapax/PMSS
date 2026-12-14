@@ -47,6 +47,8 @@ function pmssUserRemoveLegacyOpenClawInstaller(string $user, string $home, strin
 
 /**
  * Restore the skeleton's data/watch links without replacing user content.
+ * The account creates the links (ADR 0121), so they are account-owned and a
+ * name planted after the checks makes `ln -sT` fail instead of being followed.
  */
 function pmssUserEnsureWebRootSymlinks(array $ctx): void
 {
@@ -77,7 +79,8 @@ function pmssUserEnsureWebRootSymlinks(array $ctx): void
             logMessage("[user:{$user}] Unable to prepare home/{$directory} for www/{$directory} symlink");
             continue;
         }
-        if (@symlink($target, $link)) {
+        if (pmssUserWebRootMigrationRun($user, $home, [$link],
+            'ln -sT -- '.escapeshellarg($target).' '.escapeshellarg($link))) {
             logMessage("[user:{$user}] Restored www/{$directory} symlink");
         } else {
             logMessage("[user:{$user}] Unable to restore www/{$directory} symlink");
