@@ -302,6 +302,17 @@ LIGHTTPD;
         }
     }
 
+    public function testFastcgiBinEnvironmentGivesPanelStartedAppsAUtf8Locale(): void
+    {
+        $template = $this->pmssReadRepoFile('etc/seedbox/config/template.lighttpd');
+        $rendered = \pmssLighttpdRenderUserConfig($template, 'fixtureacct', 31234, 0, 0, ['maxProcs' => 2, 'children' => 6]);
+
+        // libtorrent counts the locale as UTF-8 only when LANG ends in .UTF-8; bin-copy-environment forwards no LANG.
+        $this->assertSame(1, preg_match('/"bin-environment"\s*=>\s*\((.*?)\n\s*\),/s', $rendered, $block));
+        $this->assertSame(1, preg_match_all('/"LANG"\s*=>\s*"([^"]+)"/', $block[1], $lang));
+        $this->assertSame('.UTF-8', substr($lang[1][0], -6));
+    }
+
     public function testPhpIniContentRendererAppendsMissingDirectives(): void
     {
         $updated = \pmssLighttpdApplyPhpIniContent("engine = On\n", 'fixtureuser', 256);

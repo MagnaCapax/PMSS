@@ -181,7 +181,11 @@ fastcgi.server += ( ".php" =>
                 "max-load-per-proc"     => 6,
                 "bin-environment" => (
                     "PHP_FCGI_CHILDREN" => "6",
-                    "PHP_FCGI_MAX_REQUESTS" => "5000"
+                    "PHP_FCGI_MAX_REQUESTS" => "5000",
+                    # bin-copy-environment below leaves out LANG. Without it, apps the panel
+                    # starts, such as qBittorrent, get no UTF-8 locale and libtorrent writes every
+                    # non-ASCII character of a folder name as a dot. C.UTF-8 changes only the charset.
+                    "LANG" => "C.UTF-8"
                 ),
                 "bin-copy-environment" => (
                         "PATH", "SHELL", "USER", "HOME"
