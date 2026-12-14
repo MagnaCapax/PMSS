@@ -26,12 +26,14 @@ class NginxPublicListingPrivacyTest extends TestCase
     /** Run the rendered HTTP and HTTPS location bodies over private sockets on the testing machine. */
     public function testNginxFiltersRootAndNestedListingsButPreservesOtherContent(): void
     {
-        $nginx = trim((string) shell_exec('command -v nginx'));
+        // An unprivileged test account's PATH may omit /usr/sbin, where Debian installs nginx.
+        $nginx = is_executable('/usr/sbin/nginx') ? '/usr/sbin/nginx' : trim((string) shell_exec('command -v nginx'));
         $curl = trim((string) shell_exec('command -v curl'));
         if ($nginx === '' || $curl === '') {
             throw new SkipTest('Needs nginx with http_sub_module and curl on the testing machine');
         }
-        $dir = $this->pmssMakeTempDir('pmss-public-listing-', 0700);
+        // A short prefix keeps the unix socket paths under nginx's socket path limit.
+        $dir = $this->pmssMakeTempDir('pl-', 0700);
         // UNIX sockets avoid host ports; only TLS transport and external includes are replaced.
         $template = \pmssNginxUserSubdomainTemplates()['public'];
         $servers = strtr($template, [
