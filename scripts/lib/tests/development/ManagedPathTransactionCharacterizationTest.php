@@ -25,7 +25,7 @@ class ManagedPathTransactionCharacterizationTest extends LibraryFixtureTestCase
             $this->pmssWriteFile(\pmssManagedPathBackupCandidate($path, $timestamp, $attempt), "occupied\n");
         }
         // Pin only the child clock so fixture preparation cannot cross a timestamp boundary.
-        $script = $this->pmssLibraryFixture('ManagedPathFullBackupFixture', 'scripts/lib/update/managedPathBackup.php',
+        [$result, $messages] = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('ManagedPathFullBackupFixture', 'scripts/lib/update/managedPathBackup.php',
             ' function date($format) { return '.var_export($timestamp, true).'; }'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/update/managedPath.php'), true).';')
             .'$path = '.var_export($path, true).';'.<<<'PHP'
@@ -33,8 +33,7 @@ $messages = [];
 $logger = static function ($line) use (&$messages) { $messages[] = $line; };
 $result = pmssWriteManagedPathFileWithBackup($path, ['after'], 'test target', $logger);
 echo json_encode([$result, $messages]);
-PHP;
-        [$result, $messages] = $this->pmssRunInlinePhpJson($script);
+PHP);
 
         $this->assertFalse($result);
         $this->assertEquals("before\n", file_get_contents($path));

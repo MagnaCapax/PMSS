@@ -40,15 +40,18 @@ class QuotaRecoveryContradictoryStateTest extends LibraryFixtureTestCase
         $cases[] = [false, $both, 0, '', '', [], []];
         $cases[] = [true, $both, 0, $off."user quota on /home (/dev/fixture0) is on\n", '', ['quotacheck -avugmn'], []];
 
-        $script = $this->pmssLibraryFixture('QuotaContradictoryStateFixture', 'scripts/lib/quota/commands.php', <<<'PHP'
+        // Namespaced I/O probes leave all live files and quota commands untouched.
+        $this->assertSame(array_map(static function (array $case): array {
+            return [$case[5], $case[0] ? [] : ['quotaon -p /home'], $case[6]];
+        }, $cases), $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('QuotaContradictoryStateFixture', 'scripts/lib/quota/commands.php', <<<'PHP'
 function pmssQuotaHomeDeclaredTypes($log, $path, $context) { return $GLOBALS['types']; }
 function is_file($path) {
     $GLOBALS['headers'][] = $path;
     return false;
 }
 PHP
-            , ['recovery.php']);
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+            , ['recovery.php'])
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as [$quotaOffOk, $types, $rc, $stdout, $stderr]) {
     $GLOBALS['types'] = $types;
@@ -62,10 +65,6 @@ foreach ($cases as [$quotaOffOk, $types, $rc, $stdout, $stderr]) {
     $results[] = [$checks, $commands, $GLOBALS['headers']];
 }
 echo json_encode($results);
-PHP;
-        // Namespaced I/O probes leave all live files and quota commands untouched.
-        $this->assertSame(array_map(static function (array $case): array {
-            return [$case[5], $case[0] ? [] : ['quotaon -p /home'], $case[6]];
-        }, $cases), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

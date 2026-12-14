@@ -49,7 +49,7 @@ class IprangeInstallerTest extends LibraryFixtureTestCase
     /** Stub only the installer boundaries; the original top-level return flow still runs. */
     private function fixture(array $paths, bool $ready = true, string $missing = ''): array
     {
-        $script = $this->pmssLibraryFixture('IprangeInstallerFixture', 'scripts/lib/update/apps/iprange.php', <<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('IprangeInstallerFixture', 'scripts/lib/update/apps/iprange.php', <<<'PHP'
 function file_exists($path) {
     $GLOBALS['result']['paths'][] = $path;
     return in_array($path, $GLOBALS['paths'], true);
@@ -67,7 +67,7 @@ PHP
             .'$GLOBALS["paths"] = '.var_export($paths, true).';'
             .'$GLOBALS["missing"] = '.var_export($missing, true).';'
             .'$GLOBALS["PMSS_PACKAGES_READY"] = '.var_export($ready, true).';'
-            .'$GLOBALS["result"] = ["paths" => [], "packages" => [], "logs" => [], "builds" => []];');
-        return $this->pmssRunInlinePhpJson($script.'echo json_encode($GLOBALS["result"]);');
+            .'$GLOBALS["result"] = ["paths" => [], "packages" => [], "logs" => [], "builds" => []];')
+            .'echo json_encode($GLOBALS["result"]);');
     }
 }

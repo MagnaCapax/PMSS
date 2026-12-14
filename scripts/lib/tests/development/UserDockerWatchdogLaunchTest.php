@@ -10,18 +10,17 @@ class UserDockerWatchdogLaunchTest extends LibraryFixtureTestCase
     private function ticks(array $ticks, array $setup = [], array $preFiles = []): array
     {
         $root = $this->pmssMakeTempDir('pmss-docker-launch-');
-        $script = $this->pmssLibraryFixture('DockerLaunchFixture', 'scripts/lib/user/docker/watchdog.php', <<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('DockerLaunchFixture', 'scripts/lib/user/docker/watchdog.php', <<<'PHP'
 function userDockerCollectPids($user, $debug, &$checkOk) { $checkOk = $GLOBALS['checkOk']; return $GLOBALS['pids']; }
 function pmssUserLog($user, $message) { $GLOBALS['userLogs'][] = $user.': '.$message; }
-PHP);
-        $script .= '[$root, $ticks, $setup, $preFiles] = '.var_export([$root, $ticks, $setup, $preFiles], true).';'.<<<'PHP'
+PHP)
+            .'[$root, $ticks, $setup, $preFiles] = '.var_export([$root, $ticks, $setup, $preFiles], true).';'.<<<'PHP'
 mkdir($root.'/runtime', 0700);
 putenv('PMSS_RUNTIME_DIR='.$root.'/runtime');
 foreach ($preFiles as $name => $body) file_put_contents($root.'/runtime/'.$name, $body);
-PHP;
-        $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/user/watchdogLaunch.php'), true).';';
-        $script .= <<<'PHP'
+PHP
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/user/watchdogLaunch.php'), true).';'.<<<'PHP'
 foreach ($setup as [$user, $age]) pmssUserWatchdogLaunchMarkerWrite($user, 'docker', time() - $age);
 $results = [];
 foreach ($ticks as [$user, $pids, $checkOk]) {
@@ -37,8 +36,7 @@ $modes = array_map(static function ($file) use ($root) { return decoct(fileperms
 $pre = [];
 foreach ($preFiles as $name => $body) $pre[$name] = file_get_contents($root.'/runtime/'.$name);
 echo json_encode([$results, $files, $modes, $pre]);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 
     public function testFirstLaunchAfterBootIsSilentAndLeavesAMarker(): void

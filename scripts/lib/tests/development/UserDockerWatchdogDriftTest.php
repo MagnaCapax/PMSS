@@ -8,7 +8,7 @@ class UserDockerWatchdogDriftTest extends LibraryFixtureTestCase
 {
     public function testDriftDecisionsWithHermeticAccountAndCommandObservations(): void
     {
-        $script = $this->pmssLibraryFixture('DockerWatchdogFixture', 'scripts/lib/user/docker/watchdog.php', <<<'PHP'
+        $results = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('DockerWatchdogFixture', 'scripts/lib/user/docker/watchdog.php', <<<'PHP'
 function userDockerAccountInfo($user) { return $GLOBALS['account']; }
 function pmssUserWatchdogBackoffActive($user, $service) { return $GLOBALS['backoff']; }
 function file_exists($path) { $GLOBALS['paths'][] = $path; return $GLOBALS['socket']; }
@@ -18,8 +18,7 @@ function pmssUserWatchdogCommandRun($command, $seconds, $user, $service) {
     if ($GLOBALS['replies'] === []) throw new \RuntimeException('Unexpected probe');
     return array_shift($GLOBALS['replies']);
 }
-PHP);
-        $script .= <<<'PHP'
+PHP).<<<'PHP'
 $ok = static function ($out) { return ['rc' => 0, 'stdout' => $out]; };
 $failed = ['rc' => 1, 'stdout' => ''];
 $timeout = ['rc' => 124, 'stdout' => ''];
@@ -55,8 +54,7 @@ foreach ($cases as $name => [$replies, $expected, $count]) {
     $results[$name] = [$expected, $actual, $count, $GLOBALS['commands'], $logs, $GLOBALS['paths']];
 }
 echo json_encode($results);
-PHP;
-        $results = $this->pmssRunInlinePhpJson($script);
+PHP);
         foreach ($results as $name => [$expected, $actual, $count, $commands]) {
             $this->assertSame($expected, $actual, $name);
             $this->assertSame($count, count($commands), $name.' probe count');

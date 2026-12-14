@@ -9,31 +9,6 @@ class RtorrentReservationPreflightSafetyTest extends FunctionObservationTestCase
 {
     public function testPreflightReleasesDirectoryAndPreservesResultsAndExceptions(): void
     {
-        // Export the actual cron controller; stubs own every filesystem and reconciliation boundary.
-        $script = $this->pmssObservationFunctionsFixture('ReservationPreflightFixture', ['pmssRtorrentPortReservationsReconcileMain'], <<<'PHP'
-function is_dir($path) { return $GLOBALS['case'] !== 'missing-home'; }
-function is_link($path) { return $GLOBALS['case'] === 'linked-home'; }
-function opendir($path) {
-    observe('open');
-    return $GLOBALS['case'] === 'open-failed' ? false : ($GLOBALS['handle'] = \pmssTestingMemoryStreamCreate());
-}
-function pmssReadRegularFileContents($path) {
-    observe('read');
-    if ($GLOBALS['case'] === 'unreadable-passwd') return null;
-    return $GLOBALS['case'] === 'invalid-passwd' ? '' : "root:x:0:0::/:/bin/sh\n";
-}
-function closedir($handle) { releaseThenObserve('close', $handle); }
-function pmssManagedHomeUsersList($includeSystem) { observe('users'); return ['fixtur01']; }
-function pmssRtorrentPortReservationsReconcile($users) {
-    observe('reconcile');
-    return ['status' => $GLOBALS['case'] === 'reconcile-error' ? 'error' : 'ok'];
-}
-function date($format) { return 'fixture-time'; }
-function pmssJsonEncodeSafe($payload) {
-    observe('encode');
-    return $GLOBALS['case'] === 'encode-failed' ? false : json_encode($payload);
-}
-PHP, \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS);
         $cases = [];
         foreach (['missing-home', 'linked-home', 'open-failed', 'unreadable-passwd', 'invalid-passwd',
             'success', 'reconcile-error', 'encode-failed'] as $case) {
@@ -62,7 +37,32 @@ PHP, \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS);
                 [$fault === '' ? ($case === 'reconcile-error' ? 1 : 0) : null,
                     $fault === '' ? $output."\n" : '', true, false, $events]));
         }
-        $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'
+        // Export the actual cron controller; stubs own every filesystem and reconciliation boundary.
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('ReservationPreflightFixture', ['pmssRtorrentPortReservationsReconcileMain'], <<<'PHP'
+function is_dir($path) { return $GLOBALS['case'] !== 'missing-home'; }
+function is_link($path) { return $GLOBALS['case'] === 'linked-home'; }
+function opendir($path) {
+    observe('open');
+    return $GLOBALS['case'] === 'open-failed' ? false : ($GLOBALS['handle'] = \pmssTestingMemoryStreamCreate());
+}
+function pmssReadRegularFileContents($path) {
+    observe('read');
+    if ($GLOBALS['case'] === 'unreadable-passwd') return null;
+    return $GLOBALS['case'] === 'invalid-passwd' ? '' : "root:x:0:0::/:/bin/sh\n";
+}
+function closedir($handle) { releaseThenObserve('close', $handle); }
+function pmssManagedHomeUsersList($includeSystem) { observe('users'); return ['fixtur01']; }
+function pmssRtorrentPortReservationsReconcile($users) {
+    observe('reconcile');
+    return ['status' => $GLOBALS['case'] === 'reconcile-error' ? 'error' : 'ok'];
+}
+function date($format) { return 'fixture-time'; }
+function pmssJsonEncodeSafe($payload) {
+    observe('encode');
+    return $GLOBALS['case'] === 'encode-failed' ? false : json_encode($payload);
+}
+PHP, \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS)
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$case, $fault])
@@ -75,7 +75,6 @@ foreach (caseKinds([$fault => 'fixture failure'], $fault !== '') as $type) {
         (bool) \pmssTestingStreamLeaksClose([$GLOBALS['handle']]), $GLOBALS['events']];
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

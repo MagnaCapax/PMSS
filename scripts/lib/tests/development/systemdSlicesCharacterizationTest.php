@@ -71,11 +71,11 @@ class SystemdSlicesCharacterizationTest extends FunctionObservationTestCase
                 $function = new \ReflectionFunction($name);
                 if (strpos(basename($function->getFileName()), 'systemdSlice') === 0) $functions[] = $name;
             }
-            $script = $this->pmssObservationFunctionsFixture('SystemdSlicesCharacterization', $functions,
-                'require '.var_export($this->pmssRepoPath('scripts/lib/tests/fixtures/systemdSlicesCharacterization.php'), true).';', []);
-            $script .= '$GLOBALS["sliceCase"] = '.var_export($options, true).'; $GLOBALS["sliceTrace"] = [];';
-            $script .= 'pmssEnsureSystemdSlices(static function ($message) { record(["log", $message]); });';
-            $trace = $this->pmssRunInlinePhpJson($script.'echo json_encode($GLOBALS["sliceTrace"]);');
+            $trace = $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('SystemdSlicesCharacterization', $functions,
+                'require '.var_export($this->pmssRepoPath('scripts/lib/tests/fixtures/systemdSlicesCharacterization.php'), true).';', [])
+                .'$GLOBALS["sliceCase"] = '.var_export($options, true).'; $GLOBALS["sliceTrace"] = [];'
+                .'pmssEnsureSystemdSlices(static function ($message) { record(["log", $message]); });'
+                .'echo json_encode($GLOBALS["sliceTrace"]);');
             $this->assertSame($expected[$caseName], hash('sha256', json_encode($trace)), $caseName.': '.json_encode($trace));
         }
     }
