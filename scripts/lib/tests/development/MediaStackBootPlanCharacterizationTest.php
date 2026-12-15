@@ -31,7 +31,6 @@ PHP
 $results = [];
 $installed = ['radarr' => [], 'sonarr' => [], 'jellyfin' => []];
 foreach ($cases as [$previous, $boot, $parked]) {
-    $GLOBALS['parked'] = $parked;
     $results[] = operationObserve(__NAMESPACE__.'\\pmssMediaStackBootRelaunchPlan',
         ['fixtur01', '/fixture/home', $previous, $installed, $boot]);
 }

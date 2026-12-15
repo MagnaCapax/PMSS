@@ -101,7 +101,6 @@ PHP
 $rows = [];
 foreach ($cases as [$case, $phases]) {
     foreach (caseKinds($phases) as $kind) {
-        $GLOBALS['case'] = $case;
         $GLOBALS['owned'] = $GLOBALS['published'] = false; $GLOBALS['message'] = null;
         $stats = ['files_restored' => 0];
         [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserWebRootReconcileFull',

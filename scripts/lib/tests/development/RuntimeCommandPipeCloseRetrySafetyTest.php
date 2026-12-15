@@ -90,7 +90,6 @@ foreach ([null, 0, 1, 2] as $faultSlot)
 foreach ([false, true] as $errorFirst) {
     if (in_array($faultSlot, $slots, true)) continue;
     $GLOBALS['handles'] = $GLOBALS['events'] = [];
-    $GLOBALS['slots'] = $slots; $GLOBALS['value'] = $value; $GLOBALS['faultSlot'] = $faultSlot;
     $GLOBALS['fault'] = $errorFirst ? new \Error('close fault') : new \RuntimeException('close fault');
     $events = [];
     foreach (range(0, 2) as $slot) {

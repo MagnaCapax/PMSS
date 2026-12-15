@@ -55,8 +55,6 @@ PHP)
 $results = [];
 foreach ([new \RuntimeException('fixture failure'), new \Error('fixture failure')] as $failure) {
     foreach ($cases as $case) {
-        $GLOBALS['case'] = $case;
-        $GLOBALS['failure'] = $failure;
         $GLOBALS['entries'] = $case === 'empty' ? ['.', '..', 'self'] : ['self', '123', '456'];
         $GLOBALS['handle'] = null;
         [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',

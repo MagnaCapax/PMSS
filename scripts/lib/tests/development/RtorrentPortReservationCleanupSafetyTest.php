@@ -75,7 +75,6 @@ PHP
 $rows = [];
 foreach ($cases as [$case, $phase, $cleanupType])
 foreach (caseKinds($phase === '' ? [] : [$phase], $phase !== '', ' failure') as $type) {
-    $GLOBALS['case'] = $case;
     $GLOBALS['removed'] = [];
     $GLOBALS['open'] = null;
     if ($cleanupType !== '') $GLOBALS['faults']['unlink'] = new $cleanupType('unlink failure');

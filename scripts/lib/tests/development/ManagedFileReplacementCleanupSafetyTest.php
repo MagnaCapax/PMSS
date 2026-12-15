@@ -79,7 +79,6 @@ $rows = [];
 foreach ($cases as $case) {
     // Distinct fault objects expose which operation won when several stages throw.
     foreach (caseKinds(caseFaultKeys($case, ['success'])) as $kind) {
-        $GLOBALS['case'] = $case;
         $GLOBALS['unlinks'] = [];
         $GLOBALS['content'] = $GLOBALS['verified'] = $GLOBALS['rename'] = null;
         $GLOBALS['prepared'] = null;

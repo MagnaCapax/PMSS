@@ -70,7 +70,6 @@ foreach (['raid10', 'raid0', 'linear'] as $level) {
         foreach (\pmssTestingFieldMutations(['rotational' => "0\n",
             'array_state' => "clean\n", 'level' => $level."\n", 'degraded' => $degraded],
             ['array_state', 'level'], [false, '', ' ', "\n", "\t\r\n", " \t\n \r"]) as [, $metadata]) {
-            $GLOBALS['metadata'] = $metadata;
             $cases[] = operationObserve($resolve);
         }
     }

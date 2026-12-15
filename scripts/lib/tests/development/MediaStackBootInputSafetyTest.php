@@ -17,7 +17,6 @@ PHP
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as [$reader, $path, $raw]) {
-    $GLOBALS['raw'] = $raw;
     $results[] = operationObserve(__NAMESPACE__.'\\'.$reader, $path === null ? [] : [$path]);
 }
 echo json_encode($results, JSON_PRESERVE_ZERO_FRACTION);

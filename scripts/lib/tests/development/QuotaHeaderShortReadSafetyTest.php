@@ -82,8 +82,7 @@ PHP
             .'$cases = json_decode('.var_export(json_encode($cases, JSON_PRESERVE_ZERO_FRACTION), true).', true);'.<<<'PHP'
 $results = [];
 foreach ($cases as [$type, $header, $stat, $statFault, $closeFault, $closed]) {
-    $GLOBALS['type'] = $type; $GLOBALS['header'] = $header; $GLOBALS['stat'] = $stat;
-    $GLOBALS['closed'] = $closed; $GLOBALS['events'] = $GLOBALS['handles'] = [];
+    $GLOBALS['events'] = $GLOBALS['handles'] = [];
     foreach (['stat' => $statFault, 'close' => $closeFault] as $stage => $fault) {
         $GLOBALS[$stage.'Failure'] = $fault === null ? null
             : ($fault === 'error' ? new \Error($stage) : new \RuntimeException($stage));
