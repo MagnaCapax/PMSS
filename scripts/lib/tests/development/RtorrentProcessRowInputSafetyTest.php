@@ -28,6 +28,32 @@ class RtorrentProcessRowInputSafetyTest extends TestCase
         }
     }
 
+    public function testExecutorRowsNeverCollectProcessesThatOnlyNameTheScript(): void
+    {
+        // The userTransfer main pass carries the file as an --exclude value; none of these runs the executor.
+        $mentions = [
+            '31 rsync rsync -aHAX --numeric-ids --exclude=/.rtorrentExecute.php --exclude=/www /srv/in/ /home/fixtur01/',
+            '32 rsync rsync --exclude /.rtorrentExecute.php /srv/in/ /home/fixtur01/',
+            '33 grep grep -r rtorrentExecute.php /home/fixtur01',
+            '34 vim vim ./.rtorrentExecute.php',
+            '35 sh /bin/sh -c cd ~; sleep 9;./.rtorrentExecute.php',
+            '36 php php helper.php --exclude=/.rtorrentExecute.php',
+            '37 php php ./.rtorrentExecute.php.bak',
+            '38 screen screen -r rtorrentExecute.php-session',
+            // The migration receiver's own launch shells carry the whole rsync command line, quoted excludes included.
+            "41 unshare unshare -U bash -c sleep 0.02; exec rsync -aHAX --exclude='/.rtorrentExecute.php' /srv/in/ /home/fixtur01/",
+            "42 bash bash -c sleep 0.02; exec rsync -aHAX --exclude='/.rtorrentExecute.php' /srv/in/ /home/fixtur01/",
+        ];
+        $executor = ['17 php ./.rtorrentExecute.php', '11 SCREEN -S rtorrent -fa -d -m ./.rtorrentExecute.php',
+            '17 php /home/fixtur01/.rtorrentExecute.php'];
+        $empty = ['php' => [], 'screen' => [], 'all' => []];
+        $this->assertSame($empty, \rtorrentProcessExecutorPidsFromPsLines($mentions));
+        // Between and around real executor rows, only those rows are collected, in encounter order.
+        $this->assertSame(['php' => [17, 17], 'screen' => [11], 'all' => [17, 11, 17]],
+            \rtorrentProcessExecutorPidsFromPsLines(array_merge(
+                array_slice($mentions, 0, 4), [$executor[0]], array_slice($mentions, 4), [$executor[1], $executor[2]])));
+    }
+
     public function testStateListsKeepValidDStateWhenLaterRowsAreMalformed(): void
     {
         $valid = ['pid' => 17, 'stat' => 'D', 'wchan' => 'wait_io'];
@@ -40,7 +66,8 @@ class RtorrentProcessRowInputSafetyTest extends TestCase
 
     public function testValidRowsKeepClassificationDuplicatesAndLastStatePrecedence(): void
     {
-        $this->assertSame(['php' => [17, 9, 17], 'screen' => [11], 'all' => [17, 9, 11, 12, 17]],
+        // The bash row only names the script: it is never an executor process and never a signal target.
+        $this->assertSame(['php' => [17, 9, 17], 'screen' => [11], 'all' => [17, 9, 11, 17]],
             \rtorrentProcessExecutorPidsFromPsLines([
                 " \t0017 PHP-CGI .rtorrentExecute.php extra\r\n", '9 .rtorrentexecute rtorrentExecute.php',
                 '11 SCREEN rtorrentExecute.php', '12 bash rtorrentExecute.php',

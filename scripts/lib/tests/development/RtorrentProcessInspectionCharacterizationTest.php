@@ -43,7 +43,8 @@ PHP);
             '18 php unrelated.php', '19 php RTORRENTEXECUTE.PHP', '20 php rtorrentExecute.php:extra',
             '0 php rtorrentExecute.php', PHP_INT_MAX.'0 php rtorrentExecute.php',
             '5 rtorrentExecute.php', '', '# 21 php rtorrentExecute.php'];
-        $this->assertSame([['php' => [17, 9, 17, 20], 'screen' => [11, 12], 'all' => [17, 9, 11, 12, 14, 17, 20]],
+        // Rows that only name the script (the bash row, the :extra suffix) are not executor processes: never collected.
+        $this->assertSame([['php' => [17, 9, 17], 'screen' => [11, 12], 'all' => [17, 9, 11, 12, 17]],
             0, $lines, ["ps -u 'fixtur01' -o pid=,comm=,args="]],
             $this->probeTrace(['action' => 'executor', 'user' => 'fixtur01', 'rc' => 0, 'lines' => $lines]));
     }

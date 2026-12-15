@@ -298,12 +298,12 @@ PHP;
     {
         $lines = ['0 php .rtorrentExecute.php', PHP_INT_MAX.'0 php .rtorrentExecute.php',
             '0017 php .rtorrentExecute.php', '9 screen .rtorrentExecute.php',
-            PHP_INT_MAX.' other .rtorrentExecute.php'];
+            PHP_INT_MAX.' screen .rtorrentExecute.php'];
         $binDir = $this->pmssMakeLineOutputStub('ps', $lines, 'executor-pids-');
         $this->pmssWithPathPrefix($binDir, function () use ($lines): void {
             $rc = null;
             $output = null;
-            $this->assertSame(['php' => [17], 'screen' => [9], 'all' => [17, 9, PHP_INT_MAX]],
+            $this->assertSame(['php' => [17], 'screen' => [9, PHP_INT_MAX], 'all' => [17, 9, PHP_INT_MAX]],
                 rtorrentProcessExecutorPids('fixtur01', $rc, $output));
             $this->assertSame(0, $rc);
             $this->assertSame($lines, $output);

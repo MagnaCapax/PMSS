@@ -51,3 +51,21 @@ or compatibility alias is added.
 ## References
 - [Architecture](../architecture.md)
 - [Watchdog process boundaries](0211-user-watchdog-process-and-start-policy-boundaries.md)
+
+## Amendment 2026-12-15: executor rows are the executor's own processes
+
+`rtorrentProcessExecutorPidsFromPsLines()` used to collect every `ps` row that
+contained `rtorrentExecute.php`, and kept rows of unknown commands in `all`. The
+callers signal every PID in `all`: the opt-out and parked-account cleanup, the
+anomaly restart and the start recovery. userTransfer's rsync passes
+`--exclude=/.rtorrentExecute.php`, so the migration's own rsync and its launch
+shells were signalled on every watchdog run of an opted-out account.
+
+Decision: a row is collected only when its comm is the PHP interpreter (or the
+script-named comm) or the screen wrapper and the script is a whole argument that
+does not start with `-`. Rows of any other command stay out of `all`, including a
+`sh -c` line that waits before launching the executor; the executor's lock
+(`.rtorrentExecute.lock`) keeps a later start from doubling up. The `php`,
+`screen` and `all` result shape, PID validation and duplicate PIDs are unchanged.
+The characterization fixtures that pinned the old collection (a `bash` row and
+a `:extra` suffix) now pin the narrower contract.

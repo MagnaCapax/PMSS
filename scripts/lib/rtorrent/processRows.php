@@ -39,7 +39,30 @@ function rtorrentProcessNormalizePids($pids): array
 }
 
 
-/** Decode executor rows in encounter order, retaining duplicate PIDs and unknown commands in all. */
+/**
+ * Whether a ps args field runs the executor script: the script is a whole argument, never an option or its value.
+ *
+ * @param string $args The args column of one ps row.
+ *
+ * @return bool True for 'php ./.rtorrentExecute.php' or a screen wrapper ending in it, false for
+ *              'rsync --exclude=/.rtorrentExecute.php' and for 'rtorrentExecute.php.bak'.
+ */
+function rtorrentProcessArgsRunExecutor(string $args): bool
+{
+    foreach (preg_split('/\s+/', $args, -1, PREG_SPLIT_NO_EMPTY) as $argument) {
+        if ($argument[0] !== '-' && preg_match('~(?:^|/)\.?rtorrentExecute\.php$~D', $argument)) return true;
+    }
+    return false;
+}
+
+/**
+ * Decode executor rows in encounter order, retaining duplicate PIDs.
+ *
+ * Only the executor's own processes are collected: its PHP process (or the script-named comm) and its screen
+ * wrapper, each running the script. A process that merely names the file (an rsync --exclude of a migration,
+ * grep, an editor, a shell line) is no executor and must never become a signal target: the callers
+ * kill every PID in all.
+ */
 function rtorrentProcessExecutorPidsFromPsLines(array $lines): array
 {
     $pids = ['php' => [], 'screen' => [], 'all' => []];
@@ -49,17 +72,20 @@ function rtorrentProcessExecutorPidsFromPsLines(array $lines): array
         $line = trim($line);
         if (strpos($line, 'rtorrentExecute.php') === false
             || !preg_match('/^(\\d+)\\s+(\\S+)\\s+(.+)$/', $line, $m)
-            || ($pid = rtorrentProcessPidParse($m[1])) === null) {
+            || ($pid = rtorrentProcessPidParse($m[1])) === null
+            || !rtorrentProcessArgsRunExecutor($m[3])) {
             continue;
         }
-        $pids['all'][] = $pid;
         $comm = strtolower((string) $m[2]);
         // comm may show 'php' or script name '.rtorrentexecute' (lowercased).
         if (strpos($comm, 'php') === 0 || strpos($comm, '.rtorrentexecute') === 0) {
             $pids['php'][] = $pid;
         } elseif (strpos($comm, 'screen') !== false) {
             $pids['screen'][] = $pid;
+        } else {
+            continue;
         }
+        $pids['all'][] = $pid;
     }
     return $pids;
 }
