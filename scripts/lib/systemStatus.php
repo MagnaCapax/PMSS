@@ -65,8 +65,10 @@ function pmssSystemStatusOpenvpnServiceCheck(callable $isFile, callable $runComm
 {
     if (!$isFile('/etc/openvpn/openvpn.conf')) return null;
     $show = $runCommand('systemctl show openvpn@openvpn -p LoadState -p ActiveState -p SubState -p UnitFileState -p NRestarts 2>/dev/null');
+    // Corruption anywhere in the capture cannot establish even a partially healthy state.
+    if (!is_string($show) || pmssFilesystemPathHasNulByte($show)) return null;
     $property = static function (string $name) use ($show): string {
-        return is_string($show) && preg_match('/^'.$name.'=(\S*)$/m', $show, $match) === 1 ? $match[1] : '';
+        return preg_match('/^'.$name.'=(\S*)$/m', $show, $match) === 1 ? $match[1] : '';
     };
     $active = $property('ActiveState'); $sub = $property('SubState');
     if ($active === '' || $property('LoadState') === 'not-found') return null;

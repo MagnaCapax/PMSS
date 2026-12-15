@@ -1058,6 +1058,11 @@ Keep the canonical installer/update details under `docs/install.md` and
   diagnostics and command results share these batches too, retaining strict
   nested values and keeping exact-shape and ordering checks explicit.
 - CLI probes: `/scripts/util/systemTest.php`, `/scripts/util/componentStatus.php`, `/scripts/util/agentDiagnostics.php`
+  The OpenVPN service health check requires a NUL-free string command capture
+  before parsing any properties. Corrupted captures retain the unavailable result
+  (no report row); ordinary state reports, command bytes and exception propagation
+  remain unchanged (ADR 0155). `SystemStatusOpenvpnServiceTest` covers this boundary
+  with injected observations; execution stays on the testing VM/CI.
 
 String-only fixture observations reuse `TestCase::pmssMakeArrayLogger()` for
 diagnostics, failed paths, fetched filenames and command traces. Callers retain
