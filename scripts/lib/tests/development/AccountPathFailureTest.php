@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Exercise the root launch branch without changing account or host state. */
-class AccountPathFailureTest extends TestCase
+class AccountPathFailureTest extends LibraryFixtureTestCase
 {
     protected function pmssTempDirFixtureArguments(): array { return ['tempDir', 'pmss-account-failure-']; }
 
@@ -101,7 +101,6 @@ class AccountPathFailureTest extends TestCase
         $this->pmssWriteExecutableFile($stub.'/runuser', "#!/bin/sh\nprintf '%s %s %s\\n' \"\$1\" \"\$2\" \"\$3\" > "
             .escapeshellarg($record)."\nshift 3\nexec \"\$@\"\n", 0755, 0700);
         $script = <<<'PHP'
-namespace AccountFailureFixture;
 function posix_geteuid() { return 0; }
 function posix_getpwnam($name) { return ['uid' => 12345, 'gid' => 12345]; }
 function fileowner($path) { return 12345; }
@@ -120,7 +119,7 @@ function proc_open($command, $descriptors, &$pipes, $cwd) {
 }
 PHP;
         $script .= '$GLOBALS["fault"] = '.var_export($fault, true).'; $GLOBALS["stub"] = '.var_export($stub, true).';';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/accountPath.php', 'AccountFailureFixture', ['userFileAccount.php']);
+        $script = $this->pmssLibraryFixture('AccountFailureFixture', 'scripts/lib/lighttpd/accountPath.php', $script, ['userFileAccount.php']);
         $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/lighttpd/userFileWrite.php'), true).';';
         $script .= 'ini_set("error_log", '.var_export($this->tempDir.'/errors.log', true).');'
             .'$home = '.var_export($home, true).'; $timedOut = true; $failure = "stale";'

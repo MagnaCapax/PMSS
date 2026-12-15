@@ -3326,6 +3326,9 @@ applying the [fixture compression guidance](refactoring.md).
   access-log trimming, configuration limits, provisioning-log reads, storage-health
   captures and benchmark command-input fixtures use the same assembly. Explicit
   imports, additional library loads and warning timing remain caller-owned.
+  Lifecycle, account-command, repository, installer and CLI-prefix fixtures use
+  `LibraryFixtureTestCase::pmssLibraryFixture()` when no observation imports are
+  needed. Caller setup and initial state still precede the ordered library loads.
 - Stream-close fixtures share `pmssTestingMemoryStreamClose()` for event recording,
   native release, throwable identity and boolean results. Its default tuple event
   and successful result stay compatible; callers retain scalar/index events,

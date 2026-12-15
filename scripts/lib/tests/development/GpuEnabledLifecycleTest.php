@@ -1,11 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/update/systemPrep/renderNodeAccess.php';
 
 /** Account lifecycle hooks must respect the operator's GPU policy before group changes. */
-class GpuEnabledLifecycleTest extends TestCase
+class GpuEnabledLifecycleTest extends LibraryFixtureTestCase
 {
     public function testDisabledAccountsAreSkippedEvenWhenAlreadyRenderMembers(): void
     {
@@ -26,13 +26,12 @@ class GpuEnabledLifecycleTest extends TestCase
     public function testCreationUsesParsedGpuPolicyBeforeTheStoreExists(): void
     {
         // Stop at the next account observation, before any home, password or service work.
-        $script = 'namespace GpuCreationFixture; require_once '
-            .var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        $script = $this->pmssLibraryFixture('GpuCreationFixture', 'scripts/lib/user/add/systemUserCreate.php',
+            ' require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 function runProvisionStep($label, $command) { $GLOBALS['steps'][] = $label; return 0; }
 function pmssEnsureIntelRenderGroupMember($name, $logger) { $GLOBALS['steps'][] = 'render'; }
 function pmssUserAccountLookup($name) { throw new \RuntimeException('account boundary'); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/add/systemUserCreate.php', 'GpuCreationFixture');
+PHP);
         $script .= <<<'PHP'
 $results = [];
 foreach ([[], ['gpuEnabled' => true], ['gpuEnabled' => false], ['gpuEnabled' => 'false'], ['gpuEnabled' => 'true']] as $policy) {
@@ -66,7 +65,6 @@ PHP;
     {
         // Stop before password resolution or scratch creation; intercept even log-directory probes.
         $script = <<<'PHP'
-namespace GpuTransferFixture;
 require_once REPO_PATH.'/scripts/lib/user/userConfigStore.php';
 class UserConfigStore extends \UserConfigStore {
     public function __construct() {}
@@ -86,8 +84,8 @@ function pmssEnsureIntelRenderGroupMember($name, $logger) { $GLOBALS['members'][
 function pmssUserTransferResolvePassword() { throw new RuntimeException('password boundary', 1); }
 function pmssCliReturnWithStderr($message, $rc) { return $rc; }
 PHP;
-        $script = str_replace('REPO_PATH', var_export($this->pmssRepoPath(''), true), $script);
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/userTransfer.php', 'GpuTransferFixture');
+        $script = $this->pmssLibraryFixture('GpuTransferFixture', 'scripts/lib/userTransfer.php',
+            str_replace('REPO_PATH', var_export($this->pmssRepoPath(''), true), $script));
         $script .= <<<'PHP'
 $results = [];
 foreach ([false, true] as $enabled) {

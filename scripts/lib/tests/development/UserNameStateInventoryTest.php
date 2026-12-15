@@ -2,11 +2,11 @@
 /** Verify shared name-state registration, guarded retirement and reuse reporting with private fixtures. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/user/nameState.php';
 
-class UserNameStateInventoryTest extends TestCase
+class UserNameStateInventoryTest extends LibraryFixtureTestCase
 {
     public function testInventoryRejectsUnsafeNames(): void
     {
@@ -38,7 +38,7 @@ class UserNameStateInventoryTest extends TestCase
         file_put_contents($root.'/fixtureBucket/fixtur01', 'old state');
         file_put_contents($root.'/fixtureBucket/fixtur02', 'neighbor');
         $roots = array_fill_keys(array('iops', 'usage', 'cache', 'cron', 'cron_legacy', 'screen', 'linger'), $root);
-        $script = 'namespace NameStateFixture; require_once '.var_export($this->pmssRepoPath('scripts/lib/user/terminationCleanup.php'), true).';';
+        $script = ' require_once '.var_export($this->pmssRepoPath('scripts/lib/user/terminationCleanup.php'), true).';';
         $script .= '$GLOBALS["roots"] = '.var_export($roots, true).';';
         // Change inventory data alone: neither lifecycle consumer knows this bucket's name.
         $source = $this->pmssReadRepoFile('scripts/lib/user/nameState.php');
@@ -55,7 +55,7 @@ function pmssUserLifecycleContextLogStatusMessage($a, $p, $u, $s, $m, $x = []) {
 function logProvisionMessage($message) { $GLOBALS['messages'][] = $message; }
 function pmssAddUserFatalExit($status, $message, $reason) { throw new \RuntimeException($reason); }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/termination/filesystem.php', 'NameStateFixture', ['completion.php']);
+        $script = $this->pmssLibraryFixture('NameStateFixture', 'scripts/lib/user/termination/filesystem.php', $script, ['completion.php']);
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/add/preflight.php', 'NameStateFixture');
         $script .= '$root = '.var_export($root, true).';';
         $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';';

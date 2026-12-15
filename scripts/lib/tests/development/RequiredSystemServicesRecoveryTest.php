@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Hermetic service observations and starts; only private fixture locks are real. */
-class RequiredSystemServicesRecoveryTest extends TestCase
+class RequiredSystemServicesRecoveryTest extends LibraryFixtureTestCase
 {
     public function testGuardCallsRecoveryAfterDisablement(): void
     {
@@ -84,7 +84,8 @@ class RequiredSystemServicesRecoveryTest extends TestCase
     private function observe(array $options): array
     {
         $root = $this->pmssMakeTempDir('pmss-required-services-');
-        $script = 'namespace RequiredServicesFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        $script = $this->pmssLibraryFixture('RequiredServicesFixture', 'scripts/lib/update/services/systemd/recovery.php',
+            ' require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 function pmssSystemdRuntimeAvailable() { return $GLOBALS['options']['runtime']; }
 function shell_exec($command) {
     if ($command !== 'systemctl is-system-running 2>/dev/null') throw new \RuntimeException('unexpected probe');
@@ -107,8 +108,7 @@ function runStep($description, $command) {
     if ($GLOBALS['options']['fault'] === 'step') throw new \RuntimeException('fixture fault');
     return $GLOBALS['options']['rc'];
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/services/systemd/recovery.php', 'RequiredServicesFixture');
+PHP);
         $script .= '$GLOBALS["options"] = '.var_export($options + ['active' => 'inactive', 'enabled' => 'enabled',
             'runtime' => true, 'manager' => ['running'], 'lock' => '', 'fault' => '', 'rc' => 0], true).';';
         $script .= '$GLOBALS["path"] = '.var_export($root.'/update.lock', true).';';

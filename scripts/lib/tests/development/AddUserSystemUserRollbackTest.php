@@ -2,9 +2,9 @@
 /** Verify unknown useradd status arms rollback only for newly present state. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-class AddUserSystemUserRollbackTest extends TestCase
+class AddUserSystemUserRollbackTest extends LibraryFixtureTestCase
 {
     public function testCreationStatusAndPartialStateKeepFailureAndRollbackBoundaries(): void
     {
@@ -18,8 +18,8 @@ class AddUserSystemUserRollbackTest extends TestCase
         }
 
         // Intercept every command and account/home probe; no live account is touched.
-        $script = 'namespace AddUserSystemUserRollbackFixture; require_once '
-            .var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
+        $script = $this->pmssLibraryFixture('AddUserSystemUserRollbackFixture', 'scripts/lib/user/add/failureRollback.php',
+            ' require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function runProvisionStep($description, $command) {
     $GLOBALS['steps'][] = [$description, $command];
     return $GLOBALS['rc'];
@@ -44,9 +44,7 @@ function pmssUserConfigNormaliseToggleValue($user, $key) {
     // A successful create reaches policy setup; stop before later provisioning.
     throw new \RuntimeException('success boundary');
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/add/failureRollback.php',
-            'AddUserSystemUserRollbackFixture', ['systemUserCreate.php']);
+PHP, ['systemUserCreate.php']);
         $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as [$rc, $account, $home]) {

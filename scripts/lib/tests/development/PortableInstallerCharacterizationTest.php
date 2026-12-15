@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Freeze portable installers at their command and publication boundaries, without host writes. */
-class PortableInstallerCharacterizationTest extends TestCase
+class PortableInstallerCharacterizationTest extends LibraryFixtureTestCase
 {
     private const APPS = [
         'qui' => ['qui', '1.32.0', 'https://github.com/autobrr/qui/releases/download/v1.32.0/qui_1.32.0_linux_x86_64.tar.gz', 'acead415955af1387e8939392cca3978799c01022904858a2156d8c3f7fcbf93'],
@@ -93,7 +93,7 @@ class PortableInstallerCharacterizationTest extends TestCase
     /** Inline real entrypoints with recording dependencies; nothing downloads or touches /opt. */
     private function fixture(string $app, array $state = []): array
     {
-        $script = 'namespace PortableInstallerFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        $script = ' require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 use function pmssTestingMemoryStreamCreate;
 function php_uname($mode) { return $GLOBALS['state']['architecture']; }
 function is_file($path) { return $GLOBALS['state']['binary']; }
@@ -130,7 +130,7 @@ PHP;
             'unsafe' => '', 'download' => true, 'dryRun' => false, 'rc' => 0, 'write' => true,
         ], true).';';
         $script .= '$GLOBALS["result"] = ["downloads" => [], "commands" => [], "guards" => [], "writes" => [], "logs" => [], "callback" => null];';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apps/remoteBinary.php', 'PortableInstallerFixture', ['remoteBinary/archive.php']);
+        $script = $this->pmssLibraryFixture('PortableInstallerFixture', 'scripts/lib/update/apps/remoteBinary.php', $script, ['remoteBinary/archive.php']);
         $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).'; [, $GLOBALS["result"]["stdout"]] = \\pmssTestingStdoutCapture(static function () {';
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apps/'.$app.'.php', 'PortableInstallerFixture');
         $script .= '}); echo json_encode($GLOBALS["result"]);';

@@ -1,15 +1,14 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Exercise refusal boundaries with deterministic stat/NSS snapshots, never real accounts. */
-class TerminateUserResumeTest extends TestCase
+class TerminateUserResumeTest extends LibraryFixtureTestCase
 {
     public function testLeftoverProofMatrix(): void
     {
-        $script = 'namespace ResumeProofFixture;';
-        $script .= <<<'PHP'
+        $script = $this->pmssLibraryFixture('ResumeProofFixture', 'scripts/lib/user/termination/filesystem.php', <<<'PHP'
 function pmssUsernameIsValid($name) { return $name === 'user1234'; }
 function stat($path) { return $GLOBALS['case'] === 'home_stat_failed' ? false : ['dev' => 7]; }
 function lstat($path) {
@@ -37,8 +36,7 @@ function posix_getpwuid($uid) {
     return false;
 }
 function posix_get_last_error() { return $GLOBALS['case'] === 'lookup_errno' ? 5 : ($GLOBALS['case'] === 'enoent' ? 2 : 0); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/termination/filesystem.php', 'ResumeProofFixture');
+PHP);
         $cases = ['none' => 'nothing_to_resume', 'home_stat_failed' => 'lookup_failed',
             'home_only' => '', 'backup_only' => '', 'superseded_only' => '', 'all' => '', 'enoent' => '',
             'symlink0' => 'symlink', 'symlink1' => 'symlink', 'symlink2' => 'symlink',
@@ -63,14 +61,12 @@ PHP;
 
     public function testRunningTerminateUsesExactArgvAndExcludesSelf(): void
     {
-        $script = 'namespace ResumeProcessFixture;';
-        $script .= <<<'PHP'
+        $script = $this->pmssLibraryFixture('ResumeProcessFixture', 'scripts/lib/user/termination/filesystem.php', <<<'PHP'
 function glob($pattern, $flags) { return $GLOBALS['paths']; }
 function getmypid() { return 42; }
 function file_get_contents($path) { return $GLOBALS['raw']; }
 function is_dir($path) { return $GLOBALS['exists']; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/termination/filesystem.php', 'ResumeProcessFixture');
+PHP);
         $cases = [
             [false, '', true, null], [[], '', true, null],
             [['/proc/42'], "php\0/scripts/terminateUser.php\0user1234\0", true, false],
@@ -94,14 +90,13 @@ PHP;
         $uid = 2000000;
         while (posix_getpwuid($uid) !== false) ++$uid;
         if (posix_getpwnam('qatstzz') !== false) throw new SkipTest('Fixture name already assigned');
-        $script = 'namespace ResumeNativeNssFixture; $uid = '.$uid.';';
-        $script .= <<<'PHP'
+        $script = $this->pmssLibraryFixture('ResumeNativeNssFixture', 'scripts/lib/user/termination/filesystem.php',
+            ' $uid = '.$uid.';'.<<<'PHP'
 function pmssUsernameIsValid($name) { return $name === 'qatstzz'; }
 function stat($path) { return ['dev' => 7]; }
 function lstat($path) { return ['dev' => 7, 'mode' => 0040700, 'uid' => $GLOBALS['uid']]; }
 function realpath($path) { return $path; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/termination/filesystem.php', 'ResumeNativeNssFixture');
+PHP);
         $script .= 'echo json_encode(pmssTerminateUserResumeUid("qatstzz", ["home" => "/home/qatstzz",'
             .'"user_backup" => "/home/backup-qatstzz", "user_backup_superseded" => "/home/backup-qatstzz.superseded"]));';
         $this->assertSame(['uid' => $uid, 'reason' => ''], $this->pmssRunInlinePhpJson($script));

@@ -2,9 +2,9 @@
 /** Characterize Sonarr source scoping and key retirement without host I/O. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-class RepositoryPrerequisitesCharacterizationTest extends TestCase
+class RepositoryPrerequisitesCharacterizationTest extends LibraryFixtureTestCase
 {
     public function testSonarrSourceBytesAndPublicationOrder(): void
     {
@@ -70,8 +70,8 @@ class RepositoryPrerequisitesCharacterizationTest extends TestCase
 
     private function fixture(array $state): array
     {
-        $script = 'namespace RepositoryPrerequisitesFixture; require_once '
-            .var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        $script = $this->pmssLibraryFixture('RepositoryPrerequisitesFixture', 'scripts/lib/update/repositories.php',
+            ' require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 function logmsg($message) { $GLOBALS['events'][] = ['log', $message]; }
 function pmssEnvFlagEnabled($key) { return $GLOBALS['state']['dry'] ?? false; }
 function pmssResolvePathFromEnv($key, $default) {
@@ -97,9 +97,7 @@ function file_put_contents($path, $content, $flags = 0) {
 }
 function chmod($path, $mode) { $GLOBALS['events'][] = ['chmod', $path, $mode]; return true; }
 function unlink($path) { $GLOBALS['events'][] = ['unlink', $path]; unset($GLOBALS['files'][$path]); return true; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/repositories.php',
-            'RepositoryPrerequisitesFixture', ['repositorySonarr.php']);
+PHP, ['repositorySonarr.php']);
         $script .= '$GLOBALS["state"] = '.var_export($state, true).'; $GLOBALS["events"] = [];'
             .'$GLOBALS["files"] = ["/keys/sonarr.gpg" => "scoped-key", "/trusted/sonarr.gpg" => "legacy-key", '
             .'"/sources.list" => $GLOBALS["state"]["source"]] + ($GLOBALS["state"]["files"] ?? []);'

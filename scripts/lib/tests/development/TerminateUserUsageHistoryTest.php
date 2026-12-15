@@ -1,13 +1,13 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /**
  * A terminated account's per-user resource and traffic logs are kept (ADR 0044) but moved out of the name-keyed
  * path, so a later account with the same name does not read them as its own usage (#1307 acceptance UC12).
  */
-class TerminateUserUsageHistoryTest extends TestCase
+class TerminateUserUsageHistoryTest extends LibraryFixtureTestCase
 {
     public function testHistoryMovesAsideOnlyOnceTheNameIsUnassigned(): void
     {
@@ -18,10 +18,10 @@ class TerminateUserUsageHistoryTest extends TestCase
             if (!is_dir(dirname($root.'/'.$rel))) mkdir(dirname($root.'/'.$rel), 0755, true);
             file_put_contents($root.'/'.$rel, $rel."\n");
         }
-        $script = 'namespace UsageHistoryFixture; require_once '.var_export($this->pmssRepoPath('scripts/lib/user/terminationCleanup.php'), true).';';
-        $script .= 'function pmssUserAccountLookup($u) { return $GLOBALS[\'live\'] ? [\'uid\' => 1000] : null; }';
-        $script .= 'function pmssUserLifecycleContextLogStatusMessage($a, $phase, $u, $status, $m, $x = []) { $GLOBALS[\'log\'][] = [$phase, $status]; }';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/termination/completion.php', 'UsageHistoryFixture');
+        $script = $this->pmssLibraryFixture('UsageHistoryFixture', 'scripts/lib/user/termination/completion.php',
+            ' require_once '.var_export($this->pmssRepoPath('scripts/lib/user/terminationCleanup.php'), true).';'
+            .'function pmssUserAccountLookup($u) { return $GLOBALS[\'live\'] ? [\'uid\' => 1000] : null; }'
+            .'function pmssUserLifecycleContextLogStatusMessage($a, $phase, $u, $status, $m, $x = []) { $GLOBALS[\'log\'][] = [$phase, $status]; }');
         $script .= '$root = '.var_export($root, true).'; $out = [];'
             .' foreach ([[true, false], [false, true], [false, false]] as [$live, $dry]) { $log = [];'
             .' $out[] = [pmssTerminateUserArchiveUsageHistory(\'user1234\', $dry, $root, 1800000000, $root.\'/run\'), count($log)]; }'

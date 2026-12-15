@@ -3,9 +3,9 @@ declare(strict_types=1);
 
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-final class CliWrapperCharacterizationTest extends TestCase
+final class CliWrapperCharacterizationTest extends LibraryFixtureTestCase
 {
     public function testEntrypointIgnoresMalformedScriptFilename(): void
     {
@@ -53,7 +53,8 @@ final class CliWrapperCharacterizationTest extends TestCase
         $this->pmssWriteFile($root.'/target.php', '<?php $GLOBALS["prefixEvents"][] = "target";');
         $runtime = var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true);
         // Inject only the prefix I/O; resolution and target inclusion use real fixture files.
-        $script = 'namespace CliPrefixFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        $script = $this->pmssLibraryFixture('CliPrefixFixture', 'scripts/lib/runtime/cli.php',
+            ' require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 use function pmssTestingOperationCapture;
 function fopen($path, $mode) {
     $GLOBALS['prefixEvents'][] = ['open', basename($path), $mode];
@@ -69,8 +70,8 @@ function fclose($handle) {
     $GLOBALS['prefixEvents'][] = 'close';
     return \fclose($handle);
 }
-PHP;
-        $script .= "require {$runtime};".$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/cli.php', 'CliPrefixFixture');
+PHP
+            ."require {$runtime};");
         $script .= '$root = '.var_export($root, true).';';
         $observe = <<<'PHP'
 $GLOBALS['prefixEvents'] = [];
