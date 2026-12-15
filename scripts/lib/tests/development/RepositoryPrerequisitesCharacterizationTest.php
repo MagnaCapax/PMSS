@@ -70,7 +70,7 @@ class RepositoryPrerequisitesCharacterizationTest extends LibraryFixtureTestCase
 
     private function fixture(array $state): array
     {
-        $script = $this->pmssLibraryFixture('RepositoryPrerequisitesFixture', 'scripts/lib/update/repositories.php',
+        return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('RepositoryPrerequisitesFixture', 'scripts/lib/update/repositories.php',
             ' require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 function logmsg($message) { $GLOBALS['events'][] = ['log', $message]; }
 function pmssEnvFlagEnabled($key) { return $GLOBALS['state']['dry'] ?? false; }
@@ -97,12 +97,11 @@ function file_put_contents($path, $content, $flags = 0) {
 }
 function chmod($path, $mode) { $GLOBALS['events'][] = ['chmod', $path, $mode]; return true; }
 function unlink($path) { $GLOBALS['events'][] = ['unlink', $path]; unset($GLOBALS['files'][$path]); return true; }
-PHP, ['repositorySonarr.php']);
-        $script .= '$GLOBALS["state"] = '.var_export($state, true).'; $GLOBALS["events"] = [];'
+PHP, ['repositorySonarr.php'])
+            .'$GLOBALS["state"] = '.var_export($state, true).'; $GLOBALS["events"] = [];'
             .'$GLOBALS["files"] = ["/keys/sonarr.gpg" => "scoped-key", "/trusted/sonarr.gpg" => "legacy-key", '
             .'"/sources.list" => $GLOBALS["state"]["source"]] + ($GLOBALS["state"]["files"] ?? []);'
             .'[, $error] = \\pmssTestingOperationSnapshot(__NAMESPACE__."\\\\pmssEnsureSonarrKey");'
-            .'echo json_encode(["files" => $GLOBALS["files"], "events" => $GLOBALS["events"], "error" => $error[1] ?? null]);';
-        return $this->pmssRunInlinePhpJson($script);
+            .'echo json_encode(["files" => $GLOBALS["files"], "events" => $GLOBALS["events"], "error" => $error[1] ?? null]);');
     }
 }

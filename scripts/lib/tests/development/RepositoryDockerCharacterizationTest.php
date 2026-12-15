@@ -62,7 +62,7 @@ class RepositoryDockerCharacterizationTest extends InputObservationTestCase
 
     private function fixture(array $state): array
     {
-        $script = $this->pmssObservationLibraryFixture('RepositoryDockerFixture', 'scripts/lib/update/repositories.php', <<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('RepositoryDockerFixture', 'scripts/lib/update/repositories.php', <<<'PHP'
 function logmsg($message) { observe(['log', $message], null, 'log'); }
 function pmssResolvePathFromEnv($key, $default) { return $key === 'PMSS_APT_KEYRING_DIR' ? '/keys' : $default; }
 function is_file($path) { return isset($GLOBALS['files'][$path]); }
@@ -82,11 +82,10 @@ function file_put_contents($path, $content) {
 function chmod($path, $mode) { return observe(['chmod', $path, $mode], true, 'chmod'); }
 function unlink($path) { observe(['unlink', $path], null, 'unlink'); unset($GLOBALS['files'][$path]); return true; }
 PHP
-        , ['observe'], ['repositoryDocker.php']);
-        $script .= '$GLOBALS["state"] = '.var_export($state, true).'; $GLOBALS["events"] = [];'
+        , ['observe'], ['repositoryDocker.php'])
+            .'$GLOBALS["state"] = '.var_export($state, true).'; $GLOBALS["events"] = [];'
             .'$GLOBALS["files"] = ["/etc/apt/sources.list.d/docker.list" => $GLOBALS["state"]["source"] ?? false];'
             .'if (empty($GLOBALS["state"]["missingKey"])) $GLOBALS["files"]["/keys/docker.gpg"] = "public-key";'
-            .'pmssEnsureDockerRepository(); echo json_encode(["files" => $GLOBALS["files"], "events" => $GLOBALS["events"]]);';
-        return $this->pmssRunInlinePhpJson($script);
+            .'pmssEnsureDockerRepository(); echo json_encode(["files" => $GLOBALS["files"], "events" => $GLOBALS["events"]]);');
     }
 }

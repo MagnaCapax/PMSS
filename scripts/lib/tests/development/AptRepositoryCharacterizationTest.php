@@ -74,7 +74,7 @@ class AptRepositoryCharacterizationTest extends TestCase
 
     private function fixture(array $state): array
     {
-        $script = <<<'PHP'
+        return $this->pmssRunInlinePhpJson(<<<'PHP'
 namespace AptRepositoryFixture;
 use Throwable;
 function logMessage($message) { $GLOBALS['events'][] = ['log', $message]; }
@@ -100,18 +100,17 @@ function exec($command, &$output, &$rc) {
     if (!empty($GLOBALS['state']['throw'])) throw new \RuntimeException('injected');
     $output = $GLOBALS['state']['output'] ?? []; $rc = $GLOBALS['state']['rc'] ?? 0;
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apt.php', 'AptRepositoryFixture; use \\Throwable');
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/repositories.php', 'AptRepositoryFixture');
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/aptSources.php',
-            'AptRepositoryFixture; use \\Throwable', ['aptMaintenance.php']);
-        $script .= '$GLOBALS["state"] = '.var_export($state, true).'; $GLOBALS["files"] = $GLOBALS["state"]["files"] ?? []; $GLOBALS["events"] = [];'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apt.php', 'AptRepositoryFixture; use \\Throwable')
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/repositories.php', 'AptRepositoryFixture')
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/aptSources.php',
+                'AptRepositoryFixture; use \\Throwable', ['aptMaintenance.php'])
+            .'$GLOBALS["state"] = '.var_export($state, true).'; $GLOBALS["files"] = $GLOBALS["state"]["files"] ?? []; $GLOBALS["events"] = [];'
             .'$distro = $GLOBALS["state"]["distro"] ?? "debian"; $version = $GLOBALS["state"]["version"] ?? 12;'
             .'$logger = __NAMESPACE__."\\\\logMessage";'
             .'if ($GLOBALS["state"]["action"] === "plan") $result = pmssRepositoryUpdatePlan($distro, $version, $logger);'
             .'elseif ($GLOBALS["state"]["action"] === "clean") $result = pmssAptRunClean($logger);'
             .'else $result = pmssUpdateAptSources($distro, $version, $GLOBALS["state"]["hash"] ?? "", $GLOBALS["state"]["repos"] ?? [], $logger);'
-            .'echo json_encode(["result" => $result, "events" => $GLOBALS["events"], "files" => $GLOBALS["files"]]);';
-        return $this->pmssRunInlinePhpJson($script);
+            .'echo json_encode(["result" => $result, "events" => $GLOBALS["events"], "files" => $GLOBALS["files"]]);');
     }
 }

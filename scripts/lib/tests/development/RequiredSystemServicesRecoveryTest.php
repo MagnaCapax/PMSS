@@ -84,7 +84,7 @@ class RequiredSystemServicesRecoveryTest extends LibraryFixtureTestCase
     private function observe(array $options): array
     {
         $root = $this->pmssMakeTempDir('pmss-required-services-');
-        $script = $this->pmssLibraryFixture('RequiredServicesFixture', 'scripts/lib/update/services/systemd/recovery.php',
+        return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('RequiredServicesFixture', 'scripts/lib/update/services/systemd/recovery.php',
             ' require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 function pmssSystemdRuntimeAvailable() { return $GLOBALS['options']['runtime']; }
 function shell_exec($command) {
@@ -108,11 +108,10 @@ function runStep($description, $command) {
     if ($GLOBALS['options']['fault'] === 'step') throw new \RuntimeException('fixture fault');
     return $GLOBALS['options']['rc'];
 }
-PHP);
-        $script .= '$GLOBALS["options"] = '.var_export($options + ['active' => 'inactive', 'enabled' => 'enabled',
-            'runtime' => true, 'manager' => ['running'], 'lock' => '', 'fault' => '', 'rc' => 0], true).';';
-        $script .= '$GLOBALS["path"] = '.var_export($root.'/update.lock', true).';';
-        $script .= <<<'PHP'
+PHP
+        ).'$GLOBALS["options"] = '.var_export($options + ['active' => 'inactive', 'enabled' => 'enabled',
+            'runtime' => true, 'manager' => ['running'], 'lock' => '', 'fault' => '', 'rc' => 0], true).';'
+            .'$GLOBALS["path"] = '.var_export($root.'/update.lock', true).';'.<<<'PHP'
 $GLOBALS['steps'] = $GLOBALS['logs'] = []; $held = false;
 if ($GLOBALS['options']['lock'] === 'busy') $held = \pmssLockFileAcquire($GLOBALS['path'], true);
 if ($GLOBALS['options']['lock'] === 'unavailable') $GLOBALS['path'] = dirname($GLOBALS['path']);
@@ -124,7 +123,6 @@ $released = $after !== false;
 \pmssLockHandleRelease($after);
 echo json_encode(['steps' => $GLOBALS['steps'], 'logs' => $GLOBALS['logs'], 'released' => $released,
     'fds' => getenv(PMSS_UPDATE_LOCK_FDS_ENV), 'error' => $failure === null ? null : $failure->getMessage()]);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 }
