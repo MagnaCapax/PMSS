@@ -28,7 +28,10 @@ function pmssTextLines(string $text, int $limit = -1): array
 {
     $lines = preg_split('/\r?\n/', $text, $limit);
     // Failed splitting supplies no rows, just like the checked column splitter below.
-    return is_array($lines) ? $lines : [];
+    if (!is_array($lines)) return [];
+    // Validate the entire observation before a generator can expose partial or converted rows.
+    foreach ($lines as $line) if (!is_string($line)) return [];
+    return $lines;
 }
 
 /** Split LF/CRLF text into filtered lines without losing source indices. */
@@ -42,7 +45,10 @@ function pmssConfigLineColumns(string $line, int $minColumns = 0, array $comment
     $trimmed = pmssConfigLineTrimmed($line, $commentPrefixes);
     if ($trimmed === '') return [];
     $columns = preg_split('/\s+/', $trimmed, $limit);
-    return is_array($columns) && count($columns) >= $minColumns ? $columns : [];
+    if (!is_array($columns) || count($columns) < $minColumns) return [];
+    // Native splits contain text only; malformed fields retain the split-failure result.
+    foreach ($columns as $column) if (!is_string($column)) return [];
+    return $columns;
 }
 
 /** Reject non-string or NUL-corrupted observations before trimming; comment markers remain data. */

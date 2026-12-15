@@ -1,5 +1,5 @@
 <?php
-/** Verify checked line splitting in runtime/config.php without host observations. */
+/** Verify checked line and column splitting in runtime/config.php without host observations. */
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
@@ -11,7 +11,7 @@ final class RuntimeTextSplitSafetyTest extends LibraryFixtureTestCase
         $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $failures = [];
 foreach ([false, null, true, 0, 1, -1, 0.0, 1.0, '', "first\nsecond", INF, NAN] as $splitResult) {
-    if (pmssTextLines("first\nsecond") !== []) $failures[] = gettype($splitResult);
+    if (pmssTextLines("first\nsecond") !== [] || pmssConfigLineColumns('first second') !== []) $failures[] = gettype($splitResult);
 }
 echo json_encode($failures);
 PHP));
@@ -20,10 +20,11 @@ PHP));
     public function testSuccessfulArraysKeepTheirKeysAndBytes(): void
     {
         $cases = [[], [''], [7 => " raw\r", 2 => "\0", 9 => '0']];
-        $this->assertSame($cases, $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
+        $this->assertSame(array_map(static function ($case) { return [$case, $case]; }, $cases),
+            $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $splitResult) {
-    $rows[] = pmssTextLines('ignored');
+    $rows[] = [pmssTextLines('ignored'), pmssConfigLineColumns('ignored')];
 }
 echo json_encode($rows);
 PHP));
@@ -37,10 +38,44 @@ echo json_encode(\pmssTestingTextContainerCapture('first', static function ($con
         // Arrays are the accepted split result; this case targets all other containers.
         if (is_array($value)) continue;
         $GLOBALS['splitResult'] = $value;
-        if (pmssTextLines('first') !== []) return false;
+        if (pmssTextLines('first') !== [] || pmssConfigLineColumns('first') !== []) return false;
     }
     return ftell($stream) === 0;
 }));
+PHP));
+    }
+
+    /** A bad field anywhere must refuse the whole result before lazy consumers can publish rows. */
+    public function testMalformedFieldsNeverConvertOrPublishPartialResults(): void
+    {
+        $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+echo json_encode(\pmssTestingTextContainerCapture('first', static function ($containers, $stream) {
+    foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN], array_values($containers)) as $value) {
+        foreach ([0, 1, 2] as $index) {
+            $GLOBALS['splitResult'] = ['first', 'middle', 'last'];
+            $GLOBALS['splitResult'][$index] = $value;
+            if (pmssTextLines('first') !== [] || pmssConfigLineColumns('first second') !== []
+                || iterator_to_array(pmssConfigTextLines('first')) !== []
+                || iterator_to_array(pmssConfigTextRows('first second')) !== []
+                || iterator_to_array(pmssConfigRows(['first second'])) !== []) return false;
+        }
+    }
+    return ftell($stream) === 0;
+}));
+PHP));
+    }
+
+    public function testNativeColumnsKeepCommentsMinimumsLimitsAndLegacyTrimming(): void
+    {
+        $cases = [['', 0, ['#'], -1, []], [' # comment', 0, ['#'], -1, []],
+            [" first\tsecond third ", 2, [], 2, ['first', 'second third']],
+            ['first', 2, [], -1, []], ['# data', 2, [], -1, ['#', 'data']],
+            [" a b\0", 0, [], -1, ['a', 'b']]];
+        $this->assertSame(array_column($cases, 4), $this->pmssRunInlinePhpJson(
+            $this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
+$rows = [];
+foreach ($cases as [$line, $minimum, $comments, $limit]) $rows[] = pmssConfigLineColumns($line, $minimum, $comments, $limit);
+echo json_encode($rows);
 PHP));
     }
 
@@ -72,10 +107,11 @@ PHP));
 
     public function testSplitterThrowablesRetainTheirIdentity(): void
     {
-        $this->assertSame(array_fill(0, 6, true), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 8, true), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach ([new \RuntimeException('split fault'), new \Error('split fault')] as $fault) {
     foreach ([static function () { return pmssTextLines('first'); },
+        static function () { return pmssConfigLineColumns('first second'); },
         static function () { return iterator_to_array(pmssConfigTextLines('first')); },
         static function () { return iterator_to_array(pmssConfigTextRows('first 1')); }] as $operation) {
         [, $caught] = \pmssTestingOperationCapture($operation);
