@@ -35,7 +35,22 @@ class CustomerBackupPartCleanupSafetyTest extends InputObservationTestCase
             'file' => array_slice($verified, 0, -1),
             'link' => $verified,
         ];
-        $script = $this->pmssObservationLibraryFixture('CustomerBackupPartCleanupFixture', 'etc/skel/www/scriptsIncBackup.php', <<<'PHP'
+        $expected = [];
+        foreach ($cases as $case => $trace) foreach ([true, false] as $scheduled) {
+            if (!$scheduled && in_array($case, ['mode', 'exists', 'published-mode', 'stat', 'size', 'file', 'link'], true)) continue;
+            $events = $scheduled ? $trace : array_values(array_diff($trace,
+                ['mode', 'exists', 'published-mode', 'stat', 'size', 'file', 'link']));
+            $error = $case === 'ok' ? '' : null;
+            if ($case === 'open-false') $error = $scheduled ? 'Could not create the backup archive file.' : 'Could not create the pre-restore snapshot file.';
+            if ($case === 'pipe-false') $error = $scheduled ? 'Could not start the backup archive process.' : 'Could not start the pre-restore snapshot.';
+            if (in_array($case, ['copy-false', 'rename-false'], true)) $error = $scheduled ? 'Backup archive creation failed.' : 'Pre-restore snapshot failed; restore aborted.';
+            array_push($expected, ...array_fill(0, 2, [$error, true, $events,
+                in_array('unlink', $events, true) ? ['/fixture/archive.part'] : [],
+                ['/fixture/archive.part', $scheduled ? 'xb' : 'wb'],
+                $scheduled && in_array($case, ['ok', 'file', 'link'], true) ? 42 : null, false, false]));
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            $this->pmssObservationLibraryFixture('CustomerBackupPartCleanupFixture', 'etc/skel/www/scriptsIncBackup.php', <<<'PHP'
 function function_exists($name) { return false; }
 // Only memory streams are real; no archive process or filesystem mutation is performed.
 function fopen($path, $mode) {
@@ -57,9 +72,9 @@ function is_file($path) { return caseObserve('file'); }
 function is_link($path) { return caseObserve('link', false); }
 function unlink($path) { $GLOBALS['removed'][] = $path; return caseObserve('unlink'); }
 PHP
-            , ['caseObserve', 'caseKinds', 'caseFaultKeys']);
-        $script .= '$cases = '.var_export(array_keys($cases), true).';';
-        $script .= <<<'PHP'
+            , ['caseObserve', 'caseKinds', 'caseFaultKeys'])
+            .'$cases = '.var_export(array_keys($cases), true).';'
+            .<<<'PHP'
 $rows = [];
 foreach ($cases as $case) {
     foreach ([true, false] as $scheduled) {
@@ -76,21 +91,6 @@ foreach ($cases as $case) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ($cases as $case => $trace) foreach ([true, false] as $scheduled) {
-            if (!$scheduled && in_array($case, ['mode', 'exists', 'published-mode', 'stat', 'size', 'file', 'link'], true)) continue;
-            $events = $scheduled ? $trace : array_values(array_diff($trace,
-                ['mode', 'exists', 'published-mode', 'stat', 'size', 'file', 'link']));
-            $error = $case === 'ok' ? '' : null;
-            if ($case === 'open-false') $error = $scheduled ? 'Could not create the backup archive file.' : 'Could not create the pre-restore snapshot file.';
-            if ($case === 'pipe-false') $error = $scheduled ? 'Could not start the backup archive process.' : 'Could not start the pre-restore snapshot.';
-            if (in_array($case, ['copy-false', 'rename-false'], true)) $error = $scheduled ? 'Backup archive creation failed.' : 'Pre-restore snapshot failed; restore aborted.';
-            array_push($expected, ...array_fill(0, 2, [$error, true, $events,
-                in_array('unlink', $events, true) ? ['/fixture/archive.part'] : [],
-                ['/fixture/archive.part', $scheduled ? 'xb' : 'wb'],
-                $scheduled && in_array($case, ['ok', 'file', 'link'], true) ? 42 : null, false, false]));
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

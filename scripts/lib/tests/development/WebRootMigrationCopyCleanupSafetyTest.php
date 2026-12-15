@@ -9,8 +9,47 @@ class WebRootMigrationCopyCleanupSafetyTest extends FunctionObservationTestCase
 {
     public function testCopyFaultsCleanOnlyUnpublishedStagingAndPreserveOrdinaryOrdering(): void
     {
-        $script = $this->pmssObservationFunctionsFixture('WebRootMigrationCopyCleanupFixture',
-            ['pmssUserMigrateWebRootBasenameCollapsePath'], <<<'PHP'
+        $normal = ['copy', 'snapshot', 'conflict', 'target', 'rename', 'log'];
+        $traces = ['success' => $normal, 'preflight-conflict' => ['log'],
+            'copy-false' => ['copy', 'cleanup', 'log'], 'snapshot-null' => ['copy', 'snapshot', 'cleanup', 'log'],
+            'snapshot-mismatch' => ['copy', 'snapshot', 'cleanup', 'log'],
+            'conflict' => ['copy', 'snapshot', 'conflict', 'cleanup', 'log'],
+            'not-empty' => ['copy', 'snapshot', 'conflict', 'target', 'empty', 'cleanup', 'log'],
+            'rmdir-false' => ['copy', 'snapshot', 'conflict', 'target', 'empty', 'rmdir', 'cleanup', 'log'],
+            'target-present' => ['copy', 'snapshot', 'conflict', 'target', 'empty', 'rmdir', 'rename', 'log'],
+            'rename-false' => ['copy', 'snapshot', 'conflict', 'target', 'rename', 'cleanup', 'log']];
+        $copied = 'Copied misfiled misfile to durable storage for www/state';
+        $verification = 'Verification failed; removed incomplete copy for misfile';
+        $conflict = 'Preserving destination conflict for www/state';
+        $messages = ['success' => $copied, 'target-present' => $copied,
+            'snapshot-null' => $verification, 'snapshot-mismatch' => $verification,
+            'conflict' => 'fixture conflict', 'preflight-conflict' => 'fixture conflict',
+            'not-empty' => $conflict, 'rmdir-false' => $conflict];
+        // Ordinary refusals lock cleanup-before-log order; both throwable families visit every stage.
+        $cases = [];
+        foreach (array_keys($traces) as $case) $cases[] = [$case, []];
+        foreach (['copy', 'snapshot', 'conflict', 'target', 'empty', 'rmdir', 'rename', 'log'] as $phase) {
+            $cases[] = ['target-present', [$phase]];
+        }
+        // Combined faults prove cleanup precedence, while cleanup/log faults must not trigger retries.
+        foreach (['copy', 'snapshot', 'rename'] as $phase) $cases[] = ['success', [$phase, 'cleanup']];
+        foreach (['cleanup', 'log'] as $phase) $cases[] = ['copy-false', [$phase]];
+        $cases[] = ['cleanup-false', ['copy']];
+        $expected = [];
+        foreach ($cases as [$case, $phases]) {
+            // A throwing operation stops the ordinary trace; finally adds only an unattempted cleanup.
+            $trace = $traces[$case] ?? $normal;
+            if ($phases !== []) $trace = array_slice($trace, 0, array_search($phases[0], $trace, true) + 1);
+            $published = in_array('rename', $trace, true) && $case !== 'rename-false' && !in_array('rename', $phases, true);
+            if ($phases !== [] && !in_array('cleanup', $trace, true) && !$published
+                && $case !== 'preflight-conflict') $trace[] = 'cleanup';
+            $message = in_array('log', $trace, true)
+                ? ($messages[$case] ?? 'Unable to copy misfiled misfile to durable storage') : null;
+            array_push($expected, ...array_fill(0, 2, [$trace, $published, $message, true]));
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            $this->pmssObservationFunctionsFixture('WebRootMigrationCopyCleanupFixture',
+                ['pmssUserMigrateWebRootBasenameCollapsePath'], <<<'PHP'
 // Every filesystem/account operation is intercepted; paths are synthetic observations.
 function pmssPathExistsOrLink($path) { return $path === '/fixture/home/misfile'; }
 function pmssUserWebRootMigrationRelativeTarget(...$args) { return '../durable/state'; }
@@ -65,34 +104,8 @@ function pmssUserWebRootMigrationLog($user, $logger, $message) {
     $GLOBALS['message'] = $message;
     observe('log');
 }
-PHP, \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS);
-        $normal = ['copy', 'snapshot', 'conflict', 'target', 'rename', 'log'];
-        $traces = ['success' => $normal, 'preflight-conflict' => ['log'],
-            'copy-false' => ['copy', 'cleanup', 'log'], 'snapshot-null' => ['copy', 'snapshot', 'cleanup', 'log'],
-            'snapshot-mismatch' => ['copy', 'snapshot', 'cleanup', 'log'],
-            'conflict' => ['copy', 'snapshot', 'conflict', 'cleanup', 'log'],
-            'not-empty' => ['copy', 'snapshot', 'conflict', 'target', 'empty', 'cleanup', 'log'],
-            'rmdir-false' => ['copy', 'snapshot', 'conflict', 'target', 'empty', 'rmdir', 'cleanup', 'log'],
-            'target-present' => ['copy', 'snapshot', 'conflict', 'target', 'empty', 'rmdir', 'rename', 'log'],
-            'rename-false' => ['copy', 'snapshot', 'conflict', 'target', 'rename', 'cleanup', 'log']];
-        $copied = 'Copied misfiled misfile to durable storage for www/state';
-        $verification = 'Verification failed; removed incomplete copy for misfile';
-        $conflict = 'Preserving destination conflict for www/state';
-        $messages = ['success' => $copied, 'target-present' => $copied,
-            'snapshot-null' => $verification, 'snapshot-mismatch' => $verification,
-            'conflict' => 'fixture conflict', 'preflight-conflict' => 'fixture conflict',
-            'not-empty' => $conflict, 'rmdir-false' => $conflict];
-        // Ordinary refusals lock cleanup-before-log order; both throwable families visit every stage.
-        $cases = [];
-        foreach (array_keys($traces) as $case) $cases[] = [$case, []];
-        foreach (['copy', 'snapshot', 'conflict', 'target', 'empty', 'rmdir', 'rename', 'log'] as $phase) {
-            $cases[] = ['target-present', [$phase]];
-        }
-        // Combined faults prove cleanup precedence, while cleanup/log faults must not trigger retries.
-        foreach (['copy', 'snapshot', 'rename'] as $phase) $cases[] = ['success', [$phase, 'cleanup']];
-        foreach (['cleanup', 'log'] as $phase) $cases[] = ['copy-false', [$phase]];
-        $cases[] = ['cleanup-false', ['copy']];
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+PHP, \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS)
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$case, $phases]) {
     foreach (caseKinds($phases) as $kind) {
@@ -105,19 +118,6 @@ foreach ($cases as [$case, $phases]) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ($cases as [$case, $phases]) {
-            // A throwing operation stops the ordinary trace; finally adds only an unattempted cleanup.
-            $trace = $traces[$case] ?? $normal;
-            if ($phases !== []) $trace = array_slice($trace, 0, array_search($phases[0], $trace, true) + 1);
-            $published = in_array('rename', $trace, true) && $case !== 'rename-false' && !in_array('rename', $phases, true);
-            if ($phases !== [] && !in_array('cleanup', $trace, true) && !$published
-                && $case !== 'preflight-conflict') $trace[] = 'cleanup';
-            $message = in_array('log', $trace, true)
-                ? ($messages[$case] ?? 'Unable to copy misfiled misfile to durable storage') : null;
-            array_push($expected, ...array_fill(0, 2, [$trace, $published, $message, true]));
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

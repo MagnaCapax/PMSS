@@ -11,8 +11,22 @@ class CustomerAppProcessCleanupSafetyTest extends FunctionObservationTestCase
     {
         $cases = ['native', 'script', 'env', 'empty', 'short', 'missing', 'open-false', 'read-false',
             'read-throw', 'close-throw', 'read-close-throw'];
+        $rows = [];
+        foreach ($cases as $case) {
+            $expected = [['resolve', '/fixture/app']];
+            if ($case !== 'missing') $expected[] = ['open', '/fixture/app', 'rb'];
+            if (!in_array($case, ['missing', 'open-false'], true)) {
+                $expected[] = ['read', 160];
+                $expected[] = ['close'];
+            }
+            if (in_array($case, ['script', 'env'], true)) $expected[] = ['resolve', '/usr/bin/python3'];
+            $throws = strpos($case, 'throw') !== false;
+            if (!$throws) $expected[] = ['scan', '/fixture/proc/*', GLOB_ONLYDIR];
+            array_push($rows, ...array_fill(0, $throws ? 2 : 1, [$case, $throws ? null : [], true, false, $expected]));
+        }
         // Export only the reader; memory streams and synthetic proc results avoid host observations.
-        $script = $this->pmssObservationFunctionsFixture('CustomerAppHeaderFixture', ['pmssCustomerNativePidsRead'], <<<'PHP'
+        $this->assertSame($rows, $this->pmssRunInlinePhpJson(
+            $this->pmssObservationFunctionsFixture('CustomerAppHeaderFixture', ['pmssCustomerNativePidsRead'], <<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingMemoryStreamClose, pmssTestingStreamOperationCapture;
 function readlink($path) { return 'fixture-mount'; }
 function realpath($path) {
@@ -35,8 +49,8 @@ function fclose($handle) {
 }
 function glob($pattern, $flags) { $GLOBALS['events'][] = ['scan', $pattern, $flags]; return []; }
 PHP
-            , ['caseKinds']);
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+            , ['caseKinds'])
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as $case) {
     foreach (caseKinds(['read' => 'read fault', 'close' => 'close fault'], strpos($case, 'throw') !== false) as $kind) {
@@ -48,21 +62,7 @@ foreach ($cases as $case) {
     }
 }
 echo json_encode($results);
-PHP;
-        $rows = [];
-        foreach ($cases as $case) {
-            $expected = [['resolve', '/fixture/app']];
-            if ($case !== 'missing') $expected[] = ['open', '/fixture/app', 'rb'];
-            if (!in_array($case, ['missing', 'open-false'], true)) {
-                $expected[] = ['read', 160];
-                $expected[] = ['close'];
-            }
-            if (in_array($case, ['script', 'env'], true)) $expected[] = ['resolve', '/usr/bin/python3'];
-            $throws = strpos($case, 'throw') !== false;
-            if (!$throws) $expected[] = ['scan', '/fixture/proc/*', GLOB_ONLYDIR];
-            array_push($rows, ...array_fill(0, $throws ? 2 : 1, [$case, $throws ? null : [], true, false, $expected]));
-        }
-        $this->assertSame($rows, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testToggleLockClosesAfterAcquisitionLaunchAndUnlockFaults(): void
@@ -70,8 +70,28 @@ PHP;
         $cases = ['system', 'selected', 'selected-false', 'no-directory', 'open-false', 'busy', 'unlock-false',
             'open-throw', 'lock-throw', 'launch-throw', 'selected-throw', 'unlock-throw', 'close-throw',
             'launch-unlock-throw', 'unlock-close-throw', 'launch-close-throw'];
+        $rows = [];
+        foreach ($cases as $case) {
+            $expected = [];
+            if ($case !== 'no-directory') $expected[] = ['open', '/fixture/.config/pmss/torrentClients/deluge.lock', 'ce'];
+            if (!in_array($case, ['no-directory', 'open-false', 'open-throw'], true)) $expected[] = ['lock', LOCK_EX | LOCK_NB];
+            if (!in_array($case, ['open-false', 'open-throw', 'busy', 'lock-throw'], true)) {
+                $expected[] = strpos($case, 'selected') === 0
+                    ? ['selected', 'cd ~; php ~/www/torrentClientsResolve.php deluge --launch both >/dev/null 2>&1']
+                    : ['system'];
+            }
+            if (!in_array($case, ['no-directory', 'open-false', 'open-throw'], true)) {
+                if ($case !== 'busy') $expected[] = ['unlock', LOCK_UN];
+                $expected[] = ['close'];
+            }
+            $expectedResult = strpos($case, 'throw') !== false ? null
+                : !in_array($case, ['open-false', 'busy', 'selected-false'], true);
+            array_push($rows, ...array_fill(0, strpos($case, 'throw') !== false ? 2 : 1,
+                [$case, $expectedResult, true, false, $expected]));
+        }
         // Deluge uses the same lock lifetime without loading qBittorrent configuration helpers.
-        $script = $this->pmssObservationFunctionsFixture('CustomerAppLockFixture', ['pmssCustomerTorrentClientToggleStart'], <<<'PHP'
+        $this->assertSame($rows, $this->pmssRunInlinePhpJson(
+            $this->pmssObservationFunctionsFixture('CustomerAppLockFixture', ['pmssCustomerTorrentClientToggleStart'], <<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingMemoryStreamClose, pmssTestingStreamOperationCapture;
 function is_dir($path) { return $GLOBALS['case'] !== 'no-directory'; }
 function is_link($path) {
@@ -97,8 +117,8 @@ function fclose($handle) {
         strpos($GLOBALS['case'], 'close-throw') !== false ? $GLOBALS['faults']['close'] : null);
 }
 PHP
-            , ['caseKinds']);
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+            , ['caseKinds'])
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as $case) {
     foreach (caseKinds(['operation' => 'operation fault', 'unlock' => 'unlock fault', 'close' => 'close fault'], strpos($case, 'throw') !== false) as $kind) {
@@ -119,26 +139,6 @@ foreach ($cases as $case) {
     }
 }
 echo json_encode($results);
-PHP;
-        $rows = [];
-        foreach ($cases as $case) {
-            $expected = [];
-            if ($case !== 'no-directory') $expected[] = ['open', '/fixture/.config/pmss/torrentClients/deluge.lock', 'ce'];
-            if (!in_array($case, ['no-directory', 'open-false', 'open-throw'], true)) $expected[] = ['lock', LOCK_EX | LOCK_NB];
-            if (!in_array($case, ['open-false', 'open-throw', 'busy', 'lock-throw'], true)) {
-                $expected[] = strpos($case, 'selected') === 0
-                    ? ['selected', 'cd ~; php ~/www/torrentClientsResolve.php deluge --launch both >/dev/null 2>&1']
-                    : ['system'];
-            }
-            if (!in_array($case, ['no-directory', 'open-false', 'open-throw'], true)) {
-                if ($case !== 'busy') $expected[] = ['unlock', LOCK_UN];
-                $expected[] = ['close'];
-            }
-            $expectedResult = strpos($case, 'throw') !== false ? null
-                : !in_array($case, ['open-false', 'busy', 'selected-false'], true);
-            array_push($rows, ...array_fill(0, strpos($case, 'throw') !== false ? 2 : 1,
-                [$case, $expectedResult, true, false, $expected]));
-        }
-        $this->assertSame($rows, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

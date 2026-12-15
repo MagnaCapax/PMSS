@@ -11,7 +11,32 @@ class WebRootMigrationRollbackSafetyTest extends FunctionObservationTestCase
     {
         // Implementation: scripts/lib/update/users/webRootMigration.php.
         // Every filesystem and account mutation is intercepted; no real paths are touched.
-        $script = $this->pmssObservationFunctionsFixture('WebRootMigrationRollbackFixture', ['pmssUserMigrateWebRootPath'], <<<'PHP'
+        $normal = ['before', 'move', 'after', 'link-check', 'link', 'log'];
+        // Pre-move faults own no rollback; later faults restore only an absent source.
+        $cases = [
+            ['success', [], $normal, true, false, null],
+            ['success', ['before'], ['before'], false, false, 'before'],
+            ['success', ['move'], ['before', 'move'], false, false, 'move'],
+            ['success', ['after'], ['before', 'move', 'after', 'link-check', 'rollback'], false, true, 'after'],
+            ['source-race', ['after'], ['before', 'move', 'after', 'link-check'], false, false, 'after'],
+            ['rollback-false', ['after'], ['before', 'move', 'after', 'link-check', 'rollback'], false, false, 'after'],
+            ['success', ['link-check'], ['before', 'move', 'after', 'link-check', 'rollback-check', 'rollback'], false, true, 'link-check'],
+            ['success', ['link'], ['before', 'move', 'after', 'link-check', 'link', 'rollback-check', 'rollback'], false, true, 'link'],
+            ['link-created', ['link'], ['before', 'move', 'after', 'link-check', 'link', 'rollback-check'], true, false, 'link'],
+            ['success', ['log'], $normal, true, false, 'log'],
+            // Combined failures preserve finally precedence and attempt cleanup once.
+            ['success', ['after', 'rollback'], ['before', 'move', 'after', 'link-check', 'rollback'], false, false, 'rollback'],
+            ['success', ['link', 'rollback-check'], ['before', 'move', 'after', 'link-check', 'link', 'rollback-check'], false, false, 'rollback-check'],
+            ['link-false', ['rollback'], ['before', 'move', 'after', 'link-check', 'link', 'rollback-check', 'rollback'], false, false, 'rollback'],
+            ['link-false', ['log'], ['before', 'move', 'after', 'link-check', 'link', 'rollback-check', 'rollback', 'log'], false, true, 'log'],
+        ];
+        $input = array_map(static function (array $case): array { return [$case[0], $case[1]]; }, $cases);
+        $expected = [];
+        foreach ($cases as [$case, $phases, $trace, $linked, $restored, $caught]) {
+            array_push($expected, ...array_fill(0, 2, [$trace, $linked, $restored, $caught, true]));
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            $this->pmssObservationFunctionsFixture('WebRootMigrationRollbackFixture', ['pmssUserMigrateWebRootPath'], <<<'PHP'
 function pmssUserWebRootMigrationRelativeTarget(...$args) { return '../durable/state'; }
 function pmssUserWebRootMigrationParentSafe(...$args) { return true; }
 function is_link($path) { return false; }
@@ -48,28 +73,8 @@ function pmssUserWebRootMigrationRun($user, $home, $paths, $command) {
     return $GLOBALS['linked'] = caseObserve('link');
 }
 function pmssUserWebRootMigrationLog(...$args) { observe('log'); }
-PHP, \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS);
-        $normal = ['before', 'move', 'after', 'link-check', 'link', 'log'];
-        // Pre-move faults own no rollback; later faults restore only an absent source.
-        $cases = [
-            ['success', [], $normal, true, false, null],
-            ['success', ['before'], ['before'], false, false, 'before'],
-            ['success', ['move'], ['before', 'move'], false, false, 'move'],
-            ['success', ['after'], ['before', 'move', 'after', 'link-check', 'rollback'], false, true, 'after'],
-            ['source-race', ['after'], ['before', 'move', 'after', 'link-check'], false, false, 'after'],
-            ['rollback-false', ['after'], ['before', 'move', 'after', 'link-check', 'rollback'], false, false, 'after'],
-            ['success', ['link-check'], ['before', 'move', 'after', 'link-check', 'rollback-check', 'rollback'], false, true, 'link-check'],
-            ['success', ['link'], ['before', 'move', 'after', 'link-check', 'link', 'rollback-check', 'rollback'], false, true, 'link'],
-            ['link-created', ['link'], ['before', 'move', 'after', 'link-check', 'link', 'rollback-check'], true, false, 'link'],
-            ['success', ['log'], $normal, true, false, 'log'],
-            // Combined failures preserve finally precedence and attempt cleanup once.
-            ['success', ['after', 'rollback'], ['before', 'move', 'after', 'link-check', 'rollback'], false, false, 'rollback'],
-            ['success', ['link', 'rollback-check'], ['before', 'move', 'after', 'link-check', 'link', 'rollback-check'], false, false, 'rollback-check'],
-            ['link-false', ['rollback'], ['before', 'move', 'after', 'link-check', 'link', 'rollback-check', 'rollback'], false, false, 'rollback'],
-            ['link-false', ['log'], ['before', 'move', 'after', 'link-check', 'link', 'rollback-check', 'rollback', 'log'], false, true, 'log'],
-        ];
-        $input = array_map(static function (array $case): array { return [$case[0], $case[1]]; }, $cases);
-        $script .= '$cases = '.var_export($input, true).';'.<<<'PHP'
+PHP, \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS)
+            .'$cases = '.var_export($input, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$case, $phases]) {
     foreach (caseKinds($phases) as $kind) {
@@ -84,11 +89,6 @@ foreach ($cases as [$case, $phases]) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ($cases as [$case, $phases, $trace, $linked, $restored, $caught]) {
-            array_push($expected, ...array_fill(0, 2, [$trace, $linked, $restored, $caught, true]));
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

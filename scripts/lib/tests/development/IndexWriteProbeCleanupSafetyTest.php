@@ -17,7 +17,23 @@ class IndexWriteProbeCleanupSafetyTest extends TestCase
         $start = strpos($source, 'function pmssGuiFramesDirectoryWritable(');
         $end = strpos($source, '/** Apply the customer frame-source preference');
         $this->assertTrue($start !== false && $end !== false && $end > $start);
-        $script = \PMSS\Testing\ProcessFixture\source('IndexWriteProbeFixture', ['caseKinds']).<<<'PHP'
+        $expected = [];
+        foreach ($cases as $case) {
+            $path = '/fixture/.pmss-gui-write-fixture';
+            $events = [['open', $path, 'x']];
+            if (!in_array($case, ['open', 'open-false'], true)) {
+                $events[] = ['write', '1'];
+                if (strpos($case, 'write') !== 0) $events[] = ['flush'];
+                $events[] = ['close'];
+                $events[] = ['unlink', $path];
+            }
+            $ordinary = in_array($case, ['valid', 'open-false', 'write-false', 'write-zero',
+                'flush-false', 'close-false', 'unlink-false'], true);
+            array_push($expected, ...array_fill(0, 2, [$ordinary ? in_array($case, ['valid', 'close-false', 'unlink-false'], true) : null,
+                true, false, $events]));
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('IndexWriteProbeFixture', ['caseKinds']).<<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamOperationCapture;
 function uniqid($prefix, $entropy) { return 'fixture'; }
 function fopen($path, $mode) {
@@ -46,9 +62,9 @@ function unlink($path) {
     if (in_array('unlink', $GLOBALS['phases'], true)) throw $GLOBALS['faults']['unlink'];
     return $GLOBALS['case'] !== 'unlink-false';
 }
-PHP;
-        $script .= substr($source, $start, $end - $start);
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+PHP
+            .substr($source, $start, $end - $start)
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as $case) {
     foreach (caseKinds(['io' => 'I/O fault', 'close' => 'close fault', 'unlink' => 'unlink fault']) as $kind) {
@@ -64,22 +80,6 @@ foreach ($cases as $case) {
     }
 }
 echo json_encode($results);
-PHP;
-        $expected = [];
-        foreach ($cases as $case) {
-            $path = '/fixture/.pmss-gui-write-fixture';
-            $events = [['open', $path, 'x']];
-            if (!in_array($case, ['open', 'open-false'], true)) {
-                $events[] = ['write', '1'];
-                if (strpos($case, 'write') !== 0) $events[] = ['flush'];
-                $events[] = ['close'];
-                $events[] = ['unlink', $path];
-            }
-            $ordinary = in_array($case, ['valid', 'open-false', 'write-false', 'write-zero',
-                'flush-false', 'close-false', 'unlink-false'], true);
-            array_push($expected, ...array_fill(0, 2, [$ordinary ? in_array($case, ['valid', 'close-false', 'unlink-false'], true) : null,
-                true, false, $events]));
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }
