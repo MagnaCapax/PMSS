@@ -93,8 +93,8 @@ function pmssCommandProcessGroupLeaderPid($process): int
     if (!is_int($pid) || $pid <= 1) {
         return 0;
     }
-
-    return @posix_getpgid($pid) === $pid ? $pid : 0;
+    // Status callbacks cannot authorize group lookup after retiring the borrowed process.
+    return is_resource($process) && get_resource_type($process) === 'process' && @posix_getpgid($pid) === $pid ? $pid : 0;
 }
 
 /** Signal the child's whole process group when it owns one, otherwise just the child. */
@@ -105,8 +105,8 @@ function pmssCommandSignalChildOrGroup($process, int $groupPid, int $signal): vo
     if ($groupPid > 1 && @posix_kill(-$groupPid, $signal) === true) {
         return;
     }
-
-    @proc_terminate($process, $signal);
+    // A group-signal callback may retire the child even when it reports failure.
+    if (is_resource($process) && get_resource_type($process) === 'process') @proc_terminate($process, $signal);
 }
 
 function pmssCommandTimeoutTerminate($process, int $killAfterSeconds = PMSS_COMMAND_TIMEOUT_KILL_AFTER_DEFAULT): string
@@ -117,12 +117,12 @@ function pmssCommandTimeoutTerminate($process, int $killAfterSeconds = PMSS_COMM
 
     // Resolve the group before signalling: once the child exits its pgid is no longer readable.
     $groupPid = pmssCommandProcessGroupLeaderPid($process);
-
+    // Signal/status callbacks may retire the borrowed process before or during polling.
     pmssCommandSignalChildOrGroup($process, $groupPid, 15);
     $deadline = microtime(true) + max(0, $killAfterSeconds);
     while (microtime(true) < $deadline) {
-        $status = @proc_get_status($process);
-        if (!is_array($status) || empty($status['running'])) {
+        $status = is_resource($process) && get_resource_type($process) === 'process' ? @proc_get_status($process) : false;
+        if (!is_resource($process) || get_resource_type($process) !== 'process' || !is_array($status) || empty($status['running'])) {
             return 'SIGTERM';
         }
         usleep(100000);

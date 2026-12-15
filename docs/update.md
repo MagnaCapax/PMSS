@@ -594,6 +594,14 @@ caller-selected failure status and successful captures retain their behavior.
 streams; tests run on the testing machine, with changed-file PHP syntax checks
 on the devbox. No live command or dry-run execution is performed here.
 
+Timeout cleanup in `runtime/commandTimeout.php` rechecks process-handle lifetime
+after status and group-signal callbacks and before polling or child fallback.
+Retired handles skip later native process calls and use the existing unavailable
+group or `SIGTERM` result. Live-child signal order, escalation and throwable
+identity remain unchanged (ADR 0035). `RuntimeCommandTimeoutLifetimeSafetyTest`
+uses memory streams and intercepted signals/clocks; execution stays on the
+testing machine, with changed-file PHP syntax checks on the devbox.
+
 Private temporary-directory acquisition in `runtime/filesystemTemp.php` requires
 native `true` results from candidate removal, directory creation and permission
 setting before proceeding. Only confirmed creation authorizes empty-directory
