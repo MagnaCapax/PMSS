@@ -22,7 +22,7 @@ class CheckRootlessDockerLockTest extends TestCase
         $source = $this->pmssReadRepoFile('scripts/cron/checkRootlessDocker.php');
         // Execute only the real lock setup, without cron logging or account/daemon actions.
         $this->assertSame(1, preg_match('/\$checkRootlessDockerLock = .*?(?=\$logger =)/s', $source, $setup));
-        $script = 'require '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).'; '
+        $result = $this->pmssExecInlinePhp('require '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).'; '
             .$setup[0]
             .'$fds = pmssLockHandleFdList($checkRootlessDockerLock); '
             .'$exported = getenv(PMSS_UPDATE_LOCK_FDS_ENV); '
@@ -31,8 +31,7 @@ class CheckRootlessDockerLockTest extends TestCase
             .'$path = pmssRuntimeLockPath("pmss-checkRootlessDocker.lock"); '
             .'$contender = pmssLockFileAcquire($path, true); '
             .'echo json_encode([$fds, $exported, $rc, $contender === false, is_resource($checkRootlessDockerLock)]); '
-            .'pmssLockHandleRelease($contender); pmssLockHandleRelease($checkRootlessDockerLock);';
-        $result = $this->pmssExecInlinePhp($script, [
+            .'pmssLockHandleRelease($contender); pmssLockHandleRelease($checkRootlessDockerLock);', [
             'PMSS_RUNTIME_LOCK_DIR' => $directory.'/locks',
             'PMSS_UPDATE_LOCK_FDS' => null,
             'PMSS_RUNCOMMAND_DEBUG' => null,

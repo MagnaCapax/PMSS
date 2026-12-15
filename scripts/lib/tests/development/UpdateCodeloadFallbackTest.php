@@ -40,11 +40,10 @@ class UpdateCodeloadFallbackTest extends TestCase
             $source = str_replace("const JSON_LOG              = '/var/log/pmss-update.jsonl';",
                 'const JSON_LOG = '.var_export($root.'/events.jsonl', true).';', $source);
             $this->pmssWriteFile($root.'/bootstrap.php', $source);
-            $script = 'function logmsg(string $message): void { echo $message."\\n"; }'
+            $php = $this->pmssBuildInlinePhpCommand('function logmsg(string $message): void { echo $message."\\n"; }'
                 .' require '.var_export($root.'/bootstrap.php', true).';'
                 .' $spec = ["type" => "git", "repo" => $argv[1], "branch" => "main", "pin" => $argv[2]];'
-                .' echo "FETCHED=".fetchSnapshot($spec, $argv[3]);';
-            $php = $this->pmssBuildInlinePhpCommand($script);
+                .' echo "FETCHED=".fetchSnapshot($spec, $argv[3]);');
             $cases = [
                 ['file://'.$repo, '2020-01-02', $commits[0]],
                 ['file://'.$repo, '2020-01-04', $commits[1]],

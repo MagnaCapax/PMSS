@@ -9,7 +9,7 @@ class UserMaintenancePartialCompletionGuardTest extends TestCase
     {
         $repoRoot = $this->pmssRepoRoot();
         $marker = $this->pmssMakeTempPath('pmss-user-maintenance-marker-');
-        $script = sprintf(
+        $result = $this->pmssRunInlinePhpJson(sprintf(
             <<<'PHP'
 $repoRoot = %s;
 $marker = %s;
@@ -25,9 +25,7 @@ echo json_encode([
 PHP,
             var_export($repoRoot, true),
             var_export($marker, true)
-        );
-
-        $result = $this->pmssRunInlinePhpJson($script);
+        ));
 
         $this->assertEquals(127, $result['rc']);
         $this->assertFalse($result['marker_exists']);

@@ -12,9 +12,8 @@ final class FleetCompareTest extends TestCase
     /** Run pmssFleetCompareArgsParse in a child process (the script pulls in the root-side writer libraries). */
     private function scriptParse(array $args): ?array
     {
-        $code = 'define("PMSS_TEST_MODE", true); require '.var_export($this->pmssRepoPath('scripts/util/remote/fleetCompare.php'), true)
-            .'; echo json_encode(pmssFleetCompareArgsParse('.var_export($args, true).'), JSON_PRESERVE_ZERO_FRACTION);';
-        $out = $this->pmssRunInlinePhp($code, [], '2>&1');
+        $out = $this->pmssRunInlinePhp('define("PMSS_TEST_MODE", true); require '.var_export($this->pmssRepoPath('scripts/util/remote/fleetCompare.php'), true)
+            .'; echo json_encode(pmssFleetCompareArgsParse('.var_export($args, true).'), JSON_PRESERVE_ZERO_FRACTION);', [], '2>&1');
         $this->assertStringNotContainsString('Warning', $out);
         return json_decode($out, true);
     }

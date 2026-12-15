@@ -14,12 +14,10 @@ class UpdateHelpersTest extends TestCase
     {
         $configDir = $this->pmssMakeTempDir('pmss-update-logger-', 0700);
 
-        $script = 'function logMessage(string $message, array $context = array()): void { echo $message; } '
+        $output = trim($this->pmssRunInlinePhp('function logMessage(string $message, array $context = array()): void { echo $message; } '
             .'putenv('.var_export('PMSS_CONFIG_DIR='.$configDir, true).'); '
             .'require '.var_export(dirname(__DIR__, 2).'/update/apt.php', true).'; '
-            .'pmssLoadRepoTemplate("this-code-name-does-not-exist");';
-
-        $output = trim($this->pmssRunInlinePhp($script, $this->pmssTestModeEnv()));
+            .'pmssLoadRepoTemplate("this-code-name-does-not-exist");', $this->pmssTestModeEnv()));
 
         $this->assertStringContainsString('Repository template missing:', $output);
     }
