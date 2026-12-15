@@ -113,6 +113,18 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   port release and purge; `TerminateUserUsageHistoryTest` pins history archival
   between budget-state cleanup and completion. Preserve those assertions when
   changing source ownership, without editing the protected common harness.
+  The 2026-12-15 mode-3 recheck confirmed that the supplied cooling list freezes
+  `TerminateUserUsageHistoryTest`, `TerminationCleanupCharacterizationTest`,
+  `UserNameStateInventoryTest` and `GpuEnabledLifecycleTest`. These tests pin
+  cleanup calls or their order directly in `scripts/terminateUser.php`; moving
+  those phases would require changing frozen assertions. The launcher was skipped.
+  The broader runtime review also inspected quota maintenance, service-port
+  transactions, resource counters, skeleton delivery and durable account settings;
+  no complete, safe net-negative arc was established within 20 files/2,000 changed
+  lines. The uncertainty stop leaves runtime LOC delta 0 and concepts delta 0,
+  with no new behavior lock: the simplification objective remains unmet. Only
+  this audit changed; documentation diff review applies, and tests remain on the
+  testing VM/CI. Cooling-period and protected harness files remain untouched.
   The 2026-12-10 broader survey also checked tracker cleanup, media-stack
   observation, AI-tool installation and rTorrent configuration; these already
   have shared helpers or distinct policies. No complete net-negative arc was
