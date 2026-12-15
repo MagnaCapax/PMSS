@@ -9,16 +9,16 @@ class PackageStateInputSafetyTest extends InputObservationTestCase
     public function testNulInputsNeverReachPackageOrFilesystemProbes(): void
     {
         $inputs = ["\0", "\0fixtur01", "fix\0tur01", "fixtur01\0", "fixtur01\0suffix"];
-        $body = <<<'PHP'
+        $this->assertSame([array_fill(0, count($inputs), ['', '', '', false, false]), []],
+            $this->runFixture(<<<'PHP'
 $results = [];
 foreach ($GLOBALS['state']['inputs'] as $input) {
     $results[] = [pmssPackageStatus($input), pmssPackageVersion($input),
         pmssPackageQueryField('fixtur01', $input), pmssPackageAvailable($input),
         pmssHostHasIntelDisplayPciDevice($input)];
 }
-PHP;
-        $this->assertSame([array_fill(0, count($inputs), ['', '', '', false, false]), []],
-            $this->runFixture($body, ['inputs' => $inputs]));
+PHP
+                , ['inputs' => $inputs]));
     }
 
     public function testFieldQueriesRetainCommandBytesAndFirstLineResults(): void
@@ -31,22 +31,22 @@ PHP;
             ['fixtur01', '', ['value'], 0, 'value'],
             ['fixtur01', 'Status', ['partial'], 1, ''],
         ] as [$package, $field, $output, $rc, $expected]) {
-            $body = '$results = pmssPackageQueryField('.var_export($package, true).', '.var_export($field, true).');';
             $command = 'dpkg-query -W -f='.escapeshellarg('${'.$field.'}').' '.escapeshellarg($package).' 2>/dev/null';
             $this->assertSame([$expected, [['exec', $command]]],
-                $this->runFixture($body, ['output' => $output, 'rc' => $rc]));
+                $this->runFixture('$results = pmssPackageQueryField('.var_export($package, true).', '.var_export($field, true).');',
+                    ['output' => $output, 'rc' => $rc]));
         }
     }
 
     public function testAvailabilityRetainsNameLookupCacheAndArchitectureHandling(): void
     {
-        $body = <<<'PHP'
+        $this->assertSame([[false, true, true, true, false, false], [['exec', 'apt-cache pkgnames 2>/dev/null']]],
+            $this->runFixture(<<<'PHP'
 $results = [pmssPackageAvailable("fixtur01\0suffix"), pmssPackageAvailable('fixtur01'),
     pmssPackageAvailable('fixtur01'), pmssPackageAvailable('FIXTUR01:amd64'),
     pmssPackageAvailable('fixtur02'), pmssPackageAvailable("\0fixtur01")];
-PHP;
-        $this->assertSame([[false, true, true, true, false, false], [['exec', 'apt-cache pkgnames 2>/dev/null']]],
-            $this->runFixture($body, ['names' => [' FIXTUR01 ', '']]));
+PHP
+                , ['names' => [' FIXTUR01 ', '']]));
     }
 
     public function testFieldQueriesRejectCorruptSelectedLinesBeforeTrimming(): void
@@ -99,11 +99,11 @@ PHP;
             [['legacy output'], 0, true],
             [['Candidate: 1.2-3'], 1, false],
         ] as [$output, $rc, $expected]) {
-            $body = '$results = [pmssPackageAvailable("fixtur01"), pmssPackageAvailable("fixtur01")];';
             $this->assertSame([[$expected, $expected], [
                 ['exec', 'apt-cache pkgnames 2>/dev/null'],
                 ['exec', "apt-cache policy 'fixtur01' 2>/dev/null"],
-            ]], $this->runFixture($body, ['output' => $output, 'rc' => $rc]));
+            ]], $this->runFixture('$results = [pmssPackageAvailable("fixtur01"), pmssPackageAvailable("fixtur01")];',
+                ['output' => $output, 'rc' => $rc]));
         }
     }
 
@@ -151,7 +151,7 @@ PHP;
     /** Intercept every external probe; each child starts with fresh static caches. */
     private function runFixture(string $body, array $state = []): array
     {
-        $script = $this->pmssObservationLibraryFixture('PackageStateInputFixture', 'scripts/lib/update/packageState.php', <<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('PackageStateInputFixture', 'scripts/lib/update/packageState.php', <<<'PHP'
 function exec($command, &$output, &$rc) {
     observe(['exec', $command], null, 'exec');
     $names = $command === 'apt-cache pkgnames 2>/dev/null';
@@ -161,9 +161,8 @@ function exec($command, &$output, &$rc) {
 function glob($pattern) { return observe(['glob', $pattern], $GLOBALS['state']['paths'] ?? [], 'glob'); }
 function file_get_contents($path) { return observe(['read', $path], $GLOBALS['state']['files'][$path] ?? false, 'read'); }
 PHP
-        , ['observe']);
-        $script .= '$GLOBALS["state"] = '.var_export($state, true).'; $GLOBALS["events"] = [];'
-            .$body.'echo json_encode([$results, $GLOBALS["events"]]);';
-        return $this->pmssRunInlinePhpJson($script);
+        , ['observe'])
+            .'$GLOBALS["state"] = '.var_export($state, true).'; $GLOBALS["events"] = [];'
+            .$body.'echo json_encode([$results, $GLOBALS["events"]]);');
     }
 }

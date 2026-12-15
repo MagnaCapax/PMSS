@@ -9,7 +9,7 @@ class PrivateTempAcquisitionSafetyTest extends FunctionObservationTestCase
 {
     private function observe(array $cases): array
     {
-        $script = $this->pmssObservationFunctionsFixture('PrivateTempAcquisitionFixture', ['pmssPrivateTempPrefixIsSafe', 'pmssCreatePrivateTempFile', 'pmssCreatePrivateTempDir'],
+        return $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('PrivateTempAcquisitionFixture', ['pmssPrivateTempPrefixIsSafe', 'pmssCreatePrivateTempFile', 'pmssCreatePrivateTempDir'],
             'require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 use function pmssTestingOperationCapture;
 function operation($name) {
@@ -59,9 +59,8 @@ function mkdir($path, $mode) {
 function chmod($path, $mode) { $GLOBALS['modes']['chmod'] = $mode; return operation('chmod'); }
 function pmssPrivateTempDirRealpath($path, $prefix) { return operation('directory-verify') ? $path : null; }
 function rmdir($path) { $GLOBALS['cleanup'][] = 'rmdir'; $GLOBALS['node'] = null; return true; }
-PHP, []);
-        $script .= '$cases = '.var_export($cases, true).';';
-        $script .= <<<'PHP'
+PHP, [])
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case) {
     $GLOBALS['failure'] = ($case['fault'] ?? '') === 'exception' ? new \RuntimeException('acquisition fault')
@@ -75,8 +74,7 @@ foreach ($cases as $case) {
         $caught === null ? null : get_class($caught), $caught === ($GLOBALS['cleanupFailure'] ?? $GLOBALS['failure'])];
 }
 echo json_encode($rows);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 
     public function testFileResultsRetainOwnershipAndGuardedCleanup(): void

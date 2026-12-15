@@ -154,7 +154,7 @@ class UserMaintenanceFlowCharacterizationTest extends TestCase
     /** Load the real queue and account sequence; every external action below records only data. */
     private function trace(array $config): array
     {
-        $script = <<<'PHP'
+        return $this->pmssRunInlinePhpJson(<<<'PHP'
 namespace UserMaintenanceFlowFixture;
 \putenv('PMSS_TEST_MODE=1');
 \putenv('PMSS_DRY_RUN=0');
@@ -209,15 +209,13 @@ function pmssCliAnsiStyle($text, $color) { return '<'.$color.'>'.$text.'</'.$col
 function pmssLogWhitespaceCollapse($text) { return preg_replace('/\s+/', ' ', $text); }
 function microtime($asFloat) { return (float) ++$GLOBALS['clock']; }
 function is_file($path) { return in_array($path, $GLOBALS['config']['helpers'] ?? ['/scripts/util/checkUserHtpasswd.php', '/scripts/cron/checkLighttpdInstances.php'], true); }
-PHP;
-        $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';$GLOBALS["config"] = '.var_export($config, true).';'
-            .'$GLOBALS["events"] = []; $GLOBALS["clock"] = 0; $GLOBALS["json"] = null;';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/userMaintenance.php',
-            'UserMaintenanceFlowFixture', ['users/maintenanceAccount.php']);
-        $script .= <<<'PHP'
+PHP
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';$GLOBALS["config"] = '.var_export($config, true).';'
+            .'$GLOBALS["events"] = []; $GLOBALS["clock"] = 0; $GLOBALS["json"] = null;'
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/userMaintenance.php',
+                'UserMaintenanceFlowFixture', ['users/maintenanceAccount.php']).<<<'PHP'
 [[$summary, $thrown], $output] = \pmssTestingStdoutCapture('pmssTestingOperationSnapshot', [__NAMESPACE__.'\\pmssUpdateAllUsers', ['index-sha']]);
 echo json_encode(['summary' => $summary, 'events' => $GLOBALS['events'], 'json' => $GLOBALS['json'], 'output' => $output, 'thrown' => $thrown]);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 }

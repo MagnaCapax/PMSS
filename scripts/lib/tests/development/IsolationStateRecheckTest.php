@@ -120,17 +120,16 @@ class IsolationStateRecheckTest extends LibraryFixtureTestCase
     private function observe(array $options): array
     {
         $root = $this->pmssMakeTempDir('pmss-isolation-recheck-', 0700);
-        $script = $this->pmssLibraryFixture('IsolationRecheckFixture', 'scripts/lib/update/systemPrep/isolationRecheck.php', ' require_once '
+        return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('IsolationRecheckFixture', 'scripts/lib/update/systemPrep/isolationRecheck.php', ' require_once '
             .var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 use RuntimeException;
 function logMessage($message) { $GLOBALS['logs'][] = $message; }
-PHP);
-        $script .= '$root = '.var_export($root, true).'; $options = '.var_export($options + [
+PHP
+            ).'$root = '.var_export($root, true).'; $options = '.var_export($options + [
             'mountOptions' => 'rw,hidepid=2', 'homeMode' => 0741, 'homeLink' => false,
             'recordMode' => 0640, 'recordLink' => false, 'lock' => '', 'dryRun' => false,
             'repeat' => false, 'keepMounts' => false, 'rc' => 0, 'throw' => false,
-        ], true).';';
-        $script .= <<<'PHP'
+        ], true).';'.<<<'PHP'
 $GLOBALS['logs'] = []; $commands = $locked = [];
 putenv('PMSS_DRY_RUN='.($options['dryRun'] ? '1' : '0'));
 $mounts = $root.'/mounts'; $lockPath = $root.'/update.lock';
@@ -166,7 +165,6 @@ clearstatcache();
 echo json_encode(['commands' => $commands, 'logs' => $GLOBALS['logs'], 'lockedDuringCommands' => $locked,
     'homeMode' => fileperms($home) & 07777, 'accountMode' => fileperms($home.'/account') & 07777,
     'recordMode' => fileperms($record) & 07777, 'released' => $released, 'error' => $failure === null ? null : $failure->getMessage()]);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 }

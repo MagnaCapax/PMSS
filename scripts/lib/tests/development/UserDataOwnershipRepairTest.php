@@ -119,9 +119,8 @@ class UserDataOwnershipRepairTest extends TestCase
     {
         foreach ([[], ['tool'], ['tool', '../x'], ['tool', ''], ['tool', 'root'],
             ['tool', "fixtur01\n"], ['tool', 'fixtur01', 'extra']] as $argv) {
-            $code = 'require '.var_export($this->pmssRepoPath('scripts/util/userDataOwnershipRepair.php'), true).'; '
-                .'exit(pmssUserDataOwnershipRepairCli('.var_export($argv, true).'));';
-            $run = $this->pmssExecInlinePhpWithTempStderr($code);
+            $run = $this->pmssExecInlinePhpWithTempStderr('require '.var_export($this->pmssRepoPath('scripts/util/userDataOwnershipRepair.php'), true).'; '
+                .'exit(pmssUserDataOwnershipRepairCli('.var_export($argv, true).'));');
             $this->assertSame(1, $run['result']['rc']);
             $this->assertStringContainsString('Usage: userDataOwnershipRepair.php', file_get_contents($run['stderrPath']));
         }
