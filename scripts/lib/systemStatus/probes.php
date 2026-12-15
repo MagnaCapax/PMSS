@@ -117,12 +117,22 @@ function pmssStatusContextResolve(array $dependencies = []): array
             return is_string($stdout) && !pmssFilesystemPathHasNulByte($stdout) ? trim($stdout) : '';
         },
         'pathExists' => $dependencies['pathExists'] ?? static function (string $path): bool { return is_dir($path) || is_file($path); },
-        'readFile' => $dependencies['readFile'] ?? static function (string $path): string { return (string) @file_get_contents($path); },
+        'readFile' => $dependencies['readFile'] ?? static function (string $path): string {
+            // Unusable selectors and non-text reads retain the empty failure result without conversion.
+            if ($path === '' || pmssFilesystemPathHasNulByte($path)) return '';
+            $contents = @file_get_contents($path);
+            return is_string($contents) ? $contents : '';
+        },
         'isFile' => $dependencies['isFile'] ?? 'is_file',
         'isDir' => $dependencies['isDir'] ?? 'is_dir',
         'isExecutable' => $dependencies['isExecutable'] ?? 'is_executable',
         'isLink' => $dependencies['isLink'] ?? 'is_link',
-        'readLink' => $dependencies['readLink'] ?? static function (string $path): string { return (string) readlink($path); },
+        'readLink' => $dependencies['readLink'] ?? static function (string $path): string {
+            // Preserve target bytes and native read warnings; malformed observations cannot supply text.
+            if ($path === '' || pmssFilesystemPathHasNulByte($path)) return '';
+            $target = readlink($path);
+            return is_string($target) ? $target : '';
+        },
         'filePerms' => $dependencies['filePerms'] ?? static function (string $path) { return @fileperms($path); },
         'codename' => getDistroCodename(),
         'sourcesPath' => $sourcesPath,

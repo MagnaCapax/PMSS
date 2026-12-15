@@ -515,3 +515,12 @@ snapshots are lifted from production systems and must remain untouched unless a
 new baseline is captured and validated. Use the commands in that guide to record
 human-readable (`systemTest.php`) and JSON (`systemTest.php --json` or
 `componentStatus.php --json`) health reports after provisioning.
+
+Default filesystem readers in `scripts/lib/systemStatus/probes.php` reject empty
+and NUL-containing paths before I/O, and require string observations before
+returning source or symlink text. Unusable observations retain the empty-string
+failure result without conversion hooks or stream consumption. Valid bytes,
+native read warnings, dependency overrides and thrown faults retain their existing
+behavior (ADR 0155). `SystemStatusDefaultReaderSafetyTest` intercepts both reads
+without host probes; execution stays on the testing VM/CI, with changed-file PHP
+syntax checks on the devbox.
