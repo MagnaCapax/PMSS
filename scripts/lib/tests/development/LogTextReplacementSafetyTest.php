@@ -1,0 +1,124 @@
+<?php
+/** Verify log text replacement evidence without host I/O or object conversion. */
+namespace PMSS\Tests;
+
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+
+final class LogTextReplacementSafetyTest extends LibraryFixtureTestCase
+{
+    public function testMalformedScalarResultsKeepExistingFallbacks(): void
+    {
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$failures = [];
+$native = false;
+foreach ([null, false, true, 0, 1, -1, 0.0, 1.5, INF, -INF, NAN] as $replacement) {
+    if ([pmssLogWhitespaceCollapse('raw'), pmssLogControlCharactersReplace('raw'),
+        pmssLogLineCompact('raw'), pmssSnapshotWarnToken('raw'),
+        pmssLogScalarText('raw', 'default')] !== ['', '', '', 'field', 'default']) {
+        $failures[] = gettype($replacement);
+    }
+}
+echo json_encode($failures);
+PHP));
+    }
+
+    public function testContainersAreNeitherConvertedNorConsumed(): void
+    {
+        $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$native = false;
+echo json_encode(\pmssTestingTextContainerCapture('plausible', static function ($containers, $stream) {
+    foreach ($containers as $value) {
+        $GLOBALS['replacement'] = $value;
+        if ([pmssLogWhitespaceCollapse('raw'), pmssLogControlCharactersReplace('raw'),
+            pmssLogLineCompact('raw'), pmssSnapshotWarnToken('raw', 'fallback')]
+            !== ['', '', '', 'fallback']) return false;
+    }
+    return ftell($stream) === 0;
+}));
+PHP));
+    }
+
+    public function testNativeTransformsPreserveBytesWhitespaceAndTokenLimits(): void
+    {
+        $cases = [
+            ['pmssLogWhitespaceCollapse', " \t0\r\nnext  ", ' 0 next '],
+            ['pmssLogWhitespaceCollapse', "a\0b", "a\0b"],
+            ['pmssLogControlCharactersReplace', "a  b\0\r\n\tc\x7fd", 'a  b c d'],
+            ['pmssLogLineCompact', " \t0\r\nnext\0 \t ", '0 next'],
+            ['pmssLogLineCompact', "a\v\fb", "a\v\fb"],
+            ['pmssSnapshotWarnToken', " \tbad / code..-\0 ", 'bad_code..-'],
+            ['pmssSnapshotWarnToken', '___', 'field'], ['pmssSnapshotWarnToken', '0', '0'],
+            ['pmssSnapshotWarnToken', str_repeat('a', 65), str_repeat('a', 64)],
+        ];
+        $this->assertSame(array_column($cases, 2), $this->pmssRunInlinePhpJson(
+            $this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
+$rows = [];
+foreach ($cases as [$function, $input]) $rows[] = (__NAMESPACE__.'\\'.$function)($input);
+echo json_encode($rows);
+PHP));
+    }
+
+    public function testNativeFailuresAndEmptyTextKeepCustomFallbackTruncation(): void
+    {
+        $this->assertSame(array_fill(0, 3, ['', '', '', str_repeat('f', 64)]),
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$native = false;
+$rows = [];
+foreach ([null, false, ''] as $replacement) {
+    $rows[] = [pmssLogWhitespaceCollapse('raw'), pmssLogControlCharactersReplace('raw'),
+        pmssLogLineCompact('raw'), pmssSnapshotWarnToken('raw', str_repeat('f', 65))];
+}
+echo json_encode($rows);
+PHP));
+    }
+
+    public function testReplacementThrowablesPropagateUnchanged(): void
+    {
+        $this->assertSame(array_fill(0, 8, true), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$rows = [];
+foreach ([new \RuntimeException('replacement fault'), new \Error('replacement fault')] as $fault) {
+    foreach (['pmssLogWhitespaceCollapse', 'pmssLogControlCharactersReplace',
+        'pmssLogLineCompact', 'pmssSnapshotWarnToken'] as $function) {
+        [, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\'.$function, ['raw']);
+        $rows[] = $caught === $fault;
+    }
+}
+echo json_encode($rows);
+PHP));
+    }
+
+    public function testWarningCompositionRetainsNativeBytesAndFailureFallbacks(): void
+    {
+        $this->assertSame(["stamp WARN bad_code key_name=a b msg=one two\n", "stamp WARN warn\n"],
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$rows = [];
+foreach ([true, false] as $native) {
+    $replacement = null;
+    $handle = \pmssTestingMemoryStreamCreate();
+    try {
+        pmssSnapshotWriteWarn($handle, 'stamp', 'bad code', ['key name' => " a\nb "], ['one', 'two']);
+        rewind($handle);
+        $rows[] = stream_get_contents($handle);
+    } finally { fclose($handle); }
+}
+echo json_encode($rows);
+PHP));
+    }
+
+    /** Intercept only replacement; load real formatting and memory-stream writers in isolation. */
+    private function fixture(): string
+    {
+        return $this->pmssLibraryFixture('LogTextReplacementFixture', ['scripts/lib/log/text.php',
+            'scripts/lib/runtime/snapshot.php', 'scripts/lib/runtime/filesystemStream.php'],
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
+$native = true; $replacement = null; $fault = null;
+set_error_handler(static function ($severity, $message, $file, $line) {
+    throw new \ErrorException($message, 0, $severity, $file, $line);
+});
+function preg_replace($pattern, $replacement, $subject) {
+    if ($GLOBALS['fault'] !== null) throw $GLOBALS['fault'];
+    return $GLOBALS['native'] ? \preg_replace($pattern, $replacement, $subject) : $GLOBALS['replacement'];
+}
+PHP);
+    }
+}

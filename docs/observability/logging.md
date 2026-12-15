@@ -17,6 +17,15 @@ Long-running PMSS operations should emit structured logs for traceability.
 - Updater `runStep()` and profiling helpers already write JSON lines to `/var/log/pmss-update.jsonl`.
 - Other scripts should align to these fields when emitting JSON for consistency.
 
+Log text normalization in `scripts/lib/log/text.php` and snapshot warning tokens
+in `scripts/lib/runtime/snapshot.php` require string replacement results before
+trimming or publishing text. Failed or malformed observations retain the existing
+empty-text or caller-selected token fallback without converting objects or
+consuming resources. Native formatting, fallback truncation and replacement
+throwables remain unchanged (ADR 0266). `LogTextReplacementSafetyTest` covers
+these boundaries and warning composition with memory streams. Tests run on the
+testing machine; devbox checks changed-file PHP syntax only.
+
 Fork diagnostics in `scripts/lib/runtime/commandDiagnostics.php` read one byte
 beyond each accepted sample cap to detect oversized sources before trimming.
 Truncated prefixes cannot certify kernel values, cgroup events or process counts;

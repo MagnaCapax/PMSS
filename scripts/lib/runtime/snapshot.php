@@ -70,8 +70,9 @@ function pmssSnapshotWriteLine($handle, string $line): void
 /** Keep warning codes and field keys as single log tokens. */
 function pmssSnapshotWarnToken(string $value, string $fallback = 'field'): string
 {
-    $token = (string) preg_replace('/[^A-Za-z0-9_.-]+/', '_', trim($value));
-    $token = trim($token, '_');
+    $token = preg_replace('/[^A-Za-z0-9_.-]+/', '_', trim($value));
+    // Only replacement text may become a token; failed observations retain the caller's fallback.
+    $token = is_string($token) ? trim($token, '_') : '';
     if ($token === '') {
         $token = $fallback;
     }
