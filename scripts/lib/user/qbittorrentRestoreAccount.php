@@ -37,9 +37,11 @@ function pmssQbittorrentAccountWatchdog(string $home, bool $observe, array $ops 
     if (!empty($ops['release'])) return pmssQbittorrentFrontendConfigLocked($home, static function () use ($home, $ops): bool {
         return pmssQbittorrentFrontendRefusalReady($home, $ops);
     });
-    // This preparation runs as the account, including when its start helper is absent.
+    // Keep scratch creation on the checked account boundary, even without the start helper.
+    $account = posix_getpwuid(posix_geteuid());
     $tmp = $home.'/.tmp';
-    if (is_link($tmp) || (!is_dir($tmp) && !@mkdir($tmp, 0700)) || !is_dir($tmp) || !is_writable($tmp)) {
+    if (is_link($tmp) || (!is_dir($tmp) && !pmssAccountPathRun((string) ($account['name'] ?? ''), $home, [$tmp],
+        pmssBuildCommand('mkdir', ['-m', '0700', '--', $tmp]))) || !is_dir($tmp) || !is_writable($tmp)) {
         pmssQbittorrentFrontendNotice($home, 'qBittorrent start refused: ~/.tmp must be a writable directory, not a link.');
         return false;
     }

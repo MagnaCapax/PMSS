@@ -24,6 +24,9 @@ symlinks, non-directories and unwritable paths, creating a missing directory
 as the account with mode 0700. Failure writes a notice without a persistent
 refusal marker. The watchdog also logs the preparation failure with `~/.tmp`
 in its diagnostic, covering both launch branches retained by ADR 0182.
+The operator watchdog creates missing scratch through `pmssAccountPathRun()`
+using the already-dropped effective account, retaining ADR 0121's ownership and
+path checks without adding account-path ratchet baseline debt.
 
 The legacy watchdog shell prepares and exports TMPDIR in its fallback branch.
 The legacy panel closure validates the directory and sets TMPDIR independently
