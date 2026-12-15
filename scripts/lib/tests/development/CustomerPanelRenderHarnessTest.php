@@ -283,16 +283,11 @@ class CustomerPanelRenderHarnessTest extends TestCase
     public function testWelcomeIgnoresOrphanedThrottleWithoutEnabledMarker(): void
     {
         $this->pmssWithCustomerPanelRender(function (string $home, callable $render, string $runRoot): void {
-            $stateDir = $this->pmssEnsureDir($runRoot.'/runtime/trafficLimits', 0700);
+            $this->welcomeThrottleRingFixture($home, $runRoot, null);
             $this->pmssWriteFile($home.'/.throttle', "25\n");
             $this->pmssWriteFile($home.'/.trafficLimit', "100000\n");
 
-            $result = [];
-            $this->pmssWithEnv(['PMSS_TRAFFIC_LIMIT_STATE_DIR' => $stateDir], function () use (&$result, $render): void {
-                $result = $render('welcome.php',
-                    ['minBytes' => 1024, 'markers' => ['Traffic · 30 days']]
-                );
-            });
+            $result = $render('welcome.php', ['minBytes' => 1024, 'markers' => ['Traffic · 30 days']]);
 
             $this->assertStringContainsAndOmitsStrings(['full port speed'], ['<b>speed reduced</b>',
                 'Traffic speed is reduced', 'Current effective: 25 Mbps (reduced)', 'Throttle cooldown active'], $result['stdout']);
@@ -302,17 +297,10 @@ class CustomerPanelRenderHarnessTest extends TestCase
     public function testWelcomeShowsReducedThrottleWhenEnabledMarkerExists(): void
     {
         $this->pmssWithCustomerPanelRender(function (string $home, callable $render, string $runRoot): void {
-            $stateDir = $this->pmssEnsureDir($runRoot.'/runtime/trafficLimits', 0700);
+            $this->welcomeThrottleRingFixture($home, $runRoot, 25);
             $this->pmssWriteFile($home.'/.throttle', "25\n");
             $this->pmssWriteFile($home.'/.trafficLimit', "100000\n");
-            $this->pmssWriteFile($stateDir.'/renderuser.enabled', "1\n");
-
-            $result = [];
-            $this->pmssWithEnv(['PMSS_TRAFFIC_LIMIT_STATE_DIR' => $stateDir], function () use (&$result, $render): void {
-                $result = $render('welcome.php',
-                    ['minBytes' => 1024, 'markers' => ['Traffic · 30 days']]
-                );
-            });
+            $result = $render('welcome.php', ['minBytes' => 1024, 'markers' => ['Traffic · 30 days']]);
 
             $this->assertStringContainsAllStrings(['Traffic speed is reduced', '<b>speed reduced</b>',
                 'Current effective: 25 Mbps (reduced)', 'Throttle cooldown active'], $result['stdout']);
@@ -322,26 +310,32 @@ class CustomerPanelRenderHarnessTest extends TestCase
     public function testWelcomeShowsReducedThrottleAtDefaultCapWhenEnabledMarkerExists(): void
     {
         $this->pmssWithCustomerPanelRender(function (string $home, callable $render, string $runRoot): void {
-            $stateDir = $this->pmssEnsureDir($runRoot.'/runtime/trafficLimits', 0700);
+            $this->welcomeThrottleRingFixture($home, $runRoot, 100);
             $trafficData = array('raw' => array('month' => 125 * 1024, 'week' => 0, 'day' => 0), 'daily' => array());
             $this->pmssWriteSerializedFixture($home.'/.trafficData', $trafficData);
             $this->pmssWriteFile($home.'/.trafficLimit', "100\n");
             $this->pmssWriteFile($home.'/.bonusTraffic', "0\n");
             $this->pmssWriteFile($home.'/.throttle', "100\n");
-            $this->pmssWriteFile($stateDir.'/renderuser.enabled', "1\n");
-
-            $result = [];
-            $this->pmssWithEnv(['PMSS_TRAFFIC_LIMIT_STATE_DIR' => $stateDir], function () use (&$result, $render): void {
-                $result = $render('welcome.php',
-                    ['minBytes' => 1024, 'markers' => ['Traffic · 30 days']]
-                );
-            });
+            $result = $render('welcome.php', ['minBytes' => 1024, 'markers' => ['Traffic · 30 days']]);
 
             $this->assertStringContainsAndOmitsStrings(['Over your monthly traffic limit',
                 'bandwidth is limited to 100 Mbps.', 'Current effective: 100 Mbps (reduced)',
                 'Throttled to 100 Mbps'], ['Current effective: full plan port speed',
                 'Approaching monthly traffic cap'], $result['stdout']);
         });
+    }
+
+    /** Remap only the copied page's fixed ring root; real UID isolation is covered by WelcomeTrafficRingUidTest. */
+    private function welcomeThrottleRingFixture(string $home, string $runRoot, ?int $cap): void
+    {
+        $page = $home.'/www/welcome.php';
+        $source = (string) file_get_contents($page);
+        $this->assertSame(1, substr_count($source, "'/var/lib/pmss/live/'"));
+        $this->pmssWriteFile($page, str_replace("'/var/lib/pmss/live/'", var_export($runRoot.'/live/', true), $source));
+        $account = posix_getpwuid(posix_geteuid());
+        $sample = ['t' => time(), 'cpu' => 0, 'mem' => 0, 'tx' => 0, 'rx' => 0];
+        if ($cap !== null) $sample += ['thr' => $cap, 'thr_mtime' => $sample['t']];
+        $this->pmssWriteFile($runRoot.'/live/'.$account['name'].'.json', json_encode(['v' => 1, 'samples' => [$sample]]));
     }
 
     public function testReportsUndefinedFunctionFatalFromFixture(): void

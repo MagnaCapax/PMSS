@@ -677,17 +677,18 @@ function pmssWelcomeBillingServiceIdRead($primaryPath, $legacyPath) {
  *
  * @return array{defaultCapMbit:int,effectiveCapMbit:int,isReduced:bool,throttleFileExists:bool,throttleEnforced:bool,throttleFileMtime:?int}
  */
-function pmssWelcomeTrafficBandwidthStateBuild($throttlePath, $enabledMarkerPath = null) {
+function pmssWelcomeTrafficBandwidthStateBuild($throttlePath) {
     $defaultCapMbit = pmssWelcomeTrafficDefaultCapMbitRead();
     $effectiveCapMbit = $defaultCapMbit;
 
     $parsedCap = pmssCustomerPositiveIntegerFileRead($throttlePath);
-    $throttleEnforced = $parsedCap !== null && pmssWelcomeTrafficThrottleEnforced($throttlePath, $enabledMarkerPath);
+    $sample = pmssWelcomeTrafficSampleRead();
+    $throttleEnforced = $sample !== null;
     if ($throttleEnforced) {
-        $effectiveCapMbit = $parsedCap;
+        $effectiveCapMbit = $sample['thr'];
     }
 
-    $throttleFileMtime = $throttleEnforced ? pmssWelcomeRegularFileMtimeRead($throttlePath) : null;
+    $throttleFileMtime = $throttleEnforced ? $sample['thr_mtime'] : null;
     return array(
         'defaultCapMbit' => $defaultCapMbit,
         'effectiveCapMbit' => $effectiveCapMbit,
@@ -699,52 +700,31 @@ function pmssWelcomeTrafficBandwidthStateBuild($throttlePath, $enabledMarkerPath
 }
 
 /**
- * Check the root-side runtime marker before trusting a persistent throttle cap.
+ * Read the account's own newest root-written throttle fact, never a request-selected path.
  */
-function pmssWelcomeTrafficThrottleEnforced($throttlePath, $enabledMarkerPath = null) {
-    if (!is_string($enabledMarkerPath) || $enabledMarkerPath === '') {
-        $enabledMarkerPath = pmssWelcomeTrafficThrottleMarkerPath($throttlePath);
-    }
-    if (!is_string($enabledMarkerPath) || $enabledMarkerPath === '') {
-        return false;
-    }
-
-    return is_file($enabledMarkerPath) && !is_link($enabledMarkerPath);
-}
-
-/**
- * Resolve the traffic-limit runtime marker that FireQOS also treats as active.
- */
-function pmssWelcomeTrafficThrottleMarkerPath($throttlePath) {
-    $homePath = is_string($throttlePath) && $throttlePath !== '' ? @realpath(dirname($throttlePath)) : false;
-    if (!is_string($homePath) || $homePath === '') {
-        return null;
-    }
-
-    $userName = basename($homePath);
+function pmssWelcomeTrafficSampleRead() {
+    $account = function_exists('posix_getpwuid') && function_exists('posix_geteuid')
+        ? posix_getpwuid(posix_geteuid()) : false;
+    $userName = is_array($account) ? ($account['name'] ?? null) : null;
     if (!is_string($userName) || $userName === '' || !preg_match('/^[A-Za-z0-9._-]{1,64}$/D', $userName)) {
         return null;
     }
-
-    $stateDir = getenv('PMSS_TRAFFIC_LIMIT_STATE_DIR');
-    $stateDir = is_string($stateDir) && $stateDir !== '' ? rtrim($stateDir, '/') : '/var/run/pmss/trafficLimits';
-    if ($stateDir === '' || $stateDir[0] !== '/' || strpos($stateDir, "\0") !== false) {
-        $stateDir = '/var/run/pmss/trafficLimits';
-    }
-
-    return $stateDir.'/'.$userName.'.enabled';
-}
-
-/**
- * Read a regular file mtime without following symlinks.
- */
-function pmssWelcomeRegularFileMtimeRead($path) {
-    if (!is_string($path) || $path === '' || !is_file($path) || is_link($path)) {
+    $path = '/var/lib/pmss/live/'.$userName.'.json';
+    if (is_link($path) || !is_file($path)) return null;
+    $ring = json_decode((string) @file_get_contents($path), true);
+    if (!is_array($ring) || !is_array($ring['samples'] ?? null) || $ring['samples'] === array()) return null;
+    if (array_values($ring['samples']) !== $ring['samples']) return null;
+    $sample = end($ring['samples']);
+    $now = time();
+    // Missing facts never inherit an older cap; clock steps and corrupt JSON fail closed for display.
+    if (!is_array($sample) || !is_int($sample['t'] ?? null) || $sample['t'] <= 0
+        || $sample['t'] > $now || $sample['t'] < $now - 900
+        || !is_int($sample['thr'] ?? null) || $sample['thr'] <= 0
+        || !is_int($sample['thr_mtime'] ?? null) || $sample['thr_mtime'] <= 0
+        || $sample['thr_mtime'] > $sample['t']) {
         return null;
     }
-
-    $mtime = @filemtime($path);
-    return is_int($mtime) && $mtime > 0 ? $mtime : null;
+    return $sample;
 }
 
 /**

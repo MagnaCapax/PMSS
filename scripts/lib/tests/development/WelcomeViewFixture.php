@@ -6,6 +6,21 @@ require_once __DIR__.'/../common/TestCase.php';
 
 trait WelcomeViewFixture
 {
+    /** Load the real throttle reader and its HTML projection without executing the page entrypoint. */
+    private function welcomeTrafficFixtureSource(): string
+    {
+        $source = $this->pmssReadRepoFile('etc/skel/www/welcome.php');
+        $parts = '';
+        foreach ([['pmssWelcomeTrafficBandwidthStateBuild', 'pmssWelcomeTrafficDefaultCapMbitRead'],
+            ['pmssWelcomeTrafficUpgradeUrlBuild', 'pmssWelcomeTrafficDisclosureHtmlBuild']] as [$first, $next]) {
+            $start = strpos($source, 'function '.$first.'(');
+            $end = strpos($source, 'function '.$next.'(');
+            $this->assertTrue($start !== false && $end > $start);
+            $parts .= substr($source, $start, $end - $start);
+        }
+        return $parts;
+    }
+
     /** The helper tail contains definitions only; imports retain caller-selected order. */
     private function welcomeViewFixture(string $path, array $helpers = ['scriptsInc.php']): string
     {

@@ -42,6 +42,8 @@ Each run appends one sample to two kinds of ring buffers (288 slots, 24 h):
 - `/var/lib/pmss/live/<user>.json` — that user's samples, `root:<user> 0640`
   inside a `root:root 0711` directory (users cannot list it).
 
+Account samples optionally carry `thr` (the runtime marker's cap in Mbit/s) and `thr_mtime` (its modification time) only while a marker exists; Welcome trusts only its own newest sample, no more than 15 minutes old, and rejects missing, malformed or future-dated throttle facts (Refs #910).
+
 The customer panel (`etc/skel/www/statsLive.php`) reads
 those two files and renders averages for 15 min, 1 h and 24 h plus a 24 h trend
 as server-side SVG. No JavaScript, no polling, no `/scripts` access (ADR 0016).

@@ -80,7 +80,7 @@ function pmssRuntimeLockPath(string $basename): string
  * in a shared world-writable directory is not under root's control, so the
  * lock lives under the root-owned /run/pmss tree instead. The directory is 0700: flock()
  * does not need write access, so lock files must not even be openable by other accounts.
- * The parent stays 0755 because customer-side code reads other /run/pmss state.
+ * The parent is private too; customer projections live under /var/lib/pmss.
  * PMSS_RUNTIME_LOCK_DIR overrides the location for hermetic tests.
  */
 function pmssRuntimeLockDir(): string

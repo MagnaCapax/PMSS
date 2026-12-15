@@ -6,13 +6,23 @@ require_once __DIR__.'/fireqosRender.php';
 require_once __DIR__.'/fireqosApply.php';
 require_once __DIR__.'/fireqosReconcile.php';
 
+/** Read the authoritative runtime cap; legacy empty or unreadable markers retain the configured default. */
+function networkFireqosMarkerCapRead(string $markerPath, array $networkConfig): ?int
+{
+    $configuredCapMbit = $networkConfig['throttle']['max'] ?? 100;
+    $defaultCapMbit = is_numeric($configuredCapMbit) && (int) $configuredCapMbit > 0
+        ? (int) $configuredCapMbit : 100;
+    if (!is_file($markerPath)) return null;
+    // Keep the root-owner, regular-file and bounded-read checks shared with the panel projection writer.
+    $capText = pmssReadRegularFileContentsVerified($markerPath, pmssTestModeEnabled() ? null : 0, 32);
+    $stored = is_string($capText) ? pmssUnsignedDecimalIntParse($capText, true) : null;
+    return ($stored !== null && $stored > 0) ? $stored : $defaultCapMbit;
+}
+
 /** Resolve managed users and trusted throttle caps in their input order. */
 function networkFireqosUserCaps(array $networkConfig, array $users): array
 {
     $limitStateDir = pmssResolvePathFromEnv('PMSS_TRAFFIC_LIMIT_STATE_DIR', '/var/run/pmss/trafficLimits');
-    $configuredCapMbit = $networkConfig['throttle']['max'] ?? 100;
-    $defaultCapMbit = is_numeric($configuredCapMbit) && (int) $configuredCapMbit > 0
-        ? (int) $configuredCapMbit : 100;
     $caps = [];
 
     foreach ($users as $username) {
@@ -27,16 +37,8 @@ function networkFireqosUserCaps(array $networkConfig, array $users): array
             continue;
         }
 
-        $capMbit = null;
         $markerPath = $limitStateDir."/{$username}.enabled";
-        if (is_file($markerPath)) {
-            // The root runtime marker carries the cap trafficLimits.php chose; an empty marker
-            // (written before the cap was recorded there) means the default cap.
-            // Non-text observations use that same fallback without conversion hooks.
-            $capText = pmssReadRegularFileContentsVerified($markerPath, pmssTestModeEnabled() ? null : 0, 32);
-            $stored = is_string($capText) ? pmssUnsignedDecimalIntParse($capText, true) : null;
-            $capMbit = ($stored !== null && $stored > 0) ? $stored : $defaultCapMbit;
-        }
+        $capMbit = networkFireqosMarkerCapRead($markerPath, $networkConfig);
         $caps[$username] = ['uid' => $uid, 'cap' => $capMbit];
     }
     return $caps;

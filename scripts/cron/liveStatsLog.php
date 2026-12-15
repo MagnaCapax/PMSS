@@ -14,6 +14,7 @@
  */
 require_once '/scripts/lib/liveStats.php';
 require_once '/scripts/lib/networkInfo.php';
+require_once '/scripts/lib/network/fireqos.php';
 require_once '/scripts/lib/lighttpd/userFileWrite.php';
 require_once '/scripts/lib/resources/log.php';
 require_once '/scripts/lib/runtime/directories.php';
@@ -54,11 +55,17 @@ if (!pmssAtomicWriteFile($nodePath, pmssLiveStatsRingEncode(pmssLiveStatsRingRea
 }
 
 $managed = pmssResourceLogManagedUserUids();
+$limitStateDir = pmssResolvePathFromEnv('PMSS_TRAFFIC_LIMIT_STATE_DIR', '/var/run/pmss/trafficLimits');
 foreach ($managed as $user => $uid) {
     $path = $userDir.'/'.$user.'.json';
     $ring = pmssLiveStatsRingRead($path);
     $last = $ring === [] ? 0 : (int) end($ring)['t'];
-    $json = pmssLiveStatsRingEncode($ring, pmssLiveStatsUserSample($user, $now, '/var/log/pmss', $last));
+    $sample = pmssLiveStatsUserSample($user, $now, '/var/log/pmss', $last);
+    $markerPath = $limitStateDir.'/'.$user.'.enabled';
+    $cap = networkFireqosMarkerCapRead($markerPath, $network);
+    // Only the account's private ring carries its throttle fact; node totals never do.
+    if ($cap !== null) $sample += ['thr' => $cap, 'thr_mtime' => @filemtime($markerPath)];
+    $json = pmssLiveStatsRingEncode($ring, $sample);
     if (!pmssWriteManagedFile($path, $json, 'root', $user, 0640)) fwrite(STDERR, "liveStats: write failed for {$user}\n");
 }
 

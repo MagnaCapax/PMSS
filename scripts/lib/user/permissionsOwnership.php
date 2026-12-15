@@ -14,8 +14,8 @@ function pmssUserPermissionsOwnerWalk(string $thisUser, array $userIds, array $t
         // Backend resource split remains a root-owned display copy across permission heals.
         "/home/{$thisUser}/.planDisplay",
         "/home/{$thisUser}/.resourceData",
-        // trafficLimits writes it as root and the FireQOS renderer trusts only a root-owned copy;
-        // never chown it to the account, and never adopt a tenant-written one (#1056).
+        // trafficLimits writes this display copy as root; FireQOS trusts its private runtime marker.
+        // Never chown it to the account or adopt a tenant-written cap (#1056).
         "/home/{$thisUser}/.throttle",
         "/home/{$thisUser}/.billingServiceId",
         "/home/{$thisUser}/.billingId",
