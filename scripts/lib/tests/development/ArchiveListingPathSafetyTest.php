@@ -44,7 +44,7 @@ final class ArchiveListingPathSafetyTest extends LibraryFixtureTestCase
     private function fixture(array $paths, array $members = []): array
     {
         return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('ArchiveListingPathFixture',
-            'scripts/lib/torrentClients/storeInstall.php', <<<'PHP'
+            ['scripts/lib/torrentClients/storeInstall.php', 'scripts/lib/update/apps/pikkumiesAgentboard.php'], <<<'PHP'
 define('PMSS_TEST_MODE', true);
 function pmssPinnedRemoteArchiveMembersRead($pathsCommand, $detailsCommand): array {
     $GLOBALS['calls'][] = [$pathsCommand, $detailsCommand];
@@ -52,7 +52,6 @@ function pmssPinnedRemoteArchiveMembersRead($pathsCommand, $detailsCommand): arr
 }
 PHP
             .'$GLOBALS["calls"] = []; $GLOBALS["members"] = '.var_export($members, true).';', ['transmissionWebArchive.php'])
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apps/pikkumiesAgentboard.php', 'ArchiveListingPathFixture')
             .'$results = []; foreach ('.var_export($paths, true).' as $path) {'
             .'$results[] = [pmssTorrentClientsStoreArchiveIsSafe($path), '
             .'pmssTorrentClientsTransmissionWebArchiveList($path), pmssPikkumiesAgentboardArchiveMembersSafe($path)];'

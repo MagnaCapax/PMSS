@@ -2,9 +2,9 @@
 /** Characterize ruTorrent upgrade command order, share selection and failure cutoffs. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-class RutorrentUpgradeCharacterizationTest extends TestCase
+class RutorrentUpgradeCharacterizationTest extends LibraryFixtureTestCase
 {
     public function testShareModesKeepExactCommandsAndSuccessOutput(): void
     {
@@ -40,7 +40,9 @@ class RutorrentUpgradeCharacterizationTest extends TestCase
     private function observe(bool $durable, array $state = []): array
     {
         $state += ['durable' => $durable, 'expected' => sha1('new'), 'index' => 'old', 'backup' => false, 'unexpectedLink' => false];
-        return $this->pmssRunInlinePhpJson('namespace RutorrentUpgradeFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
+        // The focused module leaves the intercepted account commands in the fixture namespace.
+        return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('RutorrentUpgradeFixture; use \\RuntimeException',
+            'scripts/lib/update/users/rutorrentUpgrade.php', ' require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function pmssUserContextIdentity($ctx) { return [$ctx['user'], $ctx['home']]; }
 function pmssReadRegularFileContentsVerified($path, $owner, $limit) { return $GLOBALS['state']['index']; }
 function file_exists($path) { return $GLOBALS['state']['backup']; }
@@ -61,9 +63,7 @@ function pmssRutorrentInstallSkeletonTree($user, $home, $source, $destination, $
 function updateRutorrentConfig($user, $port) { $GLOBALS['steps'][] = ['config', $user, $port]; }
 function pmssUserEntryChmodCommand($path, $mode, $recursive) { return 'mode '.$path.' '.$mode.' '.(int) $recursive; }
 PHP
-        // The focused module leaves the intercepted account commands in the fixture namespace.
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/users/rutorrentUpgrade.php',
-                'RutorrentUpgradeFixture; use \\RuntimeException')
+            )
             .'$GLOBALS["state"] = '.var_export($state, true).'; $GLOBALS["steps"] = [];'.<<<'PHP'
 [[, $error], $output] = \pmssTestingStdoutCapture('pmssTestingOperationMessageCapture',
     [__NAMESPACE__.'\\pmssUserUpgradeRutorrent', [['user' => 'fixtur01', 'home' => '/fixture/home/fixtur01',

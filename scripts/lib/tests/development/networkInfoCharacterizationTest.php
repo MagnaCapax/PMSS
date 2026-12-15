@@ -8,14 +8,14 @@ class NetworkInfoCharacterizationTest extends LibraryFixtureTestCase
     public function testCommandProbesRejectMalformedOutputWithoutChangingValidCommands(): void
     {
         // Stub every shell call so malformed names can never reach a real probe.
-        $result = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('NetworkProbeFixture', 'scripts/lib/network/linkSpeed.php', <<<'PHP'
+        $result = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('NetworkProbeFixture', ['scripts/lib/network/linkSpeed.php', 'scripts/lib/networkInfo.php'], <<<'PHP'
 function networkLoadConfig() { return $GLOBALS['config']; }
 function file_get_contents($path) { return false; }
 function shell_exec($command) { $GLOBALS['commands'][] = $command; return $GLOBALS['raw']; }
 $GLOBALS['commands'] = [];
 $GLOBALS['config'] = ['interface' => 'fixture0', 'speed' => 1000];
 PHP
-        ).$this->pmssInlinePhpLibraryInNamespace('scripts/lib/networkInfo.php', 'NetworkProbeFixture').<<<'PHP'
+        ).<<<'PHP'
 $results = [];
 foreach (['', 'Speed: Unknown!', 'Speed: -1Mb/s', 'Speed: 0Mb/s',
     'Speed: '.PHP_INT_MAX.'0Mb/s', 'Speed: 000'.PHP_INT_MAX.'0Mb/s',

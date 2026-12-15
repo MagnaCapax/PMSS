@@ -6,9 +6,10 @@ require_once __DIR__.'/../tests/common/TestCase.php';
 
 abstract class LibraryFixtureTestCase extends TestCase
 {
-    /** Keep imports, support includes, shims and warning policy entirely in the supplied setup. */
-    protected function pmssLibraryFixture(string $namespace, string $library, string $setup, array $modules = []): string
+    /** Load one path or an ordered path list after caller-owned setup; only the first receives sibling modules. */
+    protected function pmssLibraryFixture(string $namespace, $library, string $setup, array $modules = []): string
     {
-        return 'namespace '.$namespace.';'.$setup.$this->pmssInlinePhpLibraryInNamespace($library, $namespace, $modules);
+        foreach ((array) $library as $index => $path) $setup .= $this->pmssInlinePhpLibraryInNamespace($path, $namespace, $index === 0 ? $modules : []);
+        return 'namespace '.$namespace.';'.$setup;
     }
 }

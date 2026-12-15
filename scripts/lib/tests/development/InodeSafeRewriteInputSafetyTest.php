@@ -10,11 +10,10 @@ class InodeSafeRewriteInputSafetyTest extends LibraryFixtureTestCase
     public function testNulInputsSkipFilesystemAccessAndRewriteCallback(): void
     {
         $this->assertSame(array_fill(0, 15, [false, false]), $this->pmssRunInlinePhpJson(
-            $this->pmssLibraryFixture('InodeSafeRewriteInputFixture', 'scripts/lib/runtime/filesystem.php', <<<'PHP'
+            $this->pmssLibraryFixture('InodeSafeRewriteInputFixture', ['scripts/lib/runtime/filesystem.php', 'scripts/lib/pathSafety.php'], <<<'PHP'
 function clearstatcache($clear, $path) { throw new \RuntimeException('unexpected filesystem access'); }
 PHP
-            )
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/pathSafety.php', 'InodeSafeRewriteInputFixture').<<<'PHP'
+            ).<<<'PHP'
 $results = [];
 $invalid = ["\0", "\0/fixture/state", "/fixture/sta\0te", "/fixture/state\0", "/fixture/state\0suffix"];
 foreach ($invalid as $value) {

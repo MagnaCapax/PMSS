@@ -55,8 +55,7 @@ function pmssUserLifecycleContextLogStatusMessage($a, $p, $u, $s, $m, $x = []) {
 function logProvisionMessage($message) { $GLOBALS['messages'][] = $message; }
 function pmssAddUserFatalExit($status, $message, $reason) { throw new \RuntimeException($reason); }
 PHP;
-        $script = $this->pmssLibraryFixture('NameStateFixture', 'scripts/lib/user/termination/filesystem.php', $script, ['completion.php']);
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/add/preflight.php', 'NameStateFixture');
+        $script = $this->pmssLibraryFixture('NameStateFixture', ['scripts/lib/user/termination/filesystem.php', 'scripts/lib/user/add/preflight.php'], $script, ['completion.php']);
         $script .= '$root = '.var_export($root, true).';';
         $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';';
         $script .= <<<'PHP'

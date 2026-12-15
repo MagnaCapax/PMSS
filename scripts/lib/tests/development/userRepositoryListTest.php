@@ -30,7 +30,7 @@ class UserRepositoryListTest extends LibraryFixtureTestCase
         ]);
         $this->assertTrue(symlink($root.'/missing', $root.'/config/users/fixtur06.json'));
         $this->assertTrue(symlink($root.'/missing', $root.'/home/fixtur07/.rtorrent.rc'));
-        $script = $this->pmssLibraryFixture('ProvisionedDiscoveryFixture', 'scripts/lib/user/userFilesystem.php',
+        $script = $this->pmssLibraryFixture('ProvisionedDiscoveryFixture', ['scripts/lib/user/userFilesystem.php', 'scripts/lib/users.php'],
             ' require_once '.var_export($this->pmssRepoPath('scripts/lib/user/userRepository.php'), true).';'.<<<'PHP'
 class UserConfigStore extends \UserConfigStore {}
 class UserRepository extends \UserRepository {}
@@ -46,7 +46,7 @@ function file($path, $flags) {
 }
 function pmssUserAccountLookup($name) { return $name === 'fixtur09' ? null : ['name' => $name]; }
 PHP
-        ).$this->pmssInlinePhpLibraryInNamespace('scripts/lib/users.php', 'ProvisionedDiscoveryFixture').<<<'PHP'
+        ).<<<'PHP'
 $store = new UserConfigStore();
 echo json_encode(['all' => users::listHomeUsers(), 'provisioned' => users::listHomeUsers(true),
     'invalidRecord' => $store->hasRecord('../fixtur02')]);

@@ -3329,6 +3329,9 @@ applying the [fixture compression guidance](refactoring.md).
   Lifecycle, account-command, repository, installer and CLI-prefix fixtures use
   `LibraryFixtureTestCase::pmssLibraryFixture()` when no observation imports are
   needed. Caller setup and initial state still precede the ordered library loads.
+  Audit, rewrite, route, network, archive, discovery and name-state fixtures pass
+  ordered repository-path lists to the same assembler. Sibling modules follow
+  the first library; later libraries retain their canonical paths and load order.
 - Stream-close fixtures share `pmssTestingMemoryStreamClose()` for event recording,
   native release, throwable identity and boolean results. Its default tuple event
   and successful result stay compatible; callers retain scalar/index events,

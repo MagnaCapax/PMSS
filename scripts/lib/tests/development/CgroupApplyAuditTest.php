@@ -21,8 +21,7 @@ class CgroupApplyAuditTest extends LibraryFixtureTestCase
         $root = $this->pmssMakeTempDir('pmss-apply-audit-', 0700);
         $path = $root.'/audit.jsonl';
         $result = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('CgroupAuditFileFixture',
-            'scripts/lib/runtime/snapshot.php', ' function posix_geteuid() { return 0; }')
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directApply.php', 'CgroupAuditFileFixture').<<<'PHP'
+            ['scripts/lib/runtime/snapshot.php', 'scripts/lib/cgroup/directApply.php'], ' function posix_geteuid() { return 0; }').<<<'PHP'
 $mask = umask(0);
 $ok = pmssCgroupDirectAudit('fixture', 1000, 'read_iops', null, 200, '/fixture/cgroupIopsLimitApply.php');
 $after = umask($mask);

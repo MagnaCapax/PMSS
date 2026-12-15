@@ -23,7 +23,8 @@ class LighttpdRouteConvergeTimeoutTest extends LibraryFixtureTestCase
             }
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            $this->pmssLibraryFixture('LighttpdRouteDeadlineFixture', 'scripts/lib/user/watchdogTimeout.php',
+            $this->pmssLibraryFixture('LighttpdRouteDeadlineFixture', ['scripts/lib/user/watchdogTimeout.php',
+                'scripts/lib/lighttpd/watchdogConfig.php', 'scripts/lib/lighttpd/hermesUiConverge.php', 'scripts/lib/lighttpd/transmissionProxy.php'],
             '$GLOBALS["runtime"] = '.var_export($runtime, true).';'.<<<'PHP'
 function pmssRuntimeDir() { return $GLOBALS['runtime']; }
 function time() { return 2000000000; }
@@ -43,8 +44,6 @@ function pmssCommandPipedCapture($shell, $command, $seconds, $limit, $log) {
 function runStep($label, $command) { $GLOBALS['nginx'][] = $command; return 0; }
 PHP
             )
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/watchdogConfig.php',
-                'LighttpdRouteDeadlineFixture', ['hermesUiConverge.php', 'transmissionProxy.php'])
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$route, $case]) {
