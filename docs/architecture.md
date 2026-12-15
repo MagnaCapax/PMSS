@@ -53,6 +53,23 @@ Keep the canonical installer/update details under `docs/install.md` and
   Runtime LOC delta: 0; concepts delta: 0; no new behavior lock was added.
   The simplification objective remains unmet. This record changes documentation
   only; tests remain on the testing VM/CI.
+- The mode-3 recheck at `f18c8fa36` also inspected older tracker-cleaner,
+  quota-snapshot, host-statistics, CLI-help and report modules. Resource and
+  traffic report acquisition retain different failure and duplicate policies:
+  `resources/show.php` records rejected payloads as missing and keys rows by
+  account, while `traffic/reportModel.php` omits rejected payloads, retains
+  duplicate accepted rows and lists only absent files as missing. Resource
+  totals still include every accepted occurrence even when the row key repeats.
+  `resourceReportTest.php` and `showTrafficFormatTest.php` contain existing
+  characterization; ADRs 0157 and 0365 preserve traffic's input-order totals
+  and distinct-account versus per-row counts. A shared report traversal must
+  preserve these policies rather than standardize them. No substantial safe
+  net-negative arc was established within 20 files/2,000 changed lines; the
+  safety-uncertainty stop applies. Runtime LOC delta: 0; concepts delta: 0;
+  no new behavior lock was added, and the simplification objective remains
+  unmet. Only this survey record changed; protected and cooling-period files
+  remain untouched. Review is documentation-only; tests remain on the testing
+  VM/CI.
 - `scripts/lib/pathSafety.php` retains distinct lexical, traversal and target
   policies. Absolute-string validation rejects interior empty segments and permits
   root only by option; filesystem traversal permits empty segments by default but
