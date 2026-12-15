@@ -45,6 +45,28 @@ PHP
         $this->assertSame(array_fill(0, count(self::TOKENS), self::LOGS), $rows);
     }
 
+    public function testNativeSuccessCannotAuthorizeMalformedCaptureShapes(): void
+    {
+        $rows = $this->observe(<<<'PHP'
+set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
+$rows = [];
+// Even successful extraction must supply a text counter; preserve independent valid fields.
+foreach ([null, false, 0, 1, 1.0, '', '12', [], [0 => 'match'], [1 => null],
+    [1 => false], [1 => 12], [1 => 1.0], [1 => []], [1 => ['12']]] as $captures) {
+    $GLOBALS['captureOverride'] = $captures;
+    foreach ($targets as $target) $rows[] = [$target, collect($target, 1)];
+}
+echo json_encode($rows);
+PHP
+        );
+        foreach ($rows as [$target, $logs]) {
+            $expected = array_map(static function ($line) use ($target) {
+                return str_replace(' '.self::TOKENS[$target], '', $line);
+            }, self::LOGS);
+            $this->assertSame($expected, $logs, $target);
+        }
+    }
+
     public function testContainersRemainUnconvertedAndBorrowedStreamsUnconsumed(): void
     {
         $this->assertSame([true, true, false, 0, 0, 0], $this->observe(<<<'PHP'
@@ -52,6 +74,11 @@ echo json_encode(\pmssTestingTextContainerCapture('1', static function ($contain
     foreach ($containers as $evidence) foreach ($targets as $target) {
         $logs = collect($target, $evidence);
         foreach ($logs as $line) if (strpos($line, ' '.$GLOBALS['tokens'][$target]) !== false) return false;
+    }
+    // Neither the capture row nor its counter may convert containers or consume borrowed streams.
+    foreach ($containers as $value) foreach ([$value, [1 => $value]] as $captures) foreach ($targets as $target) {
+        $GLOBALS['captureOverride'] = $captures;
+        foreach (collect($target, 1) as $line) if (strpos($line, ' '.$GLOBALS['tokens'][$target]) !== false) return false;
     }
     return ftell($stream) === 0;
 }));
@@ -90,6 +117,7 @@ function preg_match($pattern, $subject, &$matches) {
     $target = $GLOBALS['target'];
     if (strpos($pattern, '/^'.$target.':') !== 0 && strpos($pattern, '/^'.$target.'\s+') !== 0) return $result;
     if (isset($GLOBALS['fault'])) throw $GLOBALS['fault'];
+    if (array_key_exists('captureOverride', $GLOBALS)) { $matches = $GLOBALS['captureOverride']; return $GLOBALS['evidence']; }
     return \pmssTestingMatcherEvidence($GLOBALS['evidence'], $matches, $GLOBALS['captures']);
 }
 function collect($target, $evidence, $captures = 'native') {

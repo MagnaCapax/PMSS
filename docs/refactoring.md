@@ -1,5 +1,13 @@
 # Refactoring Guidelines
 
+Fork-failure memory and cgroup-event diagnostics require an array capture row
+and a native string counter even after successful matching. Missing or malformed
+captures omit only the affected field before offset access, decimal parsing or
+concatenation. Valid counters, diagnostic bytes, field order and matcher throwable
+identity remain unchanged (ADR 0220). `RuntimeForkDiagnosticsMatcherSafetyTest`
+covers capture shapes, conversion hooks and borrowed streams without host probes.
+Tests run on the testing machine; devbox checks changed-file PHP syntax only.
+
 The 2026-12-14 mode-3 survey inspected older installer, status, resource,
 configuration and customer-panel sources beyond the recent-file candidates.
 The selected 767-line `etc/skel/www/userMediaStackPanel.php` decomposition
