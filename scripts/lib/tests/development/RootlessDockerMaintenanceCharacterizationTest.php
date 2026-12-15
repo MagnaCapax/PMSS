@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Lock config results and maintenance effects through recording dependencies only. */
-final class RootlessDockerMaintenanceCharacterizationTest extends TestCase
+final class RootlessDockerMaintenanceCharacterizationTest extends LibraryFixtureTestCase
 {
     public function testFacadesLoadEveryExistingPublicHelper(): void
     {
@@ -26,8 +26,7 @@ final class RootlessDockerMaintenanceCharacterizationTest extends TestCase
 
     public function testConfigResultsAndPublicationBytes(): void
     {
-        $script = <<<'PHP'
-namespace RootlessDockerConfigCharacterization;
+        $script = $this->pmssLibraryFixture('RootlessDockerConfigCharacterization', 'scripts/lib/user/rootlessDockerConfig.php', <<<'PHP'
 function pmssEnsureUserHomeDir(...$args) { $GLOBALS['effects'][] = ['directory', $args[2], $args[3], $args[5]]; return true; }
 function pmssLockFilePathIsSafe($path) { return $GLOBALS['case']['safe'] ?? true; }
 function lstat($path) { return $GLOBALS['case']['exists'] ? ['mode' => 0100600] : false; }
@@ -37,9 +36,8 @@ function posix_getpwuid($uid) { return ['gid' => 1235]; }
 function pmssAccountHomeIdentity($path) { return ['/srv/pmss-fixture', 'fixtur01', 1234]; }
 function pmssJsonEncodePretty($data) { return !empty($GLOBALS['case']['encodeFailure']) ? null : \pmssJsonEncodePretty($data); }
 function pmssReplaceAccountFile(...$args) { $GLOBALS['effects'][] = ['write', $args]; return empty($GLOBALS['case']['writeFailure']); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/rootlessDockerConfig.php',
-            'RootlessDockerConfigCharacterization', ['rootlessDockerPolicy.php']);
+PHP
+            , ['rootlessDockerPolicy.php']);
         $observe = <<<'PHP'
 $results = [];
 foreach ($cases as $GLOBALS['case']) {
@@ -100,16 +98,14 @@ PHP;
 
     public function testCommandLoggingKeepsStreamOrderAndFailureResults(): void
     {
-        $script = <<<'PHP'
-namespace RootlessDockerCommandCharacterization;
+        $script = $this->pmssLibraryFixture('RootlessDockerCommandCharacterization', 'scripts/lib/update/users/dockerCommands.php', <<<'PHP'
 function pmssValidateUsername($user) { return $user === 'fixtur01'; }
 function pmssLogSafeLabel($user) { return $user; }
 function logMessage($message) { $GLOBALS['logs'][] = $message; }
 function pmssUserLog($user, $message) { $GLOBALS['logs'][] = $message; }
 function pmssBuildUserShellCommand($user, $command) { return 'account:'.$user.':'.$command; }
 function pmssCommandCapture(...$args) { $GLOBALS['calls'][] = $args; return $GLOBALS['result']; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/users/dockerCommands.php', 'RootlessDockerCommandCharacterization');
+PHP);
         $script .= <<<'PHP'
 $results = [];
 foreach ([[0, "out\n", "err\n", true], [127, '', 'Failed to start process', false], [127, 'partial', '', false], [9, '', '', false]] as $case) {
@@ -136,8 +132,7 @@ PHP;
 
     public function testMaintenancePreservesStartRestartAndLingerOnlyOrder(): void
     {
-        $script = <<<'PHP'
-namespace RootlessDockerMaintenanceCharacterization;
+        $script = $this->pmssLibraryFixture('RootlessDockerMaintenanceCharacterization', 'scripts/lib/update/users/docker.php', <<<'PHP'
 class UserConfigStore {}
 function pmssUserMaintenanceUsernameAllowed($user, $context) { return true; }
 function is_dir($path) { return false; }
@@ -152,8 +147,7 @@ function logMessage(...$args) {}
 function pmssRunAndLog($user, $label, $command, $asUser = false) { $GLOBALS['calls'][] = [$label, $command, $asUser]; return 0; }
 function pmssEnsureRootlessDockerInstalled($user) { $GLOBALS['calls'][] = ['install', $user]; }
 function pmssEnsureDockerDependencies($user) { $GLOBALS['calls'][] = ['dependencies', $user]; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/users/docker.php', 'RootlessDockerMaintenanceCharacterization');
+PHP);
         $script .= <<<'PHP'
 $results = [];
 foreach ([[true, true, '0'], [true, true, '1'], [false, true, '0'], [false, false, '0']] as $case) {
@@ -182,13 +176,11 @@ PHP;
 
     public function testFuseProbeCachesFirstExecutableIncludingItsFailure(): void
     {
-        $script = <<<'PHP'
-namespace RootlessDockerFuseCharacterization;
+        $script = $this->pmssLibraryFixture('RootlessDockerFuseCharacterization', 'scripts/lib/update/users/dockerDependencies.php', <<<'PHP'
 function is_file($path) { return $GLOBALS['mode'] !== 'missing'; }
 function is_executable($path) { return $GLOBALS['mode'] !== 'second' || strpos($path, '/usr/local/') === 0; }
 function exec($command, &$out, &$rc) { $GLOBALS['calls'][] = $command; $rc = $GLOBALS['mode'] === 'failed' ? 1 : 0; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/users/dockerDependencies.php', 'RootlessDockerFuseCharacterization');
+PHP);
         $observe = '$GLOBALS["calls"] = []; echo json_encode([pmssUserDockerFuseOverlayfsState(), pmssUserDockerFuseOverlayfsState(), $GLOBALS["calls"]]);';
         foreach (['missing' => [false, null], 'failed' => [false, '/usr/bin/fuse-overlayfs'], 'second' => [true, '/usr/local/bin/fuse-overlayfs']] as $mode => $case) {
             $state = ['available' => $case[0], 'path' => $case[1]];

@@ -1,16 +1,16 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/portManager.php';
 
 /** Freeze allocator channels, audit events, lock ordering, and failure precedence. */
-final class PortManagerCharacterizationTest extends TestCase
+final class PortManagerCharacterizationTest extends LibraryFixtureTestCase
 {
     private function runScenario(string $action, string $scenario, bool $present = true): array
     {
-        $script = 'require '.var_export($this->pmssRepoPath('scripts/lib/tests/fixtures/portManagerCharacterization.php'), true).';';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/portManager.php', 'PortManagerCharacterization',
+        $script = $this->pmssLibraryFixture('PortManagerCharacterization', 'scripts/lib/portManager.php',
+            'require '.var_export($this->pmssRepoPath('scripts/lib/tests/fixtures/portManagerCharacterization.php'), true).';',
             ['network/portProbe.php', 'portManager/selection.php', 'portManager/assignment.php', 'portManager/cli.php']);
         $script .= '$GLOBALS["scenario"] = '.var_export($scenario, true).'; $GLOBALS["present"] = '.var_export($present, true).';';
         $script .= <<<'PHP'

@@ -1,15 +1,15 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Lock removal decisions and audit bytes without touching account paths or services. */
-class TerminationCleanupCharacterizationTest extends TestCase
+class TerminationCleanupCharacterizationTest extends LibraryFixtureTestCase
 {
     public function testRacedLingerCleanupPreservesLiveAccountsAndCompletionGuards(): void
     {
-        $script = 'namespace TerminationLingerFixture; require_once '.var_export($this->pmssRepoPath('scripts/lib/user/terminationCleanup.php'), true).';';
-        $script .= <<<'PHP'
+        $script = $this->pmssLibraryFixture('TerminationLingerFixture', 'scripts/lib/user/termination/completion.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/user/terminationCleanup.php'), true).';'.<<<'PHP'
 function pmssUserAccountLookup($username) { return $GLOBALS['live'] ? ['uid' => 1000] : null; }
 function pmssPathExistsOrLink($path) { return $path === '/var/lib/systemd/linger/user1234' && $GLOBALS['linger']; }
 function pmssTerminateUserUnlinkPath($username, $phase, $path, $dryRun) {
@@ -17,8 +17,7 @@ function pmssTerminateUserUnlinkPath($username, $phase, $path, $dryRun) {
     if (!$dryRun && $GLOBALS['removeOk']) $GLOBALS['linger'] = false;
     return $GLOBALS['removeOk'];
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/termination/completion.php', 'TerminationLingerFixture');
+PHP);
         $script .= <<<'PHP'
 $paths = ['home' => '/absent-home', 'user_backup' => '/absent-backup', 'user_backup_superseded' => '/absent-superseded'];
 $purge = [];
@@ -63,9 +62,9 @@ PHP;
 
     public function testPortValidationRetainsExistingValuesAndWarningPayloads(): void
     {
-        $script = 'namespace TerminationPortsFixture; require_once '.var_export($this->pmssRepoPath('scripts/lib/user/terminationCleanup.php'), true).';';
-        $script .= 'function pmssUserLifecycleContextLogStatusMessage(...$args) { $GLOBALS["events"][] = $args; }';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/termination/ports.php', 'TerminationPortsFixture');
+        $script = $this->pmssLibraryFixture('TerminationPortsFixture', 'scripts/lib/user/termination/ports.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/user/terminationCleanup.php'), true).';'
+            .'function pmssUserLifecycleContextLogStatusMessage(...$args) { $GLOBALS["events"][] = $args; }');
         $script .= <<<'PHP'
 $ports = ['scgi' => 4000]; $GLOBALS['events'] = [];
 foreach ([['unknown', '50'], ['scgi', '0'], ['scgi', '65536'], ['scgi', '1e3'], ['scgi', str_repeat('9', 100)], ['dht', '65535'], ['listen', '1']] as [$type, $raw]) {
@@ -84,8 +83,8 @@ PHP;
 
     public function testRemovalDecisionAndAuditMatrix(): void
     {
-        $script = 'namespace TerminationCleanupFixture; require_once '.var_export($this->pmssRepoPath('scripts/lib/user/terminationCleanup.php'), true).';';
-        $script .= <<<'PHP'
+        $script = $this->pmssLibraryFixture('TerminationCleanupFixture', 'scripts/lib/user/terminationCleanup.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/user/terminationCleanup.php'), true).';'.<<<'PHP'
 $events = [];
 function pmssUserLifecycleContextLogStatusMessage(...$args) { $GLOBALS['events'][] = $args; }
 function pmssPathExistsOrLink($path) { return $path !== 'missing'; }
@@ -93,9 +92,8 @@ function is_dir($path) { return $path !== 'missing'; }
 function pmssDirectoryEntriesRead($path) { return $path === 'scan-failed' ? false : ($path === 'nonempty' ? ['keep'] : []); }
 function unlink($path) { return $path !== 'failed'; }
 function rmdir($path) { return $path !== 'failed'; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/terminationCleanup.php', 'TerminationCleanupFixture',
-            ['termination/filesystem.php']);
+PHP
+            , ['termination/filesystem.php']);
         $script .= <<<'PHP'
 $results = [];
 foreach (['pmssTerminateUserUnlinkPath', 'pmssTerminateUserRemoveEmptyDir'] as $operation) {
@@ -134,10 +132,10 @@ PHP;
     {
         // A later account with the same name must not start with the old budget, marker or held cap (#1307 UC12).
         $root = $this->pmssMakeTempDir('pmss-iops-budget-term-', 0700);
-        $script = 'namespace TerminationBudgetFixture; require_once '.var_export($this->pmssRepoPath('scripts/lib/user/terminationCleanup.php'), true).';';
-        $script .= 'function pmssUserAccountLookup($username) { return $GLOBALS[\'live\'] ? [\'uid\' => 1000] : null; }';
-        $script .= 'function pmssTerminateUserUnlinkPath($u, $phase, $path, $dry) { $GLOBALS[\'calls\'][] = [$phase, $path, $dry]; return true; }';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/termination/completion.php', 'TerminationBudgetFixture');
+        $script = $this->pmssLibraryFixture('TerminationBudgetFixture', 'scripts/lib/user/termination/completion.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/user/terminationCleanup.php'), true).';'
+            .'function pmssUserAccountLookup($username) { return $GLOBALS[\'live\'] ? [\'uid\' => 1000] : null; }'
+            .'function pmssTerminateUserUnlinkPath($u, $phase, $path, $dry) { $GLOBALS[\'calls\'][] = [$phase, $path, $dry]; return true; }');
         $script .= '$out = []; foreach ([[true, false], [false, false], [false, true]] as [$live, $dry]) { $calls = [];'
             .' $out[] = [pmssTerminateUserClearIopsBudgetState(\'user1234\', $dry, '.var_export($root, true).'), $calls]; }'
             .' try { pmssTerminateUserClearIopsBudgetState(\'../user1234\', false); } catch (\InvalidArgumentException $e) { $out[] = $e->getMessage(); }'

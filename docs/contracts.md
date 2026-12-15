@@ -3284,6 +3284,12 @@ ordered `pmssTestingFunctionExports()` batches in
 `scripts/lib/testing/filesystem.php`, loaded by `TestCase.php`; fixtures need no
 second include. Selection, substitutions and strict mode stay with callers.
 
+Disk-I/O, stream/snapshot, Docker maintenance, termination, watchdog, cgroup-refresh
+and port-allocation fixtures assemble their namespace, setup and ordered libraries
+through `LibraryFixtureTestCase::pmssLibraryFixture()`. Setup runs before every
+library; sibling modules follow their facade in the caller's existing order.
+Scenario tables, warning policy, shims and assertions stay with each suite.
+
 Child top-level loop variables already share their same-named `$GLOBALS` entries;
 this does not apply inside callbacks or fixture functions. Scheduler-drift,
 bandwidth-read and systemd-state text-container callbacks must publish observations

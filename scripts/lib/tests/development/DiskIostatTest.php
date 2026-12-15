@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/diskIostat.php';
 
-class DiskIostatTest extends TestCase
+class DiskIostatTest extends LibraryFixtureTestCase
 {
     public function testPsiFullAvg300RejectsMalformedValues(): void
     {
@@ -23,11 +23,9 @@ class DiskIostatTest extends TestCase
 
     public function testIopingHomeRejectsMalformedAndNonFiniteLatency(): void
     {
-        $script = <<<'PHP'
-namespace DiskIostatIopingFixture;
+        $script = $this->pmssLibraryFixture('DiskIostatIopingFixture', 'scripts/lib/diskIostat/observe.php', <<<'PHP'
 function pmssSystemStatsIopingMs($path) { return $GLOBALS['latency']; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/diskIostat/observe.php', 'DiskIostatIopingFixture');
+PHP);
         $observe = <<<'PHP'
 echo json_encode(['value' => pmssDiskIostatReadIopingHomeMs()], JSON_PRESERVE_ZERO_FRACTION);
 PHP;
@@ -171,11 +169,9 @@ PHP;
     public function testFailedSlaveScanDoesNotSelectParentAsHomeLeaf(): void
     {
         list($root, $class) = $this->homeTree(['md0' => []]);
-        $script = <<<'PHP'
-namespace DiskIostatSlaveScanFixture;
+        $script = $this->pmssLibraryFixture('DiskIostatSlaveScanFixture', 'scripts/lib/diskIostat/devices.php', <<<'PHP'
 function glob($pattern) { return false; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/diskIostat/devices.php', 'DiskIostatSlaveScanFixture');
+PHP);
         $script .= '[$class, $source, $devRoot] = '.var_export([$class, $root.'/dev/md0', $root.'/dev'], true).';'.<<<'PHP'
 $runner = static function () use ($source): string { return $source; };
 echo json_encode([
@@ -234,8 +230,7 @@ PHP;
 
     public function testFailedCapturesCannotPublishParseablePartialSamples(): void
     {
-        $script = <<<'PHP'
-namespace DiskIostatCaptureFixture;
+        $script = $this->pmssLibraryFixture('DiskIostatCaptureFixture', 'scripts/lib/diskIostat.php', <<<'PHP'
 class RuntimeException extends \RuntimeException {}
 function pmssDiskIostatDiscoverDevices() { return ['sda']; }
 function pmssDiskIostatSampleDevices($devices) { return $devices; }
@@ -258,8 +253,8 @@ function pmssFileWriteComplete($path, $content, $flags = 0) {
     return true;
 }
 function copy($source, $destination) { $GLOBALS['copies']++; return true; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/diskIostat.php', 'DiskIostatCaptureFixture', ['diskIostat/observe.php', 'diskIostat/snapshot.php']);
+PHP
+            , ['diskIostat/observe.php', 'diskIostat/snapshot.php']);
         $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';';
         $observe = <<<'PHP'
 $GLOBALS['captures'] = $GLOBALS['parsed'] = $GLOBALS['writes'] = [];
@@ -385,15 +380,13 @@ PHP;
 
     public function testWriteSnapshotFilesRejectsShortWritesAtEachOutput(): void
     {
-        $script = <<<'PHP'
-namespace DiskIostatWriteFixture;
+        $script = $this->pmssLibraryFixture('DiskIostatWriteFixture', 'scripts/lib/diskIostat/snapshot.php', <<<'PHP'
 function file_put_contents($path, $data, $flags = 0) {
     $index = $GLOBALS['writeIndex']++;
     return \file_put_contents($path, $index === $GLOBALS['shortIndex'] ? substr($data, 0, -1) : $data, $flags);
 }
-PHP;
-        $script .= $this->pmssInlinePhpFileWriteCompleteShim();
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/diskIostat/snapshot.php', 'DiskIostatWriteFixture');
+PHP
+            .$this->pmssInlinePhpFileWriteCompleteShim());
         $observe = <<<'PHP'
 $GLOBALS['writeIndex'] = 0;
 $ok = pmssDiskIostatWriteSnapshotFiles($paths[0], ['time' => 1], 'raw', $paths[1], $paths[2]);

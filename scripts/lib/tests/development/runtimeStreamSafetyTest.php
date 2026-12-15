@@ -1,13 +1,13 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/runtime/system.php';
 require_once dirname(__DIR__, 2).'/runtime/commandProcess.php';
 require_once dirname(__DIR__, 2).'/runtime.php';
 
-class RuntimeStreamSafetyTest extends TestCase
+class RuntimeStreamSafetyTest extends LibraryFixtureTestCase
 {
     public function testStreamWriterRejectsInvalidHandlesWithoutConsumingResources(): void
     {
@@ -33,16 +33,14 @@ class RuntimeStreamSafetyTest extends TestCase
     public function testStreamWriterStopsWhenPartialWriteClosesHandle(): void
     {
         // A recording writer closes its own fixture stream after accepting one byte.
-        $script = <<<'PHP'
-namespace StreamClosedWriteFixture;
+        $script = $this->pmssLibraryFixture('StreamClosedWriteFixture', 'scripts/lib/runtime/filesystemStream.php', <<<'PHP'
 function fwrite($handle, $bytes) {
     ++$GLOBALS['writes'];
     \fwrite($handle, substr($bytes, 0, 1));
     \fclose($handle);
     return 1;
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemStream.php', 'StreamClosedWriteFixture');
+PHP);
         $script .= <<<'PHP'
 $GLOBALS['writes'] = 0;
 $handle = fopen('php://memory', 'w+');
@@ -56,7 +54,8 @@ PHP;
     {
         // Isolate injected close failures and the process-wide umask from the runner.
         $runtime = var_export(dirname(__DIR__, 2).'/runtime.php', true);
-        $script = 'namespace SnapshotCloseFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        $script = $this->pmssLibraryFixture('SnapshotCloseFixture', 'scripts/lib/runtime/snapshot.php',
+            'require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 use function pmssTestingOperationCapture;
 function posix_geteuid() { return 0; }
 function fclose($handle) {
@@ -67,8 +66,8 @@ function fclose($handle) {
     }
     return true;
 }
-PHP;
-        $script .= "require {$runtime};".$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/snapshot.php', 'SnapshotCloseFixture');
+PHP
+            ."require {$runtime};");
         $observe = <<<'PHP'
 $GLOBALS['closeFailure'] = $closeType === '' ? null : new $closeType('close failure');
 $callbackFailure = $callbackType === '' ? null : new $callbackType('callback failure');
@@ -113,8 +112,8 @@ PHP;
     {
         // Stub only the root check in a child process; all file operations are real.
         $runtime = var_export(dirname(__DIR__, 2).'/runtime.php', true);
-        $script = 'namespace SnapshotPathFixture; function posix_geteuid() { return 0; }';
-        $script .= "require {$runtime};".$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/snapshot.php', 'SnapshotPathFixture');
+        $script = $this->pmssLibraryFixture('SnapshotPathFixture', 'scripts/lib/runtime/snapshot.php',
+            'function posix_geteuid() { return 0; }'."require {$runtime};");
         $observe = <<<'PHP'
 putenv('PMSS_TEST_SNAPSHOT_OVERRIDE');
 if ($override === '1') {
@@ -159,8 +158,8 @@ PHP;
     public function testSnapshotRejectsRedirectedAndNonRegularLogTargets(): void
     {
         $runtime = var_export(dirname(__DIR__, 2).'/runtime.php', true);
-        $script = 'namespace SnapshotTargetFixture; function posix_geteuid() { return 0; }';
-        $script .= "require {$runtime};".$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/snapshot.php', 'SnapshotTargetFixture');
+        $script = $this->pmssLibraryFixture('SnapshotTargetFixture', 'scripts/lib/runtime/snapshot.php',
+            'function posix_geteuid() { return 0; }'."require {$runtime};");
         $script .= <<<'PHP'
 $called = false;
 $rc = pmssRunSnapshotLogTask('snapshot-test.php', 'PMSS_TEST_SNAPSHOT_TARGET',
@@ -228,8 +227,7 @@ PHP;
     public function testSnapshotShortWritesFinishOrStopWithoutRetryingFailures(): void
     {
         // Inject fwrite results in a child namespace; accepted bytes use a real memory stream.
-        $script = <<<'PHP'
-namespace SnapshotWriteFixture;
+        $script = $this->pmssLibraryFixture('SnapshotWriteFixture', 'scripts/lib/runtime/filesystemStream.php', <<<'PHP'
 function fwrite($handle, $bytes) {
     $GLOBALS['requests'][] = $bytes;
     if ($GLOBALS['limits'] === []) {
@@ -238,8 +236,8 @@ function fwrite($handle, $bytes) {
     $limit = array_shift($GLOBALS['limits']);
     return $limit === false ? false : \fwrite($handle, substr($bytes, 0, $limit));
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemStream.php', 'SnapshotWriteFixture', ['snapshot.php']);
+PHP
+            , ['snapshot.php']);
         $observe = <<<'PHP'
 $GLOBALS['requests'] = [];
 $handle = fopen('php://memory', 'w+');

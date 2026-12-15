@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/user/cgroupPolicyRefresh.php';
 
-class cgroupPolicyRefreshTest extends TestCase
+class cgroupPolicyRefreshTest extends LibraryFixtureTestCase
 {
     public function testHasExplicitIoPolicyRequiresLatencyOrCostKnobs(): void
     {
@@ -69,8 +69,8 @@ class cgroupPolicyRefreshTest extends TestCase
             }
             $expected[] = $writer;
             // Keep account discovery, cache publication, and commands inside the fixture.
-            $this->assertSame([0, $expected], $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace PmssCgroupRefreshFixture;
+            $this->assertSame([0, $expected], $this->pmssRunInlinePhpJson(
+                $this->pmssLibraryFixture('PmssCgroupRefreshFixture', 'scripts/lib/user/cgroupPolicyRefresh.php', <<<'PHP'
 class UserConfigStore {
     public function get($user) { return $GLOBALS['payloads'][$user]; }
     public function applyFallbacks($user, $payload) { return $payload; }
@@ -89,8 +89,7 @@ function runStep($description, $command) {
 }
 PHP
                 .'$GLOBALS["payloads"] = '.var_export($payloads, true).';'
-                .'$GLOBALS["failures"] = '.var_export($failures, true).'; $GLOBALS["commands"] = [];'
-                .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/cgroupPolicyRefresh.php', 'PmssCgroupRefreshFixture')
+                .'$GLOBALS["failures"] = '.var_export($failures, true).'; $GLOBALS["commands"] = [];')
                 .'$rc = pmssCgroupPolicyRefreshRun(); echo json_encode([$rc, $GLOBALS["commands"]]);'));
         }
     }

@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/rtorrent/watchdog.php';
 
-class rtorrentWatchdogDecisionTest extends TestCase
+class rtorrentWatchdogDecisionTest extends LibraryFixtureTestCase
 {
     protected function pmssTempDirFixtureArguments(): array { return ['tempDir', 'pmss-rtorrent-watchdog-']; }
 
@@ -61,8 +61,8 @@ class rtorrentWatchdogDecisionTest extends TestCase
     public function testStateWritesRequireCompletePayloads(): void
     {
         // Inject write results in a child process without touching live marker files.
-        $script = 'namespace WatchdogStateWriteFixture;'.$this->pmssInlinePhpLimitedWriteShims().$this->pmssInlinePhpFileWriteCompleteShim();
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/watchdogState.php', 'WatchdogStateWriteFixture', ['watchdogEscalation.php']);
+        $script = $this->pmssLibraryFixture('WatchdogStateWriteFixture', 'scripts/lib/rtorrent/watchdogState.php',
+            $this->pmssInlinePhpLimitedWriteShims().$this->pmssInlinePhpFileWriteCompleteShim(), ['watchdogEscalation.php']);
         $observe = <<<'PHP'
 $GLOBALS['requests'] = [];
 $result = $escalation
@@ -348,8 +348,8 @@ PHP;
     public function testChangedConfigReportWarnsOnIncompleteWrites(): void
     {
         // Reuse the marker-write fixture to inject report failures without live cron paths.
-        $script = 'namespace WatchdogReportWriteFixture;'.$this->pmssInlinePhpLimitedWriteShims().$this->pmssInlinePhpFileWriteCompleteShim();
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/watchdog.php', 'WatchdogReportWriteFixture');
+        $script = $this->pmssLibraryFixture('WatchdogReportWriteFixture', 'scripts/lib/rtorrent/watchdog.php',
+            $this->pmssInlinePhpLimitedWriteShims().$this->pmssInlinePhpFileWriteCompleteShim());
         $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';';
         $observe = <<<'PHP'
 $GLOBALS['requests'] = [];
