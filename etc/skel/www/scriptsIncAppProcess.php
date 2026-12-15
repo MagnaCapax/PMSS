@@ -235,7 +235,7 @@ function pmssCustomerTorrentClientToggleStart(string $client, callable $systemSt
    return true;
  } elseif ($protected) {
    return pmssQbittorrentFrontendStart($home, $systemStart, $ops);
- } else { $systemStart(); return true; }
+ } else { return $systemStart() !== false; }
  } finally {
   if (is_resource($lock)) {
    try { flock($lock, LOCK_UN); }

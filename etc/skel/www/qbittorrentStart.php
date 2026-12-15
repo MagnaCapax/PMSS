@@ -17,6 +17,12 @@ function pmssQbittorrentFrontendStart(string $home, callable $launch, array $ops
         $notice($home, 'qBittorrent is already running; stop it before requesting another start.');
         return false;
     }
+    // Qt must never fall back to another account's shared /tmp/.qBittorrent.
+    $tmp = $home.'/.tmp';
+    if (is_link($tmp) || (!is_dir($tmp) && !@mkdir($tmp, 0700)) || !is_dir($tmp) || !is_writable($tmp)) {
+        $notice($home, 'qBittorrent start refused: ~/.tmp must be a writable directory, not a link.');
+        return false;
+    }
     $build = $ops['build'] ?? pmssQbittorrentFrontendBuildVersion($home, $ops['binary'] ?? null, $ops);
     if (!$restore($home, $ops + ['build' => $build])) {
         // Restore owns its detailed refusal text, including link and busy notices.
@@ -25,7 +31,14 @@ function pmssQbittorrentFrontendStart(string $home, callable $launch, array $ops
     }
     $throttle = $ops['throttle'] ?? 'pmssQbittorrentFrontendThrottleStart';
     if (!$throttle($home, $ops + ['build' => $build])) return false;
-    if ($launch() === false) {
+    $previousTmp = getenv('TMPDIR');
+    if (!putenv('TMPDIR='.$tmp)) {
+        $notice($home, 'qBittorrent start refused: TMPDIR could not be set to ~/.tmp.');
+        return false;
+    }
+    try { $launched = $launch(); }
+    finally { putenv($previousTmp === false ? 'TMPDIR' : 'TMPDIR='.$previousTmp); }
+    if ($launched === false) {
         $notice($home, 'qBittorrent launch failed; the requested binary did not start.');
         return false;
     }

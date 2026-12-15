@@ -37,6 +37,12 @@ function pmssQbittorrentAccountWatchdog(string $home, bool $observe, array $ops 
     if (!empty($ops['release'])) return pmssQbittorrentFrontendConfigLocked($home, static function () use ($home, $ops): bool {
         return pmssQbittorrentFrontendRefusalReady($home, $ops);
     });
+    // This preparation runs as the account, including when its start helper is absent.
+    $tmp = $home.'/.tmp';
+    if (is_link($tmp) || (!is_dir($tmp) && !@mkdir($tmp, 0700)) || !is_dir($tmp) || !is_writable($tmp)) {
+        pmssQbittorrentFrontendNotice($home, 'qBittorrent start refused: ~/.tmp must be a writable directory, not a link.');
+        return false;
+    }
     $restore = $ops['restore'] ?? 'pmssQbittorrentRestore';
     return pmssQbittorrentConfigLocked($home, static function () use ($home, $restore, $ops): bool {
         return $restore($home)

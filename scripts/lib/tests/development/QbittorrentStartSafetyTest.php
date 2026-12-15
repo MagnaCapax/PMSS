@@ -39,7 +39,7 @@ final class QbittorrentStartSafetyTest extends TestCase
     public function testCommonStartRestoresLaunchesThenChecksSocket(): void
     {
         $events = [];
-        $this->assertTrue(\pmssQbittorrentFrontendStart('/fixture/t',
+        $this->assertTrue(\pmssQbittorrentFrontendStart($this->pmssMakeTempDir('pmss-qbt-start-order-'),
             self::pmssMakeCallbacks(['launch' => null], $events)['launch'],
             self::pmssMakeCallbacks(['accountPids' => []]) + self::pmssMakeCallbacks(['restore' => true, 'check' => true], $events)));
         $this->assertSame(['restore', 'launch', 'check'], $events);

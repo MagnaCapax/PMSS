@@ -26,7 +26,7 @@ final class QbittorrentWatchdogRecoveryTest extends TemporaryHomeRootTestCase
             $this->assertSame([$layout === 'directory' ? 'qBittorrent.conf could not be read.'
                 : 'qBittorrent start refused: the configuration path is unavailable.'], $notices);
             $this->assertSame([['fixtur01',
-                'qBittorrent start deferred for fixtur01: account configuration preparation failed; check ~/.config/qBittorrent and the panel notice.',
+                'qBittorrent start deferred for fixtur01: account configuration preparation failed; check ~/.tmp, ~/.config/qBittorrent and the panel notice.',
                 ['event' => 'qbittorrent_restore_failed', 'level' => 'WARN', 'user' => 'fixtur01'],
             ]], $logs);
             $this->assertFalse(file_exists($home.'/.config/qBittorrent/qBittorrent.conf'));

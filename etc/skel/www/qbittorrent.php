@@ -10,14 +10,27 @@ pmssFrontendPostActionRequired();
 pmssQbittorrentFrontendPasswordSync($action);
 
 pmssFrontendToggleAction('../.qbittorrentEnable', static function () {
-    $ok = pmssCustomerTorrentClientToggleStart('qbittorrent', static function () { passthru('zsh -c "qbittorrent-nox -d" >> /dev/null 2>&1 &'); });
+    $ok = pmssCustomerTorrentClientToggleStart('qbittorrent', static function () {
+        // Keep the legacy start safe while the complete guarded helper is arriving.
+        $tmp = dirname(__DIR__).'/.tmp';
+        $previousTmp = getenv('TMPDIR');
+        if (is_link($tmp) || (!is_dir($tmp) && !@mkdir($tmp, 0700)) || !is_dir($tmp) || !is_writable($tmp)
+            || !putenv('TMPDIR='.$tmp)) {
+            $message = 'qBittorrent start refused: ~/.tmp must be a writable directory, not a link, and TMPDIR must be set.';
+            if (function_exists('pmssQbittorrentFrontendNotice')) pmssQbittorrentFrontendNotice(dirname(__DIR__), $message);
+            else error_log($message);
+            return false;
+        }
+        try { passthru('zsh -c "qbittorrent-nox -d" >> /dev/null 2>&1 &'); }
+        finally { putenv($previousTmp === false ? 'TMPDIR' : 'TMPDIR='.$previousTmp); }
+    });
     if ($ok === false) {
         http_response_code(409);
         // The Apps row shows message from a JSON body, like the OpenClaw endpoint.
         header('Content-Type: application/json; charset=utf-8');
         $notice = @file_get_contents(dirname(__DIR__).'/.config/pmss/torrentClients/qbittorrent.notice');
         echo json_encode(array('message' => is_string($notice) && trim($notice) !== '' ? trim($notice)
-            : 'qBittorrent start refused; configuration is busy or unavailable.'));
+            : 'qBittorrent start refused; check ~/.tmp and the qBittorrent configuration.'));
     }
     return $ok;
 }, static function () {

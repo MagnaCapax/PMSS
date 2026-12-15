@@ -18,7 +18,7 @@ $pmssCheckQbittorrentLock = pmssCronLockAcquire('checkQbittorrentInstances', 'pm
 
 pmssUserWatchdogRunService('qBittorrent', 'qbittorrentEnable', ['qbittorrent-nox'], 'qbittorrent-nox stopped: suspended or moved', [
     pmssUserWatchdogServiceSpec('qbittorrent-nox', static function (string $thisUser): string {
-        return pmssBuildUserServiceShellCommand($thisUser, 'mkdir -m 700 -p ~/.config/pmss/torrentClients || exit 1; exec 9>>~/.config/pmss/torrentClients/qbittorrent.lock; flock -n 9 || exit 0; cd ~; [ ! -e ~/.config/pmss/torrentClients/qbittorrent.refused ] || exit 1; if [ -f ~/www/qbittorrentStart.php ]; then php ~/www/torrentClientsResolve.php qbittorrent --launch --held --system 9>&-; else qbittorrent-nox -d 9>&-; fi; pmssQbtStartRc=$?; exit "$pmssQbtStartRc"');
+        return pmssBuildUserServiceShellCommand($thisUser, 'mkdir -m 700 -p ~/.config/pmss/torrentClients || exit 1; exec 9>>~/.config/pmss/torrentClients/qbittorrent.lock; flock -n 9 || exit 0; cd ~; [ ! -e ~/.config/pmss/torrentClients/qbittorrent.refused ] || exit 1; if [ -f ~/www/qbittorrentStart.php ]; then php ~/www/torrentClientsResolve.php qbittorrent --launch --held --system 9>&-; elif ! { mkdir -p -m 700 ~/.tmp && [ -w ~/.tmp ] && [ ! -L ~/.tmp ] && export TMPDIR="$HOME/.tmp"; }; then false; else qbittorrent-nox -d 9>&-; fi; pmssQbtStartRc=$?; exit "$pmssQbtStartRc"');
     }, 'qbittorrent-nox start requested', 'qBittorrent'),
 ], function (string $thisUser): array {
     // A running, labelled Docker qBittorrent is this account's client; never start a native one beside it.
