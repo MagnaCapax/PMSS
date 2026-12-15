@@ -26,12 +26,13 @@ function pmssSystemStatusLocalnetConfigCheck(callable $isFile, callable $isDir, 
     if (!$isFile($localnetConfig)) return pmssStatus('Seedbox localnet (config)', 'WARN', $localnetConfig.' missing');
     $issues = [];
     $configPerms = $filePerms($localnetConfig);
-    if ($configPerms === false) $issues[] = 'unable to read localnet file permissions';
+    // Only native fileperms integers can establish access bits; malformed results stay unreadable.
+    if (!is_int($configPerms)) $issues[] = 'unable to read localnet file permissions';
     elseif ((($configPerms & 0777) & 0004) === 0) $issues[] = sprintf('%s mode %o missing world-read (rtorrent users may not read filter)', $localnetConfig, $configPerms & 0777);
     foreach (['/etc/seedbox', '/etc/seedbox/config'] as $dir) {
         if (!$isDir($dir)) { $issues[] = $dir.' missing'; continue; }
         $dirPerms = $filePerms($dir);
-        if ($dirPerms === false) { $issues[] = 'unable to read permissions for '.$dir; continue; }
+        if (!is_int($dirPerms)) { $issues[] = 'unable to read permissions for '.$dir; continue; }
         if ((($dirPerms & 0777) & 0001) === 0) $issues[] = sprintf('%s mode %o missing world-exec (users cannot traverse to localnet)', $dir, $dirPerms & 0777);
     }
     return pmssStatus('Seedbox localnet (config)', $issues === [] ? 'OK' : 'ERR', $issues === [] ? $localnetConfig.' readable via 0664 + traversable dirs' : implode('; ', $issues));
