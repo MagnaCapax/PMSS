@@ -2,9 +2,9 @@
 /** Verify quiet status evidence in scripts/lib/runtime/system.php without systemd or command execution. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-final class RuntimeSystemdQuietStatusSafetyTest extends InputObservationTestCase
+final class RuntimeSystemdQuietStatusSafetyTest extends TextContainerTestCase
 {
     /** Load the real gates and wrappers beside intercepted runtime and execution observations. */
     private function fixtureScript(): string
@@ -25,9 +25,8 @@ PHP
 
     public function testMalformedExecutionCannotCertifySuccessOrConsumeInputs(): void
     {
-        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
-            $this->fixtureScript().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('', static function ($containers, $stream) {
+        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunTextContainerFixture(
+            $this->fixtureScript(), '', <<<'PHP'
     $failures = [];
     foreach (['is-active', 'is-enabled'] as $action) foreach (array_merge(
         [null, false, true, 0, 1, -1, 0.0, INF, -INF, NAN], array_values($containers)) as $index => $result) {
@@ -37,7 +36,6 @@ echo json_encode(\pmssTestingTextContainerCapture('', static function ($containe
         ]]) $failures[] = [$action, $index];
     }
     return [$failures, ftell($stream)];
-}));
 PHP));
     }
 

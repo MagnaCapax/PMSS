@@ -3,17 +3,17 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/RuntimeSnapshotFixture.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-class RuntimeSnapshotResultSafetyTest extends InputObservationTestCase
+class RuntimeSnapshotResultSafetyTest extends TextContainerTestCase
 {
     use RuntimeSnapshotFixture;
 
     /** Malformed statuses cannot become success, invoke conversion hooks or consume caller-owned streams. */
     public function testMalformedStatusesRetainFailureAndCleanup(): void
     {
-        $this->assertSame([[92, [], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
-            $this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('0', static function ($containers, $stream) {
+        $this->assertSame([[92, [], 0], true, false, 0, 0, 0], $this->pmssRunTextContainerFixture(
+            $this->fixture(), '0', <<<'PHP'
     $failures = []; $count = 0;
     foreach (array_merge([null, false, true, 0.0, -0.0, 1.5, INF, -INF, NAN, '', '0', '7', 'failure', "\0"],
         $containers) as $status) foreach ([false, true] as $closeEarly) foreach ([false, true] as $closed) {
@@ -22,7 +22,6 @@ echo json_encode(\pmssTestingTextContainerCapture('0', static function ($contain
         ++$count;
     }
     return [$count, $failures, ftell($stream)];
-}));
 PHP));
     }
 

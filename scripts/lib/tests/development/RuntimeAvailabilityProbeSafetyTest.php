@@ -2,9 +2,9 @@
 /** Verify runtime availability evidence without executable or systemd host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-final class RuntimeAvailabilityProbeSafetyTest extends InputObservationTestCase
+final class RuntimeAvailabilityProbeSafetyTest extends TextContainerTestCase
 {
     /** Load the real gates beside intercepted probes; retain global runtime dependencies. */
     private function fixtureScript(): string
@@ -23,8 +23,7 @@ PHP
     {
         // Both probes reject containers without conversion hooks or input-stream consumption.
         $this->assertSame([[array_fill(0, 66, true), 0], true, false, 0, 0, 0],
-            $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
+            $this->pmssRunTextContainerFixture($this->fixtureScript(), '1', <<<'PHP'
     $checks = [];
     foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1'], $containers) as $evidence) {
         $GLOBALS['evidence'] = $evidence;
@@ -40,7 +39,6 @@ echo json_encode(\pmssTestingTextContainerCapture('1', static function ($contain
         }
     }
     return [$checks, ftell($stream)];
-}));
 PHP));
     }
 
@@ -77,8 +75,7 @@ PHP));
     public function testInvalidLookupInputsAndCapturesNeverReachTheExecutableProbe(): void
     {
         $this->assertSame([[array_fill(0, 24, true), 0], true, false, 0, 0, 0],
-            $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('/fixture/bin/php', static function ($containers, $stream) {
+            $this->pmssRunTextContainerFixture($this->fixtureScript(), '/fixture/bin/php', <<<'PHP'
     $checks = [];
     $GLOBALS['evidence'] = true;
     $GLOBALS['resolved'] = '/fixture/bin/php';
@@ -91,7 +88,6 @@ echo json_encode(\pmssTestingTextContainerCapture('/fixture/bin/php', static fun
         $checks[] = operationObserve(__NAMESPACE__.'\\pmssCommandPath', ['php']) === ['', [['lookup', "command -v 'php' 2>/dev/null"]]];
     }
     return [$checks, ftell($stream)];
-}));
 PHP));
     }
 }

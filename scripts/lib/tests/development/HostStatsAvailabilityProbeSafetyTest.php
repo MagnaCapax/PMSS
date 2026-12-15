@@ -2,15 +2,14 @@
 /** Verify host-statistics availability gates without kernel reads or disk probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-final class HostStatsAvailabilityProbeSafetyTest extends InputObservationTestCase
+final class HostStatsAvailabilityProbeSafetyTest extends TextContainerTestCase
 {
     public function testMalformedAvailabilityCannotAuthorizeAcquisition(): void
     {
         $this->assertSame([[array_fill(0, 66, true), 0], true, false, 0, 0, 0],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
+            $this->pmssRunTextContainerFixture($this->fixture(), '1', <<<'PHP'
     $checks = [];
     foreach (array_merge([null, false, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1', []], $containers) as $value) {
         $GLOBALS['available'] = $value;
@@ -20,7 +19,6 @@ echo json_encode(\pmssTestingTextContainerCapture('1', static function ($contain
         }
     }
     return [$checks, ftell($stream)];
-}));
 PHP));
     }
 

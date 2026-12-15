@@ -2,9 +2,9 @@
 /** Verify state capture evidence in scripts/lib/runtime/system.php without systemd or command execution. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-final class RuntimeSystemdStateCaptureSafetyTest extends InputObservationTestCase
+final class RuntimeSystemdStateCaptureSafetyTest extends TextContainerTestCase
 {
     /** Load scripts/lib/runtime/system.php beside intercepted runtime and shell observations. */
     private function fixtureScript(): string
@@ -20,9 +20,8 @@ PHP);
     public function testMalformedCapturesKeepEmptyFallbackWithoutConversionOrConsumption(): void
     {
         // The shared capture also records all conversion hooks and input-stream ownership.
-        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
-            $this->fixtureScript().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('masked', static function ($containers, $stream) {
+        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunTextContainerFixture(
+            $this->fixtureScript(), 'masked', <<<'PHP'
     $failures = [];
     foreach (['is-active', 'is-enabled'] as $action) foreach (array_merge(
         [null, false, true, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN], array_values($containers)) as $index => $state) {
@@ -32,7 +31,6 @@ echo json_encode(\pmssTestingTextContainerCapture('masked', static function ($co
         ]]) $failures[] = [$action, $index];
     }
     return [$failures, ftell($stream)];
-}));
 PHP));
     }
 

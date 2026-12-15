@@ -2,9 +2,9 @@
 /** Guard environment reads in scripts/lib/runtime/environment.php without changing process state. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-final class RuntimeEnvironmentObservationSafetyTest extends InputObservationTestCase
+final class RuntimeEnvironmentObservationSafetyTest extends TextContainerTestCase
 {
     /** Intercept acquisition and decoding while loading the actual environment readers. */
     private function fixtureScript(): string
@@ -19,9 +19,8 @@ PHP);
     /** A conversion-capable container must never supply an override or lose its borrowed resource. */
     public function testMalformedObservationsUseFallbacksBeforeConversionOrDecoding(): void
     {
-        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
-            $this->fixtureScript().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('123', static function ($containers, $stream) {
+        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunTextContainerFixture(
+            $this->fixtureScript(), '123', <<<'PHP'
     $failures = [];
     // Include integer character codes as well as ordinary numeric and container observations.
     foreach (array_merge([null, true, 0, 1, 48, 57, -1, 0.0, 1.5, INF, -INF, NAN], $containers) as $key => $value) {
@@ -34,7 +33,6 @@ echo json_encode(\pmssTestingTextContainerCapture('123', static function ($conta
             !== [null, [['get', 'PMSS_TEST_OBSERVATION']]]) $failures[] = ['digits', $key];
     }
     return [$failures, ftell($stream)];
-}));
 PHP));
     }
 

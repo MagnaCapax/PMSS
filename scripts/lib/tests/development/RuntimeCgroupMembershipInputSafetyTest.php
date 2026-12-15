@@ -2,9 +2,9 @@
 /** Verify membership-file evidence for scripts/lib/runtime/system.php without host reads. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-final class RuntimeCgroupMembershipInputSafetyTest extends InputObservationTestCase
+final class RuntimeCgroupMembershipInputSafetyTest extends TextContainerTestCase
 {
     /** Load the real selectors beside an intercepted membership-file reader. */
     private function fixtureScript(): string
@@ -20,8 +20,7 @@ PHP
     public function testMalformedRowsInvalidateTheWholeSnapshotWithoutConversion(): void
     {
         // Even a plausible stringable row cannot supply membership or run conversion hooks.
-        $this->assertSame([[true, 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('0::/fixture.slice', static function ($containers, $stream) {
+        $this->assertSame([[true, 0], true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixtureScript(), '0::/fixture.slice', <<<'PHP'
     $checks = [];
     foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN], $containers) as $row) {
         foreach ([[$row], ['2:cpu:/before', $row], [$row, '0::/after'], ['0::/early', $row]] as $lines) {
@@ -30,7 +29,6 @@ echo json_encode(\pmssTestingTextContainerCapture('0::/fixture.slice', static fu
         }
     }
     return [!in_array(false, $checks, true), ftell($stream)];
-}));
 PHP));
     }
 

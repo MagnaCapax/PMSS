@@ -2,9 +2,9 @@
 /** Verify canonical path and probe evidence in scripts/lib/runtime/cli.php without host filesystem access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-final class RuntimeCliResolutionEvidenceSafetyTest extends InputObservationTestCase
+final class RuntimeCliResolutionEvidenceSafetyTest extends TextContainerTestCase
 {
     /** Intercept only acquisition; retain the real resolver, path rules and exception messages. */
     private function fixture(): string
@@ -33,8 +33,7 @@ PHP
 
     public function testMalformedCanonicalPathsStopBeforeProbesOrConversion(): void
     {
-        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('/fixture/canonical', static function ($containers, $stream) {
+        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixture(), '/fixture/canonical', <<<'PHP'
     $values = array_merge([null, false, true, 0, 1, 0.0, INF, NAN, '', "\0", "/fixture\0/path"], array_values($containers));
     $failures = [];
     foreach (['base', 'script'] as $stage) foreach ($values as $index => $value) {
@@ -47,14 +46,12 @@ echo json_encode(\pmssTestingTextContainerCapture('/fixture/canonical', static f
         if (resolveObserve() !== [$message, $events]) $failures[] = [$stage, $index];
     }
     return [$failures, ftell($stream)];
-}));
 PHP));
     }
 
     public function testOnlyNativeProbeSuccessMayResolveAScript(): void
     {
-        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
+        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixture(), '1', <<<'PHP'
     $values = array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1'], array_values($containers));
     $failures = [];
     foreach (['directory', 'file'] as $stage) foreach ($values as $index => $value) {
@@ -68,7 +65,6 @@ echo json_encode(\pmssTestingTextContainerCapture('1', static function ($contain
         if (resolveObserve() !== [$message, $events]) $failures[] = [$stage, $index];
     }
     return [$failures, ftell($stream)];
-}));
 PHP));
     }
 

@@ -2,9 +2,9 @@
 /** Verify stdin and close evidence in scripts/lib/cgroup/userSliceMemsw.php without processes or sysfs writes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-class UserSliceMemswPipeEvidenceSafetyTest extends InputObservationTestCase
+class UserSliceMemswPipeEvidenceSafetyTest extends TextContainerTestCase
 {
     public function testInvalidStdinIsNeverUsedAndTheOwnedChildIsReaped(): void
     {
@@ -48,8 +48,7 @@ PHP));
     {
         $expected = array_fill(0, 24, [true, true, ['open', ['write', "4096\n"], 'close', 'reap'], false, 0]);
         // Text conversion hooks and caller-owned streams must stay untouched.
-        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
+        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixture(), '1', <<<'PHP'
     $rows = [];
     foreach (array_merge([true, false, null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'true'], $containers) as $value) {
         caseStart([], null);
@@ -59,7 +58,6 @@ echo json_encode(\pmssTestingTextContainerCapture('1', static function ($contain
         resourcesClose();
     }
     return $rows;
-}));
 PHP));
     }
 

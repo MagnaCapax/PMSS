@@ -2,9 +2,9 @@
 /** Verify boolean probe evidence in scripts/lib/blockDeviceLeaves.php without host I/O. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-class BlockDeviceLeavesProbeSafetyTest extends InputObservationTestCase
+class BlockDeviceLeavesProbeSafetyTest extends TextContainerTestCase
 {
     /** Neither truthy nor falsey substitutes can select a branch or certify a leaf. */
     public function testMalformedProbesStopBeforeDerivedLookups(): void
@@ -14,8 +14,7 @@ class BlockDeviceLeavesProbeSafetyTest extends InputObservationTestCase
             $expected = array_merge($expected, array_fill(0, 24,
                 [['leaves' => [], 'complete' => false], $this->prefix($phase)]));
         }
-        $this->assertSame([[$expected, 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('true', static function ($containers, $stream) {
+        $this->assertSame([[$expected, 0], true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixture(), 'true', <<<'PHP'
     $rows = [];
     foreach (['directory', 'partition', 'parent'] as $phase) {
         foreach (array_merge([null, 0, 1, -1, 0.0, 1.0, 1.5, INF, -INF, NAN, '', '0', '1', 'true', 'false'], $containers) as $value) {
@@ -23,7 +22,6 @@ echo json_encode(\pmssTestingTextContainerCapture('true', static function ($cont
         }
     }
     return [$rows, ftell($stream)];
-}));
 PHP
         ));
     }

@@ -2,17 +2,16 @@
 /** Verify native installation evidence in media-stack app discovery without account filesystem I/O. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-final class MediaStackDiscoveryEvidenceSafetyTest extends InputObservationTestCase
+final class MediaStackDiscoveryEvidenceSafetyTest extends TextContainerTestCase
 {
     private const APPS = ['sonarr', 'radarr', 'prowlarr', 'sabnzbd', 'cloudplow', 'jellyfin', 'autobrr'];
 
     public function testMalformedProbesCannotCertifyInstallationOrConsumeInputs(): void
     {
         $this->assertSame([[array_fill(0, 48, [[], $this->events(false)]), 0], true, false, 0, 0, 0],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('true', static function ($containers, $stream) {
+            $this->pmssRunTextContainerFixture($this->fixture(), 'true', <<<'PHP'
     $rows = [];
     // Isolate each boundary so a valid result from the other cannot hide a coercion.
     foreach (['directory', 'file'] as $phase) {
@@ -22,7 +21,6 @@ echo json_encode(\pmssTestingTextContainerCapture('true', static function ($cont
         }
     }
     return [$rows, ftell($stream)];
-}));
 PHP
             ));
     }

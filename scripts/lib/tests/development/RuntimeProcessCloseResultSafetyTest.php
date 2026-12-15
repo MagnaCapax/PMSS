@@ -2,23 +2,21 @@
 /** Verify native exit-status evidence in scripts/lib/runtime/commandProcess.php with memory-only process shims. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-class RuntimeProcessCloseResultSafetyTest extends InputObservationTestCase
+class RuntimeProcessCloseResultSafetyTest extends TextContainerTestCase
 {
     /** Malformed close results cannot certify success, use a status fallback or consume input containers. */
     public function testMalformedCloseResultsRetainUnknownExitCode(): void
     {
-        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
-            $this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('0', static function ($containers, $stream) {
+        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunTextContainerFixture(
+            $this->fixture(), '0', <<<'PHP'
     $failures = [];
     foreach (array_merge([null, false, true, 0.0, -0.0, 7.5, INF, -INF, NAN, '', '0', '-1', '7', "\0"],
         array_values($containers)) as $index => $value) foreach ([null, ['exitcode' => 0], ['exitcode' => 7]] as $status) {
         if (closeObserve($value, $status) !== [-1, true, false, ['close']]) $failures[] = $index;
     }
     return [$failures, ftell($stream)];
-}));
 PHP));
     }
 

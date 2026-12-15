@@ -2,13 +2,13 @@
 /** Verify native availability evidence in scripts/lib/runtime/commandDiagnostics.php without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-class RuntimeForkDiagnosticsAvailabilitySafetyTest extends InputObservationTestCase
+class RuntimeForkDiagnosticsAvailabilitySafetyTest extends TextContainerTestCase
 {
     public function testOnlyNativeTrueAuthorizesKernelReadsAndCgroupSelection(): void
     {
-        $results = $this->pmssRunInlinePhpJson($this->pmssObservationFixture('ForkAvailabilityFixture', 'scripts/lib/runtime/commandDiagnostics.php',
+        $results = $this->pmssRunTextContainerFixture($this->pmssObservationFixture('ForkAvailabilityFixture', 'scripts/lib/runtime/commandDiagnostics.php',
             'require_once '.var_export(__DIR__.'/RuntimeForkDiagnosticsFixture.php', true).';'.<<<'PHP'
 function opendir($path) { return false; }
 function pmssCgroupSelfPath() { return $GLOBALS['stage'] === 'kernel' ? '' : '/'; }
@@ -33,9 +33,7 @@ function file_get_contents($path, $includePath, $context, $offset, $length) {
         '/sys/fs/cgroup//cgroup.procs' => "1\n2\n"][$path];
 }
 PHP
-            , ['observe'])
-            .<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
+            , ['observe']), '1', <<<'PHP'
     $cases = ['true' => true, 'false' => false, 'null' => null, 'zero' => 0, 'one' => 1,
         'negative' => -1, 'float' => 1.0, 'nan' => NAN, 'inf' => INF,
         'empty-text' => '', 'zero-text' => '0', 'text' => 'yes', 'digits' => '1'] + $containers;
@@ -47,7 +45,6 @@ echo json_encode(\pmssTestingTextContainerCapture('1', static function ($contain
         $rows[$stage][$case] = [$logs, $GLOBALS['reads'], $GLOBALS['events']];
     }
     return [$rows, ftell($stream)];
-}));
 PHP
         );
         // Refused evidence must not convert objects or consume/close borrowed streams.

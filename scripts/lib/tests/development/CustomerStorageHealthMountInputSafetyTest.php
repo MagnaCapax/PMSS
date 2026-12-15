@@ -2,9 +2,9 @@
 /** Verify customer-local RAID mount acquisition without host filesystem observations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-class CustomerStorageHealthMountInputSafetyTest extends InputObservationTestCase
+class CustomerStorageHealthMountInputSafetyTest extends TextContainerTestCase
 {
     public function testCorruptPathsCannotReachTheMountReader(): void
     {
@@ -19,8 +19,7 @@ PHP));
 
     public function testCorruptRowsInvalidateTheWholeTableWithoutConversionOrConsumption(): void
     {
-        $this->assertSame([[true, true, 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('/dev/md1 /home ext4 rw 0 0', static function ($containers, $stream) {
+        $this->assertSame([[true, true, 0], true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixture(), '/dev/md1 /home ext4 rw 0 0', <<<'PHP'
     $row = '/dev/md1 /home ext4 rw 0 0';
     $rows = [];
     foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers,
@@ -32,14 +31,12 @@ echo json_encode(\pmssTestingTextContainerCapture('/dev/md1 /home ext4 rw 0 0', 
         }
     }
     return [count($rows) > 0, !in_array(false, $rows, true), ftell($stream)];
-}));
 PHP));
     }
 
     public function testMalformedCanonicalObservationsCannotSelectAnArray(): void
     {
-        $this->assertSame([[true, true, 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('/dev/md7', static function ($containers, $stream) {
+        $this->assertSame([[true, true, 0], true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixture(), '/dev/md7', <<<'PHP'
     $rows = [];
     foreach (array_merge([null, true, 0, 1, -1, 1.5, INF, NAN], $containers,
         iterator_to_array(\pmssTestingNulInsertions('/dev/md7'))) as $canonical) {
@@ -48,7 +45,6 @@ echo json_encode(\pmssTestingTextContainerCapture('/dev/md7', static function ($
             === [null, [['read', '/fixture/mounts', FILE_IGNORE_NEW_LINES], ['canonical', '/dev/md1']]];
     }
     return [count($rows) > 0, !in_array(false, $rows, true), ftell($stream)];
-}));
 PHP));
     }
 
