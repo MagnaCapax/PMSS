@@ -38,6 +38,21 @@ Keep the canonical installer/update details under `docs/install.md` and
    Only documentation changed; test execution remains on the testing VM/CI.
 
 ## Key Modules
+- **scripts/lib/user/userConfigResourceSpecs.php** is already the ordered resource
+  schema for account CLI parsing and persisted-field selection.
+  `userConfigParse.php` retains three input policies: an empty named value
+  suppresses its positional fallback in raw creation, permits that fallback in
+  explicit updates, and becomes integer zero for integer fields in resolved
+  updates. `userConfigCliCharacterizationTest::testResourceModesKeepRawCreationAndUpdatePresenceSemantics()`
+  locks these distinctions; `userConfigCliSpecificationTest` locks metadata
+  order and standalone loading. Treat the modes as contracts when assessing
+  further consolidation. The 2026-12-15 mode-3 survey also reviewed resource
+  acquisition/aggregation, traffic reports, rTorrent configuration, MOTD,
+  FireQOS and phase-2 orchestration. No substantial safe reduction was established
+  within 20 files/2,000 changed lines; the safety-uncertainty stop applies.
+  Runtime LOC delta: 0; concepts delta: 0; no new behavior lock was added.
+  The simplification objective remains unmet. This record changes documentation
+  only; tests remain on the testing VM/CI.
 - `scripts/lib/pathSafety.php` retains distinct lexical, traversal and target
   policies. Absolute-string validation rejects interior empty segments and permits
   root only by option; filesystem traversal permits empty segments by default but
