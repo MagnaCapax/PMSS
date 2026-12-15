@@ -18,15 +18,14 @@ class FilemanagerDownloadTest extends TestCase
     /** Run the function in a child process and return its headers and body. */
     private function download(string $function, string $file, array $server): array
     {
-        $script = 'namespace FilemanagerDownloadFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'
+        $result = $this->pmssRunInlinePhpJson('namespace FilemanagerDownloadFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'
             .'$GLOBALS["h"] = []; function header($line) { $GLOBALS["h"][] = $line; }'
             .'function connection_status() { return 0; } function connection_aborted() { return 0; }'
             .'function fm_get_file_mimes($extension) { return ""; } function set_time_limit($seconds) {}'
             .'function ob_end_flush() {} function ob_flush() {} function flush() {}'
             .'$_SERVER = '.var_export($server, true).' + ["HTTP_USER_AGENT" => "test"];'.$function
             .'\pmssTestingStdoutShutdownCapture(static function ($body) { return \json_encode(["headers" => $GLOBALS["h"], "body" => \base64_encode($body)]); });'
-            .'fm_download_file('.var_export($file, true).', "file.bin", 1024);';
-        $result = $this->pmssRunInlinePhpJson($script);
+            .'fm_download_file('.var_export($file, true).', "file.bin", 1024);');
         $headers = [];
         foreach ($result['headers'] as $line) {
             $parts = explode(': ', $line, 2);

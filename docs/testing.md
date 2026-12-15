@@ -248,7 +248,8 @@ Support diagnostics, transfer GPU policy and rTorrent opt-out, staged-directory
 cleanup and restart-lock fixtures use this path too, retaining their scenario
 matrices, exact child-source bytes and cleanup assertions.
 Agent diagnostics, iprange, systemd slices, managed-path backups, quota recovery,
-reservation preflight and Docker watchdog fixtures also compose once at consumption.
+reservation preflight, Docker watchdog/seed-capture, regular-file acquisition,
+service-lock cleanup, download and panel-failover fixtures also compose once at consumption.
 
 Array-shaped JSON outputs use `TestCase::pmssDecodeJsonArray()`; JSON fixture
 files use `pmssReadJsonArrayFile()`. Keep exit-status checks, scenario assertions

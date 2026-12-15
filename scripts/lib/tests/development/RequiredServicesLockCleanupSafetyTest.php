@@ -16,7 +16,31 @@ class RequiredServicesLockCleanupSafetyTest extends InputObservationTestCase
             'export-restore' => ['export', 'restore'], 'step-restore' => ['step', 'restore'],
             'restore-release' => ['restore', 'release'], 'step-restore-release' => ['step', 'restore', 'release'],
             'shutdown' => [], 'restore-false' => []];
-        $script = $this->pmssObservationLibraryFixture('RequiredServicesCleanupFixture', 'scripts/lib/update/services/systemd/recovery.php', <<<'PHP'
+        $expected = [];
+        foreach ($cases as $case => $stages) {
+            $acquired = !in_array($case, ['no-runtime', 'busy', 'unavailable', 'acquire'], true);
+            $restored = $acquired && !in_array('read', $stages, true);
+            $events = $case === 'no-runtime' ? ['runtime'] : ['runtime', 'acquire'];
+            if ($acquired) {
+                $body = ['read', 'export'];
+                if ($case === 'shutdown') $body[] = 'manager';
+                else for ($index = 0; $index < 4; $index++) $body = array_merge($body, ['manager', 'state', 'state', 'step']);
+                $stop = array_search($stages[0] ?? null, $body, true);
+                $events = array_merge($events, $stop === false ? $body : array_slice($body, 0, $stop + 1),
+                    $restored ? ['restore', 'release'] : ['release']);
+            }
+            $logs = $case === 'busy' ? ['[SKIP] Required service recovery: update lock busy']
+                : ($case === 'unavailable' ? ['[WARN] Required service recovery: update lock unavailable'] : []);
+            // Restoration must run with the lock held, preserving absent versus empty values.
+            foreach ([false, '', '7,9'] as $prior) {
+                array_push($expected, ...array_fill(0, 2, [null, true,
+                    false, $acquired, $events,
+                    $restored ? [[PMSS_UPDATE_LOCK_FDS_ENV.($prior === false ? '' : '='.$prior), true]] : [],
+                    $logs, $case === 'no-runtime' ? [] : ['/fixture/update.lock', true, 'c', true, true]]));
+            }
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            $this->pmssObservationLibraryFixture('RequiredServicesCleanupFixture', 'scripts/lib/update/services/systemd/recovery.php', <<<'PHP'
 function pmssSystemdRuntimeAvailable() { return observe('runtime', $GLOBALS['case'] !== 'no-runtime'); }
 function pmssLockFileAcquire($path, $nonBlocking, $mode, $parents, $closeOnBusy, &$busy) {
     $GLOBALS['arguments'] = [$path, $nonBlocking, $mode, $parents, $closeOnBusy];
@@ -43,8 +67,8 @@ function pmssLockHandleRelease($handle) {
     releaseThenObserve('release', $handle);
 }
 PHP
-            , ['caseKinds', 'observe', 'operationCaptureAndClose', 'pipeOpen', 'releaseThenObserve']);
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+            , ['caseKinds', 'observe', 'operationCaptureAndClose', 'pipeOpen', 'releaseThenObserve'])
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case => $stages) {
     foreach ([false, '', '7,9'] as $prior) {
@@ -60,30 +84,6 @@ foreach ($cases as $case => $stages) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ($cases as $case => $stages) {
-            $acquired = !in_array($case, ['no-runtime', 'busy', 'unavailable', 'acquire'], true);
-            $restored = $acquired && !in_array('read', $stages, true);
-            $events = $case === 'no-runtime' ? ['runtime'] : ['runtime', 'acquire'];
-            if ($acquired) {
-                $body = ['read', 'export'];
-                if ($case === 'shutdown') $body[] = 'manager';
-                else for ($index = 0; $index < 4; $index++) $body = array_merge($body, ['manager', 'state', 'state', 'step']);
-                $stop = array_search($stages[0] ?? null, $body, true);
-                $events = array_merge($events, $stop === false ? $body : array_slice($body, 0, $stop + 1),
-                    $restored ? ['restore', 'release'] : ['release']);
-            }
-            $logs = $case === 'busy' ? ['[SKIP] Required service recovery: update lock busy']
-                : ($case === 'unavailable' ? ['[WARN] Required service recovery: update lock unavailable'] : []);
-            // Restoration must run with the lock held, preserving absent versus empty values.
-            foreach ([false, '', '7,9'] as $prior) {
-                array_push($expected, ...array_fill(0, 2, [null, true,
-                    false, $acquired, $events,
-                    $restored ? [[PMSS_UPDATE_LOCK_FDS_ENV.($prior === false ? '' : '='.$prior), true]] : [],
-                    $logs, $case === 'no-runtime' ? [] : ['/fixture/update.lock', true, 'c', true, true]]));
-            }
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

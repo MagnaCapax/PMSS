@@ -104,7 +104,7 @@ function fflush($handle) {
 PHP;
         $source = $this->pmssReadRepoFile('etc/skel/www/index.php');
         $fixture = $this->pmssWriteFile($home.'/www/index.php', '<?php '.$shims.substr($source, 5));
-        $script = 'function pmssWelcomeHttpContextCreate() { return null; }'
+        return $this->pmssRunInlinePhpJson('function pmssWelcomeHttpContextCreate() { return null; }'
             .'$home = '.var_export($home, true).'; $failure = '.var_export($failure, true).';'
             .'$payload = '.var_export($payload, true).'; $fetches = 0; $probes = [];'
             .'chdir($home."/www"); $_POST = []; $_SERVER["REQUEST_URI"] = "/user-fixtur01/";'
@@ -114,7 +114,6 @@ PHP;
             .'$html = ob_get_clean(); echo json_encode(["html" => $html, "status" => http_response_code(),'
             .'"fetches" => $fetches, "probes" => $probes, "bufferDelta" => ob_get_level() - $level,'
             .'"leftovers" => array_merge(glob($home."/.pmss-gui-write-*"), glob($home."/www/.pmss-gui-write-*")),'
-            .'"errors" => is_file($home."/errors.log") ? file_get_contents($home."/errors.log") : ""]);';
-        return $this->pmssRunInlinePhpJson($script);
+            .'"errors" => is_file($home."/errors.log") ? file_get_contents($home."/errors.log") : ""]);');
     }
 }

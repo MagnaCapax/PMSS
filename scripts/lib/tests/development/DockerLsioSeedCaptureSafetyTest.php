@@ -9,26 +9,6 @@ class DockerLsioSeedCaptureSafetyTest extends InputObservationTestCase
 {
     public function testCaptureContractsAndOwnedResourceCleanup(): void
     {
-        $script = $this->pmssObservationLibraryFixture('DockerLsioSeedCaptureFixture',
-            'etc/skel/bin/dockerLsioSeedHttp.php', <<<'PHP'
-function pmssDockerInstallLsioShellCommand($command) { return implode(' ', array_map('escapeshellarg', $command)); }
-function proc_open($command, $spec, &$pipes) {
-    launchRecord([$command, $spec], false);
-    if ($GLOBALS['case'] === 'launch-failed') return false;
-    return processOpen($pipes, ['close-0', 'close-1']);
-}
-function fwrite($handle, $input) {
-    $GLOBALS['input'] = $input;
-    return observe('write', $GLOBALS['case'] === 'write-failed' ? false
-        : ($GLOBALS['case'] === 'write-short' ? strlen($input) - 1 : strlen($input)));
-}
-function fclose($handle) { return release($GLOBALS['names'][(int) $handle], $handle, true); }
-function stream_get_contents($handle) {
-    return observe('read', $GLOBALS['case'] === 'read-failed' ? false : "fixture output\0\n");
-}
-function proc_terminate($process) { return observe('terminate', $GLOBALS['case'] !== 'terminate-failed'); }
-function proc_close($process) { return release('reap', $process, $GLOBALS['case'] === 'exit-failed' ? 7 : 0); }
-PHP, ['caseKinds', 'launchRecord', 'observe', 'operationTrace', 'processOpen', 'release']);
         $normal = ['open', 'write', 'close-0', 'read', 'close-1', 'reap'];
         $readFault = ['open', 'write', 'close-0', 'read', 'close-1', 'terminate', 'reap'];
         $cases = [['success', [], $normal, "fixture output\0\n"],
@@ -61,12 +41,32 @@ PHP, ['caseKinds', 'launchRecord', 'observe', 'operationTrace', 'processOpen', '
             $input = in_array($case, ['empty-input', 'launch-failed'], true) ? null : "fixture-input\n";
             array_push($expected, ...array_fill(0, $keys === [] ? 1 : 2, [$result, true, false, $events, $launch, $input]));
         }
-        $script .= \pmssTestingProcessKeyedRowsSource($cases, <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            $this->pmssObservationLibraryFixture('DockerLsioSeedCaptureFixture',
+            'etc/skel/bin/dockerLsioSeedHttp.php', <<<'PHP'
+function pmssDockerInstallLsioShellCommand($command) { return implode(' ', array_map('escapeshellarg', $command)); }
+function proc_open($command, $spec, &$pipes) {
+    launchRecord([$command, $spec], false);
+    if ($GLOBALS['case'] === 'launch-failed') return false;
+    return processOpen($pipes, ['close-0', 'close-1']);
+}
+function fwrite($handle, $input) {
+    $GLOBALS['input'] = $input;
+    return observe('write', $GLOBALS['case'] === 'write-failed' ? false
+        : ($GLOBALS['case'] === 'write-short' ? strlen($input) - 1 : strlen($input)));
+}
+function fclose($handle) { return release($GLOBALS['names'][(int) $handle], $handle, true); }
+function stream_get_contents($handle) {
+    return observe('read', $GLOBALS['case'] === 'read-failed' ? false : "fixture output\0\n");
+}
+function proc_terminate($process) { return observe('terminate', $GLOBALS['case'] !== 'terminate-failed'); }
+function proc_close($process) { return release('reap', $process, $GLOBALS['case'] === 'exit-failed' ? 7 : 0); }
+PHP, ['caseKinds', 'launchRecord', 'observe', 'operationTrace', 'processOpen', 'release'])
+            .\pmssTestingProcessKeyedRowsSource($cases, <<<'PHP'
     $GLOBALS['case'] = $case;
     $GLOBALS['input'] = null;
     $rows[] = array_merge(operationTrace(__NAMESPACE__.'\\pmssDockerLsioSeedCapture',
         [['docker', 'exec', 'fixture-app', 'two words'], $case === 'empty-input' ? '' : "fixture-input\n"]), [$GLOBALS['launch'], $GLOBALS['input']]);
-PHP);
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP)));
     }
 }

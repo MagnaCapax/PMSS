@@ -8,18 +8,6 @@ class RegularFileAcquisitionSafetyTest extends InputObservationTestCase
 {
     public function testInvalidPathsSkipAcquisitionAndValidPathsKeepTheirBytes(): void
     {
-        // Only memory streams are opened; record the original path at each boundary.
-        // Exercise the real path predicate and inode matcher through the existing facade.
-        $script = $this->pmssObservationLibraryFixture('RegularFileAcquisitionFixture', 'scripts/lib/runtime/filesystem.php', <<<'PHP'
-use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
-function clearstatcache($clear, $path) { observe(['cache', $clear, $path], null, 'cache'); }
-function lstat($path) { return observe(['lstat', $path], $GLOBALS['snapshot'], 'lstat'); }
-function fopen($path, $mode) {
-    observe(['open', $path, $mode], null, 'open');
-    return $GLOBALS['handle'] = pmssTestingMemoryStreamCreate();
-}
-function fstat($handle) { return observe(['fstat'], $GLOBALS['snapshot'], 'fstat'); }
-PHP, ['observe', 'operationObserve'], ['filesystemStream.php']);
         $invalid = ['', "\0", "\0/fixture/file", "/fixture/fi\0le", "/fixture/file\0", "/fixture/file\0suffix"];
         // Relative paths, literal zero and whitespace remain caller-owned policy.
         $valid = ['/fixture/file', 'relative-file', '0', '/fixture/file with spaces', " \t/fixture/file \r\n"];
@@ -31,7 +19,37 @@ PHP, ['observe', 'operationObserve'], ['filesystemStream.php']);
             ['mode' => new \stdClass()], ['mode' => 0040755], ['mode' => 0120777], ['mode' => 0010600]];
         foreach ($snapshots as &$snapshot) $snapshot += ['dev' => 1, 'ino' => 2];
         unset($snapshot);
-        $script .= '$cases = '.var_export($paths, true).';$snapshots = '.var_export($snapshots, true).';'.<<<'PHP'
+        $expected = [];
+        foreach ($paths as $path) {
+            foreach ($snapshots as $index => $snapshot) {
+                foreach ([false, true] as $supplied) {
+                    $validPath = in_array($path, $valid, true);
+                    $accepted = $validPath && $index < 2;
+                    $events = [];
+                    if ($validPath && !$supplied) $events = [['cache', true, $path], ['lstat', $path]];
+                    if ($accepted) {
+                        $events[] = ['open', $path, 'rbn'];
+                        $events[] = ['fstat'];
+                    }
+                    $expected[] = [!$accepted, $accepted, $accepted,
+                        $accepted ? $snapshot : null, $events];
+                }
+            }
+        }
+        // Only memory streams are opened; record the original path at each boundary.
+        // Exercise the real path predicate and inode matcher through the existing facade.
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            $this->pmssObservationLibraryFixture('RegularFileAcquisitionFixture', 'scripts/lib/runtime/filesystem.php', <<<'PHP'
+use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
+function clearstatcache($clear, $path) { observe(['cache', $clear, $path], null, 'cache'); }
+function lstat($path) { return observe(['lstat', $path], $GLOBALS['snapshot'], 'lstat'); }
+function fopen($path, $mode) {
+    observe(['open', $path, $mode], null, 'open');
+    return $GLOBALS['handle'] = pmssTestingMemoryStreamCreate();
+}
+function fstat($handle) { return observe(['fstat'], $GLOBALS['snapshot'], 'fstat'); }
+PHP, ['observe', 'operationObserve'], ['filesystemStream.php'])
+            .'$cases = '.var_export($paths, true).';$snapshots = '.var_export($snapshots, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as $path) {
     foreach ($snapshots as $snapshot) {
@@ -52,24 +70,6 @@ foreach ($cases as $path) {
     }
 }
 echo json_encode($results);
-PHP;
-        $expected = [];
-        foreach ($paths as $path) {
-            foreach ($snapshots as $index => $snapshot) {
-                foreach ([false, true] as $supplied) {
-                    $validPath = in_array($path, $valid, true);
-                    $accepted = $validPath && $index < 2;
-                    $events = [];
-                    if ($validPath && !$supplied) $events = [['cache', true, $path], ['lstat', $path]];
-                    if ($accepted) {
-                        $events[] = ['open', $path, 'rbn'];
-                        $events[] = ['fstat'];
-                    }
-                    $expected[] = [!$accepted, $accepted, $accepted,
-                        $accepted ? $snapshot : null, $events];
-                }
-            }
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }
