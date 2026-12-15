@@ -2,17 +2,16 @@
 /** Verify saved benchmark report availability evidence without host filesystem access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-class StorageBenchmarkReportAvailabilitySafetyTest extends InputObservationTestCase
+class StorageBenchmarkReportAvailabilitySafetyTest extends TextContainerTestCase
 {
     public function testMalformedAvailabilityCannotAuthorizeJsonReadsOrConversionHooks(): void
     {
         $refused = [1, '', [['file', '/fixture/report.jsonl'],
             ['error', "No log at /fixture/report.jsonl\n", 1]]];
         $this->assertSame([array_fill(0, 22, $refused), true, false, 0, 0, 0],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('available', static function ($containers) {
+            $this->pmssRunTextContainerFixture($this->fixture(), 'available', <<<'PHP'
     $rows = [];
     foreach (array_merge([null, false, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1', 'true'],
         $containers) as $value) {
@@ -20,7 +19,6 @@ echo json_encode(\pmssTestingTextContainerCapture('available', static function (
         $rows[] = reportObserve('/fixture/report.jsonl');
     }
     return $rows;
-}));
 PHP));
     }
 

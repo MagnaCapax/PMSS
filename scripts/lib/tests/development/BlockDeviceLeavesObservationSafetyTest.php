@@ -2,9 +2,9 @@
 /** Validate acquired topology paths in scripts/lib/blockDeviceLeaves.php without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-class BlockDeviceLeavesObservationSafetyTest extends InputObservationTestCase
+class BlockDeviceLeavesObservationSafetyTest extends TextContainerTestCase
 {
     /** No non-text observation may invoke conversion hooks or consume a stream. */
     public function testNonTextObservationsCannotSelectADevice(): void
@@ -13,8 +13,8 @@ class BlockDeviceLeavesObservationSafetyTest extends InputObservationTestCase
         foreach (['parent', 'slave', 'real'] as $phase) {
             $expected = array_merge($expected, array_fill(0, 18, $this->refusal($phase)));
         }
-        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('/fixture/sys/sda/sda1/partition', static function ($containers) {
+        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunTextContainerFixture(
+            $this->fixture(), '/fixture/sys/sda/sda1/partition', <<<'PHP'
     $rows = [];
     foreach (['parent', 'slave', 'real'] as $phase) {
         foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $value) {
@@ -22,7 +22,6 @@ echo json_encode(\pmssTestingTextContainerCapture('/fixture/sys/sda/sda1/partiti
         }
     }
     return $rows;
-}));
 PHP
         ));
     }

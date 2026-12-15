@@ -2,9 +2,9 @@
 /** Verify raw device discovery in scripts/lib/cgroup/readIopsStorage.php without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-class CgroupDeviceObservationSafetyTest extends InputObservationTestCase
+class CgroupDeviceObservationSafetyTest extends TextContainerTestCase
 {
     /** Corrupt targets must stop before command lookup, execution or topology discovery. */
     public function testNulPathsAreRejectedBeforeDiscovery(): void
@@ -34,8 +34,7 @@ PHP
             $expected[] = [null, $this->events($injected, true)];
         }
         $this->assertSame([array_fill(0, 17, $expected), true, false, 0, 0, 0],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('8:0', static function ($containers) {
+            $this->pmssRunTextContainerFixture($this->fixture(), '8:0', <<<'PHP'
     $rows = [];
     foreach (array_merge([null, false, true, 0, 1, 1.0, INF, NAN], $containers) as $raw) {
         $GLOBALS['raw'] = $raw;
@@ -49,7 +48,6 @@ echo json_encode(\pmssTestingTextContainerCapture('8:0', static function ($conta
         $rows[] = $results;
     }
     return $rows;
-}));
 PHP
         ));
     }

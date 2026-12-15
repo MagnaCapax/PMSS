@@ -2,11 +2,11 @@
 /** Verify journal directory-entry types and acquisition refusal without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once dirname(__DIR__, 2).'/systemStats/jbd2.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 
-final class SystemStatsJbd2EntrySafetyTest extends InputObservationTestCase
+final class SystemStatsJbd2EntrySafetyTest extends TextContainerTestCase
 {
     public function testMalformedEntriesCannotConvertConsumeOrCertifyASibling(): void
     {
@@ -39,8 +39,7 @@ final class SystemStatsJbd2EntrySafetyTest extends InputObservationTestCase
 
     public function testMalformedDiscoverySkipsInfoReadWithoutConversionOrConsumption(): void
     {
-        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('md1-8', static function ($containers, $stream) {
+        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixture(), 'md1-8', <<<'PHP'
     $failures = [];
     foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.5, INF, NAN], $containers) as $index => $entry) {
         foreach ([[$entry], [$entry, 'md1-8'], ['md1-8', $entry]] as $position => $entries) {
@@ -48,7 +47,6 @@ echo json_encode(\pmssTestingTextContainerCapture('md1-8', static function ($con
         }
     }
     return [$failures, ftell($stream)];
-}));
 PHP));
     }
 

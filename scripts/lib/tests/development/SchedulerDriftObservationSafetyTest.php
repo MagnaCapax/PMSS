@@ -2,10 +2,10 @@
 /** Guard scheduler observation types in scripts/lib/cgroup/schedulerDrift.php without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
-class SchedulerDriftObservationSafetyTest extends InputObservationTestCase
+class SchedulerDriftObservationSafetyTest extends TextContainerTestCase
 {
     /** Malformed reads cannot certify even a partial result or invoke text conversion. */
     public function testNonTextReadsRefuseBeforeParsingOrLaterLeafReads(): void
@@ -13,8 +13,7 @@ class SchedulerDriftObservationSafetyTest extends InputObservationTestCase
         $expected = [[null, $this->events(['sda'])], [null, $this->events(['sda', 'sdb'])],
             [null, $this->events(['sda', 'sdb'])]];
         $this->assertSame([array_merge(...array_fill(0, 19, $expected)), true, false, 0, 0, 0],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('[bfq]', static function ($containers) {
+            $this->pmssRunTextContainerFixture($this->fixture(), '[bfq]', <<<'PHP'
     $rows = [];
     foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN], $containers) as $raw) {
         foreach ([['sda' => $raw], ['sda' => '[bfq] none', 'sdb' => $raw, 'sdc' => 'bfq [none]'],
@@ -25,7 +24,6 @@ echo json_encode(\pmssTestingTextContainerCapture('[bfq]', static function ($con
         }
     }
     return $rows;
-}));
 PHP));
     }
 

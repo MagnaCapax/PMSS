@@ -2,24 +2,21 @@
 /** Verify size and closure evidence in scripts/lib/runtime/filesystemRead.php without host I/O. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-class RuntimeFileReadMetadataSafetyTest extends InputObservationTestCase
+class RuntimeFileReadMetadataSafetyTest extends TextContainerTestCase
 {
     public function testMalformedSizesCloseWithoutReadingOrPublishingMetadata(): void
     {
         // Even plausible numeric strings and conversion objects must not reach comparison or reading.
         $this->assertSame([array_fill(0, 28, [null, null, false, ['open', 'close'], 0, true]),
-            true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
-            $this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('4', static function ($containers) {
+            true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixture(), '4', <<<'PHP'
     $rows = [];
     foreach (array_merge(['missing', null, false, true, -1, PHP_INT_MIN, 0.0, 4.0, 1.5,
         INF, -INF, NAN, '', '0', '4', '-1', 'size', 17, PHP_INT_MAX], $containers) as $size) {
         $rows[] = readObserve($size);
     }
     return $rows;
-}));
 PHP));
     }
 
@@ -49,15 +46,13 @@ PHP));
     {
         $pair = [];
         foreach ([17, -1] as $length) $pair[] = [null, null, false, ['open', ['read', $length], 'close'], 0, true];
-        $this->assertSame([array_merge(...array_fill(0, 23, $pair)), true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
-            $this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('true', static function ($containers) {
+        $this->assertSame([array_merge(...array_fill(0, 23, $pair)), true, false, 0, 0, 0], $this->pmssRunTextContainerFixture(
+            $this->fixture(), 'true', <<<'PHP'
     $rows = [];
     foreach (array_merge([false, null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'true'], $containers) as $close) {
         foreach ([16, null] as $limit) $rows[] = readObserve(4, $limit, $close);
     }
     return $rows;
-}));
 PHP));
     }
 

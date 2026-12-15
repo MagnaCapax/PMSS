@@ -2,16 +2,15 @@
 /** Verify storage-health history timestamp guards before report selection without filesystem access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-class StorageHealthHistoryTimestampSafetyTest extends InputObservationTestCase
+class StorageHealthHistoryTimestampSafetyTest extends TextContainerTestCase
 {
     public function testMalformedTimestampsCannotReplaceHistoryOrEnterTheReport(): void
     {
         // All nine malformed containers are refused without conversion or resource consumption.
         $this->assertSame([array_fill(0, 9, [true, true, true]), true, false, 0, 0, 0],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('timestamp', static function ($containers) {
+            $this->pmssRunTextContainerFixture($this->fixture(), 'timestamp', <<<'PHP'
     $rows = [];
     $first = ['kind' => 'smart', 'device' => '/dev/fixture0', 'timestamp' => '2025-01-01'];
     $later = ['kind' => 'raid', 'array' => 'md0', 'timestamp' => '2025-01-02'];
@@ -24,7 +23,6 @@ echo json_encode(\pmssTestingTextContainerCapture('timestamp', static function (
                 'groups' => ['smart' => [$first], 'raid' => [$later], 'fs' => []], 'timestamp' => '2025-01-02']];
     }
     return $rows;
-}));
 PHP
         ));
     }

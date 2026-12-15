@@ -2,9 +2,9 @@
 /** Guard partition discovery in scripts/lib/cgroup/readIopsStorage.php without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-class CgroupPartitionDiscoverySafetyTest extends InputObservationTestCase
+class CgroupPartitionDiscoverySafetyTest extends TextContainerTestCase
 {
     /** The discovery pattern is fixed independently of the observed paths. */
     private const DISCOVERY_EVENTS = [['glob', '/sys/block/*/sda1/partition']];
@@ -13,14 +13,12 @@ class CgroupPartitionDiscoverySafetyTest extends InputObservationTestCase
     public function testMalformedSingletonEntriesStopBeforeReading(): void
     {
         $this->assertSame([array_fill(0, 36, [null, self::DISCOVERY_EVENTS]), true, false, 0, 0, 0],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('/sys/block/sda/sda1/partition', static function ($containers) {
+            $this->pmssRunTextContainerFixture($this->fixture(), '/sys/block/sda/sda1/partition', <<<'PHP'
     $rows = [];
     foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $value) {
         foreach ([false, true] as $injected) $rows[] = resolveObserve([$value], $injected);
     }
     return $rows;
-}));
 PHP
         ));
     }

@@ -2,9 +2,9 @@
 /** Verify storage benchmark capture types before field decoding without running commands. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-class StorageBenchmarkCaptureSafetyTest extends InputObservationTestCase
+class StorageBenchmarkCaptureSafetyTest extends TextContainerTestCase
 {
     /** Pin command bytes and timeout independently of the capture-field decoder. */
     private const CAPTURE_EVENTS = [['fixture command', 30], ['fixture command', 30], ["blockdev --getsize64 '/dev/fixture'", 30]];
@@ -54,14 +54,12 @@ PHP));
     public function testMalformedDiagnosticsCannotCertifyPlausibleStdoutOrInvokeConversion(): void
     {
         $this->assertSame([array_fill(0, 17, [[null, null, null], self::CAPTURE_EVENTS]), true, false, 0, 0, 0],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('diagnostic', static function ($containers) {
+            $this->pmssRunTextContainerFixture($this->fixture(), 'diagnostic', <<<'PHP'
     $rows = [];
     foreach (array_merge([false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $stderr) {
         $rows[] = captureObserve(['rc' => 0, 'stdout' => '1048576', 'stderr' => $stderr]);
     }
     return $rows;
-}));
 PHP));
     }
 

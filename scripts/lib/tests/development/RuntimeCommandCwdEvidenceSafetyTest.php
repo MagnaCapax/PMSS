@@ -2,9 +2,9 @@
 /** Verify command working-directory evidence without filesystem probes or child launches. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-class RuntimeCommandCwdEvidenceSafetyTest extends InputObservationTestCase
+class RuntimeCommandCwdEvidenceSafetyTest extends TextContainerTestCase
 {
     private const FAILURE = ['rc' => 17, 'stdout' => '', 'stderr' => 'unsafe proc_open cwd',
         'timed_out' => false, 'launch_failed' => true, 'pipe_failed' => false];
@@ -13,8 +13,7 @@ class RuntimeCommandCwdEvidenceSafetyTest extends InputObservationTestCase
     public function testUnknownDirectoryEvidenceCannotAuthorizeEitherLaunchMode(): void
     {
         $this->assertSame([array_fill(0, 44, [self::FAILURE, [['directory', '/fixture/work']]]),
-            true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers) {
+            true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixture(), '1', <<<'PHP'
     // Conversion hooks and caller-owned resources cannot establish directory availability.
     $rows = [];
     foreach ([false, true] as $inherited) {
@@ -24,7 +23,6 @@ echo json_encode(\pmssTestingTextContainerCapture('1', static function ($contain
         }
     }
     return $rows;
-}));
 PHP));
     }
 

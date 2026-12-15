@@ -2,10 +2,10 @@
 /** Verify restart audit metadata refusals and cleanup without host filesystem operations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
-class RestartUserLogMetadataSafetyTest extends InputObservationTestCase
+class RestartUserLogMetadataSafetyTest extends TextContainerTestCase
 {
     /** Neither one corrupt identity nor two matching corrupt identities authorize appends. */
     public function testMalformedIdentityFieldsStopBeforeMutation(): void
@@ -75,8 +75,7 @@ PHP));
     public function testMetadataContainersAreNotConvertedOrConsumed(): void
     {
         $this->assertSame([[array_fill(0, 27, self::REFUSED), 0], true, false, 0, 0, 0],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
+            $this->pmssRunTextContainerFixture($this->fixture(), '1', <<<'PHP'
     \fwrite($stream, 'metadata'); \rewind($stream);
     $rows = [];
     foreach ($containers as $value) {
@@ -84,7 +83,6 @@ echo json_encode(\pmssTestingTextContainerCapture('1', static function ($contain
             ['dev', 'ino', 'mode'], [$value]) as [, $bad]) $rows[] = auditObserve($bad, $bad, true);
     }
     return [$rows, \ftell($stream)];
-}));
 PHP));
     }
 

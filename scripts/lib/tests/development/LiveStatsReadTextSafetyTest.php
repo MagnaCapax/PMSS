@@ -2,20 +2,18 @@
 /** Verify live-statistics text acquisition and tail cleanup with intercepted reads. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-class LiveStatsReadTextSafetyTest extends InputObservationTestCase
+class LiveStatsReadTextSafetyTest extends TextContainerTestCase
 {
     public function testNonTextReadsSkipDecodingAndConversionWhileClosingTheTail(): void
     {
         $events = [['tail', 1024], 'close', ['ring', '/fixture/ring.json']];
         $this->assertSame([array_fill(0, 18, [null, [], $events, false]), true, false, 0, 0, 0],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture("{\"samples\":[{\"t\":1}]}\n", static function ($containers) {
+            $this->pmssRunTextContainerFixture($this->fixture(), "{\"samples\":[{\"t\":1}]}\n", <<<'PHP'
     $rows = [];
     foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $payload) $rows[] = observe($payload);
     return $rows;
-}));
 PHP
         ));
     }

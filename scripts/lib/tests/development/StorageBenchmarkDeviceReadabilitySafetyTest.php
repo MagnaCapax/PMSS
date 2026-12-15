@@ -2,37 +2,33 @@
 /** Verify block-device readability evidence and probe ordering without host filesystem access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-class StorageBenchmarkDeviceReadabilitySafetyTest extends InputObservationTestCase
+class StorageBenchmarkDeviceReadabilitySafetyTest extends TextContainerTestCase
 {
     public function testMalformedReadabilityCannotReachTheFileTypeProbe(): void
     {
         $this->assertSame([array_fill(0, 22, [false, $this->events('readable')]), true, false, 0, 0, 0],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('readable', static function ($containers) {
+            $this->pmssRunTextContainerFixture($this->fixture(), 'readable', <<<'PHP'
     $rows = [];
     foreach (array_merge([null, false, 0, 1, -1, 1.5, INF, NAN, '', '0', '1', [], ['1']], $containers) as $value) {
         $GLOBALS['readable'] = $value;
         $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkDeviceIsReadableBlock', ['/dev/fixture']);
     }
     return $rows;
-}));
 PHP));
     }
 
     public function testMalformedFileTypesCannotCertifyABlockDevice(): void
     {
         $this->assertSame([array_fill(0, 21, [false, $this->events('type')]), true, false, 0, 0, 0],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('block', static function ($containers) {
+            $this->pmssRunTextContainerFixture($this->fixture(), 'block', <<<'PHP'
     $rows = [];
     foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN, '', 'Block', 'block '], $containers) as $value) {
         $GLOBALS['type'] = $value;
         $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkDeviceIsReadableBlock', ['/dev/fixture']);
     }
     return $rows;
-}));
 PHP));
     }
 

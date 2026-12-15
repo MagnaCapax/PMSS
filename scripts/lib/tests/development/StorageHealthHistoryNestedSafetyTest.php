@@ -2,15 +2,14 @@
 /** Guard consumed nested report values in scripts/lib/storageHealth/common.php before history replacement. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-class StorageHealthHistoryNestedSafetyTest extends InputObservationTestCase
+class StorageHealthHistoryNestedSafetyTest extends TextContainerTestCase
 {
     public function testMalformedNestedValuesRetainHistoryWithoutConversionOrConsumption(): void
     {
         $expected = array_merge(...array_fill(0, 63, [[true, true], true]));
-        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('nested', static function ($containers) {
+        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixture(), 'nested', <<<'PHP'
     $rows = [];
     foreach ($containers as $value) {
         foreach (['smart', 'nvme', 'fs'] as $kind) {
@@ -33,7 +32,6 @@ echo json_encode(\pmssTestingTextContainerCapture('nested', static function ($co
         }
     }
     return $rows;
-}));
 PHP));
     }
 

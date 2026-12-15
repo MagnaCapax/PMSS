@@ -2,23 +2,21 @@
 /** Guard FireQOS UID/cap observation types in scripts/lib/network/fireqos.php without host I/O. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-class NetworkFireqosObservationTypeSafetyTest extends InputObservationTestCase
+class NetworkFireqosObservationTypeSafetyTest extends TextContainerTestCase
 {
     public function testNonTextObservationsKeepFallbacksWithoutConversionOrConsumption(): void
     {
         $later = ['fixtur02' => ['uid' => 1002, 'cap' => null]];
         $fallback = ['fixtur01' => ['uid' => 1001, 'cap' => 90]] + $later;
         $this->assertSame([array_fill(0, 18, [[$later, $this->events(false)], [$fallback, $this->events()]]),
-            true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('1001', static function ($containers) {
+            true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixture(), '1001', <<<'PHP'
     $rows = [];
     foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $value) {
         $rows[] = [capsObserve($value, '25'), capsObserve('1001', $value)];
     }
     return $rows;
-}));
 PHP));
     }
 

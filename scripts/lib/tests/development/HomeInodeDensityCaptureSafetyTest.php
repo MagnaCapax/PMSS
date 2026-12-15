@@ -2,9 +2,9 @@
 /** Verify inode-density capture validation without commands or filesystem observations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-class HomeInodeDensityCaptureSafetyTest extends InputObservationTestCase
+class HomeInodeDensityCaptureSafetyTest extends TextContainerTestCase
 {
     /** Pin the directory probe and stat command independently of the parser. */
     private const PROBE_EVENTS = [['directory', '/fixture/home'], ['build', 'stat', ['-f', '-c', '%S %b %c', '/fixture/home']],
@@ -19,13 +19,11 @@ class HomeInodeDensityCaptureSafetyTest extends InputObservationTestCase
     public function testNonTextCapturesKeepParseWarningWithoutConversion(): void
     {
         $this->assertSame([array_fill(0, 19, array_merge(self::PROBE_EVENTS, self::PARSE_FAILURE_EVENTS)), true, false, 0, 0, 0],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('4096 1024 128', static function ($containers) {
+            $this->pmssRunTextContainerFixture($this->fixture(), '4096 1024 128', <<<'PHP'
     $rows = [];
     foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $value) $rows[] = check(['stdout' => $value]);
     $rows[] = check([]);
     return $rows;
-}));
 PHP
         ));
     }

@@ -37,6 +37,14 @@ combined PHP delta: -23. Behavior concepts delta: 0; assembly implementations: 1
 Tests run on the testing VM/CI; devbox checks changed-file PHP syntax and source
 preservation. The protected harness and cooling-period files are unchanged.
 
+Seventeen more input-observation suites use the existing `TextContainerTestCase`
+for nineteen text-container callback and JSON envelopes. Scenario bodies, input
+matrices, assertions and library setup remain local; callbacks without stream
+checks simply leave the shared callback's stream argument unused. Production
+runtime LOC delta: 0; test LOC delta: -38; behavior concepts delta: 0;
+duplicated envelope sites: -19. Tests run on the testing VM/CI; devbox checks
+changed-file PHP syntax and source preservation only.
+
 Five more hostname, fork-entry, resource-reader, resource-directory and log-identity
 fixtures reuse this assembler with the same import lists and warning timing.
 Their embedded PHP, scenario catalogs and assertions are unchanged. This pass:
