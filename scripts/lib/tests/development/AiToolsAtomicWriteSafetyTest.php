@@ -8,31 +8,6 @@ class AiToolsAtomicWriteSafetyTest extends InputObservationTestCase
 {
     public function testDestinationGuardsAndPublicationKeepTheirContracts(): void
     {
-        $script = $this->pmssObservationLibraryFixture('AiToolsAtomicWriteFixture', 'scripts/lib/update/apps/aiToolsCodex.php', <<<'PHP'
-function observe($stage, array $args = []) {
-    return \PMSS\Testing\ProcessFixture\observe([$stage, $args], $GLOBALS['case'] !== $stage.'-false', $stage);
-}
-function tempnam($directory, $prefix) {
-    if (!observe('allocate', [$directory, $prefix])) return false;
-    $GLOBALS['temporary'] = $GLOBALS['case'] === 'other-directory'
-        ? '/fallback/candidate' : $directory.'/.pmss-codex-candidate';
-    return $GLOBALS['temporary'];
-}
-function pmssFileWriteComplete($path, $content) {
-    return observe('write', [$path, $content]);
-}
-function chmod($path, $mode) { return observe('mode', [$path, $mode]); }
-function chown($path, $owner) { return observe('owner', [$path, $owner]); }
-function chgrp($path, $group) { return observe('group', [$path, $group]); }
-function rename($from, $to) {
-    if (!observe('publish', [$from, $to])) return false;
-    $GLOBALS['temporary'] = null;
-    return true;
-}
-function is_file($path) { observe('inspect', [$path]); return $GLOBALS['temporary'] === $path; }
-function unlink($path) { observe('remove', [$path]); $GLOBALS['temporary'] = null; return true; }
-PHP
-            , ['caseKinds']);
         $cases = [];
         foreach (['', "\0", "\0/fixture/tool", "/fixture/to\0ol", "/fixture/tool\0",
             "/fixture/tool\0suffix", "/fixt\0ure/tool"] as $path) {
@@ -78,7 +53,32 @@ PHP
             array_push($expected, ...array_fill(0, $fault === '' ? 1 : 2,
                 [$fault !== '' ? null : $case === 'ok', true, $events, null]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script.'$cases = '.var_export($cases, true).';'.<<<'PHP'
+        $this->assertSame($expected,
+            $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('AiToolsAtomicWriteFixture', 'scripts/lib/update/apps/aiToolsCodex.php', <<<'PHP'
+function observe($stage, array $args = []) {
+    return \PMSS\Testing\ProcessFixture\observe([$stage, $args], $GLOBALS['case'] !== $stage.'-false', $stage);
+}
+function tempnam($directory, $prefix) {
+    if (!observe('allocate', [$directory, $prefix])) return false;
+    $GLOBALS['temporary'] = $GLOBALS['case'] === 'other-directory'
+        ? '/fallback/candidate' : $directory.'/.pmss-codex-candidate';
+    return $GLOBALS['temporary'];
+}
+function pmssFileWriteComplete($path, $content) {
+    return observe('write', [$path, $content]);
+}
+function chmod($path, $mode) { return observe('mode', [$path, $mode]); }
+function chown($path, $owner) { return observe('owner', [$path, $owner]); }
+function chgrp($path, $group) { return observe('group', [$path, $group]); }
+function rename($from, $to) {
+    if (!observe('publish', [$from, $to])) return false;
+    $GLOBALS['temporary'] = null;
+    return true;
+}
+function is_file($path) { observe('inspect', [$path]); return $GLOBALS['temporary'] === $path; }
+function unlink($path) { observe('remove', [$path]); $GLOBALS['temporary'] = null; return true; }
+PHP
+            , ['caseKinds']).'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as [$path, $case, $fault])
 foreach (caseKinds([$fault => 'publication fault'], $fault !== '') as $type) {

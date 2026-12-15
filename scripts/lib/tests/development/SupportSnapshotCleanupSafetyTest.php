@@ -8,7 +8,37 @@ class SupportSnapshotCleanupSafetyTest extends InputObservationTestCase
 {
     public function testIncompleteSnapshotRemovalSurvivesCloseFailures(): void
     {
-        $script = $this->pmssObservationLibraryFixture('SupportSnapshotCleanupFixture', 'etc/skel/bin/pmssSupport/diagnostics.php', <<<'PHP'
+        $cases = [['ok', '', ''], ['open-false', '', ''], ['flush-false', '', ''], ['close-false', '', '']];
+        // Check both throwable families at each boundary and during combined failures.
+        foreach (['write', 'flush', 'close'] as $phase) $cases[] = ['ok', $phase, ''];
+        foreach (['RuntimeException', 'Error'] as $closeType) {
+            foreach (['write', 'flush'] as $phase) $cases[] = ['ok', $phase, $closeType];
+            $cases[] = ['flush-false', '', $closeType];
+        }
+        $cases[] = ['unlink-false', 'write', ''];
+        $path = '/fixture/fixtur01/.support/requests/request-20010101-000000-123.txt';
+        $traces = [
+            'ok' => ['open', 'write', 'flush', 'close', 'verify'],
+            'open-false' => ['open'],
+            'write' => ['open', 'write', 'close', 'unlink'],
+            'flush' => ['open', 'write', 'flush', 'close', 'unlink'],
+            'close' => ['open', 'write', 'flush', 'close'],
+        ];
+        $expected = [];
+        foreach ($cases as [$case, $phase, $closeType]) {
+            $failedFlush = $case === 'flush-false';
+            $trace = $traces[$phase !== '' ? $phase : ($failedFlush ? 'flush' : ($case === 'open-false' ? $case : 'ok'))];
+            $message = $closeType !== '' ? 'close failure' : ($phase !== '' ? $phase.' failure'
+                : ($failedFlush ? 'Unable to flush support snapshot file.'
+                    : ($case === 'open-false' ? 'Unable to create support snapshot file.' : null)));
+            $removed = in_array('unlink', $trace, true) ? [$path] : [];
+            $write = $case === 'open-false' ? null : ["snapshot bytes\n", 'support snapshot file'];
+            array_push($expected, ...array_fill(0, $phase === '' ? 1 : 2,
+                [$message === null ? $path : null, $message, true, false,
+                    $trace, $removed, [$path, 'x', 0077], $write]));
+        }
+        $this->assertSame($expected,
+            $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('SupportSnapshotCleanupFixture', 'etc/skel/bin/pmssSupport/diagnostics.php', <<<'PHP'
 class RuntimeException extends \RuntimeException {}
 // Isolate account paths, modes and ownership from the host filesystem.
 function is_dir($path) { return true; }
@@ -39,37 +69,7 @@ function unlink($path) {
 }
 function pmssSupportLocalRegularFilePathIsReadable($path) { return observe('verify', true); }
 PHP
-            , ['caseKinds', 'observe', 'operationMessageTrace', 'pipeOpen', 'releaseThenObserve']);
-        $cases = [['ok', '', ''], ['open-false', '', ''], ['flush-false', '', ''], ['close-false', '', '']];
-        // Check both throwable families at each boundary and during combined failures.
-        foreach (['write', 'flush', 'close'] as $phase) $cases[] = ['ok', $phase, ''];
-        foreach (['RuntimeException', 'Error'] as $closeType) {
-            foreach (['write', 'flush'] as $phase) $cases[] = ['ok', $phase, $closeType];
-            $cases[] = ['flush-false', '', $closeType];
-        }
-        $cases[] = ['unlink-false', 'write', ''];
-        $path = '/fixture/fixtur01/.support/requests/request-20010101-000000-123.txt';
-        $traces = [
-            'ok' => ['open', 'write', 'flush', 'close', 'verify'],
-            'open-false' => ['open'],
-            'write' => ['open', 'write', 'close', 'unlink'],
-            'flush' => ['open', 'write', 'flush', 'close', 'unlink'],
-            'close' => ['open', 'write', 'flush', 'close'],
-        ];
-        $expected = [];
-        foreach ($cases as [$case, $phase, $closeType]) {
-            $failedFlush = $case === 'flush-false';
-            $trace = $traces[$phase !== '' ? $phase : ($failedFlush ? 'flush' : ($case === 'open-false' ? $case : 'ok'))];
-            $message = $closeType !== '' ? 'close failure' : ($phase !== '' ? $phase.' failure'
-                : ($failedFlush ? 'Unable to flush support snapshot file.'
-                    : ($case === 'open-false' ? 'Unable to create support snapshot file.' : null)));
-            $removed = in_array('unlink', $trace, true) ? [$path] : [];
-            $write = $case === 'open-false' ? null : ["snapshot bytes\n", 'support snapshot file'];
-            array_push($expected, ...array_fill(0, $phase === '' ? 1 : 2,
-                [$message === null ? $path : null, $message, true, false,
-                    $trace, $removed, [$path, 'x', 0077], $write]));
-        }
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+            , ['caseKinds', 'observe', 'operationMessageTrace', 'pipeOpen', 'releaseThenObserve']).'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as [$case, $phase, $closeType])
 foreach (caseKinds($phase === '' ? [] : [$phase], $phase !== '', ' failure') as $type) {
@@ -82,7 +82,6 @@ foreach (caseKinds($phase === '' ? [] : [$phase], $phase !== '', ' failure') as 
         $GLOBALS['faults']['close'] ?? $GLOBALS['faults'][$phase] ?? null), [$GLOBALS['removed'], $GLOBALS['open'], $GLOBALS['write']]);
 }
 echo json_encode($results);
-PHP;
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

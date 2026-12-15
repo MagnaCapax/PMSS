@@ -12,7 +12,21 @@ class ManagedFileHandleSafetyTest extends InputObservationTestCase
         $cases = ['success' => 4, 'open-failed' => 0, 'entry-regular-failed' => 2,
             'mismatch' => 3, 'opened-regular-failed' => 4];
         foreach ($checks as $position => $phase) $cases[$phase] = $position + 1;
-        $script = $this->pmssObservationLibraryFixture('ManagedHandleFixture',
+        $expected = [];
+        foreach (['existing', 'temporary'] as $kind) {
+            $path = $kind === 'existing' ? '/fixture/state' : '/fixture/state.pmss-tmp-'.str_repeat('61', 6);
+            $opens = [[$path, $kind === 'existing' ? 'rbn' : 'xb', $kind === 'existing' ? 0022 : 0077]];
+            foreach ($cases as $case => $count) {
+                $throws = in_array($case, $checks, true);
+                $events = array_merge(['open'], array_slice($checks, 0, $count));
+                if ($case !== 'success' && $case !== 'open-failed') $events[] = 'close';
+                $success = $case === 'success';
+                $tmp = $kind === 'temporary' && $success ? $path : null;
+                array_push($expected, ...array_fill(0, $throws ? 2 : 1,
+                    [true, $success, $success, $tmp, 0022, $events, $opens, []]));
+            }
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('ManagedHandleFixture',
             'scripts/lib/runtime/filesystemStream.php', <<<'PHP'
 function pmssUserFilePathIsSafe($path) { return true; }
 function lstat($path) {
@@ -37,8 +51,7 @@ function fopen($path, $mode) {
 function pmssPathExistsOrLink($path) { return false; }
 function fclose($handle) { return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'], null, true, 'close'); }
 function unlink($path) { $GLOBALS['unlinks'][] = $path; return true; }
-PHP, ['caseFailures', 'observe'], ['../lighttpd/userFileHandle.php']);
-        $script .= '$checks = '.var_export($checks, true).';$cases = '.var_export(array_keys($cases), true).';'.<<<'PHP'
+PHP, ['caseFailures', 'observe'], ['../lighttpd/userFileHandle.php']).'$checks = '.var_export($checks, true).';$cases = '.var_export(array_keys($cases), true).';'.<<<'PHP'
 $results = [];
 $oldUmask = umask(0022);
 try {
@@ -64,21 +77,6 @@ try {
     umask($oldUmask);
 }
 echo json_encode($results);
-PHP;
-        $expected = [];
-        foreach (['existing', 'temporary'] as $kind) {
-            $path = $kind === 'existing' ? '/fixture/state' : '/fixture/state.pmss-tmp-'.str_repeat('61', 6);
-            $opens = [[$path, $kind === 'existing' ? 'rbn' : 'xb', $kind === 'existing' ? 0022 : 0077]];
-            foreach ($cases as $case => $count) {
-                $throws = in_array($case, $checks, true);
-                $events = array_merge(['open'], array_slice($checks, 0, $count));
-                if ($case !== 'success' && $case !== 'open-failed') $events[] = 'close';
-                $success = $case === 'success';
-                $tmp = $kind === 'temporary' && $success ? $path : null;
-                array_push($expected, ...array_fill(0, $throws ? 2 : 1,
-                    [true, $success, $success, $tmp, 0022, $events, $opens, []]));
-            }
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

@@ -8,7 +8,7 @@ final class TorrentClientsProjectionReadSafetyTest extends InputObservationTestC
 {
     private function fixture(string $body): array
     {
-        $script = $this->pmssObservationLibraryFixture('ProjectionReadSafetyFixture', 'etc/skel/www/configureTorrentClientsVersion.php', <<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('ProjectionReadSafetyFixture', 'etc/skel/www/configureTorrentClientsVersion.php', <<<'PHP'
 function is_file($path) { return observe(['file', $path], $GLOBALS['file'] ?? true, 'file'); }
 function is_link($path) { return $GLOBALS['link'] ?? false; }
 function is_readable($path) { return $GLOBALS['readable'] ?? true; }
@@ -18,8 +18,7 @@ function file_get_contents($path, $include = false, $context = null, $offset = 0
     return is_string($raw) && $length !== null ? substr($raw, $offset, $length) : $raw;
 }
 PHP
-        );
-        return $this->pmssRunInlinePhpJson($script.$body);
+        ).$body);
     }
 
     public function testInvalidPathsReturnUnavailableWithoutFilesystemCalls(): void

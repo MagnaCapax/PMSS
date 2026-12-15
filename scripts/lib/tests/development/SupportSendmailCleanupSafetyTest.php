@@ -8,34 +8,6 @@ class SupportSendmailCleanupSafetyTest extends InputObservationTestCase
 {
     public function testPipeValidationAndCloseFailuresStillReapTheProcess(): void
     {
-        $script = $this->pmssObservationLibraryFixture('SupportSendmailCleanupFixture', 'etc/skel/bin/pmssSupport/localProcess.php', <<<'PHP'
-class RuntimeException extends \RuntimeException {}
-function proc_open($command, $spec, &$pipes) {
-    launchRecord([$command, $spec]);
-    if ($GLOBALS['case'] === 'open-false') return false;
-    $pipes = [];
-    foreach (['stdin', 'stdout', 'stderr'] as $index => $name) {
-        if ($GLOBALS['case'] === 'missing-'.$index) continue;
-        if ($GLOBALS['case'] === 'invalid-'.$index) { $pipes[$index] = false; continue; }
-        $pipes[$index] = pipeOpen($index, $name);
-    }
-    return processOpen($pipes, []);
-}
-function pmssSupportLocalStreamHandleIsOpen($handle) {
-    $phase = 'validate-'.(++$GLOBALS['checks']);
-    if (isset($GLOBALS['faults'][$phase])) observe($phase);
-    return is_resource($handle) && get_resource_type($handle) === 'stream';
-}
-function pmssSupportStreamWriteAll($stream, $bytes, $context) {
-    $GLOBALS['write'] = [$bytes, $context];
-    observe('write');
-}
-function stream_get_contents($stream) { return observe('read', " diagnostic \n"); }
-function fclose($handle) { releaseThenObserve('close '.$GLOBALS['names'][(int) $handle], $handle); }
-function proc_close($process) { return releaseThenObserve('reap', $process, $GLOBALS['case'] === 'exit' ? 9 : 0); }
-PHP
-        // Exercise the real pipe cleanup traversal alongside the transport.
-            , ['caseKinds', 'launchRecord', 'observe', 'operationMessageTrace', 'pipeOpen', 'processOpen', 'releaseThenObserve'], ['envelope.php', 'sendmail.php']);
         $cases = [['ok', '', ''], ['exit', '', ''], ['open-false', '', '']];
         foreach (range(0, 2) as $index) {
             foreach (['missing', 'invalid'] as $kind) $cases[] = [$kind.'-'.$index, '', ''];
@@ -80,7 +52,36 @@ PHP
                         : ($case === 'exit' ? 'Support mail delivery failed: diagnostic' : null))));
             array_push($expected, ...array_fill(0, $phase === '' ? 1 : 2, [$message, true, false, $events, $launch, $write]));
         }
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+        $this->assertSame($expected,
+            $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('SupportSendmailCleanupFixture', 'etc/skel/bin/pmssSupport/localProcess.php', <<<'PHP'
+class RuntimeException extends \RuntimeException {}
+function proc_open($command, $spec, &$pipes) {
+    launchRecord([$command, $spec]);
+    if ($GLOBALS['case'] === 'open-false') return false;
+    $pipes = [];
+    foreach (['stdin', 'stdout', 'stderr'] as $index => $name) {
+        if ($GLOBALS['case'] === 'missing-'.$index) continue;
+        if ($GLOBALS['case'] === 'invalid-'.$index) { $pipes[$index] = false; continue; }
+        $pipes[$index] = pipeOpen($index, $name);
+    }
+    return processOpen($pipes, []);
+}
+function pmssSupportLocalStreamHandleIsOpen($handle) {
+    $phase = 'validate-'.(++$GLOBALS['checks']);
+    if (isset($GLOBALS['faults'][$phase])) observe($phase);
+    return is_resource($handle) && get_resource_type($handle) === 'stream';
+}
+function pmssSupportStreamWriteAll($stream, $bytes, $context) {
+    $GLOBALS['write'] = [$bytes, $context];
+    observe('write');
+}
+function stream_get_contents($stream) { return observe('read', " diagnostic \n"); }
+function fclose($handle) { releaseThenObserve('close '.$GLOBALS['names'][(int) $handle], $handle); }
+function proc_close($process) { return releaseThenObserve('reap', $process, $GLOBALS['case'] === 'exit' ? 9 : 0); }
+PHP
+        // Exercise the real pipe cleanup traversal alongside the transport.
+            , ['caseKinds', 'launchRecord', 'observe', 'operationMessageTrace', 'pipeOpen', 'processOpen', 'releaseThenObserve'], ['envelope.php', 'sendmail.php'])
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$case, $phase, $reapType])
 foreach (caseKinds($phase === '' ? [] : [$phase], $phase !== '', ' failure') as $type) {
@@ -93,7 +94,6 @@ foreach (caseKinds($phase === '' ? [] : [$phase], $phase !== '', ' failure') as 
         $GLOBALS['faults']['reap'] ?? $GLOBALS['faults'][$phase] ?? null), 1), [$GLOBALS['launch'], $GLOBALS['write']]);
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }
