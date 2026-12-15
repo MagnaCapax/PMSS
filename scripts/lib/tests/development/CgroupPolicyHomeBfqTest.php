@@ -185,13 +185,12 @@ class CgroupPolicyHomeBfqTest extends LibraryFixtureTestCase
     public function testFailedSlaveScanIsUndeterminableEvenWithParentBfq(): void
     {
         $root = $this->fakeSysBlock(['vda' => 'mq-deadline [bfq] none']);
-        $script = $this->pmssLibraryFixture('CgroupPolicySlaveScanFixture', 'scripts/lib/cgroup/readIopsStorage.php', <<<'PHP'
+        $this->assertSame(['active' => null], $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('CgroupPolicySlaveScanFixture', 'scripts/lib/cgroup/readIopsStorage.php', <<<'PHP'
 function glob($pattern) { return false; }
-PHP);
-        $script .= '$root = '.var_export($root, true).';'.<<<'PHP'
+PHP)
+            .'$root = '.var_export($root, true).';'.<<<'PHP'
 echo json_encode(['active' => pmssCgroupPolicyMountBfqActive('/home', '/dev/vda', $root)]);
-PHP;
-        $this->assertSame(['active' => null], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testMissingMemberSchedulerKeepsInactiveResultUndeterminable(): void
@@ -212,15 +211,14 @@ PHP;
             'sda' => '[none] mq-deadline bfq',
             'sdb' => '[none] mq-deadline bfq',
         ], ['md1' => ['sda', 'sdb']]);
-        $script = $this->pmssLibraryFixture('CgroupPolicySchedulerReadFixture', 'scripts/lib/cgroup/readIopsStorage.php', <<<'PHP'
+        $this->assertSame(['active' => null], $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('CgroupPolicySchedulerReadFixture', 'scripts/lib/cgroup/readIopsStorage.php', <<<'PHP'
 function file_get_contents($path) {
     return strpos($path, '/sdb/') !== false ? false : \file_get_contents($path);
 }
-PHP);
-        $script .= '$root = '.var_export($root, true).';'.<<<'PHP'
+PHP)
+            .'$root = '.var_export($root, true).';'.<<<'PHP'
 echo json_encode(['active' => pmssCgroupPolicyMountBfqActive('/home', '/dev/md1', $root)]);
-PHP;
-        $this->assertSame(['active' => null], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     /** Path-shaped junk in the mount source must never escape /sys/block. */

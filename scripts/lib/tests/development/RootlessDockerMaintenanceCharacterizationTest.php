@@ -26,27 +26,6 @@ final class RootlessDockerMaintenanceCharacterizationTest extends LibraryFixture
 
     public function testConfigResultsAndPublicationBytes(): void
     {
-        $script = $this->pmssLibraryFixture('RootlessDockerConfigCharacterization', 'scripts/lib/user/rootlessDockerConfig.php', <<<'PHP'
-function pmssEnsureUserHomeDir(...$args) { $GLOBALS['effects'][] = ['directory', $args[2], $args[3], $args[5]]; return true; }
-function pmssLockFilePathIsSafe($path) { return $GLOBALS['case']['safe'] ?? true; }
-function lstat($path) { return $GLOBALS['case']['exists'] ? ['mode' => 0100600] : false; }
-function pmssReadRegularFileContentsVerified($path, $uid, $max) { $GLOBALS['effects'][] = ['read', $path, $uid, $max]; return $GLOBALS['case']['raw'] === false ? null : $GLOBALS['case']['raw']; }
-function posix_geteuid() { return 0; }
-function posix_getpwuid($uid) { return ['gid' => 1235]; }
-function pmssAccountHomeIdentity($path) { return ['/srv/pmss-fixture', 'fixtur01', 1234]; }
-function pmssJsonEncodePretty($data) { return !empty($GLOBALS['case']['encodeFailure']) ? null : \pmssJsonEncodePretty($data); }
-function pmssReplaceAccountFile(...$args) { $GLOBALS['effects'][] = ['write', $args]; return empty($GLOBALS['case']['writeFailure']); }
-PHP
-            , ['rootlessDockerPolicy.php']);
-        $observe = <<<'PHP'
-$results = [];
-foreach ($cases as $GLOBALS['case']) {
-    $GLOBALS['effects'] = [];
-    $result = pmssUserRootlessDockerConfigConverge('fixtur01', '/srv/pmss-fixture', 1234, 1235, $GLOBALS['case']['policy']);
-    $results[] = [$result, $GLOBALS['effects']];
-}
-echo json_encode($results);
-PHP;
         $exec = ['exec-opts' => ['native.cgroupdriver=cgroupfs']];
         // These expectations describe the original facade's flags, order and bytes.
         $cases = [
@@ -77,7 +56,27 @@ PHP;
         ];
         $input = [];
         foreach ($cases as $case) $input[] = ['exists' => $case[0], 'raw' => $case[1], 'policy' => $case[2]] + ($case[5] ?? []);
-        $actual = $this->pmssRunInlinePhpJson($script.'$cases = '.var_export($input, true).';'.$observe);
+        $actual = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('RootlessDockerConfigCharacterization', 'scripts/lib/user/rootlessDockerConfig.php', <<<'PHP'
+function pmssEnsureUserHomeDir(...$args) { $GLOBALS['effects'][] = ['directory', $args[2], $args[3], $args[5]]; return true; }
+function pmssLockFilePathIsSafe($path) { return $GLOBALS['case']['safe'] ?? true; }
+function lstat($path) { return $GLOBALS['case']['exists'] ? ['mode' => 0100600] : false; }
+function pmssReadRegularFileContentsVerified($path, $uid, $max) { $GLOBALS['effects'][] = ['read', $path, $uid, $max]; return $GLOBALS['case']['raw'] === false ? null : $GLOBALS['case']['raw']; }
+function posix_geteuid() { return 0; }
+function posix_getpwuid($uid) { return ['gid' => 1235]; }
+function pmssAccountHomeIdentity($path) { return ['/srv/pmss-fixture', 'fixtur01', 1234]; }
+function pmssJsonEncodePretty($data) { return !empty($GLOBALS['case']['encodeFailure']) ? null : \pmssJsonEncodePretty($data); }
+function pmssReplaceAccountFile(...$args) { $GLOBALS['effects'][] = ['write', $args]; return empty($GLOBALS['case']['writeFailure']); }
+PHP
+            , ['rootlessDockerPolicy.php'])
+            .'$cases = '.var_export($input, true).';'.<<<'PHP'
+$results = [];
+foreach ($cases as $GLOBALS['case']) {
+    $GLOBALS['effects'] = [];
+    $result = pmssUserRootlessDockerConfigConverge('fixtur01', '/srv/pmss-fixture', 1234, 1235, $GLOBALS['case']['policy']);
+    $results[] = [$result, $GLOBALS['effects']];
+}
+echo json_encode($results);
+PHP);
         $path = '/srv/pmss-fixture/.config/docker/daemon.json';
         foreach ($cases as $index => $case) {
             $expected = array_replace([
@@ -98,15 +97,24 @@ PHP;
 
     public function testCommandLoggingKeepsStreamOrderAndFailureResults(): void
     {
-        $script = $this->pmssLibraryFixture('RootlessDockerCommandCharacterization', 'scripts/lib/update/users/dockerCommands.php', <<<'PHP'
+        $call = ['fixture-command', 0, true, 'Failed to start process', 127];
+        $asUser = $call;
+        $asUser[0] = 'account:fixtur01:fixture-command';
+        $this->assertSame([
+            [0, [$asUser], ['[CMD] fixture: fixture-command', 'out', 'err', '[RC] fixture -> 0']],
+            [127, [$call], ['[CMD] fixture: fixture-command', '[ERR] Failed to start process for: fixture']],
+            [127, [$call], ['[CMD] fixture: fixture-command', 'partial', '[RC] fixture -> 127']],
+            [9, [$call], ['[CMD] fixture: fixture-command', '[RC] fixture -> 9']],
+            [127, [], ['[WARN] pmssRunAndLog refused invalid username: bad;name']],
+        ], $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('RootlessDockerCommandCharacterization', 'scripts/lib/update/users/dockerCommands.php', <<<'PHP'
 function pmssValidateUsername($user) { return $user === 'fixtur01'; }
 function pmssLogSafeLabel($user) { return $user; }
 function logMessage($message) { $GLOBALS['logs'][] = $message; }
 function pmssUserLog($user, $message) { $GLOBALS['logs'][] = $message; }
 function pmssBuildUserShellCommand($user, $command) { return 'account:'.$user.':'.$command; }
 function pmssCommandCapture(...$args) { $GLOBALS['calls'][] = $args; return $GLOBALS['result']; }
-PHP);
-        $script .= <<<'PHP'
+PHP)
+            .<<<'PHP'
 $results = [];
 foreach ([[0, "out\n", "err\n", true], [127, '', 'Failed to start process', false], [127, 'partial', '', false], [9, '', '', false]] as $case) {
     $GLOBALS['result'] = ['rc' => $case[0], 'stdout' => $case[1], 'stderr' => $case[2]];
@@ -117,22 +125,24 @@ foreach ([[0, "out\n", "err\n", true], [127, '', 'Failed to start process', fals
 $GLOBALS['calls'] = $GLOBALS['logs'] = [];
 $results[] = [pmssRunAndLog('bad;name', 'fixture', 'fixture-command'), $GLOBALS['calls'], $GLOBALS['logs']];
 echo json_encode($results);
-PHP;
-        $call = ['fixture-command', 0, true, 'Failed to start process', 127];
-        $asUser = $call;
-        $asUser[0] = 'account:fixtur01:fixture-command';
-        $this->assertSame([
-            [0, [$asUser], ['[CMD] fixture: fixture-command', 'out', 'err', '[RC] fixture -> 0']],
-            [127, [$call], ['[CMD] fixture: fixture-command', '[ERR] Failed to start process for: fixture']],
-            [127, [$call], ['[CMD] fixture: fixture-command', 'partial', '[RC] fixture -> 127']],
-            [9, [$call], ['[CMD] fixture: fixture-command', '[RC] fixture -> 9']],
-            [127, [], ['[WARN] pmssRunAndLog refused invalid username: bad;name']],
-        ], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testMaintenancePreservesStartRestartAndLingerOnlyOrder(): void
     {
-        $script = $this->pmssLibraryFixture('RootlessDockerMaintenanceCharacterization', 'scripts/lib/update/users/docker.php', <<<'PHP'
+        $linger = ['loginctl enable-linger', "loginctl enable-linger 'fixtur01'", false];
+        $stop = ['userDocker stop (disabled)', "php /scripts/util/userDocker.php 'fixtur01' stop", false];
+        $prefix = [$linger, ['install', 'fixtur01'],
+            ['systemctl status user@.service (pre)', 'systemctl --no-pager -l status user@1234.service || true', false],
+            ['systemctl start user@.service', 'systemctl start user@1234.service', false],
+            ['systemctl status user@.service (post)', 'systemctl --no-pager -l status user@1234.service || true', false],
+            ['dependencies', 'fixtur01']];
+        $status = ['userDocker status', "php /scripts/util/userDocker.php 'fixtur01' status", false];
+        $this->assertSame([
+            array_merge($prefix, [['userDocker start', "php /scripts/util/userDocker.php 'fixtur01' start", false], $status]),
+            array_merge($prefix, [['userDocker restart', "php /scripts/util/userDocker.php 'fixtur01' restart", false], $status]),
+            [$stop, $linger], [$stop],
+        ], $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('RootlessDockerMaintenanceCharacterization', 'scripts/lib/update/users/docker.php', <<<'PHP'
 class UserConfigStore {}
 function pmssUserMaintenanceUsernameAllowed($user, $context) { return true; }
 function is_dir($path) { return false; }
@@ -147,8 +157,8 @@ function logMessage(...$args) {}
 function pmssRunAndLog($user, $label, $command, $asUser = false) { $GLOBALS['calls'][] = [$label, $command, $asUser]; return 0; }
 function pmssEnsureRootlessDockerInstalled($user) { $GLOBALS['calls'][] = ['install', $user]; }
 function pmssEnsureDockerDependencies($user) { $GLOBALS['calls'][] = ['dependencies', $user]; }
-PHP);
-        $script .= <<<'PHP'
+PHP)
+            .<<<'PHP'
 $results = [];
 foreach ([[true, true, '0'], [true, true, '1'], [false, true, '0'], [false, false, '0']] as $case) {
     [$GLOBALS['enabled'], $GLOBALS['linger'], $changed] = $case;
@@ -158,20 +168,7 @@ foreach ([[true, true, '0'], [true, true, '1'], [false, true, '0'], [false, fals
     $results[] = $GLOBALS['calls'];
 }
 echo json_encode($results);
-PHP;
-        $linger = ['loginctl enable-linger', "loginctl enable-linger 'fixtur01'", false];
-        $stop = ['userDocker stop (disabled)', "php /scripts/util/userDocker.php 'fixtur01' stop", false];
-        $prefix = [$linger, ['install', 'fixtur01'],
-            ['systemctl status user@.service (pre)', 'systemctl --no-pager -l status user@1234.service || true', false],
-            ['systemctl start user@.service', 'systemctl start user@1234.service', false],
-            ['systemctl status user@.service (post)', 'systemctl --no-pager -l status user@1234.service || true', false],
-            ['dependencies', 'fixtur01']];
-        $status = ['userDocker status', "php /scripts/util/userDocker.php 'fixtur01' status", false];
-        $this->assertSame([
-            array_merge($prefix, [['userDocker start', "php /scripts/util/userDocker.php 'fixtur01' start", false], $status]),
-            array_merge($prefix, [['userDocker restart', "php /scripts/util/userDocker.php 'fixtur01' restart", false], $status]),
-            [$stop, $linger], [$stop],
-        ], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testFuseProbeCachesFirstExecutableIncludingItsFailure(): void

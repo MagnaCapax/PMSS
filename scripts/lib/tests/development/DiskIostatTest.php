@@ -169,17 +169,16 @@ PHP;
     public function testFailedSlaveScanDoesNotSelectParentAsHomeLeaf(): void
     {
         list($root, $class) = $this->homeTree(['md0' => []]);
-        $script = $this->pmssLibraryFixture('DiskIostatSlaveScanFixture', 'scripts/lib/diskIostat/devices.php', <<<'PHP'
+        $this->assertSame([null, ['md0', 'sda']], $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('DiskIostatSlaveScanFixture', 'scripts/lib/diskIostat/devices.php', <<<'PHP'
 function glob($pattern) { return false; }
-PHP);
-        $script .= '[$class, $source, $devRoot] = '.var_export([$class, $root.'/dev/md0', $root.'/dev'], true).';'.<<<'PHP'
+PHP)
+            .'[$class, $source, $devRoot] = '.var_export([$class, $root.'/dev/md0', $root.'/dev'], true).';'.<<<'PHP'
 $runner = static function () use ($source): string { return $source; };
 echo json_encode([
     pmssDiskIostatHomeDevices(['md0'], $class, $runner, $devRoot),
     pmssDiskIostatSampleDevices(['md0', 'sda'], $class, $runner, $devRoot),
 ]);
-PHP;
-        $this->assertSame([null, ['md0', 'sda']], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testDiscoverDevicesMatchesSharedDataDeviceFilter(): void
