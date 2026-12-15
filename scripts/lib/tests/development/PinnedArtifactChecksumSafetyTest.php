@@ -27,8 +27,23 @@ class PinnedArtifactChecksumSafetyTest extends InputObservationTestCase
         $cases = ['valid', 'missing', 'fifo', 'device', 'open-failed', 'stat-failed',
             'inode-changed', 'device-changed', 'fifo-substituted', 'read-failed', 'short-read', 'long-read'];
         foreach (['stat', 'open', 'opened-stat', 'read', 'close'] as $phase) $cases[] = $phase.'-throw';
+        $rows = [];
+        $trace = ['stat', 'open', 'opened-stat', 'read', 'close'];
+        $stop = ['missing' => 1, 'fifo' => 1, 'device' => 1, 'open-failed' => 2,
+            'stat-failed' => 3, 'inode-changed' => 3, 'device-changed' => 3, 'fifo-substituted' => 3];
+        foreach ($cases as $case) {
+            $throws = substr($case, -6) === '-throw';
+            $last = $throws ? array_search(substr($case, 0, -6), $trace, true) + 1 : ($stop[$case] ?? count($trace));
+            $expected = array_slice($trace, 0, $last);
+            // Only a completed open owns a stream that must close after an early stop.
+            if ($last >= 3 && $last < count($trace)) $expected[] = 'close';
+            array_push($rows, ...array_fill(0, $throws ? 2 : 1,
+                [$throws ? null : ($case === 'valid' ? hash('sha256', 'payload') : ''), true, 0, $expected,
+                in_array('open', $expected, true) && $case !== 'open-throw' ? ['rbn'] : []]));
+        }
         // Exercise the shared inode matcher with injected fstat failures.
-        $script = $this->pmssObservationLibraryFixture('PinnedArtifactChecksumFixture', 'scripts/lib/runtime/filesystem.php', <<<'PHP'
+        $this->assertSame($rows, $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('PinnedArtifactChecksumFixture',
+            'scripts/lib/runtime/filesystem.php', <<<'PHP'
 function stat($path) {
     $stat = \pmssTestingFileMetadataSnapshot(['dev' => 1, 'ino' => 2, 'mode' => 0100644, 'size' => 7],
         $GLOBALS['case'], ['fifo' => 0010644, 'device' => 0020644]);
@@ -55,8 +70,8 @@ function hash_update_stream($hash, $handle) {
 function fclose($handle) { return releaseThenObserve('close', $handle, true); }
 PHP
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';',
-            ['caseFailures', 'observe', 'releaseThenObserve'], ['filesystemStream.php', '../update/apps/remoteBinary/artifact.php']);
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+            ['caseFailures', 'observe', 'releaseThenObserve'], ['filesystemStream.php', '../update/apps/remoteBinary/artifact.php'])
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as $case) {
     foreach (caseFailures($case) as $failure) {
@@ -65,21 +80,6 @@ foreach ($cases as $case) {
     }
 }
 echo json_encode($results);
-PHP;
-        $rows = [];
-        $trace = ['stat', 'open', 'opened-stat', 'read', 'close'];
-        $stop = ['missing' => 1, 'fifo' => 1, 'device' => 1, 'open-failed' => 2,
-            'stat-failed' => 3, 'inode-changed' => 3, 'device-changed' => 3, 'fifo-substituted' => 3];
-        foreach ($cases as $case) {
-            $throws = substr($case, -6) === '-throw';
-            $last = $throws ? array_search(substr($case, 0, -6), $trace, true) + 1 : ($stop[$case] ?? count($trace));
-            $expected = array_slice($trace, 0, $last);
-            // Only a completed open owns a stream that must close after an early stop.
-            if ($last >= 3 && $last < count($trace)) $expected[] = 'close';
-            array_push($rows, ...array_fill(0, $throws ? 2 : 1,
-                [$throws ? null : ($case === 'valid' ? hash('sha256', 'payload') : ''), true, 0, $expected,
-                in_array('open', $expected, true) && $case !== 'open-throw' ? ['rbn'] : []]));
-        }
-        $this->assertSame($rows, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

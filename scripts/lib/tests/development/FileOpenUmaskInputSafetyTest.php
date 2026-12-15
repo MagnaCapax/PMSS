@@ -41,7 +41,7 @@ class FileOpenUmaskInputSafetyTest extends InputObservationTestCase
     public function testMalformedOpenResultsRestoreMaskWithoutTransferringUnrelatedResources(): void
     {
         foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
-            $script = $this->openFixture($prefix)
+            $this->assertSame([[], true, 'stream-context', 0], $this->pmssRunInlinePhpJson($this->openFixture($prefix)
                 .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 $values = \pmssTestingInvalidStreamValues($context, [null, false, true, 0, 1, 0.0, 1.0, '', 'stream']);
 $values[] = $text = \pmssTestingStringableValue('stream', new \Error('unexpected conversion'));
@@ -56,8 +56,7 @@ foreach ($values as $index => $value) {
     }
 }
 echo json_encode([$failures, is_resource($context), get_resource_type($context), $text->calls]);
-PHP;
-            $this->assertSame([[], true, 'stream-context', 0], $this->pmssRunInlinePhpJson($script), $prefix.' refusal');
+PHP), $prefix.' refusal');
         }
     }
 
@@ -84,7 +83,7 @@ PHP)
 
     private function observeOpens(array $cases, string $prefix): array
     {
-        $script = $this->openFixture($prefix).'$cases = '.var_export($cases, true).';'.<<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->openFixture($prefix).'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as [$path, $mode, $outcome]) {
     $GLOBALS['mask'] = 0022;
@@ -98,7 +97,6 @@ foreach ($cases as [$path, $mode, $outcome]) {
     pmssTestingStreamLeaksClose([$GLOBALS['stream']]);
 }
 echo json_encode($results);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 }

@@ -9,7 +9,8 @@ class QbittorrentSwitchLockCleanupSafetyTest extends FunctionObservationTestCase
 {
     public function testSwitchAndRollbackFaultsAlwaysAttemptUnlockThenClose(): void
     {
-        $script = $this->pmssObservationFunctionsFixture('QbittorrentSwitchCleanupFixture',
+        $this->assertSame(array_fill(0, 74, true), $this->pmssRunInlinePhpJson(
+            $this->pmssObservationFunctionsFixture('QbittorrentSwitchCleanupFixture',
             ['pmssConfigureTorrentClientSwitchApply'], <<<'PHP'
 function is_dir($path) { return true; }
 function is_link($path) { return false; }
@@ -33,8 +34,7 @@ function flock($handle, $operation) {
 }
 function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS['mode'] !== 'cleanup-false'); }
 PHP
-        , \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS);
-        $script .= <<<'PHP'
+        , \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS).<<<'PHP'
 $success = ['acquire', 'clear', 'backup', 'stop', 'repoint', 'restore', 'start', 'write-lastRun',
     'write-lastgood', 'enable', 'write-notice', 'unlock', 'close'];
 $recovery = ['acquire', 'clear', 'backup', 'stop', 'repoint', 'restore', 'start', 'stop-rollback',
@@ -75,7 +75,6 @@ foreach ($cases as [$mode, $stages, $trace, $status]) foreach (caseKinds($stages
     $rows[] = [$status, true, false, $trace] === [$result['status'] ?? null, $caught === $expectedError, $live, $GLOBALS['events']];
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 74, true), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

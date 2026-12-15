@@ -10,39 +10,7 @@ class HermesStartCleanupSafetyTest extends FunctionObservationTestCase
 {
     public function testLaunchFaultsAttemptAllPipeClosesAndReaping(): void
     {
-        $script = $this->pmssObservationFunctionsFixture('HermesStartCleanupFixture', ['pmssHermesStartCommand', 'pmssHermesStart'], <<<'PHP'
-class RuntimeException extends \RuntimeException {}
-function is_file($path) { return true; }
-function is_link($path) { return false; }
-function is_dir($path) { return true; }
-function pmssAgentReservedPort($path) { return 24000; }
-function pmssHermesPublicUrl($home) { return 'https://panel.example.test/user-fixtur01/hermes/'; }
-function pmssHermesRunningPid($paths) { return null; }
-function pmssHermesEnv($paths, $url) { return []; }
-function proc_open($command, $descriptor, &$pipes, $cwd, $env) {
-    launchRecord([$command, $descriptor, $cwd, $env]);
-    if ($GLOBALS['case'] === 'launch-failed') return false;
-    return processOpen($pipes, ['close-0', 'close-1', 'close-2']);
-}
-function fclose($handle) { return release($GLOBALS['names'][(int) $handle], $handle, true); }
-function stream_get_contents($handle) {
-    return observe('read', $GLOBALS['case'] === 'read-failed' ? false
-        : ($GLOBALS['case'] === 'invalid-pid' ? "0\n" : " 12345\n"));
-}
-function proc_close($process) {
-    return release('reap', $process, 7); // Launcher status remains ignored, as before.
-}
-function file_put_contents($path, $payload) {
-    $GLOBALS['writes'][] = [$path, $payload];
-    $GLOBALS['events'][] = count($GLOBALS['writes']) === 1 ? 'write-pid' : 'write-port';
-    return strlen($payload);
-}
-function pmssHermesBackendReady($paths, $port) { return observe('ready', true); }
-function pmssHermesRelayStart(...$args) { $GLOBALS['events'][] = 'relay'; return true; }
-PHP
-            , ['caseKinds', 'launchRecord', 'observe', 'operationMessageTrace', 'processOpen', 'release']);
         $paths = \pmssHermesPaths('/fixture/fixtur01');
-        $script .= '$paths = '.var_export($paths, true).';';
         $capture = ['open', 'close-0', 'read', 'close-1', 'close-2', 'reap'];
         $success = array_merge($capture, ['write-pid', 'write-port', 'ready', 'relay']);
         $cases = [
@@ -77,13 +45,44 @@ PHP
                 ? [[$paths['pid'], "12345\n"], [$paths['port'], "24000\n"]] : [];
             array_push($expected, ...array_fill(0, $keys === [] ? 1 : 2, [$message, true, false, $events, $writes, $launch]));
         }
-        $script .= \pmssTestingProcessKeyedRowsSource($cases, <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('HermesStartCleanupFixture',
+            ['pmssHermesStartCommand', 'pmssHermesStart'], <<<'PHP'
+class RuntimeException extends \RuntimeException {}
+function is_file($path) { return true; }
+function is_link($path) { return false; }
+function is_dir($path) { return true; }
+function pmssAgentReservedPort($path) { return 24000; }
+function pmssHermesPublicUrl($home) { return 'https://panel.example.test/user-fixtur01/hermes/'; }
+function pmssHermesRunningPid($paths) { return null; }
+function pmssHermesEnv($paths, $url) { return []; }
+function proc_open($command, $descriptor, &$pipes, $cwd, $env) {
+    launchRecord([$command, $descriptor, $cwd, $env]);
+    if ($GLOBALS['case'] === 'launch-failed') return false;
+    return processOpen($pipes, ['close-0', 'close-1', 'close-2']);
+}
+function fclose($handle) { return release($GLOBALS['names'][(int) $handle], $handle, true); }
+function stream_get_contents($handle) {
+    return observe('read', $GLOBALS['case'] === 'read-failed' ? false
+        : ($GLOBALS['case'] === 'invalid-pid' ? "0\n" : " 12345\n"));
+}
+function proc_close($process) {
+    return release('reap', $process, 7); // Launcher status remains ignored, as before.
+}
+function file_put_contents($path, $payload) {
+    $GLOBALS['writes'][] = [$path, $payload];
+    $GLOBALS['events'][] = count($GLOBALS['writes']) === 1 ? 'write-pid' : 'write-port';
+    return strlen($payload);
+}
+function pmssHermesBackendReady($paths, $port) { return observe('ready', true); }
+function pmssHermesRelayStart(...$args) { $GLOBALS['events'][] = 'relay'; return true; }
+PHP
+            , ['caseKinds', 'launchRecord', 'observe', 'operationMessageTrace', 'processOpen', 'release'])
+            .'$paths = '.var_export($paths, true).';'.\pmssTestingProcessKeyedRowsSource($cases, <<<'PHP'
     $GLOBALS['case'] = $case;
     $GLOBALS['writes'] = [];
     $trace = operationMessageTrace(__NAMESPACE__.'\\pmssHermesStart', [$paths],
         $keys === [] ? null : $GLOBALS['faults'][end($keys)]);
     $rows[] = array_merge(array_slice($trace, 1), [$GLOBALS['writes'], $GLOBALS['launch']]);
-PHP);
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP)));
     }
 }

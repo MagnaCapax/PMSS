@@ -9,7 +9,8 @@ class TorrentClientsOtherSwitchLockCleanupSafetyTest extends FunctionObservation
 {
     public function testSwitchOwnsLockAcrossAcquisitionCallbacksAndRecoveryFaults(): void
     {
-        $script = $this->pmssObservationFunctionsFixture('OtherSwitchCleanupFixture',
+        $this->assertSame(array_fill(0, 450, true), $this->pmssRunInlinePhpJson(
+            $this->pmssObservationFunctionsFixture('OtherSwitchCleanupFixture',
             ['pmssConfigureTorrentClientOtherSwitch'], <<<'PHP'
 function step($stage, $value = true) {
     $count = $GLOBALS['counts'][$stage] = ($GLOBALS['counts'][$stage] ?? 0) + 1;
@@ -45,8 +46,7 @@ function fclose($handle) {
     return step('close', $GLOBALS['mode'] !== 'cleanup-false');
 }
 PHP
-        , \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS);
-        $script .= <<<'PHP'
+        , \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS).<<<'PHP'
 $rows = [];
 foreach (['deluge', 'transmission', 'rtorrent'] as $client) foreach ([false, true] as $legacy) {
     $prefix = $legacy ? ['open', 'lock'] : ['acquire'];
@@ -87,7 +87,6 @@ foreach (['deluge', 'transmission', 'rtorrent'] as $client) foreach ([false, tru
     }
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame(array_fill(0, 450, true), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }
