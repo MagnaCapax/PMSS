@@ -40,6 +40,8 @@ function pmssSystemStatusLocalnetConfigCheck(callable $isFile, callable $isDir, 
 /** Check OpenVPN client artifacts without probing generated paths for invalid hostnames. */
 function pmssSystemStatusOpenvpnClientArtifactCheck(callable $isFile, string $hostname): array
 {
+    // Reject corrupt identity bytes before trim() can hide boundary NULs.
+    if (pmssFilesystemPathHasNulByte($hostname)) return pmssStatus('OpenVPN client artifacts', 'WARN', 'hostname invalid');
     $hostname = trim($hostname);
     if ($hostname === '') return pmssStatus('OpenVPN client artifacts', 'WARN', 'hostname unknown');
     if (!pmssHostnameIsValid($hostname)) return pmssStatus('OpenVPN client artifacts', 'WARN', 'hostname invalid');
@@ -103,7 +105,9 @@ function pmssStatusChecks(array $context, bool $includeSystem): array
     if ($sourcesExist && $codename !== '') {
         $checks[] = pmssStatus('Sources codename match', $componentSourcesMatch ? 'OK' : 'WARN', $componentSourcesMatch ? 'sources.list references '.$codename : sprintf('%s not present in sources.list', $codename));
     }
-    $checks[] = pmssSystemStatusOpenvpnClientArtifactCheck($isFile, (string) $readFile('/etc/hostname'));
+    $hostname = $readFile('/etc/hostname');
+    // Failed or malformed reads retain the unknown-host warning without conversion hooks.
+    $checks[] = pmssSystemStatusOpenvpnClientArtifactCheck($isFile, is_string($hostname) ? $hostname : '');
     $openvpnService = pmssSystemStatusOpenvpnServiceCheck($isFile, $context['runCommand']);
     if ($openvpnService !== null) $checks[] = $openvpnService;
     $apps = ['flexget' => ['FlexGet', 'flexget'], 'pyload' => ['pyLoad', 'pyLoad']];
