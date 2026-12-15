@@ -2115,6 +2115,25 @@ matching, source archive command validation, Agentboard archive pin verification
 and rTorrent post-build verification and marker cleanup. Their short-circuit order,
 trust checks, commands, diagnostics and failure behavior are preserved.
 
+Replacement timing is also a contract. `pmssPinnedRemoteBinaryPrepareInstall()`
+removes a stale binary before download; Syncthing uses that path, and FileBot
+uses it only for an installation absent from the package database. A different
+dpkg-installed FileBot version is replaced by package installation without that
+unlink. In contrast, rclone retains its existing binary until the verified zip
+is consumed by its install command. Portable installs share
+`pmssPinnedRemotePortableInstall()` and publish their version marker only after
+the install command succeeds; tar and zip retain different target guards.
+ADR 0180 already consolidates download lifetime and portable installation.
+`remoteBinaryHelperTest` characterizes stale-binary removal, while
+`PortableInstallerCharacterizationTest` locks portable command and marker order.
+
+The 2026-12-15 mode-3 survey did not establish a safe, substantial net-negative
+restructuring within 20 files/2,000 changed lines. The uncertainty stop applies:
+runtime LOC delta 0; concepts delta 0; no new behavior lock. The simplification
+objective remains unmet. This contract record is documentation-only; test
+execution remains on the testing VM/CI, and protected and cooling-period files
+are unchanged.
+
 - btsync.php
   - Ensures BTSync 1.4/2.2 binaries in `/usr/bin/`; symlinks `/usr/bin/btsync`→2.2; installs/updates Resilio Sync to pinned version.
 
