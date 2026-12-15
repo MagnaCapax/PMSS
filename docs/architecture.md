@@ -108,6 +108,21 @@ Keep the canonical installer/update details under `docs/install.md` and
   private audit sources, diagnostics and counter semantics remain covered by
   memory-only characterization; tests run on the testing VM/CI, with changed-file
   PHP syntax checks on the devbox.
+- The 2026-12-15 mode-3 survey also reviewed direct cgroup writers, CLI
+  planning, diagnostic acquisition, MOTD generation and account lifecycle
+  entrypoints beyond the recent-file candidates. Direct IOPS setting matches
+  any exact device line, while bandwidth setting compares the first parsed
+  device value. IOPS clearing delays its writability check until a write is
+  needed; bandwidth requires a writable non-symlink target before reading,
+  rejects corrupt reads, honors the environment dry-run flag and checks complete
+  writes. These are distinct contracts, not interchangeable throttle lifecycles.
+  The CLI planner already shares one plan across parsing, display and application;
+  diagnostic collection already uses one recursive spec traversal. No substantial,
+  safe net-negative restructuring was established within 20 files/2,000 changed
+  lines, so the safety-uncertainty stop applies. Runtime LOC delta: 0; concepts
+  delta: 0; no behavior lock added; the simplification objective remains unmet.
+  This survey record changes documentation only; cooling-period and protected
+  harness files remain untouched. Tests remain on the testing VM/CI.
 - **scripts/lib/runtime/systemdProperties.php** owns pure `systemctl show` query
   construction, capture decoding, integer projection, time spans and CPU quotas.
   The existing `systemdSliceProperties.php` include retains host queries and
