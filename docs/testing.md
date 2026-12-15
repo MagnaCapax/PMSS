@@ -10,6 +10,14 @@ Imports, shims, module order, warning policy, scenarios and assertions stay loca
 Runtime LOC delta: 0; test LOC delta: -8; duplicate assembly sites: -5; behavior
 concepts delta: 0. Devbox checks PHP syntax; execution stays on the testing VM/CI.
 
+`RuntimeEnvironmentObservationSafetyTest` intercepts `getenv()` for the trimmed
+and raw-digit readers in `scripts/lib/runtime/environment.php`. Non-text results
+use the existing caller default or `null` before conversion, trimming or digit
+classification. Native string handling keeps zero, leading zeroes, whitespace
+rules and integer-cast saturation; unset values keep their fallbacks. Fixtures
+also cover unused conversion hooks, borrowed stream ownership and throwable
+identity. Execute them only on a testing machine; devbox checks changed-file PHP syntax.
+
 `RuntimeMeminfoCaptureSafetyTest` intercepts reads and matching in
 `scripts/lib/runtime/filesystemHost.php`. Malformed capture containers or non-text
 field/counter captures are skipped before decoding or key insertion, retaining

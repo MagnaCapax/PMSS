@@ -23,12 +23,20 @@ function pmssBlockDeviceNameIsDataDevice(string $device): bool { return preg_mat
 /** Read a trimmed override; blank values use the default verbatim, while zero is retained. */
 function pmssEnvTrimmed(string $envKey, string $default = ''): string
 {
-    $value = trim((string) getenv($envKey));
+    $value = getenv($envKey);
+    // Missing or malformed observations cannot invoke conversion hooks or override the default.
+    if (!is_string($value)) return $default;
+    $value = trim($value);
     return $value === '' ? $default : $value;
 }
 
 /** Read unsigned decimal overrides without trimming; callers own defaults and zero policy. */
-function pmssEnvReadDigits(string $envKey): ?int { return (($value = getenv($envKey)) !== false && ctype_digit($value)) ? (int) $value : null; }
+function pmssEnvReadDigits(string $envKey): ?int
+{
+    $value = getenv($envKey);
+    // Only environment text may reach ctype's legacy integer/character handling.
+    return is_string($value) && ctype_digit($value) ? (int) $value : null;
+}
 
 function pmssEnvValueNormalized($value): string { return strtolower(trim((string) $value)); }
 function pmssValueMatchesNormalized($value, array $tokens): bool { return in_array(pmssEnvValueNormalized($value), $tokens, true); }
