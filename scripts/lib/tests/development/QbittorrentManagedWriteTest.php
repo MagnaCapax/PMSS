@@ -8,7 +8,7 @@ final class QbittorrentManagedWriteTest extends LibraryFixtureTestCase
 {
     public function testChangedKeyReportCoversRemovalsListenFillMirrorsAndFailedWrites(): void
     {
-        $script = $this->pmssLibraryFixture('ManagedWriteFixture', 'scripts/lib/user/qbittorrentManagedConfig.php',
+        $runs = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('ManagedWriteFixture', 'scripts/lib/user/qbittorrentManagedConfig.php',
             ' require_once '.var_export($this->pmssRepoPath('scripts/lib/user/qbittorrent.php'), true).';'.<<<'PHP'
 function pmssQbittorrentCompatFamily($user) { return $GLOBALS['family']; }
 // Exercise the real transform while replacing only filesystem publication.
@@ -20,8 +20,7 @@ function pmssQbittorrentConfigMutate($user, $mutator, $path) {
     $GLOBALS['config'] = $after;
     return true;
 }
-PHP);
-        $script .= <<<'PHP'
+PHP).<<<'PHP'
 $runs = [];
 foreach ([
     ['', "[Preferences]\nWebUI\\Password_PBKDF2=fixture-secret\n", true, true],
@@ -43,8 +42,7 @@ foreach ([
     }
 }
 echo json_encode($runs);
-PHP;
-        $runs = $this->pmssRunInlinePhpJson($script);
+PHP);
         foreach ([0, 1, 2, 3] as $i) {
             $this->assertTrue($runs[$i]['written']);
             $this->assertSame([false, []], $runs[$i]['again']);

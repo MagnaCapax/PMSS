@@ -100,7 +100,8 @@ class AccountPathFailureTest extends LibraryFixtureTestCase
         $inputExpression = $input === null ? 'null' : 'file_get_contents('.var_export($inputPath, true).')';
         $this->pmssWriteExecutableFile($stub.'/runuser', "#!/bin/sh\nprintf '%s %s %s\\n' \"\$1\" \"\$2\" \"\$3\" > "
             .escapeshellarg($record)."\nshift 3\nexec \"\$@\"\n", 0755, 0700);
-        $script = <<<'PHP'
+        $result = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('AccountFailureFixture',
+            'scripts/lib/lighttpd/accountPath.php', <<<'PHP'
 function posix_geteuid() { return 0; }
 function posix_getpwnam($name) { return ['uid' => 12345, 'gid' => 12345]; }
 function fileowner($path) { return 12345; }
@@ -117,19 +118,17 @@ function proc_open($command, $descriptors, &$pipes, $cwd) {
     $command = str_replace('PATH=/usr/sbin:/usr/bin:/sbin:/bin', 'PATH='.escapeshellarg($GLOBALS['stub'].':/usr/sbin:/usr/bin:/sbin:/bin'), $command);
     return \proc_open($command, $descriptors, $pipes, $cwd);
 }
-PHP;
-        $script .= '$GLOBALS["fault"] = '.var_export($fault, true).'; $GLOBALS["stub"] = '.var_export($stub, true).';';
-        $script = $this->pmssLibraryFixture('AccountFailureFixture', 'scripts/lib/lighttpd/accountPath.php', $script, ['userFileAccount.php']);
-        $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/lighttpd/userFileWrite.php'), true).';';
-        $script .= 'ini_set("error_log", '.var_export($this->tempDir.'/errors.log', true).');'
+PHP
+            .'$GLOBALS["fault"] = '.var_export($fault, true).'; $GLOBALS["stub"] = '.var_export($stub, true).';', ['userFileAccount.php'])
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/lighttpd/userFileWrite.php'), true).';'
+            .'ini_set("error_log", '.var_export($this->tempDir.'/errors.log', true).');'
             .'$home = '.var_export($home, true).'; $timedOut = true; $failure = "stale";'
             .'$ok = $GLOBALS["fault"] === "replacement" ? pmssReplaceAccountFile("fixtur01", $home, $home."/config", "private-input", 0600)'
             .': pmssAccountPathRun("fixtur01", $home, [$GLOBALS["fault"] === "validation" ? dirname($home)."/outside" : $home."/target"], '
             .var_export($command, true).', '.$inputExpression.', '.$timeout.', $timedOut, $failure);'
             .'echo json_encode(["ok" => $ok, "timedOut" => $timedOut, "failure" => $failure,'
             .'"descriptor" => $GLOBALS["descriptor"] ?? null, "captureOpen" => is_resource($GLOBALS["capture"] ?? null),'
-            .'"rootBranch" => $GLOBALS["rootBranch"] ?? false]);';
-        $result = $this->pmssRunInlinePhpJson($script, ['PMSS_TIMEOUT_FIRE_LOG' => $this->tempDir.'/timeout.jsonl']);
+            .'"rootBranch" => $GLOBALS["rootBranch"] ?? false]);', ['PMSS_TIMEOUT_FIRE_LOG' => $this->tempDir.'/timeout.jsonl']);
         $result['runuser'] = file_get_contents($record);
         $result['log'] = is_file($this->tempDir.'/errors.log') ? file_get_contents($this->tempDir.'/errors.log') : '';
         return $result;

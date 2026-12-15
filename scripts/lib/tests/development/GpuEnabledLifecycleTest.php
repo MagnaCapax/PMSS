@@ -26,13 +26,15 @@ class GpuEnabledLifecycleTest extends LibraryFixtureTestCase
     public function testCreationUsesParsedGpuPolicyBeforeTheStoreExists(): void
     {
         // Stop at the next account observation, before any home, password or service work.
-        $script = $this->pmssLibraryFixture('GpuCreationFixture', 'scripts/lib/user/add/systemUserCreate.php',
+        $this->assertSame([
+            ['Create system user', 'render'], ['Create system user', 'render'],
+            ['Create system user'], ['Create system user'], ['Create system user', 'render'],
+        ], $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('GpuCreationFixture', 'scripts/lib/user/add/systemUserCreate.php',
             ' require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 function runProvisionStep($label, $command) { $GLOBALS['steps'][] = $label; return 0; }
 function pmssEnsureIntelRenderGroupMember($name, $logger) { $GLOBALS['steps'][] = 'render'; }
 function pmssUserAccountLookup($name) { throw new \RuntimeException('account boundary'); }
-PHP);
-        $script .= <<<'PHP'
+PHP).<<<'PHP'
 $results = [];
 foreach ([[], ['gpuEnabled' => true], ['gpuEnabled' => false], ['gpuEnabled' => 'false'], ['gpuEnabled' => 'true']] as $policy) {
     $GLOBALS['steps'] = [];
@@ -42,11 +44,7 @@ foreach ([[], ['gpuEnabled' => true], ['gpuEnabled' => false], ['gpuEnabled' => 
     $results[] = $GLOBALS['steps'];
 }
 echo json_encode($results);
-PHP;
-        $this->assertSame([
-            ['Create system user', 'render'], ['Create system user', 'render'],
-            ['Create system user'], ['Create system user'], ['Create system user', 'render'],
-        ], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testTransferUsesLocalStoreAndCreationConvergesBeforeServices(): void
@@ -64,7 +62,9 @@ PHP;
     public function testTransferSkipsRenderForTheDisabledLocalAccount(): void
     {
         // Stop before password resolution or scratch creation; intercept even log-directory probes.
-        $script = <<<'PHP'
+        $this->assertSame([[1, []], [1, ['fixtur01']]], $this->pmssRunInlinePhpJson(
+            $this->pmssLibraryFixture('GpuTransferFixture', 'scripts/lib/userTransfer.php',
+                str_replace('REPO_PATH', var_export($this->pmssRepoPath(''), true), <<<'PHP'
 require_once REPO_PATH.'/scripts/lib/user/userConfigStore.php';
 class UserConfigStore extends \UserConfigStore {
     public function __construct() {}
@@ -83,10 +83,8 @@ function pmssUserTransferAssertNotRepeated($cfg, $store) {}
 function pmssEnsureIntelRenderGroupMember($name, $logger) { $GLOBALS['members'][] = $name; }
 function pmssUserTransferResolvePassword() { throw new RuntimeException('password boundary', 1); }
 function pmssCliReturnWithStderr($message, $rc) { return $rc; }
-PHP;
-        $script = $this->pmssLibraryFixture('GpuTransferFixture', 'scripts/lib/userTransfer.php',
-            str_replace('REPO_PATH', var_export($this->pmssRepoPath(''), true), $script));
-        $script .= <<<'PHP'
+PHP
+                )).<<<'PHP'
 $results = [];
 foreach ([false, true] as $enabled) {
     $GLOBALS['enabled'] = $enabled;
@@ -95,8 +93,7 @@ foreach ([false, true] as $enabled) {
     $results[] = [$rc, $GLOBALS['members']];
 }
 echo json_encode($results);
-PHP;
-        $this->assertSame([[1, []], [1, ['fixtur01']]], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testTerminationAndUpdateConvergeInTheRequiredOrder(): void

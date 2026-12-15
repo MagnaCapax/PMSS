@@ -17,8 +17,20 @@ class AddUserSystemUserRollbackTest extends LibraryFixtureTestCase
             }
         }
 
+        $expected = [];
+        foreach ($cases as [$rc, $account, $home]) {
+            $armed = $rc === 0 || ($rc === -1 && ($account || $home));
+            $fatal = $rc === 0 ? null : ['FAIL', 'Create system user failed; aborting provisioning', 'useradd_failed'];
+            $expected[] = [
+                $rc === 0 ? 'success boundary' : 'failure boundary', $fatal,
+                $rc !== 0 && $armed, $armed, $armed,
+                [['Create system user', "useradd --skel /etc/skel -m 'fixtur01'"]],
+                $rc === -1 ? ['fixtur01'] : [],
+                $rc === -1 && !$account ? ['/home/fixtur01'] : [],
+            ];
+        }
         // Intercept every command and account/home probe; no live account is touched.
-        $script = $this->pmssLibraryFixture('AddUserSystemUserRollbackFixture', 'scripts/lib/user/add/failureRollback.php',
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('AddUserSystemUserRollbackFixture', 'scripts/lib/user/add/failureRollback.php',
             ' require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function runProvisionStep($description, $command) {
     $GLOBALS['steps'][] = [$description, $command];
@@ -44,8 +56,7 @@ function pmssUserConfigNormaliseToggleValue($user, $key) {
     // A successful create reaches policy setup; stop before later provisioning.
     throw new \RuntimeException('success boundary');
 }
-PHP, ['systemUserCreate.php']);
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+PHP, ['systemUserCreate.php']).'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as [$rc, $account, $home]) {
     $GLOBALS['rc'] = $rc;
@@ -65,19 +76,6 @@ foreach ($cases as [$rc, $account, $home]) {
         $GLOBALS['steps'], $GLOBALS['lookups'], $GLOBALS['homes']];
 }
 echo json_encode($results);
-PHP;
-        $expected = [];
-        foreach ($cases as [$rc, $account, $home]) {
-            $armed = $rc === 0 || ($rc === -1 && ($account || $home));
-            $fatal = $rc === 0 ? null : ['FAIL', 'Create system user failed; aborting provisioning', 'useradd_failed'];
-            $expected[] = [
-                $rc === 0 ? 'success boundary' : 'failure boundary', $fatal,
-                $rc !== 0 && $armed, $armed, $armed,
-                [['Create system user', "useradd --skel /etc/skel -m 'fixtur01'"]],
-                $rc === -1 ? ['fixtur01'] : [],
-                $rc === -1 && !$account ? ['/home/fixtur01'] : [],
-            ];
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

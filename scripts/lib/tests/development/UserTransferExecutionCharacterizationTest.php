@@ -9,7 +9,7 @@ class UserTransferExecutionCharacterizationTest extends LibraryFixtureTestCase
 {
     public function testExecutionPreservesFailurePrefixesAndCleanupState(): void
     {
-        $script = $this->pmssLibraryFixture('TransferExecutionFixture', 'scripts/lib/userTransfer/execution.php',
+        $results = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('TransferExecutionFixture', 'scripts/lib/userTransfer/execution.php',
             ' require_once '.var_export(dirname(__DIR__, 2).'/userTransfer.php', true).';'.<<<'PHP'
 class RuntimeException extends \RuntimeException {}
 class UserConfigStore {}
@@ -42,8 +42,7 @@ function pmssUserTransferRecordCompletion(...$args) {
     runStep('record', '');
     if (isset($GLOBALS['failures']['record'])) throw new RuntimeException('record failed', 1);
 }
-PHP);
-        $script .= <<<'PHP'
+PHP).<<<'PHP'
 $results = [];
 foreach ([[], ['Validating remote SSH authentication' => 255], ['Reading source ownership ranges' => 255],
     ['Holding source Eternals' => 1], ['target hold' => 1], ['docker' => 1], ['Pulling home data' => 23],
@@ -66,8 +65,7 @@ foreach ([[], ['Validating remote SSH authentication' => 255], ['Reading source 
         $GLOBALS['passes'], $GLOBALS['logs'], $cfg];
 }
 echo json_encode($results);
-PHP;
-        $results = $this->pmssRunInlinePhpJson($script);
+PHP);
         $steps = ['Validating remote SSH authentication', 'Reading source ownership ranges',
             'Probing target account user namespace', 'Probing source account user namespace', 'newest',
             'Pulling home data', 'Holding source Eternals', 'target hold', 'Pulling volatile data',
