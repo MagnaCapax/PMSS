@@ -95,9 +95,8 @@ class UserSkeletonDeliveryCharacterizationTest extends FunctionObservationTestCa
             ['legacy', [], 'legacy'],
         ] as [$content, $pairs, $expected]) {
             $replacements = array_map(static function ($pair): array { return ['legacy' => $pair[0], 'patched' => $pair[1]]; }, $pairs);
-            $script = '$GLOBALS["content"] = '.var_export($content, true).';'
-                .'pmssUserPatchWritableStrings("/fixture/home/fixtur01/file", '.var_export($replacements, true).');';
-            $result = $this->trace('pmssUserPatchWritableStrings', $script);
+            $result = $this->trace('pmssUserPatchWritableStrings', '$GLOBALS["content"] = '.var_export($content, true).';'
+                .'pmssUserPatchWritableStrings("/fixture/home/fixtur01/file", '.var_export($replacements, true).');');
             $this->pmssAssertArraySubsetSame(['content' => $expected, 'events' => $expected !== $content ? [['write']] : []], $result);
         }
     }
@@ -141,8 +140,8 @@ PHP;
         if ($entry === 'pmssUserPatchWritableStrings') {
             $script = str_replace("function pmssUserPatchWritableStrings(\$path, \$patches) { \$GLOBALS['events'][] = ['patch', \$path, count(\$patches)]; }", '', $script);
         }
-        $script = $this->pmssObservationFunctionsFixture('UserSkeletonDeliveryFixture', array_merge($entry === 'pmssUserPatchWritableStrings'
-            ? ['pmssUserPatchWritableFile'] : [], ['pmssUserPanelHelperFiles', $entry]), $script, []);
-        return $this->pmssRunInlinePhpJson($script.$call.'echo json_encode(array_intersect_key($GLOBALS, array_flip(["files", "events", "content", "rc"])));');
+        return $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('UserSkeletonDeliveryFixture', array_merge($entry === 'pmssUserPatchWritableStrings'
+            ? ['pmssUserPatchWritableFile'] : [], ['pmssUserPanelHelperFiles', $entry]), $script, [])
+            .$call.'echo json_encode(array_intersect_key($GLOBALS, array_flip(["files", "events", "content", "rc"])));');
     }
 }

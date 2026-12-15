@@ -11,7 +11,7 @@ class DirectoryConvergenceCharacterizationTest extends FunctionObservationTestCa
     private function runFixture(array $options): array
     {
         // The same public-API trace can characterize the unsplit implementation on the testing VM.
-        $script = $this->pmssObservationFunctionsFixture('DirectoryConvergenceFixture',
+        return $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('DirectoryConvergenceFixture',
             array_filter(['pmssEnsureDir', 'pmssDirectoryManagedEnsure'], 'function_exists'), <<<'PHP'
 function function_exists($name) { return strpos($name, 'posix_') === 0 || \function_exists($name); }
 function posix_geteuid() { return $GLOBALS['options']['root'] ? 0 : 99; }
@@ -35,8 +35,8 @@ function mkdir($path, $mode) { throw new \RuntimeException('unexpected creation'
 function pmssAccountDirectoryEnsure(...$arguments) {
     return observe(['delegate', array_slice($arguments, 0, 5)], false, 'delegate');
 }
-PHP);
-        $script .= '$GLOBALS["options"] = '.var_export($options + [
+PHP
+        ).'$GLOBALS["options"] = '.var_export($options + [
             'root' => true, 'mode' => 0700, 'uid' => 77, 'gid' => 88,
             'chmod' => true, 'chown' => true, 'chgrp' => true, 'throwGroup' => '',
         ], true).';'.<<<'PHP'
@@ -46,8 +46,7 @@ $GLOBALS['faults'] = ['chgrp' => empty($GLOBALS['options']['throwGroup']) ? null
     [$GLOBALS['options']['path'] ?? '/fixture/leaf', 0755, 'fixtur01', 'fixtur02',
         static function ($message) { observe(['log', $message], null, 'log'); }, 0751]]);
 echo json_encode([$result, $events, $caught !== null && $caught === $GLOBALS['failure']]);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 
     public function testMetadataReadsAndRepairsKeepOrderAndOneOwnershipNote(): void

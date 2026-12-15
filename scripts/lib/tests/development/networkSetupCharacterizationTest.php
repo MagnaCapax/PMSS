@@ -84,7 +84,8 @@ RULES;
             [['interface' => 'bad!'], '', '', null, "Error: Unsafe configured network interface\n", ['setupNetwork: unsafe configured interface name'], ['normalize:bad!']],
             [[], '', '', null, "Error: Could not determine primary interface\n", [], ['primary']],
         ] as [$config, $primary, $routes, $result, $stdout, $logs, $calls]) {
-            $script = $this->pmssLibraryFixture('NetworkSetupFixture', 'scripts/lib/network/uplink.php',
+            $this->assertSame(compact('result', 'stdout', 'logs', 'calls'), $this->pmssRunInlinePhpJson(
+                $this->pmssLibraryFixture('NetworkSetupFixture', 'scripts/lib/network/uplink.php',
                 ' require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function detectPrimaryInterface() { $GLOBALS['calls'][] = 'primary'; return $GLOBALS['input']['primary']; }
 function pmssNetworkInterfaceNameNormalize($name) {
@@ -99,9 +100,7 @@ function getLinkSpeed($name) { $GLOBALS['calls'][] = 'speed:'.$name; return 1000
 function getDetectedLinkSpeed($name) { $GLOBALS['calls'][] = 'detected:'.$name; return 10000; }
 function logMessage($message) { $GLOBALS['logs'][] = $message; }
 PHP
-            );
-            $script .= '$GLOBALS["input"] = '.var_export(compact('config', 'primary', 'routes'), true).';';
-            $script .= <<<'PHP'
+                ).'$GLOBALS["input"] = '.var_export(compact('config', 'primary', 'routes'), true).';'.<<<'PHP'
 $GLOBALS['calls'] = $GLOBALS['logs'] = [];
 $GLOBALS['result'] = null;
 // A shutdown capture also freezes the legacy die(message) success exit and stdout.
@@ -109,8 +108,7 @@ $GLOBALS['result'] = null;
     return json_encode(['result' => $GLOBALS['result'], 'stdout' => $output, 'logs' => $GLOBALS['logs'], 'calls' => $GLOBALS['calls']]);
 });
 $GLOBALS['result'] = networkSetupUplinkRead($GLOBALS['input']['config']);
-PHP;
-            $this->assertSame(compact('result', 'stdout', 'logs', 'calls'), $this->pmssRunInlinePhpJson($script));
+PHP));
         }
     }
 }

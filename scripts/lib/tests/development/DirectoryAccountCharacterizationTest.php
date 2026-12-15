@@ -9,7 +9,7 @@ class DirectoryAccountCharacterizationTest extends FunctionObservationTestCase
 {
     private function runFixture(array $options): array
     {
-        $script = $this->pmssObservationFunctionsFixture('DirectoryAccountFixture', ['pmssAccountDirectoryEnsure'], <<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('DirectoryAccountFixture', ['pmssAccountDirectoryEnsure'], <<<'PHP'
 function pmssPathTargetIsSafe(...$arguments) { return true; }
 function pmssPathSegmentsAreSafe(...$arguments) { return true; }
 function is_dir($path) { return true; }
@@ -20,15 +20,14 @@ function lstat($path) { return $GLOBALS['options']['existing'] ? ['mode' => 0700
 function pmssAccountPathRun($user, $home, $paths, $command) {
     return observe([$user, $home, $paths, $command], $GLOBALS['options']['success'], 'run');
 }
-PHP);
-        $script .= '$GLOBALS["options"] = '.var_export($options + [
+PHP
+        ).'$GLOBALS["options"] = '.var_export($options + [
             'existing' => false, 'success' => true, 'path' => '/fixture/one/two', 'mode' => 0755,
         ], true).';'.<<<'PHP'
 echo json_encode(operationObserve(__NAMESPACE__.'\\pmssAccountDirectoryEnsure',
     ['fixtur01', '/fixture/', $GLOBALS['options']['path'], $GLOBALS['options']['mode'], 0751,
         static function ($message) { observe(['log', $message], null, 'log'); }]));
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 
     public function testNestedCommandsKeepParentsBeforeLeafAndTheirExactModes(): void
