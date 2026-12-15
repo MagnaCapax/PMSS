@@ -691,6 +691,22 @@ does not preserve that ownership contract when decomposing the shared dispatcher
 Both contracts matter when assessing removal of the shared dispatch branch;
 counting only concrete runtime subclasses does not establish that it is dead.
 
+Input preparation also retains two distinct line-count policies.
+`PmssUserStatsProcessor::loadStatsDataLines()` counts with default `array_filter()`,
+which excludes the string `"0"`; traffic requests trimming there and resources do
+not. `resourceStatistics::collectWindowResultsFromData()` independently trims and
+uses `pmssNonEmptyStrings()`, which retains `"0"` for parsing and parse-error
+reporting. Its public direct-call path therefore cannot inherit the shared
+loader's count policy without changing behavior. Both paths require at least two
+candidate lines before parsing, rather than two successfully parsed samples.
+
+The 2026-12-15 whole-tree recheck established no substantial safe reduction across
+the reviewed statistics, backup, tracker-cleaner, installer and configuration
+owners within 20 files/2,000 changed lines. The uncertainty stop applies: runtime
+LOC delta 0; concepts delta 0; no new behavior lock; simplification remains unmet.
+Only this documentation changed. Diff/whitespace review applies; no PHP/shell
+files or symbols changed. Test execution stays on the testing VM/CI.
+
 The 2026-12-12 recheck also inspected older account-statistics collection,
 configuration backups, resource/traffic projections and web configuration
 generation beyond the recent-file candidates. Returning to dispatch confirmed
