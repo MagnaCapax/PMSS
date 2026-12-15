@@ -226,6 +226,38 @@ class GeoipPluginEndpointTest extends TestCase
         $this->assertTrue(strpos($answer['js'], 'plugin.retrieveHost = true;') !== false, $answer['js']);
     }
 
+    /** An existing account holds the old plugin files; the update run must bring the three new ones. */
+    public function testUpdateRunDeliversTheReaderToAnExistingAccount(): void
+    {
+        $skel = $this->pmssMakeTempDir('pmss-geoip-skel-');
+        $homes = $this->pmssMakeTempDir('pmss-geoip-homes-');
+        $user = $this->pmssCurrentOwner();
+        $home = $homes.'/'.$user;
+        $this->pmssEnsureDir($home);
+        $entries = [];
+        preg_match_all("#'(www/rutorrent/plugins/geoip/[a-zA-Z.]+)'#", (string) file_get_contents($this->pmssRepoPath('scripts/lib/update/users/filesystem.php')), $entries);
+        $this->assertSame(['www/rutorrent/plugins/geoip/geoipdat.php', 'www/rutorrent/plugins/geoip/init.php', 'www/rutorrent/plugins/geoip/lookup.php'], $entries[1]);
+        foreach ($entries[1] as $relative) {
+            $shipped = (string) file_get_contents($this->pmssRepoPath('etc/skel/'.$relative));
+            $this->pmssWriteRelativeFile($skel, $relative, $shipped);
+            if (basename($relative) !== 'geoipdat.php') {
+                // The account's copy predates the change: no include of the reader.
+                $old = preg_replace('/^\s*@include_once\( "geoipdat.php" \);\R/m', '', $shipped);
+                $this->assertTrue($old !== $shipped);
+                $this->pmssWriteRelativeFile($home, $relative, $old);
+            }
+        }
+        $this->pmssWithEnv(['PMSS_SKEL_DIR' => $skel, 'PMSS_HOME_DIR' => $homes], function () use ($entries, $user): void {
+            foreach ($entries[1] as $relative) {
+                \updateUserFile($relative, $user);
+                \updateUserFile($relative, $user); // second run changes nothing
+            }
+        });
+        foreach ($entries[1] as $relative) {
+            $this->assertSame(file_get_contents($skel.'/'.$relative), file_get_contents($home.'/'.$relative), $relative);
+        }
+    }
+
     public function testAnotherAccountsCopyIsNotTouchedByAnAccountsUpdate(): void
     {
         $skel = $this->pmssMakeTempDir('pmss-geoip-skel-');

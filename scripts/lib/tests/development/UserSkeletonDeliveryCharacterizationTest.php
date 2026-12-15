@@ -27,7 +27,7 @@ class UserSkeletonDeliveryCharacterizationTest extends FunctionObservationTestCa
     {
         $result = $this->trace('pmssUserApplySkeletonFiles', 'pmssUserApplySkeletonFiles(["user" => "fixtur01", "home" => "/fixture/home/fixtur01"]);');
         // Pin the helpers added by 9fd9423cc separately; keep the original 161-entry digest intact.
-        $this->assertSame(176, count($result['files']));
+        $this->assertSame(179, count($result['files']));
         $this->pmssAssertArraySubsetSame([5 => 'bin/mediaStackProwlarr.sh', 6 => 'bin/mediaStackRadarr.sh',
             134 => 'www/statsCgroup.php', 135 => 'www/statsServer.php', 136 => 'www/statsMemoryRender.php',
             137 => 'www/statsLiveModel.php', 138 => 'www/statsLiveVisual.php', 139 => 'www/stats.php',
@@ -35,9 +35,13 @@ class UserSkeletonDeliveryCharacterizationTest extends FunctionObservationTestCa
             142 => 'www/statsAccountResources.php',
             153 => 'www/rutorrent/plugins/erasedata/listGuard.php', 154 => 'www/rutorrent/plugins/erasedata/shared.php',
             155 => 'www/rutorrent/plugins/erasedata/update.php', 156 => 'www/rutorrent/plugins/erasedata/fin.sh',
-            157 => 'www/rutorrent/plugins/erasedata/action.php'], $result['files']);
+            157 => 'www/rutorrent/plugins/erasedata/action.php',
+            158 => 'www/rutorrent/plugins/geoip/geoipdat.php', 159 => 'www/rutorrent/plugins/geoip/init.php',
+            160 => 'www/rutorrent/plugins/geoip/lookup.php'], $result['files']);
         $legacyFiles = $result['files'];
-        // The erasedata list guard, matcher, worker, writer and action sit right after plugins/theme/conf.php.
+        // The geoip reader and its two plugin files sit right after the erasedata files; the erasedata list guard, matcher, worker,
+        // writer and action sit right after plugins/theme/conf.php.
+        array_splice($legacyFiles, 158, 3);
         array_splice($legacyFiles, 153, 5);
         // The Info resources table helpers (ADR 0362) sit right after stats.php.
         array_splice($legacyFiles, 140, 3);

@@ -190,6 +190,10 @@ PHP;
         'www/rutorrent/plugins/erasedata/update.php',
         'www/rutorrent/plugins/erasedata/fin.sh',
         'www/rutorrent/plugins/erasedata/action.php',
+        // Country flags: Debian 12 lost the php-geoip extension; deliver the reader to existing accounts.
+        'www/rutorrent/plugins/geoip/geoipdat.php',
+        'www/rutorrent/plugins/geoip/init.php',
+        'www/rutorrent/plugins/geoip/lookup.php',
         'www/welcome.php',
         'www/welcomeAnnouncements.php',
         'www/userTrafficLimit.php',
