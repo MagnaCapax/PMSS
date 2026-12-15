@@ -8,7 +8,22 @@ class TerminateUserResumeTest extends LibraryFixtureTestCase
 {
     public function testLeftoverProofMatrix(): void
     {
-        $script = $this->pmssLibraryFixture('ResumeProofFixture', 'scripts/lib/user/termination/filesystem.php', <<<'PHP'
+        $cases = ['none' => 'nothing_to_resume', 'home_stat_failed' => 'lookup_failed',
+            'home_only' => '', 'backup_only' => '', 'superseded_only' => '', 'all' => '', 'enoent' => '',
+            'symlink0' => 'symlink', 'symlink1' => 'symlink', 'symlink2' => 'symlink',
+            'foreign0' => 'not_same_fs', 'foreign1' => 'not_same_fs', 'foreign2' => 'not_same_fs',
+            'redirected' => 'unsafe_path', 'file' => 'not_directory', 'root' => 'uid_out_of_range',
+            'low' => 'uid_out_of_range', 'mismatch' => 'owner_mismatch',
+            'missing_posix_getpwnam' => 'lookup_failed', 'missing_posix_getpwuid' => 'lookup_failed',
+            'missing_posix_get_last_error' => 'lookup_failed', 'unreadable' => 'lookup_failed',
+            'read_failed' => 'lookup_failed', 'name_exception' => 'lookup_failed', 'uid_error' => 'lookup_failed',
+            'name_present' => 'lookup_failed', 'lookup_errno' => 'lookup_failed', 'malformed' => 'lookup_failed',
+            'reassigned' => 'uid_reassigned:liveuser'];
+        $expected = [];
+        foreach ($cases as $reason) $expected[] = ['uid' => $reason === '' ? 1000 : null, 'reason' => $reason];
+        $expected[] = $expected[] = ['uid' => null, 'reason' => 'unsafe_path'];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('ResumeProofFixture',
+            'scripts/lib/user/termination/filesystem.php', <<<'PHP'
 function pmssUsernameIsValid($name) { return $name === 'user1234'; }
 function stat($path) { return $GLOBALS['case'] === 'home_stat_failed' ? false : ['dev' => 7]; }
 function lstat($path) {
@@ -36,37 +51,16 @@ function posix_getpwuid($uid) {
     return false;
 }
 function posix_get_last_error() { return $GLOBALS['case'] === 'lookup_errno' ? 5 : ($GLOBALS['case'] === 'enoent' ? 2 : 0); }
-PHP);
-        $cases = ['none' => 'nothing_to_resume', 'home_stat_failed' => 'lookup_failed',
-            'home_only' => '', 'backup_only' => '', 'superseded_only' => '', 'all' => '', 'enoent' => '',
-            'symlink0' => 'symlink', 'symlink1' => 'symlink', 'symlink2' => 'symlink',
-            'foreign0' => 'not_same_fs', 'foreign1' => 'not_same_fs', 'foreign2' => 'not_same_fs',
-            'redirected' => 'unsafe_path', 'file' => 'not_directory', 'root' => 'uid_out_of_range',
-            'low' => 'uid_out_of_range', 'mismatch' => 'owner_mismatch',
-            'missing_posix_getpwnam' => 'lookup_failed', 'missing_posix_getpwuid' => 'lookup_failed',
-            'missing_posix_get_last_error' => 'lookup_failed', 'unreadable' => 'lookup_failed',
-            'read_failed' => 'lookup_failed', 'name_exception' => 'lookup_failed', 'uid_error' => 'lookup_failed',
-            'name_present' => 'lookup_failed', 'lookup_errno' => 'lookup_failed', 'malformed' => 'lookup_failed',
-            'reassigned' => 'uid_reassigned:liveuser'];
-        $script .= '$paths = ["home" => "/home/user1234", "user_backup" => "/home/backup-user1234",'
-            .'"user_backup_superseded" => "/home/backup-user1234.superseded"]; $results = [];';
-        $script .= 'foreach ('.var_export(array_keys($cases), true).' as $case) $results[] = pmssTerminateUserResumeUid("user1234", $paths);';
-        $script .= '$case = "all"; $results[] = pmssTerminateUserResumeUid("../root", $paths);'
-            .'$paths["home"] = "/home/user12345"; $results[] = pmssTerminateUserResumeUid("user1234", $paths); echo json_encode($results);';
-        $expected = [];
-        foreach ($cases as $reason) $expected[] = ['uid' => $reason === '' ? 1000 : null, 'reason' => $reason];
-        $expected[] = $expected[] = ['uid' => null, 'reason' => 'unsafe_path'];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP
+        ).'$paths = ["home" => "/home/user1234", "user_backup" => "/home/backup-user1234",'
+            .'"user_backup_superseded" => "/home/backup-user1234.superseded"]; $results = [];'
+            .'foreach ('.var_export(array_keys($cases), true).' as $case) $results[] = pmssTerminateUserResumeUid("user1234", $paths);'
+            .'$case = "all"; $results[] = pmssTerminateUserResumeUid("../root", $paths);'
+            .'$paths["home"] = "/home/user12345"; $results[] = pmssTerminateUserResumeUid("user1234", $paths); echo json_encode($results);'));
     }
 
     public function testRunningTerminateUsesExactArgvAndExcludesSelf(): void
     {
-        $script = $this->pmssLibraryFixture('ResumeProcessFixture', 'scripts/lib/user/termination/filesystem.php', <<<'PHP'
-function glob($pattern, $flags) { return $GLOBALS['paths']; }
-function getmypid() { return 42; }
-function file_get_contents($path) { return $GLOBALS['raw']; }
-function is_dir($path) { return $GLOBALS['exists']; }
-PHP);
         $cases = [
             [false, '', true, null], [[], '', true, null],
             [['/proc/42'], "php\0/scripts/terminateUser.php\0user1234\0", true, false],
@@ -78,9 +72,15 @@ PHP);
             [['/proc/43'], "php\0/scripts/other.php\0user1234\0", true, false],
             [['/proc/43'], '', true, false], [['/proc/43'], false, true, null], [['/proc/43'], false, false, false],
         ];
-        $script .= '$results = []; foreach ('.var_export($cases, true).' as [$paths, $raw, $exists])'
-            .' $results[] = pmssTerminateUserResumeRunning("user1234"); echo json_encode($results);';
-        $this->assertSame(array_column($cases, 3), $this->pmssRunInlinePhpJson($script));
+        $this->assertSame(array_column($cases, 3), $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('ResumeProcessFixture',
+            'scripts/lib/user/termination/filesystem.php', <<<'PHP'
+function glob($pattern, $flags) { return $GLOBALS['paths']; }
+function getmypid() { return 42; }
+function file_get_contents($path) { return $GLOBALS['raw']; }
+function is_dir($path) { return $GLOBALS['exists']; }
+PHP
+        ).'$results = []; foreach ('.var_export($cases, true).' as [$paths, $raw, $exists])'
+            .' $results[] = pmssTerminateUserResumeRunning("user1234"); echo json_encode($results);'));
     }
 
     /** Exercise the real libc/PHP absent-record errno, with only filesystem metadata stubbed. */
@@ -90,15 +90,15 @@ PHP);
         $uid = 2000000;
         while (posix_getpwuid($uid) !== false) ++$uid;
         if (posix_getpwnam('qatstzz') !== false) throw new SkipTest('Fixture name already assigned');
-        $script = $this->pmssLibraryFixture('ResumeNativeNssFixture', 'scripts/lib/user/termination/filesystem.php',
+        $this->assertSame(['uid' => $uid, 'reason' => ''], $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('ResumeNativeNssFixture',
+            'scripts/lib/user/termination/filesystem.php',
             ' $uid = '.$uid.';'.<<<'PHP'
 function pmssUsernameIsValid($name) { return $name === 'qatstzz'; }
 function stat($path) { return ['dev' => 7]; }
 function lstat($path) { return ['dev' => 7, 'mode' => 0040700, 'uid' => $GLOBALS['uid']]; }
 function realpath($path) { return $path; }
-PHP);
-        $script .= 'echo json_encode(pmssTerminateUserResumeUid("qatstzz", ["home" => "/home/qatstzz",'
-            .'"user_backup" => "/home/backup-qatstzz", "user_backup_superseded" => "/home/backup-qatstzz.superseded"]));';
-        $this->assertSame(['uid' => $uid, 'reason' => ''], $this->pmssRunInlinePhpJson($script));
+PHP
+        ).'echo json_encode(pmssTerminateUserResumeUid("qatstzz", ["home" => "/home/qatstzz",'
+            .'"user_backup" => "/home/backup-qatstzz", "user_backup_superseded" => "/home/backup-qatstzz.superseded"]));'));
     }
 }

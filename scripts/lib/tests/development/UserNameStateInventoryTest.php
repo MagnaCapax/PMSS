@@ -38,15 +38,19 @@ class UserNameStateInventoryTest extends LibraryFixtureTestCase
         file_put_contents($root.'/fixtureBucket/fixtur01', 'old state');
         file_put_contents($root.'/fixtureBucket/fixtur02', 'neighbor');
         $roots = array_fill_keys(array('iops', 'usage', 'cache', 'cron', 'cron_legacy', 'screen', 'linger'), $root);
-        $script = ' require_once '.var_export($this->pmssRepoPath('scripts/lib/user/terminationCleanup.php'), true).';';
-        $script .= '$GLOBALS["roots"] = '.var_export($roots, true).';';
         // Change inventory data alone: neither lifecycle consumer knows this bucket's name.
         $source = $this->pmssReadRepoFile('scripts/lib/user/nameState.php');
         $source = str_replace("'iopsLimits/'.\$username,", "'fixtureBucket/'.\$username, 'iopsLimits/'.\$username,", $source);
         $source = str_replace('$roots += array(', '$roots += $GLOBALS["roots"]; $roots += array(', $source);
         $source = str_replace('__DIR__', var_export($this->pmssRepoPath('scripts/lib/user'), true), $source);
-        $script .= 'eval('.var_export('namespace NameStateFixture;'.substr($source, 5), true).');';
-        $script .= <<<'PHP'
+        $this->assertSame(array(
+            array('username_state_residue', array('Username state requires remove before reuse: '.$root.'/fixtureBucket/fixtur01')),
+            false, true, true, true, true, false, array(), 'neighbor',
+        ), $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('NameStateFixture',
+            ['scripts/lib/user/termination/filesystem.php', 'scripts/lib/user/add/preflight.php'],
+            ' require_once '.var_export($this->pmssRepoPath('scripts/lib/user/terminationCleanup.php'), true).';'
+            .'$GLOBALS["roots"] = '.var_export($roots, true).';'
+            .'eval('.var_export('namespace NameStateFixture;'.substr($source, 5), true).');'.<<<'PHP'
 class users {}
 function pmssUserAccountLookup($name) { return $GLOBALS['live'] ? ['uid' => 1234] : null; }
 function pmssPasswdEntryLookup($name) { return null; }
@@ -54,11 +58,10 @@ function pmssUserCronSpoolRemoveOrphan($path, $lookup) { return ['status' => 'ab
 function pmssUserLifecycleContextLogStatusMessage($a, $p, $u, $s, $m, $x = []) {}
 function logProvisionMessage($message) { $GLOBALS['messages'][] = $message; }
 function pmssAddUserFatalExit($status, $message, $reason) { throw new \RuntimeException($reason); }
-PHP;
-        $script = $this->pmssLibraryFixture('NameStateFixture', ['scripts/lib/user/termination/filesystem.php', 'scripts/lib/user/add/preflight.php'], $script, ['completion.php']);
-        $script .= '$root = '.var_export($root, true).';';
-        $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';';
-        $script .= <<<'PHP'
+PHP
+            , ['completion.php'])
+            .'$root = '.var_export($root, true).';'
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 $out = []; $live = false; $messages = [];
 [, $error] = \pmssTestingOperationMessageCapture(__NAMESPACE__.'\\pmssAddUserEnsurePreflightState', [new users(), ['name' => 'fixtur01'], $root.'/absent'], \RuntimeException::class);
 if ($error !== null) $out[] = [$error, $messages];
@@ -75,11 +78,7 @@ pmssAddUserEnsurePreflightState(new users(), ['name' => 'fixtur01'], $root.'/abs
 $out[] = $messages;
 $out[] = file_get_contents($root.'/fixtureBucket/fixtur02');
 echo json_encode($out);
-PHP;
-        $this->assertSame(array(
-            array('username_state_residue', array('Username state requires remove before reuse: '.$root.'/fixtureBucket/fixtur01')),
-            false, true, true, true, true, false, array(), 'neighbor',
-        ), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testBothEntryPointsConsumeTheInventory(): void

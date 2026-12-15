@@ -71,8 +71,7 @@ function fclose($handle) {
     return \fclose($handle);
 }
 PHP
-            ."require {$runtime};");
-        $script .= '$root = '.var_export($root, true).';';
+            ."require {$runtime};").'$root = '.var_export($root, true).';';
         foreach (['ordinary', 'empty', 'short', 'read-failure', 'open-failure', 'exception', 'error'] as $case)
         foreach ([false, true] as $retired) {
             $events = [['open', 'target.php', 'rb']];
