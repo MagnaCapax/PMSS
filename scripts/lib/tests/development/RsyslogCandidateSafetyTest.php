@@ -8,34 +8,6 @@ class RsyslogCandidateSafetyTest extends InputObservationTestCase
 {
     public function testCandidateCleanupCoversPreparationAndPreservesOperationOrder(): void
     {
-        $script = $this->pmssObservationLibraryFixture('RsyslogCandidateFixture',
-            'scripts/lib/update/services/logging/rsyslog.php', <<<'PHP'
-function pmssResolvePathFromEnv(...$args) { return '/fixture/rsyslog.conf'; }
-function pmssReadRegularFileContents($path) { return "module(load=\"imklog\")\n"; }
-function pmssManagedPathIsSafe(...$args) { return true; }
-function tempnam($dir, $prefix) {
-    observe('allocate');
-    $GLOBALS['allocation'] = [$dir, $prefix];
-    if ($GLOBALS['case'] === 'allocate-false') return false;
-    return $GLOBALS['case'] === 'allocate-empty' ? '' : '/fixture/.pmss-rsyslog-candidate';
-}
-function pmssFileWriteComplete($path, $body) {
-    observe('write');
-    $GLOBALS['writes'][] = [$path, $body];
-    return $GLOBALS['case'] !== 'write-false';
-}
-function chmod($path, $mode) {
-    observe('mode');
-    $GLOBALS['modes'][] = [$path, $mode];
-    return $GLOBALS['case'] !== 'mode-false';
-}
-function unlink($path) { observe('remove'); $GLOBALS['removed'][] = $path; return true; }
-function pmssCreateManagedPathBackup(...$args) { observe('backup'); return '/fixture/backup'; }
-function pmssReplaceUserFilePreservingMetadata($path, $body) { observe('publish'); return true; }
-function pmssSystemdActionSkipReason(...$args) { return 'test'; }
-function pmssSystemdActionSkip(...$args) { observe('restart-gate'); return true; }
-PHP
-            , ['caseKinds', 'observe']);
         $warnings = [
             'allocate-false' => '[WARN] Unable to prepare rsyslog configuration candidate',
             'allocate-empty' => '[WARN] Unable to prepare rsyslog configuration candidate',
@@ -80,7 +52,35 @@ PHP
                 [true, $events, $removed, $fault === 'allocate' ? null : ['/fixture', '.pmss-rsyslog-'],
                     $writes, $modes, $validation, $messages]));
         }
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('RsyslogCandidateFixture',
+            'scripts/lib/update/services/logging/rsyslog.php', <<<'PHP'
+function pmssResolvePathFromEnv(...$args) { return '/fixture/rsyslog.conf'; }
+function pmssReadRegularFileContents($path) { return "module(load=\"imklog\")\n"; }
+function pmssManagedPathIsSafe(...$args) { return true; }
+function tempnam($dir, $prefix) {
+    observe('allocate');
+    $GLOBALS['allocation'] = [$dir, $prefix];
+    if ($GLOBALS['case'] === 'allocate-false') return false;
+    return $GLOBALS['case'] === 'allocate-empty' ? '' : '/fixture/.pmss-rsyslog-candidate';
+}
+function pmssFileWriteComplete($path, $body) {
+    observe('write');
+    $GLOBALS['writes'][] = [$path, $body];
+    return $GLOBALS['case'] !== 'write-false';
+}
+function chmod($path, $mode) {
+    observe('mode');
+    $GLOBALS['modes'][] = [$path, $mode];
+    return $GLOBALS['case'] !== 'mode-false';
+}
+function unlink($path) { observe('remove'); $GLOBALS['removed'][] = $path; return true; }
+function pmssCreateManagedPathBackup(...$args) { observe('backup'); return '/fixture/backup'; }
+function pmssReplaceUserFilePreservingMetadata($path, $body) { observe('publish'); return true; }
+function pmssSystemdActionSkipReason(...$args) { return 'test'; }
+function pmssSystemdActionSkip(...$args) { observe('restart-gate'); return true; }
+PHP
+            , ['caseKinds', 'observe'])
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as [$case, $fault])
 foreach (caseKinds([$fault => 'candidate boundary failure'], $fault !== '') as $type) {
@@ -103,7 +103,6 @@ foreach (caseKinds([$fault => 'candidate boundary failure'], $fault !== '') as $
         $GLOBALS['allocation'], $GLOBALS['writes'], $GLOBALS['modes'], $validation, $messages];
 }
 echo json_encode($results);
-PHP;
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

@@ -8,7 +8,7 @@ class ManagedPathRefreshCharacterizationTest extends InputObservationTestCase
 {
     public function testRefreshAndInstallOutcomeMatrix(): void
     {
-        $script = $this->pmssObservationLibraryFixture('ManagedRefreshFixture', 'scripts/lib/update/managedPath.php', <<<'PHP'
+        $rows = $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('ManagedRefreshFixture', 'scripts/lib/update/managedPath.php', <<<'PHP'
 function record($event, $result) { return observe($event, $result, $event[0]); }
 function pmssReadRegularFileContents($path) { return record(['read', $path], $GLOBALS['existing']); }
 function pmssDirEnsureExists($path, $mode) { return record(['ensure', $path, $mode], $GLOBALS['case'] !== 'mkdir-failed'); }
@@ -17,8 +17,7 @@ function is_link($path) { return record(['link', $path], $GLOBALS['case'] === 's
 function pmssUserFilePathIsSafe($path) { return record(['safe', $path], !in_array($GLOBALS['case'], ['unsafe-target', 'identical-unsafe'], true)); }
 function pmssAtomicWriteFile($path, $bytes, $mode) { return record(['atomic', $path, $bytes, $mode], $GLOBALS['case'] !== 'write-failed'); }
 function pmssWriteManagedFile($path, $bytes, $owner, $group, $mode) { return record(['owned', $path, $bytes, $owner, $group, $mode], true); }
-PHP, ['observe', 'operationObserve'], ['managedPathWrite.php', 'managedPathRefresh.php']);
-        $script .= <<<'PHP'
+PHP, ['observe', 'operationObserve'], ['managedPathWrite.php', 'managedPathRefresh.php']).<<<'PHP'
 $rows = [];
 $bytes = "value\0\n";
 $options = ['skipMessage' => 'same', 'successMessage' => 'changed'];
@@ -46,8 +45,7 @@ foreach (['missing', 'changed', 'identical', 'empty', 'mkdir-failed', 'unsafe-di
     $bytes = "value\0\n";
 }
 echo json_encode($rows);
-PHP;
-        $rows = $this->pmssRunInlinePhpJson($script);
+PHP);
         $bytes = "value\0\n";
         $read = [['read', '/fixture/config']];
         $ensure = ['ensure', '/fixture', 0755];

@@ -39,10 +39,17 @@ class StorageBenchmarkFileSafetyTest extends InputObservationTestCase
             ['dev' => 7, 'ino' => null], ['dev' => null, 'ino' => null],
             ['dev' => 7, 'ino' => 19, 'size' => 0], ['dev' => 0, 'ino' => 0]];
         // All filesystem operations are intercepted; only memory streams are opened.
-        $script = "namespace BenchmarkFileSnapshotFixture;\nrequire_once ".
+        $expected = [];
+        foreach ($snapshots as $index => $snapshot) {
+            $reserved = $index === 7 ? ['dev' => 7, 'ino' => 19] : ($index === 8 ? ['dev' => 0, 'ino' => 0] : null);
+            $expectedCleanups = array_fill(0, 8, [false, 0]);
+            if ($index >= 7) $expectedCleanups[$index === 7 ? 5 : 6] = [true, 1];
+            $expected[] = [$reserved, 1, false, $expectedCleanups];
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson("namespace BenchmarkFileSnapshotFixture;\nrequire_once ".
             var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).";\n"
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/processFixtureCapture.php', true).';';
-        $script .= <<<'PHP'
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/processFixtureCapture.php', true).';'
+            .<<<'PHP'
 function fopen($path, $mode) { return $GLOBALS['handle'] = \pmssTestingMemoryStreamCreate(); }
 function fstat($handle) { return $GLOBALS['snapshot']; }
 function fclose($handle) { ++$GLOBALS['closes']; return \fclose($handle); }
@@ -51,9 +58,9 @@ function lstat($path) { return $GLOBALS['snapshot']; }
 function unlink($path) { ++$GLOBALS['unlinks']; return true; }
 // A partial fstat result must not emit an undefined-key warning either.
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark/file.php', 'BenchmarkFileSnapshotFixture');
-        $script .= '$snapshots = '.var_export($snapshots, true).';'.<<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark/file.php', 'BenchmarkFileSnapshotFixture')
+            .'$snapshots = '.var_export($snapshots, true).';'.<<<'PHP'
 $rows = [];
 foreach ($snapshots as $snapshot) {
     $GLOBALS['snapshot'] = $snapshot;
@@ -69,21 +76,17 @@ foreach ($snapshots as $snapshot) {
     $rows[] = [$reserved, $GLOBALS['closes'], is_resource($GLOBALS['handle']), $cleanups];
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ($snapshots as $index => $snapshot) {
-            $reserved = $index === 7 ? ['dev' => 7, 'ino' => 19] : ($index === 8 ? ['dev' => 0, 'ino' => 0] : null);
-            $expectedCleanups = array_fill(0, 8, [false, 0]);
-            if ($index >= 7) $expectedCleanups[$index === 7 ? 5 : 6] = [true, 1];
-            $expected[] = [$reserved, 1, false, $expectedCleanups];
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testReservationClosesItsStreamWhenMetadataInspectionThrows(): void
     {
         // Intercept native I/O in a child namespace; never allocate or run a benchmark.
-        $script = $this->pmssObservationLibraryFixture('BenchmarkFileLifetimeFixture', 'scripts/lib/storageBenchmark/file.php',
+        $this->assertSame(array_merge([
+            [null, true, 1, false], [null, true, 1, false],
+            [null, true, 1, false], [null, true, 1, false],
+            [null, true, 1, false], [['dev' => 7, 'ino' => 19], true, 1, false],
+        ], array_fill(0, 18, [null, true, 1, false])), $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('BenchmarkFileLifetimeFixture', 'scripts/lib/storageBenchmark/file.php',
             'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'.<<<'PHP'
 function fopen($path, $mode) { return $GLOBALS['handle'] = \pmssTestingMemoryStreamCreate(); }
 function fstat($handle) { return observe('metadata', $GLOBALS['metadata']); }
@@ -92,8 +95,8 @@ function fclose($handle) {
     return releaseThenObserve('close', $handle, $GLOBALS['closeResult']);
 }
 PHP
-            , ['observe', 'releaseThenObserve']);
-        $script .= <<<'PHP'
+            , ['observe', 'releaseThenObserve'])
+            .<<<'PHP'
 $results = [];
 // A false close cannot certify a reservation or swallow a metadata failure.
 // A thrown close retains PHP's finally precedence over a metadata throwable.
@@ -112,11 +115,6 @@ foreach ([true, false, new \RuntimeException('close failure'), new \Error('close
     }
 }
 echo json_encode($results);
-PHP;
-        $this->assertSame(array_merge([
-            [null, true, 1, false], [null, true, 1, false],
-            [null, true, 1, false], [null, true, 1, false],
-            [null, true, 1, false], [['dev' => 7, 'ino' => 19], true, 1, false],
-        ], array_fill(0, 18, [null, true, 1, false])), $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

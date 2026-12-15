@@ -10,7 +10,7 @@ class RootCleanupAgeInputSafetyTest extends InputObservationTestCase
     /** Intercept scripts/lib/rootCleanup/collect.php discovery and metadata reads. */
     private function fixture(string $body): array
     {
-        $script = $this->pmssObservationLibraryFixture('RootCleanupAgeInputFixture', 'scripts/lib/rootCleanup/collect.php',
+        return $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('RootCleanupAgeInputFixture', 'scripts/lib/rootCleanup/collect.php',
             \pmssTestingDirectoryIteratorSource('[new FileInfo()]', "observe('open', null);").<<<'PHP'
 function is_dir($path) { return observe('directory', true); }
 function glob($pattern) { return observe('glob', [$GLOBALS['path']]); }
@@ -32,8 +32,7 @@ function collect($kind, $days, $now, $mtime = 0) {
     return operationObserve(__NAMESPACE__.'\\'.($kind === 'atop'
         ? 'pmssSafeRootCleanupCollectAtopLogs' : 'pmssSafeRootCleanupCollectRotatedLogs'), [$days, $now]);
 }
-PHP, ['observe', 'operationObserve']);
-        return $this->pmssRunInlinePhpJson($script.$body);
+PHP, ['observe', 'operationObserve']).$body);
     }
 
     /** Reversed retention and overflowing multiplication/subtraction stop before discovery. */

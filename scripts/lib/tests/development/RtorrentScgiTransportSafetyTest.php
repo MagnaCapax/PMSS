@@ -9,7 +9,19 @@ class RtorrentScgiTransportSafetyTest extends InputObservationTestCase
     public function testMalformedPathsStopBeforeFilesystemSocketAndQueueProbes(): void
     {
         $runtime = var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true);
-        $script = $this->pmssObservationLibraryFixture('ScgiPathInputFixture', 'scripts/lib/rtorrent/scgi/transport.php', <<<'PHP'
+        $paths = ['', "\0", "\0/fixture/scgi.socket", "/fixture/scgi\0.socket", "/fixture/scgi.socket\0",
+            '/fixture/scgi.socket', 'relative.socket', '/fixture/slot name.socket', "/fixture/scgi.socket\n"];
+        $expected = [];
+        foreach ($paths as $path) {
+            $invalid = $path === '' || strpos($path, "\0") !== false;
+            // Whitespace is preserved in transport arguments; queue columns retain their old splitting.
+            $snapshot = $invalid || strpos($path, ' ') !== false || strpos($path, "\n") !== false
+                ? null : ['recvQ' => 1, 'sendQ' => 2];
+            $events = $invalid ? [] : [['exists', $path], ['type', $path],
+                ['open', 'unix://'.$path, 0, 7], ['exec', 'ss -xln 2>/dev/null']];
+            $expected[] = [false, $snapshot, $events];
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('ScgiPathInputFixture', 'scripts/lib/rtorrent/scgi/transport.php', <<<'PHP'
 // Record every system boundary; these fixtures never inspect or connect to a host socket.
 function file_exists($path) { return observe(['exists', $path], true, 'exists'); }
 function filetype($path) { return observe(['type', $path], 'socket', 'type'); }
@@ -22,10 +34,8 @@ function exec($command, &$output, &$rc) {
     $rc = 0;
 }
 PHP
-            ."require {$runtime};", ['observe'], ['queue.php']);
-        $paths = ['', "\0", "\0/fixture/scgi.socket", "/fixture/scgi\0.socket", "/fixture/scgi.socket\0",
-            '/fixture/scgi.socket', 'relative.socket', '/fixture/slot name.socket', "/fixture/scgi.socket\n"];
-        $script .= '$paths = '.var_export($paths, true).';'.<<<'PHP'
+            ."require {$runtime};", ['observe'], ['queue.php'])
+            .'$paths = '.var_export($paths, true).';'.<<<'PHP'
 $results = [];
 foreach ($paths as $path) {
     $GLOBALS['path'] = $path;
@@ -35,47 +45,11 @@ foreach ($paths as $path) {
     $results[] = [$sent, $snapshot, $GLOBALS['events']];
 }
 echo json_encode($results);
-PHP;
-        $expected = [];
-        foreach ($paths as $path) {
-            $invalid = $path === '' || strpos($path, "\0") !== false;
-            // Whitespace is preserved in transport arguments; queue columns retain their old splitting.
-            $snapshot = $invalid || strpos($path, ' ') !== false || strpos($path, "\n") !== false
-                ? null : ['recvQ' => 1, 'sendQ' => 2];
-            $events = $invalid ? [] : [['exists', $path], ['type', $path],
-                ['open', 'unix://'.$path, 0, 7], ['exec', 'ss -xln 2>/dev/null']];
-            $expected[] = [false, $snapshot, $events];
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testSocketLifetimePreservesReturnsArgumentsAndThrownObjects(): void
     {
-        $script = $this->pmssObservationLibraryFixture('ScgiTransportFixture', 'scripts/lib/rtorrent/scgi/transport.php', <<<'PHP'
-function file_exists($path) { return observe('exists', $GLOBALS['case'] !== 'missing'); }
-function filetype($path) { return observe('type', $GLOBALS['case'] === 'regular' ? 'file' : 'socket'); }
-function fsockopen($endpoint, $port, &$errno, &$errstr, $timeout) {
-    observe('open', null);
-    $GLOBALS['args']['open'] = [$endpoint, $port, $timeout];
-    return $GLOBALS['handles'][] = $GLOBALS['case'] === 'open-failure' ? false : \fopen('php://temp', 'w+');
-}
-function stream_set_timeout($handle, $timeout) {
-    $GLOBALS['args']['timeout'] = $timeout;
-    return observe('timeout', $GLOBALS['case'] !== 'timeout-failure');
-}
-function fwrite($handle, $request) {
-    $GLOBALS['args']['request'] = $request;
-    return observe('write', ['write-failure' => false, 'short-write' => 2, 'zero-write' => 0][$GLOBALS['case']] ?? strlen($request));
-}
-function feof($handle) { return observe('eof', $GLOBALS['reads'] >= count($GLOBALS['chunks'])); }
-function fread($handle, $length) {
-    $GLOBALS['args']['lengths'][] = $length;
-    return observe('read', $GLOBALS['chunks'][$GLOBALS['reads']++]);
-}
-function stream_get_meta_data($handle) { return observe('meta', ['timed_out' => $GLOBALS['case'] === 'timed-out']); }
-function fclose($handle) { return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'], null, true, 'close'); }
-PHP
-            , ['observe', 'caseFailures']);
         $prefix = ['exists', 'type', 'open', 'timeout', 'write'];
         $read = ['eof', 'read', 'meta'];
         $cases = [
@@ -107,7 +81,32 @@ PHP
             if (in_array('read', $events, true)) $args['lengths'] = array_fill(0, count(array_keys($events, 'read', true)), 4096);
             array_push($rows, ...array_fill(0, $expected === null ? 2 : 1, [$expected, true, true, $events, $args]));
         }
-        $this->assertSame($rows, $this->pmssRunInlinePhpJson($script.'$inputs = '.var_export($inputs, true).';'.<<<'PHP'
+        $this->assertSame($rows, $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('ScgiTransportFixture', 'scripts/lib/rtorrent/scgi/transport.php', <<<'PHP'
+function file_exists($path) { return observe('exists', $GLOBALS['case'] !== 'missing'); }
+function filetype($path) { return observe('type', $GLOBALS['case'] === 'regular' ? 'file' : 'socket'); }
+function fsockopen($endpoint, $port, &$errno, &$errstr, $timeout) {
+    observe('open', null);
+    $GLOBALS['args']['open'] = [$endpoint, $port, $timeout];
+    return $GLOBALS['handles'][] = $GLOBALS['case'] === 'open-failure' ? false : \fopen('php://temp', 'w+');
+}
+function stream_set_timeout($handle, $timeout) {
+    $GLOBALS['args']['timeout'] = $timeout;
+    return observe('timeout', $GLOBALS['case'] !== 'timeout-failure');
+}
+function fwrite($handle, $request) {
+    $GLOBALS['args']['request'] = $request;
+    return observe('write', ['write-failure' => false, 'short-write' => 2, 'zero-write' => 0][$GLOBALS['case']] ?? strlen($request));
+}
+function feof($handle) { return observe('eof', $GLOBALS['reads'] >= count($GLOBALS['chunks'])); }
+function fread($handle, $length) {
+    $GLOBALS['args']['lengths'][] = $length;
+    return observe('read', $GLOBALS['chunks'][$GLOBALS['reads']++]);
+}
+function stream_get_meta_data($handle) { return observe('meta', ['timed_out' => $GLOBALS['case'] === 'timed-out']); }
+function fclose($handle) { return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'], null, true, 'close'); }
+PHP
+            , ['observe', 'caseFailures'])
+            .'$inputs = '.var_export($inputs, true).';'.<<<'PHP'
 $results = [];
 foreach ($inputs as $case => $phase) {
     // Exercise both Throwable families at every operation after socket acquisition.
