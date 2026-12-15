@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../testing/lighttpdAccessLogFixture.php';
 
 class LighttpdAccessLogMutationSafetyTest extends LibraryFixtureTestCase
@@ -89,17 +90,13 @@ function filesize($path) { return observe('size', 0); }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
         )
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as $case) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     $GLOBALS['handle'] = null; $GLOBALS['contents'] = null;
     $kind = $case['kind'] ?? null; $failure = $kind === null ? null : new $kind('mutation failure');
     $GLOBALS['faults'] = [($case['fault'] ?? '') => $failure];
     [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
         [__NAMESPACE__.'\pmssLighttpdAccessLogTrimFile', ['/fixture/access.log', empty($case['age']) ? 64 : 1024, 86400, 1800000000]]);
     $rows[] = [$result, $events, $GLOBALS['contents'], is_resource($GLOBALS['handle']), $failure !== null && $caught === $failure];
-}
-echo json_encode($rows);
-PHP);
+PHP));
     }
 }

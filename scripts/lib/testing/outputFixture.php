@@ -3,6 +3,15 @@
 
 require_once __DIR__.'/filesystem.php';
 
+/** Emit case rows in child top-level scope; callers retain setup, case bodies and assertions. */
+function pmssTestingCaseRowsSource(array $cases, string $body): string
+{
+    // Keep $case and body assignments visible to namespace shims through $GLOBALS.
+    return '$cases = '.var_export($cases, true).';$rows = [];'."\n"
+        .'foreach ($cases as $case) {'."\n".$body."\n}\n"
+        .'echo json_encode($rows);';
+}
+
 /** Emit keyed process-case rows with caller-imported caseKinds(), retaining child top-level scope. */
 function pmssTestingProcessKeyedRowsSource(array $cases, string $body): string
 {

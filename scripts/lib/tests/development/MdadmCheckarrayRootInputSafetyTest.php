@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/mdadmCheckarray.php';
 
 class MdadmCheckarrayRootInputSafetyTest extends FunctionObservationTestCase
@@ -80,17 +81,13 @@ function pmssFileWriteComplete($path, $bytes) {
     return observe(['write', $path, $bytes], $GLOBALS['case']['write'] ?? true, 'write');
 }
 PHP, ['observe'])
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as $case) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     $GLOBALS['case'] = $case;
     $GLOBALS['events'] = [];
     $array = $case['array'] ?? 'md0';
     $state = pmssMdadmCheckarrayEntryDegradedState(['array' => $array, 'detail' => $case['detail'] ?? ''], $case['root']);
     $idle = pmssMdadmCheckarrayRequestIdle($array, $case['root']);
     $rows[] = [$state, $idle, $GLOBALS['events']];
-}
-echo json_encode($rows);
-PHP);
+PHP));
     }
 }

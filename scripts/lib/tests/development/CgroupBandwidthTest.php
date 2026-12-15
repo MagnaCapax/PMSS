@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../cgroup/directBandwidth.php';
 
 class CgroupBandwidthTest extends InputObservationTestCase
@@ -59,16 +60,12 @@ function file_get_contents($path) { return observe('read', $GLOBALS['case']['raw
 function file_put_contents($path, $value) { return observe(['write', $value], $GLOBALS['case']['bytes'] ?? strlen($value), 'write'); }
 PHP
             .$this->pmssInlinePhpFileWriteCompleteShim())
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as $case) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     $GLOBALS['case'] = $case;
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssCgroupBandwidthWriteThrottle',
         [$case['path'] ?? '/sys/fs/cgroup/blkio/user.slice/user-1001.slice/blkio.throttle.read_bps_device',
             $case['device'] ?? '8:0', $case['rate'] ?? 5000000, $case['dry'] ?? false]);
-}
-echo json_encode($rows);
-PHP, ['PMSS_DRY_RUN' => '0']);
+PHP), ['PMSS_DRY_RUN' => '0']);
     }
 
     public function testRejectedTargetsNeverReachFilesystem(): void

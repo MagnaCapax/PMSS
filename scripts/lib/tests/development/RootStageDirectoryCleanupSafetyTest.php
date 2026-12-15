@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/lighttpd/userFileWrite.php';
 
 /** Cleanup faults in scripts/lib/lighttpd/rootStage.php must still attempt directory removal. */
@@ -78,9 +79,7 @@ function unlink($path) { $GLOBALS['removed'][] = $path; return caseObserve('unli
 function rmdir($path) { $GLOBALS['directories'][] = $path; return caseObserve('rmdir'); }
 PHP
         , ['caseObserve', 'caseKinds', 'caseFaultKeys', 'operationCaptureAndClose', 'pipeOpen', 'releaseThenObserve'])
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as $case) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     foreach (caseKinds(caseFaultKeys($case, ['success'])) as $kind) {
         $GLOBALS['removed'] = $GLOBALS['directories'] = [];
         $GLOBALS['open'] = $GLOBALS['content'] = null;
@@ -91,8 +90,6 @@ foreach ($cases as $case) {
             $live, $failure, $GLOBALS['events'], $GLOBALS['removed'],
             $GLOBALS['directories'], $GLOBALS['directory'], $GLOBALS['open'], $GLOBALS['content']];
     }
-}
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

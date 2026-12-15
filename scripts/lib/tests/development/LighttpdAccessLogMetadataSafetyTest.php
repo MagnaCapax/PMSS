@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../testing/lighttpdAccessLogFixture.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
@@ -99,17 +100,13 @@ PHP));
     {
         return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('AccessLogMetadataFixture', 'scripts/lib/lighttpd/accessLog.php',
             \PMSS\Testing\LighttpdAccessLogFixture\source('AccessLogMetadataFixture'))
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as $case) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     [$stat, $threshold, $cap] = $case;
     $GLOBALS['line'] = $case[3] ?? 'custom log entry';
     $GLOBALS['stat'] = $stat;
     [$result, $events] = operationObserve(__NAMESPACE__.'\\pmssLighttpdAccessLogTrimFile',
         ['/fixture/access.log', $threshold, $cap, 1800000000]);
     $rows[] = [$result, $events, $GLOBALS['contents'], is_resource($GLOBALS['handle'])];
-}
-echo json_encode($rows);
-PHP);
+PHP));
     }
 }

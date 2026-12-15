@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class HostStatsProbeInputSafetyTest extends InputObservationTestCase
 {
@@ -94,13 +95,9 @@ function readlink($path) { return observe(['link', $path], $GLOBALS['case']['lin
 function scandir($path) { return observe(['scan', $path], $GLOBALS['case']['entries'] ?? ['md1-8']); }
 PHP
             )
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as $case) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     $rows[] = $case['kind'] === 'latency' ? operationObserve(__NAMESPACE__.'\\pmssSystemStatsIopingMs', [$case['path']])
         : operationObserve(__NAMESPACE__.'\\pmssSystemStatsJbd2HomeRead', ['/fixture/mounts', '/fixture/sys', '/fixture/journal']);
-}
-echo json_encode($rows);
-PHP);
+PHP));
     }
 }

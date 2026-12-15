@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class ResourceHomeDeviceRootInputSafetyTest extends InputObservationTestCase
 {
@@ -70,15 +71,11 @@ function pmssReadRegularFileContents($path) {
 }
 PHP
             )
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as $case) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     $runner = empty($case['runner']) ? null : static function () { return '/dev/md1'; };
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssResourceLogHomeDeviceKeys',
         !empty($case['default']) ? [] : [$runner, $case['root']]);
-}
-echo json_encode($rows);
-PHP
+PHP)
         );
     }
 }

@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/resources/v1Blkio.php';
 
 class ResourceBlkioDirectoryInputSafetyTest extends FunctionObservationTestCase
@@ -101,14 +102,10 @@ function pmssResourceLogReadBlkioReadWrite($path, $devices) {
     return observe([$path, $devices], $GLOBALS['case']['reads'][$index] ?? null, 'read');
 }
 PHP)
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as $case) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     $arguments = !empty($case['defaults']) ? [$case['directory']]
         : [$case['directory'], $case['bfq'] ?? 'first', $case['throttle'] ?? 'second', $case['devices'] ?? null];
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssResourceLogReadBlkioBytesWithSource', $arguments);
-}
-echo json_encode($rows);
-PHP);
+PHP));
     }
 }
