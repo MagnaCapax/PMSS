@@ -692,6 +692,23 @@ table only tracks external/non-Debian sources.
 
 Other Python-driven installers (e.g. Deluge’s Debian 10 bootstrap) still rely on the system interpreter; track them for future virtualenv migrations so pip activity stays isolated per app.
 
+Pinned installers share artifact acquisition without sharing one replacement policy:
+
+| Installer | Existing-install decision | Replacement boundary |
+| --- | --- | --- |
+| `rclone.php` | A recognized version mismatch or an absent binary triggers installation; an unrecognized version on an existing binary does not. | A mismatched binary remains until the verified zip reaches the install command. |
+| `ttyd.php`, `syncthing.php` | `pmssPinnedRemoteBinaryPrepareInstall()` keeps a matching existing binary; an absent binary or unmatched guarded version probe requests installation. | Safe stale-binary removal precedes artifact acquisition; a failed download can leave the binary absent. |
+| `filebot.php` | An installed pinned dpkg version skips work; another installed version goes directly to dpkg replacement. Only the legacy/uninstalled package state uses the guarded binary probe. | Package upgrades keep their existing binary until dpkg runs; the legacy path retains stale-binary removal. |
+| `qui.php`, `scryer.php`, `slskd.php` | `pmssPinnedRemoteVersionMatches()` requires a regular binary and a complete, verified marker read matching the requested version. | Portable installation checks its destination paths after artifact acquisition and writes the marker only after a successful install step. |
+
+These decisions belong to the callers and must survive any installer-controller
+consolidation. The mode-3 review stopped under the safety-uncertainty rule because
+it established no substantial safe reduction within 20 files/2,000 changed lines.
+Runtime LOC delta: 0; concepts delta: 0; no new behavior lock was added, and the
+simplification objective remains unmet. This record changes documentation only;
+cooling-period and protected harness files remain unchanged. Documentation
+diff/whitespace review applies; test execution stays on the testing VM/CI.
+
 The Python installer also repairs `/usr/local/bin/pip` and `pip3` launchers whose
 absolute Python shebang points to a missing interpreter (#815). Only regular,
 non-symlink launchers qualify, and the corresponding `/usr/bin` command must pass
