@@ -86,4 +86,21 @@ final class StatsMemoryRenderCharacterizationTest extends TestCase
             $this->assertStringNotContainsString('Fatal error', $result['stdout'].$result['stderr']);
         });
     }
+
+    /** A complete helper set without statsMemoryRender.php still renders every other card (#1380). */
+    public function testPageRendersWithoutMemoryCardWhenOnlyItsHelperIsMissing(): void
+    {
+        $this->pmssWithCustomerPanelRender(function (string $home, callable $render): void {
+            $facade = file_get_contents($home.'/www/statsHelpers.php');
+            $olderFacade = str_replace("'statsMemoryRender.php', ", '', $facade);
+            $this->assertTrue($facade !== $olderFacade, 'Facade fixture no longer lists statsMemoryRender.php.');
+            $this->pmssWriteFile($home.'/www/statsHelpers.php', $olderFacade);
+            $this->assertTrue(unlink($home.'/www/statsMemoryRender.php'));
+            $result = $render('stats.php', ['minBytes' => 1, 'query' => '']);
+            $this->assertStringNotContainsString('The Info page is being updated on this server.', $result['stdout']);
+            $this->assertStringNotContainsString('Fatal error', $result['stdout'].$result['stderr']);
+            $this->assertStringNotContainsString('<h6>Memory pressure</h6>', $result['stdout']);
+            $this->assertOrderedStrings(['Docker policy:', '<h6>Disk usage / Quota</h6>'], $result['stdout']);
+        });
+    }
 }

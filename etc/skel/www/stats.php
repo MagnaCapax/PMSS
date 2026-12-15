@@ -22,8 +22,9 @@ if ($pmssStatsMissingHelpers !== array()) {
 }
 require_once __DIR__.'/scriptsInc.php';
 pmssWelcomeRequireLocalHelper('statsHelpers.php');
-// The guiv heal can deliver this page before update.php installs its helper.
-if (!function_exists('pmssStatsSerializedStateRead') || !function_exists('pmssStatsMemoryPressureRender')) {
+// The guiv heal can deliver this page before update.php installs its helpers. The notice is
+// for a helper set that cannot render the page; optional cards check their own helper below.
+if (!function_exists('pmssStatsSerializedStateRead') || !function_exists('pmssStatsServerResourceTextBuild')) {
     echo 'The Info page is being updated on this server. Reload it in a few minutes.';
     return;
 }
@@ -382,7 +383,7 @@ echo pmssCustomerHtmlAttr($ip !== false ? trim($ip) : 'unknown');
 
 <?php pmssStatsRenderResourceBlocks($resourceState); ?>
 
-<?php pmssStatsMemoryPressureRender($pmssMemoryPressure); ?>
+<?php if (function_exists('pmssStatsMemoryPressureRender')) pmssStatsMemoryPressureRender($pmssMemoryPressure); ?>
 
 <div class="stats-block">
     <h6>Disk usage / Quota</h6>
