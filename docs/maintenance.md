@@ -2,6 +2,15 @@
 
 This short checklist makes it easy to rehearse and diagnose an update.
 
+The shared unsigned-decimal parser and raw environment-digit reader require
+native `true` from digit validation before casting. Malformed validator evidence
+retains the unavailable `null` result without conversion hooks or stream use.
+Native digit grammar, optional parser whitespace normalization, exact parser
+overflow rejection and legacy environment saturation remain unchanged (ADR 0220).
+`RuntimeDecimalValidationEvidenceSafetyTest` covers refusals, compatibility and
+validator throwable identity without host reads. Tests run on the testing machine;
+devbox verification checks changed-file PHP syntax only.
+
 Systemd property decoding in `scripts/lib/runtime/systemdProperties.php` requires
 array captures and textual fields before length checks, numeric casts or unit
 lookup. A malformed trailing integer or duration component retains the existing

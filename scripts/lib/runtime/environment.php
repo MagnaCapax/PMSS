@@ -35,7 +35,8 @@ function pmssEnvReadDigits(string $envKey): ?int
 {
     $value = getenv($envKey);
     // Only environment text may reach ctype's legacy integer/character handling.
-    return is_string($value) && ctype_digit($value) ? (int) $value : null;
+    // Require native validation success while retaining the legacy saturating cast.
+    return is_string($value) && ctype_digit($value) === true ? (int) $value : null;
 }
 
 function pmssEnvValueNormalized($value): string { return strtolower(trim((string) $value)); }

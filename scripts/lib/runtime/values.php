@@ -32,7 +32,8 @@ function pmssUnsignedDecimalIntParse(string $raw, bool $trimWhitespace = false):
 {
     if ($trimWhitespace && strpos($raw, "\0") !== false) return null;
     if ($trimWhitespace) $raw = trim($raw);
-    if (!ctype_digit($raw)) return null;
+    // Unknown validator evidence cannot authorize a numeric cast.
+    if (ctype_digit($raw) !== true) return null;
     $digits = ltrim($raw, '0');
     $limit = (string) PHP_INT_MAX;
     if (strlen($digits) > strlen($limit)
