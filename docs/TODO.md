@@ -33,6 +33,18 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   were deleted, and tests remain on the testing VM/CI. Protected and cooling-period
   files remain untouched; retain the [testing boundaries](testing.md).
 - [ ] Preserve configuration policy boundaries before another generator split.
+  The 2026-12-15 devbox recheck surveyed tracked runtime file sizes beyond the
+  recent candidates and inspected managed proxy routing, service drop-ins,
+  torrent-client catalog/path helpers, media watchdog planning, backup retention
+  and skeleton delivery. These already share their principal controllers.
+  An exact six-line runtime scan also selected the duplicated incomplete-user
+  marker preflight in `update/runtime/userMaintenanceState.php`; that fragment
+  alone does not establish a substantial architectural reduction. No complete,
+  safe net-negative arc was established within 20 files/2,000 changed lines,
+  so the uncertainty stop applies. Runtime LOC delta 0; concepts delta 0;
+  no behavior lock added; simplification remains unmet. Only this audit changed;
+  protected and cooling-period files remain untouched. Documentation diff review
+  applies; tests remain on the testing VM/CI under [the testing boundaries](testing.md).
   The 2026-12-12 broader size/source survey inspected nginx generation/reconciliation,
   lighttpd rendering/resource planning, phase-2 orchestration, diagnostics,
   path safety, app installers, quota snapshots and WireGuard beyond recent commits.
