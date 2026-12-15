@@ -1,6 +1,7 @@
 <?php
 
 require_once( "sqlite.php" );
+@include_once( "geoipdat.php" );
 
 eval( getPluginConf( $plugin["name"] ) );
 

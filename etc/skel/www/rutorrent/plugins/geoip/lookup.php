@@ -2,6 +2,7 @@
 	set_time_limit(0);
 	require_once( '../../php/util.php' );
 	require_once( "sqlite.php" );
+	@include_once( "geoipdat.php" );
 	eval( getPluginConf( 'geoip' ) );
 
 	function isValidCode( $country )
