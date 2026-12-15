@@ -408,6 +408,14 @@ Eight capture shims across six runtime and storage suites share
 `testing/matcherFixture.php` source assembly. Selectors, pre-match faults, native
 statuses, by-reference captures and match-all flags retain their caller-owned policy.
 
+`SystemStatusOpenvpnMatcherSafetyTest` checks the property reader in
+`scripts/lib/systemStatus.php` with isolated matcher observations. Successful
+matches require an array row and a string capture; malformed captures retain each
+property's existing empty-value fallback. Coverage locks warning bytes, zero
+restarts, container non-conversion, stream ownership and matcher fault identity
+without host or service probes. Run on the testing VM/CI; devbox verification is
+changed-file PHP syntax only (ADR 0155).
+
 Torrent-client operation fixtures use `TestCase::pmssMakeCallbacks($results,
 $events)` for callbacks that return a fixed value and, when an event array is
 passed, append their operation name to it. Results remain explicit, including

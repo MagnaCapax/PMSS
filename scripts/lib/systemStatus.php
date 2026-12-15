@@ -68,7 +68,9 @@ function pmssSystemStatusOpenvpnServiceCheck(callable $isFile, callable $runComm
     // Corruption anywhere in the capture cannot establish even a partially healthy state.
     if (!is_string($show) || pmssFilesystemPathHasNulByte($show)) return null;
     $property = static function (string $name) use ($show): string {
-        return preg_match('/^'.$name.'=(\S*)$/m', $show, $match) === 1 ? $match[1] : '';
+        if (preg_match('/^'.$name.'=(\S*)$/m', $show, $match) !== 1) return '';
+        // Successful matching still needs a text capture before offset access or reporting.
+        return is_array($match) && is_string($match[1] ?? null) ? $match[1] : '';
     };
     $active = $property('ActiveState'); $sub = $property('SubState');
     if ($active === '' || $property('LoadState') === 'not-found') return null;
