@@ -1,7 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/cgroup/policy.php';
 
 /**
@@ -12,7 +12,7 @@ require_once dirname(__DIR__, 2).'/cgroup/policy.php';
  * boot disk while /home on vda ran unscheduled — a false green that hid inert weights.
  * These cases pin the two real fleet topologies plus the two failure modes.
  */
-class CgroupPolicyHomeBfqTest extends TestCase
+class CgroupPolicyHomeBfqTest extends LibraryFixtureTestCase
 {
     /** Build a fake /sys/block tree: [device => scheduler-or-null], plus optional slaves. */
     private function fakeSysBlock(array $devices, array $slaves = [], array $partitions = []): string
@@ -185,11 +185,9 @@ class CgroupPolicyHomeBfqTest extends TestCase
     public function testFailedSlaveScanIsUndeterminableEvenWithParentBfq(): void
     {
         $root = $this->fakeSysBlock(['vda' => 'mq-deadline [bfq] none']);
-        $script = <<<'PHP'
-namespace CgroupPolicySlaveScanFixture;
+        $script = $this->pmssLibraryFixture('CgroupPolicySlaveScanFixture', 'scripts/lib/cgroup/readIopsStorage.php', <<<'PHP'
 function glob($pattern) { return false; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/readIopsStorage.php', 'CgroupPolicySlaveScanFixture');
+PHP);
         $script .= '$root = '.var_export($root, true).';'.<<<'PHP'
 echo json_encode(['active' => pmssCgroupPolicyMountBfqActive('/home', '/dev/vda', $root)]);
 PHP;
@@ -214,13 +212,11 @@ PHP;
             'sda' => '[none] mq-deadline bfq',
             'sdb' => '[none] mq-deadline bfq',
         ], ['md1' => ['sda', 'sdb']]);
-        $script = <<<'PHP'
-namespace CgroupPolicySchedulerReadFixture;
+        $script = $this->pmssLibraryFixture('CgroupPolicySchedulerReadFixture', 'scripts/lib/cgroup/readIopsStorage.php', <<<'PHP'
 function file_get_contents($path) {
     return strpos($path, '/sdb/') !== false ? false : \file_get_contents($path);
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/readIopsStorage.php', 'CgroupPolicySchedulerReadFixture');
+PHP);
         $script .= '$root = '.var_export($root, true).';'.<<<'PHP'
 echo json_encode(['active' => pmssCgroupPolicyMountBfqActive('/home', '/dev/md1', $root)]);
 PHP;

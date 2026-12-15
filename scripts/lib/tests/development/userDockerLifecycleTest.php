@@ -1,16 +1,15 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Characterize the deployed CLI's output, exits, shell commands, signals and decision ordering. */
-class UserDockerLifecycleTest extends TestCase
+class UserDockerLifecycleTest extends LibraryFixtureTestCase
 {
     public function testFailedContainerRuntimeBindDiagnostics(): void
     {
         // Execute only the container handler with account commands and both log sinks intercepted.
-        $script = <<<'PHP'
-namespace DockerMountFixture;
+        $script = $this->pmssLibraryFixture('DockerMountFixture', 'scripts/lib/user/docker/containers.php', <<<'PHP'
 class UserConfigStore {}
 function pmssUserDockerEnabled($user, $store) { return true; }
 function pmssUserLog($user, $message) { $GLOBALS['logs'][] = $message; }
@@ -22,8 +21,7 @@ function userDockerRunAs($user, $command, $timeout, &$rc = null) {
     if (strpos($command, ' docker inspect ') !== false) { $rc = 1; return $GLOBALS['mounts']; }
     return '';
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/docker/containers.php', 'DockerMountFixture');
+PHP);
         $script .= <<<'PHP'
 $bind = static function ($source, $type = 'bind') { return ['Type' => $type, 'Source' => $source]; };
 $foreign = $bind('/run/user/2002/docker.sock');

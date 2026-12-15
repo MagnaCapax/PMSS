@@ -1,11 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/user/rootlessDockerConfig.php';
 
 /** Bridge MTU convergence for rootless Docker daemon.json (fill missing keys only). */
-class RootlessDockerBridgeMtuTest extends TestCase
+class RootlessDockerBridgeMtuTest extends LibraryFixtureTestCase
 {
     // Missing the cgroupfs exec-opt, so every converge has something to write.
     private const LOSSY_DAEMON_JSON = '{"log-opts": {}}';
@@ -13,12 +13,11 @@ class RootlessDockerBridgeMtuTest extends TestCase
     public function testCgroupfsDaemonConfigLogsLossyJsonAndLeavesFileUnchanged(): void
     {
         $home = $this->pmssMakeTempDir('pmss-rootless-docker-mtu-');
-        $script = 'namespace RootlessDockerStartFixture;'.<<<'PHP'
+        $script = $this->pmssLibraryFixture('RootlessDockerStartFixture', 'scripts/lib/user/docker/start.php', <<<'PHP'
 function pmssCgroupModeWithDefault($default) { return 'v2'; }
 function pmssUserLog($user, $message) { $GLOBALS['logs'][] = $message; }
-PHP;
-        $script .= "\nrequire_once ".var_export($this->pmssRepoPath('scripts/lib/user/rootlessDockerConfig.php'), true).";\n";
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/docker/start.php', 'RootlessDockerStartFixture');
+PHP
+            ."\nrequire_once ".var_export($this->pmssRepoPath('scripts/lib/user/rootlessDockerConfig.php'), true).";\n");
         $script .= '$GLOBALS["home"] = '.var_export($home, true).';'.<<<'PHP'
 $GLOBALS['logs'] = [];
 userDockerEnsureCgroupfsDaemonConfig('fixtur01', $GLOBALS['home'], getmyuid(), getmygid());
@@ -39,14 +38,14 @@ PHP;
     public function testDockerDependenciesGateMtuOnEngineAndLogLossyJson(): void
     {
         $home = $this->pmssMakeTempDir('pmss-rootless-docker-mtu-');
-        $script = 'namespace RootlessDockerDependenciesFixture;'.<<<'PHP'
+        $script = $this->pmssLibraryFixture('RootlessDockerDependenciesFixture', 'scripts/lib/update/users/docker.php', <<<'PHP'
 function pmssUserLog($user, $message) { $GLOBALS['logs'][] = $message; }
 function pmssDistroVersionFromEnv() { return 12; }
 function pmssUserAccountLookup($user) { return ['uid' => getmyuid(), 'gid' => getmygid(), 'dir' => $GLOBALS['home']]; }
 function pmssPackageVersion($package) { return $package === 'docker-ce' ? $GLOBALS['version'] : ''; }
 function is_executable($path) { return false; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/users/docker.php', 'RootlessDockerDependenciesFixture', ['dockerCommands.php', 'dockerDependencies.php']);
+PHP
+            , ['dockerCommands.php', 'dockerDependencies.php']);
         $observe = '$GLOBALS["home"] = '.var_export($home, true).';'.<<<'PHP'
 $GLOBALS['logs'] = [];
 pmssEnsureDockerDependencies('fixtur01');

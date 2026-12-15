@@ -2,14 +2,14 @@
 /** Verify managed qBittorrent writes report changed section/key names without values. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-final class QbittorrentManagedWriteTest extends TestCase
+final class QbittorrentManagedWriteTest extends LibraryFixtureTestCase
 {
     public function testChangedKeyReportCoversRemovalsListenFillMirrorsAndFailedWrites(): void
     {
-        $script = 'namespace ManagedWriteFixture; require_once '.var_export($this->pmssRepoPath('scripts/lib/user/qbittorrent.php'), true).';';
-        $script .= <<<'PHP'
+        $script = $this->pmssLibraryFixture('ManagedWriteFixture', 'scripts/lib/user/qbittorrentManagedConfig.php',
+            ' require_once '.var_export($this->pmssRepoPath('scripts/lib/user/qbittorrent.php'), true).';'.<<<'PHP'
 function pmssQbittorrentCompatFamily($user) { return $GLOBALS['family']; }
 // Exercise the real transform while replacing only filesystem publication.
 function pmssQbittorrentConfigMutate($user, $mutator, $path) {
@@ -20,8 +20,7 @@ function pmssQbittorrentConfigMutate($user, $mutator, $path) {
     $GLOBALS['config'] = $after;
     return true;
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/qbittorrentManagedConfig.php', 'ManagedWriteFixture');
+PHP);
         $script .= <<<'PHP'
 $runs = [];
 foreach ([

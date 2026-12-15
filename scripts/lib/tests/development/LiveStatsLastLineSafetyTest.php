@@ -1,11 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/liveStats.php';
 
 /** Log-tail failures must not trigger full reads or leak their open stream. */
-class LiveStatsLastLineSafetyTest extends TestCase
+class LiveStatsLastLineSafetyTest extends LibraryFixtureTestCase
 {
     public function testTailSelectionPreservesCompleteLinesAndWhitespace(): void
     {
@@ -60,7 +60,8 @@ class LiveStatsLastLineSafetyTest extends TestCase
                 [$success ? 'latest' : null, true, false, $expected, $opened ? ['rbn'] : []]));
         }
         $this->assertSame($rows, $this->pmssRunInlinePhpJson(
-            'namespace LiveStatsTailAcquisitionFixture; require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
+            $this->pmssLibraryFixture('LiveStatsTailAcquisitionFixture', 'scripts/lib/runtime/filesystem.php',
+            ' require '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
 use function PMSS\Testing\ProcessFixture\{caseFailures, observe, releaseThenObserve};
 function is_link($path) { return false; }
 function is_file($path) { return true; }
@@ -88,8 +89,7 @@ function fclose($handle) { return releaseThenObserve('close', $handle, true); }
 PHP
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
         // Exercise the shared inode matcher with injected metadata, rather than replacing it.
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'LiveStatsTailAcquisitionFixture',
-            ['filesystemStream.php', '../liveStats.php'])
+            , ['filesystemStream.php', '../liveStats.php'])
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as $case) {
@@ -105,16 +105,14 @@ PHP));
     public function testTailReadStaysBoundedWhenTheLogGrows(): void
     {
         // Append after size/seek, immediately before the real stream read.
-        $script = <<<'PHP'
-namespace LiveStatsTailGrowthFixture;
+        $script = $this->pmssLibraryFixture('LiveStatsTailGrowthFixture', 'scripts/lib/liveStats.php', <<<'PHP'
 function stream_get_contents($handle, $length = -1) {
     $GLOBALS['length'] = $length;
     $GLOBALS['handle'] = $handle;
     \file_put_contents($GLOBALS['path'], $GLOBALS['append'], FILE_APPEND);
     return \stream_get_contents($handle, $length);
 }
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/liveStats.php', 'LiveStatsTailGrowthFixture');
+PHP);
         $observe = <<<'PHP'
 $result = pmssLiveStatsLastLine($GLOBALS['path']);
 echo json_encode([$result, $GLOBALS['length'], !is_resource($GLOBALS['handle'])]);
@@ -159,8 +157,7 @@ PHP;
     private function faultResult(string $operation, string $type): array
     {
         $runtime = var_export(dirname(__DIR__, 2).'/runtime.php', true);
-        return $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace LiveStatsTailFixture;
+        return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('LiveStatsTailFixture', 'scripts/lib/runtime/filesystem.php', <<<'PHP'
 function is_link($path) { return false; }
 function is_file($path) { return true; }
 function lstat($path) { return ['dev' => 1, 'ino' => 2, 'mode' => 0100644]; }
@@ -176,7 +173,7 @@ function fseek($handle, $offset) { ++$GLOBALS['seeks']; return failAt('seek', 0)
 function stream_get_contents($handle) { ++$GLOBALS['reads']; return failAt('read', "latest\n"); }
 function fclose($handle) { ++$GLOBALS['closes']; return \fclose($handle); }
 PHP
-            ."require {$runtime};".$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystem.php', 'LiveStatsTailFixture')
+            ."require {$runtime};")
             .'require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/filesystemStream.php', 'LiveStatsTailFixture', ['../liveStats.php'])
             .'[$GLOBALS["operation"], $type] = '.var_export([$operation, $type], true).';'.<<<'PHP'

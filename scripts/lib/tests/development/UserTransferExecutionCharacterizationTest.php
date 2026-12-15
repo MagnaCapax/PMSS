@@ -2,15 +2,15 @@
 /** Characterize transfer execution ordering, shared hold state and scratch path boundaries. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/userTransfer.php';
 
-class UserTransferExecutionCharacterizationTest extends TestCase
+class UserTransferExecutionCharacterizationTest extends LibraryFixtureTestCase
 {
     public function testExecutionPreservesFailurePrefixesAndCleanupState(): void
     {
-        $script = 'namespace TransferExecutionFixture; require_once '
-            .var_export(dirname(__DIR__, 2).'/userTransfer.php', true).';'.<<<'PHP'
+        $script = $this->pmssLibraryFixture('TransferExecutionFixture', 'scripts/lib/userTransfer/execution.php',
+            ' require_once '.var_export(dirname(__DIR__, 2).'/userTransfer.php', true).';'.<<<'PHP'
 class RuntimeException extends \RuntimeException {}
 class UserConfigStore {}
 function runStep($label, $command) {
@@ -42,8 +42,7 @@ function pmssUserTransferRecordCompletion(...$args) {
     runStep('record', '');
     if (isset($GLOBALS['failures']['record'])) throw new RuntimeException('record failed', 1);
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/userTransfer/execution.php', 'TransferExecutionFixture');
+PHP);
         $script .= <<<'PHP'
 $results = [];
 foreach ([[], ['Validating remote SSH authentication' => 255], ['Reading source ownership ranges' => 255],

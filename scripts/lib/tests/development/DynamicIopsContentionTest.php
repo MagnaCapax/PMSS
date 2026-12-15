@@ -1,11 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once __DIR__.'/../../cgroup/dynamicIopsShadow.php';
 
 /** Contention excludes the stall of accounts held at their own read cap; temp files only. */
-class DynamicIopsContentionTest extends TestCase
+class DynamicIopsContentionTest extends LibraryFixtureTestCase
 {
     private function psi(float $full): string
     {
@@ -27,14 +27,12 @@ class DynamicIopsContentionTest extends TestCase
     public function testObservationPathsFailSoftBeforeReadingAndPreserveValidBytes(): void
     {
         // Record reads without touching procfs or sysfs; malformed paths must never reach I/O.
-        $script = <<<'PHP'
-namespace ContentionPathFixture;
+        $script = $this->pmssLibraryFixture('ContentionPathFixture', 'scripts/lib/cgroup/dynamicIopsContention.php', <<<'PHP'
 function file_get_contents($path) {
     $GLOBALS['reads'][] = $path;
     return $GLOBALS['raw'];
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/dynamicIopsContention.php', 'ContentionPathFixture');
+PHP);
         $observe = <<<'PHP'
 $GLOBALS['reads'] = [];
 echo json_encode([pmssPsiFullAvg300($path), pmssBlkioReadCount($path, '8:0'), $GLOBALS['reads']], JSON_PRESERVE_ZERO_FRACTION);
@@ -96,8 +94,7 @@ PHP;
 
     public function testObserverDiscardsNegativeEpochsBeforeComputingElapsedTime(): void
     {
-        $script = <<<'PHP'
-namespace ContentionEpochFixture;
+        $script = $this->pmssLibraryFixture('ContentionEpochFixture', 'scripts/lib/cgroup/dynamicIopsContention.php', <<<'PHP'
 function pmssJsonFileReadAssoc($path, $safe) { return ['time' => $GLOBALS['then'], 'counts' => [1001 => 0]]; }
 function file_get_contents($path) { return "full avg300=1.00\n8:0 Read 6000\n"; }
 function is_dir($path) { return true; }
@@ -105,8 +102,7 @@ function pmssCgroupDirectUserUidOrError($user, &$errors) { return 1001; }
 function pmssCgroupDirectUserSliceDir($uid) { return '/fixture/slice'; }
 function pmssCgroupDirectDeviceValueParse($raw, $device) { return 25; }
 function pmssUnsignedDecimalIntParse($raw) { return (int) $raw; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/dynamicIopsContention.php', 'ContentionEpochFixture');
+PHP);
         // Only acquisition helpers are replaced; the observer and held predicate run unchanged.
         $script .= <<<'PHP'
 $rows = [];
@@ -186,12 +182,10 @@ PHP;
             'slice/blkio.throttle.io_service_bytes' => "8:0 Read 4096000\n",
             'slice/blkio.throttle.read_iops_device' => "8:0 100\n", 'host' => $this->psi(40.0),
             'unified/user.slice/.keep' => '']);
-        $script = <<<'PHP'
-namespace ContentionDemandFixture;
+        $script = $this->pmssLibraryFixture('ContentionDemandFixture', 'scripts/lib/cgroup/dynamicIopsContention.php', <<<'PHP'
 function pmssCgroupDirectUserUidOrError($user, &$errors) { return 1001; }
 function pmssCgroupDirectUserSliceDir($uid) { return $GLOBALS['root'].'/slice'; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/dynamicIopsContention.php', 'ContentionDemandFixture');
+PHP);
         $script .= '$root = '.var_export($root, true).';'.<<<'PHP'
 $state = $root.'/state/contention.json';
 $users = ['fixture' => []];
@@ -226,15 +220,13 @@ PHP;
 
     public function testRateValidationMatchesHeldElapsedAndMonotonicCounterChecks(): void
     {
-        $script = <<<'PHP'
-namespace ContentionRateFixture;
+        $script = $this->pmssLibraryFixture('ContentionRateFixture', 'scripts/lib/cgroup/dynamicIopsContention.php', <<<'PHP'
 function pmssCgroupDirectUserUidOrError($user, &$errors) { return $user === 'unresolved' ? null : 1001; }
 function pmssCgroupDirectUserSliceDir($uid) { return '/fixture/slice'; }
 function pmssJsonFileReadAssoc($path, $safe) { return $GLOBALS['state']; }
 function file_get_contents($path) { return $GLOBALS['raw']; }
 function is_dir($path) { return false; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/dynamicIopsContention.php', 'ContentionRateFixture');
+PHP);
         $script .= <<<'PHP'
 $result = [];
 foreach ([[1000, 0, 6000], [1000, null, 6000], [1000, -1, 6000], [1000, 7000, 6000],
