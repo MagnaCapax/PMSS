@@ -10,35 +10,11 @@ class WelcomeSupportCommandCleanupSafetyTest extends TestCase
 {
     public function testEveryOwnedCleanupStageIsAttemptedAfterIoFaults(): void
     {
-        $script = \PMSS\Testing\ProcessFixture\source('WelcomeSupportCommandFixture', ['caseKinds', 'launchRecord', 'observe', 'operationTrace', 'processOpen', 'releaseThenObserve']).<<<'PHP'
-function proc_open($command, $descriptor, &$pipes) {
-    launchRecord([$command, $descriptor]);
-    if ($GLOBALS['case'] === 'launch-false') return false;
-    return processOpen($pipes, [0, 1, 2]);
-}
-function fwrite($handle, $data) {
-    $GLOBALS['input'] = [$GLOBALS['names'][(int) $handle], $data];
-    return observe('write', $GLOBALS['case'] === 'write-false' ? false : strlen($data));
-}
-function stream_get_contents($handle, $length) {
-    $index = $GLOBALS['names'][(int) $handle];
-    $GLOBALS['reads'][] = [$index, $length];
-    return observe('read-'.$index, $GLOBALS['case'] === 'read-false' ? false
-        : ($index === 1 ? ($GLOBALS['case'] === 'stderr' ? '' : " \tfixture output\n") : " fixture error\n"));
-}
-function fclose($handle) {
-    return releaseThenObserve('close-'.$GLOBALS['names'][(int) $handle], $handle, true);
-}
-function proc_close($process) {
-    return releaseThenObserve('reap', $process, $GLOBALS['case'] === 'zero-exit' ? 0 : 7);
-}
-PHP;
         // The page's top level performs requests; isolate its existing command function only.
         $source = $this->pmssReadRepoFile('etc/skel/www/welcome.php');
         $start = strpos($source, 'function pmssWelcomeHomeSupportPikkumiesRun(');
         $end = strpos($source, '/** What the customer reads for each `pikkumies ask` exit code');
         $this->assertTrue($start !== false && $end !== false && $end > $start);
-        $script .= substr($source, $start, $end - $start);
         $normal = ['open', 'write', 'close-0', 'read-1', 'read-2', 'close-1', 'close-2', 'reap'];
         $writeFault = ['open', 'write', 'close-0', 'close-1', 'close-2', 'reap'];
         $readFault = ['open', 'write', 'close-0', 'read-1', 'close-1', 'close-2', 'reap'];
@@ -74,12 +50,36 @@ PHP;
             $input = in_array('write', $events, true) ? [0, "fixture request\n"] : null;
             array_push($expected, ...array_fill(0, $keys === [] ? 1 : 2, [$result, true, false, $events, $launch, $input, $reads]));
         }
-        $script .= \pmssTestingProcessKeyedRowsSource($cases, <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('WelcomeSupportCommandFixture', ['caseKinds', 'launchRecord', 'observe', 'operationTrace', 'processOpen', 'releaseThenObserve']).<<<'PHP'
+function proc_open($command, $descriptor, &$pipes) {
+    launchRecord([$command, $descriptor]);
+    if ($GLOBALS['case'] === 'launch-false') return false;
+    return processOpen($pipes, [0, 1, 2]);
+}
+function fwrite($handle, $data) {
+    $GLOBALS['input'] = [$GLOBALS['names'][(int) $handle], $data];
+    return observe('write', $GLOBALS['case'] === 'write-false' ? false : strlen($data));
+}
+function stream_get_contents($handle, $length) {
+    $index = $GLOBALS['names'][(int) $handle];
+    $GLOBALS['reads'][] = [$index, $length];
+    return observe('read-'.$index, $GLOBALS['case'] === 'read-false' ? false
+        : ($index === 1 ? ($GLOBALS['case'] === 'stderr' ? '' : " \tfixture output\n") : " fixture error\n"));
+}
+function fclose($handle) {
+    return releaseThenObserve('close-'.$GLOBALS['names'][(int) $handle], $handle, true);
+}
+function proc_close($process) {
+    return releaseThenObserve('reap', $process, $GLOBALS['case'] === 'zero-exit' ? 0 : 7);
+}
+PHP
+            .substr($source, $start, $end - $start)
+            .\pmssTestingProcessKeyedRowsSource($cases, <<<'PHP'
     $GLOBALS['reads'] = [];
     $GLOBALS['input'] = null;
     $rows[] = array_merge(operationTrace(__NAMESPACE__.'\\pmssWelcomeHomeSupportPikkumiesRun',
         ['/fixture/pikkumies', ['ask', 'two words'], "fixture request\n", 20]), [$GLOBALS['launch'], $GLOBALS['input'], $GLOBALS['reads']]);
-PHP);
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP)));
     }
 }

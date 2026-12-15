@@ -34,7 +34,18 @@ class IndexUsageAlertsCleanupSafetyTest extends TestCase
             ['clear-throw', 8, ['clear'], null, 'open write close chmod clear'],
             ['enabled-throw', 8, ['enabled'], null, 'open write close chmod clear enabled'],
         ];
-        $script = \PMSS\Testing\ProcessFixture\source('IndexUsageAlertsFixture').<<<'PHP'
+        $expected = [];
+        foreach ($cases as [$case, , , $expectedResult, $trace]) {
+            $expectedEvents = explode(' ', $trace);
+            $path = '/fixture/.usageAlertsEnabled';
+            array_push($expected, ...array_fill(0, 2, [$expectedResult, true, false, $expectedEvents,
+                in_array('write', $expectedEvents, true) ? "enabled\n" : null,
+                $case === 'open-throw' ? null : [$path, 'x'],
+                in_array('chmod', $expectedEvents, true) ? [$path, 0600] : null,
+            ]));
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('IndexUsageAlertsFixture').<<<'PHP'
 function is_link($path) { return false; }
 function file_exists($path) { return false; }
 function fopen($path, $mode) {
@@ -55,10 +66,9 @@ function chmod($path, $mode) {
 function unlink($path) { return observe('unlink', $GLOBALS['case'] !== 'unlink-false'); }
 function clearstatcache($clear, $path) { observe('clear'); }
 function pmssUsageAlertsEnabled($path) { return observe('enabled', $GLOBALS['case'] !== 'enabled-false'); }
-PHP;
-        $script .= substr($source, $start, $end - $start);
-        $script .= '$cases = '.var_export($cases, true).';';
-        $script .= <<<'PHP'
+PHP
+            .substr($source, $start, $end - $start)
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$case, $written, $stages]) {
     foreach (caseKinds($stages, true, ' fault') as $kind) {
@@ -73,17 +83,6 @@ foreach ($cases as [$case, $written, $stages]) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $expected = [];
-        foreach ($cases as [$case, , , $expectedResult, $trace]) {
-            $expectedEvents = explode(' ', $trace);
-            $path = '/fixture/.usageAlertsEnabled';
-            array_push($expected, ...array_fill(0, 2, [$expectedResult, true, false, $expectedEvents,
-                in_array('write', $expectedEvents, true) ? "enabled\n" : null,
-                $case === 'open-throw' ? null : [$path, 'x'],
-                in_array('chmod', $expectedEvents, true) ? [$path, 0600] : null,
-            ]));
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

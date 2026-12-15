@@ -61,7 +61,8 @@ class RtorrentSessionCreateResultSafetyTest extends TestCase
         $source = substr($this->pmssReadRepoFile('scripts/lib/rtorrent/startPreflight.php'), 6);
         // Shutdown observes the phase's real early-exit paths, as in RtorrentStartFixture.
         $source = preg_replace('/\bexit\(/', 'fixtureExit(', $source);
-        $script = 'namespace RtorrentSessionCreateFixture;$GLOBALS["case"] = '.var_export($case, true).';'.<<<'PHP'
+        return $this->pmssRunInlinePhpJson(
+            'namespace RtorrentSessionCreateFixture;$GLOBALS["case"] = '.var_export($case, true).';'.<<<'PHP'
 function logmsg($message) { $GLOBALS['result']['messages'][] = $message; }
 function is_file($path) { return false; }
 function file_exists($path) { return false; }
@@ -88,10 +89,9 @@ set_error_handler(static function ($severity, $message, $file, $line) {
 });
 $user = 'fixtur01';
 $home = '/home/fixtur01';
-PHP;
-        $script .= 'try { eval('.var_export('namespace RtorrentSessionCreateFixture;'.$source, true).');'
+PHP
+            .'try { eval('.var_export('namespace RtorrentSessionCreateFixture;'.$source, true).');'
             .'$GLOBALS["result"]["continued"] = true; } catch (\Throwable $error) {'
-            .'$GLOBALS["result"]["fault"] = $error === $GLOBALS["fault"]; }';
-        return $this->pmssRunInlinePhpJson($script);
+            .'$GLOBALS["result"]["fault"] = $error === $GLOBALS["fault"]; }');
     }
 }

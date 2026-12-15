@@ -15,7 +15,8 @@ class RestartUserFinalCleanupSafetyTest extends TestCase
         $this->assertTrue($start !== false && $end !== false && $end > $start);
         // Keep the real CLI body, replacing only its terminal exit with a return for observation.
         $body = substr($source, $start, $end - $start).'return $exitCode;';
-        $script = \PMSS\Testing\ProcessFixture\source('RestartUserFinalCleanupFixture', ['caseKinds', 'resourcesClose']).<<<'PHP'
+        $rows = $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('RestartUserFinalCleanupFixture', ['caseKinds', 'resourcesClose']).<<<'PHP'
 use Throwable;
 const PMSS_UPDATE_LOCK_FDS_ENV = 'PMSS_TEST_RESTART_FDS';
 function observe($step) {
@@ -55,9 +56,8 @@ function fwrite($stream, $message) {
     $GLOBALS['output'] = [$stream === STDOUT ? 'stdout' : 'stderr', $message];
     return strlen($message);
 }
-PHP;
-        $script .= 'function runCli() { $argc = 2; $argv = ["restartUser.php", "fixtur01"];'.$body.'}';
-        $script .= <<<'PHP'
+PHP
+            .'function runCli() { $argc = 2; $argv = ["restartUser.php", "fixtur01"];'.$body.'}'.<<<'PHP'
 $rows = [];
 $cases = [
     ['success', '', []], ['refused', '', []], ['invalid', '', []], ['body', '', []],
@@ -86,8 +86,7 @@ foreach ($cases as [$mode, $falseAt, $stages]) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $rows = $this->pmssRunInlinePhpJson($script);
+PHP);
         $this->assertSame(96, count($rows));
         foreach ($rows as [$mode, $falseAt, $stages, $beforeClose, $kind, $result, $sameFault,
             $events, $live, $auditLive, $record, $userLog, $output, $unset, $arguments]) {

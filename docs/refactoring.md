@@ -1330,8 +1330,8 @@ external retrieval allowlisting or helper delivery order.
 Command-pipe, lock-lifetime, fio-cleanup, IOPS-tail, private-temp and paired
 build-probe fixtures pass single-use child-source compositions directly to
 their runner or return them from the source factory.
-Kernel-state, link-speed, root-guard and verified Docker-read fixtures follow
-the same composition, without intermediate program variables.
+Kernel-state, link-speed, root-guard, verified Docker-read and ownership-cleanup
+fixtures follow the same composition, without intermediate program variables.
 Keep reusable scenario bodies and incremental export loops explicit; preserve
 embedded source bytes, export order, case matrices and assertions.
 

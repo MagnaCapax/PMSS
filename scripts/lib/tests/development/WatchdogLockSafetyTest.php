@@ -10,7 +10,15 @@ class WatchdogLockSafetyTest extends InputObservationTestCase
     {
         $cases = ['success' => ['acquire', 'export'], 'busy' => ['acquire'],
             'acquire' => ['acquire'], 'export' => ['acquire', 'export', 'close']];
-        $script = $this->pmssObservationLibraryFixture('WatchdogLockFixture', 'scripts/lib/user/watchdogProcess.php', <<<'PHP'
+        $expected = [];
+        foreach ($cases as $case => $events) {
+            $success = $case === 'success';
+            array_push($expected, ...array_fill(0, in_array($case, ['acquire', 'export'], true) ? 2 : 1,
+                [$case === 'busy', $success, $success, true, $events, ['/fixture/watchdog.lock', true],
+                    in_array('export', $events, true) ? [true] : []]));
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture(
+            'WatchdogLockFixture', 'scripts/lib/user/watchdogProcess.php', <<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
 function pmssLockFileAcquire($path, $nonBlocking) {
     $GLOBALS['arguments'] = [$path, $nonBlocking];
@@ -26,8 +34,8 @@ function pmssLockHandleExportChildCloseFds($handle) {
 }
 function fclose($handle) { return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'], null, true, 'close'); }
 PHP
-            , ['caseKinds', 'observe']);
-        $script .= '$cases = '.var_export(array_keys($cases), true).';'.<<<'PHP'
+            , ['caseKinds', 'observe'])
+            .'$cases = '.var_export(array_keys($cases), true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as $case)
 foreach (caseKinds([$case], in_array($case, ['acquire', 'export'], true)) as $type) {
@@ -42,14 +50,6 @@ foreach (caseKinds([$case], in_array($case, ['acquire', 'export'], true)) as $ty
     pmssTestingStreamLeaksClose([$GLOBALS['handle']]);
 }
 echo json_encode($results);
-PHP;
-        $expected = [];
-        foreach ($cases as $case => $events) {
-            $success = $case === 'success';
-            array_push($expected, ...array_fill(0, in_array($case, ['acquire', 'export'], true) ? 2 : 1,
-                [$case === 'busy', $success, $success, true, $events, ['/fixture/watchdog.lock', true],
-                    in_array('export', $events, true) ? [true] : []]));
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }
