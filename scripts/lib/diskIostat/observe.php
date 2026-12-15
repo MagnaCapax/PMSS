@@ -38,7 +38,9 @@ function pmssDiskIostatReadPsiFullAvg300(string $psiPath = '/proc/pressure/io'):
 function pmssDiskIostatReadIopingHomeMs(): ?float
 {
     $raw = pmssSystemStatsIopingMs('/home');           // e.g. "0.2ms" or "na"
-    if (!is_string($raw) || !preg_match('/\A([0-9]+(?:\.[0-9]+)?)ms\z/', $raw, $matches)) {
+    // A successful status and textual capture must both establish the latency.
+    if (!is_string($raw) || preg_match('/\A([0-9]+(?:\.[0-9]+)?)ms\z/', $raw, $matches) !== 1
+        || !is_array($matches) || !is_string($matches[1] ?? null)) {
         return null;
     }
     return pmssFiniteFloat($matches[1]);
@@ -59,12 +61,19 @@ function pmssDiskIostatReadContention(string $procRoot = '/proc'): array
     if ($md !== null && strpos($md, "\0") !== false) $md = null;
     $memory = pmssProcMeminfoFieldsRead($procRoot.'/meminfo');
     $blocked = null;
-    if ($stat !== null && preg_match('/^procs_blocked[ \t]+([0-9]+)[ \t]*\r?$/m', $stat, $match)) {
+    if ($stat !== null && preg_match('/^procs_blocked[ \t]+([0-9]+)[ \t]*\r?$/m', $stat, $match) === 1
+        && is_array($match) && is_string($match[1] ?? null)) {
         $blocked = pmssUnsignedDecimalIntParse($match[1]);
     }
-    return ['psiSomeAvg300' => $psi === null ? null : pmssSystemStatsPsiMetricFromRaw($psi, 'some', 'avg300'),
+    $result = ['psiSomeAvg300' => $psi === null ? null : pmssSystemStatsPsiMetricFromRaw($psi, 'some', 'avg300'),
         'procsBlocked' => $blocked, 'dirtyKb' => $memory['Dirty'] ?? null, 'writebackKb' => $memory['Writeback'] ?? null,
-        'mdSyncActive' => $md === null ? null : preg_match('/\b(?:resync|recovery|check|reshape)\s*=/', $md) === 1];
+        'mdSyncActive' => null];
+    // Keep RAID matching after sibling projection; an error cannot certify inactivity.
+    if ($md !== null) {
+        $matched = preg_match('/\b(?:resync|recovery|check|reshape)\s*=/', $md);
+        if ($matched === 0 || $matched === 1) $result['mdSyncActive'] = $matched === 1;
+    }
+    return $result;
 }
 
 /** Append host probes and metadata to the parsed fields in legacy serialization order. */

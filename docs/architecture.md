@@ -370,6 +370,12 @@ Keep the canonical installer/update details under `docs/install.md` and
   legacy line rendering and checked append. `diskIostat/observe.php` appends
   supplemental observations to the pure iostat fields; its facade retains
   checked publication and one runner invocation path (ADRs 0162 and 0226).
+  Supplemental latency and blocked-task captures require native match success
+  and textual capture fields. RAID activity requires a native match or no-match;
+  matcher failure retains the nullable unknown result rather than reporting idle.
+  Valid values, sibling metrics and field order remain unchanged (ADR 0229).
+  `DiskIostatMatcherSafetyTest` intercepts these boundaries without host probes;
+  tests run on the testing machine, with changed-file PHP syntax checks here.
   `diskIostat/sample.php` retains distinct report-selection contracts: disk
   fields use the first `grp1` row after the last Device header and throw when
   that header or row is absent; CPU fields use the first nonempty row after
