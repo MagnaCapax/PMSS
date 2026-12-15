@@ -2339,6 +2339,25 @@ delta 0 and concepts delta 0. Only this audit record changed; no PHP/shell files
 or symbols changed. Documentation diff/whitespace review applies; tests remain
 on the testing VM/CI. Cooling-period and protected harness paths are unchanged.
 
+The mode-4 recheck at `8e7459ecb` inventoried 5,576 tracked paths and selected
+3,870 source files by extension, PHP prefix or shebang, including extensionless
+commands and bundled sources. Static comparisons used variable/literal-normalized
+PHP function bodies (18-token minimum) and four-significant-line windows across
+non-bundled sources, requiring three distinct paths. Matches included bundled
+tracker functions, dependency lists, fixture catalogs and the three customer
+facade preflights. The argv-quoting group spans operator code, customer-local
+support and the protected common test harness; it is not an eligible shared
+runtime dependency. Fingerprints neither prove equivalence nor exclude other
+duplication.
+
+Reading all three facades, the customer statistics contract and
+`PanelFacadeLoaderCompatibilityTest::testLegacyLoaderLoadsCompleteGroupsInOrder()`
+reconfirmed ADR 0322's delivery prerequisite and absent-batch-API contract.
+The architectural stop applies: consolidation remains unmet, cumulative runtime
+LOC delta 0 and concepts delta 0. Only this audit record changed; no symbols,
+PHP/shell files, cooling-period files or protected harness paths changed.
+Documentation diff/whitespace review applies; tests remain on the testing VM/CI.
+
 The subsequent mode-3 survey inspected older subsystem owners alongside the
 candidate list and rechecked the service-port allocator. Its transaction and
 reservation traversal already share controllers (ADR 0183). CLI allocation
