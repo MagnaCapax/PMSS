@@ -73,15 +73,6 @@ function fclose($handle) {
 PHP
             ."require {$runtime};");
         $script .= '$root = '.var_export($root, true).';';
-        $observe = <<<'PHP'
-$GLOBALS['prefixEvents'] = [];
-$GLOBALS['prefixFailure'] = $GLOBALS['prefixCase'] === 'exception' ? new \RuntimeException('prefix read failed')
-    : ($GLOBALS['prefixCase'] === 'error' ? new \Error('prefix read failed') : null);
-[, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssRequireCliEntrypointScript',
-    [$root, 'target.php']);
-echo json_encode([$GLOBALS['prefixEvents'], is_resource($GLOBALS['prefixHandle']),
-    $caught === $GLOBALS['prefixFailure']]);
-PHP;
         foreach (['ordinary', 'empty', 'short', 'read-failure', 'open-failure', 'exception', 'error'] as $case)
         foreach ([false, true] as $retired) {
             $events = [['open', 'target.php', 'rb']];
@@ -92,7 +83,15 @@ PHP;
             if ($case !== 'exception' && $case !== 'error') $events[] = 'target';
             $this->assertSame([$events, false, true], $this->pmssRunInlinePhpJson(
                 $script.'$GLOBALS["prefixCase"] = '.var_export($case, true).';'
-                    .'$GLOBALS["prefixRetired"] = '.var_export($retired, true).';'.$observe), $case);
+                    .'$GLOBALS["prefixRetired"] = '.var_export($retired, true).';'.<<<'PHP'
+$GLOBALS['prefixEvents'] = [];
+$GLOBALS['prefixFailure'] = $GLOBALS['prefixCase'] === 'exception' ? new \RuntimeException('prefix read failed')
+    : ($GLOBALS['prefixCase'] === 'error' ? new \Error('prefix read failed') : null);
+[, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssRequireCliEntrypointScript',
+    [$root, 'target.php']);
+echo json_encode([$GLOBALS['prefixEvents'], is_resource($GLOBALS['prefixHandle']),
+    $caught === $GLOBALS['prefixFailure']]);
+PHP), $case);
         }
     }
 

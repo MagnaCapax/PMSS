@@ -11,7 +11,9 @@ class StorageHealthHomeActivityInputSafetyTest extends InputObservationTestCase
 
     public function testMalformedRowsAndTextCannotConvertObjectsOrConsumeStreams(): void
     {
-        $body = <<<'PHP'
+        foreach (self::SOURCES as $path) {
+            $this->assertSame([[126, 0, 0], true, false, 0, 0, 0],
+                $this->pmssRunInlinePhpJson($this->fixture($path).<<<'PHP'
 echo json_encode(\pmssTestingTextContainerCapture('md1', static function ($containers, $stream) {
     $results = [];
     foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $bad) {
@@ -29,16 +31,14 @@ echo json_encode(\pmssTestingTextContainerCapture('md1', static function ($conta
     return [count($results), count(array_filter($results, static function ($value) { return $value !== null && $value !== true; })),
         ftell($stream)];
 }));
-PHP;
-        foreach (self::SOURCES as $path) {
-            $this->assertSame([[126, 0, 0], true, false, 0, 0, 0],
-                $this->pmssRunInlinePhpJson($this->fixture($path).$body), $path);
+PHP), $path);
         }
     }
 
     public function testNulActivityCannotBecomeARecoveryNoticeAfterTrimming(): void
     {
-        $body = <<<'PHP'
+        foreach (self::SOURCES as $path) {
+            $this->assertSame([true, true], $this->pmssRunInlinePhpJson($this->fixture($path).<<<'PHP'
 $results = [];
 foreach (\pmssTestingNulInsertions('recovery = 7.5% finish=60.0min speed=2000K/sec') as $bad) {
     $entry = ['array' => 'md1', 'resync' => $bad];
@@ -51,15 +51,15 @@ foreach (\pmssTestingNulInsertions('recovery = 7.5% finish=60.0min speed=2000K/s
     ]) === ['array' => 'md1', 'flags' => ['degraded']];
 }
 echo json_encode([count($results) > 0, !in_array(false, $results, true)]);
-PHP;
-        foreach (self::SOURCES as $path) {
-            $this->assertSame([true, true], $this->pmssRunInlinePhpJson($this->fixture($path).$body), $path);
+PHP), $path);
         }
     }
 
     public function testValidRecordsKeepPayloadOrderFallbacksAndActivityPrecedence(): void
     {
-        $body = <<<'PHP'
+        foreach (self::SOURCES as $path) {
+            $this->assertSame(array_fill(0, 12, true),
+                $this->pmssRunInlinePhpJson($this->fixture($path).<<<'PHP'
 $degraded = ['array' => 'md1', 'flags' => ['degraded']];
 $activity = ['array' => 'md1', 'resync' => " \trecovery = 7.5% finish=60.0min speed=2000K/sec\r\n"];
 $summary = ['operation' => 'recovery', 'progress' => '7.5%', 'eta' => '60.0min', 'speed' => '2000K/sec', 'array' => 'md1'];
@@ -74,10 +74,7 @@ foreach ([[[], null], [[['array' => 'md1']], null], [[['array' => 'md1', 'resync
     $results[] = pmssStorageHealthHomeRaidActivity('/fixture/mounts', $entries) === $expected;
 }
 echo json_encode($results);
-PHP;
-        foreach (self::SOURCES as $path) {
-            $this->assertSame(array_fill(0, 12, true),
-                $this->pmssRunInlinePhpJson($this->fixture($path).$body), $path);
+PHP), $path);
         }
     }
 

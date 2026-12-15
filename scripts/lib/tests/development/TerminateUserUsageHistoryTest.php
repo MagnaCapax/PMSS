@@ -18,16 +18,16 @@ class TerminateUserUsageHistoryTest extends LibraryFixtureTestCase
             if (!is_dir(dirname($root.'/'.$rel))) mkdir(dirname($root.'/'.$rel), 0755, true);
             file_put_contents($root.'/'.$rel, $rel."\n");
         }
-        $script = $this->pmssLibraryFixture('UsageHistoryFixture', 'scripts/lib/user/termination/completion.php',
+        $this->assertSame([[false, 0], [true, 6], [true, 6], 'Refusing unsafe usage history archive'], $this->pmssRunInlinePhpJson(
+            $this->pmssLibraryFixture('UsageHistoryFixture', 'scripts/lib/user/termination/completion.php',
             ' require_once '.var_export($this->pmssRepoPath('scripts/lib/user/terminationCleanup.php'), true).';'
             .'function pmssUserAccountLookup($u) { return $GLOBALS[\'live\'] ? [\'uid\' => 1000] : null; }'
-            .'function pmssUserLifecycleContextLogStatusMessage($a, $phase, $u, $status, $m, $x = []) { $GLOBALS[\'log\'][] = [$phase, $status]; }');
-        $script .= '$root = '.var_export($root, true).'; $out = [];'
+            .'function pmssUserLifecycleContextLogStatusMessage($a, $phase, $u, $status, $m, $x = []) { $GLOBALS[\'log\'][] = [$phase, $status]; }')
+            .'$root = '.var_export($root, true).'; $out = [];'
             .' foreach ([[true, false], [false, true], [false, false]] as [$live, $dry]) { $log = [];'
             .' $out[] = [pmssTerminateUserArchiveUsageHistory(\'user1234\', $dry, $root, 1800000000, $root.\'/run\'), count($log)]; }'
             .' try { pmssTerminateUserArchiveUsageHistory(\'../user1234\', false, $root); } catch (\InvalidArgumentException $e) { $out[] = $e->getMessage(); }'
-            .' echo json_encode($out);';
-        $this->assertSame([[false, 0], [true, 6], [true, 6], 'Refusing unsafe usage history archive'], $this->pmssRunInlinePhpJson($script));
+            .' echo json_encode($out);'));
 
         foreach (['resources/user1234', 'traffic/user1234', 'traffic/user1234-localnet', 'traffic-ingress/user1234'] as $rel) {
             $this->assertFalse(file_exists($root.'/'.$rel), $rel.' left under the reusable name');

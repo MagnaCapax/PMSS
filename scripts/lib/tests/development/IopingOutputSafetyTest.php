@@ -86,15 +86,6 @@ function pmssCommandCapture($command, $timeout) {
 }
 PHP
             .'require_once '.var_export(dirname(__DIR__, 2).'/runtime.php', true).';', ['ioping.php']);
-        $observe = <<<'PHP'
-$GLOBALS['calls'] = [];
-$results = [];
-foreach ($cases as $capture) {
-    $results[] = [pmssIopingProbeOutput("/fixture/space 'path"),
-        pmssIopingAverageMs("/fixture/space 'path"), pmssIopingMedianMs("/fixture/space 'path")];
-}
-echo json_encode([$results, $GLOBALS['calls']], JSON_PRESERVE_ZERO_FRACTION);
-PHP;
         $output = "time=1 ms\ntime=3 ms\n".$this->summary('4.5 ms');
         $cases = $expected = [];
         foreach ([1, 2, 75, -1, null] as $rc) {
@@ -136,7 +127,15 @@ PHP;
             $command = \pmssCommandArgvShellQuote([PHP_BINARY, '-c', '60', '-i', '0.1', '-w', '12', '-D', "/fixture/space 'path"]);
             if ($flock) $command = escapeshellarg(PHP_BINARY).' -xn -E 75 '.escapeshellarg('/fixture/ioping.lock').' '.$command;
             $this->assertSame([$expected, array_fill(0, count($cases) * 3, [$command, 60])],
-                $this->pmssRunInlinePhpJson($script.'[$GLOBALS["flock"], $cases] = '.var_export([$flock, $cases], true).';'.$observe));
+                $this->pmssRunInlinePhpJson($script.'[$GLOBALS["flock"], $cases] = '.var_export([$flock, $cases], true).';'.<<<'PHP'
+$GLOBALS['calls'] = [];
+$results = [];
+foreach ($cases as $capture) {
+    $results[] = [pmssIopingProbeOutput("/fixture/space 'path"),
+        pmssIopingAverageMs("/fixture/space 'path"), pmssIopingMedianMs("/fixture/space 'path")];
+}
+echo json_encode([$results, $GLOBALS['calls']], JSON_PRESERVE_ZERO_FRACTION);
+PHP));
         }
     }
 

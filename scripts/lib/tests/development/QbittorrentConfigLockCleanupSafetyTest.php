@@ -16,8 +16,41 @@ class QbittorrentConfigLockCleanupSafetyTest extends FunctionObservationTestCase
             'work-unlock' => ['work', 'unlock'], 'unlock-close' => ['unlock', 'close'], 'work-close' => ['work', 'close'],
             'notice' => ['notice'], 'retry' => [], 'refused' => [], 'missing' => [], 'resolve' => ['resolve'],
             'start' => ['start'], 'held' => [], 'held-work' => ['work']];
+        $inputs = $results = [];
+        foreach (['operator', 'customer', 'resolver'] as $target)
+        foreach ($cases as $case => $stages) {
+            if ($case === 'retry' && $target !== 'operator') continue;
+            if (in_array($case, ['refused', 'missing', 'resolve', 'start', 'held', 'held-work'], true) && $target !== 'resolver') continue;
+            $inputs[$target][$case] = $stages;
+            $held = strpos($case, 'held') === 0;
+            $expected = $held ? [] : ['open'];
+            if ($case === 'open-false') $expected[] = 'notice';
+            else {
+                if (!$held) $expected[] = 'lock';
+                if ($case === 'retry') $expected = array_merge($expected, ['pause', 'lock']);
+                if (in_array($case, ['notice', 'refused', 'missing'], true) || ($case === 'busy' && $target !== 'resolver')) {
+                    if ($case === 'missing') $expected[] = 'resolve';
+                    $expected[] = 'notice';
+                } elseif (!in_array($case, ['lock', 'busy'], true)) {
+                    if ($target === 'resolver') {
+                        $expected[] = 'resolve';
+                        if ($case !== 'resolve') $expected[] = 'start';
+                    }
+                    if (!in_array($case, ['resolve', 'start'], true)) $expected[] = 'work';
+                }
+                if (!$held) {
+                    if ($target !== 'resolver' || $case !== 'busy') $expected[] = 'unlock';
+                    $expected[] = 'close';
+                }
+            }
+            $expectedResult = $stages !== [] ? null : (!in_array($case, ['false', 'open-false', 'refused', 'missing'], true)
+                && ($case !== 'busy' || $target === 'resolver'));
+            array_push($results, ...array_fill(0, 2, [$expectedResult, true, false, $expected,
+                $held ? [] : ['/fixture/home/.config/pmss/torrentClients/qbittorrent.lock', 'ce'],
+                in_array('notice', $expected, true) ? 1 : 0]));
+        }
         // Dependencies are stubbed; retain each function's actual lock and launch control flow.
-        $script = $this->pmssObservationFunctionsFixture('QbittorrentLockFixture',
+        $this->assertSame($results, $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('QbittorrentLockFixture',
             ['pmssQbittorrentConfigLocked', 'pmssQbittorrentFrontendConfigLocked', 'pmssTorrentClientResolverLaunch'], <<<'PHP'
 function is_dir($path) { return true; }
 function is_link($path) { return substr($path, -8) === '/default'; }
@@ -55,8 +88,7 @@ function pmssQbittorrentFrontendStart($home, $launch, $ops) {
 PHP
         , \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS, [
             "require_once __DIR__.'/configureTorrentClients.php';" => '',
-        ]);
-        $observe = <<<'PHP'
+        ]).'$inputs = '.var_export($inputs, true).';'.<<<'PHP'
 $results = [];
 foreach ($inputs as $target => $cases) {
     foreach ($cases as $case => $stages) {
@@ -83,40 +115,6 @@ foreach ($inputs as $target => $cases) {
     }
 }
 echo json_encode($results);
-PHP;
-        $inputs = $results = [];
-        foreach (['operator', 'customer', 'resolver'] as $target)
-        foreach ($cases as $case => $stages) {
-            if ($case === 'retry' && $target !== 'operator') continue;
-            if (in_array($case, ['refused', 'missing', 'resolve', 'start', 'held', 'held-work'], true) && $target !== 'resolver') continue;
-            $inputs[$target][$case] = $stages;
-            $held = strpos($case, 'held') === 0;
-            $expected = $held ? [] : ['open'];
-            if ($case === 'open-false') $expected[] = 'notice';
-            else {
-                if (!$held) $expected[] = 'lock';
-                if ($case === 'retry') $expected = array_merge($expected, ['pause', 'lock']);
-                if (in_array($case, ['notice', 'refused', 'missing'], true) || ($case === 'busy' && $target !== 'resolver')) {
-                    if ($case === 'missing') $expected[] = 'resolve';
-                    $expected[] = 'notice';
-                } elseif (!in_array($case, ['lock', 'busy'], true)) {
-                    if ($target === 'resolver') {
-                        $expected[] = 'resolve';
-                        if ($case !== 'resolve') $expected[] = 'start';
-                    }
-                    if (!in_array($case, ['resolve', 'start'], true)) $expected[] = 'work';
-                }
-                if (!$held) {
-                    if ($target !== 'resolver' || $case !== 'busy') $expected[] = 'unlock';
-                    $expected[] = 'close';
-                }
-            }
-            $expectedResult = $stages !== [] ? null : (!in_array($case, ['false', 'open-false', 'refused', 'missing'], true)
-                && ($case !== 'busy' || $target === 'resolver'));
-            array_push($results, ...array_fill(0, 2, [$expectedResult, true, false, $expected,
-                $held ? [] : ['/fixture/home/.config/pmss/torrentClients/qbittorrent.lock', 'ce'],
-                in_array('notice', $expected, true) ? 1 : 0]));
-        }
-        $this->assertSame($results, $this->pmssRunInlinePhpJson($script.'$inputs = '.var_export($inputs, true).';'.$observe));
+PHP));
     }
 }
