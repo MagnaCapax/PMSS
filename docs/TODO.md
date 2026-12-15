@@ -92,6 +92,19 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   applies. Cumulative runtime LOC delta 0; concepts delta 0; no new behavior lock;
   the simplification objective remains unmet. Documentation diff review only;
   no runtime, cooling-period or harness changes; tests remain on the testing VM/CI.
+  The subsequent 2026-12-15 whole-tree size/branch survey also reviewed transfer
+  restart/category helpers and scheduled config backups. Transfer rTorrent
+  restart creates a marker, executes the account restart script and verifies
+  reload; native qBittorrent instead requests a graceful stop and leaves reload
+  to its watchdog. Scheduled backups already separate queue orchestration,
+  account policy/archive verification and the customer command/JSON protocol;
+  pruning follows successful creation and archive verification. These are
+  distinct lifecycles, not redundant implementations. No safe, substantial
+  net-negative arc was established within 20 files/2,000 changed lines, so the
+  uncertainty stop applies: runtime LOC delta 0; concepts delta 0; no new behavior
+  lock. Simplification remains unmet. Only this audit changed; runtime, tests,
+  cooling-period files and protected harness paths remain untouched. Documentation
+  diff/whitespace review applies; test execution stays on the testing VM/CI.
 - [ ] Establish a complete termination-flow reduction before extracting its
   repeated port-release entries. `scripts/terminateUser.php` still owns account
   preflight, resume proof, confirmation, bounded cleanup, synchronous purge and
