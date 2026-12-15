@@ -2480,6 +2480,25 @@ Only this record changed. Documentation diff/whitespace review applies; no
 PHP/shell files or symbols changed. Tests remain on the testing VM/CI, and
 cooling-period and protected harness files remain unchanged.
 
+The 2026-12-15 mode-3 runtime survey also checked storage benchmark execution,
+web configuration, rTorrent configuration, statistics collection/aggregation,
+backup orchestration and app installers beyond the recent-file candidates.
+The statistics dispatch mode is not dead merely because both production
+processors set `detachedWorkers` to false: `resourceStatsCliCharacterizationTest`
+constructs a direct `PmssUserStatsProcessor` subclass and locks its default
+detached dispatch, escaped commands and rejection diagnostics. The protected
+`scripts/lib/tests/common/TrafficTestCase.php` also overrides `spawnWorkers()`.
+Deleting the worker API or changing the base default would break existing
+characterization; removing only the concrete flags would enable detached work.
+The bootstrap's explicit standalone recovery constraint also excludes a
+dependency-based split of `scripts/update.php`. No safe, substantial reduction
+was established within 20 files/2,000 changed lines; the uncertainty stop applies.
+Cumulative runtime LOC delta: 0; concepts delta: 0; no new behavior lock was
+added, and the simplification objective remains unmet. This survey changes
+documentation only. Diff/whitespace review applies; no PHP/shell files or symbols
+changed. Tests remain on the testing VM/CI; cooling-period and protected harness
+files remain unchanged.
+
 The next mode-3 devbox survey compared the tracked runtime size inventory with
 older statistics, CLI presentation, cgroup planning and durable account-config
 owners. Status commands already share `pmssStatusEmit()`; cgroup sizing already
