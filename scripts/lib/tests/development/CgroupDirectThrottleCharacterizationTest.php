@@ -9,15 +9,14 @@ class CgroupDirectThrottleCharacterizationTest extends InputObservationTestCase
     private function observe(array $cases): array
     {
         // Pure fixture helpers stay global; only runtime exports need the local I/O shims.
-        $script = $this->pmssObservationLibraryFixture('CgroupDirectThrottleFixture', 'scripts/lib/cgroup/directApply.php', <<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('CgroupDirectThrottleFixture', 'scripts/lib/cgroup/directApply.php', <<<'PHP'
 function is_file($path) { return observe('file', $GLOBALS['state']['exists'] ?? true); }
 function is_writable($path) { return observe('writable', $GLOBALS['state']['writable'] ?? true); }
 function file_get_contents($path) { return observe('read', $GLOBALS['state']['raw'] ?? '8:0 100'); }
 function file_put_contents($path, $value) { return observe(['write', $value], $GLOBALS['state']['writeResult'] ?? strlen($value), 'write'); }
 PHP
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/cgroup/policy.php'), true).';');
-        $script .= '$cases = '.var_export($cases, true).';';
-        $script .= <<<'PHP'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/cgroup/policy.php'), true).';')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $observed = [];
 foreach ($cases as $case) {
     $GLOBALS['state'] = $case;
@@ -31,8 +30,7 @@ foreach ($cases as $case) {
     $observed[] = [$error ?? $result, $events];
 }
 echo json_encode($observed);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 
     public function testInvalidTargetsNeverReachFilesystem(): void
@@ -108,13 +106,13 @@ PHP;
 
     public function testUidFailuresRetainTheirWarningAndErrorCount(): void
     {
-        $script = <<<'PHP'
+        $this->assertSame([[null, 6, ['no passwd entry fixtur01']], [null, 6, ['unsafe passwd uid fixtur01']],
+            [null, 6, ['unsafe passwd uid fixtur01']], [1001, 5, []], [1002, 5, []]], $this->pmssRunInlinePhpJson(<<<'PHP'
 namespace CgroupDirectUidFixture;
 function posix_getpwnam($user) { return $GLOBALS['pwd']; }
 function syslog($level, $message) { $GLOBALS['messages'][] = $message; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directApply.php', 'CgroupDirectUidFixture');
-        $script .= <<<'PHP'
+PHP
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directApply.php', 'CgroupDirectUidFixture').<<<'PHP'
 $rows = [];
 foreach ([false, ['uid' => 0], ['uid' => 'bad'], ['uid' => '1001'], ['uid' => 1002]] as $pwd) {
     $GLOBALS['pwd'] = $pwd; $GLOBALS['messages'] = []; $errors = 5;
@@ -122,8 +120,6 @@ foreach ([false, ['uid' => 0], ['uid' => 'bad'], ['uid' => '1001'], ['uid' => 10
     $rows[] = [$uid, $errors, $GLOBALS['messages']];
 }
 echo json_encode($rows);
-PHP;
-        $this->assertSame([[null, 6, ['no passwd entry fixtur01']], [null, 6, ['unsafe passwd uid fixtur01']],
-            [null, 6, ['unsafe passwd uid fixtur01']], [1001, 5, []], [1002, 5, []]], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

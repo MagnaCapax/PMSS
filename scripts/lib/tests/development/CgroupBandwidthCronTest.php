@@ -8,7 +8,8 @@ class CgroupBandwidthCronTest extends LibraryFixtureTestCase
 {
     private function cycle(string $mode, array $args = []): array
     {
-        $script = $this->pmssLibraryFixture('CgroupBandwidthCronFixture', 'scripts/lib/cgroup/directBandwidth.php',
+        $source = $this->pmssReadRepoFile('scripts/lib/cgroup/directIopsCycle.php');
+        $result = $this->pmssExecInlinePhp($this->pmssLibraryFixture('CgroupBandwidthCronFixture', 'scripts/lib/cgroup/directBandwidth.php',
             ' require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function pmssCgroupDirectRequireRuntime($message) {}
 function pmssCgroupPolicyLoad() { return ['cgroup' => ['bandwidthEnforce' => $GLOBALS['mode'] !== 'off']]; }
@@ -46,11 +47,9 @@ PHP
             .'$GLOBALS["mode"] = '.var_export($mode, true).'; $argv = '.var_export($args, true).';'.<<<'PHP'
 $GLOBALS['writes'] = $GLOBALS['audits'] = []; $GLOBALS['summary'] = null;
 \pmssTestingStdoutShutdownCapture(static function () { return json_encode([$GLOBALS['writes'], $GLOBALS['audits'], $GLOBALS['summary']]); });
-PHP;
-        $source = $this->pmssReadRepoFile('scripts/lib/cgroup/directIopsCycle.php');
-        $source = substr($source, strpos($source, '<?php') + 5);
-        $source = str_replace(['declare(strict_types=1);', '__DIR__'], ['', var_export($this->pmssRepoPath('scripts/lib/cgroup'), true)], $source);
-        $result = $this->pmssExecInlinePhp($script.$source
+PHP
+            .str_replace(['declare(strict_types=1);', '__DIR__'],
+                ['', var_export($this->pmssRepoPath('scripts/lib/cgroup'), true)], substr($source, strpos($source, '<?php') + 5))
             .'exit(pmssCgroupIopsCycle(in_array("--dry-run", $argv ?? [], true), in_array("--census", $argv ?? [], true)));',
             ['PMSS_DRY_RUN' => $mode === 'envdry' ? '1' : '0'], '2>/dev/null');
         return array_merge($this->pmssDecodeJsonArray($result['output']), [$result['rc']]);

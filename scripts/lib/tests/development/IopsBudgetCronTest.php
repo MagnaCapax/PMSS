@@ -15,7 +15,8 @@ final class IopsBudgetCronTest extends TestCase
     {
         $options += ['mode' => 'enforce', 'ready' => true, 'normal' => 2000, 'budget' => 10000000,
             'kernel' => [self::READ_PATH => '8:0 2000'], 'files' => [self::MARKER => '1700000000']];
-        $script = 'namespace IopsBudgetCronFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
+        $source = $this->pmssReadRepoFile('scripts/lib/cgroup/directIopsCycle.php');
+        return $this->pmssRunInlinePhpJson('namespace IopsBudgetCronFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function openlog(...$args) {}
 function syslog(...$args) {}
 function closelog() {}
@@ -66,10 +67,9 @@ PHP
 $GLOBALS['state'] = ['kernel' => $GLOBALS['options']['kernel'], 'files' => $GLOBALS['options']['files'],
     'writes' => [], 'audits' => [], 'notices' => []];
 \pmssTestingStdoutShutdownCapture(static function () { return json_encode($GLOBALS['state']); });
-PHP;
-        $source = $this->pmssReadRepoFile('scripts/lib/cgroup/directIopsCycle.php');
-        return $this->pmssRunInlinePhpJson($script.str_replace(['declare(strict_types=1);', '__DIR__'],
-            ['', var_export($this->pmssRepoPath('scripts/lib/cgroup'), true)], substr($source, strpos($source, '<?php') + 5))
+PHP
+            .str_replace(['declare(strict_types=1);', '__DIR__'],
+                ['', var_export($this->pmssRepoPath('scripts/lib/cgroup'), true)], substr($source, strpos($source, '<?php') + 5))
             .'exit(pmssCgroupIopsCycle(in_array("--dry-run", $argv ?? [], true), in_array("--census", $argv ?? [], true)));',
             ['PMSS_DRY_RUN' => '0']);
     }

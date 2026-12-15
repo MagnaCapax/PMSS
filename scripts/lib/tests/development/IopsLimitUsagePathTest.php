@@ -10,13 +10,10 @@ final class IopsLimitUsagePathTest extends TestCase
     private function observe(?string $runtime, int $usage): array
     {
         $source = $this->pmssReadRepoFile('scripts/lib/user/iopsLimitEnforcer.php');
-        $source = substr($source, strpos($source, 'function pmssIopsLimitBuildThrottleCommand'));
         // The per-account action (#1307) runs inside the same fixture namespace so runStep stays intercepted.
         $action = $this->pmssReadRepoFile('scripts/lib/user/iopsLimitAction.php');
-        $source .= "\n".substr($action, strpos($action, 'function pmssIopsLimitApplyPlan'));
-        $script = 'namespace IopsLimitUsageFixture; require_once '
-            .var_export(dirname(__DIR__, 2).'/user/iopsLimit.php', true).';';
-        $script .= <<<'PHP'
+        return $this->pmssRunInlinePhpJson('namespace IopsLimitUsageFixture; require_once '
+            .var_export(dirname(__DIR__, 2).'/user/iopsLimit.php', true).';'.<<<'PHP'
 class UserConfigStore {}
 function pmssListManagedUsersResult($path) { return []; }
 function pmssListManagedUsersFromResult($result) { return ['fixtur01']; }
@@ -41,16 +38,16 @@ function runStep($message, $command) {
     // Refuse application so the loop never publishes markers or account logs.
     return 1;
 }
-PHP;
-        // Retain real path resolvers and enforcement policy, replacing only I/O.
-        $script .= $source;
-        $script .= $runtime === null ? 'putenv("PMSS_RUNTIME_DIR");'
-            : 'putenv('.var_export('PMSS_RUNTIME_DIR='.$runtime, true).');';
-        $script .= '$GLOBALS["usage"] = '.var_export($usage, true).';'
+PHP
+            // Retain real path resolvers and enforcement policy, replacing only I/O.
+            .substr($source, strpos($source, 'function pmssIopsLimitBuildThrottleCommand'))
+            ."\n".substr($action, strpos($action, 'function pmssIopsLimitApplyPlan'))
+            .($runtime === null ? 'putenv("PMSS_RUNTIME_DIR");'
+                : 'putenv('.var_export('PMSS_RUNTIME_DIR='.$runtime, true).');')
+            .'$GLOBALS["usage"] = '.var_export($usage, true).';'
             .'$GLOBALS["observed"] = ["commands" => []];'
             .'$GLOBALS["observed"]["rc"] = pmssIopsLimitsRun();'
-            .'echo json_encode($GLOBALS["observed"]);';
-        return $this->pmssRunInlinePhpJson($script);
+            .'echo json_encode($GLOBALS["observed"]);');
     }
 
     public function testUsageUsesWriterDefaultAndOverrideWithoutMovingSettingBuckets(): void

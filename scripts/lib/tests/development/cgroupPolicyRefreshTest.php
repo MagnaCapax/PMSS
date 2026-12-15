@@ -60,8 +60,16 @@ class cgroupPolicyRefreshTest extends TestCase
             [['fixtur01' => $payload], [$writer => 2]],
         ] as $case) {
             list($payloads, $failures) = $case;
+            $expected = [];
+            foreach ($payloads as $user => $stored) {
+                if (\pmssCgroupRefreshHasExplicitIoPolicy($stored)
+                    && ($command = \pmssUserConfigCliBuildStoredCgroupApplyCommand($user, $stored)) !== null) {
+                    $expected[] = $command;
+                }
+            }
+            $expected[] = $writer;
             // Keep account discovery, cache publication, and commands inside the fixture.
-            $script = <<<'PHP'
+            $this->assertSame([0, $expected], $this->pmssRunInlinePhpJson(<<<'PHP'
 namespace PmssCgroupRefreshFixture;
 class UserConfigStore {
     public function get($user) { return $GLOBALS['payloads'][$user]; }
@@ -79,20 +87,11 @@ function runStep($description, $command) {
     }
     return 0;
 }
-PHP;
-            $script .= '$GLOBALS["payloads"] = '.var_export($payloads, true).';'
+PHP
+                .'$GLOBALS["payloads"] = '.var_export($payloads, true).';'
                 .'$GLOBALS["failures"] = '.var_export($failures, true).'; $GLOBALS["commands"] = [];'
                 .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/cgroupPolicyRefresh.php', 'PmssCgroupRefreshFixture')
-                .'$rc = pmssCgroupPolicyRefreshRun(); echo json_encode([$rc, $GLOBALS["commands"]]);';
-            $expected = [];
-            foreach ($payloads as $user => $stored) {
-                if (\pmssCgroupRefreshHasExplicitIoPolicy($stored)
-                    && ($command = \pmssUserConfigCliBuildStoredCgroupApplyCommand($user, $stored)) !== null) {
-                    $expected[] = $command;
-                }
-            }
-            $expected[] = $writer;
-            $this->assertSame([0, $expected], $this->pmssRunInlinePhpJson($script));
+                .'$rc = pmssCgroupPolicyRefreshRun(); echo json_encode([$rc, $GLOBALS["commands"]]);'));
         }
     }
 
