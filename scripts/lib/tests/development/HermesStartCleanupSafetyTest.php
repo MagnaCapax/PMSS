@@ -4,8 +4,9 @@ namespace PMSS\Tests;
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssHermesRuntime.php';
+require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssHermesInstall.php';
 
-/** PID capture in etc/skel/bin/pmssHermesRuntime.php never launches a real process here. */
+/** Lifecycle and PID capture in etc/skel/bin/pmssHermesRuntime.php use fake process operations. */
 class HermesStartCleanupSafetyTest extends FunctionObservationTestCase
 {
     public function testLaunchFaultsAttemptAllPipeClosesAndReaping(): void
@@ -54,6 +55,8 @@ function is_dir($path) { return true; }
 function pmssAgentReservedPort($path) { return 24000; }
 function pmssHermesPublicUrl($home) { return 'https://panel.example.test/user-fixtur01/hermes/'; }
 function pmssHermesRunningPid($paths) { return null; }
+function pmssHermesStop($paths) {}
+function pmssAgentTcpListenerRows($port) { return []; }
 function pmssHermesEnv($paths, $url) { return []; }
 function proc_open($command, $descriptor, &$pipes, $cwd, $env) {
     launchRecord([$command, $descriptor, $cwd, $env]);
@@ -84,5 +87,168 @@ PHP
         $keys === [] ? null : $GLOBALS['faults'][end($keys)]);
     $rows[] = array_merge(array_slice($trace, 1), [$GLOBALS['writes'], $GLOBALS['launch']]);
 PHP)));
+    }
+
+    public function testUntrackedDashboardIsReplacedOnceAndTheSecondStartReusesIt(): void
+    {
+        foreach (['stale-pid', 'no-pid', 'invalid-pid', 'ignore-term'] as $case) {
+            $result = $this->dashboardFixture($case, <<<'PHP'
+pmssHermesStart($paths);
+$first = $GLOBALS['record'];
+pmssHermesStart($paths);
+echo json_encode([$first, $GLOBALS['record'], $GLOBALS['listener'], $GLOBALS['signals'],
+    $GLOBALS['spawns'], isset($GLOBALS['commands'][42001]), $GLOBALS['gates'], $GLOBALS['relays']]);
+PHP
+            );
+            $signals = [[42001, SIGTERM]];
+            if ($case === 'ignore-term') $signals[] = [42001, SIGKILL];
+            $this->assertSame(['42003', '42003', 42003, $signals, 1, false, 2, 1], $result);
+        }
+    }
+
+    public function testStopAndSessionRotationRemoveAnUntrackedDashboard(): void
+    {
+        foreach (['pmssHermesStop', 'pmssHermesSessionRotate'] as $operation) {
+            foreach (['stale-pid', 'no-pid', 'ignore-term'] as $case) {
+                $result = $this->dashboardFixture($case, $operation.'($paths);'.<<<'PHP'
+echo json_encode([$GLOBALS['listener'], $GLOBALS['signals'], $GLOBALS['spawns'],
+    $GLOBALS['sleep'], $GLOBALS['writes'], $GLOBALS['relayStops']]);
+PHP
+                );
+                $signals = [[42001, SIGTERM]];
+                if ($case === 'ignore-term') $signals[] = [42001, SIGKILL];
+                $this->assertSame([null, $signals, 0, $case === 'ignore-term' ? 1000000 : 0,
+                    $operation === 'pmssHermesSessionRotate' ? ['/fixture/session'] : [], 1], $result);
+            }
+        }
+    }
+
+    public function testOccupiedPortsBlockStartWithoutAnotherSpawn(): void
+    {
+        foreach (['wrong-tree', 'not-dashboard', 'foreign-visible', 'foreign-hidden', 'unkillable'] as $case) {
+            $result = $this->dashboardFixture($case, <<<'PHP'
+try { pmssHermesStart($paths); $message = null; } catch (\RuntimeException $error) { $message = $error->getMessage(); }
+echo json_encode([$message, $GLOBALS['signals'], $GLOBALS['spawns'], $GLOBALS['sleep']]);
+PHP
+            );
+            $this->assertSame(['Reserved port 24000 is held by another process', $case === 'unkillable'
+                ? [[42001, SIGTERM], [42001, SIGKILL]] : [], 0, $case === 'unkillable' ? 2000000 : 0], $result);
+        }
+    }
+
+    public function testEscalationRechecksListenerAndDashboardIdentity(): void
+    {
+        foreach (['identity-change', 'uid-change', 'listener-change'] as $case) {
+            $result = $this->dashboardFixture($case, <<<'PHP'
+try { pmssHermesStart($paths); } catch (\RuntimeException $error) { $message = $error->getMessage(); }
+echo json_encode([$message, $GLOBALS['signals'], $GLOBALS['spawns'], $GLOBALS['listener'], $GLOBALS['sleep']]);
+PHP
+            );
+            $this->assertSame(['Reserved port 24000 is held by another process', [[42001, SIGTERM]], 0,
+                $case === 'listener-change' ? 42002 : 42001, $case === 'identity-change' ? 1000000 : 100000], $result);
+        }
+    }
+
+    public function testDashboardIdentityDoesNotBroadenTheRecordedPidContract(): void
+    {
+        foreach (['stale-pid', 'recorded', 'no-pid', 'invalid-pid', 'linked-pid', 'wrong-tree', 'not-dashboard',
+            'foreign-visible', 'missing-process', 'empty-command'] as $case) {
+            $this->assertSame([!in_array($case, ['wrong-tree', 'not-dashboard', 'foreign-visible', 'missing-process', 'empty-command'], true),
+                $case === 'recorded' ? 42001 : null], $this->dashboardFixture($case,
+                'echo json_encode([pmssHermesOwnsDashboard($paths, "42001"), pmssHermesRunningPid($paths)]);'));
+        }
+        $this->assertSame([null, [[42001, SIGTERM]], 1], $this->dashboardFixture('no-port',
+            'pmssHermesStop($paths); echo json_encode([$GLOBALS["listener"], $GLOBALS["signals"], $GLOBALS["relayStops"]]);'));
+    }
+
+    /** Export the real lifecycle into memory-only file, listener and signal observations. */
+    private function dashboardFixture(string $case, string $actions): array
+    {
+        $script = $this->pmssObservationFunctionsFixture('HermesDashboardFixture', [
+            'pmssHermesOwnsDashboard', 'pmssHermesRunningPid', 'pmssHermesStop', 'pmssHermesStart',
+            'pmssHermesStartCommand', 'pmssHermesBackendReady', 'pmssHermesListenerReady', 'pmssHermesSessionRotate',
+            'pmssAgentProcessCommandRead', 'pmssAgentTcpListenerPid'], <<<'PHP'
+class RuntimeException extends \RuntimeException {}
+function clearstatcache(...$args) {}
+function is_file($path) { return $path !== $GLOBALS['paths']['pid'] || $GLOBALS['record'] !== null; }
+function is_link($path) { return $path === $GLOBALS['paths']['pid'] && $GLOBALS['case'] === 'linked-pid'; }
+function is_dir($path) { return true; }
+function file_get_contents($path) {
+    if ($path === $GLOBALS['paths']['pid']) return $GLOBALS['record'];
+    if (preg_match('~^/proc/([0-9]+)/cmdline$~D', $path, $match)) return $GLOBALS['commands'][(int) $match[1]] ?? false;
+    throw new \RuntimeException('Unexpected fixture read');
+}
+function fileowner($path) { return $GLOBALS['uids'][(int) basename($path)] ?? false; }
+function posix_geteuid() { return 1001; }
+function pmssAgentReservedPort($path) {
+    if ($path !== $GLOBALS['paths']['home'].'/.media-stack-port-hermes') throw new \RuntimeException('Wrong reservation');
+    return $GLOBALS['case'] === 'no-port' ? null : 24000;
+}
+function pmssAgentTcpListenerRows($port) {
+    if ($port !== 24000) throw new \RuntimeException('Wrong port');
+    if ($GLOBALS['listener'] === null) return [];
+    return [$GLOBALS['case'] === 'foreign-hidden' ? 'LISTEN 0 128 127.0.0.1:24000'
+        : 'LISTEN users:(("fixture",pid='.$GLOBALS['listener'].',fd=3))'];
+}
+function pmssHermesRelayStop(...$args) { ++$GLOBALS['relayStops']; }
+function posix_kill($pid, $signal) {
+    $GLOBALS['signals'][] = [$pid, $signal];
+    if ($GLOBALS['case'] === 'unkillable' || ($signal === SIGTERM && in_array($GLOBALS['case'],
+        ['ignore-term', 'identity-change', 'uid-change', 'listener-change'], true))) return true;
+    unset($GLOBALS['commands'][$pid]);
+    if ($GLOBALS['listener'] === $pid) $GLOBALS['listener'] = null;
+    return true;
+}
+function usleep($duration) {
+    $GLOBALS['sleep'] += $duration;
+    if ($GLOBALS['case'] === 'identity-change') $GLOBALS['commands'][42001] = '/fixture/other-service';
+    if ($GLOBALS['case'] === 'uid-change') $GLOBALS['uids'][42001] = 1002;
+    if ($GLOBALS['case'] === 'listener-change') $GLOBALS['listener'] = 42002;
+}
+function pmssHermesPublicUrl($home) { return 'https://panel.example.test/user-fixtur01/hermes/'; }
+function pmssHermesEnv(...$args) { return ['HERMES_DASHBOARD_BASIC_AUTH_PASSWORD' => 'fixture-service-password']; }
+function pmssHermesGateProbe($port) { ++$GLOBALS['gates']; return true; }
+function pmssHermesRelayReady(...$args) { return true; }
+function pmssHermesRelayCurrent(...$args) { return true; }
+function pmssHermesRelayStart(...$args) { ++$GLOBALS['relays']; return true; }
+function proc_open($command, $descriptor, &$pipes, $cwd, $env) {
+    ++$GLOBALS['spawns'];
+    $GLOBALS['listener'] = 42003;
+    $GLOBALS['commands'][42003] = $GLOBALS['paths']['tree'].' dashboard';
+    $GLOBALS['uids'][42003] = 1001;
+    $pipes = [fopen('php://memory', 'w+'), fopen('php://memory', 'w+'), fopen('php://memory', 'w+')];
+    fwrite($pipes[1], "42003\n"); rewind($pipes[1]);
+    return fopen('php://memory', 'w+');
+}
+function proc_close($process) { fclose($process); return 0; }
+function file_put_contents($path, $content) {
+    $GLOBALS['writes'][] = $path;
+    if ($path === $GLOBALS['paths']['pid']) $GLOBALS['record'] = trim($content);
+    if ($path === '/fixture/session' && $GLOBALS['listener'] !== null) throw new \RuntimeException('Rotation preceded stop');
+    return strlen($content);
+}
+function tempnam(...$args) { return '/fixture/session'; }
+function chmod(...$args) { return true; }
+function rename(...$args) { return true; }
+function random_bytes($size) { return str_repeat('s', $size); }
+PHP
+            , []);
+        $script .= '$GLOBALS["case"] = '.var_export($case, true).';$paths = $GLOBALS["paths"] = '
+            .var_export(\pmssHermesPaths('/fixture/fixtur01'), true).';';
+        $script .= <<<'PHP'
+$GLOBALS['record'] = in_array($GLOBALS['case'], ['recorded', 'no-port', 'linked-pid'], true) ? '42001' : '49999';
+if ($GLOBALS['case'] === 'no-pid') $GLOBALS['record'] = null;
+if ($GLOBALS['case'] === 'invalid-pid') $GLOBALS['record'] = '0';
+$GLOBALS['listener'] = 42001;
+$GLOBALS['commands'] = [42001 => $paths['tree'].' dashboard', 42002 => '/fixture/other-service'];
+$GLOBALS['uids'] = [42001 => $GLOBALS['case'] === 'foreign-visible' ? 1002 : 1001, 42002 => 1001];
+if ($GLOBALS['case'] === 'wrong-tree') $GLOBALS['commands'][42001] = '/fixture/pikkumies/hermes-agent dashboard';
+if ($GLOBALS['case'] === 'not-dashboard') $GLOBALS['commands'][42001] = $paths['tree'].' gateway';
+if ($GLOBALS['case'] === 'missing-process') unset($GLOBALS['commands'][42001]);
+if ($GLOBALS['case'] === 'empty-command') $GLOBALS['commands'][42001] = '';
+$GLOBALS['signals'] = $GLOBALS['writes'] = [];
+$GLOBALS['spawns'] = $GLOBALS['sleep'] = $GLOBALS['gates'] = $GLOBALS['relays'] = $GLOBALS['relayStops'] = 0;
+PHP;
+        return $this->pmssRunInlinePhpJson($script.$actions);
     }
 }

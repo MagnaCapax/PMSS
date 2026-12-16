@@ -59,6 +59,18 @@ The account can use `~/bin/install-hermes status`, `start`, `stop`,
 account-owned Hermes state. No Hermes cron job is installed. Installation
 status is shown in Configure; the card polls every five seconds while open.
 
+Hermes' own updater can restart the dashboard without updating the installer's
+PID file. `stop` also checks the reserved `.media-stack-port-hermes` listener,
+requiring the account UID, installer tree path and `dashboard` command. It gives
+that process one second after SIGTERM, rechecks identity before SIGKILL, and
+polls for one more second. `start` replaces this untracked dashboard with a
+fresh process using the private service credentials; it never adopts it. This
+also stops a manually launched dashboard from the installer's tree on that
+reserved port. Any remaining listener blocks startup without another spawn.
+Session rotation uses the same stop path. Function fixtures in
+`HermesStartCleanupSafetyTest` cover replacement, repeated opens, rotation,
+foreign listeners and identity changes without real sockets or signals.
+
 Dashboard PID capture attempts to close every acquired pipe and reap its launch
 child after I/O faults. Cleanup still reaches reaping when a pipe close throws;
 an already-reaped child is left alone. Lone exceptions and errors propagate
@@ -68,8 +80,9 @@ contracts. `HermesStartCleanupSafetyTest` covers these paths with memory streams
 and fake process operations; execution stays on testing machines.
 
 During managed account transfer, the opt-in `.hermes` tree is excluded from
-the hot main pass. The tracked dashboard stops before the final pass copies
-it. An untracked customer-started process can still write during that copy.
+the hot main pass. The tracked dashboard and an identity-matching listener on
+its reserved port stop before the final pass copies it. Other untracked
+customer-started processes can still write during that copy.
 See ADR 0125.
 
 Validated on disposable QA VMs on 2026-11-04 (no Eternals marker, no billing

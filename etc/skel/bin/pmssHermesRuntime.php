@@ -31,25 +31,42 @@ function pmssHermesEnv(array $paths, string $publicUrl): array
         'HERMES_DASHBOARD_BASIC_AUTH_SECRET' => $m[2]);
 }
 
-/** A PID only belongs to this installer if UID and command line match its tree. */
+/** Require this UID and the installer's dashboard tree before signalling a process. */
+function pmssHermesOwnsDashboard(array $paths, string $pid): bool
+{
+    $cmd = pmssAgentProcessCommandRead($pid);
+    return $cmd !== null && strpos($cmd, $paths['tree']) !== false && strpos($cmd, 'dashboard') !== false;
+}
+
+/** Resolve only the recorded PID; an upstream restart is handled by stop, never adopted. */
 function pmssHermesRunningPid(array $paths): ?int
 {
     clearstatcache(true, $paths['pid']);
     $raw = is_file($paths['pid']) && !is_link($paths['pid']) ? trim((string) file_get_contents($paths['pid'])) : '';
     if (!preg_match('/^[1-9][0-9]*$/D', $raw)) return null;
-    $cmd = pmssAgentProcessCommandRead($raw);
-    if ($cmd === null || strpos($cmd, $paths['tree']) === false || strpos($cmd, 'dashboard') === false) return null;
-    return (int) $raw;
+    return pmssHermesOwnsDashboard($paths, $raw) ? (int) $raw : null;
 }
 
 function pmssHermesStop(array $paths): void
 {
     pmssHermesRelayStop($paths['relayPid'], $paths['socket']);
     $pid = pmssHermesRunningPid($paths);
+    if ($pid !== null) {
+        posix_kill($pid, SIGTERM);
+        for ($i = 0; $i < 20 && pmssHermesRunningPid($paths) === $pid; ++$i) usleep(100000);
+        if (pmssHermesRunningPid($paths) === $pid) posix_kill($pid, SIGKILL);
+    }
+    // Hermes update can restart the dashboard without updating our PID file.
+    $port = pmssAgentReservedPort($paths['home'].'/.media-stack-port-hermes');
+    if ($port === null) return;
+    $pid = pmssAgentTcpListenerPid($port);
     if ($pid === null) return;
-    posix_kill($pid, SIGTERM);
-    for ($i = 0; $i < 20 && pmssHermesRunningPid($paths) === $pid; ++$i) usleep(100000);
-    if (pmssHermesRunningPid($paths) === $pid) posix_kill($pid, SIGKILL);
+    foreach (array(SIGTERM, SIGKILL) as $signal) {
+        if (pmssAgentTcpListenerPid($port) !== $pid || !pmssHermesOwnsDashboard($paths, (string) $pid)) return;
+        posix_kill($pid, $signal);
+        // One second for TERM, one for KILL; recheck both listener and identity before escalation.
+        for ($i = 0; $i < 10 && pmssAgentTcpListenerPid($port) === $pid; ++$i) usleep(100000);
+    }
 }
 
 /** A direct loopback request must be denied before the proxy route opens. */
@@ -123,6 +140,9 @@ function pmssHermesStart(array $paths): void
         pmssHermesStop($paths);
         throw new RuntimeException('Dashboard login gate is unavailable');
     }
+    pmssHermesStop($paths);
+    if (pmssAgentTcpListenerRows($port) !== array())
+        throw new RuntimeException('Reserved port '.$port.' is held by another process');
     pmssHermesEnv($paths, $url);
     $log = $paths['base'].'/logs/pmss-dashboard.log';
     if (!is_dir(dirname($log))) mkdir(dirname($log), 0700, true);
