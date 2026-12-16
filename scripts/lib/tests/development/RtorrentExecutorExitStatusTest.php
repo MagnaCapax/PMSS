@@ -62,11 +62,10 @@ final class RtorrentExecutorExitStatusTest extends TestCase
     public function testLaunchAndObservationFailuresRetainUnknownSignal(): void
     {
         foreach (['launch', 'status'] as $mode) {
-            $shims = 'function proc_open($command, $descriptors, &$pipes) { return '
+            $result = $this->pmssRunInlinePhpJson($this->script('fixture-command', 'function proc_open($command, $descriptors, &$pipes) { return '
                 .($mode === 'launch' ? 'false' : '\\fopen("php://memory", "w+")').'; }'
                 .'function proc_get_status($process) { return false; }'
-                .'function proc_close($process) { \\fclose($process); return -1; }';
-            $result = $this->pmssRunInlinePhpJson($this->script('fixture-command', $shims));
+                .'function proc_close($process) { \\fclose($process); return -1; }'));
             $this->assertSame([-1, null,
                 'rtorrent exited (rc=-1; signal=unknown); sleeping 5 seconds then restarting'], $result);
         }
@@ -74,7 +73,7 @@ final class RtorrentExecutorExitStatusTest extends TestCase
 
     public function testFirstTerminalStatusSurvivesLegacyCloseResult(): void
     {
-        $shims = <<<'PHP'
+        $result = $this->pmssRunInlinePhpJson($this->script('fixture-command', <<<'PHP'
 $GLOBALS['polls'] = 0;
 function proc_open($command, $descriptors, &$pipes) {
     if ($command !== 'exec fixture-command' || $descriptors !== []) throw new \RuntimeException('launch changed');
@@ -86,8 +85,7 @@ function proc_get_status($process) {
 }
 function usleep($delay) { if ($delay !== 100000) throw new \RuntimeException('poll cadence changed'); }
 function proc_close($process) { \fclose($process); return -1; }
-PHP;
-        $result = $this->pmssRunInlinePhpJson($this->script('fixture-command', $shims));
+PHP));
         $this->assertSame([255, 0,
             'rtorrent exited (rc=255; signal=0); sleeping 5 seconds then restarting'], $result);
     }

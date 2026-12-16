@@ -45,12 +45,11 @@ final class RtorrentExecutorOpenFileLimitTest extends TestCase
 
     public function testMissingSetterLeavesNativeLimitsUnchanged(): void
     {
-        $script = 'namespace PMSS\\ExecutorLimitFixture; '
+        $command = $this->pmssBuildArgvCommand([PHP_BINARY, '-d', 'disable_functions=posix_setrlimit', '-r', 'namespace PMSS\\ExecutorLimitFixture; '
             .'function writeLog($message) { $GLOBALS["logs"][] = $message; }'
             .$this->limitFunction()."\n"
             .'$before = posix_getrlimit(); pmssRtorrentExecutorOpenFileLimit();'
-            .'echo json_encode([$before, posix_getrlimit(), $GLOBALS["logs"]]);';
-        $command = $this->pmssBuildArgvCommand([PHP_BINARY, '-d', 'disable_functions=posix_setrlimit', '-r', $script]);
+            .'echo json_encode([$before, posix_getrlimit(), $GLOBALS["logs"]]);']);
         $run = $this->pmssExecShellCommand('sh -c '.escapeshellarg('ulimit -Sn 1024 && exec '.$command));
         $this->assertSame(0, $run['rc']);
         [$before, $after, $logs] = $this->pmssDecodeJsonArray($run['output']);
@@ -88,14 +87,13 @@ PHP;
         ];
         foreach ($cases as [$soft, $hard, $missing, $success, $expected, $reason]) {
             $limits = $soft === 'unknown' ? false : ['soft openfiles' => $soft, 'hard openfiles' => $hard];
-            $script = $shims.$this->limitFunction()."\n"
+            [$calls, $logs, $warnings] = $this->pmssRunInlinePhpJson($shims.$this->limitFunction()."\n"
                 .'$GLOBALS["limits"] = '.var_export($limits, true).';'
                 .'$GLOBALS["missing"] = '.var_export($missing, true).';'
                 .'$GLOBALS["success"] = '.var_export($success, true).'; $GLOBALS["calls"] = [];'
                 .'$warnings = []; error_reporting(E_ALL); set_error_handler(static function ($severity) use (&$warnings) {'
                 .'$warnings[] = (bool) (error_reporting() & $severity); return true; });'
-                .'pmssRtorrentExecutorOpenFileLimit(); echo json_encode([$GLOBALS["calls"], $GLOBALS["logs"], $warnings]);';
-            [$calls, $logs, $warnings] = $this->pmssRunInlinePhpJson($script);
+                .'pmssRtorrentExecutorOpenFileLimit(); echo json_encode([$GLOBALS["calls"], $GLOBALS["logs"], $warnings]);');
             $called = in_array($reason, ['raised', 'setter failed'], true);
             $target = $hard === 'unlimited' ? 65535 : min((int) $hard, 65535);
             $this->assertSame($called ? [[POSIX_RLIMIT_NOFILE, $target,

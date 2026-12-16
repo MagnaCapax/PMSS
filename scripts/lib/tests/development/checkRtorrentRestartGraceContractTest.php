@@ -53,7 +53,7 @@ class checkRtorrentRestartGraceContractTest extends TestCase
         $source = preg_replace('/\A#![^\n]*\n<\?php\n/', '', $source);
         // Shims keep the run inert: no sleeping, no screen session. Holding the lock keeps the idle short-circuit
         // false, so the age arithmetic on the run stamp is the only thing that can decide the launch.
-        $shims = <<<'PHP'
+        $script = $this->pmssWriteFile($home.'/.rtorrentRestart.php', <<<'PHP'
 <?php
 namespace PMSS\RestartFixture;
 $launches = 0;
@@ -67,8 +67,8 @@ register_shutdown_function(static function () {
     echo json_encode(['launches' => $GLOBALS['launches'], 'error' => $GLOBALS['error']]);
 });
 try {
-PHP;
-        $script = $this->pmssWriteFile($home.'/.rtorrentRestart.php', $shims."\n".$source
+PHP
+            ."\n".$source
             ."\n} catch (\\Throwable \$e) {\n\$GLOBALS['error'] = get_class(\$e).': '.\$e->getMessage();\n}\n");
         return $this->pmssRunInlinePhpJson('chdir('.var_export($home, true).'); require '.var_export($script, true).';');
     }

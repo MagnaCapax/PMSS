@@ -27,7 +27,7 @@ trait RtorrentInstallerFixture
             $source = str_replace('if (strpos($rtorrentVersion,',
                 'unset($checksums['.var_export($state['missingPin'], true).']); if (strpos($rtorrentVersion,', $source);
         }
-        $script = 'namespace RtorrentInstallerFixture;require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
+        return $this->pmssRunInlinePhpJson('namespace RtorrentInstallerFixture;require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function event($kind, ...$args) {
     $GLOBALS['events'][] = array_merge([$kind], $args);
     if (($GLOBALS['state']['throwAt'] ?? '') === $kind.':'.($args[0] ?? '')) {
@@ -62,12 +62,11 @@ function file_put_contents($path, $bytes, $flags = 0) { event('write', $path, $b
 function pmssRtorrentNormalizeLegacyTemplate($raw) { event('normalize', $raw); return 'normalized template'; }
 function pmssAppVersionProbeSucceeded($command) { event('verify', $command); return $GLOBALS['state']['verified'] ?? true; }
 function unlink($path) { event('unlink', $path); return $GLOBALS['state']['unlinkResult'] ?? true; }
-PHP;
-        $script .= '$GLOBALS["state"] = '.var_export($state + ['prereqs' => [0, 0]], true).'; $GLOBALS["events"] = [];'
+PHP
+            .'$GLOBALS["state"] = '.var_export($state + ['prereqs' => [0, 0]], true).'; $GLOBALS["events"] = [];'
             // Model include's implicit EOF result as well as explicit refusal returns.
             .'[[$returned, $error], $output] = \\pmssTestingStdoutCapture("pmssTestingOperationSnapshot", [static function () { return eval('.var_export('namespace RtorrentInstallerFixture;'.substr($source, 5)."\nreturn 1;", true).'); }]);'
-            .'echo json_encode(["events" => $GLOBALS["events"], "output" => $output, "error" => $error, "returned" => $returned]);';
-        return $this->pmssRunInlinePhpJson($script);
+            .'echo json_encode(["events" => $GLOBALS["events"], "output" => $output, "error" => $error, "returned" => $returned]);');
     }
 
     private function events(array $result, string $kind): array
