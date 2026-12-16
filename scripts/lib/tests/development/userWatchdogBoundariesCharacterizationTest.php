@@ -56,29 +56,6 @@ class UserWatchdogBoundariesCharacterizationTest extends InputObservationTestCas
 
     public function testDispatchKeepsObservationCallbacksGatesAndOutputInOrder(): void
     {
-        $script = $this->pmssObservationLibraryFixture('UserWatchdogDispatchFixture', 'scripts/lib/user/watchdog.php', <<<'PHP'
-function pmssValidateUsername($name) { return $name === 'fixture'; }
-function pmssUserWatchdogProcessRunning($user, $service) { $GLOBALS['events'][] = 'probe'; return false; }
-function pmssUserWatchdogBackoffActive($user, $service) { $GLOBALS['events'][] = 'backoff'; return $GLOBALS['case']['backoff']; }
-function pmssUserWatchdogGatedStartAllowed($user, $home, $spec, $running) { $GLOBALS['events'][] = ['gate', $home, $running]; return $GLOBALS['case']['allowed']; }
-function pmssUserWatchdogGatedStartRecord($user, $spec) { $GLOBALS['events'][] = 'record'; return $GLOBALS['case']['record']; }
-function pmssUserWatchdogCommandRun($command, $seconds, $user, $service) { $GLOBALS['events'][] = [$command, $seconds, $user, $service]; return ['rc' => 7]; }
-function pmssUserLog($user, $message) { $GLOBALS['events'][] = ['log', $user, $message]; }
-function pmssResolvePathFromEnv($key, $default) { return '/fixture-home'; }
-PHP
-        , ['operationObserve'], ['../testing/outputFixture.php']);
-        $script .= <<<'PHP'
-$results = [];
-foreach ([[], ['running' => true], ['backoff' => true], ['allowed' => false], ['record' => false], ['empty' => true], ['discover' => true]] as $case) {
-    $GLOBALS['case'] = $case + ['running' => false, 'backoff' => false, 'allowed' => true, 'record' => true, 'empty' => false];
-    $command = static function ($user) { $GLOBALS['events'][] = ['build', $user]; return $GLOBALS['case']['empty'] ? '' : 'start'; };
-    [[$states, $output], $events] = operationObserve(__NAMESPACE__.'\\pmssTestingStdoutCapture', [__NAMESPACE__.'\\pmssUserWatchdogEnsureServices',
-        ['fixture', [[], pmssUserWatchdogServiceSpec('demo', $command, 'requested', 'Demo')],
-            !empty($case['discover']) ? [] : ['demo' => $GLOBALS['case']['running']]]]);
-    $results[] = [$states, $output, $events];
-}
-echo json_encode($results);
-PHP;
         $gate = ['gate', '/fixture-home/fixture', false];
         $start = ['backoff', ['build', 'fixture'], $gate, 'backoff', 'record',
             ['exec </dev/null >/dev/null 2>&1; start', 90, 'fixture', 'demo'], ['log', 'fixture', 'requested']];
@@ -90,6 +67,28 @@ PHP;
             [['demo' => false], '', ['backoff', ['build', 'fixture'], $gate, 'backoff', 'record']],
             [['demo' => false], '', ['backoff', ['build', 'fixture'], $gate]],
             [['demo' => false], "Start Demo for user: fixture\n", array_merge(['probe'], $start)],
-        ], $this->pmssRunInlinePhpJson($script));
+        ], $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('UserWatchdogDispatchFixture', 'scripts/lib/user/watchdog.php', <<<'PHP'
+function pmssValidateUsername($name) { return $name === 'fixture'; }
+function pmssUserWatchdogProcessRunning($user, $service) { $GLOBALS['events'][] = 'probe'; return false; }
+function pmssUserWatchdogBackoffActive($user, $service) { $GLOBALS['events'][] = 'backoff'; return $GLOBALS['case']['backoff']; }
+function pmssUserWatchdogGatedStartAllowed($user, $home, $spec, $running) { $GLOBALS['events'][] = ['gate', $home, $running]; return $GLOBALS['case']['allowed']; }
+function pmssUserWatchdogGatedStartRecord($user, $spec) { $GLOBALS['events'][] = 'record'; return $GLOBALS['case']['record']; }
+function pmssUserWatchdogCommandRun($command, $seconds, $user, $service) { $GLOBALS['events'][] = [$command, $seconds, $user, $service]; return ['rc' => 7]; }
+function pmssUserLog($user, $message) { $GLOBALS['events'][] = ['log', $user, $message]; }
+function pmssResolvePathFromEnv($key, $default) { return '/fixture-home'; }
+PHP
+        , ['operationObserve'], ['../testing/outputFixture.php'])
+            .<<<'PHP'
+$results = [];
+foreach ([[], ['running' => true], ['backoff' => true], ['allowed' => false], ['record' => false], ['empty' => true], ['discover' => true]] as $case) {
+    $GLOBALS['case'] = $case + ['running' => false, 'backoff' => false, 'allowed' => true, 'record' => true, 'empty' => false];
+    $command = static function ($user) { $GLOBALS['events'][] = ['build', $user]; return $GLOBALS['case']['empty'] ? '' : 'start'; };
+    [[$states, $output], $events] = operationObserve(__NAMESPACE__.'\\pmssTestingStdoutCapture', [__NAMESPACE__.'\\pmssUserWatchdogEnsureServices',
+        ['fixture', [[], pmssUserWatchdogServiceSpec('demo', $command, 'requested', 'Demo')],
+            !empty($case['discover']) ? [] : ['demo' => $GLOBALS['case']['running']]]]);
+    $results[] = [$states, $output, $events];
+}
+echo json_encode($results);
+PHP));
     }
 }

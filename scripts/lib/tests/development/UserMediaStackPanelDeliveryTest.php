@@ -91,8 +91,9 @@ class UserMediaStackPanelDeliveryTest extends FunctionObservationTestCase
 
     public function testEnvironmentReturnsIncompleteReasonAfterHandlers(): void
     {
+        $this->pmssWriteRelativeFile($this->home, 'www/userMediaStackPanel.php', '<?php // stale sibling');
         // Export only the controller; its ordinary service work is recorded in memory.
-        $script = $this->pmssObservationFunctionsFixture('MediaStackDeliveryFixture', ['pmssUpdateUserEnvironment'], <<<'PHP'
+        $this->assertSame([false, 'media-stack-panel-delivery-failed', true], $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('MediaStackDeliveryFixture', ['pmssUpdateUserEnvironment'], <<<'PHP'
 function pmssBuildUserWebRootContext($user, $sha, &$reason) { return $GLOBALS['ctx']; }
 function pmssUserReconcileWebRoot($ctx) { return true; }
 function pmssBuildUserContext($user, $sha, &$reason) { return $GLOBALS['ctx']; }
@@ -104,12 +105,10 @@ function pmssUserMediaStackPanelDeliveryCheck($ctx) { return \pmssUserMediaStack
 PHP
             .'require '.var_export($this->pmssRepoPath('scripts/lib/update.php'), true).';'
             .'require '.var_export($this->pmssRepoPath('scripts/lib/update/users.php'), true).';'
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';', []);
-        $this->pmssWriteRelativeFile($this->home, 'www/userMediaStackPanel.php', '<?php // stale sibling');
-        $script .= '$GLOBALS["ctx"] = '.var_export($this->context(), true).'; $reason = null;'
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';', [])
+            .'$GLOBALS["ctx"] = '.var_export($this->context(), true).'; $reason = null;'
             .'[$ok] = pmssTestingStdoutCapture(__NAMESPACE__."\\\\pmssUpdateUserEnvironment", ["fixtur01", "", &$reason]);'
-            .'echo json_encode([$ok, $reason, $GLOBALS["handled"]]);';
-        $this->assertSame([false, 'media-stack-panel-delivery-failed', true], $this->pmssRunInlinePhpJson($script));
+            .'echo json_encode([$ok, $reason, $GLOBALS["handled"]]);'));
     }
 
     private function writePair(string $file, string $source): void

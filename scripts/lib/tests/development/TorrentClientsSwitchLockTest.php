@@ -32,8 +32,30 @@ final class TorrentClientsSwitchLockTest extends FunctionObservationTestCase
     {
         $cases = ['ok', 'created', 'mkdir-false', 'link', 'open-false', 'quota', 'space', 'busy', 'close-false',
             'open-throw', 'lock-throw', 'close-throw', 'lock-close-throw'];
+        $rows = [];
+        foreach ($cases as $case) {
+            $success = in_array($case, ['ok', 'created'], true);
+            $beforeOpen = in_array($case, ['mkdir-false', 'link'], true);
+            $noStream = $beforeOpen || in_array($case, ['open-false', 'quota', 'space', 'open-throw'], true);
+            $expected = [];
+            if (in_array($case, ['created', 'mkdir-false'], true)) $expected[] = ['mkdir', '/fixture/locks', 0700, true];
+            if (!$beforeOpen) $expected[] = ['open', '/fixture/locks/rtorrent.lock', 'ce'];
+            if (!$noStream) {
+                $expected[] = ['lock', LOCK_EX | LOCK_NB];
+                if (!$success) $expected[] = ['close'];
+            }
+            $expectedRefusal = null;
+            if (!$success && strpos($case, 'throw') === false) {
+                $full = in_array($case, ['quota', 'space'], true);
+                $expectedRefusal = ['ok' => false, 'status' => $full ? 507 : ($noStream ? 503 : 409),
+                    'message' => $full
+                        ? 'Your account is out of disk space, so the switch could not start. Nothing was changed. Free some space and try again.'
+                        : ($noStream ? 'The switch lock is unavailable.' : 'A rTorrent switch is already running.')];
+            }
+            array_push($rows, ...array_fill(0, 2, [true, $success, $success, $expectedRefusal, $expected]));
+        }
         // In-memory handles keep fault coverage independent of accounts and live switch locks.
-        $script = $this->pmssObservationFunctionsFixture('TorrentSwitchLockFixture',
+        $this->assertSame($rows, $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('TorrentSwitchLockFixture',
             ['pmssConfigureTorrentClientLockOpen', 'pmssConfigureTorrentClientOutOfSpace'], <<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
 function is_dir($path) { return !in_array($GLOBALS['case'], ['created', 'mkdir-false'], true); }
@@ -64,8 +86,8 @@ function fclose($handle) {
         $GLOBALS['case'] !== 'close-false');
 }
 PHP
-        , ['caseKinds']);
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
+        , ['caseKinds'])
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as $case) {
     foreach (caseKinds(['acquisition' => 'acquisition fault', 'close' => 'close fault']) as $kind) {
@@ -82,29 +104,6 @@ foreach ($cases as $case) {
     }
 }
 echo json_encode($rows);
-PHP;
-        $rows = [];
-        foreach ($cases as $case) {
-            $success = in_array($case, ['ok', 'created'], true);
-            $beforeOpen = in_array($case, ['mkdir-false', 'link'], true);
-            $noStream = $beforeOpen || in_array($case, ['open-false', 'quota', 'space', 'open-throw'], true);
-            $expected = [];
-            if (in_array($case, ['created', 'mkdir-false'], true)) $expected[] = ['mkdir', '/fixture/locks', 0700, true];
-            if (!$beforeOpen) $expected[] = ['open', '/fixture/locks/rtorrent.lock', 'ce'];
-            if (!$noStream) {
-                $expected[] = ['lock', LOCK_EX | LOCK_NB];
-                if (!$success) $expected[] = ['close'];
-            }
-            $expectedRefusal = null;
-            if (!$success && strpos($case, 'throw') === false) {
-                $full = in_array($case, ['quota', 'space'], true);
-                $expectedRefusal = ['ok' => false, 'status' => $full ? 507 : ($noStream ? 503 : 409),
-                    'message' => $full
-                        ? 'Your account is out of disk space, so the switch could not start. Nothing was changed. Free some space and try again.'
-                        : ($noStream ? 'The switch lock is unavailable.' : 'A rTorrent switch is already running.')];
-            }
-            array_push($rows, ...array_fill(0, 2, [true, $success, $success, $expectedRefusal, $expected]));
-        }
-        $this->assertSame($rows, $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 }

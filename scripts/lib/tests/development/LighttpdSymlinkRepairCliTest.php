@@ -19,7 +19,7 @@ final class LighttpdSymlinkRepairCliTest extends TestCase
         // Strip the CLI shebang and tag, preserving every require (including runStep's definition).
         $source = substr($source, strpos($source, '<?php') + 5);
         $source = str_replace('__DIR__', var_export($this->pmssRepoPath('scripts/util'), true), $source);
-        $script = <<<'PHP'
+        $result = $this->pmssExecInlinePhp(<<<'PHP'
 namespace LighttpdSymlinkRepairCliFixture;
 // Substitute identity and account state only in the entry point's namespace.
 // Required libraries remain global and runStep must come from the real include chain.
@@ -43,16 +43,15 @@ function pmssBuildCommand($binary, $arguments) {
     $GLOBALS['events'][] = ['start', basename($binary), $arguments];
     return \pmssBuildCommand($GLOBALS['fixture'].'/startLighttpd', $arguments);
 }
-PHP;
+PHP
         // CLI exit() still flushes the event trace, including on an early refusal or fatal error.
-        $script .= '$GLOBALS["case"] = '.var_export($case, true).';'
+            .'$GLOBALS["case"] = '.var_export($case, true).';'
             .'$GLOBALS["fixture"] = '.var_export($fixture, true).';'
             .'$GLOBALS["events"] = [];'
             .'$argv = '.var_export($case['argv'] ?? ['script', 'fixtur01'], true).'; $argc = count($argv);'
             .'register_shutdown_function(static function () {'
             .' file_put_contents($GLOBALS["fixture"]."/events.json", json_encode($GLOBALS["events"])); });'
-            .'eval('.var_export('namespace LighttpdSymlinkRepairCliFixture;'.$source, true).');';
-        $result = $this->pmssExecInlinePhp($script, [
+            .'eval('.var_export('namespace LighttpdSymlinkRepairCliFixture;'.$source, true).');', [
             'PMSS_HOME_DIR' => $fixture.'/home',
             'PMSS_DRY_RUN' => !empty($case['dryRun']) ? '1' : '0',
             // The real runner may log; both channels belong to this temporary fixture.

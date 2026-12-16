@@ -10,7 +10,46 @@ class CreationUmaskSafetyTest extends InputObservationTestCase
 {
     public function testCreationRestoresUmaskBeforeReturningLoggingOrPropagating(): void
     {
-        $script = $this->pmssObservationLibraryFixture('CreationUmaskFixture', 'scripts/lib/user/directories.php', <<<'PHP'
+        $cases = $expected = [];
+        $snapshotPath = '/fixture/.support/request-stamp-37.txt';
+        foreach ([0022, 0027, 0077] as $initial) {
+            foreach (['/fixture/new', '/fixture/new/leaf', $snapshotPath] as $boundary) {
+                foreach (['ok', 'false', 'exception', 'error'] as $fault) {
+                    $directory = $boundary !== $snapshotPath;
+                    $cases[] = [$directory ? 'directory' : 'snapshot', $initial, $boundary, $fault];
+                    $throws = in_array($fault, ['exception', 'error'], true);
+                    $events = $masks = [];
+                    if ($directory) {
+                        foreach (['/fixture/new' => 0751, '/fixture/new/leaf' => 0700] as $path => $mode) {
+                            $events[] = ['mkdir', 0, [$path, $mode]];
+                            array_push($masks, 0, $initial);
+                            if ($path === $boundary && $throws) break;
+                            $failed = $path === $boundary && $fault === 'false';
+                            $events[] = ['log', $initial, [($failed ? '[WARN] Failed to create directory: '
+                                : '[WARN] Created directory: ').$path]];
+                            if ($failed) break;
+                        }
+                        $result = $throws ? null : $fault === 'ok';
+                    } else {
+                        $masks = [0077, $initial];
+                        $events = [['chmod', $initial, ['/fixture/.support', 0700]],
+                            ['open', 0077, [$snapshotPath, 'x']]];
+                        if ($fault === 'ok') {
+                            $events = array_merge($events, [
+                                ['write', $initial, ['snapshot bytes', 'support snapshot file']],
+                                ['flush', $initial, []], ['close', $initial, []],
+                                ['chmod', $initial, [$snapshotPath, 0600]],
+                            ]);
+                        }
+                        $result = $fault === 'ok' ? $snapshotPath : null;
+                    }
+                    $openFailed = !$directory && $fault === 'false';
+                    $expected[] = [$result, $initial, $masks, $events, !$openFailed,
+                        $throws ? 'creation fault' : ($openFailed ? 'Unable to create support snapshot file.' : null), false];
+                }
+            }
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('CreationUmaskFixture', 'scripts/lib/user/directories.php', <<<'PHP'
 class RuntimeException extends \RuntimeException {}
 function function_exists($name) {
     if (in_array($name, ['pmssEnsureDir', 'pmssEnsureUserHomeDir'], true)) {
@@ -57,9 +96,9 @@ function fflush($handle) { observe('flush'); return true; }
 function fclose($handle) { observe('close'); return \fclose($handle); }
 function pmssSupportLocalRegularFilePathIsReadable($path) { return true; }
 PHP
-            .\pmssTestingFunctionExport('pmssSupportLocalFileOpenWithUmask', 'CreationUmaskFixture'), ['caseStart'], ['directoryManaged.php']);
-        $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/diagnostics.php', 'CreationUmaskFixture');
-        $observe = <<<'PHP'
+            .\pmssTestingFunctionExport('pmssSupportLocalFileOpenWithUmask', 'CreationUmaskFixture'), ['caseStart'], ['directoryManaged.php'])
+            .$this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/diagnostics.php', 'CreationUmaskFixture')
+            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $results = [];
 foreach ($cases as [$kind, $initial, $boundary, $fault]) {
     $GLOBALS['boundary'] = $boundary; $GLOBALS['fault'] = $fault;
@@ -85,46 +124,6 @@ foreach ($cases as [$kind, $initial, $boundary, $fault]) {
     }
 }
 echo json_encode($results);
-PHP;
-        $cases = $expected = [];
-        $snapshotPath = '/fixture/.support/request-stamp-37.txt';
-        foreach ([0022, 0027, 0077] as $initial) {
-            foreach (['/fixture/new', '/fixture/new/leaf', $snapshotPath] as $boundary) {
-                foreach (['ok', 'false', 'exception', 'error'] as $fault) {
-                    $directory = $boundary !== $snapshotPath;
-                    $cases[] = [$directory ? 'directory' : 'snapshot', $initial, $boundary, $fault];
-                    $throws = in_array($fault, ['exception', 'error'], true);
-                    $events = $masks = [];
-                    if ($directory) {
-                        foreach (['/fixture/new' => 0751, '/fixture/new/leaf' => 0700] as $path => $mode) {
-                            $events[] = ['mkdir', 0, [$path, $mode]];
-                            array_push($masks, 0, $initial);
-                            if ($path === $boundary && $throws) break;
-                            $failed = $path === $boundary && $fault === 'false';
-                            $events[] = ['log', $initial, [($failed ? '[WARN] Failed to create directory: '
-                                : '[WARN] Created directory: ').$path]];
-                            if ($failed) break;
-                        }
-                        $result = $throws ? null : $fault === 'ok';
-                    } else {
-                        $masks = [0077, $initial];
-                        $events = [['chmod', $initial, ['/fixture/.support', 0700]],
-                            ['open', 0077, [$snapshotPath, 'x']]];
-                        if ($fault === 'ok') {
-                            $events = array_merge($events, [
-                                ['write', $initial, ['snapshot bytes', 'support snapshot file']],
-                                ['flush', $initial, []], ['close', $initial, []],
-                                ['chmod', $initial, [$snapshotPath, 0600]],
-                            ]);
-                        }
-                        $result = $fault === 'ok' ? $snapshotPath : null;
-                    }
-                    $openFailed = !$directory && $fault === 'false';
-                    $expected[] = [$result, $initial, $masks, $events, !$openFailed,
-                        $throws ? 'creation fault' : ($openFailed ? 'Unable to create support snapshot file.' : null), false];
-                }
-            }
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script.'$cases = '.var_export($cases, true).';'.$observe));
+PHP));
     }
 }
