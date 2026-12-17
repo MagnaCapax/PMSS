@@ -5,14 +5,46 @@ namespace PMSS\Tests;
 require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/update.php';
 require_once dirname(__DIR__, 2).'/update/users.php';
+require_once __DIR__.'/../fixtures/MediaStackRunTrait.php';
 
 class MediaStackProwlarrSeedTest extends TestCase
 {
+    use MediaStackRunTrait;
+
+    /** @var string the installer text MediaStackRunTrait slices */
+    private $script = '';
+
+    /** After the applications are up and their sessions verified, the account's helper links Prowlarr; a dry run starts and seeds nothing. */
     public function testInstallerSeedsAfterStartupAndDeliversHelper(): void
     {
-        $source = $this->pmssReadRepoFile('etc/skel/install-media-stack.sh');
-        $this->assertStringContainsAllStrings(['media_stack_verify_sessions'."\n\tif [[ -r \"\$HOME/bin/mediaStackProwlarr.sh\" ]]",
-            '[dry-run] would add missing Prowlarr'], $source);
+        $this->script = $this->pmssReadRepoFile('etc/skel/install-media-stack.sh');
+        $block = $this->msSlice('log_step "Starting applications"', "\necho \"\"\nif [[ \$DRY_RUN -eq 0 ]]; then\n\tmedia_stack_credentials_summary_print");
+        $stubs = 'media_stack_credentials_file_write() { echo step:credentials; }; media_stack_start_apps() { echo step:start; }; '
+            .'media_stack_verify_sessions() { echo step:verify; }; media_stack_sessions_label() { echo sessions; }; ';
+        $steps = static function (string $output): array {
+            preg_match_all('/^step:.*$/m', $output, $matches);
+            return $matches[0];
+        };
+        $homeWith = function (?string $helper): string {
+            $home = $this->pmssMakeTempDir('pmss-prowlarr-install-home-');
+            if ($helper !== null) $this->pmssWriteFile($home.'/bin/mediaStackProwlarr.sh', $helper);
+            return $home;
+        };
+
+        $seeded = $this->msRun($stubs.$block, [], $homeWith('media_stack_prowlarr_seed() { echo step:seed; }'));
+        $this->assertSame([0, ['step:credentials', 'step:start', 'step:verify', 'step:seed']], [$seeded['rc'], $steps($seeded['output'])], $seeded['output']);
+
+        $failed = $this->msRun($stubs.$block, [], $homeWith('media_stack_prowlarr_seed() { return 1; }'));
+        $this->assertSame(0, $failed['rc'], 'a failed seeding does not stop the installer');
+        $this->assertStringContainsString('could not be seeded', $failed['output']);
+
+        $missing = $this->msRun($stubs.$block, [], $homeWith(null));
+        $this->assertSame([0, ['step:credentials', 'step:start', 'step:verify']], [$missing['rc'], $steps($missing['output'])], $missing['output']);
+        $this->assertStringContainsString('helper missing', $missing['output']);
+
+        $dry = $this->msRun('DRY_RUN=1; '.$stubs.$block, [], $homeWith('media_stack_prowlarr_seed() { echo step:seed; }'));
+        $this->assertSame([0, []], [$dry['rc'], $steps($dry['output'])], 'a dry run starts and seeds nothing');
+        $this->assertStringContainsString('[dry-run] would add missing Prowlarr', $dry['output']);
     }
 
     public function testSkeletonUpdateDeliversTheSeedHelperToTheAccount(): void

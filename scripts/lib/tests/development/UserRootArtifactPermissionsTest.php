@@ -85,18 +85,48 @@ class UserRootArtifactPermissionsTest extends TestCase
         }
     }
 
-    /** userPermissions.php takes its gate from the function above and applies it to both repair phases. */
+    /** An account-owned marker is neither chowned nor chmodded by either repair phase, while a root-owned one is still repaired. */
     public function testUserPermissionsAppliesTheGateToBothRepairPhases(): void
     {
-        $source = $this->pmssReadRepoFile('scripts/lib/user/permissionsPolicy.php')
-            .$this->pmssReadRepoFile('scripts/lib/user/permissions.php');
-        $this->assertStringContainsAllStrings([
-            '["/home/{$thisUser}/.billingId", 0640]', '["/home/{$thisUser}/.notifyEmail", "root:{$thisUser}"]',
-            'foreach (pmssUserRootArtifactWriters($thisUser, $trafficPaths) as $artifactPath => $artifactWriter) {',
-            "pmssUserPermissionsOpenedGroupSet(\$thisUser, \$homeDir, \$path, substr(\$owner, strpos(\$owner, ':') + 1), 0);",
-            "&& (\$rootArtifactRepairable[\$path] ?? true);",
-        ], $source);
-        $this->assertSame(2, substr_count($source, 'array_key_exists($path, $rootArtifactRepairable) && !$rootArtifactRepairable[$path]'));
+        $source = $this->pmssReadRepoFile('scripts/lib/user/permissions.php');
+        // Only the policy lists, the gate and the traffic paths are real; every step that changes the account is a recorder.
+        $source = (string) preg_replace('/^require_once .*;\n/m', '', substr($source, strpos($source, '<?php') + 5));
+        $stubs = <<<'PHP'
+namespace RootArtifactConvergeFixture;
+$GLOBALS['calls'] = [];
+function pmssUserPermissionsHomePrepare(...$arguments) {}
+function pmssTrafficSetImmutable(...$arguments) {}
+function pmssUserPermissionsOwnerWalk(...$arguments) {}
+function pmssUserPermissionsAccountRun(...$arguments) {}
+function pmssUserPermissionsOpenedGroupSet($user, $home, $path) { $GLOBALS['calls'][] = ['group', basename($path)]; }
+function pmssUserPermissionsOwnerApply($home, $path) { $GLOBALS['calls'][] = ['owner', basename($path)]; }
+function pmssUserPermissionsModeApply($user, $home, $uid, $path) { $GLOBALS['calls'][] = ['mode', basename($path)]; }
+function lstat($path) {
+    $owners = json_decode(getenv('FIXTURE_OWNERS'), true);
+    return isset($owners[basename($path)]) ? ['mode' => 0100640, 'uid' => $owners[basename($path)]] : false;
+}
+PHP;
+        $script = 'function pmssUserLog($user, $message) {}';
+        foreach (['user/permissionsPolicy.php', 'user/rootArtifactPermissions.php', 'traffic/storage.php'] as $library) {
+            $script .= ' require_once '.var_export($this->pmssRepoPath('scripts/lib/'.$library), true).';';
+        }
+        $script .= ' eval('.var_export($stubs.$source, true).');'
+            .' \RootArtifactConvergeFixture\pmssUserPermissionsConverge("fixtur01", "/home/fixtur01", ["uid" => 1000, "gid" => 1000]);'
+            .' echo json_encode($GLOBALS["calls"]);';
+        $touched = function (array $owners) use ($script): array {
+            $run = $this->pmssExecInlinePhp($script, ['FIXTURE_OWNERS' => json_encode($owners)]);
+            $this->assertSame(0, $run['rc'], $run['output']);
+            $calls = $this->pmssDecodeJsonArray($run['output']);
+            $calls = array_values(array_filter($calls, static function (array $call): bool { return in_array($call[1], ['.billingId', '.notifyEmail'], true); }));
+            sort($calls);
+            return $calls;
+        };
+
+        $this->assertSame([['group', '.billingId'], ['group', '.notifyEmail'], ['mode', '.billingId'], ['mode', '.notifyEmail']],
+            $touched(['.billingId' => 0, '.notifyEmail' => 0]), 'root-owned markers get their group and mode repaired');
+        $this->assertSame([['group', '.billingId'], ['mode', '.billingId']], $touched(['.billingId' => 0, '.notifyEmail' => 1234]),
+            'a marker the account owns is left alone in both phases');
+        $this->assertSame([], $touched(['.billingId' => 1234, '.notifyEmail' => 1234]));
     }
 
     public function testSymlinkIsLeftAsIsWithoutFollowingTarget(): void

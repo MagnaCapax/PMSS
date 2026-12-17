@@ -5,14 +5,18 @@ require_once __DIR__.'/../common/TestCase.php';
 
 class UpdateBootstrapLockReleaseTest extends TestCase
 {
+    /** The bootstrap and phase two lock the same file, which lives in the state directory and not under the volatile /var/run. */
     public function testBootstrapAndPhase2ShareTheStateDirectoryLockPath(): void
     {
-        $expected = "define('PMSS_UPDATE_LOCK_FILE', '/var/lib/pmss/update.lock');";
+        $bootstrap = $this->pmssExecInlinePhp('require '.var_export(dirname(__DIR__).'/common/updateBootstrapShim.php', true).'; echo PMSS_UPDATE_LOCK_FILE;', $this->pmssTestModeEnv());
+        $this->assertSame(0, $bootstrap['rc'], $bootstrap['output']);
 
-        $this->pmssAssertRepoFileContainsString('scripts/update.php', $expected, 'update.php should move the global lock outside /var/run');
-        $this->pmssAssertRepoFileContainsString('scripts/util/update-step2.php', "'PMSS_UPDATE_LOCK_FILE' => '/var/lib/pmss/update.lock'", 'update-step2.php should share the migrated lock path');
-        $this->pmssAssertRepoFileNotContainsString('scripts/update.php', '/var/run/pmss/update.lock', 'update.php should not keep the legacy /var/run lock path');
-        $this->pmssAssertRepoFileNotContainsString('scripts/util/update-step2.php', '/var/run/pmss/update.lock', 'update-step2.php should not keep the legacy /var/run lock path');
+        // Phase two defines its lock path through the runtime's default-constant helper; run that statement of its script.
+        $this->assertSame(1, preg_match('/^pmssConstantDefaultsDefine\(\[.*?\]\);$/ms', $this->pmssReadRepoFile('scripts/util/update-step2.php'), $defaults));
+        $phase2 = $this->pmssExecInlinePhp('require '.var_export(dirname(__DIR__, 2).'/runtime/config.php', true).'; '.$defaults[0].' echo PMSS_UPDATE_LOCK_FILE;');
+        $this->assertSame(0, $phase2['rc'], $phase2['output']);
+
+        $this->assertSame(['/var/lib/pmss/update.lock', '/var/lib/pmss/update.lock'], [$bootstrap['output'], $phase2['output']]);
     }
 
     public function testBootstrapLockAcquisitionIsBoundedAndNonBlocking(): void

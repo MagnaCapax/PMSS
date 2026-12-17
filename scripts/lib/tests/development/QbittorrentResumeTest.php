@@ -147,12 +147,30 @@ final class QbittorrentResumeTest extends TestCase
         $this->assertSame([], $this->events);
     }
 
+    /** Each account's resume files are observed before the watchdog decides whether its client runs, and the decision is the watchdog's. */
     public function testCronObservesBeforeRestartDecisions(): void
     {
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/cron/checkQbittorrentInstances.php', [
-            "require_once __DIR__.'/../lib/user/qbittorrentResume.php';",
-            'pmssQbittorrentResumeObserve($thisUser, $home);',
-            'pmssQbittorrentWatchdogRunning($thisUser, $home)',
-        ]);
+        $source = $this->pmssReadRepoFile('scripts/cron/checkQbittorrentInstances.php');
+        $source = (string) preg_replace('/^require_once .*;\n/m', '', substr($source, strpos($source, '<?php') + 5));
+        $script = <<<'PHP'
+namespace QbittorrentCronFixture;
+$GLOBALS['events'] = [];
+function pmssCronLockAcquire(...$a) { return true; }
+function pmssUserWatchdogServiceSpec(...$a) { return []; }
+function pmssBuildUserServiceShellCommand(...$a) { return ''; }
+function pmssResolvePathFromEnv($key, $default) { return '/home'; }
+function pmssLighttpdDockerClientPort($user, $client) { return $user === 'dockerized' ? 31000 : null; }
+function pmssQbittorrentResumeObserve($user, $home) { $GLOBALS['events'][] = ['observe', $user, $home]; }
+function pmssQbittorrentWatchdogRunning($user, $home) { $GLOBALS['events'][] = ['running?', $user]; return $user === 'running'; }
+function pmssUserWatchdogRunService($label, $enable, $names, $message, $specs, $status) {
+    foreach (['running', 'stopped', 'dockerized'] as $user) { $GLOBALS['events'][] = [$user => $status($user)]; }
+}
+PHP;
+        $script .= 'eval('.var_export('namespace QbittorrentCronFixture;'.$source, true).'); echo json_encode($GLOBALS["events"]);';
+        $this->assertSame([
+            ['observe', 'running', '/home/running'], ['running?', 'running'], ['running' => ['qbittorrent-nox' => true]],
+            ['observe', 'stopped', '/home/stopped'], ['running?', 'stopped'], ['stopped' => ['qbittorrent-nox' => false]],
+            ['dockerized' => ['qbittorrent-nox' => true]],
+        ], $this->pmssRunInlinePhpJson($script));
     }
 }

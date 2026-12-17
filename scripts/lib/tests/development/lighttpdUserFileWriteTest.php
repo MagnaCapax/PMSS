@@ -216,15 +216,33 @@ class LighttpdUserFileWriteTest extends TestCase
         $this->assertSame(0640, fileperms($path) & 0777);
     }
 
+    /**
+     * An ownership call to an account's own owner and group still changes the inode change time, so the time shows which
+     * inode a call reached: a planted link is never followed, while an opened inode is.
+     */
     public function testOwnershipMetadataUsesEntryAwareCalls(): void
     {
-        $source = $this->pmssReadRepoFile('scripts/lib/lighttpd/userFileMetadata.php');
-        $this->assertStringContainsString('$ownerSet = @lchown($path, $owner);', $source);
-        $this->assertStringContainsString('return @lchgrp($path, $group) && $ownerSet;', $source);
-        // Link-following ownership calls live only in the opened-inode branch of one helper.
-        $this->assertSame(1, substr_count($source, '@chown('));
-        $this->assertSame(1, substr_count($source, '@chgrp('));
-        $this->assertOrderedStrings(['if (pmssUserFileOpenedPathIs($path)) {', '@chown($path, $owner)', '@lchown($path, $owner)'], $source);
+        $outside = $this->pmssWriteFile($this->tempDir.'/outside', 'kept');
+        $link = $this->tempDir.'/planted';
+        $this->assertTrue(@symlink($outside, $link), 'symlink');
+        $changed = function (string $path): string {
+            return trim($this->pmssRunShellCommand('stat -c %z -- '.escapeshellarg($path)));
+        };
+
+        $before = [$changed($outside), $changed($link)];
+        usleep(60000);
+        $this->assertTrue(\pmssUserFileOwnershipSet($link, posix_geteuid(), posix_getegid()), 'link set');
+        $this->assertSame($before[0], $changed($outside), 'the file behind a planted link is not touched');
+        $this->assertTrue($before[1] !== $changed($link), 'the call reached the link itself');
+
+        $handle = fopen($outside, 'rb');
+        $this->assertTrue(is_resource($handle));
+        $opened = \pmssUserFileHandleProcPath($handle);
+        $this->assertTrue(is_string($opened) && \pmssUserFileOpenedPathIs($opened), 'the handle has a procfs path');
+        usleep(60000);
+        $this->assertTrue(\pmssUserFileOwnershipSet($opened, posix_geteuid(), posix_getegid()), 'opened set');
+        $this->assertTrue($before[0] !== $changed($outside), 'an opened inode is followed to the file it holds');
+        fclose($handle);
     }
 
     public function testOpenedPathRecognitionIsExact(): void
@@ -652,13 +670,30 @@ PHP;
         $this->assertSame(0640, fileperms($path) & 0777);
     }
 
+    /** The legacy credential reaches the account's file only through the account-file helper; the root process writes nothing itself. */
     public function testCheckUserHtpasswdUsesSafeAppendHelper(): void
     {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings(
-            'scripts/util/checkUserHtpasswd.php',
-            ['pmssAppendAccountFile(', 'pmssCheckUserHtpasswdLegacyAppend(', 'Unable to append legacy credential to per-user htpasswd'],
-            ['file_put_contents($userHtpasswd']
-        );
+        $source = $this->pmssReadRepoFile('scripts/util/checkUserHtpasswd.php');
+        $source = str_replace('__DIR__', var_export($this->pmssRepoPath('scripts/util'), true), substr($source, strpos($source, '<?php') + 5));
+        $script = <<<'PHP'
+namespace CheckHtpasswdFixture;
+$GLOBALS['events'] = [];
+function pmssRunCliEntrypointWithArgv() {}
+function pmssManagedUsersSelectFromCommand() { return ['exitCode' => 0, 'users' => ['fixtur01']]; }
+function pmssUserLog() {}
+function pmssUserLifecycleContextLogStatusMessage() { $GLOBALS['events'][] = ['refused']; }
+function file_get_contents($path, ...$rest) { return $path === '/etc/lighttpd/.htpasswd' ? "fixtur01:dummyhash\nother:dummyhash\n" : \file_get_contents($path, ...$rest); }
+function pmssAppendAccountFile($user, $home, $path, $content, $mode) { $GLOBALS['events'][] = ['helper', $user, $home, $path, $content, $mode]; return true; }
+function file_put_contents($path) { $GLOBALS['events'][] = ['direct write', $path]; return 0; }
+function fopen($path, $mode) { $GLOBALS['events'][] = ['direct open', $path, $mode]; return false; }
+function chmod($path) { $GLOBALS['events'][] = ['direct chmod', $path]; return false; }
+function chown($path) { $GLOBALS['events'][] = ['direct chown', $path]; return false; }
+function rename($from, $to) { $GLOBALS['events'][] = ['direct rename', $to]; return false; }
+function copy($from, $to) { $GLOBALS['events'][] = ['direct copy', $to]; return false; }
+PHP;
+        $script .= 'eval('.var_export('namespace CheckHtpasswdFixture;'.$source, true).'); echo json_encode(["rc" => pmssCheckUserHtpasswdMain(["x"]), "events" => $GLOBALS["events"]]);';
+        $this->assertSame(['rc' => 0, 'events' => [['helper', 'fixtur01', '/home/fixtur01', '/home/fixtur01/.lighttpd/.htpasswd', "fixtur01:dummyhash\n", 0640]]],
+            $this->pmssRunInlinePhpJson($script));
     }
 
     public function testReplaceRejectsShortWritesBeforePreparingOrPublishing(): void

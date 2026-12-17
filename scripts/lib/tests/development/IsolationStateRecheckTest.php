@@ -107,13 +107,25 @@ class IsolationStateRecheckTest extends LibraryFixtureTestCase
         $this->assertTrue($row['released']);
     }
 
+    /** The cron entry checks that it is root, then re-checks account isolation even where systemd is unavailable. */
     public function testCronRechecksAfterRootRequirementAndBeforeSystemdAvailability(): void
     {
         $source = $this->pmssReadRepoFile('scripts/cron/systemdServicesGuard.php');
-        $call = strpos($source, 'pmssIsolationStateRecheck();');
-        $this->assertTrue($call !== false);
-        $this->assertTrue(strpos($source, 'requireRoot();') < $call);
-        $this->assertTrue($call < strpos($source, 'if (!pmssSystemdRuntimeAvailable())'));
+        $source = preg_replace('/^require_once .*;\n/m', '', substr($source, strpos($source, '<?php') + 5));
+        $run = function (bool $refuseRoot) use ($source): array {
+            $script = <<<'PHP'
+$GLOBALS['calls'] = [];
+register_shutdown_function(static function () { echo json_encode($GLOBALS['calls']); });
+function pmssTestModeEnabled() { return false; }
+function requireRoot() { $GLOBALS['calls'][] = 'root'; if (getenv('FIXTURE_REFUSE') === '1') exit(1); }
+function pmssIsolationStateRecheck() { $GLOBALS['calls'][] = 'recheck'; }
+function pmssCronLockAcquire($name) { $GLOBALS['calls'][] = 'lock'; return true; }
+function pmssSystemdRuntimeAvailable() { $GLOBALS['calls'][] = 'systemd'; return false; }
+PHP;
+            return $this->pmssRunInlinePhpJson($script.$source, ['FIXTURE_REFUSE' => $refuseRoot ? '1' : '0']);
+        };
+        $this->assertSame(['root'], $run(true), 'a caller that is not root changes nothing');
+        $this->assertSame(['root', 'recheck', 'lock', 'systemd'], $run(false), 'the re-check runs before the systemd probe that ends the run');
     }
 
     /** Run the real re-check and record helper with a namespaced, inert logger. */

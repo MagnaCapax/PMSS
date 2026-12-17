@@ -50,24 +50,42 @@ class checkRtorrentContractTest extends LibraryFixtureTestCase
         $this->assertSame(2, stat($outside)['nlink']);
     }
 
+    /** A parked account is killed hard first; an account that opted out is stopped gently, repaired and never started. */
     public function testRtorrentDisableMarkerSkipsUserAndStaysStopped(): void
     {
-        // GH#470 per-user opt-out: `.rtorrentDisable` marker => stop and stay stopped.
-        // The disable check must sit AFTER the suspended-user block (a disabled user is not
-        // suspended) and BEFORE the .rtorrent.rc / start logic, and it must `continue`.
-        $this->pmssAssertRepoFileContract('scripts/cron/checkRtorrent.php', [
-            'required' => [
-                "if (is_link(\$home.'/.rtorrentDisable') || is_file(\$home.'/.rtorrentDisable')) {",
-                'rtorrent disabled by user (.rtorrentDisable)',
-            ],
-            'ordered' => [[
-                'needles' => [
-                    'if (pmssUserServicesParked($user)) {',
-                    "if (is_link(\$home.'/.rtorrentDisable') || is_file(\$home.'/.rtorrentDisable')) {",
-                    "if (!is_file(\$home.'/.rtorrent.rc')) {",
-                ],
-                'missingPrefix' => 'checkRtorrent .rtorrentDisable skip misordered: ',
-            ]],
-        ]);
+        // GH#470 per-user opt-out: `.rtorrentDisable` marker (a file or a link) => stop and stay stopped.
+        $source = $this->pmssReadRepoFile('scripts/cron/checkRtorrent.php');
+        $source = str_replace('__DIR__', var_export($this->pmssRepoPath('scripts/cron'), true), substr($source, strpos($source, '<?php') + 5));
+        $script = <<<'PHP'
+namespace RtorrentWatchdogFixture;
+if (!defined('SIGKILL')) define('SIGKILL', 9);
+if (!defined('SIGTERM')) define('SIGTERM', 15);
+$GLOBALS['events'] = []; $GLOBALS['states'] = json_decode(getenv('FIXTURE_STATES'), true);
+function pmssCliArgvDebugSplit($argv) { return [false]; }
+function pmssCronLockAcquire(...$a) { return true; }
+function pmssListManagedUsersResult($script) { return ['exitCode' => 0, 'users' => array_keys($GLOBALS['states'])]; }
+function pmssDirEnsureExists(...$a) { return true; }
+function pmssCheckRtorrentLog(...$a) {}
+function pmssCheckRtorrentLogBoth(...$a) {}
+function pmssCheckRtorrentPublishChangedConfigReport(...$a) {}
+function is_dir($path) { return isset($GLOBALS['states'][basename($path)]); }
+function is_link($path) { return basename($path) === '.rtorrentDisable' && ($GLOBALS['states'][basename(dirname($path))]['disable'] ?? '') === 'link'; }
+function is_file($path) {
+    $state = $GLOBALS['states'][basename(dirname($path))] ?? [];
+    return basename($path) === '.rtorrentDisable' ? ($state['disable'] ?? '') === 'file' : (bool) ($state['rc'] ?? false);
+}
+function pmssUserServicesParked($user) { return !empty($GLOBALS['states'][$user]['parked']); }
+function rtorrentProcessKillManagedPids($user, $signal) { $GLOBALS['events'][] = [$user, $signal === SIGKILL ? 'kill' : 'term']; return 0; }
+function pmssCheckRtorrentOptOutRepair($user, ...$a) { $GLOBALS['events'][] = [$user, 'opt-out repair']; return 'healthy'; }
+function pmssUserWatchdogBackoffActive($user, $service) { $GLOBALS['events'][] = [$user, 'start logic']; return true; }
+function pmssCheckRtorrentRecoverMissingConfig($user, ...$a) { $GLOBALS['events'][] = [$user, 'start logic']; return false; }
+PHP;
+        $script .= 'eval('.var_export('namespace RtorrentWatchdogFixture;'.$source, true).'); echo json_encode($GLOBALS["events"]);';
+        $states = ['parked' => ['parked' => true, 'disable' => 'file'], 'filemark' => ['disable' => 'file', 'rc' => true], 'linkmark' => ['disable' => 'link'],
+            'norc' => ['rc' => false], 'plain' => ['rc' => true]];
+        $events = $this->pmssRunInlinePhpJson($script, ['FIXTURE_STATES' => json_encode($states)]);
+        $this->assertSame([['parked', 'kill'], ['filemark', 'term'], ['filemark', 'opt-out repair'], ['linkmark', 'term'], ['linkmark', 'opt-out repair'],
+            ['norc', 'start logic'], ['plain', 'start logic']], $events,
+            'a parked account is killed whatever else it holds, an opted-out one is stopped and repaired only, the rest reach the start logic');
     }
 }
