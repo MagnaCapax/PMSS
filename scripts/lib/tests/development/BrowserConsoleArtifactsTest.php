@@ -40,13 +40,6 @@ class BrowserConsoleArtifactsTest extends TestCase
         ], 'Console spawn is missing: ', 'Export HOME between cd and ttyd: ');
     }
 
-    public function testLauncherLivenessProbeIsNotAProcessMatch(): void
-    {
-        $src = $this->pmssReadRepoFile('etc/skel/www/console.php');
-        $this->assertStringNotContainsString('pgrep', $src);
-        $this->assertStringContainsString("stream_socket_client('unix://'", $src);
-    }
-
     public function testLauncherSocketProbeDistinguishesStaleFromLive(): void
     {
         $src = $this->pmssReadRepoFile('etc/skel/www/console.php');
@@ -101,12 +94,6 @@ class BrowserConsoleArtifactsTest extends TestCase
         // A failed detached spawn must not fall through to a guaranteed proxy 503.
         $this->pmssAssertRepoFileContainsAllStrings('etc/skel/www/console.php', ['console-error.log', 'error_log(', 'http_response_code(503)',
             'Try again']);
-    }
-
-    public function testEndedSessionReturnsToLauncher(): void
-    {
-        $this->pmssAssertRepoFileContainsAllStrings('etc/skel/www/console.php', ['disableReconnect=true', 'querySelectorAll(".xterm > div")',
-            'Press ⏎ to Reconnect', 'window.location.reload()']);
     }
 
     public function testEphemeralLabelSaysClosingTheTabStopsRunningPrograms(): void

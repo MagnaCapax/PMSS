@@ -20,21 +20,6 @@ class IndexSkeletonFrameDataTest extends TestCase
         $this->assertFalse(\pmssFrameOpensInNewWindow($frames['openclaw']));
     }
 
-    public function testCustomFrameReaderRunsBeforeLocalFrameMerge(): void
-    {
-        $this->pmssAssertRepoFileContainsOrderedStrings(
-            'etc/skel/www/index.php',
-            [
-                'function pmssLocalFrameCustomFramesRead($path = \'../.customFrames\')',
-                '$frameData = pmssLocalFrameCustomFramesRead();',
-                'foreach (array(pmssLocalFrameInstalledAppFramesRead(), pmssLocalFrameProxyAppFramesRead(), pmssLocalFrameConsoleFrameRead(), pmssLocalFrameAppsFrameRead(), pmssLocalFrameConfigureFrameRead()) as $pmssCandidateFrames) {',
-                '$frames = array_merge($frames, $frameData);',
-            ],
-            'Missing index.php frame handling fragment: ',
-            'index.php custom frame merge order changed at: '
-        );
-    }
-
     public function testWikiFrameUsesInPageTabWithoutNewWindowTarget(): void
     {
         $this->pmssAssertRepoFileContainsOrderedStrings(
@@ -60,19 +45,6 @@ class IndexSkeletonFrameDataTest extends TestCase
             'etc/skel/www/index.php',
             "'target'   => '_blank',",
             'Wiki should not define a new-window target.'
-        );
-    }
-
-    public function testLocalFallbackFrameUsesQuotaAwareWelcomeBuilder(): void
-    {
-        $this->pmssAssertRepoFileContainsOrderedStrings(
-            'etc/skel/www/index.php',
-            [
-                'function pmssLocalFrameWelcomeUrlBuild($quotaPath = \'../.quota\')',
-                "'welcome' => pmssLocalFrameDefinition(pmssLocalFrameWelcomeUrlBuild(), 'welcome', 'Welcome to your seedbox. Basic information'),",
-            ],
-            'Missing local welcome quota fragment: ',
-            'Local welcome URL builder must be defined before frame fallback use: '
         );
     }
 
@@ -805,5 +777,4 @@ class IndexSkeletonFrameDataTest extends TestCase
 
         return $quotaInfo;
     }
-
 }

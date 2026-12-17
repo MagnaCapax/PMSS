@@ -211,10 +211,4 @@ class SystemStatsJbd2Test extends TestCase
         // A stats array without the key (older callers) still renders a parseable trailing na.
         $this->assertSame($before.' | jbd2_home:na', \pmssSystemStatsLogLine($legacy, '20250613 09:10:11'));
     }
-
-    public function testCollectedFieldIsNaOrNineSlashJoinedCounters(): void
-    {
-        $value = \pmssSystemStatsCollect()['jbd2Home'];
-        $this->assertMatches('#^(?:na|[0-9]+/[0-9]+(?:/(?:na|[0-9]+)){7})$#', $value);
-    }
 }

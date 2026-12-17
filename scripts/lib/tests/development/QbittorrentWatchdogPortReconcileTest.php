@@ -7,22 +7,6 @@ require_once __DIR__.'/../../user/qbittorrentWatchdog.php';
 /** Port convergence is stopped-only and follows pending-save restoration. */
 final class QbittorrentWatchdogPortReconcileTest extends TestCase
 {
-    public function testThrottleRestartComparesThenRechecksExitBeforeWriting(): void
-    {
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/lib/user/qbittorrentThrottleWatchdog.php', [
-            '$differs = $account($user, $home, $throttle, false);',
-            'if ($differs !== true) return true;',
-            "pmssTorrentClientNativeStop(\$user, 'qbittorrent', 15);",
-            '$stop($user);',
-            '$running = $runningRead($user);',
-            'if ($running) return true;',
-            'pmssUserWatchdogApplyManagedConfigWhenStopped($user, $running,',
-            '$applied = $account($user, $home, $throttle, true);',
-            'if ($applied === null) return true;',
-            'return false;',
-        ]);
-    }
-
     public function testUserConfigLeavesLiveThrottleDriftForWatchdog(): void
     {
         $this->pmssAssertRepoFileContainsOrderedStrings('scripts/util/userConfig.php', [

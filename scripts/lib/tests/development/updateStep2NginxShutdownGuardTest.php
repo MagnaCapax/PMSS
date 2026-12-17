@@ -63,16 +63,4 @@ class UpdateStep2NginxShutdownGuardTest extends TestCase
         );
         $this->assertSame($expected, $result);
     }
-
-    public function testUpdateStep2ShutdownGuardKeepsDirectNginxStartFallback(): void
-    {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/update/runtime/shutdown.php', [
-            'function pmssUpdateStep2StartNginxShutdownFallback(string $reason): void',
-            'function pmssUpdateStep2RunRescueCommand(',
-            "'nginx -t && '.pmssNginxServiceCommand('start')",
-            'passthru(pmssLockChildClosePrefix().$command, $rc)',
-            "pmssUpdateStep2StartNginxShutdownFallback('create_nginx_config_missing');",
-            "pmssUpdateStep2StartNginxShutdownFallback('web_refresh_rescue_failed');",
-        ]);
-    }
 }

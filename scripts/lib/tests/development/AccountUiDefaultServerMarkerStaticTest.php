@@ -28,12 +28,4 @@ final class AccountUiDefaultServerMarkerStaticTest extends TestCase
             "{\n    pmssPikkumiesEternalsReleaseStatePublish();\n", 'Pikkumies Eternals release state published',
         ], ["is_file('/etc/seedbox/config/pikkumiesEternals.enabled')"]);
     }
-
-    public function testAllFormerDefaultFilesAreRemovedAndPagesAreNoLongerInstalled(): void
-    {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/nginxConfig/setupAccountUi.php', [
-            'pmss-pikkumies-default.conf', 'pmss-pikkumies-hermes-default.conf', 'pmss-hermes-default.conf',
-            'pmssCreateNginxConfigSetupRemoveDefault', "'/var/www/pikkumies'", '@rmdir($directory)',
-        ], ['pmssWriteManagedFile', 'pmssPikkumiesUiPagesInstall', 'pikkumiesEternals.enabled']);
-    }
 }

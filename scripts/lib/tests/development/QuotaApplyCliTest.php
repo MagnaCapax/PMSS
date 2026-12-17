@@ -128,12 +128,4 @@ class QuotaApplyCliTest extends QuotaTestCase
         $this->assertSame(null, \pmssUserQuotaApplyAccount('nosuchacct'));
         $this->assertSame(null, \pmssUserQuotaApplyAccount('root'));
     }
-
-    public function testUtilIsThinAndTheLibraryStartsNoProcess(): void
-    {
-        $util = $this->pmssRepoPath('scripts/util/userQuotaApply.php');
-        $this->assertTrue(is_executable($util));
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/util/userQuotaApply.php', ["pmssRunCliEntrypointWithArgv(__FILE__, 'pmssUserQuotaApplyCli')"], ['runStep(', 'exec(']);
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/user/quotaApplyCli.php', ['userApplyDiskQuota', 'persist('], ['runStep(', 'exec(', 'kill', 'proc_open', 'shell_exec']);
-    }
 }

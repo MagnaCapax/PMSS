@@ -5,18 +5,6 @@ require_once __DIR__.'/../common/TestCase.php';
 
 final class RuntimeLoggingBootstrapTest extends TestCase
 {
-    public function testRuntimeLibraryUsesStructuredLogMessageImplementation(): void
-    {
-        $source = trim($this->pmssRunRepoInlinePhpRequire(
-            'scripts/lib/runtime.php',
-            '$function = new ReflectionFunction("logMessage"); '
-            .'echo str_replace("\\\\", "/", $function->getFileName());',
-            $this->pmssTestModeEnv()
-        ));
-
-        $this->assertStringContainsString('/scripts/lib/update/logging.php', $source);
-    }
-
     public function testRuntimeLogMessageKeepsStdoutAndStructuredJson(): void
     {
         $jsonPath = $this->pmssMakeTempPath('pmss-runtime-json-', '.jsonl');

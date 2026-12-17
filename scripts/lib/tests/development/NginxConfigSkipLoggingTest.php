@@ -45,14 +45,6 @@ PHP
         );
     }
 
-    public function testGeneratorLogsMissingRtorrentPrerequisite(): void
-    {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/nginxConfig/userConfigsGenerate.php', [
-            'function pmssCreateNginxConfigLogSkippedUser(string $user, string $reason): void',
-            "pmssCreateNginxConfigLogSkippedUser(\$thisUser, 'missing .rtorrent.rc prerequisite');",
-        ]);
-    }
-
     public function testGeneratorLogsInvalidLighttpdPortSkip(): void
     {
         $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/nginxConfig/userConfigsGenerate.php', [

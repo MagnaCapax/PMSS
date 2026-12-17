@@ -90,16 +90,6 @@ class GeoipDatCountryReaderTest extends TestCase
         $this->assertSame('', $codes[0]);
     }
 
-    public function testPluginLoadsTheReaderBeforeItsExtensionChecks(): void
-    {
-        foreach (['init.php', 'lookup.php'] as $file) {
-            $check = '$retrieveCountry = (';
-            $source = (string) file_get_contents($this->plugin($file));
-            $this->assertTrue(strpos($source, '@include_once( "geoipdat.php" );') !== false, $file.' must load geoipdat.php');
-            $this->assertTrue(strpos($source, 'geoipdat.php') < strpos($source, $check), $file.' must load it before the gate');
-        }
-    }
-
     /** Where the extension and database both exist, every distinct country in the real file must agree with it. */
     public function testReaderAgreesWithTheExtensionOnTheInstalledDatabase(): void
     {

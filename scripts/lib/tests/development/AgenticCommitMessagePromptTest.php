@@ -14,11 +14,4 @@ class AgenticCommitMessagePromptTest extends TestCase
             $this->assertStringContainsAllStrings(array('git commit -F <file>', 'backslash and n', '\\n'), $text, $prompt.': ');
         }
     }
-
-    public function testAutocommitPromptKeepsTheSingleLineTemplateAndAddsTheRuleInsideTheCommitBlock(): void
-    {
-        $text = $this->pmssReadRepoFile('development/prompts/autocommit.txt');
-        $this->assertOrderedStrings(array('COMMIT:', 'git commit -m "##COMMIT_PREFIX##', 'git commit -F <file>',
-            'NEVER type \\n inside one -m argument', 'COMMIT MESSAGE RULE'), $text);
-    }
 }

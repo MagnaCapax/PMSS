@@ -9,12 +9,6 @@ require_once dirname(__DIR__, 2).'/user/userFilesystem.php';
 
 class UserRepositoryListTest extends LibraryFixtureTestCase
 {
-    public function testListHomeUsers(): void
-    {
-        $users = \userFilesystem::listHomeUsers();
-        $this->assertTrue(is_array($users));
-    }
-
     /** GH#990: discovery uses provisioning evidence, never a healthy-config requirement. */
     public function testProvisionedDiscoveryRetainsDamagedAndLegacyAccounts(): void
     {

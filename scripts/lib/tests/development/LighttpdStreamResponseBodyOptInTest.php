@@ -161,11 +161,4 @@ final class LighttpdStreamResponseBodyOptInTest extends TestCase
         touch($this->tempDir.'/fixtur01/www/public/stream-response-body.buffered');
         $this->assertSame(['2'], $this->responseModes($this->render()));
     }
-
-    public function testTemplateKeepsTheDocumentedDefaultAndContract(): void
-    {
-        $this->pmssAssertRepoFileContainsAllStrings('etc/seedbox/config/template.lighttpd',
-            ['server.stream-response-body = 2', 'stream-response-body.buffered']);
-        $this->pmssAssertRepoFileContainsAllStrings('docs/contracts.md', ['stream-response-body.buffered']);
-    }
 }

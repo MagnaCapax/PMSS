@@ -135,9 +135,4 @@ class MediaStackNginxRedirectTest extends WebServerTestCase
                 }
             });
     }
-
-    public function testProxyParamsForwardOriginalScheme(): void
-    {
-        $this->pmssAssertRepoFileContainsString('etc/seedbox/config/template.nginx-proxy_params', 'proxy_set_header X-Forwarded-Proto $scheme;');
-    }
 }

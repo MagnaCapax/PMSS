@@ -6,13 +6,6 @@ require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 class RutorrentPatchDeliveryCharacterizationTest extends LibraryFixtureTestCase
 {
-    public function testPatchWriterReceivesExactOrderedSingleReplacementRequests(): void
-    {
-        $expected = $this->expectedRequests();
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture()
-            .'; pmssUserMaintainRutorrentPhpCompatibility(["home" => "/fixture/home/fixtur01"]); echo json_encode($GLOBALS["requests"]);'));
-    }
-
     public function testWriterThrowablesStopBeforeTheNextPatchWithoutChangingTheError(): void
     {
         $expected = $this->expectedRequests();

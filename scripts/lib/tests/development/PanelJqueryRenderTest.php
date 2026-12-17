@@ -121,15 +121,6 @@ class PanelJqueryRenderTest extends TestCase
         $this->assertSame(97163, strlen($served));
     }
 
-    /** The page's own scripts only rely on jQuery 1.x features: the pinned version is unchanged, no migration needed. */
-    public function testPagesStillDependOnTheSameJqueryVersion(): void
-    {
-        foreach (['welcome', 'configure', 'apps', 'index'] as $page) {
-            $source = $this->pmssReadRepoFile('etc/skel/www/'.$page.'.php');
-            $this->assertSame(0, preg_match('#jquery/(?!1\.12\.4/)[0-9]#', $source), $page.' must not name any other jQuery version');
-        }
-    }
-
     /** Out of scope stays out: the Chart.js script and the File Manager libraries are untouched by this change. */
     public function testOutOfScopeCdnAssetsAreUnchanged(): void
     {

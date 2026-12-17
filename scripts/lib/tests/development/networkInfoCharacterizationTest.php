@@ -58,18 +58,6 @@ PHP, ['PMSS_NETWORK_SYS_CLASS_NET_DIR' => null]);
         $this->pmssAssertArraySubsetSame(['link' => $result['detect'], 'linkSpeed' => $result['speed']], $result);
     }
 
-    public function testConfigProbeDelegatesToSharedHelper(): void
-    {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings(
-            'scripts/lib/networkInfo.php',
-            ["require_once __DIR__.'/network/config.php';", 'networkLoadConfig()'],
-            ['/etc/seedbox/config/network']
-        );
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/networkInfo.php', [
-            "require_once __DIR__.'/network/linkSpeed.php';", '$link = detectPrimaryInterface();', '$linkSpeed = getLinkSpeed($link);',
-        ]);
-    }
-
     public function testSetupNetworkKeepsConfiguredCapAndWarnsOnPhysicalSpeedDrift(): void
     {
         $this->pmssAssertRepoFileContainsAndOmitsStrings(

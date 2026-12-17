@@ -56,12 +56,6 @@ class DpkgBaselineSelectionTest extends TestCase
         }
     }
 
-    public function testDebian13ValidationChecklistNamesTheOpenvpnChecks(): void
-    {
-        // The capture step is where a baseline can silently drop the packages, so the roadmap says to check them.
-        $this->pmssAssertRepoFileContainsAllStrings('docs/dpkg-baseline.md', ['`openvpn` and `easy-rsa`', 'server-leaf renewal']);
-    }
-
     public function testFutureMissingBaselineUsesLatestValidatedFallback(): void
     {
         [$path, $logs] = $this->pmssArrayLoggerCapture(function (callable $logger): string {

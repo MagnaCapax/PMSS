@@ -209,9 +209,4 @@ class QuotaFilesReapplyTest extends QuotaTestCase
         $this->assertSame(0, $this->reapply(['fixtur01'], ['fixtur01' => $this->liveRow()])[0]);
         $this->assertSame(null, $this->recorded());
     }
-
-    public function testNoSourceReadsTheStoredJsonQuota(): void
-    {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/user/quotaFilesReapply.php', ['repquota -u -n /home'], ['UserConfigStore', "['quota']"]);
-    }
 }

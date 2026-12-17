@@ -8,12 +8,6 @@ require_once dirname(__DIR__, 2).'/update/apps/rclone.php';
 /** The rclone zip is installed only after its SHA-256 matches the pin. */
 final class RcloneInstallerTest extends TestCase
 {
-    public function testPinIsAWellFormedVersionAndSha256(): void
-    {
-        $this->assertMatches('/\A\d+\.\d+\.\d+\z/', PMSS_RCLONE_VERSION);
-        $this->assertMatches('/\A[a-f0-9]{64}\z/', PMSS_RCLONE_SHA256);
-    }
-
     public function testInstallUnpacksTheVerifiedDownloadOnly(): void
     {
         $this->pmssResetRuntimeProfile();

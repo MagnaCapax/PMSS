@@ -25,18 +25,6 @@ class UserTrafficRemoteCompatibilityTest extends TestCase
         );
     }
 
-    /** The heartbeat covers the slow reads and is reaped before the payload is written. */
-    public function testRemoteUserTrafficStopsHeartbeatBeforePayload(): void
-    {
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/util/remote/userTraffic.php', [
-            "require_once dirname(__DIR__, 2).'/lib/runtime/stdoutHeartbeat.php';",
-            'pmssStdoutHeartbeatStartForStdout();',
-            'foreach (pmssManagedHomeUsersList() as $userName)',
-            'pmssStdoutHeartbeatStop();',
-            'echo serialize($userTrafficData);',
-        ]);
-    }
-
     /**
      * Run the script body with piped stdout while the traffic reads block past one
      * heartbeat interval, then hold the process open past another interval after

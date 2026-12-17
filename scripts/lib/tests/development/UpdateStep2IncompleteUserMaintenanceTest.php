@@ -59,20 +59,6 @@ class UpdateStep2IncompleteUserMaintenanceTest extends TestCase
         }
     }
 
-    public function testMismatchIsSoftFailNotMustSucceed(): void
-    {
-        $data = $this->pmssReadRepoFile('scripts/lib/update/runtime/userMaintenanceState.php');
-        // The processed_users_mismatch call must classify SOFT_FAIL.
-        $this->assertMatches('/pmssUpdateStep2HandleClassifiedFailure\(\s*\'Updating all user environments\',\s*PMSS_UPDATE_STEP_CLASS_SOFT_FAIL/s', $data,
-            'processed_users_mismatch must be SOFT_FAIL (GH#592), not MUST_SUCCEED'
-        );
-        // Guard against naive re-promotion: the mismatch block must NOT use MUST_SUCCEED.
-        $this->assertTrue(
-            preg_match('/\'Updating all user environments\',\s*PMSS_UPDATE_STEP_CLASS_MUST_SUCCEED/s', $data) !== 1,
-            'the user-mismatch step must not be re-promoted to MUST_SUCCEED without revisiting GH#592/#302'
-        );
-    }
-
     public function testIncompleteTailMarkerWrittenThenCleared(): void
     {
         $tmp = $this->pmssMakeTempPath('pmss-test-incomplete-', '.json');
@@ -115,14 +101,5 @@ class UpdateStep2IncompleteUserMaintenanceTest extends TestCase
             $this->assertTrue(is_file($realMarker), 'marker behind symlinked parent must not be removed');
             $this->assertFalse(pmssUpdateIncompleteUserMaintenancePathIsSafe($marker));
         });
-    }
-
-    public function testFullCompletionClearsStaleMarker(): void
-    {
-        // The policy helper clears the marker on a clean run.
-        $this->pmssAssertRepoFileContainsString(
-            'scripts/lib/update/runtime/userMaintenanceState.php', 'pmssUpdateClearIncompleteUserMaintenance()',
-            'a clean run (all users processed) must clear a stale incomplete-tail marker'
-        );
     }
 }

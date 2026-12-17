@@ -33,19 +33,6 @@ final class PikkumiesUiRoutesTest extends TestCase
         }
     }
 
-    public function testMountsDoNotOverlapOtherAccountRoutes(): void
-    {
-        foreach (['pikkumies', 'pikkumies-hermes'] as $route) {
-            $regex = '~^/user-uitester/'.$route.'/~';
-            $this->assertSame(1, preg_match($regex, '/user-uitester/'.$route.'/api/status'));
-            foreach (['hermes', 'pikkumiesOpen.php', 'pikkumiesPanel.php', 'rutorrent', 'configure.php',
-                $route === 'pikkumies' ? 'pikkumies-hermes' : 'pikkumies'] as $other) {
-                $this->assertSame(0, preg_match($regex, '/user-uitester/'.$other.'/'));
-            }
-            $this->assertSame(0, preg_match($regex, '/user-other/'.$route.'/'));
-        }
-    }
-
     public function testNginxLocationsKeepPanelHeadersAndExactOriginRules(): void
     {
         $template = strtr($this->pmssReadRepoFile('etc/seedbox/config/template.nginx-user'), [

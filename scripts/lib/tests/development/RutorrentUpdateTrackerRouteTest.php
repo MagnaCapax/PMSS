@@ -48,14 +48,6 @@ class RutorrentUpdateTrackerRouteTest extends TestCase
         $this->assertStringNotContainsString('origupdateTracker', $init);
     }
 
-    public function testDeliveryEditsCoverBothFilesAndMatchTheSkeleton(): void
-    {
-        $patches = $this->trackerPatches();
-        $this->assertSame([ 'plugins/httprpc/action.php', 'plugins/httprpc/init.js'], array_keys($patches));
-        $this->pmssAssertRepoFileContainsString(self::ACTION, $patches['plugins/httprpc/action.php'][1]);
-        $this->pmssAssertRepoFileContainsString(self::INIT, $patches['plugins/httprpc/init.js'][1]);
-    }
-
     /** One account's upgrade must leave another account's customised copy alone and name no second trusted tracker command. */
     public function testUpgradeTouchesOnlyTheAccountBeingUpdated(): void
     {

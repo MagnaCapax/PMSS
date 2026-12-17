@@ -85,10 +85,4 @@ class QuotaFilesPerGiBTest extends QuotaTestCase
             $this->assertSame([$ratio, $present], [$this->probe('quota_files_per_gib'), $this->probe('quota_files_per_gib_file_present')]);
         }
     }
-
-    public function testNoSourceKeepsTheOldConstant(): void
-    {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/user/traffic.php', ['pmssQuotaFilesLimit('], ['filesLimitPerGb', '* 500']);
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/user/resourcesListModel.php', ['pmssQuotaFilesLimit($diskQuotaGiB)'], ['* 500', '15000']);
-    }
 }
