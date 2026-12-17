@@ -52,6 +52,30 @@ PHP));
         }
     }
 
+    /** The file is replaced by another one right after it was opened: neither may be rewritten. */
+    public function testFileReplacedWhileOpenIsNotRewritten(): void
+    {
+        $root = $this->pmssMakeTempDir('pmss-inode-rewrite-replaced-');
+        foreach (['state' => 'opened', 'other' => 'replacement'] as $name => $content) $this->pmssWriteFile($root.'/'.$name, $content);
+        $this->assertSame([false, false, 'replacement', 'opened'], $this->pmssRunInlinePhpJson(
+            $this->pmssLibraryFixture('InodeSafeRewriteReplacedFixture', ['scripts/lib/runtime/filesystem.php', 'scripts/lib/pathSafety.php'], <<<'PHP'
+function fopen($path, $mode) {
+    $handle = \fopen($path, $mode);
+    \rename($path, $path.'.opened');
+    \rename(\dirname($path).'/other', $path);
+    return $handle;
+}
+PHP
+            ).'$root = '.var_export($root, true).';'.<<<'PHP'
+$called = false;
+$result = pmssInodeSafeRewriteRegularFile($root, $root.'/state', static function () use (&$called) {
+    $called = true;
+    return 'rewritten';
+});
+echo json_encode([$result, $called, file_get_contents($root.'/state'), file_get_contents($root.'/state.opened')]);
+PHP));
+    }
+
     public function testRefusedReplacementLeavesOriginalFileIntact(): void
     {
         $root = $this->pmssMakeTempDir('pmss-inode-rewrite-refusal-');

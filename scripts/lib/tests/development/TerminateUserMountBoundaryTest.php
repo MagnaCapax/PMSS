@@ -130,6 +130,32 @@ SH
         $this->assertSame('remote data', file_get_contents($home.'/remote/sentinel'));
     }
 
+    /**
+     * The flag helper works on the file it checked. When the name is turned into a link to another file between the check
+     * and the open, that other file is never touched; an ordinary file is. The flag calls themselves are recorded.
+     */
+    public function testFlagHelperNeverTouchesAFileBehindASwappedLink(): void
+    {
+        if (trim((string) shell_exec('command -v perl')) === '') throw new SkipTest('perl is needed');
+        $base = $this->pmssMakeTempDir('pmss-flag-helper-');
+        foreach (['tree/plain', 'tree/swapped', 'outside'] as $name) $this->pmssWriteFile($base.'/'.$name, 'content');
+        $recorder = <<<'PERL'
+BEGIN {
+    *CORE::GLOBAL::sysopen = sub (*$$;$) {
+        if ($_[1] eq './swapped') { unlink $_[1]; symlink $ENV{OUTSIDE}, $_[1]; }
+        return CORE::sysopen($_[0], $_[1], $_[2]);
+    };
+    *CORE::GLOBAL::ioctl = sub (*$$) { print +(stat $_[0])[1], "\n"; return 0; };
+}
+my $helper = shift @ARGV; do $helper; die $@ if $@;
+PERL;
+        $run = $this->pmssExecShellCommand('cd '.escapeshellarg($base.'/tree').' && '.$this->pmssBuildArgvCommand(['env', 'OUTSIDE='.$base.'/outside',
+            'perl', '-e', $recorder, dirname(__DIR__, 2).'/pathSafety/immutableClear.pl', realpath($base.'/tree'), './plain', './swapped']));
+        $this->assertSame(0, $run['rc'], $run['output']);
+        $this->assertTrue(is_link($base.'/tree/swapped'), 'the swap happened');
+        $this->assertSame((string) fileinode($base.'/tree/plain'), trim($run['output']));
+    }
+
     public function testNoNestedMountsAndLinkedOrAbsentRootsDoNotUnmount(): void
     {
         [$base, $home, $mountinfo, $env] = $this->fixture();

@@ -992,6 +992,19 @@ class UserTransferTest extends TestCase
         $this->assertTrue(is_file($home.'/saved-session/legitimate.rtorrent'));
     }
 
+    /** A session entry that links to another file of the same home is skipped, so that file keeps its content. */
+    public function testRewriteSessionRefusesLinkToAnotherFileInTheSameHome(): void
+    {
+        $home = $this->pmssMakeTempDir('pmss-session-linked-inside-').'/home';
+        $payload = 'd9:directory20:/home/olduser/data/ae';
+        $this->pmssWriteFile($home.'/kept.torrent', $payload);
+        $this->pmssEnsureDir($home.'/session');
+        symlink($home.'/kept.torrent', $home.'/session/linked.rtorrent');
+        \pmssUserTransferRewriteRtorrentSessionPaths(['localUser' => 'newuser', 'remoteUser' => 'olduser'], $home);
+        $this->assertSame($payload, file_get_contents($home.'/kept.torrent'));
+        $this->assertTrue(is_link($home.'/session/linked.rtorrent'));
+    }
+
     public function testRewriteRtorrentSessionPathsReportsWhenNothingNeedsRewrite(): void
     {
         $base = $this->pmssMakeTempDir('pmss-userTransfer-session-nochange-');
@@ -1143,6 +1156,21 @@ class UserTransferTest extends TestCase
         \pmssUserTransferRenameRutorrentShare($home, 'remote', $user);
         $this->assertSame('tenant bytes', file_get_contents($parent.'/remote/payload'));
         $this->assertSame('outside bytes', file_get_contents($outside.'/payload'));
+    }
+
+    /** A link to a directory of the same home is not the account's settings directory and stays where it is. */
+    public function testRutorrentShareRenameRefusesSourceLinkedInsideTheHome(): void
+    {
+        $user = posix_getpwuid(posix_geteuid())['name'];
+        $home = $this->pmssMakeTempDir('pmss-share-linked-inside-').'/home';
+        $parent = $home.'/www/rutorrent/share/users';
+        $this->pmssEnsureDir($parent);
+        $this->pmssWriteFile($home.'/data/payload', 'customer bytes');
+        symlink($home.'/data', $parent.'/remote');
+        \pmssUserTransferRenameRutorrentShare($home, 'remote', $user);
+        $this->assertTrue(is_link($parent.'/remote'));
+        $this->assertFalse(file_exists($parent.'/'.$user) || is_link($parent.'/'.$user));
+        $this->assertSame('customer bytes', file_get_contents($home.'/data/payload'));
     }
 
     public function testRutorrentShareRenameFollowsOnlyManagedDurableShareLayout(): void

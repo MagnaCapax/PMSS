@@ -99,6 +99,20 @@ class UserWebRootMigrationTest extends TestCase
         $this->assertSame('outside-content', file_get_contents($outside.'/public/index.html'));
     }
 
+    /** A linked source is not the account's web directory: the link and what it points to stay as they are. */
+    public function testAccountRenameRefusesLinkedSourceInsideTheHome(): void
+    {
+        $this->pmssWriteFile($this->home.'/data/index.html', 'customer-content');
+        $source = $this->home.'/www/public';
+        $target = $this->home.'/.local/share/pmss/public';
+        $this->pmssEnsureDir(dirname($target));
+        symlink($this->home.'/data', $source);
+        $this->assertFalse(\pmssUserWebRootMigrationRenameAsAccount($this->pmssCurrentOwner(), $this->home, $source, $target));
+        $this->assertTrue(is_link($source));
+        $this->assertFalse(file_exists($target) || is_link($target));
+        $this->assertSame('customer-content', file_get_contents($this->home.'/data/index.html'));
+    }
+
     public function testRootFixtureRenameRefusesWritableParent(): void
     {
         $source = $this->home.'/www/public';
