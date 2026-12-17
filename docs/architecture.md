@@ -38,6 +38,22 @@ Keep the canonical installer/update details under `docs/install.md` and
    Only documentation changed; test execution remains on the testing VM/CI.
 
 ## Key Modules
+- The 2026-12-17 mode-3 survey reviewed the tracked runtime size inventory and
+  older MOTD, status rendering, storage-health reporting, network configuration,
+  diagnostic collection, resource aggregation and statistics dispatch modules.
+  Five-significant-line comparisons across operator libraries selected account
+  identity setup, recursive-iterator construction and stderr excerpt cleanup;
+  these fragments do not establish interchangeable surrounding policies.
+  Resource aggregation already shares window/day arithmetic and emits the
+  persisted schema; traffic retains its different daily selection and sums.
+  The base statistics processor's detached dispatch remains characterized in
+  `resourceStatsCliCharacterizationTest.php`. No safe, substantial net-negative
+  arc was established within 20 files/2,000 changed lines; the safety-uncertainty
+  stop applies. Cumulative runtime LOC delta: 0; concepts delta: 0; no new
+  behavior lock was added, and the simplification objective remains unmet.
+  Only this survey record changed. Documentation diff/whitespace review applies;
+  no PHP/shell files or symbols changed. Tests remain on the testing VM/CI;
+  cooling-period and protected harness files remain unchanged.
 - **scripts/lib/user/userConfigResourceSpecs.php** is already the ordered resource
   schema for account CLI parsing and persisted-field selection.
   `userConfigParse.php` retains three input policies: an empty named value
