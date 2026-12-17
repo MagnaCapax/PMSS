@@ -2,9 +2,12 @@
 namespace PMSS\Tests;
 
 require_once dirname(__DIR__, 3).'/util/userConfigLighttpd.php';
+require_once __DIR__.'/../fixtures/UpdateBootstrapMainTrait.php';
 
 class PanelSessionLighttpdConfigTest extends TestCase
 {
+    use UpdateBootstrapMainTrait;
+
     /** Fixed worker limits for generated lighttpd configurations. */
     private const RESOURCES = ['maxProcs' => 2, 'children' => 6];
 
@@ -112,17 +115,13 @@ class PanelSessionLighttpdConfigTest extends TestCase
         $this->assertStringContainsString('magnet.attract-raw-url-to = ( "'.$gatePath.'" )', $rendered);
     }
 
+    /** The scripts tree, which holds the Lua gate source, is staged before phase two starts. */
     public function testUpdateBootstrapStagesScriptsTreeBeforePhaseTwoCanReferenceLuaSource(): void
     {
         $this->assertTrue(is_file($this->pmssRepoPath('scripts/lib/lighttpd/panelSessionGate.lua')));
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/update.php', [
-            'pmssAtomicSwapDirectory($target, $staging, $backup, $label);',
-            'function stageSnapshot(string $tmp, bool $dryRun): void',
-            "'scripts' => '[DRY RUN] Would atomically swap /scripts from '",
-            'pmssStageSnapshotDirectory($source, \'/scripts\', $runId, \'scripts\');',
-            'flattenScriptsLayout();',
-            "pmssBootstrapPhpCommand('/scripts/util/update-step2.php')",
-        ]);
+        $run = $this->pmssRunBootstrapMain(['git/main'], ['fetched' => 'git/main@2026-07-20 09:00']);
+        $this->assertSame(0, $run['rc'], $run['output']);
+        $this->assertSame(['stage', 'step2'], array_values(array_intersect($run['events'], ['stage', 'step2'])));
     }
 
     private function magnetBlock(string $config): string

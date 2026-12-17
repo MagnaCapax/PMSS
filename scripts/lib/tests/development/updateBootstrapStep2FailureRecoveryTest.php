@@ -3,49 +3,39 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../fixtures/UpdateBootstrapFixtureTrait.php';
+require_once __DIR__.'/../fixtures/UpdateBootstrapMainTrait.php';
 
 class UpdateBootstrapStep2FailureRecoveryTest extends TestCase
 {
     use UpdateBootstrapFixtureTrait;
+    use UpdateBootstrapMainTrait;
 
+    /** After staging, the permissions the snapshot tightened are reopened before an upgrade or phase two starts, never on a dry run. */
     public function testSnapshotPermissionsRestoreAfterSelfUpdateBeforeUpgradeAndPhase2(): void
     {
-        $source = $this->pmssReadRepoExecutableSource('scripts/update.php');
-        $mainStart = strpos($source, 'function bootstrapMain(');
-        $this->assertTrue($mainStart !== false, 'Expected bootstrapMain function');
-        $main = substr($source, $mainStart);
-        $selfUpdateStart = strpos($main, "if (!\$options['skip_self_update']) {");
-        $this->assertTrue($selfUpdateStart !== false, 'Expected self-update block');
+        $steps = ['fetch', 'stage', 'self-update', 'permissions: snapshot staging', 'dist-upgrade', 'step2'];
+        $order = function (array $events) use ($steps): array {
+            return array_values(array_filter($events, static function (string $event) use ($steps): bool { return in_array($event, $steps, true); }));
+        };
 
-        // Match the closing brace, so the refreshed child cannot skip the restore.
-        $selfUpdate = '';
-        $depth = 0;
-        foreach (token_get_all('<?php '.substr($main, $selfUpdateStart)) as $token) {
-            if (is_array($token) && $token[0] === T_OPEN_TAG) continue;
-            $selfUpdate .= is_array($token) ? $token[1] : $token;
-            if ($token === '{' || (is_array($token)
-                && in_array($token[0], [T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES], true))) {
-                ++$depth;
-            } elseif ($token === '}' && --$depth === 0) {
-                break;
-            }
-        }
-        $this->assertSame(0, $depth, 'Expected complete self-update block');
-        $restore = "restorePermissionsBestEffort('snapshot staging');";
-        $this->pmssAssertStringNotContainsString($restore, $selfUpdate, 'Restore must be outside self-update block');
-        $this->assertOrderedStrings([
-            $selfUpdate,
-            $restore,
-            'maybeRunDistUpgrade(',
-            'runUpdateStep2(',
-        ], $main);
+        $run = $this->pmssRunBootstrapMain(['git/main', '--dist-upgrade=12'], ['fetched' => 'git/main@2026-07-20 09:00']);
+        $this->assertSame(0, $run['rc'], $run['output']);
+        $this->assertSame($steps, $order($run['events']), 'the restore comes after staging and before the upgrade and phase two');
 
-        // Dry runs must never execute the permission helper.
-        $this->assertMatches(
-            '/'.preg_quote("if (!\$options['dry_run']) {", '/').'\s*'.preg_quote($restore, '/').'\s*\}/',
-            $main,
-            'Snapshot permission restore must be directly guarded by dry_run'
-        );
+        // An update that restarts itself leaves the restore and phase two to the refreshed copy.
+        $restart = $this->pmssRunBootstrapMain(['git/main'], ['fetched' => 'git/main@2026-07-20 09:00', 'selfUpdate' => '1']);
+        $this->assertSame(0, $restart['rc'], $restart['output']);
+        $this->assertSame(['fetch', 'stage', 'self-update'], $order($restart['events']));
+
+        // The refreshed copy does not fetch again, and still restores before phase two.
+        $child = $this->pmssRunBootstrapMain(['git/main', '--skip-self-update']);
+        $this->assertSame(0, $child['rc'], $child['output']);
+        $this->assertSame(['permissions: snapshot staging', 'step2'], $order($child['events']));
+
+        $dry = $this->pmssRunBootstrapMain(['git/main', '--dry-run'], ['fetched' => 'git/main@2026-07-20 09:00']);
+        $this->assertSame(0, $dry['rc'], $dry['output']);
+        $this->assertSame(['fetch', 'self-update'], $order($dry['events']), 'a dry run never restores permissions');
+        $this->assertSame(['stage dry-run', 'step2 dry-run'], array_values(array_intersect($dry['events'], ['stage dry-run', 'step2 dry-run'])));
     }
 
     /** A failed phase two refreshes the permissions the staged snapshot tightened, then the update stops with phase two's status. */

@@ -3,6 +3,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../common/updateBootstrapShim.php';
+require_once __DIR__.'/../fixtures/UpdateBootstrapMainTrait.php';
 
 /**
  * Unpinned update targets must not silently move a host to an older snapshot.
@@ -10,6 +11,8 @@ require_once __DIR__.'/../common/updateBootstrapShim.php';
  */
 class UpdateBackwardsVersionGuardTest extends TestCase
 {
+    use UpdateBootstrapMainTrait;
+
     public function testUnpinnedBackwardsMoveIsRefused(): void
     {
         $decision = \pmssVersionMoveDecision('git/main@2026-07-19 12:34', 'release:2026-01-21', false);
@@ -113,18 +116,24 @@ class UpdateBackwardsVersionGuardTest extends TestCase
         }, $labels));
     }
 
+    /** An unpinned update to an older snapshot stops after the fetch: nothing is staged, recorded or run. */
     public function testGuardRunsAfterFetchAndBeforeStaging(): void
     {
-        $this->pmssAssertRepoFileContainsOrderedStrings(
-            'scripts/update.php',
-            [
-                '$fetchedVersion = fetchSnapshot($spec, $workdir);',
-                '$fetchedVersion = pmssFetchedVersionLine($spec, $fetchedVersion, $workdir);',
-                'pmssGuardSnapshotVersionMove($fetchedVersion, $explicitVersionTarget);',
-                'stageSnapshot($workdir, $options[\'dry_run\']);',
-            ],
-            'update.php should contain ordered guard step: '
-        );
+        $installed = 'git/main@2026-07-19 12:34';
+        $ran = function (array $events): array {
+            return array_values(array_filter($events, static function (string $event): bool { return in_array($event, ['fetch', 'stage', 'record', 'step2'], true); }));
+        };
+
+        $older = $this->pmssRunBootstrapMain(['git/main'], ['installed' => $installed, 'fetched' => 'git/main@2026-07-18 09:00']);
+        $this->assertTrue($older['rc'] !== 0, $older['output']);
+        $this->assertSame(['fetch'], $ran($older['events']), 'the older snapshot is fetched, then refused before staging');
+
+        $newer = $this->pmssRunBootstrapMain(['git/main'], ['installed' => $installed, 'fetched' => 'git/main@2026-07-20 09:00']);
+        $this->assertSame([0, ['fetch', 'stage', 'record', 'step2']], [$newer['rc'], $ran($newer['events'])], $newer['output']);
+
+        // Naming the older target is the rollback path.
+        $pinned = $this->pmssRunBootstrapMain(['git/main:2026-07-18'], ['installed' => $installed, 'fetched' => 'git/main@2026-07-18 09:00']);
+        $this->assertSame([0, ['fetch', 'stage', 'record', 'step2']], [$pinned['rc'], $ran($pinned['events'])], $pinned['output']);
     }
 
     public function testRecordedMarkerUsesContentDateNotInstallTime(): void
