@@ -81,18 +81,17 @@ final class WelcomeServerInfoTest extends TestCase
         list($html) = $this->renderServerMetrics(array($this->pmssWriteTempFile('uptime', "3600 1\n")));
 
         $this->pmssAssertStringNotContainsString('load', strtolower($html));
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('etc/skel/www/welcome.php', array(), array(
-            '/proc/loadavg',
-            'Server load average',
-            'function pmssWelcomeServerInfoHtmlBuild(',
-        ));
+        // The whole page carries no host-wide load figure either (ADR 0147: it shows co-tenant activity).
+        $page = strtolower($this->pmssRenderCustomerPanelPage('welcome.php'));
+        $this->assertTrue(strpos($page, 'load average') === false && strpos($page, 'server load') === false, 'the welcome page shows a host load figure');
     }
 
     public function testWelcomeRendersServerCardAfterMemoryCard(): void
     {
-        $this->pmssAssertRepoFileContainsOrderedStrings('etc/skel/www/welcome.php', array(
-            '.pmssWelcomeHomeMemoryMetricHtmlBuild($homeMemoryState)',
-            '.pmssWelcomeHomeServerMetricHtmlBuild();',
-        ));
+        $page = $this->pmssRenderCustomerPanelPage('welcome.php');
+        $memory = strpos($page, '<div class="h-metric-l">Memory</div>');
+        $server = strpos($page, '<div class="h-metric-l">Server</div>');
+        $this->assertTrue($memory !== false && $server !== false, 'both cards are on the welcome page');
+        $this->assertTrue($memory < $server, 'the Server card follows the Memory card');
     }
 }

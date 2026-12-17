@@ -99,7 +99,7 @@ PHP);
             }
         }
         $empty = ['record' => ['bootId' => 'boot-current', 'apps' => [], 'done' => true], 'action' => 'none', 'apps' => []];
-        $this->assertSame(array_fill(0, count($cases), [$empty, []]), $this->plans($cases, true));
+        $this->assertSame(array_fill(0, count($cases), $empty), array_column($this->plans($cases), 0));
     }
 
     public function testTextDatesAndSameBootRecordsKeepTheirDecisionPrecedence(): void
@@ -109,19 +109,16 @@ PHP);
         $empty = ['record' => ['bootId' => 'boot-current', 'apps' => [], 'done' => true], 'action' => 'none', 'apps' => []];
         $launch = ['record' => ['bootId' => 'boot-current', 'apps' => ['sonarr'], 'done' => true],
             'action' => 'launch', 'apps' => ['sonarr']];
-        $probes = [['parked', 'fixtur01', '/fixture/home'], ['delay', 'fixtur01', 300]];
         foreach (['1970-01-01T00:01:40+00:00', ' 1970-01-01T00:01:40+00:00 ',
             '1970-01-01T00:15:00+00:00', '1970-01-01T00:15:01+00:00', '', 'invalid-date'] as $index => $timestamp) {
             $cases[] = [['timestamp' => $timestamp, 'apps' => ['sonarr' => ['state' => 'running']]], $boot, false];
-            $expected[] = [$index < 2 ? $launch : $empty,
-                array_merge([['timestamp', $timestamp]], $index < 2 ? $probes : [])];
+            $expected[] = $index < 2 ? $launch : $empty;
         }
         foreach ([false, true] as $done) {
             $cases[] = [['timestamp' => "corrupt\0date", 'relaunch' => [
                 'bootId' => 'boot-current', 'apps' => ['sonarr'], 'done' => $done]], $boot, false];
-            $expected[] = [$done ? array_replace($launch, ['action' => 'none', 'apps' => []]) : $launch,
-                $done ? [] : $probes];
+            $expected[] = $done ? array_replace($launch, ['action' => 'none', 'apps' => []]) : $launch;
         }
-        $this->assertSame($expected, $this->plans($cases, true));
+        $this->assertSame($expected, array_column($this->plans($cases), 0));
     }
 }

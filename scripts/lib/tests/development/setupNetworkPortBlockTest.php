@@ -5,21 +5,15 @@ require_once __DIR__.'/../common/TestCase.php';
 
 class SetupNetworkPortBlockTest extends TestCase
 {
+    /**
+     * The rule set (DROP for the default torrent web ports and the rate-limited low-MSS log) and the refusal of an unsafe
+     * interface name are run by networkSetupCharacterizationTest. What is left is what the setup library must load, and the
+     * root script that calls it, which needs absolute /scripts paths and /proc, so its call lines are checked as text.
+     */
     public function testSetupNetworkKeepsPortBlockAndSafetyContracts(): void
     {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/network/setup.php', [
-            "-A INPUT -i ##IFACE## -p tcp --dport 8080 -j DROP",
-            "-A INPUT -i ##IFACE## -p tcp --dport 8112 -j DROP",
-            '--log-prefix "tcpsack: "',
-            '-m limit --limit 2/second --limit-burst 10',
-            "require_once __DIR__.'/uplink.php';",
-        ]);
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/network/uplink.php', [
-            "pmssNetworkInterfaceNameNormalize(\$configuredInterface)",
-            "logMessage('setupNetwork: unsafe configured interface name')",
-            "die(\"Error: Unsafe configured network interface\\n\")",
-            "pmssNetworkInterfaceNameNormalize(\$matches[1])",
-        ]);
+        $this->assertSame('yes', $this->pmssRunRepoInlinePhpRequire('scripts/lib/network/setup.php',
+            'echo function_exists("networkSetupUplinkRead") && function_exists("networkSetupFirewallCommands") ? "yes" : "no";'));
         $this->pmssAssertRepoFileContainsAllStrings('scripts/util/setupNetwork.php', [
             "@file_put_contents('/proc/sys/net/ipv4/ip_forward', '1') === false",
             "logMessage('setupNetwork: unable to enable IPv4 forwarding')",

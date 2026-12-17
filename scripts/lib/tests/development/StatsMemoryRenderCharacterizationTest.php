@@ -65,18 +65,6 @@ final class StatsMemoryRenderCharacterizationTest extends TestCase
         $this->assertStringNotContainsString('memory-pressure-note', $this->render());
     }
 
-    public function testNewStatisticsPartsAreDeliveredBeforeTheirConsumers(): void
-    {
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/lib/update/users/filesystem.php', [
-            "'www/statsCgroup.php'", "'www/statsServer.php'", "'www/statsMemoryRender.php'",
-            "'www/statsLiveModel.php'", "'www/statsLiveVisual.php'", "'www/stats.php'", "'www/statsState.php'",
-            "'www/statsHelpers.php'", "'www/statsLive.php'",
-        ]);
-        $this->pmssAssertRepoFileContainsAllStrings('etc/skel/www/statsHelpers.php', [
-            "'statsCgroup.php'", "'statsServer.php'", "'statsMemoryRender.php'", "'statsLiveModel.php'", "'statsLiveVisual.php'",
-        ]);
-    }
-
     public function testUpdatedPageKeepsReloadNoticeWithAnOlderStatisticsFacade(): void
     {
         $this->pmssWithCustomerPanelRender(function (string $home, callable $render): void {

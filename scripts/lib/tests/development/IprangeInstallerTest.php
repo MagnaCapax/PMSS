@@ -36,14 +36,17 @@ class IprangeInstallerTest extends LibraryFixtureTestCase
         $result = $this->fixture([]);
         $this->pmssAssertArraySubsetSame([
             'paths' => ['/usr/local/bin/iprange', '/usr/bin/iprange'],
-            'packages' => ['build-essential', 'gcc', 'make', 'gawk'], 'builds' => [[
-                'iprange 1.0.4 source',
-                'https://github.com/firehol/iprange/releases/download/v1.0.4/iprange-1.0.4.tar.xz',
-                'e138d18974fb65674e5ea53da1ffbdde19704208e5114cc6b32d01db3ce1d567',
-                'iprange-1.0.4.tar.xz', 'iprange-1.0.4', 'Building iprange from source',
-                ["cd 'iprange-1.0.4'", './configure', 'make -j6', 'make install'],
-            ]], 'logs' => [],
+            'packages' => ['build-essential', 'gcc', 'make', 'gawk'], 'logs' => [],
         ], $result);
+        // One pinned release archive over https, checked against a sha256, built in its own directory; which release is not pinned here.
+        $this->assertSame(1, count($result['builds']));
+        [, $url, $sha256, $archive, $directory, , $commands] = $result['builds'][0];
+        $this->assertMatches('#^https://\S+$#', $url);
+        $this->assertMatches('/^[0-9a-f]{64}$/', $sha256);
+        $this->assertSame(basename($url), $archive);
+        $this->assertSame("cd '".$directory."'", $commands[0]);
+        $this->assertSame('./configure', $commands[1]);
+        $this->assertSame('make install', end($commands));
     }
 
     /** Stub only the installer boundaries; the original top-level return flow still runs. */

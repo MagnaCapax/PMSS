@@ -77,17 +77,26 @@ class UsageAlertsTest extends TestCase
             '/scripts/cron/usageAlertsNotify.php',
             '/var/log/pmss/usageAlerts.log',
         ]);
-        $this->pmssAssertRepoFileContainsOrderedStrings(
-            'scripts/lib/user/usageAlertDelivery.php',
-            ['if ($recipient === null)', 'pmssSupportMailSend(', 'pmssUsageAlertsStateRecord('],
-            'Usage alert delivery wiring missing: ',
-            'Notification state must be recorded only after successful mail delivery: '
-        );
-        $this->pmssAssertRepoFileNotContainsString(
-            'scripts/cron/usageAlertsNotify.php',
-            '$exception->getMessage()',
-            'Usage alert cron must not log transport diagnostics that may contain the recipient.'
-        );
+        // A transport that fails with the recipient in its message: nothing is marked as delivered, so the next run retries,
+        // and the cron line names only the class of the failure.
+        $stateDir = $this->pmssMakeTempDir('pmss-usage-alert-failing-');
+        $store = new class extends \UserConfigStore {
+            public function __construct() {}
+            public function readNotificationEmail(string $username): ?string { return 'fixtur01@example.com'; }
+        };
+        $active = ['disk' => 'Disk usage is 95.0% of quota.'];
+        $failing = static function (): void { throw new \RuntimeException('smtp refused fixtur01@example.com'); };
+        try {
+            \pmssUsageAlertsNotifyConditions('fixtur01', $active, $stateDir, $store, $failing, ['x' => 1]);
+            $this->fail('a failed delivery must surface');
+        } catch (\RuntimeException $failure) {
+            $this->assertTrue(strpos($failure->getMessage(), 'fixtur01@example.com') !== false);
+        }
+        $this->assertSame($active, \pmssUsageAlertsNewConditions('fixtur01', $active, $stateDir), 'no delivered marker after a failed send');
+        $cron = $this->observeUsageCron(['fixtur01' => ['status' => 'ignored', 'throw' => 'smtp refused fixtur01@example.com']]);
+        $this->assertSame(1, $cron['exit']);
+        $this->assertSame([' event=usage_alerts user=fixtur01 result=failed error=RuntimeException'], $cron['stderr']);
+        $this->assertTrue(strpos(implode('', $cron['stderr']).$cron['stdout'], '@') === false, 'the recipient never reaches the cron log');
     }
     public function testConditionKeysAreSortedNamesOnly(): void
     {
@@ -144,18 +153,28 @@ class UsageAlertsTest extends TestCase
 
     public function testCronLogsConditionKeysOnlyForOptedInAccountsAndReadsThemBeforeTheRecipientCheck(): void
     {
-        $this->pmssAssertRepoFileContainsOrderedStrings(
-            'scripts/cron/usageAlertsNotify.php',
-            ['$conditionKeys = null;', 'pmssUsageAlertsNotifyUser($user, null, null, null, $conditionKeys)',
-                "' result='.\$status", "\$conditionKeys === null ? '' : ' conditions='.implode(',', \$conditionKeys)"],
-            'Usage alert cron must log the condition keys after result=: '
-        );
-        $this->pmssAssertRepoFileContainsOrderedStrings(
-            'scripts/lib/user/usageAlertDelivery.php',
-            ['pmssUsageAlertsOptInEnabled(', "return 'disabled';", 'pmssUsageAlertsConditionsRead(', '$conditionKeys = pmssUsageAlertsConditionKeys($active);',
-                'pmssUsageAlertsNotifyConditions(', 'readNotificationEmail(', "return 'recipient_missing';"],
-            'Conditions must be read after the opt-in check and before the recipient check: '
-        );
+        $cron = $this->observeUsageCron([
+            'fixtur01' => ['status' => 'sent', 'keys' => ['disk', 'traffic']],
+            'fixtur02' => ['status' => 'disabled', 'keys' => null],
+            'fixtur03' => ['status' => 'clear', 'keys' => []],
+        ]);
+        $this->assertSame(0, $cron['exit']);
+        $this->assertSame([' event=usage_alerts user=fixtur01 result=sent conditions=disk,traffic',
+            ' event=usage_alerts user=fixtur02 result=disabled', ' event=usage_alerts user=fixtur03 result=clear conditions='], $cron['lines']);
+
+        // An opted-in account without a stored recipient still reports its condition keys (the conditions are read first).
+        $owner = $this->pmssCurrentOwner();
+        $homeRoot = $this->pmssMakeTempDir('pmss-usage-alert-home-');
+        $this->pmssWriteFile($homeRoot.'/'.$owner.'/.usageAlertsEnabled', '');
+        chmod($homeRoot.'/'.$owner.'/.usageAlertsEnabled', 0600);
+        $this->pmssTrackEnvOverrides(['PMSS_HOME_DIR' => $homeRoot, 'PMSS_USAGE_ALERTS_STATE_DIR' => $this->pmssMakeTempDir('pmss-usage-alert-state-')]);
+        $noRecipient = new class extends \UserConfigStore {
+            public function __construct() {}
+            public function readNotificationEmail(string $username): ?string { return null; }
+        };
+        $keys = null;
+        $this->assertSame('recipient_missing', \pmssUsageAlertsNotifyUser($owner, $noRecipient, null, null, $keys));
+        $this->assertSame([], $keys, 'an opted-in account reports its keys even with no recipient');
     }
     private function conditionsFor(?float $traffic, ?float $disk, array $apps): array
     {
@@ -212,10 +231,6 @@ class UsageAlertsTest extends TestCase
         } finally {
             putenv('PMSS_USAGE_ALERTS_STATE_DIR');
         }
-        $parameter = (new \ReflectionFunction('pmssUsageAlertsNotifyUser'))->getParameters()[4];
-        $this->assertSame('conditionKeys', $parameter->getName());
-        $this->assertTrue($parameter->isOptional());
-        $this->assertTrue($parameter->isPassedByReference());
     }
 
     public function testLoggedKeysNeverCarryValuesOrAddresses(): void
@@ -225,5 +240,39 @@ class UsageAlertsTest extends TestCase
         $this->assertSame('disk,traffic', $line);
         $this->assertStringNotContainsString('%', $line);
         $this->assertStringNotContainsString('@', $line);
+    }
+
+    /** Run scripts/cron/usageAlertsNotify.php with per-account statuses, condition keys or failures given; returns its log lines. */
+    private function observeUsageCron(array $accounts): array
+    {
+        $source = $this->pmssReadRepoFile('scripts/cron/usageAlertsNotify.php');
+        $source = substr($source, strpos($source, '<?php') + 5);
+        $source = preg_replace('/\bexit\(/', 'fixtureExit(', preg_replace('/^(require_once|pmssRequireRelativeFiles)[^\n]+;\n/m', '', $source));
+        $script = 'namespace UsageCronFixture;use Throwable;$GLOBALS["accounts"] = '.var_export($accounts, true).';'.<<<'PHP'
+function fixtureExit($code) { $GLOBALS['result']['exit'] = $code; exit($code); }
+function fwrite($handle, $text) { if ($handle === STDERR) { $GLOBALS['result']['stderr'][] = preg_replace('/^\S+/', '', rtrim($text)); return strlen($text); } return \fwrite($handle, $text); }
+function requireRoot() {}
+function pmssCronLockAcquire($name, $onBusy = null) { return true; }
+function pmssListManagedUsersResult($path) { return ['exitCode' => 0, 'users' => array_keys($GLOBALS['accounts'])]; }
+function pmssUsageAlertsNotifyUser($user, $store, $transport, $mail, &$conditionKeys = null) {
+    $account = $GLOBALS['accounts'][$user];
+    if (isset($account['throw'])) throw new \RuntimeException($account['throw']);
+    $conditionKeys = $account['keys'];
+    return $account['status'];
+}
+$GLOBALS['result'] = ['exit' => null, 'stderr' => [], 'lines' => []];
+ob_start();
+register_shutdown_function(static function () {
+    $GLOBALS['result']['stdout'] = ob_get_clean();
+    $GLOBALS['result']['lines'] = array_map(static function ($line) { return preg_replace('/^\S+/', '', $line); }, array_filter(explode("\n", $GLOBALS['result']['stdout'])));
+    echo json_encode($GLOBALS['result']);
+});
+PHP;
+        $script .= 'eval('.var_export('namespace UsageCronFixture;use Throwable;'.$source, true).');';
+        $run = $this->pmssExecInlinePhp($script);
+        $result = json_decode((string) end($run['lines']), true);
+        $this->assertTrue(is_array($result), 'usage alert cron fixture run failed: '.str_replace("\n", ' // ', substr($run['output'], 0, 1200)));
+        $result['lines'] = array_values($result['lines']);
+        return $result;
     }
 }

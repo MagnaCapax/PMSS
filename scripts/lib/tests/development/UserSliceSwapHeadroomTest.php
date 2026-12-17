@@ -4,6 +4,7 @@ namespace PMSS\Tests;
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../../cgroup/userSliceMemsw.php';
 require_once __DIR__.'/../../cgroup/userSliceSwapHeadroom.php';
+require_once __DIR__.'/../../testing/processFixture.php';
 
 /**
  * Hermetic tests for the swap headroom on top of the user.slice RAM bound (ADR 0373).
@@ -263,8 +264,10 @@ class UserSliceSwapHeadroomTest extends TestCase
     {
         [$percentFile, $meminfoFile] = $this->fixtureFiles($percent, $this->meminfo($swapKiB));
         $source = $this->pmssReadRepoFile('scripts/cron/cgroupUserSliceMemswApply.php');
-        $start = strpos($source, '$DRY_RUN =');
+        // The script runs whole, so its own require lines load the helpers it needs; only __DIR__ is pointed at the real directory.
+        $start = strpos($source, 'declare(strict_types=1);');
         $this->assertTrue($start !== false);
+        $body = str_replace('__DIR__', var_export($this->pmssRepoPath('scripts/cron'), true), substr($source, $start + strlen('declare(strict_types=1);')));
         $script = \PMSS\Testing\ProcessFixture\source('MemswHeadroomFixture', ['observe']).'require_once '.
             var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 // No host account, systemd, sysfs or process operation may escape this fixture.
@@ -281,10 +284,8 @@ function pmssCliReturnWithStderr($message, $code) { throw new \LogicException('U
 $GLOBALS['events'] = [];
 \pmssTestingStdoutShutdownCapture(static function ($output) { return json_encode([$GLOBALS['events'], $output]); });
 PHP;
-        $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/cgroup/userSliceMemsw.php'), true).';'
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/cgroup/userSliceSwapHeadroom.php'), true).';'
-            .'$GLOBALS["bound"] = '.self::L.'; $GLOBALS["limits"] = '.var_export(['memory.limit_in_bytes' => $memory, 'memory.memsw.limit_in_bytes' => $memsw], true).';'
-            .'$argv = '.($dryRun === '1' ? '["--dry-run"]' : '[]').'; eval('.var_export('declare(strict_types=1); namespace MemswHeadroomFixture;'.substr($source, $start), true).');';
+        $script .= '$GLOBALS["bound"] = '.self::L.'; $GLOBALS["limits"] = '.var_export(['memory.limit_in_bytes' => $memory, 'memory.memsw.limit_in_bytes' => $memsw], true).';'
+            .'$argv = '.($dryRun === '1' ? '["--dry-run"]' : '[]').'; eval('.var_export('declare(strict_types=1); namespace MemswHeadroomFixture;'.$body, true).');';
         $result = $this->pmssExecInlinePhp($script, ['PMSS_USER_SLICE_SWAP_PERCENT_PATH' => $percentFile, 'PMSS_USER_SLICE_SWAP_MEMINFO_PATH' => $meminfoFile]);
         $this->assertSame(0, $result['rc'], $result['output']);
         return json_decode($result['output'], true);
@@ -325,13 +326,5 @@ PHP;
         $this->assertSame([array_merge($reads, [['write', 'memory.memsw.limit_in_bytes', (string) self::L]]),
             "fixture-time user.slice memory.memsw.limit_in_bytes: ".self::UNLIMITED." -> ".self::L."\n"],
             $this->cronRun('0', '0', 4194304, self::L, self::UNLIMITED));
-    }
-
-    public function testWiringContracts(): void
-    {
-        $this->pmssAssertRepoFileContainsString('scripts/cron/cgroupUserSliceMemswApply.php',
-            "require_once __DIR__.'/../lib/cgroup/userSliceSwapHeadroom.php';");
-        $this->pmssAssertRepoFileContainsString('scripts/lib/cgroup/userSliceSwapHeadroom.php', '/etc/seedbox/config/userSliceSwapPercent');
-        $this->pmssAssertRepoFileContainsString('docs/cgroup.md', 'userSliceSwapPercent');
     }
 }

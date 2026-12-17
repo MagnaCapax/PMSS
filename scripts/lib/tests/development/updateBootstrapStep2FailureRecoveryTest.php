@@ -2,9 +2,12 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../fixtures/UpdateBootstrapFixtureTrait.php';
 
 class UpdateBootstrapStep2FailureRecoveryTest extends TestCase
 {
+    use UpdateBootstrapFixtureTrait;
+
     public function testSnapshotPermissionsRestoreAfterSelfUpdateBeforeUpgradeAndPhase2(): void
     {
         $source = $this->pmssReadRepoExecutableSource('scripts/update.php');
@@ -45,18 +48,19 @@ class UpdateBootstrapStep2FailureRecoveryTest extends TestCase
         );
     }
 
+    /** A failed phase two refreshes the permissions the staged snapshot tightened, then the update stops with phase two's status. */
     public function testPhase2FailureRefreshesPermissionsBeforeFatal(): void
     {
-        $source = $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/update.php', [
-            'function restorePermissionsBestEffort(string $context): void',
-            "restorePermissionsBestEffort('update-step2 failure');",
-            '/scripts/util/setupPermissions.php',
-        ]);
-        $this->assertOrderedStrings(
-            ["restorePermissionsBestEffort('update-step2 failure');", "fatal('update-step2.php exited with status '.\$rc, \$rc);"],
-            $source,
-            'update.php should still fatal when update-step2 exits non-zero: ',
-            'Permission recovery must run before update.php surfaces the update-step2 failure: '
-        );
+        foreach ([1, 255] as $status) {
+            $result = $this->pmssRunUpdateBootstrapScenario('runUpdateStep2(false);', ['FIXTURE_STEP2_RC' => (string) $status]);
+            $this->assertSame($status, $result['rc'], $result['output']);
+            $this->assertSame(['step2 cron=absent hold=yes', 'root-cron-setup', 'permissions'], $result['events'], 'status '.$status);
+        }
+
+        // A phase two that succeeds leaves the permissions alone, and a dry run never starts phase two.
+        $ok = $this->pmssRunUpdateBootstrapScenario('runUpdateStep2(false);');
+        $this->assertSame([0, ['step2 cron=absent hold=yes', 'root-cron-setup']], [$ok['rc'], $ok['events']], $ok['output']);
+        $dry = $this->pmssRunUpdateBootstrapScenario('runUpdateStep2(true);', ['FIXTURE_STEP2_RC' => '1']);
+        $this->assertSame([0, []], [$dry['rc'], $dry['events']], $dry['output']);
     }
 }

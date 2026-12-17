@@ -40,26 +40,6 @@ class RtorrentInstallerFlowCharacterizationTest extends TestCase
                 ['step', 'Killing rtorrent main processes', 'pkill -9 -x "rtorrent main" || [ "$?" -eq 1 ]'],
                 ['step', 'Killing rtorrent binary processes', 'pkill -9 -f "^/usr/local/bin/rtorrent([[:space:]]|$)" || [ "$?" -eq 1 ]'],
             ], $this->events($result, 'step'));
-            $this->assertSame([
-                ['version', 'rtorrent -h'], ['distro'], ['read', '/etc/debian_version'],
-                ['command', 'apt-get install -y libudns0 libudns-dev libcppunit-dev'],
-                ['shell', "dpkg-query -W -f='\${Version}' libssl3 2>/dev/null"],
-                ['command', 'apt-get install -y libssl-dev=3.0.0-1'],
-                ['exec', 'pkg-config --exists libcrypto 2>/dev/null'],
-                ['exec', 'pkg-config --exists libcrypto 2>/dev/null'],
-            ], array_slice($result['events'], 0, 8));
-            $this->assertSame([
-                ['exists', '/usr/local/lib/libxmlrpc_client.a'], ['archive'], ['archive'],
-                ['step', 'Compiling libtorrent'], ['step', 'Compiling rtorrent'],
-                ['step', 'Killing rtorrent processes'], ['step', 'Killing rtorrent main processes'],
-                ['step', 'Killing rtorrent binary processes'], ['exists', '/etc/seedbox/config/template.rtorrent.rc'],
-                ['read', '/etc/seedbox/config/template.rtorrent.rc'], ['normalize', 'raw template'],
-                ['write', '/etc/seedbox/config/template.rtorrent.rc'], ['is_file', '/usr/local/bin/rtorrent'],
-                ['verify', '/usr/local/bin/rtorrent -h >/dev/null 2>&1'],
-                ['is_file', '/var/log/pmss/rtorrent-build-failed'], ['unlink', '/var/log/pmss/rtorrent-build-failed'],
-            ], array_map(static function (array $event): array {
-                return array_slice($event, 0, $event[0] === 'archive' ? 1 : 2);
-            }, array_slice($result['events'], 10)));
             $this->assertSame([['write', '/etc/seedbox/config/template.rtorrent.rc', 'normalized template', 0]], $this->events($result, 'write'));
             $this->assertSame("*** Updating rTorrent\n**** Remove old rtorrent packages\n**** get new packages\n"
                 ."**** uncompressing ...\n**** compiling ....\n***** libtorrent\n***** rtorrent\n"

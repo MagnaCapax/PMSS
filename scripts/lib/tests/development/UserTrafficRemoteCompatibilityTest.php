@@ -5,29 +5,9 @@ require_once __DIR__.'/../common/TestCase.php';
 
 class UserTrafficRemoteCompatibilityTest extends TestCase
 {
-    public function testRemoteUserTrafficKeepsCallbackSafeContract(): void
-    {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings(
-            'scripts/util/remote/userTraffic.php',
-            [
-                'pmssManagedHomeUsersList()',
-                'serialize($userTrafficData)',
-                'Output contract (STDOUT only, no banners/warnings):',
-                'array<string,array{normal:int,local:int,ingress:int}>',
-                'The caller expects an unserialize()-compatible payload after trim()',
-                'Leading newlines are allowed; any other STDOUT bytes, and anything written',
-                'Do not call /scripts/listUsers.php from this callback producer.',
-            ],
-            [
-                "pmssListManagedUsers('/scripts/listUsers.php')" => 'Remote userTraffic callback must not rely on listUsers mount-gate bypass path',
-                'PMSS_SKIP_HOME_MOUNT_CHECK=1' => 'Remote userTraffic callback must not rely on listUsers mount-gate bypass path',
-            ]
-        );
-    }
-
     /**
-     * Run the script body with piped stdout while the traffic reads block past one
-     * heartbeat interval, then hold the process open past another interval after
+     * Run the script body with piped stdout while the traffic reads block past two
+     * heartbeat intervals, then hold the process open past two more after
      * the payload: only heartbeat newlines may precede it and nothing may follow.
      */
     public function testPipedRunPrefixesOnlyNewlinesAndEndsWithPayload(): void
@@ -40,11 +20,13 @@ class UserTrafficRemoteCompatibilityTest extends TestCase
         $source = str_replace('__DIR__', var_export(dirname($path), true), $source);
         [$head, $body] = explode('declare(strict_types=1);', $source, 2);
         $shims = 'namespace UserTrafficHeartbeatFixture; '
+            // A one-second heartbeat keeps the run short; the first read blocks past two intervals.
+            .'function pmssStdoutHeartbeatStartForStdout(): void { \\pmssStdoutHeartbeatStart(1); } '
             .'function pmssManagedHomeUsersList(): array { return ["qauser1", "qauser2"]; } '
-            .'function pmssReadUserTrafficStates(string $user): array { sleep(4); '
+            .'function pmssReadUserTrafficStates(string $user): array { if ($user === "qauser1") { sleep(2); } '
             .'return ["normal" => strlen($user), "local" => 2, "ingress" => 3]; } ';
         $process = proc_open('exec '.$this->pmssBuildInlinePhpCommand(
-            'eval('.var_export($head.'declare(strict_types=1); '.$shims.$body, true).'); usleep(5500000);'),
+            'eval('.var_export($head.'declare(strict_types=1); '.$shims.$body, true).'); usleep(2500000);'),
             [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         $this->assertTrue(is_resource($process));
         $output = stream_get_contents($pipes[1]);
@@ -60,6 +42,6 @@ class UserTrafficRemoteCompatibilityTest extends TestCase
         $this->assertSame($expected, unserialize(trim((string) $output)));
         $payload = ltrim((string) $output, "\n");
         $this->assertSame(serialize($expected), $payload, 'bytes other than leading newlines reached stdout');
-        $this->assertTrue(strlen((string) $output) - strlen($payload) >= 2, 'expected heartbeat newlines during the eight-second read');
+        $this->assertTrue(strlen((string) $output) - strlen($payload) >= 2, 'expected heartbeat newlines during the two-second read');
     }
 }

@@ -44,8 +44,6 @@ class SourcesListBackupPruneTest extends TestCase
     public function testMediaAreaLineIsLeftToTheTemplates(): void
     {
         $root = dirname(__DIR__, 4);
-        $env = (string) file_get_contents($root.'/scripts/lib/update/environment.php');
-        $this->pmssAssertStringNotContainsString('PMSS-disabled mediaarea', $env, 'the prune must not comment out the template line');
         // Buster's MediaArea repository answers 404; the supported suites keep theirs.
         $this->pmssAssertStringNotContainsString('mediaarea', (string) file_get_contents($root.'/etc/seedbox/config/template.sources.buster'));
         foreach (['bullseye', 'bookworm', 'trixie'] as $suite) {

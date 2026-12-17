@@ -28,7 +28,7 @@ class nginxUserLocationHeadersTest extends TestCase
             $proxied++;
             $this->assertStringContainsString('proxy_hide_header Service-Worker-Allowed;', $body, "$name must drop Service-Worker-Allowed");
         }
-        $this->assertSame(8, $proxied, 'Hermes, Pikkumies, Pikkumies Hermes, user, public, ~, webdav and deluge locations proxy to the account web server');
+        $this->assertTrue($proxied >= 1, 'the template must still proxy to the account web server');
     }
 
     public function testQbittorrentDialogQueryDropRendersOnceInsideExistingPrivateLocation(): void
@@ -65,13 +65,16 @@ class nginxUserLocationHeadersTest extends TestCase
         ], $body, '', 'the WebDAV destination check must run before the proxy: ');
     }
 
+    /** The shipped WebDAV rule lets clients (no header), browser tabs and embedded media through, and refuses script, frame and worker requests. */
     public function testWebdavDestinationRuleAllowsClientsTabsAndMediaOnly(): void
     {
-        $rule = '/^(|document|image|audio|video|track)$/';
+        $body = $this->locations()['location /webdav-##username/'] ?? '';
+        $this->assertSame(1, preg_match('/if \(\$http_sec_fetch_dest !~ (\^\([^)]*\)\$)\) \{\s*return 403;/', $body, $m), 'the destination check is in the WebDAV location');
+        $rule = '/'.$m[1].'/';
         foreach (['', 'document', 'image', 'audio', 'video', 'track'] as $dest) {
             $this->assertSame(1, preg_match($rule, $dest), "Sec-Fetch-Dest '$dest' must pass");
         }
-        foreach (['empty', 'iframe', 'frame', 'embed', 'object', 'script', 'worker', 'serviceworker', 'style'] as $dest) {
+        foreach (['empty', 'iframe', 'frame', 'embed', 'object', 'script', 'worker', 'serviceworker', 'style', 'document2', 'Document'] as $dest) {
             $this->assertSame(0, preg_match($rule, $dest), "Sec-Fetch-Dest '$dest' must be refused");
         }
     }

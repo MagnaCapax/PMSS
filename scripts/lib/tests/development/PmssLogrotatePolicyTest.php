@@ -91,31 +91,38 @@ class PmssLogrotatePolicyTest extends TestCase
 
     public function testUpdateStep2RefreshesAndVerifiesLogrotatePolicy(): void
     {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/util/update-step2.php', [
-            "'update/services/logrotate.php'",
-            "pmssRunProfiledCallable('Installing logrotate policies', 'pmssLogrotatePoliciesInstall', [], PMSS_UPDATE_STEP_CLASS_MUST_SUCCEED);",
-        ]);
-
-        $this->pmssAssertRepoFileContract('scripts/lib/update/services/logrotate.php', [
-            'required' => [
-                "'template' => '/etc/seedbox/config/template.logrotate.pmss'",
-                "'target' => '/etc/logrotate.d/pmss-update'",
-                "'label' => 'PMSS update logs'",
-                "install -m 0644 -T %s %s",
-                "Verifying logrotate policy for ",
-                "cmp -s %s %s",
-                "throw new \\RuntimeException('logrotate policy install or verify failed for '.\$label.' rc='.\$rc);",
-            ],
-            'ordered' => [[
-                'needles' => [
-                    "\$installRc = runStep(",
-                    "\$verifyRc = runStep(",
-                    "throw new \\RuntimeException",
-                ],
-                'missingPrefix' => 'Missing logrotate update-step2 contract: ',
-                'orderPrefix' => 'Logrotate policy install order changed near: ',
-            ]],
-        ]);
+        $dir = $this->pmssMakeTempDir('pmss-logrotate-install-');
+        $this->pmssWriteFile($dir.'/template', "/var/log/fixture.log {\n    daily\n}\n");
+        $this->pmssWriteFile($dir.'/stale', "old policy\n");
+        $this->pmssEnsureDir($dir.'/etc', 0755);
+        $broken = $this->pmssMakeExecutableStub('cmp', "#!/bin/sh\nexit 1\n", 'pmss-logrotate-cmp-');
+        $cases = [
+            'fresh' => [$dir.'/template', $dir.'/etc/fresh', null, 'installed'],
+            'stale' => [$dir.'/template', $dir.'/stale', null, 'installed'],
+            'no-template' => [$dir.'/missing', $dir.'/etc/none', null, 'skipped'],
+            'install-fails' => [$dir.'/template', $dir.'/no-such-dir/target', null, 'logrotate policy install or verify failed for fixture rc=1'],
+            'verify-fails' => [$dir.'/template', $dir.'/etc/unverified', $broken, 'logrotate policy install or verify failed for fixture rc=1'],
+        ];
+        foreach ($cases as $name => [$template, $target, $stubDir, $expected]) {
+            $script = 'namespace { require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).'; } namespace LogrotateFixture {'
+                .'function pmssLogStatus($status, $message) {} '
+                .'function runStep($label, $command) { exec($command.\' 2>&1\', $output, $rc); return $rc; } '
+                .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/services/logrotate.php', 'LogrotateFixture')
+                .'try { pmssLogrotatePolicyInstall('.var_export($template, true).', '.var_export($target, true).', "fixture"); echo json_encode("ok"); } '
+                .'catch (\\RuntimeException $e) { echo json_encode($e->getMessage()); } }';
+            $run = $this->pmssExecInlinePhp($script, $stubDir === null ? [] : ['PATH' => $stubDir.':'.getenv('PATH')]);
+            $result = json_decode((string) end($run['lines']), true);
+            if ($expected === 'installed') {
+                $this->assertSame('ok', $result, $name.': '.$run['output']);
+                $this->assertSame(file_get_contents($template), file_get_contents($target), $name.': the target holds the template');
+                $this->assertSame(0644, fileperms($target) & 0777, $name);
+            } elseif ($expected === 'skipped') {
+                $this->assertSame('ok', $result, $name.': '.$run['output']);
+                $this->assertFalse(file_exists($target), $name.': nothing is installed without a template');
+            } else {
+                $this->assertSame($expected, $result, $name.': '.$run['output']);
+            }
+        }
     }
 
     public function testRsyslogPolicyCapsOsLogsBySize(): void
@@ -139,25 +146,22 @@ class PmssLogrotatePolicyTest extends TestCase
 
     public function testUpdateStep2RefreshesAndVerifiesRsyslogLogrotatePolicy(): void
     {
-        $this->pmssAssertRepoFileContract('scripts/lib/update/services/logrotate.php', [
-            'required' => [
-                "'template' => '/etc/seedbox/config/template.logrotate.rsyslog'",
-                "'target' => '/etc/logrotate.d/rsyslog'",
-                "'label' => 'rsyslog OS logs'",
-                "Installing logrotate policy for '.\$label",
-                "Verifying logrotate policy for '.\$label.' matches template",
-                "cmp -s %s %s",
-                "throw new \\RuntimeException('logrotate policy install or verify failed for '.\$label.' rc='.\$rc);",
-            ],
-            'ordered' => [[
-                'needles' => [
-                    "'template' => '/etc/seedbox/config/template.logrotate.pmss'",
-                    "'template' => '/etc/seedbox/config/template.logrotate.rsyslog'",
-                    "pmssLogrotatePolicyInstall(\$policy['template'], \$policy['target'], \$policy['label']);",
-                ],
-                'missingPrefix' => 'Missing rsyslog logrotate update-step2 contract: ',
-                'orderPrefix' => 'Rsyslog logrotate policy order changed near: ',
-            ]],
-        ]);
+        // Every PMSS-owned policy is installed to its logrotate.d target, each right before its own verification.
+        $script = 'namespace { require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).'; } namespace LogrotatePoliciesFixture {'
+            .'function pmssLogStatus($status, $message) {} function is_file($path) { return true; } '
+            .'function runStep($label, $command) { $GLOBALS["commands"][] = $command; return 0; } '
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/services/logrotate.php', 'LogrotatePoliciesFixture')
+            .'$GLOBALS["commands"] = []; pmssLogrotatePoliciesInstall(); echo json_encode($GLOBALS["commands"]); }';
+        $commands = $this->pmssDecodeJsonArray($this->pmssRunInlinePhp($script));
+        $pairs = ['/etc/seedbox/config/template.logrotate.pmss' => '/etc/logrotate.d/pmss-update',
+            '/etc/seedbox/config/template.logrotate.rsyslog' => '/etc/logrotate.d/rsyslog',
+            '/etc/seedbox/config/template.logrotate.wtmp' => '/etc/logrotate.d/wtmp',
+            '/etc/seedbox/config/template.logrotate.btmp' => '/etc/logrotate.d/btmp'];
+        $expected = [];
+        foreach ($pairs as $template => $target) {
+            $expected[] = "install -m 0644 -T '".$template."' '".$target."'";
+            $expected[] = "cmp -s '".$template."' '".$target."'";
+        }
+        $this->assertSame($expected, $commands);
     }
 }

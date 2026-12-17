@@ -40,23 +40,9 @@ class StorageHealthCronTest extends TestCase
 
     public function testCronAndLogrotatePoliciesCoverStorageHealthSnapshots(): void
     {
-        $this->pmssAssertRepoFileContainsString(
-            'etc/seedbox/config/root.cron',
-            '0 6,18 * * *   root    /scripts/cron/storageHealthSnapshot.php >> /var/log/pmss/storageHealthSnapshot.log 2>&1',
-            'root.cron should schedule storageHealthSnapshot.php twice daily'
-        );
-
-        $this->pmssAssertRepoFileContainsAllStrings(
-            'etc/seedbox/config/template.logrotate.pmss',
-            [
-                '/var/log/pmss/storage-health.jsonl /var/log/pmss/storageHealthSnapshot.log',
-                'daily',
-                'rotate 3650',
-                'compress',
-                'delaycompress',
-                'create 0600 root root',
-            ],
-            'logrotate policy is missing: '
-        );
+        // The schedule is shipped config; the log rotation stanza is checked where the rotation policy is run (PmssLogrotatePolicyTest).
+        $this->pmssAssertRepoFileMatches('etc/seedbox/config/root.cron',
+            '~^0 6,18 \* \* \*\s+root\s+/scripts/cron/storageHealthSnapshot\.php >> /var/log/pmss/storageHealthSnapshot\.log 2>&1$~m',
+            'root.cron should schedule storageHealthSnapshot.php twice daily');
     }
 }

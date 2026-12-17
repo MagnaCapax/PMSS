@@ -234,10 +234,8 @@ class GeoipPluginEndpointTest extends TestCase
         $user = $this->pmssCurrentOwner();
         $home = $homes.'/'.$user;
         $this->pmssEnsureDir($home);
-        $entries = [];
-        preg_match_all("#'(www/rutorrent/plugins/geoip/[a-zA-Z.]+)'#", (string) file_get_contents($this->pmssRepoPath('scripts/lib/update/users/filesystem.php')), $entries);
-        $this->assertSame(['www/rutorrent/plugins/geoip/geoipdat.php', 'www/rutorrent/plugins/geoip/init.php', 'www/rutorrent/plugins/geoip/lookup.php'], $entries[1]);
-        foreach ($entries[1] as $relative) {
+        $files = ['www/rutorrent/plugins/geoip/geoipdat.php', 'www/rutorrent/plugins/geoip/init.php', 'www/rutorrent/plugins/geoip/lookup.php'];
+        foreach ($files as $relative) {
             $shipped = (string) file_get_contents($this->pmssRepoPath('etc/skel/'.$relative));
             $this->pmssWriteRelativeFile($skel, $relative, $shipped);
             if (basename($relative) !== 'geoipdat.php') {
@@ -247,13 +245,15 @@ class GeoipPluginEndpointTest extends TestCase
                 $this->pmssWriteRelativeFile($home, $relative, $old);
             }
         }
-        $this->pmssWithEnv(['PMSS_SKEL_DIR' => $skel, 'PMSS_HOME_DIR' => $homes], function () use ($entries, $user): void {
-            foreach ($entries[1] as $relative) {
-                \updateUserFile($relative, $user);
-                \updateUserFile($relative, $user); // second run changes nothing
-            }
-        });
-        foreach ($entries[1] as $relative) {
+        // The update's own skeleton run delivers them; a second run changes nothing.
+        $apply = 'require '.var_export($this->pmssRepoPath('scripts/lib/update.php'), true).'; require '.var_export($this->pmssRepoPath('scripts/lib/update/users.php'), true)
+            .'; pmssUserApplySkeletonFiles(["user" => '.var_export($user, true).', "home" => getenv("PMSS_HOME_DIR")."/".'.var_export($user, true).']);';
+        $this->pmssRunInlinePhp($apply, ['PMSS_SKEL_DIR' => $skel, 'PMSS_HOME_DIR' => $homes], '2>&1');
+        $delivered = [];
+        foreach ($files as $relative) $delivered[$relative] = file_get_contents($home.'/'.$relative);
+        $this->pmssRunInlinePhp($apply, ['PMSS_SKEL_DIR' => $skel, 'PMSS_HOME_DIR' => $homes], '2>&1');
+        foreach ($files as $relative) {
+            $this->assertSame($delivered[$relative], file_get_contents($home.'/'.$relative), 'second run: '.$relative);
             $this->assertSame(file_get_contents($skel.'/'.$relative), file_get_contents($home.'/'.$relative), $relative);
         }
     }

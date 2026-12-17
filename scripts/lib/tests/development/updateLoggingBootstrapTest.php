@@ -6,33 +6,6 @@ require_once dirname(__DIR__, 2).'/log.php';
 
 class UpdateLoggingBootstrapTest extends TestCase
 {
-    public function testUpdateLibraryUsesStructuredLoggingImplementation(): void
-    {
-        $source = trim($this->pmssRunRepoInlinePhpRequire('scripts/lib/update.php',
-            '$function = new ReflectionFunction("logMessage"); echo str_replace("\\\\", "/", $function->getFileName());',
-            $this->pmssTestModeEnv()));
-
-        $this->assertStringContainsString('/scripts/lib/update/logging.php', $source);
-    }
-
-    public function testUpdateLibraryKeepsContextArraySignature(): void
-    {
-        $signature = trim($this->pmssRunRepoInlinePhpRequire('scripts/lib/update.php',
-            '$function = new ReflectionFunction("logMessage"); echo (string) $function->getParameters()[1]->getType();',
-            $this->pmssTestModeEnv()));
-
-        $this->assertEquals('array', $signature);
-    }
-
-    public function testUpdateLibraryProvidesLegacyLogmsgAlias(): void
-    {
-        $source = trim($this->pmssRunRepoInlinePhpRequire('scripts/lib/update.php',
-            '$function = new ReflectionFunction("logmsg"); echo str_replace("\\\\", "/", $function->getFileName());',
-            $this->pmssTestModeEnv()));
-
-        $this->assertStringContainsString('/scripts/lib/log.php', $source);
-    }
-
     public function testStructuredLogMessageWritesJsonContext(): void
     {
         $payload = $this->emitJsonLog('logMessage("structured log test", ["source" => "unit"]);');

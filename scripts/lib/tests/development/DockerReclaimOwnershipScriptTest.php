@@ -118,9 +118,4 @@ BASH;
         $this->assertStringContainsString('owned by you again', $result['output']);
         $this->assertStringContainsAllStrings(['-v', $target.':/reclaim', 'chown -R 0:0 /reclaim'], $result['dockerLog']);
     }
-
-    public function testSkeletonCopiesInstallerScript(): void
-    {
-        $this->pmssAssertRepoFileContainsString('scripts/lib/update/users/filesystem.php', "'bin/docker-reclaim-ownership'");
-    }
 }

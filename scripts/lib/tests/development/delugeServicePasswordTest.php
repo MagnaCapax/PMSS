@@ -40,13 +40,43 @@ class DelugeServicePasswordTest extends TestCase
         $this->assertMatches('/^localclient:##LOCALCLIENT_PASSWORD##:10$/m', $auth);
     }
 
+    /** The watchdog asks the credential gate before it applies configuration or starts either daemon, and a shared template token stops both. */
     public function testWatchdogChecksCredentialBeforeEitherStart(): void
     {
         $source = $this->pmssReadRepoFile('scripts/cron/checkDelugeInstances.php');
-        $gate = strpos($source, 'pmssDelugeCredentialReadyForStart($thisUser)');
-        $managed = strpos($source, 'pmssUserWatchdogApplyManagedConfigWhenStopped($thisUser');
-        $this->assertTrue($gate !== false && $managed !== false && $gate < $managed);
-        $this->assertStringContainsString("return ['deluged' => true, 'deluge-web' => true];", $source);
+        $source = preg_replace('/^require_once .*;\n/m', '', substr($source, strpos($source, '<?php') + 5));
+        // The service loop and the process controls are recording stand-ins; the credential gate and the account files are real.
+        $stubs = 'namespace DelugeWatchdogFixture; function pmssCronLockAcquire(...$a) { return true; } function pmssUserWatchdogServiceSpec(...$a) { return $a; } '
+            .'function pmssUserWatchdogRunService($heading, $marker, $names, $message, $specs, $builder = null) { $GLOBALS["state"] = $builder("fixtur01"); } '
+            .'function pmssUserWatchdogProcessRunning($user, $name) { return false; } '
+            .'function pmssUserWatchdogRestartProcessesIf($user, $running, ...$rest) { return $running; } function pmssDelugeHostlistSyncLocalclientPassword($user) { return false; } '
+            .'function pmssUserWatchdogApplyManagedConfigWhenStopped($user, $running, $function) { $GLOBALS["applied"][] = $function; } function pmssUserLog($user, $message) {} '
+            .'$GLOBALS["applied"] = []; ';
+        $script = 'function pmssLogStatus($status, $message, $rc = 0) {} $GLOBALS["PMSS_JSON_LOG_PATH"] = getenv("FIXTURE_LOG"); '
+            .'require '.var_export($this->pmssRepoPath('scripts/lib/user/delugePasswords.php'), true).'; eval('.var_export($stubs.$source, true).'); '
+            .'echo \json_encode(["state" => $GLOBALS["state"], "applied" => $GLOBALS["applied"]]);';
+        $run = function (string $name) use ($script): array {
+            $logPath = $this->tempDir.'/'.$name.'.jsonl';
+            $result = $this->pmssExecInlinePhp($script, ['FIXTURE_LOG' => $logPath, 'PMSS_HOME_DIR' => $this->tempDir.'/home',
+                'PMSS_DELUGE_AUTH_TEMPLATE_PATH' => $this->tempDir.'/template.deluge.auth'], '2>&1');
+            $decoded = json_decode(substr($result['output'], (int) strrpos($result['output'], '{"state"')), true);
+            $this->assertTrue(is_array($decoded), $result['output']);
+            return $decoded + ['log' => (string) @file_get_contents($logPath)];
+        };
+        file_put_contents($this->tempDir.'/template.deluge.auth', "localclient:template-token:10\n");
+        $this->pmssWriteFile($this->tempDir.'/home/fixtur01/.config/deluge/auth', "localclient:template-token:10\n");
+
+        // The account still holds the template token and cannot be given its own: both daemons count as running, so none is started and nothing is applied.
+        $refused = $run('refused');
+        $this->assertSame([['deluged' => true, 'deluge-web' => true], []], [$refused['state'], $refused['applied']]);
+        $this->assertSame(1, substr_count($refused['log'], 'deluge_template_credential_refused'));
+
+        // An account with its own credential goes on to apply its configuration while stopped, and the watchdog may start what is not running.
+        $this->pmssWriteFile($this->tempDir.'/home/fixtur01/.config/deluge/auth', "localclient:account-secret:10\n");
+        $this->pmssWriteDelugeWebConf($this->tempDir.'/home/fixtur01/.config/deluge/web.conf', str_repeat('1', 40), 'account-secret');
+        $ready = $run('ready');
+        $this->assertSame([['deluged' => false], ['pmssDelugeApplyManagedConfig', 'pmssDelugeApplyUploadThrottle']], [$ready['state'], $ready['applied']]);
+        $this->assertSame(0, substr_count($ready['log'], 'deluge_template_credential_refused'));
     }
 
     public function testStartGuardRefusesUnrotatedTemplateCredentialAndLogsOnce(): void

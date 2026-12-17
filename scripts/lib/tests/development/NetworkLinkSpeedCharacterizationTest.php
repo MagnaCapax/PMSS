@@ -6,16 +6,6 @@ require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 /** Lock probe precedence and bytes without reading sysfs or launching ethtool. */
 class NetworkLinkSpeedCharacterizationTest extends LibraryFixtureTestCase
 {
-    public function testConsumersUseTheSharedInterfaceBoundary(): void
-    {
-        foreach ([
-            'scripts/cron/liveStatsLog.php' => "pmssNetworkInterfaceNameNormalize((string) (\$network['interface'] ?? 'eth0'))",
-            'scripts/lib/update/apps/vnstat.php' => "pmssNetworkInterfaceNameNormalize((string) (\$link ?? ''))",
-        ] as $path => $normalization) {
-            $this->pmssAssertRepoFileContainsAllStrings($path, [$normalization]);
-        }
-    }
-
     public function testConfiguredCapsKeepLegacyCastsAndUnknownSpeedDefaults(): void
     {
         $this->assertSame(['included' => ['probe0', 42], 'results' => [

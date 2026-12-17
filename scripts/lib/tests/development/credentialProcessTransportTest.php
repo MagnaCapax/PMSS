@@ -5,6 +5,7 @@ require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/user/credentialProcess.php';
 require_once dirname(__DIR__, 2).'/user/changePwCredential.php';
 require_once dirname(__DIR__, 2).'/user/credentialGenerate.php';
+require_once dirname(__DIR__, 2).'/user/passwordFile.php';
 require_once dirname(__DIR__, 2).'/user/add/cli.php';
 require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssAccountAgent.php';
 
@@ -37,13 +38,30 @@ class CredentialProcessTransportTest extends TestCase
         $this->assertStdinTransport(['--password-stdin', 'fixtur01']);
     }
 
+    /** The account-creation step hands the password to changePw as stdin input and puts it in no command text. */
     public function testAddUserHandoffUsesStdin(): void
     {
-        $source = $this->pmssReadRepoFile('scripts/lib/user/add/systemUserCreate.php');
-        $this->assertTrue(strpos($source, '$user[\'password\']') !== false);
-        $this->assertTrue(strpos($source, '$safeChangePw,') !== false);
-        $this->assertFalse(strpos($source, 'escapeshellarg($user[\'password\'])') !== false);
-        $this->assertStdinTransport(['--password-stdin', 'fixtur02']);
+        $secret = 'sample-credential-42';
+        $user = $this->pmssFixtureUserForCurrentUid('fixtur01');
+        $home = $this->pmssMakeTempDir('pmss-add-handoff-');
+        // The step runner records its calls instead of running them; everything else is the real step.
+        $script = 'function pmssEnsureUserHomeDir() { return true; } '
+            .'function runProvisionStep($d, $c, $l = null, $s = null) { $GLOBALS["calls"][$d] = [$c, $l, $s]; return 0; } '
+            .'function pmssAddUserRunRequiredProvisionStep($d, $c, $f, $code, $l = null, $s = null) { runProvisionStep($d, $c, $l, $s); } '
+            .'function pmssAddUserFatalExit($status, $detail, $message) { throw new RuntimeException($message); } '
+            .'function logProvisionMessage($message) {} '
+            .'require '.var_export($this->pmssRepoPath('scripts/lib/user/add/systemUserCreate.php'), true).'; '
+            .'$GLOBALS["calls"] = []; '
+            .'pmssAddUserSystemUserCreate(["name" => getenv("FIXTURE_USER"), "password" => getenv("FIXTURE_SECRET")], getenv("FIXTURE_HOME")); '
+            .'echo json_encode($GLOBALS["calls"]);';
+        $calls = $this->pmssRunInlinePhpJson($script, ['FIXTURE_USER' => $user, 'FIXTURE_SECRET' => $secret, 'FIXTURE_HOME' => $home]);
+        $this->assertTrue(isset($calls['Set initial password']), 'the password step ran: '.json_encode(array_keys($calls)));
+        [$command, , $stdin] = $calls['Set initial password'];
+        $this->assertSame($secret, $stdin);
+        $this->assertMatches('/^\S*changePw\.php --password-stdin \S+$/', $command);
+        $this->assertStringContainsString($user, $command);
+        $commandText = json_encode(array_map(static function ($call) { return [$call[0], $call[1]]; }, $calls));
+        $this->assertFalse(strpos($commandText, $secret) !== false);
     }
 
     public function testQbittorrentHandoffUsesStdin(): void
@@ -54,19 +72,30 @@ class CredentialProcessTransportTest extends TestCase
         $this->assertStdinTransport(['-r', 'account'], 45);
     }
 
+    /** The htpasswd update hands the password to htpasswd on stdin; arguments and environment never carry it. */
     public function testHtpasswdHandoffUsesStdin(): void
     {
-        $source = $this->pmssReadRepoFile('scripts/lib/user/passwordFile.php');
-        $this->assertTrue(strpos($source, 'htpasswd -i -B') !== false);
-        $this->assertFalse(strpos($source, 'escapeshellarg($password)') !== false);
-        $this->assertStdinTransport(['-i', '-B', '/tmp/fixture', 'fixtur01']);
+        $secret = 'sample-credential-42';
+        $user = $this->pmssFixtureUserForCurrentUid('fixtur01');
+        $dir = $this->pmssMakeTempDir('pmss-htpasswd-handoff-');
+        $path = $dir.'/home/.lighttpd/.htpasswd';
+        $this->pmssEnsureDir(dirname($path), 0700);
+        $this->pmssWriteExecutableFile($dir.'/bin/htpasswd', "#!/bin/sh\nprintf '%s\\n' \"\$@\" > \"\$FIXTURE_DIR/args\"\nenv > \"\$FIXTURE_DIR/env\"\ncat > \"\$FIXTURE_DIR/input\"\n"
+            ."if [ \"\$1\" = -c ]; then shift; fi\nprintf 'account:stub\\n' > \"\$3\"\n");
+        $this->pmssWithPathPrefixedEnv($dir.'/bin', ['FIXTURE_DIR' => $dir], function () use ($secret, $user, $dir, $path): void {
+            // A new file is created with -c; an existing one is updated in place so its other entries stay.
+            foreach ([['-c', '-i', '-B', $path, $user], ['-i', '-B', $path, $user]] as $expectedArguments) {
+                $output = [];
+                $this->assertSame(0, \pmssUserHtpasswdPasswordUpdate($user, $secret, $path, $output));
+                $this->assertSame($expectedArguments, explode("\n", rtrim((string) file_get_contents($dir.'/args'), "\n")));
+                $this->assertSame($secret."\n", file_get_contents($dir.'/input'));
+                $this->assertFalse(strpos((string) file_get_contents($dir.'/env'), $secret) !== false);
+            }
+        });
     }
 
     public function testChangePwStdinAndPositionalValuesMatch(): void
     {
-        $source = $this->pmssReadRepoFile('scripts/changePw.php');
-        $this->assertTrue(strpos($source, "\$token === '--password-stdin'") !== false);
-        $this->assertTrue(strpos($source, 'pmssChangePwPasswordReadLine(STDIN)') !== false);
         $stream = \pmssTestingMemoryStreamCreate("same-value\nsecond-line\n");
         $this->assertSame('same-value', \pmssChangePwPasswordReadLine($stream));
         fclose($stream);
@@ -78,14 +107,66 @@ class CredentialProcessTransportTest extends TestCase
         fclose($empty);
     }
 
+    /**
+     * changePw.php evaluated with recording stand-ins for the account lookup, the shadow update, htpasswd and the qBittorrent sync.
+     * Without $toTheEnd the account has no lighttpd directory and the script stops there; with it every step is reached.
+     */
+    private function changePwScript(bool $toTheEnd): string
+    {
+        $source = $this->pmssReadRepoFile('scripts/changePw.php');
+        $source = preg_replace('/^require_once .*;\n/m', '', substr($source, strpos($source, '<?php') + 5));
+        $stubs = 'namespace ChangePwFixture; class userFilesystem { public static function requireCliUserHome($user, ...$rest) { return ["username" => $user, "homeDir" => "/home/".$user]; } } '
+            .'function record($entry) { \file_put_contents(\getenv("FIXTURE_RECORD"), \json_encode($entry)."\n", FILE_APPEND); } '
+            .'function pmssRequireHomeMounted($context) {} function pmssChangePwBcryptSupported() { return true; } function is_dir($path) { return '.($toTheEnd ? 'true' : 'false').'; } '
+            .'function is_file($path) { return false; } '
+            .'function pmssChangePwShadowUpdate($user, $password, $bcrypt, &$output) { record([$user, $password]); $output = []; return [0, "fixture-hash"]; } '
+            .'function pmssUserHtpasswdHashWrite($file, $user, $hash, $owner) { record(["htpasswd"]); return true; } '
+            .'function pmssUpdateQbittorrentPasswordAsUser($user, $password) { record(["qbittorrent-sync"]); return false; } '
+            .'function pmssQbittorrentConfigPath($user) { return "/fixture/qBittorrent.conf"; } '
+            .'function pmssQbittorrentPasswordSyncWarning($updated, $configExists) { record(["sync-warning"]); } ';
+        return 'require '.var_export($this->pmssRepoPath('scripts/lib/user/changePwCredential.php'), true).'; require '.var_export($this->pmssRepoPath('scripts/lib/user/credentialGenerate.php'), true).'; '
+            .'$argv = json_decode(getenv("FIXTURE_ARGV"), true); eval('.var_export($stubs.$source, true).');';
+    }
+    /**
+     * changePw reads the credential from standard input with --password-stdin, generates one only for an empty line or an
+     * empty argument, and never sets an empty or missing one. The script runs with the account lookup and the shadow update
+     * as recording stand-ins and stops at the account's missing lighttpd directory, so no account or file is touched.
+     */
+    public function testChangePwReadsTheCredentialFromStdinAndGeneratesOnlyForAnEmptyLine(): void
+    {
+        $script = $this->changePwScript(false);
+        $run = function (string $input, array $arguments) use ($script): array {
+            $record = $this->pmssMakeTempPath('pmss-changepw-record-');
+            $result = $this->pmssExecShellCommand('printf %s '.escapeshellarg($input).' | env FIXTURE_RECORD='.escapeshellarg($record)
+                .' FIXTURE_ARGV='.escapeshellarg(json_encode(array_merge(['changePw.php'], $arguments))).' '.$this->pmssBuildInlinePhpCommand($script));
+            $set = array_map(static function (string $line) { return json_decode($line, true); }, array_values(array_filter(explode("\n", $this->pmssReadFileOrEmpty($record)))));
+            return ['rc' => $result['rc'], 'output' => $result['output'], 'set' => $set,
+                'printed' => preg_match('/new password:\s+(\S+)/', $result['output'], $m) === 1 ? $m[1] : ''];
+        };
+        $generatedPattern = '/^[A-Za-z0-9][A-Za-z0-9_-]{7,12}[A-Za-z0-9]$/';
+
+        // A line on standard input is the password; an empty line asks for a generated one. Either way the password
+        // that reaches the shadow update is the one printed, and the script goes on to the lighttpd directory (and stops there).
+        $given = $run("fixture-given-credential\n", ['--password-stdin', 'fixtur01']);
+        $this->assertSame([1, [['fixtur01', 'fixture-given-credential']], 'fixture-given-credential'], [$given['rc'], $given['set'], $given['printed']], $given['output']);
+        $generated = $run("\n", ['--password-stdin', 'fixtur01']);
+        $this->assertSame(1, count($generated['set']), $generated['output']);
+        $this->assertMatches($generatedPattern, $generated['set'][0][1]);
+        $this->assertSame($generated['set'][0][1], $generated['printed']);
+
+        // The positional form generates for an empty argument too, and keeps a given one.
+        $emptyArgument = $run('', ['fixtur01', '']);
+        $this->assertSame(1, count($emptyArgument['set']), $emptyArgument['output']);
+        $this->assertMatches($generatedPattern, $emptyArgument['set'][0][1]);
+        $this->assertSame([['fixtur01', 'positional-credential']], $run('', ['fixtur01', 'positional-credential'])['set']);
+
+        // No input at all is an error: nothing is generated, printed or set.
+        $none = $run('', ['--password-stdin', 'fixtur01']);
+        $this->assertSame([1, [], ''], [$none['rc'], $none['set'], $none['printed']], $none['output']);
+    }
+
     public function testAddUserRandHandoffGeneratesOnlyForReceivedEmptyLine(): void
     {
-        $add = $this->pmssReadRepoFile('scripts/lib/user/add/systemUserCreate.php');
-        $changePw = $this->pmssReadRepoFile('scripts/changePw.php');
-        $this->assertTrue(strpos($add, "\$user['password']") !== false);
-        $this->assertTrue(strpos($changePw, "if (\$password === '')") !== false);
-        $this->assertTrue(strpos($changePw, '$password = generatePassword();') !== false);
-
         // Exercise the actual transport, line reader and generator without touching an account.
         $dir = $this->pmssMakeTempDir('pmss-change-pw-stdin-');
         $script = $dir.'/changePw-fixture.php';
@@ -143,30 +224,22 @@ class CredentialProcessTransportTest extends TestCase
      */
     public function testChangePwSurvivesAStdoutNobodyReads(): void
     {
-        // The success path needs root and a real account, so hold changePw to the two lines that matter.
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/changePw.php', [
-            'ignore_user_abort(true);',
-            'echo "\t *******  {$username}     new password:',
-            'pmssQbittorrentPasswordSyncWarning(',
-            'exit(0);',
-            'function generatePassword(): string',
-        ]);
-        // Why both are needed: with the reader gone, PHP CLI exits 255 after a failed write even when
-        // ignore_user_abort lets the script run on, unless the script exits with its own code.
-        foreach (['' => 255, ' exit(0);' => 0] as $tail => $expected) {
-            // The child waits for stdin EOF, so it cannot write before its reader is gone.
-            $code = 'fgets(STDIN); ignore_user_abort(true); echo "banner\n"; fwrite(STDERR, "ran-on\n");'.$tail;
-            $process = proc_open($this->pmssBuildInlinePhpCommand($code), [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
-            $this->assertTrue(is_resource($process));
-            fclose($pipes[1]); // the reader is gone, as after the backend's read timeout
-            fclose($pipes[0]);
-            $stderr = (string) stream_get_contents($pipes[2]);
-            fclose($pipes[2]);
-            $this->assertSame($expected, proc_close($process), 'exit code with a closed stdout, tail '.json_encode($tail));
-            $this->assertSame("ran-on\n", $stderr);
-        }
+        $script = $this->changePwScript(true);
+        $record = $this->pmssMakeTempPath('pmss-changepw-record-');
+        $environment = 'FIXTURE_RECORD='.escapeshellarg($record).' FIXTURE_ARGV='.escapeshellarg(json_encode(['changePw.php', '--password-stdin', 'fixtur01'])).' ';
+        $process = proc_open($environment.$this->pmssBuildInlinePhpCommand($script), [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        $this->assertTrue(is_resource($process));
+        // The script waits for its password on stdin, so it cannot write before its reader is gone.
+        fclose($pipes[1]);
+        fwrite($pipes[0], "fixture-given-credential\n");
+        fclose($pipes[0]);
+        $stderr = (string) stream_get_contents($pipes[2]);
+        fclose($pipes[2]);
+        $this->assertSame(0, proc_close($process), $stderr);
+        // Every credential step ran to the end, in order, although the banner could not be written.
+        $steps = array_map(static function (string $line) { return json_decode($line, true); }, array_values(array_filter(explode("\n", $this->pmssReadFileOrEmpty($record)))));
+        $this->assertSame([['fixtur01', 'fixture-given-credential'], ['htpasswd'], ['qbittorrent-sync'], ['sync-warning']], $steps);
     }
-
     public function testProvisionStepLogsFailureStderrAndPreservesExitStatus(): void
     {
         $result = $this->provisionStepHarness('fwrite(STDERR, "PHP Fatal error: fixture failed\n"); exit(255);', 'provided-value');

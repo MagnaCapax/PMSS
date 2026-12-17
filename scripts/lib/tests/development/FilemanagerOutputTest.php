@@ -17,7 +17,7 @@ class FilemanagerOutputTest extends TestCase
     ];
 
     /** Render one request in a separate process and return its output. */
-    private function render(string $home, array $get, array $post = []): string
+    private function render(string $home, array $get, array $post = [], string $systemValues = ''): string
     {
         $script = sprintf(
             <<<'PHP'
@@ -27,12 +27,13 @@ $_SERVER = ['USER' => %s, 'HTTP_HOST' => 'localhost', 'PHP_SELF' => '/filemanage
 $_SESSION = ['filemanager' => ['action_token' => str_repeat('a', 64)]];
 $_GET = unserialize(base64_decode(%s)); $_POST = unserialize(base64_decode(%s)); $_FILES = []; $_REQUEST = $_POST;
 register_shutdown_function(function () { echo "\n[message]", $_SESSION['filemanager']['message'] ?? ''; });
-require %s;
+%s
 PHP,
             var_export('../'.ltrim($home, '/'), true),
             var_export(base64_encode(serialize($get + ['p' => ''])), true),
             var_export(base64_encode(serialize($post)), true),
-            var_export($this->pmssRepoPath('etc/skel/www/filemanager.php'), true)
+            $systemValues === '' ? 'require '.var_export($this->pmssRepoPath('etc/skel/www/filemanager.php'), true).';'
+                : 'eval("namespace FmFixture; use RecursiveIteratorIterator, RecursiveDirectoryIterator, RegexIterator, EmptyIterator, SplFileInfo, FilesystemIterator, ZipArchive, PharData, Exception;".'.var_export($systemValues, true).'.substr(file_get_contents('.var_export($this->pmssRepoPath('etc/skel/www/filemanager.php'), true).'), 5));'
         );
         // The size helper's stat command writes to stderr for a name that is not valid UTF-8.
         $run = $this->pmssExecInlinePhp($script, [], '2>/dev/null');
@@ -275,12 +276,23 @@ PHP,
 
     public function testValuesNoTestHomeCanVaryAreEncoded(): void
     {
-        // Type, owner and group come from the system; a finished URL upload and the other viewer need a network.
-        $this->assertStringContainsAllStrings([
-            'MIME-type: <?php echo fm_enc($mime_type) ?>', 'echo fm_json($message);', "embed.aspx?src=' . rawurlencode(\$file_url)",
-            "header('Content-Type: text/plain; charset=utf-8');",
-        ], $source = $this->pmssReadRepoFile('etc/skel/www/filemanager.php'));
-        $this->assertSame(2, substr_count($source, "fm_enc(\$owner['name'] . ':' . \$group['name'])"));
+        // Type, owner and group come from the system, so the page is rendered with values that carry markup.
+        $system = <<<'PHP'
+function posix_getpwuid($uid) { return ['name' => '<b id=owner>"\'&']; }
+function posix_getgrgid($gid) { return ['name' => '<i id=group>']; }
+function finfo_file($handle, $path) { return '<u id=mime>"x'; }
+PHP;
+        $home = $this->pmssMakeTempDir('pmss-fm-output-');
+        $this->pmssWriteFile($home.'/plain.txt', 'text');
+        // The owner column is on when the account has not hidden the permission columns.
+        $this->pmssWriteFile($home.'/.config/filemanager-settings.json', '{"hide_Cols":false}');
+        $listing = $this->render($home, [], [], $system);
+        $this->assertTrue(strpos($listing, '&lt;b id=owner&gt;') !== false, 'the owner and group are shown, encoded');
+        $view = $this->render($home, ['view' => 'plain.txt'], [], $system);
+        $this->assertTrue(strpos($view, 'MIME-type: &lt;u id=mime&gt;') !== false, 'the type is shown, encoded');
+        foreach (['<b id=owner>', '<i id=group>', '<u id=mime>'] as $raw) {
+            $this->assertFalse(strpos($listing.$view, $raw) !== false, $raw.' must not reach the page as markup');
+        }
     }
 
     public function testDownloadHeaderQuotesTheName(): void

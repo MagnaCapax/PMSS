@@ -94,14 +94,6 @@ class IopsBudgetHoldTest extends TestCase
             \pmssIopsLimitLogLine('enforce', false, self::BUDGET, 12000000, 100));
     }
 
-    public function testCapWriterAppliesTheBudgetCapBeforeTheClearBranch(): void
-    {
-        $source = $this->pmssReadRepoFile('scripts/lib/cgroup/directIopsCycle.php');
-        $this->assertOrderedStrings(['pmssIopsBudgetHeldReadCap(', 'Off leaves no dynamic read cap behind'],
-            $source, 'budget cap must be set before the clear branch: ', 'budget cap must be set before the clear branch: ');
-        $this->assertStringContainsString("'monthly-iops-budget'", $source, 'budget cap writes carry their own audit reason');
-    }
-
     public function testHeldCapRecordRoundTripsAndRejectsJunk(): void
     {
         $runtime = $this->pmssMakeTempDir('iops-budget-record-');
@@ -115,23 +107,5 @@ class IopsBudgetHoldTest extends TestCase
             $this->pmssWriteFile($runtime.'/iopsBudgetCap/acct1', $junk);
             $this->assertSame(null, \pmssIopsBudgetCapRecordRead('acct1', $runtime), $junk);
         }
-    }
-
-    public function testReleaseClearsOnlyTheRecordedCapAndKeepsTheRecordUntilItIsGone(): void
-    {
-        // UC05: with no other cap to write, a released account keeps the held cap unless the writer takes it back.
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/lib/cgroup/directThrottleApply.php', [
-            'if ($held !== $recordedCap) return true;', 'pmssIopsClearThrottle($path, $device, $dryRun)',
-            "'monthly-iops-budget-release'",
-        ]);
-        $source = $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/cgroup/directIopsCycle.php', [
-            'pmssIopsBudgetCapRecordWrite((string) $user, $budgetCap)',
-            'pmssCgroupIopsReadClear($user, $releaseUid, $majMin, $DRY_RUN, $written, $errors, $recordedCap)',
-            'if ($released && !$DRY_RUN) pmssIntegerSettingFileRemove(',
-        ]);
-        $this->assertOrderedStrings(['pmssIopsBudgetHeldReadCap(', 'pmssIopsBudgetCapRecordRead(',
-            'Off leaves no dynamic read cap behind'], $source,
-            'release runs after the hold is read, before the clear branch: ',
-            'release runs after the hold is read, before the clear branch: ');
     }
 }

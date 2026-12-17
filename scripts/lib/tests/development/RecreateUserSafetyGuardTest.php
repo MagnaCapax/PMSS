@@ -3,9 +3,12 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../../user/recreateRestore.php';
+require_once __DIR__.'/RecreateUserFixture.php';
 
 class RecreateUserSafetyGuardTest extends TestCase
 {
+    use RecreateUserFixture;
+
     protected function pmssTempDirFixtureArguments(): array
     {
         return ['tempDir', 'recreate-restore', 0700, getenv('PMSS_TEST_TEMP_ROOT') ?: sys_get_temp_dir()];
@@ -45,36 +48,31 @@ class RecreateUserSafetyGuardTest extends TestCase
 
     public function testWritablePreflightRefusesUnwritableDirectoryWithoutResidue(): void
     {
-        if (posix_geteuid() === 0) {
-            throw new SkipTest('Root can write through mode 0500; chmod cannot simulate a read-only mount');
-        }
-        $directories = [$this->tempDir.'/refuse-home', $this->tempDir.'/refuse-runtime', $this->tempDir.'/refuse-etc'];
-        foreach ($directories as $directory) {
-            $this->pmssEnsureDir($directory);
-        }
-        $this->assertTrue(chmod($directories[1], 0500));
-        try {
-            $this->assertThrowsRuntime(function () use ($directories): void {
-                \pmssRecreateRequireWritableDirectories($directories);
-            }, $directories[1]);
-            foreach ($directories as $directory) {
-                $this->assertSame(['.', '..'], scandir($directory));
-            }
-        } finally {
-            chmod($directories[1], 0700);
+        // /proc refuses new files for every uid, root included, so the refusal does not depend on who runs the test.
+        $directories = [$this->tempDir.'/refuse-home', '/proc', $this->tempDir.'/refuse-etc'];
+        $this->pmssEnsureDir($directories[0]);
+        $this->pmssEnsureDir($directories[2]);
+        $this->assertThrowsRuntime(function () use ($directories): void {
+            \pmssRecreateRequireWritableDirectories($directories);
+        }, '/proc');
+        foreach ([$directories[0], $directories[2]] as $directory) {
+            $this->assertSame(['.', '..'], scandir($directory));
         }
     }
 
     public function testWritablePreflightPrecedesBackupAndProcessChanges(): void
     {
-        $script = $this->pmssReadRepoFile('scripts/recreateUser.php');
-        $this->assertOrderedStrings([
-            'pmssRequireSafeRecreateUserPath($backupDir',
-            'pmssRecreateRequireWritableDirectories(',
-            'Setting aside prior backup',
-            'Killing processes for',
-            'pmssRecreateMoveTopDirectory($homeDir, $backupDir)',
-        ], $script);
+        $blocked = $this->observeRecreate(['unwritable' => true, 'backup' => true]);
+        $this->assertSame(1, $blocked['exit']);
+        $this->assertSame(['writable'], $this->recreateSteps($blocked), 'nothing is moved, killed or run before the preflight passes');
+        $this->assertSame(['/home', '/etc'], [$blocked['events'][0][1][0], $blocked['events'][0][1][2]]);
+        $this->assertTrue(strpos($blocked['stderr'][0], 'not writable') !== false, $blocked['stderr'][0]);
+
+        $steps = $this->recreateSteps($this->observeRecreate(['backup' => true]));
+        $this->assertSame(0, $this->recreateStepIndex($steps, 'writable'));
+        foreach (['run pkill', 'move /home/fixtur01 '] as $change) {
+            $this->assertTrue($this->recreateStepIndex($steps, $change) > 0, $change.' must come after the preflight');
+        }
     }
 
     public function testTopLevelRecreateMoveKeepsEveryByteAndOriginalInode(): void
@@ -439,58 +437,47 @@ class RecreateUserSafetyGuardTest extends TestCase
 
     public function testBackupHandoffWaitsForSuccessfulPasswordAndRefusesLinks(): void
     {
-        $script = $this->pmssReadRepoFile('scripts/recreateUser.php');
-        $handoff = substr($script, strpos($script, 'if ($passwordRc !== 0)'));
-        $this->assertOrderedStrings([
-            'if ($passwordRc !== 0)',
-            "pmssRequireSafeRecreateUserPath(\$backupDir, 'backup');",
-            "pmssRunOrExit('chown -h ' . escapeshellarg(\$userName.':'.\$userName)",
-            "pmssRunOrExit('chmod 0700 ' . escapeshellarg(\$backupDir));",
-            '/* ===== 11. Reclaim the superseded prior backup',
-        ], $handoff);
+        $backup = "'/home/backup-fixtur01'";
+        $steps = $this->recreateSteps($this->observeRecreate(['backup' => true]));
+        $order = [$this->recreateStepIndex($steps, 'password'), $this->recreateStepIndex($steps, "run chown -h 'fixtur01:fixtur01' ".$backup),
+            $this->recreateStepIndex($steps, 'run chmod 0700 '.$backup), $this->recreateStepIndex($steps, 'purge')];
+        $this->assertTrue($order[0] >= 0 && $order[0] < $order[1] && $order[1] < $order[2] && $order[2] < $order[3], implode(' | ', $steps));
+
+        $failed = $this->observeRecreate(['backup' => true, 'passwordRc' => 7]);
+        $this->assertSame(7, $failed['exit']);
+        $this->assertSame(-1, $this->recreateStepIndex($this->recreateSteps($failed), 'run chown -h'), 'no handoff after a failed password step');
+
+        $swapped = $this->observeRecreate(['backup' => true, 'swapBackup' => true]);
+        $this->assertSame(1, $swapped['exit']);
+        $this->assertTrue(strpos(implode(' ', $swapped['stderr']), 'symlinked backup path') !== false);
+        $this->assertSame(-1, $this->recreateStepIndex($this->recreateSteps($swapped), 'run chown -h'), 'a backup turned into a link is never chowned');
+        $this->assertSame(-1, $this->recreateStepIndex($this->recreateSteps($swapped), 'run chmod 0700 '.$backup));
     }
 
-    public function testAddAndRecreateRunOneEnvironmentPassAfterConfiguration(): void
+    public function testRecreateRunsOneEnvironmentPassAfterConfiguration(): void
     {
-        // Both entry points must load the shared pass and run it after account configuration.
-        foreach ([
-            'scripts/addUser.php' => [
-                'pmssAddUserUserConfigApply($userDb, $user, $homePath);',
-                "if (!pmssUpdateUserEnvironment(\$user['name'])) {",
-            ],
-            'scripts/recreateUser.php' => [
-                "'/scripts/util/userConfig.php %s %d %d'",
-                "pmssRun('/scripts/util/userPermissions.php ' . escapeshellarg(\$userName));",
-                "if (!pmssUpdateUserEnvironment(\$userName, '', \$environmentReason)) {",
-            ],
-        ] as $path => $steps) {
-            $this->pmssAssertRepoFileContainsOrderedStrings($path, array_merge([
-                "require_once __DIR__.'/lib/update.php';",
-                "require_once __DIR__.'/lib/update/users.php';",
-            ], $steps));
-            $this->pmssAssertRepoFileSubstringCount($path, 'pmssUpdateUserEnvironment(', 1);
+        $steps = $this->recreateSteps($this->observeRecreate([]));
+        $this->assertSame(1, count(array_keys($steps, 'environment', true)));
+        $environment = array_search('environment', $steps, true);
+        foreach (['run /scripts/util/userConfig.php', 'run /scripts/util/userConfigLighttpd.php', 'advisory /scripts/util/userPermissions.php', 'password'] as $before) {
+            $at = $this->recreateStepIndex($steps, $before);
+            $this->assertTrue($at >= 0 && $at < $environment, $before.' must run before the environment pass');
         }
     }
 
     public function testEnvironmentPassFollowsPasswordAndBackupHandoffWithoutAborting(): void
     {
-        $script = $this->pmssReadRepoFile('scripts/recreateUser.php');
-        $environmentCall = "pmssUpdateUserEnvironment(\$userName, '', \$environmentReason)";
-        $reclaimHeading = '/* ===== 11. Reclaim the superseded prior backup';
-        $this->assertOrderedStrings([
-            '$pwCommand = \'php \'.escapeshellarg(__DIR__.\'/changePw.php\')',
-            "pmssRunOrExit('chown -h ' . escapeshellarg(\$userName.':'.\$userName)",
-            $environmentCall,
-            // Advisory convergence failures remain visible in both diagnostic channels (ADR 0089).
-            "\$environmentReason : 'unknown reason'",
-            'Non-fatal: user environment pass failed',
-            'fwrite(STDERR, $message."\\n");',
-            'pmssUserLog($userName, $message);',
-            $reclaimHeading,
-        ], $script);
-        $environmentPosition = strpos($script, $environmentCall);
-        $reclaimPosition = strpos($script, $reclaimHeading, $environmentPosition);
-        $this->assertFalse(strpos(substr($script, $environmentPosition, $reclaimPosition - $environmentPosition), 'exit(') !== false);
+        foreach (['converge failed' => 'converge failed', 'none' => 'unknown reason'] as $given => $shown) {
+            $result = $this->observeRecreate(['backup' => true, 'environmentOk' => false, 'environmentReason' => $given === 'none' ? null : $given]);
+            $message = '[!] Non-fatal: user environment pass failed ('.$shown.'); the next PMSS update converges this account';
+            $this->assertSame(0, $result['exit']);
+            $this->assertTrue(in_array($message, $result['stderr'], true), implode(' | ', $result['stderr']));
+            $this->assertTrue(in_array(['userLog', $message], $result['events'], true));
+            $steps = $this->recreateSteps($result);
+            $order = [$this->recreateStepIndex($steps, 'password'), $this->recreateStepIndex($steps, 'run chmod 0700 '."'/home/backup-fixtur01'"),
+                $this->recreateStepIndex($steps, 'environment'), $this->recreateStepIndex($steps, 'purge')];
+            $this->assertTrue($order[0] >= 0 && $order[0] < $order[1] && $order[1] < $order[2] && $order[2] < $order[3], implode(' | ', $steps));
+        }
     }
 
     public function testMissingHomeLeavesPossibleSoleCopyInBackup(): void

@@ -358,9 +358,14 @@ class UserTrafficStateHelpersTest extends TestCase
 
     public function testTrafficLimitsCronKeepsThrottleWhenLimitUnreadable(): void
     {
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/cron/trafficLimits.php',
-            ["if (\$trafficLimitState['limitUnreadable'])", 'pmssTrafficLimitThrottleClearUnlimited('], '',
-            'the unreadable check runs before the unlimited clear: ');
+        // A limit that cannot be read is not "unlimited": the throttle stays as it is and nothing is changed for the account.
+        $unreadable = $this->observeTrafficLimitsCron('directory');
+        $this->assertSame([], $unreadable['events'], 'nothing is cleared or reconciled for an unreadable limit');
+        $this->assertTrue(strpos($unreadable['stdout'], "Keeping fixtur01's throttle state, traffic limit file unreadable") !== false, $unreadable['stdout']);
+        // A limit that is really absent means unlimited: the throttle is cleared.
+        $this->assertSame([['clear', 'fixtur01']], $this->observeTrafficLimitsCron('absent')['events']);
+        // A readable limit goes on to the usage check; without usage data the throttle is only reconciled, never cleared as unlimited.
+        $this->assertSame([['reconcile', 'fixtur01']], $this->observeTrafficLimitsCron('500')['events']);
     }
 
     public function testTrafficLimitStateReadHandlesBaseAndBonusCases(): void
@@ -403,4 +408,40 @@ class UserTrafficStateHelpersTest extends TestCase
         }
     }
 
+
+    /** Run scripts/cron/trafficLimits.php for fixtur01 with its limit file absent, a directory, or holding a GiB value; throttle actions recorded. */
+    private function observeTrafficLimitsCron(string $limit): array
+    {
+        $runtime = $this->pmssMakeTempDir('pmss-traffic-cron-runtime-');
+        $this->pmssEnsureDir($runtime.'/trafficLimits');
+        if ($limit === 'directory') mkdir($runtime.'/trafficLimits/fixtur01');
+        elseif ($limit !== 'absent') $this->pmssWriteFile($runtime.'/trafficLimits/fixtur01', $limit."\n");
+        $source = $this->pmssReadRepoFile('scripts/cron/trafficLimits.php');
+        $source = substr($source, strpos($source, '<?php') + 5);
+        $source = preg_replace('/^require_once [^\n]+;\n/m', '', $source);
+        $script = 'namespace { require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/user/trafficLimit.php'), true).';'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/user/userConfigStore.php'), true).';'
+            .'} namespace TrafficCronFixture { use UserConfigStore;'.<<<'PHP'
+function pmssCronLockAcquire($name) { return true; }
+function pmssDirEnsureExists($dir, $mode) { return true; }
+function pmssListManagedUsersResult($script) { return []; }
+function pmssListManagedUsersFromResult($result) { return ['fixtur01']; }
+function networkLoadConfig() { return []; }
+function pmssTrafficLimitThrottlePolicyFromNetworkConfig($config) { return ['defaultTrafficCapMbit' => 0, 'overageThrottleStages' => [], 'progressiveThrottleEnabled' => false, 'progressiveThrottleFloorPercent' => 0, 'progressiveThrottleGracePercent' => 0]; }
+function pmssTrafficStatsPath($user) { return '/nonexistent/trafficStats/'.$user; }
+function pmssLogFormatTimestampedLine($message) { return $message."\n"; }
+function pmssTrafficLimitThrottleClearUnlimited($user, $marker) { $GLOBALS['events'][] = ['clear', $user]; return true; }
+function pmssTrafficLimitThrottleReconcileWithoutUsage($user, $marker, $period) { $GLOBALS['events'][] = ['reconcile', $user]; }
+function networkFireqosReconcile($config, $users) {}
+$GLOBALS['events'] = [];
+ob_start();
+register_shutdown_function(static function () { echo json_encode(['events' => $GLOBALS['events'], 'stdout' => ob_get_clean()]); });
+PHP;
+        $script .= 'eval('.var_export('namespace TrafficCronFixture; use UserConfigStore;'.$source, true).'); }';
+        $run = $this->pmssExecInlinePhp($script, ['PMSS_RUNTIME_DIR' => $runtime]);
+        $result = json_decode((string) end($run['lines']), true);
+        $this->assertTrue(is_array($result), 'traffic limits cron fixture run failed: '.str_replace("\n", ' // ', substr($run['output'], 0, 1200)));
+        return $result;
+    }
 }

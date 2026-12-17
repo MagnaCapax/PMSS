@@ -66,22 +66,28 @@ PHP;
         }
     }
 
-    public function testUserLifecycleSourceContractsUseSharedHelpers(): void
+    /** One lifecycle log event is one text line of normalized fields and one JSON object that keeps the fields as given. */
+    public function testUserLifecycleLogEventsCarryNormalizedTextAndStructuredJson(): void
     {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/user/lifecycleLog.php', [
-            "pmssLogScalarText(\$payload['status'] ?? 'INFO')",
-            "pmssLogScalarText(\$payload['action'] ?? 'unknown')",
-            "pmssLogScalarText(\$payload['phase'] ?? 'unknown')",
-            "pmssLogScalarText(\$payload['username'] ?? '')",
-            "pmssLogScalarText(\$payload['message'])",
-            "pmssLogScalarText(\$payload['step'])",
-            'function pmssUserLifecycleContextLog(',
-            'pmssUserWriteLogs(pmssUserBaseContext($action, $phase, $username, $extra));',
-            'function pmssUserLifecycleContextLogStatusMessage(',
-            '\'status\' => $status',
-            '\'message\' => $message',
-            'pmssUserLifecycleContextLog(',
-        ]);
+        $dir = $this->pmssMakeTempDir('pmss-lifecycle-log-');
+        $script = 'define("PMSS_USER_LOG_TEXT", getenv("FIXTURE_TEXT")); define("PMSS_USER_LOG_JSON", getenv("FIXTURE_JSON")); function pmssUserLogAllowed() { return true; } '
+            .'require '.var_export($this->pmssRepoPath('scripts/lib/log.php'), true).'; '
+            .'require '.var_export($this->pmssRepoPath('scripts/lib/user/lifecycleLog.php'), true).'; '
+            .'pmssUserLifecycleContextLogStatusMessage("suspend", "archive_web_root", "fixtur01", "ERR", "Failed to archive\nFORGED line", ["step" => "mv\r\nforged"]);'
+            .'pmssUserLifecycleContextLogHomeInfo("suspend", "start", "fixtur01\nuser=root", "/home/fixtur01");';
+        $result = $this->pmssExecInlinePhp($script, ['FIXTURE_TEXT' => $dir.'/users.log', 'FIXTURE_JSON' => $dir.'/users.jsonl']);
+        $this->assertSame(0, $result['rc'], $result['output']);
+
+        $text = array_values(array_filter(explode("\n", $this->pmssReadFileOrEmpty($dir.'/users.log'))));
+        $this->assertSame(2, count($text), 'one line per event, whatever the message holds');
+        $this->assertMatches('/^\[[0-9: -]+\] user=fixtur01 action=suspend phase=archive_web_root status=ERR step=mv forged msg=Failed to archive FORGED line$/', $text[0]);
+        $this->assertMatches('/^\[[0-9: -]+\] user=fixtur01 user=root action=suspend phase=start status=INFO$/', $text[1]);
+
+        $events = array_map(function (string $line): array { return json_decode($line, true); }, array_values(array_filter(explode("\n", $this->pmssReadFileOrEmpty($dir.'/users.jsonl')))));
+        $this->assertSame(2, count($events));
+        $this->assertSame(['user_suspend', 'archive_web_root', 'fixtur01', 'ERR', "Failed to archive\nFORGED line"],
+            [$events[0]['event'], $events[0]['phase'], $events[0]['username'], $events[0]['status'], $events[0]['message']]);
+        $this->assertSame(['INFO', '/home/fixtur01', "fixtur01\nuser=root"], [$events[1]['status'], $events[1]['home_dir'], $events[1]['username']]);
     }
 
     public function testRunStepsPreservesOrderAndDryRunResults(): void
@@ -246,21 +252,60 @@ PHP;
 
         $this->assertSame(array('activeRootExists' => true, 'disabledRootExists' => false), $active);
         $this->assertSame(array('activeRootExists' => true, 'disabledRootExists' => true), $suspended);
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/suspend.php', array(
-            "pmssUserLifecycleRequireWebRootState('suspend'",
-            "'archive_web_root'",
-            'suspension aborted',
-            'exit(1);',
-        ));
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/unsuspend.php', array(
-            "pmssUserLifecycleRequireWebRootState('unsuspend'",
-            'pmssUserLifecycleWebRootContainsUserContent($disabledRoot)',
-            'pmssUserLifecycleClearEmptySuspendedMarker($homeDir, $disabledRoot)',
-            "'validate_restored_web_root'",
-            "is_file(\$activeRoot.'/index.php')",
-            "pmssUserLifecycleWebStackStartAndVerify('unsuspend'",
-            'if ($webStackRc !== 0)',
-        ));
+
+        // The scripts run with the real state check and recording stand-ins for the moves: a web root that is a link ends them before any move.
+        foreach (array('suspend' => array('www', 'www-disabled'), 'unsuspend' => array('www-disabled', 'www')) as $script => $roots) {
+            $control = $this->lifecycleHome($script, null);
+            $result = $this->runLifecycleScript($script, $control);
+            $this->assertStringContainsString($script === 'suspend' ? 'move mv -T -- ' : 'rename ', implode("\n", $result['record']), $script.' control: '.$result['output']);
+            foreach ($roots as $linked) {
+                $fixture = $this->lifecycleHome($script, $linked);
+                $before = scandir($fixture['outside']);
+                $result = $this->runLifecycleScript($script, $fixture);
+                $this->assertSame(array('log validate_web_root ERR'), $result['record'], $script.' with linked '.$linked.': '.$result['output']);
+                $this->assertStringContainsString('Refusing unsafe', $result['output']);
+                $this->assertSame($before, scandir($fixture['outside']));
+                $this->assertTrue(is_link($fixture['home'].'/'.$linked));
+            }
+        }
+    }
+
+    /** A home for a lifecycle script run: suspend starts with a web root, unsuspend with a suspended one; $linked becomes a link to an outside directory. */
+    private function lifecycleHome(string $script, ?string $linked): array
+    {
+        $base = $this->pmssMakeTempDir('pmss-lifecycle-run-');
+        $home = realpath($base).'/fixtur01';
+        $outside = $this->pmssWriteFile($base.'/outside/index.php', 'outside content');
+        $this->pmssEnsureDir($home);
+        $this->pmssWriteFile($home.'/'.($script === 'suspend' ? 'www' : 'www-disabled').'/index.php', 'content');
+        if ($linked !== null) {
+            $this->pmssRemoveTree($home.'/'.$linked);
+            $this->pmssCreateSymlinkOrSkip(dirname($outside), $home.'/'.$linked);
+        }
+        return array('home' => $home, 'outside' => dirname($outside));
+    }
+
+    /** @return array{output:string, record:array<int, string>} */
+    private function runLifecycleScript(string $script, array $fixture): array
+    {
+        $source = $this->pmssReadRepoFile('scripts/'.$script.'.php');
+        $source = preg_replace('/^require_once .*;\n/m', '', substr($source, strpos($source, '<?php') + 5));
+        $record = $this->pmssMakeTempPath('pmss-lifecycle-record-');
+        $stubs = 'namespace LifecycleFixture; function pmssStdoutHeartbeatStartForStdout() {} function pmssRequireHomeMounted($name) {} '
+            .'function pmssUserLifecycleRequireUserRoots($argv, $name, $action) { $h = \getenv("FIXTURE_HOME"); return ["username" => "fixtur01", "homeDir" => $h, "activeRoot" => $h."/www", "disabledRoot" => $h."/www-disabled"]; } '
+            .'function pmssUserLifecycleRequireSignalSafe(...$a) {} function pmssUserLifecycleContextLogHomeInfo(...$a) {} function pmssUserLifecycleContextLogStatusMessage(...$a) {} '
+            .'function pmssUserLifecycleRunSteps($action, $user, $steps, $dry) { foreach ($steps as $s) \file_put_contents(\getenv("FIXTURE_RECORD"), "step ".$s[0]."\n", FILE_APPEND); return []; } '
+            .'function pmssAccountPathRun($user, $home, $paths, $command) { \file_put_contents(\getenv("FIXTURE_RECORD"), "move ".$command."\n", FILE_APPEND); return false; } '
+            .'function rename($from, $to) { \file_put_contents(\getenv("FIXTURE_RECORD"), "rename ".\basename($from)." ".\basename($to)."\n", FILE_APPEND); return true; } '
+            .'function pmssCliReturnWithStderr($message) { return 1; } function pmssUserHtpasswdSyncFromShadow(...$a) { return true; } function pmssUserLifecycleFindSuspendedBackup($h) { return null; } '
+            .'function pmssUserLifecycleSetSuspendedState(...$a) {} function pmssUserLifecycleSyncSuspendedState(...$a) {} function pmssUserLifecycleRefreshManagedNginxConfig(...$a) {} '
+            .'function pmssUserLifecycleWebStackStartAndVerify(...$a) { return 0; } function pmssUserLifecycleStep(...$a) {} ';
+        $global = 'require '.var_export($this->pmssRepoPath('scripts/lib/runtime/filesystem.php'), true).'; '
+            .'function pmssUserLifecycleContextLogStatusMessage($action, $phase, $user, $status, ...$rest) { \file_put_contents(\getenv("FIXTURE_RECORD"), "log ".$phase." ".$status."\n", FILE_APPEND); } '
+            .'require '.var_export($this->pmssRepoPath('scripts/lib/user/lifecycleWebRoot.php'), true).'; '
+            .'$argv = ["x", "fixtur01"]; eval('.var_export($stubs.$source, true).');';
+        $result = $this->pmssExecInlinePhp($global, array('FIXTURE_HOME' => $fixture['home'], 'FIXTURE_RECORD' => $record));
+        return array('output' => $result['output'], 'record' => array_values(array_filter(explode("\n", $this->pmssReadFileOrEmpty($record)))));
     }
 
     public function testFindSuspendedBackupSelectsNewestContentfulCandidate(): void

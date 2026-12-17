@@ -69,13 +69,28 @@ class CodexPostRunScansTest extends TestCase
 
     public function testRunnerPassesRunStartHeadToBothScans(): void
     {
-        $runner = $this->pmssReadRepoFile('development/codex-run.sh')
-            .$this->pmssReadRepoFile('development/lib/codex-run-lifecycle.sh');
-
-        $this->assertStringContainsAllStrings([
-            'pre_head="$(git -C "$ROOT" rev-parse HEAD',
-            'codex_scan_frozen_paths "$ROOT" "$pre_head"',
-            'codex_scan_commit_messages_for_pii "$ROOT" "${pre_head:-origin/main}"',
-        ], $runner);
+        // The post-run stage of the runner, as codex-run.sh calls it after an assistant that committed in-session:
+        // the tree is clean and origin/main..HEAD is empty, so only the run-start HEAD shows the commits.
+        $root = $this->pmssRepoPath('');
+        $address = 'someone'.'@'.'example.com';
+        $stage = function (string $name, string $commit) use ($root): string {
+            $repo = $this->pmssMakeTempDir('pmss-postrun-stage-'.$name.'-');
+            $git = 'git -C "$repo" -c user.name=t -c user.email=t@localhost';
+            return $this->pmssRunShellHarness(
+                $this->gitHarnessPrelude($repo)
+                ."source ".escapeshellarg($root.'/development/lib/codex-run-lifecycle.sh')."\n"
+                ."ROOT=\"\$repo\"; pre_head=\"\$pre\"; event_log=\"\$repo.events\"; run_id=t\n"
+                .$commit
+                ."if codex_runner_post_checks 2>\"\$repo.err\" >/dev/null; then rc=0; else rc=\$?; fi\n"
+                ."printf 'rc=%s warning=%s\\n' \"\$rc\" \"\$(grep -c 'contain PII-like data' \"\$repo.err\" || true)\"\n"
+            );
+        };
+        $frozen = $stage('frozen', "mkdir -p \"\$repo/development\" && echo x > \"\$repo/development/x.sh\"\n"
+            ."git -C \"\$repo\" add -A && git -C \"\$repo\" -c user.name=t -c user.email=t@localhost commit -q -m 'touch frozen'\n");
+        $this->assertSame('rc=3 warning=0', trim($frozen), 'a committed frozen path fails the run');
+        $pii = $stage('pii', "git -C \"\$repo\" -c user.name=t -c user.email=t@localhost commit -q --allow-empty -m 'mail ".$address." about it'\n");
+        $this->assertSame('rc=0 warning=1', trim($pii), 'a committed address is reported');
+        $clean = $stage('clean', "git -C \"\$repo\" -c user.name=t -c user.email=t@localhost commit -q --allow-empty -m 'plain work'\n");
+        $this->assertSame('rc=0 warning=0', trim($clean));
     }
 }

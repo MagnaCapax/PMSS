@@ -2,9 +2,12 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/RecreateUserFixture.php';
 
 class UserPermissionsFailureTest extends TestCase
 {
+    use RecreateUserFixture;
+
     public function testFailedRepairCommandsSetExitStatusAndReportFirstFailure(): void
     {
         foreach ([
@@ -31,7 +34,13 @@ class UserPermissionsFailureTest extends TestCase
 
     public function testRecreateUserKeepsPermissionRepairAdvisory(): void
     {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/recreateUser.php',
-            ["pmssRun('/scripts/util/userPermissions.php '"], ["pmssRunOrExit('/scripts/util/userPermissions.php '"]);
+        $result = $this->observeRecreate(['failing' => '/scripts/util/userPermissions.php']);
+        $steps = $this->recreateSteps($result);
+        $this->assertSame(0, $result['exit'], 'a failed permission repair must not abort the rebuild: '.json_encode($result));
+        $repair = $this->recreateStepIndex($steps, 'advisory /scripts/util/userPermissions.php');
+        $this->assertTrue($repair >= 0, 'the permission repair step must run');
+        foreach (['password', 'environment'] as $later) {
+            $this->assertTrue($this->recreateStepIndex($steps, $later) > $repair, $later.' must still run after the failed repair');
+        }
     }
 }

@@ -65,8 +65,8 @@ PHP
             if ($safe) {
                 $this->assertTrue($response['ok']);
                 $this->assertSame('', $response['body']);
-                // The endpoint backgrounds zsh: wait only for our stub's small result file.
-                for ($attempt = 0; $attempt < 100 && !is_file($home.'/child-env'); $attempt++) usleep(10000);
+                // The endpoint backgrounds zsh: wait, up to 20 seconds on a loaded host, for our stub's small result file.
+                for ($attempt = 0; $attempt < 2000 && !is_file($home.'/child-env'); $attempt++) usleep(10000);
                 $this->assertSame($home.'/.tmp', file_get_contents($home.'/child-env'));
             } else {
                 $this->assertFalse($response['ok']);

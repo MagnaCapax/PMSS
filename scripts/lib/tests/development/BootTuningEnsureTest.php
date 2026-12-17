@@ -107,11 +107,11 @@ class BootTuningEnsureTest extends TestCase
         }
 
         $bootTuning = $this->pmssReadRepoFile('etc/seedbox/config/template.pmss-boot-tuning.sh');
-        foreach (['sync_speed_min' => '25000', 'sync_speed_max' => '750000'] as $knob => $value) {
-            $this->assertStringContainsString('echo '.$value.' | tee /sys/block/${MD}/md/'.$knob, $rcLocal,
-                'rc.local md '.$knob.' must be '.$value);
-            $this->assertStringContainsString('write_sys "$md/md/'.$knob.'" '.$value, $bootTuning,
-                'boot-tuning md '.$knob.' must match rc.local at '.$value);
+        // The two templates write the same md resync speeds; either may change, together.
+        foreach (['sync_speed_min', 'sync_speed_max'] as $knob) {
+            $this->assertSame(1, preg_match('~echo (\d+) \| tee /sys/block/\$\{MD\}/md/'.$knob.'~', $rcLocal, $rc), 'rc.local md '.$knob.' is written');
+            $this->assertSame(1, preg_match('~write_sys "\$md/md/'.$knob.'" (\d+)~', $bootTuning, $tuning), 'boot-tuning md '.$knob.' is written');
+            $this->assertSame($rc[1], $tuning[1], 'boot-tuning md '.$knob.' must match rc.local');
         }
     }
 

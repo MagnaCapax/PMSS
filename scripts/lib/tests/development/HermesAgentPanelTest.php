@@ -2,10 +2,13 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../fixtures/HermesHandoffRenderTrait.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/hermesAgent.php';
 
 final class HermesAgentPanelTest extends TestCase
 {
+    use HermesHandoffRenderTrait;
+
     public function testStatusReadsOnlyBoundedAccountFiles(): void
     {
         $home = $this->pmssMakeTempDir('pmss-hermes-panel-');
@@ -34,13 +37,20 @@ final class HermesAgentPanelTest extends TestCase
         $this->assertFalse(\pmssHermesPanelStatusRead($home)['installed']);
     }
 
+    /** The Pikkumies choice hands over to its own panel path on the account's origin; any other choice opens the plain Hermes panel. */
     public function testFixedPikkumiesChoiceUsesItsOwnPanelHandoff(): void
     {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('etc/skel/www/hermesLogin.php', [
-            "(\$_GET['ui'] ?? '') === 'pikkumies' ? '/pikkumies-hermes/' : '/hermes/'",
-            "new URL(base + '__pmss-session', location.origin)",
-        ], ['mcx.fi', ':845']);
+        $page = $this->pmssRenderHermesHandoff('fixtur01', ['ui' => 'pikkumies']);
+        $this->assertSame('/user-fixtur01/pikkumies-hermes/', $page['base']);
+        $this->assertStringContainsString("new URL(base + '__pmss-session', location.origin)", $page['script']);
+        foreach (['mcx.fi', ':845'] as $foreign) {
+            $this->assertFalse(strpos($page['body'], $foreign) !== false, $foreign);
+        }
+        foreach ([[], ['ui' => 'hermes'], ['ui' => 'pikkumies2'], ['ui' => '../x']] as $query) {
+            $this->assertSame('/user-fixtur01/hermes/', $this->pmssRenderHermesHandoff('fixtur01', $query)['base'], json_encode($query));
+        }
     }
+
     public function testUnknownActionAndLinkedInstallerRefuseLaunch(): void
     {
         $home = $this->pmssMakeTempDir('pmss-hermes-panel-');

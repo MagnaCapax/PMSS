@@ -87,23 +87,61 @@ class LighttpdConfigRefreshResultTest extends TestCase
         }
     }
 
+    /** The root watchdog never reads a link, hard link, FIFO or foreign-owned file standing in for ~/.lighttpd.conf, and never stalls on one. */
+    /** The update step asks userConfigLighttpd for strict results, so a failed refresh comes back as a non-zero step and is retried. */
     public function testOnlyUpdateHttpCallerRequestsStrictRefreshResults(): void
     {
-        $this->pmssAssertRepoFileContainsString('scripts/lib/update/users/http.php',
-            "'/scripts/util/userConfigLighttpd.php --strict %s'");
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/recreateUser.php', ['/scripts/util/userConfigLighttpd.php'], ['--strict']);
-        foreach (['scripts/lib/lighttpd/hermesUiConverge.php', 'scripts/lib/lighttpd/transmissionProxy.php', 'scripts/cron/checkLighttpdInstances.php'] as $path) {
-            $this->pmssAssertRepoFileContainsAndOmitsStrings($path, ['pmssLighttpdWatchdogConfigRefresh('], ['--strict', ', true)']);
-        }
+        $script = 'namespace StrictRefreshFixture; '
+            .'function pmssUserContextIdentity($ctx) { return [$ctx["user"], $ctx["home"]]; } '
+            .'function runUserStep($user, $description, $command) { echo json_encode([$user, $description, $command]); exit(0); } '
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/users/http.php', 'StrictRefreshFixture')
+            .'pmssUserConfigureHttp(["user" => "fixtur01", "home" => "/fixture/fixtur01", "user_esc" => escapeshellarg("fixtur01")]);';
+        $this->assertSame(['fixtur01', 'Configuring lighttpd vhost', "/scripts/util/userConfigLighttpd.php --strict 'fixtur01'"], $this->pmssRunInlinePhpJson($script));
     }
-
     public function testRootRouteConvergesReadTheHomeConfigThroughTheVerifiedReader(): void
     {
-        // ~/.lighttpd.conf sits in the account-writable home; a swapped link, hard link or FIFO must not
-        // redirect or stall the root lighttpd watchdog.
-        foreach (['scripts/lib/lighttpd/hermesUiConverge.php', 'scripts/lib/lighttpd/transmissionProxy.php'] as $path) {
-            $this->pmssAssertRepoFileContainsAndOmitsStrings($path, ['pmssReadRegularFileContentsVerified('],
-                ['file_get_contents($lighttpdPath', 'file_get_contents($path, false, null, 0, 1048576)']);
+        $routes = '"^/user-fixtur01/hermes/" "^/user-fixtur01/transmission/"';
+        $libraries = ['scripts/lib/user/watchdogTimeout.php', 'scripts/lib/lighttpd/watchdogConfig.php',
+            'scripts/lib/lighttpd/hermesUiConverge.php', 'scripts/lib/lighttpd/transmissionProxy.php'];
+        $script = '';
+        foreach ($libraries as $library) {
+            $script .= $this->pmssInlinePhpLibraryInNamespace($library, 'LighttpdVerifiedReadFixture');
+        }
+        // Config rebuilds are recorded, never run. The routes in the config would call for a rebuild of both routes if the file were read.
+        $script = 'namespace LighttpdVerifiedReadFixture; $GLOBALS["commands"] = [];'
+            .'function pmssRuntimeDir() { return \getenv("FIXTURE_RUNTIME"); } function pmssEnvFlagEnabled($key) { return false; } function pmssLockChildClosePrefix() { return ""; }'
+            .'function pmssReadRegularFileNetworkPort($path) { return null; } function readlink($path) { return false; } function is_file($path) { return false; }'
+            .'function pmssCommandPipedCapture($shell, $command, $seconds, $limit, $log) { $GLOBALS["commands"][] = $command; return ["rc" => 0, "timed_out" => false]; }'
+            .'function runStep($label, $command) { return 0; }'
+            .'if (\getenv("FIXTURE_TRUST_READER") === "1") { function pmssReadRegularFileContentsVerified($path, ...$args) { return \basename($path) === ".lighttpd.conf" ? \getenv("FIXTURE_ROUTES") : ""; } }'
+            .$script.'pmssHermesUiConverge("fixtur01", \getenv("FIXTURE_HOME")); pmssLighttpdTransmissionRouteConverge("fixtur01", \getenv("FIXTURE_HOME")); echo \json_encode($GLOBALS["commands"]);';
+
+        $run = function (string $home, bool $trustReader) use ($script, $routes): array {
+            $result = $this->pmssExecShellCommand('timeout --kill-after=5 30 '.$this->pmssBuildInlinePhpCommand($script), ['FIXTURE_HOME' => $home, 'FIXTURE_ROUTES' => $routes,
+                'FIXTURE_RUNTIME' => $this->pmssMakeTempDir('pmss-verified-read-runtime-', 0700), 'FIXTURE_TRUST_READER' => $trustReader ? '1' : '0'], '2>/dev/null');
+            $this->assertSame(0, $result['rc'], 'the watchdog stalled or failed: '.$result['output']);
+            return json_decode($result['output'], true) ?: [];
+        };
+        $fresh = function (string $kind) use ($routes): string {
+            $home = $this->pmssMakeTempDir('pmss-verified-read-')."/fixtur01";
+            $target = $this->pmssWriteFile($home.'/target.conf', $routes);
+            $config = $home.'/.lighttpd.conf';
+            if ($kind === 'symlink') {
+                $this->pmssCreateSymlinkOrSkip($target, $config);
+            } elseif ($kind === 'hardlink') {
+                $this->assertTrue(link($target, $config));
+            } elseif ($kind === 'fifo') {
+                $this->assertTrue(posix_mkfifo($config, 0600));
+            } else {
+                $this->pmssWriteFile($config, $routes);
+            }
+            return $home;
+        };
+
+        // Control: when the config is read, both routes are rebuilt, so an empty record below means the file was not read.
+        $this->assertSame(2, count($run($fresh('regular'), true)));
+        foreach (['symlink', 'hardlink', 'fifo', 'regular'] as $kind) {
+            $this->assertSame([], $run($fresh($kind), false), $kind);
         }
     }
 

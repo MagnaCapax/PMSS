@@ -129,11 +129,33 @@ class UserSystemdWatchdogTest extends TestCase
         });
     }
 
-    public function testCronAndSkeletonUseTheExistingPerUserFlow(): void
+    /** The root cron runs the media-stack watchdog and then the per-user systemd watchdog for every managed user. */
+    public function testCronRunsBothWatchdogsForEveryManagedUser(): void
     {
-        $cron = $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/cron/mediaStackInstancesCheck.php',
-            ["require_once __DIR__.'/../lib/userSystemdWatchdog.php';"]);
-        $this->assertOrderedStrings(['pmssMediaStackWatchdogRunUser(', 'pmssUserSystemdWatchdogRunUser('], $cron);
-        $this->pmssAssertRepoFileContainsString('etc/skel/.config/systemd/user/.gitkeep', 'standard systemd user-unit directory');
+        $source = $this->pmssReadRepoFile('scripts/cron/mediaStackInstancesCheck.php');
+        $source = preg_replace('/^require_once .*;\n/m', '', substr($source, strpos($source, '<?php') + 5));
+        $stubs = 'namespace MediaStackCronFixture; '
+            .'function pmssRootGuardAuditAndKill($log) { return (int) \getenv("FIXTURE_FINDINGS"); } '
+            .'function pmssCronLockAcquire($name, $onBusy, $acquire) { return true; } function pmssCronLockSkipLog($message) {} '
+            .'function pmssListManagedUsersResult($command) { return ["exitCode" => (int) \getenv("FIXTURE_LIST_RC"), "users" => ["fixtur01", "fixtur02"]]; } '
+            .'function pmssResolvePathFromEnv($key, $default) { return "/fixture/home"; } '
+            .'function pmssCliReturnWithStderr($message, $rc) { return $rc; } '
+            .'function pmssMediaStackWatchdogRunUser($user, $home) { $GLOBALS["calls"][] = ["media-stack", $user, $home]; } '
+            .'function pmssUserSystemdWatchdogRunUser($user, $home) { $GLOBALS["calls"][] = ["user-systemd", $user, $home]; } ';
+        $script = '$GLOBALS["calls"] = []; \register_shutdown_function(static function () { echo "\n".json_encode($GLOBALS["calls"]); }); '
+            .'eval('.var_export($stubs.$source, true).');';
+        $run = function (array $environment) use ($script): array {
+            $result = $this->pmssExecInlinePhp($script, $environment + ['FIXTURE_FINDINGS' => '0', 'FIXTURE_LIST_RC' => '0'], '2>/dev/null');
+            $lines = explode("\n", trim($result['output']));
+            return [$result['rc'], json_decode((string) end($lines), true)];
+        };
+
+        $both = [['media-stack', 'fixtur01', '/fixture/home'], ['user-systemd', 'fixtur01', '/fixture/home'],
+            ['media-stack', 'fixtur02', '/fixture/home'], ['user-systemd', 'fixtur02', '/fixture/home']];
+        $this->assertSame([0, $both], $run([]));
+        // A root-owned ARR process found by the guard fails the run but does not skip the watchdogs.
+        $this->assertSame([1, $both], $run(['FIXTURE_FINDINGS' => '2']));
+        // A failed account listing runs nothing and fails the run.
+        $this->assertSame([3, []], $run(['FIXTURE_LIST_RC' => '3']));
     }
 }

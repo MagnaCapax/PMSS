@@ -6,15 +6,6 @@ require_once __DIR__.'/../common/TestCase.php';
 /** Prevent Docker daemons from retaining their watchdog's cron lock (Refs #949). */
 class CheckRootlessDockerLockTest extends TestCase
 {
-    public function testLockExportPrecedesEveryDockerCommand(): void
-    {
-        $this->assertOrderedStrings([
-            "\$checkRootlessDockerLock = pmssCronLockAcquire('checkRootlessDocker');",
-            'pmssLockHandleExportChildCloseFds($checkRootlessDockerLock);',
-            'runCommand(',
-        ], $this->pmssReadRepoFile('scripts/cron/checkRootlessDocker.php'));
-    }
-
     public function testCronSetupExportsTheHeldLockAndRunCommandClosesItInChildren(): void
     {
         $directory = $this->pmssMakeTempDir('pmss-rootless-lock-');

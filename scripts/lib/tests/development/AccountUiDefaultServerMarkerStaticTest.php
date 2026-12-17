@@ -22,10 +22,23 @@ final class AccountUiDefaultServerMarkerStaticTest extends TestCase
         $this->assertSame([], $listeners);
         $this->assertSame([], $mounts);
         $this->assertSame([], $readers);
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/update/apps/pikkumiesAgentboard.php', [
-            "string \$path = '/etc/seedbox/config/pikkumiesEternals.enabled'",
-            "pmssWriteManagedFile(\$path, \"enabled\\n\", 'root', 'root', 0644)",
-            "{\n    pmssPikkumiesEternalsReleaseStatePublish();\n", 'Pikkumies Eternals release state published',
-        ], ["is_file('/etc/seedbox/config/pikkumiesEternals.enabled')"]);
+    }
+
+    /** Every update run publishes the release state before anything else, as a root-owned 0644 "enabled"; a dry run only says so. */
+    public function testReleaseStateIsPublishedFirstOnEveryUpdateRun(): void
+    {
+        $script = 'namespace EternalsFixture; define("PMSS_TEST_MODE", true); '
+            .'function logmsg($message) { $GLOBALS["calls"][] = ["log", $message]; } '
+            .'function pmssWriteManagedFile($path, $content, $owner, $group, $mode) { $GLOBALS["calls"][] = ["write", $path, $content, $owner, $group, $mode]; return !empty($GLOBALS["writeOk"]); } '
+            .'function pmssPinnedRemoteAmd64OrSkip($name, $verb) { $GLOBALS["calls"][] = ["install-started"]; return false; } '
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apps/pikkumiesAgentboard.php', 'EternalsFixture')
+            .'$out = []; foreach ([["published", false, true], ["write failed", false, false], ["dry run", true, true]] as [$name, $dry, $ok]) { '
+            .'putenv("PMSS_DRY_RUN=".($dry ? "1" : "0")); $GLOBALS["writeOk"] = $ok; $GLOBALS["calls"] = []; pmssPikkumiesAgentboardInstall(); $out[$name] = $GLOBALS["calls"]; } echo json_encode($out);';
+        $write = ['write', '/etc/seedbox/config/pikkumiesEternals.enabled', "enabled\n", 'root', 'root', 0644];
+        $this->assertSame([
+            'published' => [$write, ['log', '[OK] Pikkumies Eternals release state published'], ['install-started']],
+            'write failed' => [$write, ['log', '[WARN] Pikkumies Eternals release state write failed'], ['install-started']],
+            'dry run' => [['log', '[DRY RUN] Would publish Pikkumies Eternals release state'], ['install-started']],
+        ], $this->pmssRunInlinePhpJson($script));
     }
 }

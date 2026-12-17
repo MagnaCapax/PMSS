@@ -64,7 +64,5 @@ foreach ($cases as [$route, $case]) {
 }
 echo json_encode($rows);
 PHP));
-        $source = $this->pmssReadRepoFile('scripts/cron/checkLighttpdInstances.php');
-        $this->assertSame(3, substr_count($source, 'pmssLighttpdWatchdogConfigRefresh($thisUser)'));
     }
 }

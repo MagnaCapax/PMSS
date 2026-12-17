@@ -120,7 +120,6 @@ class TorrentThrottleTest extends TestCase
 
         $commands = $this->pmssProfileCommands();
         $this->assertStringContainsAndOmitsStrings(['setquota'], [' > ', 'chmod o+r'], implode("\n", $commands));
-        $this->pmssAssertRepoFileContainsString('scripts/lib/user/traffic.php', 'pmssQuotaSnapshotWrite($quotaPath');
         foreach ($commands as $command) {
             $this->assertStringNotContainsString(';', $command, 'Quota refresh commands must not be shell-chained');
         }

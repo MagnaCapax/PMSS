@@ -15,11 +15,6 @@ class CheckGuiCronTest extends TestCase
         $this->pmssTrackEnvOverrides(['PMSS_DRY_RUN' => '1']);
     }
 
-    public function testRootCronSchedulesCheckGui(): void
-    {
-        $this->pmssAssertRepoFileContainsString('etc/seedbox/config/root.cron', '/scripts/cron/checkGui.php', 'root.cron should schedule checkGui.php');
-    }
-
     public function testRootCronAppendsCheckGuiOutputToItsLog(): void
     {
         $cron = $this->pmssReadRepoFile('etc/seedbox/config/root.cron');
@@ -59,26 +54,38 @@ PHP;
         $this->assertEquals('ok', trim($output));
     }
 
+    /** The watchdog loop reconciles each managed account's web root, recreates its www and data directories, then restores every panel file from the skeleton. */
     public function testCheckGuiRepairsCoreUserspacePaths(): void
     {
-        foreach ([
-            'scripts/cron/checkGui.php' => [
-                'pmssCheckGuiEnsureUserDirectory($wwwDir',
-                "pmssCheckGuiEnsureUserDirectory(\$homeDir.'/data'",
-                'pmssCheckGuiRestoreUserFile',
-                'pmssCheckGuiWebRootReconcileIfSentinelMissing',
-                "'scriptsInc.php'",
-                "'welcomeMessage.php'",
-                'pmssUserPanelHelperFiles()',
-                'pmssCheckGuiManagedUserNameNormalize($thisUser)',
-            ],
-            'scripts/lib/gui/watchdogPaths.php' => [
-                'pmssCheckGuiWebRootSentinelsHealthy', 'pmssUserReconcileWebRoot',
-            ],
-            'scripts/lib/gui/watchdogRepair.php' => ['pmssCheckGuiRestoreUserIndex'],
-        ] as $path => $fragments) {
-            $this->pmssAssertRepoFileContainsAllStrings($path, $fragments, 'checkGui should keep core userspace repair wiring: ');
-        }
+        $source = $this->pmssReadRepoFile('scripts/cron/checkGui.php');
+        // Run the loop itself with recording stand-ins for the repairs; the command-line entry at the end is left out.
+        $source = preg_replace('/^require_once .*;\n/m', '', substr($source, strpos($source, '<?php') + 5));
+        $source = substr($source, 0, (int) strpos($source, '$pmssCheckGuiScript = '));
+        $stubs = 'namespace CheckGuiMainFixture; class Logger { public function __construct($file) {} public function msg($message) { $GLOBALS["log"][] = $message; } } '
+            .'function pmssRequireRelativeFiles(...$a) {} function pmssResolvePathFromEnv($key, $default) { return \getenv("FIXTURE_HOME"); } '
+            .'function pmssManagedHomeUsersList() { return \json_decode(\getenv("FIXTURE_USERS"), true); } '
+            .'function pmssCheckGuiManagedUserNameNormalize($user) { return \is_string($user) && $user !== "" ? $user : null; } '
+            .'function pmssUserPanelHelperFiles() { return ["helperOne.php", "helperTwo.php"]; } '
+            .'function pmssCheckGuiWebRootReconcileIfSentinelMissing($user, $home, $log) { $GLOBALS["calls"][] = ["reconcile", $user]; return true; } '
+            .'function pmssCheckGuiEnsureUserDirectory($dir, $user, $label, $log, $home) { $GLOBALS["calls"][] = ["directory", $user, $label]; return $label !== "www" || $user !== "fixtur04"; } '
+            .'function pmssCheckGuiRestoreUserFile($target, $file, $user, $label, $log, $home) { $GLOBALS["calls"][] = ["restore", $user, $label, \basename($target) === \basename($file) ? "same name" : $target.$file]; return true; } '
+            .'$GLOBALS["calls"] = []; $GLOBALS["log"] = []; ';
+        $home = $this->pmssMakeTempDir('pmss-check-gui-main-');
+        // fixtur01 is healthy, fixtur02 is suspended, fixtur03 has no home directory and fixtur04's www cannot be created.
+        foreach (['fixtur01', 'fixtur02', 'fixtur04'] as $user) $this->pmssEnsureDir($home.'/'.$user);
+        $this->pmssEnsureDir($home.'/fixtur02/www-disabled');
+        $script = 'eval('.var_export($stubs.$source, true).'); echo json_encode(["rc" => CheckGuiMainFixture\\pmssCheckGuiMain([]), "calls" => $GLOBALS["calls"], "log" => $GLOBALS["log"]]);';
+        $run = $this->pmssExecInlinePhp($script, ['FIXTURE_HOME' => $home, 'FIXTURE_USERS' => json_encode(['fixtur01', '', 'fixtur02', 'fixtur03', 'fixtur04'])]);
+        $result = json_decode($run['output'], true);
+        $this->assertTrue(is_array($result), $run['output']);
+
+        $files = ['toggleAppCatalog.php', 'index.php', 'scriptsInc.php', 'welcomeMessage.php', 'helperOne.php', 'helperTwo.php'];
+        $expected = [['reconcile', 'fixtur01'], ['directory', 'fixtur01', 'www'], ['directory', 'fixtur01', 'data']];
+        foreach ($files as $file) $expected[] = ['restore', 'fixtur01', $file, 'same name'];
+        $expected = array_merge($expected, [['reconcile', 'fixtur04'], ['directory', 'fixtur04', 'www']]);
+        $this->assertSame(0, $result['rc']);
+        $this->assertSame($expected, $result['calls']);
+        $this->assertSame(2, count($result['log']), implode('|', $result['log']));
     }
 
     public function testManagedUserNameNormalizeRejectsUnsafeEntries(): void
@@ -397,8 +404,8 @@ PHP;
 
     public function testRootStageRestoresPanelPartTruncatedAtBlockBoundary(): void
     {
-        $content = $this->pmssReadRepoFile('etc/skel/www/scriptsIncAppProcess.php');
-        $this->assertTrue(strlen($content) > 4096);
+        // A panel part longer than one 4096-byte block, cut at the block boundary.
+        $content = "<?php\n".str_repeat("// panel part line\n", 400)."echo 'end';\n";
         // This account has no ownership to confirm after the simulated publication.
         $fixture = $this->pmssRootStageRestoreFixture($content, substr($content, 0, 4096), [], 'missing-panel-account');
         $this->assertTrue($fixture['restored']);
@@ -419,7 +426,8 @@ PHP;
 
     public function testRootStageRestoresRealIndexPrefixThatStillParses(): void
     {
-        $content = $this->pmssReadRepoFile('etc/skel/www/index.php');
+        // A panel index longer than 32 KiB whose first 32768 bytes are valid PHP on their own (a comment still open at the cut).
+        $content = "<?php\n".str_repeat("// panel index line\n", 3000)."echo 'end';\n";
         $this->assertTrue(strlen($content) > 32768);
         $prefix = substr($content, 0, 32768);
         token_get_all($prefix, TOKEN_PARSE);

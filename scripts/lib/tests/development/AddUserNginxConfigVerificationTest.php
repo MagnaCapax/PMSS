@@ -2,21 +2,21 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/AddUserFixture.php';
 
 /**
  * Covers addUser nginx config verification helpers.
  */
 class AddUserNginxConfigVerificationTest extends TestCase
 {
-    public function testCanonicalNginxConfigPathStaysInProvisioningGuards(): void
-    {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/user/add/userConfigApply.php', ["'/etc/nginx/users/'.\$user['name']"]);
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/user/add/artifactVerification.php', ["'/etc/nginx/users/'.\$userName"]);
-    }
+    use AddUserFixture;
 
     public function testProvisioningFailsLoudlyWhenConfigIsMissing(): void
     {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/user/add/userConfigApply.php', ['nginx config missing after regeneration; aborting provisioning', "pmssAddUserFatalExit('FAIL', 'nginx config missing after regeneration; aborting provisioning', 'nginx_config_missing');"]);
+        $missing = $this->observeUserConfigApply(['present' => []]);
+        $this->assertSame(['fatal', 'FAIL', 'nginx config missing after regeneration; aborting provisioning', 'nginx_config_missing'], end($missing));
+        $present = $this->observeUserConfigApply(['present' => ['/etc/nginx/users/fixtur01']]);
+        $this->assertSame([], array_filter($present, static function (array $event): bool { return $event[0] === 'fatal'; }));
     }
 
     /** Each file a new account needs stops provisioning when it is missing, and only then. */
@@ -42,21 +42,39 @@ class AddUserNginxConfigVerificationTest extends TestCase
 
     public function testAddUserVerifiesArtifactsBeforeReportingSuccess(): void
     {
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/addUser.php', [
-            "pmssAddUserVerifyArtifactsOrFail(\$user['name'], \$homePath);",
-            "finalizeProvision('SUCCESS', 'completed', 0);",
-        ], '', 'artifact verification must happen before SUCCESS is reported: ');
+        $complete = $this->observeAddUser(['present' => $this->addUserArtifacts()]);
+        $steps = $this->addUserSteps($complete);
+        $this->assertSame(0, $complete['exit'], implode(' | ', $steps));
+        $this->assertSame('finalize SUCCESS', end($steps));
+        foreach ($this->addUserArtifacts() as $missing) {
+            $result = $this->observeAddUser(['present' => array_values(array_diff($this->addUserArtifacts(), [$missing]))]);
+            $steps = $this->addUserSteps($result);
+            $this->assertSame(1, $result['exit'], $missing);
+            $this->assertSame('fatal missing_artifact', end($steps), $missing);
+            $this->assertFalse(in_array('finalize SUCCESS', $steps, true), 'success must not be reported without '.$missing);
+        }
     }
 
     public function testManagedNginxRestartMustSucceedBeforeSuccess(): void
     {
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/addUser.php', [
-            'pmssAddUserRunRequiredProvisionStep(',
-            "'Restart nginx'",
-            '/scripts/util/createNginxConfig.php --user %s --restart',
-            "'nginx_restart_failed'",
-            "finalizeProvision('SUCCESS', 'completed', 0);",
-        ]);
-        $this->pmssAssertRepoFileNotContainsString('scripts/addUser.php', 'systemctl restart nginx || /etc/init.d/nginx restart || true');
+        $steps = $this->addUserSteps($this->observeAddUser(['present' => $this->addUserArtifacts()]));
+        $this->assertTrue(array_search('step Restart nginx', $steps, true) < array_search('finalize SUCCESS', $steps, true), implode(' | ', $steps));
+        $result = $this->observeAddUser(['present' => $this->addUserArtifacts(), 'failing' => 'createNginxConfig.php']);
+        $steps = $this->addUserSteps($result);
+        $this->assertSame(1, $result['exit']);
+        $this->assertSame(['step Restart nginx', 'fatal nginx_restart_failed'], array_slice($steps, -2), implode(' | ', $steps));
+        $this->assertFalse(in_array('finalize SUCCESS', $steps, true), 'a failed nginx restart must not be reported as success');
+    }
+
+    public function testAddUserRunsOneEnvironmentPassAfterConfiguration(): void
+    {
+        $steps = $this->addUserSteps($this->observeAddUser(['present' => $this->addUserArtifacts()]));
+        $this->assertSame(1, count(array_keys($steps, 'environment', true)));
+        $this->assertTrue(array_search('config', $steps, true) < array_search('environment', $steps, true));
+        $this->assertTrue(array_search('environment', $steps, true) < array_search('step Start lighttpd', $steps, true), 'services start after the environment pass');
+        $failed = $this->observeAddUser(['present' => $this->addUserArtifacts(), 'environmentOk' => false]);
+        $steps = $this->addUserSteps($failed);
+        $this->assertSame('fatal web_root_convergence_failed', end($steps));
+        $this->assertFalse(in_array('step Start lighttpd', $steps, true), 'no service starts after a failed environment pass');
     }
 }

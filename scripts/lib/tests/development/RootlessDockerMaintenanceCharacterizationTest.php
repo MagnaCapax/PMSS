@@ -6,24 +6,6 @@ require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 /** Lock config results and maintenance effects through recording dependencies only. */
 final class RootlessDockerMaintenanceCharacterizationTest extends LibraryFixtureTestCase
 {
-    public function testFacadesLoadEveryExistingPublicHelper(): void
-    {
-        require_once $this->pmssRepoPath('scripts/lib/update/users/docker.php');
-        foreach ([
-            'scripts/lib/update/users/docker.php' => ['pmssEnsureLingerAndDocker', 'pmssUserMaintenancePruneStaleLinger'],
-            'scripts/lib/update/users/dockerCommands.php' => ['pmssRunAndLog', 'pmssUserMaintenanceUsernameAllowed'],
-            'scripts/lib/update/users/dockerInstall.php' => ['pmssUserDockerUnitExecBinary', 'pmssEnsureRootlessDockerInstalled'],
-            'scripts/lib/update/users/dockerDependencies.php' => ['pmssUserDockerFuseOverlayfsState', 'pmssEnsureDockerDependencies'],
-            'scripts/lib/user/rootlessDockerConfig.php' => ['pmssUserRootlessDockerConfigConverge', 'pmssUserRootlessDockerConfigWrite', 'pmssUserDockerLingerEnsureCommands'],
-            'scripts/lib/user/rootlessDockerPolicy.php' => ['pmssUserRootlessDockerConfigRoundTrips', 'pmssUserRootlessDockerIsJsonObject', 'pmssUserRootlessDockerBridgeMtuSupported', 'pmssUserRootlessDockerBridgeMtuApply'],
-            'scripts/lib/user/rootlessDockerStore.php' => ['pmssUserRootlessDockerDataRoot', 'pmssUserRootlessDockerStoreExists'],
-        ] as $path => $functions) {
-            foreach ($functions as $function) {
-                $this->assertSame(realpath($this->pmssRepoPath($path)), (new \ReflectionFunction($function))->getFileName(), $function);
-            }
-        }
-    }
-
     public function testConfigResultsAndPublicationBytes(): void
     {
         $exec = ['exec-opts' => ['native.cgroupdriver=cgroupfs']];

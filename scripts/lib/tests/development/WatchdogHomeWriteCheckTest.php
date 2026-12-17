@@ -219,39 +219,19 @@ class WatchdogHomeWriteCheckTest extends TestCase
 
     public function testInstallerShipsTheCheckAndRestartsOnlyWhenSomethingChanged(): void
     {
-        $source = $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/update/apps/watchdog.php', [
-            "'/template.watchdog.home-write-check.sh'",
-            "'/template.watchdog.home-write-check.php'",
-            "'/home-write-check.sh'",
-            "['Installing watchdog home write check', pmssBuildCommand('install', ['-m', '0755', \$homeCheckTemplate, \$homeCheckTarget])],",
-            'function pmssWatchdogInstalledContents(array $paths): array',
-        ]);
-        $this->assertOrderedStrings([
-            "\$wasActive = pmssSystemdUnitState('is-active', 'watchdog.service') === 'active';",
-            "\$installedBefore = pmssWatchdogInstalledContents(",
-            "['Installing watchdog configuration'",
-            "['Installing watchdog home write check'",
-            "runStep('Enabling watchdog service', 'systemctl enable --now watchdog.service');",
-            'if ($wasActive && $installedBefore !== pmssWatchdogInstalledContents(',
-            "'systemctl stop watchdog.service'",
-            "'systemctl start watchdog.service'",
-        ], $source);
-        $this->assertStringNotContainsString('systemctl restart watchdog.service', $source, 'restart is cancelled by wd_keepalive on Debian');
-        // Both the shim and its PHP logic must be present before activation.
-        $this->assertStringContainsString('!is_file($homeCheckTemplate) || !is_file($homeCheckLogic)', $source);
-    }
-
-    public function testShimTemplateStaysThinGlue(): void
-    {
-        $this->pmssAssertRepoFileContainsAllStrings(self::SHIM, [
-            '/usr/bin/php -n /etc/seedbox/config/template.watchdog.home-write-check.php test',
-            '[ "$1" = repair ] && exit 5',
-            '[ "$?" -eq 5 ] && exit 5',
-        ]);
-        $lines = count(array_filter(explode("\n", $this->pmssReadRepoFile(self::SHIM)), function (string $line): bool {
-            return trim($line) !== '' && $line[0] !== '#';
-        }));
-        $this->assertTrue($lines <= 6, 'The shim is glue, not logic: '.$lines.' code lines');
+        // The daemon reads its configuration and test directory only at start: stop then start (restart is cancelled by
+        // wd_keepalive on Debian), and only when a file it loads changed.
+        $stale = $this->observeWatchdogInstaller(['active' => true, 'installed' => ['etc/watchdog.d/home-write-check.sh' => "old\n"]]);
+        $this->assertSame(['systemctl stop watchdog.service', 'systemctl start watchdog.service'], array_slice($stale['commands'], -2));
+        $this->assertSame(1, count(array_keys($stale['commands'], 'systemctl enable --now watchdog.service', true)));
+        $this->assertTrue(array_search('systemctl enable --now watchdog.service', $stale['commands'], true) < array_search('systemctl stop watchdog.service', $stale['commands'], true));
+        $this->assertSame($stale['templates']['template.watchdog.home-write-check.sh'], $stale['installed']['etc/watchdog.d/home-write-check.sh'], 'the check is installed');
+        $unchanged = $this->observeWatchdogInstaller(['active' => true, 'installed' => $stale['installed']]);
+        $this->assertSame([], array_values(preg_grep('/^systemctl (stop|start|restart) /', $unchanged['commands'])), 'nothing changed, so the daemon is left alone');
+        $inactive = $this->observeWatchdogInstaller(['active' => false, 'installed' => []]);
+        $this->assertSame([], array_values(preg_grep('/^systemctl (stop|start|restart) /', $inactive['commands'])), 'enable --now starts an inactive daemon');
+        $missingLogic = $this->observeWatchdogInstaller(['active' => false, 'installed' => [], 'withoutLogic' => true]);
+        $this->assertSame([], $missingLogic['commands'], 'without the PHP logic the shim could only pass, so nothing is installed or enabled');
     }
 
     /** A fixture tree shaped like the kernel files the check reads: a healthy busy md2 under /home. */
@@ -291,5 +271,51 @@ class WatchdogHomeWriteCheckTest extends TestCase
             [trim($php, "'"), $logic], $this->pmssReadRepoFile(self::SHIM));
         $this->pmssWriteRelativeFile($root, 'shim.sh', $script);
         return $this->pmssExecShellCommand('sh '.escapeshellarg($root.'/shim.sh').' '.$args, [], '>/dev/null 2>&1')['rc'];
+    }
+
+    /** Run the real watchdog installer against a fixture config dir and /etc; systemctl and install are recorded and simulated. */
+    private function observeWatchdogInstaller(array $case): array
+    {
+        $root = $this->pmssMakeTempDir('pmss-watchdog-install-');
+        $templates = ['template.watchdog.conf' => "conf\n", 'template.watchdog.network-check.sh' => "net\n", 'template.watchdog.home-write-check.sh' => "home\n",
+            'template.watchdog.home-write-check.php' => "<?php\n"];
+        if (!empty($case['withoutLogic'])) unset($templates['template.watchdog.home-write-check.php']);
+        $this->pmssWriteFiles($root.'/config', $templates);
+        $this->pmssWriteFiles($root, $case['installed']);
+        $source = $this->pmssReadRepoFile('scripts/lib/update/apps/watchdog.php');
+        $source = substr($source, strpos($source, '<?php') + 5);
+        $source = preg_replace('/^\h*require_once [^\n]+;\n/m', '', $source);
+        $script = 'namespace WatchdogInstallFixture;$GLOBALS["case"] = '.var_export($case, true).';$GLOBALS["root"] = '.var_export($root, true).';'.<<<'PHP'
+function m($path) { return strpos($path, '/etc/') === 0 ? $GLOBALS['root'].$path : $path; }
+function file_exists($path) { return $path === '/dev/watchdog' || \file_exists(m($path)); }
+function filetype($path) { return $path === '/dev/watchdog' ? 'char' : \filetype(m($path)); }
+function file_get_contents($path) { return \file_get_contents(m($path)); }
+function pmssResolvePathFromEnv($name, $default) { return $GLOBALS['root'].'/config'; }
+function pmssSystemdUnitState($operation, $unit) { return $operation === 'is-active' ? (!empty($GLOBALS['case']['active']) ? 'active' : 'inactive') : 'enabled'; }
+function logMessage($message) {}
+function pmssBuildCommand($command, array $arguments) { return $command.' '.implode(' ', $arguments); }
+function runStep($description, $command) {
+    if (strpos($command, 'install ') === 0) {
+        [, , , $source, $target] = explode(' ', $command);
+        if (!is_dir(dirname(m($target)))) mkdir(dirname(m($target)), 0755, true);
+        copy($source, m($target));
+    }
+    $GLOBALS['commands'][] = $command;
+    return 0;
+}
+$GLOBALS['commands'] = [];
+PHP;
+        $script .= 'eval('.var_export('namespace WatchdogInstallFixture;'.$source, true).');'
+            .'echo json_encode(["commands" => $GLOBALS["commands"]]);';
+        $run = $this->pmssExecInlinePhp($script);
+        $result = json_decode((string) end($run['lines']), true);
+        $this->assertTrue(is_array($result), 'watchdog installer fixture run failed: '.str_replace("\n", ' // ', substr($run['output'], 0, 1200)));
+        $result['commands'] = array_values(array_filter($result['commands'], static function ($command): bool { return is_string($command) && strpos($command, 'systemctl') === 0; }));
+        $result['templates'] = $templates;
+        $result['installed'] = [];
+        foreach (['etc/watchdog.conf', 'etc/watchdog.d/network-check.sh', 'etc/watchdog.d/home-write-check.sh'] as $path) {
+            if (is_file($root.'/'.$path)) $result['installed'][$path] = (string) file_get_contents($root.'/'.$path);
+        }
+        return $result;
     }
 }

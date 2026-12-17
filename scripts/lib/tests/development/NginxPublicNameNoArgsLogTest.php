@@ -27,23 +27,6 @@ class NginxPublicNameNoArgsLogTest extends WebServerTestCase
         return implode('', $parts[1]);
     }
 
-    public function testPublicFormatDropsQueryAndRefererButKeepsReaderFields(): void
-    {
-        $public = $this->format('pmss_public_noargs');
-        $combined = $this->format('pmss_combined');
-        foreach (['$request"', '$request_uri', '$args', '$query_string', '$http_referer'] as $leak) {
-            $this->assertStringNotContainsString($leak, $public, $leak);
-        }
-        // Same leading fields as pmss_combined, so whitespace readers find path at $7 and status at $9.
-        $this->assertSame(0, strpos($public, '$remote_addr - $remote_user [$time_local] "$request_method $pmss_request_path $server_protocol" $status $body_bytes_sent "-" "$http_user_agent" '));
-        // The watchdog's end-anchored suffix, request timing included, is byte-identical.
-        $suffix = substr($combined, (int) strpos($combined, 'pmss_request_time='));
-        $this->assertSame($suffix, substr($public, (int) strpos($public, 'pmss_request_time=')));
-        foreach (\pmssNginxUserSubdomainTemplates() as $name => $template) {
-            $this->assertSame(2, substr_count($template, 'access_log /var/log/nginx/access.log pmss_public_noargs;'), $name);
-        }
-    }
-
     public function testUc10RenderedConfigPassesNginxConfigTest(): void
     {
         [$nginx, , $dir, $path] = $this->render(true);

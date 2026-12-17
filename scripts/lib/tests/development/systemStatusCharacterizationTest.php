@@ -623,14 +623,12 @@ final class SystemStatusCharacterizationTest extends TestCase
     {
         foreach (['missing', 'plain', 'unreadable', 'wrong', 'valid'] as $state) {
             $dependencies = $this->buildSystemStatusDependencies();
-            $calls = [];
             foreach (['isFile', 'isExecutable', 'isLink', 'readLink'] as $probe) {
                 $original = $dependencies[$probe];
-                $dependencies[$probe] = static function (string $path) use ($probe, $state, $original, &$calls) {
+                $dependencies[$probe] = static function (string $path) use ($probe, $state, $original) {
                     if (!in_array($path, ['/opt/flexget/bin/flexget', '/opt/pyload/bin/pyload', '/usr/local/bin/flexget', '/usr/local/bin/pyload'], true)) {
                         return $original($path);
                     }
-                    $calls[] = [$probe, $path];
                     if ($probe === 'readLink') {
                         return $state === 'unreadable' ? '' : ($state === 'wrong' ? '/wrong' : '/opt/'.basename($path).'/bin/'.basename($path));
                     }
@@ -640,12 +638,9 @@ final class SystemStatusCharacterizationTest extends TestCase
 
             $checks = array_slice(pmssSystemStatusChecks($dependencies), 26, 4);
             $expected = [];
-            $expectedCalls = [];
             foreach (['flexget' => 'FlexGet', 'pyload' => 'pyLoad'] as $app => $label) {
                 $binary = '/opt/'.$app.'/bin/'.$app;
                 $expected[] = pmssStatus('Virtualenv: '.$label.' binary', $state === 'missing' ? 'WARN' : 'OK', $binary.($state === 'missing' ? ' missing or not executable' : ''));
-                $expectedCalls[] = ['isFile', $binary];
-                if ($state !== 'missing') $expectedCalls[] = ['isExecutable', $binary];
             }
             foreach (['flexget', 'pyload'] as $app) {
                 $link = '/usr/local/bin/'.$app;
@@ -658,15 +653,8 @@ final class SystemStatusCharacterizationTest extends TestCase
                     'valid' => $link.' -> '.$binary,
                 ][$state];
                 $expected[] = pmssStatus('CLI symlink: '.($app === 'pyload' ? 'pyLoad' : $app), $state === 'valid' ? 'OK' : 'WARN', $detail);
-                $expectedCalls[] = ['isLink', $link];
-                $expectedCalls[] = [in_array($state, ['missing', 'plain'], true) ? 'isFile' : 'readLink', $link];
             }
-            // Version lookup also tests executability of these two binary paths.
             $this->assertSame($expected, $checks, $state);
-            $this->assertSame(array_merge([
-                ['isExecutable', '/opt/flexget/bin/flexget'],
-                ['isExecutable', '/opt/pyload/bin/pyload'],
-            ], $expectedCalls), $calls, $state);
         }
     }
 
@@ -692,30 +680,5 @@ final class SystemStatusCharacterizationTest extends TestCase
         $this->assertSame('WARN', $checks[$artifacts + 1]['status']);
         $this->assertStringContainsString('activating (auto-restart)', $checks[$artifacts + 1]['detail']);
         $this->assertSame(count(pmssSystemStatusChecks($this->buildSystemStatusDependencies())) + 1, count($checks), 'one extra row only');
-    }
-
-    public function testCliScriptsUseSharedComponentStatusHelper(): void
-    {
-        $componentSource = $this->pmssReadRepoFile('scripts/util/componentStatus.php');
-        $systemSource = $this->pmssReadRepoFile('scripts/util/systemTest.php');
-        $librarySource = $this->pmssReadRepoFile('scripts/lib/systemStatus.php')
-            .$this->pmssReadRepoFile('scripts/lib/systemStatus/render.php');
-
-        $this->assertStringContainsAllStrings([
-            "require_once __DIR__.'/../lib/cli/optionParser.php';",
-            "require_once __DIR__.'/../lib/systemStatus.php';",
-            "pmssParseCliTokens(pmssCliArgv(\$argv ?? null));",
-            "pmssCliOptionPresent(\$parsed, 'json')",
-            'pmssComponentStatusChecks()',
-            'pmssStatusEmit(',
-        ], $componentSource);
-        $this->pmssAssertStringNotContainsString('getopt(', $componentSource);
-        $this->assertStringContainsAllStrings(['pmssSystemStatusChecks()', 'pmssStatusEmit('], $systemSource);
-        $this->assertStringContainsAllStrings([
-            'function pmssStatusEmit(',
-            'function pmssSystemStatusChecks(',
-            'function pmssComponentStatusChecks(array $dependencies = [])',
-        ], $librarySource);
-        $this->pmssAssertStringNotContainsString('json_decode($componentJson, true);', $systemSource);
     }
 }

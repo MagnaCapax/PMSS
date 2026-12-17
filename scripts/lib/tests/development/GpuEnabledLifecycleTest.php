@@ -2,11 +2,14 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/AddUserFixture.php';
 require_once dirname(__DIR__, 2).'/update/systemPrep/renderNodeAccess.php';
 
 /** Account lifecycle hooks must respect the operator's GPU policy before group changes. */
 class GpuEnabledLifecycleTest extends LibraryFixtureTestCase
 {
+    use AddUserFixture;
+
     public function testDisabledAccountsAreSkippedEvenWhenAlreadyRenderMembers(): void
     {
         $commands = $messages = [];
@@ -47,16 +50,16 @@ echo json_encode($results);
 PHP));
     }
 
-    public function testTransferUsesLocalStoreAndCreationConvergesBeforeServices(): void
+    public function testCreationConvergesRenderNodeDeniesAfterTheStoreAndBeforeServices(): void
     {
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/lib/userTransfer.php', [
-            '$transferStore = new UserConfigStore()', "if (\$cfg['dryRun'])", "if (pmssUserGpuEnabled(\$cfg['localUser'], \$transferStore)) {",
-            "pmssEnsureIntelRenderGroupMember(\$cfg['localUser'], 'logMessage')",
-        ]);
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/lib/user/add/userConfigApply.php', [
-            "\$payload['gpuEnabled'] = \$user['gpuEnabled']", "\$userDb->addUser(\$user['name'], \$payload)",
-            "pmssEnsureIntelRenderNodeDenies('logProvisionMessage')", "'Assign lighttpd port'",
-        ]);
+        $events = $this->observeUserConfigApply(['present' => ['/etc/nginx/users/fixtur01'], 'user' => ['gpuEnabled' => true]]);
+        $names = array_map(static function (array $event): string { return $event[0] === 'step' ? $event[1] : $event[0]; }, $events);
+        $store = array_search('store', $names, true);
+        $deny = array_search('deny', $names, true);
+        $port = array_search('Assign lighttpd port', $names, true);
+        $this->assertTrue($store !== false && $store < $deny && $deny < $port, implode(' | ', $names));
+        $this->assertSame(1, count(array_keys($names, 'deny', true)));
+        $this->assertSame(true, $events[$store][1]['gpuEnabled'], 'the stored policy is what the deny step reads');
     }
 
     public function testTransferSkipsRenderForTheDisabledLocalAccount(): void

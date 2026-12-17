@@ -12,40 +12,29 @@ class changePwPasswdFailureGuardTest extends TestCase
 {
     protected function pmssTempDirFixtureArguments(): array { return ['tempDir', 'pmss-change-pw-']; }
 
-    public function testChangePwCredentialSyncSourceContracts(): void
+    public function testChangePwNeverPutsThePasswordOnACommandLineAndReportsJsonl(): void
     {
-        $this->pmssAssertRepoFileContractCases([
-            'scripts/changePw.php' => [
-                'required' => [
-                    'pmssChangePwShadowUpdate($username, $password, $useBcrypt, $passwdOutput);',
-                    'pmssUserHtpasswdHashWrite($htpasswdFile, $username, $passwordHash, $username)',
-                    'return pmssAccountPasswordGenerate();',
-                    "require_once __DIR__.'/lib/user/credentialGenerate.php';",
-                    '$jsonlOutput = false;',
-                    '$parseOptions = true;',
-                    "if (\$parseOptions && \$token === '--jsonl') {",
-                    'if (!$jsonlOutput) {',
-                    'pmssChangePwEmitJsonl($username, $password, $passwdReturnCode, $htpasswdReturnCode, $qbittorrentUpdated);',
-                    '?bool $qbittorrentUpdated',
-                    "'qbittorrent_updated' => \$qbittorrentUpdated,",
-                    '$htpasswdOutput = [];',
-                    'pmssUserHtpasswdPasswordUpdate($username, $password, $htpasswdFile, $htpasswdOutput);',
-                    'if ($htpasswdReturnCode !== 0) {',
-                ],
-                'forbidden' => [
-                    'shell_exec($cmd);' => 'changePw must not ignore passwd exit codes',
-                    "printf '%%s' %s | passwd %s" => 'password must not be placed in the command line',
-                    '!@#$%',
-                    '$qbittorrent'.'ReturnCode = 0;',
-                    "'qbittorrent".'_rc'."' =>",
-                ],
-            ],
-        ]);
+        foreach ([true, false] as $bcrypt) {
+            $result = $this->observeChangePw(['args' => ['--jsonl', 'fixtur01', 'secret-pw-1'], 'bcrypt' => $bcrypt]);
+            $this->assertSame(0, $result['exit'], json_encode($result));
+            $this->assertSame([], array_filter($result['events'], static function (array $event): bool { return $event[0] === 'shell'; }), 'no shell command at all');
+            $this->assertSame(['passwd secret-pw-1', $bcrypt ? 'htpasswd-hash' : 'htpasswd-update secret-pw-1', 'qbittorrent secret-pw-1'],
+                array_slice($this->changePwSteps($result), 0, 3));
+            $payload = $result['jsonl'];
+            $this->assertSame(['username', 'new_credential', 'passwd_rc', 'htpasswd_rc', 'qbittorrent_updated', 'ts'], array_keys($payload));
+            $this->assertSame(['fixtur01', 'secret-pw-1', 0, 0, true], array_values(array_diff_key($payload, ['ts' => 0])));
+            $this->assertSame('', $result['stdout'], 'JSONL mode prints no human text');
+        }
+        $stdin = $this->observeChangePw(['args' => ['--password-stdin', 'fixtur01'], 'stdin' => 'from-stdin']);
+        $this->assertSame('passwd from-stdin', $this->changePwSteps($stdin)[0]);
+        $generated = $this->observeChangePw(['args' => ['fixtur01', '']]);
+        $this->assertSame('passwd generated-pw', $this->changePwSteps($generated)[0]);
+        $this->assertTrue(strpos($generated['stdout'], 'new password:   generated-pw') !== false, $generated['stdout']);
     }
 
     public function testGeneratedAccountCredentialsUseSharedCharacterSet(): void
     {
-        $source = $this->pmssReadRepoFile('scripts/changePw.php');
+        $source = $this->pmssReadRepoFile('scripts/lib/user/credentialGenerate.php');
         foreach (['legacyPasswordSeed', 'rand(', 'mt_rand('] as $legacyCall) {
             $this->assertTrue(strpos($source, $legacyCall) === false);
         }
@@ -67,33 +56,26 @@ class changePwPasswdFailureGuardTest extends TestCase
 
     public function testPasswdFailureExitsBeforeHttpCredentialSync(): void
     {
-        $this->pmssAssertRepoFileContainsOrderedStrings(
-            'scripts/changePw.php',
-            [
-                'pmssChangePwShadowUpdate($username, $password, $useBcrypt, $passwdOutput);',
-                'if ($passwdReturnCode !== 0) {',
-                'pmssUserHtpasswdHashWrite($htpasswdFile, $username, $passwordHash, $username)',
-            ],
-            'changePw missing guard substring: ',
-            'changePw guard order changed near: '
-        );
-        $this->pmssAssertRepoFileMatches('scripts/changePw.php', '/if \(\$passwdReturnCode !== 0\) \{.*?exit\(1\);/s');
+        foreach ([true, false] as $bcrypt) {
+            $result = $this->observeChangePw(['args' => ['--jsonl', 'fixtur01', 'secret-pw-1'], 'bcrypt' => $bcrypt, 'passwdRc' => 1]);
+            $this->assertSame(1, $result['exit']);
+            $this->assertSame(['passwd secret-pw-1'], $this->changePwSteps($result), 'no HTTP or client credential is changed after a failed passwd');
+            $this->assertSame(1, $result['jsonl']['passwd_rc']);
+            $this->assertSame(null, $result['jsonl']['htpasswd_rc']);
+            $this->assertTrue(in_array('passwd failed for fixtur01; aborting credential sync', $result['stderr'], true), implode(' | ', $result['stderr']));
+        }
     }
 
     public function testHtpasswdFailureExitsBeforeQbittorrentSync(): void
     {
-        $this->pmssAssertRepoFileContainsOrderedStrings(
-            'scripts/changePw.php',
-            [
-                '$htpasswdOutput = [];',
-                '$htpasswdReturnCode = $useBcrypt',
-                'if ($htpasswdReturnCode !== 0) {',
-                'htpasswd update failed for {$username}; aborting credential sync',
-                '$qbittorrentUpdated = pmssUpdateQbittorrentPasswordAsUser($username, $password);',
-            ],
-            'changePw htpasswd guard missing substring: ',
-            'changePw htpasswd guard order changed near: '
-        );
+        foreach ([[true, 'hashWriteOk'], [false, 'htpasswdRc']] as [$bcrypt, $failing]) {
+            $result = $this->observeChangePw(['args' => ['--jsonl', 'fixtur01', 'secret-pw-1'], 'bcrypt' => $bcrypt, $failing => $failing === 'hashWriteOk' ? false : 1]);
+            $this->assertSame(1, $result['exit']);
+            $this->assertSame(['passwd secret-pw-1', $bcrypt ? 'htpasswd-hash' : 'htpasswd-update secret-pw-1'], $this->changePwSteps($result), 'the client password is not synced after a failed htpasswd');
+            $this->assertSame(0, $result['jsonl']['passwd_rc']);
+            $this->assertSame(1, $result['jsonl']['htpasswd_rc']);
+            $this->assertTrue(in_array('htpasswd update failed for fixtur01; aborting credential sync', $result['stderr'], true), implode(' | ', $result['stderr']));
+        }
     }
 
     public function testBcryptShadowAndHtpasswdUseOneHashAcrossUnsuspendSync(): void
@@ -223,20 +205,61 @@ SH;
 
     public function testQbittorrentHashWritePrecedesNonGracefulRestart(): void
     {
-        $this->pmssAssertRepoFileContainsOrderedStrings(
-            'scripts/changePw.php',
-            [
-                '$qbittorrentUpdated = pmssUpdateQbittorrentPasswordAsUser($username, $password);',
-                'if ($qbittorrentUpdated) {',
-                'pmssTorrentClientNativeStop($username, \'qbittorrent\', 9);',
-            ],
-            'changePw qBittorrent restart guard missing substring: ',
-            'changePw qBittorrent restart order changed near: '
-        );
-        $this->pmssAssertRepoFileNotContainsString(
-            'scripts/changePw.php',
-            'killall -u %s -TERM %s 2>/dev/null',
-            'qBittorrent must not gracefully overwrite the newly written password hash'
-        );
+        $steps = $this->changePwSteps($this->observeChangePw(['args' => ['fixtur01', 'secret-pw-1']]));
+        $this->assertSame(['passwd secret-pw-1', 'htpasswd-hash', 'qbittorrent secret-pw-1', 'qbittorrent-stop 9'], $steps, 'killed once, after the hash write, never asked to shut down gracefully');
+        $unchanged = $this->changePwSteps($this->observeChangePw(['args' => ['fixtur01', 'secret-pw-1'], 'qb' => false]));
+        $this->assertSame('qbittorrent secret-pw-1', end($unchanged), 'a client that was not updated is left running');
+    }
+
+    /** Run scripts/changePw.php for fixtur01 with every credential helper recorded instead of run. */
+    private function observeChangePw(array $case): array
+    {
+        $source = $this->pmssReadRepoFile('scripts/changePw.php');
+        $source = substr($source, strpos($source, '<?php') + 5);
+        $source = preg_replace('/\bexit\(/', 'fixtureExit(', preg_replace('/^\h*require_once [^\n]+;\n/m', '', $source));
+        $script = 'namespace ChangePwFixture;$GLOBALS["case"] = '.var_export($case, true).';'.<<<'PHP'
+class userFilesystem { public static function requireCliUserHome($username, ...$rest) { return ['username' => $username]; } }
+function record(...$event) { $GLOBALS['result']['events'][] = $event; }
+function fixtureExit($code) { $GLOBALS['result']['exit'] = $code; exit($code); }
+function fwrite($handle, $text) { if ($handle === STDERR) { $GLOBALS['result']['stderr'][] = trim($text); return strlen($text); } return \fwrite($handle, $text); }
+function shell_exec($command) { record('shell', $command); }
+function exec($command) { record('shell', $command); }
+function passthru($command) { record('shell', $command); }
+function system($command) { record('shell', $command); }
+function is_dir($path) { return true; }
+function is_file($path) { return false; }
+function pmssRequireHomeMounted($name) {}
+function pmssChangePwPasswordReadLine($stream) { return $GLOBALS['case']['stdin'] ?? null; }
+function pmssAccountPasswordGenerate() { return 'generated-pw'; }
+function pmssChangePwBcryptSupported() { return $GLOBALS['case']['bcrypt'] ?? true; }
+function pmssChangePwShadowUpdate($user, $password, $bcrypt, &$output) {
+    record('passwd', $password);
+    $rc = $GLOBALS['case']['passwdRc'] ?? 0;
+    $output = $rc === 0 ? [] : ['passwd: refused'];
+    return [$rc, 'hash'];
+}
+function pmssUserHtpasswdHashWrite($file, $user, $hash, $owner) { record('htpasswd-hash'); return $GLOBALS['case']['hashWriteOk'] ?? true; }
+function pmssUserHtpasswdPasswordUpdate($user, $password, $file, &$output) { record('htpasswd-update', $password); return $GLOBALS['case']['htpasswdRc'] ?? 0; }
+function pmssUpdateQbittorrentPasswordAsUser($user, $password) { record('qbittorrent', $password); return $GLOBALS['case']['qb'] ?? true; }
+function pmssTorrentClientNativeStop($user, $client, $signal) { record('qbittorrent-stop', $signal); }
+function pmssQbittorrentConfigPath($user) { return '/nonexistent/qbittorrent.conf'; }
+function pmssQbittorrentPasswordSyncWarning($updated, $configured) {}
+function pmssJsonEmitPayload($payload, $message, $flags = 0) { $GLOBALS['result']['jsonl'] = $payload; return 0; }
+$GLOBALS['result'] = ['exit' => null, 'events' => [], 'stderr' => [], 'stdout' => '', 'jsonl' => null];
+ob_start();
+register_shutdown_function(static function () { $GLOBALS['result']['stdout'] = ob_get_clean(); echo json_encode($GLOBALS['result']); });
+$argv = array_merge(['changePw.php'], $GLOBALS['case']['args']);
+PHP;
+        $script .= 'eval('.var_export('namespace ChangePwFixture;'.$source, true).');';
+        $run = $this->pmssExecInlinePhp($script);
+        $result = json_decode((string) end($run['lines']), true);
+        $this->assertTrue(is_array($result) && $result['events'] !== [], 'changePw fixture run failed: '.str_replace("\n", ' // ', substr($run['output'], 0, 1200)));
+        return $result;
+    }
+
+    /** The recorded credential steps, each with the password it was handed. */
+    private function changePwSteps(array $result): array
+    {
+        return array_map(static function (array $event): string { return implode(' ', array_map('strval', $event)); }, $result['events']);
     }
 }

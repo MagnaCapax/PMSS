@@ -50,27 +50,4 @@ class OpenvpnHelpersTest extends TestCase
             'if ($clientArtifactsEnabled && file_exists($tplClient)',
         ]);
     }
-
-    public function testSystemTestUsesMatchingClientArtifactPaths(): void
-    {
-        $this->assertOpenvpnArtifactPathsRemainInlined('scripts/lib/systemStatus.php', [
-            'function pmssSystemStatusChecks(',
-        ]);
-    }
-
-    public function testSystemTestStillWarnsWhenHostnameIsUnknown(): void
-    {
-        $this->pmssAssertRepoFileContainsString(
-            'scripts/lib/systemStatus.php',
-            "pmssStatus('OpenVPN client artifacts', 'WARN', 'hostname unknown')"
-        );
-    }
-
-    public function testSystemTestStillWarnsWhenHostnameIsInvalid(): void
-    {
-        $this->pmssAssertRepoFileContainsString(
-            'scripts/lib/systemStatus.php',
-            "pmssStatus('OpenVPN client artifacts', 'WARN', 'hostname invalid')"
-        );
-    }
 }

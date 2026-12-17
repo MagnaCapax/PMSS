@@ -32,6 +32,15 @@ final class TorrentClientsDefaultLinksTest extends TestCase
         return [$home, $store, $ops];
     }
 
+    /** Mode 0000 does not stop root from reading, so the case refuses to run as root instead of failing on a later assertion. */
+    private function makeUnreadable(string $path): void
+    {
+        $this->assertTrue(!function_exists('posix_geteuid') || posix_geteuid() !== 0, 'root reads mode 0000 files: run this test as an unprivileged account');
+        $this->assertTrue(chmod($path, 0000));
+        clearstatcache(true, $path);
+        $this->assertFalse(is_readable($path), $path.' must be unreadable for this account');
+    }
+
     public function testNeverSwitchedAccountGetsCatalogDefaultIdempotently(): void
     {
         [$home, $store, $ops] = $this->fixture();
@@ -59,7 +68,7 @@ final class TorrentClientsDefaultLinksTest extends TestCase
             elseif ($kind === 'directory') mkdir($custom);
             elseif ($kind === 'unreadable') {
                 copy($ops['rtorrentCustomSkeleton'], $custom);
-                chmod($custom, 0000);
+                $this->makeUnreadable($custom);
             } else symlink($kind === 'symlink' ? $ops['rtorrentCustomSkeleton'] : $home.'/missing', $custom);
             try {
                 $this->assertTrue(\pmssTorrentClientsUserLinksConverge('t', $home, $ops));
@@ -76,7 +85,7 @@ final class TorrentClientsDefaultLinksTest extends TestCase
         foreach (['missing', 'unreadable'] as $kind) {
             [$home, $store, $ops] = $this->fixture();
             if ($kind === 'missing') unlink($ops['rtorrentCustomSkeleton']);
-            else chmod($ops['rtorrentCustomSkeleton'], 0000);
+            else $this->makeUnreadable($ops['rtorrentCustomSkeleton']);
             try {
                 $this->assertTrue(\pmssTorrentClientsUserLinksConverge('t', $home, $ops));
                 $this->assertFalse(is_link($home.'/bin/rtorrent/default'));
@@ -98,7 +107,7 @@ final class TorrentClientsDefaultLinksTest extends TestCase
                 elseif ($kind === 'directory') mkdir($path);
                 elseif ($kind === 'unreadable') {
                     $this->pmssWriteFile($path, $marker);
-                    chmod($path, 0000);
+                    $this->makeUnreadable($path);
                 } elseif ($kind !== 'missing') symlink($kind === 'symlink'
                     ? dirname(__DIR__, 4).'/etc/skel/www/rutorrent/'.$file : $home.'/missing', $path);
                 try {

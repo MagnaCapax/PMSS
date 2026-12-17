@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../fixtures/HermesHandoffRenderTrait.php';
 require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssHermesRuntime.php';
 require_once dirname(__DIR__, 2).'/lighttpd/pikkumiesUi.php';
 require_once dirname(__DIR__, 2).'/nginxConfig/templates.php';
@@ -10,6 +11,8 @@ require_once dirname(__DIR__, 2).'/nginxConfig/userConfigsGenerate.php';
 /** Panel prefix and authentication contracts; fixtures run only on the testing VM. */
 final class HermesPanelRouteTest extends TestCase
 {
+    use HermesHandoffRenderTrait;
+
     public function testOnlyAnAccountOnTheExistingServerOriginCanBeConfigured(): void
     {
         $this->assertSame('https://node.example.com/user-qafix01/hermes/', \pmssHermesPanelUrl('qafix01', 'node.example.com'));
@@ -52,7 +55,17 @@ final class HermesPanelRouteTest extends TestCase
         $this->assertStringContainsString('"/user-##username/" =>', $template);
         foreach ([['../qafix01', 24000], ['qafix01', 443], ['qafix01', 65536]] as $case)
             $this->assertSame('', \pmssLighttpdHermesUiBlock($case[0], $case[1]));
-        $this->pmssAssertRepoFileNotContainsString('scripts/lib/lighttpd/configRender.php', 'pmss-install.status', 'the route must exist before install');
+    }
+
+    /** The route is rendered from the reserved port alone: an account with no installed Hermes already gets it, one without a reservation does not. */
+    public function testRouteIsRenderedFromTheReservedPortBeforeAnyInstall(): void
+    {
+        $script = 'namespace HermesRouteFixture; define("PMSS_TEST_MODE", true); '
+            .'function pmssReadRegularFileNetworkPort($path) { return $path === "/etc/seedbox/runtime/ports/media-stack-hermes-fixtur01" ? 24000 : null; } '
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/configRender.php', 'HermesRouteFixture')
+            .'$template = \\file_get_contents('.var_export($this->pmssRepoPath('etc/seedbox/config/template.lighttpd'), true).'); '
+            .'echo json_encode(array_map(static function ($user) use ($template) { return strpos(pmssLighttpdRenderUserConfig($template, $user, 31234, 0, 0, ["maxProcs" => 2, "children" => 6]), "^/user-".$user."/hermes/") !== false; }, ["fixtur01", "fixtur02"]));';
+        $this->assertSame([true, false], $this->pmssRunInlinePhpJson($script));
     }
 
     public function testNginxCorrectsLighttpdResponseMappingWithoutRewritingUpstreamCode(): void
@@ -88,19 +101,42 @@ final class HermesPanelRouteTest extends TestCase
         }
         // The legacy Deluge path also reaches lighttpd outside auth.require.
         $this->assertSame(1, preg_match('~location /deluge-##username/ \{[^}]*proxy_hide_header WWW-Authenticate;~', $template));
-        $public = \pmssNginxUserSubdomainTemplates()['public'];
-        $this->assertSame(2, substr_count($public, 'proxy_hide_header WWW-Authenticate;'));
-        foreach (['scripts/lib/nginxConfig/setup.php', 'scripts/lib/nginxConfig/setupAccountUi.php', 'scripts/lib/nginxConfig/userConfigsGenerate.php'] as $path) {
-            $this->pmssAssertRepoFileContainsAndOmitsStrings($path, [], ['pmssHermesUiNginxBlock(', 'pmssHermesUiDefaultNginxBlock(']);
-        }
+        $this->assertStringContainsString('proxy_hide_header WWW-Authenticate;', \pmssNginxUserSubdomainTemplates()['public']);
     }
 
+    /** The handoff page serves origin-based URLs, takes the one-time token only from the URL fragment and is delivered to existing accounts. */
     public function testHandoffUsesOriginBasedUrlsAndOnlyASingleUseFragment(): void
     {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('etc/skel/www/hermesLogin.php', ['new URL(base, location.origin)', "new URL(base + 'login', location.origin)",
-            "new URL(base + '__pmss-session', location.origin)", "history.replaceState(null, '', location.pathname)",
-            '/^#token=([0-9a-f]{64})$/', "credentials:'same-origin'", 'Referrer-Policy: no-referrer'], ['location.href)', '?token=']);
-        $this->pmssAssertRepoFileContainsString('scripts/lib/update/users/filesystem.php', "'www/hermesLogin.php'");
+        $page = $this->pmssRenderHermesHandoff('fixtur01');
+        $this->assertSame([200, '/user-fixtur01/hermes/'], [$page['status'], $page['base']], $page['body']);
+
+        // Nothing leaves the page by referrer, and the one script it runs is the one its policy allows by hash.
+        $this->assertSame([], array_diff(['Referrer-Policy: no-referrer', 'Cache-Control: no-store'], $page['headers']));
+        $policy = array_values(array_filter($page['headers'], static function (string $header): bool { return strpos($header, 'Content-Security-Policy:') === 0; }));
+        $this->assertSame(1, count($policy));
+        $this->assertStringContainsString("script-src 'sha256-".base64_encode(hash('sha256', $page['script'], true))."'", $policy[0]);
+        $this->assertStringContainsString("default-src 'none'", $policy[0]);
+
+        // The token is read from the fragment only, removed from the address bar, and sent to the account's own origin.
+        foreach (['new URL(base, location.origin)', "new URL(base + 'login', location.origin)", "new URL(base + '__pmss-session', location.origin)",
+            "history.replaceState(null, '', location.pathname)", '/^#token=([0-9a-f]{64})$/', "credentials:'same-origin'"] as $needle) {
+            $this->assertStringContainsString($needle, $page['script']);
+        }
+        foreach (['?token=', 'location.href'] as $forbidden) {
+            $this->assertFalse(strpos($page['script'], $forbidden) !== false, $forbidden);
+        }
+        // A name that is not a panel account name gets no page at all.
+        $refused = $this->pmssRenderHermesHandoff('Not An Account');
+        $this->assertSame([403, ''], [$refused['status'], $refused['body']]);
+
+        // An update delivers the page to an account that already exists.
+        $home = $this->pmssMakeTempDir('pmss-hermes-handoff-home-');
+        $skeleton = $this->pmssMakeTempDir('pmss-hermes-handoff-skel-');
+        $this->pmssWriteFile($skeleton.'/www/hermesLogin.php', $this->pmssReadRepoFile('etc/skel/www/hermesLogin.php'));
+        $this->pmssEnsureDir($home.'/fixtur01');
+        $this->pmssRunInlinePhp('require '.var_export($this->pmssRepoPath('scripts/lib/update.php'), true).'; require '.var_export($this->pmssRepoPath('scripts/lib/update/users.php'), true)
+            .'; pmssUserApplySkeletonFiles(["user" => "fixtur01", "home" => getenv("PMSS_HOME_DIR")."/fixtur01"]);', ['PMSS_HOME_DIR' => $home, 'PMSS_SKEL_DIR' => $skeleton], '2>&1');
+        $this->assertSame($this->pmssReadRepoFile('etc/skel/www/hermesLogin.php'), $this->pmssReadFileOrEmpty($home.'/fixtur01/www/hermesLogin.php'));
     }
 
     public function testSessionCookieMustMatchTheNativePanelPrefixAndSecurityAttributes(): void

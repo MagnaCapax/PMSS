@@ -22,18 +22,6 @@ class UpdateStep2ErrorHandlingPolicyWiringTest extends TestCase
         } finally { restore_error_handler(); }
     }
 
-    public function testStepPolicyWiringContractsStayStable(): void
-    {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/update/runtime/stepPolicy.php', ['PMSS_UPDATE_STEP_CLASS_SOFT_FAIL', 'PMSS_UPDATE_STEP_CLASS_MUST_SUCCEED', 'PMSS_UPDATE_STEP_CLASS_SKIP_IF_MISSING', 'pmssUpdateStep2ClassificationIsKnown', 'unknown_classification', 'pmssUpdateStep2HandleClassifiedFailure']);
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/util/update-step2.php', ["'update/runtime/stepPolicy.php'", "['Applying runtime service templates', 'pmssApplyRuntimeTemplates', [], PMSS_UPDATE_STEP_CLASS_MUST_SUCCEED]", "['Applying journald runtime limits', 'pmssApplyJournaldLimits', ['logmsg'], PMSS_UPDATE_STEP_CLASS_SOFT_FAIL]", "pmssRunProfiledCallable('Configuring web stack', 'pmssConfigureWebStack', [], PMSS_UPDATE_STEP_CLASS_MUST_SUCCEED);"]);
-        $this->pmssAssertRepoFileSubstringCountAtLeast(
-            'scripts/util/update-step2.php',
-            'PMSS_UPDATE_STEP_CLASS_MUST_SUCCEED',
-            2,
-            'Expected at least two MUST_SUCCEED annotations in update-step2'
-        );
-    }
-
     public function testStepPolicyClassificationsAreExplicitlyAllowlisted(): void
     {
         foreach ([

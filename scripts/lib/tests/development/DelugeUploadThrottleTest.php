@@ -157,13 +157,57 @@ PHP;
 
     public function testWatchdogComparesThenStopsThenWrites(): void
     {
+        // A running daemon whose throttle is out of date is compared, stopped, and only then is its config written
+        // (deluged would overwrite the file on exit); an up-to-date running daemon is left running.
+        $stale = $this->observeDelugeWatchdog(true, true);
+        $this->assertSame([['needs', true], ['stop', 15, 'deluged'], ['stop', 15, 'deluge-web'],
+            ['apply', 'pmssDelugeApplyManagedConfig', false], ['apply', 'pmssDelugeApplyUploadThrottle', false],
+            ['result', ['deluged' => false]]], $stale);
+        $current = $this->observeDelugeWatchdog(true, false);
+        $this->assertSame([['needs', false], ['apply', 'pmssDelugeApplyManagedConfig', true], ['apply', 'pmssDelugeApplyUploadThrottle', true],
+            ['result', ['deluged' => true]]], $current);
+        $stopped = $this->observeDelugeWatchdog(false, true);
+        $this->assertSame([['apply', 'pmssDelugeApplyManagedConfig', false], ['apply', 'pmssDelugeApplyUploadThrottle', false],
+            ['result', ['deluged' => false]]], $stopped);
+    }
+
+    /** Run scripts/cron/checkDelugeInstances.php's per-account callback for fixtur01, with every process action recorded. */
+    private function observeDelugeWatchdog(bool $running, bool $needsUpdate): array
+    {
         $source = $this->pmssReadRepoFile('scripts/cron/checkDelugeInstances.php');
-        $this->assertOrderedStrings(['pmssDelugeUploadThrottleNeedsUpdate($thisUser)',
-            'pmssTorrentClientNativeStop($thisUser',
-            "pmssUserWatchdogProcessRunning(\$thisUser, 'deluged'))",
-            "'pmssDelugeApplyManagedConfig'", "'pmssDelugeApplyUploadThrottle'"], $source);
-        $this->assertStringContainsString("return ['deluged' => true, 'deluge-web' => true];", $source);
-        $this->pmssAssertRepoFileContainsString('scripts/lib/user/deluge.php',
-            'pmssDelugeUploadThrottleRecordWrite($username, $throttle)');
+        $source = substr($source, strpos($source, '<?php') + 5);
+        $source = preg_replace('/^require_once [^\n]+;\n/m', '', $source);
+        $script = 'namespace { function pmssDelugeUploadThrottleNeedsUpdate($user) { return $GLOBALS["needsUpdate"]; } } namespace DelugeCronFixture { '
+            .'$GLOBALS["running"] = '.var_export($running, true).'; $GLOBALS["needsUpdate"] = '.var_export($needsUpdate, true).';'.<<<'PHP'
+function record(...$event) { $GLOBALS['events'][] = $event; }
+function pmssCronLockAcquire(...$args) { return true; }
+function pmssUserWatchdogServiceSpec(...$args) { return $args; }
+function pmssBuildUserServiceShellCommand(...$args) { return ''; }
+function pmssUserWatchdogRunService($label, $enable, $processes, $parked, $specs, $callback, $library) { record('result', $callback('fixtur01')); }
+function pmssDelugeCredentialReadyForStart($user) { return true; }
+function pmssUserWatchdogProcessRunning($user, $process) { return $GLOBALS['running']; }
+function pmssUserWatchdogRestartProcessesIf($user, $running, $processes, $needs, $message, $signal = 9, $terminator = null) {
+    if (!$running) return $running;
+    $need = $needs();
+    record('needs', $need);
+    if (!$need) return $running;
+    $terminator();
+    $GLOBALS['running'] = false;
+    return false;
+}
+function pmssTorrentClientNativeStopPids($user, $client, $options = []) { return [1]; }
+function pmssTorrentClientNativeStop($user, $client, $signal, $options = []) { record('stop', $signal, $options['processName'] ?? 'deluged'); }
+function pmssUserWatchdogTerminateProcessesWithGrace($user, $processes) { record('terminate'); }
+function pmssDelugeHostlistSyncLocalclientPassword($user) { return false; }
+function pmssUserWatchdogApplyManagedConfigWhenStopped($user, $running, $function) { record('apply', $function, $running); }
+function pmssUserLog($user, $message) {}
+$GLOBALS['events'] = [];
+register_shutdown_function(static function () { echo json_encode($GLOBALS['events']); });
+PHP;
+        $script .= 'eval('.var_export('namespace DelugeCronFixture;'.$source, true).'); }';
+        $run = $this->pmssExecInlinePhp($script);
+        $events = json_decode((string) end($run['lines']), true);
+        $this->assertTrue(is_array($events), 'deluge watchdog fixture run failed: '.str_replace("\n", ' // ', substr($run['output'], 0, 1200)));
+        return $events;
     }
 }

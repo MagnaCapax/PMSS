@@ -46,22 +46,44 @@ final class AddUserFatalPathCharacterizationTest extends TestCase
         $this->assertStringContainsString('ERROR: Invalid username "fixtur01/evil": slash not allowed', $result['stderr']);
     }
 
-    public function testAddUserWrapperDropsLegacyFatalFunctionExistsGuards(): void
+    /** Provisioning stops with a fatal exit when the nginx config is not there after regeneration; a present one lets it finish. */
+    public function testUserConfigApplyAbortsWhenTheNginxConfigIsMissingAfterRegeneration(): void
     {
-        $source = $this->pmssReadRepoFile('scripts/addUser.php');
-
-        $this->assertStringContainsAndOmitsStrings(['pmssAddUserFatalExit('], ["function_exists('logProvisionMessage')", "function_exists('finalizeProvision')"], $source);
+        $home = $this->pmssMakeTempDir('pmss-adduser-apply-');
+        $script = <<<'PHP'
+namespace AddUserApplyFixture;
+class users { public function addUser($name, $payload) { $GLOBALS['calls'][] = ['addUser', $name]; } }
+function pmssEnsureIntelRenderNodeDenies($logger) { $GLOBALS['calls'][] = ['render-node-policy']; }
+function runProvisionStep($description, $command, $logCommand = null, $stdin = null) { $GLOBALS['calls'][] = ['step', $description]; return 0; }
+function pmssAddUserRunRequiredProvisionStep($description, $command, $failure, $code, $logCommand = null, $stdin = null) { runProvisionStep($description, $command); }
+function pmssAddUserFatalExit($status, $detail, $message) { $GLOBALS['calls'][] = ['fatal', $message]; throw new \RuntimeException($message); }
+function logProvisionMessage($message) {}
+function pmssUpdateQbittorrentPassword($user, $password) { $GLOBALS['calls'][] = ['password-sync', $user]; return true; }
+function is_file($path) { return $path === '/etc/nginx/users/fixtur01' && !empty($GLOBALS['nginxConfigPresent']); }
+PHP;
+        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/add/userConfigApply.php', 'AddUserApplyFixture');
+        $script .= <<<'PHP'
+$runs = [];
+foreach ([false, true] as $present) {
+    $GLOBALS['nginxConfigPresent'] = $present;
+    $GLOBALS['calls'] = [];
+    try {
+        pmssAddUserUserConfigApply(new users(), ['name' => 'fixtur01', 'memory' => 1024, 'quota' => 100, 'password' => 'fixture-credential'], getenv('FIXTURE_HOME'));
+    } catch (\RuntimeException $stop) {
     }
-
-    public function testUserConfigApplyUsesSharedFatalHelperForNginxGuard(): void
-    {
-        $source = $this->pmssReadRepoFile('scripts/lib/user/add/userConfigApply.php');
-
-        $this->assertStringContainsAndOmitsStrings(
-            ["pmssAddUserFatalExit('FAIL', 'nginx config missing after regeneration; aborting provisioning', 'nginx_config_missing');"],
-            ["finalizeProvision('FAIL', 'nginx_config_missing', 1)"],
-            $source
-        );
+    $runs[] = $GLOBALS['calls'];
+}
+echo json_encode($runs);
+PHP;
+        [$missing, $present] = $this->pmssRunInlinePhpJson($script, ['FIXTURE_HOME' => $home]);
+        $steps = static function (array $calls): array {
+            return array_values(array_map(static function ($call) { return $call[1] ?? $call[0]; }, array_filter($calls, static function ($call) { return $call[0] === 'step'; })));
+        };
+        $this->assertSame(['nginx_config_missing'], array_values(array_map(static function ($call) { return $call[1]; }, array_filter($missing, static function ($call) { return $call[0] === 'fatal'; }))));
+        $this->assertTrue(in_array('Regenerate nginx config', $steps($missing), true), 'the nginx config was regenerated first');
+        $this->assertSame([], array_filter($missing, static function ($call) { return $call[0] === 'password-sync'; }), 'nothing continues after the abort');
+        $this->assertSame([], array_filter($present, static function ($call) { return $call[0] === 'fatal'; }));
+        $this->assertSame([['password-sync', 'fixtur01']], array_values(array_filter($present, static function ($call) { return $call[0] === 'password-sync'; })));
     }
 
     /**

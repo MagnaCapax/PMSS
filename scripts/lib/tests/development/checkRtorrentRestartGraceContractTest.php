@@ -7,37 +7,21 @@ class checkRtorrentRestartGraceContractTest extends TestCase
 {
     public function testSingleInstanceLockHandleIsRetained(): void
     {
-        // The lock-acquire result MUST be assigned to a variable that lives for
-        // the whole run. A bare `pmssLockFileAcquire(...) === false` discards the
-        // returned stream handle, PHP closes the fd at statement end, and the
-        // flock releases immediately — making the single-instance guard a no-op
-        // (regression fixed 2026-06-10; the */2min watchdog has no external flock
-        // wrapper, so this in-script lock is the only concurrency guard).
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/cron/checkRtorrent.php', [
-            "\$pmssCheckRtorrentLock = pmssCronLockAcquire('checkRtorrent'",
-            'pmssCheckRtorrentLog($message, false, $debug);',
-        ]);
+        // A bare lock call would discard the handle, PHP closes the stream at statement end and the flock is gone
+        // while the run is still going (regression fixed 2026-06-10; this in-script lock is the only guard).
+        $result = $this->observeCheckRtorrent(['owner' => 'root']);
+        $this->assertSame(['held'], array_column(array_filter($result['events'], static function (array $event): bool { return $event[0] === 'lock'; }), 1));
     }
 
     public function testTamperDetectionRunsBeforeProcessStateBranches(): void
     {
-        // Every process-state branch below the tamper check continues out of
-        // the loop iteration; the check must therefore run BEFORE them or it
-        // is unreachable and /root/changedConfigs silently never reports
-        // (regression caught 2026-06-10 during the watchdog refactor).
-        $this->pmssAssertRepoFileContract('scripts/cron/checkRtorrent.php', [
-            'required' => [
-                "pmssCheckRtorrentPublishChangedConfigReport(\$changedConfig, '/root/changedConfigs', \$debug);",
-            ],
-            'ordered' => [[
-                'needles' => [
-                    "} elseif (function_exists('posix_getpwuid')) {",
-                    "\$changedConfig[] = \$user.' -> '.\$owner['name'];",
-                    '$executor = rtorrentProcessExecutorPids($user);',
-                ],
-                'missingPrefix' => 'checkRtorrent tamper detection contract missing: ',
-            ]],
-        ]);
+        // The process is missing, so the loop iteration continues out of the missing-process branch; the report
+        // of a config the account now owns must still be published (it silently never ran once, 2026-06-10).
+        $tampered = $this->observeCheckRtorrent(['owner' => 'fixtur01']);
+        $this->assertSame([['report', ['fixtur01 -> fixtur01'], '/root/changedConfigs']], array_values(array_filter($tampered['events'], static function (array $event): bool { return $event[0] === 'report'; })));
+        $this->assertTrue(in_array(['missing', 'fixtur01'], $tampered['events'], true), 'the missing-process branch ran for the same account');
+        $clean = $this->observeCheckRtorrent(['owner' => 'root']);
+        $this->assertSame([['report', [], '/root/changedConfigs']], array_values(array_filter($clean['events'], static function (array $event): bool { return $event[0] === 'report'; })));
     }
 
     /** Run the real restart script with the executor lock held and the run stamp set to $stamp (null: no file). */
@@ -94,52 +78,46 @@ PHP
         $this->assertSame(['launches' => 1, 'error' => null], $this->runRestartWithStamp((time() - 3600)."\n"), 'stale with newline');
     }
 
-    public function testRestartGraceKeepsSharedHelperLaunchAndMarkers(): void
+    /** Run scripts/cron/checkRtorrent.php for one account with its helpers recorded; the lock is a real flock held by the stand-in. */
+    private function observeCheckRtorrent(array $case): array
     {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/cron/checkRtorrent.php', [
-            'pmssCheckRtorrentHandleMissingProcess(',
-            'pmssCheckRtorrentHandleAliveProcess(',
-            'PMSS_RTORRENT_MISSING_GRACE',
-            'PMSS_RTORRENT_START_FAILURE_SESSION_RESET',
-            'PMSS_RTORRENT_START_FAILURE_ESCALATE',
-            'PMSS_RTORRENT_UNRESPONSIVE_GRACE',
-            'PMSS_RTORRENT_ACCEPT_QUEUE_WEDGE_CYCLES',
-        ], ["@passthru('/scripts/startRtorrent "]);
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/rtorrent/process.php', [
-            "require_once __DIR__.'/watchdogState.php';",
-            "require_once __DIR__.'/processLifecycle.php';",
-        ]);
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/rtorrent/processLifecycle.php', [
-            'function rtorrentProcessStart(',
-            'rtorrentProcessWriteStateFile(rtorrentProcessRestartMarkerPath($user), $now);',
-        ]);
-        $this->pmssAssertRepoFileContainsString('scripts/lib/rtorrent/watchdog.php', "require_once __DIR__.'/watchdogProcessFlow.php';");
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/rtorrent/watchdogProcessFlow.php', [
-            "require_once __DIR__.'/watchdogEscalation.php';",
-            "require_once __DIR__.'/watchdogMissing.php';",
-            "require_once __DIR__.'/watchdogScgi.php';",
-        ]);
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/rtorrent/watchdogState.php', [
-            "require_once __DIR__.'/watchdogEscalation.php';",
-            "require_once __DIR__.'/watchdogScgi.php';",
-        ]);
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/rtorrent/watchdogMissing.php', [
-            'function pmssCheckRtorrentHandleMissingProcess(',
-            "rtorrentProcessStart(\$user, \$logCallback, \$state['startMarker'])",
-            'persistent start failure recovery: reset session directory',
-        ]);
-        $this->pmssAssertRepoFileContainsString('scripts/lib/rtorrent/watchdogEscalation.php',
-            'persistent start failure escalated; leaving retry disabled for external monitoring');
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/rtorrent/watchdogScgi.php', [
-            'function pmssCheckRtorrentHandleAliveProcess(',
-            'rtorrentProcessUnresponsiveGraceState($restartMarker, $unresponsiveGrace)',
-            "time() - \$graceState['restartAge']",
-            '$effectiveGrace = $graceState[\'grace\'];',
-            'rtorrentProcessScgiUnresponsiveDecision(',
-            'function rtorrentProcessUnresponsiveGraceState(',
-            '$restartAge < 7200',
-            '$restartAge < 14400',
-            'max($baseGrace, $restartAge < 7200 ? 600 : 1200)',
-        ]);
+        $source = $this->pmssReadRepoFile('scripts/cron/checkRtorrent.php');
+        $source = substr($source, strpos($source, '<?php') + 5);
+        $source = preg_replace('/^\h*require_once [^\n]+;\n/m', '', $source);
+        $case['lock'] = $this->pmssMakeTempDir('pmss-check-lock-').'/lock';
+        $script = 'namespace CheckRtorrentFixture;$GLOBALS["case"] = '.var_export($case, true).';'.<<<'PHP'
+function record(...$event) { $GLOBALS['events'][] = $event; }
+function pmssCliArgvDebugSplit($argv) { return [false]; }
+function pmssCronLockAcquire($name, $onBusy = null) { $handle = fopen($GLOBALS['case']['lock'], 'c'); flock($handle, LOCK_EX | LOCK_NB); return $handle; }
+function pmssCheckRtorrentLog(...$args) {}
+function pmssCheckRtorrentLogBoth(...$args) {}
+function pmssListManagedUsersResult($path) {
+    $probe = fopen($GLOBALS['case']['lock'], 'c');
+    record('lock', flock($probe, LOCK_EX | LOCK_NB) ? 'free' : 'held');
+    return ['exitCode' => 0, 'users' => ['fixtur01']];
+}
+function pmssDirEnsureExists($dir, $mode) { return true; }
+function is_dir($path) { return true; }
+function is_link($path) { return false; }
+function is_file($path) { return substr($path, -4) !== 'able'; }
+function pmssUserServicesParked($user) { return false; }
+function pmssUserWatchdogBackoffActive($user, $service) { return false; }
+function posix_getpwuid($uid) { return ['name' => $GLOBALS['case']['owner']]; }
+function fileowner($path) { return 1001; }
+function rtorrentProcessExecutorPids($user) { return ['php' => [], 'screen' => [], 'all' => []]; }
+function pmssUserWatchdogProcessPids($user, $pattern) { return []; }
+function rtorrentProcessWatchdogStatePaths($dir, $user) { return []; }
+function rtorrentProcessClearResolvedWatchdogState($state, $rtorrent, $executor) {}
+function pmssCheckRtorrentHandleMissingProcess($user, ...$rest) { record('missing', $user); }
+function pmssCheckRtorrentPublishChangedConfigReport($changed, $path, $debug) { record('report', $changed, $path); }
+$GLOBALS['events'] = [];
+register_shutdown_function(static function () { echo json_encode(['events' => $GLOBALS['events']]); });
+$argv = ['checkRtorrent.php'];
+PHP;
+        $script .= 'eval('.var_export('namespace CheckRtorrentFixture;'.$source, true).');';
+        $run = $this->pmssExecInlinePhp($script);
+        $result = json_decode((string) end($run['lines']), true);
+        $this->assertTrue(is_array($result) && $result['events'] !== [], 'checkRtorrent fixture run failed: '.str_replace("\n", ' // ', substr($run['output'], 0, 1200)));
+        return $result;
     }
 }

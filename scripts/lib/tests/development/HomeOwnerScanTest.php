@@ -456,20 +456,33 @@ class HomeOwnerScanTest extends TestCase
 
     public function testRootRunCommitPublishesRootOnlyFilesAndUnknownKeepsTheState(): void
     {
-        if (!function_exists('posix_geteuid') || posix_geteuid() !== 0) {
-            throw new SkipTest('root is needed to create root-owned files; the QA VM lane runs this');
-        }
         $dir = $this->pmssMakeTempDir('pmss-home-owner-commit-').'/ownership-scan';
         $out = $this->runFixture($this->homeFixture(), ['homes' => []], self::pmssMakeCallbacks(['now' => 7000])['now']);
-        $this->assertTrue(\pmssHomeOwnerScanCommit($dir, $out, 7000));
-        foreach (['summary.json' => 0600, 'state.json' => 0600, 'events.jsonl' => 0600] as $file => $mode) {
-            $this->assertSame($mode, fileperms($dir.'/'.$file) & 0777, $file);
+        // The commit chowns to root, so it runs as root: for real on a root test machine, else inside a user namespace
+        // where the caller maps to root (the files then belong to the caller outside it).
+        $script = 'require_once '.var_export($this->pmssRepoPath('scripts/lib/user/homeOwnerScan.php'), true).';'
+            .'$dir = '.var_export($dir, true).'; $report = ["committed" => pmssHomeOwnerScanCommit($dir, '.var_export($out, true).', 7000)];'
+            .'foreach (["summary.json", "state.json", "events.jsonl"] as $file) { $report["files"][$file] = [fileperms($dir."/".$file) & 0777, fileowner($dir."/".$file)]; }'
+            .'$report["dir"] = [fileperms($dir) & 0777, fileowner($dir)]; $before = file_get_contents($dir."/state.json");'
+            .'$report["unknown"] = pmssHomeOwnerScanUnknown($dir, 8000, "home-not-mounted");'
+            .'$summary = json_decode((string) file_get_contents($dir."/summary.json"), true);'
+            .'$report["summary"] = [$summary["status"] ?? null, $summary["reason"] ?? null]; $report["stateKept"] = $before === file_get_contents($dir."/state.json");'
+            .'echo json_encode($report);';
+        $prefix = function_exists('posix_geteuid') && posix_geteuid() === 0 ? '' : 'unshare -Ur ';
+        if ($prefix !== '' && $this->pmssExecShellCommand($prefix.'true')['rc'] !== 0) {
+            throw new SkipTest('needs root or a user namespace (unshare -Ur) to create root-owned files');
         }
-        $this->assertSame(0700, fileperms($dir) & 0777);
-        $before = file_get_contents($dir.'/state.json');
-        $this->assertTrue(\pmssHomeOwnerScanUnknown($dir, 8000, 'home-not-mounted'));
-        $summary = json_decode((string) file_get_contents($dir.'/summary.json'), true);
-        $this->assertSame(['unknown', 'home-not-mounted'], [$summary['status'], $summary['reason']]);
-        $this->assertSame($before, file_get_contents($dir.'/state.json'));
+        // PMSS_HOME_DIR keeps a temp dir that lives under a real /home out of the account-home rules, which are not what is tested here.
+        $run = $this->pmssExecShellCommand($prefix.$this->pmssBuildInlinePhpCommand($script), ['PMSS_HOME_DIR' => '/srv/pmss-fixture-home']);
+        $report = json_decode((string) end($run['lines']), true);
+        $this->assertTrue(is_array($report), 'the commit could not run as root (needs root or a user namespace): '.str_replace("\n", ' // ', substr($run['output'], 0, 600)));
+        $this->assertTrue($report['committed'], 'commit refused: '.json_encode($report).' '.str_replace("\n", ' // ', substr($run['output'], 0, 900)));
+        foreach (['summary.json', 'state.json', 'events.jsonl'] as $file) {
+            $this->assertSame([0600, 0], $report['files'][$file], $file.' is private and root-owned');
+        }
+        $this->assertSame([0700, 0], $report['dir']);
+        $this->assertTrue($report['unknown']);
+        $this->assertSame(['unknown', 'home-not-mounted'], $report['summary']);
+        $this->assertTrue($report['stateKept'], 'an unknown summary leaves the state alone');
     }
 }
