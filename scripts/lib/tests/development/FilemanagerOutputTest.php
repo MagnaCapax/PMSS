@@ -16,7 +16,7 @@ class FilemanagerOutputTest extends TestCase
         'x."});x6();({y:"', "javascript:x7().txt",
     ];
 
-    /** Render one request in a separate process and return its output. */
+    /** Render one request in a separate process; bridge the global recursive callback for namespaced loads. */
     private function render(string $home, array $get, array $post = [], string $systemValues = ''): string
     {
         $script = sprintf(
@@ -33,7 +33,7 @@ PHP,
             var_export(base64_encode(serialize($get + ['p' => ''])), true),
             var_export(base64_encode(serialize($post)), true),
             $systemValues === '' ? 'require '.var_export($this->pmssRepoPath('etc/skel/www/filemanager.php'), true).';'
-                : 'eval("namespace FmFixture; use RecursiveIteratorIterator, RecursiveDirectoryIterator, RegexIterator, EmptyIterator, SplFileInfo, FilesystemIterator, ZipArchive, PharData, Exception;".'.var_export($systemValues, true).'.substr(file_get_contents('.var_export($this->pmssRepoPath('etc/skel/www/filemanager.php'), true).'), 5));'
+                : 'function fm_object_to_array($obj) { return \FmFixture\fm_object_to_array($obj); } eval("namespace FmFixture; use RecursiveIteratorIterator, RecursiveDirectoryIterator, RegexIterator, EmptyIterator, SplFileInfo, FilesystemIterator, ZipArchive, PharData, Exception;".'.var_export($systemValues, true).'.substr(file_get_contents('.var_export($this->pmssRepoPath('etc/skel/www/filemanager.php'), true).'), 5));'
         );
         // The size helper's stat command writes to stderr for a name that is not valid UTF-8.
         $run = $this->pmssExecInlinePhp($script, [], '2>/dev/null');
