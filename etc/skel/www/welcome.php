@@ -921,12 +921,12 @@ function pmssWelcomeQuotaInfoRead() {
     return is_array($quotaInfo) ? $quotaInfo : array();
 }
 
-function pmssWelcomeVendorRead() {
+function pmssWelcomeVendorRead($path = '/etc/seedbox/config/vendor') {
     $vendorDefault = array(
         'name' => 'Pulsed Media'
     );
 
-    $vendor = pmssCustomerSerializedArrayFileRead('/etc/seedbox/config/vendor', 4096);
+    $vendor = pmssCustomerSerializedArrayFileRead($path, 4096);
     if (!is_array($vendor) || empty($vendor) || empty($vendor['name'])) {
         return $vendorDefault;
     }

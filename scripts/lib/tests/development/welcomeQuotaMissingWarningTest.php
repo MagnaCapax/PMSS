@@ -55,27 +55,37 @@ final class welcomeQuotaMissingWarningTest extends TestCase
 
     public function testWelcomeSourceContractsUseSafeCustomerHelpers(): void
     {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('etc/skel/www/welcome.php', [
-            "\$fields['hardLimit'] == 0 || \$fields['totalSpace'] == 0",
-            'Deluge Web UI password:',
-            'pmssDelugeServicePasswordRotate((string) $username)',
-            "pmssCustomerSerializedArrayFileRead('/etc/seedbox/config/vendor', 4096)",
-        ], [
-            '$freeSpace == 0',
-            '|| $usedBytes == 0',
-            'Deluge password: <b>',
-            'pmssDelugeAuthWriteLocalclientPassword($delugeAuthPath, $newDelugePassword)',
-            '$vendor = @unserialize($vendor)',
-            'function quotaCreateSection(',
-            'function trafficCreateSection(',
-        ]);
+        $dir = $this->pmssMakeTempDir('pmss-welcome-helpers-');
+        $fixture = $this->welcomeViewFixture($dir.'/welcome.php');
+        // The vendor file is customer-served: only a small serialized array that names a vendor is used.
+        $vendors = ['array' => serialize(['name' => 'Fixture Vendor', 'url' => 'https://example.invalid']),
+            'object' => serialize(['name' => new \stdClass()]), 'oversize' => serialize(['name' => str_repeat('x', 5000)]),
+            'nameless' => serialize(['url' => 'https://example.invalid']), 'garbage' => 'not serialized'];
+        foreach ($vendors as $case => $content) $this->pmssWriteFile($dir.'/vendor-'.$case, $content);
+        $read = $this->pmssRunInlinePhpRequireJson($fixture, '$out = array(); foreach (array('.implode(',', array_map('var_export', array_keys($vendors), array_fill(0, count($vendors), true)))
+            .', "missing") as $case) { $out[$case] = pmssWelcomeVendorRead('.var_export($dir.'/vendor-', true).'.$case); } echo json_encode($out);');
+        $default = ['name' => 'Pulsed Media'];
+        $this->assertSame(['array' => ['name' => 'Fixture Vendor', 'url' => 'https://example.invalid'], 'object' => $default, 'oversize' => $default,
+            'nameless' => $default, 'garbage' => $default, 'missing' => $default], $read);
+        // Rotating the Deluge password goes through the service helper only, and only for a marked POST; the page never writes the auth file.
+        $auth = $this->pmssWriteFile($dir.'/auth', "localclient:dummy-current:10\n");
+        $stub = 'function pmssDelugeServicePasswordRotate($user) { file_put_contents('.var_export($dir.'/calls', true).', "rotate ".$user."\n", FILE_APPEND); return "dummy-rotated"; }';
+        $state = $this->pmssRunInlinePhpRequireJson($fixture, $stub.'$_SERVER["REQUEST_METHOD"] = "POST"; $_SERVER["HTTP_X_REQUESTED_WITH"] = "XMLHttpRequest"; $_POST["delugePasswordRotate"] = "1";'
+            .'echo json_encode(pmssWelcomeDelugeStateBuild("fixtur01", '.var_export($auth, true).'));');
+        $this->assertSame("rotate fixtur01\n", file_get_contents($dir.'/calls'));
+        $this->assertSame(['canRotate' => true, 'passwordNotice' => 'Deluge password rotated. Re-login in Deluge Web UI with the new password below.', 'password' => 'dummy-current'], $state);
+        $this->assertSame("localclient:dummy-current:10\n", file_get_contents($auth));
+        $this->assertTrue(unlink($dir.'/calls'));
+        $this->pmssRunInlinePhpRequireJson($fixture, $stub.'echo json_encode(pmssWelcomeDelugeStateBuild("fixtur01", '.var_export($auth, true).'));');
+        $this->assertFalse(file_exists($dir.'/calls'), 'a plain visit rotates nothing');
+        // A used figure of zero is a valid quota, not a missing one.
+        $this->assertSame('ok', $this->renderWelcomeHome(array('hardLimit' => 100, 'totalSpace' => 50, 'usedBytes' => 0), null, 0)['quotaState']);
         $this->pmssAssertRepoFileContainsAndOmitsStrings('etc/skel/www/welcomeMemory.php', [
             '$readPressureStatus = pmssWebCgroupMemoryStatusRead();',
             '$memory[\'current\'] = (float) $readPressureStatus',
         ], [
             'systemctl show user-',
         ]);
-        $this->pmssAssertRepoFileNotContainsString('etc/skel/www/welcome.php', 'function '.'memory'.'CreateSection(');
     }
 
     public function testWelcomeRemoteFetchRejectsUnexpectedEndpoints(): void
