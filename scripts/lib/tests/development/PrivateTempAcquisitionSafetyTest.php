@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../runtime/filesystem.php';
 
 /** Exercise scripts/lib/runtime/filesystemTemp.php acquisition with memory-only filesystem faults. */
@@ -60,9 +61,7 @@ function chmod($path, $mode) { $GLOBALS['modes']['chmod'] = $mode; return operat
 function pmssPrivateTempDirRealpath($path, $prefix) { return operation('directory-verify') ? $path : null; }
 function rmdir($path) { $GLOBALS['cleanup'][] = 'rmdir'; $GLOBALS['node'] = null; return true; }
 PHP, [])
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as $case) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     $GLOBALS['failure'] = ($case['fault'] ?? '') === 'exception' ? new \RuntimeException('acquisition fault')
         : (($case['fault'] ?? '') === 'error' ? new \Error('acquisition fault') : null);
     $cleanupClass = $case['cleanupFault'] ?? null;
@@ -72,9 +71,7 @@ foreach ($cases as $case) {
         ? 'pmssCreatePrivateTempFile' : 'pmssCreatePrivateTempDir'), ['pmss-temp-']);
     $rows[] = [$result, $GLOBALS['node'], $GLOBALS['cleanup'], $GLOBALS['modes'],
         $caught === null ? null : get_class($caught), $caught === ($GLOBALS['cleanupFailure'] ?? $GLOBALS['failure'])];
-}
-echo json_encode($rows);
-PHP);
+PHP));
     }
 
     public function testFileResultsRetainOwnershipAndGuardedCleanup(): void

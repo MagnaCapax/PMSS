@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Isolated write-probe cleanup in etc/skel/www/index.php; run on testing machines. */
@@ -64,9 +65,7 @@ function unlink($path) {
 }
 PHP
             .substr($source, $start, $end - $start)
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$results = [];
-foreach ($cases as $case) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     foreach (caseKinds(['io' => 'I/O fault', 'close' => 'close fault', 'unlink' => 'unlink fault']) as $kind) {
         $GLOBALS['case'] = $case; $GLOBALS['phases'] = explode('-', $case);
         // Ordinary false-result cases do not inject exceptions.
@@ -76,10 +75,8 @@ foreach ($cases as $case) {
         foreach (['open' => 'io', 'write' => 'io', 'flush' => 'io', 'close' => 'close', 'unlink' => 'unlink'] as $step => $failure) {
             if (in_array($step, $GLOBALS['phases'], true)) $expectedFailure = $GLOBALS['faults'][$failure];
         }
-        $results[] = [$result, $caught === $expectedFailure, (bool) $live, $GLOBALS['events']];
+        $rows[] = [$result, $caught === $expectedFailure, (bool) $live, $GLOBALS['events']];
     }
-}
-echo json_encode($results);
-PHP));
+PHP)));
     }
 }

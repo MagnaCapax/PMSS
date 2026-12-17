@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 final class RuntimeCommandTimeoutLifetimeSafetyTest extends InputObservationTestCase
 {
@@ -99,9 +100,7 @@ function proc_terminate($process, $signal) {
 function microtime($asFloat) { return [100.0, 100.1, 101.1][min($GLOBALS['ticks']++, 2)]; }
 function usleep($usec) { step('sleep', null); }
 PHP
-        ).'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as $case) {
+        ).\pmssTestingCaseRowsSource($cases, <<<'PHP'
     [$operation, $retire] = $case;
     $running = $case[2] ?? true; $success = $case[3] ?? true;
     $kind = $case[4] ?? null;
@@ -115,9 +114,7 @@ foreach ($cases as $case) {
     } catch (\Throwable $error) { $caught = $error; }
     $rows[] = [$result, $events, \is_resource($process), $caught === $failure];
     if (\is_resource($process)) \fclose($process);
-}
-echo json_encode($rows);
-PHP
+PHP)
         );
     }
 }

@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/RuntimeCommandPipeTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class RuntimeCommandPipeReadSafetyTest extends RuntimeCommandPipeTestCase
 {
@@ -54,9 +55,7 @@ function fread($stream, $length) {
 }
 PHP
         )
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$results = [];
-foreach ($cases as $case) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     $pipes = pipesStart();
     $GLOBALS['steps'] = $case['steps']; $GLOBALS['eof'] = [1 => false, 2 => false]; $GLOBALS['selects'] = 0;
     [$observation, $mirroredOutput] = \pmssTestingStdoutCapture('pmssTestingOperationMessageCapture',
@@ -64,11 +63,9 @@ foreach ($cases as $case) {
             [$pipes, $case['timeout'], 100.0, $case['limit'], $case['mirror'], $case['diagnostic']]]);
     // Draining borrows the streams; observe ownership before shared fixture cleanup.
     $live = \pmssTestingStreamLeaksClose($pipes);
-    $results[] = [$observation, $GLOBALS['selects'], $GLOBALS['reads'], $live,
+    $rows[] = [$observation, $GLOBALS['selects'], $GLOBALS['reads'], $live,
         $mirroredOutput, $GLOBALS['mirroredError']];
-}
-echo json_encode($results);
-PHP));
+PHP)));
     }
 
     /** Build the expected capture from scripted reads, independently of polling and stream state. */

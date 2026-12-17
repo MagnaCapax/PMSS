@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/liveStats.php';
 
 /** Log-tail failures must not trigger full reads or leak their open stream. */
@@ -90,16 +91,12 @@ PHP
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
         // Exercise the shared inode matcher with injected metadata, rather than replacing it.
             , ['filesystemStream.php', '../liveStats.php'])
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$results = [];
-foreach ($cases as $case) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     foreach (caseFailures($case) as $failure) {
         [$result, $caught, $live] = \pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssLiveStatsLastLine', $GLOBALS['handles'], ['/fixture/log']);
-        $results[] = [$result, $caught === $failure, (bool) $live, $GLOBALS['events'], $GLOBALS['modes']];
+        $rows[] = [$result, $caught === $failure, (bool) $live, $GLOBALS['events'], $GLOBALS['modes']];
     }
-}
-echo json_encode($results);
-PHP));
+PHP)));
     }
 
     public function testTailReadStaysBoundedWhenTheLogGrows(): void

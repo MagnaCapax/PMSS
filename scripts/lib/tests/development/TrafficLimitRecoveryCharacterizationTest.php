@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/user/trafficLimit.php';
 
 /** Locks trafficLimitThrottle.php and trafficLimitReconcile.php with observations and actions stubbed. */
@@ -47,15 +48,11 @@ function pmssTrafficLimitLog($user, $message) { observe(['log', $user, $message]
 function pmssTrafficLimitThrottleOrphanReconcile(...$args) { return observe(['orphan', $args], $GLOBALS['action'], 'orphan'); }
 function pmssTrafficLimitThrottleLiftAfterCooldown(...$args) { return observe(['lift', $args], $GLOBALS['action'], 'lift'); }
 PHP)
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$results = [];
-foreach ($cases as $case) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     foreach ($case as $key => $value) $GLOBALS[$key] = $value;
-    $results[] = operationObserve(__NAMESPACE__.'\\pmssTrafficLimitThrottleReconcileWithoutUsage',
+    $rows[] = operationObserve(__NAMESPACE__.'\\pmssTrafficLimitThrottleReconcileWithoutUsage',
         ['fixtur01', '/fixture/marker', 100, '/fixture/home']);
-}
-echo json_encode($results);
-PHP));
+PHP)));
     }
 
     public function testCooldownLiftRetainsTwoAttemptsAndSecondResult(): void
@@ -75,15 +72,12 @@ function pmssTrafficLimitLog($user, $message) { observe(['log', $user, $message]
 function pmssTrafficLimitThrottleApply(...$args) { observe(['apply', $args], null, 'apply'); return array_shift($GLOBALS['attempts']); }
 function sleep($seconds) { observe(['sleep', $seconds], null, 'sleep'); }
 PHP)
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$results = [];
-foreach ($cases as [$remove, $first, $second]) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$remove, $first, $second] = $case;
     $GLOBALS['remove'] = $remove; $GLOBALS['attempts'] = [$first, $second];
-    $results[] = operationObserve(__NAMESPACE__.'\\pmssTrafficLimitThrottleLiftAfterCooldown',
+    $rows[] = operationObserve(__NAMESPACE__.'\\pmssTrafficLimitThrottleLiftAfterCooldown',
         ['fixtur01', '/fixture/marker', 'fixture reason', '/fixture/home']);
-}
-echo json_encode($results);
-PHP));
+PHP)));
     }
 
     public function testApplyRetainsActionResultsAndFailureMessages(): void
@@ -107,13 +101,10 @@ function pmssTrafficLimitThrottleFileWrite($path, $cap, &$error) { observe(['wri
 function pmssTrafficLimitThrottleFileRemove($path, &$error) { observe(['remove', $path, $error], null, 'remove'); $error = $GLOBALS['error']; return $GLOBALS['ok']; }
 function pmssTrafficLimitLog($user, $message) { observe(['log', $user, $message], null, 'log'); }
 PHP)
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$results = [];
-foreach ($cases as [$path, $enable, $ok, $error]) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$path, $enable, $ok, $error] = $case;
     $GLOBALS['path'] = $path; $GLOBALS['ok'] = $ok; $GLOBALS['error'] = $error;
-    $results[] = operationObserve(__NAMESPACE__.'\\pmssTrafficLimitThrottleApply', ['fixtur01', 25, $enable, '/fixture/home']);
-}
-echo json_encode($results);
-PHP));
+    $rows[] = operationObserve(__NAMESPACE__.'\\pmssTrafficLimitThrottleApply', ['fixtur01', 25, $enable, '/fixture/home']);
+PHP)));
     }
 }

@@ -7,6 +7,14 @@ retain their globals; scenarios, assertions and resource lifetimes stay local.
 Production runtime LOC delta: 0; test LOC delta: -44; behavior concepts delta: 0.
 Devbox checks changed-file PHP syntax; execution stays on the testing VM/CI.
 
+Eighteen more envelopes across fifteen observation suites use the same assembler.
+Local accumulator names follow its existing contract; scenario destructuring
+still runs in top-level scope for shim globals. Static reconstruction preserves
+scenario operations, catalogs and assertions. Changed-file PHP syntax checks run
+here; execution stays on the testing VM/CI. Production runtime and behavior
+concepts are unchanged; test PHP shrinks by 54 lines and eighteen copied assembly
+sites are removed.
+
 PMSS splits tests into two tiers:
 - Development: `php scripts/lib/tests/development/Runner.php` — hermetic, fast, no network/system mutation.
 - Production: `php scripts/lib/tests/production/Runner.php` — read-only probes on live hosts after provisioning.

@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/arpKeepalive.php';
 
 class ArpKeepaliveTest extends LibraryFixtureTestCase
@@ -87,9 +88,7 @@ function fclose($handle) {
     return \fclose($handle);
 }
 PHP)
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as $case) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     [$ip, $GLOBALS['openFails'], $GLOBALS['writeResult'], $failureType] = $case + [1 => false, 2 => 1, 3 => ''];
     $GLOBALS['requests'] = $GLOBALS['payloads'] = [];
     $GLOBALS['closes'] = 0;
@@ -98,9 +97,7 @@ foreach ($cases as $case) {
     [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssArpKeepaliveSend', [$ip]);
     $rows[] = [$result, $GLOBALS['requests'], $GLOBALS['payloads'], $GLOBALS['closes'],
         is_resource($GLOBALS['socket']), $caught === $GLOBALS['failure']];
-}
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testEmptyRouteOutputIsTreatedAsNotOnLink(): void

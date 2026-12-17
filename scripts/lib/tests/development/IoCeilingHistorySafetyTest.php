@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 /** Exercise log acquisition with memory streams, without opening host logs. */
 class IoCeilingHistorySafetyTest extends InputObservationTestCase
@@ -78,18 +79,14 @@ function fclose($handle) {
 }
 PHP
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';',
-            ['caseFailures'], ['filesystemStream.php', '../cgroup/ioCeilingHistory.php']).'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$results = [];
-foreach ($cases as $case) {
+            ['caseFailures'], ['filesystemStream.php', '../cgroup/ioCeilingHistory.php']).\pmssTestingCaseRowsSource($cases, <<<'PHP'
     foreach (caseFailures($case) as $failure) {
-        $rows = [];
-        [, $caught, $live] = pmssTestingStreamOperationCapture(static function () use (&$rows) {
-            foreach (pmssIoCeilingHistorySamples('/fixture/history') as $row) $rows[] = $row;
+        $samples = [];
+        [, $caught, $live] = pmssTestingStreamOperationCapture(static function () use (&$samples) {
+            foreach (pmssIoCeilingHistorySamples('/fixture/history') as $row) $samples[] = $row;
         }, $GLOBALS['handles']);
-        $results[] = [$rows, $caught === $failure, $live, $GLOBALS['events'], $GLOBALS['modes']];
+        $rows[] = [$samples, $caught === $failure, $live, $GLOBALS['events'], $GLOBALS['modes']];
     }
-}
-echo json_encode($results);
-PHP));
+PHP)));
     }
 }

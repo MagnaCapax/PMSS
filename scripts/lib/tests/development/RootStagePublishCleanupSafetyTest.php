@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 /** Publication faults must release the acquired child before diagnostic capture. */
 class RootStagePublishCleanupSafetyTest extends InputObservationTestCase
@@ -83,22 +84,18 @@ function pmssLogControlCharactersReplace($value) { return observeFirst('sanitize
 function fclose($handle) { observeFirst('capture-close'); return \fclose($handle); }
 PHP
             , \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS, ['../runtime/commandProcess.php'])
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$results = [];
-foreach ($cases as $case) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     foreach (caseKinds(caseFaultKeys($case, ['success', 'terminate-unavailable'])) as $kind) {
         // Distinct throwable objects expose which combined fault took precedence.
         $GLOBALS['counts'] = [];
         $GLOBALS['launch'] = $GLOBALS['readLength'] = null; $failure = 'stale';
         [$ok, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssRootStagePublishRun', ['fixture-command', &$failure]);
-        $results[] = [$ok, $caught === ($GLOBALS['faults'] === [] ? null : end($GLOBALS['faults'])),
+        $rows[] = [$ok, $caught === ($GLOBALS['faults'] === [] ? null : end($GLOBALS['faults'])),
             array_map('is_resource', [$GLOBALS['process'], $GLOBALS['handles'][0] ?? null]), $failure,
             $GLOBALS['events'], $GLOBALS['launch'], $GLOBALS['readLength']];
         // Even a failing implementation must not retain the fixture's memory streams.
         resourcesClose();
     }
-}
-echo json_encode($results);
-PHP));
+PHP)));
     }
 }

@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/scriptsIncAppProcess.php';
 
 /** Fault coverage for streams owned by etc/skel/www/scriptsIncAppProcess.php. */
@@ -50,19 +51,15 @@ function fclose($handle) {
 function glob($pattern, $flags) { $GLOBALS['events'][] = ['scan', $pattern, $flags]; return []; }
 PHP
             , ['caseKinds'])
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$results = [];
-foreach ($cases as $case) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     foreach (caseKinds(['read' => 'read fault', 'close' => 'close fault'], strpos($case, 'throw') !== false) as $kind) {
         $GLOBALS['case'] = $case;
         [$result, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssCustomerNativePidsRead', $GLOBALS['handles'], [['/fixture/app'], '/fixture/proc', 1001]);
         $expectedFailure = in_array($case, ['close-throw', 'read-close-throw'], true)
             ? $GLOBALS['faults']['close'] : $GLOBALS['faults']['read'];
-        $results[] = [$case, $result, $caught === $expectedFailure, (bool) $live, $GLOBALS['events']];
+        $rows[] = [$case, $result, $caught === $expectedFailure, (bool) $live, $GLOBALS['events']];
     }
-}
-echo json_encode($results);
-PHP));
+PHP)));
     }
 
     public function testToggleLockClosesAfterAcquisitionLaunchAndUnlockFaults(): void
@@ -118,9 +115,7 @@ function fclose($handle) {
 }
 PHP
             , ['caseKinds'])
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$results = [];
-foreach ($cases as $case) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     foreach (caseKinds(['operation' => 'operation fault', 'unlock' => 'unlock fault', 'close' => 'close fault'], strpos($case, 'throw') !== false) as $kind) {
         $GLOBALS['case'] = $case;
         $system = static function (): void {
@@ -135,10 +130,8 @@ foreach ($cases as $case) {
         [$result, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssCustomerTorrentClientToggleStart', $GLOBALS['handles'], ['deluge', $system, '/fixture', $selected]);
         $expectedFailure = strpos($case, 'close-throw') !== false ? $GLOBALS['faults']['close']
             : (strpos($case, 'unlock-throw') !== false ? $GLOBALS['faults']['unlock'] : $GLOBALS['faults']['operation']);
-        $results[] = [$case, $result, $caught === $expectedFailure, (bool) $live, $GLOBALS['events']];
+        $rows[] = [$case, $result, $caught === $expectedFailure, (bool) $live, $GLOBALS['events']];
     }
-}
-echo json_encode($results);
-PHP));
+PHP)));
     }
 }

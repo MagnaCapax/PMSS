@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/update/apps/remoteBinary.php';
 
 class PinnedVersionMarkerSafetyTest extends InputObservationTestCase
@@ -78,16 +79,12 @@ function fclose($handle) {
 PHP
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';',
             ['caseFailures', 'observe', 'releaseThenObserve'], ['filesystemStream.php', '../update/apps/remoteBinary.php'])
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$results = [];
-foreach ($cases as $case) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     foreach (caseFailures($case) as $failure) {
         [$matches, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssPinnedRemoteVersionMatches',
             $GLOBALS['handles'], ['/fixture/binary', '/fixture/marker', $case === 'empty-read' ? '' : ($case === 'mismatch' ? '2.0' : '1.2.3')]);
-        $results[] = [$matches, $caught === $failure, $live, $GLOBALS['events'], $GLOBALS['modes']];
+        $rows[] = [$matches, $caught === $failure, $live, $GLOBALS['events'], $GLOBALS['modes']];
     }
-}
-echo json_encode($results);
-PHP));
+PHP)));
     }
 }

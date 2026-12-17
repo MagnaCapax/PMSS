@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 /** Unpublished staging cleanup in scripts/lib/lighttpd/userFileReplace.php survives close faults. */
 class ManagedFileReplacementCleanupSafetyTest extends InputObservationTestCase
@@ -74,9 +75,7 @@ function fclose($handle) {
 }
 function unlink($path) { $GLOBALS['unlinks'][] = $path; return caseObserve('unlink'); }
 PHP, ['caseObserve', 'caseKinds', 'caseFaultKeys', 'fault', 'operationCaptureAndClose', 'pipeOpen'])
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as $case) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     // Distinct fault objects expose which operation won when several stages throw.
     foreach (caseKinds(caseFaultKeys($case, ['success'])) as $kind) {
         $GLOBALS['unlinks'] = [];
@@ -92,8 +91,6 @@ foreach ($cases as $case) {
             $live, $GLOBALS['published'], $GLOBALS['events'],
             $GLOBALS['unlinks'], $GLOBALS['content'], $GLOBALS['verified'], $GLOBALS['rename'], $GLOBALS['prepared']];
     }
-}
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

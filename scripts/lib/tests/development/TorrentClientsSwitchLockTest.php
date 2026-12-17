@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/configureTorrentClientsVersion.php';
 
 /** The switch lock tells a busy switch from a lock that cannot be created. */
@@ -87,9 +88,7 @@ function fclose($handle) {
 }
 PHP
         , ['caseKinds'])
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as $case) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     foreach (caseKinds(['acquisition' => 'acquisition fault', 'close' => 'close fault']) as $kind) {
         $GLOBALS['case'] = $case; $GLOBALS['handle'] = null;
         [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssConfigureTorrentClientLockOpen',
@@ -102,8 +101,6 @@ foreach ($cases as $case) {
         $rows[] = [$caught === $expectedFailure, $live, $transferred,
             is_array($result) ? $result[1] : null, $GLOBALS['events']];
     }
-}
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }
