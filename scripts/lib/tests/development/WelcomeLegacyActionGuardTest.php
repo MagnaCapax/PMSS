@@ -8,19 +8,40 @@ class WelcomeLegacyActionGuardTest extends TestCase
 {
     public function testRestoreAndRotateCallGuardBeforeMutation(): void
     {
-        $source = $this->pmssReadRepoFile('etc/skel/www/welcome.php');
-        $restore = substr($source, strpos($source, "\$_GET['restore'] === 'config'"), 450);
-        $rotate = substr($source, strpos($source, "isset(\$_POST['delugePasswordRotate'])"), 250);
-        $this->assertTrue(strpos($restore, 'pmssFrontendPostActionRequired();') < strpos($restore, 'pmssCustomerBackupRestore('));
-        $this->assertTrue(strpos($rotate, 'pmssFrontendPostActionRequired();') < strpos($rotate, 'pmssDelugeServicePasswordRotate('));
-        $this->assertStringContainsString('Use the restore form to choose an uploaded backup archive.', $restore);
+        $this->pmssWithCustomerPanelRender(function (string $home, callable $render, string $runRoot): void {
+            // The legacy forms live in the page variant without the configure page.
+            $this->assertTrue(unlink($home.'/www/configure.php'));
+            $prepend = $runRoot.'/post.php';
+            $this->pmssWriteFile($prepend, '<?php require '.var_export($runRoot.'/php-cli-bootstrap.php', true).'; $_POST = json_decode((string) getenv("POST_BODY"), true);');
+            $request = function (string $query, array $post, bool $xhr) use ($home, $prepend, $runRoot): string {
+                $env = ['HOME' => $home, 'USER' => 'renderuser', 'PMSS_HOME_DIR' => $runRoot.'/home', 'PMSS_TEST_MODE' => '1', 'REQUEST_METHOD' => 'POST',
+                    'QUERY_STRING' => $query, 'SERVER_NAME' => 'render.test', 'POST_BODY' => json_encode($post)];
+                if ($xhr) $env['HTTP_X_REQUESTED_WITH'] = 'XMLHttpRequest';
+                return $this->pmssRunShellCommand('sh -c '.escapeshellarg('cd '.escapeshellarg($home.'/www').' && '.$this->pmssBuildArgvCommand([PHP_BINARY, '-d', 'allow_url_fopen=0',
+                    '-d', 'auto_prepend_file='.$prepend, 'welcome.php'])), $env, '2>/dev/null');
+            };
+            // A POST without the XHR marker stops before the page, so before any restore or password rotation.
+            $this->assertSame('', $request('restore=config', ['archivePath' => '/nonexistent'], false), 'restore without the marker');
+            $this->assertSame('', $request('', ['delugePasswordRotate' => '1'], false), 'rotate without the marker');
+            // The same restore request with the marker is processed: the page answers it.
+            $this->assertStringContainsString('Restore not run:', $request('restore=config', ['archivePath' => '/nonexistent'], true));
+            // A plain visit explains the restore form and never restores anything.
+            $this->assertStringContainsString('Use the restore form to choose an uploaded backup archive.', $render('welcome.php', ['minBytes' => 5000, 'query' => 'restore=config'])['stdout']);
+        });
     }
 
     public function testLegacyFormsSendRequestedWithHeader(): void
     {
-        $source = $this->pmssAssertRepoFileContainsAndOmitsStrings('etc/skel/www/welcome.php',
-            ["headers: {'X-Requested-With': 'XMLHttpRequest'}", 'name="delugePasswordRotate"']);
-        $this->assertSame(2, substr_count($source, 'onsubmit="return pmssWelcomeActionSubmit(this)"'));
+        $page = $this->pmssWithCustomerPanelRender(function (string $home, callable $render): string {
+            $this->assertTrue(unlink($home.'/www/configure.php'));
+            return $render('welcome.php', ['minBytes' => 5000, 'query' => ''])['stdout'];
+        });
+        $this->assertTrue(preg_match_all('/<form\b[^>]*method="post"[^>]*>/i', $page, $forms) >= 1, 'the page carries its legacy post forms');
+        foreach ($forms[0] as $form) {
+            $this->assertStringContainsString('onsubmit="return pmssWelcomeActionSubmit(this)"', $form, 'every legacy form is submitted by the script');
+        }
+        $this->assertSame(1, preg_match('/function pmssWelcomeActionSubmit\(form\) \{(.*?)return false;/s', $page, $handler), 'the submit handler is on the page');
+        $this->assertStringContainsString('X-Requested-With', $handler[1], 'the handler marks its request, or the guard refuses every legitimate user');
     }
 
     public function testHeaderlessPostStopsBeforeMutationAndHeaderedPostContinues(): void

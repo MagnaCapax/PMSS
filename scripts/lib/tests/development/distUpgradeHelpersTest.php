@@ -12,19 +12,6 @@ class DistUpgradeHelpersTest extends TestCase
 
     public function testDistUpgradeFacadeLoadsDecomposedHelperSurface(): void
     {
-        foreach ([
-            'pmssRunDistUpgrade',
-            'pmssResolveDistUpgradeStep',
-            'pmssDistUpgradeAptCommand',
-            'pmssExecuteUpgrade',
-            'pmssRewriteSources',
-            'pmssEnsureFuseOverlayfsAfterDistUpgrade',
-            'pmssRepairDockerRootlessAfterDistUpgrade',
-            'pmssVerifyDistUpgradeBootReadiness',
-        ] as $function) {
-            $this->assertTrue(\function_exists($function), 'Missing dist-upgrade helper: '.$function);
-        }
-
         $this->assertSame(
             ['action' => 'upgrade', 'from' => '10', 'to' => '11', 'message' => 'Requested maximum is 12; performing safe incremental upgrade to 11.'],
             \pmssResolveDistUpgradeStep('10', '12')
@@ -104,18 +91,6 @@ class DistUpgradeHelpersTest extends TestCase
         }
     }
 
-    public function testDistUpgradeLockedCommandMessagesStayStable(): void
-    {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/update/distUpgrade/apt.php', [
-            '[ERROR] dist-upgrade: dpkg lock did not clear; aborting apt phase',
-            '[ERROR] dist-upgrade: dpkg lock did not clear; skipping apt action',
-            '[ERROR] dist-upgrade: dpkg lock did not clear; skipping dpkg recovery',
-            '[WARN] dist-upgrade: dpkg lock did not clear; skipping libcrypt1 install',
-        ]);
-        $this->pmssAssertRepoFileContainsString('scripts/lib/update/distUpgrade/boot.php',
-            '[WARN] dist-upgrade: dpkg lock did not clear; skipping nginx reinstall');
-    }
-
     public function testBootReadinessParsers(): void
     {
         $cases = [
@@ -180,10 +155,27 @@ class DistUpgradeHelpersTest extends TestCase
     {
         // #1119: the archive-to-live rewrite sent bullseye-security to a pool that no longer serves
         // packages; the target's own template is applied to sources.list first instead.
-        $this->pmssAssertRepoFileMatches(
-            'scripts/lib/update/distUpgrade/sources.php',
-            '~\$template = pmssLoadRepoTemplate\(\$to\);\s*if \(\$template !== \'\' && pmssSafeWriteSources\(\$template,.*?\$paths = \[\'/etc/apt/sources\.list\.d/\*\.list\'\];.*?\$sedExpressions = \[~s'
-        );
+        $run = function (string $template): array {
+            return $this->pmssRunInlinePhpJson('namespace DistRewriteFixture; $GLOBALS["events"] = []; $GLOBALS["template"] = '.var_export($template, true).';'
+                .'function pmssDistUpgradeIsAllowedMajor($major) { return in_array($major, ["11", "12"], true); }'
+                .'function pmssDebianCodenameFromMajor($major) { return [11 => "bullseye", 12 => "bookworm"][$major] ?? ""; }'
+                .'function logMessage($message) {} function pmssLoadRepoTemplate($codename) { return $GLOBALS["template"]; }'
+                .'function pmssSafeWriteSources($content, $label) { $GLOBALS["events"][] = ["template", $content, $label]; return true; }'
+                .'function runCommand($command) { $GLOBALS["events"][] = ["sed", $command]; }'
+                .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/distUpgrade/sources.php', 'DistRewriteFixture')
+                .'pmssRewriteSources("11", "12"); echo json_encode($GLOBALS["events"]);');
+        };
+        $withTemplate = $run("deb http://example.invalid/debian bookworm main\n");
+        $this->assertSame(['template', "deb http://example.invalid/debian bookworm main\n", 'Bookworm (dist-upgrade)'], $withTemplate[0]);
+        $this->assertTrue(count($withTemplate) > 1, 'the lists the template does not own are still rewritten');
+        foreach (array_slice($withTemplate, 1) as $event) {
+            $this->assertStringContainsString(' /etc/apt/sources.list.d/*.list', $event[1]);
+            $this->assertSame(0, preg_match('~ /etc/apt/sources\.list$~', $event[1]), 'the template-owned sources.list is not rewritten again: '.$event[1]);
+        }
+        $without = $run('');
+        $this->assertSame('sed', $without[0][0], 'no template: nothing is written first');
+        $this->assertTrue(in_array("sed -i 's/\\<bullseye\\>/bookworm/g' /etc/apt/sources.list", array_column($without, 1), true), 'the codename is rewritten in sources.list');
+        $this->assertTrue(in_array("sed -i 's/\\<bullseye\\>/bookworm/g' /etc/apt/sources.list.d/*.list", array_column($without, 1), true));
         $this->pmssAssertRepoFileContainsString('etc/seedbox/config/template.sources.bullseye',
             'archive.debian.org/debian-security bullseye-security',
             'the bullseye template points bullseye-security at the archive');

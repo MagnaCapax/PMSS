@@ -14,7 +14,7 @@ class PortableInstallerCharacterizationTest extends LibraryFixtureTestCase
 
     public function testSuccessfulInstallsKeepPinsCommandsGuardOrderAndMarkerBytes(): void
     {
-        foreach (self::APPS as $app => [$label, $version, $url, $sha]) {
+        foreach (self::APPS as $app => [$label]) {
             $root = '/opt/'.$app;
             $marker = $root.'/pmss-version';
             $guards = [[$root, true]];
@@ -30,6 +30,13 @@ class PortableInstallerCharacterizationTest extends LibraryFixtureTestCase
                     ." && install -o root -g root -m 0755 '{$root}/{$app}.tmp' '{$root}/{$app}'"
                     ." && rm -f '{$root}/{$app}.tmp'");
             $result = $this->fixture($app);
+            // The pin is the installer's own and moves with each release: it must name a release of this app, over https, with a full sha256.
+            $this->assertSame(1, count($result['downloads']), $app);
+            [$name, $url, $sha] = $result['downloads'][0];
+            $this->assertSame(1, preg_match('/^'.preg_quote($label, '/').' (\d+\.\d+\.\d+)$/D', $name, $found), $app.' download is named by its release');
+            $version = $found[1];
+            $this->assertMatches('~^https://github\.com/.+/releases/download/.*'.preg_quote($version, '~').'~', $url, $app);
+            $this->assertMatches('/^[a-f0-9]{64}$/D', $sha, $app.' download is verified against a full sha256');
             $this->pmssAssertArraySubsetSame([
                 'downloads' => [[$label.' '.$version, $url, $sha]],
                 'commands' => [['Installing '.$label.' '.$version, $command]], 'guards' => $guards,

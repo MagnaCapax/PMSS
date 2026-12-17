@@ -110,54 +110,6 @@ PHP;
         }
     }
 
-    public function testUtilityWrapperKeepsUsageTextButDelegatesExecution(): void
-    {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/util/userTrafficLimit.php', [
-            "require_once __DIR__.'/../lib/runtime.php';",
-            "require_once __DIR__.'/../lib/user/trafficLimit.php';",
-            "pmssRunCliEntrypointWithArgv(__FILE__, 'pmssUserTrafficLimitCli');",
-        ], [
-            'pmssParseCliTokens($argv',
-            'pmssIntegerSettingFileWrite($target, $trafficLimit)',
-            '  ./userTrafficLimit.php --user=<username> --limit=<GiB>',
-        ]);
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/util/userBonusTraffic.php', [
-            "require_once __DIR__.'/../lib/user/trafficLimit.php';",
-            "pmssRunCliEntrypointWithArgv(__FILE__, 'pmssUserBonusTrafficCli');",
-        ], [
-            "require_once '/scripts/lib/user/bonusTraffic.php';",
-            'pmssParseCliTokens($argv',
-            '  ./userBonusTraffic.php --user=<username> --bonus=<GiB>',
-        ]);
-    }
-
-    public function testLibraryOwnsTheGiBSettingCliImplementations(): void
-    {
-        foreach ([
-            'trafficLimit.php' => ['pmssTrafficLimitPersistTargetModes'],
-            'trafficLimitCli.php' => ['pmssUserGiBSettingCli', 'pmssUserGiBSettingUsageText', 'pmssUserTrafficCliBootstrap'],
-            'trafficLimitAccount.php' => ['pmssTrafficLimitCliUserAccountLookup', 'pmssTrafficLimitResolveCliUserHome'],
-            'trafficLimitCommands.php' => ['pmssTrafficLimitCliTargetModes', 'pmssUserTrafficLimitCli', 'pmssUserBonusTrafficCli'],
-        ] as $file => $functions) {
-            foreach ($functions as $function) {
-                $this->assertSame($this->pmssRepoPath('scripts/lib/user/'.$file), (new \ReflectionFunction($function))->getFileName());
-            }
-        }
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/user/trafficLimit.php', [], [
-            'function '.'pmssBonusTraffic'.'ReadGiB(',
-            'function '.'pmssBonusTraffic'.'WriteGiB(',
-            'function '.'pmssBonusTraffic'.'Remove(',
-        ]);
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/user/bonusTraffic.php', [
-            'Backward-compatible bonus traffic entrypoint.',
-            "require_once __DIR__.'/trafficLimit.php';",
-        ], [
-            'function pmssUserBonusTrafficCli(array $argv): int',
-            'pmssParseCliTokens($argv)',
-            'pmssIntegerSettingFileWrite($bonusFile',
-        ]);
-    }
-
     public function testHomeArtifactReconcileRestoresMissingTrafficLimitFromRuntime(): void
     {
         $homeRoot = $this->pmssMakeTempDir('pmss-traffic-reconcile-home-');

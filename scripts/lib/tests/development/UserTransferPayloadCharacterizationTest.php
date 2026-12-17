@@ -11,46 +11,74 @@ class UserTransferPayloadCharacterizationTest extends TestCase
     private const HEADER = "#!/bin/bash\nset -e\n";
     private const SSH = "ssh -F /dev/null -o Compression=no -o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no -o ConnectTimeout=20 -o NumberOfPasswordPrompts=1 -l 'fixtur02' 'transfer.example' ";
 
-    public function testFacadeKeepsOneOwnerForEachPayloadResponsibility(): void
+    /**
+     * Run a generated transfer script with a stub ssh on PATH: it records its arguments and runs the remote
+     * command locally under a fixture HOME, with the runtime directory moved into the fixture.
+     *
+     * @return array{rc:int,ssh:array,root:string,home:string}
+     */
+    private function runTransferScript(string $script, array $env = []): array
     {
-        foreach ([
-            'scripts/lib/userTransfer/remoteScripts.php' => 'pmssUserTransferScratchPaths',
-            'scripts/lib/userTransfer/sshScripts.php' => 'pmssUserTransferBuildAuthProbe',
-            'scripts/lib/userTransfer/rsyncScripts.php' => 'pmssUserTransferBuildRsyncMain',
-            'scripts/lib/userTransfer/dockerScripts.php' => 'pmssUserTransferBuildDockerQuiesce',
-            'scripts/lib/userTransfer/receiverNamespace.php' => 'pmssUserTransferIdMap',
-            'scripts/lib/userTransfer/homeStats.php' => 'pmssUserTransferBuildRemoteSizeProbe',
-            'scripts/lib/userTransfer/repeatSafety.php' => 'pmssUserTransferAssertSourceNotOlder',
-        ] as $file => $function) {
-            $this->assertSame(realpath($this->pmssRepoPath($file)), (new \ReflectionFunction($function))->getFileName());
-        }
+        $root = $this->pmssMakeTempDir('pm-tr-');
+        $this->pmssEnsureDir($root.'/home');
+        $this->pmssEnsureDir($root.'/run');
+        $this->pmssWriteExecutableFiles($root.'/bin', [
+            'ssh' => "#!/bin/sh\nprintf '%s\\0' \"\$@\" > \"\$PROBE_ARGV\"\nfor last; do :; done\n"
+                ."exec sh -c \"\$(printf '%s' \"\$last\" | sed \"s#/run/user/\\\$(id -u)#\$PROBE_RUN#g\")\"\n",
+            'unshare' => "#!/bin/sh\nprintf '%s\\0' \"\$@\" > \"\$PROBE_UNSHARE\"\nexit \"\${PROBE_UNSHARE_RC:-0}\"\n",
+            'docker' => "#!/bin/sh\ncase \"\$1\" in\n  ps) cat \"\$PROBE_IDS\"; exit 0 ;;\n"
+                ."  stop) printf '%s\\0' \"\$@\" > \"\$PROBE_STOP\"; exit \"\${PROBE_STOP_RC:-0}\" ;;\n"
+                ."  start) printf '%s\\0' \"\$@\" > \"\$PROBE_START\"; printf '%s' \"\$DOCKER_HOST\" > \"\$PROBE_HOST\"; exit 0 ;;\nesac\n",
+        ], 0777);
+        $this->pmssWriteFile($root.'/script.sh', $script);
+        $env += ['HOME' => $root.'/home', 'PATH' => $root.'/bin:'.getenv('PATH'), 'PROBE_ARGV' => $root.'/ssh.argv', 'PROBE_RUN' => $root.'/run',
+            'PROBE_UNSHARE' => $root.'/unshare.argv', 'PROBE_STOP' => $root.'/stop.argv', 'PROBE_START' => $root.'/start.argv',
+            'PROBE_HOST' => $root.'/docker.host', 'PROBE_IDS' => $root.'/ids.in'];
+        $rc = $this->pmssExecShellCommand('bash '.escapeshellarg($root.'/script.sh'), $env)['rc'];
+        $argv = is_file($root.'/ssh.argv') ? explode("\0", rtrim((string) file_get_contents($root.'/ssh.argv'), "\0")) : [];
+        return ['rc' => $rc, 'ssh' => $argv, 'root' => $root, 'home' => $root.'/home'];
+    }
+
+    /** A recorded argument vector, or null when the stub never ran. */
+    private function recordedArgv(string $path): ?array
+    {
+        return is_file($path) ? explode("\0", rtrim((string) file_get_contents($path), "\0")) : null;
     }
 
     public function testPublicProbeBytes(): void
     {
-        $off = 'umask 077; local="$HOME/.mcxPikkumies/pikkumies/local"; '
-            .'if [ -d "$local" ]; then touch -- "$local/eternals.off"; fi';
-        $hold = 'if [ -x "$HOME/.mcxPikkumies/pikkumies/bin/pikkumies" ] && [ -f /etc/seedbox/config/pikkumiesEternals.enabled ]; then '
-            .'"$HOME/.mcxPikkumies/pikkumies/bin/pikkumies" eternal hold --until 1800000000; fi'
-            .'; if [ -f "$HOME/.hermes/pmss-install.status" ] && [ -x "$HOME/bin/install-hermes" ]; then "$HOME/bin/install-hermes" stop; fi';
-        foreach ([
-            [\pmssUserTransferBuildAuthProbe(self::CONFIG), '/bin/true', "\n"],
-            [\pmssUserTransferBuildNamespaceProbe(self::CONFIG), 'unshare --map-auto --map-root-user true', " >/dev/null 2>&1\n"],
-            [\pmssUserTransferBuildEternalSourceCommand(self::CONFIG, null), 'rm -f -- "$HOME/.mcxPikkumies/pikkumies/local/eternals.hold"', "\n"],
-            [\pmssUserTransferBuildEternalSourceOffCommand(self::CONFIG), $off, "\n"],
-            [\pmssUserTransferBuildEternalSourceCommand(self::CONFIG, 1800000000), $hold, "\n"],
-        ] as [$actual, $command, $suffix]) {
-            $this->assertSame(self::HEADER.self::SSH.escapeshellarg($command).$suffix, $actual);
-        }
-    }
-
-    public function testTransferSourceChecksKeepReleaseStateWhileUpdatePublishesIt(): void
-    {
-        foreach (['scripts/lib/userTransfer/sshScripts.php', 'scripts/lib/userTransfer/eternalHold.php'] as $path) {
-            $this->pmssAssertRepoFileContainsString($path, '[ -f /etc/seedbox/config/pikkumiesEternals.enabled ]');
-        }
-        $this->pmssAssertRepoFileContainsString('scripts/lib/update/apps/pikkumiesAgentboard.php',
-            "function pmssPikkumiesEternalsReleaseStatePublish(string \$path = '/etc/seedbox/config/pikkumiesEternals.enabled')");
+        $auth = $this->runTransferScript(\pmssUserTransferBuildAuthProbe(self::CONFIG));
+        $this->assertSame(0, $auth['rc']);
+        $argv = $auth['ssh'];
+        $this->assertSame(['-F', '/dev/null'], array_slice($argv, 0, 2), 'the account-controlled ssh config is never read');
+        $this->assertSame(['-l', 'fixtur02', 'transfer.example', '/bin/true'], array_slice($argv, -4));
+        $this->assertTrue(in_array('NumberOfPasswordPrompts=1', $argv, true) && in_array('ConnectTimeout=20', $argv, true), 'one password attempt, bounded connect');
+        $this->assertTrue($this->runTransferScript(\pmssUserTransferBuildAuthProbe(self::CONFIG), ['PATH' => '/nonexistent'])['rc'] !== 0, 'no ssh, no success');
+        $namespace = $this->runTransferScript(\pmssUserTransferBuildNamespaceProbe(self::CONFIG));
+        $this->assertSame(0, $namespace['rc']);
+        $this->assertSame(['--map-auto', '--map-root-user', 'true'], $this->recordedArgv($namespace['root'].'/unshare.argv'));
+        $this->assertTrue($this->runTransferScript(\pmssUserTransferBuildNamespaceProbe(self::CONFIG), ['PROBE_UNSHARE_RC' => '1'])['rc'] !== 0, 'a refused namespace fails the probe');
+        // The hold is released, never created, by the clearing command.
+        $hold = $this->pmssWriteFile($this->pmssMakeTempDir('pm-tr-hold-').'/home/.mcxPikkumies/pikkumies/local/eternals.hold', 'held');
+        $this->assertSame(0, $this->runTransferScript(\pmssUserTransferBuildEternalSourceCommand(self::CONFIG, null), ['HOME' => dirname($hold, 5).'/home'])['rc']);
+        $this->assertFalse(file_exists($hold), 'the hold file is removed');
+        // The off marker is written only into an existing local directory, and privately.
+        $withDir = $this->pmssMakeTempDir('pm-tr-off-');
+        $this->pmssEnsureDir($withDir.'/.mcxPikkumies/pikkumies/local');
+        $this->assertSame(0, $this->runTransferScript(\pmssUserTransferBuildEternalSourceOffCommand(self::CONFIG), ['HOME' => $withDir])['rc']);
+        $this->assertSame(0600, fileperms($withDir.'/.mcxPikkumies/pikkumies/local/eternals.off') & 0777);
+        $without = $this->pmssMakeTempDir('pm-tr-off-none-');
+        $this->assertSame(0, $this->runTransferScript(\pmssUserTransferBuildEternalSourceOffCommand(self::CONFIG), ['HOME' => $without])['rc']);
+        $this->assertFalse(file_exists($without.'/.mcxPikkumies'), 'nothing is created on an account without the directory');
+        // A hold stops the account's Hermes install and, where the release flag is shipped, holds the eternals.
+        $home = $this->pmssMakeTempDir('pm-tr-hold-run-');
+        $record = $home.'/calls';
+        $this->pmssWriteExecutableFile($home.'/.mcxPikkumies/pikkumies/bin/pikkumies', "#!/bin/sh\nprintf 'pikkumies %s\\n' \"\$*\" >> ".escapeshellarg($record)."\n");
+        $this->pmssWriteExecutableFile($home.'/bin/install-hermes', "#!/bin/sh\nprintf 'hermes %s\\n' \"\$*\" >> ".escapeshellarg($record)."\n");
+        $this->pmssWriteFile($home.'/.hermes/pmss-install.status', 'installing');
+        $this->assertSame(0, $this->runTransferScript(\pmssUserTransferBuildEternalSourceCommand(self::CONFIG, 1800000000), ['HOME' => $home])['rc']);
+        $expected = (is_file('/etc/seedbox/config/pikkumiesEternals.enabled') ? "pikkumies eternal hold --until 1800000000\n" : '')."hermes stop\n";
+        $this->assertSame($expected, file_get_contents($record));
     }
 
     public function testSharedFramingPreservesCallerPolicyAndQuotedBytes(): void
@@ -66,18 +94,46 @@ class UserTransferPayloadCharacterizationTest extends TestCase
 
     public function testDockerPipelineAndPrivateStartBytes(): void
     {
-        $remote = 'R=/run/user/$(id -u); S=$R/docker.sock; '
-            .'[ -S "$S" ] && command -v docker >/dev/null 2>&1 || exit 0; '
-            .'ids=$(DOCKER_HOST=unix://$S docker ps -q --no-trunc | head -n 500) || exit 0; '
-            .'[ -n "$ids" ] || exit 0; printf "\n"; printf "%s\n" "$ids"; '
-            .'DOCKER_HOST=unix://$S docker stop -t 30 $ids >/dev/null';
-        $this->assertSame(self::HEADER."umask 077\n".self::SSH.escapeshellarg($remote)
-            ." | head -c 65536 > '/fixture/docker ids'\n".'[ "${PIPESTATUS[*]}" = "0 0" ]'."\n",
-            \pmssUserTransferBuildDockerQuiesce(self::CONFIG, '/fixture/docker ids'));
         $id = str_repeat('a', 64);
-        $remote = "DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock docker start '".$id."' >/dev/null 2>&1";
-        $this->assertSame(self::HEADER."umask 077\n".self::SSH.escapeshellarg($remote)."\n",
-            \pmssUserTransferBuildDockerStartScript(self::CONFIG, [$id]));
+        $ids = static function (int $count): string {
+            $lines = [];
+            for ($index = 0; $index < $count; ++$index) $lines[] = str_pad((string) $index, 64, 'b', STR_PAD_LEFT);
+            return implode("\n", $lines)."\n";
+        };
+        $run = function (string $input, array $env = []) use ($id): array {
+            $dir = $this->pmssMakeTempDir('pm-dq-');
+            $this->pmssEnsureDir($dir.'/run');
+            $server = stream_socket_server('unix://'.$dir.'/run/docker.sock', $errno, $error);
+            $this->assertTrue($server !== false, 'fixture docker socket: '.$error);
+            $this->pmssWriteFile($dir.'/ids.in', $input);
+            $script = \pmssUserTransferBuildDockerQuiesce(self::CONFIG, $dir.'/ids.out');
+            $result = $this->runTransferScript($script, $env + ['PROBE_RUN' => $dir.'/run', 'PROBE_IDS' => $dir.'/ids.in']);
+            fclose($server);
+            return $result + ['out' => (string) @file_get_contents($dir.'/ids.out'), 'dir' => $dir];
+        };
+        // The running containers are stopped and listed for the restart, nothing else is.
+        $small = $run($ids(3), ['PROBE_STOP' => '/dev/null']);
+        $this->assertSame(0, $small['rc']);
+        $this->assertSame(3, count(\pmssUserTransferValidDockerIds($small['out'])));
+        // A very large container set is capped at 500 ids and the list file at 64 KiB.
+        $stopFile = $this->pmssMakeTempDir('pm-dq-stop-').'/stop.argv';
+        $big = $run($ids(600), ['PROBE_STOP' => $stopFile]);
+        $this->assertSame(0, $big['rc']);
+        $this->assertSame(500, count(array_slice($this->recordedArgv($stopFile), 3)), 'at most 500 containers are stopped');
+        $wide = $run(implode("\n", array_fill(0, 400, str_repeat('c', 200)))."\n", ['PROBE_STOP' => '/dev/null']);
+        $this->assertTrue(strlen($wide['out']) <= 65536, 'the id list never exceeds 64 KiB');
+        // A failing stop must fail the script, not vanish behind the capped copy that follows it.
+        $this->assertTrue($run($ids(2), ['PROBE_STOP' => '/dev/null', 'PROBE_STOP_RC' => '1'])['rc'] !== 0, 'a failed docker stop is not masked');
+        // Only validated 64-hex ids are ever started, on the account's own daemon.
+        $start = $this->runTransferScript(\pmssUserTransferBuildDockerStartScript(self::CONFIG, [$id]));
+        $this->assertSame(0, $start['rc']);
+        $this->assertSame(['start', $id], $this->recordedArgv($start['root'].'/start.argv'));
+        $this->assertSame('unix://'.$start['root'].'/run/docker.sock', file_get_contents($start['root'].'/docker.host'));
+        foreach ([[], ['abc'], [$id.'x'], ["$id'; touch /tmp/x; '"], [strtoupper($id)], array_fill(0, 501, $id)] as $invalid) {
+            $this->assertThrows(\RuntimeException::class, static function () use ($invalid): void {
+                \pmssUserTransferBuildDockerStartScript(self::CONFIG, $invalid);
+            });
+        }
     }
 
     public function testRsyncCommandBytesBeforeReceiverWrapping(): void

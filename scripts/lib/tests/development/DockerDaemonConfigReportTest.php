@@ -76,16 +76,6 @@ PHP));
         $this->assertSame('{}', file_get_contents($path));
     }
 
-    public function testCliAndCatalogUseReadOnlyAccountEnumerationAndRootGuard(): void
-    {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/util/dockerDaemonConfigCheck.php',
-            ['requireRoot()', 'pmssRequireHomeMounted(', 'pmssManagedHomeUsersList()', 'pmssUserDockerEnabled(',
-                'pmssUserAccountLookup(', 'pmssCgroupMode()', 'ps -C dockerd -o uid=,etimes=',
-                "exit(\$report['enumerated'] === 0 ? 1 : 0);"], ['listUsers.php', 'new users(', 'ConfigConverge(']);
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/agentDiagnostics/catalog.php',
-            ["'docker_daemon_config'", "'util/dockerDaemonConfigCheck.php'"]);
-    }
-
     public function testEmptyCliPrintsCountsBeforeFailingWithoutHostQueries(): void
     {
         $source = $this->pmssReadRepoFile('scripts/util/dockerDaemonConfigCheck.php');

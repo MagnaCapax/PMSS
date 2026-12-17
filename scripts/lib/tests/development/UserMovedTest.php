@@ -4,6 +4,18 @@ namespace PMSS\Tests;
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/user/moved.php';
 
+/** A store that counts the writes that also refresh the account's home cache. */
+class MovedRecordingStore extends \UserConfigStore
+{
+    public $persisted = 0;
+
+    public function persist(string $username, array $payload): bool
+    {
+        ++$this->persisted;
+        return parent::persist($username, $payload);
+    }
+}
+
 /** Exercise moved argument, persistence, predicate, and reversible lifecycle contracts. */
 class UserMovedTest extends InputObservationTestCase
 {
@@ -64,10 +76,11 @@ class UserMovedTest extends InputObservationTestCase
             $this->assertTrue($store->set('mvdtst', $payload));
             $this->assertSame(null, \pmssUserMovedUntil('mvdtst', $store));
         }
-        // setMovedUntil must use set(), since persist() also writes a home cache.
-        $source = $this->pmssReadRepoFile('scripts/lib/user/userConfigStore.php');
-        $method = substr($source, strpos($source, 'public function setMovedUntil'), strpos($source, 'public function persist') - strpos($source, 'public function setMovedUntil'));
-        $this->assertStringNotContainsString('->persist(', $method);
+        // Moving an account must not write the account's home cache, which persist() would.
+        $recording = new MovedRecordingStore($this->tempDir.'/config');
+        $this->assertTrue($recording->setMovedUntil('mvdtst', '2026-11-01'));
+        $this->assertTrue($recording->setMovedUntil('mvdtst', null));
+        $this->assertSame(0, $recording->persisted);
     }
 
     public function testSharedPredicateUsesStoreAndLeavesWebRootPredicateUnchanged(): void
@@ -88,11 +101,19 @@ class UserMovedTest extends InputObservationTestCase
 
     public function testTransmissionWatchdogParksMovedAccountsBeforeAnyStartLogic(): void
     {
-        // The parked check must precede every launch decision and stop a leftover daemon.
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/cron/transmissionInstancesCheck.php', [
-            "if (pmssUserServicesParked(\$user)) { pmssUserWatchdogTerminateProcesses(\$user, ['transmission-daemon']); continue; }",
-            'pmssUserWatchdogBackoffActive(', 'pmssLighttpdTransmissionSelected(', 'pmssUserWatchdogCommandRun(',
-        ]);
+        // The cron body runs for one parked and one running account with its account-facing steps recorded.
+        $source = $this->pmssReadRepoFile('scripts/cron/transmissionInstancesCheck.php');
+        $source = str_replace('__DIR__', var_export($this->pmssRepoPath('scripts/cron'), true), substr($source, strpos($source, '<?php') + 5));
+        $script = 'namespace TransmissionWatchdogFixture; $GLOBALS["events"] = [];'
+            .'function pmssCronLockAcquire(...$a) { return true; } function pmssListManagedUsersResult(...$a) { return []; }'
+            .'function pmssListManagedUsersFromResult($r) { return ["parked", "active"]; }'
+            .'function pmssUserServicesParked($user) { return $user === "parked"; }'
+            .'function pmssUserWatchdogTerminateProcesses($user, $names) { $GLOBALS["events"][] = ["terminate", $user, $names]; }'
+            .'function pmssUserWatchdogBackoffActive($user, $service) { $GLOBALS["events"][] = ["backoff", $user, $service]; return true; }'
+            .'function pmssLighttpdTransmissionSelected($user, $home) { $GLOBALS["events"][] = ["selected", $user]; return false; }'
+            .'eval('.var_export('namespace TransmissionWatchdogFixture;'.$source, true).'); echo json_encode($GLOBALS["events"]);';
+        $this->assertSame([['terminate', 'parked', ['transmission-daemon']], ['backoff', 'active', 'transmission']], $this->pmssRunInlinePhpJson($script),
+            'a moved account has its leftover daemon stopped and reaches no start decision; a running account still does');
     }
 
     public function testLifecyclePersistsBeforeStopAndClearDoesNotStartAnything(): void

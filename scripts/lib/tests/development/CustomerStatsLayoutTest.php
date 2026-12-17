@@ -7,53 +7,6 @@ require_once dirname(__DIR__, 4).'/etc/skel/www/statsHelpers.php';
 
 final class CustomerStatsLayoutTest extends TestCase
 {
-    public function testChartOptionsLimitXAxisDateTicks(): void
-    {
-        $this->pmssAssertRepoFileContainsString(
-            'etc/skel/www/stats.php',
-            "scales: {\n            x: { ticks: { maxTicksLimit: 6, align: 'inner' } },",
-            'The shared chart options must cap x-axis date ticks and keep edge dates inside the canvas.'
-        );
-    }
-
-    public function testChartOptionsReserveYAxisLabelSpaceWithoutTextMetrics(): void
-    {
-        $this->pmssAssertRepoFileContainsAllStrings('etc/skel/www/stats.php', [
-            "y: {\n                beginAtZero: true,\n                afterFit: function (axis) {",
-            'var longestLabel = 0;',
-            'axis.ticks.forEach(function (tick) {',
-            'longestLabel = Math.max(longestLabel, String(tick.label).length);',
-            'axis.width = Math.max(axis.width, longestLabel * 7 + 14);',
-        ]);
-    }
-
-    public function testInfoRaidNoticeOccupiesFullFlexRow(): void
-    {
-        $this->pmssAssertRepoFileContainsString(
-            'etc/skel/www/info.php',
-            ".pmss-raid-notice {\n        flex: 0 0 100%;",
-            'The info-page RAID notice must occupy the full portfolio flex row.'
-        );
-    }
-
-    public function testInfoFlexRowChildrenOtherThanStatsSpanFullRow(): void
-    {
-        $this->pmssAssertRepoFileContainsAllStrings('etc/skel/www/info.php', [
-            ".portfoliobox > :not(#stats) {\n        flex: 0 0 100%;" => 'Every info-page flex child except #stats must span the full row (#1115).',
-            "flex: 0 0 100%;\n        box-sizing: border-box;" => 'The full-width RAID notice must include its padding and border in the 100% width.',
-        ]);
-    }
-
-    public function testStatsGridAndPreformattedBlocksCannotBeWidenedByLongUnbrokenLines(): void
-    {
-        $this->pmssAssertRepoFileContainsAllStrings('etc/skel/www/stats.php', [
-            "grid-template-columns: repeat(2, minmax(0, 1fr));" => 'A bare 1fr track grows to the longest unbroken token (a process line with a long --token value) and pushes the info column off a narrow screen.',
-            ".stats-container { grid-template-columns: minmax(0, 1fr); }" => 'The single-column layout needs the same zero minimum width.',
-            ".stats-block {\n    min-width: 0;" => 'Stats blocks must be allowed to shrink below their content width.',
-            "    word-wrap: break-word;\n    overflow-wrap: anywhere;" => 'Preformatted text must wrap inside its block even without spaces.',
-        ]);
-    }
-
     public function testResourceBasicsRenderAsCompactTopSnapshot(): void
     {
         $welcome = $this->pmssRenderCustomerPanelPage('welcome.php');
@@ -78,32 +31,9 @@ final class CustomerStatsLayoutTest extends TestCase
             'Missing stats layout marker: ',
             'Resource summary order changed at: '
         );
-        $this->pmssAssertRepoFileContainsAllStrings('etc/skel/www/statsResourceRender.php', array(
-            'class="stats-block resource-summary-block"',
-            'class="resource-summary-strip"',
-            'class="resource-summary-label">CPU</span>',
-            'class="resource-summary-label">Memory</span>',
-            'class="resource-summary-label">Processes</span>',
-        ));
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('etc/skel/www/stats.php', array(
-            'class="stats-block stats-bonus-block"',
-            'pmssCustomerBonusDisplayTextBuild($pmssBonusDisplayState)',
-            'pmssCustomerBonusDisplayNoteBuild($pmssBonusDisplayState)',
-            'class="stats-block stats-block-base-resources"',
-            'class="stats-base-resources-pre"',
-            '.stats-block-base-resources .stats-base-resources-pre',
-            'max-height: none;',
-            'overflow-y: visible;',
-        ), array(
-            '<h6>CPU usage</h6>',
-            '<h6>Memory usage</h6>',
-            '<h6>Process count</h6>',
-        ));
-        $this->pmssAssertRepoFileContainsAllStrings('etc/skel/www/scriptsIncBonus.php', array(
-            'function pmssCustomerBonusDisplayStateRead(',
-            'function pmssCustomerBonusDisplayTextBuild(',
-            'function pmssCustomerBonusDisplayNoteBuild(',
-        ));
+        foreach (array('<h6>CPU usage</h6>', '<h6>Memory usage</h6>', '<h6>Process count</h6>') as $retired) {
+            $this->assertStringNotContainsString($retired, $stats, 'The resource snapshot replaced the separate usage blocks');
+        }
     }
 
     public function testResourcesKeepOriginalBonusBlockWhenDeliveryIsIncomplete(): void
@@ -144,24 +74,6 @@ final class CustomerStatsLayoutTest extends TestCase
             $this->assertSame($case[4], pmssCustomerBonusDisplayTextBuild($state), 'Unexpected bonus text for '.$case[0]);
             $this->assertSame($case[5], pmssCustomerBonusDisplayNoteBuild($state), 'Unexpected bonus note for '.$case[0]);
         }
-    }
-
-    public function testStatsPageLoadsBundledHelperLibrary(): void
-    {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('etc/skel/www/stats.php', array(
-            '$pmssStatsRequiredHelpers',
-            'Stats unavailable: missing local panel helper',
-            "require_once __DIR__.'/scriptsInc.php';",
-            "pmssWelcomeRequireLocalHelper('statsHelpers.php');",
-            'The Info page is being updated on this server. Reload it in a few minutes.',
-            'pmssStatsRenderResourceBlocks($resourceState);',
-        ), array('function pmssStatsSerializedStateRead(', 'PMSS_STATS'.'_HELPERS_ONLY'));
-        $this->pmssAssertRepoFileContainsAllStrings('etc/skel/www/statsStatus.php', array(
-            'function pmssStatsNetworkInterfaceStatus(',
-            'function pmssStatsDockerInactiveNote(',
-        ));
-        $this->pmssAssertRepoFileContainsString('etc/skel/www/statsCharts.php', 'function pmssStatsRenderLineChart(');
-        $this->pmssAssertRepoFileContainsString('etc/skel/www/statsResourceRender.php', 'function pmssStatsRenderResourceBlocks(');
     }
 
     public function testStatsPageFailsSoftWhenBundledHelperIsMissing(): void

@@ -8,15 +8,35 @@ final class TorrentClientsP6LaunchTest extends TestCase
 {
     public function testNoSelectionContainsByteIdenticalLegacyCommands(): void
     {
-        $source = $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/cron/checkDelugeInstances.php', [
-            '[ -L ~/bin/deluge/default ] && (cd ~; php', 'flock -n 9 || exit 0;']);
-        foreach (['deluged' => '.delugeLog', 'deluge-web' => '.delugeWebLog'] as $daemon => $log) {
-            $expected = 'cd ~; '.$daemon.' -l /home/{$thisUser}/'.$log.' -L info';
-            $start = strpos($source, '|| (cd ~; '.$daemon);
-            $this->assertFalse($start === false);
-            $tail = substr($source, $start + 4);
-            $this->assertSame($expected, substr($tail, 0, strpos($tail, ')')));
-            $this->assertStringContainsString('php ~/www/torrentClientsResolve.php deluge --launch '.$daemon, $source);
+        // Capture the start commands the Deluge watchdog builds for one account, then run them under a stub daemon and launcher.
+        $source = $this->pmssReadRepoFile('scripts/cron/checkDelugeInstances.php');
+        $source = str_replace('__DIR__', var_export($this->pmssRepoPath('scripts/cron'), true), substr($source, strpos($source, '<?php') + 5));
+        $commands = $this->pmssRunInlinePhpJson('namespace DelugeWatchdogFixture;'
+            .'function pmssCronLockAcquire(...$args) { return true; } function pmssBuildUserServiceShellCommand($user, $command) { return $command; }'
+            .'function pmssUserWatchdogRunService($label, $flag, $processes, $message, $specs, $check, $library) {'
+            .' $rows = []; foreach ($specs as $spec) $rows[$spec["processName"]] = $spec["command"]("fixtur01"); echo json_encode($rows); }'
+            .'eval('.var_export('namespace DelugeWatchdogFixture;'.$source, true).');');
+        $this->assertSame(['deluged', 'deluge-web'], array_keys($commands));
+        foreach ([false, true] as $selected) {
+            foreach ($commands as $daemon => $command) {
+                $root = $this->pmssMakeTempDir('pmss-deluge-start-');
+                $argv = 'printf \'%s\\n\' "$@" > '.escapeshellarg($root.'/ARGV');
+                foreach (['deluged', 'deluge-web', 'php'] as $tool) {
+                    $this->pmssWriteExecutableFile($root.'/bin/'.$tool, "#!/bin/sh\n".str_replace('ARGV', $tool.'.argv', $argv)."\n", 0777);
+                }
+                $this->pmssEnsureDir($root.'/home/bin/deluge/target');
+                if ($selected) symlink($root.'/home/bin/deluge/target', $root.'/home/bin/deluge/default');
+                $run = $this->pmssExecShellCommand('sh -c '.escapeshellarg($command), ['HOME' => $root.'/home', 'PATH' => $root.'/bin:'.getenv('PATH')], '2>&1');
+                $this->assertSame(0, $run['rc'], $run['output']);
+                if ($selected) {
+                    $this->assertSame($root."/home/www/torrentClientsResolve.php\ndeluge\n--launch\n".$daemon."\n", (string) @file_get_contents($root.'/php.argv'), 'the selected build is started through the launcher');
+                    $this->assertFalse(is_file($root.'/'.$daemon.'.argv'), 'the daemon is not started directly when a build is selected');
+                } else {
+                    $log = $daemon === 'deluged' ? '.delugeLog' : '.delugeWebLog';
+                    $this->assertSame("-l\n/home/fixtur01/".$log."\n-L\ninfo\n", (string) file_get_contents($root.'/'.$daemon.'.argv'), 'the legacy command line without a selection');
+                    $this->assertFalse(is_file($root.'/php.argv'));
+                }
+            }
         }
     }
 

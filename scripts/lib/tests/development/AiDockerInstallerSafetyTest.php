@@ -55,20 +55,6 @@ class AiDockerInstallerSafetyTest extends TestCase
         $this->assertSame([], glob($root.'/.pmss-remove-*'));
     }
 
-    public function testCodexFallbackConfigWriteIsChecked(): void
-    {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/update/apps/aiTools/codexInstall.php', [
-            'function pmssAiToolsCodexFallbackConfigEnsure(bool $dryRun, ?callable $logger = null): void',
-            "pmssPathExistsOrLink(\$path)",
-            'Refusing to write Codex fallback config: unsafe target exists.',
-            '@file_put_contents($path, $content) === false',
-            'Unable to write Codex fallback config.',
-            '!@chmod($path, 0644)',
-            'Unable to set Codex fallback config mode.',
-            'pmssAiToolsCodexFallbackConfigEnsure($dryRun);',
-        ]);
-    }
-
     /** The architecture becomes part of a download address: anything but a plain name falls back to x86_64. */
     public function testDockerSlirpArchitectureIsValidatedBeforeUrlUse(): void
     {
@@ -83,25 +69,43 @@ class AiDockerInstallerSafetyTest extends TestCase
         $this->assertSame($cases, $results);
     }
 
+    /** Run the docker installer entrypoint on a fake Debian release and uname, recording what it installs. */
+    private function runDockerEntrypoint(string $uname, int $debian): array
+    {
+        $source = $this->pmssReadRepoFile('scripts/lib/update/apps/docker.php');
+        $source = str_replace('__DIR__', var_export($this->pmssRepoPath('scripts/lib/update/apps'), true), substr($source, strpos($source, '<?php') + 5));
+        $script = 'namespace DockerSlirpFixture; $GLOBALS["uname"] = '.var_export($uname, true).'; $GLOBALS["debian"] = '.$debian.'; $GLOBALS["calls"] = [];'
+            .'function runStep(...$args) {} function logmsg($message) { $GLOBALS["calls"][] = ["log", $message]; }'
+            .'function shell_exec($command) { return $GLOBALS["uname"]; } function pmssDistroVersionFromEnv() { return $GLOBALS["debian"]; }'
+            .'function pmssInstallPinnedRemoteBinary(...$args) { $GLOBALS["calls"][] = ["install", $args]; return true; }'
+            .'eval('.var_export('namespace DockerSlirpFixture;'.$source, true).'); echo "\\n@@J@@".json_encode([$GLOBALS["calls"], PMSS_DOCKER_SLIRP_SHA256]);';
+        $out = explode('@@J@@', $this->pmssRunInlinePhp($script, ['PMSS_DRY_RUN' => '1']));
+        return $this->pmssDecodeJsonArray((string) end($out));
+    }
+
     public function testDockerSlirpInstallIsPinnedUnderItsOwnName(): void
     {
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/lib/update/apps/docker.php', [
-            "require_once __DIR__.'/remoteBinary.php';",
-            'const PMSS_DOCKER_SLIRP_SHA256 = [',
-            '$slirpSha256 = PMSS_DOCKER_SLIRP_SHA256[$arch] ?? \'\';',
-            'no pinned slirp4netns build for',
-            "'https://github.com/rootless-containers/slirp4netns/releases/download/v1.3.6/slirp4netns-'.\$arch",
-            "pmssInstallPinnedRemoteBinary('slirp4netns v1.3.6', \$slirpUrl, \$slirpSha256, '/usr/local/bin/slirp4netns', true);",
-            "pmssDockerSlirpHelperMatchesPin('/usr/local/bin/slirp4netns', \$slirpSha256)",
-            "pmssDockerRemoveStraySlirpCopies('/usr/local/bin', \$dryRun);",
-            "runStep('[docker] Docker: creating iptables symlink'",
-            "} elseif (\$version >= 12) {\n    pmssDockerRemoveStraySlirpCopies('/usr/local/bin', \$dryRun);",
-        ]);
-        $source = $this->pmssReadRepoFile('scripts/lib/update/apps/docker.php');
-        $this->assertStringContainsAndOmitsStrings([], ["'/usr/local/bin/']", '@tempnam(', 'download/v1.3.2/', '--version'],
-            $source, 'docker.php must not contain ');
-        foreach (['x86_64', 'aarch64', 'armv7l', 'ppc64le', 'riscv64', 's390x'] as $arch) {
-            $this->assertMatches("/'".$arch."' => '[a-f0-9]{64}',/", $source, $arch);
-        }
+        $installs = function (string $uname, int $debian): array {
+            [$calls, $pins] = $this->runDockerEntrypoint($uname, $debian);
+            return [array_values(array_filter($calls, static function (array $call): bool { return $call[0] === 'install'; })), $pins, $calls];
+        };
+        [$installed, $pins] = $installs("x86_64\n", 11);
+        foreach ($pins as $arch => $sha256) $this->assertMatches('/\A[a-f0-9]{64}\z/D', $sha256, 'pin of '.$arch);
+        $this->assertSame(1, count($installed));
+        [, $url, $sha256, $destination, $force] = $installed[0][1];
+        $this->assertSame($pins['x86_64'], $sha256, 'the download is verified against the pin of its own architecture');
+        $this->assertMatches('~^https://github\.com/rootless-containers/slirp4netns/releases/download/v[0-9.]+/slirp4netns-x86_64$~', $url);
+        $this->assertSame('/usr/local/bin/slirp4netns', $destination, 'the helper is found under its own name on PATH');
+        $this->assertTrue($force === true);
+        [$arm] = $installs('aarch64', 11);
+        $this->assertSame($pins['aarch64'], $arm[0][1][2]);
+        $this->assertStringContainsString('slirp4netns-aarch64', $arm[0][1][1]);
+        // An architecture without a pin installs nothing; an unsafe uname falls back to the x86_64 pin.
+        [$none, , $calls] = $installs('mips', 11);
+        $this->assertSame([], $none);
+        $this->assertTrue(in_array(['log', '[docker] Warning: no pinned slirp4netns build for mips; skipping helper install.'], $calls, true));
+        $this->assertSame($pins['x86_64'], $installs('-evil', 11)[0][0][1][2]);
+        // Debian 12 and later carry their own helper: nothing is downloaded.
+        $this->assertSame([], $installs('x86_64', 12)[0]);
     }
 }

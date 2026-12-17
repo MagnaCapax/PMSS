@@ -61,15 +61,26 @@ class RootCronUpdateHoldTest extends TestCase
 
     public function testUpdateHoldsCronBeforeRemovalAndRestoresAfterIdleWork(): void
     {
+        // Run the disabling step of the update bootstrap with its file operations recorded: the guard that restores root cron is
+        // registered and the hold marker is written before the cron file is removed.
         $bootstrap = $this->pmssReadRepoFile('scripts/update.php');
         $start = strpos($bootstrap, 'function pmssDisableRootCronForUpdateStep2()');
         $this->assertTrue($start !== false);
-        // Scope the assertion to disabling: the bootstrap also contains earlier restore paths.
-        $this->assertOrderedStrings([
-            'pmssRegisterRootCronRestoreGuard();',
-            "@file_put_contents('/run/pmss-root-cron-disabled'",
-            "pmssRemoveFileFatal(\$target, 'root cron file');",
-        ], substr($bootstrap, $start));
+        $end = strpos($bootstrap, "\n}\n", $start);
+        $function = substr($bootstrap, $start, $end + 3 - $start);
+        $events = $this->pmssRunInlinePhpJson('namespace RootCronHoldFixture; $GLOBALS["events"] = [];'
+            .'function pmssRegisterRootCronRestoreGuard() { $GLOBALS["events"][] = ["guard"]; }'
+            .'function logmsg($message) {} function is_link($path) { return false; }'
+            .'function is_file($path) { return $path === "/etc/cron.d/pmss"; } function file_exists($path) { return $path === "/etc/cron.d/pmss"; }'
+            .'function file_get_contents($path) { return "cron body"; }'
+            .'function file_put_contents($path, $data) { $GLOBALS["events"][] = ["write", $path, $data]; return strlen($data); }'
+            .'function pmssRemoveFileFatal($path, $label) { $GLOBALS["events"][] = ["remove", $path]; }'
+            .$function
+            .'pmssDisableRootCronForUpdateStep2(); echo json_encode([$GLOBALS["events"], $GLOBALS["PMSS_ROOT_CRON_BACKUP_CONTENT"], $GLOBALS["PMSS_ROOT_CRON_DISABLED_BY_UPDATE"]]);');
+        [$order, $backup, $disabled] = $events;
+        $this->assertSame([['guard'], ['write', '/run/pmss-root-cron-disabled', "update\n"], ['remove', '/etc/cron.d/pmss']], $order);
+        $this->assertSame('cron body', $backup, 'the cron file is kept for the restore');
+        $this->assertTrue($disabled);
         $this->pmssAssertRepoFileContainsOrderedStrings('scripts/util/update-step2.php', [
             "['Applying runtime service templates', 'pmssApplyRuntimeTemplates'",
             "'Running post-install storage benchmark', 'pmssStorageBenchmarkPostInstallRun'",

@@ -24,7 +24,6 @@ class SysctlBaselineTest extends TestCase
             'net.netfilter.nf_conntrack_max = 524288', 'kernel.kptr_restrict = 1', 'kernel.yama.ptrace_scope = 2',
             'fs.inotify.max_queued_events = 65536', 'fs.protected_regular = 2',
         ], 'expected sysctl file to be written');
-        $this->pmssAssertRepoFileContainsString('scripts/lib/update/systemPrep/sysctlTuning.php', "/etc/sysctl.d/99-pmss.conf");
     }
 
     public function testNetworkSettingsReservePortManagerBand(): void
@@ -148,16 +147,29 @@ class SysctlBaselineTest extends TestCase
     {
         $procSysRoot = $this->pmssMakeTempDir('pmss-sysctl-proc-', 0700);
         $this->pmssTrackEnvOverrides(['PMSS_SYSCTL_PROC_SYS_PATH' => $procSysRoot]);
+        // Every profile carries the same kernel hardening; only the memory and network sizing differs.
+        $hardening = ['fs.suid_dumpable' => '0', 'fs.protected_regular' => '2', 'fs.protected_fifos' => '2', 'kernel.yama.ptrace_scope' => '2',
+            'kernel.kptr_restrict' => '1', 'net.ipv4.conf.all.rp_filter' => '1', 'net.ipv4.conf.all.accept_source_route' => '0',
+            'net.ipv4.conf.all.send_redirects' => '0', 'net.ipv4.icmp_echo_ignore_broadcasts' => '1'];
         $cases = [
-            'no_swap' => [['ram_gb' => 64, 'has_swap' => false, 'swap_is_fast' => false, 'is_vm' => false, 'nic_speed_gbps' => 1], '91b5e9975ec4a2e66657cfa80320145e6f38a6cde0f88d03f94ea9fa146c4364'],
-            'vm' => [['ram_gb' => 64, 'has_swap' => true, 'swap_is_fast' => true, 'is_vm' => true, 'nic_speed_gbps' => 1], 'b21a5a4f66dae6e852b7fb1258d4ddc191603e5c15362a2802d6503e43e9452f'],
-            'fast_swap_10g_conntrack' => [['ram_gb' => 256, 'has_swap' => true, 'swap_is_fast' => true, 'is_vm' => false, 'nic_speed_gbps' => 10, 'has_conntrack' => true], '27d99caeb70859cbba1a1f49627ad99c3e6b29c839532f18d8234c825cb7ac9d'],
-            'slow_swap' => [['ram_gb' => 64, 'has_swap' => true, 'swap_is_fast' => false, 'is_vm' => false, 'nic_speed_gbps' => 1], 'b21a5a4f66dae6e852b7fb1258d4ddc191603e5c15362a2802d6503e43e9452f'],
+            'no_swap' => [['ram_gb' => 64, 'has_swap' => false, 'swap_is_fast' => false, 'is_vm' => false, 'nic_speed_gbps' => 1],
+                ['vm.swappiness' => '60', 'vm.min_free_kbytes' => '1048576', 'net.core.rmem_max' => '16777216']],
+            'vm' => [['ram_gb' => 64, 'has_swap' => true, 'swap_is_fast' => true, 'is_vm' => true, 'nic_speed_gbps' => 1],
+                ['vm.swappiness' => '10', 'vm.min_free_kbytes' => '1048576', 'net.core.rmem_max' => '16777216']],
+            'fast_swap_10g_conntrack' => [['ram_gb' => 256, 'has_swap' => true, 'swap_is_fast' => true, 'is_vm' => false, 'nic_speed_gbps' => 10, 'has_conntrack' => true],
+                ['vm.swappiness' => '100', 'vm.min_free_kbytes' => '2621440', 'net.core.rmem_max' => '67108864', 'net.netfilter.nf_conntrack_max' => '524288']],
+            'slow_swap' => [['ram_gb' => 64, 'has_swap' => true, 'swap_is_fast' => false, 'is_vm' => false, 'nic_speed_gbps' => 1],
+                ['vm.swappiness' => '10', 'vm.min_free_kbytes' => '1048576', 'net.core.rmem_max' => '16777216']],
         ];
 
-        foreach ($cases as $label => [$profile, $expectedHash]) {
-            $rendered = \pmssSysctlConfigRender(\pmssSysctlSettingsBuild($profile));
-            $this->assertSame($expectedHash, hash('sha256', $rendered), $label.' rendered sysctl profile changed, got '.hash('sha256', $rendered));
+        foreach ($cases as $label => [$profile, $sizing]) {
+            $values = [];
+            foreach (explode("\n", \pmssSysctlConfigRender(\pmssSysctlSettingsBuild($profile))) as $line) {
+                if (preg_match('/^-?([a-z0-9._-]+) = (.*)$/', $line, $match) === 1) $values[$match[1]] = $match[2];
+            }
+            foreach ($hardening + $sizing as $key => $value) {
+                $this->assertSame($value, $values[$key] ?? null, $label.' '.$key);
+            }
         }
     }
 
@@ -247,14 +259,6 @@ class SysctlBaselineTest extends TestCase
                 $this->assertSame($expected, \pmssSysctlIsVm(), 'unexpected VM detection for exit '.$exitCode);
             });
         }
-    }
-
-    public function testVmDetectionAvoidsShellStatusPipeline(): void
-    {
-        $source = $this->pmssReadRepoFile('scripts/lib/update/systemPrep/sysctlProfile.php');
-
-        $this->pmssAssertStringNotContainsString('; echo '.'$?', $source);
-        $this->pmssAssertStringNotContainsString('shell_exec'.'(', $source);
     }
 
     public function testRespectsOperatorOwnedOverrideKeys(): void

@@ -69,7 +69,11 @@ class AiToolsCodexLauncherTest extends AiToolsLauncherTestCase
         $this->assertTrue(\pmssAiCodexState($env)['keyFileValid']);
         $this->pmssWriteFile($this->tempDir.'/.codex/auth.json', '{}', 0777);
         $this->assertTrue(\pmssAiCodexState($env)['authExists']);
-        $this->pmssAssertRepoFileContainsString('scripts/lib/update/apps/templates/pmssAiLaunch/common.php', '@fileowner($file) !== $uid');
+        // The key file counts only when the launching account owns it: run the check as uid 4242 with the file owned by 4242, then by 4243.
+        $owners = $this->pmssRunInlinePhpJson('namespace AiKeyOwnerFixture; function posix_geteuid() { return 4242; } function fileowner($file) { return $GLOBALS["owner"]; }'
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apps/templates/pmssAiLaunch/common.php', 'AiKeyOwnerFixture')
+            .'$rows = []; foreach ([4242, 4243] as $GLOBALS["owner"]) $rows[] = pmssAiAccountKeyState(["HOME" => '.var_export($this->tempDir, true).'])["keyFileValid"]; echo json_encode($rows);');
+        $this->assertSame([true, false], $owners, 'a key file owned by another account is not used');
     }
 
     public function testOldLayoutConvergesAndStubContent(): void
@@ -106,7 +110,6 @@ class AiToolsCodexLauncherTest extends AiToolsLauncherTestCase
     public function testPinnedTagHasVerifiedChatSupport(): void
     {
         $this->assertTrue(in_array(\PMSS_AI_CODEX_TAG, \PMSS_AI_CODEX_CHAT_TAGS, true));
-        $this->assertSame('/opt/pmss/ai-tools/codex/codex-'.\PMSS_AI_CODEX_TAG, \PMSS_AI_CODEX_BINARY);
     }
 
     public function testStubFallsBackToPinnedBinary(): void

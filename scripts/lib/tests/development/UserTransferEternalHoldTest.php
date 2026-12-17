@@ -62,11 +62,52 @@ class UserTransferEternalHoldTest extends LibraryFixtureTestCase
 
     public function testCallerKeepsFailureFatalBeforeFinalPassAndArmsCleanup(): void
     {
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/lib/userTransfer/execution.php', [
-            '$targetHeld = true;', 'if (pmssUserTransferTargetEternalHold(',
-            "throw new RuntimeException('Could not hold target Eternals before final transfer', 1);",
-            "\$lastFinalRc = pmssUserTransferRunPasses('Pulling volatile data'",
-        ]);
+        // Run the transfer execution with every outside step recorded: a failed hold must stop before the final pass,
+        // and the hold flags the caller cleans up on must already be set when the failure is thrown.
+        $run = function (int $sourceRc, int $targetRc): array {
+            return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('TransferExecutionFixture', 'scripts/lib/userTransfer/execution.php', <<<'PHP'
+class RuntimeException extends \RuntimeException {}
+class UserConfigStore {}
+$GLOBALS['steps'] = [];
+function runStep($label, $command) { $GLOBALS['steps'][] = $label; return $label === 'Holding source Eternals' ? $GLOBALS['sourceRc'] : 0; }
+function pmssBuildCommand($binary, array $args) { return $binary; }
+function logMessage($message) {}
+function pmssUserTransferParseIdentity($stdout) { return ['rsync' => '3.2.7']; }
+function pmssUserTransferReceiverConfig($user, $home, $source) { return ['uid' => 1000, 'gid' => 1000]; }
+function pmssUserTransferSenderFiltersXattrs($version) { return true; }
+function pmssUserTransferWriteFile($path, $contents, $mode) {}
+function pmssUserTransferBuildNamespaceProbe($cfg) { return ''; }
+function pmssUserTransferNamespaceRsyncAvailable($local, $remote) { return true; }
+function pmssUserTransferScratchPayloads($cfg, $paths) { return []; }
+function pmssUserTransferAssertSourceNotOlder($cfg, $home, $paths) {}
+function pmssUserTransferRunPasses($label, $expect, $script, $passes, $min, $max) { $GLOBALS['steps'][] = $label; return 0; }
+function pmssUserTransferRunsHandOver($cfg) { return true; }
+function pmssUserTransferBuildEternalSourceCommand($cfg, $until) { return ''; }
+function pmssUserTransferTargetEternalHold($user, $until) { $GLOBALS['steps'][] = 'target hold'; return $GLOBALS['targetRc']; }
+function pmssUserTransferDockerHandover($cfg, $home, $paths, $recovery) { return 0; }
+function pmssUserTransferRsyncRcTransferred($rc) { return true; }
+function pmssUserTransferBuildEternalSourceOffCommand($cfg) { return ''; }
+function pmssUserTransferRecordCompletion($cfg, $store) {}
+PHP
+                ).'$GLOBALS["sourceRc"] = '.$sourceRc.'; $GLOBALS["targetRc"] = '.$targetRc.';'
+                .'$cfg = ["localUser" => "fixtur01", "mainPasses" => 1, "finalPasses" => 1, "sleepMin" => 0, "sleepMax" => 0, "printPassword" => false];'
+                .'$paths = array_fill_keys(["expect", "authProbe", "identityProbe", "namespaceProbe", "sourceHoldScript", "mainScript", "finalScript"], "/fixture/x");'
+                .'$source = false; $target = false; $error = null;'
+                .'try { pmssUserTransferExecute($cfg, "/home/fixtur01", $paths, "pw", new UserConfigStore(), $source, $target); }'
+                .' catch (\Throwable $e) { $error = [$e->getMessage(), $e->getCode()]; }'
+                .'echo json_encode([$error, $source, $target, $GLOBALS["steps"]]);');
+        };
+        [$error, $source, $target, $steps] = $run(0, 1);
+        $this->assertSame(['Could not hold target Eternals before final transfer', 1], $error);
+        $this->assertSame([true, true], [$source, $target], 'both holds are marked for the caller before the failure is thrown');
+        $this->assertFalse(in_array('Pulling volatile data', $steps, true), 'no final pass runs after a failed hold');
+        [$error, $source, $target, $steps] = $run(1, 0);
+        $this->assertSame(['Could not hold source Eternals before final transfer', 1], $error);
+        $this->assertSame([true, false], [$source, $target]);
+        $this->assertFalse(in_array('target hold', $steps, true) || in_array('Pulling volatile data', $steps, true));
+        [$error, , , $steps] = $run(0, 0);
+        $this->assertSame(null, $error);
+        $this->assertTrue(in_array('Pulling volatile data', $steps, true), 'with both holds in place the final pass runs');
     }
 
     /** Run the real helper with intercepted account command construction, execution and logs. */

@@ -103,23 +103,6 @@ class IopsLimitHelpersTest extends TestCase
         $this->assertFalse(file_exists($path));
     }
 
-    public function testIopsHelpersUseCanonicalRequireOnceDeclarations(): void
-    {
-        $guardNeedle = "if (!function_exists('pmss"."IopsLimit";
-        $this->pmssAssertRepoFileNotContainsStrings(
-            'scripts/lib/user/iopsLimit.php',
-            [$guardNeedle]
-        );
-        $this->pmssAssertRepoFileNotContainsStrings(
-            'scripts/lib/user/iopsLimitEnforcer.php',
-            [$guardNeedle]
-        );
-        $this->pmssAssertRepoFileNotContainsStrings(
-            'scripts/lib/user/integerSetting.php',
-            ["if (!function_exists('pmss"."IntegerSetting"]
-        );
-    }
-
     public function testClampAppliesOnlyOnUnifiedHierarchy(): void
     {
         $this->assertTrue(\pmssIopsLimitClampApplies('v2'));
@@ -139,14 +122,42 @@ class IopsLimitHelpersTest extends TestCase
         }
     }
 
+    /** Run the real enforcement loop for one over-limit account on the given cgroup mode, intercepting account I/O and commands. */
+    private function observeClamp(string $mode): array
+    {
+        $runtime = $this->pmssMakeTempDir('pmss-iops-clamp-');
+        $enforcer = $this->pmssReadRepoFile('scripts/lib/user/iopsLimitEnforcer.php');
+        $action = $this->pmssReadRepoFile('scripts/lib/user/iopsLimitAction.php');
+        $observed = $this->pmssRunInlinePhpJson('namespace IopsClampFixture; require_once '.var_export(dirname(__DIR__, 2).'/user/iopsLimit.php', true).';'.<<<'PHP'
+class UserConfigStore {}
+function pmssListManagedUsersResult($path) { return []; }
+function pmssListManagedUsersFromResult($result) { return ['fixtur01']; }
+function pmssIntegerSettingFileRead($path, $parser) { return 1000; }
+function pmssIopsBudgetUsage($path) { return 2000; }
+function pmssIopsBudgetMarkerTime($path) { return null; }
+function pmssDynamicIopsKernelReady() { return false; }
+function pmssCgroupModeWithDefault($default) { return $GLOBALS['mode']; }
+function pmssBuildCommand($binary, $args) { return $binary.' '.implode(' ', $args); }
+function runStep($message, $command) { $GLOBALS['commands'][] = $command; return 0; }
+function pmssUserLog($user, $message) {}
+PHP
+            .substr($enforcer, strpos($enforcer, 'function pmssIopsLimitBuildThrottleCommand'))
+            ."\n".substr($action, strpos($action, 'function pmssIopsLimitApplyPlan'))
+            .'putenv('.var_export('PMSS_RUNTIME_DIR='.$runtime, true).'); $GLOBALS["mode"] = '.var_export($mode, true).'; $GLOBALS["commands"] = [];'
+            .'pmssIopsLimitsRun(); echo json_encode($GLOBALS["commands"]);');
+        return [$observed, is_file($runtime.'/iopsLimitEnforced/fixtur01')];
+    }
+
     public function testEnforcerRequestsTheClampOnlyWhenItApplies(): void
     {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/user/iopsLimitEnforcer.php', [
-            "\$clamp = pmssIopsLimitClampApplies(pmssCgroupModeWithDefault('v1'));",
-        ]);
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/user/iopsLimitAction.php', [
-            "if (\$clamp && \$io['run']('Applying monthly IOPS throttle for '",
-        ]);
+        // Unified hierarchy: the throttle command is issued, and the hold marker follows its success.
+        [$commands, $marker] = $this->observeClamp('v2');
+        $this->assertSame(1, count($commands), 'one throttle command on cgroup v2');
+        $this->assertTrue($marker, 'the hold is recorded once the throttle was applied');
+        // Legacy hierarchy: the systemd clamp does not apply, the hold marker alone carries the limit.
+        [$commands, $marker] = $this->observeClamp('v1');
+        $this->assertSame([], $commands, 'no systemd throttle command on cgroup v1');
+        $this->assertTrue($marker, 'the hold marker is still written on cgroup v1');
     }
 
     public function testBuildsThrottleCommandAgainstHomeDevice(): void

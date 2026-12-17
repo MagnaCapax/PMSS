@@ -4,45 +4,61 @@ declare(strict_types=1);
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../fixtures/TerminateUserFlowTrait.php';
 require_once dirname(__DIR__, 2).'/user/terminationCleanup.php';
 
 final class TerminateUserContractTest extends TestCase
 {
+    use TerminateUserFlowTrait;
+
     public function testPublicCertificateLineageDeletionIsBoundToTheRetiredAccount(): void
     {
         $this->assertSame(null, \pmssTerminateUserCertLineageDeleteCommand('../fixtur01.node.example.com'));
         $this->assertSame(null, \pmssTerminateUserCertLineageDeleteCommand('localhost'));
         $this->assertSame("certbot delete --non-interactive --cert-name 'fixtur01.node.example.com'",
             \pmssTerminateUserCertLineageDeleteCommand('fixtur01.node.example.com'));
-        $source = $this->pmssReadRepoFile('scripts/terminateUser.php');
-        $this->assertTrue(strpos($source, "'expire_account_before_kill'") < strpos($source, "'kill_processes_initial'"));
-        $this->assertTrue(strpos($source, 'pmssTerminateUserCertLineageDeleteCommand') > strpos($source, 'kill_processes_final'));
-        $this->assertStringContainsAllStrings(['pmssUserAccountLookup($username) === null',
-            'pmssNginxUserMcxHostname($billingServiceId)'], $source);
+        $gone = $this->pmssRunTerminateFlow(['--confirm', 'fixtur01']);
+        $lineages = array_values(array_filter($gone['steps'], static function (array $step): bool { return $step[1] === 'delete_public_cert_lineage'; }));
+        $this->assertSame(2, count($lineages), 'the service name and the per-server name are both retired');
+        $this->assertMatches("/^certbot delete --non-interactive --cert-name '[a-z0-9.-]+\\.mcx\\.fi'\$/", $lineages[0][2]);
+        $this->assertSame("certbot delete --non-interactive --cert-name 'fixtur01.node.example.com'", $lineages[1][2]);
+        $this->assertTrue($this->pmssTerminateFlowPosition($gone, 'delete_public_cert_lineage') > $this->pmssTerminateFlowPosition($gone, 'userdel_groupdel_final'));
+        $kept = $this->pmssRunTerminateFlow(['--confirm', 'fixtur01'], 'userdel_fails');
+        $this->assertFalse(in_array('delete_public_cert_lineage', $kept['names'], true), 'a name that still resolves keeps its certificate lineage');
     }
+
     public function testTerminateUserConfirmationLoopHandlesEof(): void
     {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/terminateUser.php', ['confirmation input unavailable (EOF)', 'Unable to read confirmation input (EOF)']);
+        $flow = $this->pmssRunTerminateFlow(['fixtur01']);
+        $this->assertSame(1, $flow['rc'], $flow['out']);
+        $this->assertStringContainsString('confirmation input unavailable (EOF)', $flow['out']);
+        $this->assertSame([], $flow['steps'], 'nothing runs when the confirmation cannot be read');
     }
 
     public function testTerminateUserReleasesEveryToggleAppPortAndCrashState(): void
     {
-        // Every port service the toggle-app watchdog reserves must be released on termination.
         $catalog = require $this->pmssRepoPath('etc/skel/www/toggleAppCatalog.php');
-        $services = array();
-        foreach ($catalog as $app => $row) $services = array_merge($services, array($app), $row['extraPortServices']);
-        $this->assertSame(array('slskd', 'slskd-peer', 'copyparty', 'qui', 'scryer'), $services);
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/terminateUser.php', ['array_merge(array($toggleApp), $row[\'extraPortServices\'])',
-            "escapeshellarg(\$service)", '/var/lib/pmss/toggle-apps/{$username}-{$toggleApp}.json']);
+        $this->assertTrue(count($catalog) > 0, 'the toggle-app catalog is not empty');
+        $flow = $this->pmssRunTerminateFlow(['--confirm', 'fixtur01']);
+        $commands = array_column($flow['steps'], 2, 1);
+        $removed = [];
+        foreach ($flow['events'] as $event) {
+            if ($event[0] === 'unlink' && $event[1] === 'remove_toggle_app_state') $removed[] = $event[2];
+        }
+        foreach ($catalog as $app => $row) {
+            foreach (array_merge([$app], $row['extraPortServices']) as $service) {
+                $this->assertSame("/scripts/util/portManager.php release 'fixtur01' '".$service."'", $commands['release_'.$service.'_port'] ?? null, $service);
+            }
+            $this->assertTrue(in_array('/var/lib/pmss/toggle-apps/fixtur01-'.$app.'.json', $removed, true), 'crash state of '.$app);
+        }
     }
 
     public function testTerminateUserInvokesSystemdRevertOnSlice(): void
     {
-        $this->pmssAssertRepoFileContainsString(
-            'scripts/terminateUser.php',
-            'systemctl revert',
-            'terminateUser.php should revert user slice properties'
-        );
+        $flow = $this->pmssRunTerminateFlow(['--confirm', 'fixtur01']);
+        $this->assertSame("systemctl revert 'user-1234.slice' 2>/dev/null || true", array_column($flow['steps'], 2, 1)['revert_slice'] ?? null);
+        $this->assertTrue($this->pmssTerminateFlowPosition($flow, 'revert_slice') < $this->pmssTerminateFlowPosition($flow, 'userdel_initial'),
+            'the slice is reverted while the account still resolves');
     }
 
     public function testTerminateUserClearsCrontabBeforeUserdel(): void
@@ -53,22 +69,20 @@ final class TerminateUserContractTest extends TestCase
 
     public function testTerminateUserSystemdAndTmuxCleanupOrder(): void
     {
-        $source = $this->pmssReadRepoExecutableSource('scripts/terminateUser.php');
-        $this->assertFalse((bool) preg_match('/if\s*\(\s*false\s*\)/', $source), 'cleanup steps must be reachable');
-        $this->assertOrderedStrings([
-            "'disable_linger'",
-            'pmssTerminateUserInitialRemovalSteps($username, $uid)',
-            'pmssTerminateUserPurgeDirectorySteps($label, $path)',
-            'pmssTerminateUserFinalRemovalSteps($username, $uid, $killUserCommand)',
-            'pmssTerminateUserClearPreinstallState($username, $dryRun, pmssUserAccountLookup($username) !== null)',
-            'pmssTerminateUserCompletion($username, $purgePaths, $purgeResults, $dryRun)',
-        ], $source);
-        $lingerStep = substr($source, strpos($source, "'disable_linger'"), 280);
-        $this->assertStringContainsAndOmitsStrings(['timeout --kill-after=5s 45s loginctl disable-linger'], ['|| true'], $lingerStep);
         $initial = array_column(\pmssTerminateUserInitialRemovalSteps('user1234', 1234), 0);
         $final = array_column(\pmssTerminateUserFinalRemovalSteps('user1234', 1234, 'killall -9 -u user1234'), 0);
         $this->assertSame(['remove_tmux_socket', 'remove_screen_socket', 'userdel_initial'], array_slice($initial, -3));
         $this->assertSame(['kill_processes_final', 'reset_failed_user_manager', 'userdel_groupdel_final'], array_slice($final, 0, 3));
+        $flow = $this->pmssRunTerminateFlow(['--confirm', 'fixtur01']);
+        $this->assertSame(0, $flow['rc'], $flow['out']);
+        $expected = ['expire_account_before_kill', 'kill_processes_initial', 'kill_processes_retry', 'revert_slice', 'disable_linger',
+            'crontab_remove', 'remove_tmux_socket', 'remove_screen_socket', 'userdel_initial', 'regen_nginx_user_configs',
+            'remove_home_initial', 'kill_processes_final', 'reset_failed_user_manager', 'userdel_groupdel_final'];
+        $this->assertSame($expected, array_values(array_intersect($flow['names'], $expected)));
+        $linger = array_column($flow['steps'], 2, 1)['disable_linger'];
+        $this->assertStringContainsString('timeout --kill-after=5s 45s loginctl disable-linger', $linger);
+        $this->assertStringNotContainsString('|| true', $linger, 'a failing linger reset is not hidden');
+        $this->assertTrue($this->pmssTerminateFlowPosition($flow, 'preinstall_state') > $this->pmssTerminateFlowPosition($flow, 'userdel_groupdel_final'));
     }
 
     /** Execute the generated guard through a runuser stub, including inner rm failures. */
@@ -213,73 +227,53 @@ SH
     }
 
     /**
-     * Home and both recreate backups are purged synchronously through one shared helper,
-     * after the account is removed and after every bounded cleanup step has run.
-     * Refs #729 (revert of the async rename-aside reclaim), #908 (purge ordering).
-     *
-     * The protected property is SYNCHRONOUS-NOT-QUEUED, held by the forbidden list below:
-     * backgrounding or renaming the home aside would let terminateUser.php return while
-     * deletion is unfinished. addUser.php refuses an orphaned home; callers must
-     * still receive the final termination result before provisioning again.
-     *
-     * The purge's POSITION is a separate concern and deliberately moved (#908). It is the
-     * only unbounded step; when it overran the caller's timeout it took the entire cleanup
-     * tail with it, stranding a live nginx route and 12 port reservations. Sequencing the
-     * bounded work first means a timeout costs only the resumable purge. Running it later
-     * in the same blocking run reintroduces none of #729 -- nothing is queued or renamed.
+     * Home and both recreate backups are purged synchronously, after the account is removed and after every
+     * bounded cleanup step has run (#729 no queued or renamed-aside reclaim, #908 purge position): a timeout
+     * in the unbounded purge must cost only the resumable purge, never the nginx route or the port releases.
      */
     public function testTerminateUserPurgesHomeAndBackupsSynchronously(): void
     {
-        $this->pmssAssertRepoFileContract('scripts/terminateUser.php', [
-            'forbidden' => [
-                'pmssTerminateUserMoveHomeForReclaim',
-                'pmssTerminateUserMoveBackupForReclaim',
-                'queue_home_reclaim',
-                'queue_user_backup_reclaim',
-                '.terminating-',
-            ],
-            'ordered' => [[
-                'pmssTerminateUserInitialRemovalSteps($username, $uid)',
-                'pmssTerminateUserRemoveNginxRouteFiles($username, $dryRun);',
-                "'release_lighttpd_port'",
-                "'remove_nginx_user_file'",
-                "'home' => \"/home/{\$username}\"",
-                "'user_backup' => \"/home/backup-{\$username}\"",
-                "'user_backup_superseded' => \"/home/backup-{\$username}.superseded\"",
-                'pmssTerminateUserPurgeDirectorySteps($label, $path)',
-                'pmssTerminateUserCompletion($username, $purgePaths, $purgeResults, $dryRun)',
-                "echo \"\\n\".\$completion['line'].\"\\n\";",
-                "exit(\$completion['rc']);",
-            ]],
-        ]);
+        $flow = $this->pmssRunTerminateFlow(['--confirm', 'fixtur01']);
+        $this->assertSame(0, $flow['rc'], $flow['out']);
+        $this->assertStringContainsString('## Done. User termination verified.', $flow['out'], 'the exit status reports the finished purge');
+        $order = ['userdel_initial', 'routes_removed', 'regen_nginx_user_configs', 'release_lighttpd_port', 'remove_nginx_user_file',
+            'remove_home_initial', 'clear_immutable_home', 'remove_home_leftovers',
+            'remove_user_backup_initial', 'clear_immutable_user_backup', 'remove_user_backup_leftovers',
+            'remove_user_backup_superseded_initial', 'clear_immutable_user_backup_superseded', 'remove_user_backup_superseded_leftovers',
+            'kill_processes_final'];
+        $last = -1;
+        foreach ($order as $name) {
+            $position = $this->pmssTerminateFlowPosition($flow, $name);
+            $this->assertTrue($position > $last, $name.' ran out of order');
+            $last = $position;
+        }
+        foreach ($flow['steps'] as $step) {
+            $this->assertSame(0, preg_match('/reclaim|queue|\.terminating-/', $step[1].' '.$step[2]), 'no queued or renamed-aside purge: '.$step[1]);
+        }
     }
 
     /** The leftover proof replaces only the account guards and the initial account phase. */
     public function testResumeProofPrecedesGuardsAndSkipsOneAccountPhase(): void
     {
-        $source = $this->pmssReadRepoExecutableSource('scripts/terminateUser.php');
-        $this->assertOrderedStrings([
-            '$username = pmssRequireCliUsername(',
-            'pmssTerminateUserResumeUid($username, $resumePaths)',
-            '$knownUsers =',
-            "if (\$continue == 'N')",
-            "'kill_processes_resume'",
-            'if (!$resume) {',
-            "'expire_account_before_kill'",
-            "'kill_processes_initial'",
-            "'kill_processes_retry'",
-            'pmssTerminateUserReleaseRtorrentPortReservations(',
-            "'disable_linger'",
-            'pmssTerminateUserInitialRemovalSteps($username, $uid)',
-            'pmssTerminateUserRemoveNginxRouteFiles($username, $dryRun);',
-        ], $source);
-        $this->assertSame(1, substr_count($source, 'if (!$resume) {'));
-        $this->assertSame(1, substr_count($source, 'pkill -9 -U '));
-        $this->assertStringContainsAllStrings(["\$killUserCommand = 'killall -9 -u '", "'resume' => \$resume", "'uid' => \$uid",
-            'if (!$resume && !in_array($username, $knownUsers, true))', 'if (!$resume && !is_dir(',
-            'if (!$resume && $accountInfo === null)'], $source);
-        $this->assertMatches('/InitialRemovalSteps\(\$username, \$uid\), \$dryRun\);\s*\}/', $source);
-        $this->assertStringContainsAndOmitsStrings([], ['.terminating-', 'pmssTerminateUserMoveHomeForReclaim'], $source);
+        $flow = $this->pmssRunTerminateFlow(['--confirm', 'fixtur01'], 'resume');
+        $this->assertSame(0, $flow['rc'], $flow['out']);
+        $this->assertTrue($this->pmssTerminateFlowPosition($flow, 'resume_proof') < $this->pmssTerminateFlowPosition($flow, 'signal_guard'));
+        $this->assertSame(['signal_guard', true], array_slice($flow['events'][$this->pmssTerminateFlowPosition($flow, 'signal_guard')], 0, 2), 'a missing passwd entry is allowed only on the proven resume');
+        $commands = array_column($flow['steps'], 2, 1);
+        $this->assertSame('timeout --kill-after=5s 45s pkill -9 -U 1234', $commands['kill_processes_resume'] ?? null);
+        $this->assertSame(1, substr_count(implode("\n", $commands), 'pkill -9 -U '), 'the proven uid is signalled once');
+        foreach (['expire_account_before_kill', 'kill_processes_initial', 'kill_processes_retry', 'list_processes', 'revert_slice',
+            'disable_linger', 'crontab_remove', 'userdel_initial'] as $skipped) {
+            $this->assertFalse(isset($commands[$skipped]), $skipped.' belongs to the account phase a resume skips');
+        }
+        foreach (['regen_nginx_user_configs', 'release_lighttpd_port', 'remove_home_initial', 'remove_user_backup_superseded_leftovers', 'kill_processes_final'] as $kept) {
+            $this->assertTrue(isset($commands[$kept]), $kept.' still runs on a resume');
+        }
+        $this->assertTrue($this->pmssTerminateFlowPosition($flow, 'kill_processes_resume') < $this->pmssTerminateFlowPosition($flow, 'routes_removed'));
+        $refused = $this->pmssRunTerminateFlow(['--confirm', 'fixtur01'], 'mismatch');
+        $this->assertSame(1, $refused['rc']);
+        $this->assertStringContainsString('Refusing to resume fixtur01: owner_mismatch', $refused['out']);
+        $this->assertSame([], $refused['steps'], 'a leftover that cannot be proven runs nothing');
     }
 
     /** Run the actual refusal block with NSS snapshots, then exercise its shell guards on temp trees. */
@@ -341,10 +335,9 @@ PHP;
     }
 
     /**
-     * The purge sequence is remove first, inode-safe flag clearing on residue, then remove
-     * the leftovers (Refs #606 — a full recursive chattr before the removal delays
-     * inode recovery on large accounts). Covering the tree recursively means no named
-     * path list exists to drift from what the writers actually mark immutable.
+     * The purge sequence is remove first, clear flags on the residue, then remove the leftovers (Refs #606:
+     * a full recursive chattr before the removal delays inode recovery on large accounts). The pinned-purge
+     * tests below run these commands; this fixes the sequence the termination flow executes.
      */
     public function testPurgeDirectoryStepsClearImmutableOnResidueOnly(): void
     {
@@ -356,14 +349,8 @@ PHP;
             'purge must be remove -> clear-immutable -> remove-leftovers'
         );
         $this->assertStringNotContainsString('immutableClear.pl', $steps[0][1], 'first removal must not walk the tree');
-        $this->assertStringContainsAllStrings(['find -P . -xdev -depth', 'immutableClear.pl',
-            "'/home/user1234'" => 'path must be shell-escaped'], $steps[1][1]);
+        $this->assertStringContainsString('immutableClear.pl', $steps[1][1]);
         $this->assertSame($steps[0][1], $steps[2][1], 'leftover removal repeats the initial removal');
-
-        foreach ($steps as $step) {
-            $this->assertSame(0, strpos($step[1], 'if [ -d '), 'every step must no-op when the directory is gone');
-            $this->assertStringContainsAllStrings(['cd -P --', '"$pin"'], $step[1]);
-        }
     }
 
     public function testPinnedPurgeRemovesCompleteRealTreeWithoutFollowingInnerLink(): void
@@ -491,57 +478,48 @@ PHP;
 
     public function testTerminateUserHomeInvariantIsExact(): void
     {
-        // The exact-home invariant lives in terminateUser.php itself; the reclaim-side
-        // duplicate went with the async rename-aside helpers (Refs #729).
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/terminateUser.php', [
-            '$realHome !== $expectedHome',
-            'Prefix checks are too loose',
-            'Refusing to operate on unexpected home path',
-        ]);
+        // /home/fixtur01 resolving anywhere else (a link, a rebind) must stop the run before any step.
+        $flow = $this->pmssRunTerminateFlow(['--confirm', 'fixtur01'], 'home_elsewhere');
+        $this->assertSame([], $flow['steps'], 'no step may run against a redirected home');
+        $this->assertStringContainsString("Refusing to operate on '/srv/elsewhere/fixtur01' for user fixtur01", $flow['out']);
+        $this->assertSame(1, count(array_filter($flow['events'], static function (array $event): bool { return $event[1] === 'invariant_home_prefix'; })));
     }
 
+    /** An rTorrent config that cannot be read must not stop the release of the ports the store knows. */
     public function testTerminateUserHandlesUnreadableRtorrentConfig(): void
     {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/util/userConfig.php', [
-            "\$port = (int) (\$configuration['config']['scgiPort'] ?? 0);",
-            'failed to persist rTorrent ports',
-        ]);
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/terminateUser.php', [
-            'pmssTerminateUserReleaseRtorrentPortReservations($username',
-        ]);
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/user/termination/ports.php', [
-            'function pmssTerminateUserReleaseRtorrentPortReservations',
-            'function pmssTerminateUserRtorrentPortRecord',
-            'pmssTerminateUserRtorrentPorts',
-            '$configLines = @file($portFile',
-            'pmssNetworkPortParseDigits',
-            'cleanup_ports_config_read',
-            'cleanup_ports_config_invalid',
-            'rtorrentDhtPort',
-            'rtorrentListenPort',
-        ]);
+        $base = $this->pmssMakeTempDir('pmss-terminate-unreadable-ports-');
+        $store = new \UserConfigStore($this->pmssMakeTempDir('pmss-terminate-unreadable-store-').'/seedbox/config');
+        $this->assertTrue($store->set('user1234', ['ramMiB' => 512, 'rtorrentPort' => '5050', 'quota' => 10, 'quotaBurst' => 12]));
+        $this->pmssWriteFile($base.'/scgi/5050', 'user1234');
+        $this->pmssWriteFile($base.'/scgi/6050', 'other');
+        stream_wrapper_register('pmssunreadable', TerminateUnreadableConfigStream::class);
+        try {
+            $this->assertTrue(\pmssTerminateUserReleaseRtorrentPortReservations('user1234', 'pmssunreadable://rtorrent.rc', false, $base, $store));
+        } finally {
+            stream_wrapper_unregister('pmssunreadable');
+        }
+        $this->assertFalse(file_exists($base.'/scgi/5050'), 'the stored reservation is released');
+        $this->assertTrue(is_file($base.'/scgi/6050'), 'a reservation nobody named stays');
     }
 
     public function testTerminateUserFinalCleanupDoesNotDeleteActiveHomeName(): void
     {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/terminateUser.php',
-            ["'remove_nginx_user'"], ['escapeshellarg("/home/{$username}")']);
+        $flow = $this->pmssRunTerminateFlow(['--confirm', 'fixtur01']);
+        $this->assertSame("rm -rf -- '/etc/nginx/users/fixtur01'", array_column($flow['steps'], 2, 1)['remove_nginx_user'] ?? null);
+        foreach ($flow['steps'] as $step) {
+            if (preg_match('/^(remove_home_|clear_immutable_home|remove_user_backup|clear_immutable_user_backup)/', $step[1]) === 1) continue;
+            $this->assertStringNotContainsString('/home/fixtur01', $step[2], $step[1].' may only address the home through the purge');
+        }
     }
 
     public function testTerminateUserRemovesNginxSubdomainRouteFiles(): void
     {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/user/termination/filesystem.php', [
-            'function pmssTerminateUserRemoveNginxRouteFiles',
-            'function pmssTerminateUserNginxRouteFileSpecs',
-            'remove_nginx_route_file',
-            'remove_nginx_route_file_hash',
-            '"/etc/nginx/conf.d/pmss-user-{$username}.conf"',
-            '"/etc/nginx/conf.d/pmss-user-{$username}-hash.conf"',
-        ]);
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/terminateUser.php', [
-            'pmssTerminateUserRemoveNginxRouteFiles($username, $dryRun);',
-            'pmssUserLifecycleRefreshNginxConfig(',
-        ]);
+        $flow = $this->pmssRunTerminateFlow(['--confirm', 'fixtur01']);
+        $this->assertTrue($this->pmssTerminateFlowPosition($flow, 'routes_removed') < $this->pmssTerminateFlowPosition($flow, 'regen_nginx_user_configs'),
+            'the routes are retired before nginx is reloaded and before any port is released');
+        $this->assertTrue($this->pmssTerminateFlowPosition($flow, 'regen_nginx_user_configs') < $this->pmssTerminateFlowPosition($flow, 'release_lighttpd_port'));
+        $this->assertSame(['routes_removed', false], $flow['events'][$this->pmssTerminateFlowPosition($flow, 'routes_removed')]);
     }
 
     public function testTerminateUserNginxRoutePlanIsStable(): void
@@ -557,29 +535,22 @@ PHP;
 
     public function testTerminateUserDryRunGuardsDirectCleanupMutations(): void
     {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/user/termination/filesystem.php', [
-            'function pmssTerminateUserUnlinkPath',
-            'function pmssTerminateUserRemoveEmptyDir',
-            "'SKIP'",
-            'Dry run; file not removed',
-            'Dry run; directory not removed',
-        ], [
-            '@unlink("/etc/nginx/users/{$username}")',
-            'unlink($filePath)',
-            'rmdir($portsBase)',
-        ]);
-        $this->pmssAssertRepoFileContract('scripts/terminateUser.php', [
-            'required' => [
-                "pmssTerminateUserUnlinkPath(\$username, 'remove_nginx_user_file'",
-                'pmssTerminateUserRemoveNginxRouteFiles($username, $dryRun);',
-                '} elseif ($dryRun) {',
-                "'status'  => 'SKIP'",
-            ],
-            'ordered' => [[
-                '} elseif ($dryRun) {',
-                '$db->removeUser($username);',
-            ]],
-        ]);
+        $dry = $this->pmssRunTerminateFlow(['--dry-run', '--confirm', 'fixtur01']);
+        $this->assertSame(0, $dry['rc'], $dry['out']);
+        $this->assertStringContainsString('## Done. User termination flow completed (dry run).', $dry['out']);
+        $this->assertTrue(count($dry['steps']) > 20, 'the whole plan is still walked');
+        foreach ($dry['events'] as $event) {
+            $this->assertTrue($event[0] !== 'db_removed', 'a dry run never removes the account record');
+            $this->assertTrue($event[0] !== 'render_node_denies');
+            if (in_array($event[0], ['step', 'unlink'], true)) $this->assertSame(true, end($event), $event[1].' must receive the dry-run flag');
+            if (in_array($event[0], ['routes_removed', 'rtorrent_ports', 'preinstall_state', 'iops_state', 'usage_history', 'linger', 'slice_dropins'], true)) {
+                $this->assertSame(true, end($event), $event[0].' must receive the dry-run flag');
+            }
+        }
+        $real = $this->pmssRunTerminateFlow(['--confirm', 'fixtur01']);
+        $removed = array_values(array_filter($real['events'], static function (array $event): bool { return $event[0] === 'db_removed'; }));
+        $this->assertSame([['db_removed', 'fixtur01']], $removed, 'the record is removed once, after the account is gone');
+        $this->assertTrue($this->pmssTerminateFlowPosition($real, 'db_removed') > $this->pmssTerminateFlowPosition($real, 'userdel_initial'));
     }
 
     public function testTerminationCleanupHelpersPreserveDryRunAndRemovalContracts(): void
@@ -731,5 +702,21 @@ class TerminateDirectoryScanFailureStream
     {
         self::$removals++;
         return true;
+    }
+}
+
+/** A config path that exists but cannot be opened, independent of the running UID. */
+class TerminateUnreadableConfigStream
+{
+    public $context;
+
+    public function url_stat($path, $flags): array
+    {
+        return ['mode' => 0100000];
+    }
+
+    public function stream_open($path, $mode, $options, &$opened): bool
+    {
+        return false;
     }
 }

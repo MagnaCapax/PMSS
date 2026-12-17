@@ -188,11 +188,4 @@ class UserConfigFilesystemTest extends TestCase
         }, 'Missing demo defaults:');
     }
 
-    public function testUserConfigUsesSharedRuntimeFilesystemHelpers(): void
-    {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/util/userConfig.php', [
-            "pmssReadOptionalSerializedArrayFile('/etc/seedbox/config/system.rtorrent.resources', 'rTorrent resource configuration')",
-            "pmssReadRequiredRegularFile('/etc/seedbox/config/template.qbittorrent.conf', 'qBittorrent template')",
-        ], ["unserialize((string) file_get_contents(\$resourceFile))"]);
-    }
 }

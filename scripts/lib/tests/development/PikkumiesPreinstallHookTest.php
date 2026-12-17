@@ -2,10 +2,13 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../fixtures/TerminateUserFlowTrait.php';
 
 /** Existing-home Pikkumies preinstall (ADR 0090): space/RAM floors, installer present, once per account. */
 final class PikkumiesPreinstallHookTest extends TestCase
 {
+    use TerminateUserFlowTrait;
+
     public function testLifecycleMarkerClearAcceptsOnlyFilesAndLinks(): void
     {
         require_once dirname(__DIR__, 2).'/user/pikkumiesPreinstallState.php';
@@ -119,21 +122,18 @@ final class PikkumiesPreinstallHookTest extends TestCase
 
     public function testLifecycleFlowsClearMarkerAfterAccountAndSkeletonChanges(): void
     {
-        $terminate = $this->pmssReadRepoExecutableSource('scripts/terminateUser.php');
-        $this->assertFalse((bool) preg_match('/if\s*\(\s*false\s*\)/', $terminate), 'marker cleanup must be reachable');
-        $this->assertOrderedStrings([
-            'pmssTerminateUserFinalRemovalSteps($username, $uid, $killUserCommand)',
-            'pmssTerminateUserClearPreinstallState($username, $dryRun, pmssUserAccountLookup($username) !== null)',
-            'pmssTerminateUserCompletion($username, $purgePaths, $purgeResults, $dryRun)',
-        ], $terminate);
+        // Termination clears the marker once the account is gone and tells the clearing step whether the name still resolves.
+        $flow = $this->pmssRunTerminateFlow(['--confirm', 'fixtur01']);
+        $this->assertSame(0, $flow['rc'], $flow['out']);
+        $position = $this->pmssTerminateFlowPosition($flow, 'preinstall_state');
+        $this->assertTrue($position > $this->pmssTerminateFlowPosition($flow, 'userdel_groupdel_final'));
+        $this->assertSame(['preinstall_state', false, false], $flow['events'][$position]);
+        $kept = $this->pmssRunTerminateFlow(['--confirm', 'fixtur01'], 'userdel_fails');
+        $this->assertSame(['preinstall_state', true, false], $kept['events'][$this->pmssTerminateFlowPosition($kept, 'preinstall_state')], 'a name that still resolves keeps its marker');
         $this->pmssAssertRepoFileContainsOrderedStrings('scripts/recreateUser.php', [
             "pmssRunOrExit('cp -Rp /etc/skel ' . escapeshellarg(\$homeDir));",
             'pmssPikkumiesPreinstallStateClear($userName)',
         ]);
-        $this->pmssAssertRepoFileContract('scripts/terminateUser.php', ['ordered' => [[
-            'pmssTerminateUserFinalRemovalSteps($username, $uid, $killUserCommand)',
-            'pmssTerminateUserClearPreinstallState($username, $dryRun, pmssUserAccountLookup($username) !== null)',
-        ]], 'required' => ['pmssTerminateUserClearPreinstallState']]);
     }
 
     public function testWithoutHostMarkerStartsNewAndFinishesStoppedInstalls(): void

@@ -25,6 +25,7 @@ class ToggleAppTest extends TestCase
 
     public function testCatalogIsPureDataAndKeepsLegacyValues(): void
     {
+        // ADR 0101: the catalog returns inert rows, and root requires the file, so it may hold no code.
         $source = $this->pmssReadRepoFile('etc/skel/www/toggleAppCatalog.php');
         foreach (token_get_all($source) as $token) {
             if (is_array($token)) $this->assertFalse(in_array($token[0], array(T_FUNCTION, T_VARIABLE), true));
@@ -260,8 +261,6 @@ SCHEME;
         $cron = $this->pmssReadRepoFile('etc/seedbox/config/root.cron');
         $this->assertSame(1, substr_count($cron, 'checkToggleApps.php'));
         $this->assertFalse((bool) preg_match('/check(?:Slskd|Copyparty)Instances/', $cron));
-        $this->pmssAssertRepoFileContainsString('scripts/terminateUser.php', '/var/lib/pmss/toggle-apps/{$username}-{$toggleApp}.json');
-        $this->pmssAssertRepoFileContainsString('scripts/terminateUser.php', "escapeshellarg(\$service)");
     }
 
     public function testAppIdsStayInCatalogRenderersAndCompatibilityShims(): void
@@ -453,7 +452,23 @@ PHP;
             $this->assertSame([1, $cycle === 0 ? 0 : 1, ['failures' => 0, 'pending' => $pending, 'restart' => $token]], $cycles[$cycle]);
         }
         $this->assertStringContainsString(explode("\n", trim($login))[1], $config);
-        $this->pmssAssertRepoFileContainsString('scripts/lib/user/toggleApp.php', ".' --restart-on-change'");
+    }
+
+    /** The root side starts the app through the account's own bootstrap and asks it to restart when its login was regenerated. */
+    public function testRootBootstrapAsksTheAccountToRestartOnChange(): void
+    {
+        $script = 'namespace ToggleBootstrapFixture; $GLOBALS["commands"] = [];'
+            .'function pmssUserWatchdogBackoffActive($user, $app) { return false; }'
+            .'function pmssPortManagerAssignServicePort($user, $service) { return 23001; }'
+            .'function pmssBuildUserServiceShellCommand($user, $command) { return $command; }'
+            .'function pmssUserWatchdogCommandRun($command, $seconds, $user, $service) { $GLOBALS["commands"][] = $command; return ["rc" => 0]; }'
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/toggleApp.php', 'ToggleBootstrapFixture')
+            .'echo json_encode([pmssToggleAppPrepare("fixtur01", "slskd"), $GLOBALS["commands"]]);';
+        [$prepared, $commands] = $this->pmssRunInlinePhpJson($script);
+        $this->assertTrue($prepared);
+        $this->assertSame(1, count($commands));
+        $this->assertMatches('~/home/fixtur01/www/toggleAppRuntime\.php\W+bootstrap\W+slskd\W+23001\W~', $commands[0]);
+        $this->assertMatches('~ --restart-on-change\W[\s\S]*>/dev/null 2>&1$~', $commands[0]);
     }
 
     public function testBootstrapRestartOptInPreservesGuardsAndRetriesFailedSignal(): void
@@ -754,17 +769,21 @@ PHP
     public function testDetachedLaunchReturnsWhileTheAppKeepsRunning(): void
     {
         // The watchdog passthru()s the start command and waits for EOF on its stdout pipe.
-        $marker = $this->pmssMakeTempDir('toggle-detach-').'/alive';
-        $command = \pmssToggleAppDetachedGroup('true', 'sleep 3; touch '.escapeshellarg($marker));
-        $started = microtime(true);
+        // The app waits for a release file (bounded at ten seconds): the launch must return while it still waits.
+        $dir = $this->pmssMakeTempDir('toggle-detach-');
+        $marker = $dir.'/alive';
+        $wait = '{ for i in $(seq 1 100); do [ -e '.escapeshellarg($dir.'/release').' ] && { touch '.escapeshellarg($marker).'; exit 0; }; sleep 0.1; done; touch '.escapeshellarg($dir.'/gave-up').'; }';
+        $command = \pmssToggleAppDetachedGroup('true', $wait);
         $proc = proc_open('bash -c '.escapeshellarg($command), [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         fclose($pipes[0]);
         stream_get_contents($pipes[1]);
         stream_get_contents($pipes[2]);
         proc_close($proc);
-        $this->assertTrue(microtime(true) - $started < 2.0);
+        $this->assertFalse(is_file($dir.'/gave-up'), 'the launch returned only after the app ended');
         $this->assertFalse(is_file($marker));
-        $this->pmssAssertRepoFileContainsString('scripts/lib/user/toggleApp.php', 'pmssToggleAppDetachedGroup($conditions, $launch)');
+        touch($dir.'/release');
+        for ($i = 0; $i < 50 && !is_file($marker); $i++) usleep(100000);
+        $this->assertTrue(is_file($marker), 'the app kept running after the launch returned');
         // Files the app creates stay private even under a loose caller umask.
         $created = dirname($marker).'/created';
         exec('umask 022; bash -c '.escapeshellarg(\pmssToggleAppDetachedGroup('true', 'touch '.escapeshellarg($created))));
@@ -779,11 +798,7 @@ PHP
             $proxy = \pmssLighttpdManagedProxyFragment($app, 'fixtur02', 23001);
             $this->assertStringContainsString('^/user-fixtur02/'.$app.'/', $proxy);
             $this->assertStringNotContainsString('map-urlpath', $proxy);
-            $this->pmssAssertRepoFileContainsString('scripts/lib/update/users/filesystem.php', "'www/{$app}.php'");
-            $this->pmssAssertRepoFileContainsString('etc/skel/www/scriptsIncAppProcess.php', "'endpoint' => 'toggleApp.php?app='");
         }
-        $this->pmssAssertRepoFileContainsString('scripts/lib/update/users/filesystem.php', "'www/toggleAppRuntime.php'");
-        $this->pmssAssertRepoFileContainsString('scripts/lib/update/users/filesystem.php', "'www/configureAppOwnerSettings.php'");
         $this->pmssAssertRepoFileContainsString('etc/seedbox/config/root.cron', 'checkToggleApps.php');
     }
 

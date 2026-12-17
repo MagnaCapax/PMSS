@@ -4,15 +4,13 @@
 /** Render numeric policy once; return the template's own tokens rather than a second sizing schema. */
 function pmssSystemdSliceSizing(array $policy, int $totalMiB, int $cpuThreads): array
 {
-    // MemoryHigh has a 250 MiB floor; MemoryMax cannot exceed 95% of host memory.
+    // MemoryHigh has a 250 MiB floor; MemoryMax cannot exceed 95% of host memory, when that was detected (0 = unknown).
     $high = max(250, pmssNumericInt($policy['memoryHighMiB'] ?? null) ?? (int) floor($totalMiB * 0.10));
+    $max = pmssNumericInt($policy['memoryMaxMiB'] ?? null) ?? (int) floor($high * 1.25);
     $quota = $policy['cpuQuotaPercent'] ?? null;
     $values = [
         '%%USER_CGROUP_MEMORY_HIGH%%' => (string) $high,
-        '%%USER_CGROUP_MEMORY_MAX%%' => (string) min(
-            pmssNumericInt($policy['memoryMaxMiB'] ?? null) ?? (int) floor($high * 1.25),
-            (int) floor($totalMiB * 0.95)
-        ),
+        '%%USER_CGROUP_MEMORY_MAX%%' => (string) ($totalMiB > 0 ? min($max, (int) floor($totalMiB * 0.95)) : $max),
     ];
     // All three integer overrides share the same numeric acceptance and cast rule.
     foreach ([

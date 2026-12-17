@@ -38,31 +38,7 @@ class SystemdSlicesCharacterizationTest extends FunctionObservationTestCase
                 'devices' => ['/home' => "/dev/bad\npath"]],
             'missing-device' => ['mode' => 'v2', 'policy' => ['ioLatencyMs' => 5]],
         ];
-        // SHA-256 of JSON traces captured from the original controller on the testing VM.
-        // ADR 0296 inserts one aggregate user.slice drop-in step after the shadow install (it reads the balloon and
-        // min_free, then logs both): the 16 cases that reach it were re-captured on the testing VM; missing-template, unreadable-template and
-        // slice-write-failure stop before it and keep their original hashes.
-        $expected = [
-            'defaults' => 'eac3d65cbe2ab194e066c9e06e44ba227a1808ec9162e941514215d84e977b0a',
-            'test-mode' => 'd40ce0025bea4e6506489bf4f19914d4a987b2cdd3cfc4ba8598461b1f0f809b',
-            'small-host' => 'b3c6b957de1d3de22ad55994c89adefc4f4eccb0adcca4f6e53c82abba05e275',
-            'undetected-host' => '73e988f75a65e8ac6491269c8695c260814ea81040df83479e46b9deb4c08368',
-            'numeric-policy' => '236b1e036fe8067c695e15f59538e5094ac09386e81be7fa28b0eba0387f49fb',
-            'invalid-policy' => '938a2ad5ffc78b6a69b14ac5ac0d1188c820e16abd627eee301d2cae3f302f0f',
-            'infinity' => 'b59eb8e738a89326b2145be2ae90fd07cbe12bad5fa15f2ff1a6761163e887da',
-            'missing-template' => 'cd2b103f32887feeb9bb980975ca9a62629b39825298bf77f773c2635d4f2868',
-            'unreadable-template' => 'b6b9e5f7f50ea4385f35785ece0b5184e13280a4b41bd820c2006fc101b43897',
-            'slice-write-failure' => '7825cec234751d44fecde31f204ab80ac7babd693bd5522a43b574a7697816b4',
-            'root-write-failure' => '24270730c926fa3bab78c146386ee72109d3be7d0933d0385c8948056dfe2dff',
-            'legacy-shadow' => '813797c0df427a969aaf1176ccc32170342bfd912ddacf99c50cd80c87be1a03',
-            'unchanged-shadow' => '74c93031cf3d217204ba10b3b6b172ddab6a851f9531e8729750a3de1aa0a9fc',
-            'list-failure' => '72854123b02f03e2642923302b2513aec446257494927cb42d7517797b0c8f14',
-            'empty-list' => '72854123b02f03e2642923302b2513aec446257494927cb42d7517797b0c8f14',
-            'v1-io' => '9245d5385547b27fa7d0551558db3b1d631bc44765a4e9a282344cdc771582e5',
-            'v2-io' => '2229d45eda6fb020167898334be00e5b6caf7d3e7222d219fc37abc0786c20d0',
-            'unsafe-device' => '756d04f4b3c5fca05530ce03210d516f3a02c03e18b3737aa21ee60e28809cb3',
-            'missing-device' => 'f10be30c99dbdccda9c37daa70b75572d94c274148f1d5711d09e416db802c4b',
-        ];
+        $traces = [];
         foreach ($cases as $caseName => $options) {
             // Reflect the actual production helpers with in-memory dependencies.
             $functions = ['pmssNumericInt', 'pmssIntAdd', 'pmssCgroupPolicyPositiveIntSetting', 'pmssCgroupPolicyIoPairs', 'pmssCgroupPolicyIoPairSpecs', 'pmssCgroupPolicyPositiveValue',
@@ -71,13 +47,75 @@ class SystemdSlicesCharacterizationTest extends FunctionObservationTestCase
                 $function = new \ReflectionFunction($name);
                 if (strpos(basename($function->getFileName()), 'systemdSlice') === 0) $functions[] = $name;
             }
-            $trace = $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('SystemdSlicesCharacterization', $functions,
+            $traces[$caseName] = $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('SystemdSlicesCharacterization', $functions,
                 'require '.var_export($this->pmssRepoPath('scripts/lib/tests/fixtures/systemdSlicesCharacterization.php'), true).';', [])
                 .'$GLOBALS["sliceCase"] = '.var_export($options, true).'; $GLOBALS["sliceTrace"] = [];'
                 .'pmssEnsureSystemdSlices(static function ($message) { record(["log", $message]); });'
                 .'echo json_encode($GLOBALS["sliceTrace"]);');
-            $this->assertSame($expected[$caseName], hash('sha256', json_encode($trace)), $caseName.': '.json_encode($trace));
         }
-    }
+        $of = static function (string $case, string $kind) use ($traces): array {
+            return array_values(array_filter($traces[$case], static function (array $event) use ($kind): bool { return $event[0] === $kind; }));
+        };
+        $writes = static function (string $case) use ($of): array { return array_column($of($case, 'write'), 2, 1); };
+        $logs = static function (string $case) use ($of): array { return array_column($of($case, 'log'), 1); };
+        $userSlice = '/systemd/user-.slice.d/15-pmss.conf';
+        $aggregate = '/systemd/user.slice.d/15-pmss-aggregate.conf';
+        $nofile = '/systemd/user@.service.d/20-pmss-limits.conf';
+        $drop = static function (string $high, string $max, string $weights, string $tasks, string $cpu): string {
+            return "[Slice]\nMemoryHigh=".$high."M\nMemoryMax=".$max."M\n".$weights."\nTasksMax=".$tasks."\nCPUQuota=".$cpu."\n\n";
+        };
+        $defaults = $drop('6553', '8191', "CPUWeight=200\nIOWeight=200", '16384', '1360%');
 
+        // Defaults for a 64 GiB, 16 CPU host: the per-account caps, a user.slice total that leaves the system headroom, and the root slice uncapped.
+        $this->assertSame($defaults, $writes('defaults')[$userSlice]);
+        $this->assertTrue(in_array('user.slice aggregate MemoryMax=63744M (MemTotal=65536M, balloon=0M, min_free=1024M, mode=v1, ready=yes)', $logs('defaults'), true));
+        $this->assertSame("[Slice]\nMemoryHigh=infinity\nMemoryMax=infinity\nTasksMax=infinity\n", $writes('defaults')['/systemd/user-0.slice.d/99-zz-pmss-unlimited.conf']);
+        $steps = array_column($of('defaults', 'step'), 2, 1);
+        $this->assertSame("systemctl set-property --runtime 'user-0.slice' MemoryHigh=infinity MemoryMax=infinity TasksMax=infinity", $steps['Unlimiting root user slice runtime TasksMax']);
+        $this->assertSame("systemctl set-property --runtime 'user-1001.slice' TasksMax=16384", $steps['Refreshing user slice runtime TasksMax :: user-1001.slice']);
+        $order = array_map(static function (array $event): string { return $event[0] === 'write' ? $event[1] : $event[0].':'.$event[1]; }, $traces['defaults']);
+        $this->assertTrue(array_search($userSlice, $order, true) < array_search('step:Reloading systemd manager configuration', $order, true), 'the caps are loaded after they are written');
+        $this->assertSame([], $of('test-mode', 'step'), 'test mode runs no systemctl command');
+        // Small and undetected hosts: floors, and no aggregate bound where no useful tenant bound exists.
+        $this->assertSame($drop('250', '312', "CPUWeight=200\nIOWeight=200", '2048', '85%'), $writes('small-host')[$userSlice]);
+        $this->assertTrue(in_array('[WARN] Skipping user.slice aggregate memory bound: MemTotal 512M leaves no useful tenant bound', $logs('small-host'), true));
+        $this->assertFalse(isset($writes('small-host')[$aggregate]));
+        $this->assertStringContainsString("MemoryHigh=250M\nMemoryMax=312M\n", $writes('undetected-host')[$userSlice], 'memory that could not be read must not become a limit of zero');
+        $this->assertStringContainsString("TasksMax=2048\nCPUQuota=600%\n", $writes('undetected-host')[$userSlice]);
+        $this->assertFalse(isset($writes('undetected-host')[$aggregate]));
+        // Operator policy: numbers are taken and capped to the host, junk falls back to the defaults, infinity lifts only the CPU quota.
+        $this->assertSame($drop('900', '62259', "CPUWeight=300\nIOWeight=400", '8000', '125%'), $writes('numeric-policy')[$userSlice]);
+        $this->assertStringContainsString("LimitNOFILE=8192:8192\n", $writes('numeric-policy')[$nofile]);
+        $this->assertSame($defaults, $writes('invalid-policy')[$userSlice]);
+        $this->assertFalse(isset($writes('invalid-policy')[$nofile]));
+        $this->assertTrue(in_array('[SKIP] No LimitNOFILE values found in cgroup policy', $logs('invalid-policy'), true));
+        $this->assertSame(str_replace('CPUQuota=1360%', 'CPUQuota=infinity', $defaults), $writes('infinity')[$userSlice]);
+        $this->assertStringContainsString("LimitNOFILE=4096:4096\n", $writes('infinity')[$nofile]);
+        // Failure boundaries: a missing or unreadable template writes nothing, a failed first write stops the run,
+        // a failed root-slice write leaves the old root drop-in in place.
+        foreach (['missing-template' => 'Slice template missing: /config/template.cgroup.user-slice.v1.conf',
+            'unreadable-template' => 'Unable to read slice template: /config/template.cgroup.user-slice.v1.conf'] as $case => $warning) {
+            $this->assertSame([], $of($case, 'write'), $case);
+            $this->assertTrue(in_array('[WARN] '.$warning, $logs($case), true), $case);
+        }
+        $this->assertSame(1, count($of('slice-write-failure', 'write')), 'the run stops after the failed per-account write');
+        $this->assertSame(['Reloading systemd after legacy user slice repair'], array_column($of('slice-write-failure', 'step'), 1), 'nothing is reloaded after it');
+        $this->assertSame([], $of('root-write-failure', 'unlink'), 'the old root drop-in stays when the new one could not be written');
+        // The legacy vendor drop-ins are retired with a warning when they cannot be removed; the shadow is installed once and not rewritten.
+        $this->assertTrue(in_array('[WARN] Unable to remove legacy vendor systemd drop-in /lib/systemd/system/user-.slice.d/99-pmss.conf', $logs('legacy-shadow'), true));
+        $this->assertSame("# PMSS: override legacy TasksMax cap (shadow 99-pmss.conf)\n[Slice]\nTasksMax=16384\n", $writes('legacy-shadow')['/systemd/user-.slice.d/99-pmss.conf']);
+        $this->assertFalse(isset($writes('unchanged-shadow')['/systemd/user-.slice.d/99-pmss.conf']), 'an identical shadow is left alone');
+        foreach (['list-failure', 'empty-list'] as $case) {
+            $this->assertSame([], array_filter(array_column($of($case, 'step'), 1), static function (string $name): bool { return strpos($name, 'Refreshing user slice') === 0; }), $case);
+        }
+        // IO limits: only safe values and devices reach the drop-in; v1 has no per-device weights or latency targets.
+        $this->assertStringContainsString("IOReadIOPSMax=/dev/md0 9\n", $writes('v1-io')[$userSlice]);
+        $this->assertTrue(in_array('[WARN] Unsafe readBw value for cgroup policy mount /home, skipping', $logs('v1-io'), true));
+        $this->assertStringNotContainsString('IODeviceWeight', $writes('v1-io')[$userSlice]);
+        $this->assertStringContainsAllStrings(["IODeviceLatencyTargetSec=/dev/md0 5ms\n", "IODeviceWeight=/dev/md0 200\n", "IOWriteBandwidthMax=/dev/md0 5M\n"], $writes('v2-io')[$userSlice]);
+        foreach (['unsafe-device', 'missing-device'] as $case) {
+            $this->assertSame($defaults, $writes($case)[$userSlice], $case.' writes no IO line');
+        }
+        $this->assertTrue(in_array('[WARN] Unsafe backing device for cgroup policy mount /home: /dev/bad\npath', $logs('unsafe-device'), true));
+    }
 }

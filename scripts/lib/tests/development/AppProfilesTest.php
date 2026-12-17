@@ -195,7 +195,6 @@ final class AppProfilesTest extends TestCase
                 $this->assertStringContainsAndOmitsStrings([], ["'".$name."'" => $file.' hardcodes '.$name, '"'.$name.'"' => $file.' hardcodes '.$name], $source);
             }
         }
-        $this->assertFalse(file_exists($this->pmssRepoPath('scripts/lib/user/add/appProfile.php')));
     }
 
     /** Capture the real registry's decisions; only queued commands are recorded rather than executed. */

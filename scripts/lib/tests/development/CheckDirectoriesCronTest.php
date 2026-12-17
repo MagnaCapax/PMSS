@@ -123,13 +123,4 @@ class CheckDirectoriesCronTest extends TestCase
         ], $log);
     }
 
-    public function testOwnershipAndModeResultsAreChecked(): void
-    {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/runtime/directories.php', [
-            'if (!@chown($thisDir, $owner))',
-            'WARN: failed to set owner',
-            'if (!@chmod($thisDir, 0700))',
-            'WARN: failed to set mode 0700',
-        ], 'checkDirectories should log failed normalization calls: ');
-    }
 }

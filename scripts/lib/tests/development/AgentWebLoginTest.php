@@ -69,7 +69,6 @@ class AgentWebLoginTest extends WebServerTestCase
     public function testRequireSuffixNamesTheAgentLogin(): void
     {
         $this->assertSame('|user='.self::AGENT_LOGIN, \pmssAgentWebLoginRequireSuffix('testuser'));
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/lighttpd/agentWebLogin.php', [], ['agentWebLogin.enabled']);
     }
 
     public function testRenderChangesOnlyThePanelRequireLine(): void

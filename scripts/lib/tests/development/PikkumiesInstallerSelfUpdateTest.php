@@ -11,22 +11,46 @@ require_once __DIR__.'/../common/TestCase.php';
  */
 class PikkumiesInstallerSelfUpdateTest extends TestCase
 {
+    /** Run the installer on an existing checkout with a stub curl that serves $served (null: the download fails). */
+    private function runSelfUpdate(?string $served, array $args): array
+    {
+        $root = $this->pmssMakeTempDir('pikkumies-selfupdate-', 0700);
+        $home = $root.'/home';
+        $this->pmssEnsureDir($root.'/tmp', 0700);
+        $this->pmssEnsureDir($home.'/.mcxPikkumies/.git', 0700);
+        $this->pmssWriteExecutableFile($home.'/.mcxPikkumies/pikkumies/bin/pikkumies', "#!/bin/sh\necho \"\$1 \${PIKKUMIES_SELF_TMP:+via-fetched}\" >> \"\$HOME/ran\"\n", 0700);
+        $this->pmssWriteExecutableFile($root.'/bin/curl', "#!/bin/sh\necho called >> \"\$HOME/curl\"\n# a runaway self-update loop ends here instead of hanging the suite\n[ \"\$(wc -l < \"\$HOME/curl\")\" -le 3 ] || exit 22\n[ -f \"\$SERVED\" ] || exit 22\ncat \"\$SERVED\" > \"\$4\"\n", 0700);
+        $this->pmssWriteExecutableFile($root.'/bin/wget', "#!/bin/sh\nexit 1\n", 0700);
+        if ($served !== null) $this->pmssWriteFile($root.'/served', $served);
+        $result = $this->pmssExecArgvCommand(array_merge(['env', '-i', 'HOME='.$home, 'TMPDIR='.$root.'/tmp', 'SERVED='.$root.'/served',
+            'PATH='.$root.'/bin:/usr/bin:/bin', 'bash', $this->pmssRepoPath('etc/skel/bin/install-pikkumies.sh')], $args));
+        $this->assertSame(0, $result['rc'], implode(' ', $result['lines']));
+        return ['ran' => (string) @file_get_contents($home.'/ran'), 'curl' => is_file($home.'/curl') ? count(file($home.'/curl')) : 0, 'tmp' => glob($root.'/tmp/*') ?: []];
+    }
+
     public function testSelfUpdateMarkersFlagsAndSyntax(): void
     {
         $path = $this->pmssRepoPath('etc/skel/bin/install-pikkumies.sh');
-        $lines = file($path, FILE_IGNORE_NEW_LINES);
-
-        $this->assertTrue(($lines[0] ?? '') === '#!/usr/bin/env bash', 'Line 1 must stay the bash shebang the self-update checks for');
-        $this->assertTrue(($lines[1] ?? '') === '# PMSS: Pikkumies Installer', 'Line 2 must stay the marker the self-update checks for');
-        // /tmp is mounted noexec on PMSS servers: executing the fetched copy directly fails with exit 126, so bash reads it.
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('etc/skel/bin/install-pikkumies.sh', [
-            '--no-self-update' => 'The opt-out flag must be handled',
-            'exec bash "$tmp" --skip-update' => 'The fetched copy must run with --skip-update so it never fetches again',
-            'etc/skel/bin/install-pikkumies.sh' => 'The self-update URL must point at this file',
-        ], ['exec "$tmp"' => 'The fetched copy must be run by bash, not executed from /tmp']);
-
         $result = $this->pmssExecArgvCommand(['bash', '-n', $path]);
         $this->assertTrue($result['rc'] === 0, 'bash -n failed: '.implode(' ', $result['lines']));
+        // A newer copy of this installer (what the repository serves) is adopted: the same steps run, from the fetched copy, which bash reads
+        // because /tmp is mounted noexec on PMSS servers and the temporary file is not executable.
+        $adopted = $this->runSelfUpdate((string) file_get_contents($path), []);
+        $this->assertSame(1, $adopted['curl'], 'the fetched copy never fetches again');
+        $this->assertSame("update via-fetched\ninstall via-fetched\n", $adopted['ran']);
+        $this->assertSame([], $adopted['tmp'], 'the fetched copy removes itself');
+        // Anything else served (an error page, a script with other first lines) is refused and this copy carries on.
+        foreach (["<html>404</html>\n", "#!/bin/sh\n# PMSS: Pikkumies Installer\necho x\n", "#!/usr/bin/env bash\n# something else\necho x\n", null] as $served) {
+            $refused = $this->runSelfUpdate($served, []);
+            $this->assertSame("update \ninstall \n", $refused['ran'], json_encode($served));
+            $this->assertSame([], $refused['tmp'], 'the refused download is removed');
+        }
+        // The opt-out flag and the loop guard never fetch.
+        foreach (['--no-self-update', '--skip-update'] as $flag) {
+            $kept = $this->runSelfUpdate((string) file_get_contents($path), [$flag]);
+            $this->assertSame(0, $kept['curl'], $flag);
+            $this->assertSame("update \ninstall \n", $kept['ran']);
+        }
     }
 
     /**

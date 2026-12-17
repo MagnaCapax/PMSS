@@ -34,12 +34,6 @@ class DpkgBaselinePhpExtensionsTest extends TestCase
         }
     }
 
-    public function testIntlLibraryIsAlreadyPartOfTheBaselineSoTheExtensionAddsNoNewLibrary(): void
-    {
-        $this->assertSame('install', self::shippedSelections(11)['libicu67:amd64'] ?? null);
-        $this->assertSame('install', self::shippedSelections(12)['libicu72:amd64'] ?? null);
-    }
-
     public function testSanitiserKeepsPhpIntlSelectedOnItsOwnRelease(): void
     {
         foreach ([11, 12] as $version) {

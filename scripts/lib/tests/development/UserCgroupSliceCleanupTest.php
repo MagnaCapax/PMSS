@@ -2,10 +2,13 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../fixtures/TerminateUserFlowTrait.php';
 require_once dirname(__DIR__, 2).'/user/userCgroupSliceCleanup.php';
 
 class UserCgroupSliceCleanupTest extends TestCase
 {
+    use TerminateUserFlowTrait;
+
     private const UID = 2147483646;
     private $messages = [];
     private $reloads = 0;
@@ -118,10 +121,13 @@ class UserCgroupSliceCleanupTest extends TestCase
 
     public function testWiringRunsCleanupAfterFinalUserdelAndReportsFailure(): void
     {
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/terminateUser.php', [
-            'pmssTerminateUserFinalRemovalSteps($username, $uid, $killUserCommand)',
-            'pmssUserCgroupSliceDropinsCleanup(', '$uid, pmssUserAccountLookup($username) !== null, $dryRun',
-            '## Incomplete: remove_slice_dropins',
-        ]);
+        $flow = $this->pmssRunTerminateFlow(['--confirm', 'fixtur01']);
+        $this->assertSame(0, $flow['rc'], $flow['out']);
+        $position = $this->pmssTerminateFlowPosition($flow, 'slice_dropins');
+        $this->assertTrue($position > $this->pmssTerminateFlowPosition($flow, 'userdel_groupdel_final'), 'drop-ins go after the final userdel');
+        $this->assertSame(['slice_dropins', 1234, false, false], $flow['events'][$position], 'the departed uid, with the account gone');
+        $failed = $this->pmssRunTerminateFlow(['--confirm', 'fixtur01'], 'slice_cleanup_fails');
+        $this->assertSame(1, $failed['rc']);
+        $this->assertStringContainsString('## Incomplete: remove_slice_dropins', $failed['out']);
     }
 }
