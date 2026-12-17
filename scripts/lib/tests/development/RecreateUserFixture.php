@@ -5,7 +5,7 @@ namespace PMSS\Tests;
 trait RecreateUserFixture
 {
     /**
-     * Cases: home (default true), backup (a prior backup exists), unwritable, passwordRc, failing (a command substring that exits 1), environmentOk,
+     * Cases: home (default true), backup (a prior backup exists), unwritable, passwordRc, failing (a command substring that exits 1), preinstallOk, environmentOk,
      * environmentReason, swapBackup (the backup becomes a link while the password is set).
      *
      * @return array{exit:?int, events:array<int, array>, stderr:array<int, string>, stdout:string}
@@ -47,9 +47,9 @@ function pmssRecreatePurgeSupersededDirectory($path) { record('purge', $path); r
 function failing($command) { return isset($GLOBALS['case']['failing']) && strpos($command, $GLOBALS['case']['failing']) !== false; }
 function pmssRunOrExit($command) { record('run', $command); if (failing($command)) fixtureExit(1); }
 function pmssRun($command) { record('advisory', $command); return failing($command) ? 1 : 0; }
-function pmssPikkumiesPreinstallStateClear($user) { return true; }
+function pmssPikkumiesPreinstallStateClear($user) { record('preinstall', $user); return $GLOBALS['case']['preinstallOk'] ?? true; }
 function pmssRecreateRestoreHome(...$args) { record('restore'); return []; }
-function pmssRecreateBonusMarkersRender($user, $home) { return []; }
+function pmssRecreateBonusMarkersRender($user, $home) { record('bonus', $home); return []; }
 function pmssRecreateCredentialPathIsSafe($path) { return true; }
 function pmssCredentialProcessRun($command, $input) {
     record('password');

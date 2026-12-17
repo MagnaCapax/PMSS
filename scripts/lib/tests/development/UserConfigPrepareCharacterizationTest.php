@@ -4,9 +4,12 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/user/userConfigRuntime.php';
+require_once __DIR__.'/../fixtures/UserConfigFlowTrait.php';
 
 class UserConfigPrepareCharacterizationTest extends FunctionObservationTestCase
 {
+    use UserConfigFlowTrait;
+
     public function testModesPersistenceAndRefusalsRetainTheirTrace(): void
     {
         $script = 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';';
@@ -19,7 +22,7 @@ class UserConfigStore {
     function get($user) { $GLOBALS['events'][] = 'get'; return $GLOBALS['existing']; }
     function persist($user, $payload) {
         $GLOBALS['events'][] = 'persist'; $GLOBALS['payload'] = $payload;
-        return $GLOBALS['case'] !== 'persist-failed';
+        return !in_array($GLOBALS['case'], ['persist-failed', 'bonus-persist-failed'], true);
     }
     function applyFallbacks($user, $payload) { throw new \RuntimeException('Unexpected billing fallback'); }
 }
@@ -53,6 +56,7 @@ $cases = ['full' => ['1024', '200'], 'named' => ['', '', '--io-weight=300'],
     'welcome' => ['', '', '--welcome-message=<p>Fixture</p>'],
     'persist-failed' => ['1024', '200'], 'refresh-failed' => ['1024', '200', '--lighttpd-min-threads=18'],
     'clear' => ['1024', '200', '--upload-throttle-kib=0'],
+    'bonus' => ['', '', '--bonus-quota-gib=25'], 'bonus-persist-failed' => ['', '', '--bonus-quota-gib=25'],
     'missing' => ['1024', '200'], 'system' => ['1024', '200'], 'no-home' => ['1024', '200'],
     'invalid-toggle' => ['1024', '200', '--docker-enabled=invalid'],
     'invalid-floor' => ['1024', '200', '--lighttpd-min-threads=-1']];
@@ -66,7 +70,7 @@ foreach ($cases as $GLOBALS['case'] => $args) {
         catch (FixtureExit $exit) { $status = $exit->getCode(); }
     });
     $rows[$GLOBALS['case']] = [$status, $stdout, $GLOBALS['stderr'], $GLOBALS['events'],
-        $GLOBALS['payload'], $result === null ? null : [$result['configMode'], $result['user']['memory'], $result['user']['quota']]];
+        $GLOBALS['payload'], $result === null ? null : [$result['configMode'], $result['user']['memory'], $result['user']['quota']], $result['user']['bonusQuotaGiB'] ?? null];
 }
 echo json_encode($rows);
 PHP;
@@ -91,6 +95,9 @@ PHP;
             array_merge($prefix, ['persist', ['Configuring lighttpd worker floor',
                 "/scripts/util/userConfigLighttpd.php '--strict' 'fixtur01'"]])], array_slice($rows['refresh-failed'], 0, 4));
         $this->assertSame(18, $rows['refresh-failed'][4]['lighttpdMinThreads']);
+        // The additional-disk option alone is a reconfiguration; the account carries it to the limits step once the store holds the settings.
+        $this->assertSame([0, '', '', array_merge($prefix, ['persist', 'gpu']), ['named', 512, 100], 25], [$rows['bonus'][0], $rows['bonus'][1], $rows['bonus'][2], $rows['bonus'][3], $rows['bonus'][5], $rows['bonus'][6]]);
+        $this->assertSame([1, "Error: failed to persist user config for fixtur01\n", null, null], [$rows['bonus-persist-failed'][0], $rows['bonus-persist-failed'][2], $rows['bonus-persist-failed'][5], $rows['bonus-persist-failed'][6]]);
         foreach (['missing' => ["No such user in passwd list\n", ['passwd']],
             'system' => ["No system ID or user does not exist\n", ['passwd', 'account']],
             'no-home' => ["User does not exist\n", ['passwd', 'account', 'home']],
@@ -103,12 +110,11 @@ PHP;
 
     public function testCliRunsPreparedSettingsBeforeLimitsAndServiceConfiguration(): void
     {
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/util/userConfig.php', [
-            'pmssUserConfigPrepare($argv ?? null)', 'pmssUserConfigLimitsApply($user, $expectedHome)',
-            'Creating rTorrent config', '$rtorrentConfig->writeConfig(', '$store->persist(',
-            'updateRutorrentConfig(', 'userConfigureDeluge(', 'pmssQbittorrentWebUiAuthForce(',
-            'pmssQbittorrentApplyUploadThrottle(', 'userApplyDiskQuota(', 'Restarting rTorrent',
-            'Ensuring bash shell', 'pmssUserConfigApplyCgroupAndDocker(',
-        ]);
+        // A new account: the prepared settings and limits come first, then each service is configured, and cgroups and Docker last.
+        $this->assertSame([
+            ['prepare'], ['limits', null], ['rtorrent-config'], ['rtorrent-write'], ['persist', ['rtorrentPort' => 5001]], ['rutorrent', 5001],
+            ['port', 'rclone'], ['deluge'], ['port', 'qbittorrent'], ['qbittorrent-config'], ['qbittorrent-throttle', 256], ['disk-quota'],
+            ['step', 'Restarting rTorrent', 'kill -9 4242'], ['step', 'Ensuring bash shell', "chsh -s /bin/bash 'fixtur01'"], ['cgroup-docker'],
+        ], $this->pmssRunUserConfigFlow());
     }
 }

@@ -3,10 +3,13 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/user/recreateBonusMarkers.php';
+require_once __DIR__.'/RecreateUserFixture.php';
 
 /** A rebuilt home shows the bonus root holds: display copies come from the root store only (ADR 0213). */
 class RecreateBonusMarkersTest extends TestCase
 {
+    use RecreateUserFixture;
+
     /** Store with one record, plus an empty home and a backup that holds a tenant-edited .bonus. */
     private function fixture(array $record): array
     {
@@ -165,11 +168,16 @@ class RecreateBonusMarkersTest extends TestCase
 
     public function testRebuildRendersAfterTheRestoreAndBeforeTheHomeHandoff(): void
     {
-        $this->assertOrderedStrings([
-            "require_once __DIR__.'/lib/user/recreateBonusMarkers.php';",
-            'pmssRecreateRestoreHome($homeDir, $backupDir',
-            'pmssRecreateBonusMarkersRender($userName, $homeDir)',
-            "// Only the top-level handoff",
-        ], $this->pmssReadRepoFile('scripts/recreateUser.php'));
+        // The markers come from the root store after the restore, so a value the account edited in the backup is overwritten,
+        // and before the home is handed back to the account.
+        foreach ([['backup' => true], []] as $case) {
+            $steps = $this->recreateSteps($this->observeRecreate($case));
+            $restore = array_search('restore', $steps, true);
+            $render = array_search('bonus', $steps, true);
+            $handoff = $this->recreateStepIndex($steps, "run chown 'fixtur01:fixtur01' '/home/fixtur01'");
+            $this->assertTrue($restore !== false && $render !== false && $handoff > 0, implode(' | ', $steps));
+            $this->assertTrue($restore < $render && $render < $handoff, implode(' | ', $steps));
+            $this->assertSame(1, count(array_keys($steps, 'bonus', true)));
+        }
     }
 }

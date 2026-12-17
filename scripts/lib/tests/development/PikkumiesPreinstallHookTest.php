@@ -3,11 +3,13 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../fixtures/TerminateUserFlowTrait.php';
+require_once __DIR__.'/RecreateUserFixture.php';
 
 /** Existing-home Pikkumies preinstall (ADR 0090): space/RAM floors, installer present, once per account. */
 final class PikkumiesPreinstallHookTest extends TestCase
 {
     use TerminateUserFlowTrait;
+    use RecreateUserFixture;
 
     public function testLifecycleMarkerClearAcceptsOnlyFilesAndLinks(): void
     {
@@ -130,10 +132,14 @@ final class PikkumiesPreinstallHookTest extends TestCase
         $this->assertSame(['preinstall_state', false, false], $flow['events'][$position]);
         $kept = $this->pmssRunTerminateFlow(['--confirm', 'fixtur01'], 'userdel_fails');
         $this->assertSame(['preinstall_state', true, false], $kept['events'][$this->pmssTerminateFlowPosition($kept, 'preinstall_state')], 'a name that still resolves keeps its marker');
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/recreateUser.php', [
-            "pmssRunOrExit('cp -Rp /etc/skel ' . escapeshellarg(\$homeDir));",
-            'pmssPikkumiesPreinstallStateClear($userName)',
-        ]);
+        // A rebuild clears it once the skeleton is back, and a failed clear does not stop the rebuild.
+        $steps = $this->recreateSteps($this->observeRecreate(['backup' => true]));
+        $copy = $this->recreateStepIndex($steps, "run cp -Rp /etc/skel '/home/fixtur01'");
+        $this->assertTrue($copy >= 0 && array_search('preinstall', $steps, true) > $copy, implode(' | ', $steps));
+        $this->assertSame(1, count(array_keys($steps, 'preinstall', true)));
+        $failed = $this->observeRecreate(['backup' => true, 'preinstallOk' => false]);
+        $this->assertSame(0, $failed['exit']);
+        $this->assertTrue(in_array('[!] Non-fatal: could not clear Pikkumies preinstall state for fixtur01', $failed['stderr'], true), implode(' | ', $failed['stderr']));
     }
 
     public function testWithoutHostMarkerStartsNewAndFinishesStoppedInstalls(): void

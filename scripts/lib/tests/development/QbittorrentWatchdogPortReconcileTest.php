@@ -3,17 +3,21 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../../user/qbittorrentWatchdog.php';
+require_once __DIR__.'/../fixtures/UserConfigFlowTrait.php';
 
 /** Port convergence is stopped-only and follows pending-save restoration. */
 final class QbittorrentWatchdogPortReconcileTest extends TestCase
 {
+    use UserConfigFlowTrait;
+
     public function testUserConfigLeavesLiveThrottleDriftForWatchdog(): void
     {
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/util/userConfig.php', [
-            "require_once __DIR__.'/../lib/torrentClients/identity.php';",
-            "if (pmssTorrentClientLauncherLivenessPids(\$user['name'], 'qbittorrent') === []) {",
-            "pmssQbittorrentApplyUploadThrottle(\$user['name'], \$throttle);",
-        ]);
+        $writes = static function (array $events): array {
+            return array_values(array_filter($events, static function (array $event): bool { return $event[0] === 'qbittorrent-throttle'; }));
+        };
+        // A stopped client gets the account's cap written; a running one is left to the watchdog, which stops it first.
+        $this->assertSame([['qbittorrent-throttle', 256]], $writes($this->pmssRunUserConfigFlow(['live' => []])));
+        $this->assertSame([], $writes($this->pmssRunUserConfigFlow(['live' => [4321]])));
     }
 
     public function testSlowShutdownDefersTheStoppedWriterAndStartUntilALaterPass(): void

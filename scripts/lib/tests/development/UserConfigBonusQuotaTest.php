@@ -5,10 +5,13 @@ require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/user/bonusQuota.php';
 require_once dirname(__DIR__, 2).'/user/userConfigCli.php';
 require_once dirname(__DIR__, 2).'/cli/optionParser.php';
+require_once __DIR__.'/../fixtures/UserConfigFlowTrait.php';
 
 /** Additional-disk reconfigure contracts; execution belongs on the testing machine. */
 class UserConfigBonusQuotaTest extends TestCase
 {
+    use UserConfigFlowTrait;
+
     public function testSharedParserPreservesStrictIntegerBoundaries(): void
     {
         foreach ([null, '0', '25', (string) PHP_INT_MAX] as $raw) {
@@ -42,29 +45,14 @@ class UserConfigBonusQuotaTest extends TestCase
 
     public function testReconfigurePublishesThroughTheSharedWriterAfterStoreSuccess(): void
     {
-        $source = $this->pmssReadRepoExecutableSource('scripts/lib/user/userConfigPrepare.php')
-            .$this->pmssReadRepoFile('scripts/lib/user/userConfigLimits.php');
-        $this->pmssAssertRepoFileContainsString('scripts/util/userConfig.php',
-            "require_once __DIR__.'/../lib/user/bonusQuota.php';");
-        $this->assertStringContainsAllStrings([
-            "'docker-enabled', 'bonus-quota-gib'",
-            '|| $bonusQuotaGiB !== null',
-            "\$user['bonusQuotaGiB'] = \$bonusQuotaGiB;",
-            'if (!pmssAddUserBonusQuotaPersist($user, $expectedHome))',
-            'Warning: failed to persist bonus quota display copy',
-        ], $source);
-        $this->assertOrderedStrings([
-            "pmssAddUserBonusQuotaGiBParse(pmssCliOption(\$parsed, 'bonus-quota-gib'))",
-            "pmssPasswdEntryLookup(\$user['name'])",
-            "if (!\$store->persist(\$user['name'], \$payload))",
-            'pmssCliExitWithStderr("Error: failed to persist user config for ',
-            'pmssAddUserBonusQuotaPersist($user, $expectedHome)',
-            'userApplyTrafficLimit($user)',
-        ], $source);
-        // Both legacy include paths must still expose the same helpers after extraction.
+        // The CLI hands the prepared account, bonus included, to the limits step straight after preparation (which returns
+        // only once the store holds the settings) and before any service is configured.
+        $flow = $this->pmssRunUserConfigFlow(['user' => ['bonusQuotaGiB' => 25]]);
+        $this->assertSame([['prepare'], ['limits', 25]], array_slice($flow, 0, 2));
+        // Both addUser include paths still expose the shared parser and writer.
         foreach (['cli.php', 'postProvision.php'] as $file) {
-            $this->pmssAssertRepoFileContainsString('scripts/lib/user/add/'.$file,
-                "require_once __DIR__.'/../bonusQuota.php';");
+            $this->assertSame([true, true], $this->pmssRunInlinePhpJson('require '.var_export($this->pmssRepoPath('scripts/lib/user/add/'.$file), true)
+                .'; echo json_encode([function_exists("pmssAddUserBonusQuotaGiBParse"), function_exists("pmssAddUserBonusQuotaPersist")]);'), $file);
         }
     }
 
