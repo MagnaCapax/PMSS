@@ -47,7 +47,9 @@ class UserMaintenanceFlowCharacterizationTest extends LibraryFixtureTestCase
     {
         foreach ([
             [false, true, false, 1, 1, 1], [true, true, false, 1, 1, 0],
-            [true, false, false, 0, 1, 0], [true, true, true, 0, 0, 0], [false, false, false, 0, 1, 0],
+            [true, false, false, 0, 1, 0], [false, false, false, 0, 1, 0],
+            // After a Docker package change an account that was already done gets the whole refresh again.
+            [true, true, true, 1, 1, 1], [true, false, true, 0, 1, 0],
         ] as [$resumed, $heal, $changed, $processed, $healCalls, $markers]) {
             $result = $this->trace(['resumed' => $resumed ? ['fixtur01'] : [], 'heal' => $heal, 'docker_changed' => $changed]);
             $this->assertSame($processed, $result['summary']['processed']);

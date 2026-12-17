@@ -51,8 +51,9 @@ function pmssUpdateAllUsers(string $rutorrentIndexSha): array
             continue;
         }
 
-        $resumeAlreadyDone = pmssUserRefreshAlreadyDone($userTrim, $refreshSignature);
-        if (!$dockerPackagesChanged && $resumeAlreadyDone && pmssUserCgroupSliceSelfHeal($userTrim, $userConfigStore)) {
+        // After a Docker package change no account counts as done: each one's rootless daemon must be restarted.
+        $resumeAlreadyDone = !$dockerPackagesChanged && pmssUserRefreshAlreadyDone($userTrim, $refreshSignature);
+        if ($resumeAlreadyDone && pmssUserCgroupSliceSelfHeal($userTrim, $userConfigStore)) {
             $summary['processed']++;
             logMessage(sprintf('User %s already refreshed this version; skipping (resume)', $userTrim));
             continue;

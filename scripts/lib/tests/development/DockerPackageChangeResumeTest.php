@@ -27,7 +27,7 @@ function pmssUserLog($user, $message) {}
 function pmssLogJson($data) {}
 function pmssUserAccountLookup($user) { return null; }
 function pmssUserCgroupSliceSelfHeal(...$args) { return true; }
-function pmssEnsureLingerAndDocker($user) {}
+function pmssEnsureLingerAndDocker($user) { $GLOBALS['docker'][] = $user; }
 function is_file($path) { return strpos($path, '/scripts/') === 0 ? true : \is_file($path); }
 function file_get_contents($path) { return $path === '/etc/seedbox/config/version' ? 'fixture' : \file_get_contents($path); }
 function pmssUserContextIdentity($ctx) { return [$ctx['user'], $ctx['home']]; }
@@ -52,13 +52,15 @@ $runs = [];
 // Two passes with no Docker change, then one after a Docker package change.
 foreach (['0', '0', '1'] as $dockerChanged) {
     \putenv('PMSS_DOCKER_PACKAGES_CHANGED='.$dockerChanged);
-    $GLOBALS['resumed'] = [];
+    $GLOBALS['resumed'] = $GLOBALS['docker'] = [];
     pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssUpdateAllUsers', ['index-sha']);
-    $runs[] = $GLOBALS['resumed'];
+    $runs[] = [$GLOBALS['resumed'], $GLOBALS['docker']];
 }
 echo json_encode($runs);
 PHP);
-        $this->assertSame([[], ['fixtur01', 'fixtur02'], []], $runs,
-            'the first pass skips nothing, the second skips both accounts as done, and after a Docker package change neither is skipped: '.json_encode($runs));
+        $both = ['fixtur01', 'fixtur02'];
+        // [skipped as done, rootless Docker step reached]
+        $this->assertSame([[[], $both], [$both, []], [[], $both]], $runs,
+            'the first pass refreshes both accounts, the second skips both as done, and after a Docker package change both are refreshed again: '.json_encode($runs));
     }
 }
