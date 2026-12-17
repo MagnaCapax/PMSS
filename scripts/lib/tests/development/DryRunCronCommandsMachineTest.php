@@ -1,0 +1,108 @@
+<?php
+namespace PMSS\Tests;
+
+require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../fixtures/MiniMachine.php';
+
+/**
+ * The root cron and operator commands that take --dry-run, each run for real on a machine that has what it works on: it must
+ * reach its end, change nothing but the files it names (its lock), and the same command without --dry-run on the same machine
+ * must change something. The kernel files these commands write live in the machine's own /sys directory, so a write shows up
+ * in the list of changes. Only one user id exists in the machine (see MiniMachine).
+ */
+class DryRunCronCommandsMachineTest extends TestCase
+{
+    const SLICE = '/sys/fs/cgroup/blkio/user.slice/user-1001.slice/blkio.bfq.weight';
+    const MEMORY = '/sys/fs/cgroup/memory/user.slice/memory.limit_in_bytes';
+    const MEMSW = '/sys/fs/cgroup/memory/user.slice/memory.memsw.limit_in_bytes';
+    const LOCKS = '/run/pmss/locks';
+
+    private function host(): MiniMachine
+    {
+        $reason = MiniMachine::unavailable();
+        if ($reason !== '') {
+            throw new SkipTest($reason);
+        }
+        $m = new MiniMachine($this->pmssMakeTempDir('pmss-mini-'), dirname(__DIR__, 4));
+        foreach (['/var/log/pmss', '/var/lib/pmss'] as $directory) {
+            $m->mkdir($directory);
+        }
+        $m->mkdir(self::LOCKS, 0700);
+        $m->put('/etc/passwd', (string) $m->read('/etc/passwd')."fixtur01:x:1001:1001::/home/fixtur01:/bin/bash\n");
+        $m->put('/etc/seedbox/config/users/fixtur01.json', "{\"RAM\": 1024, \"IOWeight\": 400, \"CPUWeight\": 200, \"bonusPercent\": 50}\n");
+        $m->put('/home/fixtur01/.rtorrent.rc', "x\n");
+        $m->put(self::SLICE, "100\n");
+        $m->put('/sys/block/sda/queue/scheduler', "mq-deadline [bfq] none\n");
+        $m->put(self::MEMORY, "1073741824\n");
+        $m->put(self::MEMSW, "1073741824\n");
+        $m->standIn('systemctl', 0, "ActiveState=active\nCPUWeight=100\nMemoryMax=4294967296\nMemoryHigh=infinity");
+        return $m;
+    }
+
+    /** @return array{rc:int, output:string, calls:array<int, string[]>, changes:string[]} */
+    private function dryAndReal(array $argv, MiniMachine $dry, MiniMachine $real): array
+    {
+        return [$dry->run(array_merge($argv, ['--dry-run'])), $real->run($argv)];
+    }
+
+    public function testHomeOwnerScanDryRunWritesNoStateAndTheRealRunDoes(): void
+    {
+        $argv = ['php', '/scripts/util/homeOwnerScan.php'];
+        [$dry, $real] = $this->dryAndReal($argv, $this->host(), $this->host());
+        $this->assertSame(0, $dry['rc'], 'exit code: '.$dry['output']);
+        $this->assertStringContainsString('"scanned":1', $dry['output'], 'the dry run did not reach its end');
+        $this->assertSame(['added '.self::LOCKS.'/pmss-homeOwnerScan.lock'], $dry['changes'], 'what the dry run changed: '.json_encode($dry['changes']));
+        $this->assertSame(0, $real['rc'], 'exit code of the real run: '.$real['output']);
+        $this->assertTrue(in_array('added /var/lib/pmss/ownership-scan/state.json', $real['changes'], true), 'the real run writes no state: '.implode(' | ', $real['changes']));
+    }
+
+    public function testDirectBfqWeightDryRunPlansAndWritesNothing(): void
+    {
+        $dry = $this->host();
+        $real = $this->host();
+        $run = $dry->run(['php', '/scripts/cron/cgroupBfqWeightApply.php', '--dry-run']);
+        $this->assertSame(0, $run['rc'], 'exit code: '.$run['output']);
+        $this->assertStringContainsString('fixtur01             uid=1001 100 -> 600', $run['output'], 'the plan');
+        $this->assertStringContainsString('DRY-RUN cycle total=1 written=1', $run['output'], 'the dry run did not reach its end');
+        $this->assertSame([[], "100\n"], [$run['changes'], $dry->read(self::SLICE)], 'what the dry run changed: '.json_encode($run['changes']));
+        $done = $real->run(['php', '/scripts/cron/cgroupBfqWeightApply.php']);
+        $this->assertSame([0, '600'], [$done['rc'], trim((string) $real->read(self::SLICE))], 'the real run: '.$done['output'].json_encode($done['changes']));
+        $this->assertSame(['content '.self::SLICE, 'added /var/log/pmss/cgroup-apply.jsonl'], $done['changes']);
+    }
+
+    public function testBonusCpuWeightDryRunOnlyAsksTheSliceAndTheRealRunSetsIt(): void
+    {
+        $argv = ['php', '/scripts/cron/cgroupBonusCpuWeightApply.php'];
+        [$dry, $real] = $this->dryAndReal($argv, $this->host(), $this->host());
+        $show = ['systemctl', 'show', 'user-1001.slice', '-p', 'ActiveState', '-p', 'CPUWeight'];
+        $this->assertSame(0, $dry['rc'], 'exit code: '.$dry['output']);
+        $this->assertStringContainsString('DRY-RUN cycle total=1 written=1', $dry['output'], 'the dry run did not reach its end');
+        $this->assertSame([$show], $dry['calls'], 'a dry run only reads the slice');
+        $this->assertSame(['added '.self::LOCKS.'/pmss-cgroupBonusCpuWeightApply.lock'], $dry['changes'], 'what the dry run changed: '.json_encode($dry['changes']));
+        $this->assertSame([$show, ['systemctl', 'set-property', 'user-1001.slice', 'CPUWeight=300']], $real['calls'], 'the real run sets the weight');
+    }
+
+    public function testUserSliceMemswDryRunPlansTheLimitsAndWritesNothing(): void
+    {
+        $dry = $this->host();
+        $real = $this->host();
+        $run = $dry->run(['php', '/scripts/cron/cgroupUserSliceMemswApply.php', '--dry-run']);
+        $this->assertSame(0, $run['rc'], 'exit code: '.$run['output']);
+        $this->assertMatches('/\[DRY-RUN\] user\.slice memory\.memsw\.limit_in_bytes: 1073741824 -> \d+\n/', $run['output'], 'the plan');
+        $this->assertSame([[], "1073741824\n", "1073741824\n"], [$run['changes'], $dry->read(self::MEMORY), $dry->read(self::MEMSW)], 'what the dry run changed: '.json_encode($run['changes']));
+        $done = $real->run(['php', '/scripts/cron/cgroupUserSliceMemswApply.php']);
+        $this->assertSame(0, $done['rc'], 'the real run: '.$done['output']);
+        $this->assertSame(['content '.self::MEMORY, 'content '.self::MEMSW], $done['changes']);
+        $this->assertTrue((int) $real->read(self::MEMSW) >= 4294967296 && (int) $real->read(self::MEMORY) === 4294967296, 'limits after the real run');
+    }
+
+    public function testUserConfigCgroupDryRunPrintsThePlanAndSetsNothing(): void
+    {
+        $argv = ['php', '/scripts/util/userConfigCgroup.php', 'fixtur01', '--apply', '--cpu-weight=320'];
+        [$dry, $real] = $this->dryAndReal($argv, $this->host(), $this->host());
+        $this->assertSame(0, $dry['rc'], 'exit code: '.$dry['output']);
+        $this->assertStringContainsString("[Planned properties]\nCPUWeight=320\n(dry-run or no --apply; not changing system)", $dry['output'], 'the plan');
+        $this->assertSame([[], []], [$dry['calls'], $dry['changes']], 'what the dry run did');
+        $this->assertSame([['systemctl', 'set-property', 'user-1001.slice', 'CPUWeight=320']], $real['calls'], 'the real run sets the property');
+    }
+}

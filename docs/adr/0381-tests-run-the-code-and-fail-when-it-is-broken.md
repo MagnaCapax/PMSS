@@ -34,7 +34,9 @@ the commit; it never refuses it. Root-run files that are not PHP (templates, she
 names them.
 
 Not a mirror: the words of something shipped (a page, a template, a message) when those words are the product, and one scan
-by rule over a whole tree that an ADR sets, without line numbers, hashes or counts. An existing mirror is replaced by a test
+by rule over a whole tree that an ADR sets, without line numbers, hashes or counts. One such scan is `DryRunCoverageTest`: every file under `scripts/`, `etc/` and `install.sh` that names `--dry-run` must have a
+case that runs the real command in a mini machine (`scripts/lib/tests/fixtures/MiniMachine.php`) and lists what it changed, so a
+dry run that changes something fails. An existing mirror is replaced by a test
 that runs the code, or deleted when one already covers the behaviour; it is never pointed at the new text. Where it is the
 only guard of a security or validation constraint, the running test lands first.
 
