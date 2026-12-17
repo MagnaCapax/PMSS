@@ -86,7 +86,7 @@ PHP
         $run = $this->pmssExecArgvCommand([PHP_BINARY, '-r', '$_SERVER["REQUEST_METHOD"] = "POST"; $_POST = '
             .($postedPassword === null ? '[]' : var_export(['qbittorrentPassword' => $postedPassword], true)).';'
             .' ob_start(); register_shutdown_function(function () { echo json_encode([http_response_code(), ob_get_clean()]); }); require '.var_export($home.'/www/qbittorrent.php', true).';'],
-            ['HOME' => $home], '2>/dev/null');
+            ['HOME' => $home, 'PMSS_HOME_DIR' => dirname($home)], '2>/dev/null'); // the page trusts only paths below the home root
         return [$this->pmssDecodeJsonArray($run['output'], $run['output']), (string) file_get_contents($conf)];
     }
 
