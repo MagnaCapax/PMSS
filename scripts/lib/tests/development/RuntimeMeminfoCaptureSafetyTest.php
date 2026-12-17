@@ -2,10 +2,10 @@
 /** Verify meminfo capture shapes and counter ordering without reading host files. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
-class RuntimeMeminfoCaptureSafetyTest extends InputObservationTestCase
+class RuntimeMeminfoCaptureSafetyTest extends TextContainerTestCase
 {
     public function testMalformedCapturesCannotSupplyOrOverwriteMemoryCounters(): void
     {
@@ -34,10 +34,8 @@ PHP));
 
     public function testCaptureContainersNeverInvokeHooksOrConsumeStreams(): void
     {
-        $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$override = true;
-$lines = ['MemTotal: 2048 kB'];
-echo json_encode(\pmssTestingTextContainerCapture('2048', static function ($containers, $stream) {
+        $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunTextContainerFixture(
+            $this->fixture().'$override = true; $lines = [\'MemTotal: 2048 kB\'];', '2048', <<<'PHP'
     $containers[] = new class extends \ArrayObject {
         public function offsetExists($key): bool { throw new \Error('unexpected offset probe'); }
     };
@@ -49,7 +47,6 @@ echo json_encode(\pmssTestingTextContainerCapture('2048', static function ($cont
         }
     }
     return ftell($stream) === 0;
-}));
 PHP));
     }
 

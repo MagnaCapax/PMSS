@@ -2,10 +2,10 @@
 /** Verify size capture shapes in scripts/lib/runtime/values.php without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
-class RuntimeSizeCaptureSafetyTest extends InputObservationTestCase
+class RuntimeSizeCaptureSafetyTest extends TextContainerTestCase
 {
     public function testMalformedCaptureContainersAndMissingFieldsRemainUnavailable(): void
     {
@@ -38,9 +38,8 @@ PHP));
 
     public function testCaptureContainersAreNeverConvertedOrConsumed(): void
     {
-        $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$override = true;
-echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
+        $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunTextContainerFixture(
+            $this->fixture().'$override = true;', '1', <<<'PHP'
     foreach ($containers as $value) {
         foreach ([$value, [1 => $value, 2 => 'M'], [1 => '1', 2 => $value]] as $captures) {
             $GLOBALS['captures'] = $captures;
@@ -48,7 +47,6 @@ echo json_encode(\pmssTestingTextContainerCapture('1', static function ($contain
         }
     }
     return ftell($stream) === 0;
-}));
 PHP));
     }
 

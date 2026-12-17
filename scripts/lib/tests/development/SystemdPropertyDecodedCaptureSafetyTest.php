@@ -2,10 +2,10 @@
 /** Verify systemd property capture shapes without querying the host. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
-final class SystemdPropertyDecodedCaptureSafetyTest extends InputObservationTestCase
+final class SystemdPropertyDecodedCaptureSafetyTest extends TextContainerTestCase
 {
     public function testMalformedTrailingCapturesKeepTheUnavailableResult(): void
     {
@@ -44,9 +44,8 @@ PHP));
 
     public function testContainersNeverInvokeHooksOrConsumeStreams(): void
     {
-        $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$override = true;
-echo json_encode(\pmssTestingTextContainerCapture('12', static function ($containers, $stream) {
+        $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunTextContainerFixture(
+            $this->fixture().'$override = true;', '12', <<<'PHP'
     $containers[] = new class extends \ArrayObject {
         public function offsetExists($key): bool { throw new \Error('unexpected offset probe'); }
     };
@@ -61,7 +60,6 @@ echo json_encode(\pmssTestingTextContainerCapture('12', static function ($contai
         }
     }
     return ftell($stream) === 0;
-}));
 PHP));
     }
 

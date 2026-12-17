@@ -2,15 +2,15 @@
 /** Verify native running evidence in scripts/lib/runtime/stdoutHeartbeat.php without real children. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-final class StdoutHeartbeatStatusSafetyTest extends InputObservationTestCase
+final class StdoutHeartbeatStatusSafetyTest extends TextContainerTestCase
 {
     /** Malformed acquisition cannot publish a child or transfer ownership of a foreign resource. */
     public function testNonProcessAcquisitionSkipsRegistrationPollingAndCleanup(): void
     {
         // Shared capture also checks closed handles, conversion hooks and retained stream ownership.
-        $this->assertSame([[20, []], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
+        $this->assertSame([[20, []], true, false, 0, 0, 0], $this->pmssRunTextContainerFixture(
             $this->pmssObservationLibraryFixture('HeartbeatAcquisitionFixture', 'scripts/lib/runtime/stdoutHeartbeat.php',
             'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function getmypid() { return 1234; }
@@ -23,9 +23,7 @@ function proc_get_status($process) { throw new \RuntimeException('Unexpected pol
 function proc_terminate($process) { throw new \RuntimeException('Unexpected termination'); }
 function proc_close($process) { throw new \RuntimeException('Unexpected reaping'); }
 PHP
-            , ['warningsThrow']).<<<'PHP'
-warningsThrow();
-echo json_encode(\pmssTestingTextContainerCapture('process', static function ($containers, $stream) {
+            , ['warningsThrow']).'warningsThrow();', 'process', <<<'PHP'
     $context = \stream_context_create();
     $values = array_merge([null, false, true, 0, 1, -1, 42.0, '', 'process', [true], $context],
         array_values($containers));
@@ -43,7 +41,6 @@ echo json_encode(\pmssTestingTextContainerCapture('process', static function ($c
         }
     }
     return [count($values), $failures];
-}));
 PHP));
     }
 

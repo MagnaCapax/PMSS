@@ -2,9 +2,9 @@
 /** Verify supplied home-RAID activity records in both delivery trees without host observations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-class StorageHealthHomeActivityInputSafetyTest extends InputObservationTestCase
+class StorageHealthHomeActivityInputSafetyTest extends TextContainerTestCase
 {
     /** Keep operator and customer readers independent while running the same boundary cases. */
     private const SOURCES = ['scripts/lib/storageHealth/raidHome.php', 'etc/skel/www/storageHealthRaid.php'];
@@ -13,8 +13,7 @@ class StorageHealthHomeActivityInputSafetyTest extends InputObservationTestCase
     {
         foreach (self::SOURCES as $path) {
             $this->assertSame([[126, 0, 0], true, false, 0, 0, 0],
-                $this->pmssRunInlinePhpJson($this->fixture($path).<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('md1', static function ($containers, $stream) {
+                $this->pmssRunTextContainerFixture($this->fixture($path), 'md1', <<<'PHP'
     $results = [];
     foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $bad) {
         foreach ([$bad, ['array' => $bad, 'resync' => 'recovery = 7.5%'],
@@ -30,7 +29,6 @@ echo json_encode(\pmssTestingTextContainerCapture('md1', static function ($conta
     }
     return [count($results), count(array_filter($results, static function ($value) { return $value !== null && $value !== true; })),
         ftell($stream)];
-}));
 PHP), $path);
         }
     }

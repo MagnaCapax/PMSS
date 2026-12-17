@@ -2,9 +2,9 @@
 /** Verify top-level storage-health report metadata cannot corrupt retained history. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-class StorageHealthHistoryMetadataSafetyTest extends InputObservationTestCase
+class StorageHealthHistoryMetadataSafetyTest extends TextContainerTestCase
 {
     private const FIELDS = ['severity', 'kname', 'size', 'model', 'array', 'level', 'state', 'detail', 'operation', 'message'];
 
@@ -12,8 +12,7 @@ class StorageHealthHistoryMetadataSafetyTest extends InputObservationTestCase
     {
         // Includes conversion traps and resources; the guard must not consume them.
         $this->assertSame([array_fill(0, count(self::FIELDS) * 9, [true, true, true]), true, false, 0, 0, 0],
-            $this->pmssRunInlinePhpJson($this->fixture().'$fields = '.var_export(self::FIELDS, true).';'.<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('metadata', static function ($containers) use ($fields) {
+            $this->pmssRunTextContainerFixture($this->fixture().'$fields = '.var_export(self::FIELDS, true).';', 'metadata', <<<'PHP'
     $rows = [];
     $first = ['kind' => 'smart', 'device' => '/dev/fixture0', 'timestamp' => '2025-01-01'];
     $later = ['kind' => 'raid', 'array' => 'md0', 'timestamp' => '2025-01-02'];
@@ -27,8 +26,7 @@ echo json_encode(\pmssTestingTextContainerCapture('metadata', static function ($
                 'groups' => ['smart' => [$first], 'raid' => [$later], 'fs' => []], 'timestamp' => '2025-01-02']];
     }
     return $rows;
-}));
-PHP));
+PHP, ['$fields']));
     }
 
     public function testMissingNullAndScalarMetadataKeepExactRecordsAndOrder(): void

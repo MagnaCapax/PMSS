@@ -2,9 +2,9 @@
 /** Verify executable evidence for timeout wrapping without host probes or child processes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-final class RuntimeTimeoutExecutableEvidenceSafetyTest extends InputObservationTestCase
+final class RuntimeTimeoutExecutableEvidenceSafetyTest extends TextContainerTestCase
 {
     /** Load scripts/lib/runtime/commandTimeout.php beside intercepted probes and loggers. */
     private function fixture(): string
@@ -29,8 +29,7 @@ PHP
     public function testMalformedEvidenceCannotSelectEitherExecutable(): void
     {
         // All malformed scalars and containers retain fallback without conversion or stream consumption.
-        $this->assertSame([[array_fill(0, 66, true), 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers, $stream) use ($warning) {
+        $this->assertSame([[array_fill(0, 66, true), 0], true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixture(), '1', <<<'PHP'
     $checks = [];
     foreach (array_merge([null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'true'], $containers) as $value) {
         $checks[] = wrapObserve($value, true) === [
@@ -40,8 +39,7 @@ echo json_encode(\pmssTestingTextContainerCapture('1', static function ($contain
         $checks[] = wrapObserve($value, $value) === $fallback;
     }
     return [$checks, ftell($stream)];
-}));
-PHP));
+PHP, ['$warning']));
     }
 
     public function testNativeBooleansPreserveCandidateOrderCommandBytesAndWarningChannel(): void

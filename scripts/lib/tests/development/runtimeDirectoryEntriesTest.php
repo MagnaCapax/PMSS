@@ -1,11 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once dirname(__DIR__, 2).'/runtime.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 
-class RuntimeDirectoryEntriesTest extends InputObservationTestCase
+class RuntimeDirectoryEntriesTest extends TextContainerTestCase
 {
     public function testMalformedPathsReturnScanFailure(): void
     {
@@ -57,8 +57,7 @@ class RuntimeDirectoryEntriesTest extends InputObservationTestCase
         $invalid = array_merge($invalid, iterator_to_array(\pmssTestingNulInsertions('entry')));
         $this->assertSame([array_fill(0, 3 * (count($invalid) + 9),
             [false, [['scan', '/fixture/directory']]]), true, false, 0, 0, 0],
-            $this->pmssRunInlinePhpJson($this->scanFixture().'$invalid = '.var_export($invalid, true).';'.<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('entry', static function ($containers) {
+            $this->pmssRunTextContainerFixture($this->scanFixture().'$invalid = '.var_export($invalid, true).';', 'entry', <<<'PHP'
     $rows = [];
     foreach (array_merge($GLOBALS['invalid'], $containers) as $entry) {
         // Corruption before, between or after valid children must not become an empty/partial success.
@@ -69,7 +68,6 @@ echo json_encode(\pmssTestingTextContainerCapture('entry', static function ($con
         }
     }
     return $rows;
-}));
 PHP));
     }
 

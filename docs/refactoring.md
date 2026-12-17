@@ -1,5 +1,15 @@
 # Refactoring Guidelines
 
+The 2026-12-17 DRY scan inventoried 5,593 tracked paths and compared 2,532
+first-party source paths, including extensionless commands. Thirteen runtime,
+cgroup and storage observation suites now reuse `TextContainerTestCase` for
+fourteen more callback/JSON envelopes. An optional list retains each callback's
+captured variable spellings; setup order, callback bodies, text inputs and
+assertions stay local. Runtime LOC delta: 0; test/support LOC delta: -30;
+behavior concepts delta: 0; duplicated envelope implementations: -14.
+Tests run on the testing VM/CI; devbox verification checks changed-file PHP syntax
+and source preservation. Protected harness and cooling-period files are unchanged.
+
 Fork-failure memory and cgroup-event diagnostics require an array capture row
 and a native string counter even after successful matching. Missing or malformed
 captures omit only the affected field before offset access, decimal parsing or

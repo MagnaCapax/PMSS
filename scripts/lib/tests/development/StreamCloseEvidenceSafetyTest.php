@@ -2,9 +2,9 @@
 /** Verify native closure evidence before reservation, tail or access-log completion. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-class StreamCloseEvidenceSafetyTest extends InputObservationTestCase
+class StreamCloseEvidenceSafetyTest extends TextContainerTestCase
 {
     /** Pin destructive-work order independently of its result decoder. */
     private const TRIM_EVENTS = ['open', 'lock', 'identity', 'truncate', 'flush', 'close'];
@@ -24,8 +24,7 @@ class StreamCloseEvidenceSafetyTest extends InputObservationTestCase
             ['latest', true, ['open', 'stat', ['seek', 0], ['read', 1024], 'close'], false],
             [['status' => 'trimmed', 'sizeBefore' => 128, 'sizeAfter' => 0], true,
                 array_merge(self::TRIM_EVENTS, ['cache', 'size']), false],
-        ], ...array_fill(0, 23, self::FAILURES)), true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('true', static function ($containers) use ($operations) {
+        ], ...array_fill(0, 23, self::FAILURES)), true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixture(), 'true', <<<'PHP'
     // Every operation reaches closure with usable input; only the completion observation changes.
     $rows = [];
     foreach (array_merge([true, false, null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'true'], $containers) as $value) {
@@ -37,8 +36,7 @@ echo json_encode(\pmssTestingTextContainerCapture('true', static function ($cont
         }
     }
     return $rows;
-}));
-PHP));
+PHP, ['$operations']));
     }
 
     public function testCloseThrowablesRetainIdentityAfterStreamRelease(): void

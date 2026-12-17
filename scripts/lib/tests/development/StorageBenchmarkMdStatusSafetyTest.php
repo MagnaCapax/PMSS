@@ -2,10 +2,10 @@
 /** Verify mounted-device md status completeness with intercepted observations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 
-class StorageBenchmarkMdStatusSafetyTest extends InputObservationTestCase
+class StorageBenchmarkMdStatusSafetyTest extends TextContainerTestCase
 {
     /** Load the inspector in isolation; no command, sysfs read or device probe runs. */
     private function fixtureScript(): string
@@ -39,8 +39,7 @@ PHP
                 $expected = array_merge($expected, array_fill(0, 17, [$result, $reads]));
             }
         }
-        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('0', static function ($containers) use ($resolve) {
+        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixtureScript(), '0', <<<'PHP'
     // false is a native read failure; its raid0/linear missing-counter policy is covered separately.
     $rows = [];
     foreach (['raid10', 'raid0', 'linear'] as $level) {
@@ -52,8 +51,7 @@ echo json_encode(\pmssTestingTextContainerCapture('0', static function ($contain
         }
     }
     return $rows;
-}));
-PHP
+PHP, ['$resolve']
         ));
     }
 

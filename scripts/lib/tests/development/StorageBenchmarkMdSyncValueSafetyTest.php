@@ -2,9 +2,9 @@
 /** Verify RAID activity raw-value guards and scan ordering through isolated filesystem probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-class StorageBenchmarkMdSyncValueSafetyTest extends InputObservationTestCase
+class StorageBenchmarkMdSyncValueSafetyTest extends TextContainerTestCase
 {
     private const ACTIONS = ['resync', 'recover', 'check', 'repair', 'reshape'];
 
@@ -13,11 +13,9 @@ class StorageBenchmarkMdSyncValueSafetyTest extends InputObservationTestCase
         $expected = array_merge(...array_fill(0, 18, [
             [null, $this->scanEvents(['md0'])], ['md1 recover', $this->scanEvents(['md0', 'md1'])],
         ]));
-        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('resync', static function ($containers) use ($scan) {
+        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixture(), 'resync', <<<'PHP'
     return $scan(array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers));
-}));
-PHP));
+PHP, ['$scan']));
     }
 
     public function testNulValuesCannotBecomeRecognizedActivitiesAfterTrimming(): void

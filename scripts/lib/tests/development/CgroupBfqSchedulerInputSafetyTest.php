@@ -2,18 +2,16 @@
 /** Cover BFQ scheduler observation guards in scripts/lib/cgroup/readIopsStorage.php. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 
-class CgroupBfqSchedulerInputSafetyTest extends InputObservationTestCase
+class CgroupBfqSchedulerInputSafetyTest extends TextContainerTestCase
 {
     /** Malformed observations cannot prove either scheduler state or invoke conversion hooks. */
     public function testMalformedSchedulerReadsKeepUnknownResultWithoutConversion(): void
     {
         $this->assertSame([array_fill(0, 25, [null, $this->events(['sda'])]), true, false, 0, 0, 0],
-            $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-\PMSS\Testing\ProcessFixture\warningsThrow();
-echo json_encode(\pmssTestingTextContainerCapture('[bfq]', static function ($containers) {
+            $this->pmssRunTextContainerFixture($this->fixtureScript().'\PMSS\Testing\ProcessFixture\warningsThrow();', '[bfq]', <<<'PHP'
     $rows = [];
     foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN,
         "\0[bfq]", "[bfq]\0", "mq\0 [bfq]", "[none] bfq\0", "\0", "[bfq]\0ignored"],
@@ -23,7 +21,6 @@ echo json_encode(\pmssTestingTextContainerCapture('[bfq]', static function ($con
             ['/home', '/dev/sda', '/fixture/sys']);
     }
     return $rows;
-}));
 PHP
         ));
     }

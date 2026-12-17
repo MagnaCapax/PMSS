@@ -3385,6 +3385,10 @@ applying the [fixture compression guidance](refactoring.md).
   case selection, null/scalar checks, expected refusals and live-stream cleanup;
   throwing objects retain the supplied throwable family and message. Successful
   log conversions use the same object factory.
+  Child callback/JSON envelopes share `TextContainerTestCase::pmssRunTextContainerFixture()`.
+  Its optional capture list contains PHP variable spellings such as `'$fields'`,
+  preserving caller-selected by-value or by-reference `use` bindings; omitted
+  captures retain the existing callback. Setup, scenarios and assertions stay local.
   Value-only catalogs merge named containers directly, preserving input order
   without a separate reindexing pass or single-use catalog binding.
   `pmssTestingFieldMutations()` yields `[field, record]` in field/value order,
