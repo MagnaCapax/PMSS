@@ -110,15 +110,32 @@ final class QuotaFixEnforcementRestoreTest extends TestCase
         $this->assertStringNotContainsString('NOT_REACHED', $result['output']);
     }
 
+    /** The restore is armed before quota goes off and disarmed only after it is back on: a kill in between must find it armed. */
     public function testQuotaFixArmsBeforeQuotaoffAndDisarmsAfterQuotaon(): void
     {
-        $script = $this->pmssReadRepoFile('scripts/util/quotaFix.php');
-        $this->assertOrderedStrings([
-            '$quotaRestoreDisarm = pmssQuotaFixRestoreArm();',
-            "'quotaoff -av'",
-            "'[quotaFix] Re-enabling quotas', 'quotaon -av'",
-            '$quotaRestoreDisarm();',
-        ], $script);
+        $path = $this->pmssRepoPath('scripts/util/quotaFix.php');
+        $source = str_replace('__DIR__', var_export(dirname($path), true), (string) file_get_contents($path));
+        $stamp = $this->pmssMakeTempDir('pmss-quotafix-order-').'/quota-recalculation.complete';
+        $script = <<<'RECORDERS'
+namespace QuotaFixOrderFixture;
+function requireRoot() {}
+function usleep($microseconds) {}
+function logMessage($message) {}
+function pmssQuotaRecalculationStampPath() { return $GLOBALS['stamp']; }
+function pmssQuotaFixRestoreArm() { $GLOBALS['events'][] = 'arm'; return function () { $GLOBALS['events'][] = 'disarm'; }; }
+function pmssRemoveStaleQuotaCheckFiles($home) {}
+function pmssQuotaFixCheckCommands($quotaOffOk) { return ['quotacheck -avugmn']; }
+function pmssQuotaHomeEnforcementWarn() { return ['declared' => 1, 'enabled' => 1]; }
+function pmssQuotaFixRunCommand($label, $command, $critical, &$exitCode, $query = false) { $GLOBALS['events'][] = $command; return ['ok' => true, 'rc' => 0, 'output' => '']; }
+RECORDERS;
+        $script .= '$GLOBALS["events"] = []; $GLOBALS["stamp"] = '.var_export($stamp, true).';'
+            .'register_shutdown_function(function () { echo "\n".json_encode($GLOBALS["events"]); });'
+            .'eval('.var_export('namespace QuotaFixOrderFixture;'.substr($source, strpos($source, '<?php') + 5), true).');';
+        $result = $this->pmssExecInlinePhp($script);
+        $lines = $result['lines'];
+        $events = $this->pmssDecodeJsonArray((string) end($lines), $result['output']);
+        $this->assertSame(0, $result['rc'], $result['output']);
+        $this->assertSame(['repquota -as', 'arm', 'quotaoff -av', 'quotacheck -avugmn', 'quotaon -av', 'disarm', 'quotaon -ap', 'repquota -as'], $events);
     }
     public function testInterruptionSignalsOtherThanSigtermAlsoRestore(): void
     {
