@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/StorageBenchmarkFioTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class StorageBenchmarkFioFloatCastSafetyTest extends StorageBenchmarkFioTestCase
 {
@@ -59,13 +60,9 @@ class StorageBenchmarkFioFloatCastSafetyTest extends StorageBenchmarkFioTestCase
         return $this->pmssRunInlinePhpJson($this->pmssFioFixture('BenchmarkFioFloatCastFixture', <<<'PHP'
 function escapeshellarg($value) { $GLOBALS['events'][] = ['quote', $value]; return \escapeshellarg($value); }
 PHP
-        ).'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as $options) {
+        ).\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    $options = $case;
     $rows[] = fioObserve('/fixture/data', 4096, 3, array_replace($job, $options));
-}
-echo json_encode($rows);
-PHP
-        );
+PHP));
     }
 }

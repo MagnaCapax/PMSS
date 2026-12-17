@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class StorageBenchmarkMdStatusSafetyTest extends InputObservationTestCase
 {
@@ -92,15 +93,11 @@ PHP
             $expected[] = $base + ($count === null ? ['ok' => false, 'error' => 'unable to read md array status']
                 : ['md' => ['array_state' => $state, 'degraded' => $count, 'level' => $level], 'ok' => true]);
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixtureScript().'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as $row) {
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixtureScript().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    $row = $case;
     $GLOBALS['metadata'] = ['rotational' => "0\n", 'array_state' => " \t".$row[0]."\r\n",
         'level' => " \t".$row[1]."\r\n", 'degraded' => $row[2]];
     $rows[] = $resolve();
-}
-echo json_encode($rows);
-PHP
-        ));
+PHP)));
     }
 }

@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class UserProcHeldDiscoverySafetyTest extends InputObservationTestCase
 {
@@ -44,14 +45,11 @@ PHP));
         foreach ($cases as [, $pid]) {
             $expected[] = [8, $this->discoveryEvents($pid)];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$entry]) {
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$entry] = $case;
     $GLOBALS['pids'] = [$entry];
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssUserProcHeldBlocks', [1500, 7, '/fixture/proc', $statReader]);
-}
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Pin ordering and normalized paths independently of the discovery implementation. */

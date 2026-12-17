@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class CgroupBfqSchedulerInputSafetyTest extends InputObservationTestCase
 {
@@ -44,15 +45,11 @@ PHP
         ];
         $expected = [];
         foreach ($cases as [, $result, $visited]) $expected[] = [$result, $this->events($visited)];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixtureScript().'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$schedulers]) {
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixtureScript().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$schedulers] = $case;
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssCgroupPolicyMountBfqActive',
         ['/home', '/dev/sda', '/fixture/sys']);
-}
-echo json_encode($rows);
-PHP
-        ));
+PHP)));
     }
 
     /** An unreadable scheduler never reaches acquisition or becomes a definitive negative. */

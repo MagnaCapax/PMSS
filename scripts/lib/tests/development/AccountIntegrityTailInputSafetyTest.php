@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class AccountIntegrityTailInputSafetyTest extends InputObservationTestCase
 {
@@ -34,17 +35,16 @@ PHP, ['caseStart', 'observe', 'releaseThenObserve']);
             ['/fixture/log', PHP_INT_MIN], ['', 5], ["\0/fixture/log", 5],
             ["/fixture/\0log", 5], ["/fixture/log\0", 5]];
         $this->assertSame(array_fill(0, count($cases), [null, null, 0, []]),
-            $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $GLOBALS['content'] = "discard\nkeep\n";
-foreach ($cases as $arguments) {
+PHP
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    $arguments = $case;
     caseStart([], null);
     [$result, $caught, $live] = \pmssTestingStreamOperationCapture(
         __NAMESPACE__.'\\pmssAccountIntegrityTailRead', $GLOBALS['handles'], $arguments);
     $rows[] = [$result, $caught, $live, $GLOBALS['events']];
-}
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testPositiveCapsRetainReadLimitsOffsetsPartialLinesAndCleanup(): void
@@ -61,17 +61,14 @@ PHP));
                 $truncated ? [strlen($content) - $limit] : [], [$limit]];
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            $this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$content, $limit]) {
+            $this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$content, $limit] = $case;
     caseStart([], null);
     $GLOBALS['content'] = $content;
     $GLOBALS['opened'] = $GLOBALS['offsets'] = $GLOBALS['lengths'] = [];
     [$result, $caught, $live] = \pmssTestingStreamOperationCapture(
         __NAMESPACE__.'\\pmssAccountIntegrityTailRead', $GLOBALS['handles'], ['/fixture/log', $limit]);
     $rows[] = [$result, $caught, $live, $GLOBALS['events'], $GLOBALS['opened'], $GLOBALS['offsets'], $GLOBALS['lengths']];
-}
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 final class RuntimeTextSplitSafetyTest extends LibraryFixtureTestCase
 {
@@ -21,13 +22,10 @@ PHP));
     {
         $cases = [[], [''], [7 => " raw\r", 2 => "\0", 9 => '0']];
         $this->assertSame(array_map(static function ($case) { return [$case, $case]; }, $cases),
-            $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as $splitResult) {
+            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    $splitResult = $case;
     $rows[] = [pmssTextLines('ignored'), pmssConfigLineColumns('ignored')];
-}
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testNonArrayContainersAreNeitherConvertedNorConsumed(): void
@@ -72,11 +70,10 @@ PHP));
             ['first', 2, [], -1, []], ['# data', 2, [], -1, ['#', 'data']],
             [" a b\0", 0, [], -1, ['a', 'b']]];
         $this->assertSame(array_column($cases, 4), $this->pmssRunInlinePhpJson(
-            $this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$line, $minimum, $comments, $limit]) $rows[] = pmssConfigLineColumns($line, $minimum, $comments, $limit);
-echo json_encode($rows);
-PHP));
+            $this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$line, $minimum, $comments, $limit] = $case;
+    $rows[] = pmssConfigLineColumns($line, $minimum, $comments, $limit);
+PHP)));
     }
 
     public function testNativeSplitsPreserveLineGrammarAndArgumentForwarding(): void
@@ -86,14 +83,11 @@ PHP));
             ["a\r\nb\nc", 2, ['a', "b\nc"]], ["a\nb", 1, ["a\nb"]]];
         $expected = [];
         foreach ($cases as [$text, $limit, $lines]) $expected[] = [$lines, [['/\r?\n/', $text, $limit, 0]]];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$text, $limit]) {
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$text, $limit] = $case;
     $calls = [];
     $rows[] = [pmssTextLines($text, $limit), $calls];
-}
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testFailedSplitsLeaveBothTextGeneratorsEmpty(): void

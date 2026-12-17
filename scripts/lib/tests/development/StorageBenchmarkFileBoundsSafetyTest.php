@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/storageBenchmark/file.php';
 
 class StorageBenchmarkFileBoundsSafetyTest extends FunctionObservationTestCase
@@ -13,11 +14,10 @@ class StorageBenchmarkFileBoundsSafetyTest extends FunctionObservationTestCase
             "\0", "\0/fixture", "/fixture\0", "/fix\0ture", "fixture\rpath", "fixture\npath"];
         $expected = [];
         foreach ($targets as $target) $expected[] = [null, "Error: unsafe target directory: {$target}\n", []];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$targets = '.var_export($targets, true).';'.<<<'PHP'
-$rows = [];
-foreach ($targets as $target) $rows[] = fileObserve(500, 30, $target);
-echo json_encode($rows);
-PHP));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($targets, <<<'PHP'
+    $target = $case;
+    $rows[] = fileObserve(500, 30, $target);
+PHP)));
     }
 
     public function testValidTargetsKeepFreeSpaceCommandBytes(): void
@@ -29,13 +29,14 @@ PHP));
             $expected[] = [null, 'fixture free stop', [['free',
                 'df -PB1 '.escapeshellarg($target)." | awk 'NR==2 {print $4}'", 'free space', true]]];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$targets = '.var_export($targets, true).';'.<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 // Stop at the first intercepted probe so later work cannot hide altered command bytes.
 $GLOBALS['faults'] = ['free' => new \RuntimeException('fixture free stop')];
-$rows = [];
-foreach ($targets as $target) $rows[] = fileObserve(500, 30, $target);
-echo json_encode($rows);
-PHP));
+PHP
+            .\pmssTestingCaseRowsSource($targets, <<<'PHP'
+    $target = $case;
+    $rows[] = fileObserve(500, 30, $target);
+PHP)));
     }
 
     public function testNonpositiveWorkStopsBeforeProbingOrReservation(): void
@@ -74,15 +75,12 @@ PHP));
                 $expected[] = [[['fixture-job', 1, 2, 3, 4, 5, 6]], null, $events];
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$size, $runtime, $capped]) {
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$size, $runtime, $capped] = $case;
     foreach ([false, true] as $available) {
         $rows[] = fileObserve($size, $runtime);
     }
-}
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Substitute every host operation; no files, shutdown hooks, signals or commands are used. */

@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 final class RuntimeLockDescriptorInputSafetyTest extends InputObservationTestCase
 {
@@ -61,14 +62,11 @@ PHP));
             ["3\0x,9", 'exec 9>&-; '], ["3,\0".'9', 'exec 3>&-; '],
         ];
         $this->assertSame(array_column($cases, 1), $this->pmssRunInlinePhpJson(
-            $this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$raw, $expected]) {
+            $this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$raw, $expected] = $case;
     $GLOBALS['rawFds'] = $raw;
     $rows[] = pmssLockChildClosePrefix();
-}
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Intercept only boundary observations; source helpers retain their real parsing dependencies. */

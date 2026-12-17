@@ -1,5 +1,12 @@
 # Testing Orchestration
 
+Fifteen input-observation suites share `pmssTestingCaseRowsSource()` from
+`scripts/lib/testing/outputFixture.php` for twenty-one exported case-table loops
+and JSON envelopes. Bindings remain in child top-level scope so observation shims
+retain their globals; scenarios, assertions and resource lifetimes stay local.
+Production runtime LOC delta: 0; test LOC delta: -44; behavior concepts delta: 0.
+Devbox checks changed-file PHP syntax; execution stays on the testing VM/CI.
+
 PMSS splits tests into two tiers:
 - Development: `php scripts/lib/tests/development/Runner.php` — hermetic, fast, no network/system mutation.
 - Production: `php scripts/lib/tests/production/Runner.php` — read-only probes on live hosts after provisioning.

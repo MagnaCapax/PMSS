@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class StorageBenchmarkDdRangeSafetyTest extends InputObservationTestCase
 {
@@ -14,18 +15,14 @@ class StorageBenchmarkDdRangeSafetyTest extends InputObservationTestCase
 function runCommand($command, $verbose) { return observe([$command, $verbose], 0, 'execute'); }
 PHP
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';')
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$count, $skip]) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$count, $skip] = $case;
     // A prior successful command must not turn a refused request into a measurement.
     $GLOBALS['PMSS_LAST_COMMAND_OUTPUT'] = ['stdout' => "1048576 bytes copied, 0.5 s, 2.1 MB/s\n", 'stderr' => ''];
     $before = $GLOBALS['PMSS_LAST_COMMAND_OUTPUT'];
     $rows[] = array_merge(operationObserve(__NAMESPACE__.'\\storageBenchmarkDdSeqread', ['/dev/fixture', $count, $skip]),
         [$before === $GLOBALS['PMSS_LAST_COMMAND_OUTPUT']]);
-}
-echo json_encode($rows);
-PHP
-        );
+PHP));
     }
 
     public function testNegativeCountsAndOffsetsCannotLaunchDdOrReuseStaleOutput(): void

@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class RuntimeFileWriteInputSafetyTest extends InputObservationTestCase
 {
@@ -38,14 +39,10 @@ PHP
                 }
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->writeFixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$path, $bytes, $result, $flags, $custom]) {
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->writeFixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$path, $bytes, $result, $flags, $custom] = $case;
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssFileWriteComplete', [$path, $bytes, $flags, $custom ? $writer : null]);
-}
-echo json_encode($rows);
-PHP
-        ));
+PHP)));
     }
 
     /** Intercept the native writer and callback so no target path is ever written. */

@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/StorageBenchmarkFioTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class StorageBenchmarkFioBoundsSafetyTest extends StorageBenchmarkFioTestCase
 {
@@ -73,17 +74,13 @@ class StorageBenchmarkFioBoundsSafetyTest extends StorageBenchmarkFioTestCase
         return $this->pmssRunInlinePhpJson($this->pmssFioFixture('BenchmarkFioBoundsFixture', <<<'PHP'
 function escapeshellarg($value) { $GLOBALS['quotes']++; return \escapeshellarg($value); }
 PHP
-        ).'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$size, $runtime, $options]) {
+        ).\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$size, $runtime, $options] = $case;
     $GLOBALS['quotes'] = 0;
     [$result, $events] = fioObserve('/fixture/data', $size, $runtime, array_replace($job, $options));
     // Failed bounds must be rejected before shell quoting, as well as before acquisition.
     if (!$result['ok'] && $GLOBALS['quotes'] !== 0) throw new \RuntimeException('unexpected quoting');
     $rows[] = [$result, $events];
-}
-echo json_encode($rows);
-PHP
-        );
+PHP));
     }
 }

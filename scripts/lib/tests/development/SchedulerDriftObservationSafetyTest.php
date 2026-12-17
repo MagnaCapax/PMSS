@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
 class SchedulerDriftObservationSafetyTest extends TextContainerTestCase
@@ -35,15 +36,12 @@ PHP));
             foreach (\pmssTestingNulInsertions($text) as $raw) $cases[] = $raw;
         }
         $this->assertSame(array_fill(0, count($cases), [null, $this->events(['sda', 'sdb'])]),
-            $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as $raw) {
+            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    $raw = $case;
     $GLOBALS['schedulers'] = ['sda' => 'bfq [none]', 'sdb' => $raw, 'sdc' => '[bfq]'];
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssCgroupPolicyMountDriftedLeaves',
         ['/home', '/dev/sda', '/fixture/sys']);
-}
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Keep scheduler parsing, supported classes, topology order and skipped classes unchanged. */
@@ -60,14 +58,11 @@ PHP));
         ];
         $expected = [];
         foreach ($cases as [, $drifted, $visited]) $expected[] = [$drifted, $this->events($visited)];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$schedulers]) {
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$schedulers] = $case;
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssCgroupPolicyMountDriftedLeaves',
         ['/home', '/dev/sda', '/fixture/sys']);
-}
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** An incomplete walk still prevents all scheduler acquisition. */

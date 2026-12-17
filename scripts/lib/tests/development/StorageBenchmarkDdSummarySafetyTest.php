@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class StorageBenchmarkDdSummarySafetyTest extends InputObservationTestCase
 {
@@ -18,15 +19,12 @@ function runCommand($command, $verbose) {
 }
 PHP
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';')
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as $capture) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    $capture = $case;
     $GLOBALS['capture'] = $capture;
     [$dd, $events] = operationObserve(__NAMESPACE__.'\\storageBenchmarkDdSeqread', ['/dev/fixture', 2, 3]);
     $rows[] = [$dd, storageBenchmarkDdResultEntry(['device' => '/dev/fixture'], 'fixture-dd', 2, 3, $dd), $events];
-}
-echo json_encode($rows);
-PHP);
+PHP));
     }
 
     /** Pin the unavailable measurement and downstream publication shape. */

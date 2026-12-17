@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class DynamicIopsTailMetadataSafetyTest extends InputObservationTestCase
 {
@@ -36,14 +37,11 @@ PHP));
             $expected[] = [$lines, true, ['open', ['seek', $offset], ['read', 65536], 'close'], 0];
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture()
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$size, $bytes]) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$size, $bytes] = $case;
     $GLOBALS['opened'] = ['size' => $size];
     $rows[] = runTail();
-}
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Closure must confirm acquisition before either full or bounded tails become evidence. */

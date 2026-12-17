@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class RuntimeFileReadCompletionSafetyTest extends InputObservationTestCase
 {
@@ -46,9 +47,8 @@ function stream_get_contents($handle, $length = -1) {
 }
 function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS['closeResult'] === true); }
 PHP, ['observe', 'releaseThenObserve'])
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$bytes, $stat, $limit, $close, $read, $retired]) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$bytes, $stat, $limit, $close, $read, $retired] = $case;
     $closeResult = $close === 'exception' ? new \RuntimeException('close') : ($close === 'error' ? new \Error('close') : $close);
     $readResult = $read === 'exception' ? new \RuntimeException('read') : ($read === 'error' ? new \Error('read') : $read);
     $GLOBALS['faults'] = ['read' => $readResult instanceof \Throwable ? $readResult : null,
@@ -61,8 +61,6 @@ foreach ($cases as [$bytes, $stat, $limit, $close, $read, $retired]) {
         : ($readResult instanceof \Throwable ? $readResult : null);
     $rows[] = [$value, $metadata, $caught === $expectedFailure,
         $GLOBALS['events'], (bool) $live];
-}
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }
