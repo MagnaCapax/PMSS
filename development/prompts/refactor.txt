@@ -79,8 +79,13 @@ Run types (pick one):
    - Must end net-negative in:
      - concepts (files + exported symbols + require hops), AND
      - runtime LOC OR complexity (measured by your snapshot tooling).
-   - Must include a behavior lock:
-     - either characterization tests or snapshot tests around the affected boundary.
+   - Must include a behavior lock: a test that runs the affected code and fails when it is broken:
+     - input -> expected outcome around the affected boundary (return value, exit code, printed text, file, config),
+       edge and bad input included. Where an existing test already reaches the code it must pass unchanged;
+       where none does, write one first and see it pass on the old code.
+     - never a test that reads source text, counts lines or files, or compares names or hashes: it stays green when
+       the code is broken. For root-run PHP the landing step breaks the changed code and holds the commit back
+       unless a selected test goes red.
    - No “parallel implementations” left in-tree at end (no permanent old+new).
 
 ----------------------------------------------------------------------

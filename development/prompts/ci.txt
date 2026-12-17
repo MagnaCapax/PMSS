@@ -45,11 +45,15 @@ Workflow (Do This Now):
 - Verify: follow "Commit Verification (one rule)" in AGENTS.md. The failing CI jobs above are the target;
   the test suite runs only on a testing machine, and a test that also fails on clean origin/main is the
   baseline, not a failure of your fix.
-- A test that asserts source text (a source-contract or characterization test) of code a later
-  commit deliberately moved, renamed or reworded, as that commit, an ADR or docs/ records, is stale:
-  point it at the new location or wording, keeping everything it checked, and name the moving commit
-  in yours. That is not an architecture decision and not a reason to stop. It never applies to a test
-  asserting a security or validation constraint (see Absolutes): fix the code instead.
+- A test that compares source code (source text, names, call order, a line number, a hash, a file
+  location) of code a later commit deliberately moved, renamed or reworded, as that commit, an ADR or
+  docs/ records, fails for a reason that is not a defect. Do not point it at the new text or line.
+  Replace it with a test that runs the code and checks the outcome (input, expected outcome), under the
+  old test's name; delete it when a test that runs the same code already covers the behaviour. Name the
+  moving commit in yours. That is not an architecture decision and not a reason to stop. When it is the
+  only guard of a security or validation constraint (see Absolutes), write the running test first and
+  see it fail with the code broken. A running test that fails on unchanged behaviour is a defect: fix
+  the code instead.
 - If the operator asks you to commit (no branches, no push):
   * `git add <specific_files>` (never `git add -A`) then `git commit -m "ci: <scope> — <short reason>"`
     (a message with a body or trailer lines: write it to a file and use `git commit -F <file>`, or one -m per paragraph; never type \n inside one -m, git keeps it as backslash and n)
@@ -60,7 +64,7 @@ Final line (MUST): the last line of your final message is exactly one of the fol
 - CI-RESULT: fixed
   You made the repair (committed it when Autocommit Mode is on).
 - CI-RESULT: needs-ruling: <test> -- <ruling needed>
-  The only fix would relax an assertion, touch a frozen path, or edit an allowlist or baseline pin that needs the operator's ruling. You changed nothing.
+  The only fix would relax an assertion on behaviour, touch a frozen path, or edit an allowlist that needs the operator's ruling. A baseline pin that records source text, line numbers or hashes is a source comparison, not a ruling: replace it with a test that runs the code. You changed nothing.
 - CI-RESULT: evidence-missing: <what>
   The summary and excerpt do not hold what you need to find the cause (name what is missing).
 - CI-RESULT: other: <why>
