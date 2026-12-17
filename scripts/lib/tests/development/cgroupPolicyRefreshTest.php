@@ -3,9 +3,12 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/user/cgroupPolicyRefresh.php';
+require_once __DIR__.'/../fixtures/UpdateStep2FlowTrait.php';
 
 class cgroupPolicyRefreshTest extends LibraryFixtureTestCase
 {
+    use UpdateStep2FlowTrait;
+
     public function testHasExplicitIoPolicyRequiresLatencyOrCostKnobs(): void
     {
         $this->assertFalse(\pmssCgroupRefreshHasExplicitIoPolicy(['ramMiB' => 512]));
@@ -96,15 +99,19 @@ PHP
 
     public function testUpdaterRestoresBfqAfterUserBatchBeforeSummaryHandling(): void
     {
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/util/update-step2.php', [
-            '$userMaintenanceSummary = pmssRunProfiledCallable(\'Updating all user environments\'',
-            "runStep('Restoring direct BFQ weights after user maintenance', '/scripts/cron/cgroupBfqWeightApply.php');",
-            'pmssUpdateStep2HandleUserMaintenanceSummary($userMaintenanceSummary);',
-            "runStep('Refreshing FTP configuration', '/scripts/util/ftpConfig.php');",
-            "pmssRunProfiledCallable('Ensuring weekly TRIM timer', 'pmssEnsureFstrimTimer');",
-            "runStep('Restoring direct BFQ weights before root cron restore', '/scripts/cron/cgroupBfqWeightApply.php');",
-            "runStep('Refreshing root cron configuration', '/scripts/util/setupRootCron.php');",
-        ]);
+        // User maintenance can overwrite the direct BFQ weights: they are restored right after the user batch, again before the root cron
+        // returns, and the summary of the batch is handled only after the first restore.
+        $flow = $this->pmssRunUpdateStep2Flow();
+        $order = [$this->updateStep2Position($flow, 'callable', 'Updating all user environments'),
+            $this->updateStep2Position($flow, 'step', 'Restoring direct BFQ weights after user maintenance'), $this->updateStep2Position($flow, 'summary'),
+            $this->updateStep2Position($flow, 'step', 'Refreshing FTP configuration'), $this->updateStep2Position($flow, 'callable', 'Ensuring weekly TRIM timer'),
+            $this->updateStep2Position($flow, 'step', 'Restoring direct BFQ weights before root cron restore'),
+            $this->updateStep2Position($flow, 'step', 'Refreshing root cron configuration')];
+        $sorted = $order;
+        sort($sorted);
+        $this->assertSame($sorted, $order, json_encode($order));
+        $this->assertTrue(min($order) >= 0, json_encode($order));
+        foreach ([1, 5] as $at) $this->assertSame('/scripts/cron/cgroupBfqWeightApply.php', $flow['events'][$order[$at]][2]);
     }
 
     public function testRootCronSchedulesCgroupPolicyRefresh(): void

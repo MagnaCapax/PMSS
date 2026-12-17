@@ -3,12 +3,16 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once __DIR__.'/AddUserFixture.php';
+require_once __DIR__.'/../fixtures/TerminateUserFlowTrait.php';
+require_once __DIR__.'/../fixtures/UpdateStep2FlowTrait.php';
 require_once dirname(__DIR__, 2).'/update/systemPrep/renderNodeAccess.php';
 
 /** Account lifecycle hooks must respect the operator's GPU policy before group changes. */
 class GpuEnabledLifecycleTest extends LibraryFixtureTestCase
 {
     use AddUserFixture;
+    use TerminateUserFlowTrait;
+    use UpdateStep2FlowTrait;
 
     public function testDisabledAccountsAreSkippedEvenWhenAlreadyRenderMembers(): void
     {
@@ -101,12 +105,19 @@ PHP));
 
     public function testTerminationAndUpdateConvergeInTheRequiredOrder(): void
     {
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/terminateUser.php', [
-            'if (pmssUserAccountLookup($username) !== null)', '} elseif ($dryRun)', '$db->removeUser($username)',
-            "pmssEnsureIntelRenderNodeDenies('logMessage')",
-        ]);
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/util/update-step2.php', [
-            "'pmssEnsureIntelRenderNodeAccess'", "'pmssEnsureIntelRenderGroupMembers'", "'pmssEnsureIntelRenderNodeDenies'",
-        ]);
+        // Termination converges the denies once, after the account is gone and its record is removed; an account that cannot be removed keeps both.
+        $gone = $this->pmssRunTerminateFlow(['--confirm', 'fixtur01']);
+        $this->assertSame(1, count(array_keys(array_column($gone['events'], 0), 'render_node_denies', true)));
+        $this->assertTrue($this->pmssTerminateFlowPosition($gone, 'userdel_initial') < $this->pmssTerminateFlowPosition($gone, 'db_removed')
+            && $this->pmssTerminateFlowPosition($gone, 'db_removed') < $this->pmssTerminateFlowPosition($gone, 'render_node_denies'));
+        $kept = $this->pmssRunTerminateFlow(['--confirm', 'fixtur01'], 'userdel_fails');
+        $this->assertSame([], array_values(array_filter(array_column($kept['events'], 0), static function (string $kind): bool { return $kind === 'db_removed' || $kind === 'render_node_denies'; })));
+        // The update applies the render-node rules, then the group memberships, then the denies.
+        $flow = $this->pmssRunUpdateStep2Flow();
+        $order = [$this->updateStep2Position($flow, 'callable', 'Ensuring Intel render-node access'), $this->updateStep2Position($flow, 'callable', 'Ensuring Intel render-group membership'),
+            $this->updateStep2Position($flow, 'callable', 'Ensuring Intel render-node denies')];
+        $this->assertTrue($order[0] >= 0 && $order[0] < $order[1] && $order[1] < $order[2], json_encode($order));
+        $this->assertSame(['pmssEnsureIntelRenderNodeAccess', 'pmssEnsureIntelRenderGroupMembers', 'pmssEnsureIntelRenderNodeDenies'],
+            array_map(static function (int $at) use ($flow): string { return $flow['events'][$at][2]; }, $order));
     }
 }

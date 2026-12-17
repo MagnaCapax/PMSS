@@ -5,9 +5,12 @@ require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/update/systemPermissionsTrees.php';
 require_once dirname(__DIR__, 2).'/update/systemPermissionsSecrets.php';
 require_once dirname(__DIR__, 2).'/systemStatus.php';
+require_once __DIR__.'/../fixtures/UpdateStep2FlowTrait.php';
 
 class SetupPermissionsLocalnetTraversalContractTest extends TestCase
 {
+    use UpdateStep2FlowTrait;
+
     public function testSeedboxParentTraversalStepRemainsInPermissionTargets(): void
     {
         $root = $this->policyRoot();
@@ -147,18 +150,17 @@ class SetupPermissionsLocalnetTraversalContractTest extends TestCase
 
     public function testUpdateStep2RegistersPermissionShutdownRescueBeforeWork(): void
     {
-        $this->pmssAssertRepoFileContainsOrderedStrings(
-            'scripts/util/update-step2.php',
-            [
-                'pmssUpdateStep2RegisterShutdownGuard();',
-                "pmssRunProfiledCallable('Acquiring update-step2 lock'",
-                "['Applying runtime service templates', 'pmssApplyRuntimeTemplates'",
-                "pmssLogJson(['event' => 'phase', 'name' => 'setupPermissions', 'status' => 'start']);",
-                "\$GLOBALS['PMSS_UPDATE_STEP2_COMPLETED'] = true;",
-            ],
-            'update-step2.php missing shutdown permission guard substring: ',
-            'Permission rescue guard must be registered before phase-2 work can exit early: '
-        );
+        // The rescue guard is registered before the lock and the first work step, so a stop anywhere after it leaves the permissions to be restored;
+        // only a finished run tells it there is nothing to rescue.
+        $flow = $this->pmssRunUpdateStep2Flow();
+        $order = [$this->updateStep2Position($flow, 'guard'), $this->updateStep2Position($flow, 'callable', 'Acquiring update-step2 lock'),
+            $this->updateStep2Position($flow, 'callable', 'Applying runtime service templates'), $this->updateStep2Position($flow, 'phase', 'setupPermissions')];
+        $this->assertSame([0], array_slice($order, 0, 1), json_encode($order));
+        $this->assertTrue($order[1] > 0 && $order[1] < $order[2] && $order[2] < $order[3], json_encode($order));
+        $this->assertTrue($flow['completed']);
+        $early = $this->pmssRunUpdateStep2Flow(['stopAt' => 'Applying runtime service templates']);
+        $this->assertSame([null, 'Applying runtime service templates'], [$early['completed'], $early['stopped']]);
+        $this->assertSame(0, $this->updateStep2Position($early, 'guard'));
     }
 
     private function modeOf(string $path): int
