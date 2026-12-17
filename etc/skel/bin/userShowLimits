@@ -53,7 +53,7 @@ function pmssUserShowLimitsConfigured(&$metrics, $config, $key, $unit, $scale = 
     // Stored I/O caps use /dev/DEVICE:RATE; only the numeric rate is a metric.
     if (strpos($key, 'IO') === 0 && strpos($key, 'Weight') === false && is_string($raw)
         && preg_match('/:\s*([0-9]+)([KMGT]?)(?:i?B)?\s*$/i', $raw, $match)) {
-        $raw = (float) $match[1] * pow(1024, (int) (strpos(' KMGT', strtoupper($match[2])) ?: 0));
+        $raw = (float) $match[1] * pow(1024, (int) strpos(' KMGT', strtoupper($match[2]) ?: ' ')); // no unit: PHP 7 warns on an empty needle
     }
     $value = is_numeric($raw) && (float) $raw >= 0 && is_finite((float) $raw) ? (float) $raw * $scale : null;
     pmssUserShowLimitsMetric($metrics, $key.' configured', $value, null, $unit, 'account-config');
