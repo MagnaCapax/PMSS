@@ -33,6 +33,21 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   were deleted, and tests remain on the testing VM/CI. Protected and cooling-period
   files remain untouched; retain the [testing boundaries](testing.md).
 - [ ] Preserve configuration policy boundaries before another generator split.
+  The 2026-12-17 devbox survey reviewed the tracked runtime size inventory and
+  older configuration, installer, diagnostics, statistics, MOTD and tracker-cleaner
+  owners alongside the supplied candidates. Tracker-cleaner pruning preserves
+  tier duplicates while its removed/remaining tracker lists deduplicate in
+  encounter order. Scrubbing mutates the tier list before reading and replacing
+  the primary announce URL; a trackerless result is reported to the run controller
+  after that in-memory mutation. `TrackerCleanerLibraryTest` already locks the
+  ordered result and duplicate-preserving mutation snapshot under
+  [ADR 0076](adr/0076-tracker-cleaner-responsibility-boundaries.md).
+  No safe, substantial net-negative arc was established within 20 files/2,000
+  changed lines; selection stopped under the uncertainty rule. Cumulative runtime
+  LOC delta 0; concepts delta 0; no new behavior lock; simplification remains unmet.
+  Only this audit changed. Documentation diff/whitespace review applies; no PHP,
+  shell or symbols changed. Tests remain on the testing VM/CI; cooling-period
+  and protected harness files remain untouched.
   The 2026-12-15 devbox recheck surveyed tracked runtime file sizes beyond the
   recent candidates and inspected managed proxy routing, service drop-ins,
   torrent-client catalog/path helpers, media watchdog planning, backup retention
