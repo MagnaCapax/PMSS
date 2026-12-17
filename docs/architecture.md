@@ -665,6 +665,18 @@ Keep the canonical installer/update details under `docs/install.md` and
   Script execution rejects NUL-containing paths before trimming and arguments
   before shell quoting, returning an rc-1 result without echoing malformed bytes.
   Valid path whitespace, scalar argv conversion and command results are preserved.
+  The 2026-12-17 mode-3 survey also checked older diagnostic, statistics,
+  durable account-store and installer sources against whole-tree size rankings.
+  Diagnostic acquisition already has one recursive traversal; the catalog's
+  embedded probes do not establish another acquisition flow. Account-store
+  `set()`, `setValue()` and `persist()` retain different field-preservation and
+  cache-publication contracts. Pinned portable installers already share their
+  installation controller. No substantial safe net-negative restructuring was
+  established within 20 files/2,000 changed lines, so the safety-uncertainty stop
+  applies. Runtime LOC delta: 0; concepts delta: 0; no new behavior lock was
+  added, and the simplification objective remains unmet. This survey changes
+  documentation only; tests remain on the testing VM/CI and protected paths
+  and cooling-period files remain unchanged.
 - **scripts/util/userDocker.php** – Stable rootless-Docker CLI wrapper.
   `user/docker/cli.php` validates requests and dispatches to daemon start, checked
   shutdown, status, and transferred-container handlers. `command.php` preserves
