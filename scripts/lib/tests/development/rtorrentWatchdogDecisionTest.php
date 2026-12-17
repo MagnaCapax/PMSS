@@ -63,13 +63,6 @@ class rtorrentWatchdogDecisionTest extends LibraryFixtureTestCase
         // Inject write results in a child process without touching live marker files.
         $script = $this->pmssLibraryFixture('WatchdogStateWriteFixture', 'scripts/lib/rtorrent/watchdogState.php',
             $this->pmssInlinePhpLimitedWriteShims().$this->pmssInlinePhpFileWriteCompleteShim(), ['watchdogEscalation.php']);
-        $observe = <<<'PHP'
-$GLOBALS['requests'] = [];
-$result = $escalation
-    ? rtorrentProcessWriteEscalationState($path, 'fixtur01', 6, 900)
-    : rtorrentProcessWriteStateFile($path, $payload);
-echo json_encode([$result, file_get_contents($path), $GLOBALS['requests']]);
-PHP;
         $path = $this->tempDir.'/write-marker';
         foreach (['', '0', '1700000000', "binary\0payload", '{"timestamp":900,"user":"fixtur01","count":6}'] as $payload) {
             $escalation = substr($payload, 0, 1) === '{';
@@ -79,7 +72,13 @@ PHP;
                 $complete = $limit !== false && ($limit === null || $limit >= strlen($payload));
                 $this->assertSame([$complete, $bytes, [[$path, $payload, LOCK_EX]]],
                     $this->pmssRunInlinePhpJson($script.'[$path, $payload, $GLOBALS["limit"], $escalation] = '
-                        .var_export([$path, $payload, $limit, $escalation], true).';'.$observe));
+                        .var_export([$path, $payload, $limit, $escalation], true).';'.<<<'PHP'
+$GLOBALS['requests'] = [];
+$result = $escalation
+    ? rtorrentProcessWriteEscalationState($path, 'fixtur01', 6, 900)
+    : rtorrentProcessWriteStateFile($path, $payload);
+echo json_encode([$result, file_get_contents($path), $GLOBALS['requests']]);
+PHP));
             }
         }
     }
@@ -351,12 +350,6 @@ PHP;
         $script = $this->pmssLibraryFixture('WatchdogReportWriteFixture', 'scripts/lib/rtorrent/watchdog.php',
             $this->pmssInlinePhpLimitedWriteShims().$this->pmssInlinePhpFileWriteCompleteShim())
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';';
-        $observe = <<<'PHP'
-$GLOBALS['requests'] = [];
-[$result, $output] = \pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssCheckRtorrentPublishChangedConfigReport', [$changes, $path, false]);
-echo json_encode([$result, file_get_contents($path),
-    strpos($output, 'WARN: failed to write changed config report: '.$path) !== false, $GLOBALS['requests']]);
-PHP;
         $path = $this->tempDir.'/changedConfigs';
         foreach ([[''], ['0'], ['fixtur01 -> fixtur02'], ['fixtur01 -> fixtur02', 'fixtur03 -> fixtur04']] as $changes) {
             $payload = implode("\n", $changes);
@@ -367,7 +360,12 @@ PHP;
                 // Retain void return, one unflagged write, original bytes and no retry/cleanup.
                 $this->assertSame([null, $bytes, !$complete, [[$path, $payload, 0]]],
                     $this->pmssRunInlinePhpJson($script.'[$path, $changes, $GLOBALS["limit"]] = '
-                        .var_export([$path, $changes, $limit], true).';'.$observe));
+                        .var_export([$path, $changes, $limit], true).';'.<<<'PHP'
+$GLOBALS['requests'] = [];
+[$result, $output] = \pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssCheckRtorrentPublishChangedConfigReport', [$changes, $path, false]);
+echo json_encode([$result, file_get_contents($path),
+    strpos($output, 'WARN: failed to write changed config report: '.$path) !== false, $GLOBALS['requests']]);
+PHP));
             }
         }
     }

@@ -33,21 +33,20 @@ class RuntimeStreamSafetyTest extends LibraryFixtureTestCase
     public function testStreamWriterStopsWhenPartialWriteClosesHandle(): void
     {
         // A recording writer closes its own fixture stream after accepting one byte.
-        $script = $this->pmssLibraryFixture('StreamClosedWriteFixture', 'scripts/lib/runtime/filesystemStream.php', <<<'PHP'
+        $this->assertSame([false, 1, false], $this->pmssRunInlinePhpJson(
+            $this->pmssLibraryFixture('StreamClosedWriteFixture', 'scripts/lib/runtime/filesystemStream.php', <<<'PHP'
 function fwrite($handle, $bytes) {
     ++$GLOBALS['writes'];
     \fwrite($handle, substr($bytes, 0, 1));
     \fclose($handle);
     return 1;
 }
-PHP);
-        $script .= <<<'PHP'
+PHP).<<<'PHP'
 $GLOBALS['writes'] = 0;
 $handle = fopen('php://memory', 'w+');
 $result = pmssStreamWriteAll($handle, 'payload');
 echo json_encode([$result, $GLOBALS['writes'], is_resource($handle)]);
-PHP;
-        $this->assertSame([false, 1, false], $this->pmssRunInlinePhpJson($script));
+PHP));
     }
 
     public function testSnapshotRestoresUmaskWhenClosingThrows(): void
@@ -68,7 +67,16 @@ function fclose($handle) {
 }
 PHP
             ."require {$runtime};");
-        $observe = <<<'PHP'
+        $root = $this->pmssMakeTempDir('pmss-snapshot-close-');
+        foreach (['', 'RuntimeException', 'Error'] as $closeType) {
+            foreach (['', 'RuntimeException', 'Error'] as $callbackType) {
+                foreach ([0, 0027, 0077] as $mask) {
+                    $path = $this->pmssWriteFile($root.'/snapshot.log', '');
+                    $this->assertSame([
+                        $closeType === '' && $callbackType === '' ? 7 : null,
+                        true, $mask, 1, false, "snapshot\n",
+                    ], $this->pmssRunInlinePhpJson($script.'[$closeType, $callbackType, $mask, $path] = '
+                        .var_export([$closeType, $callbackType, $mask, $path], true).';'.<<<'PHP'
 $GLOBALS['closeFailure'] = $closeType === '' ? null : new $closeType('close failure');
 $callbackFailure = $callbackType === '' ? null : new $callbackType('callback failure');
 $GLOBALS['closeCalls'] = 0;
@@ -91,17 +99,7 @@ try {
 } finally {
     umask($originalMask);
 }
-PHP;
-        $root = $this->pmssMakeTempDir('pmss-snapshot-close-');
-        foreach (['', 'RuntimeException', 'Error'] as $closeType) {
-            foreach (['', 'RuntimeException', 'Error'] as $callbackType) {
-                foreach ([0, 0027, 0077] as $mask) {
-                    $path = $this->pmssWriteFile($root.'/snapshot.log', '');
-                    $this->assertSame([
-                        $closeType === '' && $callbackType === '' ? 7 : null,
-                        true, $mask, 1, false, "snapshot\n",
-                    ], $this->pmssRunInlinePhpJson($script.'[$closeType, $callbackType, $mask, $path] = '
-                        .var_export([$closeType, $callbackType, $mask, $path], true).';'.$observe,
+PHP,
                         ['PMSS_TEST_SNAPSHOT_UNUSED' => '']));
                 }
             }
@@ -159,8 +157,7 @@ PHP;
     {
         $runtime = var_export(dirname(__DIR__, 2).'/runtime.php', true);
         $script = $this->pmssLibraryFixture('SnapshotTargetFixture', 'scripts/lib/runtime/snapshot.php',
-            'function posix_geteuid() { return 0; }'."require {$runtime};");
-        $script .= <<<'PHP'
+            'function posix_geteuid() { return 0; }'."require {$runtime};").<<<'PHP'
 $called = false;
 $rc = pmssRunSnapshotLogTask('snapshot-test.php', 'PMSS_TEST_SNAPSHOT_TARGET',
     getenv('PMSS_TEST_SNAPSHOT_TARGET'), static function () use (&$called): int {
@@ -238,17 +235,6 @@ function fwrite($handle, $bytes) {
 }
 PHP
             , ['snapshot.php']);
-        $observe = <<<'PHP'
-$GLOBALS['requests'] = [];
-$handle = fopen('php://memory', 'w+');
-try {
-    $result = $mode === 'stream' ? pmssStreamWriteAll($handle, $line."\n") : pmssSnapshotWriteLine($handle, $line);
-    rewind($handle);
-    echo json_encode([$result, stream_get_contents($handle), $GLOBALS['requests'], is_resource($handle)]);
-} finally {
-    fclose($handle);
-}
-PHP;
         foreach ([
             ['abc', [4], "abc\n", ["abc\n"]],
             ['abc', [1, 2, 1], "abc\n", ["abc\n", "bc\n", "\n"]],
@@ -263,7 +249,17 @@ PHP;
             foreach (['stream', 'snapshot'] as $mode) {
                 $result = $mode === 'stream' ? $expected === $line."\n" : null;
                 $this->assertSame([$result, $expected, $requests, true], $this->pmssRunInlinePhpJson(
-                    $script.'[$mode, $line, $GLOBALS["limits"]] = '.var_export([$mode, $line, $limits], true).';'.$observe));
+                    $script.'[$mode, $line, $GLOBALS["limits"]] = '.var_export([$mode, $line, $limits], true).';'.<<<'PHP'
+$GLOBALS['requests'] = [];
+$handle = fopen('php://memory', 'w+');
+try {
+    $result = $mode === 'stream' ? pmssStreamWriteAll($handle, $line."\n") : pmssSnapshotWriteLine($handle, $line);
+    rewind($handle);
+    echo json_encode([$result, stream_get_contents($handle), $GLOBALS['requests'], is_resource($handle)]);
+} finally {
+    fclose($handle);
+}
+PHP));
             }
         }
     }

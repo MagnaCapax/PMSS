@@ -74,7 +74,7 @@ class LighttpdAccessLogTest extends InputObservationTestCase
     public function testTrimFileClosesHandleAndReportsIoFailures(): void
     {
         // Namespace shims expose stream failures without touching the runner's handles.
-        $script = $this->pmssObservationLibraryFixture('LighttpdAccessLogTrimFixture', 'scripts/lib/lighttpd/accessLog.php', <<<'PHP'
+        $results = $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('LighttpdAccessLogTrimFixture', 'scripts/lib/lighttpd/accessLog.php', <<<'PHP'
 function pmssUserFilePathIsSafe($path) { return true; }
 function pmssRegularFilePathIsReadable($path) { return true; }
 function fopen($path, $mode) {
@@ -104,8 +104,7 @@ function fclose($handle) {
     return $GLOBALS['stage'] === 'close-false' ? false : $closed;
 }
 PHP
-        , ['fault']);
-        $script .= '$path = '.var_export($this->pmssMakeTempPath('pmss-lighttpd-access-log-io-'), true).';'.<<<'PHP'
+        , ['fault']).'$path = '.var_export($this->pmssMakeTempPath('pmss-lighttpd-access-log-io-'), true).';'.<<<'PHP'
 $results = [];
 foreach (['open-false', 'lock-false', 'identity-false', 'truncate-false', 'flush-false',
     'close-false', 'normal', 'lock-throw', 'identity-throw', 'truncate-throw',
@@ -129,9 +128,7 @@ foreach (['open-false', 'lock-false', 'identity-false', 'truncate-false', 'flush
     }
 }
 echo json_encode($results);
-PHP;
-
-        $results = $this->pmssRunInlinePhpJson($script);
+PHP);
         foreach ($results as $case => $result) {
             $throws = strpos($case, '-throw-') !== false;
             $openFails = strpos($case, 'open-false-') === 0;

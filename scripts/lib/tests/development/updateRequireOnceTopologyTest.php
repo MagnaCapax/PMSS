@@ -7,8 +7,8 @@ class UpdateRequireOnceTopologyTest extends TestCase
 {
     public function testUpdaterHelperModulesLoadTogetherViaRequireOnce(): void
     {
-        $repoRoot = $this->pmssRepoRoot();
-        $script = <<<'PHP'
+        $this->assertEquals('ok', trim($this->pmssRunInlinePhp(
+            str_replace('__REPO_ROOT__', var_export($this->pmssRepoRoot(), true), <<<'PHP'
 $repoRoot = __REPO_ROOT__;
 
 require_once $repoRoot.'/scripts/lib/update/repositories.php';
@@ -49,9 +49,7 @@ foreach ($functions as $functionName) {
 }
 
 echo 'ok';
-PHP;
-
-        $script = str_replace('__REPO_ROOT__', var_export($repoRoot, true), $script);
-        $this->assertEquals('ok', trim($this->pmssRunInlinePhp($script, $this->pmssTestModeEnv(), '2>&1')));
+PHP
+            ), $this->pmssTestModeEnv(), '2>&1')));
     }
 }

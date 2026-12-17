@@ -265,6 +265,9 @@ matrices, exact child-source bytes and cleanup assertions.
 Agent diagnostics, iprange, systemd slices, managed-path backups, quota recovery,
 reservation preflight, Docker watchdog/seed-capture, regular-file acquisition,
 service-lock cleanup, download and panel-failover fixtures also compose once at consumption.
+Stream/snapshot completion, log-tail growth, rTorrent marker/report writes,
+access-log I/O and updater load-topology fixtures compose single-use fragments
+at their execution site, retaining prefixes reused across scenarios.
 
 Array-shaped JSON outputs use `TestCase::pmssDecodeJsonArray()`; JSON fixture
 files use `pmssReadJsonArrayFile()`. Keep exit-status checks, scenario assertions

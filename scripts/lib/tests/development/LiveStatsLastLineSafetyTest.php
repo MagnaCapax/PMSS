@@ -110,10 +110,6 @@ function stream_get_contents($handle, $length = -1) {
     return \stream_get_contents($handle, $length);
 }
 PHP);
-        $observe = <<<'PHP'
-$result = pmssLiveStatsLastLine($GLOBALS['path']);
-echo json_encode([$result, $GLOBALS['length'], !is_resource($GLOBALS['handle'])]);
-PHP;
         $path = $this->pmssMakeTempFile('pmss-live-tail-growth-');
         foreach ([
             ['', '', null],
@@ -128,7 +124,10 @@ PHP;
         ] as [$content, $append, $expected]) {
             $this->pmssWriteFile($path, $content);
             $this->assertSame([$expected, 1024, true], $this->pmssRunInlinePhpJson(
-                $script.'[$GLOBALS["path"], $GLOBALS["append"]] = '.var_export([$path, $append], true).';'.$observe));
+                $script.'[$GLOBALS["path"], $GLOBALS["append"]] = '.var_export([$path, $append], true).';'.<<<'PHP'
+$result = pmssLiveStatsLastLine($GLOBALS['path']);
+echo json_encode([$result, $GLOBALS['length'], !is_resource($GLOBALS['handle'])]);
+PHP));
         }
     }
 
