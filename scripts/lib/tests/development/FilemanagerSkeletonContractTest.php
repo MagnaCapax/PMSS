@@ -421,18 +421,70 @@ PHP;
         $this->assertSame('Remote URL is not allowed', $probe['blocked-error']['message']);
     }
 
+    /**
+     * Run the real remote download loop with curl and DNS answered from a script: one scripted answer per hop.
+     * Returns the download result, the error, and what each fetch was told (url, pinned address, redirect handling).
+     */
+    private function runRemoteDownloadProbe(string $url, array $dns, array $hops): array
+    {
+        $root = $this->pmssMakeTempDir('pmss-filemanager-hop-');
+        // The script picks its two public addresses as whichever ones the file manager itself accepts, so the test names no particular range.
+        $script = "define('FM_EMBED', true); \$_SERVER = ['USER' => ".var_export('../'.ltrim($root, '/'), true).", 'HTTP_HOST' => 'localhost',"
+            ." 'PHP_SELF' => '/filemanager.php', 'SCRIPT_NAME' => '/filemanager.php', 'REQUEST_URI' => '/filemanager.php?p='];"
+            .' $_GET = [\'p\' => \'\']; $_POST = $_FILES = $_REQUEST = []; ob_start(); require '.var_export($this->pmssRepoPath('etc/skel/www/filemanager.php'), true).'; ob_end_clean();'
+            .' require '.var_export($this->pmssRepoPath('scripts/lib/testing/filesystem.php'), true).';'
+            .' if (!function_exists("curl_init")) { eval("function curl_init() {}"); }'
+            .' $public = []; foreach (range(2, 250) as $octet) { $candidate = $octet.".20.30.40"; if (fm_remote_url_address_is_public($candidate)) { $public[] = $candidate; } if (count($public) === 2) { break; } }'
+            .' $swap = ["{p1}" => $public[0], "{p2}" => $public[1]];'
+            .' $GLOBALS["dns"] = '.var_export($dns, true).'; $GLOBALS["hops"] = '.var_export($hops, true).'; $GLOBALS["fetches"] = [];'
+            .' foreach (["dns", "hops"] as $key) { array_walk_recursive($GLOBALS[$key], function (&$value) use ($swap) { if (is_string($value)) { $value = strtr($value, $swap); } }); }'
+            .' eval("namespace FmHopFixture; const CURLOPT_FILE = 10001, CURLOPT_FAILONERROR = 45, CURLOPT_FOLLOWLOCATION = 52, CURLOPT_PROTOCOLS = 181,'
+            .' CURLOPT_PROXY = 10004, CURLOPT_RESOLVE = 10203, CURLPROTO_HTTP = 1, CURLPROTO_HTTPS = 2;'
+            .' function dns_get_record(\$host) { \$ip = \$GLOBALS[\"dns\"][rtrim(\$host, \".\")] ?? null; return \$ip === null ? [] : [[\"ip\" => \$ip]]; }'
+            .' function curl_init(\$url) { \$GLOBALS[\"fetches\"][] = [\"url\" => \$url]; return \$url; }'
+            .' function curl_setopt_array(\$ch, \$o) { \$i = count(\$GLOBALS[\"fetches\"]) - 1; \$GLOBALS[\"fetches\"][\$i] += [\"resolve\" => \$o[CURLOPT_RESOLVE] ?? null,'
+            .' \"follow\" => \$o[CURLOPT_FOLLOWLOCATION] ?? null, \"proxy\" => \$o[CURLOPT_PROXY] ?? null, \"protocols\" => \$o[CURLOPT_PROTOCOLS] ?? null]; return true; }'
+            .' function curl_exec(\$ch) { return true; }'
+            .' function curl_getinfo(\$ch) { return \$GLOBALS[\"hops\"][count(\$GLOBALS[\"fetches\"]) - 1]; }'
+            .' function curl_close(\$ch) {}");'
+            .' eval(pmssTestingFunctionExports(["fm_remote_url_target", "fm_remote_url_download"], "FmHopFixture"));'
+            .' $temp = tempnam(sys_get_temp_dir(), "fm-hop-"); $info = new stdClass(); $err = false;'
+            .' $ok = \FmHopFixture\fm_remote_url_download('.var_export($url, true).', $temp, $info, $err); @unlink($temp);'
+            .' echo json_encode(["ok" => $ok, "error" => $err, "fetches" => $GLOBALS["fetches"], "public" => $public]);';
+        $run = $this->pmssExecInlinePhp($script);
+        $this->assertSame(0, $run['rc'], 'Filemanager hop probe failed: '.$run['output']);
+        return $this->pmssDecodeJsonArray($run['output'], 'Filemanager hop probe did not return JSON: '.$run['output']);
+    }
+
+    /** A redirect is followed one validated hop at a time: each hop is resolved again, refused when it is not public, and fetched only at the address that was validated. */
     public function testSkeletonRemoteUrlDownloadPinsEachValidatedHop(): void
     {
-        $source = $this->pmssReadRepoFile('etc/skel/www/filemanager.php');
-        $this->assertStringContainsAllStrings([
-            'CURLOPT_FOLLOWLOCATION => false',
-            'CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS',
-            "CURLOPT_PROXY => ''",
-            '$options[CURLOPT_RESOLVE]',
-            "isset(\$curlInfo['primary_ip'])",
-            "isset(\$curlInfo['redirect_url'])",
-            '$target = fm_remote_url_target($url);',
-        ], $source, 'Missing filemanager remote-fetch safety fragment: ');
-        $this->assertStringContainsAndOmitsStrings([], ['CURLOPT_FOLLOWLOCATION'.', true', 'copy($url, $temp'.'_file'], $source);
+        // {p1} and {p2} stand for two addresses the file manager accepts as public; the probe picks them.
+        $dns = ['first.example' => '{p1}', 'second.example' => '{p2}', 'internal.example' => '10.0.0.5'];
+        $redirect = static function (string $to, string $from = '{p1}'): array { return ['primary_ip' => $from, 'http_code' => 302, 'redirect_url' => $to]; };
+        $done = ['primary_ip' => '{p2}', 'http_code' => 200, 'size_download' => 5, 'content_type' => 'text/plain'];
+
+        foreach (['http://127.0.0.1/secret', 'http://internal.example/x', 'http://[::1]/x', 'http://localhost/x'] as $target) {
+            $probe = $this->runRemoteDownloadProbe('http://first.example/a', $dns, [$redirect($target)]);
+            $this->assertFalse($probe['ok'], 'a redirect to '.$target.' is not followed');
+            $this->assertSame('Remote URL is not allowed', $probe['error']['message']);
+            $this->assertSame(1, count($probe['fetches']), 'nothing is fetched from '.$target);
+        }
+
+        $probe = $this->runRemoteDownloadProbe('http://first.example/a', $dns, [$redirect('http://second.example/f'), $done]);
+        $this->assertTrue($probe['ok']);
+        $this->assertSame(['http://first.example/a', 'http://second.example/f'], array_column($probe['fetches'], 'url'));
+        [$p1, $p2] = $probe['public'];
+        $this->assertSame(['first.example:80:'.$p1, 'second.example:80:'.$p2], array_map(static function (array $fetch): string { return $fetch['resolve'][0]; }, $probe['fetches']));
+        foreach ($probe['fetches'] as $fetch) {
+            $this->assertFalse($fetch['follow'], 'curl never follows a redirect on its own');
+            $this->assertSame('', $fetch['proxy']);
+            $this->assertSame(3, $fetch['protocols'], 'only http and https may be spoken');
+        }
+
+        // The connection that was made must be to an address that was validated, not whatever the name answered later.
+        $probe = $this->runRemoteDownloadProbe('http://first.example/a', $dns, [['primary_ip' => '10.0.0.5', 'http_code' => 200]]);
+        $this->assertFalse($probe['ok']);
+        $this->assertSame('Remote download failed', $probe['error']['message']);
     }
 }

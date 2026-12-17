@@ -6,29 +6,49 @@ require_once __DIR__.'/../../update/rootOwnedTree.php';
 
 class AiDockerInstallerSafetyTest extends TestCase
 {
-    public function testAiToolsArchiveExtractionAndNodeRefreshOrder(): void
+    /** Run the Node.js runtime resolver with every effect recorded; a tree that is not root-owned is refreshed first. */
+    private function runNodeRuntimeResolve(bool $needsRefresh): array
     {
-        $this->pmssAssertRepoFileContainsString('scripts/lib/update/apps/aiToolsInstall.php', "require_once __DIR__.'/../rootOwnedTree.php';");
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/lib/update/apps/aiTools/node.php', [
-            'if (!$dryRun && is_dir($installRoot))',
-            "preg_match('/\\A\\.pmss-remove-[0-9a-f]{16}\\z/', \$entry)",
-            "preg_match('/\\Anode-v[0-9]+(?:\\.[0-9]+)*-linux-x64\\z/', \$entry)",
-            'pmssRootOwnedTreeRemove($oldDir)',
-            'pmssRootOwnedTreeNeedsRefresh($nodeDir)',
-            'pmssRootOwnedTreeRemove($nodeDir)',
-            'is_executable($nodeBinary)',
-            "runStep('Extracting pinned Node.js runtime for AI CLI tools', 'umask 022 && '.pmssBuildCommand('tar', ['--no-same-owner', '--no-same-permissions'",
-        ]);
-        $this->pmssAssertRepoFileContainsString('scripts/lib/update/apps/aiTools/codexInstall.php',
-            "runStep('Extracting Codex CLI archive', 'umask 022 && '.pmssBuildCommand('tar', ['--no-same-owner', '--no-same-permissions'");
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/update/apps/aiTools/node.php', [
-            "preg_match('/\\Anode-v[0-9]+(?:\\.[0-9]+)*-linux-x64\\z/', \$entry)",
-            'pmssRootOwnedTreeRemove($oldDir)',
-        ]);
-        $this->pmssAssertRepoFileContainsString('scripts/lib/update/apps/arr/activation.php',
-            'umask 022 && tar --no-same-owner --no-same-permissions -xzf %s -C %s');
+        $source = substr($this->pmssReadRepoFile('scripts/lib/update/apps/aiTools/node.php'), strlen('<?php'));
+        $script = 'namespace AiNodeFixture; $GLOBALS["ev"] = []; $GLOBALS["extracted"] = false;'
+            .'function is_dir($p) { return true; } function is_executable($p) { return $GLOBALS["extracted"]; }'
+            .'function pmssDirectoryEntriesRead($p) { return ["node-v20.1-linux-x64", ".pmss-remove-0123456789abcdef", "node-v22.23.4-linux-x64"]; }'
+            .'function pmssRootOwnedTreeNeedsRefresh($p) { $GLOBALS["ev"][] = ["refresh", $p]; return '.var_export($needsRefresh, true).'; }'
+            .'function pmssRootOwnedTreeRemove($p) { $GLOBALS["ev"][] = ["remove", $p]; return true; }'
+            .'function pmssCommandPath($n) { return ""; }'
+            .'function pmssBuildCommand($b, array $a) { return $b." ".implode(" ", array_map("escapeshellarg", $a)); }'
+            .'function runStep($label, $command) { $GLOBALS["ev"][] = ["step", $label, $command]; $GLOBALS["extracted"] = $GLOBALS["extracted"] || strpos($label, "Extracting") === 0; return 0; }'
+            .'function pmssPinnedRemoteArtifactTempFileUse($label, $url, $hash, $use) { $GLOBALS["ev"][] = ["download", $url]; return $use("/fixture/node.tar.xz"); }'
+            .'eval('.var_export('namespace AiNodeFixture;'.$source, true).');'
+            .'$logger = function ($m) { $GLOBALS["ev"][] = ["log", $m]; };'
+            .'$binary = pmssAiToolsNodeRuntimeResolve(false, true, $logger);'
+            .'echo json_encode([$binary, $GLOBALS["ev"]]);';
+        return $this->pmssRunInlinePhpJson($script);
     }
 
+    /** The shared Node.js runtime is replaced when any part of it is not owned by root, and is unpacked as root with no archive owner or mode kept. */
+    public function testAiToolsArchiveExtractionAndNodeRefreshOrder(): void
+    {
+        $root = '/opt/pmss/ai-tools';
+        $node = $root.'/node-v22.23.4-linux-x64';
+        [$binary, $events] = $this->runNodeRuntimeResolve(true);
+        $this->assertSame($node.'/bin/node', $binary);
+        $kinds = array_map(static function (array $event): string { return $event[0] === 'step' ? $event[1] : $event[0].' '.($event[1] ?? ''); }, $events);
+        // Obsolete and staged trees go first, the current tree is refreshed before anything is downloaded and unpacked.
+        $this->assertSame([
+            'log [INFO] Removing unused AI tools Node.js runtime: '.$root.'/node-v20.1-linux-x64', 'remove '.$root.'/node-v20.1-linux-x64',
+            'log [INFO] Removing staged AI tools Node.js runtime: '.$root.'/.pmss-remove-0123456789abcdef', 'remove '.$root.'/.pmss-remove-0123456789abcdef',
+            'refresh '.$node, 'log [INFO] Refreshing AI tools Node.js runtime with non-root-owned entries: '.$node, 'remove '.$node,
+            'Ensuring AI tools install root exists', 'download https://nodejs.org/dist/v22.23.4/node-v22.23.4-linux-x64.tar.xz',
+            'Extracting pinned Node.js runtime for AI CLI tools',
+        ], $kinds);
+        $extract = end($events)[2];
+        $this->assertSame("umask 022 && tar '--no-same-owner' '--no-same-permissions' '-xJf' '/fixture/node.tar.xz' '-C' '".$root."'", $extract);
+        // A tree that is already root-owned is not removed.
+        [, $kept] = $this->runNodeRuntimeResolve(false);
+        $this->assertTrue(in_array(['refresh', $node], $kept, true));
+        $this->assertFalse(in_array(['remove', $node], $kept, true));
+    }
     public function testAiToolsNodeTreeOwnershipAndLinkSafeRemoval(): void
     {
         $root = $this->pmssMakeTempDir('pmss-ai-node-');

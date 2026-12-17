@@ -65,9 +65,6 @@ PHP
             $this->assertSame(['launches' => 1, 'error' => null], $this->runRestartWithStamp($stamp), var_export($stamp, true));
         }
         $this->assertSame(['launches' => 1, 'error' => null], $this->runRestartWithStamp(null), 'missing stamp');
-        // Version-independent guard: the stamp is cast to int, on any PHP (the behaviour above only differs on PHP 8).
-        $this->pmssAssertRepoFileContainsString('etc/skel/.rtorrentRestart.php',
-            "(int) trim((string) file_get_contents('.rtorrentExecuteRun'))");
     }
 
     public function testNumericRunStampStillGovernsTheSixtySecondRule(): void

@@ -23,16 +23,14 @@ class SupportAccountDeliveryTest extends TestCase
         $this->assertSame('own', (string) @file_get_contents($root.'/ran'));
     }
 
+    /** Delivery itself is run by AppsCatalogTest::testEveryPanelPhpFileReachesExistingAccountsOnUpdate; this checks what each delivered module may load. */
     public function testEveryDependencyIsLocalAndDeliveredBeforeTheWrapper(): void
     {
-        $manifest = $this->pmssReadRepoFile('scripts/lib/update/users/filesystem.php');
-        $this->assertTrue(strpos($manifest, "'bin/support'") !== false);
         $files = glob($this->pmssRepoPath(self::SUPPORT).'*.php');
         $this->assertTrue($files !== [], 'support modules are present');
         foreach ($files as $file) {
             $name = basename($file);
             $source = (string) file_get_contents($file);
-            $this->assertTrue(strpos($manifest, "'bin/pmssSupport/".$name."'") !== false, $name.' is not delivered');
             // Every code include is local; only the existing operator-config data include is dynamic.
             $tokens = token_get_all($source);
             foreach ($tokens as $index => $token) {
@@ -72,9 +70,6 @@ class SupportAccountDeliveryTest extends TestCase
 
     public function testUnprivilegedHomeWrapperSubmitsUsingStubTransport(): void
     {
-        if (!function_exists('posix_geteuid') || posix_geteuid() === 0) {
-            throw new SkipTest('Run this permission-wall regression on an unprivileged QA worker');
-        }
         $root = $this->pmssMakeTempDir('pmss-support-account-');
         $home = $root.'/fixtur01';
         $bin = $home.'/bin';
@@ -110,7 +105,7 @@ class SupportAccountDeliveryTest extends TestCase
         $this->assertSame(1, count($snapshots));
         $this->assertSame(0700, fileperms(dirname($snapshots[0])) & 0777);
         $this->assertSame(0600, fileperms($snapshots[0]) & 0777);
-        $this->assertSame(posix_geteuid(), fileowner($snapshots[0]));
+        $this->assertSame(getmyuid(), fileowner($snapshots[0]));
         $this->assertStringContainsAllStrings(['fixture support request', 'fixture diagnostic'],
             (string) file_get_contents($snapshots[0]));
         $this->assertStringContainsAllStrings(['To: support@example.invalid', 'fixture support request'],
@@ -121,7 +116,7 @@ class SupportAccountDeliveryTest extends TestCase
     private function submitViaSmtpStub(string $wrapper, string $config, array $environment, string $root): array
     {
         $server = @stream_socket_server('tcp://127.0.0.1:0', $errno, $error);
-        if ($server === false) throw new SkipTest('Loopback SMTP fixture unavailable: '.$error);
+        $this->assertTrue($server !== false, 'The loopback SMTP fixture needs a loopback listener: '.$error);
         $connection = $process = null;
         try {
             $address = stream_socket_get_name($server, false);
