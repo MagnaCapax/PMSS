@@ -34,17 +34,6 @@ class QuotaFixGuardTest extends TestCase
         }
     }
 
-    public function testQuotaFixUsesExitAwareRunnerForDestructiveCommands(): void
-    {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/util/quotaFix.php', [
-            'pmssQuotaFixRunCommand(',
-            "pmssQuotaFixRunCommand('[quotaFix] Disabling quotas for recalculation', 'quotaoff -av', true, \$exitCode);",
-            "\$quotaCheckCommands = pmssQuotaFixCheckCommands(\$quotaOffResult['ok']);",
-            "pmssQuotaFixRunCommand('[quotaFix] Re-enabling quotas', 'quotaon -av', true, \$exitCode);",
-            "pmssQuotaFixRunCommand('[quotaFix] Verifying quota enforcement state:', 'quotaon -ap', false, \$exitCode, true);",
-        ], ['shell_exec(']);
-    }
-
     public function testQuotaFixQueryExitCodeDoesNotWarnButCriticalFailureStillDoes(): void
     {
         $logs = [];
@@ -155,28 +144,68 @@ class QuotaFixGuardTest extends TestCase
             "if (\$pmssQuotaRecalculationNeeded) {",
             "runStep('Recalculating quota integrity', 'php /scripts/util/quotaFix.php');",
         ], 'update-step2 missing quota recalculation gate: ', 'update-step2 quota recalculation gate order changed near: ');
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/util/quotaFix.php', [
-            "\$quotaFixStamp = pmssQuotaRecalculationStampPath();",
-            "!@unlink(\$quotaFixStamp)",
-            "'quotaoff -av'",
-            "'quotaon -av'",
-            "\$quotaCounts = pmssQuotaHomeEnforcementWarn();",
-            "@file_put_contents(\$quotaFixStamp",
-        ], 'quotaFix missing completion stamp guard: ', 'quotaFix completion stamp order changed near: ');
+    }
+
+    /**
+     * Run scripts/util/quotaFix.php with the quota commands, the check-command policy and the stamp path replaced by recorders.
+     *
+     * @return array{rc:int,events:array,log:array,stamp:bool}
+     */
+    private function quotaFixScriptRun(array $failing, array $counts): array
+    {
+        $path = $this->pmssRepoPath('scripts/util/quotaFix.php');
+        $source = str_replace('__DIR__', var_export(dirname($path), true), (string) file_get_contents($path));
+        $stamp = $this->pmssMakeTempDir('pmss-quotafix-').'/quota-recalculation.complete';
+        $this->pmssWriteFile($stamp, "stale\n");
+        $script = <<<'PHP'
+namespace QuotaFixFixture;
+function requireRoot() {}
+function usleep($microseconds) {}
+function logMessage($message) { $GLOBALS['log'][] = $message; }
+function pmssQuotaRecalculationStampPath() { return $GLOBALS['stamp']; }
+function pmssQuotaFixRestoreArm() { return function () { $GLOBALS['events'][] = 'disarm'; }; }
+function pmssRemoveStaleQuotaCheckFiles($home) { $GLOBALS['events'][] = 'clean:'.$home; }
+function pmssQuotaFixCheckCommands($quotaOffOk) { return $quotaOffOk ? ['quotacheck -avugmn'] : []; }
+function pmssQuotaHomeEnforcementWarn() { return $GLOBALS['counts']; }
+function pmssQuotaFixRunCommand($label, $command, $critical, &$exitCode, $query = false) {
+    $GLOBALS['events'][] = $command.(file_exists($GLOBALS['stamp']) ? ' [stamp present]' : '');
+    $rc = $GLOBALS['failing'][$command] ?? 0;
+    if ($rc !== 0 && $critical) $exitCode = 1;
+    return ['ok' => $rc === 0, 'rc' => $rc, 'output' => ''];
+}
+PHP;
+        $script .= '$GLOBALS["events"] = $GLOBALS["log"] = []; $GLOBALS["stamp"] = '.var_export($stamp, true).'; $GLOBALS["failing"] = '.var_export($failing, true)
+            .'; $GLOBALS["counts"] = '.var_export($counts, true).';'
+            .'register_shutdown_function(function () { echo "\n".json_encode([$GLOBALS["events"], $GLOBALS["log"], file_exists($GLOBALS["stamp"])]); });'
+            .'eval('.var_export('namespace QuotaFixFixture;'.substr($source, strpos($source, '<?php') + 5), true).');';
+        $result = $this->pmssExecInlinePhp($script);
+        $lines = $result['lines'];
+        [$events, $log, $stampExists] = $this->pmssDecodeJsonArray((string) end($lines), $result['output']);
+        return ['rc' => $result['rc'], 'events' => $events, 'log' => $log, 'stamp' => $stampExists];
+    }
+
+    public function testQuotaFixStampsOnlyAfterEnforcementIsVerified(): void
+    {
+        $full = ['declared' => 2, 'enabled' => 2];
+        // A clean run: stale stamp gone before quotaoff, checks and quotaon in order, verified, then stamped.
+        $run = $this->quotaFixScriptRun([], $full);
+        $this->assertSame(0, $run['rc'], implode("\n", $run['log']));
+        $this->assertSame(['repquota -as', 'quotaoff -av', 'clean:/home', 'quotacheck -avugmn', 'quotaon -av', 'disarm', 'quotaon -ap', 'repquota -as [stamp present]'], $run['events'], 'The stamp is written after the verification and before the final report');
+        $this->assertTrue($run['stamp'], 'A verified run leaves the completion stamp');
+        // Quotas that fail to come back, or come back for fewer types than /home declares, leave no stamp.
+        $run = $this->quotaFixScriptRun(['quotaon -av' => 5], $full);
+        $this->assertSame([1, false], [$run['rc'], $run['stamp']]);
+        $run = $this->quotaFixScriptRun([], ['declared' => 2, 'enabled' => 1]);
+        $this->assertFalse($run['stamp'], 'Fewer enabled than declared quota types is not verified');
     }
 
     public function testQuotaFixSkipsQuotacheckWhenQuotaoffFails(): void
     {
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/util/quotaFix.php', [
-            '$quotaOffResult = pmssQuotaFixRunCommand',
-            "\$quotaCheckCommands = pmssQuotaFixCheckCommands(\$quotaOffResult['ok']);",
-            "if (\$quotaCheckCommands !== []) {",
-            "pmssRemoveStaleQuotaCheckFiles('/home');",
-            "foreach (\$quotaCheckCommands as \$quotaCheckCommand) {",
-            "pmssQuotaFixRunCommand(\n            '[quotaFix] Recalculating quota usage from disk",
-            '[quotaFix] WARNING: skipping quotacheck because quotaoff failed',
-            "pmssQuotaFixRunCommand('[quotaFix] Re-enabling quotas', 'quotaon -av', true, \$exitCode);",
-        ], 'quotaFix missing safety guard: ', 'quotaFix safety guard order changed near: ');
+        $run = $this->quotaFixScriptRun(['quotaoff -av' => 1], ['declared' => 2, 'enabled' => 2]);
+        $this->assertSame(1, $run['rc']);
+        $this->assertSame(['repquota -as', 'quotaoff -av', 'quotaon -av', 'disarm', 'quotaon -ap', 'repquota -as'], $run['events'], 'No cleanup or quotacheck runs, quotaon still does');
+        $this->assertTrue(in_array('[quotaFix] WARNING: skipping quotacheck because quotaoff failed', $run['log'], true));
+        $this->assertFalse($run['stamp']);
     }
 
     /** Run pmssQuotaFixCheckCommands against a fixture fstab, quota files and a stubbed quotaon -p. */

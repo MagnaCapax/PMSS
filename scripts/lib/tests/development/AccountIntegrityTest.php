@@ -312,21 +312,17 @@ final class AccountIntegrityTest extends TestCase
         $this->assertStringContainsString('uid 0 besides root: addarr', \pmssAccountIntegrityRenderText($report));
     }
 
-    public function testCatalogRunsTheReportAfterTheConsistencyCheck(): void
-    {
-        require_once dirname(__DIR__, 2).'/agentDiagnostics.php';
-        $users = \pmssAgentDiagnosticsSectionSpecs()['users'];
-        $this->assertSame(['list', 'consistency', 'integrity'], array_keys($users));
-        $this->assertSame(['type' => 'php', 'path' => 'util/accountIntegrity.php', 'args' => ['--json'], 'format' => 'json'], $users['integrity']);
-    }
-
     public function testCliPrintsHelpAndOneLineOfJson(): void
     {
         $this->assertStringContainsString('accountIntegrity.php [--json]', $this->pmssRunRepoPhpScript('scripts/util/accountIntegrity.php', ['--help']));
-        $out = $this->pmssRunRepoPhpScript('scripts/util/accountIntegrity.php', ['--json'], $this->pmssTestModeEnv(), '2>/dev/null');
+        // Every source is a fixture, so the output is the same on any host and no host file is read.
+        $out = $this->pmssRunRepoPhpScript('scripts/util/accountIntegrity.php', ['--json'],
+            $this->pmssTestModeEnv(['PMSS_ACCOUNT_INTEGRITY_TEST_ROOT' => $this->cleanRoot()]), '2>/dev/null');
         $this->assertSame(1, substr_count(rtrim($out, "\n"), "\n") + 1);
         $decoded = $this->pmssDecodeJsonArray($out);
         $this->assertSame(1, $decoded['schema']);
+        $this->assertSame([], $decoded['uid0_nonroot']);
+        $this->assertSame([], $decoded['partial']);
         foreach (['uid0_nonroot', 'low_uid_home', 'passwd_only', 'home_only', 'start_failures', 'failed_su', 'ownership_scan', 'partial', 'rejected_names'] as $key) {
             $this->assertTrue(array_key_exists($key, $decoded), $key);
         }

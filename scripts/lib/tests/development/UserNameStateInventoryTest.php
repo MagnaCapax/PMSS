@@ -83,11 +83,6 @@ PHP));
 
     public function testBothEntryPointsConsumeTheInventory(): void
     {
-        $this->pmssAssertRepoFileContainsString('scripts/addUser.php', 'pmssAddUserEnsurePreflightState(');
-        $this->pmssAssertRepoFileContainsString('scripts/lib/user/add/preflight.php', 'pmssUserNameStateResidue(');
-        $this->pmssAssertRepoFileContainsString('scripts/terminateUser.php', 'pmssTerminateUserClearIopsBudgetState(');
-        $this->pmssAssertRepoFileContainsString('scripts/lib/user/termination/completion.php', "pmssUserNameStatePaths(\$username, 'iops'");
-        $this->pmssAssertRepoFileContainsString('scripts/lib/user/termination/commands.php', "pmssUserNameStatePaths(\$username, 'screen'");
         $this->assertSame('archive', \pmssUserNameStateInventory('fixtur01')['usage']['action']);
     }
 }

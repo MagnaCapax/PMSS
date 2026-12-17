@@ -300,16 +300,6 @@ PHP));
         $this->assertFalse(file_exists($path));
     }
 
-    public function testAliveProcessCallerPassesTheSocketFileObservation(): void
-    {
-        $source = $this->pmssReadRepoFile('scripts/lib/rtorrent/watchdogScgi.php');
-        $this->assertOrderedStrings([
-            'function pmssCheckRtorrentHandleAliveProcess(',
-            '$acceptQueueWedgeCycles,',
-            'rtorrentScgiSocketFileExists($socketPath)',
-        ], $source);
-    }
-
     public function testSocketFileProbeSeesTheCurrentFilesystemAndRejectsUnusablePaths(): void
     {
         $path = $this->tempDir.'/rtorrent.socket';

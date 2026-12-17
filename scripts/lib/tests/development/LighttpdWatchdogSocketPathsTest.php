@@ -16,7 +16,6 @@ class LighttpdWatchdogSocketPathsTest extends TestCase
         $this->assertEquals([$this->tempDir.'/.lighttpd/php.socket-0'],
             \pmssLighttpdWatchdogSocketPaths($this->tempDir, $configPath));
         $this->assertTrue(microtime(true) - $started < 2);
-        $this->pmssAssertRepoFileContainsString('scripts/startLighttpd', 'pmssReadRegularFileContentsVerified($configPath, null, 1048576)');
         $this->assertSame(null, \pmssReadRegularFileContentsVerified($configPath, null, 1048576));
     }
 

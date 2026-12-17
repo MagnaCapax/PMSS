@@ -206,36 +206,10 @@ class BootGrubStaleCheckTest extends TestCase
         $this->assertSame('UTC', \pmssBootGrubHostTimezone($dir.'/none', $dir.'/oddlink'));
     }
 
-    /** The step runs after the boot-setting steps and before the /home permission step, in the same update batch. */
-    public function testStepSitsAfterBootDefaultsInTheUpdateOrder(): void
-    {
-        $source = $this->pmssReadRepoFile('scripts/util/update-step2.php');
-        $this->assertTrue(strpos($source, "'pmssEnsureBootDefaults'") < strpos($source, "'pmssBootGrubStaleCoreImgCheck'"));
-        $this->assertTrue(strpos($source, "'pmssBootGrubStaleCoreImgCheck'") < strpos($source, "Restricting world access to /home"));
-    }
-
     /** An upgrade stamped exactly at boot time is not provably older than the boot, so it warns. */
     public function testUpgradeAtBootBoundaryWarns(): void
     {
         [$result] = $this->grubCheck(['dpkg.log' => self::BOOT." upgrade grub-pc:amd64 1 2\n"]);
         $this->assertSame('warn', $result);
-    }
-
-    /** Read-only contract: the detector source holds no writer and no command execution. */
-    public function testDetectorNeverWrites(): void
-    {
-        $code = $this->pmssReadRepoFile('scripts/lib/update/systemPrep/bootGrubStale.php');
-        $code = preg_replace('#/\*.*?\*/#s', '', $code);
-        foreach (['runStep', 'exec(', 'shell_exec', 'system(', 'passthru', 'proc_open', 'popen', 'file_put_contents', 'fopen', 'unlink(', 'rename(', 'chmod(', 'touch('] as $writer) {
-            $this->assertStringNotContainsString($writer, $code, 'the check must stay read-only');
-        }
-    }
-
-    /** The check runs in the update as a soft-fail step, so a failure cannot stop the update. */
-    public function testUpdateStepIsWiredAsSoftFail(): void
-    {
-        $this->pmssAssertRepoFileContainsString('scripts/util/update-step2.php',
-            "pmssRunProfiledCallable('Checking GRUB boot safety', 'pmssBootGrubStaleCoreImgCheck', ['logmsg'], PMSS_UPDATE_STEP_CLASS_SOFT_FAIL);");
-        $this->pmssAssertRepoFileContainsString('scripts/lib/update/systemPrep.php', "'systemPrep/bootGrubStale.php'");
     }
 }

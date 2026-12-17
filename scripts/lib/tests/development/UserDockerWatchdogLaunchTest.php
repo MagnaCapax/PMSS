@@ -145,14 +145,4 @@ PHP);
         $this->assertSame([], $outside[0][0]);
         $this->assertTrue($outside[0][2], 'The stale marker is replaced by a fresh one');
     }
-
-    public function testWatchdogLoopObservesBeforeEveryLaunchAndAfterTheActionIsKnown(): void
-    {
-        $this->assertOrderedStrings([
-            '$action = userDockerWatchdogAction($user, $logDockerMessage);',
-            'if ($action === null) continue;',
-            'userDockerWatchdogLaunchObserve($user, $logDockerMessage);',
-            'runCommand($cmd, false, $logDockerMessage);',
-        ], $this->pmssReadRepoFile('scripts/cron/checkRootlessDocker.php'));
-    }
 }

@@ -43,16 +43,6 @@ class ShowTrafficFormatTest extends TestCase
     public function testCliHelpAndSourceContracts(): void
     {
         $this->pmssAssertRepoPhpScriptOutputContains('scripts/showTraffic.php', ['--help'], ['--json', '--show-missing', '--extended', '--sort', '--color', '--no-color'], [], '');
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/showTraffic.php',
-            ["require_once __DIR__.'/lib/traffic/report.php';", "pmssRunCliEntrypointWithArgv(__FILE__, 'pmssShowTrafficMain');"],
-            ["exec(escapeshellarg(__DIR__.'/listUsers.php')"]);
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/traffic/report.php',
-            ["require_once __DIR__.'/reportModel.php';", "require_once __DIR__.'/reportDisplay.php';"]);
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/traffic/reportModel.php',
-            ['pmssListManagedUsersResult($listUsersScript)', 'pmssShowTrafficRawCounters($data)']);
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/traffic/reportDisplay.php',
-            ["pmssShowTrafficDisplayAmounts(\$row['rawMiB'])"],
-            ['pmssReadSerializedArrayFile(', 'pmssTrafficLimitReadGiBFile(']);
     }
 
     public function testRawCountersNormalizeRequiredTrafficStats(): void

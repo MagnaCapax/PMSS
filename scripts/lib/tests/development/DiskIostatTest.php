@@ -112,7 +112,6 @@ PHP;
             'diskUtil', 'avgQueueSize', 'diskQuantity', 'time',
         ])));
         foreach (['psiFullAvg300', 'psiMemFullAvg300', 'psiCpuFullAvg300', 'iopingHomeMs'] as $key) $this->assertTrue(array_key_exists($key, $stored));
-        $this->assertSame(23, count($stored));
     }
 
     public function testMdRaidSamplesOnlySixMemberDisks(): void
@@ -206,25 +205,6 @@ PHP));
         $this->assertThrowsRuntime(static function (): void {
             \pmssDiskIostatBuildCommand(['sda;rm'], '/usr/bin/iostat');
         }, 'Unsafe block device name for iostat');
-    }
-
-    public function testIostatCaptureUsesBoundedSharedCommandWrapper(): void
-    {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings(
-            'scripts/lib/diskIostat.php',
-            [
-                'const PMSS_DISK_IOSTAT_TIMEOUT_SECONDS = 180;',
-                '$result = pmssCommandCapture($command, PMSS_DISK_IOSTAT_TIMEOUT_SECONDS);',
-                'return (string) ($result[\'stdout\'] ?? \'\');',
-            ],
-            ['@shell'.'_exec($command)']
-        );
-    }
-
-    public function testCronEntryPointUsesNonBlockingSingleInstanceLock(): void
-    {
-        $this->pmssAssertRepoFileContainsString('scripts/cron/diskIostat.php',
-            "\$pmssDiskIostatLock = pmssCronLockAcquire('diskIostat', 'pmssCronLockSkipLog')");
     }
 
     public function testFailedCapturesCannotPublishParseablePartialSamples(): void

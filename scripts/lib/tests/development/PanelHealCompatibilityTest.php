@@ -14,55 +14,20 @@ final class PanelHealCompatibilityTest extends TestCase
         'userOpenClaw', 'userPasswords', 'userTrafficLimit', 'webCgroupMemoryStatus', 'welcome',
         'welcomeAnnouncements', 'welcomeMessage'];
 
+    /** A healed page runs where none of the nightly panel files has arrived yet: it may not need one of them to load. */
     public function testEveryHealIncludeOfANightlyPhpFileIsGuardedByIsFile(): void
     {
+        $www = $this->pmssEnsureDir($this->pmssMakeTempDir('pmss-heal-set-', 0755).'/www');
         foreach (self::FILES as $name) {
-            $source = $this->pmssReadRepoFile('etc/skel/www/'.$name.'.php');
-            $offset = 0;
-            foreach (token_get_all($source) as $token) {
-                $text = is_array($token) ? $token[1] : $token;
-                if (is_array($token) && in_array($token[0], [T_REQUIRE, T_REQUIRE_ONCE, T_INCLUDE, T_INCLUDE_ONCE], true)) {
-                    $expression = substr($source, $offset, strpos($source, ';', $offset) - $offset);
-                    if (preg_match('~__DIR__\s*\.\s*[\'\"]/([^\'\"]+\.php)[\'\"]~', $expression, $match)) {
-                        if (!in_array(substr($match[1], 0, -4), self::FILES, true)) {
-                            $before = substr($source, 0, $offset);
-                            $guard = '~if\s*\(is_file\(__DIR__\s*\.\s*[\'\"]/'
-                                .preg_quote($match[1], '~').'[\'\"]\)\)\s*(?:\{\s*)?$~';
-                            $this->assertMatches($guard, $before, $name.' requires nightly '.$match[1].' without a guard');
-                        }
-                    } else {
-                        // Dynamic loaders have explicit path guards; keep this inventory closed.
-                        $dynamic = ['scriptsInc' => ['is_file($p)', '$p'],
-                            'scriptsIncFiles' => ['is_file($path)', '$path'],
-                            'userOpenClaw' => ['!is_file($installer)', '$installer'],
-                            'info' => [null, '$'], 'welcome' => [null, '$path']];
-                        $this->assertTrue(isset($dynamic[$name]), 'Unreviewed dynamic heal include: '.$name);
-                        list($guard, $variable) = $dynamic[$name];
-                        $this->assertStringContainsString($variable, $expression);
-                        if ($guard !== null) $this->assertStringContainsString($guard, substr($source, 0, $offset));
-                        // info only includes healed storageHealthNotice/stats; welcome reads operator network data.
-                    }
-                }
-                $offset += strlen($text);
-            }
+            $this->assertTrue(copy($this->pmssRepoPath('etc/skel/www/'.$name.'.php'), $www.'/'.$name.'.php'), $name);
+        }
+        foreach (self::FILES as $name) {
+            $result = $this->pmssExecShellCommand('cd '.escapeshellarg($www).' && timeout --kill-after=5 30 '.escapeshellarg(PHP_BINARY)
+                .' -d display_errors=1 -d html_errors=0 -d error_reporting=-1 '.escapeshellarg($name.'.php').' </dev/null');
+            $this->assertSame(false, strpos($result['output'], 'Failed opening'),
+                $name.' needs a file outside the heal set to load: '.substr($result['output'], 0, 300));
         }
     }
-
-    public function testHistoricalHealFunctionsRemainDefinedInTheHealSet(): void
-    {
-        $functions = [];
-        foreach (self::FILES as $name) {
-            $source = $this->pmssReadRepoFile('etc/skel/www/'.$name.'.php');
-            preg_match_all('/\bfunction\s+(pmss[A-Za-z0-9_]+)\s*\(/', $source, $matches);
-            foreach ($matches[1] as $function) $functions[$function][] = $name;
-        }
-        foreach (['pmssCustomerNativeStop', 'pmssCustomerTorrentClientToggleStart',
-            'pmssQbittorrentFrontendPasswordSync', 'pmssQbittorrentFrontendPasswordApply',
-            'pmssQbittorrentFrontendPasswordHash', 'pmssQbittorrentFrontendPreferenceSet'] as $function) {
-            $this->assertSame(1, count($functions[$function] ?? []), $function.' must have exactly one healed definition');
-        }
-    }
-
     public function testHealedToggleKeepsTheLegacyStartWithMissingOrOldNightlyHelpers(): void
     {
         foreach ([false, true] as $oldHelper) {

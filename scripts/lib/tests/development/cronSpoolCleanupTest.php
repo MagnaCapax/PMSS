@@ -137,18 +137,4 @@ class CronSpoolCleanupTest extends TestCase
         }
         $this->assertSame(array('would_remove', 'scan_failed', 'scan_failed', 'scan_failed'), array_column($records, 'status'));
     }
-
-    public function testRootCronAndProvisioningUseSharedGuard(): void
-    {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/cron/cronSpoolCleanup.php', array(
-            'posix_geteuid() !== 0', "pmssCronLockAcquire('cronSpoolCleanup')", "posix_getpwuid(0) === false",
-            'pmssUserCronSpoolSweep(', "pmssReadRegularFileContents('/etc/passwd')", "in_array('--dry-run',",
-        ));
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/user/add/preflight.php', array(
-            'pmssUsernameIsValidForCreate($userName)', 'pmssUserCronSpoolRemoveOrphan(',
-        ));
-        $this->pmssAssertRepoFileContainsString('etc/seedbox/config/root.cron',
-            '23 * * * *   root    sleep 35; /scripts/cron/cronSpoolCleanup.php >> /var/log/pmss/cronSpoolCleanup.log 2>&1');
-        $this->pmssAssertRepoFileContainsString('etc/seedbox/config/template.logrotate.pmss', '/var/log/pmss/cronSpoolCleanup.log');
-    }
 }

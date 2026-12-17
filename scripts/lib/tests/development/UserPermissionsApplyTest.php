@@ -150,19 +150,28 @@ class UserPermissionsApplyTest extends TestCase
 
     public function testModeChangesRunOnlyAsTheAccountThatOwnsTheHome(): void
     {
-        $other = function_exists('posix_getpwnam') ? @posix_getpwnam('nobody') : false;
-        if (!is_array($other) || $other['uid'] === posix_geteuid()) {
-            throw new SkipTest('no second account to compare with');
-        }
+        // The caller is neither root nor the account (both identities are set inside the fixture, so this runs for any
+        // user): nothing is started and the miss is reported.
         $home = $this->pmssEnsureDir($this->tempDir.'/home');
         $file = $this->file($home.'/.viminfo', 0600);
+        $script = <<<'PHP'
+namespace ModeAccountFixture;
+function posix_getpwnam($name) { return ['name' => $name, 'uid' => 64321, 'gid' => 64321, 'dir' => $GLOBALS['home']]; }
+function posix_geteuid() { return 1234; }
+function fileowner($path) { return 64321; }
+function proc_open(...$arguments) { $GLOBALS['launched'] = true; return false; }
+PHP;
+        $script .= '$GLOBALS["home"] = '.var_export($home, true).';'
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/accountPath.php', 'ModeAccountFixture')
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/permissionsApply.php', 'ModeAccountFixture')
+            .'pmssUserPermissionsModeApply("fixtur02", $GLOBALS["home"], 64321, '.var_export($file, true).', 0640);'
+            .'echo json_encode([$GLOBALS["PMSS_USER_PERMISSIONS_FAILED_COUNT"] ?? 0, $GLOBALS["PMSS_USER_PERMISSIONS_FIRST_FAILED_COMMAND"] ?? "", $GLOBALS["launched"] ?? false]);';
+        [$failed, $command, $launched] = $this->pmssRunInlinePhpJson($script);
 
-        \pmssUserPermissionsModeApply('nobody', $home, $other['uid'], $file, 0640);
-
-        // Only root or that account may start the change; neither holds here, so nothing runs and the miss is reported.
         $this->assertSame(0600, $this->mode($file));
-        $this->assertSame(1, $GLOBALS['PMSS_USER_PERMISSIONS_FAILED_COUNT'] ?? 0);
-        $this->assertStringContainsString('(as nobody)', $GLOBALS['PMSS_USER_PERMISSIONS_FIRST_FAILED_COMMAND']);
+        $this->assertSame(1, $failed);
+        $this->assertFalse($launched, 'No process is started for an account the caller is not');
+        $this->assertStringContainsString('(as fixtur02)', $command);
     }
 
     public function testFinalLinkAndLinkedDirectoryLeaveOutsideFilesUnchanged(): void
@@ -353,35 +362,49 @@ PHP;
 
     public function testUserPermissionsRoutesEveryRepairThroughTheCheckedObject(): void
     {
-        $this->pmssAssertRepoFileContainsString('scripts/lib/user/permissionsPolicy.php',
-            '["/home/{$thisUser}/.config", 0770, true, true],');
-        $source = $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/user/permissions.php', [
-            "require_once __DIR__.'/permissionsApply.php';",
-            'pmssUserPermissionsModeApply($thisUser, $homeDir, $accountUid, $path, $perm, $recursive, !empty($item[3]));',
-            "pmssUserPermissionsOwnerApply(\$homeDir, \$path, \$owner, \$predicate, \$predicate !== '');",
-            'pmssUserPermissionsAccountRun($thisUser, $homeDir, [$homeDir], sprintf(',
-            'pmssUserPermissionsAccountRun($thisUser, $homeDir, [$wwwDir], sprintf(',
-        ], [
-            'function chmodPath(' => 'Mode changes go through pmssUserPermissionsModeApply',
-            'function chownPath(' => 'Owner changes go through pmssUserPermissionsOwnerApply',
-            '-exec chown' => 'chown runs through -execdir',
-            'pmssUserPermissionsRun(sprintf(' => 'Mode walks run as the account',
-        ]);
-        $this->assertOrderedStrings([
-            'return @lstat($path) !== false && ($rootArtifactRepairable[$path] ?? true);',
-            'pmssTrafficSetImmutable($trafficFile, false);',
-            'pmssUserPermissionsOwnerWalk($thisUser, $userIds, $trafficPaths);',
-            'pmssUserPermissionsOwnerApply($homeDir, $path, $owner',
-            "'find %s -xdev -ignore_readdir_race \( -path %s -o -path %s -o -type d -not -uid %d \) -prune -o -type d -not -perm 0750 -exec chmod 0750 {} +'",
-            "'find %s -xdev -ignore_readdir_race -type d -not -uid %d -prune -o -type f -links 1 -uid %d -perm /0111 -exec chmod a-x {} +'",
-            'pmssUserPermissionsModeApply($thisUser, $homeDir, $accountUid, $path, $perm, $recursive, !empty($item[3]));',
-            'pmssTrafficSetImmutable($trafficFile, true);',
-        ], $source);
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/user/permissionsApply.php', [
-            "pmssUserFileOpenVerified(\$path, 'rbn')",
-            '@readlink($procPath)',
-            "\$action = '-execdir chown -h '",
-            'pmssAccountPathRun($user, $home, $paths, $command, null, 0, $timedOut, $failure)',
-        ]);
+        // Run the whole convergence with the repair objects replaced by recorders: every mode and owner change goes
+        // through them, in phase order, and no repair runs as a bare shell command.
+        $script = <<<'PHP'
+namespace PermissionsRoutingFixture;
+function note(...$effect) { $GLOBALS['effects'][] = $effect; }
+function lstat($path) { return ['uid' => 0, 'mode' => 0100600, 'nlink' => 1]; }
+function pmssUserPermissionsHomePrepare($user, $home, $ids) { note('prepare'); }
+function pmssTrafficDataPaths($user) { return ['normal' => "/home/$user/.trafficData", 'local' => "/home/$user/.trafficDataLocal", 'ingress' => "/home/$user/.trafficDataIngress", 'ingressLocal' => "/home/$user/.trafficDataIngressLocal"]; }
+function pmssUserRootArtifactWriters($user, $paths) { return []; }
+function pmssTrafficSetImmutable($path, $on) { note('immutable', $on ? 'on' : 'off'); }
+function pmssUserPermissionsOwnerWalk($user, $ids, $paths) { note('ownerWalk'); }
+function pmssUserPermissionsOwnerApply($home, $path, $owner, $predicate, $recursive) { note('owner', $path, $owner); }
+function pmssUserPermissionsOpenedGroupSet($user, $home, $path, $group, $uid) { note('group', $path); }
+function pmssUserPermissionsAccountRun($user, $home, $paths, $command) { note('account', $command); }
+function pmssUserPermissionsModeApply($user, $home, $uid, $path, $mode, $recursive = false, $strip = false) { note('mode', $path, $mode, $recursive, $strip); }
+function pmssRun($command) { note('bare', $command); return 0; }
+PHP;
+        $script .= '$GLOBALS["effects"] = [];'.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/permissions.php', 'PermissionsRoutingFixture')
+            .'pmssUserPermissionsConverge("fixtur01", "/home/fixtur01", ["uid" => 1234, "gid" => 1234]); echo json_encode($GLOBALS["effects"]);';
+        $effects = $this->pmssRunInlinePhpJson($script);
+
+        $phase = ['prepare' => 0, 'immutable' => 1, 'ownerWalk' => 2, 'owner' => 3, 'group' => 3, 'account' => 4, 'mode' => 5];
+        $order = array_map(static function (array $effect) use ($phase): int {
+            return $effect[0] === 'immutable' && $effect[1] === 'on' ? 6 : ($phase[$effect[0]] ?? 99);
+        }, $effects);
+        $sorted = $order; sort($sorted);
+        $this->assertSame($sorted, $order, 'Phases run in order: prepare, immutable off, owner walk, owners, account finds, modes, immutable on');
+        $this->assertSame([], array_values(array_filter($effects, static function (array $effect): bool { return $effect[0] === 'bare'; })), 'No repair runs as a bare shell command');
+        $this->assertTrue(in_array(0, $order, true) && in_array(6, $order, true) && in_array(3, $order, true) && in_array(5, $order, true), 'Every phase ran');
+        foreach ($effects as $effect) {
+            if ($effect[0] === 'account') {
+                $this->assertStringNotContainsString('-exec chown', $effect[1]);
+                $this->assertStringContainsString('-xdev', $effect[1], 'Account finds stay on the home filesystem');
+            }
+        }
+        $modes = [];
+        foreach ($effects as $effect) if ($effect[0] === 'mode') $modes[$effect[1]] = array_slice($effect, 2);
+        $this->assertSame([0770, true, true], $modes['/home/fixtur01/.config'], 'The account config tree is only ever tightened');
+        $this->assertSame([0640, false, false], $modes['/home/fixtur01/.viminfo']);
+        $this->assertSame([0754, false, false], $modes['/home/fixtur01/www/rutorrent/conf/config.php']);
+        $owners = [];
+        foreach ($effects as $effect) if ($effect[0] === 'owner') $owners[$effect[1]] = $effect[2];
+        $this->assertSame('root:fixtur01', $owners['/home/fixtur01/.quota']);
+        $this->assertSame('fixtur01:fixtur01', $owners['/home/fixtur01/data']);
     }
 }

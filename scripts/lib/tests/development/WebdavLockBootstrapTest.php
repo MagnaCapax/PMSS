@@ -18,8 +18,6 @@ class WebdavLockBootstrapTest extends TestCase
         $this->assertTrue(is_file($lockFile), 'expected lock file created');
         $this->assertEquals(0600, fileperms($lockFile) & 0777, 'expected 0600 lock perms');
         $this->assertSame(posix_geteuid(), fileowner($lockFile));
-        $this->pmssAssertRepoFileContainsString('scripts/lib/lighttpd/userDirectoriesPrepare.php',
-            "pmssReplaceAccountFile(\$user, \$homeDir, \$lockFile, '', 0600)");
     }
 
     public function testExistingLinkedLockLeavesDestinationUntouched(): void
@@ -44,7 +42,8 @@ class WebdavLockBootstrapTest extends TestCase
         $lockFile = $this->pmssWriteFile($userHome.'/.lighttpd/webdav.lock.db', '', 0700);
         chmod($lockFile, 0644);
 
-        \pmssEnsureWebdavLockDatabase('demouser', $userHome);
+        // The real current account: the permission change must work the same whoever runs the suite.
+        \pmssEnsureWebdavLockDatabase($this->pmssCurrentOwner(), $userHome);
 
         $this->assertEquals(0600, fileperms($lockFile) & 0777, 'expected perms tightened');
     }

@@ -2,6 +2,9 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/update/systemPrep.php';
+require_once dirname(__DIR__, 2).'/update/services/mountHardening.php';
+require_once dirname(__DIR__, 2).'/update/services/quota.php';
 
 /**
  * Guards the cgroup-v2 + hidepid=2 tenant-isolation invariant.
@@ -18,26 +21,66 @@ class ProcHidepidIsolationGuardTest extends TestCase
 {
     public function testProcMountEnforcesHidepid2WithoutGidBypass(): void
     {
-        // Boot convergence must remove group options without adding any value.
-        $source = $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/update/systemPrep/bootDefaults.php', [
-            "['hidepid=' => 'hidepid=2']",
-            "true, ['gid=']",
-            'defaults,hidepid=2',
-            'remount,hidepid=2',
-        ]);
-        $this->assertStringNotContainsString('gid=', str_replace("['gid=']", '', $source),
-            'Boot convergence may only mention the group-option removal prefix. See ADR 0027.');
+        // Boot convergence leaves /proc with hidepid=2 and no group exemption, in the fstab and in the live remount.
+        foreach (["proc /proc proc defaults,hidepid=1,gid=proc 0 0\n", "proc /proc proc defaults,gid=1065 0 0\n", "UUID=abc /home ext4 defaults 0 0\n"] as $before) {
+            $dir = $this->pmssMakeTempDir('pmss-hidepid-boot-', 0700);
+            $this->pmssWriteFiles($dir, ['fstab' => $before, 'grub' => "GRUB_CMDLINE_LINUX_DEFAULT=\"quiet\"\n", 'lsm' => "capability,bpf\n"]);
+            $this->pmssTrackEnvOverrides(['PMSS_DRY_RUN' => '1', 'PMSS_SECURITY_LSM_PATH' => $dir.'/lsm'], true);
+            $this->pmssResetRuntimeProfile();
+            \pmssEnsureBootDefaults(self::pmssMakeCallbacks(['log' => null])['log'], $dir.'/fstab', $dir.'/grub', '');
+
+            $procLines = array_values(preg_grep('~\s/proc\s~', file($dir.'/fstab')));
+            $this->assertSame(1, count($procLines), 'One /proc mount line for '.trim($before));
+            $this->assertSame(['proc', '/proc', 'proc', 'defaults,hidepid=2', '0', '0'], preg_split('/\s+/', trim($procLines[0])));
+            $remount = (string) $this->pmssFindProfileCommand('Remounting /proc');
+            $this->assertStringContainsString('remount,hidepid=2', $remount);
+            $this->assertStringNotContainsString('gid=', $remount);
+        }
     }
+
 
     public function testHostEnvironmentAdvisoryDoesNotSuggestRemovingHidepid(): void
     {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/update/systemPrep/hostEnvironment.php', [
-            'Do NOT remount /proc without hidepid',
-            'expected and non-fatal',
-            'See ADR-0027',
-        ], [
-            'Consider remounting' => 'hostEnvironment.php must not advise remounting /proc without hidepid on v2 (the pre-ADR-0027 hole-suggesting wording).',
-        ]);
+        // Run the cgroup step on a cgroup v2 host with fixture mountinfo text. hidepid is a super option (the last field
+        // after " - "), printed as a number by older kernels and as a word by newer ones; optional fields vary in number.
+        $proc = '25 29 0:23 / /proc rw,nosuid,nodev,noexec,relatime';
+        $cases = [
+            'no hidepid' => [$proc.' shared:11 - proc proc rw', false],
+            'hidepid=0' => [$proc.' shared:11 - proc proc rw,hidepid=0', false],
+            'hidepid=off' => [$proc.' shared:11 - proc proc rw,hidepid=off', false],
+            'hidepid=2' => [$proc.' shared:11 - proc proc rw,hidepid=2', true],
+            'hidepid=1' => [$proc.' shared:11 - proc proc rw,hidepid=1', true],
+            'word form invisible' => [$proc.' shared:11 - proc proc rw,hidepid=invisible', true],
+            'word form noaccess' => [$proc.' shared:11 - proc proc rw,hidepid=noaccess', true],
+            'word form ptraceable' => [$proc.' shared:11 - proc proc rw,hidepid=ptraceable', true],
+            'with the group option' => [$proc.' shared:11 - proc proc rw,gid=5,hidepid=2,subset=pid', true],
+            'no optional fields' => [$proc.' - proc proc rw,hidepid=2', true],
+            'three optional fields' => [$proc.' shared:11 master:3 propagate_from:2 - proc proc rw,hidepid=invisible', true],
+            'a bind mount of /proc/sys is not the /proc mount' => [$proc." - proc proc rw\n30 25 0:23 /sys /proc/sys ro - proc proc rw,hidepid=2", false],
+            'another mount whose root is /proc is not the /proc mount' => [$proc." - proc proc rw\n40 26 0:23 /proc /mnt/view rw - proc proc rw,hidepid=2", false],
+            'the last /proc mount covers the earlier ones' => [$proc." - proc proc rw,hidepid=2\n".$proc.' - proc proc rw', false],
+            'another filesystem at /proc is not procfs' => [$proc.' - tmpfs tmpfs rw,hidepid=2', false],
+            'hidepid only on the covering mount' => [$proc." - proc proc rw\n".$proc.' - proc proc rw,hidepid=2', true],
+        ];
+        $root = $this->pmssMakeTempDir('pmss-hidepid-advisory-');
+        $tool = $this->pmssWriteFile($root.'/dockerd-rootless-setuptool.sh', "#!/bin/sh\n");
+        $advisory = function (string $mode, string $mountinfo, string $toolPath) use ($root): array {
+            $messages = [];
+            $path = $this->pmssWriteFile($root.'/mountinfo', $mountinfo."\n");
+            $this->pmssWithEnv(['PMSS_CGROUP_MODE' => $mode], function () use (&$messages, $path, $toolPath): void {
+                \pmssEnsureCgroupsConfigured($this->pmssMakeArrayLogger($messages), $path, $toolPath);
+            });
+            return array_values(array_filter($messages, static function (string $message): bool { return strpos($message, 'hidepid>0') !== false; }));
+        };
+        foreach ($cases as $label => [$mountinfo, $expected]) {
+            $lines = $advisory('v2', $mountinfo, $tool);
+            $this->assertSame($expected ? 1 : 0, count($lines), $label);
+            if ($expected) {
+                $this->assertStringContainsString('Do NOT remount /proc without hidepid', $lines[0], $label);
+                $this->assertStringNotContainsString('Consider remounting', $lines[0], $label);
+            }
+        }
+        $this->assertSame([], $advisory('v2', $proc.' - proc proc rw,hidepid=2', $root.'/missing-tool'), 'Without rootless Docker there is nothing to advise');
     }
 
     public function testNoProcGroupHidepidBypassAnywhereInScripts(): void

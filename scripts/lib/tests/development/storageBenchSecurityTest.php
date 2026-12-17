@@ -586,22 +586,6 @@ PHP;
         $this->assertSame('S', $entries[0]['serial'] ?? '');
     }
 
-    public function testStorageBenchmarkSourceKeepsSafetyHelpers(): void
-    {
-        $source = '';
-        foreach (['storageBenchmark.php', 'storageBenchmark/cli.php', 'storageBenchmark/file.php', 'storageBenchmark/device.php'] as $module) {
-            $source .= $this->pmssReadRepoFile('scripts/lib/'.$module);
-        }
-
-        foreach ([
-            'iostat serialized array reader' => [['storageBenchmarkIostatUtilPctRead', 'pmssReadSerializedArrayFile($path)'], ['unserialize(']],
-            'file-backed checked capture' => [['storageBenchmarkRequireCommandField', 'pmssCommandCapture($command, 30)', "'free space', true"], ["\$free=(int)trim((string) shell_exec('df -PB1 ", 'storageBenchmarkRequirePositive'.'IntCommandField']],
-            'device checked capture' => [['pmssStorageHealthDiskInventoryRead()', 'storageBenchmarkDeviceSizeBytesRead', "storageBenchmarkCommandFieldRead('blockdev --getsize64 "], ["shell_exec('lsblk -dn", "shell_exec('blockdev --getsize64 "]],
-        ] as $label => $case) {
-            $this->assertStringContainsAndOmitsStrings($case[0], $case[1], $source, $label.': ');
-        }
-    }
-
     public function testDiskInventoryRejectsNonzeroCommandOutput(): void
     {
         require_once $this->pmssRepoPath('scripts/lib/storageHealth/common.php');

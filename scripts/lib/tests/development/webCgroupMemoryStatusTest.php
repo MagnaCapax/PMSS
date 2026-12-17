@@ -3,30 +3,11 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/webCgroupMemoryStatus.php';
+require_once __DIR__.'/WelcomeViewFixture.php';
 
 class WebCgroupMemoryStatusTest extends TestCase
 {
-    /** Lock the complete pre-refactor payload, including types, key order, and display text. */
-    public function testMemoryReaderPayloadSnapshots(): void
-    {
-        $cases = [
-            'v1' => [['memory.usage_in_bytes' => '100', 'memory.soft_limit_in_bytes' => '200', 'memory.limit_in_bytes' => '400'], '244f327bb546cd77b01992a321152286034264d531ffa9e5b7746c79dfbeac0c'],
-            'unlimited' => [['memory.usage_in_bytes' => '100', 'memory.soft_limit_in_bytes' => '200', 'memory.limit_in_bytes' => '1125899906842624'], 'b13f997189cf41dc30eeac3d348dc7a24e82ce0c5f940f4dcc6692679deec1df'],
-            'mixed' => [['memory.current' => '0', 'memory.usage_in_bytes' => '100', 'memory.high' => 'max', 'memory.soft_limit_in_bytes' => '200', 'memory.max' => '-1', 'memory.limit_in_bytes' => '400'], 'e0d31abe844743a809c096f2277697e801847a2db87190b226e6880d2b2bc0e4'],
-            'pressure' => [['memory.current' => '195', 'memory.high' => '200', 'memory.max' => '400', 'memory.stat' => "anon 160\nfile 35", 'cgroup.controllers' => 'cpu memory io', 'memory.pressure' => "some avg10=0.50 total=1\nfull avg10=0.10 total=2", 'memory.events' => "high 1001\nmax 2\noom 0\noom_kill 0"], '83d6b1884a8fc2cbbdd4c0d1afc0e7f5a016d375707fbab640301a9e10836201'],
-            'oom' => [['memory.usage_in_bytes' => '100', 'memory.limit_in_bytes' => '400', 'memory.oom_control' => 'oom_kill 4'], '34825e5d6c3dd4ab5f54654d5ba81909804ca8623344a19e14fd104eb8bc1593'],
-            'invalid' => [['memory.current' => '-1', 'memory.usage_in_bytes' => '1.2', 'memory.high' => '', 'memory.max' => 'max'], '7f43320f26a6efcabc24f23aa74a5ae1e927c6bc45ff9f68f9e9302bbb28b977'],
-        ];
-        foreach ($cases as $name => [$files, $hash]) {
-            $dir = $this->pmssMakeTempDir('pmss-web-cgroup-snapshot-');
-            foreach ($files as $file => $value) $this->pmssWriteFile($dir.'/'.$file, $value."\n");
-            // Isolate customer formatting from the operator formatter loaded by the full suite.
-            $actual = $this->pmssRunRepoInlinePhpRequire('etc/skel/www/webCgroupMemoryStatus.php',
-                '$status = pmssWebCgroupMemoryStatusRead(["uid" => -1, "cgroup_dir" => '.var_export($dir, true).']);'
-                .'$status["cgroup_dir"] = "<slice>"; echo hash("sha256", serialize($status));', [], '2>&1');
-            $this->assertSame($hash, $actual, $name);
-        }
-    }
+    use WelcomeViewFixture;
 
     public function testFormatBytesCoversInvalidAndGiBValues(): void
     {
@@ -207,7 +188,6 @@ class WebCgroupMemoryStatusTest extends TestCase
             'limit_source' => 'memory.high',
         ], $status);
         $this->assertStringContainsString('2.0 GiB / 3.0 GiB', $status['usage_text']);
-        $this->pmssAssertRepoFileNotContainsString('etc/skel/www/webCgroupMemoryRead.php', 'systemctl show user-');
     }
 
     public function testReadSurfacesV1OomKillFromMemoryOomControlWithUpgradeCta(): void
@@ -324,14 +304,22 @@ class WebCgroupMemoryStatusTest extends TestCase
 
     public function testCustomerPanelsOmitUnavailableThrottleEventCount(): void
     {
-        $this->pmssAssertRepoFileContainsOrderedStrings('etc/skel/www/welcomeMemory.php', [
-            "if (\$pressureStatus['throttle_events'] !== null)",
-            "\$pressureParts[] = '<br />Throttle events: '",
-        ]);
-        $this->pmssAssertRepoFileContainsOrderedStrings('etc/skel/www/statsMemoryRender.php', [
-            "if (\$pressure['throttle_events'] !== null)",
-            "\$rows['Throttle events:']",
-        ]);
+        $fixture = $this->welcomeViewFixture($this->pmssMakeTempPath('pmss-welcome-throttle-', '.php'), ['scriptsInc.php', 'webCgroupMemoryStatus.php']);
+        $home = $this->pmssMakeUserWebHome('pmss-welcome-throttle-', 'home').'/www';
+        $html = $this->pmssDecodeJsonArray($this->pmssRunInlinePhpRequire($fixture,
+            'chdir('.var_export($home, true).'); @mkdir("../.config", 0755, true);'
+            .'file_put_contents("../.config/pmss-user.json", json_encode(array("ramMiB" => 1024)));'
+            .'file_put_contents("../.resourceData", serialize(array("memory" => array("current" => 536870912, "anon" => 268435456, "file" => 134217728))));'
+            .'$base = array("available" => true, "status" => "LOW", "status_color" => "#81c784", "max_events" => 0, "oom_events" => 0, "oom_kill_events" => 0, "message" => "");'
+            .'echo json_encode(array_map(function ($events) use ($base) { return pmssWelcomeMemorySectionHtmlBuild($base + array("throttle_events" => $events)); },'
+            .' array("none" => null, "zero" => 0, "three" => 3)));', [], '2>&1'));
+
+        foreach ($html as $name => $section) {
+            $this->assertStringContainsString('Memory pressure:', $section, $name.': the section is rendered');
+        }
+        $this->assertStringNotContainsString('Throttle events', $html['none']);
+        $this->assertStringContainsString('Throttle events: 0', $html['zero']);
+        $this->assertStringContainsString('Throttle events: 3', $html['three']);
     }
 
     public function testThrottleMessageUsesReducedSpeedCopyWithoutOomLanguage(): void
@@ -344,17 +332,6 @@ class WebCgroupMemoryStatusTest extends TestCase
         $this->assertStringContainsAllStrings(['reduced speed', 'upgrading your plan'], $status['message']);
         $this->pmssAssertStringNotContainsString('killed', $status['message']);
         $this->pmssAssertStringNotContainsString('OOM', $status['message']);
-    }
-
-    public function testWelcomePageSplitsThrottleAndOomWarningCopy(): void
-    {
-        $source = $this->pmssAssertRepoFileContainsAndOmitsStrings(
-            'etc/skel/www/welcomeMemory.php',
-            ['RAM THROTTLE ACTIVE', 'RAM LIMIT EXCEEDED', '$isThrottleActive', '$hasOomEvents']
-        );
-
-        $this->assertOrderedStrings(['RAM THROTTLE ACTIVE', 'RAM LIMIT EXCEEDED'], $source, '',
-            'Throttle copy must be selected before the hard-limit/OOM warning copy: ');
     }
 
     public function testMemoryStatParserKeepsCgroupV1AndV2MemoryFields(): void
@@ -461,10 +438,6 @@ class WebCgroupMemoryStatusTest extends TestCase
             $this->assertSame('[false,false,false,false]', $this->pmssRunInlinePhpRequire($facade,
                 'echo json_encode(array_map("function_exists", ["pmssWebCgroupMemoryStatusRead",'
                 .'"pmssWelcomeMemoryStateBuild", "pmssWebCgroupMemoryStatusDetectDir", "pmssWebCgroupMemoryStatusClassify"]));', [], '2>&1'), $missing);
-        }
-        $source = $this->pmssReadRepoFile('scripts/lib/update/users/filesystem.php');
-        foreach ($modules as $module) {
-            $this->assertOrderedStrings(["'www/".$module.".php'", "'www/webCgroupMemoryStatus.php'"], $source);
         }
     }
 

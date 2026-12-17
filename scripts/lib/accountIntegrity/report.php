@@ -23,7 +23,7 @@ const PMSS_ACCOUNT_INTEGRITY_MAX_TARGETS = 50;
 /** Real paths and limits; a caller (a test) replaces any of them. */
 function pmssAccountIntegrityDefaults(): array
 {
-    return [
+    $defaults = [
         'passwd_path' => '/etc/passwd',
         'user_log_dir' => '/var/log/pmss/users',
         'shared_logs' => ['checkLighttpdInstances', 'checkRtorrent', 'checkGui', 'checkRootlessDocker'],
@@ -36,6 +36,17 @@ function pmssAccountIntegrityDefaults(): array
         'budget' => PMSS_ACCOUNT_INTEGRITY_BUDGET_SECONDS,
         'clock' => static function (): float { return microtime(true); },
     ];
+    // Test runs of the command line tool only: every source moves under one directory and no host state is read.
+    $root = getenv('PMSS_TEST_MODE') === '1' ? (string) getenv('PMSS_ACCOUNT_INTEGRITY_TEST_ROOT') : '';
+    if ($root !== '') {
+        $defaults = [
+            'passwd_path' => $root.'/passwd', 'user_log_dir' => $root.'/users', 'shared_log_dir' => $root.'/pmss',
+            'auth_logs' => [$root.'/auth.log', $root.'/auth.log.1'], 'ownership_path' => $root.'/ownership.json',
+            'consistency' => static function (): array { return ['passwd_only' => [], 'home_only' => []]; },
+        ] + $defaults;
+    }
+
+    return $defaults;
 }
 
 /**

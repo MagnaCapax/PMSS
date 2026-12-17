@@ -17,17 +17,18 @@ function pmssTrackerCleanerRunUser(
     int &$modifiedCount,
     bool &$anyWork,
     bool &$anyChanges,
-    &$summary = ''
+    &$summary = '',
+    string $homeRoot = '/home'
 ): string {
     $summary = '';
     $userVerboseLog = pmssTrackerCleanerTimestamp()." run_start user={$username}\n";
-    $sessionDir = "/home/{$username}/session";
+    $sessionDir = "{$homeRoot}/{$username}/session";
     $backupsDir = $sessionDir.'/backups';
     // Check in priority order; later path checks must not run for parked users.
-    if (pmssUserServicesParked($username)) $skip = ['suspended_or_moved', "User {$username} is suspended or moved; skipping.", ''];
-    elseif (file_exists("/home/{$username}/.trackerCleanerDisable")) $skip = ['disabled', '', ''];
+    if (pmssUserServicesParked($username, $homeRoot)) $skip = ['suspended_or_moved', "User {$username} is suspended or moved; skipping.", ''];
+    elseif (file_exists("{$homeRoot}/{$username}/.trackerCleanerDisable")) $skip = ['disabled', '', ''];
     // rTorrent opt-out marker (GH#470): the session belongs to a client that stays off. Link check first so root never follows a planted link (checkRtorrent.php does the same).
-    elseif (is_link("/home/{$username}/.rtorrentDisable") || is_file("/home/{$username}/.rtorrentDisable")) $skip = ['rtorrent_disabled', '', ''];
+    elseif (is_link("{$homeRoot}/{$username}/.rtorrentDisable") || is_file("{$homeRoot}/{$username}/.rtorrentDisable")) $skip = ['rtorrent_disabled', '', ''];
     elseif (!pmssPathWithinRootIsSafe($sessionDir, $sessionDir, true)) $skip = ['session_path_unsafe', "SKIP: refusing to operate; session path unsafe for user {$username} ({$sessionDir}).", ' session='.$sessionDir];
     elseif (file_exists($backupsDir) && (!is_dir($backupsDir) || is_link($backupsDir))) $skip = ['backups_path_unsafe', "SKIP: refusing to operate; backups path unsafe for user {$username} ({$backupsDir}).", ' backups='.$backupsDir];
     if (isset($skip)) {
@@ -132,7 +133,7 @@ function pmssTrackerCleanerRunUser(
         usleep(25000);
     }
 
-    echo pmssTrackerCleanerAppendUserChangeLog($username, $changes);
+    echo pmssTrackerCleanerAppendUserChangeLog($username, $changes, $homeRoot);
     $runSuffix = $stopReason !== '' ? " reason={$stopReason}" : '';
     $userVerboseLog .= pmssTrackerCleanerTimestamp()." run_end user={$username} processed={$processed} private={$private} changed={$changed}{$runSuffix}\n";
     pmssTrackerCleanerWriteUserVerboseLog($username, $userVerboseLog);

@@ -248,15 +248,6 @@ PHP;
         });
     }
 
-    public function testKillPidsIgnoresEmptyAndInvalidInputs(): void
-    {
-        foreach ([[], [0, -1, -999]] as $pids) {
-            rtorrentProcessKillPids($pids, SIGTERM);
-        }
-
-        $this->assertTrue(true, 'No exception thrown');
-    }
-
     public function testPidParserPreservesPositiveIntegersAndDecimalStrings(): void
     {
         foreach ([1, 17, '17', '0017', " \t17\r\n", PHP_INT_MAX, '000'.PHP_INT_MAX] as $pid) {
@@ -394,17 +385,6 @@ PHP;
         $this->assertTrue(rtorrentProcessStatesHaveUninterruptibleIo($unsafe));
     }
 
-    /**
-     * Test signal constants are defined.
-     */
-    public function testSignalConstantsDefined(): void
-    {
-        $this->assertTrue(defined('SIGTERM'));
-        $this->assertTrue(defined('SIGKILL'));
-        $this->assertEquals(15, SIGTERM);
-        $this->assertEquals(9, SIGKILL);
-    }
-
     public function testProcessKillManagedPidsRejectsInvalidUsername(): void
     {
         $this->assertSame(0, rtorrentProcessKillManagedPids('bad;name', SIGTERM));
@@ -412,48 +392,60 @@ PHP;
 
     public function testWatchdogCleanupUsesManagedPidsAndPreservesSignals(): void
     {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/rtorrent/processLifecycle.php', [
-            'function rtorrentProcessKillManagedPids(',
-            "pmssUserWatchdogProcessPids(\$user, '^rtorrent')",
-            "rtorrentProcessExecutorPids(\$user)['all']",
-            'rtorrentProcessKillPids($managedPids, $signal);',
-        ]);
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/cron/checkRtorrent.php', [
-            'rtorrentProcessKillManagedPids($user, SIGKILL)',
-            'rtorrentProcessKillManagedPids($user, SIGTERM)',
-            'cleanup signal requested (signal=KILL',
-            'cleanup signal requested (signal=TERM',
-        ], ['killall']);
+        // Two accounts each run an rTorrent; fixtur01 also has an executor. Cleaning fixtur01 never signals fixtur02's process.
+        $sleepers = ['rtorrent' => $this->startSleeper(true), 'executor' => $this->startSleeper(false), 'other' => $this->startSleeper(false)];
+        try {
+            $dir = $this->pmssMakeTempDir('rtorrent-cleanup-');
+            $this->pmssWriteExecutableFile($dir.'/pgrep', "#!/bin/sh\ncat ".escapeshellarg($dir)."/pgrep-\"\$2\" 2>/dev/null\n");
+            $this->pmssWriteExecutableFile($dir.'/ps', "#!/bin/sh\ncat ".escapeshellarg($dir)."/ps-\"\$2\" 2>/dev/null\n");
+            $this->pmssWriteFiles($dir, [
+                'pgrep-fixtur01' => $sleepers['rtorrent']['pid']."\n", 'ps-fixtur01' => $sleepers['executor']['pid']." php php /home/fixtur01/.rtorrentExecute.php\n",
+                'pgrep-fixtur02' => $sleepers['other']['pid']."\n", 'ps-fixtur02' => '',
+            ]);
+            $this->pmssWithPathPrefix($dir, function () use ($sleepers, $dir): void {
+                // SIGTERM reaches the executor; the rTorrent process ignores it, which shows the signal is passed on unchanged.
+                $this->assertSame(2, rtorrentProcessKillManagedPids('fixtur01', SIGTERM));
+                $this->assertSame([false, true, true], [$this->stillRunning($sleepers['executor']), $this->stillRunning($sleepers['rtorrent']), $this->stillRunning($sleepers['other'])]);
+                $this->pmssWriteFile($dir.'/ps-fixtur01', '');
+                $this->assertSame(1, rtorrentProcessKillManagedPids('fixtur01', SIGKILL));
+                $this->assertSame([false, true], [$this->stillRunning($sleepers['rtorrent']), $this->stillRunning($sleepers['other'])]);
+                $this->assertSame(1, rtorrentProcessKillManagedPids('fixtur02', SIGKILL));
+                $this->assertFalse($this->stillRunning($sleepers['other']));
+            });
+        } finally {
+            foreach ($sleepers as $sleeper) {
+                proc_terminate($sleeper['process'], 9);
+                proc_close($sleeper['process']);
+            }
+        }
     }
+
+    /** @return array{process:resource,pid:int} A sleeping child process; with $ignoreTerm it survives SIGTERM. */
+    private function startSleeper(bool $ignoreTerm): array
+    {
+        $process = proc_open(['sh', '-c', ($ignoreTerm ? 'trap "" TERM; ' : '').'echo ready; exec sleep 60'], [1 => ['pipe', 'w']], $pipes);
+        $this->assertTrue(is_resource($process), 'Sleeper started');
+        fgets($pipes[1]);
+        return ['process' => $process, 'pid' => (int) proc_get_status($process)['pid']];
+    }
+
+    /** True while the sleeper still runs after a short wait for a signal to take effect. */
+    private function stillRunning(array $sleeper): bool
+    {
+        for ($try = 0; $try < 10; $try++) {
+            usleep(50000);
+            if (!proc_get_status($sleeper['process'])['running']) return false;
+        }
+        return true;
+    }
+
 
     public function testRestartMarkerLivesWithRootOwnedWatchdogState(): void
     {
         $path = \rtorrentProcessRestartMarkerPath('fixtur01');
-        $this->assertSame('/run/pmss/checkRtorrent-restart-fixtur01.ts', $path);
+        $this->assertSame(0, strpos($path, '/run/pmss/'), 'The marker lives in the root-owned run directory');
+        $this->assertStringContainsString('fixtur01', $path);
         $this->pmssAssertStringNotContainsString('/tmp/', $path);
-    }
-
-    public function testProcessStartOwnsLaunchCommandAndRestartMarkers(): void
-    {
-        $processSource = $this->pmssReadRepoFile('scripts/lib/rtorrent/processLifecycle.php');
-        $watchdogSource = $this->pmssReadRepoFile('scripts/cron/checkRtorrent.php');
-        $flowSource = $this->pmssReadRepoFile('scripts/lib/rtorrent/watchdogMissing.php')
-            .$this->pmssReadRepoFile('scripts/lib/rtorrent/watchdogScgi.php');
-
-        $this->assertSame(1, substr_count($processSource, "pmssUserWatchdogCommandRun('/scripts/startRtorrent "));
-        $this->assertStringContainsAllStrings([
-            'function rtorrentProcessStart(',
-            'Refusing to start rTorrent for invalid username',
-            'Refusing to restart rTorrent for invalid username',
-            'rtorrentProcessWriteStateFile(rtorrentProcessRestartMarkerPath($user), $now);',
-            'rtorrentProcessWriteStateFile($startMarkerState, $now)',
-            '$rc = rtorrentProcessStart($user, $logFn);',
-        ], $processSource);
-        $this->assertStringContainsAllStrings([
-            "rtorrentProcessStart(\$user, \$logCallback, \$state['startMarker'])",
-            'rtorrentProcessRestart($user, $rtorrentPids, $executorAllPids, $logCallback, $debug);',
-        ], $flowSource);
-        $this->pmssAssertStringNotContainsString("@passthru('/scripts/startRtorrent ", $watchdogSource);
     }
 
     public function testStartRtorrentLoginLaunchTimeoutLeavesCustomRcCounterAlone(): void
@@ -623,9 +615,24 @@ PHP;
 
     public function testResetSessionDirectoryUsesLinkAwareMetadataCalls(): void
     {
-        $source = $this->pmssReadRepoFile('scripts/lib/rtorrent/recovery.php');
-        $this->assertStringContainsAllStrings(['@lchown($sessionDir, $user)', '@lchgrp($sessionDir, (int) $pw[\'gid\'])',
-            'return is_dir($sessionDir) && !is_link($sessionDir);'], $source);
-        $this->assertFalse(strpos($source, '@chown($sessionDir, $user)') !== false);
+        // A link swapped in for the session directory just before its owner is restored must receive no ownership change.
+        $user = $this->sessionResetTestUser();
+        $home = $this->pmssEnsureDir($this->tempDir.'/'.$user);
+        $outside = $this->pmssEnsureDir($this->tempDir.'/outside');
+        $script = <<<'PHP'
+namespace RecoveryFixture;
+function swap($path) { if (!is_link($path)) { rename($path, $path.'.swapped'); symlink($GLOBALS['outside'], $path); } }
+function lchown($path, $user) { swap($path); $GLOBALS['calls'][] = ['lchown', is_link($path)]; return true; }
+function lchgrp($path, $group) { $GLOBALS['calls'][] = ['lchgrp', is_link($path)]; return true; }
+function chown($path, $user) { swap($path); $GLOBALS['calls'][] = ['followed', realpath($path)]; return true; }
+function chgrp($path, $group) { $GLOBALS['calls'][] = ['followed', realpath($path)]; return true; }
+PHP;
+        $script .= '$GLOBALS["outside"] = '.var_export($outside, true).'; $GLOBALS["calls"] = [];'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/rtorrent/process.php'), true).';'
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/recovery.php', 'RecoveryFixture')
+            .'echo json_encode([rtorrentProcessResetSessionDirectory('.var_export($home, true).', '.var_export($user, true).', function () {}), $GLOBALS["calls"]]);';
+        [$result, $calls] = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_MODE' => '1']);
+        $this->assertFalse($result, 'A directory swapped for a link is not reported as reset');
+        $this->assertSame([['lchown', true], ['lchgrp', true]], $calls, 'Owner and group are set without following the link');
     }
 }

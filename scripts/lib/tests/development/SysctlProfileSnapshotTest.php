@@ -8,34 +8,45 @@ final class SysctlProfileSnapshotTest extends TestCase
 {
     public function testMemorySettingsKeepBoundaryAndPrecedenceSnapshots(): void
     {
-        // Captured before compression; serialization also locks key order and string types.
+        $keys = ['vm.swappiness', 'vm.vfs_cache_pressure', 'vm.min_free_kbytes', 'vm.dirty_ratio', 'vm.dirty_background_ratio'];
+        $slow = ['10', '50', '2097152', '20', '5'];
         $cases = [
-            [[], '94fdb4f030e86adea3ff78a70ad37d82f1400a639e44b8c29c98eae4e821ba05'],
-            [['ram_gb' => 0, 'has_swap' => true], '950d3fdc050257f0145bae399569dd3bfef4c8e759f883f8d5ddb2c4871ae8ba'],
-            [['ram_gb' => 10000, 'has_swap' => true], '8fe0ca406295d602ddda344e2ff97918ba28330e1c33e68f19f7f9b2438abc72'],
-            [['ram_gb' => 10000, 'has_swap' => true, 'swap_is_fast' => true], '5be9627ba9712e927104c5ade94ecf7f2324a426b3f02cc4591c4f26ebe0437a'],
-            [['has_swap' => false, 'is_vm' => true, 'swap_is_fast' => true], '94fdb4f030e86adea3ff78a70ad37d82f1400a639e44b8c29c98eae4e821ba05'],
-            [['has_swap' => true, 'is_vm' => true, 'swap_is_fast' => false], '950d3fdc050257f0145bae399569dd3bfef4c8e759f883f8d5ddb2c4871ae8ba'],
+            'no profile: no swap, smallest RAM, kernel-like swappiness' => [[], ['60', '50', '1048576', '20', '5']],
+            'RAM 0 counts as 1 GB, the 1 GiB floor holds' => [['ram_gb' => 0, 'has_swap' => true], ['10', '50', '1048576', '20', '5']],
+            'huge RAM with slow swap is capped at 2 GiB' => [['ram_gb' => 10000, 'has_swap' => true], $slow],
+            'huge RAM with fast swap is capped at 4 GiB and tuned for fast swap' => [['ram_gb' => 10000, 'has_swap' => true, 'swap_is_fast' => true], ['100', '2', '4194304', '40', '10']],
+            'no swap beats the fast swap flag' => [['has_swap' => false, 'is_vm' => true, 'swap_is_fast' => true], ['60', '50', '1048576', '20', '5']],
+            'a VM beats fast swap' => [['ram_gb' => 10000, 'has_swap' => true, 'is_vm' => true, 'swap_is_fast' => true], $slow],
+            'a VM with slow swap' => [['has_swap' => true, 'is_vm' => true, 'swap_is_fast' => false], ['10', '50', '1048576', '20', '5']],
         ];
-        foreach ($cases as [$profile, $hash]) {
-            $this->assertSame($hash, hash('sha256', serialize(\pmssSysctlMemorySettingsBuild($profile))));
+        foreach ($cases as $label => [$profile, $expected]) {
+            $settings = \pmssSysctlMemorySettingsBuild($profile);
+            $this->assertSame($expected, array_map(static function (string $key) use ($settings): string { return $settings[$key]; }, $keys), $label);
+            $this->assertSame(['1500', '500'], [$settings['vm.dirty_expire_centisecs'], $settings['vm.dirty_writeback_centisecs']], $label);
         }
     }
 
-    public function testSettingsBuildKeepsProfileSnapshotHashes(): void
+    public function testSettingsBuildAppliesTheProfilePolicy(): void
     {
         $procSysRoot = $this->pmssMakeTempDir('pmss-sysctl-profile-proc-', 0700);
         $this->pmssTrackEnvOverrides(['PMSS_SYSCTL_PROC_SYS_PATH' => $procSysRoot]);
+        $plain = ['net.core.rmem_max' => '16777216', 'net.core.somaxconn' => '2000', 'vm.swappiness' => '10', 'vm.vfs_cache_pressure' => '50'];
         $cases = [
-            'no_swap' => [['ram_gb' => 64, 'has_swap' => false, 'swap_is_fast' => false, 'is_vm' => false, 'nic_speed_gbps' => 1], '91b5e9975ec4a2e66657cfa80320145e6f38a6cde0f88d03f94ea9fa146c4364'],
-            'vm' => [['ram_gb' => 64, 'has_swap' => true, 'swap_is_fast' => true, 'is_vm' => true, 'nic_speed_gbps' => 1], 'b21a5a4f66dae6e852b7fb1258d4ddc191603e5c15362a2802d6503e43e9452f'],
-            'fast_swap_10g_conntrack' => [['ram_gb' => 256, 'has_swap' => true, 'swap_is_fast' => true, 'is_vm' => false, 'nic_speed_gbps' => 10, 'has_conntrack' => true], '27d99caeb70859cbba1a1f49627ad99c3e6b29c839532f18d8234c825cb7ac9d'],
-            'slow_swap' => [['ram_gb' => 64, 'has_swap' => true, 'swap_is_fast' => false, 'is_vm' => false, 'nic_speed_gbps' => 1], 'b21a5a4f66dae6e852b7fb1258d4ddc191603e5c15362a2802d6503e43e9452f'],
+            'no swap' => [['ram_gb' => 64, 'has_swap' => false, 'swap_is_fast' => false, 'is_vm' => false, 'nic_speed_gbps' => 1],
+                ['vm.swappiness' => '60'] + $plain, ['net.netfilter.nf_conntrack_max']],
+            'VM beats fast swap' => [['ram_gb' => 64, 'has_swap' => true, 'swap_is_fast' => true, 'is_vm' => true, 'nic_speed_gbps' => 1], $plain, ['net.netfilter.nf_conntrack_max']],
+            'fast swap, 10G NIC and conntrack' => [['ram_gb' => 256, 'has_swap' => true, 'swap_is_fast' => true, 'is_vm' => false, 'nic_speed_gbps' => 10, 'has_conntrack' => true],
+                ['vm.swappiness' => '100', 'vm.vfs_cache_pressure' => '2', 'vm.min_free_kbytes' => '2621440', 'net.core.rmem_max' => '67108864', 'net.core.somaxconn' => '4096',
+                    'net.netfilter.nf_conntrack_max' => '524288', 'net.netfilter.nf_conntrack_tcp_timeout_time_wait' => '15'], []],
+            'slow swap' => [['ram_gb' => 64, 'has_swap' => true, 'swap_is_fast' => false, 'is_vm' => false, 'nic_speed_gbps' => 1], $plain, ['net.netfilter.nf_conntrack_max']],
         ];
-
-        foreach ($cases as $label => [$profile, $expectedHash]) {
-            $rendered = \pmssSysctlConfigRender(\pmssSysctlSettingsBuild($profile));
-            $this->assertSame($expectedHash, hash('sha256', $rendered), $label.' rendered sysctl profile changed, got '.hash('sha256', $rendered));
+        foreach ($cases as $label => [$profile, $expected, $absent]) {
+            // Render the profile as the managed file and read it back, as the applying step does.
+            $file = $this->pmssWriteFile($this->pmssMakeTempDir('pmss-sysctl-profile-file-').'/99-pmss.conf', \pmssSysctlConfigRender(\pmssSysctlSettingsBuild($profile)));
+            $applied = \pmssSysctlFileParse($file);
+            foreach ($expected as $key => $value) $this->assertSame($value, $applied[$key] ?? null, $label.': '.$key);
+            foreach ($absent as $key) $this->assertFalse(isset($applied[$key]), $label.': '.$key.' is only set where conntrack exists');
+            $this->assertSame('1', $applied['net.ipv4.ip_forward'], $label);
         }
     }
 

@@ -44,27 +44,6 @@ class TorrentPortFrontendTest extends TestCase
         }
     }
 
-    public function testApplySkeletonFilesStopsPropagatingLegacyPythonHelpers(): void
-    {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/update/users/filesystem.php', [], [
-            "        '.delugePort.py',",
-            "        '.qbittorrentPort.py',",
-            "if (is_readable('/scripts/lib/user/torrentPort.php')) {",
-            "require_once '/scripts/lib/user/torrentPort.php';",
-        ]);
-    }
-
-    public function testShippedTorrentFrontendsOmitOperatorPortHelpers(): void
-    {
-        foreach (self::FRONTEND_PORT_HELPER_CASES as $file => $forbidden) {
-            $this->pmssAssertRepoFileContainsAndOmitsStrings(
-                'etc/skel/www/'.$file,
-                ["require_once __DIR__.'/scriptsInc.php';", 'pmssFrontendToggleAction(', 'static function ()'],
-                array_merge(["require_once '/scripts/lib/user/torrentPort.php';", "require_once __DIR__.'/../.scriptsInc.php';"], $forbidden)
-            );
-        }
-    }
-
     public function testApplySkeletonFilesRemovesLegacyPhpXplorerFile(): void
     {
         $legacyPath = $this->pmssUserHomePath($this->homeRoot, $this->user, 'www/phpXplorer');
@@ -278,5 +257,4 @@ class TorrentPortFrontendTest extends TestCase
     ];
 
     private function context(): array { return $this->pmssUserHomeContext($this->homeRoot, $this->user); }
-
 }

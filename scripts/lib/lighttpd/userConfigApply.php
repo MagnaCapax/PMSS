@@ -38,6 +38,21 @@ function pmssLighttpdUserConfigLoad(string $thisUser, ?UserConfigStore $store = 
     return is_array($payload) ? $payload : [];
 }
 
+/**
+ * Retain the legacy private Invidious route only for an explicitly pinned port.
+ * Root-relative assets need root-path access; see docs/contracts.md.
+ */
+function pmssLighttpdInvidiousFragmentSync(string $thisUser, string $homeDir, string $customDir): void
+{
+    $invidiousPort = pmssReadRegularFileInt($homeDir.'/.invidiousPort');
+    $invidiousConfPath = $customDir.'/pmss-invidious.conf';
+    if (pmssNetworkPortInRange($invidiousPort, 1024)) {
+        pmssLighttpdWriteManagedProxyFragment('invidious', $thisUser, $invidiousPort, $invidiousConfPath);
+    } elseif (is_file($invidiousConfPath) || is_link($invidiousConfPath)) {
+        exec(pmssBuildUserShellCommand($thisUser, 'rm -f -- '.escapeshellarg($invidiousConfPath)));
+    }
+}
+
 function pmssUserConfigLighttpdConfigureUser(
     string $thisUser,
     string $portsDirectory,
@@ -110,15 +125,7 @@ function pmssUserConfigLighttpdConfigureUser(
             pmssLighttpdWriteManagedProxyFragment($proxyName, $thisUser, $proxyPort, "{$customDir}/pmss-{$proxyName}.conf");
         }
 
-        // Retain the legacy private Invidious route only for an explicitly pinned port.
-        // Root-relative assets need root-path access; see docs/contracts.md.
-        $invidiousPort = pmssReadRegularFileInt($homeDir.'/.invidiousPort');
-        $invidiousConfPath = $customDir.'/pmss-invidious.conf';
-        if (pmssNetworkPortInRange($invidiousPort, 1024)) {
-            pmssLighttpdWriteManagedProxyFragment('invidious', $thisUser, $invidiousPort, $invidiousConfPath);
-        } elseif (is_file($invidiousConfPath) || is_link($invidiousConfPath)) {
-            exec(pmssBuildUserShellCommand($thisUser, 'rm -f -- '.escapeshellarg($invidiousConfPath)));
-        }
+        pmssLighttpdInvidiousFragmentSync($thisUser, $homeDir, $customDir);
 
         // Deluge: generate a per-user proxy fragment under ~/.lighttpd/custom.d/
         // so nginx stays a lightweight reverse proxy.

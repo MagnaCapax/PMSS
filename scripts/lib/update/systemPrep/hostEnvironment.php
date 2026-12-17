@@ -94,10 +94,41 @@ function pmssCgroupV1FstabMountEnsure(string $fstabPath, callable $log): ?bool
 }
 
 /**
+ * hidepid level of the /proc mount in /proc/self/mountinfo text: 0 when off or absent, otherwise 1 (noaccess),
+ * 2 (invisible) or 4 (ptraceable); a value this does not know counts as restricted.
+ *
+ * mountinfo lines read "id parent major:minor root mountpoint options [optional fields] - fstype source superoptions".
+ * hidepid is a super option, so it is the last field after the " - " separator, and the number of optional fields
+ * before the separator varies. Kernels before 5.8 print the number, later ones the word (hidepid=invisible).
+ */
+function pmssProcMountHidepidLevel(string $mountinfo): int
+{
+    $level = 0;
+    foreach (pmssTextLines($mountinfo) as $line) {
+        $halves = explode(' - ', $line, 2);
+        if (count($halves) !== 2) continue;
+        $before = explode(' ', $halves[0]);
+        $after = explode(' ', $halves[1]);
+        if (($before[4] ?? '') !== '/proc' || ($after[0] ?? '') !== 'proc') continue;
+        // A later /proc mount covers the earlier ones.
+        $level = 0;
+        foreach (explode(',', $after[2] ?? '') as $option) {
+            if (strpos($option, 'hidepid=') !== 0) continue;
+            $value = substr($option, 8);
+            $level = ctype_digit($value) ? (int) $value : (['off' => 0, 'noaccess' => 1, 'invisible' => 2, 'ptraceable' => 4][$value] ?? 1);
+        }
+    }
+    return $level;
+}
+
+/**
  * Guarantee that cgroup mounts and PID limits are configured sanely.
  */
-function pmssEnsureCgroupsConfigured(?callable $logger = null): void
-{
+function pmssEnsureCgroupsConfigured(
+    ?callable $logger = null,
+    string $mountinfoPath = '/proc/self/mountinfo',
+    string $rootlessDockerSetupTool = '/usr/bin/dockerd-rootless-setuptool.sh'
+): void {
     $log = $logger ?: 'logMessage';
     $mode = pmssCgroupMode();
     if ($mode === 'v1') {
@@ -127,24 +158,8 @@ function pmssEnsureCgroupsConfigured(?callable $logger = null): void
     }
 
     try {
-        $procMount = $hidepid = '';
-        foreach (pmssTextLines(pmssReadRegularFileContents('/proc/self/mountinfo') ?? '') as $l) {
-            if (preg_match('#\s(/proc)\s#', $l)) {
-                $procMount = $l;
-            }
-        }
-        if ($procMount !== '') {
-            $parts = explode(' ', $procMount);
-            if (isset($parts[3])) {
-                foreach (explode(',', $parts[3]) as $o) {
-                    if (strpos($o, 'hidepid=') === 0) {
-                        $hidepid = substr($o, 8);
-                        break;
-                    }
-                }
-            }
-        }
-        if ($mode === 'v2' && $hidepid !== '' && (int) $hidepid > 0 && is_file('/usr/bin/dockerd-rootless-setuptool.sh')) {
+        $hidepid = pmssProcMountHidepidLevel(pmssReadRegularFileContents($mountinfoPath) ?? '');
+        if ($mode === 'v2' && $hidepid > 0 && is_file($rootlessDockerSetupTool)) {
             $log('[INFO] cgroup v2 with /proc hidepid>0 detected. The per-user systemd manager cannot start here (systemd issue 12955); PMSS provisions rootless Docker manager-independently (su + XDG_RUNTIME_DIR) and runs it via nohup dockerd-rootless.sh, so this is expected and non-fatal. Do NOT remount /proc without hidepid: that removes cross-tenant process isolation (a privacy invariant). See ADR-0027.');
         }
     } catch (\Throwable $e) {
