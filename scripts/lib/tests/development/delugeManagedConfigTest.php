@@ -177,17 +177,34 @@ JSON
         $this->assertStringContainsString('"old-secret"', (string) file_get_contents($targetPath));
     }
 
+    /** Run the Deluge watchdog's per-account state check for fixtur01 with the daemon, the hostlist sync and the stops supplied and recorded. */
+    private function delugeWatchdogCheck(bool $daemonRunning, bool $hostlistDrifted): array
+    {
+        $source = $this->pmssReadRepoFile('scripts/cron/checkDelugeInstances.php');
+        $source = str_replace('__DIR__', var_export($this->pmssRepoPath('scripts/cron'), true), substr($source, strpos($source, '<?php') + 5));
+        return $this->pmssRunInlinePhpJson('namespace DelugeWatchdogCheckFixture; $GLOBALS["events"] = array();'
+            .'function pmssUserWatchdogApplyManagedConfigWhenStopped($user, $running, $function) { $GLOBALS["events"][] = array("apply", $running, $function); }'
+            .'function pmssCronLockAcquire(...$args) { return true; }'
+            .'function pmssDelugeCredentialReadyForStart($user) { return true; }'
+            .'function pmssUserWatchdogProcessRunning($user, $name) { return '.var_export($daemonRunning, true).'; }'
+            .'function pmssUserWatchdogRestartProcessesIf($user, $running, ...$rest) { return $running; }'
+            .'function pmssDelugeHostlistSyncLocalclientPassword($user) { $GLOBALS["events"][] = array("hostlist"); return '.var_export($hostlistDrifted, true).'; }'
+            .'function pmssUserLog($user, $message) { $GLOBALS["events"][] = array("log", $message); }'
+            .'function pmssTorrentClientNativeStop($user, $client, $timeout, $options = array()) { $GLOBALS["events"][] = array("stop", $client, $timeout, $options); }'
+            .'function pmssUserWatchdogRunService($label, $flag, $processes, $message, $specs, $check, $library) { $state = $check("fixtur01"); echo json_encode(array($state, $GLOBALS["events"])); }'
+            .'eval('.var_export('namespace DelugeWatchdogCheckFixture;'.$source, true).');');
+    }
+
     public function testWatchdogHealsHostlistWhileDaemonRunsWithoutTouchingCoreConfig(): void
     {
-        // Deluge's own hostlist migration resets the localclient password while deluged stays up (#721).
-        $source = $this->pmssReadRepoFile('scripts/cron/checkDelugeInstances.php');
-        $this->assertOrderedStrings([
-            '$delugedRunning && pmssDelugeHostlistSyncLocalclientPassword($thisUser)',
-            "pmssTorrentClientNativeStop(\$thisUser, 'deluge', 9, ['processName' => 'deluge-web'])",
-            "pmssUserWatchdogApplyManagedConfigWhenStopped(\$thisUser, \$delugedRunning, 'pmssDelugeApplyManagedConfig')",
-        ], $source);
-        // The running-daemon branch is hostlist-only: the full apply mutates daemon-owned core.conf.
-        $branch = substr($source, (int) strpos($source, '$delugedRunning && pmssDelugeHostlistSync'), 400);
-        $this->assertStringNotContainsString('pmssDelugeApplyManagedConfig(', $branch);
+        // Deluge's own hostlist migration resets the localclient password while deluged stays up (#721): a running daemon gets the hostlist
+        // synced and deluge-web killed, and the managed-config appliers are told the daemon runs (so core.conf, which the daemon owns, is never
+        // written); a stopped daemon gets them applied.
+        $stop = ['stop', 'deluge', 9, ['processName' => 'deluge-web']];
+        $log = ['log', 'deluge-web restarted to apply hostlist localclient password'];
+        $apply = static function (bool $running): array { return [['apply', $running, 'pmssDelugeApplyManagedConfig'], ['apply', $running, 'pmssDelugeApplyUploadThrottle']]; };
+        $this->assertSame([['deluged' => true], array_merge([['hostlist'], $log, $stop], $apply(true))], $this->delugeWatchdogCheck(true, true));
+        $this->assertSame([['deluged' => true], array_merge([['hostlist']], $apply(true))], $this->delugeWatchdogCheck(true, false));
+        $this->assertSame([['deluged' => false], $apply(false)], $this->delugeWatchdogCheck(false, true));
     }
 }

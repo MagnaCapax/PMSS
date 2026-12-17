@@ -105,11 +105,36 @@ PHP;
 
     public function testLimitSetupRunsOnceBetweenLockAndFirstChild(): void
     {
+        // Run the supervisor unchanged with its lock, limits and child starts recorded; it stops when the second child has exited.
         $source = $this->pmssReadRepoFile('etc/skel/.rtorrentExecute.php');
-        $this->assertOrderedStrings(['flock($lockHandle, LOCK_EX | LOCK_NB)',
-            'pmssRtorrentExecutorOpenFileLimit();', 'while (true)', "proc_open('exec '"], $source);
-        $this->assertSame(1, substr_count($source, 'pmssRtorrentExecutorOpenFileLimit();'));
-        $this->assertStringNotContainsString('@posix_', $source);
+        $source = preg_replace('/^require_once [^\n]+;\n/m', '', substr($source, strpos($source, '<?php') + 5));
+        $events = $this->pmssRunInlinePhpJson('namespace PMSS\\ExecutorRunFixture; $GLOBALS["events"] = [];'.<<<'FIXTURE'
+class Stop extends \Exception {}
+function ev(string $kind, ...$data): void { $GLOBALS['events'][] = array_merge([$kind], $data); }
+function writeLog($message) {}
+function fopen($file, $mode) { return \fopen('php://memory', 'r'); }
+function fclose($handle) { return true; }
+function flock($handle, $operation) { ev('lock'); return true; }
+function posix_getrlimit() { return ['soft openfiles' => 1024, 'hard openfiles' => 'unlimited']; }
+function posix_setrlimit($resource, $soft, $hard) { ev('limit', $soft); return true; }
+function sleep($seconds) {
+    ev('sleep');
+    if (count(array_filter($GLOBALS['events'], static function ($event) { return $event[0] === 'start'; })) >= 2) throw new Stop();
+    return 0;
+}
+function file_exists($path) { return false; }
+function is_file($path) { return false; }
+function file_put_contents($path, $data) { return strlen($data); }
+function system($command) { ev('system', $command); return ''; }
+function proc_open($command, $descriptors, &$pipes) { ev('start', $command); return false; }
+FIXTURE
+            .'try { eval('.var_export('namespace PMSS\\ExecutorRunFixture;'.$source, true).'); } catch (Stop $stop) {} echo json_encode($GLOBALS["events"]);');
+        $kinds = array_column($events, 0);
+        // One lock, then the limit raised once (to 65535 under an unlimited hard limit), then the children: never once per child.
+        $this->assertSame(['lock', 'limit'], array_slice($kinds, 0, 2), implode(' ', $kinds));
+        $this->assertSame([['limit', 65535]], array_values(array_filter($events, static function (array $event): bool { return $event[0] === 'limit'; })));
+        $this->assertSame(2, count(array_keys($kinds, 'start', true)), implode(' ', $kinds));
+        $this->assertTrue(array_search('limit', $kinds, true) < array_search('start', $kinds, true));
     }
 
     /** The three handle caps rtorrent ships with add up to less than the open-file limit the executor asks for. */
