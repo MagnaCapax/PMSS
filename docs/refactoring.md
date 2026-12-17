@@ -1,5 +1,16 @@
 # Refactoring Guidelines
 
+The whole-tree DRY scan at `b385da4db` inventoried 5,611 tracked paths and
+compared 2,526 source paths. Fifteen cleanup and completion suites now reuse
+`testing/outputFixture.php`'s existing `pmssTestingCaseRowsSource()` for case
+serialization, top-level iteration and JSON output. Tuple destructuring stays
+before each scenario so namespace shims retain their global inputs; four result
+accumulators use the shared row name. Case catalogs, shims, nested fault loops,
+resource observations and assertions remain local. Runtime LOC delta: 0;
+test LOC delta: -20; behavior concepts delta: 0; duplicated case envelopes: -15.
+The helper, protected harness and cooling-period files are unchanged. Tests run
+on the testing VM/CI; devbox verification checks changed-file PHP syntax only.
+
 Phase-2 orchestration is divided into lock, preflight/package, host-policy,
 service, application, account and finalization parts under `scripts/lib/update/step2*.php`.
 The public entrypoint retains dependency loading, recovery registration and lock

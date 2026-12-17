@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 final class PortManagerScanCompletionSafetyTest extends InputObservationTestCase
 {
@@ -70,9 +71,8 @@ function pmssPortManagerReadAssignedPort($path) {
 }
 PHP
             , ['observeNumbered', 'operationObserve'])
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$results = [];
-foreach ($cases as [$mode, $failAt, $class]) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$mode, $failAt, $class] = $case;
     // Reusing true models a caller that already completed an earlier scan.
     $GLOBALS['complete'] = true;
     $GLOBALS['observed'] = [];
@@ -80,10 +80,8 @@ foreach ($cases as [$mode, $failAt, $class]) {
     $GLOBALS['faults'] = [$failAt => $GLOBALS['failure']];
     [[$ports, $caught], $events] = operationObserve('pmssTestingOperationCapture',
         [__NAMESPACE__.'\\pmssPortManagerUsedPorts', ['/fixture/managed/', '/fixture/legacy/', &$GLOBALS['complete']]]);
-    $results[] = [$ports, $GLOBALS['complete'],
+    $rows[] = [$ports, $GLOBALS['complete'],
         $caught === $GLOBALS['failure'], $events, $GLOBALS['observed']];
-}
-echo json_encode($results);
-PHP));
+PHP)));
     }
 }

@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 /** Heartbeat ownership faults use memory streams without spawning or signalling a child. */
 final class StdoutHeartbeatCleanupSafetyTest extends InputObservationTestCase
@@ -50,9 +51,8 @@ function proc_close($process) {
 }
 PHP
             , ['caseKinds', 'observe', 'operationCapture', 'processOpen', 'releaseThenObserve', 'resourcesClose'], ['commandProcess.php'])
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$phase, $cleanupPhase, $cleanupType])
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$phase, $cleanupPhase, $cleanupType] = $case;
 foreach (caseKinds($phase === '' ? [] : [$phase], $phase !== '', ' failure') as $type) {
     $GLOBALS['cleared'] = [];
     unset($GLOBALS['PMSS_STDOUT_HEARTBEAT_PROCESS']);
@@ -76,7 +76,6 @@ foreach (caseKinds($phase === '' ? [] : [$phase], $phase !== '', ' failure') as 
     resourcesClose();
     unset($GLOBALS['PMSS_STDOUT_HEARTBEAT_PROCESS']);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

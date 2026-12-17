@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/RuntimeSnapshotFixture.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class RuntimeSnapshotCompletionSafetyTest extends InputObservationTestCase
 {
@@ -82,13 +83,11 @@ PHP
                 $callbackFailed ? '' : "snapshot\n");
             array_push($expected, $row, $row);
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as $case) foreach (caseKinds(explode('+', $case)) as $type) {
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+foreach (caseKinds(explode('+', $case)) as $type) {
     $rows[] = snapshotObserve(0, false, [], $GLOBALS['faults']);
 }
-echo json_encode($rows);
-PHP
+PHP)
         ));
     }
 

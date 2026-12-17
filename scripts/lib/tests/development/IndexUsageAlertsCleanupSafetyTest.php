@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Memory-only preference-write faults in etc/skel/www/index.php. */
@@ -68,9 +69,8 @@ function clearstatcache($clear, $path) { observe('clear'); }
 function pmssUsageAlertsEnabled($path) { return observe('enabled', $GLOBALS['case'] !== 'enabled-false'); }
 PHP
             .substr($source, $start, $end - $start)
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$case, $written, $stages]) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$case, $written, $stages] = $case;
     foreach (caseKinds($stages, true, ' fault') as $kind) {
         $GLOBALS['case'] = $case; $GLOBALS['written'] = $written;
         $GLOBALS['bytes'] = $GLOBALS['openArgs'] = $GLOBALS['chmodArgs'] = null;
@@ -81,8 +81,6 @@ foreach ($cases as [$case, $written, $stages]) {
         $rows[] = [$result, $caught === $expectedFailure, $live, $GLOBALS['events'],
             $GLOBALS['bytes'], $GLOBALS['openArgs'], $GLOBALS['chmodArgs']];
     }
-}
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

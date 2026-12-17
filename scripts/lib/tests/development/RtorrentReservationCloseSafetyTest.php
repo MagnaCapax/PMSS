@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 /** Close-fault rollback in scripts/lib/rtorrent/portReservation.php uses only memory streams. */
 class RtorrentReservationCloseSafetyTest extends LibraryFixtureTestCase
@@ -54,9 +55,8 @@ function unlink($path) {
 }
 PHP
             )
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$firstStage, $firstType, $retryStage, $retryType, $unlinkType]) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$firstStage, $firstType, $retryStage, $retryType, $unlinkType] = $case;
     $GLOBALS['firstStage'] = $firstStage; $GLOBALS['retryStage'] = $retryStage;
     $GLOBALS['firstFault'] = new $firstType('initial close');
     $GLOBALS['retryFault'] = $retryType === '' ? null : new $retryType('retry close');
@@ -67,8 +67,6 @@ foreach ($cases as [$firstStage, $firstType, $retryStage, $retryType, $unlinkTyp
     [$result, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssRtorrentPortReserve', $GLOBALS['handles'], ['/fixture/ports', 'scgi', 4000, 4000]);
     $expected = $GLOBALS['unlinkFault'] ?? ($firstStage === 'before' ? $GLOBALS['retryFault'] : null) ?? $GLOBALS['firstFault'];
     $rows[] = [$result, $caught === $expected, (bool) $live, $GLOBALS['events']];
-}
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

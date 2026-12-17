@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 /** Capture faults use memory streams; no child, signal, clock delay or host I/O. */
 class RuntimeCommandCaptureCleanupSafetyTest extends InputObservationTestCase
@@ -76,9 +77,8 @@ function pmssCommandTimeoutClose($process, ...$unused) {
 }
 PHP
             , ['caseKinds', 'operationCaptureAndClose', 'observe', 'processOpen', 'releaseThenObserve'])
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$inherited, $seconds, $timeout, $phases])
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$inherited, $seconds, $timeout, $phases] = $case;
 foreach (caseKinds($phases, $phases !== [], ' failure') as $type) {
     $GLOBALS['cleanup'] = false; $GLOBALS['timeout'] = $timeout;
     [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssCommandProcessCapture',
@@ -87,7 +87,6 @@ foreach (caseKinds($phases, $phases !== [], ' failure') as $type) {
     foreach ($GLOBALS['events'] as $phase) $expected = $GLOBALS['faults'][$phase] ?? $expected;
     $rows[] = [$result, $caught === $expected, $live, $GLOBALS['events']];
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

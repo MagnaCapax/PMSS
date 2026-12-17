@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class LighttpdRouteConvergeTimeoutTest extends LibraryFixtureTestCase
 {
@@ -44,9 +45,8 @@ function pmssCommandPipedCapture($shell, $command, $seconds, $limit, $log) {
 function runStep($label, $command) { $GLOBALS['nginx'][] = $command; return 0; }
 PHP
             )
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$route, $case]) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$route, $case] = $case;
     $marker = pmssUserWatchdogBackoffPath('fixtur01', 'lighttpd');
     if (\is_file($marker)) \unlink($marker);
     if ($case === 'backoff') pmssUserWatchdogBackoffRecord('fixtur01', 'lighttpd');
@@ -61,8 +61,6 @@ foreach ($cases as [$route, $case]) {
     if ($route !== 'hermes') pmssLighttpdTransmissionRouteConverge($user, $home);
     $rows[$route][$case] = [$GLOBALS['commands'], count($GLOBALS['nginx']),
         pmssUserWatchdogBackoffActive('fixtur01', 'lighttpd')];
-}
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

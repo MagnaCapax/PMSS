@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class AccountIntegrityTailCleanupSafetyTest extends InputObservationTestCase
 {
@@ -95,9 +96,8 @@ PHP));
                 [['/fixture/log', 'rb']], array_merge($events, ['read', 'close', 'mtime'])];
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            $this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$content, $limit]) {
+            $this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$content, $limit] = $case;
     caseStart([], null);
     $GLOBALS['modes'] = [];
     $GLOBALS['case'] = 'valid';
@@ -105,8 +105,6 @@ foreach ($cases as [$content, $limit]) {
     [$result, $caught, $live] = \pmssTestingStreamOperationCapture(
         __NAMESPACE__.'\\pmssAccountIntegrityTailRead', $GLOBALS['handles'], ['/fixture/log', $limit]);
     $rows[] = [$result, $caught, $live, $GLOBALS['modes'], $GLOBALS['events']];
-}
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

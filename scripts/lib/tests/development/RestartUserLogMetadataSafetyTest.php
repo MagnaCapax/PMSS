@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
 class RestartUserLogMetadataSafetyTest extends TextContainerTestCase
@@ -92,13 +93,12 @@ PHP));
     /** Exercise both existing and newly created targets for each independent pair of observations. */
     private function observe(array $cases): array
     {
-        return $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$opened, $linked]) foreach ([false, true] as $created) {
+        return $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$opened, $linked] = $case;
+foreach ([false, true] as $created) {
     $rows[] = auditObserve($opened, $linked, $created);
 }
-echo json_encode($rows);
-PHP);
+PHP));
     }
 
     /** Intercept scripts/lib/user/restartLog.php; only fixture-owned memory handles are opened. */

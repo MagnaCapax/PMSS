@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 /** Pipe setup faults use memory streams; no command or signal reaches the host. */
 class RuntimeCommandFailureCleanupSafetyTest extends InputObservationTestCase
@@ -88,9 +89,8 @@ function proc_close($process) { return releaseThenObserve('reap', $process, -1);
 PHP
             // Keep the real all-pipe cleanup traversal inside the process fixture.
             , ['caseKinds', 'operationCaptureAndClose', 'observe', 'processOpen', 'pipeOpen', 'releaseThenObserve'], ['commandProcess.php'])
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$case, $phases, $returnFalse])
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$case, $phases, $returnFalse] = $case;
 foreach (caseKinds($phases, $phases !== [], ' failure') as $type) {
     $GLOBALS['case'] = $case;
     $GLOBALS['returnFalse'] = $returnFalse;
@@ -111,7 +111,6 @@ foreach (caseKinds($phases, $phases !== [], ' failure') as $type) {
     $expected = $GLOBALS['faults']['reap'] ?? $GLOBALS['faults']['terminate'] ?? $expected;
     $rows[] = [$result, $caught === $expected, $live, $GLOBALS['events']];
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

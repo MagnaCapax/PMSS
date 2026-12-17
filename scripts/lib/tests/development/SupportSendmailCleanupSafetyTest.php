@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 /** Sendmail lifetime faults use memory streams without starting a mail process. */
 class SupportSendmailCleanupSafetyTest extends InputObservationTestCase
@@ -81,9 +82,8 @@ function proc_close($process) { return releaseThenObserve('reap', $process, $GLO
 PHP
         // Exercise the real pipe cleanup traversal alongside the transport.
             , ['caseKinds', 'launchRecord', 'observe', 'operationMessageTrace', 'pipeOpen', 'processOpen', 'releaseThenObserve'], ['envelope.php', 'sendmail.php'])
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$case, $phase, $reapType])
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$case, $phase, $reapType] = $case;
 foreach (caseKinds($phase === '' ? [] : [$phase], $phase !== '', ' failure') as $type) {
     $GLOBALS['case'] = $case;
     $GLOBALS['launch'] = $GLOBALS['write'] = null;
@@ -93,7 +93,6 @@ foreach (caseKinds($phase === '' ? [] : [$phase], $phase !== '', ' failure') as 
         ['/fixture/send mail', ['from' => 'sender@example.invalid', 'to' => 'support@example.invalid', 'data' => "message\n"]],
         $GLOBALS['faults']['reap'] ?? $GLOBALS['faults'][$phase] ?? null), 1), [$GLOBALS['launch'], $GLOBALS['write']]);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

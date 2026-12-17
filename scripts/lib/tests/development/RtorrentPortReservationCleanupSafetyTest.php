@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 /** Exercise scripts/lib/rtorrent/portReservation.php without allocating real ports or files. */
 class RtorrentPortReservationCleanupSafetyTest extends InputObservationTestCase
@@ -71,9 +72,8 @@ function unlink($path) {
 }
 PHP
             , ['caseKinds', 'observe', 'operationMessageTrace', 'pipeOpen', 'releaseThenObserve'])
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$case, $phase, $cleanupType])
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$case, $phase, $cleanupType] = $case;
 foreach (caseKinds($phase === '' ? [] : [$phase], $phase !== '', ' failure') as $type) {
     $GLOBALS['removed'] = [];
     $GLOBALS['open'] = null;
@@ -81,7 +81,6 @@ foreach (caseKinds($phase === '' ? [] : [$phase], $phase !== '', ' failure') as 
     $rows[] = array_merge(operationMessageTrace(__NAMESPACE__.'\\pmssRtorrentPortReserve',
         ['/fixture/ports', 'scgi', 4000, 4000], $GLOBALS['faults']['unlink'] ?? $GLOBALS['faults'][$phase] ?? null), [$GLOBALS['open'], $GLOBALS['removed']]);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

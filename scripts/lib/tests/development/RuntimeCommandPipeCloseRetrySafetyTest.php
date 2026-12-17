@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 /** Faults in scripts/lib/runtime/commandPipes.php use memory streams, never child processes. */
 class RuntimeCommandPipeCloseRetrySafetyTest extends LibraryFixtureTestCase
@@ -45,9 +46,8 @@ function fclose($handle) {
     }
     return $mode !== 'closed-false';
 }
-PHP).'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$results = [];
-foreach ($cases as [$mode, $slots, $errorFirst]) {
+PHP).\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$mode, $slots, $errorFirst] = $case;
     $GLOBALS['handles'] = $GLOBALS['events'] = $GLOBALS['failures'] = [];
     $GLOBALS['attempts'] = [0, 0, 0];
     foreach (range(0, 2) as $slot) {
@@ -63,10 +63,8 @@ foreach ($cases as [$mode, $slots, $errorFirst]) {
         $GLOBALS['handles'], [[null, $GLOBALS['handles'][0], $closed, $GLOBALS['handles'][1], $context, false, $GLOBALS['handles'][2]]]);
     $expected = $slots === [] || in_array($mode, ['closed-false', 'live-false'], true)
         ? null : $GLOBALS['failures'][$slots[0]][$mode === 'false-then-throw' ? 1 : 0];
-    $results[] = [$caught === $expected, $live, $GLOBALS['events'], $result, is_resource($context)];
-}
-echo json_encode($results);
-PHP));
+    $rows[] = [$caught === $expected, $live, $GLOBALS['events'], $result, is_resource($context)];
+PHP)));
     }
 
     /** A nonthrowing close that never retires its stream must fail after the bounded retry. */

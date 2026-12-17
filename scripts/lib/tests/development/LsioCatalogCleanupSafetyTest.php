@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 /** Catalog publication faults use simulated files, without changing a real snapshot. */
 class LsioCatalogCleanupSafetyTest extends InputObservationTestCase
@@ -63,19 +64,17 @@ function unlink($path) {
 }
 PHP
             , ['caseKinds'])
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$results = [];
-foreach ($cases as [$stage, $outcome, $cleanup, $body])
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$stage, $outcome, $cleanup, $body] = $case;
 foreach (caseKinds([$stage => 'publication failure'], $outcome === 'throw') as $kind) {
     $GLOBALS['cleanupFailure'] = in_array($cleanup, ['', 'false'], true) ? null : new $cleanup('cleanup failure');
     $GLOBALS['faults']['unlink'] = $GLOBALS['cleanupFailure'];
     $GLOBALS['temporaryExists'] = false; $GLOBALS['snapshot'] = 'previous';
     [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssLsioCatalogWrite', ['/fixture/catalog.php', $body]);
-    $results[] = [$result, $caught === ($GLOBALS['cleanupFailure'] ?? $GLOBALS['faults'][$stage]),
+    $rows[] = [$result, $caught === ($GLOBALS['cleanupFailure'] ?? $GLOBALS['faults'][$stage]),
         $caught === null ? null : $caught->getMessage(), $GLOBALS['temporaryExists'],
         $GLOBALS['snapshot'], $GLOBALS['events']];
 }
-echo json_encode($results);
-PHP));
+PHP)));
     }
 }

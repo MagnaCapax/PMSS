@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 /** File publication boundaries without creating files or installing AI tools. */
 class AiToolsAtomicWriteSafetyTest extends InputObservationTestCase
@@ -78,15 +79,13 @@ function rename($from, $to) {
 function is_file($path) { observe('inspect', [$path]); return $GLOBALS['temporary'] === $path; }
 function unlink($path) { observe('remove', [$path]); $GLOBALS['temporary'] = null; return true; }
 PHP
-            , ['caseKinds']).'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$results = [];
-foreach ($cases as [$path, $case, $fault])
+            , ['caseKinds']).\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$path, $case, $fault] = $case;
 foreach (caseKinds([$fault => 'publication fault'], $fault !== '') as $type) {
     $GLOBALS['temporary'] = null;
     [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssAiToolsCodexAtomicWrite', [$path, "payload\0bytes\n", 0750, 17, 23]);
-    $results[] = [$result, $caught === $GLOBALS['faults'][$fault], $GLOBALS['events'], $GLOBALS['temporary']];
+    $rows[] = [$result, $caught === $GLOBALS['faults'][$fault], $GLOBALS['events'], $GLOBALS['temporary']];
 }
-echo json_encode($results);
-PHP));
+PHP)));
     }
 }
