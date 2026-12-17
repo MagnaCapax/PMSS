@@ -2083,8 +2083,12 @@ function bootstrapMain(array $argv): void
     // See incident report: docs/incidents/2025-12-08-home-wipe-updateQuotas-listUsers.md
     $obsoleteQuotaCron = '/etc/cron.d/updateQuotas';
     if (file_exists($obsoleteQuotaCron) || is_link($obsoleteQuotaCron)) {
-        pmssRemoveFileFatal($obsoleteQuotaCron, 'legacy quota cron file');
-        logmsg('[INFO] Removed legacy updateQuotas cron entry to prevent quota-refresh regression');
+        if ($options['dry_run']) {
+            logmsg('[DRY RUN] Would remove legacy updateQuotas cron entry');
+        } else {
+            pmssRemoveFileFatal($obsoleteQuotaCron, 'legacy quota cron file');
+            logmsg('[INFO] Removed legacy updateQuotas cron entry to prevent quota-refresh regression');
+        }
     }
 
     $distUpgradeHelper = '/scripts/lib/update/distUpgrade.php';
