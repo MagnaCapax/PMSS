@@ -1,29 +1,28 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/storageHealth.php';
 
 /** Inventory boundary coverage for scripts/lib/storageHealth/deviceProbe.php. */
-class StorageHealthNvmePathSafetyTest extends InputObservationTestCase
+class StorageHealthNvmePathSafetyTest extends TextContainerTestCase
 {
     public function testMalformedPathValuesReturnUnavailableBeforeCommandLookup(): void
     {
-        $this->assertSame(array_fill(0, 56, null), $this->pmssRunInlinePhpJson(
+        // Objects are outside the inventory contract, even when they could supply a path.
+        $this->assertSame(array_fill(0, 56, null), $this->pmssRunTextContainerFixture(
             'namespace NvmePathValueFixture; require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function pmssCommandPath($command) { throw new \RuntimeException('Unexpected command lookup'); }
 PHP
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/deviceProbe.php',
-            'NvmePathValueFixture').<<<'PHP'
-// Objects are outside the inventory contract, even when they could supply a path.
-$capture = \pmssTestingTextContainerCapture('/dev/nvme0n1', static function ($values) {
+            'NvmePathValueFixture'), '/dev/nvme0n1', <<<'PHP'
     $results = [];
     set_error_handler(static function ($severity, $message, $file, $line): void {
         throw new \ErrorException($message, 0, $severity, $file, $line);
     });
     try {
-        foreach (array_merge([null], $values) as $value) {
+        foreach (array_merge([null], $containers) as $value) {
             foreach (\pmssTestingFieldMutations(['path' => '/dev/nvme0n1'],
                 ['path', 'kname', 'model', 'serial', 'rota', 'size'], [$value]) as [$field, $disk]) {
                 // Optional nulls remain valid; only the required path refuses null.
@@ -36,9 +35,7 @@ $capture = \pmssTestingTextContainerCapture('/dev/nvme0n1', static function ($va
         restore_error_handler();
     }
     return $results;
-}, 'Unexpected path conversion');
-echo json_encode($capture[0]);
-PHP));
+PHP, [], 'Unexpected path conversion')[0]);
     }
 
     public function testScalarAndNullMetadataKeepProbeArgumentsAndPayload(): void

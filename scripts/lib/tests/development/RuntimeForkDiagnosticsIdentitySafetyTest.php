@@ -2,14 +2,13 @@
 /** Verify identity probe evidence in scripts/lib/runtime/commandDiagnostics.php without host observations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-class RuntimeForkDiagnosticsIdentitySafetyTest extends InputObservationTestCase
+class RuntimeForkDiagnosticsIdentitySafetyTest extends TextContainerTestCase
 {
     public function testMalformedIdentitiesKeepValidSiblingsWithoutConversion(): void
     {
-        $result = $this->observe(<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('17', static function ($containers, $stream) {
+        $result = $this->observe($this->pmssTextContainerSource('17', <<<'PHP'
     $cases = ['null' => [null, null], 'false' => [false, null], 'true' => [true, null],
         'negative' => [-1, null], 'float' => [17.0, null], 'fraction' => [1.5, null],
         'inf' => [INF, null], 'negative-inf' => [-INF, null], 'nan' => [NAN, null],
@@ -26,9 +25,7 @@ echo json_encode(\pmssTestingTextContainerCapture('17', static function ($contai
         $rows[] = [$probe, $case, collect($values), $ids];
     }
     return [$rows, ftell($stream)];
-}));
-PHP
-        );
+PHP));
         $this->assertSame([true, false, 0, 0, 0], array_slice($result, 1));
         [$rows, $position] = $result[0];
         $this->assertSame(0, $position);

@@ -2,27 +2,24 @@
 /** Verify resource reader account guards before file or command access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once dirname(__DIR__, 2).'/resources/show.php';
 
-class ResourceReaderUserInputSafetyTest extends InputObservationTestCase
+class ResourceReaderUserInputSafetyTest extends TextContainerTestCase
 {
     public function testMalformedInputsNeverConvertOrReachReaders(): void
     {
         $expected = array_fill(0, 10, [['', true], []]);
         $expected[] = [0, true, 0];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->readerFixture().<<<'PHP'
-$capture = \pmssTestingTextContainerCapture('fixtur01', static function ($values, $stream) use ($stats, $empty) {
-    $values['context'] = stream_context_create();
+        $this->assertSame($expected, $this->pmssRunTextContainerFixture($this->readerFixture(), 'fixtur01', <<<'PHP'
+    $containers['context'] = stream_context_create();
     $rows = [];
-    foreach ($values as $user) $rows[] = operationObserve(static function () use ($stats, $user, $empty) {
+    foreach ($containers as $user) $rows[] = operationObserve(static function () use ($stats, $user, $empty) {
         return [$stats->getData($user), pmssResourceBuildReport('/fixture/stats', [$user]) === $empty];
     });
-    $rows[] = [$values['stringable']->calls, is_resource($stream), ftell($stream)];
+    $rows[] = [$containers['stringable']->calls, is_resource($stream), ftell($stream)];
     return $rows;
-}, 'Unexpected conversion');
-echo json_encode($capture[0]);
-PHP));
+PHP, ['$stats', '$empty'], 'Unexpected conversion')[0]);
     }
 
     public function testMalformedNeighboursCannotInterruptValidReportRows(): void

@@ -7,11 +7,18 @@ require_once __DIR__.'/InputObservationTestCase.php';
 abstract class TextContainerTestCase extends InputObservationTestCase
 {
     /** Keep scenarios, captured variable names and assertions local while sharing the callback and JSON envelope. */
-    protected function pmssRunTextContainerFixture(string $setup, string $text, string $scenario, array $captures = []): array
+    protected function pmssRunTextContainerFixture(string $setup, string $text, string $scenario,
+        array $captures = [], string $message = 'conversion fault'): array
     {
-        return $this->pmssRunInlinePhpJson($setup
-            .'echo json_encode(\\pmssTestingTextContainerCapture('.var_export($text, true)
+        return $this->pmssRunInlinePhpJson($setup.$this->pmssTextContainerSource($text, $scenario, $captures, $message));
+    }
+
+    /** Source-only callers retain their loader and warning timing; conversion fault messages remain verbatim. */
+    protected function pmssTextContainerSource(string $text, string $scenario,
+        array $captures = [], string $message = 'conversion fault'): string
+    {
+        return 'echo json_encode(\\pmssTestingTextContainerCapture('.var_export($text, true)
             .', static function ($containers, $stream)'.($captures === [] ? '' : ' use ('.implode(', ', $captures).')')
-            .' {'."\n".$scenario."\n}));");
+            .' {'."\n".$scenario."\n}, ".var_export($message, true).'));';
     }
 }

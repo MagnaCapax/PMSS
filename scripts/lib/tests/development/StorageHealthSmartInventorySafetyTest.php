@@ -36,12 +36,11 @@ PHP));
 
     public function testMalformedInventoryUsesUnreadableEntryBeforeAcquisition(): void
     {
-        $this->assertSame([array_fill(0, 65, [true, true]), true], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-$capture = \pmssTestingTextContainerCapture('/fixture/device', static function ($values, $stream) {
+        $this->assertSame([array_fill(0, 65, [true, true]), true], $this->pmssRunTextContainerFixture($this->fixtureScript(), '/fixture/device', <<<'PHP'
     $base = ['path' => '/fixture/device', 'kname' => 'fixture0', 'model' => 'Fixture',
         'serial' => 'fixture-serial', 'rota' => 0, 'size' => '1T'];
     $cases = [];
-    foreach ($values as $value) {
+    foreach ($containers as $value) {
         foreach (\pmssTestingFieldMutations($base, array_keys($base), [$value]) as [$field, $disk]) {
             $safe = $base;
             unset($safe[$field]);
@@ -65,14 +64,12 @@ $capture = \pmssTestingTextContainerCapture('/fixture/device', static function (
             $rows[] = [$entry === $expected, $events === []];
         }
         $untouched = is_resource($stream) && ftell($stream) === 0
-            && $values['stringable']->calls === 0 && $values['exception']->calls === 0 && $values['error']->calls === 0;
+            && $containers['stringable']->calls === 0 && $containers['exception']->calls === 0 && $containers['error']->calls === 0;
     } finally {
         restore_error_handler();
     }
     return [$rows, $untouched];
-}, 'Unexpected conversion');
-echo json_encode($capture[0]);
-PHP));
+PHP, [], 'Unexpected conversion')[0]);
     }
 
     public function testScalarConversionsAndNullDefaultsKeepCommandsAndPayloads(): void

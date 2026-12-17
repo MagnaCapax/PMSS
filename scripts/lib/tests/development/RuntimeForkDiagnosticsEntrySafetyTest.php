@@ -2,15 +2,13 @@
 /** Verify process-scan entries in scripts/lib/runtime/commandDiagnostics.php without host reads. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-class RuntimeForkDiagnosticsEntrySafetyTest extends InputObservationTestCase
+class RuntimeForkDiagnosticsEntrySafetyTest extends TextContainerTestCase
 {
     public function testMalformedDirectoryHandlesKeepTheUnavailableCountWithoutReadOrClose(): void
     {
-        $result = $this->observe(<<<'PHP'
-\PMSS\Testing\ProcessFixture\warningsThrow();
-echo json_encode(\pmssTestingTextContainerCapture('directory-handle', static function ($containers, $stream) {
+        $result = $this->observe('\\PMSS\\Testing\\ProcessFixture\\warningsThrow();'.$this->pmssTextContainerSource('directory-handle', <<<'PHP'
     // Live memory streams model valid directory handles in the ordinary scan cases.
     unset($containers['stream']);
     $context = stream_context_create();
@@ -23,16 +21,13 @@ echo json_encode(\pmssTestingTextContainerCapture('directory-handle', static fun
         if (scan(['17', '99']) !== $expected) $failures[] = $index;
     }
     return [$failures, ftell($stream), is_resource($context)];
-}));
-PHP
-        );
+PHP));
         $this->assertSame([[[], 0, true], true, false, 0, 0, 0], $result);
     }
 
     public function testMalformedEntriesDiscardPartialCountsWithoutConversionOrRetry(): void
     {
-        $result = $this->observe(<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('17', static function ($containers, $stream) {
+        $result = $this->observe($this->pmssTextContainerSource('17', <<<'PHP'
     $rows = [];
     foreach (array_merge([null, true, 0, 1, -1, 48, 57, 1.0, 1.5, INF, -INF, NAN, "\0"],
         iterator_to_array(\pmssTestingNulInsertions('17')), $containers) as $value) {
@@ -41,9 +36,7 @@ echo json_encode(\pmssTestingTextContainerCapture('17', static function ($contai
         $rows[] = scan(['17', $value, '99']);
     }
     return [$rows, ftell($stream)];
-}));
-PHP
-        );
+PHP));
         $pair = [$this->expected('n/a', ['open', 'read', 'close', 'cgroup'], ['99']),
             $this->expected('n/a', ['open', 'read', 'read', 'close', 'cgroup'], ['99'])];
         $this->assertSame([[array_merge(...array_fill(0, 25, $pair)), 0], true, false, 0, 0, 0], $result);
