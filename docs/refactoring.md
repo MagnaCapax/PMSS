@@ -2488,6 +2488,15 @@ Only this record changed. Documentation diff/whitespace review applies; no
 PHP/shell files or symbols changed. Tests remain on the testing VM/CI, and
 cooling-period and protected harness files remain unchanged.
 
+Numeric and size conversions in `runtime/values.php` require native `true`
+from numeric and finiteness validators before casts or publication. Malformed
+probe results retain the existing `null` fallback without consuming borrowed
+streams or invoking conversion hooks. Native numeric grammar, integer truncation,
+unit acceptance, rounding and overflow behavior remain unchanged (ADR 0220).
+`RuntimeNumericValidationEvidenceSafetyTest` intercepts these validators and
+covers malformed evidence, native results and throwable identity. Tests run on
+the testing machine; devbox checks changed-file PHP syntax only.
+
 The 2026-12-15 mode-3 runtime survey also checked storage benchmark execution,
 web configuration, rTorrent configuration, statistics collection/aggregation,
 backup orchestration and app installers beyond the recent-file candidates.

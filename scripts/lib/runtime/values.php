@@ -2,7 +2,7 @@
 /** Pure numeric and size transforms; loaded by environment.php. @license GPL-3.0-only */
 
 /** Preserve legacy numeric acceptance and native integer casts; callers own bounds and defaults. */
-function pmssNumericInt($value): ?int { return is_numeric($value) ? (int) $value : null; }
+function pmssNumericInt($value): ?int { return is_numeric($value) === true ? (int) $value : null; }
 
 /** Add parsed integers without float promotion; callers retain their unavailable/overflow policy. */
 function pmssIntAdd(?int $left, ?int $right): ?int
@@ -15,9 +15,10 @@ function pmssIntAdd(?int $left, ?int $right): ?int
 /** Parse numeric scalars without trimming strings or accepting non-finite conversions. */
 function pmssFiniteFloat($value): ?float
 {
-    if ((!is_int($value) && !is_float($value) && !is_string($value)) || !is_numeric($value)) return null;
+    // Unknown validator evidence cannot authorize conversion or certify finiteness.
+    if ((!is_int($value) && !is_float($value) && !is_string($value)) || is_numeric($value) !== true) return null;
     $number = (float) $value;
-    return is_finite($number) ? $number : null;
+    return is_finite($number) === true ? $number : null;
 }
 
 /** Accept finite, non-negative numeric scalars from telemetry and policy data. */
@@ -65,7 +66,7 @@ function pmssParseSizeToBytes(string $value, bool $wholeNumberOnly = false, bool
     $powers = ['' => 0, 'K' => 1, 'M' => 2, 'G' => 3, 'T' => 4, 'P' => 5, 'E' => 6];
     $bytes = (float) $matches[1] * pow(1024, $powers[strtoupper($matches[2])]);
     // Both decimal conversion and unit scaling can overflow; unavailable sizes stay nullable.
-    return is_finite($bytes) ? $bytes : null;
+    return is_finite($bytes) === true ? $bytes : null;
 }
 
 /** Preserve legacy MiB conversion and its nullable fallback for corrupt observations. */
@@ -78,9 +79,9 @@ function pmssParseSizeToMiB($value): ?int
     $raw = trim($raw);
     if ($raw === '' || $raw === 'infinity' || $raw === '0') return null;
     $bytes = preg_match('/^[0-9.]+\s*[KMG]?B?$/i', $raw) !== 1
-        ? (is_numeric($raw) ? (float) $raw : null) : pmssParseSizeToBytes($raw);
+        ? (is_numeric($raw) === true ? (float) $raw : null) : pmssParseSizeToBytes($raw);
     if ($bytes === null) return null;
     $mib = round($bytes / 1048576);
     // Check after rounding; the float minimum gives an exact exclusive upper bound.
-    return is_finite($mib) && $mib >= PHP_INT_MIN && $mib < -(float) PHP_INT_MIN ? (int) $mib : null;
+    return is_finite($mib) === true && $mib >= PHP_INT_MIN && $mib < -(float) PHP_INT_MIN ? (int) $mib : null;
 }
