@@ -92,10 +92,9 @@ PHP));
             [null, true, 3], [null, true, 3]], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach (['read' => ['file', 'link'], 'lock' => ['link', 'exists', 'file']] as $kind => $phases) {
-    foreach ($phases as $phase) foreach ([\RuntimeException::class, \Error::class] as $type) {
-        $failure = new $type($phase); $GLOBALS['faults'] = [$phase => $failure];
-        [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pathObserve', [$kind]);
-        $rows[] = [$result, $caught === $failure, count($GLOBALS['events'])];
+    foreach (operationFaultRows(array_combine($phases, $phases),
+        __NAMESPACE__.'\\pathObserve', [$kind]) as [$result, $identity, $events]) {
+        $rows[] = [$result, $identity, count($events)];
     }
 }
 echo json_encode($rows);
@@ -119,6 +118,6 @@ function invalidValues() {
         \pmssTestingStringableValue('0', new \RuntimeException('Unexpected conversion'))];
 }
 PHP
-        );
+            , ['observe', 'operationObserve', 'operationFaultRows']);
     }
 }

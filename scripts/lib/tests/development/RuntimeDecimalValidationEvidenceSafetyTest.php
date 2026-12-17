@@ -60,14 +60,9 @@ foreach (['pmssUnsignedDecimalIntParse', 'pmssEnvReadDigits'] as $reader) {
     // Only the environment reader acquires text before validation.
     $expected = $reader === 'pmssEnvReadDigits' ? [['get', 'PMSS_TEST_DECIMAL']] : [];
     $expected[] = ['digits', $raw];
-    foreach ([new \RuntimeException('digit validation fault'), new \Error('digit validation fault')] as $fault) {
-        $faults = ['digits' => $fault];
-        try {
-            operationObserve(__NAMESPACE__.'\\'.$reader, $arguments);
-            $failures[] = ['missing fault', $reader];
-        } catch (\Throwable $caught) {
-            if ($caught !== $fault || $events !== $expected) $failures[] = ['fault', $reader];
-        }
+    foreach (operationFaultRows(['digits' => 'digit validation fault'], __NAMESPACE__.'\\'.$reader,
+        $arguments) as [, $identity, $events]) {
+        if (!$identity || $events !== $expected) $failures[] = ['fault', $reader];
     }
 }
 echo json_encode($failures);
@@ -84,6 +79,6 @@ function ctype_digit($raw) {
     return observe(['digits', $raw], $GLOBALS['override'] ? $GLOBALS['evidence'] : \ctype_digit($raw), 'digits');
 }
 PHP
-            , ['observe', 'operationObserve'], ['values.php']);
+            , ['observe', 'operationObserve', 'operationFaultRows'], ['values.php']);
     }
 }

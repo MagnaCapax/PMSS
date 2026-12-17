@@ -13,7 +13,8 @@ final class RuntimeEnvironmentObservationSafetyTest extends TextContainerTestCas
 function getenv($key) { return observe(['get', $key], $GLOBALS['value'], 'get'); }
 function trim($value) { return observe(['trim', $value], \trim($value), 'trim'); }
 function ctype_digit($value) { return observe(['digits', $value], \ctype_digit($value), 'digits'); }
-PHP);
+PHP
+            , ['observe', 'operationObserve', 'operationFaultRows']);
     }
 
     /** A conversion-capable container must never supply an override or lose its borrowed resource. */
@@ -79,15 +80,12 @@ PHP));
         $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
 $failures = []; $value = '123';
 foreach (['pmssEnvTrimmed' => 'trim', 'pmssEnvReadDigits' => 'digits'] as $reader => $decoder) {
-    foreach (['get', $decoder] as $stage) foreach ([\RuntimeException::class, \Error::class] as $kind) {
-        $fault = new $kind('environment observation fault'); $faults = [$stage => $fault];
+    foreach (['get', $decoder] as $stage) {
         $expected = [['get', 'PMSS_TEST_OBSERVATION']];
         if ($stage === $decoder) $expected[] = [$decoder, '123'];
-        try {
-            operationObserve(__NAMESPACE__.'\\'.$reader, ['PMSS_TEST_OBSERVATION']);
-            $failures[] = ['missing fault', $reader, $stage, $kind];
-        } catch (\Throwable $caught) {
-            if ($caught !== $fault || $events !== $expected) $failures[] = [$reader, $stage, $kind];
+        foreach (operationFaultRows([$stage => 'environment observation fault'], __NAMESPACE__.'\\'.$reader,
+            ['PMSS_TEST_OBSERVATION']) as [, $identity, $events]) {
+            if (!$identity || $events !== $expected) $failures[] = [$reader, $stage];
         }
     }
 }

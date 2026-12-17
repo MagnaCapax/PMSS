@@ -95,14 +95,9 @@ foreach ([['pmssReadRegularFileDigits', ['/fixture/counter'], ['read', ['digits'
     ['pmssReadRegularFileInt', ['/fixture/counter', 97], ['read', ['digits', '0012']]],
     ['pmssMapSystemdIntProperties', [['Count' => '0012'], ['Count' => 'count'], ['Count' => 97]], [['digits', '0012']]],
     ['pmssSystemdTimeSpanUsec', ['12ms'], [['digits', '12ms']]]] as [$reader, $arguments, $expected]) {
-    foreach ([new \RuntimeException('digit fault'), new \Error('digit fault')] as $failure) {
-        $faults = ['digits' => $failure];
-        try {
-            operationObserve(__NAMESPACE__.'\\'.$reader, $arguments);
-            $failures[] = ['missing fault', $reader];
-        } catch (\Throwable $caught) {
-            if ($caught !== $failure || $events !== $expected) $failures[] = ['fault', $reader];
-        }
+    foreach (operationFaultRows(['digits' => 'digit fault'], __NAMESPACE__.'\\'.$reader,
+        $arguments) as [, $identity, $events]) {
+        if (!$identity || $events !== $expected) $failures[] = ['fault', $reader];
     }
 }
 echo json_encode($failures);
@@ -122,6 +117,7 @@ function ctype_digit($raw) {
     return observe(['digits', $raw], $GLOBALS['override'] ? $GLOBALS['evidence'] : \ctype_digit($raw), 'digits');
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP);
+PHP
+            , ['observe', 'operationObserve', 'operationFaultRows']);
     }
 }

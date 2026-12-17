@@ -20,7 +20,7 @@ $GLOBALS['available'] = $GLOBALS['assignStatus'] = true;
 $GLOBALS['status'] = 0;
 $GLOBALS['result'] = '';
 PHP
-            , ['caseKinds', 'observe', 'operationObserve']);
+            , ['observe', 'operationObserve', 'operationFaultRows']);
     }
 
     public function testMalformedExecutionCannotCertifySuccessOrConsumeInputs(): void
@@ -99,9 +99,9 @@ PHP));
         $this->assertSame([], $this->pmssRunInlinePhpJson(
             $this->fixtureScript().<<<'PHP'
 $failures = [];
-foreach (['runtime', 'execute'] as $phase) foreach (caseKinds([$phase => 'observation fault']) as $type) {
-    [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssSystemdUnitQuietStatus', ['is-active', 'fixture.service']);
-    if ($result !== null || $caught !== $GLOBALS['faults'][$phase]) $failures[] = [$phase, $type];
+foreach (operationFaultRows(array_fill_keys(['runtime', 'execute'], 'observation fault'),
+    __NAMESPACE__.'\\pmssSystemdUnitQuietStatus', ['is-active', 'fixture.service']) as [$result, $identity]) {
+    if ($result !== null || !$identity) $failures[] = 'observation fault';
 }
 echo json_encode($failures);
 PHP));

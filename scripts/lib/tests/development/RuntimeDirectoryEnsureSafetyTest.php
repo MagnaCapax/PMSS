@@ -81,11 +81,9 @@ PHP));
         $this->assertSame([[null, true, 1], [null, true, 1], [null, true, 2],
             [null, true, 2], [null, true, 3], [null, true, 3]], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
-foreach (['probe1', 'mkdir', 'probe2'] as $phase) foreach ([\RuntimeException::class, \Error::class] as $kind) {
-    $failure = new $kind($phase);
-    $GLOBALS['faults'] = [$phase => $failure];
-    [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\ensureObserve', [[false, true], false]);
-    $rows[] = [$result, $caught === $failure, count($GLOBALS['events'])];
+foreach (operationFaultRows(array_combine(['probe1', 'mkdir', 'probe2'], ['probe1', 'mkdir', 'probe2']),
+    __NAMESPACE__.'\\ensureObserve', [[false, true], false]) as [$result, $identity, $events]) {
+    $rows[] = [$result, $identity, count($events)];
 }
 echo json_encode($rows);
 PHP));
@@ -109,6 +107,6 @@ function invalidValues() {
         new \stdClass(), new class { public function __toString() { throw new \RuntimeException('Unexpected conversion'); } }];
 }
 PHP
-        );
+            , ['observe', 'operationObserve', 'operationFaultRows']);
     }
 }

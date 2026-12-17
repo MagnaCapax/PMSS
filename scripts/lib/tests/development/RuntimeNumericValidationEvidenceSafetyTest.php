@@ -78,14 +78,9 @@ foreach ([['pmssNumericInt', '12', 'numeric', ['numeric']],
     ['pmssParseSizeToBytes', '1MiB', 'finite', ['finite']],
     ['pmssParseSizeToMiB', '1048576e0', 'numeric', ['numeric']],
     ['pmssParseSizeToMiB', '1048576e0', 'finite', ['numeric', 'finite']]] as [$reader, $raw, $phase, $expected]) {
-    foreach ([new \RuntimeException('validation fault'), new \Error('validation fault')] as $failure) {
-        $faults = [$phase => $failure];
-        try {
-            operationObserve(__NAMESPACE__.'\\'.$reader, [$raw]);
-            $failures[] = ['missing fault', $reader];
-        } catch (\Throwable $caught) {
-            if ($caught !== $failure || $events !== $expected) $failures[] = ['fault', $reader];
-        }
+    foreach (operationFaultRows([$phase => 'validation fault'], __NAMESPACE__.'\\'.$reader,
+        [$raw]) as [, $identity, $events]) {
+        if (!$identity || $events !== $expected) $failures[] = ['fault', $reader];
     }
 }
 echo json_encode($failures);
@@ -103,6 +98,7 @@ function is_numeric($value) {
 function is_finite($value) {
     return observe('finite', $GLOBALS['probe'] === 'finite' ? $GLOBALS['evidence'] : \is_finite($value));
 }
-PHP);
+PHP
+            , ['observe', 'operationObserve', 'operationFaultRows']);
     }
 }

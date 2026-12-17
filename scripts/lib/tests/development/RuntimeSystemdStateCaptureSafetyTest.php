@@ -14,7 +14,8 @@ final class RuntimeSystemdStateCaptureSafetyTest extends TextContainerTestCase
 function is_dir($path) { return observe(['runtime', $path], $GLOBALS['available'], 'runtime'); }
 function shell_exec($command) { return observe(['capture', $command], $GLOBALS['state'], 'capture'); }
 $GLOBALS['available'] = true;
-PHP);
+PHP
+            , ['observe', 'operationObserve', 'operationFaultRows']);
     }
 
     public function testMalformedCapturesKeepEmptyFallbackWithoutConversionOrConsumption(): void
@@ -93,10 +94,9 @@ PHP));
             $this->fixtureScript().<<<'PHP'
 $failures = [];
 $GLOBALS['state'] = '';
-foreach (['is-active', 'is-enabled'] as $action) foreach ([\RuntimeException::class, \Error::class] as $type) {
-    $GLOBALS['faults']['capture'] = new $type('capture fault');
-    [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssSystemdUnitState', [$action, 'fixture.service']);
-    if ($result !== null || $caught !== $GLOBALS['faults']['capture']) $failures[] = [$action, $type];
+foreach (['is-active', 'is-enabled'] as $action) foreach (operationFaultRows(['capture' => 'capture fault'],
+    __NAMESPACE__.'\\pmssSystemdUnitState', [$action, 'fixture.service']) as [$result, $identity]) {
+    if ($result !== null || !$identity) $failures[] = $action;
 }
 echo json_encode($failures);
 PHP));
