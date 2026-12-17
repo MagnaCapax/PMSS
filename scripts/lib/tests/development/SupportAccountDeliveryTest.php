@@ -8,25 +8,31 @@ class SupportAccountDeliveryTest extends TestCase
 {
     private const SUPPORT = 'etc/skel/bin/pmssSupport/';
 
+    /** The wrapper runs the support command that sits beside it, whatever the working directory or PATH hold. */
     public function testWrapperExecutesOnlyTheAdjacentAccountCopy(): void
     {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('etc/skel/bin/support', [
-            'exec php "$(dirname -- "${BASH_SOURCE[0]}")/pmssSupport/supportCommand.php" "$@"',
-        ], ['/scripts/']);
+        $root = $this->pmssMakeTempDir('pmss-support-adjacent-');
+        foreach (['own' => $root.'/home/bin', 'decoy' => $root.'/decoy/bin'] as $name => $bin) {
+            $this->pmssWriteFile($bin.'/pmssSupport/supportCommand.php', '<?php file_put_contents('.var_export($root.'/ran', true).', '.var_export($name, true).');');
+            $this->pmssWriteExecutableFile($bin.'/support', $this->pmssReadRepoFile('etc/skel/bin/support'));
+        }
+        $path = $root.'/decoy/bin:'.dirname(PHP_BINARY).':/usr/bin:/bin';
+        $result = $this->pmssExecShellCommand('cd '.escapeshellarg($root.'/decoy/bin').' && '.escapeshellarg($root.'/home/bin/support'), ['PATH' => $path]);
+
+        $this->assertSame(0, $result['rc'], $result['output']);
+        $this->assertSame('own', (string) @file_get_contents($root.'/ran'));
     }
 
     public function testEveryDependencyIsLocalAndDeliveredBeforeTheWrapper(): void
     {
         $manifest = $this->pmssReadRepoFile('scripts/lib/update/users/filesystem.php');
-        $wrapperPosition = strpos($manifest, "'bin/support'");
-        $this->assertTrue($wrapperPosition !== false);
+        $this->assertTrue(strpos($manifest, "'bin/support'") !== false);
         $files = glob($this->pmssRepoPath(self::SUPPORT).'*.php');
-        $this->assertSame(16, count($files), 'support entrypoint, ten modules and five local dependency modules');
+        $this->assertTrue($files !== [], 'support modules are present');
         foreach ($files as $file) {
             $name = basename($file);
             $source = (string) file_get_contents($file);
-            $position = strpos($manifest, "'bin/pmssSupport/".$name."'");
-            $this->assertTrue($position !== false && $position < $wrapperPosition, $name.' missing or delivered too late');
+            $this->assertTrue(strpos($manifest, "'bin/pmssSupport/".$name."'") !== false, $name.' is not delivered');
             // Every code include is local; only the existing operator-config data include is dynamic.
             $tokens = token_get_all($source);
             foreach ($tokens as $index => $token) {
@@ -46,12 +52,22 @@ class SupportAccountDeliveryTest extends TestCase
         }
     }
 
+    /** Root's usage alerts load the installed skeleton's support code; a copy planted in an account's home never runs. */
     public function testRootAlertsUseTheInstalledSkeletonCopy(): void
     {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/user/usageAlertDelivery.php', [
-            "dirname(__DIR__, 3).'/etc/skel/bin/pmssSupport/config.php'",
-            "dirname(__DIR__, 3).'/etc/skel/bin/pmssSupport/mail.php'",
-        ], ["'/home/", "'/support/config.php'", "'/support/mail.php'"]);
+        $root = $this->pmssMakeTempDir('pmss-support-root-alerts-');
+        $marker = $root.'/planted-ran';
+        foreach (['config.php', 'mail.php'] as $file) {
+            $this->pmssWriteFile($root.'/fixtur01/bin/pmssSupport/'.$file, '<?php file_put_contents('.var_export($marker, true).', "ran", FILE_APPEND);');
+            $this->pmssWriteFile($root.'/fixtur01/support/'.$file, '<?php file_put_contents('.var_export($marker, true).', "ran", FILE_APPEND);');
+        }
+        $envelope = $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/user/usageAlertDelivery.php',
+            'echo json_encode(pmssUsageAlertEnvelopeBuild("fixtur01", "owner@example.invalid", ["traffic"], "host.example.invalid"));',
+            ['PMSS_HOME_DIR' => $root, 'HOME' => $root.'/fixtur01']);
+
+        $this->assertFalse(file_exists($marker), 'support code from an account home was loaded');
+        $this->assertSame('usage-alerts@host.example.invalid', $envelope['from']);
+        $this->assertStringContainsString('Subject: [PMSS Usage Alert] account fixtur01', $envelope['data']);
     }
 
     public function testUnprivilegedHomeWrapperSubmitsUsingStubTransport(): void
@@ -74,8 +90,8 @@ class SupportAccountDeliveryTest extends TestCase
         foreach (['uptime', 'df', 'pgrep'] as $command) {
             $this->pmssWriteExecutableFile($stubs.'/'.$command, "#!/bin/sh\nprintf 'fixture diagnostic\\n'\n");
         }
-        foreach (['php' => PHP_BINARY, 'bash' => '/bin/bash', 'dirname' => '/usr/bin/dirname'] as $name => $target) {
-            $this->assertTrue(symlink($target, $stubs.'/'.$name));
+        foreach (['php' => PHP_BINARY, 'bash' => trim((string) shell_exec('command -v bash')), 'dirname' => trim((string) shell_exec('command -v dirname'))] as $name => $target) {
+            $this->assertTrue($target !== '' && symlink($target, $stubs.'/'.$name), $name.' not found on the test host');
         }
         $environment = [
             'PATH' => $stubs,

@@ -56,15 +56,18 @@ class LighttpdUserFileWriteTest extends TestCase
         $home = $this->pmssEnsureDir($this->tempDir.'/account');
         $path = $this->pmssWriteFile($home.'/config', 'original');
         chmod($path, 0640);
-        chmod($home, 0555);
-        try {
-            $this->assertFalse(\pmssReplaceAccountFile($this->pmssCurrentOwner(), $home, $path, 'new', 0600));
-            clearstatcache(true, $path);
-            $this->assertSame('original', file_get_contents($path));
-            $this->assertSame(0640, fileperms($path) & 0777);
-        } finally {
-            chmod($home, 0755);
+        if (!function_exists('posix_setrlimit') || !function_exists('pcntl_signal')) {
+            throw new SkipTest('File-size fault injection requires POSIX and PCNTL');
         }
+        // A write that cannot complete (file-size limit, set in a child so root fails the same way) must keep the old file.
+        $script = 'require '.var_export(dirname(__DIR__, 2).'/lighttpd/userFileWrite.php', true).';'
+            .'if (!pcntl_signal(SIGXFSZ, SIG_IGN) || !posix_setrlimit(POSIX_RLIMIT_FSIZE, 2, 2)) { exit(2); }'
+            .'echo json_encode([pmssReplaceAccountFile('.var_export($this->pmssCurrentOwner(), true).', '.var_export($home, true).', '.var_export($path, true).', "new", 0600)]);';
+        $this->assertSame([false], $this->pmssRunInlinePhpJson($script));
+        clearstatcache(true, $path);
+        $this->assertSame('original', file_get_contents($path));
+        $this->assertSame(0640, fileperms($path) & 0777);
+        $this->assertSame([], glob($home.'/config.pmss-tmp-*'));
     }
 
     public function testAccountFileReplacementRejectsPathsOutsideHome(): void
@@ -176,11 +179,17 @@ class LighttpdUserFileWriteTest extends TestCase
         $home = $this->pmssEnsureDir($this->tempDir.'/account-timeout');
         $owner = $this->pmssCurrentOwner();
         $timedOut = false;
-        $started = microtime(true);
         $this->assertFalse(\pmssAccountPathRun($owner, $home, [$home.'/target'],
-            'exec 1>&- 2>&-; sleep 30', null, 1, $timedOut));
+            'exec 1>&- 2>&-; sleep 30.13', null, 1, $timedOut));
         $this->assertTrue($timedOut);
-        $this->assertTrue(microtime(true) - $started < 1 + PMSS_COMMAND_TIMEOUT_BACKSTOP_GRACE_SECONDS + 3);
+        // The command that outlived its limit is gone: nothing is still sleeping (a bounded wait for the exit to land).
+        $running = function (): array {
+            return array_filter(glob('/proc/[0-9]*/cmdline') ?: [], static function (string $file): bool {
+                return strpos((string) @file_get_contents($file), "sleep\0".'30.13') === 0;
+            });
+        };
+        for ($wait = 0; $wait < 50 && $running() !== []; ++$wait) usleep(100000);
+        $this->assertSame([], $running());
         $this->assertTrue(\pmssAccountPathRun($owner, $home, [$home.'/target'], 'true'));
         $this->assertTrue(\pmssAccountPathRun($owner, $home, [$home.'/target'],
             'cat > '.escapeshellarg($home.'/target'), 'bounded input', 1, $timedOut));
@@ -339,12 +348,13 @@ class LighttpdUserFileWriteTest extends TestCase
     {
         $home = $this->pmssEnsureDir($this->tempDir.'/account');
         $path = $this->pmssWriteFile($home.'/log', 'old');
-        $holder = proc_open('timeout --kill-after=1s 5s flock -x '.escapeshellarg($path).' sh -c '.escapeshellarg('echo ready; sleep 30'),
+        // A second process holds the lock for 20 seconds, far longer than the 1 second limit under test.
+        $hold = '$h = fopen($argv[1], "c"); flock($h, LOCK_EX); echo "ready\n"; sleep(20);';
+        $holder = proc_open(escapeshellarg(PHP_BINARY).' -r '.escapeshellarg($hold).' '.escapeshellarg($path),
             [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
         $this->assertTrue(is_resource($holder));
         try {
             $this->assertSame("ready\n", fgets($pipes[1]));
-            $start = microtime(true);
             $this->pmssWithEnv(['PMSS_TEST_MODE' => '1', 'PMSS_RUNTIME_DIR' => $this->tempDir,
                 'PMSS_WATCHDOG_TIMEOUT_TEST_SECONDS' => '1'], function () use ($home, $path): void {
                 $owner = $this->pmssCurrentOwner();
@@ -353,7 +363,8 @@ class LighttpdUserFileWriteTest extends TestCase
                 $this->assertTrue(\pmssUserWatchdogBackoffActive($owner, 'tracker-cleaner'));
                 $this->assertFalse(\pmssTrackerCleanerAccountLogAppend($owner, $home, $path, 'new'));
             });
-            $this->assertTrue(microtime(true) - $start < 1 + PMSS_COMMAND_TIMEOUT_BACKSTOP_GRACE_SECONDS + 3);
+            // The append gave up while the other process still held the lock.
+            $this->assertTrue(proc_get_status($holder)['running']);
             $this->assertSame('old', file_get_contents($path));
         } finally {
             fclose($pipes[1]);

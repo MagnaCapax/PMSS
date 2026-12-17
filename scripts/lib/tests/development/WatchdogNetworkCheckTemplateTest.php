@@ -15,103 +15,54 @@ class WatchdogNetworkCheckTemplateTest extends TestCase
         ]);
     }
 
+    /** The check fails only when every target stays silent: one answer, from any of them, ends it healthy at that target. */
     public function testNetworkCheckRequiresAllTargetsToFail(): void
     {
-        $this->pmssAssertRepoFileContainsAllStrings('etc/seedbox/config/template.watchdog.network-check.sh', [
-            'DEFAULT_GATEWAYS=$(ip -4 route show default',
-            'EXTERNAL_TARGETS="1.1.1.1 8.8.8.8"',
-            'TARGETS="$DEFAULT_GATEWAYS $EXTERNAL_TARGETS"',
-            'for ip in $TARGETS; do',
-            'if ping -c "$PING_COUNT" -W "$PING_TIMEOUT" "$ip" >/dev/null 2>&1; then',
-            'exit 0',
-        ]);
+        // The gateway, the first and the last external target answer in turn.
+        foreach ([1, 2, 3] as $answering) {
+            $root = $this->networkFixture();
+            $this->pmssWriteRelativeFile($root, 'ping-ok-call', (string) $answering);
+            $this->assertNetworkRun($root, 0, $answering);
+            $this->assertFalse(file_exists($root.'/pmss-watchdog-net-fail'), 'target '.$answering);
+        }
+        // Silence from all of them opens the failure window.
+        $root = $this->networkFixture();
+        $this->assertNetworkRun($root, 245, 6);
+        $this->assertTrue(file_exists($root.'/pmss-watchdog-net-fail'));
     }
 
+    /** A failure leaves its evidence: the window opening, the pressure and traffic readings, the sustained failure and the recovery, in the rotated log before syslog. */
     public function testNetworkCheckPreservesFailureEvidence(): void
     {
-        // The check can end in a reboot and /run is tmpfs, so the evidence has to reach
-        // syslog to survive the decision it makes. (Refs #916, Refs #669)
-        $this->pmssAssertRepoFileContainsAllStrings('etc/seedbox/config/template.watchdog.network-check.sh', [
-            'logger -t "$LOG_TAG"',
-            'failure window opened',
-            'SUSTAINED FAILURE',
-            'recovered on ${ip}',
-            'ping-binary-missing',
-        ]);
-    }
+        $root = $this->networkFixture();
+        $log = $root.'/checkNetworkWatchdog.log';
+        $this->assertNetworkRun($root, 245, 6);
+        $opened = (string) file_get_contents($log);
+        $this->assertTrue(preg_match('/^\S+ failure window opened; failed=3 \[\S+ \S+ \S+\] load=\[.*?\] uptime=\S+s psi_io_some_avg10=\S+ psi_cpu_some_avg10=\S+'
+            .' iface=fixture0 rx_bytes=\S+ tx_bytes=\S+ probe=\d+s$/m', $opened) === 1, $opened);
+        $this->assertSame(1, preg_match('/^\S+ diagnosis: /m', $opened));
+        // Syslog gets the line only once the rotated file holds it: the file survives the reboot the check may end in.
+        $this->assertStringContainsString('failure window opened', (string) file_get_contents($root.'/syslog.log'));
+        $this->assertStringContainsString('failure window opened', explode("=== end\n", (string) file_get_contents($root.'/evidence-at-syslog'))[0]);
 
-    public function testNetworkCheckRateLimitsItsOwnLogging(): void
-    {
-        // The daemon runs this every 10s against an 1800s window: without a rate limit
-        // a single window would write 180 lines into syslog.
-        $this->pmssAssertRepoFileContainsAllStrings('etc/seedbox/config/template.watchdog.network-check.sh', [
-            'LOG_INTERVAL=60',
-            'log_due() {',
-            'if log_due "$now"; then',
-        ]);
-    }
+        // Inside the window the daemon asks every 10 s: three runs add one progress line, not three.
+        unlink($root.'/pmss-watchdog-net-lastlog');
+        $this->pmssWriteRelativeFile($root, 'pmss-watchdog-net-fail', (string) (time() - 100));
+        foreach ([1, 2, 3] as $run) {
+            $this->assertNetworkRun($root, 245, 3);
+        }
+        $this->assertSame(1, substr_count((string) file_get_contents($log), ' failing for '));
 
-    public function testNetworkCheckGatesSustainedEvidenceUntilRecovery(): void
-    {
-        $template = $this->pmssAssertRepoFileContainsAndOmitsStrings('etc/seedbox/config/template.watchdog.network-check.sh', [
-            'SUSTAINED_FILE="/run/pmss-watchdog-net-sustained"',
-            'if [ ! -f "$SUSTAINED_FILE" ]; then',
-            'echo "$now" >"$SUSTAINED_FILE" 2>/dev/null || true',
-            'elif log_due "$now"; then',
-            'rm -f "$FAIL_FILE" "$LOG_STATE" "$SUSTAINED_FILE" 2>/dev/null || true',
-        ]);
-        $this->assertOrderedStrings(['if [ ! -f "$SUSTAINED_FILE" ]; then', 'log_line "SUSTAINED FAILURE',
-            'elif log_due "$now"; then', 'exit 1'], $template, '',
-            'The full sustained block must be gated while every sustained check still exits 1: ');
-    }
+        // Past the threshold the sustained failure is recorded once, with the route.
+        unlink($root.'/pmss-watchdog-net-lastlog');
+        $this->pmssWriteRelativeFile($root, 'pmss-watchdog-net-fail', (string) (time() - 1900));
+        $this->assertNetworkRun($root, 1, 6);
+        $this->assertSame(1, preg_match('/SUSTAINED FAILURE 19\d\ds >= 1800s; failed=3 \[\S+ \S+ \S+\] .* route=\[default via /', (string) file_get_contents($log)));
 
-    public function testNetworkCheckWritesRotatedEvidenceBeforeSyslog(): void
-    {
-        $template = $this->pmssAssertRepoFileContainsAndOmitsStrings('etc/seedbox/config/template.watchdog.network-check.sh',
-            ['EVIDENCE_LOG="/var/log/pmss/check']);
-        $this->assertOrderedStrings(['>>"$EVIDENCE_LOG" 2>/dev/null || true', 'logger -t "$LOG_TAG"'], $template, '',
-            'The rotated file must be the first evidence sink: ');
-    }
-
-    public function testNetworkCheckCapturesLocalDiscriminators(): void
-    {
-        $this->pmssAssertRepoFileContainsAllStrings('etc/seedbox/config/template.watchdog.network-check.sh', [
-            '/proc/pressure/io',
-            '/proc/pressure/cpu',
-            '$1 == "some" {sub(/^avg10=/, "", $2)',
-            'psi_io_some_avg10=${io_pressure:-?}',
-            'psi_cpu_some_avg10=${cpu_pressure:-?}',
-            '/sys/class/net/$iface/statistics/rx_bytes',
-            '/sys/class/net/$iface/statistics/tx_bytes',
-            'read -r PROBE_START _ </proc/uptime',
-            'read -r PROBE_END _ </proc/uptime',
-            'probe=${probe_seconds}s',
-            'command -v ping >/dev/null 2>&1 || return 0',
-        ]);
-    }
-
-    public function testNetworkCheckKeepsDateOffTheHealthyPath(): void
-    {
-        $template = $this->pmssReadRepoFile('etc/seedbox/config/template.watchdog.network-check.sh');
-        $ping = strpos($template, 'if ping -c "$PING_COUNT" -W "$PING_TIMEOUT" "$ip" >/dev/null 2>&1; then');
-        $recovery = strpos($template, 'if [ -n "$first" ]; then', $ping);
-        $date = strpos($template, 'now=$(date +%s)');
-        $this->assertTrue($ping !== false && $recovery !== false && $date > $recovery);
-        $this->assertStringNotContainsString('date', substr($template, $ping, $recovery - $ping));
-        $this->assertStringContainsString("now=\$(date +%s)\nprobe_finished\n\nif [ -n \"\$first\" ]; then", $template);
-    }
-
-    public function testNetworkCheckBudgetsEachEvidenceCollector(): void
-    {
-        $this->pmssAssertRepoFileContainsAllStrings('etc/seedbox/config/template.watchdog.network-check.sh', [
-            'EVIDENCE_BUDGET=20',
-            "host_snapshot() {\n\tif ! within_budget; then",
-            "for ip in \$TARGETS; do\n\t\tif ! within_budget; then",
-            'snapshot=skipped runtime=${runtime}s probe=${probe_seconds}s',
-            'budget-exhausted',
-            "if within_budget; then\n\t\t\t\troute=",
-            'rm -f "$SUSTAINED_FILE" 2>/dev/null || true',
-        ]);
+        // The second target answers: the window closes with the targets that failed before it.
+        $this->pmssWriteRelativeFile($root, 'ping-ok-call', '2');
+        $this->assertNetworkRun($root, 0, 2);
+        $this->assertSame(1, preg_match('/ recovered on \S+ after 19\d\ds; failed first: \[\S+\] /', (string) file_get_contents($log)));
     }
 
     public function testNetworkCheckFailureWindowAndRecoveryInShell(): void
@@ -185,7 +136,7 @@ class WatchdogNetworkCheckTemplateTest extends TestCase
         $template = $this->pmssReadRepoFile('etc/seedbox/config/template.watchdog.network-check.sh');
         $this->pmssWriteFiles($root, [
             'check.sh' => str_replace(['/run/', '/var/log/pmss', '/proc/uptime'], [$root.'/', $root, $root.'/uptime'], $template),
-            'uptime' => "100.00 0\n", 'ping-exit' => '1', 'stop-after' => '0',
+            'uptime' => "100.00 0\n", 'ping-exit' => '1', 'stop-after' => '0', 'ping-ok-call' => '0',
         ]);
         $prefix = "#!/bin/sh\nroot=".escapeshellarg($root)."\n";
         $this->pmssWriteExecutableFiles($root.'/bin', ['ping' => $prefix.<<<'SH'
@@ -194,12 +145,14 @@ count=$((count + 1))
 echo "$count" >"$root/ping-calls"
 read -r stop_after <"$root/stop-after"
 if [ "$count" -eq "$stop_after" ]; then echo '120.00 0' >"$root/uptime"; fi
+read -r ok_call <"$root/ping-ok-call"
+if [ "$count" -eq "$ok_call" ]; then echo 'stub ping'; exit 0; fi
 read -r status <"$root/ping-exit"
 echo 'stub ping'
 exit "$status"
 SH,
             'ip' => $prefix."echo ip >>\"\$root/ip-calls\"\necho 'default via 192.0.2.1 dev fixture0'\n",
-            'logger' => "#!/bin/sh\nexit 0\n",
+            'logger' => $prefix."printf '%s\\n' \"\$*\" >>\"\$root/syslog.log\"\n{ cat \"\$root/checkNetworkWatchdog.log\"; echo '=== end'; } >>\"\$root/evidence-at-syslog\" 2>/dev/null\nexit 0\n",
             'date' => $prefix."echo date >>\"\$root/date-calls\"\nexec /bin/date \"\$@\"\n"]);
         return $root;
     }
@@ -214,18 +167,4 @@ SH,
         $this->assertSame($expectedPings, (int) file_get_contents($root.'/ping-calls'));
     }
 
-    public function testNetworkCheckKeepsTransientExitUntilThreshold(): void
-    {
-        $template = $this->pmssReadRepoFile('etc/seedbox/config/template.watchdog.network-check.sh');
-
-        $thresholdFailure = strpos($template, 'if [ "$elapsed" -ge "$FAIL_THRESHOLD" ]; then');
-        $failureExit = strpos($template, 'exit 1');
-        $transientExit = strrpos($template, 'exit 245');
-
-        $this->assertTrue($thresholdFailure !== false, 'Network check must keep the sustained-failure threshold.');
-        $this->assertTrue($failureExit !== false, 'Network check must still fail after the sustained threshold.');
-        $this->assertTrue($transientExit !== false, 'Network check must keep watchdog EDONTKNOW exit 245.');
-        $this->assertTrue($thresholdFailure < $failureExit, 'Watchdog failure must stay behind the threshold.');
-        $this->assertTrue($failureExit < $transientExit, 'Transient exit must remain the default before threshold failure.');
-    }
 }

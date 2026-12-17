@@ -6,17 +6,17 @@ require_once dirname(__DIR__, 2).'/rtorrentPortReservationsReconcile.php';
 
 class rtorrentConfigCreateConfigTest extends TestCase
 {
-    private function skipIfLocalnetPresent(string $label): void
+    /** A config directory without a localnet file, so a host's own file never changes what createConfig renders. */
+    private function configDirWithoutLocalnet(): string
     {
-        if (is_readable('/etc/seedbox/config/localnet')) {
-            throw new SkipTest('localnet config present on host; skipping rtorrentConfig '.$label.' test');
-        }
+        $dir = $this->pmssMakeTempDir('pmss-rtorrent-config-');
+        $this->pmssTrackEnvOverrides(['PMSS_SEEDBOX_CONFIG_DIR' => $dir]);
+        return $dir;
     }
 
     public function testCreateConfigRendersTemplateReplacements(): void
     {
-        // createConfig() touches this real path when present; keep dev tests hermetic.
-        $this->skipIfLocalnetPresent('render');
+        $configDir = $this->configDirWithoutLocalnet();
 
         $resourceConfig = [
             'ramBlock' => 250,
@@ -74,11 +74,15 @@ class rtorrentConfigCreateConfigTest extends TestCase
         $defaults = new \rtorrentConfig(['custom' => true], "min=##minimumPeers\nmax=##maximumPeers\nus=##uploadSlots\nusg=##uploadSlotsGlobal\n");
         $defaultResult = $defaults->createConfig($input);
         $this->assertEquals("min=24\nmax=128\nus=28\nusg=168\n", $defaultResult['configFile']);
+
+        // A localnet file in the config directory adds the filter line at the end and changes nothing else.
+        $this->pmssWriteFile($configDir.'/localnet', "fixture\n");
+        $this->assertSame($expected."\n".PMSS_RTORRENT_LOCALNET, $cfg->createConfig($input)['configFile']);
     }
 
     public function testCreateConfigDoesNotRenderUnsupportedPortTokens(): void
     {
-        $this->skipIfLocalnetPresent('unsupported port tokens');
+        $this->configDirWithoutLocalnet();
         $cfg = new \rtorrentConfig([
             'ramBlock' => 250,
             'peers' => ['minimum' => 1, 'maximum' => 2],
@@ -118,7 +122,7 @@ class rtorrentConfigCreateConfigTest extends TestCase
 
     public function testCreateConfigAppliesMemoryHeadroomGuardrails(): void
     {
-        $this->skipIfLocalnetPresent('memory guardrail');
+        $this->configDirWithoutLocalnet();
 
         $resourceConfig = [
             'ramBlock' => 250,
@@ -166,7 +170,7 @@ class rtorrentConfigCreateConfigTest extends TestCase
 
     public function testCreateConfigReservesOnlyMissingScgiPort(): void
     {
-        $this->skipIfLocalnetPresent('port default');
+        $this->configDirWithoutLocalnet();
 
         $cfg = new class([
             'ramBlock' => 250,
@@ -198,6 +202,7 @@ class rtorrentConfigCreateConfigTest extends TestCase
 
     public function testCreateConfigKeepsRenderingSilent(): void
     {
+        $this->configDirWithoutLocalnet();
         $cfg = new \rtorrentConfig([
             'ramBlock' => 250,
             'peers' => ['minimum' => 1, 'maximum' => 2],
@@ -424,16 +429,17 @@ class rtorrentConfigCreateConfigTest extends TestCase
     public function testPortReservationSkipsOccupiedFilesAndCreatesExclusiveReservation(): void
     {
         $portRoot = $this->pmssMakeTempDir('pmss-rtorrent-ports-');
-        $this->pmssWriteRelativeFile($portRoot, 'scgi/4000', '');
+        // Every slot of the range but the last is taken: the free one is the only answer, whether the random picks find it or the scan does.
+        for ($slot = 4000; $slot < 5999; $slot++) {
+            $this->pmssWriteRelativeFile($portRoot, 'scgi/'.$slot, '');
+        }
         $cfg = $this->rtorrentPortReservationFixture($portRoot);
 
-        // This seed draws the occupied slot for all 16 random attempts, exercising fallback.
-        srand(21860);
-        $port = $cfg->reservePrivatePort('scgi', 4000, 4001);
+        $port = $cfg->reservePrivatePort('scgi', 4000, 5999);
 
-        $this->assertEquals(4001, $port);
-        $this->assertTrue(is_file($portRoot.'/scgi/4001'), 'expected reservation file to be created');
-        $this->assertFalse(is_link($portRoot.'/scgi/4001'), 'reservation file must not be a symlink');
+        $this->assertEquals(5999, $port);
+        $this->assertTrue(is_file($portRoot.'/scgi/5999'), 'expected reservation file to be created');
+        $this->assertFalse(is_link($portRoot.'/scgi/5999'), 'reservation file must not be a symlink');
     }
 
     public function testPortReservationRefusesExhaustedOrSymlinkedRange(): void
@@ -468,7 +474,7 @@ class rtorrentConfigCreateConfigTest extends TestCase
 
     public function testCreateConfigKeepsSuccessfulTransactionalReservations(): void
     {
-        $this->skipIfLocalnetPresent('reservation success');
+        $this->configDirWithoutLocalnet();
         $portRoot = $this->pmssMakeTempDir('pmss-rtorrent-transaction-');
         $cfg = $this->rtorrentTransactionalFixture($portRoot, null);
 
@@ -485,9 +491,10 @@ class rtorrentConfigCreateConfigTest extends TestCase
     public function testCreateConfigIgnoresFullUnusedPortPools(): void
     {
         $portRoot = $this->pmssMakeTempDir('pmss-rtorrent-full-ports-');
-        foreach (['dht' => [24001, 44000], 'listen' => [44001, 64000]] as $type => $range) {
+        // Old dht and listen markers stay as they are; nothing reserves from those pools any more.
+        foreach (['dht' => 24001, 'listen' => 44001] as $type => $first) {
             $this->pmssEnsureDir($portRoot.'/'.$type);
-            for ($port = $range[0]; $port <= $range[1]; $port++) {
+            for ($port = $first; $port < $first + 50; $port++) {
                 $this->pmssWriteRelativeFile($portRoot, $type.'/'.$port, '');
             }
         }
@@ -499,8 +506,8 @@ class rtorrentConfigCreateConfigTest extends TestCase
         $this->assertSame(1, count(glob($portRoot.'/scgi/*')));
         $this->assertFalse(isset($result['config']['dhtPort']));
         $this->assertFalse(isset($result['config']['listenPort']));
-        $this->assertSame(20000, count(glob($portRoot.'/dht/*')));
-        $this->assertSame(20000, count(glob($portRoot.'/listen/*')));
+        $this->assertSame(50, count(glob($portRoot.'/dht/*')));
+        $this->assertSame(50, count(glob($portRoot.'/listen/*')));
     }
 
     public function testReservationReusableKeepsOnlyStoredPortsWithLiveMarkers(): void
@@ -540,7 +547,7 @@ class rtorrentConfigCreateConfigTest extends TestCase
 
     public function testCreateConfigReconfigureKeepsReservedPortsWithoutNewMarkers(): void
     {
-        $this->skipIfLocalnetPresent('reconfigure port reuse');
+        $this->configDirWithoutLocalnet();
         $portRoot = $this->pmssMakeTempDir('pmss-rtorrent-reconfigure-');
         $cfg = $this->rtorrentTransactionalFixture($portRoot, null);
         $first = $cfg->createConfig(['ram' => 500, 'pex' => 'auto', 'dht' => 'auto']);

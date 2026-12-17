@@ -10,6 +10,9 @@ require_once dirname(__DIR__, 2).'/update/services/quota.php';
  */
 final class QuotaFixEnforcementRestoreTest extends TestCase
 {
+    /** The child ends as soon as its signal handler exits; the loop is only an upper bound of 30 seconds. */
+    private const WAIT_FOR_SIGNAL = 'for ($wait = 0; $wait < 600; ++$wait) { usleep(50000); }';
+
     public function testRestoreRunsQuotaonAndClearsOnlyStaleCheckFiles(): void
     {
         $mount = realpath($this->pmssMakeTempDir('pmss-quota-restore-mount-'));
@@ -97,11 +100,10 @@ final class QuotaFixEnforcementRestoreTest extends TestCase
     public function testTerminationSignalRestoresBeforeTheProcessEnds(): void
     {
         if (!function_exists('pcntl_signal') || !function_exists('posix_kill')) {
-            $this->assertTrue(true, 'without pcntl only the shutdown path exists, covered above');
-            return;
+            throw new SkipTest('Signal restore needs pcntl and posix; without them only the shutdown path exists, covered above');
         }
         // The deadline kill is SIGTERM; PHP would otherwise die on it without running shutdown functions.
-        $result = $this->armedChild('posix_kill(getmypid(), SIGTERM); usleep(500000); echo "NOT_REACHED\n";');
+        $result = $this->armedChild('posix_kill(getmypid(), SIGTERM); '.self::WAIT_FOR_SIGNAL.' echo "NOT_REACHED\n";');
 
         $this->assertSame(128 + 15, $result['rc']);
         $this->assertSame(1, substr_count($result['output'], 'RESTORED'));
@@ -121,11 +123,10 @@ final class QuotaFixEnforcementRestoreTest extends TestCase
     public function testInterruptionSignalsOtherThanSigtermAlsoRestore(): void
     {
         if (!function_exists('pcntl_signal') || !function_exists('posix_kill')) {
-            $this->assertTrue(true, 'without pcntl only the shutdown path exists');
-            return;
+            throw new SkipTest('Signal restore needs pcntl and posix; without them only the shutdown path exists');
         }
         foreach (['SIGINT' => 2, 'SIGHUP' => 1] as $name => $number) {
-            $result = $this->armedChild('posix_kill(getmypid(), '.$name.'); usleep(500000); echo "NOT_REACHED\n";');
+            $result = $this->armedChild('posix_kill(getmypid(), '.$name.'); '.self::WAIT_FOR_SIGNAL.' echo "NOT_REACHED\n";');
 
             $this->assertSame(128 + $number, $result['rc'], $name);
             $this->assertSame(1, substr_count($result['output'], 'RESTORED'), $name);
@@ -136,13 +137,12 @@ final class QuotaFixEnforcementRestoreTest extends TestCase
     public function testASecondSignalDuringTheRestoreDoesNotCutItShort(): void
     {
         if (!function_exists('pcntl_signal') || !function_exists('posix_kill')) {
-            $this->assertTrue(true, 'without pcntl only the shutdown path exists');
-            return;
+            throw new SkipTest('Signal restore needs pcntl and posix; without them only the shutdown path exists');
         }
         // The update step's watchdog and its coreutils backstop can each signal; the restore must finish.
         $result = $this->armedChild(
-            'posix_kill(getmypid(), SIGTERM); usleep(500000);',
-            'posix_kill(getmypid(), SIGTERM); posix_kill(getmypid(), SIGHUP); usleep(200000); echo "RESTORED\n";'
+            'posix_kill(getmypid(), SIGTERM); '.self::WAIT_FOR_SIGNAL,
+            'posix_kill(getmypid(), SIGTERM); posix_kill(getmypid(), SIGHUP); pcntl_signal_dispatch(); echo "RESTORED\n";'
         );
 
         $this->assertSame(143, $result['rc']);
@@ -227,14 +227,5 @@ final class QuotaFixEnforcementRestoreTest extends TestCase
         $this->assertTrue($first['ok'] && $second['ok']);
         $this->assertSame(['quotaon -av', 'quotaon -av'], $commands);
         $this->assertSame([], glob($mount.'/aquota*new'));
-    }
-
-    public function testExistingHostsLoadTheRestoreThroughTheUnchangedQuotaFacade(): void
-    {
-        // update-step2 and install.sh reach quotaFix through the facade; an older caller must still resolve it.
-        $this->assertTrue(function_exists('pmssQuotaFixRestoreArm'));
-        $this->assertTrue(function_exists('pmssQuotaFixEnforcementRestore'));
-        $this->assertTrue(function_exists('pmssQuotaFixCheckCommands'), 'existing facade functions are still loaded');
-        $this->assertStringContainsString("require_once __DIR__.'/../../quota/restore.php';", $this->pmssReadRepoFile('scripts/lib/update/services/quota.php'));
     }
 }

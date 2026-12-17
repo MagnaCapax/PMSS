@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once dirname(__DIR__, 2).'/nginxConfig/userConfigsGenerate.php';
+require_once dirname(__DIR__, 2).'/nginxUserHosts.php';
 require_once dirname(__DIR__, 2).'/user/identity.php';
 require_once __DIR__.'/../common/TestCase.php';
 
@@ -325,22 +326,24 @@ PHP;
         $this->assertSame(1, \pmssCreateNginxConfigLegacyDelugeWebPort($homeDir, 'fixtur01'));
     }
 
+    /** A link planted where the generator writes (the public vhost, the user route) is never written through: the file it points to keeps its content. */
     public function testGeneratorUsesGuardedWriterForNginxOutputs(): void
     {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/nginxConfig/userConfigsGenerate.php', [
-            "require_once __DIR__.'/userConfigsReconcile.php';",
-            'function pmssCreateNginxConfigWriteFile(string $path, string $content, string $user, string $label): bool',
-            'pmssWriteManagedFile($path, $content, \'root\', \'root\', 0640)',
-            'pmssCreateNginxConfigReconcileStaleUserFiles($thisUser, $ctx, $writtenPaths);',
-        ]);
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/nginxConfig/userConfigsReconcile.php', [
-            "require_once __DIR__.'/../lighttpd/userFileWrite.php';",
-            'function pmssCreateNginxConfigRemoveFile(string $path, string $user, string $label): bool',
-        ]);
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/nginxConfig/userConfigsGenerate.php', [], [
-            'file_put_contents($subdomainConfigDir',
-            'file_put_contents("/etc/nginx/users/',
-            '@unlink("/etc/nginx/users/',
-        ]);
+        foreach (['conf.d/pmss-user-fixtur01.conf', 'users/fixtur01'] as $output) {
+            $base = $this->pmssMakeTempDir('pmss-nginx-link-');
+            $this->pmssWriteFiles($base.'/home/fixtur01', ['.rtorrent.rc' => "schedule = test\n", '.lighttpd.conf' => "server.port = 12345\n"]);
+            $this->pmssWriteFile($base.'/ports/lighttpd-fixtur01', "12345\n");
+            $outside = $this->pmssWriteFile($base.'/outside', "keep\n");
+            $this->pmssEnsureDir($base.'/users');
+            $this->pmssEnsureDir($base.'/conf.d');
+            $this->pmssCreateSymlinkOrSkip($outside, $base.'/'.$output);
+            $ctx = ['homeBase' => $base.'/home', 'runtimePortDir' => $base.'/ports', 'nginxUsersDir' => $base.'/users', 'subdomainConfigDir' => $base.'/conf.d',
+                'subdomainEnabled' => true, 'subdomainBase' => 'example.test', 'userTemplate' => 'active ##username ##serverPort',
+                'publicSubdomainTemplate' => 'public ##host## ##port##'];
+
+            $this->assertSame(PMSS_NGINX_USER_CONFIG_WRITE_FAILED, \pmssCreateNginxConfigGenerateUser('fixtur01', $ctx, false), $output);
+            $this->assertSame("keep\n", file_get_contents($outside), $output);
+            $this->assertTrue(is_link($base.'/'.$output), $output);
+        }
     }
 }

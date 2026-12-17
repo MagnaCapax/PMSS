@@ -31,34 +31,44 @@ final class AddUserPostProvisionTest extends TestCase
         $this->assertSame(['message' => 'off; preinstall skipped'], \pmssAddUserOpenClawSwitch(false, $user, $home));
     }
 
+    /** A node without the skeleton installer still creates ordinary accounts: a missing or linked installer is not loaded. */
     public function testOpenClawSkeletonInstallerIsLoadedOnlyWhenTheProfileIsUsed(): void
     {
-        // A node without the skeleton installer must still create ordinary accounts.
-        $source = $this->pmssReadRepoFile('scripts/lib/user/add/openclaw.php');
-        // The only require sits inside the loader, after the missing-file guard.
-        $this->assertOrderedStrings(['function pmssAddUserOpenClawInstallerLoad',
-            'if (!is_file($installer) || is_link($installer)) return false;', 'require_once $installer;'], $source);
-        $this->assertSame(1, substr_count($source, 'require_once'.' $installer;') + substr_count($source, "require_once dirname(__DIR__, 4)"));
+        $stub = "<?php\nfile_put_contents(__DIR__.'/loaded', 'yes');\ndefine('OC_REQUIRED_FILES', 60000);\nfunction ocQuotaFileHeadroom(\$q) { return null; }\n";
+        $results = [];
+        foreach (['missing', 'symlink', 'regular'] as $case) {
+            // The loader finds the installer relative to its own file, so it runs from a copy at the same depth.
+            $root = $this->pmssMakeTempDir('pmss-openclaw-loader-');
+            $copy = $this->pmssWriteFile($root.'/scripts/lib/user/add/openclaw.php', $this->pmssReadRepoFile('scripts/lib/user/add/openclaw.php'));
+            $this->pmssWriteFile($root.'/scripts/lib/user/serviceLaunch.php', '<?php');
+            if ($case === 'regular') $this->pmssWriteFile($root.'/etc/skel/bin/install-openclaw', $stub);
+            if ($case === 'symlink') {
+                $this->pmssWriteFile($root.'/elsewhere/install-openclaw', $stub);
+                $this->pmssEnsureDir($root.'/etc/skel/bin');
+                $this->assertTrue(symlink($root.'/elsewhere/install-openclaw', $root.'/etc/skel/bin/install-openclaw'));
+            }
+            $loaded = $this->pmssRunInlinePhpJson('require '.var_export($copy, true).'; echo json_encode([pmssAddUserOpenClawInstallerLoad()]);');
+            $results[$case] = [$loaded[0], file_exists($root.'/etc/skel/bin/loaded') || file_exists($root.'/elsewhere/loaded')];
+        }
+        $this->assertSame(['missing' => [false, false], 'symlink' => [false, false], 'regular' => [true, true]], $results);
     }
 
     protected function pmssTempDirFixtureArguments(): array { return ['tempDir', 'pmss-add-user-bonus-']; }
 
-    public function testTrafficSeedingDelegatesToSharedStorageHelper(): void
-    {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/user/add/postProvision.php', [
-            "pmssTrafficSeedInitialState(\$user['name'], dirname(\$homePath), null, 'logProvisionMessage')",
-            "logProvisionMessage('Seeded traffic files with zero values')",
-        ], ['pmssTrafficWriteFile(', 'pmssEnsureSafeDir($runtimeStatsDir, 0755)']);
-    }
-
+    /** Provisioning seeds the quota file through the shared refresher and runs no find, chmod or chown over the account. */
     public function testQuotaMetadataStepsSelectRegularFileEntry(): void
     {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/user/add/postProvision.php', [
-            "runProvisionStep('Seed quota file', 'php /scripts/cron/updateQuotas.php')",
-        ], [
-            'find %s -maxdepth 0 -type f -links 1 -exec chmod 640 {} +',
-            'find %s -maxdepth 0 -type f -links 1 -exec chown -h %s {} +',
-        ]);
+        $steps = $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/user/add/postProvision.php',
+            'function runProvisionStep($label, $command) { $GLOBALS["steps"][] = [$label, $command]; return 0; }'
+            .' function logProvisionMessage($message) {}'
+            .' pmssAddUserPostProvision(["name" => "fixtur01"], getenv("TEST_HOME")); echo json_encode($steps);',
+            ['TEST_HOME' => $this->tempDir.'/fixtur01', 'PMSS_RUNTIME_DIR' => $this->tempDir.'/runtime', 'PMSS_CONFIG_DIR' => $this->tempDir.'/config']);
+
+        $this->assertSame(['Queue permissions fix', 'Seed quota file'], array_column($steps, 0));
+        $this->assertStringContainsString('/cron/updateQuotas.php', $steps[1][1]);
+        foreach ($steps as $step) {
+            $this->assertSame(0, preg_match('/\b(?:chmod|chown|find)\b/', $step[1]), $step[0].': '.$step[1]);
+        }
     }
 
     public function testBonusQuotaPersistenceIsOptionalAtomicAndSymlinkSafe(): void

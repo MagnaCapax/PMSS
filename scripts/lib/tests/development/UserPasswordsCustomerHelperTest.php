@@ -44,15 +44,6 @@ final class UserPasswordsCustomerHelperTest extends TestCase
         $this->assertLocalclientPassword('', $link);
     }
 
-    public function testCustomerHelperKeepsRotationInsideCustomerTree(): void
-    {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings(
-            'etc/skel/www/userPasswords.php',
-            ['function pmssDelugeServicePasswordRotate'],
-            ["require_once '/scripts", 'require_once "/scripts']
-        );
-    }
-
     public function testRotateDelugeServicePasswordUpdatesAuthAndWebUiTogether(): void
     {
         $homeRoot = $this->pmssTrackHomeRoot($this->pmssMakeTempDir('pmss-deluge-home-'));
@@ -81,14 +72,5 @@ final class UserPasswordsCustomerHelperTest extends TestCase
         $this->assertTrue(is_array($parsed));
         $this->assertStringContainsString("localclient:{$rotated}:10\n", (string) file_get_contents($authPath));
         $this->assertSame(sha1($parsed['config']['pwd_salt'].$rotated), $parsed['config']['pwd_sha1']);
-    }
-
-    public function testWelcomePageGatesRotateFormOnRotateHelper(): void
-    {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings(
-            'etc/skel/www/welcome.php',
-            ["'delugePasswordCanRotate' => \$delugeState['canRotate']", 'if ($delugePasswordCanRotate)', "\$canRotate = function_exists('pmssDelugeServicePasswordRotate')", 'pmssDelugeServicePasswordRotate((string) $username)'],
-            ['if ($delugePasswordHelpersAvailable) {']
-        );
     }
 }

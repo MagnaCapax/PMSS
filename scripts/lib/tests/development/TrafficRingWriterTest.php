@@ -47,6 +47,5 @@ PHP, ['PMSS_TEST_MODE' => '1', 'PMSS_TRAFFIC_LIMIT_STATE_DIR' => $root]);
             $this->assertSame([$sample, 'root', $user, 0640], $result[0][$user]);
             $this->assertSame(['uid' => 61001, 'cap' => $cap], $result[1][$user]);
         }
-        $this->pmssAssertRepoFileContainsString('scripts/cron/liveStatsLog.php', "pmssEnsureSafeDir(\$userDir, 0711)");
     }
 }

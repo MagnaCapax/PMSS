@@ -8,22 +8,6 @@ class PanelSessionLighttpdConfigTest extends TestCase
     /** Fixed worker limits for generated lighttpd configurations. */
     private const RESOURCES = ['maxProcs' => 2, 'children' => 6];
 
-    private function legacyRender(string $template, string $user = 'fixtur01'): string
-    {
-        $config = str_replace(
-            ["##username", "##serverPort", "##rclonePort", "##qbittorrentPort", "##PMSS_WEBDAV_WWW_POLICY##", "##PMSS_TRANSMISSION_PROXY##", "##PMSS_AGENT_WEB_LOGIN_REQUIRE##"],
-            [$user, 31234, 32345, 33456, \pmssWebdavWwwPolicyBlock($user), '', \pmssAgentWebLoginRequireSuffix($user)],
-            $template
-        );
-        $config = preg_replace(
-            ['/("max-procs"\s*=>\s*)[0-9]+/', '/("PHP_FCGI_CHILDREN"\s*=>\s*")[0-9]+(")/'],
-            ['${1}2', '${1}6${2}'],
-            $config,
-            1
-        );
-        return \pmssClampLighttpdBandwidthLimits(is_string($config) ? $config : $template);
-    }
-
     private function render(string $template, array $panelSessionLogin = []): string
     {
         return \pmssLighttpdRenderUserConfig(
@@ -31,32 +15,14 @@ class PanelSessionLighttpdConfigTest extends TestCase
         );
     }
 
-    public function testPanelSessionDisabledRenderIsByteIdenticalToLegacyRenderer(): void
+    /** With the panel session login off (by default, or switched off), the account's lighttpd config is the basic-auth one: no gate, no external auth. */
+    public function testPanelSessionDisabledRenderCarriesNoPanelSessionLogin(): void
     {
         $template = $this->pmssReadRepoFile('etc/seedbox/config/template.lighttpd');
-        $expected = $this->legacyRender($template);
-        // The panel's existing auth policy now also covers these default account mounts.
-        $expected .= "\n".<<<'LIGHTTPD'
-# The existing panel zone authenticates before Authorization is cleared.
-$HTTP["url"] =~ "^/user-fixtur01/pikkumies/" {
-    setenv.set-request-header = ( "Authorization" => "" )
-    proxy.server = ( "" => (( "socket" => "/home/fixtur01/.mcxPikkumies/pikkumies/local/ui/ui.sock" )) )
-    proxy.header = ( "upgrade" => "enable", "map-urlpath" => ( "/user-fixtur01/pikkumies/" => "/" ) )
-    server.max-read-idle = 3600
-    server.max-write-idle = 3600
-}
-$HTTP["url"] =~ "^/user-fixtur01/pikkumies-hermes/" {
-    setenv.set-request-header = ( "Authorization" => "" )
-    setenv.set-request-header += ( "X-Forwarded-Prefix" => "/user-fixtur01/pikkumies-hermes" )
-    proxy.server = ( "" => (( "socket" => "/home/fixtur01/.mcxPikkumies/pikkumies/local/ui/hermes/ui.sock" )) )
-    proxy.header = ( "upgrade" => "enable", "map-urlpath" => ( "/user-fixtur01/pikkumies-hermes/" => "/" ) )
-    server.max-read-idle = 3600
-    server.max-write-idle = 3600
-}
-LIGHTTPD;
+        $default = $this->render($template);
         foreach ([[], ['enabled' => false, 'moduleLoadable' => true, 'gatePath' => '/tmp/unused.lua', 'gateExists' => true]] as $options) {
             $rendered = $this->render($template, $options);
-            $this->assertSame($expected, $rendered, 'panelSessionLogin off must not change generated lighttpd config');
+            $this->assertSame($default, $rendered, 'panelSessionLogin off must not change generated lighttpd config');
             $this->assertStringContainsAndOmitsStrings(
                 ['"/user-fixtur01/"', '"/webdav-fixtur01/"', '"method" => "basic"'],
                 ['mod_magnet', 'magnet.attract-raw-url-to', 'auth.extern-authn', 'panelSessionLogin.php'],
@@ -64,7 +30,6 @@ LIGHTTPD;
             );
         }
     }
-
     public function testPanelSessionEnabledWithoutModuleKeepsBasicOnlyConfig(): void
     {
         $template = $this->pmssReadRepoFile('etc/seedbox/config/template.lighttpd');

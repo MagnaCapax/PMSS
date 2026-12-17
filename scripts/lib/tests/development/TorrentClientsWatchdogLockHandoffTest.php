@@ -23,6 +23,9 @@ final class TorrentClientsWatchdogLockHandoffTest extends TestCase
 
     public function testBackgroundDaemonStartedWithTheDescriptorClosedDoesNotHoldTheLock(): void
     {
+        if (trim((string) shell_exec('command -v flock')) === '') {
+            throw new SkipTest('flock(1) is required for the descriptor hand-off check');
+        }
         $dir = $this->pmssMakeTempDir('pmss-watchdog-lock-');
         $lock = $dir.'/transmission.lock';
         $pidFile = $dir.'/daemon.pid';
@@ -33,7 +36,7 @@ final class TorrentClientsWatchdogLockHandoffTest extends TestCase
             $result = $this->pmssExecShellCommand('flock -n '.escapeshellarg($lock).' true', [], '');
             $this->assertSame($label === 'closed' ? 0 : 1, $result['rc'], $label.': lock state after the watchdog shell exits');
             $pid = (int) trim((string) @file_get_contents($pidFile));
-            if ($pid > 1) posix_kill($pid, SIGKILL);
+            if ($pid > 1) posix_kill($pid, 9);
             usleep(100000);
         }
     }

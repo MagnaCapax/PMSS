@@ -1,13 +1,13 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/user/add/cli.php';
 require_once dirname(__DIR__, 2).'/user/add/userConfigApply.php';
 require_once dirname(__DIR__, 2).'/user/userConfigRuntime.php';
 
 /** GPU policy uses the existing operator CLI and durable payload, never home markers. */
-class GpuEnabledConfigTest extends TestCase
+class GpuEnabledConfigTest extends LibraryFixtureTestCase
 {
     public function testGpuOptionUsesTheDockerBooleanVocabularyAndRejectsMalformedValues(): void
     {
@@ -88,13 +88,50 @@ class GpuEnabledConfigTest extends TestCase
         }
     }
 
+    /**
+     * Run the reconfiguration for fixtur01 with the store, the account lookup and the GPU policy applier replaced by recorders.
+     *
+     * @return array{0:array<int,string>,1:string} the order of what happened, and everything printed
+     */
+    private function reconfigure(array $argv, bool $storeAccepts): array
+    {
+        $lib = dirname(__DIR__, 2);
+        $script = $this->pmssLibraryFixture('GpuReconfigureFixture', 'scripts/lib/user/userConfigPrepare.php', <<<'PHP'
+require_once LIB.'/user/add/cli.php';
+require_once LIB.'/user/add/userConfigApply.php';
+require_once LIB.'/user/userConfigRuntime.php';
+class UserConfigStore {
+    public function get($name) { return ['ramMiB' => 1024, 'quota' => 200]; }
+    public function applyFallbacks($name, $payload) { return $payload; }
+    public function persist($name, $payload) { $GLOBALS['events'][] = 'persist'; return getenv('STORE_ACCEPTS') === '1'; }
+}
+function pmssPasswdEntryLookup($name) { $GLOBALS['events'][] = 'lookup'; return ['uid' => 1234, 'gid' => 1234, 'dir' => '/home/fixtur01']; }
+function pmssUserAccountLookup($name) { return null; }
+function file_exists($path) { return $path === '/home/fixtur01' || \file_exists($path); }
+function pmssUserConfigApplyGpuPolicy($name, $existing, $payload) { $GLOBALS['events'][] = 'apply gpuEnabled='.json_encode($payload['gpuEnabled'] ?? null); }
+function pmssCliExitWithStderr($message, $code) { fwrite(STDERR, $message); exit($code); }
+$GLOBALS['events'] = [];
+register_shutdown_function(static function () { fwrite(STDOUT, "\nEVENTS ".json_encode($GLOBALS['events'])); });
+PHP
+            )."pmssUserConfigPrepare(".var_export($argv, true).');';
+        $run = $this->pmssExecInlinePhpWithTempStderr(str_replace('LIB', var_export($lib, true), $script), ['STORE_ACCEPTS' => $storeAccepts ? '1' : '0']);
+        $this->assertTrue(preg_match('/\nEVENTS (.*)\z/s', $run['result']['output'], $m) === 1, $run['result']['output']);
+        return [json_decode($m[1], true), $run['result']['output'].file_get_contents($run['stderrPath'])];
+    }
+
+    /** The GPU option is checked before the account is looked up, and the policy is applied only once the store has taken the new setting. */
     public function testReconfigureParsesBeforeLookupAndAppliesOnlyAfterSuccessfulPersistence(): void
     {
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/lib/user/userConfigPrepare.php', [
-            "'gpu-enabled'", 'pmssUserConfigParseGpuEnabledOption', '|| $gpuEnabled !== null',
-            "pmssPasswdEntryLookup(\$user['name'])", 'array_fill_keys(array_keys($explicitResourceOverrides), true), $dockerEnabled, $gpuEnabled)',
-            "if (!\$store->persist(\$user['name'], \$payload))", 'pmssCliExitWithStderr("Error: failed to persist user config',
-            "pmssUserConfigApplyGpuPolicy(\$user['name'], \$existing, \$payload)",
-        ]);
+        $argv = ['userConfig.php', 'fixtur01', '1024', '200'];
+        [$events, $output] = $this->reconfigure(array_merge($argv, ['--gpu-enabled=sometimes']), true);
+        $this->assertSame([], $events, 'a bad value must stop before the account is looked up');
+        $this->assertStringContainsString('--gpu-enabled', $output);
+
+        [$events, $output] = $this->reconfigure(array_merge($argv, ['--gpu-enabled=false']), true);
+        $this->assertSame(['lookup', 'persist', 'apply gpuEnabled=false'], $events, $output);
+
+        [$events, $output] = $this->reconfigure(array_merge($argv, ['--gpu-enabled=false']), false);
+        $this->assertSame(['lookup', 'persist'], $events, 'a refused store write must not reach the device policy');
+        $this->assertStringContainsString('failed to persist user config', $output);
     }
 }

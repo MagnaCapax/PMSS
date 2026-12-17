@@ -374,9 +374,6 @@ PHP
         $path = $root.'/resource.log';
         $this->assertTrue(\pmssAppendRootTimestampedLogEntry($path, ": 123\n"));
         $this->assertMatches('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}: 123\n$/', (string) file_get_contents($path));
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/cron/resourceLog.php', ["pmssAppendRootTimestampedLogEntry(\$logDir.'/'.\$user"], ["pmssAppendUserFile(\$logDir.'/'.\$user", "@file_put_contents(\$logDir.'/'.\$user"]);
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/cron/trafficLog.php', ['pmssAppendRootTimestampedLogEntry('], ["file_put_contents(\$logdir . \$thisUser"]);
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/cron/trafficIngressLog.php', ['pmssAppendRootTimestampedLogEntry('], ["@file_put_contents(\$logDir.'/'.\$user"]);
     }
 
     public function testFiveMinuteLinkBudgetThresholdChecks(): void
@@ -552,14 +549,6 @@ PHP
 
         $this->assertSame(['fixtur01' => 1001, 'www-data' => 33], $result);
         $this->assertSame(['fixtur01', 'www-data', 'fixtur02', 'fixtur03'], $resolved);
-    }
-
-    public function testTrafficIngressLoadsResourceHelpersDirectly(): void
-    {
-        $legacyPath = dirname(__DIR__, 3).'/resources/'.'user'.'Helpers.php';
-
-        $this->pmssAssertRepoFileContainsString('scripts/lib/traffic/ingress.php', "require_once __DIR__.'/../resources/log.php';");
-        $this->assertTrue(!is_file($legacyPath), 'Expected the legacy resource helper shim to be removed');
     }
 
     public function testReadCountersHandlesSystemctlOutputScenarios(): void

@@ -100,13 +100,4 @@ class AgenticRefactorScopeClaimTest extends TestCase
         // every cron run for this reason); a non-empty list must still be appended, normalized.
         $this->assertStringContainsAllStrings(["empty: rc=0 exec=[codex exec]\n", 'yolo: rc=0 exec=[codex exec -c approval_policy=\"never\"]'], $output);
     }
-
-    public function testLauncherUsesSharedScopeClaimHelperOnly(): void
-    {
-        $launcher = $this->pmssReadRepoFile('development/agentic-refactor.sh')
-            .$this->pmssReadRepoFile('development/lib/refactor-context.sh');
-
-        $this->assertStringContainsAndOmitsStrings(['codex_scope_claim_filter_candidates'], ['candidate-files.filtered.txt', 'pmss_refactor'.'_key='], $launcher);
-        $this->pmssAssertRepoFileContainsString('development/lib/codex-common.sh', 'codex_scope_claim_filter_candidates()');
-    }
 }

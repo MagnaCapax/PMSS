@@ -1,70 +1,112 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-class addUserQbittorrentPasswordSyncTest extends TestCase
+class addUserQbittorrentPasswordSyncTest extends LibraryFixtureTestCase
 {
-    public function testProvisioningRequiresPasswordHelperLibrary(): void
+    /** Provisioning runs the user-config phase; the account's qBittorrent.conf is created by one of its steps. */
+    private function runConfigPhase(string $password): array
     {
-        $this->pmssAssertRepoFileContainsString('scripts/lib/user/add/userConfigApply.php', "require_once __DIR__.'/../qbittorrent.php';");
+        $home = $this->pmssMakeTempDir('pmss-add-qbt-');
+        $conf = $home.'/fixtur01/.config/qBittorrent/qBittorrent.conf';
+        $script = $this->pmssLibraryFixture('AddUserQbtFixture', 'scripts/lib/user/add/userConfigApply.php', <<<'PHP'
+class users { public function addUser($name, $payload) {} }
+function pmssEnsureIntelRenderNodeDenies($logger) {}
+function is_file($path) { return \is_file($path) || $path === '/etc/nginx/users/fixtur01'; }
+function logProvisionMessage($message) { $GLOBALS['steps'][] = $message; }
+function runProvisionStep($description, $command) { $GLOBALS['steps'][] = $description; return 0; }
+function pmssAddUserRunRequiredProvisionStep($description, $command, $failure, $code) {
+    $GLOBALS['steps'][] = $description;
+    // What the user-config tool leaves behind: the file with the upstream defaults.
+    @mkdir(dirname(getenv('CONF')), 0755, true);
+    file_put_contents(getenv('CONF'), "[Preferences]\nWebUI\\Port=8080\n");
+}
+PHP).<<<'PHP'
+$GLOBALS['steps'] = [];
+pmssAddUserUserConfigApply(new users(), ['name' => 'fixtur01', 'password' => getenv('ACCOUNT_PASSWORD'), 'memory' => 1024, 'quota' => 1000], '/fixture/home');
+echo json_encode(['steps' => $GLOBALS['steps'], 'conf' => (string) @file_get_contents(getenv('CONF'))]);
+PHP;
+        return $this->pmssRunInlinePhpJson($script, ['PMSS_HOME_DIR' => $home, 'CONF' => $conf, 'ACCOUNT_PASSWORD' => $password], '2>&1');
     }
 
+    /** The account's password, as a qBittorrent PBKDF2 hash, is in the config once provisioning has applied the user configuration. */
     public function testProvisioningSyncsQbittorrentPasswordAfterUserConfig(): void
     {
-        $source = $this->pmssReadRepoFile('scripts/lib/user/add/userConfigApply.php');
-
-        $this->assertStringContainsString('pmssAddUserRunRequiredProvisionStep(', $source,
-            'addUser provisioning must still use the required user config step helper');
-        $this->assertOrderedStrings([
-            "'Apply user configuration'",
-            'pmssUpdateQbittorrentPassword($user[\'name\'], $user[\'password\'])',
-        ], $source, '', 'qBittorrent password sync must happen after userConfig creates qBittorrent.conf: ');
+        $result = $this->runConfigPhase('account-password-1');
+        $this->assertTrue(preg_match('/WebUI\\\\Password_PBKDF2="?@ByteArray\(([A-Za-z0-9+\/=]+):([A-Za-z0-9+\/=]+)\)/', $result['conf'], $m) === 1, $result['conf']);
+        foreach (['account-password-1' => true, 'adminadmin' => false] as $password => $matches) {
+            $this->assertSame($matches, hash_equals(base64_decode($m[2]), hash_pbkdf2('sha512', $password, base64_decode($m[1]), 100000, 64, true)), $password);
+        }
+        $this->assertSame('Synced qBittorrent password', end($result['steps']));
+        $this->assertTrue(array_search('Apply user configuration', $result['steps'], true) < count($result['steps']) - 1);
     }
 
+    /** Services start only after the user-config phase, which is the one that stores the password. */
     public function testQbittorrentPasswordSyncStillRunsBeforeServiceStartup(): void
     {
-        $applySource = $this->pmssReadRepoFile('scripts/lib/user/add/userConfigApply.php');
-        $addUserSource = $this->pmssReadRepoFile('scripts/addUser.php');
-
-        $syncPos = strpos($applySource, 'pmssUpdateQbittorrentPassword($user[\'name\'], $user[\'password\'])');
-        $returnPos = strrpos($applySource, '}');
-
-        $this->assertTrue($syncPos !== false, 'qBittorrent password sync hook must exist');
-        $this->assertTrue($returnPos !== false, 'userConfigApply helper must remain readable');
-        $this->assertTrue($syncPos < $returnPos, 'qBittorrent password sync must stay inside the user config phase');
+        // addUser.php runs as root against the whole host, so its call order is read; the phase itself is run above.
         $this->assertOrderedStrings([
             'pmssAddUserUserConfigApply($userDb, $user, $homePath);',
             'array_merge($appStartSteps',
-        ], $addUserSource, '', 'user config must finish before service startup: ');
+        ], $this->pmssReadRepoFile('scripts/addUser.php'), '', 'user config must finish before service startup: ');
     }
 
+    /** The welcome page never shows the upstream default password and tells the customer to set their own. */
     public function testWelcomePageNoLongerAdvertisesLegacyAdminadminPassword(): void
     {
-        $legacyPassword = 'admin'.'admin';
-
-        $this->pmssAssertRepoFileNotContainsString('etc/skel/www/welcome.php', $legacyPassword, 'welcome page must not advertise the legacy qBittorrent password');
-        $this->pmssAssertRepoFileContainsString('etc/skel/www/welcome.php', 'set a separate WebUI password');
+        // An account whose tree has no configure page still gets the older welcome page, which lists the app passwords itself.
+        $page = $this->pmssWithCustomerPanelRender(function (string $home, callable $render): string {
+            $this->assertTrue(unlink($home.'/www/configure.php'));
+            return $render('welcome.php', ['minBytes' => 5000, 'query' => ''])['stdout'];
+        });
+        $this->assertStringContainsString('set a separate WebUI password', $page);
+        $this->assertStringNotContainsString('admin'.'admin', $page);
     }
 
+    /** Run the customer qBittorrent endpoint for a start request against an account whose config holds the given lines. */
+    private function requestQbittorrentStart(string $configLines, ?string $postedPassword): array
+    {
+        $home = $this->pmssMakeTempDir('pmss-qbt-frontend-');
+        foreach (glob($this->pmssRepoPath('etc/skel/www').'/*.php') as $file) {
+            $this->pmssWriteFile($home.'/www/'.basename($file), (string) file_get_contents($file));
+        }
+        // Only the request plumbing is replaced: the toggle reports instead of starting a daemon.
+        $this->pmssWriteFile($home.'/www/scriptsInc.php', <<<'PHP'
+<?php
+require_once __DIR__.'/scriptsIncFiles.php';
+require_once __DIR__.'/scriptsIncAppProcess.php';
+function pmssFrontendActionRequest() { return 'start'; }
+function pmssFrontendPostActionRequired() {}
+function pmssFrontendToggleAction($file, $start, $stop) { echo 'TOGGLED'; }
+PHP
+        );
+        $conf = $this->pmssWriteFile($home.'/.config/qBittorrent/qBittorrent.conf', "[Preferences]\nGeneral\\Locale=en\n".$configLines);
+        chmod($conf, 0600);
+        $run = $this->pmssExecArgvCommand([PHP_BINARY, '-r', '$_SERVER["REQUEST_METHOD"] = "POST"; $_POST = '
+            .($postedPassword === null ? '[]' : var_export(['qbittorrentPassword' => $postedPassword], true)).';'
+            .' ob_start(); register_shutdown_function(function () { echo json_encode([http_response_code(), ob_get_clean()]); }); require '.var_export($home.'/www/qbittorrent.php', true).';'],
+            ['HOME' => $home], '2>/dev/null');
+        return [$this->pmssDecodeJsonArray($run['output'], $run['output']), (string) file_get_contents($conf)];
+    }
+
+    /** A start without a stored WebUI password asks for one (428), stores it as a PBKDF2 hash, and leaves an account that has one alone. */
     public function testQbittorrentFrontendRequestsPasswordOnlyWhenHashIsMissing(): void
     {
-        $this->pmssAssertRepoFileContainsOrderedStrings('etc/skel/www/qbittorrent.php', [
-            "\$action = pmssFrontendActionRequest();",
-            'pmssQbittorrentFrontendPasswordSync($action);',
-            'pmssFrontendToggleAction(',
-        ]);
-        $this->pmssAssertRepoFileContainsOrderedStrings('etc/skel/www/qbittorrent.php', [
-            "isset(\$_POST['qbittorrentPassword'])",
-            "http_response_code(428);",
-            "'WebUI\\\\Password_PBKDF2'",
-            'hash_pbkdf2(',
-        ]);
-        $this->pmssAssertRepoFileNotContainsString(
-            'etc/skel/www/qbittorrent.php',
-            "require_once '/scripts/",
-            'customer qBittorrent endpoint must stay self-contained in the customer tree'
-        );
+        [$answer, $conf] = $this->requestQbittorrentStart('', null);
+        $this->assertSame([428, 'qBittorrent WebUI password sync required'], $answer);
+        $this->assertStringNotContainsString('Password_PBKDF2', $conf);
+
+        [$answer, $conf] = $this->requestQbittorrentStart('', 'webui-password-1');
+        $this->assertSame('TOGGLED', $answer[1]);
+        $this->assertTrue(preg_match('/WebUI\\\\Password_PBKDF2="?@ByteArray\(([A-Za-z0-9+\/=]+):([A-Za-z0-9+\/=]+)\)/', $conf, $m) === 1, $conf);
+        $this->assertTrue(hash_equals(base64_decode($m[2]), hash_pbkdf2('sha512', 'webui-password-1', base64_decode($m[1]), 100000, 64, true)));
+        $this->assertStringNotContainsString('webui-password-1', $conf);
+
+        $stored = "WebUI\\Password_PBKDF2=\"@ByteArray(".base64_encode(str_repeat('s', 16)).':'.base64_encode(str_repeat('h', 64)).")\"\n";
+        [$answer, $after] = $this->requestQbittorrentStart($stored, 'another-password');
+        $this->assertSame([200, 'TOGGLED'], [$answer[0] === false ? 200 : $answer[0], $answer[1]]);
+        $this->assertStringContainsString($stored, $after);
     }
 
     public function testWelcomeRetriesQbittorrentStartWithPasswordPost(): void

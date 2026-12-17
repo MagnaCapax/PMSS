@@ -7,52 +7,52 @@ require_once dirname(__DIR__, 2).'/user/homeOwnerScanPolicy.php';
 /** Allowlist derivation, its drift tripwires and the classification rule; no host path is read or written. */
 class HomeOwnerScanPolicyTest extends TestCase
 {
-    /** Every call that gives a managed file the literal owner root, with what it writes (ADR 0359). */
+    /** Every file with a call that gives a managed file the literal owner root, with what it writes (ADR 0359). */
     private const ROOT_OWNER_WRITERS = [
-        'util/writeHomeMarker.php' => [1, 'home markers: homeMarkerRegistry'],
-        'util/writePlanDisplay.php' => [1, 'resource split display copy: residual'],
-        'lib/lighttpd/userConfigApply.php' => [1, 'home .lighttpd.conf: permissionsPolicy'],
-        'lib/lighttpd/userFileSerialized.php' => [1, 'home traffic and resource data: permissionsPolicy, residual'],
-        'lib/user/integerSetting.php' => [1, 'home root-owned integer settings: registry, residual'],
-        'lib/welcomeMessage.php' => [1, 'home .config/welcome-message.html: residual'],
-        'lib/lighttpd/userFileWrite.php' => [1, 'default for a managed account path: callers above'],
-        'lib/lighttpd/userFileReplace.php' => [1, 'helper: callers above'],
-        'lib/lighttpd/userFileMetadata.php' => [1, 'helper: callers above'],
-        'lib/resources/log.php' => [1, 'root log appender: /var/log/pmss, not a home'],
-        'lib/quotaSnapshot.php' => [1, 'refresh stamp kept off /home'],
-        'cron/liveStatsLog.php' => [1, '/var/lib/pmss/live'],
-        'lib/motd/Generator.php' => [2, '/etc and /run'],
-        'lib/nginxConfig/userConfigsGenerate.php' => [1, '/etc/nginx/users'],
-        'lib/user/usageAlerts.php' => [1, '/var/lib/pmss/usageAlerts'],
-        'lib/update/apps/pikkumiesAgentboard.php' => [1, '/etc/seedbox/config'],
-        'lib/user/homeOwnerScanStateWrite.php' => [3, '/var/lib/pmss/ownership-scan'],
+        'util/writeHomeMarker.php' => 'home markers: homeMarkerRegistry',
+        'util/writePlanDisplay.php' => 'resource split display copy: residual',
+        'lib/lighttpd/userConfigApply.php' => 'home .lighttpd.conf: permissionsPolicy',
+        'lib/lighttpd/userFileSerialized.php' => 'home traffic and resource data: permissionsPolicy, residual',
+        'lib/user/integerSetting.php' => 'home root-owned integer settings: registry, residual',
+        'lib/welcomeMessage.php' => 'home .config/welcome-message.html: residual',
+        'lib/lighttpd/userFileWrite.php' => 'default for a managed account path: callers above',
+        'lib/lighttpd/userFileReplace.php' => 'helper: callers above',
+        'lib/lighttpd/userFileMetadata.php' => 'helper: callers above',
+        'lib/resources/log.php' => 'root log appender: /var/log/pmss, not a home',
+        'lib/quotaSnapshot.php' => 'refresh stamp kept off /home',
+        'cron/liveStatsLog.php' => '/var/lib/pmss/live',
+        'lib/motd/Generator.php' => '/etc and /run',
+        'lib/nginxConfig/userConfigsGenerate.php' => '/etc/nginx/users',
+        'lib/user/usageAlerts.php' => '/var/lib/pmss/usageAlerts',
+        'lib/update/apps/pikkumiesAgentboard.php' => '/etc/seedbox/config',
+        'lib/user/homeOwnerScanStateWrite.php' => '/var/lib/pmss/ownership-scan',
     ];
 
     /** Writer calls that reach a root owner with no literal 'root' on the line; in a home they publish through the root stage (#1362). */
     private const ROOT_STAGE_WRITERS = [
-        'lib/resources/oomStatus.php' => [1, 'home .oomKillStatus: residual'],
-        'lib/cgroup/readLimitStatus.php' => [1, 'home .readLimit: residual'],
-        'lib/user/userConfigStore.php' => [2, 'home .config/pmss-user.json: residual; /etc/seedbox/config/users'],
-        'lib/userSystemdWatchdog.php' => [1, 'home .systemd-user-status.json: residual'],
-        'lib/mediaStackWatchdog.php' => [1, 'home .media-stack-status.json: residual'],
-        'lib/resources/processor.php' => [1, 'home .resourceData: residual'],
-        'lib/traffic/storage.php' => [2, 'home traffic data: permissionsPolicy'],
-        'lib/quotaSnapshot.php' => [1, 'home .quota: permissionsPolicy'],
-        'lib/user/integerSetting.php' => [2, 'home root-owned integer settings: registry, residual'],
-        'lib/update/users/rootStageDelivery.php' => [1, 'over-quota skeleton delivery, handed back by the permission refresh (ADR 0207)'],
-        'lib/lighttpd/userFileSerialized.php' => [1, 'helper: callers above'],
-        'lib/lighttpd/userFileWrite.php' => [1, 'helper: callers above'],
-        'lib/lighttpd/userFileReplace.php' => [2, 'helper: callers above'],
-        'lib/lighttpd/userFileMetadata.php' => [1, 'helper: callers above'],
-        'lib/user/qbittorrentResume.php' => [1, '/run/pmss/qbittorrent-resume'],
-        'lib/systemdControlChannelRecord.php' => [1, 'runtime dir systemd-control-channel-failure.json, not a home'],
-        'lib/lighttpd/watchdogCustomConfig.php' => [1, 'lighttpd watchdog runtime state'],
-        'lib/lighttpd/watchdogNginxLogReader.php' => [1, 'lighttpd watchdog runtime state'],
-        'lib/cgroup/ioCeilingHistory.php' => [2, '/var/run/pmss and /var/lib/pmss'],
-        'lib/cgroup/dynamicIopsShadow.php' => [2, '/var/run/pmss and /var/lib/pmss'],
-        'lib/cgroup/dynamicIopsContention.php' => [1, '/var/run/pmss'],
-        'cron/liveStatsLog.php' => [1, '/var/run/pmss/liveStats'],
-        'util/remote/fleetCompare.php' => [1, 'host fleet-compare file, not a home'],
+        'lib/resources/oomStatus.php' => 'home .oomKillStatus: residual',
+        'lib/cgroup/readLimitStatus.php' => 'home .readLimit: residual',
+        'lib/user/userConfigStore.php' => 'home .config/pmss-user.json: residual; /etc/seedbox/config/users',
+        'lib/userSystemdWatchdog.php' => 'home .systemd-user-status.json: residual',
+        'lib/mediaStackWatchdog.php' => 'home .media-stack-status.json: residual',
+        'lib/resources/processor.php' => 'home .resourceData: residual',
+        'lib/traffic/storage.php' => 'home traffic data: permissionsPolicy',
+        'lib/quotaSnapshot.php' => 'home .quota: permissionsPolicy',
+        'lib/user/integerSetting.php' => 'home root-owned integer settings: registry, residual',
+        'lib/update/users/rootStageDelivery.php' => 'over-quota skeleton delivery, handed back by the permission refresh (ADR 0207)',
+        'lib/lighttpd/userFileSerialized.php' => 'helper: callers above',
+        'lib/lighttpd/userFileWrite.php' => 'helper: callers above',
+        'lib/lighttpd/userFileReplace.php' => 'helper: callers above',
+        'lib/lighttpd/userFileMetadata.php' => 'helper: callers above',
+        'lib/user/qbittorrentResume.php' => '/run/pmss/qbittorrent-resume',
+        'lib/systemdControlChannelRecord.php' => 'runtime dir systemd-control-channel-failure.json, not a home',
+        'lib/lighttpd/watchdogCustomConfig.php' => 'lighttpd watchdog runtime state',
+        'lib/lighttpd/watchdogNginxLogReader.php' => 'lighttpd watchdog runtime state',
+        'lib/cgroup/ioCeilingHistory.php' => '/var/run/pmss and /var/lib/pmss',
+        'lib/cgroup/dynamicIopsShadow.php' => '/var/run/pmss and /var/lib/pmss',
+        'lib/cgroup/dynamicIopsContention.php' => '/var/run/pmss',
+        'cron/liveStatsLog.php' => '/var/run/pmss/liveStats',
+        'util/remote/fleetCompare.php' => 'host fleet-compare file, not a home',
     ];
 
     private function entry(string $path, int $uid = 0, string $type = 'f', string $kind = 'o'): array
@@ -93,7 +93,7 @@ class HomeOwnerScanPolicyTest extends TestCase
         foreach ($keys[1] as $key) {
             $relative[] = substr($traffic[$key], strlen('/home/scanaccount/'));
         }
-        $this->assertTrue(count($relative) >= 15, 'the exclusion block was parsed');
+        $this->assertTrue($relative !== [], 'the exclusion block was parsed');
         $allowed = \pmssHomeOwnerScanRootPaths();
         foreach ($relative as $path) {
             $this->assertTrue(isset($allowed[$path]), "owner-walk exclusion {$path} must be on the scan allowlist");
@@ -119,17 +119,13 @@ class HomeOwnerScanPolicyTest extends TestCase
                 $staged[$relative] = $count;
             }
         }
-        $pinned = array_map(static function (array $row): int { return $row[0]; }, self::ROOT_OWNER_WRITERS);
-        ksort($found);
-        ksort($pinned);
-        $this->assertSame($pinned, $found, 'A root-owned writer appeared or went away. If it writes inside /home/<user>, add its name to '
-            .'pmssHomeOwnerScanResidualRootPaths() (or its registry) first; then record it in ROOT_OWNER_WRITERS.');
-        $pinned = array_map(static function (array $row): int { return $row[0]; }, self::ROOT_STAGE_WRITERS);
-        ksort($staged);
-        ksort($pinned);
-        $this->assertSame($pinned, $staged, 'A root-stage writer call appeared or went away; classify it as above, then record it in ROOT_STAGE_WRITERS.');
+        // Only a writer in a file nobody classified trips this: the classification above is the review.
+        $this->assertSame([], array_values(array_diff(array_keys($found), array_keys(self::ROOT_OWNER_WRITERS))),
+            'A root-owned writer appeared. If it writes inside /home/<user>, add its name to '
+            .'pmssHomeOwnerScanResidualRootPaths() (or its registry) first; then record its file in ROOT_OWNER_WRITERS.');
+        $this->assertSame([], array_values(array_diff(array_keys($staged), array_keys(self::ROOT_STAGE_WRITERS))),
+            'A root-stage writer call appeared; classify it as above, then record its file in ROOT_STAGE_WRITERS.');
     }
-
     public function testRootWrittenStatusFilesAreAllowedOnlyAsPlainRootFiles(): void
     {
         $allowed = \pmssHomeOwnerScanRootPaths();

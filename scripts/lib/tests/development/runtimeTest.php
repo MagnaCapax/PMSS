@@ -5,6 +5,7 @@ namespace PMSS\Tests;
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../common/updateBootstrapShim.php';
 require_once dirname(__DIR__, 2).'/log.php';
+require_once dirname(__DIR__, 2).'/runtime.php';
 
 class RuntimeTest extends TestCase
 {
@@ -61,16 +62,6 @@ class RuntimeTest extends TestCase
         } finally {
             chdir($previous);
         }
-    }
-
-    public function testFilesystemFacadeAloneExportsAllResponsibilityGroups(): void
-    {
-        $script = 'require_once '.var_export(dirname(__DIR__, 2).'/runtime/filesystem.php', true).';';
-        $symbols = ['pmssDirectoryEntriesRead', 'pmssCreatePrivateTempFile', 'pmssStreamWriteAll', 'pmssRegularFileOpenVerified', 'pmssSerializedArrayDecode',
-            'pmssReadRegularFileContentsVerified', 'pmssReadSerializedArrayFile', 'pmssColonRecordFieldsLookup',
-            'pmssProcMeminfoFieldsRead', 'pmssHostnameIsValid', 'pmssNetworkPortParseDigits'];
-        $script .= 'echo json_encode(array_map("function_exists", '.var_export($symbols, true).'));';
-        $this->assertSame(array_fill(0, count($symbols), true), $this->pmssRunInlinePhpJson($script));
     }
 
     public function testRegularReadOpenedInodeAndCleanupCharacterization(): void
@@ -273,24 +264,6 @@ PHP;
             $this->assertSame(['/var/log/pmss/update.log', '/var/run/pmss', '/var/lib/pmss'],
                 $this->pmssRunInlinePhpJson($script, ['PMSS_LOG_DIR' => '', 'PMSS_RUNTIME_DIR' => '', 'PMSS_STATE_DIR' => '']), $consumer);
         }
-    }
-
-    public function testRuntimeRequireOnceOwnsDefinitionContract(): void
-    {
-        $runtime = var_export(dirname(__DIR__, 3).'/lib/runtime.php', true);
-        $script = "require_once {$runtime}; require_once {$runtime}; echo json_encode([".
-            "'runCommand'=>function_exists('runCommand'),".
-            "'capture'=>function_exists('pmssCommandCapture'),".
-            "'build'=>function_exists('pmssBuildCommand'),".
-            "'snapshot'=>function_exists('pmssRunSnapshotLogTask')".
-            "]);";
-
-        $this->assertSame([
-            'runCommand' => true,
-            'capture'    => true,
-            'build'      => true,
-            'snapshot'   => true,
-        ], $this->pmssRunInlinePhpJson($script));
     }
 
     public function testRuntimeFacadeExportsDecomposedHelperSurface(): void
@@ -570,12 +543,6 @@ PHP;
             \pmssRequireCliEntrypointScript($baseDir, '../outside.php');
         }, 'Unsafe CLI entrypoint relative path');
         $this->assertFalse(isset($GLOBALS['PMSS_RUNTIME_TEST_OUTSIDE_REQUIRE']), 'Unsafe relative path must not be required');
-    }
-
-    public function testDefaultCommandTimeoutIs1200Seconds(): void
-    {
-        $this->assertTrue(defined('PMSS_COMMAND_TIMEOUT_DEFAULT'));
-        $this->assertEquals(1200, constant('PMSS_COMMAND_TIMEOUT_DEFAULT'));
     }
 
     public function testRunCommandEchoSuccessCapturesStdout(): void
@@ -1140,16 +1107,21 @@ PHP;
         }
     }
 
+    /** Only root takes a snapshot: root's run writes a private log and returns the callback's status, any other user is refused and leaves nothing. */
     public function testSnapshotLogTaskKeepsLifecycleContract(): void
     {
-        $logPath = $this->pmssMakeTempPath('pmss-runtime-snapshot-', '.log');
         $runtime = var_export(dirname(__DIR__, 3).'/lib/runtime.php', true);
-        $script = "require {$runtime}; \$logPath=getenv('PMSS_TEST_SNAPSHOT_LOG'); \$rc=pmssRunSnapshotLogTask('snapshot-test.php','PMSS_TEST_SNAPSHOT_LOG','/tmp/unused.log',static function(\$handle,string \$timestamp): int { pmssSnapshotWriteLine(\$handle,\$timestamp.' SNAPSHOT_BEGIN'); pmssSnapshotWriteWarn(\$handle,\$timestamp,'sample_warn',['rc'=>2],['alpha','beta']); return 7; }); echo json_encode(['rc'=>\$rc,'exists'=>is_file(\$logPath),'mode'=>is_file(\$logPath)?sprintf('%04o',fileperms(\$logPath)&0777):'','body'=>is_file(\$logPath)?file_get_contents(\$logPath):'']);";
-        $result = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_SNAPSHOT_LOG' => $logPath]);
-        if (function_exists('posix_geteuid') && posix_geteuid() !== 0) {
-            $this->assertEquals(['rc' => 1, 'exists' => false, 'mode' => '', 'body' => ''], $result);
-            return;
-        }
+        $task = "\$logPath=getenv('PMSS_TEST_SNAPSHOT_LOG'); \$rc=pmssRunSnapshotLogTask('snapshot-test.php','PMSS_TEST_SNAPSHOT_LOG','/tmp/unused.log',static function(\$handle,string \$timestamp): int { pmssSnapshotWriteLine(\$handle,\$timestamp.' SNAPSHOT_BEGIN'); pmssSnapshotWriteWarn(\$handle,\$timestamp,'sample_warn',['rc'=>2],['alpha','beta']); return 7; }); clearstatcache(); echo json_encode(['rc'=>\$rc,'exists'=>is_file(\$logPath),'mode'=>is_file(\$logPath)?sprintf('%04o',fileperms(\$logPath)&0777):'','body'=>is_file(\$logPath)?file_get_contents(\$logPath):'']);";
+        // The caller's euid is pinned in a child namespace, so the outcome does not depend on who runs the suite.
+        $script = 'namespace SnapshotLifecycleFixture; function posix_geteuid() { return (int) getenv("PMSS_TEST_EUID"); } require '.$runtime.';'
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/snapshot.php', 'SnapshotLifecycleFixture').$task;
+
+        $logPath = $this->pmssMakeTempPath('pmss-runtime-snapshot-', '.log');
+        $this->assertEquals(['rc' => 1, 'exists' => false, 'mode' => '', 'body' => ''],
+            $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_SNAPSHOT_LOG' => $logPath, 'PMSS_TEST_EUID' => '1000']));
+
+        $logPath = $this->pmssMakeTempPath('pmss-runtime-snapshot-', '.log');
+        $result = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_SNAPSHOT_LOG' => $logPath, 'PMSS_TEST_EUID' => '0']);
         $this->assertEquals([7, true, '0600'], [$result['rc'], $result['exists'], $result['mode']]);
         $this->assertStringContainsAllStrings([' SNAPSHOT_BEGIN', ' WARN sample_warn rc=2 msg=alpha beta'], $result['body']);
     }

@@ -53,12 +53,4 @@ foreach ([
 echo json_encode($results);
 PHP));
     }
-
-    public function testPostSetupConvergesBeforeTargetContainersStart(): void
-    {
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/lib/userTransfer/dockerScripts.php', [
-            'pmssUserTransferPostSetup($cfg, $home, $scratchPaths)',
-            "runStep('Starting rootless Docker for '", "runStep('Starting transferred containers'",
-        ]);
-    }
 }

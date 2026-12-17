@@ -54,8 +54,9 @@ class rtorrentConfig
         $config = $this->configWithPortDefaults($config);
         $configFile = pmssRtorrentConfigRender($this->_template, $config, $this->_resourceConfig);
         // Localnet publication remains host IO, outside the pure token renderer.
-        if (is_readable('/etc/seedbox/config/localnet')) {
-            @chmod('/etc/seedbox/config/localnet', 0664);
+        $localnet = pmssResolvePathFromEnv('PMSS_SEEDBOX_CONFIG_DIR', '/etc/seedbox/config').'/localnet';
+        if (is_readable($localnet)) {
+            @chmod($localnet, 0664);
             $configFile .= "\n".PMSS_RTORRENT_LOCALNET;
         }
         return array('configFile' => $configFile, 'config' => $config);

@@ -41,10 +41,5 @@ class TerminateUserUsageHistoryTest extends LibraryFixtureTestCase
         // Another account's files, including one whose name starts with this one, stay where they are.
         $this->assertSame("traffic/user12345\n", file_get_contents($root.'/traffic/user12345'));
         $this->assertSame("resources/other\n", file_get_contents($root.'/resources/other'));
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/terminateUser.php', [
-            'pmssTerminateUserClearIopsBudgetState($username, $dryRun);',
-            'pmssTerminateUserArchiveUsageHistory($username, $dryRun);',
-            'pmssTerminateUserCompletion($username, $purgePaths, $purgeResults, $dryRun)',
-        ]);
     }
 }

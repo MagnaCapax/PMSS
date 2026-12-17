@@ -100,8 +100,6 @@ final class welcomeQuotaMissingWarningTest extends TestCase
             ),
             $this->pmssDecodeJsonArray($output)
         );
-
-        $this->pmssAssertRepoFileContainsAllStrings('etc/skel/www/welcome.php', ["'https://pulsedmedia.com/remote/welcomeHeadingText.php'", "'https://pulsedmedia.com/clients/announcementsrss.php'", '@file_get_contents($url, false, pmssWelcomeHttpContextCreate(), 0, 1048576)']);
     }
 
     public function testWelcomeLocalHelperRejectsTraversalPaths(): void
@@ -473,22 +471,28 @@ final class welcomeQuotaMissingWarningTest extends TestCase
             .'file_put_contents("../.resourceData", serialize(array("memory" => array("current" => 536870912, "anon" => 268435456, "file" => 134217728))));'
             .'$basePressure = array("available" => true, "status" => "LOW", "status_color" => "#81c784", "throttle_events" => 0, "max_events" => 0, "oom_events" => 0, "oom_kill_events" => 0, "message" => "");'
             .'$cases = array();'
-            .'$cases["low"] = hash("sha256", pmssWelcomeMemorySectionHtmlBuild($basePressure));'
-            .'$cases["throttled"] = hash("sha256", pmssWelcomeMemorySectionHtmlBuild(array_replace($basePressure, array("status" => "THROTTLED", "status_color" => "#d2691e", "throttle_events" => 3, "message" => "Your service is running at reduced speed due to memory pressure. Reducing active tasks or upgrading your plan will restore full speed."))));'
-            .'$cases["oom"] = hash("sha256", pmssWelcomeMemorySectionHtmlBuild(array_replace($basePressure, array("status" => "THROTTLED", "status_color" => "#d2691e", "throttle_events" => 3, "oom_events" => 1, "message" => "Your service is running at reduced speed due to memory pressure. Reducing active tasks or upgrading your plan will restore full speed."))));'
+            .'$cases["low"] = pmssWelcomeMemorySectionHtmlBuild($basePressure);'
+            .'$cases["throttled"] = pmssWelcomeMemorySectionHtmlBuild(array_replace($basePressure, array("status" => "THROTTLED", "status_color" => "#d2691e", "throttle_events" => 3, "message" => "Your service is running at reduced speed due to memory pressure. Reducing active tasks or upgrading your plan will restore full speed.")));'
+            .'$cases["oom"] = pmssWelcomeMemorySectionHtmlBuild(array_replace($basePressure, array("status" => "THROTTLED", "status_color" => "#d2691e", "throttle_events" => 3, "oom_events" => 1, "message" => "Your service is running at reduced speed due to memory pressure. Reducing active tasks or upgrading your plan will restore full speed.")));'
             .'echo json_encode($cases);',
             [],
             '2>&1'
         );
 
-        $this->assertSame(
-            array(
-                'low' => '1c8003bfe60f82fabf1a7f2c7b89bf8d5891016abfe3470df1eef1d47c2d0dff',
-                'throttled' => '8be9eb9abd053de1551f21aa0d5c8d6c7915019dad40d7b2c17f27c836cd031e',
-                'oom' => '84fb923ea3b0cf5eaa347d3a15955987c30be39eedec0086debb1ef1b1623876',
-            ),
-            $this->pmssDecodeJsonArray($output)
-        );
+        $html = $this->pmssDecodeJsonArray($output);
+        // A quarter of the limit in use: the gauge shows process, cache and limit, the pressure status shows its name and event count.
+        foreach ($html as $name => $section) {
+            $this->assertStringContainsAllStrings(['RAM Info', 'Process:', 'Cache:', 'Limit:', 'Memory pressure:'], $section, $name);
+            $this->assertStringNotContainsString('RAM LIMIT EXCEEDED', $section, $name);
+        }
+        $this->assertStringContainsAllStrings(['&#9679; LOW', '#81c784', 'Throttle events: 0'], $html['low']);
+        $this->assertStringNotContainsString('RAM THROTTLE ACTIVE', $html['low']);
+        $this->assertStringNotContainsString('reduced speed', $html['low']);
+        // Throttled without an out-of-memory event: the throttle notice and the reason are shown.
+        $this->assertStringContainsAllStrings(['&#9679; THROTTLED', '#d2691e', 'Throttle events: 3', 'RAM THROTTLE ACTIVE', 'running at reduced speed due to memory pressure'], $html['throttled']);
+        // With an out-of-memory event the throttle notice gives way to the pressure line alone.
+        $this->assertStringContainsAllStrings(['&#9679; THROTTLED', 'Throttle events: 3', 'running at reduced speed due to memory pressure'], $html['oom']);
+        $this->assertStringNotContainsString('RAM THROTTLE ACTIVE', $html['oom']);
     }
 
     public function testWelcomeGaugeHtmlAndColorSnapshot(): void
@@ -504,38 +508,26 @@ final class welcomeQuotaMissingWarningTest extends TestCase
             require_once $this->pmssWriteFile($fixture, "<?php\n".$tail);
         }
 
+        // A plain gauge shows its percentage and title, a bar as wide as the maximum, and the footer text.
+        $single = $this->createGauge('Used / Limit', 'Used / Limit<br />Bonus', 75, 90);
+        $this->assertStringContainsAllStrings(['title="Used / Limit"', '>75%<', 'width: 90%', 'Used / Limit<br />Bonus'], $single);
+        // A stacked gauge draws its segments in order and never lets them add up to more than the whole bar.
+        $stacked = $this->createStackedGauge('Process: 1 | Cache: 2', 'Process: 1 | Cache: 2', 66.7, array(
+            array('width' => 33.3, 'color' => '#aabbcc'),
+            array('width' => 22.2, 'color' => '#ddeeff'),
+            array('width' => 44.5, 'color' => 'transparent'),
+        ));
+        $this->assertStringContainsAllStrings(['>66.7%<', 'width: 33.3%; background-color: #aabbcc', 'width: 22.2%; background-color: #ddeeff', 'background-color: transparent'], $stacked);
+        $this->assertTrue(strpos($stacked, '#aabbcc') < strpos($stacked, '#ddeeff') && strpos($stacked, '#ddeeff') < strpos($stacked, 'transparent'));
+        $clamped = $this->createStackedGauge('Wide', 'Wide', 125, array(array('width' => 80, 'color' => '#111111'), array('width' => 80, 'color' => '#222222')));
+        $this->assertStringContainsAllStrings(['width: 80%; background-color: #111111', 'width: 20%; background-color: #222222'], $clamped);
+        // An unusable number is drawn as an empty gauge, never as text such as INF.
+        $infinite = $this->createGauge('Infinite', 'Infinite', INF, INF);
+        $this->assertStringContainsAllStrings(['>0%<', 'width: 0%'], $infinite);
+        $this->assertStringNotContainsString('INF', $infinite);
         $this->assertSame(
-            array(
-                'single' => '85016bc86aa6155a5775e00ffba371c7663ba1270101e66c012b34dbdadfed9e',
-                'stacked' => 'e0d82eedbaa584ada4e7a80b626b3adef78dbb415f090899de45ecb662f18293',
-                'stacked_clamped' => '9ef71d1f87189eb5cd0d6eac66428ddefa4d8cdda5af7fdc5d5ff4da42146ff0',
-                'single_infinite' => '8121f04f49056c45452dfd7517263f5b257e118b4a1d184b56db6c4759a94337',
-                'colors' => array('-10' => '90ee99', '0' => '99e699', '50' => 'c4bf99', '100' => 'ee9999', '101' => 'FF4040'),
-            ),
-            array(
-                'single' => hash('sha256', $this->createGauge('Used / Limit', 'Used / Limit<br />Bonus', 75, 90)),
-                'stacked' => hash('sha256', $this->createStackedGauge(
-                    'Process: 1 | Cache: 2',
-                    'Process: 1 | Cache: 2',
-                    66.7,
-                    array(
-                        array('width' => 33.3, 'color' => '#aabbcc'),
-                        array('width' => 22.2, 'color' => '#ddeeff'),
-                        array('width' => 44.5, 'color' => 'transparent'),
-                    )
-                )),
-                'stacked_clamped' => hash('sha256', $this->createStackedGauge(
-                    'Wide',
-                    'Wide',
-                    125,
-                    array(
-                        array('width' => 80, 'color' => '#111111'),
-                        array('width' => 80, 'color' => '#222222'),
-                    )
-                )),
-                'single_infinite' => hash('sha256', $this->createGauge('Infinite', 'Infinite', INF, INF)),
-                'colors' => array('-10' => $this->gaugeColor(-10), '0' => $this->gaugeColor(0), '50' => $this->gaugeColor(50), '100' => $this->gaugeColor(100), '101' => $this->gaugeColor(101)),
-            )
+            array('-10' => '90ee99', '0' => '99e699', '50' => 'c4bf99', '100' => 'ee9999', '101' => 'FF4040'),
+            array('-10' => $this->gaugeColor(-10), '0' => $this->gaugeColor(0), '50' => $this->gaugeColor(50), '100' => $this->gaugeColor(100), '101' => $this->gaugeColor(101))
         );
     }
 

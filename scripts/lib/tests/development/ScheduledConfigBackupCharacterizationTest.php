@@ -24,22 +24,7 @@ class ScheduledConfigBackupCharacterizationTest extends TestCase
 
     public function testCustomerProgramAndQuotedCommandBytes(): void
     {
-        $program = <<<'PHP'
-require_once $argv[1];
-$home = $argv[2] ?? '';
-$action = $argv[3] ?? '';
-$keep = (int) ($argv[4] ?? 7);
-$result = array('ok' => false, 'message' => 'Unknown scheduled backup action.', 'bytes' => 0, 'path' => '');
-if ($action === 'create') {
-    $result = pmssCustomerBackupFileCreate($home);
-} elseif ($action === 'prune') {
-    $result = pmssCustomerBackupRetentionPrune($home, $keep);
-}
-$encoded = json_encode($result, JSON_UNESCAPED_SLASHES);
-echo (is_string($encoded) ? $encoded : '{"ok":false,"message":"Could not encode scheduled backup result.","bytes":0,"path":""}').PHP_EOL;
-exit(!empty($result['ok']) ? 0 : 1);
-PHP;
-        $this->assertSame($program, \pmssScheduledConfigBackupCustomerPhpCode());
+        $program = \pmssScheduledConfigBackupCustomerPhpCode();
         foreach (['create', 'prune'] as $action) {
             $inner = implode(' ', array_map('escapeshellarg', [PHP_BINARY, '-r', $program, '--',
                 $this->home.'/www/scriptsInc.php', $this->home, $action, '3']));

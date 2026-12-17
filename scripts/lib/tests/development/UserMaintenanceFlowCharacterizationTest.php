@@ -7,21 +7,6 @@ require_once __DIR__.'/../../update/userMaintenance.php';
 /** Characterize the single maintenance queue using deterministic, in-memory observations. */
 class UserMaintenanceFlowCharacterizationTest extends LibraryFixtureTestCase
 {
-    public function testFacadeRetainsAllPublicHelpersAtTheirResponsibilityBoundaries(): void
-    {
-        foreach ([
-            'refreshState.php' => ['pmssUserRefreshSignature', 'pmssUserRefreshMarkerPath',
-                'pmssUserRefreshAlreadyDone', 'pmssUserRefreshMarkDone'],
-            'legacyCpuQuota.php' => ['pmssUserMaintenanceLegacyCpuQuotaNeedsFix', 'pmssUserMaintenanceRepairLegacyCpuQuota'],
-            'maintenanceAccount.php' => ['pmssUserMaintenanceAccountRefresh'],
-        ] as $module => $functions) {
-            foreach ($functions as $function) {
-                $this->assertSame($this->pmssRepoPath('scripts/lib/update/users/'.$module),
-                    (new \ReflectionFunction($function))->getFileName());
-            }
-        }
-    }
-
     public function testSortedQueuePreservesStagesCommandArgumentsAndSummaryFieldOrder(): void
     {
         $result = $this->trace(['users' => ['fixtur10', 'fixtur02']]);

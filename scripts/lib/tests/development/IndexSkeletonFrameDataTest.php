@@ -20,52 +20,19 @@ class IndexSkeletonFrameDataTest extends TestCase
         $this->assertFalse(\pmssFrameOpensInNewWindow($frames['openclaw']));
     }
 
-    public function testWikiFrameUsesInPageTabWithoutNewWindowTarget(): void
-    {
-        $this->pmssAssertRepoFileContainsOrderedStrings(
-            'etc/skel/www/index.php',
-            [
-                'function pmssFrameOpensInNewWindow(array $frame)',
-                "'wiki' => pmssLocalFrameDefinition('https://wiki.pulsedmedia.com', 'wiki', 'Pulsed Media Wiki'),",
-            ],
-            'Missing index.php in-page wiki fragment: ',
-            'index.php wiki target order changed at: '
-        );
-
-        $this->pmssAssertRepoFileContainsAllStrings(
-            'etc/skel/www/index.php',
-            [
-                'Wiki is an in-page iframe tab, not a new window.',
-                "\$styleList[] = '#' . \$thisId;",
-            ],
-            'Missing in-page wiki handling fragment: '
-        );
-
-        $this->pmssAssertRepoFileNotContainsString(
-            'etc/skel/www/index.php',
-            "'target'   => '_blank',",
-            'Wiki should not define a new-window target.'
-        );
-    }
-
+    /** With remote frames on and the fetch failing, the panel still renders the bundled tabs. */
     public function testIndexFetchesRemoteFramesWithLocalFallback(): void
     {
-        // Remote guiFrames is the PRIMARY on-load GUI auto-update path; local
-        // frames are the FAILOVER. Reverted #601 per operator directive
-        // 2026-06-03 (removing the primary instead of keeping local as failover
-        // was the defect). The remote block must be present AND every failure
-        // path must fall back to the local frame set.
-        $this->pmssAssertRepoFileContainsAndOmitsStrings(
-            'etc/skel/www/index.php',
-            [
-                'gui'.'Frames.php?v=2',
-                "getenv('PMSS_DISABLE_REMOTE_FRAMES')",
-                '!pmssGuiFramesLocalOnlyEnabled()',
-                'eval'.'($frames'.'Code)',
-                '$useLocalFrames = true;',
-            ],
-            ['Build the local tab set from bundled customer-tree definitions.']
-        );
+        $home = $this->pmssMakeUserWebHome('pmss-index-remote-failover-', 'fixtur01');
+        $script = 'chdir('.var_export($home.'/www', true).'); ob_start(); include '.var_export($this->pmssRepoPath('etc/skel/www/index.php'), true).'; echo ob_get_clean();';
+        $html = '';
+        // allow_url_fopen=0 makes the remote frame definitions unreachable whatever the network of the test host.
+        $this->pmssWithEnv(array('PMSS_DISABLE_REMOTE_FRAMES' => null), function () use (&$html, $script): void {
+            $html = $this->pmssRunShellCommand($this->pmssBuildArgvCommand([PHP_BINARY, '-d', 'allow_url_fopen=0', '-r', $script]), [], '2>&1');
+        });
+
+        $this->assertStringContainsAllStrings(['<a href="#welcome"', '<iframe id="welcomeFrame"'], $html);
+        $this->assertStringNotContainsString('Fatal error', $html);
     }
 
     public function testLocalOnlyFramePreferenceRoundTripsThroughRegularMarker(): void
@@ -140,8 +107,6 @@ class IndexSkeletonFrameDataTest extends TestCase
             "pmssCustomerContextualHelpLinkBuild('panelFrameSource')",
             'Remote-updated frame definitions are the default.',
             'Other panel content may still use remote resources.',
-            "headers: {'X-Requested-With': 'XMLHttpRequest'}",
-            "data: {guiFramesMode: mode}",
         ));
     }
 
@@ -185,7 +150,6 @@ class IndexSkeletonFrameDataTest extends TestCase
             'Usage alert email',
             'traffic reaches 80%',
             'disk usage reaches 90%',
-            "data: {usageAlertsMode: mode}",
         ));
     }
 
@@ -688,49 +652,39 @@ class IndexSkeletonFrameDataTest extends TestCase
         $this->assertSame($frames, \pmssLocalFrameDisabledRtorrentDrop($frames, false));
     }
 
+    /** Rendered with the opt-out marker the panel has no ruTorrent tab; the other tabs stay, welcome first. */
     public function testIndexAppliesRtorrentDropBeforePriorityOrderAndConfigure(): void
     {
-        $this->pmssAssertRepoFileContainsOrderedStrings(
-            'etc/skel/www/index.php',
-            array(
-                '$pmssRtorrentDisabled = file_exists(\'../.rtorrentDisable\');',
-                '$frames = pmssLocalFrameDisabledRtorrentDrop($frames, $pmssRtorrentDisabled);',
-                '$frames = pmssLocalFramePriorityOrder($frames, pmssLocalFramePrioritiesRead(), $pmssRtorrentDisabled);',
-                '$pmssConfigureFrame = pmssLocalFrameConfigureFrameRead();',
-            ),
-            'Missing index.php tab priority wiring: ',
-            'index.php tab priority wiring order changed at: '
-        );
+        $tabs = function (bool $disabled): array {
+            $home = $this->pmssMakeUserWebHome('pmss-index-rtorrent-drop-', 'fixtur01');
+            if ($disabled) $this->pmssWriteFile($home.'/.rtorrentDisable', '');
+            $html = $this->pmssRenderUserPanelIndexFromHome($home, array('PMSS_DISABLE_REMOTE_FRAMES' => '1'));
+            preg_match_all('/<a href="#([A-Za-z0-9_-]+)"/', $html, $found);
+            return $found[1];
+        };
+
+        $enabled = $tabs(false);
+        $this->assertSame('welcome', $enabled[0]);
+        $this->assertTrue(in_array('rutorrent', $enabled, true), 'ruTorrent tab is shown by default: '.implode(',', $enabled));
+        $this->assertSame(array_values(array_diff($enabled, array('rutorrent'))), $tabs(true));
     }
 
-    public function testUserSkeletonSyncIncludesIndexTemplate(): void
-    {
-        $this->pmssAssertRepoFileContainsString('scripts/lib/update/users/filesystem.php', "'www/index.php',");
-        $this->pmssAssertRepoFileContainsOrderedStrings(
-            'scripts/lib/update/users/filesystem.php',
-            [
-                'pmssUserRefreshPanelIndexForFrameDataCompat($ctx);',
-                "'www/index.php',",
-            ],
-            'Missing panel index compatibility refresh wiring: ',
-            'Panel index compatibility refresh should run before normal skeleton sync: '
-        );
-    }
-
+    /** An old panel copy that breaks on PHP 8 is replaced by the skeleton index.php that ships now. */
     public function testPanelIndexMigrationGuardTracksCurrentSkeletonHelperSignature(): void
     {
-        $guard = 'function pmssFrameOpensInNewWindow(array $frame)';
+        $user = $this->pmssCurrentOwner();
+        $homeRoot = $this->pmssMakeTempDir('pmss-index-compat-');
+        $home = $this->pmssEnsureUserWebHome($homeRoot, $user);
+        $skeleton = $this->pmssMakeTempDir('pmss-index-compat-skel-');
+        $this->pmssWriteFile($skeleton.'/www/index.php', $this->pmssReadRepoFile('etc/skel/www/index.php'));
+        $this->pmssWriteFile($home.'/www/index.php', "<?php\n\$frames = array_merge(\$frames, \$frameData);\n");
+        $libraries = ['scripts/lib/update.php', 'scripts/lib/update/users/context.php', 'scripts/lib/update/users/filesystem.php'];
+        $this->pmssRunInlinePhp(implode('', array_map(function (string $library): string {
+            return 'require_once '.var_export($this->pmssRepoPath($library), true).';';
+        }, $libraries)).'pmssUserRefreshPanelIndexForFrameDataCompat(json_decode(getenv("CONTEXT"), true));',
+            array('PMSS_HOME_DIR' => $homeRoot, 'PMSS_SKEL_DIR' => $skeleton, 'CONTEXT' => json_encode($this->pmssUserHomeContext($homeRoot, $user))), '2>&1');
 
-        $this->pmssAssertRepoFileContainsString(
-            'etc/skel/www/index.php',
-            $guard,
-            'Skeleton helper signature changed: '
-        );
-        $this->pmssAssertRepoFileContainsString(
-            'scripts/lib/update/users/panelCompatibility.php',
-            $guard,
-            'Panel index migration guard should track the current skeleton helper signature: '
-        );
+        $this->assertSame($this->pmssReadRepoFile('etc/skel/www/index.php'), file_get_contents($home.'/www/index.php'));
     }
 
     public function testIndexSkeletonAvoidsPhp7FunctionDeclarations(): void

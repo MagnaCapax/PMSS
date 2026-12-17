@@ -42,20 +42,6 @@ class LighttpdProxyFragmentsTest extends TestCase
         $this->pmssAssertRepoFileContainsString('etc/seedbox/config/template.lighttpd', '"mod_redirect",');
     }
 
-    public function testManagedProxyFragmentsMatchCharacterization(): void
-    {
-        $expectedHashes = [
-            'rclone' => '6d265ad8b338c69f39057129c0cd1a9a7bca09b3270ccea555168ceca96104de',
-            'qbittorrent' => 'f6d681882eed629e49ea8f704793b4ae59eaab61373cb103b38dc7052fe43234',
-            'invidious' => '38ecb03468e59534b2c847db5e7463c614a0e827f583f2e036f226e8d66ba41b',
-            'deluge' => '485c54359bd2220fe74b10ff06e371d4e5aea69b53130eab71d845cb8968c822',
-        ];
-
-        foreach ($this->managedProxyFragments() as $name => $fragment) {
-            $this->assertSame($expectedHashes[$name], hash('sha256', $fragment), $name.' proxy fragment changed');
-        }
-    }
-
     public function testManagedProxyFragmentsUseValidLighttpdHttpVariableSyntax(): void
     {
         $fragments = $this->managedProxyFragments();

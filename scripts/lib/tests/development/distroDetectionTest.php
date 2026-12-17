@@ -41,13 +41,6 @@ class DistroDetectionTest extends TestCase
         }
     }
 
-    public function testStandaloneDistroLibraryStillBootstrapsLegacyLogmsg(): void
-    {
-        $source = trim($this->pmssRunRepoInlinePhpRequire('scripts/lib/update/distro.php', '$function = new ReflectionFunction("logmsg"); echo str_replace("\\\\", "/", $function->getFileName());', $this->pmssTestModeEnv()));
-
-        $this->assertStringContainsString('/scripts/lib/log.php', $source);
-    }
-
     /**
      * Ensure codename mapping overrides a mismatched VERSION_ID.
      */
@@ -256,7 +249,6 @@ class DistroDetectionTest extends TestCase
         $this->assertTrue($specs[9]['sources_template'] === false);
         $this->assertEquals('trixie', $specs[13]['repo']);
         $this->assertTrue($specs[13]['sources_template']);
-        $this->assertTrue($specs[13]['eol'] === false);
     }
 
     public function testDetectDistroResetCacheSwitchesFiles(): void

@@ -50,41 +50,17 @@ class UserUpdatePermissionsTest extends TestCase
         }
     }
 
+    /** The three earlier stock files of the skeleton (as shipped, kept as fixtures) are brought up to the current one. */
     public function testRefreshPermissionsPlansCurrentSkeletonMigration(): void
     {
         $skeleton = $this->pmssReadRepoFile('etc/skel/.rtorrent.rc.custom');
-        $hookBlock = <<<'RC'
-
-# Restore cached ruTorrent channel rates once its SCGI socket is ready.
-schedule2 = throttle_init,5,0,"execute.nothrow=sh,-c,php ~/.rtorrentThrottleInit.php& exit 0"
-RC;
-        $catchBlock = <<<'RC'
-# rTorrent 0.16 has no socket_critical log group; catch keeps the line from stopping it.
-catch = {"log.add_output=socket_critical,rtorrent.log"}
-RC;
-        $storageBlock = <<<'RC'
-catch = {"log.add_output=storage_critical,rtorrent.log"}
-# rTorrent 0.16 has no socket_critical log group, and 0.16.26 has no storage_critical either; catch keeps each line from stopping it.
-RC;
-        // Reconstruct each stock generation, including the file shipped before 0.16.26.
-        $stock = str_replace($storageBlock, 'log.add_output = "storage_critical", "rtorrent.log"'."\n"
-            .'# rTorrent 0.16 has no socket_critical log group; catch keeps the line from stopping it.', $skeleton, $storageCatches);
-        $previous = str_replace($catchBlock, 'log.add_output = "socket_critical", "rtorrent.log"', $stock, $catches);
-        $legacy = str_replace($hookBlock, '', $previous, $replacements);
-
-        $this->assertSame(1, $storageCatches, 'Expected one storage_critical catch in the skeleton');
-        $this->assertSame('a0d0394d457baeeb1f8b5a341180e111febad8d4', sha1($stock));
-        $this->assertSame(1, $catches, 'Expected one socket_critical catch in the skeleton');
-        $this->assertSame(1, $replacements, 'Expected one throttle startup hook in the skeleton');
-        $this->assertSame('434fb08e9ca2c9dbcd7abdbf89d5b95b7c898022', sha1($previous));
-        $this->assertSame('81d37b0b09345e3bfa5c2e79e66a3ef055f65905', sha1($legacy));
-        foreach ([$stock, $previous, $legacy] as $old) {
+        foreach (require __DIR__.'/../fixtures/rtorrentRcCustomGenerations.php' as $generation => $old) {
+            $this->assertTrue($old !== '' && $old !== $skeleton, $generation);
             $result = $this->runRefreshPermissionsWithStepRc(0, $old);
-            $this->assertEquals(['Refreshing user permissions'], $result['descriptions']);
-            $this->pmssAssertArraySubsetSame(['content' => $skeleton, 'mode' => 0640], $result);
+            $this->assertEquals(['Refreshing user permissions'], $result['descriptions'], $generation);
+            $this->pmssAssertArraySubsetSame(['content' => $skeleton, 'mode' => 0640], $result, $generation);
         }
     }
-
     public function testRefreshPermissionsPreservesCustomizedRtorrentConfig(): void
     {
         foreach (["# customer override\n", $this->pmssReadRepoFile('etc/skel/.rtorrent.rc.custom')."# customer override\n"] as $custom) {

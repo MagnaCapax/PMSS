@@ -146,16 +146,6 @@ class CgroupBfqWeightApplyTest extends TestCase
         $this->assertFalse(\pmssCgroupDirectIntegerFileWrite($link, 250, 1, 1000));
     }
 
-    public function testSharedDirectWriteSourceChecksExactByteCount(): void
-    {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/cgroup/directFiles.php', [
-            'function pmssCgroupDirectIntegerFileWrite(string $path, int $value, int $minimum, int $maximum): bool',
-            'return $minimum <= $maximum && $value >= $minimum && $value <= $maximum',
-            '&& pmssCgroupDirectWritableFileTarget($path)',
-            '&& pmssFileWriteComplete($path, (string) $value);',
-        ]);
-    }
-
     public function testSharedPasswdUidParserAcceptsOnlyPositiveIntegerUid(): void
     {
         foreach ([

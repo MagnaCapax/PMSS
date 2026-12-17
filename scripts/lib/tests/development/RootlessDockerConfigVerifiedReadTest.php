@@ -89,15 +89,36 @@ PHP);
         $this->assertSame(strlen($big), filesize($home.'/.config/docker/daemon.json'));
     }
 
+    /** The dependency step reads daemon.json through the verified reader: a link, a second name or a FIFO at the path is never read. */
     public function testDependencyStepReadsOnlyThroughTheVerifiedReader(): void
     {
-        $this->pmssAssertRepoFileContract('scripts/lib/update/users/dockerDependencies.php', [
-            'required' => ['pmssReadRegularFileContentsVerified($configFile, null, PMSS_ROOTLESS_DOCKER_CONFIG_MAX_BYTES)'],
-            'forbidden' => ['file_get_contents($configFile)' => 'daemon.json must not be read by path'],
-        ]);
-        $this->pmssAssertRepoFileContract('scripts/lib/user/rootlessDockerConfig.php', [
-            'required' => ['pmssReadRegularFileContentsVerified($configFile, null, PMSS_ROOTLESS_DOCKER_CONFIG_MAX_BYTES)'],
-            'forbidden' => ['file_get_contents($configFile)' => 'daemon.json must not be read by path'],
-        ]);
+        $base = $this->pmssMakeTempDir('pmss-docker-dependencies-');
+        $this->pmssWriteFile($base.'/outside.json', '{"data-root":"/outside/store"}');
+        $homes = ['regular' => $base.'/regular', 'symlink' => $base.'/symlink', 'second name' => $base.'/second', 'fifo' => $base.'/fifo'];
+        foreach ($homes as $home) $this->pmssEnsureDir($home.'/.config/docker');
+        $this->pmssWriteFile($homes['regular'].'/.config/docker/daemon.json', '{"data-root":"/regular/store"}');
+        $this->assertTrue(symlink($base.'/outside.json', $homes['symlink'].'/.config/docker/daemon.json'));
+        $this->assertTrue(link($base.'/outside.json', $homes['second name'].'/.config/docker/daemon.json'));
+        $this->assertTrue(function_exists('posix_mkfifo') && posix_mkfifo($homes['fifo'].'/.config/docker/daemon.json', 0600));
+
+        $stubs = 'require_once '.var_export($this->pmssRepoPath('scripts/lib/pathSafety.php'), true).';'
+            .' define("PMSS_ROOTLESS_DOCKER_CONFIG_MAX_BYTES", 1048576); define("PMSS_ROOTLESS_DOCKER_BRIDGE_MTU", 1400);'
+            .' function pmssUserMaintenanceUsernameAllowed($user, $caller) { return true; }'
+            .' function pmssDistroVersionFromEnv() { return 12; }'
+            .' function pmssUserAccountLookup($user) { return ["dir" => getenv("FIXTURE_HOME"), "uid" => 1234, "gid" => 1234]; }'
+            .' function pmssUserLog($user, $message) {}'
+            .' function pmssJsonDecodeAssoc($raw) { return json_decode($raw, true); }'
+            .' function pmssUserRootlessDockerDataRoot($home, $config) { $GLOBALS["seen"] = $config; return ""; }'
+            .' function pmssUserRootlessDockerStoreExists($dataRoot) { return false; }'
+            .' function pmssUserRootlessDockerBridgeMtuSupported($version) { return false; }'
+            .' function pmssPackageVersion($name) { return "27"; }'
+            .' function pmssUserRootlessDockerConfigConverge($user, $home, $uid, $gid, $options) { return ["ok" => true, "reason" => "", "removed_storage_driver" => false,'
+            .' "configured_storage_driver" => false, "disabled_containerd_snapshotter" => false, "configured_bridge_mtu" => false]; }';
+        $run = '$rows = []; foreach (json_decode(getenv("HOMES"), true) as $name => $home) { \putenv("FIXTURE_HOME=".$home); $GLOBALS["seen"] = "unset";'
+            .' pmssEnsureDockerDependencies("fixtur01"); $rows[$name] = $GLOBALS["seen"]; } echo json_encode($rows);';
+        $seen = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('DockerDependencyFixture', 'scripts/lib/update/users/dockerDependencies.php', $stubs).$run,
+            ['HOMES' => json_encode($homes)]);
+
+        $this->assertSame(['regular' => ['data-root' => '/regular/store'], 'symlink' => [], 'second name' => [], 'fifo' => []], $seen);
     }
 }

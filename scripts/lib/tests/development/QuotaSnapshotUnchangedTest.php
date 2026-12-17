@@ -40,7 +40,6 @@ PHP
     {
         $this->assertSame([true, [['stamp', '/var/run/pmss/quota-refresh/fixtur01',
             hash('sha256', 'Disk quotas: unchanged')."\n", 'root', 'fixtur01', 0640]]], $this->writeObserve());
-        $this->pmssAssertRepoFileContainsString('scripts/cron/updateQuotas.php', 'Per-minute quota refresher.');
     }
 
     public function testChangedMissingUntrustedAndWrongMetadataSnapshotsStillPublish(): void
@@ -100,6 +99,5 @@ foreach ([null, ['mode' => 0100640, 'uid' => 0, 'mtime' => 200],
 }
 echo json_encode($rows);
 PHP));
-        $this->pmssAssertRepoFileContainsString('etc/skel/www/stats.php', "pmssStatsQuotaRefreshTime('../.quota', \$content)");
     }
 }

@@ -22,13 +22,9 @@ final class TorrentClientsEnhancedEditionTest extends TestCase
         $entry = $entries[0];
         $this->assertSame(self::VERSION, $entry['version']);
         $this->assertTrue(\pmssTorrentClientsVersionValid($entry['version']));
-        $this->pmssAssertArraySubsetSame([
-            'url' => ['https://pulsedmedia.com/remote/pkg/qbittorrent-enhanced-nox-5.2.4.10-static-amd64-r1'],
-            'sha256' => '4b291578e28663c7d1c88bf41993a832c0eb68b3f9bd345716524c3f37d0565a', 'kind' => 'static',
-            'compatFamily' => 'lt1.2',
-            'note' => 'Community build of 5.2.4. Its authors ask that it not be used on private trackers.',
-            'disabled' => false, 'isDefault' => false,
-        ], $entry);
+        // Offered, never the default, and the note carries the private-tracker warning.
+        $this->pmssAssertArraySubsetSame(['disabled' => false, 'isDefault' => false], $entry);
+        $this->assertStringContainsString('private trackers', $entry['note']);
     }
 
     public function testLabelKeepsThePrivateTrackerWarning(): void

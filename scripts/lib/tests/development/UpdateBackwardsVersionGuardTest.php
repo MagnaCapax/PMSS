@@ -97,13 +97,20 @@ class UpdateBackwardsVersionGuardTest extends TestCase
             'release:2026-02-31@2026-03-01 08:00',
             '',
         ];
-        $facts = array_map('pmssVersionFacts', $labels);
+        // spec, the timestamp recorded after '@', and the date that orders it (empty when there is none or it is not a real day)
+        $expected = [
+            ['git/main', '2026-07-19 12:34', '2026-07-19'],
+            ['release:2026-01-21', '', '2026-01-21'],
+            ['git/main:2025-12-31 09:00', '', '2025-12-31'],
+            ['2024-02-29 23:59', '', '2024-02-29'],
+            ['release:2026-02-31', '2026-03-01 08:00', ''],
+            ['', '', ''],
+        ];
 
-        $this->assertSame(
-            '8aaeccfe579b235861e9373bafa5d780444b5a68ce49b0c07f1da784e9ff1c71',
-            hash('sha256', serialize($facts)),
-            'version label parsing is the behavior lock for the consolidated fact model'
-        );
+        $this->assertSame($expected, array_map(static function (string $label): array {
+            $facts = \pmssVersionFacts($label);
+            return [$facts['spec'], $facts['recorded_timestamp'], $facts['order_date']];
+        }, $labels));
     }
 
     public function testGuardRunsAfterFetchAndBeforeStaging(): void

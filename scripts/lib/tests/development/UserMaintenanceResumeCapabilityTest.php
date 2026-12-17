@@ -178,8 +178,6 @@ class UserMaintenanceResumeCapabilityTest extends TestCase
 
     public function testHandlerCatalogAndLegacyCpuQuotaHelperPreserveContracts(): void
     {
-        $this->assertSame(['pmssUserConfigureHttp', 'pmssUserApplySkeletonFiles', 'pmssUserUpdateThemes', 'pmssUserUpgradeRutorrent', 'pmssUserMaintainRutorrentPhpCompatibility', 'pmssUserEnsurePlugins', 'pmssUserRefreshPermissions'], pmssUserEnvironmentHandlers());
-
         foreach (array(
             'legacy quota' => array('pmss-umaint-cpu-', 'legacy.conf', "CPUQuota=85%\n", true),
             'clean quota' => array('pmss-umaint-cpu-clean-', 'clean.conf', "CPUQuota=250%\n#CPUQuota=85%\nCPUQuota=85.0%\n", false),

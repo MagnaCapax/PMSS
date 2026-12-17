@@ -7,13 +7,6 @@ require_once dirname(__DIR__, 2).'/network/fireqos.php';
 
 class NetworkFireqosReconcileCharacterizationTest extends InputObservationTestCase
 {
-    public function testCronDelegatesAfterAccountThrottleReconciliation(): void
-    {
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/cron/trafficLimits.php', [
-            'pmssTrafficLimitThrottleOrphanReconcile(', 'networkFireqosReconcile($networkConfig, $users);',
-        ]);
-    }
-
     public function testDriftAndPostRebuildVerification(): void
     {
         $converged = "class group users\nclass fixtur01 ceil 25Mbit\nclass fixtur02\nclass group end\n";

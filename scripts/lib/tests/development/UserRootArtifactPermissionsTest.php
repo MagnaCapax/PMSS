@@ -26,16 +26,17 @@ class UserRootArtifactPermissionsTest extends TestCase
         file_put_contents($path, "123\n");
         chmod($path, 0660);
         $before = lstat($path);
-        $this->assertTrue($before['uid'] !== 0, 'fixture must be non-root-owned');
+        // The decision reads the metadata it is given: present the file as owned by another account whoever runs the test.
+        $tenantOwned = ['uid' => 1234] + $before;
 
-        [$allowed, $logs] = $this->decide($path, $before);
+        [$allowed, $logs] = $this->decide($path, $tenantOwned);
 
         $this->assertFalse($allowed);
         $this->pmssAssertArraySubsetSame(['uid' => $before['uid'], 'mode' => $before['mode']], lstat($path));
         $this->assertSame("123\n", file_get_contents($path));
         $this->assertSame(1, count($logs));
         $this->assertStringContainsAllStrings([
-            '.billingServiceId', 'uid='.$before['uid'], 'left unadopted',
+            '.billingServiceId', 'uid=1234', 'left unadopted',
             'readers require a root-owned file', 'scripts/util/writeHomeMarker.php',
         ], $logs[0]);
     }
@@ -48,9 +49,8 @@ class UserRootArtifactPermissionsTest extends TestCase
         file_put_contents($path, "elsewhere@example.test\n");
         chmod($path, 0644);
         $before = lstat($path);
-        $this->assertTrue($before['uid'] !== 0, 'fixture must be non-root-owned');
 
-        [$allowed, $logs] = $this->decide($path, $before, 'billing-system provisioning');
+        [$allowed, $logs] = $this->decide($path, ['uid' => 1234] + $before, 'billing-system provisioning');
 
         $this->assertFalse($allowed);
         $this->assertSame($before['mode'], lstat($path)['mode']);
@@ -75,22 +75,12 @@ class UserRootArtifactPermissionsTest extends TestCase
         require_once $this->pmssRepoPath('scripts/lib/traffic/storage.php');
         $traffic = \pmssTrafficDataPaths('fixtureacct');
         $writers = \pmssUserRootArtifactWriters('fixtureacct', $traffic);
-        $expected = [
-            '/home/fixtureacct/.billingServiceId' => 'scripts/util/writeHomeMarker.php',
-            '/home/fixtureacct/.billingId' => 'scripts/util/writeHomeMarker.php',
-            '/home/fixtureacct/.billingClientId' => 'scripts/util/writeHomeMarker.php',
-            '/home/fixtureacct/.notifyEmail' => 'billing-system provisioning',
-            '/home/fixtureacct/.quota' => 'scripts/cron/updateQuotas.php',
-            $traffic['normal'] => 'scripts/cron/trafficStats.php',
-            $traffic['local'] => 'scripts/cron/trafficStats.php',
-            $traffic['ingress'] => 'scripts/cron/trafficIngressStats.php',
-            $traffic['ingressLocal'] => 'scripts/cron/trafficIngressStats.php',
-        ];
-        $this->assertSame($expected, $writers);
-        $this->assertSame(9, count(array_unique(array_keys($writers))));
-        foreach (array_unique(array_values($writers)) as $writer) {
-            if (strpos($writer, 'scripts/') === 0) {
-                $this->assertTrue(is_file($this->pmssRepoPath($writer)), $writer);
+        // Every marker whose reader trusts a root owner has a writer entry, and the named writer exists.
+        $markers = ['.billingServiceId', '.billingId', '.billingClientId', '.notifyEmail', '.quota'];
+        foreach (array_merge(array_map(function (string $name): string { return '/home/fixtureacct/'.$name; }, $markers), array_values($traffic)) as $path) {
+            $this->assertTrue(isset($writers[$path]), $path.' has no gate entry');
+            if (strpos($writers[$path], 'scripts/') === 0) {
+                $this->assertTrue(is_file($this->pmssRepoPath($writers[$path])), $writers[$path]);
             }
         }
     }

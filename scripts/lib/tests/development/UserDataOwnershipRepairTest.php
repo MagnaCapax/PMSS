@@ -1,11 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/user/dataOwnershipRepair.php';
 
 /** Explicit data repair stays confined to safe payload entries, even with hostile names. */
-class UserDataOwnershipRepairTest extends TestCase
+class UserDataOwnershipRepairTest extends LibraryFixtureTestCase
 {
     protected function pmssTempDirFixtureArguments(): array { return ['tempDir', 'pmss-data-ownership-']; }
 
@@ -108,11 +108,72 @@ class UserDataOwnershipRepairTest extends TestCase
         $this->assertSame($before, filemtime($path), 'healthy rerun selects nothing');
     }
 
+    /** The repair finds files with the system's own find whatever PATH the caller holds. */
     public function testCommandKeepsFilesystemAndEnvironmentGuards(): void
     {
-        $command = \pmssUserDataOwnershipRepairCommand($this->home(), 100001, 100002);
-        $this->assertStringContainsAndOmitsStrings(['/usr/bin/env PATH=/usr/sbin:/usr/bin:/sbin:/bin find ',
-            '-xdev -not -type l \\( ! -type f -o -links 1 \\)', "-execdir /usr/bin/chown -h '100001:100002' {} +"], ['chown -R'], $command);
+        $home = $this->home();
+        $this->pmssWriteFile($home.'/data/ordinary', 'payload');
+        $command = $this->stampingCommand($home);
+
+        // A find and a chown planted first in PATH must not run.
+        $planted = $this->pmssMakeTempDir('pmss-planted-path-');
+        foreach (['find', 'chown'] as $tool) $this->pmssWriteFile($planted.'/'.$tool, "#!/bin/sh\ntouch ".escapeshellarg($planted.'/ran')."\n");
+        foreach (['find', 'chown'] as $tool) chmod($planted.'/'.$tool, 0755);
+        $run = $this->pmssExecShellCommand($command, ['PATH' => $planted.':/usr/bin:/bin']);
+        $this->assertSame(0, $run['rc'], $run['output']);
+        $this->assertFalse(file_exists($planted.'/ran'), 'a tool from the caller\'s PATH ran');
+        clearstatcache();
+        $this->assertSame(1, filemtime($home.'/data/ordinary'));
+    }
+
+    /** A second filesystem mounted inside the data directory (a private mount namespace stands in for it) keeps its files. */
+    public function testRepairNeverWalksIntoAnotherFilesystem(): void
+    {
+        if ($this->pmssExecArgvCommand(['unshare', '-rm', 'true'])['rc'] !== 0) {
+            throw new SkipTest('needs unprivileged mount namespaces (unshare -rm) to mount a second filesystem');
+        }
+        $home = $this->home();
+        $this->pmssEnsureDir($home.'/data/mnt');
+        $this->pmssWriteFile($home.'/data/ordinary', 'payload');
+        $command = $this->stampingCommand($home);
+        $script = 'mount -t tmpfs tmpfs "$1/data/mnt" && echo kept > "$1/data/mnt/inner" && touch -d @5000 "$1/data/mnt/inner" "$1/data/ordinary" && sh -c "$2" && stat -c %Y "$1/data/mnt/inner" "$1/data/ordinary"';
+        $run = $this->pmssExecArgvCommand(['unshare', '-rm', 'sh', '-c', $script, 'sh', $home, $command]);
+        $this->assertSame(0, $run['rc'], $run['output']);
+        $this->assertSame(['5000', '1'], array_slice($run['lines'], -2), 'files on the other filesystem are left alone');
+    }
+
+    /** The repair command for a foreign owner, with an action that only stamps the files the real selection hands it. */
+    private function stampingCommand(string $home): string
+    {
+        $uid = posix_geteuid() + 100001;
+        $command = (string) \pmssUserDataOwnershipRepairCommand($home, $uid, 100002);
+        $action = '-execdir /usr/bin/chown -h '.escapeshellarg($uid.':100002').' {} +';
+        $this->assertStringContainsString($action, $command);
+        return str_replace($action, '-execdir /usr/bin/touch -h -d @1 {} +', $command);
+    }
+
+    /** Run the repair CLI in the root case with fixed answers for the account, its home, the lock and the command it would run. */
+    private function runRepairCli(array $answers, array $env = []): array
+    {
+        $util = $this->pmssRepoPath('scripts/util/userDataOwnershipRepair.php');
+        // The script starts with a shebang line and ends in its entry point, so it is evaluated here, inside the fixture namespace, without that last call.
+        $load = 'eval("namespace OwnershipCliFixture;".str_replace("__DIR__", '.var_export(var_export(dirname($util), true), true)
+            .', substr(preg_replace("/\A#![^\n]*\n|^pmssRunCliEntrypointWithArgv.*\n/m", "", file_get_contents('.var_export($util, true).')), 5)));';
+        $script = 'namespace OwnershipCliFixture;'.<<<'PHP'
+function posix_geteuid() { return $GLOBALS['answers']['euid']; }
+function pmssUserAccountLookup($user) { return $GLOBALS['answers']['account']; }
+function fileowner($path) { return $GLOBALS['answers']['owner']; }
+function pmssSubordinateIdRanges($user, $uid, $kind) { return [[100000, 65536]]; }
+function pmssUserDataOwnershipRepairCommand($home, $uid, $gid, $ranges = []) { return 'repair '.$home.' '.$uid.':'.$gid.' '.json_encode($ranges); }
+function pmssLockFileAcquire($path, $wait, $mode) { $GLOBALS['locks'][] = basename($path); return $GLOBALS['answers']['locked'] ? false : fopen('php://memory', 'r+'); }
+function runStep($label, $command) { $GLOBALS['ran'][] = $command; return 0; }
+$GLOBALS['answers'] = json_decode(getenv('ANSWERS'), true); $GLOBALS['ran'] = $GLOBALS['locks'] = [];
+PHP
+            .$load.'$rc = pmssUserDataOwnershipRepairCli(["tool", "fixtur01"]); echo json_encode([$rc, $GLOBALS["ran"], $GLOBALS["locks"]]);';
+        $run = $this->pmssExecInlinePhpWithTempStderr($script, $env + ['ANSWERS' => json_encode($answers)]);
+        $lines = $run['result']['lines'];
+        $stderr = (string) file_get_contents($run['stderrPath']);
+        return [$this->pmssDecodeJsonArray((string) end($lines), $run['result']['output'].' | '.$stderr), $stderr];
     }
 
     public function testCliRejectsMalformedAndReservedRequestsBeforeAccountWork(): void
@@ -124,12 +185,26 @@ class UserDataOwnershipRepairTest extends TestCase
             $this->assertSame(1, $run['result']['rc']);
             $this->assertStringContainsString('Usage: userDataOwnershipRepair.php', file_get_contents($run['stderrPath']));
         }
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/util/userDataOwnershipRepair.php', [
-            "posix_geteuid() !== 0", "pmssPasswdEntryPositiveUid(\$account)",
-            "(\$account['dir'] ?? '') !== \$home", "@fileowner(\$home) !== \$uid",
-            "pmssSubordinateIdRanges(\$user, \$uid, 'uid')", "pmssEnvFlagEnabled('PMSS_DRY_RUN')",
-            "'pmss-userPermissions-'.\$user.'.lock'", "return runStep('Repairing data ownership', \$command)",
-            'fclose($lock)',
-        ]);
+
+        // Only a root run for a real, unshared account whose home it owns reaches the repair; everything else stops before any change.
+        $good = ['euid' => 0, 'account' => ['uid' => 1234, 'gid' => 1234, 'dir' => '/home/fixtur01'], 'owner' => 1234, 'locked' => false];
+        $refused = [
+            'not root' => [['euid' => 1000] + $good, 'must be invoked as root'],
+            'no account' => [['account' => null] + $good, 'Missing or unsafe account home or identity'],
+            'root account' => [['account' => ['uid' => 0] + $good['account'], 'owner' => 0] + $good, 'Missing or unsafe account home or identity'],
+            'no group' => [['account' => ['gid' => 0] + $good['account']] + $good, 'Missing or unsafe account home or identity'],
+            'other home' => [['account' => ['dir' => '/home/fixtur02'] + $good['account']] + $good, 'Missing or unsafe account home or identity'],
+            'home of another owner' => [['owner' => 1235] + $good, 'Missing or unsafe account home or identity'],
+            'repair already running' => [['locked' => true] + $good, 'Unable to lock account permissions'],
+        ];
+        foreach ($refused as $name => [$answers, $message]) {
+            [$result, $stderr] = $this->runRepairCli($answers);
+            $this->assertSame([1, []], [$result[0], $result[1]], $name);
+            $this->assertStringContainsString($message, $stderr, $name);
+        }
+        $command = 'repair /home/fixtur01 1234:1234 [[100000,65536]]';
+        $this->assertSame([[0, [$command], ['pmss-userPermissions-fixtur01.lock']], ''], $this->runRepairCli($good));
+        // A preview needs no lock, so a running repair does not stop it.
+        $this->assertSame([[0, [$command], []], ''], $this->runRepairCli(['locked' => true] + $good, ['PMSS_DRY_RUN' => '1']));
     }
 }

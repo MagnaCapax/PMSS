@@ -20,19 +20,48 @@ class RutorrentUpdateTrackerRouteTest extends TestCase
         return $found;
     }
 
+    /**
+     * Run the real handler against a recording stand-in for the XML-RPC layer.
+     *
+     * @return array{sent: array, trusted: array, output: string}
+     */
+    private function runUpdateTrackerHandler(string $post): array
+    {
+        $fixture = $this->pmssMakeTempDir('pmss-httprpc-action-');
+        $this->pmssWriteFile($fixture.'/plugins/httprpc/action.php', $this->pmssReadRepoFile(self::ACTION));
+        $this->pmssWriteFile($fixture.'/plugins/httprpc/rpccache.php', '<?php');
+        $this->pmssWriteFile($fixture.'/php/xmlrpc.php', <<<'PHP'
+<?php
+$sent = [];
+$trustedFlags = [];
+class rXMLRPCCommand { public $name; public $params; function __construct($name, $params = null) { $this->name = $name; $this->params = $params; }
+    function addParameters($p) {} function addParameter($p) {} }
+class rXMLRPCRequest { public $val = ['done']; public $fault = false;
+    function __construct($commands = null) {}
+    function addCommand($command) { $GLOBALS['sent'][] = [$command->name, $command->params]; }
+    function getCommandsCount() { return count($GLOBALS['sent']); }
+    function success($trusted) { $GLOBALS['trustedFlags'][] = $trusted; return true; }
+    static function send($data, $trusted) { $GLOBALS['sent'][] = ['raw', $data, $trusted]; return ''; } }
+class rTorrentSettings { public $iVersion = 0x1000; public $apiVersion = 4; static function get() { static $s; return $s ?: $s = new self(); } }
+function getCmd($c) { return $c; }
+function cachedEcho($content, $type) { echo $content; }
+function safe_json_encode($value) { return json_encode($value); }
+PHP);
+        $script = 'chdir('.var_export($fixture.'/plugins/httprpc', true).'); $HTTP_RAW_POST_DATA = '.var_export($post, true).';'
+            .' ob_start(); include "action.php"; $output = ob_get_clean();'
+            .' echo json_encode(["sent" => $sent, "trusted" => $trustedFlags, "output" => $output]);';
+        return $this->pmssRunInlinePhpJson($script);
+    }
+
+    /** The mode sends the one fixed command for each submitted torrent, on the trusted connection, whatever else the request carries. */
     public function testHandlerSendsOnlyTheFixedCommandThroughTheTrustedCall(): void
     {
-        $action = $this->pmssAssertRepoFileContainsAndOmitsStrings(self::ACTION, ["\tcase \"updatetracker\":\t/**/\n\t{\n"]);
-        $start = strpos($action, 'case "updatetracker"');
-        $block = substr($action, $start, strpos($action, 'case "dsetprio"') - $start);
-        $this->assertStringContainsString('$result = makeSimpleCall(array("d.tracker_announce"), $hash);', $block);
-        // The method name is a literal: nothing from the request names a command in this mode.
-        $this->assertStringContainsAndOmitsStrings([], ['$vs' => '$vs', '$ss' => '$ss', '$add' => '$add',
-            'HTTP_RAW_POST_DATA' => 'HTTP_RAW_POST_DATA', '$_' => '$_'], $block);
-        // The raw default branch and the trusted gate stay as they were.
-        $this->assertStringContainsAllStrings(['$result = rXMLRPCRequest::send($HTTP_RAW_POST_DATA,false);',
-            '$trusted = rTorrentSettings::get()->iVersion >= 0x1000;',
-            'return($req->success($trusted) ? $req->val : false);'], $action);
+        foreach (['mode=updatetracker&hash=H1', 'mode=updatetracker&hash=H1&cmd=system.shell&v=x&s=y'] as $post) {
+            $run = $this->runUpdateTrackerHandler($post);
+            $this->assertSame([['d.tracker_announce', 'H1']], $run['sent'], $post);
+            $this->assertSame([true], $run['trusted'], $post);
+            $this->assertSame('["done"]', $run['output'], $post);
+        }
     }
 
     public function testBrowserStubUsesTheModeAndKeepsTheFallbackNameEqual(): void
@@ -65,26 +94,22 @@ class RutorrentUpdateTrackerRouteTest extends TestCase
 
         $this->assertStringContainsString('case "updatetracker"', file_get_contents($updated.'/www/rutorrent/plugins/httprpc/action.php'));
         $this->assertSame($custom, file_get_contents($other.'/www/rutorrent/plugins/httprpc/action.php'));
-        // The handler trusts exactly one tracker command and no other new command.
-        $this->assertSame(1, substr_count($this->pmssReadRepoFile(self::ACTION), 'array("d.tracker_announce")'));
     }
 
-    /** The mode string is matched exactly: a differently cased or client-extended mode reaches only the untrusted raw branch. */
+    /** The mode string is matched exactly: a differently cased or client-extended mode reaches only the untrusted raw branch; every hash is announced. */
     public function testOnlyTheExactModeIsTrustedAndSendsEveryHashThroughTheSharedHelper(): void
     {
-        $action = $this->pmssReadRepoFile(self::ACTION);
-        $this->assertSame(1, substr_count($action, 'case "updatetracker":'));
-        $this->assertStringContainsAndOmitsStrings([], ['case "updateTracker":' => 'case "updateTracker":',
-            'case "updatetracker ":' => 'case "updatetracker ":', 'case "updatetrackers":' => 'case "updatetrackers":'], $action);
-        // makeSimpleCall loops over every submitted hash, so a multi-torrent selection announces each one.
-        $this->assertOrderedStrings([
-            'function makeSimpleCall($cmds,$hash)',
-            'foreach($hash as $h)',
-            'foreach($cmds as $cmd)',
-            'new rXMLRPCCommand( $cmd, $h )',
-        ], $action);
-        // With no hash submitted nothing is added to the request; the handler holds no hash of its own.
-        $this->assertStringNotContainsString('$hash[0]', substr($action, strpos($action, 'case "updatetracker"'), 400));
+        $run = $this->runUpdateTrackerHandler('mode=updatetracker&hash=H1&hash=H2&hash=H3');
+        $this->assertSame([['d.tracker_announce', 'H1'], ['d.tracker_announce', 'H2'], ['d.tracker_announce', 'H3']], $run['sent']);
+        $this->assertSame([['d.tracker_announce', 'H1']], $this->runUpdateTrackerHandler('mode=updatetracker&hash=H1')['sent']);
+        // With no hash submitted nothing is sent: the handler holds no hash of its own.
+        $this->assertSame([], $this->runUpdateTrackerHandler('mode=updatetracker')['sent']);
+        foreach (['updateTracker', 'updatetracker%20', 'updatetrackers', 'UPDATETRACKER', 'xupdatetracker'] as $mode) {
+            $post = 'mode='.$mode.'&hash=H1';
+            $run = $this->runUpdateTrackerHandler($post);
+            $this->assertSame([['raw', $post, false]], $run['sent'], $mode);
+            $this->assertSame([], $run['trusted'], $mode);
+        }
     }
 
     public function testExistingAccountFilesAreHealedOnceAndRepeatRunsChangeNothing(): void

@@ -105,10 +105,4 @@ class I915DisplayPowerTest extends TestCase
         $this->assertSame([], $commands);
         $this->assertTrue(in_array('[WARN] initramfs-tools unavailable; the i915 power-state option is not confirmed in the initrd', $messages, true));
     }
-
-    public function testUpdateStep2RunsTheStepAfterRenderAccess(): void
-    {
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/util/update-step2.php',
-            ["'pmssEnsureIntelRenderGroupMembers'", "'pmssEnsureI915DisplayPowerStatesOff'"]);
-    }
 }

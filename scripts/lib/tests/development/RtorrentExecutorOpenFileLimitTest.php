@@ -112,14 +112,19 @@ PHP;
         $this->assertStringNotContainsString('@posix_', $source);
     }
 
+    /** The three handle caps rtorrent ships with add up to less than the open-file limit the executor asks for. */
     public function testShippedHandleBudgetFitsBelowExecutorTarget(): void
     {
         $template = $this->pmssReadRepoFile('etc/seedbox/config/template.rtorrent.rc');
         $this->assertSame(3, preg_match_all('/^network\.(?:max_open_(?:files|sockets)|http\.max_open)\.set\s*=\s*(\d+)\s*$/m',
             $template, $caps));
-        $this->assertSame(1, preg_match('/\$target = .*?\? (\d+) : min\(\(int\) \$hard, (\d+)\);/',
-            $this->limitFunction(), $target));
-        $this->assertSame($target[1], $target[2]);
-        $this->assertTrue(array_sum(array_map('intval', $caps[1])) < (int) $target[1]);
+        // The executor is run with no hard limit in the way and asked what soft limit it sets.
+        $asked = json_decode($this->pmssRunInlinePhp('namespace PMSS\\ExecutorLimitFixture; '
+            .'function posix_getrlimit() { return ["soft openfiles" => 1024, "hard openfiles" => "unlimited"]; }'
+            .'function posix_setrlimit($resource, $soft, $hard) { $GLOBALS["asked"] = $soft; return true; }'
+            .'function writeLog($message) {}'.$this->limitFunction()."\n"
+            .'pmssRtorrentExecutorOpenFileLimit(); echo json_encode($GLOBALS["asked"] ?? null);'), true);
+        $this->assertTrue(is_int($asked) && $asked > 0, 'the executor must ask for a soft limit');
+        $this->assertTrue(array_sum(array_map('intval', $caps[1])) < $asked);
     }
 }

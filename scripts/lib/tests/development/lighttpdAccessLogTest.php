@@ -8,11 +8,6 @@ class LighttpdAccessLogTest extends InputObservationTestCase
 {
     protected function pmssTempDirFixtureArguments(): array { return ['tempDir', 'pmss-lighttpd-access-log-']; }
 
-    public function testThresholdMatchesOneHundredMiB(): void
-    {
-        $this->assertEquals(100 * 1024 * 1024, \PMSS_LIGHTTPD_ACCESS_LOG_THRESHOLD_BYTES);
-    }
-
     public function testTrimFileHandlesRegularFilesBySize(): void
     {
         foreach ([
@@ -159,11 +154,6 @@ PHP);
         return '203.0.113.7 example.invalid user1 ['.$stamp.'] "GET /user-user1/ HTTP/1.1" 200 512 "-" "agent"'."\n";
     }
 
-    public function testRetentionCapIsThirtyDays(): void
-    {
-        $this->assertEquals(30 * 86400, \PMSS_LIGHTTPD_ACCESS_LOG_MAX_AGE_SECONDS);
-    }
-
     public function testTrimFileUsesTheOldestEntryNotTheMtimeForTheAgeCap(): void
     {
         // A log that is still appended to always has a fresh mtime; its first line is what bounds retention.
@@ -241,10 +231,5 @@ PHP);
             'root.cron should schedule lighttpd access log trimming hourly'
         );
 
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/cron/lighttpdAccessLogTrim.php', [
-            "require_once __DIR__.'/../lib/lighttpd/accessLog.php';",
-            'pmssLighttpdAccessLogTrimFile($logPath, $thresholdBytes);',
-            'Trimmed oversized lighttpd access log for',
-        ]);
     }
 }

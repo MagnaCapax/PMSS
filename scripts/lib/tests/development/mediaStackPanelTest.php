@@ -32,40 +32,41 @@ class MediaStackPanelTest extends TestCase
         $this->assertSame(array_column($cases, 2), $actual);
     }
 
-    public function testEndpointRequiresCustomerTreeHelper(): void
+    /** Run the media stack endpoint from a copy of the customer tree; returns its status code and body. */
+    private function requestMediaStack(string $home, string $method, array $get, array $post, string $requestedWith): array
     {
-        $source = $this->pmssAssertRepoFileContainsAndOmitsStrings('etc/skel/www/mediaStack.php', [
-            "require_once __DIR__.'/userMediaStackPanel.php';",
-            'list($home, $username, $hostname) = pmssCustomerAccountContext();',
-        ], ['/scripts/lib/user/mediaStackPanel.php']);
-        $this->pmssAssertRepoFileContainsAllStrings('etc/skel/www/scriptsIncFormat.php', [
-            'function pmssCustomerAccountContext()',
-            "basename(rtrim(\$home, '/'))",
-            "php_uname('n')",
-        ]);
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('etc/skel/www/userMediaStackPanel.php', [], [
-            'function pmssMediaStackPanelCurrent'.'UserRead',
-            'function pmssMediaStackPanelCurrent'.'HostnameRead',
-            'function pmssMediaStackPanelShellExec'.'Available',
-            'function pmssMediaStackPanel'.'Installed',
-        ]);
-        $this->assertStringContainsAllStrings([
-            "is_string(\$_POST['action']) && strpos(\$_POST['action'], 'confirm-secure-') === 0",
-            'pmssMediaStackPanelSecureHandle($home, $username, $hostname);',
-            "elseif (\$action === 'start-stopped')",
-            'pmssMediaStackPanelRecoveryHandle($home, $username, $hostname);',
-        ], $source);
-        $this->pmssAssertRepoFileContainsAllStrings('etc/skel/www/welcome.php', [
-            "pmssCustomerAppsSectionHtmlBuild(\$appsStatus, 'welcome.php?status=1')",
-            'pmssActionScriptJs()',
-        ]);
-        $this->assertStringContainsAllStrings([
-            'pmssMediaStackSecureApp',
-            "data: {action: 'confirm-secure-' + app}",
-            "headers: {'X-Requested-With': 'XMLHttpRequest'}",
-        ], $this->pmssReadScriptsIncSources());
+        $run = $this->pmssExecInlinePhp('$_SERVER["REQUEST_METHOD"] = '.var_export($method, true).'; $_SERVER["HTTP_X_REQUESTED_WITH"] = '.var_export($requestedWith, true).';'
+            .'$_GET = '.var_export($get, true).'; $_POST = '.var_export($post, true).'; ob_start();'
+            .'register_shutdown_function(function () { echo json_encode([http_response_code(), ob_get_clean()]); });'
+            .'require '.var_export($home.'/www/mediaStack.php', true).';', ['HOME' => $home], '2>/dev/null');
+        $lines = $run['lines'];
+        return $this->pmssDecodeJsonArray((string) end($lines), $run['output']);
     }
 
+    /** Every action of the media stack endpoint refuses a request that is not a panel POST before it touches the account. */
+    public function testEndpointRequiresCustomerTreeHelper(): void
+    {
+        $home = $this->pmssMakeTempDir('pmss-media-endpoint-');
+        foreach (glob($this->pmssRepoPath('etc/skel/www').'/*.php') as $file) {
+            $this->pmssWriteFile($home.'/www/'.basename($file), (string) file_get_contents($file));
+        }
+        $this->pmssWriteFile($home.'/install-media-stack.sh', "#!/bin/bash\ntouch ".escapeshellarg($home.'/installer-ran')."\n");
+        $routes = ['start' => [['action' => 'start'], []], 'start-stopped' => [['action' => 'start-stopped'], []],
+            'app-start' => [['action' => 'app-start'], ['app' => 'sonarr']], 'secure' => [[], ['action' => 'confirm-secure-sonarr']]];
+        foreach ($routes as $name => [$get, $post]) {
+            foreach (['GET' => [405, ''], 'POST' => [403, ''], 'POST with another header' => [403, 'cross-site-form']] as $shape => [$status, $requestedWith]) {
+                $method = strpos($shape, 'POST') === 0 ? 'POST' : 'GET';
+                $answer = $this->requestMediaStack($home, $method, $get, $post, $requestedWith);
+                $this->assertSame($status, $answer[0], $name.' as '.$shape.': '.$answer[1]);
+                $this->assertFalse(file_exists($home.'/installer-ran'), $name.' as '.$shape.' ran the installer');
+            }
+        }
+        // The panel's own request gets past this check (the gates behind it may still say no).
+        foreach ($routes as $name => [$get, $post]) {
+            $answer = $this->requestMediaStack($home, 'POST', $get, $post, 'XMLHttpRequest');
+            $this->assertTrue(!in_array($answer[0], [403, 405], true), $name.': '.$answer[1]);
+        }
+    }
     public function testStatusIsReadyForFreshHome(): void
     {
         $home = $this->mediaHomeCreate('pmss-media-ready-');
@@ -458,16 +459,19 @@ class MediaStackPanelTest extends TestCase
     public function testStartCommandDetachesInstallerFromFrontendPipe(): void
     {
         $home = $this->pmssMakeTempDir('pmss-media-detach-');
-        $this->pmssWriteFile($home.'/install-media-stack.sh', "#!/bin/bash\nsleep 5\n:\n");
+        $this->pmssWriteFile($home.'/install-media-stack.sh', "#!/bin/bash\nsleep 20\n:\n");
 
-        $start = microtime(true);
         \pmssFrontendShellExec(\pmssMediaStackPanelStartCommandBuild($home, 'fixtur01'));
-        $elapsed = microtime(true) - $start;
 
-        $this->assertTrue($elapsed < 2, 'Frontend command waited for the background installer: '.$elapsed.'s');
+        // The installer is still running when the frontend command has returned: it did not hold the command's output open.
         $pid = \pmssMediaStackPanelPidRead($home);
-        $this->assertTrue(\pmssMediaStackPanelPidRunning($home, $pid), 'PID file must identify a live installer process.');
-        $this->assertFalse(\pmssMediaStackPanelPidRunning($home.'/other', $pid), 'Another installer path must not match.');
+        try {
+            $this->assertTrue(\pmssMediaStackPanelPidRunning($home, $pid), 'PID file must identify a live installer process that outlived the frontend command.');
+            $this->assertFalse(\pmssMediaStackPanelPidRunning($home.'/other', $pid), 'Another installer path must not match.');
+        } finally {
+            // Nothing is left sleeping: its child first, then the installer.
+            if ($pid > 1 && \pmssMediaStackPanelPidRunning($home, $pid)) $this->pmssExecShellCommand('pkill -TERM -P '.$pid.'; kill '.$pid);
+        }
     }
 
     public function testRecoveryCommandUsesFixedInstallerMode(): void

@@ -54,7 +54,7 @@ function pmssCheckRtorrentStaggerAfterRecentReboot(string $user, string $message
 /** Refresh an out-of-date executor wrapper from the skeleton copy. */
 function pmssCheckRtorrentRefreshExecutorFromSkel(string $user, string $home, bool $debug): void
 {
-    $skelScript = '/etc/skel/.rtorrentExecute.php';
+    $skelScript = pmssSkeletonBase().'/.rtorrentExecute.php';
     $userScript = rtrim($home, '/').'/.rtorrentExecute.php';
     if (!is_file($skelScript) || !is_file($userScript)) return;
 

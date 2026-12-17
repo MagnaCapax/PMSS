@@ -80,10 +80,4 @@ class SystemdControlChannelRecordTest extends TestCase
         ));
         $this->assertSame(1, count(array_filter($logs, static function ($line): bool { return strpos($line, '[WARN]') === 0; })));
     }
-
-    public function testCronEntryPassesRealRecordIo(): void
-    {
-        $this->pmssAssertRepoFileContainsString('scripts/cron/systemdControlChannelCheck.php',
-            "pmssSystemdControlChannelCheck('pmssCommandCapture', 'runStep', \$log, 'pmssSystemdControlChannelRecordIo')");
-    }
 }

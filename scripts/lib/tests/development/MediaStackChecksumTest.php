@@ -135,6 +135,5 @@ class MediaStackChecksumTest extends TestCase
             .'CHECKSUMS_SKIPPED=(); checksum_summary; echo completed'."\n");
         $this->assertStringContainsAllStrings(['(2):', '  first.tar.gz', '  second.tar.gz', 'rc:7', 'completed'], $output);
         $this->assertSame(1, substr_count($output, 'Downloads without checksum verification'));
-        $this->assertStringContainsAllStrings(['--strict-checksums) STRICT_CHECKSUMS=1', 'trap checksum_summary EXIT'], $source);
     }
 }

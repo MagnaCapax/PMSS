@@ -2,69 +2,87 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../common/filemanagerActionScan.php';
 
 class FilemanagerSkeletonContractTest extends TestCase
 {
-    public function testUploadPathStaysInsideTheCurrentFolder(): void
+    /** The php-cgi that matches the PHP running the suite: the web server runs the panel through it. */
+    private function phpCgi(): string
     {
-        $source = $this->pmssReadRepoFile('etc/skel/www/filemanager.php');
-        $this->assertStringContainsAllStrings(['$relPath = fm_clean_path(isset($_REQUEST[\'fullpath\'])',
-            '$fullPath = $path . \'/\' . $relPath;'], $source);
-        $this->pmssAssertStringNotContainsString('$path . \'/\' . $_REQUEST[\'fullpath\']', $source);
-        $this->pmssAssertStringNotContainsString('umask(0)', $source, 'upload folders keep the account umask');
-    }
-
-    public function testChangingBranchesRequireSessionToken(): void
-    {
-        $source = $this->pmssReadRepoFile('etc/skel/www/filemanager.php');
-        $this->assertSame([], pmssFilemanagerUnguardedWrites($source));
-        $this->assertStringContainsAllStrings(['hash_equals(', "formData.append('action_token'"], $source);
-    }
-
-    public function testWriteScannerRejectsMissingLateAndSiblingGuards(): void
-    {
-        foreach ([
-            ['if(isset($_POST["new"])) { file_put_contents("fixture", "changed"); }', 1],
-            ['if(isset($_POST["new"])) { fm_action_required(); file_put_contents("fixture", "changed"); }', 0],
-            ['if(isset($_POST["new"])) { file_put_contents("fixture", "changed"); fm_action_required(); }', 1],
-            ['if(isset($_POST["old"])) { fm_action_required(); } if(isset($_GET["new"])) { unlink("fixture"); }', 1],
-            ['if(isset($_FILES["new"])) { /* fm_action_required(); */ COPY("a", "b"); }', 1],
-            ['if(file_put_contents($_POST["path"], "changed")) { fm_action_required(); }', 1],
-            ['function helper($path) { file_put_contents($path, "changed"); }', 0],
-        ] as [$code, $count]) {
-            $this->assertSame($count, count(pmssFilemanagerUnguardedWrites('<?php '.$code)), $code);
-        }
-    }
-
-    public function testWriteScannerCatchesDispatchAndReadOnlyRegressions(): void
-    {
-        $source = $this->pmssReadRepoFile('etc/skel/www/filemanager.php');
-        foreach ([
-            str_replace('fm_action_required();', '', $source),
-            str_replace("is_string(\$_POST['type'] ?? null)", 'true', $source),
-            str_replace("\$_POST['type'] ===", "\$_POST['type'] ==", $source),
-            str_replace('//search : get list of files from the current folder',
-                'if ($_POST[\'type\'] === "search") { unlink("fixture"); }', $source),
-            $source.'<?php if (isset($_GET["new_action"])) { rename("a", "b"); } ?>',
-        ] as $changed) {
-            $this->assertTrue(pmssFilemanagerUnguardedWrites($changed) !== []);
-        }
-    }
-
-    public function testWriteScannerCoversFileAndArchiveOperations(): void
-    {
-        foreach (['copy', 'rename', 'fm_rdelete', 'fm_rename', 'fm_rcopy', 'fm_mkdir', 'mkdir',
-            'move_uploaded_file', 'chmod', '$archive->extractTo', '$config->save', '$archive->create',
-            'file_put_contents', 'unlink', 'fm_remote_url_download', 'fwrite'] as $call) {
-            foreach (['', 'fm_action_required();'] as $guard) {
-                $code = '<?php if (isset($_REQUEST["action"])) { '.$guard.$call.'("fixture"); }';
-                $this->assertSame($guard === '' ? 1 : 0, count(pmssFilemanagerUnguardedWrites($code)), $call);
+        foreach ([dirname(PHP_BINARY).'/php-cgi'.PHP_MAJOR_VERSION.'.'.PHP_MINOR_VERSION, dirname(PHP_BINARY).'/php-cgi'] as $candidate) {
+            if (is_executable($candidate)) {
+                return $candidate;
             }
         }
-        foreach (['w', 'a', 'a+', 'r'] as $mode) {
-            $code = '<?php if (isset($_POST["action"])) { fopen("fixture", "'.$mode.'"); }';
-            $this->assertSame($mode === 'r' ? 0 : 1, count(pmssFilemanagerUnguardedWrites($code)), $mode);
+        throw new SkipTest('php-cgi is missing next to '.PHP_BINARY.'; the panel pages cannot be requested');
+    }
+
+    /**
+     * Request the file manager page the way the web server does, one request through php-cgi.
+     *
+     * @return array{0: array<int, string>, 1: string} header lines and body
+     */
+    private function requestPage(string $account, string $query, string $body = '', string $contentType = '', array $env = [], string $script = '/filemanager.php'): array
+    {
+        $dir = $this->pmssMakeTempDir('pmss-filemanager-cgi-');
+        $entry = '<?php define("FM_EMBED", true); umask(027);'
+            .' $_SERVER["USER"] = '.var_export('../'.ltrim($account, '/'), true).'; $_SERVER["HTTP_HOST"] = "localhost";'
+            .' $_SERVER["PHP_SELF"] = $_SERVER["SCRIPT_NAME"] = '.var_export($script, true).'; $_SERVER["REQUEST_URI"] = "/filemanager.php?'.$query.'";'
+            .' $_SESSION = ["filemanager" => ["action_token" => str_repeat("a", 64)]];'
+            .' require '.var_export($this->pmssRepoPath('etc/skel/www/filemanager.php'), true).';';
+        $this->pmssWriteFile($dir.'/entry.php', $entry);
+        $this->pmssWriteFile($dir.'/body', $body);
+        $output = $this->pmssRunShellCommand($this->phpCgi().' -d cgi.force_redirect=0 < '.escapeshellarg($dir.'/body'),
+            $env + ['REQUEST_METHOD' => $body === '' ? 'GET' : 'POST', 'QUERY_STRING' => $query, 'CONTENT_TYPE' => $contentType,
+                'CONTENT_LENGTH' => (string) strlen($body), 'REDIRECT_STATUS' => '200', 'SCRIPT_FILENAME' => $dir.'/entry.php']);
+        $parts = explode("\r\n\r\n", $output, 2);
+        return [explode("\r\n", $parts[0]), $parts[1] ?? ''];
+    }
+
+    /** Every file (with its content hash) and folder (with its mode) below a directory, by relative path. */
+    private function treeState(string $root): array
+    {
+        $state = [];
+        $items = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::SELF_FIRST);
+        foreach ($items as $item) {
+            $state[substr($item->getPathname(), strlen($root) + 1)] = $item->isDir() ? $item->getPerms() & 07777 : md5((string) file_get_contents($item->getPathname()));
+        }
+        ksort($state);
+        return $state;
+    }
+
+    /** An upload lands in the open folder whatever its name says, and the folders it creates give nothing to other accounts. */
+    public function testUploadPathStaysInsideTheCurrentFolder(): void
+    {
+        $account = $this->pmssMakeTempDir('pmss-filemanager-upload-');
+        $this->pmssWriteFile($account.'/open/existing.txt', 'keep');
+        $this->pmssWriteFile($account.'/other/secret.txt', 'keep');
+        $boundary = 'fmtestboundary';
+        foreach (['new.txt' => 'open/new.txt', 'a/b/new.txt' => 'open/a/b/new.txt', '../../escaped.txt' => '', '..\\..\\escaped.txt' => '',
+            'a/../../escaped.txt' => '', '/etc/escaped.txt' => '', '../other/secret.txt' => ''] as $name => $landing) {
+            $before = $this->treeState($account);
+            $body = '';
+            foreach (['action_token' => str_repeat('a', 64), 'fullpath' => $name, 'file' => 'payload'] as $field => $value) {
+                $body .= "--$boundary\r\nContent-Disposition: form-data; name=\"$field\"".($field === 'file' ? '; filename="upload.txt"' : '')."\r\n\r\n$value\r\n";
+            }
+            [, $response] = $this->requestPage($account, 'p=open', $body."--$boundary--\r\n", 'multipart/form-data; boundary='.$boundary);
+            $this->assertSame(['status' => 'success', 'info' => 'file upload successful'], json_decode($response, true), $name.': '.$response);
+
+            $after = $this->treeState($account);
+            $added = array_diff_key($after, $before);
+            $this->assertSame([], array_diff_assoc($before, $after), 'nothing existing changed: '.$name);
+            foreach ($added as $path => $state) {
+                $this->assertSame('open/', substr($path, 0, 5), 'new item outside the open folder: '.$name.' -> '.$path);
+                if (is_int($state)) {
+                    $this->assertSame(0, $state & 0007, 'folder open to other accounts: '.$path);
+                } else {
+                    $this->assertSame(md5('payload'), $state, $path);
+                }
+            }
+            $files = array_filter($added, 'is_string');
+            $this->assertSame(1, count($files), $name.': '.implode(', ', array_keys($added)));
+            if ($landing !== '') {
+                $this->assertSame([$landing], array_keys($files), $name);
+            }
         }
     }
 
@@ -327,49 +345,47 @@ PHP;
         return $this->pmssDecodeJsonArray($run['output'], 'Filemanager helper probe did not return JSON: '.$run['output']);
     }
 
-    public function testSkeletonUsesCurrentFrontendAssetPins(): void
-    {
-        $source = $this->pmssReadRepoFile('etc/skel/www/filemanager.php');
-        $this->assertStringContainsAllStrings([
-            'https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.slim.min.js',
-            'https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js',
-            'https://cdn.datatables.net/2.0.8/js/dataTables.min.js',
-        ], $source, 'Missing filemanager asset pin: ');
-        $this->assertStringContainsAndOmitsStrings([], ['https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/', 'https://cdn.datatables.net/1.10.21/js/jquery.dataTables.min.js'], $source);
-    }
-
+    /** No page the browser gets asks the project's site for configuration, or runs what it would answer with. */
     public function testPageNeitherFetchesNorEvaluatesRemoteConfiguration(): void
     {
-        // Links to the project's pages stay; nothing on the page may request or run its configuration.
-        $this->assertStringContainsAndOmitsStrings(['https://tinyfilemanager.github.io" target="_blank"', 'id="js-ace-fullscreen"'],
-            ['config.json', 'getJSON', 'window.config', 'window.curi', 'window.name', 'new Function', 'latest_release_info', 'js-tpl-modal'],
-            $this->pmssReadRepoFile('etc/skel/www/filemanager.php'));
+        $account = $this->pmssMakeTempDir('pmss-filemanager-pages-');
+        $this->pmssWriteFile($account.'/file.txt', 'content');
+        // The listing, the help page and the editor; each carries a link to the project's pages, and the editor its own controls.
+        foreach (['p=' => 'https://tinyfilemanager.github.io" target="_blank"', 'p=&help=1' => 'https://github.com/prasathmani/tinyfilemanager/wiki',
+            'p=&edit=file.txt&env=ace' => 'id="js-ace-fullscreen"'] as $query => $rendered) {
+            [, $html] = $this->requestPage($account, $query);
+            $this->assertStringContainsString($rendered, $html, $query." len=".strlen($html)." ".substr(preg_replace("/\\s+/", " ", strip_tags($html)), 0, 300));
+            foreach (['config.json', 'getJSON', 'window.config', 'window.curi', 'window.name', 'new Function', 'latest_release_info', 'js-tpl-modal'] as $word) {
+                $this->assertStringNotContainsString($word, $html, $query.' must not carry '.$word);
+            }
+        }
     }
 
+    /** A download names the file in one quoted header value that no file name can break out of, and answers a range as asked. */
     public function testSkeletonKeepsDownloadHeaderAndRangeFixes(): void
     {
-        $source = $this->pmssReadRepoFile('etc/skel/www/filemanager.php');
-        $this->assertStringContainsAllStrings([
-            'header("Content-Disposition: $contentDisposition;filename=\\"$fileName\\"");',
-            '        header("Content-Range: bytes $first-$last/$size");',
-            '        @ob_flush();',
-        ], $source, 'Missing filemanager download fragment: ');
-        $this->assertStringContainsAndOmitsStrings([], ['strstr($_SERVER[\'HTTP_USER_AGENT\'], "MSIE")', "\n        ob_flush();\n", 'bytes $range$size2/$size'], $source);
+        $account = $this->pmssMakeTempDir('pmss-filemanager-download-');
+        $names = ['quoted' => 'a"b.txt', 'line break' => "x\r\nSet-Cookie: stolen=1.txt"];
+        foreach ($names as $name) {
+            $this->pmssWriteFile($account.'/'.$name, '0123456789');
+        }
+        [$headers, $body] = $this->requestPage($account, 'p=&dl='.rawurlencode($names['quoted']), '', '', ['HTTP_RANGE' => 'bytes=2-4']);
+        $this->assertTrue(in_array('Content-Disposition: attachment;filename="a\\"b.txt"', $headers, true), implode(' | ', $headers));
+        $this->assertTrue(in_array('Content-Range: bytes 2-4/10', $headers, true), implode(' | ', $headers));
+        $this->assertSame(['Status: 206 Partial Content', '234'], [$headers[0], $body]);
+
+        [$headers] = $this->requestPage($account, 'p=&dl='.rawurlencode($names['line break']));
+        $this->assertTrue(in_array('Content-Disposition: attachment;filename="x__Set-Cookie: stolen=1.txt"', $headers, true), implode(' | ', $headers));
+        $this->assertSame([], preg_grep('/^Set-Cookie:/i', $headers));
     }
 
+    /** Links to the account's files carry the per-user prefix of the address the page was requested under. */
     public function testSkeletonPreservesPerUserUrlBaseAfterMappedRootSelection(): void
     {
-        $this->pmssAssertRepoFileContainsOrderedStrings(
-            'etc/skel/www/filemanager.php',
-            [
-                "if (isset(\$_SESSION[FM_SESSION_ID]['logged']) && !empty(\$directories_users[\$_SESSION[FM_SESSION_ID]['logged']])) {",
-                "if (\$root_url === '') {\n    \$root_url = ltrim((string) dirname(\$_SERVER['SCRIPT_NAME']), '/');\n}",
-                '$root_url = fm_clean_path($root_url);',
-                "defined('FM_ROOT_URL') || define('FM_ROOT_URL'",
-            ],
-            'Missing filemanager URL-base fragment: ',
-            'Filemanager URL-base ordering changed at: '
-        );
+        $account = $this->pmssMakeTempDir('pmss-filemanager-links-');
+        $this->pmssWriteFile($account.'/sub/note.txt', 'text');
+        [, $html] = $this->requestPage($account, 'p=sub', '', '', [], '/user-fixtur01/filemanager.php');
+        $this->assertStringContainsString('href="https://localhost/user-fixtur01/sub/note.txt"', $html);
     }
 
     public function testSkeletonRemoteUrlAddressValidationRejectsNonPublicRanges(): void

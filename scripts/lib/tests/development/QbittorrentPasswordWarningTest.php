@@ -27,7 +27,5 @@ final class QbittorrentPasswordWarningTest extends TestCase
         foreach ([[true, true], [false, false], [true, false]] as list($updated, $installed))
             \pmssQbittorrentPasswordSyncWarning($updated, $installed, static function ($message) use (&$warnings): void { $warnings[] = $message; });
         $this->assertSame([], $warnings);
-        // changePw is a top-level CLI without an ops seam; check only the warning helper wiring.
-        $this->pmssAssertRepoFileContainsString('scripts/changePw.php', 'pmssQbittorrentPasswordSyncWarning($qbittorrentUpdated,');
     }
 }

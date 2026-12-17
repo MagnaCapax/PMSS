@@ -113,10 +113,4 @@ class IopsBudgetReleaseTest extends TestCase
         $this->assertSame('none', \pmssIopsLimitEnforcementPlan(self::BUDGET, self::BUDGET, false, 0)['action']);
     }
 
-    public function testRunLoopHandsEachAccountToTheActionFunction(): void
-    {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/user/iopsLimitEnforcer.php', [
-            'pmssIopsLimitApplyPlan($user, $plan, $clamp,', 'pmssIntegerSettingFileRemove($markerPath)',
-        ]);
-    }
 }

@@ -94,11 +94,23 @@ PHP), $case);
         }
     }
 
+    /** The thin entry points run their util script: the same output and exit status as calling it directly. */
     public function testThinWrappersDelegateDirectlyToUtilScripts(): void
     {
-        foreach (['systemTest', 'userDocker', 'userResourcesList'] as $script) {
-            $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/'.$script.'.php',
-                ["require_once __DIR__.'/lib/runtime.php';", "pmssRequireCliEntrypointScript(__DIR__, 'util/".$script.".php');"], ['$argv']);
+        // Arguments that make each util answer without changing anything: its help, its usage line, its read-only checks.
+        foreach (['userResourcesList' => ['--help'], 'userDocker' => [], 'systemTest' => ['--json']] as $script => $arguments) {
+            $wrapper = $this->pmssRunRepoPhpScriptCommand('scripts/'.$script.'.php', $arguments, [], '2>&1');
+            $util = $this->pmssRunRepoPhpScriptCommand('scripts/util/'.$script.'.php', $arguments, [], '2>&1');
+            $this->assertSame($util['rc'], $wrapper['rc'], $script);
+            $this->assertTrue($wrapper['output'] !== '', $script.' printed nothing');
+            if ($script === 'systemTest') {
+                // The readings can move between two runs; the checks that are made cannot.
+                $names = static function (array $run): array { return array_column((array) (json_decode($run['output'], true)['checks'] ?? []), 'name'); };
+                $this->assertTrue($names($wrapper) !== [], $script.' reported no checks');
+                $this->assertSame($names($util), $names($wrapper), $script);
+            } else {
+                $this->assertSame($util['output'], $wrapper['output'], $script);
+            }
         }
     }
 

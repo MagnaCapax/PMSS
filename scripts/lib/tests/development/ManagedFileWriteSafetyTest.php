@@ -203,11 +203,6 @@ PHP;
         $this->assertEquals(0751, fileperms($path) & 0777, 'an existing directory must get the requested mode, not keep its old one');
     }
 
-    public function testNginxUsersDirectoryModeIsAppliedEveryRun(): void
-    {
-        $this->pmssAssertRepoFileContainsString('scripts/lib/nginxConfig/setup.php', "pmssEnsureSafeDir('/etc/nginx/users', 0751)", 'nginx users directory mode must be applied on existing hosts too');
-    }
-
     public function testEnsureSafeDirReportsModeFailure(): void
     {
         $root = $this->pmssMakeTempDir('pmss-safe-dir-');

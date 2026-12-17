@@ -3,6 +3,8 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/update.php';
+require_once dirname(__DIR__, 2).'/update/users.php';
 
 class MediaStackRadarrInstallTest extends TestCase
 {
@@ -46,10 +48,21 @@ class MediaStackRadarrInstallTest extends TestCase
         }
     }
 
+    /** The updater copies the account-local Radarr helper from the skeleton into the account's bin directory. */
     public function testUpdaterDeliversTheAccountLocalHelper(): void
     {
-        $this->assertStringContainsString("'bin/mediaStackRadarr.sh'",
-            $this->pmssReadRepoFile('scripts/lib/update/users/filesystem.php'));
+        $skel = $this->pmssMakeTempDir('pmss-radarr-skel-');
+        $homeRoot = $this->pmssMakeTempDir('pmss-radarr-homes-');
+        $this->pmssWriteFile($skel.'/bin/mediaStackRadarr.sh', "#!/bin/bash\n# account-local helper\n");
+        $this->pmssEnsureDir($skel.'/www');
+        $this->pmssEnsureDir($homeRoot.'/fixtur01');
+        $this->pmssTrackEnvOverrides(['PMSS_HOME_DIR' => $homeRoot, 'PMSS_SKEL_DIR' => $skel]);
+
+        $this->pmssCaptureStdout(function () use ($homeRoot): void {
+            \pmssUserApplySkeletonFiles($this->pmssUserHomeContext($homeRoot, 'fixtur01'));
+        });
+
+        $this->assertSame("#!/bin/bash\n# account-local helper\n", (string) @file_get_contents($homeRoot.'/fixtur01/bin/mediaStackRadarr.sh'));
     }
 
     /** Run the real auth orchestration with fixture-only process, HTTP and config operations. */

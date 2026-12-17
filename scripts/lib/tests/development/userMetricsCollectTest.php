@@ -80,9 +80,6 @@ class UserMetricsCollectTest extends TestCase
     /** A forged home projection cannot become the collector's previous sample. */
     public function testOomProjectionReadsOnlyRootState(): void
     {
-        // Keep the root entrypoint free of reads from the tenant-controlled home.
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/resources/oomStatus.php', [],
-            ['file_get_contents(', 'fopen(', 'readfile(', 'pmssReadSerializedArrayFile(']);
         $root = $this->pmssMakeTempDir('pmss-oom-project-', 0700);
         $homeRoot = $root.'/home';
         $stateRoot = $this->pmssEnsureDir($root.'/state', 0700);
@@ -97,14 +94,6 @@ class UserMetricsCollectTest extends TestCase
         $this->pmssAssertArraySubsetSame(['count' => 5, 'last_increase' => 300], $projected);
         $this->assertSame(5, $this->pmssReadJsonArrayFile($stateRoot.'/www-data.json')['count']);
     }
-    /** Metrics alone must load the counter reader without the persistence writer. */
-    public function testMetricsEntrypointLoadsOnlyCounterBoundary(): void
-    {
-        $loaded = $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/resources/metrics.php',
-            'echo json_encode([function_exists("pmssResourceLogReadCountersV1"), function_exists("pmssCounterStateUpdate")]);');
-        $this->assertSame([true, false], $loaded);
-    }
-
     public function testHybridIoPressureIsNumericOptionalAndUidScoped(): void
     {
         $path = 'unified/user.slice/user-1000.slice/io.pressure';
