@@ -45,7 +45,7 @@ class UpdateBootstrapLockReleaseTest extends TestCase
         try {
             $this->assertSame("held\n", fgets($pipes[1]), 'the other process holds the lock');
             $started = microtime(true);
-            $busy = $this->pmssExecShellCommand('timeout 20 '.$this->pmssBuildInlinePhpCommand(str_replace('%LOCK%', var_export($lock, true), $script)));
+            $busy = $this->pmssExecShellCommand('timeout --kill-after=5 20 '.$this->pmssBuildInlinePhpCommand(str_replace('%LOCK%', var_export($lock, true), $script)));
             $elapsed = microtime(true) - $started;
         } finally {
             proc_terminate($holder);
@@ -57,7 +57,7 @@ class UpdateBootstrapLockReleaseTest extends TestCase
         $this->assertStringNotContainsString('ACQUIRED', $busy['output']);
         $this->assertTrue($elapsed < 6.0, 'the wait is bounded, not for the holder: '.round($elapsed, 1).'s');
 
-        $free = $this->pmssExecShellCommand('timeout 20 '.$this->pmssBuildInlinePhpCommand(str_replace('%LOCK%', var_export($lock, true), $script)));
+        $free = $this->pmssExecShellCommand('timeout --kill-after=5 20 '.$this->pmssBuildInlinePhpCommand(str_replace('%LOCK%', var_export($lock, true), $script)));
         $this->assertStringContainsString('ACQUIRED', $free['output'], 'a free lock is acquired');
     }
     public function testReleaseUpdateLockDoesNotDependOnRuntimeHelper(): void
