@@ -3,9 +3,12 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/mediaStackPorts.php';
+require_once __DIR__.'/../fixtures/TerminateUserFlowTrait.php';
 
 final class MediaStackPortManagerTest extends TestCase
 {
+    use TerminateUserFlowTrait;
+
     /** @var string */
     private $home;
 
@@ -120,14 +123,18 @@ final class MediaStackPortManagerTest extends TestCase
 
     public function testTerminateUserReleasesEveryMediaStackReservation(): void
     {
-        // Reserve every app for the account, run each release command the termination script lists, and expect no reservation to remain.
+        // Reserve every app for the account, run each release command the termination flow issues, and expect no reservation to remain.
         $ports = \pmssMediaStackPortsEnsure($this->user, $this->home);
         $held = glob(\pmssPortManagerReservationPath().'/media-stack-*-'.$this->user);
         $this->assertSame(count(\pmssMediaStackPortDefinitions()), count($held), 'Every supported app holds a reservation before termination');
-        $source = $this->pmssReadRepoFile('scripts/terminateUser.php');
-        preg_match_all("~'/scripts/util/portManager\\.php release '\\.escapeshellarg\\(\\\$username\\)\\.' (media-stack-[a-z-]+)'~", $source, $matches);
-        $this->assertTrue(count($matches[1]) > 0, 'Release commands found in the termination script');
-        foreach ($matches[1] as $service) {
+        $flow = $this->pmssRunTerminateFlow(['--confirm', $this->user]);
+        $this->assertSame(0, $flow['rc'], $flow['out']);
+        $services = [];
+        foreach ($flow['steps'] as $step) {
+            if (preg_match("~portManager\\.php release '?".$this->user."'? (media-stack-[a-z-]+)\$~", (string) $step[2], $match) === 1) $services[] = $match[1];
+        }
+        $this->assertTrue(count($services) > 0, 'The termination flow issues release commands');
+        foreach ($services as $service) {
             $this->pmssRunRepoPhpScript('scripts/util/portManager.php', ['release', $this->user, $service]);
         }
         $this->assertSame([], glob(\pmssPortManagerReservationPath().'/media-stack-*-'.$this->user), 'Termination leaves no media-stack reservation behind');

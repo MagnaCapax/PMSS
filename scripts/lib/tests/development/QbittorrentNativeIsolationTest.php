@@ -126,20 +126,58 @@ final class QbittorrentNativeIsolationTest extends TestCase
         }
     }
 
+    /** The watchdogs stop the native client by identity and an account that is suspended or moved loses every client process. */
     public function testStopSitesUseScopedIdentityWhileSuspensionKeepsAllClientStop(): void
     {
-        // These entry points have no process-injection seam; check their executable delegation only.
+        $stubs = <<<'PHP'
+namespace QbtStopFixture;
+$GLOBALS['events'] = [];
+function pmssTorrentClientNativeStop($user, $client, $signal) { $GLOBALS['events'][] = ['scoped stop', $user, $client, $signal]; return 1; }
+function pmssTorrentClientLauncherLivenessPids($user, $client) { $GLOBALS['events'][] = ['liveness', $client]; return array_shift($GLOBALS['alive']) ?? []; }
+function pmssUserWatchdogTerminateProcesses($user, $names, $signal) { $GLOBALS['events'][] = ['terminate', $user, $names, $signal]; }
+function pmssUserLog() {}
+function exec() { $GLOBALS['events'][] = ['unscoped kill']; }
+function shell_exec() { $GLOBALS['events'][] = ['unscoped kill']; }
+function system() { $GLOBALS['events'][] = ['unscoped kill']; }
+function passthru() { $GLOBALS['events'][] = ['unscoped kill']; }
+function proc_open() { $GLOBALS['events'][] = ['unscoped kill']; return false; }
+function posix_kill() { $GLOBALS['events'][] = ['unscoped kill']; return true; }
+PHP;
+        $libraries = '';
+        foreach (['qbittorrentThrottleWatchdog.php', 'qbittorrentWatchdog.php', 'watchdog.php'] as $library) {
+            $libraries .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/'.$library, 'QbtStopFixture');
+        }
+        $run = <<<'PHP'
+$yes = static function () { return true; };
+$GLOBALS['alive'] = [[101]];
+pmssQbittorrentThrottleWatchdog('fixtur01', '/fixture/home', true, ['read' => static function () { return 250; }, 'account' => $yes, 'running' => static function () { return true; }]);
+$throttle = $GLOBALS['events']; $GLOBALS['events'] = [];
+$GLOBALS['alive'] = [[101], [], []];
+pmssQbittorrentWatchdogRunning('fixtur01', '/fixture/home', ['portResolve' => static function () { return 31000; }, 'portRepairNeeded' => $yes, 'portCollision' => static function () {},
+    'account' => $yes, 'port' => $yes, 'auth' => static function () { return false; }, 'managed' => static function () {}, 'proxy' => $yes, 'throttle' => static function () { return false; }]);
+$repair = $GLOBALS['events']; $GLOBALS['events'] = [];
+ob_start(); pmssUserWatchdogHandleSuspended('fixtur01', ['qbittorrent-nox', 'transmission-daemon'], 'stopped', getenv('FIXTURE_HOMES')); ob_end_clean();
+echo json_encode([$throttle, $repair, $GLOBALS['events']]);
+PHP;
+        // The account's web root is switched off, which is how a suspended account looks.
+        $homes = $this->pmssMakeTempDir('pmss-qbt-suspended-');
+        $this->pmssEnsureDir($homes.'/fixtur01/www-disabled');
+        $run = $this->pmssExecInlinePhp('namespace QbtStopFixture;'.$stubs.$libraries.$run, ['FIXTURE_HOMES' => $homes]);
+        $this->assertSame(0, $run['rc'], $run['output']);
+        [$throttle, $repair, $suspended] = $this->pmssDecodeJsonArray($run['output']);
+        $this->assertSame([['scoped stop', 'fixtur01', 'qbittorrent', 15]], $throttle, 'a throttle change stops only the native client, gently');
+        $this->assertSame([['liveness', 'qbittorrent'], ['scoped stop', 'fixtur01', 'qbittorrent', 15], ['liveness', 'qbittorrent']], array_slice($repair, 0, 3),
+            'a port repair reads liveness by identity, stops the native client and reads it again');
+        $this->assertSame([['terminate', 'fixtur01', ['qbittorrent-nox', 'transmission-daemon'], 9]], $suspended, 'a suspended account loses every client process');
+        $this->assertSame([], array_filter(array_merge($throttle, $repair, $suspended), static function (array $event): bool { return $event[0] === 'unscoped kill'; }));
+
+        // These two entry points are scripts without a process seam; their delegation is the executable text.
         $sites = [
             'scripts/changePw.php' => "pmssTorrentClientNativeStop(\$username, 'qbittorrent', 9);",
-            'scripts/lib/user/qbittorrentThrottleWatchdog.php' => "pmssTorrentClientNativeStop(\$user, 'qbittorrent', 15);",
             'etc/skel/www/qbittorrent.php' => "pmssCustomerNativeStop(pmssCustomerManagedAppDefinitions()['qBittorrent']['binaries']);",
         ];
         foreach ($sites as $path => $call) {
             $this->assertStringContainsAndOmitsStrings([$call], ['killall', 'pkill'], $this->pmssReadRepoExecutableSource($path), $path);
         }
-        $this->pmssAssertRepoFileContainsString('scripts/lib/user/watchdog.php',
-            'pmssUserWatchdogTerminateProcesses($username, $processNames, 9);');
-        $this->pmssAssertRepoFileContainsString('scripts/lib/user/qbittorrentWatchdog.php',
-            "pmssTorrentClientLauncherLivenessPids(\$user, 'qbittorrent') !== [];");
     }
 }

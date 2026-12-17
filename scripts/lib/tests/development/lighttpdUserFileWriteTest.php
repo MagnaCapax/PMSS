@@ -230,7 +230,9 @@ class LighttpdUserFileWriteTest extends TestCase
         };
 
         $before = [$changed($outside), $changed($link)];
-        usleep(60000);
+        // A filesystem that keeps whole seconds needs a longer pause to tell two changes apart.
+        $pause = preg_match('/\\.0+ /', $before[0]) === 1 ? 1100000 : 60000;
+        usleep($pause);
         $this->assertTrue(\pmssUserFileOwnershipSet($link, posix_geteuid(), posix_getegid()), 'link set');
         $this->assertSame($before[0], $changed($outside), 'the file behind a planted link is not touched');
         $this->assertTrue($before[1] !== $changed($link), 'the call reached the link itself');
@@ -239,7 +241,7 @@ class LighttpdUserFileWriteTest extends TestCase
         $this->assertTrue(is_resource($handle));
         $opened = \pmssUserFileHandleProcPath($handle);
         $this->assertTrue(is_string($opened) && \pmssUserFileOpenedPathIs($opened), 'the handle has a procfs path');
-        usleep(60000);
+        usleep($pause);
         $this->assertTrue(\pmssUserFileOwnershipSet($opened, posix_geteuid(), posix_getegid()), 'opened set');
         $this->assertTrue($before[0] !== $changed($outside), 'an opened inode is followed to the file it holds');
         fclose($handle);
