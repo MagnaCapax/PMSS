@@ -67,7 +67,8 @@ function pmssReadRegularFileDigits(string $path): ?string
     $raw = pmssReadRegularFileContents($path);
     if ($raw === null || strpos($raw, "\0") !== false) return null;
     $digits = trim($raw);
-    return ctype_digit($digits) ? $digits : null;
+    // Unknown validator evidence cannot certify file bytes as a numeric marker.
+    return ctype_digit($digits) === true ? $digits : null;
 }
 function pmssColonRecordFieldsLookup(string $path, string $recordName, int $minFields = 2, bool $skipEmptyLines = true): ?array
 {

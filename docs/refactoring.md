@@ -2530,3 +2530,13 @@ LOC delta 0; concepts delta 0; no new behavior lock; simplification remains unme
 Only this survey record changed. Diff/whitespace review applies; no PHP/shell
 files or symbols changed. Test execution stays on the testing VM/CI, and
 cooling-period and protected harness files remain unchanged.
+
+Numeric marker reads in `runtime/filesystemRead.php` require native `true`
+digit-validation evidence. Systemd counter and duration decoding in
+`runtime/systemdProperties.php` requires native booleans before selecting
+numeric parsing, counter defaults or unit syntax. Unknown validator results
+retain the existing null/default failure paths; native grammar, whitespace,
+leading zeroes, overflow handling and throwable identity remain unchanged
+(ADR 0220). `RuntimeDigitReaderEvidenceSafetyTest` intercepts reads and validation
+without host I/O. Cumulative runtime physical LOC delta: +2; concepts delta: 0.
+Tests run on the testing machine; devbox checks changed-file PHP syntax only.

@@ -59,9 +59,10 @@ function pmssMapSystemdIntProperties(array $properties, array $fieldMap, array $
         $raw = (string) $raw;
         // Corruption cannot become an optional counter through its missing-value default.
         if (strpos($raw, "\0") !== false) return null;
-        // Defaults and parsed counters share one success path; overflow never uses a default.
-        $value = ctype_digit($raw) ? pmssUnsignedDecimalIntParse($raw)
-            : ($defaults[$propertyName] ?? null);
+        // Native booleans select parsed counters or defaults; overflow never uses a default.
+        $digits = ctype_digit($raw);
+        if ($digits !== true && $digits !== false) return null;
+        $value = $digits === true ? pmssUnsignedDecimalIntParse($raw) : ($defaults[$propertyName] ?? null);
         // Only native integer defaults may certify a counter; never cast unknown evidence.
         if (!is_int($value)) return null;
         $values[$outputField] = $value;
@@ -99,8 +100,8 @@ function pmssSystemdTimeSpanUsec(string $value): ?float
     if ($value === '' || $value === '[not set]' || strcasecmp($value, 'infinity') === 0) {
         return null;
     }
-    if (ctype_digit($value)) {
-        return pmssFiniteNonNegativeFloat($value);
+    if (($digits = ctype_digit($value)) !== false) {
+        return $digits === true ? pmssFiniteNonNegativeFloat($value) : null;
     }
     if (preg_match('/\A\d+(?:\.\d+)?(?:us|ms|min|s|h)(?:\s+\d+(?:\.\d+)?(?:us|ms|min|s|h))*\z/i', $value) !== 1) {
         return null;
