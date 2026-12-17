@@ -1,0 +1,97 @@
+<?php
+namespace PMSS\Tests;
+
+require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../fixtures/MiniMachine.php';
+
+/**
+ * The mini machine reports what a real command did to it: each kind of change, and nothing when nothing changed. Everything
+ * runs through real namespaces; a host that refuses them skips these cases (and every case built on the machine).
+ */
+class MiniMachineTest extends TestCase
+{
+    private function machine(?string $repoRoot = null): MiniMachine
+    {
+        $reason = MiniMachine::unavailable();
+        if ($reason !== '') {
+            throw new SkipTest($reason);
+        }
+        return new MiniMachine($this->pmssMakeTempDir('pmss-mini-'), $repoRoot);
+    }
+
+    public function testEveryKindOfChangeIsListed(): void
+    {
+        $m = $this->machine();
+        $m->put('/etc/gone', "old\n");
+        $m->put('/etc/edited', "old\n");
+        $m->put('/etc/secret', "same\n", 0644);
+        $m->put('/etc/same', "same\n");
+        $m->symlink('/etc/pointer', '/etc/a');
+        $run = $m->run(['/bin/sh', '-c', 'echo new > /etc/added; rm /etc/gone; echo changed > /etc/edited; chmod 600 /etc/secret; ln -sfn /etc/b /etc/pointer; mkdir /opt/dir; touch /usr/local/x']);
+        $this->assertSame(0, $run['rc'], $run['output']);
+        $this->assertSame(['added /etc/added', 'content /etc/edited', 'removed /etc/gone', 'link /etc/pointer /etc/a -> /etc/b', 'mode /etc/secret 0644 -> 0600',
+            'added /opt/dir/', 'added /usr/local/x'], $run['changes']);
+        $this->assertSame("new\n", $m->read('/etc/added'));
+    }
+
+    public function testNothingChangedIsAnEmptyList(): void
+    {
+        $m = $this->machine();
+        $m->put('/etc/kept', "kept\n");
+        $run = $m->run(['/bin/sh', '-c', 'cat /etc/kept; ls /etc /var /usr/bin > /dev/null; touch -r /etc/kept /etc/kept']);
+        $this->assertSame([0, "kept"], [$run['rc'], $run['output']]);
+        $this->assertSame([], $run['changes']);
+        $this->assertSame([], $run['calls']);
+    }
+
+    public function testOwnerAndTypeChangesAreListedBetweenSnapshots(): void
+    {
+        $file = ['type' => 'f', 'mode' => 0644, 'sum' => 'a', 'uid' => 0, 'gid' => 0];
+        $changes = MiniMachine::difference(['/a' => $file, '/b' => $file, '/c' => $file], ['/a' => ['uid' => 7, 'gid' => 8] + $file, '/b' => ['type' => 'd'] + $file, '/c' => $file]);
+        $this->assertSame(['owner /a 0:0 -> 7:8', 'type /b f -> d'], $changes);
+    }
+
+    public function testAWriteOutsideTheWritablePlacesFails(): void
+    {
+        $m = $this->machine();
+        $run = $m->run(['/bin/sh', '-c', 'echo x > /usr/zz || echo usr refused; echo x > /usr/bin/zz || echo bin refused; echo y > /etc/inside || echo etc refused']);
+        $this->assertStringContainsString('Read-only file system', $run['output']);
+        $this->assertStringContainsAllStrings(['usr refused', 'bin refused'], $run['output']);
+        $this->assertStringNotContainsString('etc refused', $run['output']);
+        $this->assertSame(['added /etc/inside'], $run['changes']);
+        $this->assertTrue(!file_exists('/usr/zz') && !file_exists('/usr/bin/zz'), 'the host was written');
+        $this->assertThrows(\InvalidArgumentException::class, function () use ($m): void { $m->put('/usr/share/x', 'x'); });
+    }
+
+    public function testToolsThatReachOutsideAreRecordedStandIns(): void
+    {
+        $m = $this->machine();
+        $m->standIn('dpkg', 3, 'dpkg: stand-in');
+        $run = $m->run(['/bin/sh', '-c', 'apt-get install -y "two words"; /usr/bin/systemctl enable --now cron.service; /usr/sbin/reboot; dpkg --configure -a; echo "dpkg rc=$?"']);
+        $this->assertSame([['apt-get', 'install', '-y', 'two words'], ['systemctl', 'enable', '--now', 'cron.service'], ['reboot'], ['dpkg', '--configure', '-a']], $run['calls']);
+        $this->assertStringContainsString("dpkg: stand-in\ndpkg rc=3", $run['output']);
+        $this->assertSame([], $run['changes']);
+    }
+
+    public function testThereIsNoNetworkAndTheProcessesAreItsOwn(): void
+    {
+        $m = $this->machine();
+        $script = '$s = @fsockopen("192.0.2.1", 80, $n, $e, 3); echo $s ? "connected" : "no route: ".$n, "\n";'
+            .'echo "uid ", posix_geteuid(), " pid ", getmypid(), " procs ", count(preg_grep("/^\d+$/", scandir("/proc"))), "\n";'
+            .'file_put_contents("/tmp/own", "x"); echo "owner ", fileowner("/tmp/own"), "\n"; unlink("/tmp/own");';
+        $run = $m->run(['php', '-r', $script]);
+        $this->assertSame(0, $run['rc'], $run['output']);
+        $this->assertMatches('/^no route: 101\n/', $run['output']);
+        $this->assertMatches('/uid 0 pid \d{1,2} procs [1-9]\n/', $run['output']);
+        $this->assertStringContainsString("owner 0", $run['output']);
+    }
+
+    public function testAGitSourceCanBeClonedInsideAndTheRepoIsInstalledWhereAnInstallationHasIt(): void
+    {
+        $m = $this->machine(dirname(__DIR__, 4));
+        $m->gitSource('/srv/source', ['scripts/update.php' => "<?php echo 'new';\n", 'etc/seedbox/config/marker' => "1\n"]);
+        $run = $m->run(['/bin/sh', '-c', 'git clone -q /srv/source /tmp/c && cat /tmp/c/etc/seedbox/config/marker && test -f /scripts/update.php && test -d /etc/skel && test -d /etc/seedbox/config && rm -rf /tmp/c']);
+        $this->assertSame([0, "1"], [$run['rc'], $run['output']]);
+        $this->assertSame([], $run['changes']);
+    }
+}
