@@ -2,10 +2,9 @@
 /** Assemble isolated command-pipe fixtures with successful mirror sinks. @license GPL-3.0-only */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../tests/common/TestCase.php';
-require_once __DIR__.'/processFixture.php';
+require_once __DIR__.'/TextContainerTestCase.php';
 
-abstract class RuntimeCommandPipeTestCase extends TestCase
+abstract class RuntimeCommandPipeTestCase extends TextContainerTestCase
 {
     /** Callers retain polling, clock and read shims, input matrices and independent expectations. */
     protected function pmssCommandPipeFixture(string $namespace, string $shims): string

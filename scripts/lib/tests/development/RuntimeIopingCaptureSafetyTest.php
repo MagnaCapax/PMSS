@@ -2,10 +2,10 @@
 /** Verify capture shapes in scripts/lib/runtime/ioping.php without running probes. */
 namespace PMSS\Tests;
 
-require_once dirname(__DIR__, 2).'/testing/InputObservationTestCase.php';
+require_once dirname(__DIR__, 2).'/testing/TextContainerTestCase.php';
 require_once dirname(__DIR__, 2).'/testing/matcherFixture.php';
 
-class RuntimeIopingCaptureSafetyTest extends InputObservationTestCase
+class RuntimeIopingCaptureSafetyTest extends TextContainerTestCase
 {
     public function testMalformedSummaryContainersStayUnavailable(): void
     {
@@ -55,9 +55,7 @@ PHP));
 
     public function testCaptureContainersAreNeverConvertedOrConsumed(): void
     {
-        $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$override = true;
-echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
+        $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixture().'$override = true;', '1', <<<'PHP'
     foreach ($containers as $value) {
         foreach ([$value, [1 => $value, 2 => 'ms'], [1 => '1', 2 => $value]] as $captures) {
             $GLOBALS['captures'] = $captures;
@@ -67,7 +65,6 @@ echo json_encode(\pmssTestingTextContainerCapture('1', static function ($contain
         }
     }
     return ftell($stream) === 0;
-}));
 PHP));
     }
 

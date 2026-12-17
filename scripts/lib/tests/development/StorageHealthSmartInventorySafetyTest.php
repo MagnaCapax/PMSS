@@ -2,15 +2,14 @@
 /** Verify SMART inventory type guards without device access or command execution. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-class StorageHealthSmartInventorySafetyTest extends InputObservationTestCase
+class StorageHealthSmartInventorySafetyTest extends TextContainerTestCase
 {
     /** Unknown readability cannot authorize lookup or probing, even when truthy. */
     public function testReadabilityRequiresNativeTrueAndPreservesProbeFaults(): void
     {
-        $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
+        $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixtureScript(), '1', <<<'PHP'
     $disk = ['path' => '/fixture/device'];
     $arguments = [$disk, [], 'fixture'];
     $probe = __NAMESPACE__.'\\pmssStorageHealthSnapshotSmart';
@@ -32,7 +31,6 @@ echo json_encode(\pmssTestingTextContainerCapture('1', static function ($contain
     unset($GLOBALS['faults'], $GLOBALS['readable']);
     if (!is_resource($stream) || ftell($stream) !== 0) $failures[] = 'consumed stream';
     return $failures;
-}));
 PHP));
     }
 

@@ -21,8 +21,7 @@ PHP));
     public function testMalformedClockResultsRetainBytesMirroringAndBorrowedStreams(): void
     {
         // Include conversion traps and caller-owned resources without letting them enter arithmetic.
-        $this->assertSame([[160, []], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('100', static function ($containers, $stream) {
+        $this->assertSame([[160, []], true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixture(), '100', <<<'PHP'
     $count = 0; $failures = [];
     foreach (array_merge([null, false, true, 0, 100, -1, INF, -INF, NAN, '', '100'], $containers) as $now)
     foreach ([0, 3] as $limit) foreach ([false, true] as $mirror) foreach (['', 'stream failed'] as $diagnostic) {
@@ -38,7 +37,6 @@ echo json_encode(\pmssTestingTextContainerCapture('100', static function ($conta
         ++$count;
     }
     return [$count, $failures];
-}));
 PHP));
     }
 

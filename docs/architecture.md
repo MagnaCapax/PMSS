@@ -1157,6 +1157,10 @@ support-filesystem and memsw-pipe fixtures use `testing/InputObservationTestCase
 for ordered imports, input helpers, shims, warning promotion and namespaced libraries.
 Callers retain import lists, dependency order, sibling modules and all cases/assertions;
 the support-local module still loads independently after the runtime module.
+Command-pipe EOF, clock and observation suites, ioping captures and SMART
+readability use `TextContainerTestCase` for their callback/JSON envelopes.
+Their scenario bodies, setup order and assertions stay local; the SMART inventory
+projection keeps its custom conversion diagnostic and result selection.
 Creation, dashboard-start/status, Docker launch/report, BFQ, FireQOS, quota-header,
 session-reset CLI and account-command fixtures likewise embed parent-owned inputs;
 runtime environment overrides remain explicit.

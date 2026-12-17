@@ -9,7 +9,7 @@ class RuntimeCommandPipeObservationSafetyTest extends RuntimeCommandPipeTestCase
     public function testMalformedObservationsRetainCapturedBytesAndCallerOwnership(): void
     {
         // The shared capture also proves no conversion hooks or input-stream consumption ran.
-        $this->assertSame([[688, []], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
+        $this->assertSame([[688, []], true, false, 0, 0, 0], $this->pmssRunTextContainerFixture(
             $this->pmssCommandPipeFixture('CommandPipeObservationFixture', <<<'PHP'
 function microtime($asFloat = false) { return 100.0; }
 function feof($stream) { return false; }
@@ -27,9 +27,7 @@ function fread($stream, $length) {
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-        ).<<<'PHP'
-$GLOBALS['text'] = [1 => "out\0bytes\n", 2 => "err\0bytes\n"];
-echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
+        ).'$GLOBALS[\'text\'] = [1 => "out\0bytes\n", 2 => "err\0bytes\n"];', '1', <<<'PHP'
     $failures = []; $count = 0;
     foreach ([
         'ready' => array_merge([null, false, true, -1, 2, PHP_INT_MAX, 0.0, 1.0, INF, NAN, '', '0', '1'], $containers),
@@ -63,7 +61,6 @@ echo json_encode(\pmssTestingTextContainerCapture('1', static function ($contain
         }
     }
     return [$count, $failures];
-}));
 PHP));
     }
 
