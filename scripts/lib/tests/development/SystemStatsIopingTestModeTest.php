@@ -43,18 +43,15 @@ class SystemStatsIopingTestModeTest extends TestCase
         });
     }
 
-    public function testCollectorInTestModeNeverStartsRealDiskProbesAndStaysFast(): void
+    public function testCollectorInTestModeNeverStartsRealDiskProbes(): void
     {
         $launchLog = $this->pmssMakeTempFile('pmss-stats-ioping-log-');
         $binDir = $this->pmssIopingLaunchStubDir($launchLog);
         $this->pmssWithPathPrefix($binDir, function () use ($launchLog): void {
-            $start = microtime(true);
             $stats = \pmssSystemStatsCollect();
-            $elapsed = microtime(true) - $start;
             // The stub makes ioping "present", so only the test-mode gate can keep these at na.
             $this->pmssAssertArraySubsetSame(['iopingRoot' => 'na', 'iopingHome' => 'na'], $stats);
             $this->assertSame('', (string) file_get_contents($launchLog), 'Collector launched ioping in test mode');
-            $this->assertTrue($elapsed < 0.9, 'Collector must not wait on disk probes in test mode, got '.$elapsed.'s');
         });
     }
 }

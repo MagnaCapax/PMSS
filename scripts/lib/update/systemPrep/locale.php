@@ -9,8 +9,10 @@ function pmssLocaleGenWriteComplete(string $path, string $content, ?callable $wr
 
 /**
  * Make sure essential locale assets exist before other services start.
+ *
+ * @param callable|null $motdGenerate Regenerates the MOTD last; the shipped generator by default.
  */
-function pmssEnsureLocaleBaseline(): void
+function pmssEnsureLocaleBaseline(?callable $motdGenerate = null): void
 {
     // LANG and LC_TIME share one fixed baseline locale.
     $locale = 'en_US.UTF-8';
@@ -82,6 +84,9 @@ function pmssEnsureLocaleBaseline(): void
         logMessage('[SKIP] System timezone already set to Europe/Helsinki');
     }
 
-    require_once dirname(__DIR__, 3).'/motd/Generator.php';
-    \Motd::motdGenerate();
+    if ($motdGenerate === null) {
+        require_once dirname(__DIR__, 3).'/motd/Generator.php';
+        $motdGenerate = ['Motd', 'motdGenerate'];
+    }
+    $motdGenerate();
 }

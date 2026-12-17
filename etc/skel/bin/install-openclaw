@@ -594,9 +594,9 @@ function ocProxyRefresh(array $paths, ?callable $restart = null): void
 }
 
 /** Resolve a binary from PATH, then the sbin dirs an account login PATH omits (lighttpd lives in /usr/sbin). */
-function ocCommandPath(string $name): string
+function ocCommandPath(string $name, array $sbinDirs = array('/usr/sbin', '/sbin')): string
 {
-    $dirs = array_merge(explode(':', (string) getenv('PATH')), array('/usr/sbin', '/sbin'));
+    $dirs = array_merge(explode(':', (string) getenv('PATH')), $sbinDirs);
     foreach ($dirs as $dir) {
         if ($dir !== '' && is_file($dir.'/'.$name) && is_executable($dir.'/'.$name)) return $dir.'/'.$name;
     }

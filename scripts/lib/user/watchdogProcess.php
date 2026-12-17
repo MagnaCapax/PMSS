@@ -103,7 +103,7 @@ function pmssUserWatchdogProcessStartTime(string $username, string $processName,
  * never read as newer and lighttpd kept the old rule (Refs #1241). Falls back to that inode time only
  * when the stat files cannot be parsed.
  */
-function pmssUserWatchdogProcStartTime(string $procRoot, string $pid): ?float
+function pmssUserWatchdogProcStartTime(string $procRoot, string $pid, ?float $now = null): ?float
 {
     // Decode the requested PID once, rejecting malformed paths and identifiers before filesystem I/O.
     if (strpos($procRoot, "\0") !== false || ($requestedPid = pmssUnsignedDecimalIntParse($pid) ?? 0) < 1) return null;
@@ -122,7 +122,7 @@ function pmssUserWatchdogProcStartTime(string $procRoot, string $pid): ?float
     $seconds = $ticks === null ? null : intdiv($ticks, 100);
     // btime drops the boot's fraction, so a config written just before a restart read as newer. Wall clock minus
     // uptime keeps it; used only when it lies within btime's own second (else virtualised /proc or a clock step).
-    $bootExact = preg_match('/\A(\d+\.\d+) /', (string) @file_get_contents($procRoot.'/uptime'), $u) === 1 ? microtime(true) - (float) $u[1] : null;
+    $bootExact = preg_match('/\A(\d+\.\d+) /', (string) @file_get_contents($procRoot.'/uptime'), $u) === 1 ? ($now ?? microtime(true)) - (float) $u[1] : null;
     if ($bootExact !== null && $boot !== null && $ticks !== null && abs($bootExact - $boot - 0.5) < 0.6) return $bootExact + $ticks / 100;
     // Unrepresentable kernel fields or sums retain the existing inode-time fallback.
     if (($start = pmssIntAdd($boot, $seconds)) !== null) return $start;

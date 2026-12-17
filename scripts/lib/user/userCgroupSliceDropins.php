@@ -22,7 +22,7 @@ function pmssUserCgroupSlicePathIsSafe(string $path, bool $directory, int $owner
 }
 
 /** Back up before moving one legacy file below systemctl's 50-* properties. */
-function pmssUserCgroupSliceDropinDemote(string $source, string $target, callable $logger, int $owner = 0): bool
+function pmssUserCgroupSliceDropinDemote(string $source, string $target, callable $logger, int $owner = 0, ?string $timestamp = null): bool
 {
     if (!pmssPathExistsOrLink($source)) {
         return false;
@@ -37,7 +37,7 @@ function pmssUserCgroupSliceDropinDemote(string $source, string $target, callabl
         $logger('[WARN] Skipping unsafe or occupied legacy user slice drop-in: '.$source);
         return false;
     }
-    $backup = pmssCreateManagedPathBackup($source, 'user slice drop-in', $logger, date('YmdHis'));
+    $backup = pmssCreateManagedPathBackup($source, 'user slice drop-in', $logger, $timestamp ?? date('YmdHis'));
     // Preserve every legacy key and its metadata; never replace another drop-in.
     if ($backup === '') {
         return false;
@@ -57,7 +57,7 @@ function pmssUserCgroupSliceDropinDemote(string $source, string $target, callabl
  * Returns true only when files changed and the batch reload succeeded.
  */
 function pmssUserCgroupSliceDropinsRepair(
-    callable $logger, callable $reload, string $systemDir = '/etc/systemd/system', int $owner = 0
+    callable $logger, callable $reload, string $systemDir = '/etc/systemd/system', int $owner = 0, ?string $timestamp = null
 ): bool {
     if (pmssEnvFlagEnabled('PMSS_DRY_RUN')) {
         $logger('[SKIP] Dry run; legacy user slice drop-ins retained');
@@ -84,7 +84,7 @@ function pmssUserCgroupSliceDropinsRepair(
         }
         // Keep the former 99-file after the former 90-file, both before 50-*.
         foreach (['90-pmss-user.conf' => '40-pmss-user-legacy.conf', '99-pmss.conf' => '41-pmss-legacy.conf'] as $old => $new) {
-            $changed = pmssUserCgroupSliceDropinDemote($dir.'/'.$old, $dir.'/'.$new, $logger, $owner) || $changed;
+            $changed = pmssUserCgroupSliceDropinDemote($dir.'/'.$old, $dir.'/'.$new, $logger, $owner, $timestamp) || $changed;
         }
     }
     if ($changed && $reload() !== 0) {

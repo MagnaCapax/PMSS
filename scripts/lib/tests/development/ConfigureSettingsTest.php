@@ -242,8 +242,10 @@ class ConfigureSettingsTest extends TestCase
         $this->assertTrue(\pmssConfigureActionApply($home, 'slskdSettings', $request)['ok']);
         $this->assertSame('', \pmssUserWatchdogRestartToken($home, 'slskd'));
         unlink($marker);
-        // Fail before the save could signal anything on a VM with an actual native slskd.
-        $this->assertSame(array(), \pmssCustomerNativePidsRead(\pmssCustomerManagedAppDefinitions()['slskd']['binaries']));
+        // A native slskd of this very user would be signalled by the save: report that instead of failing or signalling it.
+        if (\pmssCustomerNativePidsRead(\pmssCustomerManagedAppDefinitions()['slskd']['binaries']) !== array()) {
+            throw new SkipTest('a native slskd is running as this user; the save would signal it');
+        }
         $this->pmssWriteFile($marker, '');
         $this->assertTrue(\pmssConfigureActionApply($home, 'slskdSettings', $request)['ok']);
         $first = \pmssUserWatchdogRestartToken($home, 'slskd');

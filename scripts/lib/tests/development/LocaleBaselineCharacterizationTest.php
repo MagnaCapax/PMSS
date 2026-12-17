@@ -27,17 +27,12 @@ function exec($command, &$output) { observeNumbered(['exec', $command]); $output
 function logMessage($message) { observeNumbered(['log', $message]); }
 function runStep($label, $command) { observeNumbered(['step', $label, $command]); return $GLOBALS['scenario']['rc'] ?? 0; }
 function pmssLocaleGenWriteComplete($path, $content) { observeNumbered(['write', $path, $content]); return $GLOBALS['scenario']['write'] ?? true; }
-function motdGenerate() { observeNumbered(['motd']); }
 PHP
-            .'require '.var_export($this->pmssRepoPath('scripts/lib/runtime/config.php'), true).';', ['observeNumbered', 'caseStart'], [
-                "require_once dirname(__DIR__).'/../motd/Generator.php';" => '',
-                "require_once dirname(__DIR__, 3).'/motd/Generator.php';" => '',
-                '\\Motd::motdGenerate();' => 'motdGenerate();',
-            ])
+            .'require '.var_export($this->pmssRepoPath('scripts/lib/runtime/config.php'), true).';', ['observeNumbered', 'caseStart'])
             .'$GLOBALS["scenario"] = '.var_export($scenario, true).';'
             .'caseStart(["fixture" => "fixture failure"], $GLOBALS["scenario"]["throwType"] ?? null);'
             .'$GLOBALS["faults"] = isset($GLOBALS["scenario"]["throwAt"]) ? [$GLOBALS["scenario"]["throwAt"] => $GLOBALS["faults"]["fixture"]] : [];'
-            .'[, $error] = pmssTestingOperationSnapshot("PMSS\\\\LocaleBaselineFixture\\\\pmssEnsureLocaleBaseline");'
+            .'[, $error] = pmssTestingOperationSnapshot("PMSS\\\\LocaleBaselineFixture\\\\pmssEnsureLocaleBaseline", [static function () { observeNumbered(["motd"]); }]);'
             .'echo json_encode([$GLOBALS["events"], $error]);');
         $this->assertSame(0, $run['result']['rc'], $this->pmssReadFileOrEmpty($run['stderrPath']));
         return $this->pmssDecodeJsonArray($run['result']['output']);

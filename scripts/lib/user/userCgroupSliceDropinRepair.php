@@ -63,7 +63,7 @@ function pmssUserCgroupSliceDropinContentRepairBareMemoryMax(string $content): a
 }
 
 /** Repair one drop-in file when it contains stale bare MemoryMax values. */
-function pmssUserCgroupSliceDropinFileRepairBareMemoryMax(string $file, callable $logger): bool
+function pmssUserCgroupSliceDropinFileRepairBareMemoryMax(string $file, callable $logger, ?string $timestamp = null): bool
 {
     if (!pmssRegularFilePathIsReadable($file)) {
         $logger('[WARN] Skipping unsafe user slice drop-in target: '.$file);
@@ -81,7 +81,7 @@ function pmssUserCgroupSliceDropinFileRepairBareMemoryMax(string $file, callable
         return false;
     }
 
-    $backup = pmssCreateManagedPathBackup($file, 'user slice drop-in', $logger, date('YmdHis'));
+    $backup = pmssCreateManagedPathBackup($file, 'user slice drop-in', $logger, $timestamp ?? date('YmdHis'));
     // Never replace the live drop-in without a usable recovery copy.
     if ($backup === '') {
         return false;

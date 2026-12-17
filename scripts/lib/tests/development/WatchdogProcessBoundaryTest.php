@@ -139,9 +139,11 @@ class WatchdogProcessBoundaryTest extends TestCase
     public function testStartKeepsTheBootFractionFromUptime(): void
     {
         $proc = $this->procFixture('1794000000', '10050');
-        $this->pmssWriteFile($proc.'/uptime', sprintf("%.2f 1.00\n", microtime(true) - 1794000000.81));
-        $start = pmssUserWatchdogProcStartTime($proc, '77');
-        $this->assertTrue(abs($start - 1794000101.31) < 0.05, var_export($start, true));
+        // A fixed clock: the boot is 1794000000.81, so the process started 100.5 s later whatever the real time is.
+        $now = 1794000100.0;
+        $this->pmssWriteFile($proc.'/uptime', sprintf("%.2f 1.00\n", $now - 1794000000.81));
+        $start = pmssUserWatchdogProcStartTime($proc, '77', $now);
+        $this->assertTrue(abs($start - 1794000101.31) < 0.001, var_export($start, true));
         // An uptime that does not parse, or puts the boot outside btime's second, keeps the btime reading.
         foreach (["garbage\n", "5000.00 1.00\n"] as $uptime) {
             $this->pmssWriteFile($proc.'/uptime', $uptime);

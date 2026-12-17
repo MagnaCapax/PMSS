@@ -7,7 +7,7 @@ require_once __DIR__.'/files.php';
 /**
  * Ensure quota options exist for the requested mount and remount it.
  */
-function pmssConfigureQuotaMount(?callable $logger = null): void
+function pmssConfigureQuotaMount(?callable $logger = null, string $fstabPath = '/etc/fstab'): void
 {
     $log = $logger ?: 'logMessage';
     if (!pmssEnvValueIsFalsey(getenv('PMSS_SKIP_QUOTA'))) {
@@ -16,15 +16,15 @@ function pmssConfigureQuotaMount(?callable $logger = null): void
     }
 
     $mount = trim(pmssResolvePathFromEnv('PMSS_QUOTA_MOUNT', '/home'));
-    pmssEnsureQuotaOptions($mount, null, $log);
+    pmssEnsureQuotaOptions($mount, null, $log, $fstabPath);
     // Default ext4 journal commit interval (60s vs the 5s ext4 default) — batches jbd2 commits to
     // ease RAID5 write-convoy contention on shared seedbox hosts. The remount applies it live only
     // when journaled quota is not active; otherwise report any interval pending the next mount.
-    pmssEnsureJournalCommitOption($mount, 60, $log);
+    pmssEnsureJournalCommitOption($mount, 60, $log, $fstabPath);
     // Ensure `nofail` so a boot-time mount failure of this mount leaves the host REACHABLE for
     // remote recovery instead of hanging at an emergency prompt (Phase 5.3 pre-reboot expectation).
     // Boot-only option — no live remount needed, so it is applied before the remount below.
-    pmssEnsureMountNofailOption($mount, $log);
+    pmssEnsureMountNofailOption($mount, $log, $fstabPath);
     if (!is_dir($mount)) {
         $log('[WARN] Skipping remount for '.$mount.' (mount path not found)');
         return;
@@ -33,7 +33,7 @@ function pmssConfigureQuotaMount(?callable $logger = null): void
     // Ext4 refuses to re-apply journaled-quota options once any quota type is on.
     // A fresh install has the options in fstab but still needs this live remount
     // before quotacheck can create aquota files. Check kernel quota state too.
-    $fstabLines = pmssFstabLinesRead('/etc/fstab', $log, 'quota remount journaled-quota check');
+    $fstabLines = pmssFstabLinesRead($fstabPath, $log, 'quota remount journaled-quota check');
     $fstabEntry = $fstabLines !== null ? pmssFstabMountEntryRead($fstabLines, $mount) : null;
     $fstabOptions = $fstabEntry['columns'][3] ?? '';
     if (pmssJournaledQuotaRemountBlocked($mount, $fstabOptions)) {

@@ -113,19 +113,20 @@ class SystemStatsCollectTest extends TestCase
 
     public function testCollectValuesRemainStringFormatted(): void
     {
-        $stats = \pmssSystemStatsCollect();
-
-        foreach ($stats as $key => $value) {
+        // Whatever the host, every collected field is a non-empty string (unreadable sources degrade to 'na').
+        foreach (\pmssSystemStatsCollect() as $key => $value) {
             $this->assertTrue(is_string($value), $key.' should stay string formatted');
             $this->assertTrue($value !== '', $key.' should not be empty');
         }
 
-        $this->assertMatches('/^(?:na|[0-9.]+),(?:na|[0-9.]+),(?:na|[0-9.]+)$/', $stats['load']);
-        $this->assertMatches('/^[0-9]+\.[0-9]$/', $stats['cpuIowait']);
-        $this->assertMatches('/^[0-9]+\.[0-9]$/', $stats['diskBusy']);
+        // The formats come from the parsers; they are checked on fixed readings so no host's /proc decides them.
+        $this->assertMatches('/^(?:na|[0-9.]+),(?:na|[0-9.]+),(?:na|[0-9.]+)$/', \pmssSystemStatsLoadAverageFromRaw("0.00 0.11 1.25 3/212 12345\n"));
+        $this->assertSame('27.8', \pmssSystemStatsCpuIowaitPercent(
+            \pmssSystemStatsCpuCountersFromRaw('cpu 100 0 50 800 10'), \pmssSystemStatsCpuCountersFromRaw('cpu 110 0 55 850 35')));
+        $this->assertSame('60.0', \pmssSystemStatsDiskBusyPercent(['sda' => 1000], ['sda' => 1030], 0.05));
 
-        foreach (['memTotal', 'memFree', 'memCache', 'memBuffers', 'swapTotal', 'swapFree'] as $key) {
-            $this->assertMatches('/^(?:[0-9]+\.[0-9][GM]|[0-9]+K)$/', $stats[$key], $key.' should keep compact memory units');
+        foreach ([512, 4096, 1048576, 8388608] as $kb) {
+            $this->assertMatches('/^(?:[0-9]+\.[0-9][GM]|[0-9]+K)$/', \pmssSystemStatsKbToHuman($kb), $kb.' kB should keep compact memory units');
         }
 
         // psiIo / psiMem expose an append-only slash-joined field set. The first
@@ -134,26 +135,24 @@ class SystemStatsCollectTest extends TestCase
         // some_avg300/full_avg60/full_avg300 (one-decimal floats) and
         // some_total/full_total (integer microseconds since boot). Whole field
         // still degrades to 'na' if /proc/pressure/* is unreadable.
-        foreach (['psiIo', 'psiMem'] as $key) {
-            $this->assertMatches(
-                '#^(?:na|(?:na|[0-9]+\.[0-9])(?:/(?:na|[0-9]+\.[0-9])){5}/(?:na|[0-9]+)/(?:na|[0-9]+))$#',
-                $stats[$key],
-                $key.' should be 8 slash-joined PSI fields (6 avg + 2 total) or na'
-            );
-        }
-
-        foreach (['iopingRoot', 'iopingHome'] as $key) {
-            $this->assertMatches('/^(?:na|[0-9]+\.[0-9]ms)$/', $stats[$key], $key.' should stay latency or na');
-        }
+        $psiPattern = '#^(?:na|(?:na|[0-9]+\.[0-9])(?:/(?:na|[0-9]+\.[0-9])){5}/(?:na|[0-9]+)/(?:na|[0-9]+))$#';
+        $psi = \pmssSystemStatsPsiFromRaw("some avg10=0.52 avg60=1.10 avg300=0.40 total=123456\nfull avg10=0.10 avg60=0.20 avg300=0.30 total=7890\n");
+        $this->assertMatches($psiPattern, $psi, 'PSI should be 8 slash-joined fields (6 avg + 2 total)');
+        $this->assertSame('0.5/1.1/0.1/0.4/0.2/0.3/123456/7890', $psi);
+        $this->assertSame('na', \pmssSystemStatsPsiFromRaw(null));
     }
 
     public function testCollectUsesShortSamplingWindowInTestMode(): void
     {
-        $start = microtime(true);
-        \pmssSystemStatsCollect();
-        $elapsed = microtime(true) - $start;
+        // The pause is injected, so the test reads the sampling window the collector asks for instead of timing it.
+        $this->assertTrue(\pmssTestModeEnabled(), 'The development runner must run in PMSS_TEST_MODE');
+        $pauses = [];
+        \pmssSystemStatsCollect(static function (int $microseconds) use (&$pauses): void {
+            $pauses[] = $microseconds;
+        });
 
-        $this->assertTrue($elapsed < 0.9, 'Expected PMSS_TEST_MODE sampling window to stay short, got '.$elapsed.'s');
+        $this->assertSame(1, count($pauses), 'One sampling pause per collection');
+        $this->assertTrue($pauses[0] > 0 && $pauses[0] <= 100000, 'Test mode must sample for at most 100 ms, asked for '.$pauses[0].' us');
     }
 
     public function testLoadAverageParserKeepsValidKernelFields(): void

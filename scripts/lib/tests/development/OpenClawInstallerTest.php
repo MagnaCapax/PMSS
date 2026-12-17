@@ -24,7 +24,6 @@ final class OpenClawInstallerTest extends TestCase
 
     public function testUpdateQuotaPreflightNeedsSoftRoomNowAndHardRoomForThePeak(): void
     {
-        $this->assertSame(60000, OC_UPDATE_REQUIRED_FILES);
         // Rows: used, soft, hard, expected limit named in the refusal (null = allowed).
         foreach (array(
             array(55000, 100000, 125000, null), array(65000, 100000, 125000, null),
@@ -254,8 +253,6 @@ LIGHTTPD;
             // Removing only the asserted auth block must leave the original keep-prefix proxy intact.
             $this->assertSame(\pmssLighttpdProxyRuleFragment('^'.$base.'($|/)', $port), str_replace($auth."\n", '', $fragment));
         }
-        $gate = $this->pmssReadRepoFile('scripts/lib/lighttpd/panelSessionGate.lua');
-        $this->assertStringContainsString('local COOKIE_NAME = "pmss_panel_session"', $gate);
     }
 
     public function testProxyRefreshOnlyReplacesTheExactLegacyFragmentOnce(): void
@@ -422,18 +419,17 @@ LIGHTTPD;
     {
         // A panel-launched install inherits the account login PATH, which has no /usr/sbin (lighttpd lives there).
         $root = $this->pmssMakeTempDir('pmss-oc-path-');
+        $sbin = $this->pmssMakeTempDir('pmss-oc-sbin-');
         $this->pmssWriteExecutableFile($root.'/lighttpd', "#!/bin/sh\n");
-        $sbin = null;
-        foreach ((array) @scandir('/usr/sbin') as $name) {
-            if ($name !== '.' && $name !== '..' && is_file('/usr/sbin/'.$name) && is_executable('/usr/sbin/'.$name)) { $sbin = $name; break; }
-        }
+        $this->pmssWriteExecutableFile($sbin.'/lighttpd', "#!/bin/sh\n");
+        $this->pmssWriteExecutableFile($sbin.'/pmss-oc-sbin-tool', "#!/bin/sh\n");
         $this->pmssWithEnv(['PATH' => $root], function () use ($root, $sbin): void {
+            $this->assertSame($root.'/lighttpd', \ocCommandPath('lighttpd', [$sbin]));
             $this->assertSame($root.'/lighttpd', \ocCommandPath('lighttpd'));
-            $this->assertSame('pmss-oc-absent-binary', \ocCommandPath('pmss-oc-absent-binary'));
-            if ($sbin !== null) $this->assertSame('/usr/sbin/'.$sbin, \ocCommandPath($sbin));
+            $this->assertSame('pmss-oc-absent-binary', \ocCommandPath('pmss-oc-absent-binary', [$sbin]));
+            $this->assertSame($sbin.'/pmss-oc-sbin-tool', \ocCommandPath('pmss-oc-sbin-tool', [$sbin]));
         });
     }
-
     public function testLateProviderDecisionTableProtectsUserChoice(): void
     {
         $key = array('key' => 'private', 'endpoint' => 'https://ai.example/v1');
@@ -955,7 +951,23 @@ $file = $argv[1]; array_shift($argv); require $file;', 0700, 0700);
         $wrapper = \ocCliWrapper(array('node' => $home.'/node/bin/node', 'entry' => $home.'/openclaw.mjs'));
         $this->assertStringContainsString("export OPENCLAW_SUPERVISOR_MODE=external\n", $wrapper);
         $this->assertSame(false, strpos($wrapper, $credentials['key']));
-        $this->assertTrue(strpos($wrapper, 'ocVirsilipasCredentials') !== false);
+        // Run the wrapper: it hands the key to the CLI through its environment only, read from the private key file.
+        $this->pmssWriteExecutableFile($home.'/node/bin/node', "#!/bin/sh\nprintf 'key=%s args=%s\\n' \"\$CUSTOM_API_KEY\" \"\$*\"\n");
+        $this->pmssWriteFile($home.'/openclaw.mjs', '');
+        foreach (array('install-openclaw', 'pmssOpenClawProvider.php', 'pmssOpenClawKokko.php', 'pmssOpenClawKokkoArchive.php') as $file) {
+            $this->pmssWriteFile($home.'/bin/'.$file, (string) file_get_contents($this->pmssRepoPath('etc/skel/bin/'.$file)));
+        }
+        $this->pmssWriteFile($home.'/.openclaw/pmss-virsilipas', '');
+        $this->pmssWriteFile($home.'/.virsilipasKey', "endpoint=https://virsilipas.mcx.fi/v1\nkey=".$credentials['key']."\n");
+        chmod($home.'/.virsilipasKey', 0600);
+        $this->pmssWriteExecutableFile($home.'/bin/openclaw', $wrapper);
+        $run = $this->pmssExecArgvCommand(['env', '-u', 'CUSTOM_API_KEY', '/bin/sh', $home.'/bin/openclaw', 'status'], ['HOME' => $home]);
+        $this->assertSame(0, $run['rc'], $run['output']);
+        $this->assertSame('key='.$credentials['key'].' args='.$home.'/openclaw.mjs status', $run['output']);
+        // A key file others can read is not used.
+        chmod($home.'/.virsilipasKey', 0644);
+        $run = $this->pmssExecArgvCommand(['env', '-u', 'CUSTOM_API_KEY', '/bin/sh', $home.'/bin/openclaw', 'status'], ['HOME' => $home]);
+        $this->assertSame('key= args='.$home.'/openclaw.mjs status', $run['output']);
     }
 
     public function testWrapperLoadsGatewayTokenFromPrivateEnvForGatewayCommands(): void

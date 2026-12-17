@@ -6,8 +6,8 @@ require_once __DIR__.'/../common/TestCase.php';
 /**
  * End-to-end journeys of the hourly access-log trim cron (retention cap, ADR 0337).
  *
- * Each test runs scripts/cron/lighttpdAccessLogTrim.php itself in a child process, as root cron does. The source is
- * patched at four seams only (home base, user list, size threshold, log directory) so it touches fixtures, never /home.
+ * Each test loads scripts/cron/lighttpdAccessLogTrim.php in a child process and calls its trim function over fixture
+ * accounts under a temp home root (user list, size threshold and message sink are arguments), so it never touches /home.
  */
 class LighttpdAccessLogCronJourneyTest extends TestCase
 {
@@ -24,19 +24,10 @@ class LighttpdAccessLogCronJourneyTest extends TestCase
     /** @return array{rc:int,output:string} */
     private function pmssRunCron(array $users, int $threshold = 104857600): array
     {
-        $script = '[$fx, $path, $threshold, $users] = '.var_export([$this->tempDir,
-            $this->pmssRepoPath('scripts/cron/lighttpdAccessLogTrim.php'), $threshold, explode(',', implode(',', $users))], true).';'.<<<'PHP'
-@mkdir($fx.'/log', 0700, true);
-define('PMSS_LIGHTTPD_ACCESS_LOG_THRESHOLD_BYTES', $threshold);
-$code = (string) file_get_contents($path);
-$code = substr($code, strpos($code, '<?php') + 5);
-$code = str_replace(
-    ['new Logger(__FILE__)', '__DIR__', '/home/{$thisUser}/', 'pmssManagedHomeUsersList()'],
-    ["new Logger('lighttpdAccessLogTrim.php', '".$fx."/log', '".$fx."/log')", var_export(dirname($path), true), $fx.'/home/{$thisUser}/', var_export($users, true)],
-    $code
-);
-eval($code);
-PHP;
+        // Library mode loads the cron file's own function; the home root is the fixture, never /home.
+        $script = "define('PMSS_LIGHTTPD_ACCESS_LOG_TRIM_AS_LIBRARY', true); require ".var_export($this->pmssRepoPath('scripts/cron/lighttpdAccessLogTrim.php'), true).'; '
+            .'pmssLighttpdAccessLogTrimRun('.var_export($users, true).', '.var_export($this->tempDir.'/home', true).', '.$threshold
+            .', static function (string $message): void { echo $message."\n"; }, false);';
         $run = $this->pmssExecInlinePhp($script);
         return ['rc' => $run['rc'], 'output' => $run['output']];
     }

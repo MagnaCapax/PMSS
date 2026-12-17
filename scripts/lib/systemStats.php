@@ -14,14 +14,14 @@ pmssRequireRelativeFiles(__DIR__.'/systemStats', ['observe.php', 'log.php']);
  *
  * @return array<string, string> Metric values formatted for log output.
  */
-function pmssSystemStatsCollect(): array
+function pmssSystemStatsCollect(?callable $pause = null): array
 {
     // Keep this low in test mode so hermetic tests don't waste time sleeping.
     $sampleUsec = pmssTestModeEnabled() ? 50000 : 1000000;
 
     $cpu1 = pmssSystemStatsCpuCountersFromRaw(pmssReadRegularFileContents('/proc/stat'));
     $disk1 = pmssSystemStatsDiskIoTimeFromRaw(pmssReadRegularFileContents('/proc/diskstats'));
-    usleep($sampleUsec);
+    $pause === null ? usleep($sampleUsec) : $pause($sampleUsec);
     $cpu2 = pmssSystemStatsCpuCountersFromRaw(pmssReadRegularFileContents('/proc/stat'));
     $disk2 = pmssSystemStatsDiskIoTimeFromRaw(pmssReadRegularFileContents('/proc/diskstats'));
 

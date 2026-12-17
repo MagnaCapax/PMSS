@@ -119,13 +119,14 @@ class UserCgroupSliceHealthTest extends TestCase
         $dir = $this->pmssMakeTempDir('pmss-user-slice-backup-full-');
         $original = "[Slice]\nMemoryMax=512\nMemoryLimit=512M\n";
         $file = $this->pmssWriteFile($dir.'/90-pmss-user.conf', $original);
-        $timestamp = date('YmdHis');
+        // A fixed timestamp: the occupied names must match the name the repair builds, whatever second it runs in.
+        $timestamp = '20260101000000';
         for ($attempt = 0; $attempt < 10; $attempt++) {
             $this->pmssWriteFile(\pmssManagedPathBackupCandidate($file, $timestamp, $attempt), 'occupied');
         }
         $messages = [];
 
-        $this->assertFalse(\pmssUserCgroupSliceDropinFileRepairBareMemoryMax($file, $this->pmssMakeArrayLogger($messages)));
+        $this->assertFalse(\pmssUserCgroupSliceDropinFileRepairBareMemoryMax($file, $this->pmssMakeArrayLogger($messages), $timestamp));
         $this->assertSame($original, file_get_contents($file));
         $this->pmssAssertMessagesContain($messages, 'timestamped backup paths already exist');
     }

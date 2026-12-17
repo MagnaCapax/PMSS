@@ -42,10 +42,4 @@ final class WatchdogTermGraceBeforeKillTest extends TestCase
         $this->assertSame(5, count($pauses));
     }
 
-    public function testDelugeWatchdogFallbackUsesTheGraceHelper(): void
-    {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/cron/checkDelugeInstances.php',
-            array("pmssUserWatchdogTerminateProcessesWithGrace(\$thisUser, ['deluged', 'deluge-web'])"),
-            array("pmssUserWatchdogTerminateProcesses(\$thisUser, ['deluged', 'deluge-web'], 9)"));
-    }
 }

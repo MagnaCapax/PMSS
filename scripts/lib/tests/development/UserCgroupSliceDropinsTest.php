@@ -15,10 +15,10 @@ class UserCgroupSliceDropinsTest extends TestCase
         $this->reloads = [];
     }
 
-    private function repair(string $base, int $reloadRc = 0, ?int $owner = null): bool
+    private function repair(string $base, int $reloadRc = 0, ?int $owner = null, ?string $timestamp = null): bool
     {
         return \pmssUserCgroupSliceDropinsRepair($this->pmssMakeArrayLogger($this->messages),
-            self::pmssMakeCallbacks(['reload' => $reloadRc], $this->reloads)['reload'], $base, $owner ?? posix_geteuid());
+            self::pmssMakeCallbacks(['reload' => $reloadRc], $this->reloads)['reload'], $base, $owner ?? posix_geteuid(), $timestamp);
     }
 
     public function testBatchPreservesBytesBackupsAndLegacyOrderBeforeCanonicalProperties(): void
@@ -122,9 +122,10 @@ class UserCgroupSliceDropinsTest extends TestCase
     {
         $base = $this->pmssMakeTempDir('pmss-slice-backup-');
         $file = $this->pmssWriteFile($base.'/user-1234.slice.d/99-pmss.conf', 'legacy');
-        $timestamp = date('YmdHis');
+        // A fixed timestamp: the occupied names must match the name the repair builds, whatever second it runs in.
+        $timestamp = '20260101000000';
         for ($i = 0; $i < 10; $i++) $this->pmssWriteFile(\pmssManagedPathBackupCandidate($file, $timestamp, $i), 'occupied');
-        $this->assertFalse($this->repair($base));
+        $this->assertFalse($this->repair($base, 0, null, $timestamp));
         $this->assertSame('legacy', file_get_contents($file));
         $this->assertSame([], $this->reloads);
         $this->pmssWriteFile($base.'/user-2345.slice.d/99-pmss.conf', 'legacy');

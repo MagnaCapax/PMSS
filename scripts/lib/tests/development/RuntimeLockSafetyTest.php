@@ -95,15 +95,18 @@ class RuntimeLockSafetyTest extends TestCase
 
     public function testRuntimeLockPathPreservesNormalizationAndRejections(): void
     {
-        $root = \pmssRuntimeLockDir();
-        foreach (['job.lock', '/job.lock', '///job.lock', ' spaced.lock ', '.hidden'] as $name) {
-            $this->assertSame($root.'/'.ltrim($name, '/'), \pmssRuntimeLockPath($name));
-        }
-        foreach (['', '/', '.', '..', '/..', 'a/b', "bad\nlock", "bad\rlock", "bad\0lock"] as $name) {
-            $this->assertThrowsRuntime(static function () use ($name): void {
-                \pmssRuntimeLockPath($name);
-            }, 'Unsafe runtime lock basename');
-        }
+        // The lock root is this test's own directory, so the host's /run/pmss/locks is never created or re-moded.
+        $root = $this->pmssMakeTempDir('pmss-runtime-lock-path-', 0700);
+        $this->pmssWithEnv(['PMSS_RUNTIME_LOCK_DIR' => $root], function () use ($root): void {
+            foreach (['job.lock', '/job.lock', '///job.lock', ' spaced.lock ', '.hidden'] as $name) {
+                $this->assertSame($root.'/'.ltrim($name, '/'), \pmssRuntimeLockPath($name));
+            }
+            foreach (['', '/', '.', '..', '/..', 'a/b', "bad\nlock", "bad\rlock", "bad\0lock"] as $name) {
+                $this->assertThrowsRuntime(static function () use ($name): void {
+                    \pmssRuntimeLockPath($name);
+                }, 'Unsafe runtime lock basename');
+            }
+        });
     }
 
     public function testRuntimeLockDirRejectsRedirectedOrUnusableOverrides(): void
@@ -238,10 +241,13 @@ class RuntimeLockSafetyTest extends TestCase
     public function testLockHandleLifecyclePreservesPidAndReleaseBehavior(): void
     {
         $path = $this->pmssMakeTempFile('pmss-runtime-lock-');
+        $lockDir = $this->pmssMakeTempDir('pmss-runtime-lock-dir-', 0700);
+        // The cron lock name resolves under this test's own lock root, never the host's /run/pmss/locks.
+        $this->pmssWithEnv(['PMSS_RUNTIME_LOCK_DIR' => $lockDir], function () use ($path, $lockDir): void {
         foreach ([[true, false], [false, false], [true, true], [false, true]] as [$unlock, $cron]) {
             $this->pmssWriteFile($path, str_repeat('old pid ', 8));
-            $acquire = function (string $resolved) use ($path) {
-                $this->assertSame(\pmssRuntimeLockPath('pmss-test.lock'), $resolved);
+            $acquire = function (string $resolved) use ($path, $lockDir) {
+                $this->assertSame($lockDir.'/pmss-test.lock', $resolved);
                 return \pmssLockFileAcquire($path, true, 'c+');
             };
             $handle = $cron ? \pmssCronLockAcquire('test', null, $acquire) : \pmssLockFileAcquire($path, true, 'c+');
@@ -271,6 +277,7 @@ class RuntimeLockSafetyTest extends TestCase
                 \pmssLockHandleRelease($reacquired);
             }
         }
+        });
     }
 
     public function testCronLockSkipPreservesOutputAndExitPolicy(): void
