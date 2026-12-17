@@ -8,7 +8,7 @@ require_once __DIR__.'/../fixtures/MiniMachine.php';
  * The root cron and operator commands that take --dry-run, each run for real on a machine that has what it works on: it must
  * reach its end, change nothing but the files it names (its lock), and the same command without --dry-run on the same machine
  * must change something. The kernel files these commands write live in the machine's own /sys directory, so a write shows up
- * in the list of changes. Only one user id exists in the machine (see MiniMachine).
+ * in the list of changes. The spool case gives its files two owners (MiniMachine::owner) and skips where that is not possible.
  */
 class DryRunCronCommandsMachineTest extends TestCase
 {
@@ -43,6 +43,38 @@ class DryRunCronCommandsMachineTest extends TestCase
     private function dryAndReal(array $argv, MiniMachine $dry, MiniMachine $real): array
     {
         return [$dry->run(array_merge($argv, ['--dry-run'])), $real->run($argv)];
+    }
+
+    /** A spool of an account the machine knows (owner 1001) and a spool whose owner (1500) has no account. */
+    private function spoolHost(): MiniMachine
+    {
+        $reason = MiniMachine::ownersUnavailable();
+        if ($reason !== '') {
+            throw new SkipTest($reason);
+        }
+        $m = new MiniMachine($this->pmssMakeTempDir('pmss-mini-'), dirname(__DIR__, 4));
+        $m->mkdir(self::LOCKS, 0700);
+        $m->put('/etc/passwd', (string) $m->read('/etc/passwd')."fixtur01:x:1001:1001::/home/fixtur01:/bin/bash\n");
+        $m->put('/var/spool/cron/crontabs/fixtur01', "# crontab of an account\n", 0600);
+        $m->put('/var/spool/cron/crontabs/ghost', "# crontab of nobody\n", 0600);
+        $m->owner('/var/spool/cron/crontabs/fixtur01', 1001, 1001);
+        $m->owner('/var/spool/cron/crontabs/ghost', 1500, 1500);
+        return $m;
+    }
+
+    public function testCronSpoolCleanupDryRunNamesTheOrphanSpoolAndRemovesNothing(): void
+    {
+        $dry = $this->spoolHost();
+        $run = $dry->run(['php', '/scripts/cron/cronSpoolCleanup.php', '--dry-run']);
+        $this->assertSame(0, $run['rc'], 'exit code: '.$run['output']);
+        $this->assertStringContainsString('"user":"ghost"', $run['output'], 'the dry run did not name the orphan spool');
+        $this->assertStringContainsString('"status":"would_remove"', $run['output'], 'the dry run did not reach its end: '.$run['output']);
+        $this->assertSame(['added '.self::LOCKS.'/pmss-cronSpoolCleanup.lock'], $run['changes'], 'what the dry run changed: '.json_encode($run['changes']));
+        $real = $this->spoolHost();
+        $done = $real->run(['php', '/scripts/cron/cronSpoolCleanup.php']);
+        $this->assertSame(0, $done['rc'], 'the real run: '.$done['output']);
+        $this->assertTrue(in_array('removed /var/spool/cron/crontabs/ghost 1500:1500', $done['changes'], true), 'the real run keeps the orphan spool: '.json_encode($done['changes']));
+        $this->assertTrue($real->read('/var/spool/cron/crontabs/fixtur01') !== null, 'the spool of the account with an owner is kept');
     }
 
     public function testHomeOwnerScanDryRunWritesNoStateAndTheRealRunDoes(): void

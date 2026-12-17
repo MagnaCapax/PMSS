@@ -18,6 +18,7 @@ class DryRunCoverageTest extends TestCase
         'scripts/update.php' => ['UpdateDryRunMachineTest', 'testDryRunReachesItsEndAndChangesNothingButItsLogsAndLock'],
         'scripts/terminateUser.php' => ['AccountTerminationMachineTest', 'testDryRunOfATerminationChangesNothingButItsLogs'],
         'scripts/lib/user/termination/filesystem.php' => ['AccountTerminationMachineTest', 'testDryRunOfATerminationChangesNothingButItsLogs'],
+        'scripts/cron/cronSpoolCleanup.php' => ['DryRunCronCommandsMachineTest', 'testCronSpoolCleanupDryRunNamesTheOrphanSpoolAndRemovesNothing'],
         'scripts/util/homeOwnerScan.php' => ['DryRunCronCommandsMachineTest', 'testHomeOwnerScanDryRunWritesNoStateAndTheRealRunDoes'],
         'scripts/cron/cgroupBfqWeightApply.php' => ['DryRunCronCommandsMachineTest', 'testDirectBfqWeightDryRunPlansAndWritesNothing'],
         'scripts/cron/cgroupBonusCpuWeightApply.php' => ['DryRunCronCommandsMachineTest', 'testBonusCpuWeightDryRunOnlyAsksTheSliceAndTheRealRunSetsIt'],
@@ -30,7 +31,6 @@ class DryRunCoverageTest extends TestCase
 
     /** Files that name the flag and wait for a case => why. Remove an entry when its case lands. */
     const NO_CASE_YET = [
-        'scripts/cron/cronSpoolCleanup.php' => 'a spool is orphaned by its owner, and the machine has one owner so far',
         'scripts/cron/cgroupIopsLimitApply.php' => 'needs the block device behind /home, which the machine does not have',
         'scripts/lib/cgroup/directIopsCycle.php' => 'part of the IOPS cron, same case',
         'etc/skel/install-media-stack.sh' => 'its dry run asks several download sites and parses their answers; the machine has none',
