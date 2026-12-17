@@ -47,10 +47,21 @@ class CheckUserHtpasswdTest extends TestCase
 
     public function testAppendOwnsTheAccountFileWithoutExtraMetadataCommand(): void
     {
-        $source = $this->pmssReadRepoFile('scripts/util/checkUserHtpasswd.php');
-        $this->assertStringContainsString('pmssAppendAccountFile($thisUser, "/home/{$thisUser}", $userHtpasswd, $thisPassword."\\n", 0640)', $source);
-        $this->assertStringContainsString('pmssCheckUserHtpasswdLegacyAppend(', $source);
-        $this->assertFalse(strpos($source, 'chown_htpasswd') !== false);
+        $owner = $this->pmssCurrentOwner();
+        $home = $this->pmssEnsureDir($this->tempDir.'/account');
+        $path = $this->pmssWriteFile($this->pmssEnsureDir($home.'/.lighttpd').'/.htpasswd', "old:hash\n");
+        chmod($path, 0640);
+        // An account-owned file gets the line appended as the account, with its mode kept.
+        $this->assertTrue(\pmssCheckUserHtpasswdAppend($owner, $home, $path, "new:hash\n"));
+        $this->assertSame("old:hash\nnew:hash\n", file_get_contents($path));
+        $this->assertSame(0640, fileperms($path) & 0777);
+        // The same append through a linked .lighttpd must not write into the directory it points at.
+        $outside = $this->pmssWriteFile($this->pmssEnsureDir($this->tempDir.'/outside').'/.htpasswd', "protected\n");
+        $this->assertTrue(rename($home.'/.lighttpd', $home.'/.lighttpd-real'));
+        $this->assertTrue(symlink($this->tempDir.'/outside', $home.'/.lighttpd'));
+        $this->assertFalse(\pmssCheckUserHtpasswdAppend($owner, $home, $path, "evil:hash\n"));
+        $this->assertSame("protected\n", file_get_contents($outside));
+        $this->assertSame(['.htpasswd'], array_values(array_diff(scandir($this->tempDir.'/outside'), ['.', '..'])));
     }
 
     public function testLegacyAppendRunsUnderAccountAndRejectsLinkedParent(): void

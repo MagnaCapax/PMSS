@@ -36,10 +36,19 @@ class WatchdogHomeWriteCheckTest extends TestCase
 
     public function testLogicNeverNamesAPathUnderHome(): void
     {
-        $source = $this->pmssReadRepoFile(self::LOGIC);
-        $this->assertStringNotContainsString('/home/', $source, 'The test must not read or write below /home.');
-        // The only uses of the string are the exact mountpoint comparison and prose.
-        $this->assertStringContainsString("\$fields[1] === '/home'", $source);
+        // Run the check on a stuck fixture inside a jail: PHP may open only the fixture root, the check itself and the guard.
+        // The guard records every refused access, including the ones the check silences with @.
+        $root = $this->fixtureRoot();
+        $this->pmssWriteRelativeFile($root, 'run/pmss-watchdog-home-write', '500 1107279 0');
+        $jail = $this->pmssMakeTempDir('pmss-home-write-jail-');
+        $guard = $this->pmssWriteFile($jail.'/guard.php', '<?php set_error_handler(static function ($no, $message) {'
+            .' if (strpos($message, "open_basedir") !== false) file_put_contents(getenv("PMSS_HOME_WRITE_ROOT")."/violations", $message."\n", FILE_APPEND); return false; });');
+        $logic = $this->pmssRepoPath(self::LOGIC);
+        $result = $this->pmssExecArgvCommand([PHP_BINARY, '-n', '-d', 'open_basedir='.$root.':'.$logic.':'.$guard,
+            '-d', 'auto_prepend_file='.$guard, $logic, 'test'], ['PMSS_HOME_WRITE_ROOT' => $root]);
+        $this->assertSame(5, $result['rc'], 'The fixture is stuck, so the check must report it: '.$result['output']);
+        $this->assertStringContainsString('STUCK', (string) file_get_contents($root.'/var/log/pmss/checkHomeWriteWatchdog.log'));
+        $this->assertFalse(file_exists($root.'/violations'), 'The check reached outside its root: '.$this->pmssReadFileOrEmpty($root.'/violations'));
     }
 
     public function testMountSourcePrefersTheLastHomeEntryAndFallsBackToRoot(): void

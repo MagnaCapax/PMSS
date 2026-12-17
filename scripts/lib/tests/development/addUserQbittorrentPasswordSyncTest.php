@@ -2,9 +2,12 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/AddUserFixture.php';
 
 class addUserQbittorrentPasswordSyncTest extends LibraryFixtureTestCase
 {
+    use AddUserFixture;
+
     /** Provisioning runs the user-config phase; the account's qBittorrent.conf is created by one of its steps. */
     private function runConfigPhase(string $password): array
     {
@@ -45,11 +48,13 @@ PHP;
     /** Services start only after the user-config phase, which is the one that stores the password. */
     public function testQbittorrentPasswordSyncStillRunsBeforeServiceStartup(): void
     {
-        // addUser.php runs as root against the whole host, so its call order is read; the phase itself is run above.
-        $this->assertOrderedStrings([
-            'pmssAddUserUserConfigApply($userDb, $user, $homePath);',
-            'array_merge($appStartSteps',
-        ], $this->pmssReadRepoFile('scripts/addUser.php'), '', 'user config must finish before service startup: ');
+        $steps = $this->addUserSteps($this->observeAddUser(['present' => $this->addUserArtifacts(), 'appStart' => [['Start fixture app', 'true']]]));
+        $config = array_search('config', $steps, true);
+        $app = array_search('step Start fixture app', $steps, true);
+        $this->assertTrue($config !== false && $app !== false && $config < $app, implode(' | ', $steps));
+        foreach ($steps as $index => $step) {
+            if (strpos($step, 'step ') === 0) $this->assertTrue($index > $config, $step.' ran before the user configuration phase: '.implode(' | ', $steps));
+        }
     }
 
     /** The welcome page never shows the upstream default password and tells the customer to set their own. */

@@ -37,7 +37,7 @@ PHP
     }
 
     /**
-     * Cases: present (files that exist), failing (a command substring whose step exits 1), environmentOk.
+     * Cases: present (files that exist), failing (a command substring whose step exits 1), environmentOk, appStart (steps the app profile asks to run).
      *
      * @return array{exit:?int, events:array<int, array>}
      */
@@ -66,7 +66,7 @@ function pmssAddUserEnsurePreflightState($db, $user, $home) {}
 function pmssAddUserFailureRollbackInit($db, $name, $home) {}
 function pmssAddUserSystemUserCreate($user, $home) { record('create'); }
 function pmssAddUserUserConfigApply($db, $user, $home) { record('config'); }
-function pmssUserAppProfileApply($user, $home, $x = null, $phase = 'early') { return []; }
+function pmssUserAppProfileApply($user, $home, $x = null, $phase = 'early') { return $phase === 'early' ? ($GLOBALS['case']['appStart'] ?? []) : []; }
 function pmssUpdateUserEnvironment($name) { record('environment'); return $GLOBALS['case']['environmentOk'] ?? true; }
 function logProvisionMessage($message) {}
 function runProvisionStep($description, $command) {

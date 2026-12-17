@@ -74,6 +74,16 @@ function pmssCheckUserHtpasswdLegacyAppend(string $username, string $home, strin
     return pmssAccountPathRun($username, $home, [$path], $command, $content);
 }
 
+/** Append one credential line as the account; a file the account does not own is replaced as the account through its writable parent. */
+function pmssCheckUserHtpasswdAppend(string $username, string $home, string $path, string $content): bool
+{
+    $account = function_exists('posix_getpwnam') ? @posix_getpwnam($username) : false;
+    $olderOwner = is_array($account) && is_file($path) && @fileowner($path) !== $account['uid'];
+    return $olderOwner
+        ? pmssCheckUserHtpasswdLegacyAppend($username, $home, $path, $content)
+        : pmssAppendAccountFile($username, $home, $path, $content, 0640);
+}
+
 function pmssCheckUserHtpasswdMain(array $argv): int
 {
     $argUserRaw = trim((string) ($argv[1] ?? ''));
@@ -123,15 +133,7 @@ function pmssCheckUserHtpasswdMain(array $argv): int
                 continue;
             }
 
-            $account = function_exists('posix_getpwnam') ? @posix_getpwnam($thisUser) : false;
-            $olderOwner = is_array($account) && is_file($userHtpasswd)
-                && @fileowner($userHtpasswd) !== $account['uid'];
-            // Older files are replaced as the account through their writable parent.
-            $written = $olderOwner
-                ? pmssCheckUserHtpasswdLegacyAppend(
-                    $thisUser, "/home/{$thisUser}", $userHtpasswd, $thisPassword."\n")
-                : pmssAppendAccountFile($thisUser, "/home/{$thisUser}", $userHtpasswd, $thisPassword."\n", 0640);
-            if (!$written) {
+            if (!pmssCheckUserHtpasswdAppend($thisUser, "/home/{$thisUser}", $userHtpasswd, $thisPassword."\n")) {
                 pmssUserLifecycleContextLogStatusMessage('htpasswd',
                     'write',
                     $thisUser,
