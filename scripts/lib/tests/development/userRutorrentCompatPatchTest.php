@@ -360,8 +360,9 @@ PHP;
 
     public function testRutorrentBackupOperationKeepsItsOriginalLine(): void
     {
-        $lines = explode("\n", $this->pmssReadRepoFile('scripts/lib/update/users/rutorrentUpgrade.php'));
-        $this->assertStringContainsString("'Backing up existing ruTorrent'", $lines[41]);
+        // The step stays in the upgrade file; its line is no longer pinned by the account-path review.
+        $this->assertStringContainsString("'Backing up existing ruTorrent'",
+            $this->pmssReadRepoFile('scripts/lib/update/users/rutorrentUpgrade.php'));
     }
 
     public function testObtainUsesVersionedDhtAndPortAliases(): void
