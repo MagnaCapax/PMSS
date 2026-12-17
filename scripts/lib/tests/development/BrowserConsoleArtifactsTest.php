@@ -125,18 +125,24 @@ class BrowserConsoleArtifactsTest extends TestCase
         $this->pmssAssertRepoFileContainsAllStrings('etc/seedbox/config/template.lighttpd', ['^/user-##username/console/', 'console.sock', '"upgrade" => "enable"']);
     }
 
+    /** The information page offers the console only where the launcher is delivered and the terminal program is installed. */
     public function testConsoleButtonRequiresLocalAndBackendArtifacts(): void
     {
-        $src = $this->pmssReadRepoFile('etc/skel/www/info.php');
-        // guiv may heal info.php before console.php reaches the same user tree;
-        // hide the buttons unless both the launcher and system-wide backend exist.
-        $this->assertMatches(
-            '/is_file\(__DIR__\s*\.\s*[\'"]\/console\.php[\'"]\)\s*&&\s*is_file\([\'"]\/usr\/bin\/ttyd[\'"]\)/',
-            $src,
-            'info.php must hide console buttons when the launcher or ttyd backend is absent'
-        );
+        // The page may be healed before console.php reaches the account: it must then offer nothing that would answer 404.
+        $offered = function (bool $launcherDelivered): bool {
+            $page = $this->pmssWithCustomerPanelRender(function (string $home, callable $render) use ($launcherDelivered): string {
+                $this->assertTrue(is_file($home.'/www/console.php'), 'the rendering fixture delivers the launcher');
+                // An account whose page predates the configure page: only there does the information page carry the console block itself.
+                $this->assertTrue(unlink($home.'/www/configure.php'));
+                if (!$launcherDelivered) $this->assertTrue(unlink($home.'/www/console.php'));
+                return $render('info.php', ['minBytes' => 1000, 'query' => ''])['stdout'];
+            });
+            return strpos($page, 'id="pmss-console"') !== false;
+        };
+        $this->assertFalse($offered(false), 'no console without the launcher');
+        // Without the terminal program on this machine the console is hidden whatever is delivered.
+        $this->assertSame(is_file('/usr/bin/ttyd'), $offered(true), 'the console follows the terminal program');
     }
-
     public function testConsolePhpRegisteredForExistingUserDistribution(): void
     {
         // Regression guard (2026-07-11): a NEW skel www file reaches EXISTING users

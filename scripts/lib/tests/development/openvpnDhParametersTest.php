@@ -164,17 +164,40 @@ class OpenvpnDhParametersTest extends TestCase
         $this->assertSame('invalid', \pmssOpenvpnDhParametersState($this->pmssWriteFile($this->pmssMakeTempPath('pmss-openvpn-dh-bad-', '.pem'), "not a dh file\n")));
     }
 
+    /** Run the OpenVPN configuration script on a host that is fully set up, with the host effects recorded; $dhRepair says whether the DH parameters are unusable. */
+    private function configureOpenvpnSteps(bool $dhRepair): array
+    {
+        $path = $this->pmssRepoPath('scripts/util/configureOpenvpn.php');
+        $stubs = <<<'STUBS'
+namespace OpenvpnFixture;
+function note(...$event) { $GLOBALS['events'][] = implode(':', $event); }
+function requireRoot() {}
+function logmsg($message) {}
+function pmssLogStatus($status, $message, $rc = 0) { note('status', $status); }
+function pmssHostnameRead($default) { return 'host.example.invalid'; }
+function pmssHostnameIsValid($hostname) { return false; }
+function pmssCommandPath($name) { return '/usr/sbin/'.$name; }
+function pmssEnvFlagEnabled($name) { return false; }
+function pmssSystemdRuntimeAvailable() { return true; }
+function pmssOpenvpnServerCertificateRenewalPlan($path) { return ['renew' => false, 'reason' => 'valid', 'not_after' => 1]; }
+function pmssOpenvpnDhParametersRepairPlan($dir) { return ['repair' => $GLOBALS['dhRepair'], 'reason' => 'unusable']; }
+function pmssOpenvpnDhParametersRepairCommand($dir) { return 'repair-dh'; }
+function runStep($description, $command) { note('step', $description); return 0; }
+function is_file($path) { return true; }
+function is_dir($path) { return true; }
+function file_exists($path) { return true; }
+function md5_file($path) { return strpos($path, 'template') !== false ? 'template' : 'installed'; }
+STUBS;
+        $script = '$GLOBALS["events"] = []; $GLOBALS["dhRepair"] = '.var_export($dhRepair, true).'; eval('.var_export($stubs, true).');'
+            .'eval("namespace OpenvpnFixture;".str_replace("__DIR__", '.var_export(var_export(dirname($path), true), true)
+            .', substr(\file_get_contents('.var_export($path, true).'), strpos(\file_get_contents('.var_export($path, true).'), "<?php") + 5))); echo json_encode($GLOBALS["events"]);';
+        return $this->pmssRunInlinePhpJson($script, [], '2>&1');
+    }
+
+    /** A host whose DH parameters are unusable is not treated as already configured: they are regenerated before the configuration is synced and OpenVPN restarted. */
     public function testConfigureOpenvpnChecksDhParametersBeforeTheFastPath(): void
     {
-        $source = $this->pmssReadRepoFile('scripts/util/configureOpenvpn.php');
-
-        $this->assertStringContainsAllStrings([
-            "require_once __DIR__.'/../lib/openvpn/dhParameters.php';",
-            "\$dhRepairPlan = pmssOpenvpnDhParametersRepairPlan(\$easyRsaDir);",
-            "    && !\$dhRepairPlan['repair']\n",
-            'pmssOpenvpnDhParametersRepairCommand($easyRsaDir)',
-        ], $source);
-        $this->assertTrue(strpos($source, '$dhRepairPlan = pmssOpenvpnDhParametersRepairPlan') < strpos($source, '$alreadyConfigured = '), 'plan before the fast path');
-        $this->assertTrue(strpos($source, '// 5c) ') > strpos($source, '// 5b) ') && strpos($source, '// 5c) ') < strpos($source, '// 6) '), 'repair runs before the config sync and restart');
-    }
-}
+        $this->assertSame(['status:SKIP'], $this->configureOpenvpnSteps(false), 'a host with usable parameters keeps the fast path');
+        $this->assertSame(['step:Ensuring OpenVPN directory', 'step:Regenerating OpenVPN DH parameters (unusable) after PKI backup',
+            'step:Installing OpenVPN server configuration', 'step:Restarting OpenVPN service'], $this->configureOpenvpnSteps(true));
+    }}
