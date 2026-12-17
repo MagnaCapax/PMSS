@@ -64,14 +64,27 @@ class CredentialProcessTransportTest extends TestCase
         $this->assertFalse(strpos($commandText, $secret) !== false);
     }
 
+    /** The qBittorrent password reaches the account's child on stdin within a 45 second deadline; the command text and arguments never hold it. */
     public function testQbittorrentHandoffUsesStdin(): void
     {
-        $source = $this->pmssReadRepoFile('scripts/lib/user/qbittorrent.php');
-        $this->assertTrue(strpos($source, 'pmssCredentialProcessRun($command, $password, $output, false, 45)') !== false);
-        $this->assertFalse(strpos($source, '$username, $password])') !== false);
+        $stubs = <<<'STUBS'
+namespace QbittorrentHandoffFixture;
+function posix_getpwnam($name) { return ['name' => $name, 'uid' => 4242, 'gid' => 4242]; }
+function posix_geteuid() { return 0; }
+function pmssCredentialProcessRun(string $command, ?string $credential, ?array &$output = null, bool $stderrOnly = false, ?float $timeout = null) { $GLOBALS['call'] = [$command, $credential, $timeout]; return 0; }
+STUBS;
+        $script = '$GLOBALS["call"] = null; eval('.var_export($stubs, true).');'
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/qbittorrent.php', 'QbittorrentHandoffFixture')
+            .'$result = \QbittorrentHandoffFixture\pmssUpdateQbittorrentPasswordAsUser("fixtur01", "dummy-secret"); echo json_encode([$result, $GLOBALS["call"]]);';
+        [$result, $call] = $this->pmssRunInlinePhpJson($script, ['PMSS_HOME_DIR' => '/home'], '2>&1');
+        [$command, $credential, $timeout] = $call;
+        $this->assertTrue($result);
+        $this->assertSame('dummy-secret', $credential, 'the password is handed over as the stdin input');
+        $this->assertSame(45, (int) $timeout);
+        $this->assertStringNotContainsString('dummy-secret', $command, 'the password is in no argument');
+        $this->assertMatches("~ 'fixtur01' '/home/fixtur01'\$~", $command, 'only the account name and home are arguments');
         $this->assertStdinTransport(['-r', 'account'], 45);
     }
-
     /** The htpasswd update hands the password to htpasswd on stdin; arguments and environment never carry it. */
     public function testHtpasswdHandoffUsesStdin(): void
     {

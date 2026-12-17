@@ -55,16 +55,30 @@ PHP;
         ], $source);
     }
 
+    /** The legacy permission step hands the configuration files to root and sets their modes only through the checked owner and mode helpers. */
     public function testLegacyPermissionStepsSelectOnlyDirectRegularEntries(): void
     {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/util/setupUserHomePermissions.php', [
-            "pmssUserPermissionsOwnerApply(\$homeDir, \$target, 'root:root');",
-            "pmssUserPermissionsModeApply(\$userName, \$homeDir, \$accountUid, \$target, 0775);",
-            "pmssUserPermissionsModeApply(\$userName, \$homeDir, \$accountUid, \$lighttpdDir, 0750);",
-        ], [
-            '-exec chown' => 'Owners change through -execdir from a find anchored at the home',
-            '-exec chmod' => 'Modes change as the account or through the opened file',
-            "'chown root:root '" => 'Direct ownership must stay out of account paths',
-        ]);
-    }
-}
+        $home = $this->pmssMakeTempDir('pmss-legacy-permissions-');
+        foreach (['.rtorrent.rc', 'www/rutorrent/conf/config.php', 'www/rutorrent/conf/plugins.ini'] as $file) $this->pmssWriteFile($home.'/'.$file, 'fixture');
+        $path = $this->pmssRepoPath('scripts/util/setupUserHomePermissions.php');
+        $stubs = <<<'STUBS'
+namespace LegacyPermissionsFixture;
+class userFilesystem { public static function requireCliUserHome(...$a) { return ['username' => 'fixtur01', 'homeDir' => $GLOBALS['home']]; } }
+function note(...$event) { $GLOBALS['events'][] = $event; }
+function posix_getpwnam($name) { return ['uid' => 4242, 'gid' => 4242]; }
+function pmssUserPermissionsOwnerApply($home, $path, $owner) { note('owner', $path, $owner); }
+function pmssUserPermissionsModeApply($user, $home, $uid, $path, $mode) { note('mode', $path, decoct($mode), $uid); }
+STUBS;
+        $script = '$GLOBALS["events"] = []; $GLOBALS["home"] = '.var_export($home, true).'; $argv = ["setupUserHomePermissions.php", "fixtur01"]; eval('.var_export($stubs, true).');'
+            .'eval("namespace LegacyPermissionsFixture;".str_replace("__DIR__", '.var_export(var_export(dirname($path), true), true)
+            .', substr(\file_get_contents('.var_export($path, true).'), strpos(\file_get_contents('.var_export($path, true).'), "<?php") + 5))); echo "\n@@".json_encode($GLOBALS["events"]);';
+        $result = $this->pmssExecInlinePhp($script);
+        $events = $this->pmssDecodeJsonArray(substr($result['output'], (int) strrpos($result['output'], '@@') + 2), $result['output']);
+        $expected = [];
+        foreach (['/.rtorrent.rc', '/www/rutorrent/conf/config.php', '/www/rutorrent/conf/plugins.ini'] as $target) {
+            $expected[] = ['owner', $home.$target, 'root:root'];
+            $expected[] = ['mode', $home.$target, '775', 4242];
+        }
+        $expected[] = ['mode', $home.'/.lighttpd/custom.d', '750', 4242];
+        $this->assertSame($expected, $events);
+    }}

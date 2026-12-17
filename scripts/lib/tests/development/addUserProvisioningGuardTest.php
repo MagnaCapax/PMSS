@@ -23,45 +23,57 @@ class AddUserProvisioningGuardTest extends TestCase
         $this->assertTrue(strpos($result['output'], 'Usage') !== false);
     }
 
+    /** Run the account creation script with every provisioning step recorded; returns the steps in the order they ran. */
+    private function addUserFlow(bool $environmentConverges, string $trafficLimit): array
+    {
+        $path = $this->pmssRepoPath('scripts/addUser.php');
+        $lockDir = $this->pmssMakeTempDir('pmss-adduser-flow-lock-', 0700);
+        $stubs = <<<'STUBS'
+namespace AddUserFlowFixture;
+class users {}
+function note(...$event) { $GLOBALS['events'][] = implode(':', $event); }
+function pmssRequireHomeMounted(...$a) {}
+function pmssStdoutHeartbeatStartForStdout(...$a) {}
+function pmssAddUserRuntimeInit() {}
+function file_exists($path) { return $path === '/etc/seedbox/modules/basic/addUser.php' ? false : \file_exists($path); }
+function pmssAddUserEnsurePreflightState($db, $user, $home) { note('preflight'); }
+function pmssAddUserFailureRollbackInit(...$a) { note('rollback-init'); }
+function pmssAddUserSystemUserCreate($user, $home) { note('system-user'); }
+function pmssAddUserUserConfigApply($db, $user, $home) { note('user-config'); }
+function pmssUserAppProfileApply($user, $home, $options = null, $stage = 'early') { note('profile', $stage); return $stage === 'late' ? [] : [['Start rtorrent', '/scripts/startRtorrent']]; }
+function pmssUpdateUserEnvironment($name) { note('environment'); return $GLOBALS['environmentConverges']; }
+function logProvisionMessage($message) {}
+function runProvisionStep($description, $command, ...$rest) { note('step', $description); return 0; }
+function pmssAddUserRunRequiredProvisionStep($description, ...$rest) { note('required', $description); return 0; }
+function pmssTrafficLimitCliTargetModes($name, $home) { note('traffic-targets'); return ['modes']; }
+function pmssTrafficLimitCliPrepareTargetModes($modes) { return true; }
+function pmssTrafficLimitPersistTargetModes($modes, $limit, &$error) { note('traffic-written', $limit); return true; }
+function pmssAddUserPostProvision($user, $home) { note('post-provision'); }
+function pmssAddUserVerifyArtifactsOrFail($name, $home) { note('verify'); }
+function pmssAddUserFatalExit($status, $detail, $code) { note('fatal', $code); throw new \RuntimeException($code); }
+function finalizeProvision($status, $message, $rc) { note('finalize', $status); }
+STUBS;
+        $arguments = ['addUser.php', '--user=fixtur01', '--password=dummy-secret', '--ram-mib=512', '--disk-quota-gib=10'];
+        if ($trafficLimit !== '') $arguments[] = '--traffic-limit-gb='.$trafficLimit;
+        $script = '$GLOBALS["events"] = []; $GLOBALS["environmentConverges"] = '.var_export($environmentConverges, true).'; $argv = '.var_export($arguments, true).';'
+            .'eval('.var_export($stubs, true).');'
+            .'try { eval("namespace AddUserFlowFixture;".str_replace("__DIR__", '.var_export(var_export(dirname($path), true), true)
+            .', substr(\file_get_contents('.var_export($path, true).'), strpos(\file_get_contents('.var_export($path, true).'), "<?php") + 5))); } catch (\RuntimeException $stop) {}'
+            .'echo "\n@@".json_encode($GLOBALS["events"]);';
+        $result = $this->pmssExecInlinePhp($script, ['PMSS_RUNTIME_LOCK_DIR' => $lockDir]);
+        return $this->pmssDecodeJsonArray(substr($result['output'], (int) strrpos($result['output'], '@@') + 2), $result['output']);
+    }
+
+    /** Provisioning order: the account exists before anything else, the web root converges before any service starts, apps start in profile order, and the traffic limit is written once. */
     public function testAddUserSourceContractsStayWired(): void
     {
         $this->assertTrue(function_exists('\pmssAddUserRuntimeInit'));
-
-        $this->pmssAssertRepoFileContractCases([
-            'scripts/addUser.php' => [
-                'required' => [
-                    'pmss-addUser-',
-                    'pmssLockFileAcquire(',
-                    "require_once __DIR__.'/lib/update.php';",
-                    "require_once __DIR__.'/lib/update/users.php';",
-                    "require_once __DIR__.'/lib/user/trafficLimit.php';",
-                    "if (!pmssUpdateUserEnvironment(\$user['name'])) {",
-                    "'web_root_convergence_failed'",
-                    'pmssTrafficLimitCliTargetModes($user[\'name\'], $homePath)',
-                    'pmssTrafficLimitPersistTargetModes($targetModes, (int) $user[\'trafficLimit\'], $persistError)',
-                ],
-                'forbidden' => [
-                    '@file_put_contents($runtimeDir' => 'addUser.php must not reimplement runtime traffic limit writes',
-                    '@file_put_contents("/home/{$user[\'name\']}/.trafficLimit"' => 'addUser.php must not reimplement home traffic limit writes',
-                ],
-                'ordered' => [
-                    [
-                        // App starts (rTorrent in the seedbox profile) come from the profile walk, ahead of lighttpd (ADR 0197).
-                        'needles' => ['array_merge($appStartSteps', '/scripts/startLighttpd', '/scripts/util/setupNetwork.php'],
-                        'missingPrefix' => 'addUser.php missing service/network substring: ',
-                        'orderPrefix' => 'addUser.php service/network order changed near: ',
-                    ],
-                    [
-                        'needles' => ['pmssUpdateUserEnvironment(', '/scripts/startLighttpd'],
-                        'missingPrefix' => 'addUser.php missing frontend refresh substring: ',
-                        'orderPrefix' => 'addUser.php must converge user environment before services start: ',
-                    ],
-                ],
-            ],
-            'scripts/lib/user/add/provisioningRuntime.php' => [
-                'required' => ['###ADDUSER:', '###ADDUSER_JSON:', 'function pmssAddUserRuntimeInit('],
-            ],
-        ]);
+        $this->assertSame(['preflight', 'rollback-init', 'system-user', 'user-config', 'profile:early', 'environment',
+            'step:Start rtorrent', 'step:Start lighttpd', 'required:Restart nginx', 'step:Refresh network rules',
+            'traffic-targets', 'traffic-written:500', 'post-provision', 'profile:late', 'verify', 'finalize:SUCCESS'], $this->addUserFlow(true, '500'));
+        $this->assertSame(['preflight', 'rollback-init', 'system-user', 'user-config', 'profile:early', 'environment', 'fatal:web_root_convergence_failed'],
+            $this->addUserFlow(false, ''), 'no service starts while the web root has not converged');
+        $this->pmssAssertRepoFileContractCases(['scripts/lib/user/add/provisioningRuntime.php' => ['required' => ['###ADDUSER:', '###ADDUSER_JSON:', 'function pmssAddUserRuntimeInit(']]]);
     }
 
     public function testCronSpoolPreflightRemovesOnlyUnclaimedRegularFile(): void
@@ -192,20 +204,53 @@ class AddUserProvisioningGuardTest extends TestCase
         }
     }
 
-    public function testScreenSocketGuardRunsBeforeCredentialsAndServiceStarts(): void
+    /** Run the account creation step against a screen socket directory in the given state, every effect recorded. */
+    private function systemUserCreateEvents(string $screenState): array
     {
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/lib/user/add/systemUserCreate.php', [
-            'pmssAddUserFailureRollbackMarkSystemUserCreated();',
-            "pmssAddUserScreenSocketPrepare(\$user['name'],",
-            "'screen_socket_'.\$screenState",
-            "'Set initial password'",
-        ]);
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/addUser.php', [
-            'pmssAddUserSystemUserCreate($user, $homePath);',
-            'array_merge($appStartSteps',
-        ]);
+        $home = $this->pmssMakeTempDir('pmss-add-screen-order-');
+        $stubs = <<<'STUBS'
+namespace ScreenOrderFixture;
+function note(...$event) { $GLOBALS['events'][] = implode(':', $event); }
+function runProvisionStep($description, ...$rest) { note('step', $description); return 0; }
+function pmssAddUserRunRequiredProvisionStep($description, ...$rest) { note('step', $description); return 0; }
+function pmssPathTargetIsSafe(...$a) { return true; }
+function pmssUserAccountLookup($name) { return ['name' => $name, 'uid' => $GLOBALS['uid']]; }
+function fileowner($path) { return $GLOBALS['uid']; }
+function lstat($path)
+{
+    // The state of /run/screen/S-<account> as the account creation finds it.
+    $state = $GLOBALS['screenState']; $GLOBALS['looks'] = ($GLOBALS['looks'] ?? 0) + 1; note('screen-looked');
+    if ($state === 'absent' || ($state === 'removed' && $GLOBALS['looks'] > 1)) return false;
+    if ($state === 'unsafe') return ['mode' => 0100600, 'uid' => $GLOBALS['uid']];
+    return ['mode' => 040700, 'uid' => $state === 'ready' ? $GLOBALS['uid'] : $GLOBALS['uid'] + 1];
+}
+function pmssAddUserFatalExit($status, $detail, $code) { note('fatal', $code); throw new \RuntimeException($code); }
+function pmssEnsureUserHomeDir(...$a) { return true; }
+function pmssEnsureIntelRenderGroupMember(...$a) {}
+function logProvisionMessage($message) {}
+STUBS;
+        $script = '$GLOBALS["events"] = []; $GLOBALS["screenState"] = '.var_export($screenState, true).'; $GLOBALS["uid"] = 4242;'
+            .'eval(\'function pmssAddUserFailureRollbackMarkSystemUserCreated() { $GLOBALS["events"][] = "rollback-marked"; }\');'
+            .'eval('.var_export($stubs, true).');'
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/add/systemUserCreate.php', 'ScreenOrderFixture')
+            .'try { \ScreenOrderFixture\pmssAddUserSystemUserCreate(["name" => "fixtur01", "password" => "dummy-secret"], '.var_export($home, true).'); } catch (\RuntimeException $stop) {}'
+            .'echo json_encode($GLOBALS["events"]);';
+        return $this->pmssRunInlinePhpJson($script, [], '2>&1');
     }
 
+    /** The screen socket directory is settled right after the account exists and before its password or any service: a directory that cannot be cleared stops provisioning there. */
+    public function testScreenSocketGuardRunsBeforeCredentialsAndServiceStarts(): void
+    {
+        foreach (['absent', 'ready', 'removed'] as $state) {
+            $events = $this->systemUserCreateEvents($state);
+            $expected = array_merge(['step:Create system user', 'rollback-marked'], array_fill(0, $state === 'removed' ? 2 : 1, 'screen-looked'), ['step:Set initial password']);
+            $this->assertSame($expected, array_slice($events, 0, count($expected)), $state.' '.json_encode($events));
+        }
+        foreach (['remove_failed', 'unsafe'] as $state) {
+            $this->assertSame(array_merge(['step:Create system user', 'rollback-marked'], array_fill(0, $state === 'remove_failed' ? 2 : 1, 'screen-looked'), ['fatal:screen_socket_'.$state]), $this->systemUserCreateEvents($state),
+                'a screen socket directory in state '.$state.' stops provisioning before the password step');
+        }
+    }
     /** Model an ordinary account UID even when the suite runs as root. */
     private function screenDirectoryCreate(string $path): void
     {

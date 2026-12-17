@@ -296,10 +296,20 @@ class StorageHealthHomeRaidActivityTest extends TestCase
         $this->assertStringContainsString('Shared storage is under heavy load', $pressureHtml);
     }
 
+    /** The information page shows the RAID notice above the standing status; both are rendered by the real page from its storage notice library. */
     public function testInfoRendersRaidNoticeBeforeStandingStatus(): void
     {
-        $this->pmssAssertRepoFileContainsOrderedStrings('etc/skel/www/info.php',
-            ['echo $pmssStorageHealthNoticeHtml', 'echo $pmssStorageStatusHtml']);
+        $page = $this->pmssWithCustomerPanelRender(function (string $home, callable $render): string {
+            // The library is replaced by one that answers with two fixed blocks, so only the page's own order is observed.
+            $this->pmssWriteFile($home.'/www/storageHealthNotice.php', '<?php function pmssStorageHealthHomeRaidActivity() { return ["fixture" => true]; }'
+                .' function pmssStorageHealthHomeRaidNoticeHtmlBuild($activity) { return "<p>RAID-NOTICE-FIXTURE</p>"; }'
+                .' function pmssStorageHealthHostPressureStateRead() { return []; }'
+                .' function pmssStorageHealthStatusRowHtmlBuild($state) { return "<p>STANDING-STATUS-FIXTURE</p>"; }');
+            return $render('info.php', ['minBytes' => 1000, 'query' => ''])['stdout'];
+        });
+        $notice = strpos($page, 'RAID-NOTICE-FIXTURE');
+        $status = strpos($page, 'STANDING-STATUS-FIXTURE');
+        $this->assertTrue($notice !== false && $status !== false, 'the page shows both blocks');
+        $this->assertTrue($notice < $status, 'the RAID notice comes before the standing status');
     }
-
 }
