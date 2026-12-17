@@ -9,30 +9,27 @@ class UserDockerCgroupDriverTest extends TestCase
     public function testUserDockerSourceContractsKeepRootlessConfigFlow(): void
     {
         $this->pmssAssertRepoFileContainsAllStrings('etc/skel/.config/docker/daemon.json', ['"exec-opts"', '"native.cgroupdriver=cgroupfs"']);
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/util/userDocker.php', ["require_once __DIR__.'/../lib/user/docker/cli.php';", 'exit(userDockerMain($argv));']);
-        $this->pmssAssertRepoFileContract('scripts/lib/user/docker/cli.php', [
-            'required' => ["'../rootlessDockerConfig.php'", '$safeUser = pmssLogSafeLabel($user);'],
-            'ordered' => [[
-                'needles' => ['$user = $args[1];', '$info = userDockerAccountInfo($user, $accountReason);', '$uid = (int) $info[\'uid\'];', '$runtimeDir = "/run/user/{$uid}";'],
-                'missingPrefix' => 'missing userDocker CLI account guard: ',
-                'orderPrefix' => 'userDocker must validate account before runtime paths: ',
-            ]],
-        ]);
-        $this->pmssAssertRepoFileContract('scripts/lib/user/docker/command.php', [
-            'required' => ['function userDockerAccountInfo(string $user, ?string &$reason = null): ?array',
-                'pmssValidateUsername($user)', 'pmssPasswdEntryPositiveUid($info) === null', '$rc = 127;'],
-            'ordered' => [[
-                'needles' => ['function userDockerRunAs(', 'bool $placeInUserSlice = false', '$target = userDockerAccountInfo($user);', '$wrapper = pmssBuildUserShellCommand($user, $cmd);'],
-                'missingPrefix' => 'missing userDockerRunAs account guard: ',
-                'orderPrefix' => 'userDockerRunAs must validate account before shell builder: ',
-            ]],
-        ]);
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/user/docker/start.php', [
-            "pmssCgroupModeWithDefault('v1')", 'pmssUserRootlessDockerConfigConverge($user, $home, $uid, $gid',
-            'userDockerEnsureCgroupfsDaemonConfig($user, $home, $uid, (int) $info[\'gid\']);',
-            'userDocker: wrote ~/.config/docker/daemon.json for cgroup v2 rootless Docker',
-            'userDocker: updated ~/.config/docker/daemon.json for cgroup v2 rootless Docker', 'unsafe_config_file',
-        ]);
+
+        // An invalid, unknown or root account is refused by the CLI and by the account-shell helper before any command is built.
+        $marker = $this->pmssMakeTempDir('pmss-userdocker-guard-', 0700).'/executed';
+        $stderr = $this->pmssMakeTempPath('pmss-userdocker-stderr-');
+        $self = (string) $this->pmssCurrentOwner();
+        $script = 'require_once '.var_export(dirname(__DIR__, 2).'/user/docker/cli.php', true).'; $results = [];'
+            .'foreach (["unknown1", "../x", "root"] as $user) {'
+            .'$rc = null; $output = userDockerRunAs($user, "touch ".escapeshellarg('.var_export($marker, true).'), null, $rc);'
+            .'$results[$user] = [userDockerMain(["userDocker.php", $user, "status"]), $rc, $output]; }'
+            .'$rc = null; $results["self"] = [userDockerRunAs('.var_export($self, true).', "echo pmss-ok", null, $rc), $rc];'
+            .'echo json_encode($results);';
+        $results = $this->pmssRunInlinePhpJson($script, [], '2>'.escapeshellarg($stderr));
+
+        foreach (['unknown1', '../x', 'root'] as $user) {
+            $this->assertSame([1, 127, ''], $results[$user], 'refused account: '.$user);
+        }
+        $this->assertFalse(file_exists($marker), 'a refused account never reaches a shell command');
+        $log = (string) file_get_contents($stderr);
+        $this->assertStringContainsAllStrings(['Unknown user: unknown1', 'Invalid user: ', 'Unsafe user UID: root'], $log);
+        $this->assertSame(0, $results['self'][1], 'the serving account itself still runs: '.$log);
+        $this->assertStringContainsString('pmss-ok', $results['self'][0]);
     }
     public function testSharedRootlessDockerConfigCreatesCgroupfsOnlyConfig(): void
     {

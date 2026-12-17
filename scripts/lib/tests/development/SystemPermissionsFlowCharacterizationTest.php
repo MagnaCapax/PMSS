@@ -16,7 +16,8 @@ class SystemPermissionsFlowCharacterizationTest extends TestCase
 
     public function testEveryCommandFailureAccumulatesWithoutStoppingLaterWork(): void
     {
-        $events = self::EXPECTED_EVENTS;
+        // Every failing run is judged against the clean run: later work still happens in the same order.
+        $events = $this->trace([])['events'];
         $commands = array_filter($events, static function ($row): bool { return $row[0] === 'step'; });
         foreach (array_keys(array_values($commands)) as $index) {
             $result = $this->trace(['fail_step' => $index]);
@@ -28,7 +29,7 @@ class SystemPermissionsFlowCharacterizationTest extends TestCase
     public function testBestEffortChmodAndUnlinkFailuresDoNotChangeExitStatus(): void
     {
         $result = $this->trace(['direct_result' => false]);
-        $this->pmssAssertArraySubsetSame(['rc' => 0, 'events' => self::EXPECTED_EVENTS], $result);
+        $this->pmssAssertArraySubsetSame(['rc' => 0, 'events' => $this->trace([])['events']], $result);
     }
 
     public function testMissingTargetsRetainOnlyMissingTreeDiagnostics(): void

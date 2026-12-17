@@ -1,6 +1,9 @@
 <?php
 namespace PMSS\Tests;
 
+require_once dirname(__DIR__, 2).'/update.php';
+require_once dirname(__DIR__, 2).'/update/users.php';
+
 /**
  * Hermetic guards for the GH #326 browser console (ADR 0031).
  *
@@ -13,12 +16,25 @@ class BrowserConsoleArtifactsTest extends TestCase
 {
     public function testInstallerUsesPinnedChecksumPath(): void
     {
-        $src = $this->pmssReadRepoFile('scripts/lib/update/apps/ttyd.php');
-        // Pinned version + SHA256 + arch gate + supported fetch helper (no ad-hoc curl|bash).
-        $this->assertStringContainsString('1.7.7', $src);
-        $this->assertMatches('/[a-f0-9]{64}/', $src, 'ttyd installer must pin a SHA256');
-        $this->assertStringContainsAllStrings(["pmssPinnedRemoteAmd64OrSkip('ttyd', 'install')",
-            'pmssPinnedRemoteArtifactTempFileUse', '/usr/bin/ttyd'], $src);
+        // The download is a stand-in that is not the pinned binary: the installer must refuse it and install nothing.
+        $dir = $this->pmssMakeTempDir('pmss-ttyd-install-', 0700);
+        $log = $dir.'/commands.log';
+        $this->pmssWriteExecutableFiles($dir.'/bin', [
+            'wget' => "#!/bin/sh\nout=''\nwhile [ \"\$#\" -gt 0 ]; do [ \"\$1\" = '-O' ] && out=\"\$2\"; echo \"fetch \$1\" >> \"\$CMD_LOG\"; shift; done\nprintf 'not the pinned ttyd binary' > \"\$out\"\n",
+            'install' => "#!/bin/sh\necho \"install \$*\" >> \"\$CMD_LOG\"\n",
+        ]);
+        // The installer runs as written; only the check for an already installed ttyd is skipped, since the testing machine has one.
+        $installer = $this->pmssRepoPath('scripts/lib/update/apps/ttyd.php');
+        $source = str_replace('__DIR__', var_export(dirname($installer), true), preg_replace('/\A<\?php\n/', '', (string) file_get_contents($installer)));
+        $script = $this->pmssWriteFile($dir.'/install.php', "<?php\nnamespace PMSS\\TtydFixture;\nrequire_once ".var_export(dirname(__DIR__, 2).'/update/runtime/commands.php', true).";\n"
+            ."function pmssPinnedRemoteBinaryPrepareInstall(...\$arguments) { return true; }\n".$source);
+        $env = $this->pmssPathPrefixedEnvironment($dir.'/bin', ['CMD_LOG' => $log, 'PMSS_DRY_RUN' => '0']);
+        $run = $this->pmssExecShellCommand($this->pmssBuildArgvCommand([PHP_BINARY, $script]), $env);
+
+        $commands = (string) @file_get_contents($log);
+        $this->assertStringContainsString('fetch https://github.com/tsl0922/ttyd/releases/download/', $commands, 'the pinned release is requested: '.$run['output']);
+        $this->assertStringContainsString('checksum mismatch; refusing install', $run['output']);
+        $this->assertStringNotContainsString('install ', $commands, 'a download that fails the pinned checksum is never installed');
     }
 
     public function testLauncherKeepsCustomerTreeSeparation(): void
@@ -35,9 +51,14 @@ class BrowserConsoleArtifactsTest extends TestCase
 
     public function testLauncherExportsHomeForTheSpawnedShell(): void
     {
-        $this->pmssAssertRepoFileContainsOrderedStrings('etc/skel/www/console.php', [
-            "'cd '.escapeshellarg(\$home)", "'export HOME='.escapeshellarg(\$home)", "\$cmd.' </dev/null",
-        ], 'Console spawn is missing: ', 'Export HOME between cd and ttyd: ');
+        // A home path with a space and a quote must reach the spawned shell as both its HOME and its working directory.
+        $fixture = $this->consoleFixture();
+        $home = $fixture['dir']."/it's a home";
+        $this->pmssEnsureDir($home.'/.lighttpd');
+        $run = $this->pmssExecShellCommand($this->consoleLaunchCommand($fixture, $home));
+        $this->assertStringContainsString('<iframe id="terminal"', $run['output']);
+        $this->assertSame($home, (string) @file_get_contents($fixture['dir'].'/home'));
+        $this->assertSame($home, trim((string) @file_get_contents($fixture['dir'].'/cwd')));
     }
 
     public function testLauncherSocketProbeDistinguishesStaleFromLive(): void
@@ -72,28 +93,22 @@ class BrowserConsoleArtifactsTest extends TestCase
 
     public function testLauncherIsUnprivilegedAndInjectionSafe(): void
     {
-        $src = $this->pmssReadRepoFile('etc/skel/www/console.php');
-        // Loopback UNIX socket, origin-checked, and no root.
-        $this->assertStringContainsAndOmitsStrings(['console.sock', '--check-origin'], ['sudo', ' su '], $src);
-        // Mode is a fixed enum: request data must not build the spawned command.
-        $this->assertStringContainsString("'persist'", $src);
-        $this->assertFalse(
-            (bool) preg_match('/exec\([^;]*\$_(GET|POST|REQUEST)/', $src),
-            'console.php must not interpolate request data into an exec command'
-        );
-    }
-
-    public function testLauncherFailsSoftWhenGatewayAbsent(): void
-    {
-        // Disabled-path behaviour: guard on the binary before spawning.
-        $this->pmssAssertRepoFileContainsAllStrings('etc/skel/www/console.php', ['is_executable', '--once']);
-    }
-
-    public function testLauncherReportsSocketSpawnFailure(): void
-    {
-        // A failed detached spawn must not fall through to a guaranteed proxy 503.
-        $this->pmssAssertRepoFileContainsAllStrings('etc/skel/www/console.php', ['console-error.log', 'error_log(', 'http_response_code(503)',
-            'Try again']);
+        $fixture = $this->consoleFixture();
+        $home = $fixture['dir'].'/home';
+        $this->pmssEnsureDir($home.'/.lighttpd');
+        $hostile = "x'; touch ".$fixture['dir'].'/injected; echo \'';
+        foreach (['' => 'bash', $hostile => 'bash', 'persist' => 'tmux new -A -s console'] as $mode => $shell) {
+            @unlink($fixture['dir'].'/spawns');
+            @unlink($home.'/.lighttpd/console.sock');
+            $run = $this->pmssExecShellCommand($this->consoleLaunchCommand($fixture, $home, (string) $mode));
+            $argv = explode("\n", rtrim((string) @file_get_contents($fixture['dir'].'/argv'), "\n"));
+            $this->assertTrue(in_array('--check-origin', $argv, true) && in_array('--once', $argv, true), 'origin check and single use: '.$run['output']);
+            $this->assertTrue(in_array($home.'/.lighttpd/console.sock', $argv, true), 'the terminal listens on a UNIX socket inside the account');
+            $this->assertSame([], array_intersect(['sudo', 'su', '-p', '--port'], $argv), 'no TCP port and no privilege change');
+            $this->assertMatches('/^trap : INT QUIT; '.preg_quote($shell, '/').'; : > /', (string) end($argv), 'the mode only selects a fixed shell');
+            $this->assertFalse(file_exists($fixture['dir'].'/injected'), 'request text never runs as a command');
+            $this->assertSame((string) getmyuid(), trim((string) @file_get_contents($fixture['dir'].'/uid')), 'the shell runs as the account that served the page');
+        }
     }
 
     public function testEphemeralLabelSaysClosingTheTabStopsRunningPrograms(): void
@@ -110,12 +125,6 @@ class BrowserConsoleArtifactsTest extends TestCase
         $this->pmssAssertRepoFileContainsAllStrings('etc/seedbox/config/template.lighttpd', ['^/user-##username/console/', 'console.sock', '"upgrade" => "enable"']);
     }
 
-    public function testConsoleButtonIsAdditive(): void
-    {
-        // Must not have removed the existing stats include.
-        $this->pmssAssertRepoFileContainsAllStrings('etc/skel/www/info.php', ['console.php', 'stats.php']);
-    }
-
     public function testConsoleButtonRequiresLocalAndBackendArtifacts(): void
     {
         $src = $this->pmssReadRepoFile('etc/skel/www/info.php');
@@ -128,25 +137,23 @@ class BrowserConsoleArtifactsTest extends TestCase
         );
     }
 
-    public function testConsoleBlockDoesNotReusePortfolioFlexContainer(): void
-    {
-        $src = $this->pmssReadRepoFile('etc/skel/www/info.php');
-        // The info page already has an outer .portfoliobox flex row for stats.
-        // The console block must stay a plain block so its heading/body/buttons stack.
-        $this->assertStringContainsString('id="pmss-console"', $src);
-        $this->assertFalse(
-            (bool) preg_match('/<div\b(?=[^>]*\bid="pmss-console")(?=[^>]*\bclass="[^"]*\bportfoliobox\b[^"]*")/i', $src),
-            'info.php console block must not reuse .portfoliobox flex layout'
-        );
-    }
-
     public function testConsolePhpRegisteredForExistingUserDistribution(): void
     {
         // Regression guard (2026-07-11): a NEW skel www file reaches EXISTING users
         // only if it is listed in pmssUserApplySkeletonFiles()'s distribution
         // allowlist. Without this, the info.php "Open console" button 404s for every
         // current customer (caught on first fleet deploy to arkstream).
-        $this->pmssAssertRepoFileContainsString('scripts/lib/update/users/filesystem.php', "'www/console.php'");
+        $homeRoot = $this->pmssMakeTempDir('pmss-console-home-');
+        $skel = $this->pmssMakeTempDir('pmss-console-skel-');
+        $this->pmssEnsureDir($homeRoot.'/fixtur01');
+        $this->pmssTrackEnvKeys(['HOME']);
+        $this->pmssTrackEnvOverrides(['PMSS_HOME_DIR' => $homeRoot, 'PMSS_SKEL_DIR' => $skel]);
+        $source = $this->pmssReadRepoFile('etc/skel/www/console.php');
+        $this->pmssWriteRelativeFile($skel, 'www/console.php', $source);
+
+        \pmssUserApplySkeletonFiles($this->pmssUserHomeContext($homeRoot, 'fixtur01'));
+
+        $this->assertSame($source, (string) @file_get_contents($homeRoot.'/fixtur01/www/console.php'), 'the launcher is delivered to an existing account');
     }
 
     private function loadLifecycleHelpers(): void
@@ -260,23 +267,37 @@ class BrowserConsoleArtifactsTest extends TestCase
 
     public function testConsoleSerializesProbeCleanupAndSpawn(): void
     {
-        $src = $this->pmssReadRepoFile('etc/skel/www/console.php');
-        $this->assertOrderedStrings([
-            'LOCK_EX | LOCK_NB', '$running = pmssConsoleSocketLive($sock)', 'if (!pmssConsoleSpawnAllowed(',
-            '@unlink($sock)', "@exec('setsid", 'fclose($consoleLock)',
-        ], $src);
-        $this->assertStringContainsAllStrings(["console.lock', 'ce'", "'exec '.\$cmd"], $src);
+        // The first page load is still starting ttyd when a second one arrives: the second must wait, not start another.
+        $fixture = $this->consoleFixture();
+        $home = $fixture['dir'].'/home';
+        $this->pmssEnsureDir($home.'/.lighttpd');
+        $first = proc_open('exec '.$this->consoleLaunchCommand($fixture, $home, '', 2), [['file', '/dev/null', 'r'], ['file', $fixture['dir'].'/first.out', 'w'], ['file', '/dev/null', 'w']], $pipes);
+        $this->assertTrue(is_resource($first), 'the first page load must start');
+        for ($i = 0; $i < 500 && !is_file($fixture['dir'].'/spawns'); $i++) {
+            usleep(10000);
+        }
+        $this->assertTrue(is_file($fixture['dir'].'/spawns'), 'the first load reached its ttyd start');
+        $second = $this->pmssExecShellCommand($this->consoleLaunchCommand($fixture, $home));
+        proc_close($first);
+
+        $this->assertStringContainsString('Console is starting', $second['output']);
+        $this->assertSame(1, count(file($fixture['dir'].'/spawns')), 'exactly one ttyd was started');
+        $this->assertStringContainsString('<iframe id="terminal"', (string) file_get_contents($fixture['dir'].'/first.out'));
     }
 
     /** Run the launcher's wrapped command with a stand-in shell; optionally SIGHUP the wrapper like ttyd does.
      * The leading exec makes the wrapper itself the signalled process, not an outer shell. */
-    private function runConsoleWrapper(string $shellCmd, string $marker, bool $hangup): void
+    private function runConsoleWrapper(string $shellCmd, string $marker, bool $hangup, string $ready = ''): void
     {
         $process = proc_open('exec '.\pmssConsoleShellCommand($shellCmd, $marker), array(array('file', '/dev/null', 'r'),
             array('file', '/dev/null', 'w'), array('file', '/dev/null', 'w')), $pipes);
         $this->assertTrue(is_resource($process), 'wrapper must start');
         if ($hangup) {
-            usleep(300000);
+            // Signal only once the stand-in shell runs, so the wrapper's trap and marker line are already in place.
+            for ($i = 0; $i < 500 && !is_file($ready); $i++) {
+                usleep(10000);
+            }
+            $this->assertTrue(is_file($ready), 'the stand-in shell must be running before the connection drops');
             proc_terminate($process, 1);
         }
         proc_close($process);
@@ -296,7 +317,8 @@ class BrowserConsoleArtifactsTest extends TestCase
             unlink($marker);
         }
         // A dropped connection: ttyd signals the wrapper with SIGHUP while the shell still runs.
-        $this->runConsoleWrapper('sleep 2', $marker, true);
+        $ready = $dir.'/shell-running';
+        $this->runConsoleWrapper('touch '.escapeshellarg($ready).'; sleep 2', $marker, true, $ready);
         $this->assertFalse(is_file($marker), 'a dropped connection must not leave the session-ended marker');
     }
 
@@ -325,8 +347,59 @@ class BrowserConsoleArtifactsTest extends TestCase
 
     public function testConsoleLauncherChecksEndMarkerBeforeSpawning(): void
     {
-        $src = $this->pmssReadRepoFile('etc/skel/www/console.php');
-        $this->assertOrderedStrings(['pmssConsoleSessionEnded($endMarker)', 'LOCK_EX | LOCK_NB',
-            'pmssConsoleShellCommand($shellCmd, $endMarker)'], $src);
+        // A session that ended on purpose leaves its marker: the next load says so and starts nothing.
+        $fixture = $this->consoleFixture();
+        $home = $fixture['dir'].'/home';
+        $this->pmssWriteFile($home.'/.lighttpd/console.ended', '');
+        $ended = $this->pmssExecShellCommand($this->consoleLaunchCommand($fixture, $home));
+        $this->assertStringContainsString('Session ended', $ended['output']);
+        $this->assertFalse(file_exists($fixture['dir'].'/spawns'), 'an ended session is not relaunched');
+        $this->assertFalse(file_exists($home.'/.lighttpd/console.ended'), 'the marker is consumed');
+
+        $next = $this->pmssExecShellCommand($this->consoleLaunchCommand($fixture, $home));
+        $this->assertStringContainsString('<iframe id="terminal"', $next['output']);
+        $this->assertSame(1, count(file($fixture['dir'].'/spawns')), 'the load after the notice starts a new session');
+    }
+
+    /** Stand-in ttyd, plus the real launcher wrapped so its few host paths point into the fixture. */
+    private function consoleFixture(): array
+    {
+        $dir = $this->pmssMakeTempDir('pmss-console-run-', 0700);
+        $this->pmssWriteExecutableFile($dir.'/ttyd', <<<'SH'
+#!/bin/sh
+echo started >> "$CONSOLE_DIR/spawns"
+printf '%s\n' "$@" > "$CONSOLE_DIR/argv"
+printf '%s' "$HOME" > "$CONSOLE_DIR/home"
+pwd > "$CONSOLE_DIR/cwd"
+id -u > "$CONSOLE_DIR/uid"
+sock=''; prev=''
+for arg in "$@"; do [ "$prev" = '-i' ] && sock="$arg"; prev="$arg"; done
+[ -n "$CONSOLE_DELAY" ] && sleep "$CONSOLE_DELAY"
+: > "$sock"
+SH
+        );
+        $source = preg_replace('/\A<\?php\n/', '', $this->pmssReadRepoFile('etc/skel/www/console.php'));
+        $this->pmssWriteFile($dir.'/launch.php', <<<'PHP'
+<?php
+namespace {
+    // The launcher names its process reader by string, which PHP resolves in the global namespace.
+    function pmssConsoleTtydProcesses(...$arguments) { return \PMSS\ConsoleFixture\pmssConsoleTtydProcesses(...$arguments); }
+}
+namespace PMSS\ConsoleFixture {
+function posix_getpwuid($uid) { return ['name' => 'fixtur01', 'dir' => getenv('CONSOLE_HOME')]; }
+function is_file($path) { return $path === '/usr/bin/ttyd' ? true : \is_file($path); }
+function is_executable($path) { return $path === '/usr/bin/ttyd' ? true : \is_executable($path); }
+function exec($command) { \exec(str_replace('/usr/bin/ttyd', getenv('CONSOLE_DIR').'/ttyd', $command)); }
+if (getenv('CONSOLE_MODE') !== false && getenv('CONSOLE_MODE') !== '') $_GET['mode'] = getenv('CONSOLE_MODE');
+PHP
+            ."\n".$source."\n}\n");
+        return ['dir' => $dir];
+    }
+
+    /** Shell command that loads the launcher once as the fixture account; the ttyd stand-in is slowed by $delay seconds. */
+    private function consoleLaunchCommand(array $fixture, string $home, string $mode = '', int $delay = 0): string
+    {
+        return 'env CONSOLE_DIR='.escapeshellarg($fixture['dir']).' CONSOLE_HOME='.escapeshellarg($home).' CONSOLE_MODE='.escapeshellarg($mode)
+            .' CONSOLE_DELAY='.escapeshellarg($delay > 0 ? (string) $delay : '').' '.escapeshellarg(PHP_BINARY).' '.escapeshellarg($fixture['dir'].'/launch.php').' 2>&1';
     }
 }

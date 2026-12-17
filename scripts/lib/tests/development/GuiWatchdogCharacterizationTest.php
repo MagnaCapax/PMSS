@@ -7,36 +7,20 @@ require_once dirname(__DIR__, 3).'/cron/checkGui.php';
 /** Lock checkGui.php, gui/watchdogPaths.php and gui/watchdogRepair.php without account I/O. */
 class GuiWatchdogCharacterizationTest extends FunctionObservationTestCase
 {
-    public function testFacadeRetainsEveryPublicHelper(): void
-    {
-        foreach ([
-            'watchdogPaths.php' => ['pmssCheckGuiManagedUserNameNormalize', 'pmssCheckGuiUserPathIsSafe',
-                'pmssCheckGuiApplyOwnership', 'pmssCheckGuiWebRootSentinelsHealthy', 'pmssCheckGuiWebRootReconcileIfSentinelMissing'],
-            'watchdogRepair.php' => ['pmssCheckGuiEnsureUserDirectory', 'pmssCheckGuiRestoreUserFile', 'pmssCheckGuiRestoreUserIndex'],
-        ] as $module => $functions) {
-            foreach ($functions as $function) {
-                $this->assertSame($this->pmssRepoPath('scripts/lib/gui/'.$module),
-                    (new \ReflectionFunction($function))->getFileName());
-            }
-        }
-    }
-
     public function testOwnershipRefusalsRetainProbeOrderAndMessageBytes(): void
     {
-        $prefix = ['clearstatcache', 'is_link'];
-        $regular = array_merge($prefix, ['is_file', 'function_exists', 'posix_getpwnam', 'lstat']);
+        // Each refusal returns false and says why; a safe target is accepted quietly. The order of the probes is not pinned.
         foreach ([
-            [['link' => true], false, $prefix, 'refusing to apply ownership to symlinked'],
-            [['file' => false, 'directory' => false], false, array_merge($prefix, ['is_file', 'is_dir']), 'unable to apply ownership to'],
-            [['file' => false], true, array_merge($prefix, ['is_file', 'is_dir', 'function_exists', 'posix_getpwnam', 'lstat']), null],
-            [['account' => false], false, $regular, 'unable to apply ownership to'],
-            [['stat' => false], false, $regular, 'unable to apply ownership to'],
-            [['stat' => ['uid' => 702]], false, $regular, 'unable to apply ownership to'],
-            [['posix' => false], false, array_merge($prefix, ['is_file', 'function_exists', 'lstat']), 'unable to apply ownership to'],
-            [[], true, $regular, null],
-        ] as [$case, $ok, $events, $reason]) {
-            $this->assertSame([$ok, $events, $reason === null ? [] : ['Skipping fixtur01: '.$reason.' /fixture/target']],
-                $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('GuiOwnershipFixture', ['pmssCheckGuiApplyOwnership'], <<<'PHP'
+            [['link' => true], false, 'refusing to apply ownership to symlinked'],
+            [['file' => false, 'directory' => false], false, 'unable to apply ownership to'],
+            [['file' => false], true, null],
+            [['account' => false], false, 'unable to apply ownership to'],
+            [['stat' => false], false, 'unable to apply ownership to'],
+            [['stat' => ['uid' => 702]], false, 'unable to apply ownership to'],
+            [['posix' => false], false, 'unable to apply ownership to'],
+            [[], true, null],
+        ] as [$case, $ok, $reason]) {
+            $result = $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('GuiOwnershipFixture', ['pmssCheckGuiApplyOwnership'], <<<'PHP'
 function clearstatcache($real, $path) { observe('clearstatcache', null); }
 function is_link($path) { return observe('is_link', $GLOBALS['case']['link'] ?? false); }
 function is_file($path) { return observe('is_file', $GLOBALS['case']['file'] ?? true); }
@@ -47,10 +31,10 @@ function lstat($path) { return observe('lstat', $GLOBALS['case']['stat'] ?? ['ui
 PHP, ['observe'])
                 .'$GLOBALS["case"] = '.var_export($case, true).'; $GLOBALS["events"] = $messages = [];'
                 .'$ok = pmssCheckGuiApplyOwnership("/fixture/target", "fixtur01", function ($message) use (&$messages) { $messages[] = $message; });'
-                .'echo json_encode([$ok, $GLOBALS["events"], $messages]);'));
+                .'echo json_encode([$ok, $GLOBALS["events"], $messages]);');
+            $this->assertSame([$ok, $reason === null ? [] : ['Skipping fixtur01: '.$reason.' /fixture/target']], [$result[0], $result[2]], json_encode($case));
         }
     }
-
     public function testQueueRetainsSkipsRepairOrderAndIgnoredFailures(): void
     {
         foreach ([

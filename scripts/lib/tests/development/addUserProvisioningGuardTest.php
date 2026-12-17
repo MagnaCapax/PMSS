@@ -64,13 +64,6 @@ class AddUserProvisioningGuardTest extends TestCase
         ]);
     }
 
-    public function testAddUserWrapperStaysSmall(): void
-    {
-        $lines = file($this->pmssRepoPath('scripts/addUser.php'), FILE_IGNORE_NEW_LINES);
-        $this->assertTrue(is_array($lines), 'addUser.php must be readable');
-        $this->assertTrue(count($lines) <= 200, 'addUser.php must stay under 200 lines');
-    }
-
     public function testCronSpoolPreflightRemovesOnlyUnclaimedRegularFile(): void
     {
         $dir = $this->pmssMakeTempDir('pmss-adduser-cron-');

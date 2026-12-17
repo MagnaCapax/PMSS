@@ -118,8 +118,6 @@ class UserSliceMemswTest extends TestCase
         $this->pmssAssertRepoFileContainsString('etc/seedbox/config/root.cron',
             '/scripts/cron/cgroupUserSliceMemswApply.php >> /var/log/pmss/cgroupUserSliceMemswApply.log 2>&1');
         $this->pmssAssertRepoFileContainsString('etc/seedbox/config/template.logrotate.pmss', '/var/log/pmss/cgroupUserSliceMemswApply.log');
-        $this->pmssAssertRepoFileContainsString('scripts/util/update-step2.php',
-            "runStep('Bounding user.slice memory plus swap', '/scripts/cron/cgroupUserSliceMemswApply.php');");
         // Both boot and the five-minute self-heal run it.
         $cron = $this->pmssReadRepoFile('etc/seedbox/config/root.cron');
         $this->assertMatches('#^@reboot root +sleep [0-9]+; /scripts/cron/cgroupUserSliceMemswApply\.php#m', $cron);

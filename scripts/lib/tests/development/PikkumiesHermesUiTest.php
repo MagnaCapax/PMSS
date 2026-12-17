@@ -6,6 +6,8 @@ require_once dirname(__DIR__, 4).'/etc/skel/bin/pikkumiesHermesUi.php';
 require_once dirname(__DIR__, 2).'/nginxUserHosts.php';
 require_once dirname(__DIR__, 2).'/nginxConfig/userConfigsGenerate.php';
 require_once dirname(__DIR__, 2).'/lighttpd/pikkumiesUi.php';
+if (!defined('PMSS_TEST_MODE')) define('PMSS_TEST_MODE', true);
+require_once dirname(__DIR__, 2).'/update/apps/pikkumiesAgentboard.php';
 
 final class PikkumiesHermesUiTest extends TestCase
 {
@@ -468,9 +470,19 @@ FIXTURE;
     }
     public function testRootInstallerDoesNotExecuteAccountBinary(): void
     {
-        $source = $this->pmssReadRepoFile('scripts/lib/update/apps/pikkumiesAgentboard.php');
-        $this->assertStringContainsString('--no-same-owner --no-same-permissions', $source);
-        $this->assertFalse(strpos($source, 'exec($root.\'/agentboard') !== false);
-        $this->assertFalse(strpos($source, 'passthru($root.\'/agentboard') !== false);
+        // The release binary is account-grade input: installing it must never run it.
+        $temp = $this->pmssMakeTempDir('pmss-agentboard-run-', 0700);
+        $marker = $temp.'/executed';
+        $this->pmssWriteExecutableFile($temp.'/source/agentboard', "#!/bin/sh\n: > ".escapeshellarg($marker)."\n");
+        $this->pmssWriteFile($temp.'/source/dist/client/index.html', '<h1>Agentboard</h1>');
+        $archive = $temp.'/release.tar.gz';
+        $this->pmssCreateTarGzArchive($archive, $temp.'/source', ['agentboard', 'dist/client']);
+
+        $this->assertTrue(\pmssPikkumiesAgentboardArchiveInstall($archive, 'v1', hash_file('sha256', $archive), $temp.'/installed', posix_geteuid()));
+
+        $this->assertTrue(is_file($temp.'/installed/v1/agentboard'), 'the release is installed');
+        $this->assertFalse(file_exists($marker), 'the installer never runs the downloaded binary');
+        // Restoring the archive's owners needs root, which the testing account is not: this flag stays a source check.
+        $this->pmssAssertRepoFileContainsString('scripts/lib/update/apps/pikkumiesAgentboard.php', '--no-same-owner --no-same-permissions');
     }
 }

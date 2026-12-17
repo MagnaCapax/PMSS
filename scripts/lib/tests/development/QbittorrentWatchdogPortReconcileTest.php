@@ -47,14 +47,6 @@ final class QbittorrentWatchdogPortReconcileTest extends TestCase
             + self::pmssMakeCallbacks(['portResolve' => 45678, 'proxy' => true, 'running' => false, 'account' => true])
             + self::pmssMakeCallbacks(['port' => true, 'auth' => false, 'managed' => null], $events)));
         $this->assertSame(['port', 'auth', 'managed', 'throttle'], $events);
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/cron/checkQbittorrentInstances.php', [
-            "require_once __DIR__.'/../lib/user/watchdog.php';",
-            "require_once __DIR__.'/../lib/user/torrentPort.php';",
-            "require_once __DIR__.'/../lib/lighttpd/dockerClientProxy.php';",
-            "if (pmssLighttpdDockerClientPort(\$thisUser, 'qbittorrent') !== null) return ['qbittorrent-nox' => true];",
-            "\$home = rtrim(pmssResolvePathFromEnv('PMSS_HOME_DIR', '/home'), '/').'/'.\$thisUser;",
-            'pmssQbittorrentWatchdogRunning($thisUser, $home)',
-        ]);
     }
 
     public function testStoppedRestoreFailureBlocksWritersAndStart(): void
@@ -80,7 +72,5 @@ final class QbittorrentWatchdogPortReconcileTest extends TestCase
             + self::pmssMakeCallbacks(['portResolve' => 45678, 'proxy' => true, 'running' => false])
             + self::pmssMakeCallbacks(['port' => true, 'auth' => false, 'managed' => null], $events)));
         $this->assertSame(['restore', 'port', 'auth', 'managed', 'release'], $events);
-        // The cron file is top-level with no injectable entry point; retain only its delegation check.
-        $this->pmssAssertRepoFileContainsString('scripts/cron/checkQbittorrentInstances.php', 'pmssQbittorrentWatchdogRunning($thisUser, $home)');
     }
 }

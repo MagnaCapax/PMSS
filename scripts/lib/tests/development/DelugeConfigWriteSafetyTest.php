@@ -8,15 +8,32 @@ final class DelugeConfigWriteSafetyTest extends TestCase
 {
     public function testMissingDirectoriesAreCreatedAsAccountUser(): void
     {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/user/deluge.php', ["'Deluge config'     => \$configDir",
-            "pmssBuildUserShellCommand(\$username, 'mkdir -p -- '.escapeshellarg(\$dir))"],
-            ["sprintf('chown %1\$s -R %2\$s', escapeshellarg(\$username.':'.\$username), escapeshellarg(\$dir))"]);
+        [$username, $home] = $this->accountFixture();
+
+        \userConfigureDeluge(['name' => $username, 'memory' => 4], ['config' => ['scgiPort' => 6200]]);
+
+        // Root never creates the account's directories: each one is made by a command that runs as the account.
+        $commands = $this->pmssProfileCommands();
+        foreach ([$home.'/.config/deluge', $home.'/dataUnfinished', $home.'/.sessionDeluge'] as $dir) {
+            $this->assertTrue(in_array(\pmssBuildUserShellCommand($username, 'mkdir -p -- '.escapeshellarg($dir)), $commands, true), 'directory not created as the account: '.$dir);
+        }
     }
 
     public function testRootOwnershipWalkAndTemplateCopyAreAbsent(): void
     {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/user/deluge.php', [],
-            ['Fixing Deluge ownership', 'Provisioning Deluge auth template']);
+        [$username] = $this->accountFixture();
+
+        \userConfigureDeluge(['name' => $username, 'memory' => 4], ['config' => ['scgiPort' => 6200]]);
+
+        // No recursive ownership change and no copy of the shipped auth template run as root over the account's tree.
+        $steps = array_merge($this->pmssProfileCommands(), array_column($GLOBALS['PMSS_PROFILE'] ?? [], 'description'));
+        $this->assertTrue(count($steps) >= 3, 'the configuration run recorded its steps');
+        foreach ($steps as $step) {
+            $this->assertStringNotContainsString('chown', (string) $step);
+            $this->assertStringNotContainsString('ownership', (string) $step);
+            $this->assertStringNotContainsString('auth template', (string) $step);
+            $this->assertStringNotContainsString('template.deluge.auth', (string) $step);
+        }
     }
 
     public function testConfigWriteCreatesRegularFile(): void

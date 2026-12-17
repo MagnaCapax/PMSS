@@ -45,10 +45,24 @@ PHP;
 
     public function testUpdateRutorrentConfigUsesManagedWriterForBothFiles(): void
     {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/rutorrent/config.php', [
-            'pmssWriteUserFile($configPath, $rutorrentConfig, $username, 0750)',
-            'pmssWriteUserFile($accessPath, $accessIni, $username, 0750)',
-        ], ['file_put_contents($configPath', 'file_put_contents($accessPath']);
+        // Whichever of the two files the account has turned into a link, root writes through neither link.
+        foreach (['config.php', 'access.ini'] as $linked) {
+            [$user] = $this->currentUserWithMatchingGroup();
+            $configRoot = $this->pmssMakeTempDir('pmss-rutorrent-config-');
+            $homeRoot = $this->pmssMakeTempDir('pmss-rutorrent-home-');
+            $confDir = $this->pmssUserHomePath($homeRoot, $user).'/www/rutorrent/conf';
+            $this->pmssEnsureDir($confDir);
+            $this->pmssWriteFiles($configRoot, ['template.rutorrent.config' => self::CONFIG_TEMPLATE, 'template.rutorrent.access' => "allow = test\n"]);
+            $outside = $this->pmssWriteFile($configRoot.'/outside', 'keep');
+            $this->assertTrue(symlink($outside, $confDir.'/'.$linked));
+
+            $this->pmssWithEnv(['PMSS_CONFIG_DIR' => $configRoot, 'PMSS_HOME_DIR' => $homeRoot], function () use ($user): void {
+                \updateRutorrentConfig($user, 1);
+            });
+
+            $this->assertSame('keep', (string) file_get_contents($outside), $linked.': the link target is not written');
+            $this->assertTrue(is_link($confDir.'/'.$linked), $linked.': the link is not replaced');
+        }
     }
 
     public function testUpdateRutorrentConfigLeavesLinkedConfigDestinationUntouched(): void

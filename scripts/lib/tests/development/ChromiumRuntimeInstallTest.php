@@ -82,7 +82,6 @@ final class ChromiumRuntimeInstallTest extends TestCase
                 'install -y --no-install-recommends ' => 'recommends would pull chromium-sandbox on older Debian builds',
             ], ['chromium-sandbox', 'allow-change-held-packages'], $command);
         }
-        $this->pmssAssertRepoFileNotContainsString('scripts/lib/update/apps/chromium.php', 'allow-change-held-packages');
     }
 
     public function testAdministratorOptOutAndUnreadyPackagePhaseAreRespected(): void

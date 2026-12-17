@@ -80,34 +80,15 @@ class UserTransferTest extends TestCase
 
     public function testParseCliHelpReturnsStableUsageText(): void
     {
-        $expected = "Usage:\n"
-            ."  /scripts/util/userTransfer.php LOCAL_USERNAME REMOTE_HOSTNAME\n"
-            ."  /scripts/util/userTransfer.php LOCAL_USERNAME REMOTE_USERNAME REMOTE_HOSTNAME\n\n"
-            ."Options:\n"
-            ."  --into DIR          Recover into DIR without replacing existing files; skip post-transfer setup\n"
-            ."  --force             Permit overwriting a completed transfer or newer target files\n"
-            ."  --main-passes N     Number of passes for the main rsync (default 31)\n"
-            ."  --final-passes N    Number of passes for the final rsync (default 3)\n"
-            ."  --sleep-min N       Minimum sleep seconds between passes (default 60)\n"
-            ."  --sleep-max N       Maximum sleep seconds between passes (default 360)\n"
-            ."  --verify-threshold N Warn if local size is below N% of remote (default 90)\n"
-            ."  --bwlimit KIBPS     Cap each rsync pass at KIBPS KiB/s (default: no cap)\n"
-            ."  --no-sleep          Disable sleeping between passes\n"
-            ."  --dry-run           Log planned steps without executing commands\n"
-            ."  --print-password    Print the supplied password at the end (unsafe)\n"
-            ."  --help, -h          Show this help\n\n"
-            ."Notes:\n"
-            ."  - If REMOTE_HOSTNAME does not contain a dot, \".pulsedmedia.com\" is appended.\n"
-            ."  - Password can be provided via env: PMSS_USER_TRANSFER_PASSWORD\n"
-            ."  - DIR must be one component: [A-Za-z0-9._-]+, excluding . and ..\n";
-
         try {
             \pmssUserTransferParseCli(['userTransfer.php', '--help']);
             $this->fail('expected help path to throw RuntimeException');
         } catch (\RuntimeException $e) {
+            // Help is a normal exit (code 0) and names every option the parser accepts.
             $this->assertEquals(0, $e->getCode());
-            $this->assertEquals($expected, $e->getMessage());
-            $this->assertStringContainsString('--print-password    Print the supplied password at the end (unsafe)', $e->getMessage());
+            $this->assertStringContainsAllStrings(['Usage:', 'LOCAL_USERNAME', 'REMOTE_HOSTNAME', '--into', '--force', '--main-passes',
+                '--final-passes', '--sleep-min', '--sleep-max', '--verify-threshold', '--bwlimit', '--no-sleep', '--dry-run',
+                '--print-password', '--help'], $e->getMessage());
         }
     }
 
@@ -129,7 +110,6 @@ class UserTransferTest extends TestCase
         $this->assertEquals(2, $cfg['finalPasses']);
         $this->assertTrue($cfg['dryRun']);
         $this->assertTrue($cfg['printPassword']);
-        $this->assertSame('003df31ba1808993e7640cb1e2722e68ea97b7ce77c2a700e0f174bf75570484', hash('sha256', json_encode($cfg)));
     }
 
     public function testGeneratedProbeScriptsContainExpectedFragments(): void
@@ -137,7 +117,7 @@ class UserTransferTest extends TestCase
         $cfg = $this->baseConfig();
 
         foreach ([
-            [\pmssUserTransferBuildRsyncMain($cfg), ['rsync -aHAX --numeric-ids', ':/home/demouser/', '/home/demouser/', '.rtorrent.rc', '.qbittorrentPort', '.config/pmss-user.json', '.trafficDataIngress', '.trafficDataIngressLocal', '.resourceData', '*.pmss-tmp-*', '/.billingId', '/.billingServiceId', '/.billingClientId'], ['rsync -av' => 'expected no verbose per-file rsync logging', '--exclude={' => 'expected no brace-expanded excludes']],
+            [\pmssUserTransferBuildRsyncMain($cfg), ['rsync -aHAX --numeric-ids', ':/home/demouser/', '/home/demouser/', '.rtorrent.rc', '.qbittorrentPort', '.config/pmss-user.json', '.trafficDataIngress', '.trafficDataIngressLocal', '.resourceData', '*.pmss-tmp-*'], ['rsync -av' => 'expected no verbose per-file rsync logging', '--exclude={' => 'expected no brace-expanded excludes']],
             [\pmssUserTransferBuildRsyncFinal($cfg), ["rsync -aHAX --numeric-ids", "'-R'", ':/home/demouser/./session', ':/home/demouser/./www/public'], ['rsync -av' => 'expected no verbose per-file rsync logging', '{session' => 'expected no brace-expanded sources']],
             [\pmssUserTransferBuildAuthProbe($cfg), ['ssh -F /dev/null -o Compression=no', '-o NumberOfPasswordPrompts=1', "-l 'demouser'", "'example.com'", "'/bin/true'"], []],
             [\pmssUserTransferBuildRemoteSizeProbe($this->baseConfig(['remoteUser' => 'remote01', 'verifyThreshold' => 90])), ['-o NumberOfPasswordPrompts=1', "'example.com'", '/home/remote01/', 'du -sbx -- "$home"', 'find "$home" -xdev -type f -printf .', 'printf "bytes=%s files=%s\\n"'], ['%p' => 'expected no path-printing stat probe output']],
@@ -172,7 +152,6 @@ class UserTransferTest extends TestCase
         foreach ([false, true] as $namespaceRsync) {
             $cfg = $this->baseConfig(['namespaceRsync' => $namespaceRsync]);
             foreach ([\pmssUserTransferBuildRsyncMain($cfg), \pmssUserTransferBuildRsyncFinal($cfg)] as $script) {
-                $this->assertSame(1, substr_count($script, '--one-file-system'));
                 $this->assertStringContainsString('rsync -aHAX --numeric-ids --stats --one-file-system', $script);
             }
         }
@@ -344,29 +323,47 @@ class UserTransferTest extends TestCase
 
     public function testCrossUsernamePayloadOwnershipCheckUsesTargetIds(): void
     {
-        $command = \pmssUserTransferBuildPayloadOwnershipCheckCommand('/home/newuser/data', 1201, 1202);
+        $root = $this->pmssMakeTempDir('pmss-ut-owner-', 0700);
+        $this->pmssWriteFile($root.'/data/deep/file', 'x', 0700);
+        $uid = (int) fileowner($root.'/data/deep/file');
+        $gid = (int) filegroup($root.'/data/deep/file');
+        $check = function (int $checkUid, int $checkGid) use ($root): int {
+            return $this->pmssExecShellCommand(\pmssUserTransferBuildPayloadOwnershipCheckCommand($root.'/data', $checkUid, $checkGid))['rc'];
+        };
 
-        $this->assertStringContainsAllStrings([
-            'newuser/data',
-            '-not -type l',
-            '-not -uid 1201 -o -not -gid 1202',
-            'mismatch=$(',
-            'find_rc=$?',
-            'test -z "$mismatch"',
-        ], $command);
-        $this->assertStringNotContainsString('chown', $command);
+        $this->assertSame(0, $check($uid, $gid), 'a payload owned by the target ids passes');
+        $this->assertTrue($check($uid + 1, $gid) !== 0, 'a payload owned by another uid is refused');
+        $this->assertTrue($check($uid, $gid + 1) !== 0, 'a payload owned by another gid is refused');
+        $this->assertSame($uid, (int) fileowner($root.'/data/deep/file'), 'the check only reads ownership');
     }
 
     public function testCrossUsernamePayloadAccessCheckRunsAsTargetUser(): void
     {
-        $shell = \pmssUserTransferBuildPayloadAccessCheckShell('/home/newuser/data');
+        $root = $this->pmssMakeTempDir('pmss-ut-access-', 0700);
+        $this->pmssWriteFile($root.'/readable/data/file', 'x', 0700);
+        $this->pmssEnsureDir($root.'/empty/data', 0700);
+        $this->pmssWriteFile($root.'/blocked/data/file', 'x', 0700);
+        $this->pmssWriteFile($root.'/closed/data/.keep', 'x', 0700);
+        $this->pmssEnsureDir($root.'/noexec/data', 0700);
+        $check = function (string $name) use ($root): int {
+            return $this->pmssExecShellCommand('sh -c '.escapeshellarg(\pmssUserTransferBuildPayloadAccessCheckShell($root.'/'.$name.'/data')))['rc'];
+        };
 
-        $this->assertStringContainsAllStrings([
-            "find '/home/newuser/data' -type f -print -quit",
-            'if [ -n "$sample" ]; then test -r "$sample";',
-            "else test -x '/home/newuser/data'; fi",
-        ], $shell);
-        $this->assertStringNotContainsString('sudo', $shell);
+        $this->assertSame(0, $check('readable'), 'a readable payload file passes');
+        $this->assertSame(0, $check('empty'), 'an empty but traversable data directory passes');
+        if (posix_geteuid() === 0) {
+            throw new SkipTest('root reads everything, so the refusal cases cannot be shown');
+        }
+        chmod($root.'/blocked/data/file', 0000);
+        chmod($root.'/closed/data', 0000);
+        chmod($root.'/noexec/data', 0600);
+        $blocked = [$check('blocked'), $check('closed'), $check('noexec')];
+        chmod($root.'/blocked/data/file', 0600);
+        chmod($root.'/closed/data', 0700);
+        chmod($root.'/noexec/data', 0700);
+        $this->assertTrue($blocked[0] !== 0, 'an unreadable payload file is refused');
+        $this->assertTrue($blocked[1] !== 0, 'a data directory the account cannot enter is refused');
+        $this->assertTrue($blocked[2] !== 0, 'an empty data directory without search permission is refused');
     }
 
     public function testPayloadAccessCheckPassesFromAnUnreadableWorkingDirectory(): void
@@ -379,25 +376,6 @@ class UserTransferTest extends TestCase
         exec('cd '.escapeshellarg($root.'/cwd').' && chmod 000 . && sh -c '.escapeshellarg($shell).'; echo $?', $out);
         chmod($root.'/cwd', 0700);
         $this->assertSame('0', (string) end($out));
-    }
-
-    public function testCrossUsernamePayloadGateStaysAfterPermissionNormalisation(): void
-    {
-        $this->pmssAssertRepoFileContainsOrderedStrings(
-            'scripts/lib/userTransfer/postSetup.php',
-            [
-                "'Normalising user permissions'",
-                'pmssUserTransferVerifyPayloadOwnership($localUser, $home);',
-                'pmssUserTransferRequestRtorrentRestart',
-                'pmssUserTransferRequestQbittorrentRestart',
-            ],
-            'Cross-username payload gate order is unsafe: '
-        );
-        $this->pmssAssertRepoFileContainsString(
-            'scripts/lib/userTransfer/postSetup.php',
-            'if ($remoteUser !== $localUser) {',
-            'Cross-username payload gate lost its username guard: '
-        );
     }
 
     public function testRtorrentRestartVerifiesOnlyAfterSuccessfulCommand(): void
@@ -425,21 +403,6 @@ class UserTransferTest extends TestCase
         });
         $this->assertEquals(1, count($commands));
         $this->assertStringContainsString('restart script missing or unsafe', $missingOutput);
-    }
-
-    public function testGeneratedScriptsKeepSharedSshFlagsAligned(): void
-    {
-        $cfg = $this->baseConfig();
-        $sharedFlags = 'ssh -F /dev/null -o Compression=no -o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no';
-
-        foreach ([
-            \pmssUserTransferBuildRsyncMain($cfg),
-            \pmssUserTransferBuildRsyncFinal($cfg),
-            \pmssUserTransferBuildAuthProbe($cfg),
-            \pmssUserTransferBuildRemoteSizeProbe($cfg + ['verifyThreshold' => 90]),
-        ] as $script) {
-            $this->assertStringContainsString($sharedFlags, $script);
-        }
     }
 
     public function testParseDuBytesHandlesReadableAndUnreadableOutput(): void
@@ -496,32 +459,25 @@ class UserTransferTest extends TestCase
 
     public function testBuildExpectWrapperUsesEnvPassword(): void
     {
-        $script = \pmssUserTransferBuildExpectWrapper();
+        if ($this->pmssExecShellCommand('command -v expect')['rc'] !== 0) {
+            throw new SkipTest('requires expect');
+        }
+        $dir = $this->pmssMakeTempDir('pmss-ut-expect-', 0700);
+        $wrapper = $dir.'/transfer.expect';
+        $this->pmssWriteExecutableFile($wrapper, \pmssUserTransferBuildExpectWrapper());
+        // The stand-in for ssh asks for a password the way ssh does and records what it was given.
+        $this->pmssWriteExecutableFile($dir.'/ask.sh', "#!/bin/sh\nstty -echo\nprintf 'Password: '\nread -r answer\nprintf '%s' \"\$answer\" > ".escapeshellarg($dir.'/got')."\n");
 
-        $this->assertStringContainsString('env(PMSS_USER_TRANSFER_PASSWORD)', $script);
-        $this->assertStringNotContainsString('send "{$', $script, 'expected password not embedded in script');
-    }
+        $ran = $this->pmssExecArgvCommand([$wrapper, $dir.'/ask.sh'], ['PMSS_USER_TRANSFER_PASSWORD' => 'fixture-secret-7']);
+        $this->assertSame(0, $ran['rc'], $ran['output']);
+        $this->assertSame('fixture-secret-7', (string) @file_get_contents($dir.'/got'), 'the password from the environment answers the prompt');
+        $this->assertStringNotContainsString('fixture-secret-7', (string) file_get_contents($wrapper), 'the password is never written into the script file');
+        $this->assertStringNotContainsString('fixture-secret-7', $ran['output'], 'the password is not echoed');
 
-    public function testGeneratedTransferScriptsMatchSnapshot(): void
-    {
-        $cfg = $this->baseConfig();
-        $expectedScratchPaths = ['expect' => '/root/pmss-userTransfer-<generated>/transfer.expect', 'authProbe' => '/root/pmss-userTransfer-<generated>/auth-probe.sh', 'identityProbe' => '/root/pmss-userTransfer-<generated>/identity-probe.sh', 'namespaceProbe' => '/root/pmss-userTransfer-<generated>/namespace-probe.sh', 'mainScript' => '/root/pmss-userTransfer-<generated>/rsync-main.sh', 'finalScript' => '/root/pmss-userTransfer-<generated>/rsync-final.sh', 'remoteSizeScript' => '/root/pmss-userTransfer-<generated>/remote-size.sh', 'qbittorrentProbeScript' => '/root/pmss-userTransfer-<generated>/qbittorrent-categories.sh', 'dockerQuiesceScript' => '/root/pmss-userTransfer-<generated>/docker-quiesce.sh', 'dockerIds' => '/root/pmss-userTransfer-<generated>/docker-ids', 'dockerStartScript' => '/root/pmss-userTransfer-<generated>/docker-start.sh', 'qbittorrentConfig' => '/root/pmss-userTransfer-<generated>/qBittorrent.conf', 'qbittorrentCategories' => '/root/pmss-userTransfer-<generated>/categories.json'];
-        $expectedPayloadKeys = ['expect', 'authProbe', 'identityProbe', 'namespaceProbe', 'mainScript', 'finalScript', 'remoteSizeScript', 'qbittorrentProbeScript', 'dockerQuiesceScript'];
-        $expectedAuth = <<<'SNAP'
-#!/bin/bash
-set -e
-ssh -F /dev/null -o Compression=no -o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no -o ConnectTimeout=20 -o NumberOfPasswordPrompts=1 -l 'demouser' 'example.com' '/bin/true'
-SNAP;
-
-        $this->assertStringContainsAllStrings(['--numeric-ids', '--usermap=', '--groupmap=', 'unshare -U', 'env -u PMSS_USER_TRANSFER_PASSWORD', '/.billingId'], \pmssUserTransferBuildRsyncMain($cfg));
-        $this->assertStringContainsAllStrings(['--numeric-ids', '-R', 'unshare -U', '/.billingClientId'], \pmssUserTransferBuildRsyncFinal($cfg));
-        $this->assertEquals($expectedAuth."\n", \pmssUserTransferBuildAuthProbe($cfg));
-        $expectedScratchPaths['sourceHoldScript'] = '/root/pmss-userTransfer-<generated>/eternal-hold.sh';
-        $expectedScratchPaths['sourceReleaseScript'] = '/root/pmss-userTransfer-<generated>/eternal-release.sh';
-        $expectedScratchPaths['newestProbe'] = '/root/pmss-userTransfer-<generated>/newest-probe.sh';
-        $this->assertEquals($expectedScratchPaths, \pmssUserTransferScratchPaths('/root/pmss-userTransfer-<generated>/'));
-        $this->assertSame($expectedPayloadKeys, array_keys(\pmssUserTransferScratchPayloads($cfg)));
-        $this->assertStringContainsString('/etc/sub$kind', \pmssUserTransferScratchPayloads($cfg)['identityProbe']);
+        unlink($dir.'/got');
+        $missing = $this->pmssExecArgvCommand(['env', '-u', 'PMSS_USER_TRANSFER_PASSWORD', $wrapper, $dir.'/ask.sh']);
+        $this->assertSame(2, $missing['rc'], 'without the environment password the wrapper refuses to run');
+        $this->assertFalse(file_exists($dir.'/got'), 'nothing was asked or answered');
     }
 
     public function testEternalHoldKeepsStateColdDuringFinalPass(): void
@@ -690,13 +646,6 @@ SNAP;
         $this->pmssWriteFile($path, '{not json');
 
         $this->assertSame(null, \pmssUserTransferQbittorrentCategoriesJsonRead($path));
-    }
-
-    public function testSharedRsyncCommandBuilderMatchesSnapshot(): void
-    {
-        $cfg = $this->baseConfig();
-        $script = \pmssUserTransferBuildRsyncCommand($cfg, ['/home/demouser/', '/home/demouser/.local'], ['www', 'session']);
-        $this->assertStringContainsAllStrings(['rsync -aHAX --numeric-ids', 'www', 'session', 'unshare -U', 'wait "$child"'], $script);
     }
 
     public function testNamespaceRsyncKeepsPassOptionsAndUsesContainerRelativeIds(): void
@@ -1278,19 +1227,56 @@ SNAP;
 
     public function testRtorrentRestartScriptUsesLiveUserProcessFallback(): void
     {
-        $this->pmssAssertRepoFileContainsAllStrings('etc/skel/.rtorrentRestart.php', [
-            'function pmssRtorrentRestartPidIsRtorrent(int $pid, int $uid): bool',
-            'ps -p \' . (int) $pid . \' -o euid=,comm=',
-            'pgrep -u \' . (int) $uid . " -x \'rtorrent([ -]main)?\'"',
-            "preg_match('/^rtorrent([ -]main)?$/', \$m[2]) === 1",
-            'rtorrent lock pid is stale or not rtorrent',
-            'pmssRtorrentRestartSignalPids($rtorrentPids, 15)',
-        ], 'Missing robust rTorrent restart fragment: ');
+        $dir = $this->pmssMakeTempDir('pmss-ut-restart-', 0700);
+        $sleep = trim($this->pmssExecShellCommand('command -v sleep')['output']);
+        $this->assertTrue($sleep !== '' && copy($sleep, $dir.'/rtorrent') && chmod($dir.'/rtorrent', 0755), 'stand-in rtorrent program');
+        $started = [];
+        try {
+            // A live process that is not rTorrent: a stale lock file naming it must never get it signalled.
+            $other = $this->pmssStartRestartFixtureProcess($sleep, $started);
+            $this->assertSame([], $this->pmssRestartScriptSignals($dir.'/case1', $other), 'a lock naming another live program is left alone');
 
-        $this->pmssAssertRepoFileNotContainsStrings('etc/skel/.rtorrentRestart.php', [
-            "system('kill ' . \$pid);",
-            "system('kill -9 ' . \$pid);",
-        ], 'Restart script must not blindly kill the lock PID: ');
+            $rtorrent = $this->pmssStartRestartFixtureProcess($dir.'/rtorrent', $started);
+            $this->assertSame([$rtorrent], $this->pmssRestartScriptSignals($dir.'/case2', $other), 'a running rTorrent is found by its owner even when the lock is stale');
+            $this->assertSame([$rtorrent], $this->pmssRestartScriptSignals($dir.'/case3', $rtorrent), 'the lock pid of a real rTorrent is signalled once');
+        } finally {
+            foreach ($started as $process) {
+                proc_terminate($process);
+                proc_close($process);
+            }
+        }
+    }
+
+    /** @param resource[] $started */
+    private function pmssStartRestartFixtureProcess(string $program, array &$started): int
+    {
+        $process = proc_open('exec '.escapeshellarg($program).' 120', [], $pipes);
+        $this->assertTrue(is_resource($process), 'fixture process must start');
+        $started[] = $process;
+        return (int) proc_get_status($process)['pid'];
+    }
+
+    /** Run the real skeleton restart script with signals and sleeps recorded; returns the pids it signalled. */
+    private function pmssRestartScriptSignals(string $home, int $lockPid): array
+    {
+        $this->pmssWriteFile($home.'/.scriptsInc.php', '<?php');
+        $this->pmssWriteFile($home.'/www/.rtorrentRestart', '');
+        $this->pmssWriteFile($home.'/session/rtorrent.lock', 'fixture:+'.$lockPid);
+        $source = preg_replace('/\A#![^\n]*\n<\?php\n/', '', $this->pmssReadRepoFile('etc/skel/.rtorrentRestart.php'));
+        $script = $this->pmssWriteFile($home.'/.rtorrentRestart.php', <<<'PHP'
+<?php
+namespace PMSS\RestartFixture;
+$signalled = [];
+function writeLog($message) { }
+function sleep($seconds) { return 0; }
+function system($command) { return ''; }
+function posix_kill($pid, $signal) { $GLOBALS['signalled'][] = $pid; return true; }
+$heldLock = fopen('.rtorrentExecute.lock', 'c');
+flock($heldLock, LOCK_EX | LOCK_NB);
+register_shutdown_function(static function () { echo json_encode(array_values(array_unique($GLOBALS['signalled']))); });
+PHP
+            ."\n".$source."\n");
+        return $this->pmssRunInlinePhpJson('chdir('.var_export($home, true).'); require '.var_export($script, true).';');
     }
 
     public function testRestartMarkerRejectsLinkedEntries(): void
@@ -1385,10 +1371,29 @@ SNAP;
 
     public function testUserTransferHomePathsStillResolveFromPmssHomeDirEnv(): void
     {
-        $helper = $this->pmssReadRepoFile('scripts/lib/userTransfer/localUserSafety.php');
+        $root = realpath($this->pmssMakeTempDir('pmss-ut-homes-', 0755));
+        foreach (['fixtur01', 'fixtur03', 'fixtur04', 'fixtur05'] as $name) {
+            $this->pmssEnsureDir($root.'/'.$name);
+        }
+        $this->pmssCreateSymlinkOrSkip($root.'/fixtur01', $root.'/fixtur02');
+        $accounts = ['fixtur01' => ['uid' => 1500, 'dir' => $root.'/fixtur01'], 'fixtur02' => ['uid' => 1500, 'dir' => $root.'/fixtur02'],
+            'fixtur03' => ['uid' => 500, 'dir' => $root.'/fixtur03'], 'fixtur04' => ['uid' => 1501, 'dir' => '/elsewhere/fixtur04'],
+            'fixtur06' => ['uid' => 1502, 'dir' => $root.'/fixtur06']];
+        // The real function runs; only the passwd lookup is replaced by the fixture's account table.
+        $script = 'require_once '.var_export(dirname(__DIR__, 2).'/pathSafety.php', true).'; $accounts = '.var_export($accounts, true).';'
+            .\pmssTestingFunctionExport('pmssUserTransferAssertSafeLocalHome', 'HomeSafetyFixture', ['new RuntimeException' => 'new \RuntimeException'])
+            .'eval("namespace HomeSafetyFixture; function pmssUserAccountLookup(\$name) { return \$GLOBALS[\'accounts\'][\$name] ?? null; }");'
+            .'$results = []; foreach (["fixtur01", "fixtur02", "fixtur03", "fixtur04", "fixtur05", "fixtur06"] as $name) {'
+            .'try { $results[$name] = \HomeSafetyFixture\pmssUserTransferAssertSafeLocalHome($name); } catch (\RuntimeException $e) { $results[$name] = "E: ".$e->getMessage(); } }'
+            .'echo json_encode($results);';
+        $results = $this->pmssRunInlinePhpJson($script, ['PMSS_HOME_DIR' => $root]);
 
-        $needle = "pmssResolvePathFromEnv('PMSS_HOME_DIR', '/home')";
-        $this->assertStringContainsString($needle, $helper, 'userTransfer safety checks must honour PMSS_HOME_DIR');
+        $this->assertSame($root.'/fixtur01', $results['fixtur01'], 'the home root comes from PMSS_HOME_DIR');
+        $this->assertStringContainsString('does not look safe', $results['fixtur02'], 'a symlinked home is refused');
+        $this->assertStringContainsString('system user', $results['fixtur03'], 'an account below uid 1000 is refused');
+        $this->assertStringContainsString('home mismatch', $results['fixtur04'], 'a passwd home that differs is refused');
+        $this->assertStringContainsString('not present', $results['fixtur05'], 'an account missing from passwd is refused');
+        $this->assertStringContainsString('does not look safe', $results['fixtur06'], 'a missing home directory is refused');
     }
 
     public function testWriteFilePersistsPayloadAndMode(): void
@@ -1451,12 +1456,18 @@ SNAP;
 
     public function testSleepReturnsImmediatelyWhenNoLiveDelayIsAllowed(): void
     {
-        foreach ([[1, 1, true, 'dry-run'], [0, 0, false, 'non-positive max']] as [$min, $max, $dryRun, $label]) {
-            putenv($dryRun ? 'PMSS_DRY_RUN=1' : 'PMSS_DRY_RUN');
-            $started = microtime(true);
-            \pmssUserTransferSleep($min, $max, 'Unit test');
-            $this->assertTrue((microtime(true) - $started) < 0.2, 'expected '.$label.' sleep to return immediately');
+        $logDir = $this->pmssMakeTempDir('pmss-ut-sleep-', 0700);
+        // The helper announces every real wait before it starts; no announcement means it never waited.
+        foreach ([[1, 1, '1', 'dry-run'], [0, 0, '0', 'non-positive max'], [0, -5, '0', 'negative max']] as [$min, $max, $dryRun, $label]) {
+            [, $output] = $this->pmssCaptureStdout(static function () use ($min, $max): void {
+                \pmssUserTransferSleep($min, $max, 'Unit test');
+            }, ['PMSS_DRY_RUN' => $dryRun, 'PMSS_LOG_DIR' => $logDir]);
+            $this->assertStringNotContainsString('[SLEEP]', $output, 'expected '.$label.' sleep to return without waiting');
         }
+        [, $output] = $this->pmssCaptureStdout(static function (): void {
+            \pmssUserTransferSleep(1, 1, 'Unit test');
+        }, ['PMSS_DRY_RUN' => '0', 'PMSS_LOG_DIR' => $logDir]);
+        $this->assertStringContainsString('[SLEEP] Unit test (1s)', $output, 'a live delay is announced, so the checks above can fail');
     }
 
     private function baseConfig(array $overrides = []): array

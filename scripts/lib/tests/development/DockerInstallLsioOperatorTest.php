@@ -82,8 +82,24 @@ final class DockerInstallLsioOperatorTest extends TestCase
 
     public function testEntrypointRunsTheInstallOnlyThroughTheAccountRunner(): void
     {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/util/dockerInstallLsio.php', [
-            "passthru(pmssBuildUserShellNoPamCommand((string) \$account['name'], \$command), \$rc);",
-        ], ['/etc/skel', 'pmssDockerInstallLsioMain']);
+        // The entrypoint's own main function runs with its process call recorded: the install goes to the account's runner.
+        $account = function_exists('posix_getpwuid') ? posix_getpwuid(posix_geteuid()) : false;
+        if (!is_array($account) || posix_geteuid() === 0 || !is_dir((string) $account['dir'])) {
+            throw new SkipTest('needs an unprivileged account with a home directory');
+        }
+        $dir = $this->pmssMakeTempDir('pmss-lsio-entry-', 0700);
+        $source = preg_replace(['/\A#![^\n]*\n<\?php\n/', '/^pmssRunCliEntrypointWithArgv\(.*$/m'], '', (string) file_get_contents(self::ENTRYPOINT));
+        $source = str_replace('__DIR__', var_export(dirname(self::ENTRYPOINT), true), $source);
+        $script = $this->pmssWriteFile($dir.'/entry.php', "<?php\nnamespace LsioEntryFixture;\n"
+            ."function passthru(\$command, &\$rc = null) { echo 'RAN: '.\$command.\"\\n\"; \$rc = 0; }\n".$source
+            ."\nexit(pmssDockerInstallLsioOperatorMain(['entry.php', 'mariadb', \"x'; touch pmss-injected #\"]));\n");
+
+        $run = $this->pmssExecShellCommand($this->pmssBuildArgvCommand([PHP_BINARY, $script]), ['HOME' => (string) $account['dir'], 'PATH' => '/usr/bin:/bin'], '2>/dev/null');
+
+        $this->assertSame(0, $run['rc'], $run['output']);
+        $this->assertMatches('/^RAN: env -i PATH=\S+ (setsid )?runuser (--pty )?-u \''.preg_quote((string) $account['name'], '/').'\' -- sh -c /', $run['output'], 'the install runs as the account');
+        $this->assertStringContainsString($account['dir'].'/bin/docker-install-lsio', $run['output']);
+        $this->assertStringNotContainsString('/etc/skel', $run['output']);
+        $this->assertSame(1, substr_count($run['output'], 'RAN: '), 'the install is handed over exactly once');
     }
 }

@@ -7,29 +7,42 @@ final class StorageHealthFacadeCharacterizationTest extends TestCase
 {
     public function testSmartAndRaidPayloadSnapshot(): void
     {
-        // Freeze scripts/lib/storageHealth/deviceParse.php payloads: key/flag order, temperature boundaries,
-        // informational counter growth, failed health, and repeated RAID activity.
-        $entries = [];
-        foreach (['', 'OK', 'PASSED', 'FAILED', 'OK FAIL', 'BAD', 'STANDBY'] as $health) {
-            foreach ([0, 49, 50, 69, 70] as $temperature) {
-                foreach ([0, 1] as $rota) {
-                    foreach ([null, -1, 0, '0', 2] as $previous) {
-                        $out = $health === 'STANDBY' ? 'Device is in STANDBY' : ($health === '' ? '' : 'SMART Health Status: '.$health);
-                        $out .= "\nCurrent Drive Temperature: {$temperature} C\nElements in grown defect list: 0\nNon-medium error count: 1\n";
-                        $entries[] = \pmssStorageHealthParseSmartctlOutput($out, ['path' => '/dev/sda', 'rota' => $rota], ['reallocated' => $previous, 'pending' => $previous, 'link_errors' => $previous], '2025-01-01T00:00:00+00:00');
-                    }
-                }
-            }
-        }
-        foreach (['[2/2] [UU]', '[2/1] [U_]', '[2/1] [UU]'] as $detail) {
-            foreach (['', 'check', 'resync', 'recovery', 'reshape'] as $operation) {
-                $activity = $operation === '' ? '' : "\n {$operation} = 10.0% finish=2min speed=100K/sec";
-                $entries[] = \pmssStorageHealthRaidEntriesParse("md0 : active raid1 {$detail}".$activity.$activity, '2025-01-01T00:00:00+00:00');
-            }
-        }
-        $this->assertSame('4399d9d1f6cef768172bdf798502eb63a330341cfa2724975846053a1badf348', hash('sha256', json_encode($entries)));
-    }
+        $smart = static function (string $health, int $temperature, int $rota = 1, ?array $previous = null, string $extra = ''): array {
+            $out = ($health === '' ? '' : 'SMART Health Status: '.$health)."\nCurrent Drive Temperature: {$temperature} C\nElements in grown defect list: 0\n".$extra;
+            return \pmssStorageHealthParseSmartctlOutput($out, ['path' => '/dev/sda', 'rota' => $rota], $previous, '2025-01-01T00:00:00+00:00');
+        };
+        $expect = function (array $entry, string $severity, array $flags, string $label): void {
+            $this->assertSame([$severity, $severity === 'ok'], [$entry['severity'], $entry['ok']], $label);
+            foreach ($flags as $flag) $this->assertTrue(in_array($flag, $entry['flags'], true), $label.': flag '.$flag);
+        };
 
+        // A passed health check is fine; any failed, bad or missing one is not.
+        foreach (['OK', 'PASSED'] as $health) $expect($smart($health, 30), 'ok', [], 'health '.$health);
+        foreach (['FAILED', 'BAD', 'OK FAIL'] as $health) $expect($smart($health, 30), 'fail', ['health_not_ok'], 'health '.$health);
+        $expect($smart('', 30), 'warn', ['health_unknown'], 'no health line');
+        // Heat: a spinning disk warns from 50, a solid state one from 70.
+        $expect($smart('OK', 49, 1), 'ok', [], 'hdd 49');
+        $expect($smart('OK', 50, 1), 'warn', ['hot_hdd'], 'hdd 50');
+        $expect($smart('OK', 69, 0), 'ok', [], 'ssd 69');
+        $expect($smart('OK', 70, 0), 'warn', ['hot_ssd'], 'ssd 70');
+        // Growth of the link error counter is only informational; a grown defect list is a warning.
+        $expect($smart('OK', 30, 1, ['link_errors' => 2], "Non-medium error count: 5\n"), 'ok', ['link_errors_increase'], 'link errors grew');
+        $expect($smart('OK', 30, 1, ['link_errors' => 5], "Non-medium error count: 5\n"), 'ok', [], 'link errors steady');
+        $grown = \pmssStorageHealthParseSmartctlOutput("SMART Health Status: OK\nElements in grown defect list: 3\n", ['path' => '/dev/sda', 'rota' => 1], ['reallocated' => 1], '2025-01-01T00:00:00+00:00');
+        $expect($grown, 'warn', ['reallocated_sectors', 'reallocated_increase'], 'grown defects');
+
+        // RAID: a missing member is a failure, a running rebuild is flagged and named.
+        $raid = static function (string $detail, string $activity = ''): array {
+            return \pmssStorageHealthRaidEntriesParse("md0 : active raid1 {$detail}".($activity === '' ? '' : "\n {$activity} = 10.0% finish=2min speed=100K/sec"), '2025-01-01T00:00:00+00:00')[0];
+        };
+        $expect($raid('[2/2] [UU]'), 'ok', [], 'healthy array');
+        $expect($raid('[2/1] [U_]'), 'fail', ['degraded'], 'degraded array');
+        foreach (['check', 'resync', 'recovery', 'reshape'] as $operation) {
+            $entry = $raid('[2/2] [UU]', $operation);
+            $expect($entry, 'warn', ['rebuild_in_progress'], 'array '.$operation);
+            $this->assertSame($operation, $entry['operation']);
+        }
+    }
     public function testDiskInventoryParserMatchesSharedLsblkShape(): void
     {
         $lsblk = "sda disk 0 Samsung SSD SN123 1.8T\n"
@@ -68,13 +81,6 @@ final class StorageHealthFacadeCharacterizationTest extends TestCase
         );
     }
 
-    public function testFacadeLoadsSnapshotBackendEntrypoints(): void
-    {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/storageHealth.php', ["storageHealth/deviceProbe.php", "storageHealth/raid.php"], ['function pmssStorageHealthSnapshotNvme(', 'function pmssStorageHealthSnapshotRaid(']);
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/storageHealth/deviceProbe.php', ['function pmssStorageHealthSnapshotSmart(', 'function pmssStorageHealthSnapshotNvme(']);
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/storageHealth/raid.php', ['function pmssStorageHealthSnapshotRaid(']);
-    }
-
     public function testPureDeviceParsingKeepsCompleteRecordsWithoutLoadingProbes(): void
     {
         $output = $this->pmssRunRepoInlinePhpRequire('scripts/lib/storageHealth/deviceParse.php', <<<'PHP'
@@ -82,7 +88,6 @@ $disk = ['path' => '/fixture/device', 'kname' => 'fixture'];
 echo json_encode([
     pmssStorageHealthParseSmartctlOutput('Device is in STANDBY', $disk, null, 'fixture'),
     pmssStorageHealthParseNvmeOutput('unknown output', $disk, null, 'fixture'),
-    function_exists('pmssStorageHealthSnapshotSmart'), function_exists('pmssStorageHealthSnapshotNvme'),
 ]);
 PHP
         );
@@ -96,7 +101,6 @@ PHP
                 'critical_warnings' => null, 'temperature' => null, 'media_errors' => null,
                 'num_err_log_entries' => null, 'percentage_used' => null],
                 'flags' => [], 'severity' => 'ok', 'ok' => true],
-            false, false,
         ], json_decode($output, true));
     }
 

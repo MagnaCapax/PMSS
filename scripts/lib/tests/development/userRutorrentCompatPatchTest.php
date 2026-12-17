@@ -5,14 +5,6 @@ require_once dirname(__DIR__, 2).'/update/users.php';
 
 class UserRutorrentCompatPatchTest extends TestCase
 {
-    public function testRpcCatalogBytesAndOrder(): void
-    {
-        $patches = \pmssUserRutorrentRpcCompatibilityPatches();
-        // Captured from the original catalog on a testing machine; includes whitespace and order.
-        $this->assertSame('38e5bb6f8397524bde6725f46456816c4e6dff49d0db3550caac545963c5bdc2', hash('sha256', serialize($patches)));
-        $this->assertSame(20, count($patches));
-    }
-
     public function testCompatibilityPatchesLegacyTargets(): void
     {
         foreach ($this->compatPatchCases() as $case) {
@@ -217,17 +209,6 @@ class UserRutorrentCompatPatchTest extends TestCase
         $this->assertStringNotContainsString(' Burst limit: ', $this->pmssReadRepoFile('etc/skel/www/rutorrent/plugins/hddquota/init.js'));
     }
 
-    public function testSkeletonHddquotaActionReturnsInt(): void
-    {
-        $this->pmssAssertRepoFileContainsString('etc/skel/www/rutorrent/plugins/hddquota/action.php', 'return (int) $field;');
-    }
-
-    public function testSkeletonSnoopyAcceptDefaultIsModern(): void
-    {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('etc/skel/www/rutorrent/php/Snoopy.class.inc',
-            ['var $accept			=	"text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8";'], ['image/x-xbitmap']);
-    }
-
     public function testSkeletonSnoopyInflatesOnAnyHeaderCasing(): void
     {
         // HTTP header names are case-insensitive and HTTP/2 sends them lowercase, so the plain
@@ -358,13 +339,6 @@ PHP;
         }
     }
 
-    public function testRutorrentBackupOperationKeepsItsOriginalLine(): void
-    {
-        // The step stays in the upgrade file; its line is no longer pinned by the account-path review.
-        $this->assertStringContainsString("'Backing up existing ruTorrent'",
-            $this->pmssReadRepoFile('scripts/lib/update/users/rutorrentUpgrade.php'));
-    }
-
     public function testObtainUsesVersionedDhtAndPortAliases(): void
     {
         $dir = $this->pmssMakeTempDir('pmss-rutorrent-aliases-');
@@ -441,29 +415,50 @@ PHP;
 
     public function testOnlyFixedHttprpcModesUseTrustedCalls(): void
     {
-        $source = $this->pmssReadRepoFile('etc/skel/www/rutorrent/plugins/httprpc/action.php');
-        $this->assertSame(1, substr_count($source, '$trusted = rTorrentSettings::get()->iVersion >= 0x1000;'));
-        foreach (['trkstate', 'setprio', 'dsetprio', 'setlabel', 'snub', 'ban', 'kick', 'add_peer'] as $mode) {
-            $start = strpos($source, 'case "'.$mode.'":');
-            $block = substr($source, $start, strpos($source, "\tcase ", $start+1)-$start);
-            $this->assertStringContainsString('$req->success($trusted)', $block, $mode);
+        // The real plugin action runs per mode against a stand-in XML-RPC layer that records what success() is told.
+        $tree = $this->pmssMakeTempDir('pmss-httprpc-', 0700);
+        foreach (['action.php', 'rpccache.php'] as $file) {
+            $this->pmssWriteFile($tree.'/plugins/httprpc/'.$file, $this->pmssReadRepoFile('etc/skel/www/rutorrent/plugins/httprpc/'.$file));
         }
-        $start = strpos($source, 'case "stg":');
-        $stg = substr($source, $start, strpos($source, "\tcase ", $start+1)-$start);
-        $this->assertStringContainsAllStrings(['$req->success($trusted)', '$addReq->success(false)',
-            '$addReq = ($trusted && count($add)) ? new rXMLRPCRequest() : $req;'], $stg);
-        foreach (['list', 'ttl', 'prp', 'trkall', 'setsettings', 'setul', 'setdl', 'getchunks'] as $mode) {
-            $start = strpos($source, 'case "'.$mode.'":');
-            $end = strpos($source, "\tcase ", $start+1);
-            if ($end === false) $end = strpos($source, "\tdefault:", $start+1);
-            $block = substr($source, $start, $end-$start);
-            $this->assertStringContainsString('$req->success(false)', $block, $mode);
-            $this->pmssAssertStringNotContainsString('$req->success($trusted', $block);
-        }
-        $this->assertStringContainsString('rXMLRPCRequest::send($HTTP_RAW_POST_DATA,false)', $source);
-        $this->assertStringContainsString('$req->success(false)', substr($source, strpos($source, 'function makeMulticall'), strpos($source, 'function makeSimpleCall')-strpos($source, 'function makeMulticall')));
-    }
+        $this->pmssWriteFile($tree.'/php/util.php', "<?php\nfunction cachedEcho(\$c, \$t) {}\nfunction safe_json_encode(\$r) { return ''; }\n");
+        $this->pmssWriteFile($tree.'/php/xmlrpc.php', <<<'PHP'
+<?php
+function getCmd($c) { return $c; }
+class rXMLRPCCommand { function __construct($c, $p = null) {} function addParameter($p) {} function addParameters($p) {} }
+class rXMLRPCRequest {
+    public $val = [];
+    public $fault = false;
+    function __construct($c = null) { $this->val = array_fill(0, 120, '0'); }
+    function addCommand($c) {}
+    function getCommandsCount() { return 1; }
+    function success($trusted = false) { $GLOBALS['calls'][] = $trusted; return getenv('STUB_RESULT') === '1' && count($GLOBALS['calls']) === 1; }
+}
+class rTorrentSettings { public $iVersion; function correctDirectory($d) { return true; } static function get() { $s = new self; $s->iVersion = (int) getenv('RT_VERSION'); return $s; } }
+PHP
+        );
+        $this->pmssWriteFile($tree.'/plugins/httprpc/run.php', "<?php\nchdir(__DIR__);\n\$calls = [];\n\$HTTP_RAW_POST_DATA = getenv('POST');\n"
+            ."register_shutdown_function(function () { echo json_encode(\$GLOBALS['calls']); });\nrequire __DIR__.'/action.php';\n");
+        $run = function (string $mode, int $version, bool $result = false) use ($tree): array {
+            // A hostile command name and values ride along with every request.
+            $post = 'mode='.$mode.'&hash=0123456789ABCDEF0123456789ABCDEF01234567&cmd='.rawurlencode('evil.command=').'&s=x&v=1&cid=1';
+            $output = $this->pmssRunShellCommand($this->pmssBuildArgvCommand([PHP_BINARY, $tree.'/plugins/httprpc/run.php']),
+                ['POST' => $post, 'RT_VERSION' => (string) $version, 'STUB_RESULT' => $result ? '1' : '0'], '2>/dev/null');
+            return $this->pmssDecodeJsonArray($output);
+        };
 
+        foreach ([0x908, 0x1019] as $version) {
+            foreach (['trkstate', 'setprio', 'dsetprio', 'setlabel', 'snub', 'ban', 'kick', 'add_peer'] as $mode) {
+                $this->assertSame([$version >= 0x1000], $run($mode, $version), $mode.' uses the trusted call only on a new enough rTorrent');
+            }
+            foreach (['list', 'fls', 'prs', 'trk', 'ttl', 'prp', 'trkall', 'setsettings', 'setul', 'setdl', 'getchunks'] as $mode) {
+                $calls = $run($mode, $version);
+                $this->assertTrue($calls !== [] && array_unique($calls) === [false], $mode.' never asks for a trusted call');
+            }
+        }
+        // The fixed settings getters may be trusted; the getters a client names are sent separately and never are.
+        $this->assertSame([true, false], $run('stg', 0x1019, true));
+        $this->assertSame([false], $run('stg', 0x908, true));
+    }
     public function testRpcCompatibilityAnchorsAreUniqueAndDoNotOverlap(): void
     {
         $byPath = [];

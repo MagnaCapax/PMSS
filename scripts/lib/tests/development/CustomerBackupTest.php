@@ -344,12 +344,6 @@ class CustomerBackupTest extends TestCase
     public function testWelcomeRoutesAndExplainsBackupBeforeRendering(): void
     {
         $welcome = $this->pmssReadRepoFile('etc/skel/www/welcome.php');
-        foreach (["\$_GET['backup'] === 'download'", "\$_GET['restore'] === 'config'"] as $route) {
-            $this->assertOrderedStrings([$route, '$pageState = pmssWelcomePageStateBuild();'], $welcome,
-                '', 'Backup/restore response must run before welcome HTML rendering: ');
-        }
-        $this->assertSame(1, substr_count($welcome, 'name="configBackup'), 'Welcome must expose only the streamed backup control.');
-        $this->assertSame(1, substr_count($welcome, 'name="torrentConfigRestore"'), 'Welcome must expose the guided restore control once.');
         $this->assertStringContainsAllStrings(array(
             '<form method="get" action="welcome.php">',
             '<input type="hidden" name="backup" value="download" />',

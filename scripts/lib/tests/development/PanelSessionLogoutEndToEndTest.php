@@ -2,6 +2,8 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/update.php';
+require_once dirname(__DIR__, 2).'/update/users.php';
 
 /**
  * End-to-end cases for the panel logout page. Each request is a real HTTP request over loopback to PHP's
@@ -201,10 +203,18 @@ class PanelSessionLogoutEndToEndTest extends TestCase
 
     public function testUc09ExistingAccountsReceiveEveryFileTheFixLivesIn(): void
     {
-        // The skeleton sync list is what carries a fix to accounts that already exist.
-        $sync = $this->pmssReadRepoFile('scripts/lib/update/users/filesystem.php');
+        // The skeleton update is what carries a fix to accounts that already exist: it delivers every file the fix lives in.
+        $homeRoot = $this->pmssMakeTempDir('pmss-logout-delivery-home-');
+        $skel = $this->pmssMakeTempDir('pmss-logout-delivery-skel-');
+        $this->pmssEnsureDir($homeRoot.'/fixtur01');
+        $this->pmssTrackEnvKeys(['HOME']);
+        $this->pmssTrackEnvOverrides(['PMSS_HOME_DIR' => $homeRoot, 'PMSS_SKEL_DIR' => $skel]);
         foreach (self::FILES as $file) {
-            $this->assertStringContainsString("'www/".$file."',", $sync, $file.' must be delivered to existing accounts');
+            $this->pmssWriteRelativeFile($skel, 'www/'.$file, $this->pmssReadRepoFile('etc/skel/www/'.$file));
+        }
+        \pmssUserApplySkeletonFiles($this->pmssUserHomeContext($homeRoot, 'fixtur01'));
+        foreach (self::FILES as $file) {
+            $this->assertSame($this->pmssReadRepoFile('etc/skel/www/'.$file), (string) @file_get_contents($homeRoot.'/fixtur01/www/'.$file), $file.' must be delivered to existing accounts');
         }
         // An account that holds the delivered skeleton copies behaves as fixed.
         $home = $this->account('fixtur01');

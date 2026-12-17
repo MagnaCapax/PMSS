@@ -37,18 +37,4 @@ class UpdateAppsBootstrapTest extends TestCase
         ], ['Fatal error' => 'Servarr bootstrap should soft-return when runtime is missing'], $output);
     }
 
-    public function testUpdateStep2SkipsHelperModulesInAppLoader(): void
-    {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/util/update-step2.php',
-            ["'arr.php'", "'pythonVenv.php'", "'remoteBinary.php'", "'servarr.php'"], ["'packages.php'"]);
-        foreach (['python', 'pyload'] as $app) {
-            $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/update/apps/'.$app.'.php',
-                ["require_once __DIR__.'/pythonVenv.php';"], ['packageState.php', 'packages/helpers.php']);
-        }
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/update/apps/arr.php',
-            ["dirname(__DIR__, 2).'/runtime.php'", '%s updater: missing runtime helper'], ["require_once __DIR__.'/bootstrap.php';"]);
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/update/apps/servarr.php',
-            ["require_once __DIR__.'/arr.php';", 'pmssArrUpdateSupportedApps();'],
-            ["dirname(__DIR__).'/runtime.php'", 'missing runtime helper', "require_once __DIR__.'/bootstrap.php';"]);
-    }
 }

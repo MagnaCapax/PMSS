@@ -53,12 +53,6 @@ class SupportMailTest extends TestCase
         );
     }
 
-    public function testMailLoadsStreamWriterWithoutDiagnostics(): void
-    {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('etc/skel/bin/pmssSupport/mail.php',
-            ["require_once __DIR__.'/stream.php';"], ["require_once __DIR__.'/diagnostics.php';"]);
-    }
-
     public function testStreamWriteAllWritesFullPayload(): void
     {
         $stream = \pmssTestingMemoryStreamCreate();

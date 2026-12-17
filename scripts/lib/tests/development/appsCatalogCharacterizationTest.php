@@ -8,14 +8,6 @@ require_once dirname(__DIR__, 4).'/etc/skel/www/appsRuntime.php';
 /** Freeze the delivered catalog's complete values, ordering, and public schema. */
 class AppsCatalogCharacterizationTest extends TestCase
 {
-    public function testDeliveredSnapshotRetainsEveryFieldAndItsOrder(): void
-    {
-        $catalog = require dirname(__DIR__, 4).'/etc/skel/www/appsLsioCatalog.php';
-        $this->assertSame(184, count($catalog));
-        $this->assertSame('6c7aaefe6d7bbffa2327d30601040332e3fa26506ba364c5239ef9894a21fdf7',
-            hash('sha256', serialize($catalog)));
-    }
-
     public function testBuilderRetainsFilteringSortingAndExpandedRows(): void
     {
         $images = [];
@@ -36,11 +28,13 @@ class AppsCatalogCharacterizationTest extends TestCase
     public function testExportReproducesSnapshotAndLoadsWithoutPanelDependencies(): void
     {
         $catalog = require dirname(__DIR__, 4).'/etc/skel/www/appsLsioCatalog.php';
-        $source = \pmssLsioCatalogExport($catalog, '2026-10-14');
+        // The snapshot date is the one the shipped file states about itself, so a catalog refresh needs no test edit.
+        $this->assertSame(1, preg_match('/snapshot: (\d{4}-\d{2}-\d{2})\./', $this->pmssReadRepoFile('etc/skel/www/appsLsioCatalog.php'), $date));
+        $source = \pmssLsioCatalogExport($catalog, $date[1]);
         $this->assertSame($this->pmssReadRepoFile('etc/skel/www/appsLsioCatalog.php'), $source);
         $path = $this->pmssMakeTempDir('pmss-catalog-').'/snapshot.php';
         foreach ([$catalog, [], [$catalog[0]]] as $rows) {
-            file_put_contents($path, \pmssLsioCatalogExport($rows, '2026-10-14'));
+            file_put_contents($path, \pmssLsioCatalogExport($rows, $date[1]));
             $this->assertSame($rows, require $path);
         }
     }

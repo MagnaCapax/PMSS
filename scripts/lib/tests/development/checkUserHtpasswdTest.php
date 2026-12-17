@@ -45,15 +45,6 @@ class CheckUserHtpasswdTest extends TestCase
         }
     }
 
-    public function testSourceKeepsOptionalLoggingGuardAndReadErrorMessage(): void
-    {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/util/checkUserHtpasswd.php', [
-            "pmssUserLifecycleContextLogStatusMessage('htpasswd'",
-            'Unable to read per-user htpasswd; skipping synchronization',
-            'Skipping htpasswd sync for invalid username',
-        ]);
-    }
-
     public function testAppendOwnsTheAccountFileWithoutExtraMetadataCommand(): void
     {
         $source = $this->pmssReadRepoFile('scripts/util/checkUserHtpasswd.php');

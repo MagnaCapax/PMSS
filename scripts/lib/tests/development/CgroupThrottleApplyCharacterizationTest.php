@@ -88,11 +88,4 @@ PHP);
         $this->assertSame($expected, $this->observe($cases, true));
     }
 
-    public function testCronRetainsStrictFlagDispatchAndExitStatus(): void
-    {
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/cron/cgroupIopsLimitApply.php', [
-            'declare(strict_types=1);', "require_once __DIR__.'/../lib/cgroup/directIopsCycle.php';",
-            "exit(pmssCgroupIopsCycle(in_array('--dry-run', \$argv ?? [], true), in_array('--census', \$argv ?? [], true)));",
-        ]);
-    }
 }

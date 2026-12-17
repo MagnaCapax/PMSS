@@ -17,28 +17,49 @@ class UpdateBootstrapLockReleaseTest extends TestCase
 
     public function testBootstrapLockAcquisitionIsBoundedAndNonBlocking(): void
     {
-        $this->pmssAssertRepoFileContainsAllStrings(
-            'scripts/update.php',
-            ['PMSS_UPDATE_LOCK_MAX_WAIT_SECONDS', 'LOCK_EX | LOCK_NB', "logEvent('update_lock_busy_skip'"],
-            'update.php lock handling should contain: '
-        );
-        $this->pmssAssertRepoFileNotContainsString('scripts/update.php', 'flock($fh, LOCK_EX))', 'update.php should not use a blocking exclusive flock');
+        $shim = var_export(dirname(__DIR__).'/common/updateBootstrapShim.php', true);
+        // The wait bound is shortened to one second; the updater's own constants are defined first, so its own definitions are ignored.
+        $this->assertLockWaitIsBounded('error_reporting(0); define("PMSS_UPDATE_LOCK_MAX_WAIT_SECONDS", 1); define("PMSS_UPDATE_LOCK_RETRY_SECONDS", 1);'
+            .' define("PMSS_UPDATE_LOCK_FILE", %LOCK%); require '.$shim.'; error_reporting(E_ALL); pmssAcquireUpdateLock(); echo "ACQUIRED";', 'Update lock busy after 1s; skipping this run');
     }
 
     public function testPhase2StandaloneLockAcquisitionIsBoundedAndNonBlocking(): void
     {
-        $this->pmssAssertRepoFileContainsAllStrings(
-            'scripts/util/update-step2.php',
-            [
-                'PMSS_UPDATE_LOCK_MAX_WAIT_SECONDS',
-                "pmssLockFileAcquire(PMSS_UPDATE_LOCK_FILE, true, 'c', true",
-                "'event' => 'update_lock_busy_skip'",
-            ],
-            'update-step2.php lock handling should contain: '
-        );
-        $this->pmssAssertRepoFileNotContainsString('scripts/util/update-step2.php', "pmssLockFileAcquire(PMSS_UPDATE_LOCK_FILE, false, 'c', true)", 'update-step2.php should not use a blocking lock acquire');
+        // The real phase-2 function, taken out of its script (which needs root to load), runs against the same kind of held lock.
+        $source = $this->pmssReadRepoFile('scripts/util/update-step2.php');
+        $this->assertSame(1, preg_match('/^function pmssUpdateStep2AcquireUpdateLock\(\): void\n\{.*?^\}$/ms', $source, $match));
+        $this->assertLockWaitIsBounded('error_reporting(0); define("PMSS_UPDATE_LOCK_MAX_WAIT_SECONDS", 1); define("PMSS_UPDATE_LOCK_RETRY_SECONDS", 1);'
+            .' define("PMSS_UPDATE_LOCK_ENV", "PMSS_UPDATE_LOCK_HELD"); define("PMSS_UPDATE_LOCK_FILE", %LOCK%);'
+            .' require_once '.var_export(dirname(__DIR__, 2).'/runtime.php', true).'; require_once '.var_export(dirname(__DIR__, 2).'/update/logging.php', true).';'
+            .' eval('.var_export($match[0], true).'); error_reporting(E_ALL); pmssUpdateStep2AcquireUpdateLock(); echo "ACQUIRED";',
+            'update-step2 lock busy after 1s; skipping standalone phase-2 run');
     }
 
+    /** With another process holding the lock the run gives up within its bound; with the lock free it acquires. */
+    private function assertLockWaitIsBounded(string $script, string $busyMessage): void
+    {
+        $lock = $this->pmssMakeTempFile('pmss-update-lock-');
+        $holder = proc_open('exec '.$this->pmssBuildInlinePhpCommand('$h = fopen('.var_export($lock, true).', "c"); flock($h, LOCK_EX); echo "held\n"; sleep(8);'),
+            [1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
+        $this->assertTrue(is_resource($holder), 'lock holder must start');
+        try {
+            $this->assertSame("held\n", fgets($pipes[1]), 'the other process holds the lock');
+            $started = microtime(true);
+            $busy = $this->pmssExecShellCommand('timeout 20 '.$this->pmssBuildInlinePhpCommand(str_replace('%LOCK%', var_export($lock, true), $script)));
+            $elapsed = microtime(true) - $started;
+        } finally {
+            proc_terminate($holder);
+            fclose($pipes[1]);
+            proc_close($holder);
+        }
+        $this->assertSame(0, $busy['rc'], 'a busy lock ends the run quietly: '.$busy['output']);
+        $this->assertStringContainsString($busyMessage, $busy['output']);
+        $this->assertStringNotContainsString('ACQUIRED', $busy['output']);
+        $this->assertTrue($elapsed < 6.0, 'the wait is bounded, not for the holder: '.round($elapsed, 1).'s');
+
+        $free = $this->pmssExecShellCommand('timeout 20 '.$this->pmssBuildInlinePhpCommand(str_replace('%LOCK%', var_export($lock, true), $script)));
+        $this->assertStringContainsString('ACQUIRED', $free['output'], 'a free lock is acquired');
+    }
     public function testReleaseUpdateLockDoesNotDependOnRuntimeHelper(): void
     {
         $result = $this->pmssExecInlinePhp(
@@ -130,20 +151,18 @@ class UpdateBootstrapLockReleaseTest extends TestCase
 
     public function testPhase2ExportsAndClearsLockFdList(): void
     {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/util/update-step2.php', [
-            'pmssLockHandleExportChildCloseFds($fh);',
-            'putenv(PMSS_UPDATE_LOCK_FDS_ENV);',
-        ]);
-        // Both nginx rescues pass no description, so they take the fd-closing passthru path.
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/update/runtime/shutdown.php', [
-            'if ($description === null) passthru(pmssLockChildClosePrefix().$command, $rc);',
-            "pmssUpdateStep2RunRescueCommand('post_update_nginx_start_fallback', \$reason,",
-            "'nginx -t && '.pmssNginxServiceCommand('start'));",
-            "pmssUpdateStep2RunRescueCommand('post_update_web_refresh_rescue', \$reason,",
-            "'/scripts/util/createNginxConfig.php --reload');",
-        ]);
-    }
+        // A rescue command started while the update lock is held must not inherit the lock: it outlives the update.
+        $lock = $this->pmssMakeTempFile('pmss-update-lock-');
+        $result = $this->pmssRunInlinePhpJson('require_once '.var_export(dirname(__DIR__, 2).'/runtime.php', true).'; require_once '.var_export(dirname(__DIR__, 2).'/update/logging.php', true)
+            .'; require_once '.var_export(dirname(__DIR__, 2).'/update/runtime/shutdown.php', true).';'
+            .' $held = fopen('.var_export($lock, true).', "c"); flock($held, LOCK_EX | LOCK_NB); pmssLockHandleExportChildCloseFds($held);'
+            .' $rc = pmssUpdateStep2RunRescueCommand("fixture_rescue", "fixture", "sleep 3 >/dev/null 2>&1 &");'
+            .' fclose($held); $other = fopen('.var_export($lock, true).', "c");'
+            .' echo json_encode(["rc" => $rc, "free" => flock($other, LOCK_EX | LOCK_NB)]);', $this->pmssTestModeEnv(), '2>/dev/null');
 
+        $this->assertSame(0, $result['rc']);
+        $this->assertTrue($result['free'], 'the background rescue child does not keep the update lock open');
+    }
     public function testReleaseUpdateLockIsSafeWhenHandleAlreadyMissing(): void
     {
         $result = $this->pmssExecInlinePhp(

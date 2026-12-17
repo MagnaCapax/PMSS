@@ -11,8 +11,31 @@ class UserUpdatePluginsTest extends TestCase
 {
     public function testDeprecatedPluginRemovalUsesAccountCommand(): void
     {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/update/users/rutorrentAssets.php',
-            ["pmssRutorrentAccountStep(\$user, \$home, 'Removing deprecated cpuload plugin'"], ["sprintf('rm -rf %s'"]);
+        // A root update removes the deprecated plugin by a command run as the account, never by root inside the account tree.
+        $home = $this->pmssMakeTempDir('pmss-plugins-cpuload-');
+        $plugin = $home.'/www/rutorrent/plugins/cpuload';
+        $this->pmssEnsureDir($plugin);
+        $GLOBALS['PMSS_PROFILE'] = [];
+        // An account unknown to passwd takes the root path (the test-mode stand-in identity is switched off).
+        $this->pmssWithEnv(['PMSS_TEST_MODE' => '0', 'PMSS_DRY_RUN' => '1', 'PMSS_SKEL_DIR' => sys_get_temp_dir().'/does-not-exist'], function () use ($home): void {
+            \pmssUserEnsurePlugins($this->pmssUserUpdateContext($home, 'fixtur01'));
+        });
+        $this->assertSame(\pmssBuildUserShellCommand('fixtur01', 'rm -rf -- '.escapeshellarg($plugin), '/bin/sh'),
+            $this->pmssFindProfileCommand('Removing deprecated cpuload plugin'));
+
+        // Run as the account itself: the plugin tree goes, and a link inside it never leads the removal outside.
+        $user = $this->pmssCurrentOwner();
+        $root = $this->pmssMakeTrackedHomeRoot('pmss-plugins-cpuload-run-');
+        $home = $this->pmssEnsureDir($root.'/'.$user);
+        $outside = $this->pmssWriteFile($root.'/outside/sentinel', 'keep');
+        $this->pmssWriteFile($home.'/www/rutorrent/plugins/cpuload/init.php', '<?php');
+        $this->assertTrue(symlink($root.'/outside', $home.'/www/rutorrent/plugins/cpuload/escape'));
+        $GLOBALS['PMSS_PROFILE'] = [];
+
+        \pmssUserEnsurePlugins($this->pmssUserUpdateContext($home, $user));
+
+        $this->assertFalse(file_exists($home.'/www/rutorrent/plugins/cpuload'), 'the deprecated plugin is removed');
+        $this->assertSame('keep', (string) file_get_contents($outside), 'a link inside the plugin tree is not followed');
     }
 
     public function testEnsurePluginsReportsMissingSource(): void

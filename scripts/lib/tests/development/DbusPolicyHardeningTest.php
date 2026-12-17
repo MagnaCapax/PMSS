@@ -39,25 +39,59 @@ class DbusPolicyHardeningTest extends TestCase
     public function testDisclosureHardeningArtifactSnapshot(): void
     {
         $bodies = $this->installDisclosureArtifacts();
-        $snapshots = [
-            '10-pmss-systemd1-restrict.conf' => [2215, '33127e72e838b6de039066dab788216a5d7792111043bea8f046a5f023eea6ab'],
-            '10-pmss-login1-restrict.conf' => [1102, 'bcda38506feaf4553b1afe7bdc7a65fa070f8bc376f8524284af07f7649adc4d'],
-            'pmss-run-systemd-users.conf' => [442, 'd1e62264790cbb59e074c1345f20cf2ae967bd31c48e761e452fa00cdfb3a16e'],
-            'pmss-run-systemd-sessions.conf' => [238, 'b672da9aafb26c4391db5e57d63f4b6038a22c00817f5cb5374173d8c5c74e30'],
-            '10-pmss-run-directory-mode.conf' => [503, '6272c84f31873df764c527f00fa05e1527ecb23d69b6ee9c54af147aa840d7c7'],
-        ];
-
-        $expectedNames = array_keys($snapshots);
-        $actualNames = array_keys($bodies);
-        sort($expectedNames);
-        sort($actualNames);
-        $this->assertSame($expectedNames, $actualNames, 'artifact names');
-        foreach ($snapshots as $basename => $snapshot) {
-            $this->assertSame($snapshot[0], strlen($bodies[$basename]), 'artifact length: '.$basename);
-            $this->assertSame($snapshot[1], hash('sha256', $bodies[$basename]), 'artifact bytes: '.$basename);
+        foreach (['10-pmss-systemd1-restrict.conf', '10-pmss-login1-restrict.conf', 'pmss-run-systemd-users.conf',
+            'pmss-run-systemd-sessions.conf', '10-pmss-run-directory-mode.conf'] as $name) {
+            $this->assertTrue(isset($bodies[$name]), 'artifact installed: '.$name);
         }
+
+        // systemd1: one default-context policy that only denies the eight enumeration methods; nothing is re-allowed.
+        $systemd = $this->policyRules($bodies['10-pmss-systemd1-restrict.conf']);
+        $members = [];
+        foreach ($systemd as [$tag, $attributes]) {
+            $this->assertSame('deny', $tag, 'the systemd1 policy never allows anything');
+            $this->assertSame('org.freedesktop.systemd1', $attributes['send_destination'] ?? null);
+            $this->assertSame([], array_diff(array_keys($attributes), ['send_destination', 'send_interface', 'send_member']), 'no user or group exemptions');
+            $members[] = $attributes['send_member'] ?? '';
+        }
+        sort($members);
+        $this->assertSame(['Dump', 'DumpByFileDescriptor', 'GetProcesses', 'GetUnitProcesses', 'ListUnits', 'ListUnitsByNames',
+            'ListUnitsByPatterns', 'ListUnitsFiltered'], $members, 'exactly the enumeration methods are denied');
+
+        // login1: the whole destination is denied first, then only the two self-queries are allowed back.
+        $login = $this->policyRules($bodies['10-pmss-login1-restrict.conf']);
+        $this->assertSame(['deny', ['send_destination' => 'org.freedesktop.login1']], $login[0]);
+        $allowed = [];
+        foreach (array_slice($login, 1) as [$tag, $attributes]) {
+            $this->assertSame('allow', $tag);
+            $this->assertSame('org.freedesktop.login1', $attributes['send_destination'] ?? null);
+            $allowed[] = $attributes['send_member'] ?? '';
+        }
+        sort($allowed);
+        $this->assertSame(['GetSessionByPID', 'GetUserByPID'], $allowed, 'only the self-queries are allowed back');
+        $this->assertStringContainsString('RuntimeDirectoryMode=0750', $bodies['10-pmss-run-directory-mode.conf']);
     }
 
+    /** The rules of the single default-context policy of a bus configuration, as [element, attributes] pairs. */
+    private function policyRules(string $xml): array
+    {
+        $previous = libxml_use_internal_errors(true);
+        $document = new \DOMDocument();
+        $loaded = $document->loadXML($xml, LIBXML_NONET);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+        $this->assertTrue($loaded, 'policy is well-formed XML');
+        $policies = $document->getElementsByTagName('policy');
+        $this->assertSame(1, $policies->length, 'one policy per file');
+        $this->assertSame('default', $policies->item(0)->getAttribute('context'), 'the policy applies to every non-root caller');
+        $rules = [];
+        foreach ($policies->item(0)->childNodes as $node) {
+            if (!$node instanceof \DOMElement) continue;
+            $attributes = [];
+            foreach ($node->attributes as $attribute) $attributes[$attribute->name] = $attribute->value;
+            $rules[] = [$node->tagName, $attributes];
+        }
+        return $rules;
+    }
     public function testLoginPolicyDeniesDestinationButPreservesSelfQueries(): void
     {
         $xml = $this->installDisclosureArtifacts()['10-pmss-login1-restrict.conf'];
@@ -147,12 +181,6 @@ class DbusPolicyHardeningTest extends TestCase
             'RuntimeDirectoryMode=0750',
             'ExecStartPre=-/bin/systemd-tmpfiles --create /etc/tmpfiles.d/pmss-run-systemd-users.conf',
         ], $lines);
-    }
-
-    public function testLogindDropinComesAfterThePolicyThatCarriesTheAcl(): void
-    {
-        $order = array_column(\pmssSystemdDbusDisclosureArtifacts(), 'basename');
-        $this->assertTrue(array_search('10-pmss-run-directory-mode.conf', $order, true) > array_search('pmss-run-systemd-users.conf', $order, true), 'drop-in is registered after the users tmpfiles policy');
     }
 
     public function testLogindDropinIsNotInstalledWithoutTheUsersPolicy(): void
