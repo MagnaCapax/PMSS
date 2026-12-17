@@ -5,52 +5,33 @@ require_once __DIR__.'/../common/TestCase.php';
 
 class SharpEdgesLintFatalTest extends TestCase
 {
-    public function testSharpEdgesLintIncludesFatalPatterns(): void
+    private function lint(string $root): array
     {
-        $path = 'scripts/testing/sharp-edges-lint.sh';
-        $src  = (string) file_get_contents($path);
-        $this->assertStringContainsString('fatalScan()', $src, 'scripts/testing/sharp-edges-lint.sh must define fatalScan()');
-        $this->assertStringContainsAllStrings(["rm[[:space:]]+-rf[[:space:]]+/([[:space:];]|$)", "rm[[:space:]]+-rf[[:space:]]+/home([[:space:];]|$)", "rm[[:space:]]+-rf[[:space:]]+/home/([[:space:];]|$|\\*)", "rm[[:space:]]+-rf[[:space:]]+\\\"/home", "rm[[:space:]]+-rf[[:space:]]+/home/\\$[A-Za-z_][A-Za-z0-9_]*", "rm[[:space:]]+-rf[[:space:]]+\\$[A-Za-z_][A-Za-z0-9_]*([[:space:];]|$)", 'rm[[:space:]]+-rf[[:space:]]+[$]HOME', "rm[[:space:]]+-rf[[:space:]]+~"], $src);
+        return $this->pmssExecArgvCommand(['bash', $this->pmssRepoPath('scripts/testing/sharp-edges-lint.sh')], ['ROOT_DIR' => $root]);
     }
 
-    public function testFatalPatternsCatchCommonAbusiveForms(): void
+    /** The lint fails on every catastrophic deletion form, and passes a tree that has none. */
+    public function testSharpEdgesLintIncludesFatalPatterns(): void
     {
-        $patterns = [
-            '/rm[[:space:]]+-rf[[:space:]]+\/([[:space:];]|$)/',
-            '/rm[[:space:]]+-rf[[:space:]]+\/home([[:space:];]|$)/',
-            '/rm[[:space:]]+-rf[[:space:]]+\/home\/([[:space:];]|$|\*)/',
-            '/rm[[:space:]]+-rf[[:space:]]+\"\/home/',
-            '/rm[[:space:]]+-rf[[:space:]]+\/home\/\$[A-Za-z_][A-Za-z0-9_]*/',
-            '/rm[[:space:]]+-rf[[:space:]]+\$[A-Za-z_][A-Za-z0-9_]*([[:space:];]|$)/',
-            '/rm[[:space:]]+-rf[[:space:]]+\$HOME([\/[:space:];]|$)/',
-            '/rm[[:space:]]+-rf[[:space:]]+~([\/[:space:];]|$)/',
-        ];
-
-        $lines = [
-            'rm -rf /',
-            'rm   -rf   /home',
-            'rm -rf /home/',
-            'rm -rf /home/*',
-            'rm -rf "/home/*"',
-            'rm -rf /home/$user',
-            'rm -rf $user',
-            'rm -rf $HOME',
-            'rm -rf $HOME/data',
-            'rm -rf ~',
-            'rm -rf ~/data',
-            'if [ "$x" = 1 ]; then rm -rf /home/$target; fi',
-            'danger() { rm -rf "/home"; }',
-        ];
-
-        foreach ($lines as $line) {
-            $matched = false;
-            foreach ($patterns as $pattern) {
-                if (preg_match($pattern, $line)) {
-                    $matched = true;
-                    break;
-                }
-            }
-            $this->assertTrue($matched, 'Expected fatal pattern to match line: '.$line);
+        $abusive = ['rm -rf /', 'rm   -rf   /home', 'rm -rf /home/', 'rm -rf /home/*', 'rm -rf "/home/*"', 'rm -rf /home/$user',
+            'rm -rf $user', 'rm -rf $HOME', 'rm -rf $HOME/data', 'rm -rf ~', 'rm -rf ~/data',
+            'if [ "$x" = 1 ]; then rm -rf /home/$target; fi', 'danger() { rm -rf "/home"; }'];
+        $root = $this->pmssMakeTempDir('pmss-sharp-lint-');
+        foreach ($abusive as $i => $line) {
+            $this->pmssWriteFile($root.'/abusive'.$i.'.txt', $line."\n");
         }
+        $this->pmssWriteFile($root.'/clean.txt', "rm -rf /tmp/pmss-fixture-work\n");
+
+        $result = $this->lint($root);
+
+        $this->assertSame(1, $result['rc']);
+        foreach ($abusive as $i => $line) {
+            $this->assertStringContainsString('FATAL sharp edge: '.$root.'/abusive'.$i.'.txt', $result['output'], $line);
+        }
+        $this->assertStringNotContainsString('clean.txt', $result['output']);
+
+        $clean = $this->pmssMakeTempDir('pmss-sharp-lint-');
+        $this->pmssWriteFile($clean.'/clean.txt', "rm -rf /tmp/pmss-fixture-work\n");
+        $this->assertSame(0, $this->lint($clean)['rc']);
     }
 }

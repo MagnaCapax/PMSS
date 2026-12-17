@@ -41,17 +41,20 @@ class hostResourcesDetectTest extends TestCase
         foreach ([
             ['PMSS_TOTAL_MEM_MIB', '16384', '\pmssTotalMemMiB', 16384],
             ['PMSS_TOTAL_MEM_MIB', '0', '\pmssTotalMemMiB', 0],
-            ['PMSS_TOTAL_MEM_MIB', '', '\pmssTotalMemMiB', null],
-            ['PMSS_TOTAL_MEM_MIB', 'invalid', '\pmssTotalMemMiB', null],
             ['PMSS_TOTAL_CPU_THREADS', '24', '\pmssTotalCpuThreads', 24],
             ['PMSS_TOTAL_CPU_THREADS', '0', '\pmssTotalCpuThreads', 0],
-            ['PMSS_TOTAL_CPU_THREADS', 'invalid', '\pmssTotalCpuThreads', null],
         ] as $case) {
             $this->pmssTrackEnvOverrides([$case[0] => $case[1]]);
-            $actual = call_user_func($case[2]);
-            $case[3] === null
-                ? $this->assertTrue($actual >= 0, 'Expected fallback for '.$case[0])
-                : $this->assertEquals($case[3], $actual, 'Expected override for '.$case[0]);
+            $this->assertEquals($case[3], call_user_func($case[2]), 'Expected override for '.$case[0]);
+        }
+        // An empty or invalid override is no override: the host's own figure is used, whatever it is on this machine.
+        foreach ([['PMSS_TOTAL_MEM_MIB', '\pmssTotalMemMiB'], ['PMSS_TOTAL_CPU_THREADS', '\pmssTotalCpuThreads']] as $case) {
+            $this->pmssTrackEnvOverrides([$case[0] => null]);
+            $host = call_user_func($case[1]);
+            foreach (['', 'invalid'] as $value) {
+                $this->pmssTrackEnvOverrides([$case[0] => $value]);
+                $this->assertSame($host, call_user_func($case[1]), 'Expected the host figure for '.$case[0].'="'.$value.'"');
+            }
         }
     }
 }

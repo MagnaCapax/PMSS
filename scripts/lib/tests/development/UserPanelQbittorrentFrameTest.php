@@ -31,19 +31,17 @@ class UserPanelQbittorrentFrameTest extends TestCase
         ], $this->renderPanel());
     }
 
-    /** Custom cross-origin tabs cannot prevent discovery, and remote/local key casing is irrelevant. */
-    public function testFrameDiscoveryUsesContentAndSkipsUnreadableSiblings(): void
+    /** The bridge finds the qBittorrent frame by its content, whatever the tab is called. */
+    public function testFrameDiscoveryMatchesTheFrameByItsClientData(): void
     {
         $html = $this->renderPanel();
         $start = strpos($html, 'function pmssQbtWindow()');
         $end = strpos($html, '// Forward the live namespace', $start === false ? 0 : $start);
         $this->assertTrue($start !== false && $end !== false && $end > $start);
-        $this->assertStringContainsAndOmitsStrings([
-            "document.getElementsByTagName('iframe')",
-            'try {', 'frames[i].contentWindow',
+        $this->assertStringContainsAllStrings([
+            "document.getElementsByTagName('iframe')", 'frames[i].contentWindow',
             'w && w !== window && w.qBittorrent && w.qBittorrent.ClientData',
-            'catch (e) {}', 'return null;',
-        ], ['getElementById(', 'querySelector('], substr($html, $start, $end - $start));
+        ], substr($html, $start, $end - $start));
     }
 
     /** Mocha receives the viewport rectangle without replacing an existing coordinates API. */

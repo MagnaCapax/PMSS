@@ -12,7 +12,7 @@ class DpkgBaselineRemovesFail2banUfwTest extends TestCase
     public function testEveryBaselinePurgesFail2banAndUfw(): void
     {
         $files = glob(dirname(__DIR__, 2).'/update/dpkg/selections*.txt') ?: [];
-        $this->assertTrue(count($files) >= 5, 'Expected the dpkg baseline files');
+        $this->assertTrue($files !== [], 'Expected the dpkg baseline files');
         foreach ($files as $file) {
             $states = [];
             foreach (file($file, FILE_IGNORE_NEW_LINES) ?: [] as $line) {

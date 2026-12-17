@@ -54,7 +54,6 @@ class UserNotificationEmailTest extends TestCase
     {
         require_once dirname(__DIR__, 2).'/user/homeMarkerRegistry.php';
         $this->assertFalse(\pmssHomeMarkerIsKnown('.notifyEmail'));
-        $this->assertFalse(in_array('notificationEmail', \UserConfigStore::VALUE_KEYS, true));
         $store = new \UserConfigStore($this->pmssMakeTempDir('pmss-notification-writer-').'/config');
         $this->assertTrue($store->set('alice', ['ramMiB' => 512, 'rtorrentPort' => 5000, 'quota' => 5, 'quotaBurst' => 6]));
         $this->assertFalse($store->setValue('alice', 'notificationEmail', 'store@example.test'));

@@ -63,21 +63,6 @@ class cgroupSliceTest extends TestCase
             ['%%' => 'placeholders remained'], $content);
     }
 
-    public function testNoVendorPathsUsedForDropins(): void
-    {
-        $tplBody = $this->pmssSystemdSliceTasksTemplate();
-        $fixture = $this->pmssSystemdSliceFixturePrepare([
-            'v1Template' => $tplBody,
-            'v2Template' => $tplBody,
-            'totalMemMiB' => 2048,
-        ]);
-
-        $this->pmssSystemdSliceEnsure($fixture);
-        $this->assertTrue(file_exists($fixture['dropDir'].'/15-pmss.conf'));
-        // Ensure we didn't accidentally write to /usr/lib; cannot check fs safely here, but path check suffices.
-        $this->assertStringNotContainsString('/etc/systemd', $fixture['dropDir'], 'test harness used temp path, not /etc');
-    }
-
     public function testInvalidTemplateLogsWarningAndSkips(): void
     {
         // Do not write any template; function should log a warning and return.

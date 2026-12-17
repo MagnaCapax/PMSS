@@ -77,13 +77,31 @@ final class AgentDiagnosticsNetRelayTest extends TestCase
         }
     }
 
+    /** A hostile account name reaches the user id lookup and the process lookup as one argument each, and runs nothing. */
     public function testAccountArgumentIsQuotedForBothSelectors(): void
     {
-        $user = "fixtur01'; printf injected";
-        $spec = \pmssAgentDiagnosticsSectionSpecs($user)['user_net_relay'];
-        $this->pmssAssertArraySubsetSame(['type' => 'command', 'format' => 'json'], $spec);
-        $this->assertStringContainsAllStrings(['id -u '.escapeshellarg($user),
-            'pgrep -u '.escapeshellarg($user).' -x slirp4netns'], $spec['command']);
+        $root = $this->pmssMakeNamedTempDir('pmss-agent-relay-');
+        $marker = $root.'/injected';
+        $hostile = ["fixtur01; touch $marker;", "fixtur01\$(touch $marker)", "fixtur01'; touch $marker; echo '"];
+        foreach ($hostile as $n => $user) {
+            $seen = $root.'/seen'.$n;
+            $record = static function (string $name) use ($seen): string {
+                return "#!/bin/sh\nprintf '%s\\n' \"\$@\" > ".escapeshellarg($seen.'.'.$name)."\n";
+            };
+            $bin = $this->pmssWriteExecutableFiles($root.'/bin'.$n, [
+                'id' => $record('id')."printf 1000\n",
+                'pgrep' => $record('pgrep')."exit 1\n",
+                'getconf' => "#!/bin/sh\nif [ \"\$1\" = CLK_TCK ]; then printf 100; else printf 4096; fi\n",
+            ]);
+            $spec = \pmssAgentDiagnosticsSectionSpecs($user)['user_net_relay'];
+            $spec['command'] = str_replace('"/proc/"', '"'.$root.'/proc/"', $spec['command']);
+            $this->pmssWithPathPrefix($bin, function () use ($spec): void {
+                \pmssAgentDiagnosticsSpecCollect($spec);
+            });
+            $this->assertFalse(file_exists($marker), 'the account name ran as a command: '.$user);
+            $this->assertSame("-u\n$user\n", file_get_contents($seen.'.id'));
+            $this->assertSame("-u\n$user\n-x\nslirp4netns\n", file_get_contents($seen.'.pgrep'));
+        }
     }
 
     private function relayProcess(string $root, string $pid, array $overrides): void

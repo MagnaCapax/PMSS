@@ -65,41 +65,33 @@ PHP
         $this->assertSame([[250, 100, 100, null, null, null], [1024, null, 12, null, null, null], 1500000, 'double'], $actual);
     }
 
-    public function testPureIncludeExportsAllDecodersWithoutAccountOrRuntimeBootstrap(): void
+    public function testPureIncludeDecodesPropertiesOnItsOwn(): void
     {
-        $this->assertSame([[true, true, true, true, true, true], false, false, false,
-            ['CPUQuota' => '150%'], ['tasks' => 4], 150],
-            $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/runtime/systemdProperties.php', <<<'PHP'
+        $this->assertSame([['CPUQuota' => '150%'], ['tasks' => 4], 150],
+            $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/runtime/systemdProperties.php', <<<'INNER'
 echo json_encode([
-    array_map('function_exists', ['pmssParseSystemdPropertyOutput', 'pmssBuildSystemdShowCommand',
-        'pmssMapSystemdIntProperties', 'pmssSystemdPropertyTrailingInt', 'pmssSystemdTimeSpanUsec', 'pmssSystemdCpuQuotaPercent']),
-    function_exists('pmssReadSystemdProperties'), function_exists('pmssUserAccountLookup'), defined('PMSS_RUNTIME_DIR_DEFAULT'),
     pmssParseSystemdPropertyOutput(['CPUQuota'], 'CPUQuota=150%'),
     pmssMapSystemdIntProperties(['TasksCurrent' => '4'], ['TasksCurrent' => 'tasks']),
     pmssSystemdCpuQuotaPercent(['CPUQuotaPerSecUSec' => '1500ms']),
 ]);
-PHP));
+INNER));
     }
 
     public function testLighttpdPlannerLoadsItsQuotaDecoderDirectly(): void
     {
-        $this->assertSame([250, 300, false, false],
-            $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/lighttpd/resourcePlan.php', <<<'PHP'
+        $this->assertSame([250, 300],
+            $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/lighttpd/resourcePlan.php', <<<'INNER'
 echo json_encode([
     pmssExtractCpuQuotaPercent(['CPUQuotaPerSecUSec' => '2500ms'], ['cpuQuotaPercent' => 500]),
     pmssExtractCpuQuotaPercent(['CPUQuota' => '85%'], ['cpuQuotaPercent' => 300]),
-    function_exists('pmssReadSystemdProperties'), function_exists('pmssUserAccountLookup'),
 ]);
-PHP));
+INNER));
     }
 
-    public function testCgroupPlannerLoadsQueryConstructionWithoutAccountAcquisition(): void
+    public function testCgroupPlannerBuildsTheShowCommandWhenLoadedAlone(): void
     {
-        $this->assertSame([true, false, false, "systemctl show 'user-1001.slice' -p 'MemoryHigh' 2>/dev/null"],
-            $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/cgroup/plan.php', <<<'PHP'
-echo json_encode([function_exists('PMSS\\Cgroup\\pmssCgroupCliFinishPlan'),
-    function_exists('pmssReadSystemdProperties'), function_exists('pmssUserAccountLookup'),
-    pmssBuildSystemdShowCommand('user-1001.slice', ['MemoryHigh'])]);
-PHP));
+        $this->assertSame("systemctl show 'user-1001.slice' -p 'MemoryHigh' 2>/dev/null",
+            $this->pmssRunRepoInlinePhpRequire('scripts/lib/cgroup/plan.php',
+                'echo pmssBuildSystemdShowCommand("user-1001.slice", ["MemoryHigh"]);'));
     }
 }

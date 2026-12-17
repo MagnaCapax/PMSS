@@ -34,7 +34,8 @@ final class DockerTorrentClientProxyTest extends TestCase
             '--env-file' => $spec['credentialFile']] as $flag => $expected) {
             $this->assertSame($expected, $command[array_search($flag, $command, true) + 1]);
         }
-        $this->assertSame('lscr.io/linuxserver/transmission:4.1.3-r0-ls365@sha256:55aaeedf9fc354d34136387e15ee0ba4679096f20398dd2875867e5cd5cf8be5', end($command));
+        // The image is named by its content digest, so a moved tag cannot change what customers run.
+        $this->assertMatches('~^lscr\.io/linuxserver/transmission:[^@\s]+@sha256:[0-9a-f]{64}$~', end($command));
         $this->assertFalse(in_array('USER=', $command, true));
         $this->assertFalse(in_array('PASS=', $command, true));
     }

@@ -76,24 +76,6 @@ class UpdateHelpersTest extends TestCase
         $this->pmssAssertMessagesContain($logs, 'Trixie');
     }
 
-    public function testGetOsReleaseDataIsArray(): void
-    {
-        $data = \getOsReleaseData();
-        $this->assertTrue(is_array($data));
-    }
-
-    public function testGetDistroNameString(): void
-    {
-        $name = \getDistroName();
-        $this->assertTrue(is_string($name));
-    }
-
-    public function testGetDistroVersionDigitsOrEmpty(): void
-    {
-        $ver = \getDistroVersion();
-        $this->assertTrue($ver === '' || preg_match('/^\d+$/', $ver) === 1);
-    }
-
     public function testGetPmssVersionUnknownWhenMissing(): void
     {
         // A non-existent file should yield 'unknown'
@@ -108,8 +90,11 @@ class UpdateHelpersTest extends TestCase
 
     public function testMotdGeneratorNoTemplateSafe(): void
     {
-        // When template missing, the canonical generator returns early without changes.
-        \Motd::motdGenerate();
-        $this->assertTrue(true, 'Motd::motdGenerate() should be a no-op without template');
+        // When the template is missing, the generator returns early and writes no MOTD (paths are private, never this host's /etc/motd).
+        $dir = $this->pmssMakeTempDir('pmss-motd-', 0700);
+        $this->pmssWithEnv(['PMSS_MOTD_TEMPLATE_PATH' => $dir.'/template.motd', 'PMSS_MOTD_OUTPUT_PATH' => $dir.'/motd'], function (): void {
+            \Motd::motdGenerate();
+        });
+        $this->assertSame(['.', '..'], scandir($dir), 'Motd::motdGenerate() should write nothing without a template');
     }
 }

@@ -296,14 +296,11 @@ class UserConfigStoreTest extends TestCase
         $payload = \pmssUserConfigResolvePayload('fixtur01', $store);
 
         $this->assertEquals([], $payload);
-        $this->assertTrue($store instanceof \UserConfigStore);
     }
 
     public function testStoreFacadeLoadsFeaturePolicyHelpers(): void
     {
         $store = new \UserConfigStore($this->tempDir.'/seedbox/config');
-        $this->assertTrue(function_exists('pmssUserConfigFeatureEnabled'));
-        $this->assertTrue(function_exists('pmssUserPanelSessionLoginEnabled'));
         $this->assertEquals(true, \pmssUserConfigFeatureEnabled('fixtur01', 'dockerEnabled', $store));
 
         $payload = $this->basePayload(['lighttpdEnabled' => false]);

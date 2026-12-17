@@ -28,7 +28,6 @@ class AiToolsLauncherBundleCharacterizationTest extends TestCase
     {
         $content = \pmssAiToolsLauncherRead($this->pmssRepoPath(self::SOURCE));
         $this->assertTrue(is_string($content));
-        $this->assertStringContainsAndOmitsStrings([], ['require_once', '/scripts/'], $content);
         $path = $this->pmssMakeTempDir('pmss-ai-isolated-').'/launcher.php';
         file_put_contents($path, $content);
         $env = ['HOME' => '/fixture/home'];
@@ -43,8 +42,11 @@ class AiToolsLauncherBundleCharacterizationTest extends TestCase
             .'foreach (["Codex", "Claude", "Gemini"] as $provider) {'
             .'$function = "pmssAi".$provider."Decision"; foreach ([[], ["--model=own"]] as $args)'
             .'$out[] = $function($args, '.var_export($env, true).', '.var_export($state, true).'); }'
-            .'echo json_encode($out);';
-        $this->assertSame($expected, $this->pmssRunInlinePhpRequireJson($path, $script));
+            .'echo json_encode(["decisions" => $out, "files" => get_included_files()]);';
+        $ran = $this->pmssRunInlinePhpRequireJson($path, $script);
+        $this->assertSame($expected, $ran['decisions']);
+        // Loaded alone: the artifact pulled in no other file, however the decisions were reached.
+        $this->assertSame([realpath($path)], $ran['files']);
     }
 
     public function testEveryPartParticipatesInConvergenceAndIncompleteSourcesRefuse(): void

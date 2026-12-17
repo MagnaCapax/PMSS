@@ -716,11 +716,18 @@ class CgroupUserConfigTest extends \PMSS\Testing\CgroupTestCase
 
     public function testUserShellInjection()
     {
-        // PHP escapeshellarg handles this; we ensure the manager accepts the
-        // username without throwing and returns a non-fatal status.
+        // The account name becomes a uid before any command is built: every command names the slice by uid.
         $user = 'user;rm -rf /';
         $this->sys->users[$user] = 9999; // Mock existence
-        $this->assertRunOutput(array($user, '--apply', '--dry-run', '--cpu-weight=100'));
+        $steps = [];
+        $this->mgr = new Manager($this->sys, $this->pmssMakeStepRunner($steps));
+        $this->assertEquals(0, $this->runMgr(array($user, '--apply', '--cpu-weight=100'))['rc']);
+        $this->assertTrue($steps !== [], 'the change was applied');
+        foreach ($steps as list($description, $command)) {
+            $this->assertStringContainsString('user-9999.slice', $command, $description);
+            $this->assertStringNotContainsString('rm -rf', $command, $description);
+            $this->assertStringNotContainsString($user, $command, $description);
+        }
     }
 
     public function testNegativeWeights()

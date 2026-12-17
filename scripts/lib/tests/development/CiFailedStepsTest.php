@@ -3,7 +3,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 
-/** The CI fix pass gets the failing steps of each job, and every launcher workspace follows one naming convention. */
+/** The CI fix pass gets the failing steps of each job. */
 class CiFailedStepsTest extends TestCase
 {
     private const LOG = "2026-11-16T04:10:30.1Z ##[group]Run scripts/testing/test-php.sh\n"
@@ -20,7 +20,7 @@ class CiFailedStepsTest extends TestCase
     private function runSteps(array $logs): array
     {
         $dir = $this->pmssMakeTempDir('pmss-ci-steps-');
-        $args = ['php', $this->pmssRepoPath('development/lib/ci-failed-steps.php'), $dir.'/out.log'];
+        $args = [PHP_BINARY, $this->pmssRepoPath('development/lib/ci-failed-steps.php'), $dir.'/out.log'];
         foreach ($logs as $name => $body) {
             $args[] = $this->pmssWriteFile($dir.'/'.$name, $body);
         }
@@ -105,19 +105,5 @@ class CiFailedStepsTest extends TestCase
         [, $out] = $this->runSteps(['job-build.log' => $log]);
         $this->assertTrue(strlen((string) $out) <= 524288 + 300 * 80, 'many sections stay within the cap');
         $this->assertStringContainsString('step 299 failed', (string) $out);
-    }
-
-    /** Every launcher names its workspace <name>-codex. */
-    public function testEveryLauncherWorkspacePrefixEndsInCodex(): void
-    {
-        $found = 0;
-        foreach (glob($this->pmssRepoPath('development').'/{,lib/}*.sh', GLOB_BRACE) as $file) {
-            preg_match_all('/codex_make_temp_workspace\s+([A-Za-z0-9_-]+)\)/', (string) file_get_contents($file), $m);
-            foreach ($m[1] as $prefix) {
-                $found++;
-                $this->assertTrue(preg_match('/^[a-z0-9][a-z0-9-]*-codex$/', $prefix) === 1, basename($file).": workspace prefix $prefix");
-            }
-        }
-        $this->assertTrue($found >= 4, 'launcher workspace prefixes found');
     }
 }

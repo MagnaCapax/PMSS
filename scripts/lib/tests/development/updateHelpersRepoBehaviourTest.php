@@ -71,10 +71,15 @@ class UpdateHelpersRepoBehaviourTest extends TestCase
     {
         $template = "deb http://mirror.example trixie main\n";
         $logs = [];
-        \pmssUpdateAptSources('debian', 13, '', $this->pmssDebianRepoTemplates([
-            'trixie' => $template,
-        ]), $this->pmssMakeArrayLogger($logs));
-        $this->assertTrue(count($logs) >= 1);
+        // The write goes to a temporary sources file, never to this host's /etc/apt/sources.list.
+        $this->pmssWithTempAptSources('initial', function (string $target) use ($template, &$logs): void {
+            \pmssUpdateAptSources('debian', 13, '', $this->pmssDebianRepoTemplates([
+                'trixie' => $template,
+            ]), $this->pmssMakeArrayLogger($logs));
+            $this->assertEquals($template, file_get_contents($target));
+        });
+        $this->pmssAssertMessagesContain($logs, 'Backup for sources.list written to');
+        $this->pmssAssertMessagesContain($logs, 'Applied Debian Trixie repository config');
     }
 
     public function testSafeWriteSourcesUsesAptSourcesOverride(): void

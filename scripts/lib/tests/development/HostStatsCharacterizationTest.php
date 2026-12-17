@@ -8,7 +8,7 @@ require_once dirname(__DIR__, 2).'/diskIostat.php';
 /** Lock the host-statistics projections before separating parsers from I/O. */
 class HostStatsCharacterizationTest extends InputObservationTestCase
 {
-    public function testCollectionKeepsProbeOrderMemoryDefaultsAndIopingGate(): void
+    public function testCollectionKeepsMemoryDefaultsCpuSampleAndIopingGate(): void
     {
         $script = $this->pmssObservationLibraryFixture('HostStatsCollectionFixture', 'scripts/lib/systemStats.php', <<<'PHP'
 function pmssTestModeEnabled() { return true; }
@@ -41,11 +41,16 @@ PHP;
                 + array_combine(['memTotal', 'memFree', 'memCache', 'memBuffers', 'swapTotal', 'swapFree'], $values)
                 + ['diskBusy' => '0.0', 'iopingRoot' => $ioping ? '1.2ms' : 'na', 'iopingHome' => $ioping ? '1.2ms' : 'na',
                     'topMem' => 'cron:1K', 'psiIo' => 'na', 'psiMem' => 'na', 'jbd2Home' => 'na'];
-            // The journal read is the last probe, after every pre-existing one.
-            $events = array_merge(['/proc/stat', '/proc/diskstats', 50000, '/proc/stat', '/proc/diskstats', 'memory', 'ioping', '/proc/loadavg'],
-                $ioping ? ['/', '/home'] : [], ['ps', '/proc/pressure/io', '/proc/pressure/memory', 'jbd2']);
-            $this->assertSame([$expected, $events], $this->pmssRunInlinePhpJson($script
-                .'[$GLOBALS["memory"], $GLOBALS["ioping"]] = '.var_export([$memory, $ioping], true).';'.$observe));
+            [$values, $events] = $this->pmssRunInlinePhpJson($script
+                .'[$GLOBALS["memory"], $GLOBALS["ioping"]] = '.var_export([$memory, $ioping], true).';'.$observe);
+            $this->assertSame($expected, $values);
+            // The disk latency probes of / and /home run only when ioping is installed.
+            $this->assertSame($ioping ? ['/', '/home'] : [], array_values(array_intersect($events, ['/', '/home'])));
+            // CPU iowait is a difference: one sample before the pause and one after it.
+            $pause = array_search(50000, $events, true);
+            $this->assertTrue($pause !== false);
+            $this->assertTrue(in_array('/proc/stat', array_slice($events, 0, $pause), true)
+                && in_array('/proc/stat', array_slice($events, $pause + 1), true), 'two CPU samples around the pause');
         }
     }
 

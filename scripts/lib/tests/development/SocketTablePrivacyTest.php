@@ -64,17 +64,34 @@ class SocketTablePrivacyTest extends TestCase
         $this->assertSame('unchanged', $result['metrics'], 'an identical drop-in is not rewritten');
     }
 
-    /** Boot reapply and the stage-2 loader must not depend on the retired marker file. */
+    /** Run the stage-2 loader on a copy of its directory with a recording bpftool; $lsm is the kernel's list of active security modules. */
+    private function runLoader(string $lsm): array
+    {
+        $dir = $this->pmssMakeTempDir('pmss-sockload-', 0700);
+        $bpf = dirname(__DIR__, 2).'/update/systemPrep/bpf';
+        foreach (['socket-privacy-load.sh', 'sockdiag_filter.bpf.o', 'sockdiag_filter.bpf.o.sha256'] as $name) {
+            $this->pmssWriteFile($dir.'/bpf/'.$name, (string) file_get_contents($bpf.'/'.$name));
+        }
+        $this->pmssWriteFile($dir.'/btf', 'x');
+        $this->pmssWriteFile($dir.'/lsm', $lsm."\n");
+        $bin = $this->pmssWriteExecutableFiles($dir.'/bin', ['bpftool' => "#!/bin/sh\nprintf '%s\\n' \"\$*\" >> ".escapeshellarg($dir.'/calls')."\n"]);
+        $result = $this->pmssExecArgvCommand(['sh', $dir.'/bpf/socket-privacy-load.sh'], $this->pmssPathPrefixedEnvironment($bin, [
+            'PMSS_BTF_PATH' => $dir.'/btf', 'PMSS_SECURITY_LSM_PATH' => $dir.'/lsm', 'PMSS_SOCKET_PRIVACY_PIN' => $dir.'/pin']));
+        return [$result['rc'], is_file($dir.'/calls') ? (string) file_get_contents($dir.'/calls') : '', $dir];
+    }
+
+    /** Every host gets the filter: the loader needs no marker file, only a kernel with BPF-LSM, and it never fails the caller. */
     public function testBootAndLoaderDoNotReadTheRetiredMarker(): void
     {
-        $base = dirname(__DIR__, 4);
-        foreach ([
-            $base.'/etc/seedbox/config/template.pmss-boot-tuning.sh',
-            $base.'/scripts/lib/update/systemPrep/bpf/socket-privacy-load.sh',
-            $base.'/scripts/lib/update/systemPrep/socketTablePrivacy.php',
-        ] as $file) {
-            $this->assertStringNotContainsString('socket-table-privacy.enabled', (string) file_get_contents($file), basename($file).' must not gate on the retired marker');
-        }
+        [$rc, $calls, $dir] = $this->runLoader('lockdown,capability,yama,bpf');
+        $this->assertSame(0, $rc);
+        $this->assertSame('prog loadall '.$dir.'/bpf/sockdiag_filter.bpf.o '.$dir.'/pin autoattach pinmaps '.$dir.'/pin'."\n", $calls);
+        // Without BPF-LSM nothing is loaded, and the update or boot that runs the loader still succeeds.
+        [$rc, $calls] = $this->runLoader('lockdown,capability,yama');
+        $this->assertSame([0, ''], [$rc, $calls]);
+        // The boot tuning step calls the loader as it is, with no marker test in front of it (a boot script cannot run here).
+        $this->assertStringNotContainsString('socket-table-privacy.enabled',
+            (string) file_get_contents(dirname(__DIR__, 4).'/etc/seedbox/config/template.pmss-boot-tuning.sh'));
     }
 
     /** The prebuilt BPF object must match its integrity sidecar, or the loader refuses it. */

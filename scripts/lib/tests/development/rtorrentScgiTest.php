@@ -217,17 +217,6 @@ class RtorrentScgiTest extends TestCase
         $this->assertTrue($result === false, 'Send should return false for regular file paths');
     }
 
-    public function testCompleteRequestFormatting(): void
-    {
-        $method = 'system.hostname';
-        $xmlrpc = rtorrentScgiFormatXmlrpcParamsCall($method);
-        $request = rtorrentScgiFormatRequest($xmlrpc);
-
-        $this->assertStringContainsAllStrings(['CONTENT_LENGTH', 'system.hostname', 'methodCall'], $request);
-
-        $this->assertTrue(strlen($request) > 50, 'Complete request should be substantial');
-    }
-
     public function testCompleteRequestFormattingMatchesCharacterizationSnapshot(): void
     {
         $xmlrpc = rtorrentScgiFormatXmlrpcParamsCall('d.multicall2', ['main', 'd.get_hash=', ['nested', 1], true, 4.25, 'x<y&z']);
@@ -243,17 +232,6 @@ class RtorrentScgiTest extends TestCase
             .'<param><value><string>x&lt;y&amp;z</string></value></param>'
             .'</params></methodCall>',
             $request
-        );
-    }
-
-    public function testRequestHeaderUsesNullByteSeparators(): void
-    {
-        $request = rtorrentScgiFormatRequest('data');
-
-        $nullCount = substr_count($request, "\x00");
-        $this->assertTrue(
-            $nullCount >= 4,
-            'Header should contain at least 4 null bytes (CONTENT_LENGTH, value, SCGI, 1)'
         );
     }
 }

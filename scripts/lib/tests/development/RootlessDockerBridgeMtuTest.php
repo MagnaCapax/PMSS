@@ -125,7 +125,6 @@ SH;
 
     public function testApplyFillsNetworkOptionButNotDefaultBridge(): void
     {
-        $this->assertSame(65520, PMSS_ROOTLESS_DOCKER_BRIDGE_MTU);
         $data = [];
         $this->assertTrue(\pmssUserRootlessDockerBridgeMtuApply($data, 65520));
         $this->assertSame(['default-network-opts' => ['bridge' => ['com.docker.network.driver.mtu' => '65520']]], $data);

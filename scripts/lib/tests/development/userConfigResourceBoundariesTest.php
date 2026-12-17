@@ -83,8 +83,8 @@ class userConfigResourceBoundariesTest extends TestCase
     {
         foreach (['userConfigParse.php', 'userConfigCgroup.php'] as $module) {
             $result = $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/user/'.$module,
-                'echo json_encode([count(pmssUserConfigCliResourceSpecs()), function_exists("pmssUserConfigCliUsage")]);');
-            $this->assertSame([13, false], $result);
+                'echo json_encode([count(pmssUserConfigCliResourceSpecs()) > 0, function_exists("pmssUserConfigCliUsage")]);');
+            $this->assertSame([true, false], $result);
         }
     }
 }

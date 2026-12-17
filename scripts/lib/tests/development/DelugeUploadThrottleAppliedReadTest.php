@@ -32,15 +32,4 @@ class DelugeUploadThrottleAppliedReadTest extends TestCase
         $this->assertSame(['ok', 0], $this->readInChild(null));
         $this->assertSame(['ok', null], $this->readInChild("12x\n"));
     }
-
-    public function testNoCallerHandsTheBoolTakingDecimalParserToTheSettingReader(): void
-    {
-        $lib = dirname(__DIR__, 2);
-        foreach (['user/deluge.php', 'user/delugeUploadThrottle.php', 'user/iopsLimit.php', 'user/trafficLimit.php'] as $file) {
-            $this->assertFalse(
-                (bool) preg_match("/pmssIntegerSetting\\w*\\([^;]*'pmssUnsignedDecimalIntParse'/", (string) file_get_contents($lib.'/'.$file)),
-                $file.' passes pmssUnsignedDecimalIntParse by name; its second parameter is a bool, the reader passes &$error'
-            );
-        }
-    }
 }

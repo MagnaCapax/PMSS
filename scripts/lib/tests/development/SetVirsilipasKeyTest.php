@@ -75,9 +75,22 @@ class SetVirsilipasKeyTest extends TestCase
     public function testCliNeverPrintsTheKey(): void
     {
         $script = __DIR__.'/../../../util/setVirsilipasKey.php';
-        $result = $this->pmssExecArgvCommand([PHP_BINARY, $script, '--jsonl', '--create', 'nosuchuser9', self::KEY]);
-        $this->assertStringNotContainsString(self::KEY, $result['output']);
-        $this->assertTrue($result['rc'] !== 0, 'non-root or missing user must not report success');
+        $root = function_exists('posix_geteuid') && posix_geteuid() === 0;
+        $this->assertFalse(function_exists('posix_getpwnam') && posix_getpwnam('fixtur01') !== false, 'the fixture account must not exist');
+        // The write itself needs root and a real account, so the reachable paths are run: every one reports a result word, never the key.
+        $cases = [
+            [['--create', 'fixtur01', self::KEY], $root ? 'no-user' : 'not-root', $root ? 3 : 6],
+            [['--update-only', 'fixtur01', self::KEY], $root ? 'no-user' : 'not-root', $root ? 3 : 6],
+            [['--create', 'fixtur01', 'vsk-short'], 'invalid-key', 4],
+            [['--create', 'fixtur01', self::KEY.';id'], 'invalid-key', 4],
+            [['--create', 'Fixtur 01', self::KEY], 'invalid-user', 2],
+        ];
+        foreach ($cases as [$arguments, $word, $exit]) {
+            $result = $this->pmssExecArgvCommand(array_merge([PHP_BINARY, $script, '--jsonl'], $arguments));
+            $this->assertSame($exit, $result['rc'], $word);
+            $this->assertSame($word, (json_decode(trim($result['output']), true) ?: [])['result'] ?? null);
+            $this->assertStringNotContainsString(substr((string) end($arguments), 0, 12), $result['output'], $word);
+        }
         $this->assertSame(1, $this->pmssExecArgvCommand([PHP_BINARY, $script, '--jsonl', '--create'])['rc']);
     }
 }

@@ -29,8 +29,14 @@ class CreateNginxConfigPermissionHardeningTest extends TestCase
 
     public function testChmodGlobIgnoresEmptyMatches(): void
     {
-        \pmssCreateNginxConfigChmodGlob(0640, $this->root.'/missing-*.conf');
-        $this->assertTrue(true);
+        $keep = $this->pmssWriteFile($this->root.'/keep.txt', "keep\n");
+        @chmod($keep, 0666);
+        // A pattern that matches nothing raises no warning and changes nothing around it.
+        $this->pmssAssertNoPhpWarnings(function (): void {
+            \pmssCreateNginxConfigChmodGlob(0640, $this->root.'/missing-*.conf');
+        });
+        $this->assertEquals(0666, @fileperms($keep) & 0777);
+        $this->assertSame(['keep.txt'], array_values(array_diff(scandir($this->root) ?: [], ['.', '..'])));
     }
 
     public function testChmodGlobLeavesOtherFilesUntouched(): void

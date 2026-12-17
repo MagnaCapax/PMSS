@@ -1,5 +1,5 @@
 <?php
-/** Verify public-vhost listing labels without changing upstream paths or unrelated content. */
+/** Verify public-vhost listing labels without changing upstream paths or unrelated content, and the webdav prefix upstream. */
 namespace PMSS\Tests;
 
 require_once dirname(__DIR__, 2).'/testing/WebServerTestCase.php';
@@ -7,30 +7,14 @@ require_once dirname(__DIR__, 2).'/nginxConfig/templates.php';
 
 class NginxPublicListingPrivacyTest extends WebServerTestCase
 {
-    /** Both listeners retain the confinement prefix and remove both listing-label occurrences. */
-    public function testBothPublicLocationsKeepTheirUpstreamBoundary(): void
-    {
-        $template = \pmssNginxUserSubdomainTemplates()['public'];
-        foreach ([
-            'proxy_pass http://127.0.0.1:##port##/public-##user##/;',
-            'proxy_set_header Accept-Encoding "";',
-            "sub_filter 'Index of /public-##user##/' 'Index of /';",
-            'sub_filter_once off;',
-        ] as $directive) {
-            $this->assertSame(2, substr_count($template, $directive), $directive);
-        }
-        $this->assertStringNotContainsString('sub_filter_types', $template, 'Keep nginx default text/html scope');
-        $this->assertStringContainsString('proxy_pass http://127.0.0.1:##port##/webdav-##user##/;', $template);
-    }
 
     /** Run the rendered HTTP and HTTPS location bodies over private sockets on the testing machine. */
     public function testNginxFiltersRootAndNestedListingsButPreservesOtherContent(): void
     {
         $nginx = $this->pmssFindNginx();
         $curl = trim((string) shell_exec('command -v curl'));
-        if ($nginx === '' || $curl === '') {
-            throw new SkipTest('Needs nginx with http_sub_module and curl on the testing machine');
-        }
+        // Without them nothing here is checked, so a testing machine that lacks nginx (with http_sub_module) or curl fails.
+        $this->assertTrue($nginx !== '' && $curl !== '', 'The testing machine needs nginx with http_sub_module and curl');
         // A short prefix keeps the unix socket paths under nginx's socket path limit.
         $dir = $this->pmssMakeTempDir('pl-', 0700);
         // UNIX sockets avoid host ports; only TLS transport and external includes are replaced.
@@ -73,6 +57,8 @@ class NginxPublicListingPrivacyTest extends WebServerTestCase
                     $this->assertSame('Index of /public-fixtur01/', $this->request($curl, $dir.'/'.$listener.'.sock', '/plain'));
                     $this->assertSame($custom, $this->request($curl, $dir.'/'.$listener.'.sock', '/custom.html'));
                 }
+                // The webdav location keeps its own prefix upstream (the plain listener redirects it to HTTPS).
+                $this->assertStringContainsString('<code>/webdav-fixtur01/x</code>', $this->request($curl, $dir.'/https.sock', '/webdav-fixtur01/x'));
             });
     }
 

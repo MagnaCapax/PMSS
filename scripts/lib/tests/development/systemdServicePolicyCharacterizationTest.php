@@ -6,36 +6,17 @@ require_once dirname(__DIR__, 2).'/update/services/systemd.php';
 
 class SystemdServicePolicyCharacterizationTest extends TestCase
 {
-    public function testSeedboxSystemServicePolicyKeepsOrderedUnitLabels(): void
+    /** A seedbox host keeps these system services off; adding a unit to the list is fine, losing one is not. */
+    public function testSeedboxSystemServicePolicyListsEveryUnitThatMustStayOff(): void
     {
-        $this->assertSame([
-            'lighttpd' => 'lighttpd',
-            'deluged' => 'Deluge daemon',
-            'deluge-web' => 'Deluge Web UI',
-            'transmission-daemon' => 'Transmission daemon',
-            'redis-server' => 'Redis server',
-            'memcached' => 'Memcached',
-            'rpcbind' => 'rpcbind',
-            'rpcbind.socket' => 'rpcbind socket',
-            'nfs-kernel-server' => 'NFS kernel server',
-            'nfs-server' => 'NFS server',
-            'nfs-idmapd' => 'NFS idmapd',
-            'rpc-statd' => 'rpc-statd',
-            'smbd' => 'Samba smbd',
-            'nmbd' => 'Samba nmbd',
-            'samba' => 'Samba (meta)',
-            'avahi-daemon' => 'Avahi mDNS',
-            'avahi-daemon.socket' => 'Avahi mDNS socket',
-            'cups' => 'CUPS printing',
-            'cups.socket' => 'CUPS socket',
-            'cups.path' => 'CUPS path',
-            'cups-browsed' => 'CUPS browsed',
-            'apache2' => 'Apache httpd (legacy)',
-            'docker.service' => 'Docker (system)',
-            'docker.socket' => 'Docker socket (system)',
-            'containerd' => 'containerd (system)',
-            'exim4' => 'Exim4 MTA',
-            'qbittorrent-nox' => 'qBittorrent (system)',
-        ], \pmssSeedboxSystemServiceSpecs());
+        $required = ['lighttpd', 'deluged', 'deluge-web', 'transmission-daemon', 'redis-server', 'memcached', 'rpcbind', 'rpcbind.socket',
+            'nfs-kernel-server', 'nfs-server', 'nfs-idmapd', 'rpc-statd', 'smbd', 'nmbd', 'samba', 'avahi-daemon', 'avahi-daemon.socket',
+            'cups', 'cups.socket', 'cups.path', 'cups-browsed', 'apache2', 'docker.service', 'docker.socket', 'containerd', 'exim4',
+            'qbittorrent-nox'];
+        $specs = \pmssSeedboxSystemServiceSpecs();
+        $this->assertSame([], array_values(array_diff($required, array_keys($specs))), 'units missing from the policy');
+        foreach ($specs as $unit => $label) {
+            $this->assertTrue(is_string($label) && $label !== '', $unit.' needs a label');
+        }
     }
 }

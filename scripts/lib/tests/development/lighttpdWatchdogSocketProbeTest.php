@@ -6,12 +6,20 @@ require_once __DIR__.'/../common/TestCase.php';
 
 class LighttpdWatchdogSocketProbeTest extends TestCase
 {
-    public function testDefaultRetryPolicyConstantsAreExpanded(): void
+    /** With nothing configured the restart waits for the third failed cycle in a row (the probe's own defaults run in testProbeReturnsLastFailureWhenAllAttemptsFail). */
+    public function testDefaultRetryPolicyRestartsOnTheThirdFailedCycle(): void
     {
-        $this->assertSame(4, \PMSS_LIGHTTPD_WATCHDOG_SOCKET_PROBE_ATTEMPTS);
-        $this->assertSame(3, \PMSS_LIGHTTPD_WATCHDOG_SOCKET_FAILURE_CYCLES);
-        $this->assertSame(2, \PMSS_LIGHTTPD_WATCHDOG_SOCKET_PROBE_RETRY_DELAY_SECONDS);
-        $this->assertSame(111, \PMSS_LIGHTTPD_WATCHDOG_SOCKET_ECONNREFUSED);
+        $runtimeDir = $this->pmssMakeTempDir('lighttpd-socket-default-');
+        $actions = array();
+        for ($cycle = 0; $cycle < 3; $cycle++) {
+            $actions[] = \pmssLighttpdWatchdogRecordSocketFailure('fixtur01', array('runtimeDir' => $runtimeDir));
+        }
+
+        $this->assertSame(array(
+            array('action' => 'wait', 'count' => 1, 'threshold' => 3),
+            array('action' => 'wait', 'count' => 2, 'threshold' => 3),
+            array('action' => 'restart', 'count' => 3, 'threshold' => 3),
+        ), $actions);
     }
 
     /**

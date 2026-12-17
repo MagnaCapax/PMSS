@@ -23,12 +23,15 @@ class LinuxserverInstallPlanSnapshotTest extends TestCase
         $snapshot = array();
         foreach (array_keys(\pmssDockerInstallLsioAppCatalog()) as $app) {
             $spec = $this->appSpec($app, $home, true);
+            $command = \pmssDockerInstallLsioDockerRunCommand($app, (string) $spec['defaultPort'], 'UTC', $spec, self::pmssMakeCallbacks(['renderDevice' => false])['renderDevice']);
+            // A pinned image is compared by its shape (tag and sha256 digest), so a deliberate version bump needs no edit here.
+            $command[count($command) - 1] = preg_replace('~:[^@/]+@sha256:[0-9a-f]{64}$~', ':<tag>@sha256:<digest>', end($command));
             $snapshot[$app] = array(
                 'mkdirPaths' => $spec['mkdirPaths'],
                 'credentialFile' => $spec['credentialFile'],
                 'dbName' => $spec['dbName'] ?? '',
                 'dbUser' => $spec['dbUser'] ?? '',
-                'command' => \pmssDockerInstallLsioDockerRunCommand($app, (string) $spec['defaultPort'], 'UTC', $spec, self::pmssMakeCallbacks(['renderDevice' => false])['renderDevice']),
+                'command' => $command,
             );
         }
 
@@ -45,14 +48,14 @@ class LinuxserverInstallPlanSnapshotTest extends TestCase
                 'credentialFile' => '/srv/pmss-test-home/docker/qbittorrent/pmss-credentials.env',
                 'dbName' => '',
                 'dbUser' => '',
-                'command' => array('docker', 'run', '-d', '--name', 'qbittorrent', '--label', 'pmss.client=qbittorrent', '-e', 'PUID=0', '-e', 'PGID=0', '-e', 'TZ=UTC', '--network', 'pmss-media', '-p', '127.0.0.1:23001:8080', '-p', '0.0.0.0:23002:23002/tcp', '-p', '0.0.0.0:23002:23002/udp', '-e', 'TORRENTING_PORT=23002', '-e', 'WEBUI_PORT=8080', '-v', '/srv/pmss-test-home/docker/qbittorrent/config:/config', '-v', '/srv/pmss-test-home/downloads:/downloads', '--restart', 'unless-stopped', 'lscr.io/linuxserver/qbittorrent:5.2.4_v2.0.15-ls481@sha256:1ea873647c43d566f251a7122aee330b184509c57ee3257ed19f62dac0f8f24b'),
+                'command' => array('docker', 'run', '-d', '--name', 'qbittorrent', '--label', 'pmss.client=qbittorrent', '-e', 'PUID=0', '-e', 'PGID=0', '-e', 'TZ=UTC', '--network', 'pmss-media', '-p', '127.0.0.1:23001:8080', '-p', '0.0.0.0:23002:23002/tcp', '-p', '0.0.0.0:23002:23002/udp', '-e', 'TORRENTING_PORT=23002', '-e', 'WEBUI_PORT=8080', '-v', '/srv/pmss-test-home/docker/qbittorrent/config:/config', '-v', '/srv/pmss-test-home/downloads:/downloads', '--restart', 'unless-stopped', 'lscr.io/linuxserver/qbittorrent:<tag>@sha256:<digest>'),
             ),
             'transmission' => array(
                 'mkdirPaths' => array('/srv/pmss-test-home/docker/transmission/config', '/srv/pmss-test-home/downloads', '/srv/pmss-test-home/watch'),
                 'credentialFile' => '/srv/pmss-test-home/docker/transmission/pmss-credentials.env',
                 'dbName' => '',
                 'dbUser' => '',
-                'command' => array('docker', 'run', '-d', '--name', 'transmission', '--label', 'pmss.client=transmission', '-e', 'PUID=0', '-e', 'PGID=0', '-e', 'TZ=UTC', '--network', 'pmss-media', '-p', '127.0.0.1:23001:9091', '-p', '0.0.0.0:23002:23002/tcp', '-p', '0.0.0.0:23002:23002/udp', '-e', 'PEERPORT=23002', '-e', 'USER=<generated-at-install>', '-e', 'PASS=<generated-at-install>', '-v', '/srv/pmss-test-home/docker/transmission/config:/config', '-v', '/srv/pmss-test-home/downloads:/downloads', '-v', '/srv/pmss-test-home/watch:/watch', '--restart', 'unless-stopped', 'lscr.io/linuxserver/transmission:4.1.3-r0-ls365@sha256:55aaeedf9fc354d34136387e15ee0ba4679096f20398dd2875867e5cd5cf8be5'),
+                'command' => array('docker', 'run', '-d', '--name', 'transmission', '--label', 'pmss.client=transmission', '-e', 'PUID=0', '-e', 'PGID=0', '-e', 'TZ=UTC', '--network', 'pmss-media', '-p', '127.0.0.1:23001:9091', '-p', '0.0.0.0:23002:23002/tcp', '-p', '0.0.0.0:23002:23002/udp', '-e', 'PEERPORT=23002', '-e', 'USER=<generated-at-install>', '-e', 'PASS=<generated-at-install>', '-v', '/srv/pmss-test-home/docker/transmission/config:/config', '-v', '/srv/pmss-test-home/downloads:/downloads', '-v', '/srv/pmss-test-home/watch:/watch', '--restart', 'unless-stopped', 'lscr.io/linuxserver/transmission:<tag>@sha256:<digest>'),
             ),
             'radarr' => array(
                 'mkdirPaths' => array('/srv/pmss-test-home/docker/radarr/config', '/srv/pmss-test-home/movies', '/srv/pmss-test-home/downloads'),

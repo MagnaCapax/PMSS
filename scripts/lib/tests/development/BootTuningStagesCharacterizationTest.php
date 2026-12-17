@@ -16,14 +16,6 @@ class BootTuningStagesCharacterizationTest extends FunctionObservationTestCase
     private const SCRIPT_TARGET = '/usr/local/sbin/pmss-boot-tuning.sh';
     private const SERVICE_TARGET = '/etc/systemd/system/pmss-boot-tuning.service';
 
-    public function testHistoricalFacadeLoadsEveryBaselineHelper(): void
-    {
-        foreach (['pmssConfigureTempDiskBackedMount', 'pmssEnsureBootTuning', 'pmssLocaleGenWriteComplete',
-            'pmssEnsureLocaleBaseline', 'pmssConfigureRootShellDefaults'] as $helper) {
-            $this->assertTrue(function_exists($helper), $helper);
-        }
-    }
-
     /** Export only the controller; every host operation records an in-memory event. */
     private function observe(array $scenario = []): array
     {
