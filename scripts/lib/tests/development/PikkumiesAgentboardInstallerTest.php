@@ -89,15 +89,8 @@ final class PikkumiesAgentboardInstallerTest extends TestCase
 
     public function testReleasePinsAreCompleteTogether(): void
     {
-        $this->assertSame('v0.36.0-pikkumies.6', \PMSS_PIKKUMIES_AGENTBOARD_VERSION);
+        $this->assertMatches('/^v[0-9]+\.[0-9]+\.[0-9]+\S*$/D', \PMSS_PIKKUMIES_AGENTBOARD_VERSION);
         $this->assertMatches('/^[a-f0-9]{64}$/D', \PMSS_PIKKUMIES_AGENTBOARD_SHA256);
-    }
-
-    public function testInstallerRunsForEveryHost(): void
-    {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/update/apps/pikkumiesAgentboard.php', [
-            'function pmssPikkumiesAgentboardInstall(): void', 'pmssPikkumiesAgentboardInstall();',
-        ], ['pmssPikkumiesAgentboardHostEnabled', 'host marker is absent']);
     }
     public function testInvalidExistingVersionIsQuarantinedAndReplaced(): void
     {

@@ -68,7 +68,7 @@ function pmssDelugePortEnsureCurrentUser(): bool
 /**
  * Ensure a user's Deluge web.conf uses the expected port.
  */
-function pmssDelugePortEnsure(string $user, string $home): bool
+function pmssDelugePortEnsure(string $user, string $home, array $ops = []): bool
 {
     if (!pmssTorrentPortUserHomeContextIsSafe($user, $home)) {
         return false;
@@ -84,7 +84,7 @@ function pmssDelugePortEnsure(string $user, string $home): bool
         return true;
     }
 
-    pmssDelugeWebStopWithGrace($user);
+    pmssDelugeWebStopWithGrace($user, $ops);
     $parsed['config']['port'] = $expectedPort;
     pmssDelugeNormalizeEmptySessionsObject($parsed['config']);
     return pmssDelugeWriteWebConf($home.'/.config/deluge/web.conf', $parsed['meta'], $parsed['config'], $user);
@@ -117,7 +117,7 @@ function pmssQbittorrentWatchdogPortResolve(string $user, string $home, array $o
 /**
  * Ensure a user's qBittorrent.conf uses the expected WebUI port.
  */
-function pmssQbittorrentPortEnsure(string $user, string $home, ?int $assignedPort = null): bool
+function pmssQbittorrentPortEnsure(string $user, string $home, ?int $assignedPort = null, array $ops = []): bool
 {
     if (!pmssTorrentPortUserHomeContextIsSafe($user, $home)) {
         return false;
@@ -142,7 +142,7 @@ function pmssQbittorrentPortEnsure(string $user, string $home, ?int $assignedPor
         return true;
     }
 
-    pmssTorrentClientNativeStopWithGrace($user, 'qbittorrent');
+    pmssTorrentClientNativeStopWithGrace($user, 'qbittorrent', $ops);
 
     return pmssQbittorrentConfigMutate(
         $user,

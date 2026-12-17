@@ -6,38 +6,15 @@ require_once dirname(__DIR__, 2).'/user/identity.php';
 
 class UserFilesystemDependencyCharacterizationTest extends TestCase
 {
-    public function testFilesystemHelperDependsOnFocusedUserModules(): void
+    public function testCliUsernameNormalizationAcceptsOnlyValidAccountNames(): void
     {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings(
-            'scripts/lib/user/userFilesystem.php',
-            [
-                "require_once __DIR__.'/selection.php';",
-                'pmssRequireCliUsername($rawUsername, $action, $errorFormat, $logMessage);',
-                'pmssListManagedUsers($command)',
-                'pmssUserAccountLookup($name)',
-            ],
-            [
-                "require_once dirname(__DIR__).'/userLifecycle.php';" => 'userFilesystem.php should not reload the lifecycle facade',
-            ]
-        );
-    }
-
-    public function testCliUsernameNormalizationLivesWithIdentityHelpers(): void
-    {
-        $this->pmssAssertRepoFileContainsAllStrings(
-            'scripts/lib/user/identity.php',
-            [
-                'function pmssRequireCliUsername(',
-                'pmssUserLifecycleContextLogStatusMessage($action, \'validate\', $normalized, \'ERR\', $logMessage);',
-            ],
-            'CLI username normalization should live with identity helpers: '
-        );
-        $this->pmssAssertRepoFileNotContainsString(
-            'scripts/lib/userLifecycle.php',
-            'function pmssRequireCliUsername(',
-            'userLifecycle.php should compose focused modules instead of owning identity validation'
-        );
-
         $this->assertSame('alice', \pmssRequireCliUsername(' Alice ', 'test', 'Invalid username %s'));
+        // A name that cannot be an account name stops the script with the caller's message, before the next statement.
+        foreach (['../etc', 'a;b', 'root user', ''] as $raw) {
+            $run = $this->pmssExecInlinePhp('require_once '.var_export($this->pmssRepoPath('scripts/lib/user/identity.php'), true)
+                .'; pmssRequireCliUsername('.var_export($raw, true).', "test", "Invalid username %s"); echo "reached";');
+            $this->assertStringContainsString('Invalid username', $run['output'], $raw);
+            $this->assertStringNotContainsString('reached', $run['output'], $raw);
+        }
     }
 }

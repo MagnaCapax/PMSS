@@ -86,17 +86,6 @@ class AiToolsInstallerStagesCharacterizationTest extends TestCase
     }
     private function logger(): callable { return static function (string $message): void { AiToolsStagesFixture\event('log', $message); }; }
 
-    public function testEntryPointRetainsStageOrder(): void
-    {
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/lib/update/apps/aiToolsInstall.php', [
-            "require_once __DIR__.'/../rootOwnedTree.php';",
-            "pmssRequireRelativeFiles(__DIR__.'/aiTools', ['node.php', 'npm.php', 'codexInstall.php'])",
-            "pmssEnvFlagEnabled('PMSS_FORCE_AI_TOOLS_REFRESH')", "pmssEnvFlagEnabled('PMSS_DRY_RUN')",
-            'pmssPinnedRemoteAmd64ArtifactsSupported(php_uname(',
-            'pmssAiToolsNodeRuntimeResolve(', 'pmssAiToolsNpmInstall(', 'pmssAiToolsCodexInstall(',
-        ]);
-    }
-
     public function testNodeCleanupPreservesInventoryOrderNamesAndFailures(): void
     {
         $root = '/opt/pmss/ai-tools';

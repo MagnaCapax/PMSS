@@ -4,6 +4,7 @@ namespace PMSS\Tests;
 require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/nginxConfig/userConfigsGenerate.php';
 require_once dirname(__DIR__, 2).'/lighttpd/pikkumiesUi.php';
+require_once dirname(__DIR__, 2).'/lighttpd/configRender.php';
 
 /** Panel routes have distinct prefixes and retain the existing account authentication. */
 final class PikkumiesUiRoutesTest extends TestCase
@@ -63,8 +64,11 @@ final class PikkumiesUiRoutesTest extends TestCase
 
     public function testRendererEmitsBothRoutesWithoutHostOrPortGates(): void
     {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/lighttpd/configRender.php', [
-            '$config .= pmssLighttpdPikkumiesUiBlock($user);', '$config .= pmssLighttpdPikkumiesHermesBlock($user);',
-        ], ['pikkumiesEternals.enabled', 'media-stack-pikkumies-hermes-', '/opt/pikkumies-agentboard/agentboard']);
+        // Any account's rendered lighttpd config carries both panel routes, with no host marker, port reservation or install state needed.
+        $rendered = \pmssLighttpdRenderUserConfig($this->pmssReadRepoFile('etc/seedbox/config/template.lighttpd'), 'uitester', 12345, 12346, 12347,
+            ['maxProcs' => 2, 'children' => 6], [], false);
+        foreach (['pikkumies', 'pikkumies-hermes'] as $route) {
+            $this->assertStringContainsString('^/user-uitester/'.$route.'/', $rendered, $route);
+        }
     }
 }

@@ -6,20 +6,6 @@ require_once dirname(__DIR__, 2).'/lighttpd/proxyFragments.php';
 
 class LighttpdProxyRouteCharacterizationTest extends TestCase
 {
-    /** The historical include must expose the same helpers from their focused owners. */
-    public function testOriginalIncludeLoadsEveryMovedHelper(): void
-    {
-        foreach ([
-            'scripts/lib/lighttpd/proxyRule.php' => ['pmssLighttpdProxyRuleFragment'],
-            'scripts/lib/lighttpd/proxyRoutes.php' => ['pmssLighttpdManagedProxyFragment'],
-            'scripts/lib/lighttpd/proxyPorts.php' => ['pmssLighttpdProxyPortEnsure', 'pmssLighttpdProxyPortsEnsure'],
-        ] as $path => $functions) {
-            foreach ($functions as $function) {
-                $this->assertSame(realpath($this->pmssRepoPath($path)), (new \ReflectionFunction($function))->getFileName());
-            }
-        }
-    }
-
     /** Literal proxy bodies freeze spacing, header order, maps and trailing delimiters. */
     public function testManagedRoutesKeepTheirLegacyBytes(): void
     {

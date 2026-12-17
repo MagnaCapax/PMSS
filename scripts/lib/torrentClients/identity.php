@@ -126,12 +126,12 @@ function pmssTorrentClientNativeStop(string $user, string $client, int $signal =
  * A client killed mid-write loses its in-flight data, and one that is still exiting can rewrite its config
  * after the caller edits it, so callers that edit config next use this instead of a bare SIGKILL.
  *
- * @param array{stop?:callable,remaining?:callable,pause?:callable,attempts?:int} $ops
+ * @param array $ops optional stop, remaining, pause and attempts, plus the identity seams
  */
 function pmssTorrentClientNativeStopWithGrace(string $user, string $client, array $ops = []): void
 {
-    $stop = $ops['stop'] ?? static function (int $signal) use ($user, $client): int { return pmssTorrentClientNativeStop($user, $client, $signal); };
-    $remaining = $ops['remaining'] ?? static function () use ($user, $client): array { return pmssTorrentClientNativeStopPids($user, $client); };
+    $stop = $ops['stop'] ?? static function (int $signal) use ($user, $client, $ops): int { return pmssTorrentClientNativeStop($user, $client, $signal, $ops); };
+    $remaining = $ops['remaining'] ?? static function () use ($user, $client, $ops): array { return pmssTorrentClientNativeStopPids($user, $client, $ops); };
     $pause = $ops['pause'] ?? static function (): void { usleep(200000); };
     $attempts = $ops['attempts'] ?? 50;
     $stop(15);

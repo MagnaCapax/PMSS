@@ -6,11 +6,47 @@ require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 /** Hermetic service observations and starts; only private fixture locks are real. */
 class RequiredSystemServicesRecoveryTest extends LibraryFixtureTestCase
 {
-    public function testGuardCallsRecoveryAfterDisablement(): void
+    public function testGuardRecoversRequiredServicesOnlyAfterTheStopDisableAndMaskSteps(): void
     {
-        $source = $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/cron/systemdServicesGuard.php', ['/services/systemd/recovery.php']);
-        $this->assertTrue(strpos($source, 'pmssStopDisableMaskSystemdUnit(')
-            < strpos($source, 'pmssRecoverRequiredSystemdServices();'));
+        $run = $this->guardRun(true);
+
+        // Unwanted units that exist are stopped, disabled and masked; one that is masked and idle, and one that is absent, are left alone.
+        $this->assertSame(['stop:active-unwanted.service', 'stop:idle-unmasked.service', 'stop:masked-but-running.service', 'recover'],
+            array_values(array_filter($run, static function ($call) { return $call === 'recover' || strpos($call, 'stop:') === 0; })));
+        // Recovery is the last thing the guard does, so no start can be undone by a later disable step.
+        $this->assertSame('recover', end($run));
+    }
+
+    public function testGuardDoesNothingToUnitsWithoutASystemdRuntime(): void
+    {
+        $this->assertSame(['isolation', 'lock'], $this->guardRun(false));
+    }
+
+    /** @return array<int,string> the calls the cron guard's own source made, in order, with its collaborators recorded instead of run */
+    private function guardRun(bool $runtime): array
+    {
+        $source = $this->pmssReadRepoFile('scripts/cron/systemdServicesGuard.php');
+        $source = preg_replace('/^require_once .*;\n/m', '', substr($source, strpos($source, '<?php') + 5));
+        $script = <<<'PHP'
+$GLOBALS['calls'] = [];
+register_shutdown_function(static function () { echo json_encode($GLOBALS['calls']); });
+function pmssTestModeEnabled() { return true; }
+function pmssIsolationStateRecheck() { $GLOBALS['calls'][] = 'isolation'; }
+function pmssCronLockAcquire($name) { $GLOBALS['calls'][] = 'lock'; return true; }
+function pmssSeedboxSystemServiceSpecs() {
+    return ['active-unwanted.service' => 'one', 'masked-idle.service' => 'two', 'absent.service' => 'three',
+        'idle-unmasked.service' => 'four', 'masked-but-running.service' => 'five'];
+}
+function pmssSystemdUnitExists($unit) { return $unit !== 'absent.service'; }
+function pmssSystemdUnitState($action, $unit) {
+    $states = ['active-unwanted.service' => ['active', 'enabled'], 'masked-idle.service' => ['inactive', 'masked'],
+        'idle-unmasked.service' => ['inactive', 'enabled'], 'masked-but-running.service' => ['active', 'masked']];
+    return $states[$unit][$action === 'is-active' ? 0 : 1];
+}
+function pmssStopDisableMaskSystemdUnit($unit, $label, $quiet) { $GLOBALS['calls'][] = 'stop:'.$unit; }
+function pmssRecoverRequiredSystemdServices() { $GLOBALS['calls'][] = 'recover'; }
+PHP;
+        return $this->pmssRunInlinePhpJson($script.'function pmssSystemdRuntimeAvailable() { return '.var_export($runtime, true).'; }'.$source);
     }
 
     public function testOnlyRequiredUnitsStartAndNginxKeepsItsValidation(): void

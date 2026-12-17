@@ -76,6 +76,17 @@ class SupportCommandTest extends TestCase
             'connectTimeout' => 6,
             'relayHost' => 'mx-override.example.com',
         ], true).";\n");
+        // A path that is not a readable regular file is refused for every user, root included.
+        $directory = $this->configDir.'/support-directory.php';
+        $this->pmssEnsureDir($directory);
+        putenv('PMSS_SUPPORT_CONFIG_PATH='.$directory);
+        $this->assertThrowsRuntime(static function (): void {
+            \pmssSupportConfigRead();
+        }, 'Support command config is missing or unreadable.');
+        // A file its own account cannot read is refused too; root reads any file, so this half runs for other users only.
+        if (posix_geteuid() === 0) {
+            return;
+        }
         chmod($customPath, 0000);
         putenv('PMSS_SUPPORT_CONFIG_PATH='.$customPath);
 
@@ -123,10 +134,17 @@ class SupportCommandTest extends TestCase
             json_encode(['billingServiceId' => 42, 'billingClientId' => 99]));
         $this->pmssWriteFiles($this->homeRoot.'/'.$this->user, ['.billingServiceId' => "7\n", '.billingClientId' => "8\n"]);
 
+        // The store read itself, whoever runs the suite: the record is trusted for its owner and for no other uid.
+        $owner = (int) fileowner($record);
+        $this->assertSame('42', \pmssSupportLocalUserBillingIdentityRead($this->user, 'billingServiceId', $this->configDir, $owner));
+        $this->assertSame('99', \pmssSupportLocalUserBillingIdentityRead($this->user, 'billingClientId', $this->configDir, $owner));
+        $this->assertSame(null, \pmssSupportLocalUserBillingIdentityRead($this->user, 'billingServiceId', $this->configDir, $owner + 1));
+
+        // The diagnostics trust only a root-owned record: this process wrote it, so it counts when root runs the suite and never otherwise.
         $diagnostics = \pmssSupportDiagnosticsBuild('Need help', $this->pmssCommandEchoRunner());
 
-        $serviceId = fileowner($record) === 0 ? 42 : 0;
-        $clientId = fileowner($record) === 0 ? 99 : 0;
+        $serviceId = posix_geteuid() === 0 ? 42 : 0;
+        $clientId = posix_geteuid() === 0 ? 99 : 0;
         $this->pmssAssertArraySubsetSame(['billingServiceId' => $serviceId, 'billingClientId' => $clientId], $diagnostics);
         $this->assertStringContainsAllStrings(['billing_service_id='.$serviceId, 'billing_client_id='.$clientId], $diagnostics['body']);
     }
@@ -139,10 +157,17 @@ class SupportCommandTest extends TestCase
         $linkTarget = $this->pmssWriteFile($this->homeRoot.'/'.$this->user.'/billing-id-target', "41\n");
         symlink($linkTarget, $this->homeRoot.'/'.$this->user.'/.billingServiceId');
 
+        // The marker read, whoever runs the suite: a regular file of the required owner is read; another owner or a link is not.
+        $owner = (int) fileowner($servicePath);
+        $this->assertSame("42\n", \pmssSupportLocalReadRegularFileContentsVerified($servicePath, $owner, 256));
+        $this->assertSame(null, \pmssSupportLocalReadRegularFileContentsVerified($servicePath, $owner + 1, 256));
+        $this->assertSame(null, \pmssSupportLocalReadRegularFileContentsVerified($this->homeRoot.'/'.$this->user.'/.billingServiceId', $owner, 256));
+
+        // The diagnostics accept root-owned markers only: these were written by this process, so they count when root runs the suite.
         $diagnostics = \pmssSupportDiagnosticsBuild('Need help', $this->pmssCommandEchoRunner());
 
-        $this->pmssAssertArraySubsetSame(['billingServiceId' => fileowner($servicePath) === 0 ? 42 : 0,
-            'billingClientId' => fileowner($clientPath) === 0 ? 99 : 0], $diagnostics);
+        $this->pmssAssertArraySubsetSame(['billingServiceId' => posix_geteuid() === 0 ? 42 : 0,
+            'billingClientId' => posix_geteuid() === 0 ? 99 : 0], $diagnostics);
     }
 
     public function testSnapshotWriteCreatesPrivateFile(): void
@@ -173,12 +198,35 @@ class SupportCommandTest extends TestCase
         $this->assertEquals(0700, fileperms($snapshotDir) & 0777);
     }
 
-    public function testSnapshotWriteUsesSharedFullWriteGuard(): void
+    /** @return array<string,mixed> what the snapshot writer left behind, from a child process run under umask 000 */
+    private function snapshotWriteUnderFault(string $mode, ?int $existingDirMode): array
     {
-        $this->pmssAssertRepoFileContainsAllStrings('etc/skel/bin/pmssSupport/diagnostics.php', [
-            "pmssSupportStreamWriteAll(\$handle, (string) (\$diagnostics['body'] ?? ''), 'support snapshot file');",
-            "@fflush(\$handle) !== true", "@chmod(\$snapshotDir, 0700);", "@chmod(\$path, 0600);",
-        ]);
+        $result = $this->pmssRunRepoPhpScriptCommand('scripts/lib/tests/fixtures/supportSnapshotFault.php', [json_encode([
+            'mode' => $mode, 'home' => $this->pmssMakeTempDir('pmss-support-snapshot-'), 'bytes' => 300000, 'dirMode' => $existingDirMode,
+        ])]);
+        $this->assertSame(0, $result['rc'], $result['output']);
+        return $this->pmssDecodeJsonArray($result['output']);
+    }
+
+    public function testSnapshotWriteIsPrivateAndWholeUnderPermissiveUmask(): void
+    {
+        $case = $this->snapshotWriteUnderFault('ok', 0777);
+
+        $this->assertSame(null, $case['error']);
+        $this->assertSame(1, count($case['files']));
+        $this->assertSame(0700, $case['dirMode']);
+        $this->assertSame(0600, $case['fileMode']);
+        $this->assertTrue($case['sameBody'], 'the snapshot holds the whole body of '.$case['bodyBytes'].' bytes');
+    }
+
+    public function testSnapshotWriteFailureIsAnErrorAndLeavesNoPartialFile(): void
+    {
+        foreach (['write' => 'Unable to write support snapshot file.', 'flush' => 'Unable to flush support snapshot file.'] as $mode => $message) {
+            $case = $this->snapshotWriteUnderFault($mode, null);
+
+            $this->assertSame($message, $case['error'], $mode);
+            $this->assertSame([], $case['files'], $mode.': no partial snapshot is left');
+        }
     }
 
     public function testSnapshotWriteRejectsSymlinkedSupportPathAncestor(): void

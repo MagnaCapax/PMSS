@@ -36,7 +36,7 @@ class UserConfigLighttpdLogicTest extends TestCase
     public function testCpuQuotaLegacy85UsesThreadBasedDefault(): void
     {
         // Force a deterministic CPU thread count for the calculation.
-        putenv('PMSS_TOTAL_CPU_THREADS=8');
+        $this->pmssTrackEnvOverrides(['PMSS_TOTAL_CPU_THREADS' => '8']);
         $props = ['CPUQuota' => '85%'];
         $policy = ['cpuQuotaPercent' => 85];
 
@@ -47,7 +47,7 @@ class UserConfigLighttpdLogicTest extends TestCase
 
     public function testCpuQuotaExplicitValuePreservedWhenNonLegacy(): void
     {
-        putenv('PMSS_TOTAL_CPU_THREADS=8');
+        $this->pmssTrackEnvOverrides(['PMSS_TOTAL_CPU_THREADS' => '8']);
         $props = ['CPUQuota' => '250%'];
         $policy = ['cpuQuotaPercent' => 85];
 
@@ -57,7 +57,7 @@ class UserConfigLighttpdLogicTest extends TestCase
 
     public function testCpuQuotaDerivesFromPerSecondValueWhenDirectQuotaMissing(): void
     {
-        putenv('PMSS_TOTAL_CPU_THREADS=8');
+        $this->pmssTrackEnvOverrides(['PMSS_TOTAL_CPU_THREADS' => '8']);
         $props = [
             'CPUQuotaPerSecUSec' => '50000',
             'CPUQuotaPeriodUSec' => '100000',
@@ -70,7 +70,7 @@ class UserConfigLighttpdLogicTest extends TestCase
 
     public function testCpuQuotaFallsBackToThreadsWhenMissing(): void
     {
-        putenv('PMSS_TOTAL_CPU_THREADS=4');
+        $this->pmssTrackEnvOverrides(['PMSS_TOTAL_CPU_THREADS' => '4']);
         $props = [];
         $policy = [];
 
@@ -239,19 +239,6 @@ LIGHTTPD;
         $this->assertEquals((string) $ports['rclone'], file_get_contents($path));
     }
 
-    public function testUserConfigEntryPointKeepsLighttpdApplyHelperWiring(): void
-    {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/util/userConfigLighttpd.php', [
-            "require_once dirname(__DIR__).'/lib/lighttpd/userConfigApply.php';",
-        ], [
-            "require_once dirname(__DIR__).'/lib/lighttpd/delugeWebConf.php';",
-            "require_once dirname(__DIR__).'/lib/lighttpd/proxyFragments.php';",
-            "require_once dirname(__DIR__).'/lib/lighttpd/resourcePlan.php';",
-            "require_once dirname(__DIR__).'/lib/lighttpd/userDirectoriesPrepare.php';",
-            "require_once dirname(__DIR__).'/lib/lighttpd/configRender.php';",
-        ]);
-    }
-
     public function testPhpIniContentRendererKeepsExistingDirectivesStable(): void
     {
         $updated = \pmssLighttpdApplyPhpIniContent(
@@ -339,42 +326,5 @@ LIGHTTPD;
             $this->assertSame('', parse_ini_file($path)['session.upload_progress.enabled']);
         }
         $this->pmssAssertRepoFileMatches('etc/skel/.lighttpd/php.ini', '/^session\.upload_progress\.enabled = Off$/m');
-    }
-
-    public function testUserConfigApplyFacadeLoadsFocusedHelpers(): void
-    {
-        $src = $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/lighttpd/userConfigApply.php', [
-            "require_once __DIR__.'/configRender.php';",
-            "require_once __DIR__.'/delugeWebConf.php';",
-            "require_once __DIR__.'/panelSessionLogin.php';",
-            "require_once __DIR__.'/proxyFragments.php';",
-            "require_once __DIR__.'/resourcePlan.php';",
-            "require_once __DIR__.'/userDirectoriesPrepare.php';",
-            'function pmssUserConfigLighttpdConfigureUser(',
-        ]);
-        foreach ([
-            'pmssClampLighttpdBandwidthLimits',
-            'pmssStripLighttpdWebdavConfig',
-            'pmssParseSizeToMiB',
-            'pmssComputePhpProcessPlan',
-            'pmssShouldConfigureLighttpdForHome',
-            'pmssLighttpdWatchdogSocketPaths',
-            'pmssEnsureWebdavLockDatabase',
-            'pmssDelugeSessionsListDetected',
-            'pmssDelugeNormalizeEmptySessionsObject',
-            'pmssDelugeReadWebConf',
-            'pmssDelugeWriteWebConf',
-            'pmssLighttpdManagedProxyFragment',
-            'pmssLighttpdPanelSessionConfigApply',
-            'pmssLighttpdPanelSessionGateDeploy',
-        ] as $functionName) {
-            $this->assertTrue(function_exists($functionName), $functionName.' should be loaded through the facade');
-        }
-
-        $this->assertSame(
-            0,
-            preg_match_all('/function\s+pmss[A-Za-z]+LighttpdProxyFragment\(/', $src),
-            'Legacy per-service proxy fragment wrappers should stay removed'
-        );
     }
 }

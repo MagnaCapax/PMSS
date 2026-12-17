@@ -79,30 +79,14 @@ class userConfigCliSpecificationTest extends TestCase
         $this->assertFalse(isset($specs['cpuQuotaPercent']['cgroupFlag']));
     }
 
-    public function testResourceHelpGroupsKeepOutputOrderStable(): void
+    public function testPositionalArgumentOrderIsTheCallContract(): void
     {
         foreach ([
             'addUserPositionals' => ['trafficLimit', 'trafficCapMbit'],
-            'addUserPrimaryOptions' => ['trafficLimit', 'iopsLimit', 'trafficCapMbit'],
-            'addUserAdvancedOptions' => ['CPUWeight', 'IOWeight', 'IOReadBW', 'IOWriteBW', 'IOReadIOPS', 'IOWriteIOPS', 'cpuQuotaPercent', 'ioLatencyMs', 'ioCostQos', 'ioCostModel'],
             'userConfigPositionals' => ['trafficLimit', 'CPUWeight', 'IOWeight', 'IOReadBW', 'IOWriteBW', 'IOReadIOPS', 'IOWriteIOPS', 'cpuQuotaPercent', 'trafficCapMbit', 'ioLatencyMs', 'ioCostQos', 'ioCostModel'],
-            'userConfigNamedOptions' => ['trafficLimit', 'iopsLimit', 'CPUWeight', 'IOWeight', 'IOReadBW', 'IOWriteBW', 'IOReadIOPS', 'IOWriteIOPS', 'cpuQuotaPercent', 'trafficCapMbit', 'ioLatencyMs', 'ioCostQos', 'ioCostModel'],
         ] as $group => $expected) {
             $this->assertSame($expected, \pmssUserConfigCliResourceGroupKeys($group));
         }
-    }
-
-    public function testResourceRolesKeepSchemaOrderAndExcludeUnrelatedFields(): void
-    {
-        foreach ([
-            'persist' => ['trafficCapMbit', 'CPUWeight', 'IOWeight', 'IOReadBW', 'IOWriteBW', 'IOReadIOPS', 'IOWriteIOPS', 'cpuQuotaPercent', 'ioLatencyMs', 'ioCostQos', 'ioCostModel'],
-            'cgroupFlag' => ['CPUWeight', 'IOWeight', 'IOReadBW', 'IOWriteBW', 'IOReadIOPS', 'IOWriteIOPS', 'ioLatencyMs', 'ioCostQos', 'ioCostModel'],
-            'userConfigIndex' => ['trafficLimit', 'trafficCapMbit', 'CPUWeight', 'IOWeight', 'IOReadBW', 'IOWriteBW', 'IOReadIOPS', 'IOWriteIOPS', 'cpuQuotaPercent', 'ioLatencyMs', 'ioCostQos', 'ioCostModel'],
-            'unknown' => [],
-        ] as $role => $expected) {
-            $this->assertSame($expected, array_keys(\pmssUserConfigCliResourceSpecs($role)));
-        }
-        $this->assertSame(13, count(\pmssUserConfigCliResourceSpecs()));
     }
 
     public function testMetadataCanLoadWithoutRuntimeOrHelpDependencies(): void

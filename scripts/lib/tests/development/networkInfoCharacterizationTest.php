@@ -48,35 +48,15 @@ PHP, ['PMSS_NETWORK_SYS_CLASS_NET_DIR' => null]);
 
     public function testGlobalsStayAlignedWithHelperResults(): void
     {
-        $result = $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/networkInfo.php', 'echo json_encode(['
-            .'"link" => $link,'
-            .'"linkSpeed" => $linkSpeed,'
-            .'"detect" => detectPrimaryInterface(),'
-            .'"speed" => getLinkSpeed(detectPrimaryInterface()),'
-            .']);', [], '2>/dev/null', true);
+        // With no network config the globals come from the probes: the default route's interface and that interface's link speed.
+        $result = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('NetworkGlobalsFixture', ['scripts/lib/network/linkSpeed.php', 'scripts/lib/networkInfo.php'], <<<'PHP'
+function networkLoadConfig() { return null; }
+function file_get_contents($path) { return false; }
+function shell_exec($command) { return strpos($command, 'ethtool') !== false ? "Speed: 2500Mb/s\n" : "route9\n"; }
+PHP
+        ).'echo json_encode(["link" => $link, "linkSpeed" => $linkSpeed, "detect" => detectPrimaryInterface(), "speed" => getLinkSpeed(detectPrimaryInterface())]);',
+            ['PMSS_NETWORK_SYS_CLASS_NET_DIR' => null]);
 
-        $this->pmssAssertArraySubsetSame(['link' => $result['detect'], 'linkSpeed' => $result['speed']], $result);
-    }
-
-    public function testSetupNetworkKeepsConfiguredCapAndWarnsOnPhysicalSpeedDrift(): void
-    {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings(
-            'scripts/lib/network/uplink.php',
-            [
-                '$detectedLinkSpeed = getDetectedLinkSpeed($interface);',
-                'detected %s link speed %dMbit exceeds configured FireQOS speed %dMbit; keeping configured cap',
-            ]
-        );
-        $this->pmssAssertRepoFileContainsAndOmitsStrings(
-            'scripts/util/setupNetwork.php',
-            [
-                '$renderedIptables = networkIptablesRenderCommandSets($commands[\'filter\'], $commands[\'nat\'], $replacements);',
-                '$fireqosNetworkConfig[\'interface\'] = $interface;',
-                '$fireqosNetworkConfig[\'speed\'] = $linkSpeed;',
-            ],
-            [
-                '$networkConfig + [\'interface\' => $interface, \'speed\' => $networkConfig[\'speed\'] ?? $linkSpeed]',
-            ]
-        );
+        $this->assertSame(['link' => 'route9', 'linkSpeed' => 2500, 'detect' => 'route9', 'speed' => 2500], $result);
     }
 }

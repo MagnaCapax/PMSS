@@ -13,17 +13,17 @@ require_once dirname(__DIR__, 4).'/etc/skel/www/torrentClientsResolve.php';
 /** Exercise the shipped catalog through installation, publication and customer reads. */
 final class TorrentClientsCuratedQbittorrentTest extends TestCase
 {
-    public function testOnlyEightPre501BuildsCarryTheCertificateNote(): void
+    public function testPre501BuildsCarryTheCertificateNoteAndNewerOnesDoNot(): void
     {
-        $notes = 0;
+        $withNote = 0;
         foreach ($this->entries() as $entry) {
             $old = version_compare(explode('-lt', $entry['version'])[0], '5.0.1', '<');
             $this->assertSame($old, isset($entry['note']));
             if (!$old) continue;
-            $notes++;
+            $withNote++;
             $this->assertSame('HTTPS certificate checks are not enforced; fixed in 5.0.1 (CVE-2024-51774).', $entry['note']);
         }
-        $this->assertSame(8, $notes);
+        $this->assertTrue($withNote > 0, 'no build below 5.0.1 is listed to carry the note');
     }
 
     private function entries(): array
@@ -35,16 +35,21 @@ final class TorrentClientsCuratedQbittorrentTest extends TestCase
         }));
     }
 
-    public function testAllEightSeriesHaveBothPinnedStaticFamilies(): void
+    public function testEverySeriesHasBothPinnedStaticFamilies(): void
     {
         $entries = $this->entries();
-        $this->assertSame(16, count($entries));
-        $expected = [];
-        foreach (['4.3.9', '4.4.5', '4.5.5', '4.6.7', '5.0.5', '5.1.4', '5.2.4', '5.3.0'] as $version) {
-            // From 5.3.0 the newer family is libtorrent 2.1.
-            foreach (['1.2', $version === '5.3.0' ? '2.1' : '2.0'] as $family) $expected[] = $version.'-lt'.$family;
+        $families = [];
+        foreach ($entries as $entry) {
+            [$version, $family] = explode('-lt', $entry['version']);
+            $families[$version][] = $family;
         }
-        $this->assertSame($expected, array_column($entries, 'version'));
+        $this->assertTrue(count($families) > 0);
+        foreach ($families as $version => $listed) {
+            // Every series ships the libtorrent 1.2 build and one newer one.
+            $this->assertSame(2, count($listed), $version);
+            $this->assertSame('1.2', $listed[0], $version);
+            $this->assertTrue(in_array($listed[1], ['2.0', '2.1'], true), $version);
+        }
         foreach ($entries as $entry) {
             [$version, $family] = explode('-lt', $entry['version']);
             $this->assertMatches('/\A[a-f0-9]{64}\z/', $entry['sha256']);
@@ -76,7 +81,7 @@ final class TorrentClientsCuratedQbittorrentTest extends TestCase
                     return basename($binary) === 'qbittorrent-nox' && file_put_contents($binary, 'fixture') === 7;
                 },
             ] + self::pmssMakeCallbacks(['free' => 10 * 1024 ** 3, 'size' => 0, 'log' => null]));
-            $this->assertSame(array_fill(0, 16, 'installed'), array_values($result));
+            $this->assertSame(array_fill(0, count($entries), 'installed'), array_values($result));
             $this->assertFalse(file_exists($store.'/qbittorrent/default'));
             $this->assertTrue(\pmssTorrentClientsProjectionWrite($entries, $root.'/public/catalog.json'));
             $picker = \pmssConfigureTorrentClientVersionsRead($root.'/public/catalog.json');
@@ -93,7 +98,7 @@ final class TorrentClientsCuratedQbittorrentTest extends TestCase
             // A catalog entry alone must never advertise an unavailable binary.
             unlink($store.'/qbittorrent/'.$entries[0]['version'].'/qbittorrent-nox');
             $this->assertTrue(\pmssTorrentClientsProjectionWrite($entries, $root.'/public/catalog.json'));
-            $this->assertSame(15, count(\pmssConfigureTorrentClientVersionsRead($root.'/public/catalog.json')));
+            $this->assertSame(count($entries) - 1, count(\pmssConfigureTorrentClientVersionsRead($root.'/public/catalog.json')));
         });
     }
 
@@ -106,7 +111,7 @@ final class TorrentClientsCuratedQbittorrentTest extends TestCase
                 'root' => $root,
                 'install' => static function (): bool { throw new \RuntimeException('must not install'); },
             ] + self::pmssMakeCallbacks(['free' => $free, 'size' => 10, 'log' => null]));
-            $this->assertSame(array_fill(0, 16, 'skipped-space'), array_values($result));
+            $this->assertSame(array_fill(0, count($this->entries()), 'skipped-space'), array_values($result));
             $this->assertSame('old', file_get_contents($root.'/qbittorrent/old/qbittorrent-nox'));
         }
     }

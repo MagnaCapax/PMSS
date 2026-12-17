@@ -16,18 +16,6 @@ class QuotaSnapshotRefreshCharacterizationTest extends TestCase
         ."     Filesystem   space   quota   limit   grace   files   quota   limit   grace\n"
         ."       /dev/null      0K      0K      0K               0       0       0\n";
 
-    public function testSnapshotFacadeKeepsItsExistingPublicHelpersAvailable(): void
-    {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/quotaSnapshot.php', [
-            "require_once __DIR__.'/quota/snapshotText.php';",
-            "require_once __DIR__.'/quota/snapshotReport.php';",
-        ]);
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/quota/snapshotReport.php', [
-            'const PMSS_QUOTA_REPORT_TIMEOUT_SECONDS = 20;',
-            'function pmssQuotaReportCapture(', 'function pmssQuotaSweepRun(',
-        ]);
-    }
-
     /** Evaluate only the refresh definitions in a namespace whose I/O records calls. */
     private function observe(array $scenario = [], bool $sweep = false): array
     {

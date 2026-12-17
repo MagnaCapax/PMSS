@@ -13,6 +13,10 @@ class RootCronSystemdServicesGuardTest extends TestCase
             ['MAILTO=""', '/scripts/cron/systemdServicesGuard.php', '/var/log/pmss/systemdServicesGuard.log'],
             'root.cron should include: '
         );
-        $this->pmssAssertRepoFileSubstringCount($path, '/scripts/cron/systemdServicesGuard.php', 2, 'Expected guard to run @reboot and periodically');
+        // The guard runs once at boot and on a schedule.
+        preg_match_all('~^(\S.*)/scripts/cron/systemdServicesGuard\.php~m', $this->pmssReadRepoFile($path), $entries);
+        $boot = array_filter($entries[1], static function (string $prefix): bool { return strpos($prefix, '@reboot') === 0; });
+        $this->assertSame(1, count($boot), 'one @reboot entry');
+        $this->assertSame(1, count($entries[1]) - count($boot), 'one scheduled entry');
     }
 }

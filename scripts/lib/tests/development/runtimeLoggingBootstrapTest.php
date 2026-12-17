@@ -40,14 +40,17 @@ final class RuntimeLoggingBootstrapTest extends TestCase
     {
         $jsonPath = $this->pmssMakeTempPath('pmss-runtime-logmsg-', '.jsonl');
         $scriptName = __DIR__.'/runtime-logmsg-bootstrap.php';
-        $fallbackPath = '/tmp/'.basename($scriptName, '.php').'.log';
-        @unlink($fallbackPath);
+        // The primary log directory cannot be used (a plain file stands there), so the line lands in this test's own fallback directory.
+        $fallbackDir = $this->pmssMakeTempDir('pmss-runtime-logmsg-fallback-');
+        $blockedDir = $this->pmssWriteFile($this->pmssMakeTempPath('pmss-runtime-logmsg-blocked-'), 'plain file');
+        $fallbackPath = $fallbackDir.'/'.basename($scriptName, '.php').'.log';
 
         $result = $this->pmssRunRepoInlinePhpRequireJson(
             'scripts/lib/runtime.php',
             'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).'; $_SERVER["SCRIPT_NAME"] = '.var_export($scriptName, true).'; '
             .'$jsonPath = '.var_export($jsonPath, true).'; '
             .'$GLOBALS["PMSS_JSON_LOG_PATH"] = null; '
+            .'$GLOBALS["PMSS_LOGMSG_DEFAULTS"] = ["dir" => '.var_export($blockedDir, true).', "fallback_dir" => '.var_export($fallbackDir, true).']; '
             .'[, $stdout] = pmssTestingStdoutCapture("logmsg", ["runtime wrapper line"]); '
             .'echo json_encode(['
             .'"stdout" => $stdout, '
@@ -59,8 +62,6 @@ final class RuntimeLoggingBootstrapTest extends TestCase
                 'PMSS_JSON_LOG' => $jsonPath,
             ])
         );
-
-        @unlink($fallbackPath);
 
         $this->assertEquals("runtime wrapper line\n", $result['stdout']);
         $this->assertEquals(0, $result['json_lines']);

@@ -23,16 +23,6 @@ class DpkgBaselineApplySafetyTest extends TestCase
         }
     }
 
-    public function testLegacyMediaAreaPurgeAndHoldStayInsidePresenceGuard(): void
-    {
-        $this->pmssAssertRepoFileMatches(
-            'scripts/lib/update/environment.php',
-            '~if \(pmssDpkgStatusIndicatesPresent\(pmssRepoMediaareaDpkgStatus\(\)\)\) \{\s*'
-            .'runStep\(\'Purging legacy MediaArea package\'.*?;\s*'
-            .'runStep\(\'Holding legacy MediaArea package to block reinstalls\'.*?;\s*\}~s'
-        );
-    }
-
     public function testLegacyMediaAreaStatusQueryReachesDpkgWithItsFormat(): void
     {
         // The real command runs through sh; a stub dpkg-query answers only when it receives the literal ${Status} format.
@@ -45,6 +35,37 @@ class DpkgBaselineApplySafetyTest extends TestCase
             $this->assertSame('install ok installed', $status);
             $this->assertTrue(\pmssDpkgStatusIndicatesPresent($status), 'an installed repo-mediaarea must reach the purge and hold');
         });
+    }
+
+    public function testLegacyMediaAreaPurgeAndHoldRunOnlyWhenThePackageIsPresent(): void
+    {
+        foreach (['install ok installed', 'install ok half-installed', 'deinstall ok config-files'] as $status) {
+            $steps = $this->legacyMediaAreaPruneSteps($status);
+            $this->assertSame(['Purging legacy MediaArea package', 'Holding legacy MediaArea package to block reinstalls'],
+                array_values(array_intersect(array_column($steps, 0), ['Purging legacy MediaArea package', 'Holding legacy MediaArea package to block reinstalls'])), $status);
+            $commands = array_column($steps, 1, 0);
+            $this->assertStringContainsString('purge -y repo-mediaarea', $commands['Purging legacy MediaArea package'], $status);
+            $this->assertStringContainsString('apt-mark hold repo-mediaarea', $commands['Holding legacy MediaArea package to block reinstalls'], $status);
+        }
+        foreach (['', '   ', 'unknown ok not-installed'] as $status) {
+            $steps = array_column($this->legacyMediaAreaPruneSteps($status), 0);
+            $this->assertSame([], array_values(array_intersect($steps, ['Purging legacy MediaArea package', 'Holding legacy MediaArea package to block reinstalls'])), 'status "'.$status.'"');
+            // The rest of the cleanup still runs for a host that never had the package.
+            $this->assertTrue(in_array('Removing cached MediaArea packages', $steps, true), 'status "'.$status.'"');
+        }
+    }
+
+    /** @return array<int,array{0:string,1:string}> the steps the legacy MediaArea prune ran for a package state, with every command recorded and none run */
+    private function legacyMediaAreaPruneSteps(string $dpkgStatus): array
+    {
+        return $this->pmssRunInlinePhpJson('namespace MediaAreaPruneFixture;'
+            .'$GLOBALS["steps"] = []; $GLOBALS["status"] = '.var_export($dpkgStatus, true).';'
+            .'function shell_exec($command) { return $GLOBALS["status"]; }'
+            // The backup-copy cleanup reads a real apt directory; nothing is listed, so nothing can be removed.
+            .'function glob($pattern, $flags = 0) { return []; }'
+            .'function runStep($description, $command, $skipExitCodes = []) { $GLOBALS["steps"][] = [$description, $command]; return 0; }'
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/environment.php', 'MediaAreaPruneFixture')
+            .'pmssPruneLegacyMediaArea(); echo json_encode($GLOBALS["steps"]);');
     }
 
     public function testDpkgSelectionSanitizerKeepsBaselinePolicySnapshot(): void
@@ -211,50 +232,37 @@ class DpkgBaselineApplySafetyTest extends TestCase
         $this->assertSame(null, $this->pmssFindProfileCommand('Cleaning unit-test temp dir'));
     }
 
-    public function testWriteSanitisedDpkgSelectionsTempFileFailurePathOnlyWhenHelperExists(): void
+    public function testWriteSanitisedDpkgSelectionsTempFileFailsClosedWhenTmpdirIsNotADirectory(): void
     {
-        $this->pmssSkipUnlessFunctionExists('pmssWriteSanitisedDpkgSelectionsTempFile');
-
-        $blockedPath = $this->pmssMakeReadableTempPath('pmss-dpkg-blocked-', 'tmpdir');
-        [$path, $output] = $this->pmssCaptureStdout(function (): ?string {
-            return \pmssWriteSanitisedDpkgSelectionsTempFile(["delta\tinstall"]);
-        }, ['TMPDIR' => $blockedPath]);
-
-        if ($path === null) {
-            $this->assertStringContainsString(
-                'Unable to create temporary file for sanitized dpkg selections baseline',
-                $output
-            );
-            return;
+        // PHP reads TMPDIR once per process, so each case runs in its own process: no staging directory exists, so no path is returned.
+        $plainFile = $this->pmssMakeReadableTempPath('pmss-dpkg-blocked-', 'tmpdir');
+        foreach ([$plainFile, $plainFile.'-missing'] as $tmpdir) {
+            $result = $this->stagingRun($tmpdir, 'ob_start(); $path = pmssWriteSanitisedDpkgSelectionsTempFile(["delta\tinstall"]); '
+                .'echo json_encode(["path" => $path, "output" => ob_get_clean()]);');
+            $this->assertSame(null, $result['path'], $tmpdir);
+            $this->assertStringContainsString('Unable to create temporary file for sanitized dpkg selections baseline', $result['output']);
         }
-
-        $this->assertTrue(is_string($path) && $path !== '', 'Expected helper to return a temporary path or null');
-        @unlink($path);
     }
 
-    public function testApplyDpkgSelectionsBlockedTmpdirBehaviorMatchesCurrentBaseline(): void
+    public function testApplyDpkgSelectionsRefusesWhenTheSanitizedBaselineCannotBeStaged(): void
     {
-        $blockedPath = $this->pmssMakeReadableTempPath('pmss-dpkg-apply-fail-', 'tmpdir');
-        $this->pmssResetRuntimeProfile();
-        [$result, $output] = $this->pmssCaptureStdout(function (): bool {
-            return \pmssApplyDpkgSelections(12, true);
-        }, ['TMPDIR' => $blockedPath, 'PMSS_DRY_RUN' => '1']);
-        $applyCommand = $this->pmssFindProfileCommand('Applying dpkg selection baseline');
-        $installCommand = $this->pmssFindProfileCommand('Installing packages from selection baseline');
-
-        if ($result === false) {
-            $this->assertStringContainsString(
-                'Refusing to apply raw dpkg selections baseline after sanitized baseline staging failed',
-                $output
-            );
-            $this->assertSame(null, $applyCommand);
-            $this->assertSame(null, $installCommand);
-            return;
+        // The raw baseline is never applied in its place: no set-selections and no install step is started.
+        $result = $this->stagingRun($this->pmssMakeReadableTempPath('pmss-dpkg-apply-fail-', 'tmpdir'),
+            'ob_start(); $result = pmssApplyDpkgSelections(12, true); $output = ob_get_clean();'
+            .'$steps = array_map(static function ($entry) { return (string) ($entry["description"] ?? ""); }, $GLOBALS["PMSS_PROFILE"] ?? []);'
+            .'echo json_encode(["result" => $result, "output" => $output, "steps" => $steps]);');
+        $this->assertSame(false, $result['result']);
+        $this->assertStringContainsString('Refusing to apply raw dpkg selections baseline after sanitized baseline staging failed', $result['output']);
+        foreach ($result['steps'] as $step) {
+            $this->assertFalse(strpos($step, 'Applying dpkg selection baseline') !== false || strpos($step, 'Installing packages from selection baseline') !== false, $step);
         }
+    }
 
-        $this->assertTrue($result, 'Expected either fail-closed or staged baseline fallback behavior');
-        $this->assertTrue(is_string($applyCommand) && $applyCommand !== '');
-        $this->assertTrue(is_string($installCommand) && $installCommand !== '');
+    /** Run PHP code against the dpkg baseline helpers in a fresh process with TMPDIR set, in dry-run mode. */
+    private function stagingRun(string $tmpdir, string $body): array
+    {
+        return $this->pmssRunInlinePhpJson('require_once '.var_export(dirname(__DIR__, 2).'/update/environment.php', true).'; '.$body,
+            ['TMPDIR' => $tmpdir, 'PMSS_DRY_RUN' => '1']);
     }
 
     public function testApplyDpkgSelectionsDryRunProfilesCommandsAndCleansTempFile(): void

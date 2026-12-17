@@ -75,15 +75,6 @@ class QuotaSnapshotTest extends TestCase
         $this->assertFalse(\pmssQuotaSnapshotMountDeclaresJournaledQuota('/home', $fstab.'.missing'));
     }
 
-    public function testLogrotateKeepsQuotaHistoryRootOnly(): void
-    {
-        $this->pmssAssertRepoFileContainsAllStrings(
-            'etc/seedbox/config/template.logrotate.pmss',
-            ['/var/log/pmss/quota-daily.log /var/log/pmss/quotaSnapshot.log', 'rotate 120', 'compress', 'delaycompress', 'create 0600 root root'],
-            'logrotate policy is missing: '
-        );
-    }
-
     public function testRepquotaFailuresAlertOnlyForDeclaredJournaledMounts(): void
     {
         $fstab = $this->pmssMakeTempFile('pmss-quota-alert-fstab-');

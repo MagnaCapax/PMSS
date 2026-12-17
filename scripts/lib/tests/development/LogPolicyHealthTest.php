@@ -111,12 +111,7 @@ class LogPolicyHealthTest extends TestCase
 
     public function testCronDeliveryAndRetentionAreWiredToTheReadOnlyCollector(): void
     {
-        $this->pmssAssertRepoFileContainsString('etc/seedbox/config/root.cron',
-            '0 6,18 * * *   root    /usr/bin/php /scripts/cron/logPolicyHealthSnapshot.php');
+        $this->pmssAssertRepoFileMatches('etc/seedbox/config/root.cron', '~^0 6,18 \* \* \*\s+root\s+/usr/bin/php /scripts/cron/logPolicyHealthSnapshot\.php~m');
         $this->pmssAssertRepoFileContainsString('etc/seedbox/config/template.logrotate.pmss', '/var/log/pmss/log-policy-health.jsonl');
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/cron/logPolicyHealthSnapshot.php', [
-            'pmssPrepareCliEntrypoint(true)', 'pmssLogWritePathIsSafe($path)',
-            'pmssJsonLineAppend($path, pmssLogPolicyHealthCollect())',
-        ]);
     }
 }

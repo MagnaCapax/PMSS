@@ -32,48 +32,33 @@ PHP,
         $this->assertStringContainsString('pmssRunAndLog refused invalid username', $result['output']);
     }
 
-    public function testUserMaintenanceSourceContractsStayWired(): void
+    public function testDockerHelpersRefuseAnInvalidUsernameBeforeAnyCommand(): void
     {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/update/userMaintenance.php', [
-            "require_once __DIR__.'/users/docker.php';",
-            'Processed %d of %d users',
-            "'empty username entry' : 'invalid username'",
-            "Account '%s' skipped during environment refresh: %s",
-            "'event'     => 'user_maintenance_summary'",
-            "'processed' => ", "'skipped' => ",
-            'pmssUserMaintenanceAccountRefresh(',
-        ]);
-        $this->pmssAssertRepoFileContract('scripts/lib/update/users/maintenanceAccount.php', [
-            'required' => [
-                '$environmentReason = null;',
-                "if (!pmssUpdateUserEnvironment(\$userTrim, \$rutorrentIndexSha, \$environmentReason)) {",
-                "\$environmentMessage = 'user environment convergence failed';",
-                "\$environmentMessage .= ': '.\$environmentReason;",
-                "throw new RuntimeException(\$environmentMessage);",
-            ],
-            'ordered' => [[
-                'needles' => [
-                    "if (!pmssUpdateUserEnvironment(\$userTrim, \$rutorrentIndexSha, \$environmentReason)) {",
-                    'pmssUserRefreshMarkDone($userTrim, $refreshSignature);',
-                ],
-                'missingPrefix' => 'Missing convergence/marker phase: ',
-                'orderPrefix' => 'Convergence marker order changed at: ',
-            ]],
-        ]);
-        $this->pmssAssertRepoFileContainsString('scripts/lib/update/users/docker.php',
-            "pmssUserMaintenanceUsernameAllowed(\$user, 'pmssEnsureLingerAndDocker')");
-        $this->pmssAssertRepoFileContainsString('scripts/lib/update/users/dockerCommands.php',
-            "pmssUserMaintenanceUsernameAllowed(\$user, 'pmssRunAndLog')");
-        $this->pmssAssertRepoFileContainsString('scripts/lib/update/users/dockerInstall.php',
-            "pmssUserMaintenanceUsernameAllowed(\$user, 'pmssEnsureRootlessDockerInstalled')");
-        $this->pmssAssertRepoFileContainsString('scripts/lib/update/users/dockerDependencies.php',
-            "pmssUserMaintenanceUsernameAllowed(\$user, 'pmssEnsureDockerDependencies')");
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/util/update-step2.php', [
-            '$userMaintenanceSummary = pmssRunProfiledCallable(\'Updating all user environments\'',
-            'pmssUpdateStep2HandleUserMaintenanceSummary($userMaintenanceSummary);',
-        ]);
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/update/users/permissions.php', [
-            'PMSS_USER_PERMISSIONS_TIMEOUT', 'pmssCommandWithTimeout', "'-c3'", 'RuntimeException',
-        ]);
+        // The three Docker helpers take a name that may reach a shell: an invalid one is refused with a log line and no command starts.
+        $repoRoot = $this->pmssRepoRoot();
+        $bin = $this->pmssMakeTempDir('pmss-user-maintenance-bin-');
+        $calls = $bin.'/calls';
+        foreach (['loginctl', 'systemctl', 'usermod', 'sudo', 'runuser', 'su', 'machinectl', 'dockerd-rootless-setuptool.sh', 'curl', 'docker'] as $tool) {
+            $this->pmssWriteExecutableFile($bin.'/'.$tool, "#!/usr/bin/env bash\necho ".$tool." \"\$*\" >> ".escapeshellarg($calls)."\n");
+        }
+        $result = $this->pmssRunInlinePhpJson(sprintf(
+            <<<'PHP'
+$repoRoot = %s;
+putenv('PMSS_TEST_MODE=1');
+require $repoRoot.'/scripts/lib/update/userMaintenance.php';
+require $repoRoot.'/scripts/lib/testing/outputFixture.php';
+$rows = [];
+foreach (['pmssEnsureLingerAndDocker', 'pmssEnsureRootlessDockerInstalled', 'pmssEnsureDockerDependencies'] as $helper) {
+    [, $rows[$helper]] = pmssTestingStdoutCapture($helper, ['bad;name']);
+}
+echo json_encode($rows);
+PHP,
+            var_export($repoRoot, true)
+        ), ['PATH' => $bin.':'.getenv('PATH')]);
+
+        foreach (['pmssEnsureLingerAndDocker', 'pmssEnsureRootlessDockerInstalled', 'pmssEnsureDockerDependencies'] as $helper) {
+            $this->assertStringContainsString($helper.' refused invalid username', $result[$helper], $helper);
+        }
+        $this->assertFalse(file_exists($calls), 'a command started for an invalid name: '.(string) @file_get_contents($calls));
     }
 }

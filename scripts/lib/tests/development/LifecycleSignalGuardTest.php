@@ -127,52 +127,67 @@ PHP;
 
     public function testEveryCallerAsksBeforeItsFirstChange(): void
     {
-        $guard = 'pmssUserLifecycleRequireSignalSafe(';
-        $terminate = $this->pmssReadRepoExecutableSource('scripts/terminateUser.php');
-        $this->assertOrderedStrings([
-            '$knownUsers =',
-            "pmssUserLifecycleRequireSignalSafe('terminate', \$username, \$resume);",
-            "if (\$continue == 'N')",
-            "'expire_account_before_kill'",
-            "'kill_processes_initial'",
-            "'kill_processes_retry'",
-            'pmssTerminateUserInitialRemovalSteps($username, $uid)',
-        ], $terminate);
-        $suspend = $this->pmssReadRepoExecutableSource('scripts/suspend.php');
-        $this->assertOrderedStrings([
-            'pmssUserLifecycleRequireUserRoots(',
-            "pmssUserLifecycleRequireSignalSafe('suspend', \$username);",
-            'pmssUserLifecycleSetSuspendedState(',
-            "'lock_account'",
-            "'set_expiry'",
-            "'kill_processes'",
-            'function pmssSuspendExpireAndKill(',
-            "'kill_processes_after_expiry'",
-        ], $suspend);
-        $recreate = $this->pmssReadRepoExecutableSource('scripts/recreateUser.php');
-        $this->assertOrderedStrings([
-            '$passwd = pmssUserAccountLookup($userName);',
-            "pmssUserLifecycleRequireSignalSafe('recreate', \$userName);",
-            'pmssLockFileAcquire(',
-            'pmssRecreateMoveTopDirectory($backupDir, $supersededBackup)',
-            "'pkill -9 -u '",
-        ], $recreate);
-        $orphan = $this->pmssReadRepoExecutableSource('scripts/lib/user/add/orphanCleanup.php');
-        $this->assertOrderedStrings([
-            'pmssUserLifecycleSignalRefusal($userName, true)',
-            "'killall -9 -u '",
-            "'userdel -r '",
-        ], $orphan);
-        // One decision per run, never a second spelling of it in a caller.
-        foreach (['scripts/terminateUser.php', 'scripts/suspend.php', 'scripts/recreateUser.php'] as $path) {
-            $this->assertSame(1, substr_count($this->pmssReadRepoExecutableSource($path), $guard), $path);
+        // Run each lifecycle script with the name root, which resolves to uid 0: it must stop with the guard's refusal, before any
+        // usermod, signal or userdel. The commands that make changes are recorded stand-ins (a real kill here would end the run).
+        $message = 'not a customer account (uid_out_of_range)';
+        $bin = $this->pmssMakeTempDir('pmss-lifecycle-guard-bin-');
+        $calls = $bin.'/calls';
+        foreach (['killall', 'pkill', 'userdel', 'usermod', 'su', 'runuser', 'useradd'] as $tool) {
+            $this->pmssWriteExecutableFile($bin.'/'.$tool, "#!/usr/bin/env bash\necho ".$tool." \"\$*\" >> ".escapeshellarg($calls)."\n");
         }
-        $this->assertSame(1, substr_count($orphan, 'pmssUserLifecycleSignalRefusal('));
+        $env = ['PATH' => $bin.':'.getenv('PATH'), 'PMSS_SKIP_HOME_MOUNT_CHECK' => '1'];
+
+        $recreate = $this->pmssExecShellCommand($this->pmssBuildArgvCommand([PHP_BINARY, $this->pmssRepoPath('scripts/recreateUser.php'), 'root', '1000', '10']), $env);
+        $this->assertSame(1, $recreate['rc'], $recreate['output']);
+        $this->assertStringContainsString('Refusing to recreate root: '.$message, $recreate['output']);
+
+        foreach (['suspend', 'terminate'] as $action) {
+            $changes = $this->pmssMakeTempPath('pmss-lifecycle-guard-changes-');
+            $run = $this->pmssExecInlinePhp($this->lifecycleCallerScript($action, $changes, true), $env);
+            $this->assertSame(1, $run['rc'], $action.': '.$run['output']);
+            $this->assertStringContainsString('Refusing to '.$action.' root: '.$message, $run['output'], $action);
+            $this->assertSame('[]', (string) file_get_contents($changes), $action.' made a change before the guard');
+        }
+        // The same suspend run without the guard does reach its changes, so an empty record above means the guard stopped it.
+        $changes = $this->pmssMakeTempPath('pmss-lifecycle-guard-changes-');
+        $this->pmssExecInlinePhp($this->lifecycleCallerScript('suspend', $changes, false), $env);
+        $this->assertStringContainsString('lock_account', (string) file_get_contents($changes));
+        $this->assertFalse(file_exists($calls), 'a usermod, signal or userdel command was started: '.(string) @file_get_contents($calls));
     }
 
-    public function testFacadeLoadsTheGuardAndTheTerminateBuildersUseTheSameFloor(): void
+    /** A lifecycle script's own source run for the name root, with its collaborators outside the guard stood in; $withGuard false leaves the guard a no-op. */
+    private function lifecycleCallerScript(string $action, string $changesFile, bool $withGuard): string
     {
-        $this->pmssAssertRepoFileContainsString('scripts/lib/userLifecycle.php', "'user/lifecycleSignalGuard.php'");
+        $source = $this->pmssReadRepoFile($action === 'suspend' ? 'scripts/suspend.php' : 'scripts/terminateUser.php');
+        $source = preg_replace('/^(require_once|pmssRequireRelativeFiles\\().*;\n/m', '', substr($source, strpos($source, '<?php') + 5));
+        $script = 'namespace { $GLOBALS["changes"] = []; register_shutdown_function(static function () { file_put_contents('.var_export($changesFile, true).', json_encode($GLOBALS["changes"])); });';
+        foreach (['user/identity.php', 'runtime/cli.php', 'user/userFilesystem.php'] as $lib) {
+            $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/'.$lib), true).';';
+        }
+        $script .= ($withGuard ? 'require_once '.var_export($this->pmssRepoPath('scripts/lib/user/lifecycleSignalGuard.php'), true).';' : '')
+            .'function pmssUserLifecycleContextLogStatusMessage($action, $phase, $user, $status, $message, $extra = []) {} }';
+        // The script's own calls resolve in this namespace first, where the stand-ins live; library functions stay the real ones.
+        $script .= 'namespace LifecycleCallerFixture {'.($withGuard ? '' : 'function pmssUserLifecycleRequireSignalSafe($action, $user, $allowMissing = false) {}').<<<'PHP'
+function pmssUserLifecycleContextLog($action, $phase, $user, $extra = []) {}
+function pmssStdoutHeartbeatStartForStdout() {}
+function pmssRequireHomeMounted($name) {}
+function pmssUserLifecycleRequireUserRoots($argv, $name, $action) {
+    return ['username' => 'root', 'homeDir' => '/home/root', 'activeRoot' => '/home/root/www', 'disabledRoot' => '/home/root/www-disabled'];
+}
+function pmssUserLifecycleRequireWebRootState($action, $user, $home, $active, $disabled) { return ['activeRootExists' => true, 'disabledRootExists' => false]; }
+function pmssUserLifecycleContextLogHomeInfo($action, $phase, $user, $home) {}
+function pmssUserLifecycleSetSuspendedState($user, $state) { $GLOBALS['changes'][] = 'suspended_state'; }
+function pmssUserLifecycleRunSteps($action, $user, $steps, $dryRun) { foreach ($steps as $step) { $GLOBALS['changes'][] = $step[0]; } return []; }
+function pmssUserLifecycleStep($action, $user, $label, $command, $dryRun) { $GLOBALS['changes'][] = $label; return 0; }
+function pmssAccountPathRun($user, $home, $paths, $command) { $GLOBALS['changes'][] = 'account_path_run'; return false; }
+function pmssManagedHomeUsersList() { return ['root']; }
+function is_dir($path) { return $path === '/home/root' || \is_dir($path); }
+PHP;
+        return $script.'$argv = ["'.$action.'", "--confirm", "root"]; $argc = 3; '.$source.' }';
+    }
+
+    public function testTerminateBuildersRefuseSystemUidsAtTheSameFloor(): void
+    {
         $this->assertSame(1000, PMSS_ACCOUNT_UID_FLOOR);
         // A system uid fails the step builders too, not only the guard (they ran after the first kills before).
         foreach ([1, 999, 0] as $uid) {

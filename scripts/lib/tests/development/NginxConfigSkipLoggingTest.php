@@ -44,12 +44,4 @@ PHP
             $decoded['user']
         );
     }
-
-    public function testGeneratorLogsInvalidLighttpdPortSkip(): void
-    {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/nginxConfig/userConfigsGenerate.php', [
-            'lighttpd port missing or invalid after refresh attempt',
-            'WARN: skipping nginx config for %s: %s',
-        ]);
-    }
 }

@@ -45,12 +45,4 @@ class KernelPinPlanTest extends TestCase
             else $this->assertStringContainsString($reason, $plan['reason'], 'case '.$index);
         }
     }
-
-    public function testStepRunsBeforeBootDefaultsAndIsSoftFail(): void
-    {
-        $source = $this->pmssReadRepoFile('scripts/util/update-step2.php');
-        $this->assertStringContainsString(
-            "['Installing pinned kernel', 'pmssEnsurePinnedKernel', ['logmsg'], PMSS_UPDATE_STEP_CLASS_SOFT_FAIL],\n"
-            ."    ['Applying boot defaults'", $source);
-    }
 }

@@ -2,6 +2,9 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/update.php';
+require_once dirname(__DIR__, 2).'/update/users.php';
+require_once dirname(__DIR__, 2).'/user/torrentPort.php';
 require_once dirname(__DIR__, 2).'/torrentClients/identity.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/scriptsIncAppProcess.php';
 
@@ -49,6 +52,34 @@ final class QbittorrentNativeIsolationTest extends TestCase
             };
             $this->assertSame(1, \pmssTorrentClientNativeStop('fixtur01', 'qbittorrent', $signal, $ops));
             $this->assertSame([[101, $signal]], $signals);
+        }
+    }
+
+    public function testPortRepairStopsTheNativeClientAndLeavesAContainerAlone(): void
+    {
+        // Process 102 runs in the account's own container: same user and process name, another binary.
+        foreach (['exits' => [[101, 15]], 'hangs' => [[101, 15], [101, 9]]] as $case => $expected) {
+            $root = $this->pmssMakeTempDir('pmss-qbt-port-repair-');
+            $user = 'user'.bin2hex(random_bytes(2));
+            $this->pmssTrackEnvOverrides(['PMSS_HOME_DIR' => $root]);
+            $conf = $this->pmssWriteFile($root.'/'.$user.'/.config/qBittorrent/qBittorrent.conf', "[Preferences]\nWebUI\\Port=12345\n");
+            $this->pmssWriteFile($root.'/'.$user.'/.qbittorrentPort', "45678\n");
+            $alive = [101 => true, 102 => true];
+            $signals = [];
+            $ops = [
+                'pids' => static function () use (&$alive): array { return array_keys($alive); },
+                'signal' => static function (int $pid, int $value) use (&$alive, &$signals, $case): bool {
+                    $signals[] = [$pid, $value];
+                    if ($case === 'exits' || $value === 9) unset($alive[$pid]);
+                    return true;
+                },
+                'pause' => static function (): void {},
+                'attempts' => 2,
+            ] + $this->identityOps([101 => '/usr/bin/qbittorrent-nox', 102 => '/app/qbittorrent-nox']);
+            $this->assertTrue(\pmssQbittorrentPortEnsure($user, $root.'/'.$user, null, $ops), $case);
+            $this->assertSame($expected, $signals, $case);
+            $this->assertSame([102], array_keys($alive), $case);
+            $this->assertStringContainsString("WebUI\\Port=45678\n", (string) file_get_contents($conf), $case);
         }
     }
 
@@ -100,16 +131,12 @@ final class QbittorrentNativeIsolationTest extends TestCase
         // These entry points have no process-injection seam; check their executable delegation only.
         $sites = [
             'scripts/changePw.php' => "pmssTorrentClientNativeStop(\$username, 'qbittorrent', 9);",
-            'scripts/lib/user/torrentPort.php' => "pmssTorrentClientNativeStopWithGrace(\$user, 'qbittorrent');",
             'scripts/lib/user/qbittorrentThrottleWatchdog.php' => "pmssTorrentClientNativeStop(\$user, 'qbittorrent', 15);",
             'etc/skel/www/qbittorrent.php' => "pmssCustomerNativeStop(pmssCustomerManagedAppDefinitions()['qBittorrent']['binaries']);",
         ];
         foreach ($sites as $path => $call) {
             $this->assertStringContainsAndOmitsStrings([$call], ['killall', 'pkill'], $this->pmssReadRepoExecutableSource($path), $path);
         }
-        // The port repair's grace stop must still signal through the scoped identity stop, TERM first and KILL last.
-        $this->pmssAssertRepoFileContainsString('scripts/lib/torrentClients/identity.php',
-            'return pmssTorrentClientNativeStop($user, $client, $signal); };');
         $this->pmssAssertRepoFileContainsString('scripts/lib/user/watchdog.php',
             'pmssUserWatchdogTerminateProcesses($username, $processNames, 9);');
         $this->pmssAssertRepoFileContainsString('scripts/lib/user/qbittorrentWatchdog.php',

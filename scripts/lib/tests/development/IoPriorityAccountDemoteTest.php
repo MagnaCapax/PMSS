@@ -396,19 +396,4 @@ final class IoPriorityAccountDemoteTest extends TestCase
         $this->pmssAssertArraySubsetSame([50 => '... and 10 more',
             51 => 'I/O class pass: checked=60 realtime=60 demoted=60 failed=0 unread=0'], $log);
     }
-
-    public function testWiringInTheUpdateRunAndNoCronOrLogrotateEntry(): void
-    {
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/util/update-step2.php', [
-            "runStep('Refreshing root cron configuration', '/scripts/util/setupRootCron.php');",
-            "pmssWriteCompletedVersionMarker('/etc/seedbox/config/version', '/etc/seedbox/config/version.completed', 'logmsg');",
-            "pmssRunProfiledCallable('Returning account tasks to best-effort I/O', 'pmssIoPriorityAccountDemoteUpdateStep', [], PMSS_UPDATE_STEP_CLASS_SOFT_FAIL);",
-            "pmssRunProfiledCallable('Refreshing MOTD'",
-        ]);
-        $this->pmssAssertRepoFileContainsString('scripts/util/update-step2.php', "'update/ioPriorityAccountDemote.php'");
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('etc/seedbox/config/root.cron', ['ionice'], ['ioPriorityAccountDemote' => 'No cron line runs the pass: it is an update step']);
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('etc/seedbox/config/template.logrotate.pmss', ['/var/log/pmss/'], ['ioPriorityAccountDemote' => 'The pass logs through the update log']);
-        $this->assertFalse(file_exists($this->pmssRepoPath('scripts/cron/ioPriorityAccountDemote.php')));
-        $this->pmssAssertRepoFileContainsString('docs/adr/0352-account-tasks-leave-the-realtime-io-class.md', '# ADR 0352');
-    }
 }

@@ -39,11 +39,34 @@ class DistUpgradeAptResultTest extends FunctionObservationTestCase
 
     public function testDistUpgradeChecksTheReachedReleaseBeforeContinuing(): void
     {
-        // os-release is cached per run; the check must read the file again after apt has replaced it.
-        $this->pmssAssertRepoFileMatches(
-            'scripts/lib/update/distUpgrade.php',
-            '~\$aptOk = pmssExecuteUpgrade\(\);\s*pmssResetOsReleaseCache\(\);\s*\$reached = getDistroVersion\(\);\s*if \(!\$aptOk \|\| \$reached !== \$next\) \{\s*//[^\n]*\n\s*pmssEnsureInitrdAfterDistUpgrade\(\);.*?return 1;\s*\}\s*pmssEnsureInitrdAfterDistUpgrade\(\);~s'
-        );
+        // os-release is cached per run; the check must read the file again after apt has replaced it, and stop unless Debian 12 was reached.
+        foreach ([
+            // [apt reports success, release in os-release after apt] => [exit code, boot readiness reached]
+            'upgraded' => [true, '12', 0, true],
+            'apt succeeded but the release did not change' => [true, '11', 1, false],
+            'apt failed although the release file now says 12' => [false, '12', 1, false],
+        ] as $scenario => [$aptOk, $onDisk, $rc, $finished]) {
+            $run = $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('DistUpgradeReachedRelease', ['pmssRunDistUpgrade'],
+                '$GLOBALS["aptOk"] = '.var_export($aptOk, true).'; $GLOBALS["onDisk"] = '.var_export($onDisk, true).';'
+                .'$GLOBALS["disk"] = "11"; $GLOBALS["cache"] = null; $GLOBALS["events"] = [];'
+                .'function requireRoot() {} function getDistroName() { return "debian"; }'
+                .'function getDistroVersion() { return $GLOBALS["cache"] ?? ($GLOBALS["cache"] = $GLOBALS["disk"]); }'
+                .'function pmssResolveTargetVersion($target) { return "12"; }'
+                .'function pmssResolveDistUpgradeStep($current, $max) { return ["action" => "upgrade", "from" => "11", "to" => "12", "message" => ""]; }'
+                .'function pmssExecuteUpgrade() { $GLOBALS["disk"] = $GLOBALS["onDisk"]; return $GLOBALS["aptOk"]; }'
+                .'function pmssResetOsReleaseCache() { $GLOBALS["cache"] = null; }'
+                .'function logMessage($message) {}'
+                .'function pmssEnsureInitrdAfterDistUpgrade() { $GLOBALS["events"][] = "initrd"; }'
+                .'function pmssVerifyDistUpgradeBootReadiness() { $GLOBALS["events"][] = "boot-readiness"; }'
+                .'function pmssRemoveLegacyWireguardDkms($from, $to) {} function pmssRewriteSources($from, $to) {} function pmssEnsureLibcryptBeforeUpgrade($from, $to) {}'
+                .'function pmssRepairNginxAfterDistUpgrade() {} function pmssEnsureFuseOverlayfsAfterDistUpgrade($next) {} function pmssRepairDockerRootlessAfterDistUpgrade($next) {}'
+                .'function pmssEnsureBootDefaults(...$arguments) {}', [])
+                .'echo json_encode(["rc" => pmssRunDistUpgrade("12"), "events" => $GLOBALS["events"]]);');
+            $this->assertSame($rc, $run['rc'], $scenario);
+            $this->assertSame($finished, in_array('boot-readiness', $run['events'], true), $scenario);
+            // A stopped upgrade still leaves a bootable kernel behind.
+            $this->assertSame(!$finished, in_array('initrd', $run['events'], true) && $run['rc'] === 1, $scenario);
+        }
     }
 
     public function testAptStepsGetTheirOwnDeadlineAndRestoreTheCallersOne(): void

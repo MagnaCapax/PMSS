@@ -1,7 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once __DIR__.'/../../cgroup/policy.php';
 require_once __DIR__.'/../../cgroup/ioCeilingHistory.php';
 
@@ -11,7 +11,7 @@ require_once __DIR__.'/../../cgroup/ioCeilingHistory.php';
  * @license GPL-3.0-only
  * @author PMSS Team
  */
-class CgroupReadIopsDerivationTest extends TestCase
+class CgroupReadIopsDerivationTest extends LibraryFixtureTestCase
 {
     private function policy(array $extra = []): array
     {
@@ -207,6 +207,90 @@ class CgroupReadIopsDerivationTest extends TestCase
         }
     }
 
+    public function testDirectCycleDerivesOnlyTheReadLimitAndLeavesAccountConfigsAlone(): void
+    {
+        $dir = $this->pmssMakeTempDir('pmss-iops-cycle-configs-');
+        // fixtur01 has a write limit and no read limit; fixtur02 has an explicit read limit and no write limit.
+        $this->pmssWriteFile($dir.'/fixtur01.json', json_encode(['IOWriteIOPS' => '/home:300', 'resourceIOPSReadMax' => 5000]));
+        $this->pmssWriteFile($dir.'/fixtur02.json', json_encode(['IOReadIOPS' => '/home:77', 'resourceIOPSReadMax' => 5000]));
+        $before = [md5_file($dir.'/fixtur01.json'), md5_file($dir.'/fixtur02.json')];
+
+        $row = $this->directCycle($dir);
+
+        $base = '/sys/fs/cgroup/blkio/user.slice/user-';
+        $this->assertSame([
+            [$base.'1001.slice/blkio.throttle.read_iops_device', '8:0 3000'],  // derived: 3000 host reads x 2.0 oversell x half the weight
+            [$base.'1001.slice/blkio.throttle.write_iops_device', '8:0 300'],  // the write limit is the configured one, nothing derived
+            [$base.'1002.slice/blkio.throttle.read_iops_device', '8:0 77'],    // the explicit read limit is kept
+        ], $row['writes']);
+        $this->assertSame([], $row['files'], 'nothing was persisted through the account store');
+        $this->assertSame($before, [md5_file($dir.'/fixtur01.json'), md5_file($dir.'/fixtur02.json')]);
+        $this->assertSame(['fixtur01.json', 'fixtur02.json'], array_map('basename', glob($dir.'/*')));
+    }
+
+    /** @return array<string,mixed> one run of the direct cron cycle, on in-memory kernel files and the given account configs, with the real derivation policy */
+    private function directCycle(string $configDir): array
+    {
+        $paths = [];
+        foreach ([1001, 1002] as $uid) {
+            foreach (['read', 'write'] as $direction) {
+                $paths['/sys/fs/cgroup/blkio/user.slice/user-'.$uid.'.slice/blkio.throttle.'.$direction.'_iops_device'] = '';
+            }
+        }
+        $options = ['kernel' => $paths, 'uids' => ['fixtur01' => 1001, 'fixtur02' => 1002], 'hostReads' => 3000.0,
+            'policy' => ['ioWeight' => 100, 'cgroup' => ['dynamicIops' => ['mode' => 'off'], 'assignMax' => ['iops' => 2.0],
+                'readIopsClassFloors' => ['default' => 200, 'hdd' => 200]]]];
+        $source = $this->pmssReadRepoFile('scripts/lib/cgroup/directIopsCycle.php');
+        return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('DirectIopsCycleFixture',
+            ['scripts/lib/cgroup/directApply.php', 'scripts/lib/user/iopsLimit.php'],
+            ' require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
+function openlog(...$args) {}
+function syslog(...$args) {}
+function closelog() {}
+function posix_geteuid() { return 0; }
+function posix_getpwnam($user) { return isset($GLOBALS['options']['uids'][$user]) ? ['uid' => $GLOBALS['options']['uids'][$user]] : false; }
+// Sysfs exists only in this map; no writer reaches the testing host's controllers.
+function is_dir($path) { return strpos($path, '/sys/') === 0 || \is_dir($path); }
+function is_file($path) { return isset($GLOBALS['state']['kernel'][$path]); }
+function is_writable($path) { return true; }
+function file_get_contents($path) { return $GLOBALS['state']['kernel'][$path] ?? \file_get_contents($path); }
+function file_put_contents($path, $value) {
+    $GLOBALS['state']['writes'][] = [$path, $value]; $GLOBALS['state']['kernel'][$path] = $value; return strlen($value);
+}
+// The derivation itself stays the real policy; only the host measurements it reads are fixed.
+function pmssCgroupPolicyLoad() { return $GLOBALS['options']['policy']; }
+function pmssCgroupPolicyMountSourceResolve($mount) { return '/dev/fixture'; }
+function pmssCgroupPolicyDeviceMajorMinorResolve($device) { return '8:0'; }
+function pmssCgroupPolicyHomeDeviceIsMdBacked($device) { return false; }
+function pmssCgroupPolicyHomeStorageClassResolve($device) { return 'hdd'; }
+function pmssIoCeilingPublishedReadIops($path) { return $GLOBALS['options']['hostReads']; }
+function pmssDynamicIopsKernelReady() { return false; }
+function pmssDynamicIopsSettings($policy) { return ['mode' => 'off']; }
+// Persistence boundary: anything the cycle tries to keep lands in the recorded files, never on disk.
+function pmssIntegerSettingRuntimeUserPath($bucket, $user, $runtime) { return '/fixture/runtime/'.$bucket.'/'.$user; }
+function pmssIntegerSettingFileRead(...$args) { return 0; }
+function pmssIntegerSettingFileParse($path, $parser) { return isset($GLOBALS['state']['files'][$path]) ? $parser($GLOBALS['state']['files'][$path]) : null; }
+function pmssRegularFilePathIsReadable($path) { return isset($GLOBALS['state']['files'][$path]); }
+function pmssReadRegularFileContents($path) { return $GLOBALS['state']['files'][$path] ?? null; }
+function pmssIntegerSettingStorageDirEnsure(...$args) { return true; }
+function pmssAtomicWriteFile($path, $value, $mode) { $GLOBALS['state']['files'][$path] = $value; return true; }
+function pmssIntegerSettingFileRemove($path) { unset($GLOBALS['state']['files'][$path]); return true; }
+function pmssReadLimitStatusPublish(...$args) { return true; }
+function pmssCgroupIopsCensusPrint(...$args) {}
+function pmssRunSnapshotLogTask($script, $env, $path, $callback) {
+    $handle = fopen('php://memory', 'w+'); $rc = $callback($handle); fclose($handle); return $rc;
+}
+PHP, ['directThrottleApply.php'])
+            .'$GLOBALS["options"] = '.var_export($options, true).';'.<<<'PHP'
+$GLOBALS['state'] = ['kernel' => $GLOBALS['options']['kernel'], 'files' => [], 'writes' => []];
+\pmssTestingStdoutShutdownCapture(static function () { return json_encode($GLOBALS['state']); });
+PHP
+            // The cycle reads the account configs from the fixture directory, so any write that reaches one is real and shows in its hash.
+            .str_replace(["declare(strict_types=1);", '__DIR__', "'/etc/seedbox/config/users'"],
+                ['', var_export($this->pmssRepoPath('scripts/lib/cgroup'), true), var_export($configDir, true)], substr($source, strpos($source, '<?php') + 5))
+            .'exit(pmssCgroupIopsCycle(false, false));', ['PMSS_DRY_RUN' => '0']);
+    }
+
     public function testUnknownClassUsesProfileDefaultFloor(): void
     {
         $this->assertSame(200, \pmssCgroupPolicyDerivedReadIopsCap(
@@ -218,23 +302,5 @@ class CgroupReadIopsDerivationTest extends TestCase
             null,
             true
         ));
-    }
-
-    public function testDirectEnforcerDerivesReadOnlyWithoutUserConfigPersistence(): void
-    {
-        $source = $this->pmssReadRepoFile('scripts/lib/cgroup/directIopsCycle.php');
-        $this->assertOrderedStrings([
-            '$readIops  = pmssIopsParseSpec($json[\'IOReadIOPS\']  ?? null);',
-            'if (!$dynamicEnforce && $readIops === null) {',
-            '$readIops = pmssCgroupPolicyDerivedReadIopsCap(',
-            "foreach (['read' => \$readIops, 'write' => \$writeIops] as \$dir => \$iops)",
-            'pmssIopsWriteThrottle(pmssCgroupDirectUserBlkioFilePath(',
-        ], $source);
-        $this->assertStringContainsAndOmitsStrings([], [
-            'UserConfigStore',
-            'pmssAtomicWriteFile',
-            'pmssUserConfigJsonWrite',
-            '$writeIops = pmssCgroupPolicyDerivedReadIopsCap(',
-        ], $source);
     }
 }

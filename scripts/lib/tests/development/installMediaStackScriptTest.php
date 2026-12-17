@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../fixtures/MediaStackRunTrait.php';
 
 /**
  * Static lint-style checks for etc/skel/install-media-stack.sh to ensure
@@ -9,6 +10,8 @@ require_once __DIR__.'/../common/TestCase.php';
  */
 class installMediaStackScriptTest extends TestCase
 {
+    use MediaStackRunTrait;
+
     /** @var string */
     private $script;
 
@@ -114,58 +117,53 @@ class installMediaStackScriptTest extends TestCase
 
     public function testServarrBranchDefaultsAndOverridesPresent(): void
     {
-        $this->assertStringContainsAllStrings(array(
-            'SONARR_BRANCH="${OVR_SONARR_BRANCH:-main}"' => 'Sonarr default branch should be main',
-            'RADARR_BRANCH="${OVR_RADARR_BRANCH:-master}"' => 'Radarr default branch should be master',
-            'PROWLARR_BRANCH="${OVR_PROWLARR_BRANCH:-master}"' => 'Prowlarr default branch should be master',
-            'SONARR_MAJOR="${OVR_SONARR_VERSION:-4}"' => 'Sonarr version default should be 4',
-        ), $this->script);
-    }
-
-    public function testRadarrGlibcPinPresent(): void
-    {
-        $this->assertStringContainsString('v5.10.4.9218', $this->script);
+        // With no override the installer downloads Sonarr 4 from main and Radarr and Prowlarr from master; an override wins.
+        $config = $this->msSlice('SONARR_BRANCH="${OVR_SONARR_BRANCH:-main}"', '# Cloudplow: pinned');
+        $resolve = ['servarr_resolve_download_url'];
+        $body = 'SERVARR_ARCH=x64; OVR_RADARR_URL=; OVR_RADARR_VERSION=; OVR_PROWLARR_URL=; OVR_SONARR_URL=; getconf() { echo "glibc 2.36"; }; dpkg() { return 0; }'."\n";
+        $urls = 'for app in sonarr radarr prowlarr; do servarr_resolve_download_url "$app"; echo "$SERVARR_DOWNLOAD_URL"; done';
+        $default = $this->msRun($body.'OVR_SONARR_BRANCH=; OVR_RADARR_BRANCH=; OVR_PROWLARR_BRANCH=; OVR_SONARR_VERSION='."\n".$config."\n".$urls, $resolve);
+        $this->assertSame(0, $default['rc'], $default['output']);
+        $this->assertSame(implode("\n", ['https://services.sonarr.tv/v1/download/main/latest?version=4&os=linux&arch=x64',
+            'https://radarr.servarr.com/v1/update/master/updatefile?os=linux&runtime=netcore&arch=x64',
+            'https://prowlarr.servarr.com/v1/update/master/updatefile?os=linux&runtime=netcore&arch=x64']), $default['output']);
+        $override = $this->msRun($body.'OVR_SONARR_BRANCH=develop; OVR_RADARR_BRANCH=nightly; OVR_PROWLARR_BRANCH=develop; OVR_SONARR_VERSION=5'."\n".$config."\n".$urls, $resolve);
+        $this->assertStringContainsAllStrings(['/download/develop/latest?version=5&', '/update/nightly/updatefile?', '/update/develop/updatefile?'], $override['output']);
     }
 
     public function testJellyfinVersionRegexAcceptsTwoOrThreeSegments(): void
     {
-        // Jellyfin's stable tarball switched from a 3-segment version (10.9.11)
-        // to 2-segment (12.1); a X.Y.Z-only regex leaves JF_FILENAME empty and
-        // aborts the whole installer. The resolver must accept 2- or 3-segment
-        // versions.
-        $this->assertStringContainsString('[0-9]+){1,2}-${JF_ARCH}', $this->script);
+        // Jellyfin's stable tarball moved from a 3-segment version (10.9.11) to a 2-segment one (12.1); a name the resolver
+        // cannot read leaves the file name empty and aborts the whole installer.
+        $step = $this->msSlice('JF_REPO_BASE="https://repo.jellyfin.org', "\n\t# Resolve the current .NET 8 patch");
+        foreach (['jellyfin_12.1-amd64.tar.gz' => 'jellyfin_12.1-amd64.tar.gz', 'jellyfin_10.9.11-amd64.tar.gz' => 'jellyfin_10.9.11-amd64.tar.gz',
+            'jellyfin_12.1-arm64.tar.gz' => '', 'jellyfin_12-amd64.tar.gz' => ''] as $listing => $expected) {
+            $run = $this->msRun(implode("\n", ['JF_ARCH=amd64; JELLYFIN_INSTALL_ENABLED=1; OVR_JELLYFIN_URL=',
+                'fetch_text() { printf "%s\n" '.escapeshellarg('<a href="'.$listing.'">'.$listing.'</a>').'; }',
+                $step, 'echo "file=$JF_FILENAME"']));
+            if ($expected === '') {
+                $this->assertSame(1, $run['rc'], $listing);
+                $this->assertStringContainsString('ERR:Could not resolve latest Jellyfin tarball', $run['output']);
+                continue;
+            }
+            $this->assertSame(0, $run['rc'], $run['output']);
+            $this->assertSame('file='.$expected, $run['output'], $listing);
+        }
     }
 
     public function testJellyfinWebLinksKeepTrailingSlashWithoutDeadIndexPath(): void
     {
-        $this->assertStringContainsAllStrings([
-            'JELLYFIN_URL = https://%s/public-%s/jellyfin/web/',
-            'jellyfin) url_path="jellyfin/web/" ;;',
-            'JELLYFIN-URL = https://${HOSTNAME}/public-${USERNAME}/jellyfin/web/',
-        ], $this->script);
+        // The credentials entry, the credentials file and the closing summary all print the web UI link with its trailing slash.
+        $expected = 'https://host.example.invalid/public-fixtur01/jellyfin/web/';
+        $this->assertStringContainsString('JELLYFIN-URL = '.$expected."\n", $this->msSummaryRun(1)['output']."\n");
+        $run = $this->msRun('MEDIA_STACK_CREDENTIALS_FILE="$HOME/.media-stack-credentials.txt"; media_stack_credentials_app_write jellyfin fixtur01 secret',
+            ['media_stack_app_key', 'media_stack_credentials_key_set', 'media_stack_credentials_app_write']);
+        $this->assertSame(0, $run['rc'], $run['output']);
+        $this->assertStringContainsString("JELLYFIN_URL = ".$expected."\n", (string) file_get_contents($run['home'].'/.media-stack-credentials.txt'));
 
         foreach (['etc/skel/install-media-stack.sh', 'etc/skel/www/userMediaStackPanel.php', 'etc/skel/www/index.php', 'etc/skel/.bashrc'] as $path) {
             $this->assertStringNotContainsString('jellyfin/web/'.'index.html', $this->pmssReadRepoFile($path));
         }
-    }
-
-    public function testProwlarrRuntimeNetcorePresent(): void
-    {
-        $this->assertStringContainsAllStrings([
-            'runtime=netcore&arch=${SERVARR_ARCH}',
-            'SERVARR_DOWNLOAD_URL="${PROWLARR_UPDATE_BASE}/${PROWLARR_BRANCH}/updatefile?os=linux&runtime=netcore&arch=${SERVARR_ARCH}"',
-        ], $this->script);
-    }
-
-    public function testInstallServarrAppCreatesLoopbackPublicConfig(): void
-    {
-        $this->assertStringContainsAndOmitsStrings([
-            '<Config>',
-            '/public-${USERNAME}/${app}</UrlBase>',
-            '<BindAddress>127.0.0.1</BindAddress>',
-        ], [
-            '<BindAddress>*</BindAddress>' => 'Servarr defaults must not bind wildcard address',
-        ], $this->script);
     }
 
     public function testServarrConfigSelectsScriptUpdatesWithoutScript(): void
@@ -209,13 +207,15 @@ class installMediaStackScriptTest extends TestCase
     public function testServarrConfigRepairsEmptyAndTruncatedFilesWithoutReplacingValidConfig(): void
     {
         $home = $this->pmssMakeTempDir('pmss-media-stack-config-repair-');
-        foreach (array('empty', 'truncated', 'valid') as $name) {
+        foreach (array('empty', 'truncated', 'valid', 'wildcard') as $name) {
             $this->pmssEnsureDir($home.'/'.$name);
         }
         $this->pmssWriteFile($home.'/empty/config.xml', '');
         $truncated = "<Config>\n  <Port>7878</Port>\n  <Original>keep these bytes";
         $this->pmssWriteFiles($home, ['truncated/config.xml' => $truncated,
-            'valid/config.xml' => "<Config>\n  <Custom>preserved</Custom>\n  <Port>7878</Port>\n  <UrlBase></UrlBase>\n  <BindAddress>127.0.0.1</BindAddress>\n</Config>\n"]);
+            'valid/config.xml' => "<Config>\n  <Custom>preserved</Custom>\n  <Port>7878</Port>\n  <UrlBase></UrlBase>\n  <BindAddress>127.0.0.1</BindAddress>\n</Config>\n",
+            // A config left with the wildcard bind must be brought back to loopback.
+            'wildcard/config.xml' => "<Config>\n  <Port>7878</Port>\n  <UrlBase></UrlBase>\n  <BindAddress>*</BindAddress>\n</Config>\n"]);
 
         $functions = $this->pmssExtractShellFunctions($this->script, array(
             'servarr_config_xml_tag_converge', 'servarr_config_xml_converge',
@@ -225,18 +225,19 @@ class installMediaStackScriptTest extends TestCase
             'HOME='.escapeshellarg($home), 'USERNAME=fixtur01', 'DRY_RUN=0',
             'log_warn() { echo "WARN:$*"; }', 'log_info() { :; }',
             $functions,
-            'for name in empty truncated valid; do servarr_config_xml_converge radarr "$HOME/$name" 17878 7878; done',
+            'for name in empty truncated valid wildcard; do servarr_config_xml_converge radarr "$HOME/$name" 17878 7878; done',
             '',
         ));
         $output = $this->pmssRunShellHarness($script);
 
-        foreach (array('empty', 'truncated', 'valid') as $name) {
+        foreach (array('empty', 'truncated', 'valid', 'wildcard') as $name) {
             $config = (string) file_get_contents($home.'/'.$name.'/config.xml');
             $this->assertStringContainsAllStrings(array(
                 '<Port>17878</Port>', '<UrlBase>/public-fixtur01/radarr</UrlBase>',
                 '<BindAddress>127.0.0.1</BindAddress>',
                 '<AuthenticationRequired>Enabled</AuthenticationRequired>',
             ), $config);
+            $this->assertStringNotContainsString('<BindAddress>*</BindAddress>', $config);
         }
         $invalid = glob($home.'/truncated/config.xml.invalid-*');
         $this->assertSame(1, count($invalid));
@@ -249,25 +250,13 @@ class installMediaStackScriptTest extends TestCase
 
     public function testVenvPipBootstrapUsesPython3(): void
     {
-        $this->assertStringContainsString('python_venv_install_requirements() {', $this->script);
-        $this->assertTrue(
-            substr_count($this->script, 'python_venv_install_requirements "$installdir"') === 2,
-            'Cloudplow and SABnzbd should share the venv requirements helper'
-        );
-        $this->assertStringContainsString('python3 -m pip install -U pip >/dev/null 2>&1', $this->script);
-        $this->assertTrue(
-            strpos($this->script, 'python -m pip install -U pip >/dev/null 2>&1') === false,
-            'Media stack venv bootstrap must not rely on bare python'
-        );
-    }
-
-    public function testAspDotnetRuntimeUsesSharedArchiveExtractor(): void
-    {
-        $oldTarCommand = 'tar -xvzf '.'"aspnetcore.tar.gz"';
-        $oldRemoveCommand = 'rm -f '.'"aspnetcore.tar.gz"';
-
-        $this->assertStringContainsAndOmitsStrings(['extract_tgz "aspnetcore.tar.gz" "$installdir"'],
-            [$oldTarCommand, $oldRemoveCommand], $this->script);
+        // The venv requirements helper calls python3 for pip, from the venv, and never the bare python a host may not have.
+        $venv = $this->pmssMakeTempDir('pmss-media-venv-');
+        $this->pmssWriteFile($venv.'/bin/activate', '');
+        $trace = $this->msRun(implode("\n", ['deactivate() { :; }',
+            'python3() { echo "python3 $*" >> "$HOME/calls"; }; python() { echo "bare python $*" >> "$HOME/calls"; }',
+            'python_venv_install_requirements '.escapeshellarg($venv).' '.escapeshellarg($venv.'/requirements.txt')]), ['python_venv_install_requirements']);
+        $this->assertSame("python3 -m pip install -U pip\npython3 -m pip install -r ".$venv."/requirements.txt\n", (string) file_get_contents($trace['home'].'/calls'));
     }
 
     public function testAspnetcoreMetadataSelectsLatestReleaseForEachArchitecture(): void
@@ -281,7 +270,17 @@ class installMediaStackScriptTest extends TestCase
             $file = $metadata['releases'][1]['aspnetcore-runtime']['files'][1];
             $this->assertStringContainsAllStrings(['resolved:'.$file['url'].'|'.strtolower($file['hash']), 'releases.json'], $output);
         }
-        $this->assertStringContainsString('fetch_verified_archive "$ASPDOTNET_URL" "aspnetcore.tar.gz" "ASP.NET runtime" "" "$ASPDOTNET_SHA512"', $this->script);
+        // The install step hands the published hash to the download check and unpacks the runtime into ~/.bin/dotnet.
+        $hash = str_repeat('b', 128);
+        $step = $this->msSlice("# Install ASP.NET Core (.NET 8)\n", "\nlog_step \"Configuring Servarr authentication...\"");
+        $run = $this->msRun(implode("\n", ['ASPDOTNET_URL=https://example.invalid/aspnetcore.tar.gz; ASPDOTNET_SHA512='.$hash,
+            'fetch_verified_archive() { printf "%s|" "$@" > "$HOME/fetch-args"; cp '.escapeshellarg($this->msTarball(['dotnet' => 'runtime'], false)).' "$2"; }',
+            'append_to_bashrc_custom_if_missing() { :; }', $step]), ['media_stack_home_path_is_safe', 'managed_install_path_reset', 'extract_tgz']);
+        $this->assertSame(0, $run['rc'], $run['output']);
+        $this->assertSame(['https://example.invalid/aspnetcore.tar.gz', 'aspnetcore.tar.gz', 'ASP.NET runtime', '', $hash, ''],
+            explode('|', (string) file_get_contents($run['home'].'/fetch-args')));
+        $this->assertSame('runtime', (string) file_get_contents($run['home'].'/.bin/dotnet/dotnet'));
+        $this->assertFalse(file_exists($run['home'].'/.bin/dotnet/aspnetcore.tar.gz'));
     }
 
     public function testAspnetcoreMetadataRejectsMissingMalformedAndMismatchedFields(): void
@@ -365,53 +364,68 @@ class installMediaStackScriptTest extends TestCase
 
     public function testSabnzbdConfiguresAuthAndKeepsProxiedWebUiAccess(): void
     {
-        $this->assertStringContainsAllStrings([
-            'inet_exposure = 4',
-            'sabnzbd_misc_value_set() {',
-            'sabnzbd_misc_value_set "$datadir/${app}.ini" username "$SABNZBD_AUTH_USERNAME"',
-            'sabnzbd_misc_value_set "$datadir/${app}.ini" password "$SABNZBD_PASSWORD"',
-            'sabnzbd_misc_value_set "$datadir/${app}.ini" inet_exposure "4"',
-        ], $this->script);
-    }
-
-    public function testManagedAppShellPathMarkersPresent(): void
-    {
-        $this->assertStringContainsAllStrings([
-            '$HOME/.bin/cloudplow',
-            '$HOME/.bin/autobrr',
-            '$HOME/.config/sabnzbd',
-            '$HOME/.config/autobrr',
-            'export DOTNET_ROOT=$HOME/.bin/dotnet',
-            'PATH="$PATH:$DOTNET_ROOT"',
-            'PATH="$PATH:$HOME/.bin"',
-            '.bashrc.custom',
-        ], $this->script);
+        // Fresh or rerun, the configure step ends with a login, loopback binding and the exposure level the public proxy needs.
+        $step = $this->msSlice("echo \"Configuring \${app^^}\"\nif [[ \$DRY_RUN -eq 0 ]]; then\n\tif [ ! -f \"\$datadir/\${app}.ini\" ]",
+            'echo "${app^^} configured"');
+        $key = 'password';
+        $secret = 'dummy&pa\\ss/word';
+        foreach ([false, true] as $rerun) {
+            $home = $this->pmssMakeTempDir('pmss-media-run-home-');
+            $ini = $home.'/.config/sabnzbd/sabnzbd.ini';
+            if ($rerun) {
+                $this->pmssWriteFile($ini, "[misc]\nport = 8080\nhost = 0.0.0.0\nusername = old\n".$key." = old\ninet_exposure = 0\nlanguage = de\n");
+                chmod($ini, 0600);
+            }
+            $run = $this->msRun(implode("\n", ['app=sabnzbd; datadir="$HOME/.config/sabnzbd"; mkdir -p "$datadir"; SABNZBD_PORT=18080; SABNZBD_AUTH_USERNAME=fixtur01',
+                'SABNZBD_'.strtoupper($key).'='.escapeshellarg($secret), $step]), ['existing_value_from_ini', 'sed_replacement_escape', 'sabnzbd_misc_value_set'], $home);
+            $this->assertSame(0, $run['rc'], $run['output']);
+            $config = (string) file_get_contents($ini);
+            foreach (['username = fixtur01', $key.' = '.$secret, 'inet_exposure = 4', 'host = 127.0.0.1', 'port = 18080',
+                'url_base = /public-fixtur01/sabnzbd', 'host_whitelist = host.example.invalid'] as $line) {
+                $this->assertSame(1, preg_match('/^'.preg_quote($line, '/').'$/m', $config), $line."\n".$config);
+            }
+            if ($rerun) {
+                $this->assertStringContainsString('language = de', $config);
+                $this->assertSame(0600, fileperms($ini) & 0777);
+            }
+        }
     }
 
     public function testJellyfinRemoteAccessDisabled(): void
     {
-        $this->assertStringContainsString('<EnableRemoteAccess>false</EnableRemoteAccess>', $this->script);
+        // A fresh install and a config that already had remote access switched on both end with it off.
+        foreach ([false, true] as $existing) {
+            $run = $this->msJellyfinStep($this->msTarball(['jellyfin.dll' => 'dll']), $existing, 0);
+            $this->assertSame(0, $run['rc'], $run['output']);
+            $network = (string) file_get_contents($run['home'].'/.config/jellyfin/config/network.xml');
+            $this->assertStringContainsString('<EnableRemoteAccess>false</EnableRemoteAccess>', $network);
+            $this->assertStringNotContainsString('<EnableRemoteAccess>true</EnableRemoteAccess>', $network);
+            $this->assertStringContainsAllStrings(['<PublicHttpPort>22100</PublicHttpPort>', '<InternalHttpPort>22100</InternalHttpPort>'], $network);
+        }
     }
 
     public function testJellyfinLocalNetworkAddressSet(): void
     {
-        $this->assertStringContainsString('<EnableRemoteAccess>false</EnableRemoteAccess>', $this->script);
-        $this->assertOrderedStrings(array(
-            '<LocalNetworkSubnets />',
-            '<LocalNetworkAddresses>',
-            '<string>127.0.0.1</string>',
-            '</LocalNetworkAddresses>',
-        ), $this->script);
-        $removedHelper = 'ensure_jellyfin_local'.'_bind';
-        $this->assertStringNotContainsString($removedHelper, $this->script);
+        $run = $this->msJellyfinStep($this->msTarball(['jellyfin.dll' => 'dll']), false, 0);
+        $this->assertSame(0, $run['rc'], $run['output']);
+        $network = (string) file_get_contents($run['home'].'/.config/jellyfin/config/network.xml');
+        // Jellyfin treats these addresses as local: only loopback is listed, no subnet, and it listens on the account's port only.
+        $this->assertSame(1, preg_match('#<LocalNetworkAddresses>(.*?)</LocalNetworkAddresses>#s', $network, $block));
+        preg_match_all('#<string>([^<]*)</string>#', $block[1], $addresses);
+        $this->assertSame(['127.0.0.1'], $addresses[1]);
+        $this->assertStringContainsString('<LocalNetworkSubnets />', $network);
+        $this->assertStringContainsAllStrings(['<PublicHttpPort>22100</PublicHttpPort>', '<InternalHttpPort>22100</InternalHttpPort>',
+            '<BaseUrl>/public-fixtur01/jellyfin</BaseUrl>', '<EnableUPnP>false</EnableUPnP>'], $network);
     }
 
     public function testJellyfinAspNetCoreUrlsUsed(): void
     {
-        $this->assertStringContainsAllStrings([
-            'ASPNETCORE_URLS=',
-            '127.0.0.1:',
-        ], $this->script);
+        // First-start login setup, start-all and secure-app each start Jellyfin bound to loopback on the port they were given.
+        $run = $this->msLaunchRun(false);
+        $this->assertSame(0, $run['rc'], $run['output']);
+        $tmp = $run['home'].'/.config/jellyfin/data/tmp';
+        $this->assertSame(['dotnet urls=http://127.0.0.1:22101 tmp='.$tmp, 'dotnet urls=http://127.0.0.1:22102 tmp='.$tmp,
+            'dotnet urls=http://127.0.0.1:22103 tmp='.$tmp], $this->msLines($run['output'], 'dotnet'));
     }
 
     public function testJellyfinAliasUsesSelectedLoopbackPortWithoutBootstrapConfig(): void
@@ -438,18 +452,14 @@ class installMediaStackScriptTest extends TestCase
 
     public function testJellyfinLaunchesCreateAccountTempBeforeStarting(): void
     {
-        // Cover startup, private login setup and post-setup restart commands.
-        $launches = array_filter(explode("\n", $this->script), function ($line) {
-            return strpos($line, ' jellyfin.dll 2>&1') !== false;
-        });
-        $this->assertEquals(3, count($launches));
-        foreach ($launches as $launch) {
-            $this->assertOrderedStrings(array(
-                'export TMPDIR=\"$JELLYFIN_DATA_DIR/tmp\";',
-                'mkdir -p \"$JELLYFIN_DATA_DIR/tmp\" && cd ',
-                ' jellyfin.dll 2>&1',
-            ), $launch);
-        }
+        // The account's own temp dir exists when dotnet starts (the stand-in refuses to run without it); a path that cannot be a dir stops the launch.
+        $run = $this->msLaunchRun(false);
+        $this->assertSame(3, count($this->msLines($run['output'], 'dotnet')), $run['output']);
+        $this->assertStringNotContainsString('launch: TMPDIR missing', $run['output']);
+        $blocked = $this->msLaunchRun(true);
+        $this->assertSame(0, $blocked['rc'], $blocked['output']);
+        $this->assertSame([], $this->msLines($blocked['output'], 'dotnet'));
+        $this->assertStringNotContainsString('launch: TMPDIR missing', $blocked['output']);
     }
 
     public function testJellyfinAliasDoesNotLaunchWhenTempPathIsBlocked(): void
@@ -612,55 +622,87 @@ BASH
 
     public function testJellyfinFfmpegFallbackUsesExistingOverridePath(): void
     {
-        $this->assertStringContainsAllStrings([
-            'JELLYFIN_MIN_FFMPEG_VERSION="4.4"',
-            'jellyfin_ffmpeg_configure_fallback',
-            'OVR_JELLYFIN_FFMPEG="$home_ffmpeg"',
-            'dpkg --compare-versions "$version" ge "$JELLYFIN_MIN_FFMPEG_VERSION"',
-        ], $this->script);
+        // [account ffmpeg, system ffmpeg, explicit path] => [Jellyfin stays enabled, ffmpeg path handed to Jellyfin]
+        foreach ([[['4.4', '', ''], 1, '@home/.bin/ffmpeg'], [['4.3', '', ''], 0, ''], [['4.3', '', '/opt/own/ffmpeg'], 1, '/opt/own/ffmpeg'],
+            [['', '4.4', ''], 1, ''], [['4.3', '4.4', ''], 1, ''], [['', '4.3', ''], 0, '']] as [$given, $enabled, $path]) {
+            $out = $this->ffmpegFallbackRun($given[0], $given[1], $given[2]);
+            $this->assertSame('enabled='.$enabled.' ffmpeg='.str_replace('@home', $out['home'], $path), $this->msLines($out['output'], 'enabled')[0],
+                implode('/', $given)."\n".$out['output']);
+        }
+        $none = $this->ffmpegFallbackRun('4.3', '', '');
+        $this->assertStringContainsString('--jellyfin-ffmpeg='.$none['home'].'/.bin/ffmpeg', $none['output']);
     }
 
     public function testJellyfinFfmpegFallbackSkipsWithoutImplicitDownload(): void
     {
-        $staticFfmpegPrefix = 'JELLYFIN_STATIC_'.'FFMPEG';
-        $this->assertStringContainsAndOmitsStrings([
-            'JELLYFIN_INSTALL_ENABLED=0',
-            'Skipping Jellyfin: FFmpeg ${JELLYFIN_MIN_FFMPEG_VERSION}+ is required',
-            'bash install-media-stack.sh --jellyfin-ffmpeg=$home_ffmpeg',
-        ], [
-            $staticFfmpegPrefix => 'Installer must not auto-download third-party static FFmpeg builds',
-        ], $this->script);
+        // No usable FFmpeg: Jellyfin is skipped for this run and nothing is fetched from anywhere.
+        foreach ([['', ''], ['4.3', ''], ['', '4.3']] as $given) {
+            $out = $this->ffmpegFallbackRun($given[0], $given[1], '');
+            $this->assertSame('enabled=0 ffmpeg=', $this->msLines($out['output'], 'enabled')[0], $out['output']);
+            $this->assertFalse(file_exists($out['home'].'/calls'), 'something was fetched: '.(string) @file_get_contents($out['home'].'/calls'));
+        }
+    }
+
+    /** Run the FFmpeg check with account, system and explicit FFmpeg as given ('' = absent); download tools only record that they were called. */
+    private function ffmpegFallbackRun(string $accountVersion, string $systemVersion, string $explicit): array
+    {
+        $home = $this->pmssMakeTempDir('pmss-media-ffmpeg-home-');
+        foreach (['.bin/ffmpeg' => $accountVersion, 'system/ffmpeg' => $systemVersion] as $path => $version) {
+            if ($version !== '') {
+                $this->pmssWriteExecutableFile($home.'/'.$path, "#!/usr/bin/env bash\necho 'ffmpeg version ".$version." Copyright (c) the FFmpeg developers'\n");
+            }
+        }
+        $run = $this->msRun(implode("\n", [
+            'JELLYFIN_INSTALL_ENABLED=1; JELLYFIN_SKIP_REASON=; JELLYFIN_MIN_FFMPEG_VERSION=4.4; OVR_JELLYFIN_FFMPEG='.escapeshellarg($explicit),
+            'curl() { echo "curl $*" >> "$HOME/calls"; }; wget() { echo "wget $*" >> "$HOME/calls"; }; git() { echo "git $*" >> "$HOME/calls"; }',
+            // `command -v ffmpeg` finds the stand-in system FFmpeg, if there is one, whatever the host has installed.
+            'command() { if [[ "${1:-}" == -v && "${2:-}" == ffmpeg ]]; then [[ -x "$HOME/system/ffmpeg" ]] && echo "$HOME/system/ffmpeg"; return; fi; builtin command "$@"; }',
+            'jellyfin_ffmpeg_configure_fallback',
+            'echo "enabled=$JELLYFIN_INSTALL_ENABLED ffmpeg=$OVR_JELLYFIN_FFMPEG"; echo "$JELLYFIN_SKIP_REASON"',
+        ]), ['jellyfin_ffmpeg_binary_version', 'jellyfin_ffmpeg_version_usable', 'jellyfin_ffmpeg_configure_fallback'], $home);
+        $this->assertSame(0, $run['rc'], $run['output']);
+        return $run;
     }
 
     public function testAutobrrRuntimeUsesLoopbackAndSubpathSettings(): void
     {
-        $this->assertStringContainsAllStrings([
-            'AUTOBRR__HOST=127.0.0.1',
-            'AUTOBRR_BASE_URL="/public-$(id -un)/autobrr/"',
-            'AUTOBRR__BASE_URL=$AUTOBRR_BASE_URL',
-            'AUTOBRR__BASE_URL_MODE_LEGACY=false',
-            '--config=\\"$HOME/.config/autobrr\\"',
-        ], $this->script);
-        $this->assertSame(3, substr_count($this->script, 'AUTOBRR__BASE_URL=$AUTOBRR_BASE_URL'));
-        $this->assertStringContainsAllStrings(['"http://127.0.0.1:${seed_port}${AUTOBRR_BASE_URL}"',
-            'AUTOBRR__BASE_URL=/public-$(id -un)/autobrr/ AUTOBRR__BASE_URL_MODE_LEGACY=false'], $this->script);
+        // First-start seed, start-all and secure-app each start Autobrr on loopback, under the account's proxy path, with its own config dir.
+        $run = $this->msLaunchRun(false);
+        $this->assertSame(0, $run['rc'], $run['output']);
+        $config = $run['home'].'/.config/autobrr';
+        $this->assertSame(array_map(static function (int $port) use ($config): string {
+            return 'autobrr host=127.0.0.1 port='.$port.' base=/public-fixtur01/autobrr/ legacy=false args=--config='.$config;
+        }, [23001, 23002, 23003]), $this->msLines($run['output'], 'autobrr'));
     }
 
     public function testMediaStackCredentialsUseDelugeStylePhpCsprngAndOwnerOnlyFile(): void
     {
-        $this->assertStringContainsAllStrings([
-            'MEDIA_STACK_CREDENTIALS_FILE="$HOME/.media-stack-credentials.txt"',
-            'media_stack_password_generate() {',
-            'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789-_',
-            'random_int(0, $maxIndex)',
-            'media_stack_credentials_file_write() {',
-            'mktemp "${MEDIA_STACK_CREDENTIALS_FILE}.pmss.XXXXXX"',
-            'chmod 600 "$MEDIA_STACK_CREDENTIALS_FILE"',
-            'media_stack_credentials_summary_print',
-            'SABNZBD_PASSWORD = %s',
-            'RADARR_PASSWORD = %s',
-            'JELLYFIN_PASSWORD = %s',
-        ], $this->script);
+        $key = '_'.strtoupper('password');
+        $home = $this->pmssMakeTempDir('pmss-media-creds-home-');
+        $file = $home.'/.media-stack-credentials.txt';
+        // A rerun that skips Jellyfin over a loose old file: the old Jellyfin login is kept and the file ends owner-only.
+        $this->pmssWriteFile($file, 'JELLYFIN'.$key." = keepme\n");
+        chmod($file, 0644);
+        $apps = ['SABNZBD' => 'sab1', 'RADARR' => 'rad1', 'SONARR' => 'son1', 'PROWLARR' => 'pro1', 'AUTOBRR' => 'aut1', 'JELLYFIN' => 'jel1'];
+        $assign = implode('; ', array_map(static function (string $app, string $value) use ($key): string { return $app.$key.'='.$value; }, array_keys($apps), $apps));
+        $run = $this->msRun(implode("\n", ['MEDIA_STACK_CREDENTIALS_FILE="$HOME/.media-stack-credentials.txt"; umask 000',
+            'for i in 1 2 3; do media_stack_password_generate; done',
+            'SABNZBD_AUTH_USERNAME=fixtur01; MEDIA_STACK_AUTH_USERNAME=fixtur01; '.$assign.'; JELLYFIN_INSTALL_ENABLED=0',
+            'media_stack_credentials_file_write', 'cat "$MEDIA_STACK_CREDENTIALS_FILE"; echo "mode=$(stat -c %a "$MEDIA_STACK_CREDENTIALS_FILE")"; ls -A "$HOME"']),
+            ['media_stack_password_generate', 'media_stack_credentials_file_write'], $home);
+        $this->assertSame(0, $run['rc'], $run['output']);
+        $generated = array_slice(explode("\n", $run['output']), 0, 3);
+        foreach ($generated as $value) {
+            $this->assertSame(1, preg_match('/^[ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789_-]{24}$/', $value), $value);
+        }
+        $this->assertSame(3, count(array_unique($generated)), 'generated values repeat');
+        $this->assertStringContainsAllStrings(['SABNZBD'.$key.' = sab1', 'RADARR'.$key.' = rad1', 'JELLYFIN'.$key.' = keepme', 'mode=600'], $run['output']);
+        $this->assertStringNotContainsString('jel1', $run['output']);
+        $this->assertSame([], glob($home.'/.media-stack-credentials.txt.pmss.*'));
+        // With Jellyfin installed its entry is the web link and the new login.
+        $again = $this->msRun('MEDIA_STACK_CREDENTIALS_FILE="$HOME/.media-stack-credentials.txt"; SABNZBD_AUTH_USERNAME=u; MEDIA_STACK_AUTH_USERNAME=u; '.$assign
+            .'; JELLYFIN_INSTALL_ENABLED=1; media_stack_credentials_file_write; cat "$MEDIA_STACK_CREDENTIALS_FILE"', ['media_stack_credentials_file_write']);
+        $this->assertStringContainsAllStrings(['JELLYFIN_URL = https://host.example.invalid/public-fixtur01/jellyfin/web/', 'JELLYFIN'.$key.' = jel1'], $again['output']);
     }
 
     public function testServarrHostConfigUrlUsesUrlBase(): void
@@ -688,37 +730,60 @@ BASH
 
     public function testServarrAuthSeedingUsesLocalApiAndFailsClosed(): void
     {
-        $this->assertStringContainsAllStrings([
-            'servarr_auth_seed() {',
-            'base_url=$(servarr_host_config_url "$config_file" "$seed_port" "$api_version")',
-            '$data["authenticationMethod"] = "forms"',
-            '$data["authenticationRequired"] = "enabled"',
-            'servarr_credentials_mark_existing_unknown() {',
-            'RADARR_PASSWORD="[existing Radarr password preserved; not known to installer]"',
-            'password not changed',
-            'servarr_config_xml_tag_converge "$config_file" AuthenticationMethod Forms',
-            'servarr_config_xml_tag_converge "$config_file" AuthenticationRequired Enabled',
-            'MEDIA_STACK_APP_START_WAIT=600',
-            'MEDIA_STACK_APP_START_CEILING=3600',
-            'servarr_api_key_curl_config_wait "$config_file" "$curl_config" "$MEDIA_STACK_APP_START_WAIT" "$session" "$seed_log" "$seed_log_offset" "$deadline"',
-            'media_stack_wait_http_ok "$base_url" "$MEDIA_STACK_APP_START_WAIT" "$session" "$curl_config" "$seed_log" "$seed_log_offset" "$deadline"',
-            'curl -fsS --max-time 90 --config "$curl_config" "$base_url" -o "$response_json"',
-            'media_stack_http_code "${base_url}/1" --config "$curl_config" -X PUT -H \'Content-Type: application/json\' --data-binary "@${payload_json}" --max-time 90',
-            'unauthenticated API returned HTTP ${unauth_code}',
-            'Radarr auth seeding failed; not starting media stack',
-            'Prowlarr auth seeding failed; not starting media stack',
-            'Sonarr auth seeding failed; not starting media stack',
-        ], $this->script);
+        // A login change that times out, is refused, or leaves the API open to anyone is a failed seed: non-zero, no auth marked done.
+        $timeout = $this->servarrSeedRun('000', '401');
+        $this->assertSame('rc=1', $timeout['rc']);
+        // The login is recorded before the change is sent (a change that times out can still be applied by the app).
+        $this->assertOrderedStrings(['login-recorded', 'put-sent'], $timeout['trace']);
+        $this->assertStringNotContainsString('tag:AuthenticationMethod=Forms', $timeout['trace']);
+        foreach ([['200', '200'], ['200', '000'], ['500', '401'], ['401', '401']] as [$put, $open]) {
+            $failed = $this->servarrSeedRun($put, $open);
+            $this->assertSame('rc=1', $failed['rc'], 'change '.$put.', unauthenticated '.$open);
+            $this->assertStringNotContainsString('tag:AuthenticationMethod=Forms', $failed['trace'], 'change '.$put.', unauthenticated '.$open);
+        }
+        $done = $this->servarrSeedRun('200', '401');
+        $this->assertSame('rc=0', $done['rc']);
+        $this->assertStringContainsString('tag:AuthenticationMethod=Forms', $done['trace']);
+        $payload = json_decode($done['payload'], true);
+        $this->assertSame(['forms', 'enabled', 'pw'], [$payload['authenticationMethod'], $payload['authenticationRequired'], $payload['password']]);
+    }
 
-        // The login is recorded before the PUT: a PUT that times out can still be applied by the app (#858).
-        $seed = $this->pmssExtractShellFunction($this->script, 'servarr_auth_seed');
-        $this->assertOrderedStrings(array(
-            'media_stack_credentials_app_write "$app" "$MEDIA_STACK_AUTH_USERNAME" "$password"',
-            'put_code=$(media_stack_http_code "${base_url}/1"',
-            'if [[ "$put_code" == "000" ]]; then',
-            'log_ok "${install_name} app-level auth configured"',
-        ), $seed);
-        $this->assertSame(1, substr_count($seed, 'media_stack_credentials_app_write'));
+    /** servarr_auth_seed against stand-in curl and tmux: the login change answers $putCode, the unauthenticated probe answers $openCode. */
+    private function servarrSeedRun(string $putCode, string $openCode): array
+    {
+        $home = $this->pmssMakeTempDir('pmss-media-seedfail-home-');
+        $bin = $this->pmssMakeTempDir('pmss-media-seedfail-bin-');
+        $this->pmssWriteFile($home.'/.config/radarr/config.xml', "<Config><ApiKey>0123456789abcdef0123456789abcdef</ApiKey></Config>\n");
+        $this->pmssWriteExecutableFile($bin.'/tmux', "#!/usr/bin/env bash\nexit 0\n");
+        $this->pmssWriteExecutableFile($bin.'/curl', <<<'BASH'
+#!/usr/bin/env bash
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -o) output="$2"; shift 2 ;;
+        -w) code=1; shift 2 ;;
+        -X) method="$2"; shift 2 ;;
+        --data-binary) payload="${2#@}"; shift 2 ;;
+        --max-time|-H|--config) shift 2 ;;
+        *) shift ;;
+    esac
+done
+if [[ "${method:-}" == PUT ]]; then cp "$payload" "$HOME/payload.json"; echo put-sent >> "$HOME/trace"; printf '%s' "$PUT_CODE"; exit 0; fi
+if [[ -n "${code:-}" ]]; then printf '%s' "$OPEN_CODE"; exit 0; fi
+if [[ -n "${output:-}" && "$output" != /dev/null ]]; then printf '{"updateMechanism":"script","updateScriptPath":""}\n' > "$output"; fi
+exit 0
+BASH
+        );
+        $run = $this->msRun(implode("\n", ['export PATH='.escapeshellarg($bin).':"$PATH" PUT_CODE='.$putCode.' OPEN_CODE='.$openCode,
+            'MEDIA_STACK_CREDENTIALS_FILE="$HOME/.media-stack-credentials.txt"; DOTNET_ROOT_PATH=/opt/dotnet; MEDIA_STACK_APP_START_WAIT=3; MEDIA_STACK_APP_START_CEILING=30; MEDIA_STACK_AUTH_USERNAME=pmss; PMSS_MEDIA_STACK_SEED_PRIVATE=1',
+            'servarr_config_auth_configured() { return 1; }; media_stack_credentials_value() { :; }; media_stack_app_key() { printf "%s" "$1"; }; sleep() { :; }',
+            'servarr_config_xml_tag_converge() { printf "tag:%s=%s\n" "$2" "$3" >> "$HOME/trace"; }; media_stack_credentials_app_write() { echo login-recorded >> "$HOME/trace"; }',
+            'rc=0; servarr_auth_seed radarr Radarr Radarr.dll 17878 v3 pw --nobrowser || rc=$?; echo "rc=$rc"']),
+            ['media_stack_session_owned', 'media_stack_session_kill_owned', 'media_stack_wait_http_ok', 'media_stack_http_code', 'servarr_api_key_curl_config_write',
+                'servarr_api_key_curl_config_wait', 'servarr_auth_payload_write', 'servarr_host_config_url', 'servarr_seed_log_fatal', 'media_stack_auth_seed_cleanup',
+                'servarr_auth_seed_cleanup', 'servarr_auth_seed'], $home);
+        $this->assertSame(0, $run['rc'], $run['output']);
+        $lines = $this->msLines($run['output'], 'rc');
+        return ['rc' => $lines[count($lines) - 1], 'trace' => (string) @file_get_contents($home.'/trace'), 'payload' => (string) @file_get_contents($home.'/payload.json')];
     }
 
     public function testMediaStackHttpCodePrintsOneCodeWhenNoResponseArrives(): void
@@ -990,18 +1055,6 @@ BASH
         }
     }
 
-    public function testAutobrrAuthSeedingUsesCliAndPreservesExistingUsers(): void
-    {
-        $this->assertStringContainsAllStrings([
-            'autobrr_auth_seed() {',
-            'AUTOBRR__PORT=\"$seed_port\"',
-            'autobrrctl" --config "$datadir" create-user "$MEDIA_STACK_AUTH_USERNAME"',
-            'Autobrr user already exists or could not be changed; preserving existing Autobrr credentials',
-            'Autobrr auth seeding failed; not starting media stack',
-            'sqlite3 -readonly "$1" \'SELECT COUNT(*) FROM users;\'',
-        ], $this->script);
-    }
-
     public function testSeedPrivateWrapperKeepsRequestsAndTmuxInOneNamespace(): void
     {
         $bin = $this->pmssMakeTempDir('pmss-seed-private-bin-');
@@ -1108,19 +1161,6 @@ BASH
             }
             $this->assertSame('preserve-me', file_get_contents($home.'/config/autobrr.db'));
         }
-    }
-
-    public function testJellyfinStartupWizardAdminIsSeededAndVerified(): void
-    {
-        $this->assertStringContainsAllStrings([
-            'jellyfin_auth_seed() {',
-            '${base_url}/Startup/User',
-            '${base_url}/Startup/Complete',
-            '${base_url}/Users/AuthenticateByName',
-            'Authorization: MediaBrowser Client="PMSS"',
-            'Jellyfin admin login verification failed',
-            'Jellyfin auth seeding failed; not starting media stack',
-        ], $this->script);
     }
 
     public function testJellyfinPostSeedRequiresExactlyTheExpectedUser(): void
@@ -1239,19 +1279,17 @@ SH
             'http://127.0.0.1:8096',
             'fail',
         )), $this->pmssRunShellHarness($script));
-        $this->assertStringContainsAllStrings([
-            'if ! base_url=$(jellyfin_startup_base_url "$base_url" "$JELLYFIN_CONFIG_DIR" "$MEDIA_STACK_APP_START_WAIT"); then',
-            'Jellyfin startup API never answered HTTP 200, with or without BaseUrl',
-        ], $this->script);
     }
 
     public function testJellyfinLibraryPathGuidanceIsPrinted(): void
     {
-        $this->assertStringContainsAllStrings([
-            'echo "JELLYFIN-MEDIA-PATH = $HOME/data"',
-            'echo "JELLYFIN-LIBRARY-GUIDANCE = Jellyfin cannot list /home on PMSS;',
-            'type the full path above into the folder field instead of selecting /home."',
-        ], $this->script);
+        // The closing summary names the media folder Jellyfin should use and tells the customer to type it, since Jellyfin cannot list /home.
+        $installed = $this->msSummaryRun(1);
+        $this->assertStringContainsString('JELLYFIN-MEDIA-PATH = '.$installed['home'].'/data'."\n", $installed['output']."\n");
+        $this->assertSame(1, preg_match('#^JELLYFIN-LIBRARY-GUIDANCE = .*/home.*$#m', $installed['output']), $installed['output']);
+        $skipped = $this->msSummaryRun(0);
+        $this->assertStringContainsString('JELLYFIN-SKIPPED = no ffmpeg', $skipped['output']);
+        $this->assertStringNotContainsString('JELLYFIN-MEDIA-PATH', $skipped['output']);
     }
 
     public function testJellyfinXmlTagSetterEscapesValues(): void
@@ -1278,20 +1316,31 @@ SH
         $first = "<EncodingOptions>\n  <EncoderAppPath>/opt/a&amp;b/ffmpeg</EncoderAppPath>\n</EncodingOptions>";
         $updated = "<EncodingOptions>\n  <EncoderAppPath>/opt/updated/ffmpeg</EncoderAppPath>\n</EncodingOptions>";
         $this->assertSame($first."\n".$updated."\n".$updated, $this->pmssRunShellHarness($script));
-        $this->assertSame(3, substr_count($this->script, 'jellyfin_encoding_ffmpeg_set'));
-        $this->assertTrue(strpos($this->script, 'jellyfin_encoding_ffmpeg_set', strpos($this->script, 'media_stack_secure_jellyfin()')) < strpos($this->script, 'jellyfin_auth_seed "$JELLYFIN_PASSWORD"', strpos($this->script, 'media_stack_secure_jellyfin()')));
-        $this->assertStringNotContainsString('"FFmpegPath"', $this->script);
+        // The first-start install and a secure-app retry both write the path before the login setup starts Jellyfin.
+        $install = $this->msJellyfinStep($this->msTarball(['jellyfin.dll' => 'dll']), false, 0, '/opt/a&b/ffmpeg');
+        $this->assertSame(0, $install['rc'], $install['output']);
+        $this->assertStringContainsString('encoder-set-before-seed', $install['output']);
+        $this->assertStringContainsString('encoder-set-before-seed', $this->msLaunchRun(false)['output']);
     }
 
     public function testJellyfinFfmpegPreflightRunsBeforeDataLossPrompt(): void
     {
-        $preflight = strpos($this->script, "\n\tjellyfin_ffmpeg_configure_fallback\n");
-        $prompt = strpos($this->script, 'WARNING: %s exists and will be removed');
-
-        $this->assertTrue($preflight !== false, 'Jellyfin FFmpeg pre-flight call missing');
-        $this->assertTrue($prompt !== false, 'Jellyfin data-loss prompt missing');
-        $this->assertTrue($preflight < $prompt, 'FFmpeg pre-flight must run before Jellyfin config deletion prompt');
-        $this->assertStringContainsString('Leaving existing Jellyfin config untouched because this run will skip Jellyfin.', $this->script);
+        // A run that will skip Jellyfin (no usable FFmpeg) never offers to delete the Jellyfin config, so an answer of y cannot wipe it for nothing.
+        $step = $this->msSlice('# Detect Architecture', "\n\tif [[ \$DRY_RUN -eq 0 ]]; then\n\t\tconfig_dirs=");
+        foreach ([['4.3', 0, 0, false], ['4.4', 1, 1, true]] as [$version, $enabled, $reset, $asked]) {
+            $home = $this->pmssMakeTempDir('pmss-media-preflight-home-');
+            $this->pmssWriteExecutableFile($home.'/.bin/ffmpeg', "#!/usr/bin/env bash\necho 'ffmpeg version ".$version." Copyright (c) the FFmpeg developers'\n");
+            $this->pmssWriteFile($home.'/.config/jellyfin/state.fixture', 'customer data');
+            $run = $this->msRun(implode("\n", [
+                'JELLYFIN_INSTALL_ENABLED=1; JELLYFIN_CONFIG_RESET=0; JELLYFIN_SKIP_REASON=; JELLYFIN_MIN_FFMPEG_VERSION=4.4; OVR_JELLYFIN_FFMPEG=',
+                'jellyfin_sqlite_preflight() { :; }; command() { if [[ "${1:-}" == -v && "${2:-}" == ffmpeg ]]; then return 1; fi; builtin command "$@"; }',
+                'preflight() {', $step, '}', 'preflight <<< y', 'echo "enabled=$JELLYFIN_INSTALL_ENABLED reset=$JELLYFIN_CONFIG_RESET"',
+            ]), ['jellyfin_ffmpeg_binary_version', 'jellyfin_ffmpeg_version_usable', 'jellyfin_ffmpeg_configure_fallback'], $home);
+            $this->assertSame(0, $run['rc'], $run['output']);
+            $this->assertStringContainsString('enabled='.$enabled.' reset='.$reset, $run['output'], 'FFmpeg '.$version);
+            $this->assertSame($asked, strpos($run['output'], 'WARNING:') !== false, 'FFmpeg '.$version.' prompt');
+            $this->assertSame('customer data', file_get_contents($home.'/.config/jellyfin/state.fixture'));
+        }
     }
 
     public function testJellyfinPromptDeclinePreservesStateAndContinues(): void
@@ -1322,6 +1371,9 @@ SH
             ));
             $output = $this->pmssRunShellHarness($harness);
             $this->assertStringContainsString('continued:'.$case[3].':'.$case[4], $output);
+            if ($case[1] === 1 && $case[2] === 0) {
+                $this->assertStringContainsString('Jellyfin users, metadata, and watch state will be lost.', $output);
+            }
             $this->assertSame('preserved', file_get_contents($state));
             if ($case[1] === 1 && $case[3] === 0) {
                 $this->assertStringContainsString('Leaving existing Jellyfin config untouched; skipping Jellyfin for this run.', $output);
@@ -1331,34 +1383,26 @@ SH
 
     public function testJellyfinConfigResetWaitsForDownloadedBuild(): void
     {
-        $preflight = strpos($this->script, '# Safety check for existing Jellyfin config/data');
-        $portPick = strpos($this->script, 'JELLYFIN_PORT="$(pick_existing_or_reserved_port');
-        $servarrSeed = strpos($this->script, 'log_step "Configuring Servarr authentication..."');
-        $download = strpos($this->script, 'fetch_verified_archive "$JELLYFIN_URL"');
-        $extract = strpos($this->script, 'extract_tgz "${app}.tar.gz" "${app}" 1', $download);
-        $reset = strpos($this->script, "\n\t\tjellyfin_config_dir_reset\n", $extract);
-        $mkdir = strpos($this->script, 'mkdir -p "$datadir" "$logdir" "$configdir"', $reset);
-        $chmod = strpos($this->script, 'chmod 700 "$HOME/.config/jellyfin"', $mkdir);
-        $network = strpos($this->script, 'if [ ! -f "$configdir/network.xml" ]; then', $chmod);
-
-        $this->assertStringContainsAllStrings(['JELLYFIN_CONFIG_RESET=0', 'JELLYFIN_CONFIG_RESET=1'], $this->script);
-        $this->assertTrue($preflight !== false && $portPick !== false && $servarrSeed !== false && $download !== false);
-        $this->assertTrue($extract !== false && $reset !== false && $mkdir !== false && $chmod !== false && $network !== false);
-        $this->assertTrue($preflight < $portPick && $portPick < $servarrSeed && $servarrSeed < $download);
-        $this->assertTrue($download < $extract && $extract < $reset && $reset < $mkdir && $mkdir < $chmod && $chmod < $network);
-        $this->assertStringNotContainsString('jellyfin_config_dir_reset', substr($this->script, $preflight, $portPick - $preflight));
-    }
-
-    public function testLighttpdMediaStackMigrationMarkersPresent(): void
-    {
-        $this->assertStringContainsAllStrings([
-            '/.lighttpd/custom.d/media-stack.conf',
-            'prepare_lighttpd_media_stack_paths',
-            'custom-migrated.conf',
-            'lighttpd_custom_has_legacy_media_stack_rules',
-            'lighttpd_custom_strip_managed_media_stack_routes',
-            'Removed PMSS-managed media stack proxy routes',
-        ], $this->script);
+        // The customer's Jellyfin data is deleted only after a build was downloaded and unpacked: a failed download or a broken archive keeps it.
+        $broken = $this->pmssMakeTempDir('pmss-media-broken-archive-').'/app.tar.gz';
+        $this->pmssWriteFile($broken, 'not a tarball');
+        foreach ([['', 'download fails'], [$broken, 'archive cannot be unpacked']] as [$archive, $label]) {
+            $run = $this->msJellyfinStep($archive, true, 1);
+            $this->assertTrue($run['rc'] !== 0, $label);
+            $this->assertSame('customer data', file_get_contents($run['home'].'/.config/jellyfin/state.fixture'), $label);
+            $this->assertStringNotContainsString('seeded', $run['output'], $label);
+        }
+        $good = $this->msTarball(['jellyfin.dll' => 'dll']);
+        $reset = $this->msJellyfinStep($good, true, 1);
+        $this->assertSame(0, $reset['rc'], $reset['output']);
+        $this->assertFalse(file_exists($reset['home'].'/.config/jellyfin/state.fixture'), 'the reset was approved and the build is in hand');
+        $this->assertSame('dll', file_get_contents($reset['home'].'/.bin/jellyfin/jellyfin.dll'));
+        $this->assertTrue(file_exists($reset['home'].'/.config/jellyfin/config/network.xml'));
+        $this->assertStringContainsString('seeded', $reset['output']);
+        // Without an approved reset the same install keeps what the customer has.
+        $kept = $this->msJellyfinStep($good, true, 0);
+        $this->assertSame(0, $kept['rc'], $kept['output']);
+        $this->assertSame('customer data', file_get_contents($kept['home'].'/.config/jellyfin/state.fixture'));
     }
 
     public function testLighttpdManagedRouteStripPreservesUserRulesSnapshot(): void
@@ -1406,18 +1450,6 @@ $HTTP["url"] =~ "^/custom-after(\$|/)" {
 }
 LIGHTTPD;
         $this->assertSame($expected."\n", (string) file_get_contents($fragment));
-    }
-
-    public function testManagedBinPathsRefreshInPlace(): void
-    {
-        $removedHelper = 'managed_install_path_reset_target'.'_is_safe';
-        $this->assertStringContainsAndOmitsStrings([
-            'Keeping existing ~/.bin contents outside PMSS-managed app paths.',
-            'managed_install_path_reset',
-        ], [
-            $removedHelper,
-            'rm -rf "$HOME/.bin"' => 'Installer must not delete the entire ~/.bin directory on reruns',
-        ], $this->script);
     }
 
     public function testManagedInstallPathResetRefusesUnsafeTargets(): void
@@ -1660,18 +1692,26 @@ LIGHTTPD;
 
     public function testJellyfinConfigResetUsesExactPathGuard(): void
     {
-        $removedHelper = 'jellyfin_config_dir_reset_target'.'_is_safe';
-        $this->assertStringNotContainsString($removedHelper, $this->script);
-        $this->assertStringContainsString('if ! media_stack_home_path_is_safe || [[ "$path" != "$HOME/.config/jellyfin" ]]; then', $this->script);
-        $this->assertTrue(
-            strpos($this->script, 'rm -rf "$HOME/.config/jellyfin"') === false,
-            'Jellyfin config reset must route through the exact-path guard'
-        );
-    }
-
-    public function testJellyfinPromptExplainsDataLoss(): void
-    {
-        $this->assertStringContainsString('Jellyfin users, metadata, and watch state will be lost.', $this->script);
+        // Only the account's own ~/.config/jellyfin is ever removed, and only when HOME is an absolute path; a link there is removed, never followed.
+        $outside = $this->pmssMakeTempDir('pmss-media-outside-');
+        $this->pmssWriteFile($outside.'/keep.fixture', 'not jellyfin');
+        $cwd = $this->pmssMakeTempDir('pmss-media-reset-cwd-');
+        $this->pmssWriteFiles($cwd, ['rel/.config/jellyfin/state.fixture' => 'x']);
+        $home = $this->pmssMakeTempDir('pmss-media-reset-home-');
+        $this->pmssWriteFiles($home, ['.config/jellyfin/state.fixture' => 'x', '.config/other/keep.fixture' => 'y', '.bin/keep.fixture' => 'z']);
+        $linked = $this->pmssMakeTempDir('pmss-media-reset-linked-');
+        $this->pmssEnsureDir($linked.'/.config');
+        $this->assertTrue(symlink($outside, $linked.'/.config/jellyfin'));
+        $run = $this->msRun(implode("\n", ['cd '.escapeshellarg($cwd),
+            'for h in '.escapeshellarg($home).' rel '.escapeshellarg($linked).' "" /; do HOME="$h"; if jellyfin_config_dir_reset; then echo "result=removed"; else echo "result=refused"; fi; done']),
+            ['media_stack_home_path_is_safe', 'jellyfin_config_dir_reset'], $home);
+        $this->assertSame(0, $run['rc'], $run['output']);
+        $this->assertSame(['result=removed', 'result=refused', 'result=removed', 'result=refused', 'result=refused'], $this->msLines($run['output'], 'result'));
+        $this->assertFalse(file_exists($home.'/.config/jellyfin'));
+        $this->assertTrue(file_exists($home.'/.config/other/keep.fixture'));
+        $this->assertTrue(file_exists($home.'/.bin/keep.fixture'));
+        $this->assertTrue(file_exists($cwd.'/rel/.config/jellyfin/state.fixture'));
+        $this->assertTrue(file_exists($outside.'/keep.fixture'));
     }
 
     public function testLighttpdMediaStackFragmentRendererPreservesProxyContracts(): void
@@ -1754,19 +1794,41 @@ LIGHTTPD;
 
     public function testLighttpdMediaStackFragmentWriteIsAtomic(): void
     {
-        $this->assertStringContainsAllStrings(['local temp_target="${target}.pmss.$$"', '} >"$temp_target" || {',
-            'if ! mv "$temp_target" "$target"; then'], $this->script);
+        // A fragment that cannot be written or moved into place leaves the customer's current fragment as it was, with no temp file beside it.
+        foreach (['write fails' => 'mkdir "$target.pmss.$$"', 'move fails' => 'mv() { return 1; }', 'works' => ':'] as $scenario => $setup) {
+            $home = $this->pmssMakeTempDir('pmss-media-fragment-home-');
+            $this->pmssWriteFile($home.'/.lighttpd/custom.d/media-stack.conf', "current fragment\n");
+            $run = $this->msRun(implode("\n", ['SABNZBD_PORT=18080; RADARR_PORT=17878; PROWLARR_PORT=19696; SONARR_PORT=18989; AUTOBRR_PORT=17474; JELLYFIN_PORT=18096',
+                'target="$HOME/.lighttpd/custom.d/media-stack.conf"', $setup, 'rc=0; lighttpd_media_stack_config_write "$target" || rc=$?; echo "rc=$rc"']),
+                ['media_stack_app_installed', 'lighttpd_media_stack_proxy_block_write', 'lighttpd_media_stack_config_write'], $home);
+            $this->assertSame(0, $run['rc'], $run['output']);
+            $fragment = (string) file_get_contents($home.'/.lighttpd/custom.d/media-stack.conf');
+            if ($scenario === 'works') {
+                $this->assertStringContainsString('rc=0', $run['output']);
+                $this->assertStringContainsString('"port" => 17474', $fragment);
+                $this->assertStringNotContainsString('current fragment', $fragment);
+            } else {
+                $this->assertStringContainsString('rc=1', $run['output'], $scenario);
+                $this->assertSame("current fragment\n", $fragment, $scenario);
+            }
+            if ($scenario !== 'write fails') {
+                $this->assertSame([], glob($home.'/.lighttpd/custom.d/*.pmss.*'), $scenario);
+            }
+        }
     }
 
     public function testHomePathGuardRunsBeforeLogFileCreation(): void
     {
-        $this->assertStringContainsString('media_stack_home_path_is_safe() {', $this->script);
-        $guard = strpos($this->script, 'if ! media_stack_home_path_is_safe; then');
-        $logFile = strpos($this->script, 'LOG_FILE="$HOME/.install-media-stack.log"');
-
-        $this->assertTrue($guard !== false, 'HOME path guard missing');
-        $this->assertTrue($logFile !== false, 'Log file setup missing');
-        $this->assertTrue($guard < $logFile, 'HOME must be validated before touching the log file');
+        // An unsafe HOME is refused before the installer creates its log, so nothing is written under a path the account did not choose.
+        $script = escapeshellarg($this->pmssRepoPath('etc/skel/install-media-stack.sh'));
+        foreach (['relative/home' => 'HOME=relative/home', 'unset' => 'env -u HOME'] as $label => $setup) {
+            $cwd = $this->pmssMakeTempDir('pmss-media-guard-cwd-');
+            $result = $this->pmssExecShellCommand('cd '.escapeshellarg($cwd).' && '.$setup.' /bin/bash '.$script.' --uninstall');
+            $this->assertTrue($result['rc'] !== 0, $label.': '.$result['output']);
+            $this->assertSame([], array_values(array_diff(scandir($cwd), ['.', '..'])), $label.' left files behind');
+        }
+        $this->assertStringContainsString('Refusing to run media stack installer with unsafe HOME: relative/home',
+            $this->pmssExecShellCommand('cd '.escapeshellarg($cwd).' && HOME=relative/home /bin/bash '.$script.' --uninstall')['output']);
     }
 
     public function testHomePathGuardRejectsUnsafeValues(): void
@@ -1790,16 +1852,6 @@ LIGHTTPD;
             ['root_allowed' => $output, 'unset_allowed' => $output, 'relative_allowed' => $output],
             $output
         );
-    }
-
-    public function testDryRunLoggingPresent(): void
-    {
-        $this->assertStringContainsString('[dry-run]', $this->script);
-    }
-
-    public function testVerifyOnlyModePresent(): void
-    {
-        $this->assertStringContainsString('--verify-only', $this->script);
     }
 
     public function testStartStoppedModeUsesAliasesAndSkipsLiveSessions(): void
@@ -1880,10 +1932,6 @@ BASH
         $output = $this->pmssRunShellHarness($harness);
         $this->assertSame("config\nsession:cloudplow", $output);
         $this->assertSame([], json_decode(file_get_contents($home.'/.config/cloudplow/config.json'), true)['uploader']);
-        $this->assertStringContainsString('media_stack_cloudplow_config_ensure',
-            $this->pmssExtractShellFunction($this->script, 'media_stack_start_stopped'));
-        $this->assertStringContainsString('sleep 3',
-            $this->pmssExtractShellFunction($this->script, 'media_stack_verify_sessions'));
     }
 
     public function testStartStoppedCreatesMissingCloudplowConfig(): void
@@ -1945,8 +1993,6 @@ BASH
         $output = $this->pmssRunShellHarness($harness);
         $this->assertSame(1, substr_count($output, 'new-session -s sonarr'));
         $this->assertSame(1, substr_count($output, 'new-session -s radarr'));
-        $this->assertStringContainsAllStrings(['APP_ACTION_REQUESTED=0',
-            'media_stack_app_id_valid "${START_APP:-$STOP_APP}"', 'media_stack_session_kill_owned "$STOP_APP"'], $this->script);
     }
 
     public function testStartStoppedHonoursTheBootRelaunchAppList(): void
@@ -2006,54 +2052,26 @@ BASH
 
     public function testSecureAppModeIsScopedAndSkipsFullInstallResolution(): void
     {
-        $this->assertStringContainsAllStrings([
-            '--secure-app=APP',
-            '--skip-update | --uninstall | --start-stopped | --start-app=* | --stop-app=* | --secure-app=*)',
-            '--secure-app=*) SECURE_APP=${arg#*=} ;;',
-            'media_stack_secure_app_id_valid() {',
-            'jellyfin | radarr | sonarr | prowlarr | sabnzbd | autobrr)',
-            'media_stack_secure_app() {',
-            'media_stack_credentials_app_write() {',
-            'media_stack_stop_app_for_auth() {',
-            "printf 'pmss-media-stack-secured:%s\\n' \"\$1\"",
-            'if [[ -n "$SECURE_APP" ]]; then',
-        ], $this->script);
-
-        $secureSkip = strpos($this->script, 'if [[ -z "$SECURE_APP" ]]; then');
-        $dependencyCheck = strpos($this->script, 'log_step "Checking dependencies..."');
-        $secureDispatch = strpos($this->script, 'if [[ -n "$SECURE_APP" ]]; then');
-        $fullInstallPorts = strrpos($this->script, 'SABNZBD_PORT=$(pick_existing_or_reserved_port');
-
-        $this->assertTrue($secureSkip !== false, 'Secure mode skip guard missing');
-        $this->assertTrue($dependencyCheck !== false, 'Dependency check missing');
-        $this->assertTrue($secureDispatch !== false, 'Secure mode dispatch missing');
-        $this->assertTrue($fullInstallPorts !== false, 'Full install port selection missing');
-        $this->assertTrue($secureSkip < $dependencyCheck, 'Secure mode must skip release/dependency resolution');
-        $this->assertTrue($secureDispatch < $fullInstallPorts, 'Secure mode must exit before full install port selection');
-    }
-
-    public function testDryRunUrlChecksUseHttpProbeHelpers(): void
-    {
-        $this->assertStringContainsAllStrings([
-            'if [[ $DRY_RUN -eq 1 ]]; then',
-            'check_url "$url"',
-            'curl -fsIL --max-time 10 "$url"',
-            'wget -q --spider --timeout=10 "$url"',
-        ], $this->script);
-    }
-
-    public function testMetadataFetchUsesCurlOrWgetHelper(): void
-    {
-        $this->assertStringContainsAllStrings([
-            'fetch_text() {',
-            'curl -fsSL --max-time 20 "$url"',
-            'wget -nv -O - --timeout=20 --tries=1 "$url"',
-            'SABNZBD_RELEASE_JSON=$(fetch_text "https://api.github.com/repos/sabnzbd/sabnzbd/releases/latest" "SABnzbd")',
-            'https://api.github.com/repos/autobrr/autobrr/releases/latest',
-            'autobrr_resolve_download_url',
-            'JF_REPO_INDEX=$(fetch_text "$JF_REPO_BASE" "Jellyfin")',
-            'Could not resolve SABnzbd release metadata from GitHub',
-        ], $this->script);
+        // --secure-app secures one installed app and nothing else: no dependency check, no release lookup, no download (every such tool records a call).
+        $home = $this->pmssMakeTempDir('pmss-media-secure-home-');
+        $bin = $this->pmssMakeTempDir('pmss-media-secure-bin-');
+        $this->pmssWriteExecutableFile($home.'/.bin/dotnet/dotnet', "#!/usr/bin/env bash\nexit 0\n");
+        $this->pmssWriteFiles($home, ['.bin/Radarr/Radarr.dll' => 'dll',
+            '.config/radarr/config.xml' => "<Config>\n  <AuthenticationMethod>Forms</AuthenticationMethod>\n  <AuthenticationRequired>Enabled</AuthenticationRequired>\n</Config>\n"]);
+        foreach (['curl', 'wget', 'dpkg', 'git', 'ss', 'getconf'] as $tool) {
+            $this->pmssWriteExecutableFile($bin.'/'.$tool, "#!/usr/bin/env bash\necho \"".$tool." \$*\" >> \"\$HOME/calls\"\nexit 0\n");
+        }
+        $this->pmssWriteExecutableFile($bin.'/tmux', "#!/usr/bin/env bash\nexit 0\n");
+        $run = 'HOME='.escapeshellarg($home).' PATH='.escapeshellarg($bin).':"$PATH" /bin/bash '.escapeshellarg($this->pmssRepoPath('etc/skel/install-media-stack.sh'));
+        $secured = $this->pmssExecShellCommand($run.' --secure-app=radarr');
+        $this->assertSame(0, $secured['rc'], $secured['output']);
+        $this->assertStringContainsString('pmss-media-stack-secured:radarr', $secured['output']);
+        $this->assertStringNotContainsString('Checking dependencies', $secured['output']);
+        $this->assertFalse(file_exists($home.'/calls'), 'secure-app ran install steps: '.(string) @file_get_contents($home.'/calls'));
+        $unknown = $this->pmssExecShellCommand($run.' --secure-app=sickrage');
+        $this->assertTrue($unknown['rc'] !== 0, $unknown['output']);
+        $this->assertStringNotContainsString('pmss-media-stack-secured', $unknown['output']);
+        $this->assertFalse(file_exists($home.'/calls'));
     }
 
     public function testAutobrrResolverSelectsReleaseAssetForArchitecture(): void
@@ -2122,29 +2140,17 @@ BASH
         $this->assertSame(1, substr_count($output, 'baseUrlModeLegacy = false'));
     }
 
-    public function testLogFilePathSetOnce(): void
-    {
-        $this->assertStringContainsString('LOG_FILE="$HOME/.install-media-stack.log"', $this->script);
-    }
-
-    public function testTmuxDoesNotUseGlobalPkill(): void
-    {
-        $this->assertTrue(strpos($this->script, 'pkill -9 -f -u "$USERNAME" tmux') === false, 'Must not pkill all tmux sessions for the user');
-    }
-
-    public function testTmuxKillIsScopedToNamedSessions(): void
-    {
-        $this->assertStringContainsAllStrings([
-            'MEDIA_STACK_STOP_SESSIONS=(sabnzbd radarr prowlarr sonarr cloudplow autobrr)',
-            'media_stack_sessions "${MEDIA_STACK_STOP_SESSIONS[@]}"',
-            'while IFS= read -r app; do',
-            'media_stack_session_kill_owned "$app"',
-        ], $this->script);
-    }
-
     public function testSourceBashrcIsFailSoft(): void
     {
-        $this->assertStringContainsString('source "$HOME/.bashrc" || true', $this->script);
+        // A customer .bashrc that ends in a failure or reads a variable that was never set must not stop the installer when it reloads the shell settings.
+        $step = $this->msSlice("set +u\n# shellcheck disable=SC1091\nsource \"\$HOME/.bashrc\"", "\n\necho \"\"\nlog_step \"Starting applications\"");
+        foreach (['false', ': "$FIXTURE_NEVER_SET"; true', 'return 1'] as $bashrc) {
+            $home = $this->pmssMakeTempDir('pmss-media-bashrc-home-');
+            $this->pmssWriteFile($home.'/.bashrc', $bashrc."\n");
+            $run = $this->msRun($step."\necho installer-continued", [], $home);
+            $this->assertSame(0, $run['rc'], $bashrc.': '.$run['output']);
+            $this->assertStringContainsString('installer-continued', $run['output']);
+        }
     }
 
     public function testPortSelectionPrefersReservationAndPreservesLegacyExistingPort(): void
@@ -2183,32 +2189,10 @@ BASH
             "WARN:Ignoring invalid existing port 'abc'",
             'ERR:No PMSS-reserved port is available for prowlarr; run a full PMSS update first',
         ], $output);
-        $this->assertStringNotContainsString('random_'.'open_port', $this->script);
-    }
-
-    public function testJellyfinSedDoesNotUseSlashDelimitersWithClosingTags(): void
-    {
-        $this->assertStringContainsAndOmitsStrings([
-            's|(<PublicHttpPort>)[^<]*(</PublicHttpPort>)|',
-            's|(<InternalHttpPort>)[^<]*(</InternalHttpPort>)|',
-        ], [
-            's/\\(<PublicHttpPort>\\)' => 'Must not use / delimiters that break on </tag>',
-        ], $this->script);
     }
 
     public function testServarrDownloadResolversPreserveUrlContracts(): void
     {
-        $this->assertStringContainsAndOmitsStrings([
-            'for servarr_spec in \\',
-            '"radarr|Radarr|$HOME/.config/radarr|$RADARR_PORT|7878|echo"',
-            '"prowlarr|Prowlarr|$HOME/.config/prowlarr|$PROWLARR_PORT|9696|log_step"',
-            '"sonarr|Sonarr|$HOME/.config/sonarr|$SONARR_PORT|8989|log_step"',
-        ], [
-            'servarr_resolve'.'_radarr_download_url',
-            'servarr_resolve'.'_prowlarr_download_url',
-            'servarr_resolve'.'_sonarr_download_url',
-        ], $this->script);
-
         $functions = $this->pmssExtractShellFunctions($this->script, array(
             'servarr_resolve_download_url',
         ));
@@ -2305,6 +2289,7 @@ BASH
      */
     private function appProcessStopRun(string $home, string $action): string
     {
+        $this->assertTrue(is_dir('/proc/self'), 'the process checks read /proc');
         $fix = $this->pmssMakeTempDir('pmss-media-stack-process-fix-');
         // The stand-in interpreters are copies of the PHP binary (a coreutils copy can be a multicall binary that
         // refuses an unknown name); the stand-in entry files are PHP scripts that keep the process alive.
@@ -2336,12 +2321,15 @@ BASH
             // disown: the shell must not print a "Killed" job notice into the report.
             $lines[] = '( '.$command.' ) </dev/null >/dev/null 2>&1 & echo "'.$name.' $!" >>"$FIX/pids"; disown';
         }
-        $lines[] = 'sleep 0.5';
         $lines[] = 'running() { [[ "$(cut -d" " -f3 "/proc/$1/stat" 2>/dev/null || echo X)" != [ZX] ]]; }';
+        // Wait (bounded) until every stand-in is up instead of sleeping a fixed time.
+        $lines[] = 'for _ in $(seq 1 150); do up=0; while read -r name pid; do running "$pid" && up=$((up + 1)); done <"$FIX/pids"; [[ $up -eq '.count($launch).' ]] && break; sleep 0.1; done';
         // A fixture that exits on its own would read as "stopped": prove each one runs before the stop.
         $lines[] = 'while read -r name pid; do running "$pid" || echo "$name was not running before the stop"; done <"$FIX/pids"';
         $lines[] = $action;
-        $lines[] = 'sleep 0.5';
+        // Wait (bounded) until the set of running stand-ins stops changing: five equal samples in a row.
+        $lines[] = 'prev=-1; same=0; for _ in $(seq 1 150); do now=0; while read -r name pid; do running "$pid" && now=$((now + 1)); done <"$FIX/pids"; '
+            .'if [[ $now -eq $prev ]]; then same=$((same + 1)); else same=0; prev=$now; fi; [[ $same -ge 5 ]] && break; sleep 0.2; done';
         $lines[] = 'while read -r name pid; do';
         $lines[] = '  if running "$pid"; then echo "$name alive"; kill -9 "$pid"; else echo "$name stopped"; fi';
         $lines[] = 'done <"$FIX/pids"';
@@ -2495,4 +2483,42 @@ BASH
         }
     }
 
+
+    public function testDryRunUrlChecksUseHttpProbeHelpers(): void
+    {
+        // A URL check asks with a HEAD request first and a one-byte GET when the server refuses HEAD; without curl it uses wget the same way.
+        $url = 'https://example.invalid/app.tar.gz';
+        foreach ([
+            // [tools present, curl HEAD ok, curl GET ok, wget spider ok, wget GET ok] => [reachable, calls made]
+            [['curl'], 1, 0, 0, 0, true, ['curl -fsIL --max-time 10 '.$url]],
+            [['curl'], 0, 1, 0, 0, true, ['curl -fsIL --max-time 10 '.$url, 'curl -fsSL --max-time 10 -r 0-0 -o /dev/null '.$url]],
+            [['curl'], 0, 0, 0, 0, false, ['curl -fsIL --max-time 10 '.$url, 'curl -fsSL --max-time 10 -r 0-0 -o /dev/null '.$url]],
+            [['wget'], 0, 0, 1, 0, true, ['wget -q --spider --timeout=10 '.$url]],
+            [['wget'], 0, 0, 0, 1, true, ['wget -q --spider --timeout=10 '.$url, 'wget -q -O /dev/null --timeout=10 --tries=1 --max-redirect=5 '.$url]],
+            [[], 0, 0, 0, 0, false, []],
+        ] as [$tools, $headOk, $getOk, $spiderOk, $wgetGetOk, $reachable, $calls]) {
+            $run = $this->msTools($tools, ['HEAD_OK' => $headOk, 'GET_OK' => $getOk, 'SPIDER_OK' => $spiderOk, 'WGET_GET_OK' => $wgetGetOk],
+                'if check_url '.escapeshellarg($url).'; then echo reachable; else echo unreachable; fi; calls', ['check_url']);
+            $this->assertSame(0, $run['rc'], $run['output']);
+            $this->assertSame(array_merge([$reachable ? 'reachable' : 'unreachable'], $calls), explode("\n", $run['output']), implode(',', $tools).$headOk.$getOk.$spiderOk.$wgetGetOk);
+        }
+        // In a dry run a fetch only checks that the URL answers; no file is written.
+        $run = $this->msTools(['curl'], ['HEAD_OK' => 1, 'GET_OK' => 1, 'SPIDER_OK' => 0, 'WGET_GET_OK' => 0],
+            'DRY_RUN=1; fetch '.escapeshellarg($url).' "$HOME/out.tar.gz" && echo fetched; [[ ! -e "$HOME/out.tar.gz" ]] && echo nothing-written', ['check_url', 'fetch']);
+        $this->assertStringContainsAllStrings(['OK:URL reachable (dry-run)', 'fetched', 'nothing-written'], $run['output']);
+    }
+
+    public function testMetadataFetchUsesCurlOrWgetHelper(): void
+    {
+        // Metadata comes back without the HTTP trailer, with a 20 s limit; wget is the fallback; a failed transfer returns nothing for a parser.
+        $url = 'https://example.invalid/releases.json';
+        $run = $this->msTools(['curl'], ['BODY' => '{"ok":true}', 'CURL_RC' => 0], 'fetch_text '.escapeshellarg($url).' Releases; echo "|rc=$?"; calls', ['fetch_text']);
+        $this->assertSame("{\"ok\":true}|rc=0\ncurl -fsSL --max-time 20 ".$url.' -w'."\n".'%{http_code}', $run['output']);
+        $failed = $this->msTools(['curl'], ['BODY' => 'partial', 'CURL_RC' => 22], 'log_err() { echo "ERR:$*" >&2; }; rc=0; out=$(fetch_text '.escapeshellarg($url).' Releases) || rc=$?; echo "out=[$out] rc=$rc"', ['fetch_text']);
+        $this->assertStringContainsAllStrings(['out=[] rc=22', 'ERR:Releases metadata lookup failed (curl exit 22, HTTP 000)'], $failed['output']);
+        $wget = $this->msTools(['wget'], ['BODY' => '{"ok":true}', 'WGET_RC' => 0], 'fetch_text '.escapeshellarg($url).'; echo; calls', ['fetch_text']);
+        $this->assertSame("{\"ok\":true}\nwget -nv -O - --timeout=20 --tries=1 ".$url, $wget['output']);
+        $none = $this->msTools([], [], 'rc=0; fetch_text '.escapeshellarg($url).' Releases || rc=$?; echo "rc=$rc"', ['fetch_text']);
+        $this->assertStringContainsAllStrings(['neither curl nor wget is available', 'rc=1'], $none['output']);
+    }
 }

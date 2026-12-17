@@ -14,7 +14,7 @@ final class QbittorrentProvisionOwnershipTest extends TestCase
         $root = $this->pmssMakeTrackedHomeRoot('pmss-qbt-provision-owner-');
         chmod($root, 0755);
         $account = posix_geteuid() === 0 ? posix_getpwnam('nobody') : posix_getpwuid(posix_geteuid());
-        if (!is_array($account)) throw new SkipTest('Fixture account unavailable');
+        $this->assertTrue(is_array($account), 'the fixture needs the nobody account when run as root and the current account otherwise');
         $home = $this->pmssEnsureDir($root.'/'.$account['name']);
         $dir = $this->pmssEnsureDir($home.'/.config/qBittorrent');
         if (posix_geteuid() === 0) foreach ([$home, $home.'/.config', $dir] as $path) {
@@ -56,9 +56,6 @@ final class QbittorrentProvisionOwnershipTest extends TestCase
         $this->assertSame($account['uid'], fileowner($path));
         $this->assertSame(0600, fileperms($path) & 0777);
         $this->assertSame('500', \pmssQbittorrentConfigValues(file_get_contents($path))['BitTorrent']['Session\\GlobalUPSpeedLimit']);
-        // The top-level provisioning script has no ops seam; tie this behavior test to its actual primitive.
-        $this->pmssAssertRepoFileContainsString('scripts/util/userConfig.php',
-            "pmssWriteUserFile(\$qbittorrentConfigFile, \$qbittorrentConfig, \$user['name'], 0600)");
     }
 
     public function testTemplateCapIsRecordedEvenWhenConvergenceIsANoopAndCanThenBeRemoved(): void
