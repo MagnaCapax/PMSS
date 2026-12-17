@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 3).'/lib/runtime.php';
 
-class RuntimeCommandPathTest extends TestCase
+class RuntimeCommandPathTest extends LibraryFixtureTestCase
 {
     protected function setUp(): void
     {
@@ -47,14 +47,13 @@ class RuntimeCommandPathTest extends TestCase
     {
         // Inject only command lookup; real executable checks keep the boundary realistic.
         $runtime = var_export(dirname(__DIR__, 2).'/runtime.php', true);
-        $script = <<<'PHP'
-namespace CommandPathOutputFixture;
+        $script = $this->pmssLibraryFixture('CommandPathOutputFixture', 'scripts/lib/runtime/commandLookup.php', <<<'PHP'
 function shell_exec($command) {
     $GLOBALS['lookupCommands'][] = $command;
     return $GLOBALS['lookupOutput'];
 }
-PHP;
-        $script .= "require {$runtime};".$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandLookup.php', 'CommandPathOutputFixture');
+PHP
+            ."require {$runtime};");
         $script .= <<<'PHP'
 $path = PHP_BINARY;
 $cases = [

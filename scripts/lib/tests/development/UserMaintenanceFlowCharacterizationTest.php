@@ -1,11 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once __DIR__.'/../../update/userMaintenance.php';
 
 /** Characterize the single maintenance queue using deterministic, in-memory observations. */
-class UserMaintenanceFlowCharacterizationTest extends TestCase
+class UserMaintenanceFlowCharacterizationTest extends LibraryFixtureTestCase
 {
     public function testFacadeRetainsAllPublicHelpersAtTheirResponsibilityBoundaries(): void
     {
@@ -154,8 +154,7 @@ class UserMaintenanceFlowCharacterizationTest extends TestCase
     /** Load the real queue and account sequence; every external action below records only data. */
     private function trace(array $config): array
     {
-        return $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace UserMaintenanceFlowFixture;
+        return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('UserMaintenanceFlowFixture', 'scripts/lib/update/userMaintenance.php', <<<'PHP'
 \putenv('PMSS_TEST_MODE=1');
 \putenv('PMSS_DRY_RUN=0');
 const PMSS_CRON_LOCK_BUSY_EXIT = 75;
@@ -211,9 +210,7 @@ function microtime($asFloat) { return (float) ++$GLOBALS['clock']; }
 function is_file($path) { return in_array($path, $GLOBALS['config']['helpers'] ?? ['/scripts/util/checkUserHtpasswd.php', '/scripts/cron/checkLighttpdInstances.php'], true); }
 PHP
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';$GLOBALS["config"] = '.var_export($config, true).';'
-            .'$GLOBALS["events"] = []; $GLOBALS["clock"] = 0; $GLOBALS["json"] = null;'
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/userMaintenance.php',
-                'UserMaintenanceFlowFixture', ['users/maintenanceAccount.php']).<<<'PHP'
+            .'$GLOBALS["events"] = []; $GLOBALS["clock"] = 0; $GLOBALS["json"] = null;', ['users/maintenanceAccount.php']).<<<'PHP'
 [[$summary, $thrown], $output] = \pmssTestingStdoutCapture('pmssTestingOperationSnapshot', [__NAMESPACE__.'\\pmssUpdateAllUsers', ['index-sha']]);
 echo json_encode(['summary' => $summary, 'events' => $GLOBALS['events'], 'json' => $GLOBALS['json'], 'output' => $output, 'thrown' => $thrown]);
 PHP);

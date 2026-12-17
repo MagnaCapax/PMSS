@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/storageBenchmark.php';
 
-class StorageBenchmarkHomeDeviceTest extends TestCase
+class StorageBenchmarkHomeDeviceTest extends LibraryFixtureTestCase
 {
     /** Inspect fixture sysfs only; device readability, canonicalization and size never probe the host. */
     private function deviceResolve(string $sysfs, string $path, int $size = 1048576, ?callable $deviceCheck = null): array
@@ -202,13 +202,11 @@ class StorageBenchmarkHomeDeviceTest extends TestCase
 
     public function testFioReadonlyIsOptIn(): void
     {
-        $commands = $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace HomeFioFixture;
+        $commands = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('HomeFioFixture', 'scripts/lib/storageBenchmark.php', <<<'PHP'
 function pmssCreatePrivateTempFile($prefix) { return $GLOBALS['path']; }
 function runCommand($command, $verbose) { $GLOBALS['command'] = $command; return 0; }
 function file_get_contents($path) { return '{"jobs":[{"read":{"bw_bytes":1048576,"iops":10}}]}'; }
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php', 'HomeFioFixture', ['storageBenchmark/fio.php'])
+PHP, ['storageBenchmark/fio.php'])
             .'$GLOBALS["path"] = '.var_export($this->pmssMakeTempPath('pmss-home-fio-'), true).';'.<<<'PHP'
 $job = ['name' => 'test', 'rw' => 'read', 'bs' => '1M', 'iodepth' => 1, 'numjobs' => 1, 'direct' => 1];
 fioRun('/dev/example', 1048576, 1, $job);

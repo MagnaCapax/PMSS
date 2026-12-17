@@ -2,9 +2,9 @@
 /** Verify monthly IOPS holds survive cgroupIopsLimitApply.php cycles using memory-only host boundaries. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-final class IopsBudgetCronTest extends TestCase
+final class IopsBudgetCronTest extends LibraryFixtureTestCase
 {
     private const READ_PATH = '/sys/fs/cgroup/blkio/user.slice/user-1001.slice/blkio.throttle.read_iops_device';
     private const MARKER = '/fixture/runtime/iopsLimitEnforced/fixtur01';
@@ -16,7 +16,10 @@ final class IopsBudgetCronTest extends TestCase
         $options += ['mode' => 'enforce', 'ready' => true, 'normal' => 2000, 'budget' => 10000000,
             'kernel' => [self::READ_PATH => '8:0 2000'], 'files' => [self::MARKER => '1700000000']];
         $source = $this->pmssReadRepoFile('scripts/lib/cgroup/directIopsCycle.php');
-        return $this->pmssRunInlinePhpJson('namespace IopsBudgetCronFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
+        // Inline helpers in order so their file operations resolve to the intercepted namespace below.
+        return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('IopsBudgetCronFixture',
+            ['scripts/lib/cgroup/directApply.php', 'scripts/lib/user/iopsLimit.php'],
+            ' require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function openlog(...$args) {}
 function syslog(...$args) {}
 function closelog() {}
@@ -59,10 +62,7 @@ function pmssRunSnapshotLogTask($script, $env, $path, $callback) {
     $handle = fopen('php://memory', 'w+'); $rc = $callback($handle); rewind($handle);
     $GLOBALS['state']['audits'][] = json_decode(stream_get_contents($handle), true); fclose($handle); return $rc;
 }
-PHP
-            // Inline the production helpers so their file operations resolve to the intercepted namespace above.
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directApply.php', 'IopsBudgetCronFixture', ['directThrottleApply.php'])
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/iopsLimit.php', 'IopsBudgetCronFixture')
+PHP, ['directThrottleApply.php'])
             .'$GLOBALS["options"] = '.var_export($options, true).'; $argv = '.var_export($args, true).';'.<<<'PHP'
 $GLOBALS['state'] = ['kernel' => $GLOBALS['options']['kernel'], 'files' => $GLOBALS['options']['files'],
     'writes' => [], 'audits' => [], 'notices' => []];

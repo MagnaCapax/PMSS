@@ -1,11 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/systemdSliceProperties.php';
 
-class SystemdSlicePropertiesCharacterizationTest extends TestCase
+class SystemdSlicePropertiesCharacterizationTest extends LibraryFixtureTestCase
 {
     public function testParseOutputKeepsRequestedKeysOnly(): void
     {
@@ -130,15 +130,13 @@ class SystemdSlicePropertiesCharacterizationTest extends TestCase
 
     public function testReadSystemdPropertiesRejectsFailedExecutionWithPartialOutput(): void
     {
-        $script = <<<'PHP'
-namespace SystemdReadFailureFixture;
+        $script = $this->pmssLibraryFixture('SystemdReadFailureFixture', 'scripts/lib/systemdSliceProperties.php', <<<'PHP'
 function exec($command, &$lines, &$exitCode) {
     $lines = ['MemoryCurrent=12'];
     $exitCode = 0;
     return false;
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/systemdSliceProperties.php', 'SystemdReadFailureFixture');
+PHP);
         $script .= 'echo json_encode(pmssReadSystemdProperties("user-1000.slice", ["MemoryCurrent", "TasksCurrent"]));';
         $this->assertSame(['MemoryCurrent' => '', 'TasksCurrent' => ''], $this->pmssRunInlinePhpJson($script));
     }

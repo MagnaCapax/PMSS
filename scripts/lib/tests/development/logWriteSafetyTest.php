@@ -1,23 +1,21 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/log.php';
 
-final class LogWriteSafetyTest extends TestCase
+final class LogWriteSafetyTest extends LibraryFixtureTestCase
 {
     public function testJsonLineReaderDistinguishesReadFailureFromEof(): void
     {
         // Inject only the read failure; real files retain native EOF and close behavior.
-        $script = <<<'PHP'
-namespace LogReadFixture;
+        $script = $this->pmssLibraryFixture('LogReadFixture', 'scripts/lib/log.php', <<<'PHP'
 function fgets($handle) {
     $GLOBALS['reader'] = $handle;
     if ($GLOBALS['reads']++ === $GLOBALS['failAt']) return false;
     return \fgets($handle);
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/log.php', 'LogReadFixture', ['log/text.php', 'log/json.php', 'log/append.php', 'log/jsonFiles.php']);
+PHP, ['log/text.php', 'log/json.php', 'log/append.php', 'log/jsonFiles.php']);
         $observe = <<<'PHP'
 $GLOBALS['reads'] = 0;
 $seen = [];
@@ -58,9 +56,9 @@ PHP;
     public function testAppendResultsRequireCompleteRecordsAndPreserveFallback(): void
     {
         // Replace only the write boundary in an isolated child; use real temp files.
-        $script = 'namespace LogAppendFixture;'.$this->pmssInlinePhpLimitedWriteShims().$this->pmssInlinePhpFileWriteCompleteShim();
-        $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/log.php', 'LogAppendFixture', ['log/text.php', 'log/json.php', 'log/append.php', 'log/jsonFiles.php']);
+        $script = $this->pmssLibraryFixture('LogAppendFixture', 'scripts/lib/log.php',
+            $this->pmssInlinePhpLimitedWriteShims().$this->pmssInlinePhpFileWriteCompleteShim()
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';', ['log/text.php', 'log/json.php', 'log/append.php', 'log/jsonFiles.php']);
         $observe = <<<'PHP'
 $GLOBALS['requests'] = [];
 if ($kind === 'mirror') {

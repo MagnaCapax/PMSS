@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Exercise fallback policy and routing without quota commands or root publication. */
-class RootStageDeliveryTest extends TestCase
+class RootStageDeliveryTest extends LibraryFixtureTestCase
 {
     public function testEligibilityArithmeticAndSpaceReserve(): void
     {
@@ -158,8 +158,7 @@ PHP;
     /** Isolate the static quota snapshot and stub privileged I/O in a child namespace. */
     private function runFixture(string $script, array $environment = []): array
     {
-        $fixture = <<<'PHP'
-namespace RootStageDeliveryFixture;
+        $fixture = $this->pmssLibraryFixture('RootStageDeliveryFixture', 'scripts/lib/update/users/rootStageDelivery.php', <<<'PHP'
 function posix_getpwnam($user) { return $user === 'missing' ? false : ['uid' => (int) $user, 'gid' => $user === 'badgroup' ? -1 : 123]; }
 function posix_getgrgid($gid) { return $gid === -1 ? false : ['name' => 'account-primary']; }
 function pmssCommandCapture($command) { throw new \RuntimeException('Unexpected command: '.$command); }
@@ -169,9 +168,8 @@ function pmssRootStageFileWrite($target, $content, $group, $mode, $immutable, &$
     $failure = ($GLOBALS['stageOk'] ?? true) ? '' : 'stage=publish rc=23';
     return $GLOBALS['stageOk'] ?? true;
 }
-PHP;
-        $fixture .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/update.php'), true).';';
-        $fixture .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/users/rootStageDelivery.php', 'RootStageDeliveryFixture');
+PHP
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/update.php'), true).';');
         return $this->pmssRunInlinePhpJson($fixture.$script, $environment + ['PMSS_HOME_DIR' => '/fixture']);
     }
 }

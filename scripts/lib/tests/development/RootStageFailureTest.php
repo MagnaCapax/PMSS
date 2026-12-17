@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Exercise managed publication failures with fixture-only identities and I/O faults. */
-class RootStageFailureTest extends TestCase
+class RootStageFailureTest extends LibraryFixtureTestCase
 {
     protected function pmssTempDirFixtureArguments(): array { return ['tempDir', 'pmss-root-failure-']; }
 
@@ -82,7 +82,6 @@ class RootStageFailureTest extends TestCase
         $parent = $this->pmssEnsureDir($home.'/inside');
         $path = $this->pmssWriteFile($parent.'/target', 'old');
         $script = <<<'PHP'
-namespace RootStageFailureFixture;
 function posix_geteuid() { return $GLOBALS['fault'] === 'context' ? -1 : 0; }
 function posix_getpwnam($name) { return ['uid' => \posix_geteuid(), 'gid' => \posix_getegid()]; }
 function lstat($path) {
@@ -135,9 +134,9 @@ PHP;
         foreach (['fault' => $fault, 'root' => $root, 'parent' => $parent, 'path' => $path] as $key => $value) {
             $script .= '$GLOBALS['.var_export($key, true).'] = '.var_export($value, true).';';
         }
-        $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/lighttpd/userFileWrite.php'), true).';';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/rootStage.php',
-            'RootStageFailureFixture', ['rootStagePublish.php', 'userFilePath.php', 'userFileMetadata.php', 'userFileSerialized.php']);
+        $script = $this->pmssLibraryFixture('RootStageFailureFixture', 'scripts/lib/lighttpd/rootStage.php',
+            $script.'require_once '.var_export($this->pmssRepoPath('scripts/lib/lighttpd/userFileWrite.php'), true).';',
+            ['rootStagePublish.php', 'userFilePath.php', 'userFileMetadata.php', 'userFileSerialized.php']);
         $script .= 'ini_set("error_log", '.var_export($root.'/errors.log', true).');';
         $script .= <<<'PHP'
 $failure = 'stale'; $callbacks = [];

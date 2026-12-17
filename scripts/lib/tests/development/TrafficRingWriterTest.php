@@ -2,10 +2,10 @@
 /** Verify liveStatsLog.php projects the same private marker caps FireQOS consumes, keeping ordinary samples unchanged. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/liveStats.php';
 
-class TrafficRingWriterTest extends TestCase
+class TrafficRingWriterTest extends LibraryFixtureTestCase
 {
     public function testWriterAndFireqosShareCapsForPresentEmptyMalformedAndAbsentMarkers(): void
     {
@@ -21,8 +21,7 @@ class TrafficRingWriterTest extends TestCase
         $end = strpos($source, '// A deleted account');
         $this->assertTrue($start !== false && $end > $start);
         $loop = substr($source, $start, $end - $start);
-        $result = $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace TrafficRingWriterFixture;
+        $result = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('TrafficRingWriterFixture', 'scripts/lib/network/fireqos.php', <<<'PHP'
 function pmssLiveStatsRingRead($path) { return []; }
 function pmssLiveStatsUserSample($user, $now, $logs, $last) {
     return \pmssLiveStatsUserSample($user, $now, $GLOBALS['root'].'/logs', $last);
@@ -33,8 +32,7 @@ function pmssWriteManagedFile($path, $json, $owner, $group, $mode) {
 }
 function shell_exec($command) { return "61001\n"; }
 PHP
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/liveStats.php'), true).';'
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/network/fireqos.php', 'TrafficRingWriterFixture')
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/liveStats.php'), true).';')
             .'$root = $limitStateDir = '.var_export($root, true).';'
             .'$managed = '.var_export($managed, true).';'
             .'$userDir = "/fixture/live"; $now = 2000; $network = ["throttle" => ["max" => 90]];'
