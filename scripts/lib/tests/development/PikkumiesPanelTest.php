@@ -90,47 +90,4 @@ final class PikkumiesPanelTest extends TestCase
         $this->pmssWriteFile($path, "unknown\n");
         $this->assertSame('simplified', $this->state($home)['mode']);
     }
-
-    public function testPanelCopyAndProtocolAreBounded(): void
-    {
-        $index = $this->pmssReadRepoFile('etc/skel/www/index.php');
-        $welcome = $this->pmssReadRepoFile('etc/skel/www/welcome.php');
-        $configure = $this->pmssReadRepoFile('etc/skel/www/configure.php');
-        $launcher = $this->pmssReadRepoFile('etc/skel/www/pikkumiesOpen.php');
-        $this->assertStringContainsString('pikkumies:rows:[1-6]', $index);
-        // The frame is exactly the bar page's box: 52px for one row, +22px per extra row, no border of its own.
-        $this->assertStringContainsString("bar.style.height = (52 + 22 * (Number(event.data.slice(-1)) - 1)) + 'px';", $index);
-        $this->assertStringContainsAndOmitsStrings(['.pmss-pikkumies-bar iframe{border:0;background:transparent}'], ['height:84px'], $welcome);
-        $this->assertStringContainsString('}, 12000)', $index);
-        // The network hint waits for the Pikkumies tab to be open (a frame loaded behind another tab cannot report ready)
-        // and is never armed for the panel's own launcher page, which is this origin.
-        $this->assertStringContainsAllStrings([
-            "try { launcher = this.contentWindow.location.pathname !== new URL(pmssPikkumiesUrl).pathname; } catch (e) {}",
-            "if (!launcher) pmssPikkumiesHintTimer = setTimeout(function () {",
-            "if (!pmssPikkumiesReady && document.getElementById('pikkumies').offsetParent !== null) document.getElementById('pmss-pikkumies-hint').hidden = false;",
-            '}, 30000)', 'if (!state.visible) location.reload()',
-        ], $index);
-        $this->assertStringContainsAllStrings(['pikkumies:switch', 'title = \'Ask Pikkumies\''], $welcome);
-        // The bar hands its question to the panel and keeps nothing in localStorage, which every page on the origin shares.
-        $bar = $this->pmssReadRepoFile('etc/skel/www/pikkumiesBar.html');
-        $this->assertStringContainsAndOmitsStrings(["fetch('pikkumiesOpen.php?view=ask',{method:'POST',credentials:'same-origin'",
-            "headers:{'Content-Type':'application/json'}", "sessionStorage.setItem(draft,text)"], ['localStorage', 'pending-ask'], $bar);
-        $this->assertStringContainsString('Your network may be blocking Pikkumies.', $index);
-        $this->assertStringContainsAllStrings(['>Full Hermes, in its own tab</option>',
-            'Only one Hermes window works at a time: opening one closes the other.'], $configure);
-        // Both Hermes password reveals sit in one fallback sign-in box that shows the account name once.
-        $this->assertStringContainsString('<summary>Sign in to Hermes yourself</summary>', $configure);
-        $this->assertSame(1, substr_count($configure, '<span class="pmss-hermes-user">User name: <b><?= pmssCustomerHtmlAttr($username) ?></b></span>'));
-        $this->assertStringContainsAllStrings([
-            'onclick="pmssPikkumiesHermesShowLogin()">Show Pikkumies Hermes password</button>',
-            'onclick="pmssHermesShowLogin()">Show Hermes password</button>',
-        ], $configure);
-        // The Hermes status poll runs only during an install; an installed Hermes must not reload Configure.
-        $this->assertStringNotContainsString('setInterval(pmssHermesStatusPoll', $configure);
-        $this->assertStringContainsString("if (state.state === 'installing') pmssHermesPollLater();", $configure);
-        $this->assertStringContainsString('pmssPikkumiesOpenStatusEmit(true, pmssPikkumiesOpenSocketLive($socket)', $launcher);
-        $this->assertStringContainsAndOmitsStrings([], [
-            'Retrying in N min', 'Turn it on to use it', 'Your browser cannot reach Pikkumies',
-        ], $index.$welcome.$configure.$launcher);
-    }
 }

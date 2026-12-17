@@ -14,15 +14,6 @@ class ProcessWatchdogCronTest extends TestCase
         );
     }
 
-    public function testProcessWatchdogScriptContainsTwoStrikeKillFlow(): void
-    {
-        $this->pmssAssertRepoFileContainsAllStrings(
-            'scripts/cron/processWatchdog.sh',
-            ['ffmpeg', 'HandBrakeCLI', 'GRACE_SECONDS', 'kill -TERM', 'kill -KILL'],
-            'watchdog script is missing: '
-        );
-    }
-
     public function testProcessPidGuardRejectsGroupSelectorsAndOverflow(): void
     {
         $source = (string) file_get_contents($this->pmssRepoPath('scripts/cron/processWatchdog.sh'));

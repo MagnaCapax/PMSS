@@ -70,11 +70,6 @@ class LoginRecordRetentionTest extends TestCase
         $shared = $this->stanzaFor(self::RSYSLOG, '/var/log/syslog');
         $this->assertSame(7, $this->rotateCount($shared['body']));
         $this->assertStringContainsAllStrings(['daily', 'maxsize 500M', 'sharedscripts'], $shared['body'], 'shared OS-log stanza: ');
-        $this->assertSame(
-            ['/var/log/syslog', '/var/log/mail.info', '/var/log/mail.warn', '/var/log/mail.err', '/var/log/mail.log', '/var/log/daemon.log',
-                '/var/log/kern.log', '/var/log/user.log', '/var/log/lpr.log', '/var/log/cron.log', '/var/log/debug', '/var/log/messages'],
-            $shared['paths']
-        );
     }
 
     public function testNoLogIsDefinedTwiceAcrossTheManagedTemplates(): void
@@ -101,11 +96,8 @@ class LoginRecordRetentionTest extends TestCase
 
     public function testWtmpKeepsDebiansMinsizeAndBtmpKeepsCalendarMonthGenerations(): void
     {
-        // minsize stays so a quiet host's multi-year wtmp is not cut down to months; btmp stays Debian-shaped.
+        // minsize stays so a quiet host's multi-year wtmp is not cut down to months.
         $this->assertStringContainsString('minsize 1M', $this->stanzaFor(self::WTMP, '/var/log/wtmp')['body']);
-        $btmp = $this->stanzaFor(self::BTMP, '/var/log/btmp')['body'];
-        $this->assertStringNotContainsString('minsize', $btmp);
-        $this->assertStringNotContainsString('notifempty', $btmp);
     }
 
     public function testLoginRecordsAreNeverCreatedWorldAccessible(): void
@@ -151,12 +143,25 @@ class LoginRecordRetentionTest extends TestCase
 
     public function testUpdateInstallsWtmpAndBtmpOverDebiansOwnFiles(): void
     {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/update/services/logrotate.php', [
-            "'template' => '/etc/seedbox/config/template.logrotate.wtmp', 'target' => '/etc/logrotate.d/wtmp'",
-            "'template' => '/etc/seedbox/config/template.logrotate.btmp', 'target' => '/etc/logrotate.d/btmp'",
-            'install -m 0644 -T %s %s',
-            'cmp -s %s %s',
-        ]);
+        // Run the policy install with the system paths mapped into fixture directories: each target ends up equal to its
+        // template, including the two Debian-owned files that already exist with other content.
+        $root = $this->pmssMakeTempDir('pmss-logrotate-install-');
+        $this->pmssWriteFiles($root, ['logrotate.d/wtmp' => "# Debian's own wtmp\n", 'logrotate.d/btmp' => "# Debian's own btmp\n", 'logrotate.d/rsyslog' => "# Debian's own rsyslog\n"]);
+        $script = <<<'PHP'
+namespace LogrotateInstallFixture;
+function map($path) { return strtr($path, ['/etc/seedbox/config/' => $GLOBALS['templates'].'/', '/etc/logrotate.d/' => $GLOBALS['targets'].'/']); }
+function is_file($path) { return \is_file(map($path)); }
+function runStep($description, $command) { exec(map($command), $output, $rc); return $rc; }
+function pmssLogStatus($status, $message) { $GLOBALS['skipped'][] = $message; }
+PHP;
+        $script .= '$GLOBALS["templates"] = '.var_export($this->pmssRepoPath('etc/seedbox/config'), true).'; $GLOBALS["targets"] = '.var_export($root.'/logrotate.d', true).'; $GLOBALS["skipped"] = [];'
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/services/logrotate.php', 'LogrotateInstallFixture')
+            .'pmssLogrotatePoliciesInstall(); pmssLogrotatePoliciesInstall(); echo json_encode($GLOBALS["skipped"]);';
+        $this->assertSame([], $this->pmssRunInlinePhpJson($script), 'No template is missing');
+        foreach (['pmss' => 'pmss-update', 'rsyslog' => 'rsyslog', 'wtmp' => 'wtmp', 'btmp' => 'btmp'] as $template => $target) {
+            $this->assertSame($this->pmssReadRepoFile('etc/seedbox/config/template.logrotate.'.$template), file_get_contents($root.'/logrotate.d/'.$target), $target);
+            $this->assertSame(0644, fileperms($root.'/logrotate.d/'.$target) & 07777, $target);
+        }
     }
 
     public function testLogrotateAcceptsTheTemplatesAndReadsTheRetentionCounts(): void

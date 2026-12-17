@@ -62,15 +62,9 @@ class ToggleAppConsoleLogTest extends TestCase
     }
     public function testStartCommandWiresTheCatalogLogPathAndNoLongerDiscardsOutput(): void
     {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/user/toggleApp.php', [
-            "dirname(\$row['securedMarker']).'/'.\$app.'.log'",
-            'pmssToggleAppLoggedLaunch(pmssToggleAppLaunchCommand(',
-        ]);
         $log = '/home/fixtur01/.pmss/apps/scryer.log';
         $command = \pmssToggleAppDetachedGroup('true', \pmssToggleAppLoggedLaunch('echo hi', $log));
         // The app's own streams end in the log; only the detached group's streams go to the void.
         $this->assertStringContainsString(">> '".$log."'", $command);
-        $this->assertSame(0, strpos($command, '( umask 077; true && { echo hi; } 2>&1 | {'));
-        $this->assertSame(' </dev/null >/dev/null 2>&1 &', substr($command, -strlen(' </dev/null >/dev/null 2>&1 &')));
     }
 }

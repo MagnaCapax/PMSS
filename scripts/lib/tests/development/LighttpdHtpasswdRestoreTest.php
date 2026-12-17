@@ -107,16 +107,4 @@ class LighttpdHtpasswdRestoreTest extends TestCase
         $this->assertFalse(\pmssUserHtpasswdRestoreIfMissing($user, $home, $shadow));
         $this->assertFalse(file_exists($elsewhere.'/.htpasswd'));
     }
-
-    public function testWatchdogRestoresTheFileOnEveryPassAfterConfigRegeneration(): void
-    {
-        $source = $this->pmssReadRepoFile('scripts/cron/checkLighttpdInstances.php');
-        $this->assertStringContainsString("require_once __DIR__.'/../lib/lighttpd/htpasswd.php';", $source);
-        $this->assertOrderedStrings([
-            "pmssUserWatchdogBackoffActive(\$thisUser, 'lighttpd')) continue;",
-            'lighttpd config generated (missing config detected)',
-            'pmssUserHtpasswdRestoreIfMissing($thisUser, $homeDir)',
-            '$dockerProxyRefresh = ',
-        ], $source);
-    }
 }

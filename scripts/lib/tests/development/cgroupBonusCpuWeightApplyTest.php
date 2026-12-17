@@ -97,15 +97,6 @@ class CgroupBonusCpuWeightApplyTest extends TestCase
 
     public function testCronSourceContracts(): void
     {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/cron/cgroupBonusCpuWeightApply.php', [
-            "require_once __DIR__.'/../lib/cgroup/bonusCpuWeight.php';",
-            'pmssCgroupDirectPlannedUsers($USERS_DIR, $total, $errors',
-            'pmssCpuApplyBonusWeight($base, pmssUserBonusPercentFromConfig($json))',
-            "pmssBuildCommand('systemctl', ['set-property', \$slice, 'CPUWeight='.\$want])",
-            'if ($state[\'weight\'] === $want) {',
-        ],
-            // Priority only: no process signals, no unit restarts, no userConfig re-run, no direct writes.
-            ['kill ', 'posix_kill', "'restart'", "'try-restart'", 'userConfig.php', 'file_put_contents']);
         $this->pmssAssertRepoFileContainsString('etc/seedbox/config/root.cron',
             '/scripts/cron/cgroupBonusCpuWeightApply.php >> /var/log/pmss/cgroupBonusCpuWeightApply.log 2>&1');
     }

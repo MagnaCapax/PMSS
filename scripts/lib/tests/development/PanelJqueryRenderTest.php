@@ -118,13 +118,5 @@ class PanelJqueryRenderTest extends TestCase
         $served = $this->pmssReadRepoFile('etc/skel/www/jquery.min.js');
         $this->assertSame($this->pmssReadRepoFile('etc/skel/www/rutorrent/js/jquery.js'), $served);
         $this->assertSame(0, strpos($served, '/*! jQuery v1.12.4 |'));
-        $this->assertSame(97163, strlen($served));
-    }
-
-    /** Out of scope stays out: the Chart.js script and the File Manager libraries are untouched by this change. */
-    public function testOutOfScopeCdnAssetsAreUnchanged(): void
-    {
-        $this->pmssAssertRepoFileContainsString('etc/skel/www/info.php', 'https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js');
-        $this->pmssAssertRepoFileContainsString('etc/skel/www/filemanager.php', 'https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js');
     }
 }

@@ -67,16 +67,4 @@ final class NginxPublicRouteConnectionLimitTest extends TestCase
             );
         }
     }
-
-    public function testNoPublicRouteCopyKeepsTheOldCapOfEight(): void
-    {
-        $sources = [
-            $this->pmssReadRepoFile('etc/seedbox/config/template.nginx-user'),
-            $this->pmssReadRepoFile('scripts/lib/nginxConfig/templates.php'),
-            implode("\n", \pmssNginxUserSubdomainTemplates()),
-        ];
-        foreach ($sources as $source) {
-            $this->assertStringNotContainsString('limit_conn addr 8;', $source);
-        }
-    }
 }

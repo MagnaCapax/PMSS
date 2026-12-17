@@ -70,12 +70,6 @@ SH
         $this->assertSame('', \pmssRestartUserSignalCommandBuild('alice', 'TERM', []));
         $this->assertSame('', \pmssRestartUserSignalCommandBuild('alice', 'TERM', [0, -1]));
         $this->assertSame('', \pmssRestartUserSignalCommandBuild('alice', 'HUP', [123]));
-        foreach (['scripts/restartUser.php', 'scripts/lib/user/restart.php', 'scripts/lib/user/restartProcesses.php'] as $path) {
-            $source = $this->pmssReadRepoFile($path);
-            $this->assertStringNotContainsString('pgrep', $source);
-            $this->assertStringNotContainsString('pkill', $source);
-            $this->assertStringNotContainsString("exec('kill", $source);
-        }
     }
 
     public function testHomeRefusalsCoverSuspensionOwnershipAndSymlink(): void
@@ -129,10 +123,6 @@ SH
             ." /bin/bash '/srv/pmss-fixture/alice/install-media-stack.sh' --start-stopped >/dev/null 2>&1"
             ." && printf %s 'pmss-media-stack-started'";
         $this->assertSame($expected, \pmssMediaStackPanelRecoveryCommandBuild($home, 'alice'));
-        $panel = $this->pmssReadRepoFile('etc/skel/www/userMediaStackPanel.php');
-        $this->assertStringContainsString("pmssWelcomeRequireLocalHelper('mediaStackRecoveryCommand.php');", $panel);
-        $this->assertStringNotContainsString('function pmssMediaStackPanelRecoveryCommandBuild(', $panel);
-        $this->assertStringContainsString("'www/mediaStackRecoveryCommand.php'", $this->pmssReadRepoFile('scripts/lib/update/users/filesystem.php'));
         $binDir = $this->pmssMakeTempDir('pmss-restart-id-');
         $this->pmssWriteExecutableFile($binDir.'/id', "#!/bin/sh\n[ \"\$1\" = '-u' ] && [ \"\$2\" = 'alice' ] && echo 2002 && exit 0\nexit 1\n");
         $this->pmssWithPathPrefixedEnv($binDir, [], function () use ($home, $expected): void {
@@ -146,11 +136,6 @@ SH
             ], $command);
             $this->assertFalse(strpos($command, '/usr/bin/timeout --kill-after=10s 300 su ') !== false);
         });
-        $this->assertOrderedStrings([
-            "pmssRestartUserRootStart('startRtorrent'",
-            "if (is_file(\$home.'/.media-stack-status.json'))",
-            "pmssRestartUserRootStart('startLighttpd'",
-        ], $this->pmssReadRepoFile('scripts/lib/user/restart.php'));
     }
 
     /**

@@ -80,59 +80,86 @@ class UpdateCodeloadFallbackTest extends TestCase
         });
     }
 
+    /**
+     * Run fetchSnapshot() from the real updater with git and curl replaced by recorders, so nothing touches a network.
+     * With $cloneFails the clone exits 128; otherwise it leaves a shallow clone. The archive fetch copies a local tarball.
+     *
+     * @return array{rc:int,output:string,log:string,dest:string}
+     */
+    private function fetchSnapshotWithStubs(string $pin, bool $cloneFails): array
+    {
+        $root = $this->pmssMakeTempDir('pmss-codeload-');
+        $bin = $root.'/bin';
+        $log = $root.'/commands.log';
+        $dest = $root.'/dest';
+        $this->pmssWriteFile($root.'/release/repo-main/scripts/fixture-marker', 'marker');
+        $this->pmssEnsureDir($dest);
+        $this->pmssCreateTarGzArchive($root.'/branch.tgz', $root.'/release', ['repo-main']);
+        $this->pmssWriteExecutableFile($bin.'/git', <<<'SH'
+#!/bin/sh
+echo "git $*" >> "$FIXTURE_LOG"
+case " $* " in
+*" clone "*)
+    [ "$FIXTURE_CLONE_FAILS" = 1 ] && exit 128
+    for last; do :; done
+    mkdir -p "$last/.git" && touch "$last/.git/shallow"
+    exit 0 ;;
+*" fetch "*) rm -f "$2/.git/shallow"; exit 0 ;;
+*" rev-list "*) echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; exit 0 ;;
+esac
+exit 0
+
+SH);
+        $this->pmssWriteExecutableFile($bin.'/curl', <<<'SH'
+#!/bin/sh
+echo "curl $*" >> "$FIXTURE_LOG"
+while [ $# -gt 0 ]; do [ "$1" = -o ] && out="$2"; shift; done
+cp "$FIXTURE_TARBALL" "$out"
+
+SH);
+        $source = preg_replace('/^#![^\n]*\n/', '', $this->pmssReadRepoFile('scripts/update.php'));
+        $source = str_replace("const JSON_LOG              = '/var/log/pmss-update.jsonl';", 'const JSON_LOG = '.var_export($root.'/events.jsonl', true).';', $source, $replaced);
+        $this->assertSame(1, $replaced, 'The updater log path is redirected into the fixture');
+        $this->pmssWriteFile($root.'/bootstrap.php', $source);
+        $php = $this->pmssBuildInlinePhpCommand('function logmsg(string $message): void { echo $message."\\n"; }'
+            .' require '.var_export($root.'/bootstrap.php', true).';'
+            .' echo "FETCHED=".fetchSnapshot(["type" => "git", "repo" => "https://github.com/example/pmss.git", "branch" => "main", "pin" => '.var_export($pin, true).'], '.var_export($dest, true).');');
+        $result = $this->pmssExecShellCommand($php, ['PATH' => $bin.':'.getenv('PATH'), 'FIXTURE_LOG' => $log, 'FIXTURE_TARBALL' => $root.'/branch.tgz',
+            'FIXTURE_CLONE_FAILS' => $cloneFails ? '1' : '0']);
+        return ['rc' => $result['rc'], 'output' => $result['output'], 'log' => is_file($log) ? (string) file_get_contents($log) : '', 'dest' => $dest];
+    }
+
     public function testGitCloneFailureFallsBackToCodeloadBranchTarball(): void
     {
-        $this->pmssAssertRepoFileContainsAllStrings(
-            'scripts/update.php',
-            [
-                'pmssCodeloadTarballUrl',
-                'pmssFetchSnapshotArchive',
-                'https://codeload.github.com/',
-                '/tar.gz/refs/heads/',
-                'if (pmssRunBootstrapCommand($clone) !== 0) {',
-                '--strip-components=1',
-            ],
-            'update.php must derive a codeload branch-tarball URL and fetch+extract it as the git-clone fallback: '
-        );
+        $run = $this->fetchSnapshotWithStubs('', true);
+        $this->assertSame(0, $run['rc'], $run['output']);
+        $this->assertStringContainsString('falling back to codeload branch tarball', $run['output']);
+        $this->assertStringContainsString('curl -sfL --http1.1 ', $run['log']);
+        $this->assertStringContainsString('https://codeload.github.com/example/pmss/tar.gz/refs/heads/main', $run['log']);
+        $this->assertSame('marker', file_get_contents($run['dest'].'/scripts/fixture-marker'), 'The branch tarball is extracted without its top directory');
     }
 
     public function testCodeloadFallbackUsesHttp11ForKnownCodeloadHttp2Defect(): void
     {
-        $this->pmssAssertRepoFileContainsString(
-            'scripts/update.php',
-            'pmssFetchSnapshotArchive($url, $tmp, true);',
-            'codeload fetch should force HTTP/1.1 (codeload has a known intermittent HTTP/2 400 in CI)'
-        );
+        $run = $this->fetchSnapshotWithStubs('', true);
+        $this->assertSame(1, preg_match('/^curl [^\n]*--http1\.1[^\n]*codeload\.github\.com/m', $run['log']), $run['log']);
     }
 
     public function testPinnedSpecStaysFatalOnCloneFailureBecauseTarballHasNoHistory(): void
     {
-        // A pinned spec needs git history to resolve a commit cutoff; the tarball is
-        // history-less, so a clone failure with a pin set must remain fatal, not fall
-        // back to the tarball.
-        $this->pmssAssertRepoFileContainsString(
-            'scripts/update.php',
-            "fatal('git clone failed and a pinned spec requires git history:",
-            'a pinned spec must stay fatal on clone failure (tarball has no git history)'
-        );
+        // A pin needs git history to resolve a commit cutoff and the tarball has none, so a failed clone stays fatal.
+        $run = $this->fetchSnapshotWithStubs('2020-01-02', true);
+        $this->assertSame(12, $run['rc'], $run['output']);
+        $this->assertStringContainsString('a pinned spec requires git history', $run['output']);
+        $this->assertStringNotContainsString('curl', $run['log'], 'No tarball is fetched for a pinned spec');
+        $this->assertStringNotContainsString('FETCHED=', $run['output']);
     }
 
     public function testGitCloneAndPinFetchForceHttp11ToAvoidGitHubHttp2Challenge(): void
     {
-        // GitHub's edge 401s the anonymous git-upload-pack POST over HTTP/2 from some
-        // source networks (a known curl-HTTP/2 <-> GitHub failure class); HTTP/1.1 is
-        // served normally. update.php must force HTTP/1.1 on BOTH the clone and the
-        // pin-path fetch (both hit git-upload-pack). Harmless where HTTP/2 would work.
-        // See docs/adr/0052.
-        $this->pmssAssertRepoFileContainsAllStrings(
-            'scripts/update.php',
-            [
-                "const GIT_HTTP_VERSION_FLAG = '-c http.version=HTTP/1.1';",
-                "'git %s clone --quiet",
-                'GIT_HTTP_VERSION_FLAG,',
-                "GIT_HTTP_VERSION_FLAG.' fetch --quiet --unshallow'",
-            ],
-            'update.php must force HTTP/1.1 on the git clone and the pin-path fetch (git-upload-pack over HTTP/2 is challenged): '
-        );
+        $run = $this->fetchSnapshotWithStubs('2020-01-02', false);
+        $this->assertSame(0, $run['rc'], $run['output']);
+        $this->assertSame(1, preg_match('/^git -c http\.version=HTTP\/1\.1 clone --quiet [^\n]*$/m', $run['log']), $run['log']);
+        $this->assertSame(1, preg_match('/^git -C [^\n]* -c http\.version=HTTP\/1\.1 fetch --quiet --unshallow$/m', $run['log']), $run['log']);
     }
 }

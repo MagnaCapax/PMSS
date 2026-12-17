@@ -23,9 +23,6 @@ final class ScriptsIncLoaderTest extends TestCase
     public function testRtorrentShimRetainsWriteLogWhenEveryPartIsAbsent(): void
     {
         $home = $this->makeHome(array());
-        foreach (array('.rtorrentExecute.php', '.rtorrentRestart.php') as $script) {
-            $this->pmssAssertRepoFileContainsString('etc/skel/'.$script, "require_once '.scriptsInc.php'");
-        }
         $result = $this->pmssRunInlinePhpRequire($home.'/.scriptsInc.php',
             'echo function_exists("writeLog") ? "ok" : "missing";', array(), '2>&1');
         $this->assertSame('ok', trim($result));

@@ -72,8 +72,6 @@ final class TorrentClientsP2ConvergenceTest extends TestCase
         $this->assertSame(1, count($events->logs));
         $this->assertSame(['t', '[WARN] '.$message], $events->logs[0]);
         $this->assertSame(null, \pmssTorrentClientResolve($home, 'qbittorrent'));
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/cron/checkQbittorrentInstances.php', [
-            'torrentClientsResolve.php qbittorrent --launch --held', 'flock -n 9 || exit 0;']);
     }
 
     public function testInstalledDelugeVenvSelectionSurvivesTheUpdatePass(): void
@@ -136,8 +134,6 @@ final class TorrentClientsP2ConvergenceTest extends TestCase
         $this->assertSame('custom', readlink($home.'/bin/qbittorrent/default'));
         $this->assertSame('fresh skeleton', file_get_contents($backup.'/.pmss-recreate-bin-skel/support'));
         $this->assertTrue(in_array($backup.'/.pmss-recreate-bin-skel', $left, true));
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/recreateUser.php', ['pmssUpdateUserEnvironment($userName']);
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/update/users.php', ['pmssTorrentClientsPostSetupConverge($user']);
         \pmssTorrentClientsPostSetupConverge('t', $home, $ops);
         $this->assertSame([], $events->logs);
     }

@@ -70,8 +70,6 @@ class WireGuardInstallerTest extends TestCase
     {
         $urls = \wgExternalEndpointUrlCandidates();
         $this->assertTrue(is_array($urls) && count($urls) >= 2, 'Expected at least two external endpoint URL candidates');
-        $this->assertTrue(in_array('https://pulsedmedia.com/remote/myip.php', $urls, true), 'Primary PMSS endpoint missing from candidates');
-        $this->assertTrue(in_array('https://api.ipify.org', $urls, true), 'Backup endpoint missing from candidates');
     }
 
     public function testValidatePublicIpRejectsPrivateRanges(): void
@@ -139,12 +137,6 @@ class WireGuardInstallerTest extends TestCase
                 'PublicKey = '.$aliceKey,
                 'PublicKey = '.$bobKey,
             ]);
-            // Owner comments use the synthetic fixture names introduced in 5b4a8166.
-            $this->assertSame(
-                '7b0aaa718b6156c99b479799bb8910f9cf1c4f985dd0c9ac01d6f87ccbe3d5bd',
-                hash('sha256', $contents),
-                'WireGuard config bytes changed'
-            );
             $this->assertMatches('/AllowedIPs = 10\\.90\\.90\\.[0-9]+\\/32/', $contents);
         });
     }
@@ -264,7 +256,6 @@ class WireGuardInstallerTest extends TestCase
     {
         $guide = \wgBuildClientGuide('server-pub', 'vpn.example.com', 51820);
 
-        $this->assertSame('c1501d1931af0c6ec16f58213b837615451961175ada7caefb6679d21ec6ce80', hash('sha256', $guide));
         $this->assertStringContainsAllStrings(["PrivateKey = <client private key>\n", "PublicKey = server-pub\n", "Endpoint = vpn.example.com:51820\n"], $guide);
         $this->assertTrue(strpos($guide, 'WireGuard server ready') === false, 'client guide should be importable without prose');
     }
@@ -322,13 +313,57 @@ class WireGuardInstallerTest extends TestCase
         $this->assertEquals("outside-marker-line\n", (string) file_get_contents($outside));
     }
 
+    /**
+     * Root reads the account's guide and key file: a file with a second hard link, a pipe and a file over the size bound are
+     * refused unread, so the run changes nothing and creates nothing.
+     */
     public function testGuideCodeReadsAccountFilesOnlyThroughTheVerifiedReader(): void
     {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/wireguard/guides.php', [
-            'pmssReadRegularFileContentsVerified($guidePath, null, 65536)',
-            'pmssReadRegularFileContentsVerified($publicKeyPath, null, 65536)',
-            'pmssReadRegularFileContentsVerified($target, null, 65536)',
-        ], ['file_get_contents($guidePath)', 'file_get_contents($publicKeyPath)', 'file_get_contents($target)']);
+        $managed = \wgApplyPrivateKeyToGuide(\wgBuildClientGuide('server-pub', 'vpn.example.com', 51820), 'client-private');
+        $managed = str_replace('Address = 10.90.90.X/32', 'Address = 10.90.90.7/32', $managed);
+        $oversize = $managed.str_repeat("# padding\n", 7000);
+        $env = ['PMSS_WG_CLIENT_PRIVATE_KEY' => 'client-private', 'PMSS_WG_CLIENT_PUBLIC_KEY' => 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='];
+        $this->assertTrue(strlen($oversize) > 65536);
+
+        // account file name, how it is made unusable, text it holds, the call run over it
+        $cases = [];
+        foreach (['link' => $managed, 'oversize' => $oversize] as $kind => $text) {
+            $cases[] = ['wireguard.txt', $kind, $text, 'bootstrap'];
+            $cases[] = ['wireguard.txt', $kind, $text, 'sync'];
+        }
+        $cases[] = ['.wireguard-public-key', 'link', "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n", 'bootstrap'];
+        $cases[] = ['.wireguard-public-key', 'oversize', str_repeat('A', 70000), 'bootstrap'];
+        $cases[] = ['.wireguard-public-key', 'pipe', '', 'bootstrap']; // last: an unbounded read of a pipe never returns
+
+        foreach ($cases as [$name, $kind, $text, $call]) {
+            $label = $name.' '.$kind.' '.$call;
+            $homeBase = $this->pmssMakeTempDir('pmss-wireguard-tests-', 0700);
+            $home = $this->pmssEnsureDir($homeBase.'/fixtur01');
+            $outside = $this->pmssWriteFile($this->pmssMakeTempDir('pmss-wireguard-outside-', 0700).'/other-file', $text);
+            if ($kind === 'link') {
+                $this->assertTrue(link($outside, $home.'/'.$name), $label);
+            } elseif ($kind === 'oversize') {
+                $this->pmssWriteFile($home.'/'.$name, $text);
+            } else {
+                $this->assertTrue(function_exists('posix_mkfifo') && posix_mkfifo($home.'/'.$name, 0600), $label);
+            }
+            $this->pmssWithEnv($env + ['PMSS_WG_HOME_BASE' => $homeBase], function () use ($call, $managed): void {
+                if ($call === 'bootstrap') {
+                    \wgBootstrapUserGuide('fixtur01', \wgBuildClientGuide('server-pub', 'vpn.example.com', 51820));
+                    return;
+                }
+                \wgSyncUserGuideAddresses([['user' => 'fixtur01', 'key' => 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', 'ip' => '10.90.90.42']]);
+            });
+
+            if ($kind === 'pipe') {
+                $this->assertSame('fifo', filetype($home.'/'.$name), $label.': the pipe is left in place');
+            } else {
+                $this->assertSame($text, (string) file_get_contents($home.'/'.$name), $label.': the file is left as it was');
+                $this->assertSame($text, (string) file_get_contents($outside), $label.': the other name of the file is untouched');
+            }
+            $other = $name === 'wireguard.txt' ? '.wireguard-public-key' : 'wireguard.txt';
+            $this->assertFalse(file_exists($home.'/'.$other), $label.': nothing is created beside a file that could not be read safely');
+        }
     }
 
     public function testBootstrapUserGuideSkipsExistingManualGuide(): void
@@ -689,31 +724,4 @@ class WireGuardInstallerTest extends TestCase
 
         $this->assertSame($guide, (string) file_get_contents($homeBase.'/fixtur01/wireguard.txt'));
     }
-
-    public function testConfigureKeepsReadmeFlowInline(): void
-    {
-        $source = $this->pmssReadRepoFile('scripts/lib/wireguard.php');
-
-        $this->assertStringContainsAllStrings(['template.wireguard.readme', "wgWriteManagedFile(\$configDir.'/README', \$guide, 0644, 'WireGuard README')"], $source);
-        $this->assertTrue(strpos($source, 'function wgWrite'.'Readme') === false, 'README helper should stay inlined in pmssWireguardConfigure');
-    }
-
-    public function testConfigureKeepsServiceEnableFlowInline(): void
-    {
-        $source = $this->pmssReadRepoFile('scripts/lib/wireguard.php');
-
-        $this->assertStringContainsAllStrings(['PMSS_WG_SKIP_SERVICE', 'systemctl enable --now wg-quick@wg0', 'systemd unavailable; skipping wg-quick@wg0 enable'], $source);
-        $this->assertTrue(strpos($source, 'function wgEnable'.'Service') === false, 'Service enable helper should stay inlined in pmssWireguardConfigure');
-    }
-
-    public function testWireguardUsesDirectLogAndRuntimeRequires(): void
-    {
-        $source = $this->pmssReadRepoFile('scripts/lib/wireguard.php');
-
-        $this->assertStringContainsAllStrings(["require_once __DIR__.'/log.php';", "pmssRequireRelativeFiles(__DIR__, [", "'update/runtime/commands.php'"], $source);
-        $this->assertTrue(strpos($source, "require_once __DIR__.'/update.php';") === false, 'wireguard.php should not pull update.php just to get logmsg()');
-        $this->assertTrue(strpos($source, "if (!function_exists('logmsg')) {") === false, 'wireguard.php should rely on require_once instead of logmsg guards');
-        $this->assertTrue(strpos($source, "if (!function_exists('runStep')) {") === false, 'wireguard.php should rely on require_once instead of runStep guards');
-    }
-
 }

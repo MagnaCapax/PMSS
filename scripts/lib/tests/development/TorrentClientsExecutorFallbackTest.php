@@ -70,12 +70,4 @@ final class TorrentClientsExecutorFallbackTest extends TestCase
         $this->assertSame('', \pmssRtorrentExecutorFallbackVersion($home));
         $this->assertTrue(is_link($home.'/.config/pmss/torrentClients/rtorrent.fallback'));
     }
-
-    public function testPanelSaysPendingRestartUnlessTheExecutorFellBack(): void
-    {
-        $this->pmssAssertRepoFileContainsAllStrings('etc/skel/www/configureTorrentClientsOther.php', [
-            "pmssRtorrentExecutorFallbackVersion(\$home) === basename(\$target)", "' starts at the next rTorrent restart'",
-        ]);
-        $this->pmssAssertRepoFileContainsString('etc/skel/.rtorrentExecute.php', 'pmssRtorrentExecutorFallbackMark(__DIR__');
-    }
 }

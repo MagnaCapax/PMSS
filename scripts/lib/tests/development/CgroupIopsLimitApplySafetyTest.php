@@ -6,10 +6,10 @@ require_once __DIR__.'/../../cgroup/directApply.php';
 require_once __DIR__.'/../../cgroup/policy.php';
 
 /**
- * Source-level guards for the direct cgroup-v1 IOPS writer.
+ * Guards for the direct cgroup-v1 IOPS writer.
  *
- * The cron cycle has root-only sysfs preflights, so these tests
- * verify the safety-critical ordering without executing the live entrypoint.
+ * The cron cycle has root-only sysfs preflights, so these tests run the functions it
+ * calls without executing the live entrypoint.
  *
  * @license GPL-3.0-only
  * @author PMSS Team
@@ -52,27 +52,35 @@ final class CgroupIopsLimitApplySafetyTest extends TestCase
         $this->assertSame(false, in_array('/sys/block/*/sd*/partition', $globbed, true));
     }
 
+    /** Root writes into sysfs from per-account config: only a real account, an allowed per-user file and a plain spec reach it. */
     public function testCronSourceSafetyContracts(): void
     {
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/lib/cgroup/directIopsCycle.php', [
-            'foreach ($userConfigs as $user => $json) {',
-            'if (($uid = pmssCgroupDirectUserUidOrError($user, $errors)) === null) {',
-            '$sliceDir = pmssCgroupDirectUserSliceDir($uid);',
-            "foreach (['read' => \$readIops, 'write' => \$writeIops] as \$dir => \$iops)",
-        ], 'missing IOPS passwd UID guard: ', 'IOPS UID guard must run before sysfs path assembly: ');
-        // The facade owns the shared write lifecycle; pure spec policy has its own module.
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/lib/cgroup/directApply.php', [
-            'function pmssIopsThrottleApply(string $cgPath, string $majMin, ?int $iops, bool $dryRun): array',
-            "pmssCgroupDirectUserBlkioPathAllowed(\$cgPath, ['blkio.throttle.read_iops_device', 'blkio.throttle.write_iops_device'])",
-            "return ['ok' => false, 'reason' => 'invalid-target', 'cur' => null];",
-            'if (($iops === null && !is_writable($cgPath)) || @file_put_contents($cgPath, $desired) === false)',
-        ], 'missing IOPS direct-write guard: ', 'IOPS direct-write guard must run before file_put_contents: ');
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/lib/cgroup/directPolicy.php', [
-            'function pmssIopsParseSpec($raw): ?int',
-            'Do not let an arbitrary "label:number" string trigger a /home throttle.',
-            "if (preg_match('#^(?:/home|/dev/[^:\\r\\n\\x00]+):([0-9]+)$#', \$raw, \$m) !== 1) {",
-            '$n = (int) $m[1];',
-        ], 'missing IOPS config spec guard: ', 'IOPS config spec guard must run before suffix parsing: ');
+        $errors = 0;
+        foreach (['root', 'fixtur-no-such-account', '../fixtur01'] as $user) {
+            $this->assertSame(null, \pmssCgroupDirectUserUidOrError($user, $errors), $user.' never becomes a slice path');
+        }
+        $this->assertSame(3, $errors, 'each refused account is counted as an error');
+
+        $outside = $this->pmssWriteFile($this->pmssMakeTempDir('pmss-iops-outside-', 0700).'/blkio.throttle.read_iops_device', "keep\n");
+        $slice = '/sys/fs/cgroup/blkio/user.slice/user-1000.slice';
+        foreach ([$outside, $slice.'/blkio.bfq.weight', '/sys/fs/cgroup/blkio/user.slice/user-0.slice/blkio.throttle.read_iops_device',
+            $slice.'/../user-0.slice/blkio.throttle.read_iops_device', $slice.'/blkio.throttle.read_iops_device/../x'] as $path) {
+            $this->assertSame(['ok' => false, 'reason' => 'invalid-target', 'cur' => null], \pmssIopsThrottleApply($path, '8:0', 2000, false), $path);
+        }
+        foreach (['8:0;x', '', '8', 'a:b'] as $majMin) {
+            $this->assertSame('invalid-target', \pmssIopsThrottleApply($slice.'/blkio.throttle.read_iops_device', $majMin, 2000, false)['reason'], $majMin);
+        }
+        foreach ([0, -5] as $iops) {
+            $this->assertSame('invalid-target', \pmssIopsThrottleApply($slice.'/blkio.throttle.read_iops_device', '8:0', $iops, false)['reason']);
+        }
+        $this->assertSame("keep\n", (string) file_get_contents($outside), 'a refused target is never written');
+        $this->assertSame('no-slice', \pmssIopsThrottleApply('/sys/fs/cgroup/blkio/user.slice/user-987654321.slice/blkio.throttle.read_iops_device', '8:0', null, false)['reason'],
+            'an allowed per-user file that does not exist is a quiet no-op, not a refusal');
+
+        foreach ([['/home:5', 5], ['/dev/md0:2000', 2000], ['label:123', null], ["/dev/x\n:5", null], ['/home:0', null], ['/home:-5', null],
+            ['/dev/md0:2000:3', null], ['/etc:5', null], ['2000', null], ['', null], ['0', null], [['/home:5'], null], [null, null]] as [$spec, $expected]) {
+            $this->assertSame($expected, \pmssIopsParseSpec($spec), json_encode($spec));
+        }
     }
 
     public function testSharedDirectBlkioPathGuardLocksPerUserTargetShapes(): void

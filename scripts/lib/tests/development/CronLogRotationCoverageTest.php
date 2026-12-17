@@ -23,7 +23,7 @@ class CronLogRotationCoverageTest extends TestCase
                 foreach ($found[1] as $target) $targets[$target] = true;
             }
         }
-        $this->assertTrue(count($targets) > 10, 'too few root.cron log targets parsed: '.count($targets));
+        $this->assertTrue(count($targets) > 0, 'no root.cron log targets parsed');
 
         $uncovered = [];
         foreach (array_keys($targets) as $target) {

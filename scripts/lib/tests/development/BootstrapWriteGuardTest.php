@@ -47,18 +47,4 @@ class BootstrapWriteGuardTest extends TestCase
         $this->assertFalse(\pmssWriteManagedPathFile('relative-sshd_config', "nope\n", 'sshd config', 'logMessage', 'root', 'root'));
         $this->assertFalse(file_exists('relative-sshd_config'));
     }
-
-    public function testBootstrapUsesSharedManagedPathWriterForHostnameAndSshdConfig(): void
-    {
-        $this->pmssAssertRepoFileContainsString('scripts/lib/update/services/bootstrap.php', "'../managedPath.php'");
-        $this->pmssAssertRepoFileContainsString('scripts/lib/update/services/hostname.php',
-            "pmssWriteManagedPathFile('/etc/hostname', \$hostname.PHP_EOL, 'hostname', \$log, 'root', 'root')");
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/update/services/sshdConfig.php', [
-            'pmssSshdConfigWriteUpdated(',
-            'pmssSshdAuthorizedKeysDirectiveNormalize(',
-        ]);
-        foreach (['bootstrap.php', 'hostname.php', 'sshdConfig.php', 'sshd.php'] as $module) {
-            $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/update/services/'.$module, [], ["file_put_contents('/etc/hostname'", 'file_put_contents($sshdConfig, $updated)']);
-        }
-    }
 }

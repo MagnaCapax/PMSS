@@ -7,44 +7,17 @@ class UpdateBootstrapShimTest extends TestCase
 {
     public function testEntryPointSetsItsOwnUmaskBeforeRunning(): void
     {
-        $source = $this->pmssReadRepoFile('scripts/update.php');
-        $entry = strrpos($source, 'bootstrapMain($argv);');
-        $this->assertTrue($entry !== false, 'update.php should call bootstrapMain');
-        $umask = strrpos(substr($source, 0, (int) $entry), 'umask(0022);');
-        $this->assertTrue($umask !== false && $entry - $umask < 40, 'update.php should set umask 022 right before bootstrapMain');
-    }
-
-    public function testShimLoadsUpdaterBootstrapWithoutStrictTypesFatal(): void
-    {
-        $shimPath = dirname(__DIR__).'/common/updateBootstrapShim.php';
-        $result = $this->pmssExecInlinePhp('require '.var_export($shimPath, true).'; echo function_exists("parseArguments") ? "ok" : "missing";',
-            $this->pmssTestModeEnv());
-
-        $this->assertEquals(0, $result['rc'], 'update bootstrap shim should load cleanly');
-        $this->assertEquals('ok', trim($result['output']), 'update bootstrap shim should expose updater helpers');
-    }
-
-    public function testShimLoadsAfterSharedLogBootstrap(): void
-    {
-        $logPath = dirname(__DIR__, 2).'/log.php';
-        $shimPath = dirname(__DIR__).'/common/updateBootstrapShim.php';
-        $result = $this->pmssExecInlinePhp('require '.var_export($logPath, true).'; '
-            .'require '.var_export($shimPath, true).'; '
-            .'echo function_exists("parseArguments") ? "ok" : "missing";', $this->pmssTestModeEnv());
-
-        $this->assertEquals(0, $result['rc'], 'update bootstrap shim should load after shared log.php');
-        $this->assertEquals('ok', trim($result['output']), 'update bootstrap shim should expose updater helpers after log.php');
-    }
-
-    public function testShimLoadsAfterSharedRuntimeBootstrap(): void
-    {
-        $runtimePath = dirname(__DIR__, 2).'/runtime.php';
-        $shimPath = dirname(__DIR__).'/common/updateBootstrapShim.php';
-        $result = $this->pmssExecInlinePhp('require '.var_export($runtimePath, true).'; '
-            .'require '.var_export($shimPath, true).'; '
-            .'echo function_exists("parseArguments") ? "ok" : "missing";', $this->pmssTestModeEnv());
-
-        $this->assertEquals(0, $result['rc'], 'update bootstrap shim should load after shared runtime.php');
-        $this->assertEquals('ok', trim($result['output']), 'update bootstrap shim should expose updater helpers after runtime.php');
+        // Start the real entry point under tight and open umasks; unprivileged it stops at its root check, and a probe
+        // loaded before it records the umask the process still holds at exit. Run as root it would start a real update.
+        $this->assertTrue(function_exists('posix_geteuid') && posix_geteuid() !== 0, 'This test must run unprivileged: the entry point would otherwise run a real update');
+        $dir = $this->pmssMakeTempDir('pmss-update-umask-');
+        $probe = $this->pmssWriteFile($dir.'/probe.php', "<?php register_shutdown_function(function () { file_put_contents(getenv('PMSS_UMASK_PROBE'), sprintf('%04o', umask())); });\n");
+        foreach (['077', '000'] as $inherited) {
+            $record = $dir.'/umask-'.$inherited;
+            $command = $this->pmssBuildArgvCommand([PHP_BINARY, '-d', 'auto_prepend_file='.$probe, $this->pmssRepoPath('scripts/update.php')]);
+            $result = $this->pmssExecArgvCommand(['sh', '-c', 'umask '.$inherited.'; exec '.$command], ['PMSS_UMASK_PROBE' => $record]);
+            $this->assertStringContainsString('must be run as root', $result['output'], 'The entry point ran up to its root check');
+            $this->assertSame('0022', @file_get_contents($record), 'Inherited umask '.$inherited.' must not reach the updater');
+        }
     }
 }

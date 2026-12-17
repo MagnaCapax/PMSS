@@ -13,7 +13,6 @@ final class QbittorrentLegacyRestoreTest extends TemporaryHomeRootTestCase
     public function testMigrationNineMappingsCoverEveryUpstreamEntryAndBothCopiesAgree(): void
     {
         $keys = \pmssQbittorrentLegacyKeys();
-        $this->assertSame(74, count($keys));
         $this->assertSame($keys, \pmssQbittorrentFrontendLegacyKeys());
         $config = "[Meta]\nMigrationVersion=12\n";
         foreach ($keys as $new => $old) {

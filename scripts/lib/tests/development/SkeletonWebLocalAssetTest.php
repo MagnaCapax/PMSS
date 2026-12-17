@@ -5,213 +5,6 @@ require_once __DIR__.'/../common/TestCase.php';
 
 class SkeletonWebLocalAssetTest extends TestCase
 {
-    public function testWelcomeAndInfoUseBundledScreenStylesheet(): void
-    {
-        foreach (['etc/skel/www/welcome.php', 'etc/skel/www/info.php'] as $path) {
-            $this->pmssAssertRepoFileContainsAndOmitsStrings($path,
-                ['href="screen.css"' => $path.' should load the bundled stylesheet.'],
-                ['static.pulsedmedia.com/wc/css/screen.css' => $path.' should not depend on the retired static stylesheet host.']);
-        }
-    }
-
-    public function testBundledScreenStylesheetKeepsWelcomePanelCompact(): void
-    {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings(
-            'etc/skel/www/screen.css',
-            [
-                'font-size: 13px;',
-                'line-height: 1.3;',
-                'padding: 6px;',
-                'gap: 8px;',
-                'font-size: 1.15rem;',
-                'font-size: 0.8rem;',
-                'height: 12px;',
-            ],
-            [
-                'padding: 24px 16px;',
-                'gap: 24px;',
-                'font-size: 2rem;',
-                'font-size: 1.05rem;',
-                'padding: 9px 14px;',
-            ]
-        );
-    }
-
-    /**
-     * The guiv heal delivers welcome.php far more often than update.php refreshes screen.css, so the
-     * Welcome home styles (status strip, bonus chip, metric cards) live inline in welcome.php itself.
-     */
-    public function testWelcomeHomeStylesStayWithGuivDeliveredPage(): void
-    {
-        $source = $this->pmssAssertRepoFileContainsAndOmitsStrings(
-            'etc/skel/www/welcome.php',
-            [
-                'function pmssWelcomeHomeCss()',
-                '<?= pmssWelcomeHomeCss() ?>',
-                '.h-status{',
-                '.h-metrics{',
-                '.h-chip-bonus b{',
-            ],
-            [
-                '.pmss-bonus-banner',
-                'class="portfoliobox"',
-            ]
-        );
-        // Compact density: the Welcome body keeps the 13px panel text size.
-        $this->assertMatches(
-            '/\.h-body\{[^}]*font:13px\/1\.45 /',
-            $source,
-            'welcome.php must keep the compact 13px/1.45 body font on .h-body.'
-        );
-
-        $this->pmssAssertRepoFileContainsAndOmitsStrings(
-            'etc/skel/www/screen.css',
-            [],
-            [
-                '.h-status',
-                '.h-metrics',
-                '.h-chip-bonus',
-                '.pmss-bonus-banner',
-            ]
-        );
-    }
-
-    /**
-     * Keep full-row portfoliobox children self-contained in their guiv page.
-     *
-     * The guiv heal delivers PHP files more often than update.php refreshes
-     * screen.css. Discovering direct child classes keeps new panel banners
-     * covered without maintaining a second hardcoded class list.
-     */
-    public function testPortfolioboxDirectChildStylesStayWithGuivPage(): void
-    {
-        $candidates = [];
-        $portfolioboxPages = [];
-        foreach (glob($this->pmssRepoPath('etc/skel/www/*.php')) ?: [] as $path) {
-            $source = $this->pmssReadRepoFile('etc/skel/www/'.basename($path));
-            if (strpos($source, 'class="portfoliobox"') !== false) {
-                $portfolioboxPages[] = basename($path);
-            }
-            // Discover direct children within this page before checking their styles.
-            preg_match_all('/<\/?div\b[^>]*>/i', $source, $tagMatches);
-            $depth = 0;
-            $classes = [];
-            foreach ($tagMatches[0] as $tag) {
-                if (preg_match('/^<div\b/i', $tag)) {
-                    if ($depth === 0 && in_array('portfoliobox', $this->customerPanelTagClasses($tag), true)) {
-                        $depth = 1;
-                        continue;
-                    }
-                    if ($depth === 1) {
-                        foreach ($this->customerPanelTagClasses($tag) as $class) {
-                            if (strpos($class, 'pmss-') === 0) {
-                                $classes[] = $class;
-                            }
-                        }
-                    }
-                    if ($depth > 0) {
-                        $depth++;
-                    }
-                } elseif ($depth > 0 && preg_match('/^<\/div\b/i', $tag)) {
-                    $depth--;
-                }
-            }
-            $classes = array_values(array_unique($classes));
-            sort($classes);
-            if ($classes !== []) {
-                $candidates['etc/skel/www/'.basename($path)] = [$source, $classes];
-            }
-        }
-
-        // Welcome no longer uses portfoliobox (ADR 0147); info.php still does, so the scan stays meaningful.
-        $this->assertTrue(in_array('info.php', $portfolioboxPages, true), 'Expected info.php to keep its portfoliobox layout.');
-        $this->assertFalse(in_array('welcome.php', $portfolioboxPages, true), 'welcome.php must not reintroduce the portfoliobox layout.');
-        $screenCss = $this->pmssReadRepoFile('etc/skel/www/screen.css');
-        foreach ($candidates as $path => [$source, $classes]) {
-            preg_match_all('/<style\b[^>]*>(.*?)<\/style>/is', $source, $styleMatches);
-            $inlineCss = implode("\n", $styleMatches[1]);
-            foreach ($classes as $class) {
-                $rulePattern = '/\.'.preg_quote($class, '/').'\s*\{[^}]*\bflex\s*:\s*0\s+0\s+100%\s*;/s';
-                $this->assertMatches(
-                    $rulePattern,
-                    $inlineCss,
-                    $path.' must keep .'.$class.' full-row styling inline with its guiv-delivered markup.'
-                );
-                $this->assertStringNotContainsString(
-                    '.'.$class,
-                    $screenCss,
-                    '.'.$class.' must not depend on the slower base-delivered screen.css.'
-                );
-            }
-        }
-    }
-
-    public function testIndexLocalFallbackUsesBundledTabsAssets(): void
-    {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings(
-            'etc/skel/www/index.php',
-            [
-                '<script src="pmssTabs.js"></script>',
-                '<link rel="stylesheet" href="jquery.tabs.css"',
-            ],
-            [
-                'static.pulsedmedia.com/jquery.tabs.pack.js',
-                'static.pulsedmedia.com/jquery.tabs.css',
-            ]
-        );
-    }
-
-    public function testLocalTabsHelperAddsNavigationClass(): void
-    {
-        $this->pmssAssertRepoFileContainsString(
-            'etc/skel/www/index.php',
-            '<ul class="tabs-nav" role="tablist"',
-            'index.php must emit styled tab navigation even when JavaScript fails to load.'
-        );
-
-        $this->pmssAssertRepoFileContainsString(
-            'etc/skel/www/pmssTabs.js',
-            "container.find('> ul').addClass('tabs-nav');",
-            'pmssTabs.js must add the tabs-nav class required by jquery.tabs.css.'
-        );
-    }
-
-    public function testIndexTabsOverrideLegacySpriteGeometry(): void
-    {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings(
-            'etc/skel/www/index.php',
-            [
-                'top: 34px;',
-                '#tabs .tabs-nav a {',
-                'font-size: 13px;',
-                'height: 34px;',
-                'box-sizing: border-box;',
-                'float: none;',
-                'width: auto;',
-                'min-width: 0;',
-                'min-height: 0;',
-                'background-image: none;',
-                'var offsetHeight = -34;',
-            ],
-            []
-        );
-
-        $this->pmssAssertRepoFileContainsAndOmitsStrings(
-            'etc/skel/www/jquery.tabs.css',
-            [],
-            [
-                'background: url(tab.png) no-repeat;',
-                'background-position:',
-                'width: 64px;',
-                'min-width: 64px;',
-                'height: 18px;',
-                'min-height: 18px;',
-                'padding-top: 6px;',
-                'padding-right: 0;',
-            ]
-        );
-    }
-
     public function testLighttpdTemplateEnablesRemoteFrames(): void
     {
         // Reverted #601 per operator directive 2026-06-03: remote guiFrames is the
@@ -227,225 +20,87 @@ class SkeletonWebLocalAssetTest extends TestCase
         );
     }
 
-    public function testUserFilesystemSyncIncludesBundledGuiAssets(): void
+    /** Run the real per-account skeleton delivery over the shipped skeleton into a temp home; return that home. */
+    private function pmssDeliverSkeletonToTempHome(): string
     {
-        $this->pmssAssertRepoFileContainsAllStrings(
-            'scripts/lib/update/users/filesystem.php',
-            [
-                "'www/scriptsInc.php',",
-                "'www/apps.php',",
-                "'www/deluge.php',",
-                "'www/error-503.html',",
-                "'www/filemanager.php',",
-                "'www/info.php',",
-                "'www/index.php',",
-                "'www/jquery.tabs.css',",
-                "'www/mediaStack.php',",
-                "'www/panelSessionStore.php',",
-                "'www/panelSessionAuth.php',",
-                "'www/panelSessionPage.php',",
-                "'www/panelSession.php',",
-                "'www/panelSessionLogin.php',",
-                "'www/panelSessionLogout.php',",
-                "'www/pmssTabs.js',",
-                "'www/qbittorrent.php',",
-                "'www/transmission.php',",
-                "'www/rclone.php',",
-                "'www/screen.css',",
-                "'www/stats.php',",
-                "'www/statsHelpers.php',",
-                "'www/welcome.php',",
-            ],
-            'Missing skeleton sync asset entry: '
+        $user = $this->pmssCurrentOwner();
+        $this->assertTrue($user !== '', 'the delivery needs the name of the account running the test');
+        $homeRoot = $this->pmssMakeTempDir('pmss-skel-delivery-', 0755);
+        $home = $this->pmssEnsureDir($homeRoot.'/'.$user);
+        $run = $this->pmssExecInlinePhp(
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/update.php'), true).';'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/update/users.php'), true).';'
+            .'pmssUserApplySkeletonFiles(["user" => '.var_export($user, true).', "home" => '.var_export($home, true).']);',
+            ['PMSS_SKEL_DIR' => $this->pmssRepoPath('etc/skel'), 'PMSS_HOME_DIR' => $homeRoot, 'PMSS_TEST_MODE' => '1']
         );
+        $this->assertSame(0, $run['rc'], 'skeleton delivery failed: '.substr($run['output'], -400));
+
+        return $home;
     }
 
-    public function testWelcomeStartupCallsStayInsideWelcomeAndScriptsInc(): void
+    /** @return array<int, string> every regular file under the home, relative to it */
+    private function pmssDeliveredFiles(string $home): array
     {
-        $welcome = $this->pmssReadRepoFile('etc/skel/www/welcome.php');
-        $scriptsInc = $this->pmssReadScriptsIncSources();
-
-        $start = strpos($welcome, "require_once __DIR__.'/scriptsInc.php';");
-        $end = strpos($welcome, '?>', $start === false ? 0 : $start);
-        $this->assertTrue($start !== false && $end !== false && $end > $start, 'welcome.php startup block markers changed');
-        $startup = substr($welcome, $start, $end - $start);
-        preg_match_all('/\b(pmss[A-Za-z0-9_]*)\s*\(/', $startup, $callMatches);
-        // A call behind function_exists() is an optional helper from a separately healed file; it cannot fatal.
-        preg_match_all('/function_exists\(\s*[\'"](pmss[A-Za-z0-9_]*)[\'"]\s*\)/', $startup, $guardedMatches);
-        $calls = array_diff(array_unique($callMatches[1]), $guardedMatches[1]);
-        sort($calls);
-
-        $definitions = array_fill_keys(array_merge(
-            $this->phpFunctionNames($welcome),
-            $this->phpFunctionNames($scriptsInc)
-        ), true);
-        $missing = array();
-        foreach ($calls as $function) {
-            if (!isset($definitions[$function])) {
-                $missing[] = $function;
+        $files = [];
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($home, \FilesystemIterator::SKIP_DOTS)) as $file) {
+            if ($file->isFile()) {
+                $files[] = substr($file->getPathname(), strlen($home) + 1);
             }
         }
+        sort($files);
 
-        $this->assertSame(
-            array(),
-            $missing,
-            'welcome.php startup calls must be defined by welcome.php or its required scriptsInc.php'
-        );
-    }
-
-    public function testWelcomeAndScriptsIncStayOrderedInUserDeliveryManifest(): void
-    {
-        $this->pmssAssertRepoFileContainsOrderedStrings(
-            'scripts/lib/update/users/filesystem.php',
-            [
-                "'www/scriptsInc.php',",
-                "'www/welcome.php',",
-            ],
-            'Missing panel delivery-set manifest entry: ',
-            'scriptsInc.php must be delivered before welcome.php: '
-        );
+        return $files;
     }
 
     /**
-     * Self-containment safeguard (GH#423 class): every RELATIVE .css/.js asset the
-     * customer panel references MUST exist in skel AND be listed in the per-user
-     * update manifest, so update.php delivers it. References are extracted
-     * DYNAMICALLY (not a hardcoded list) so future additions are covered without
-     * editing this test. Origin: 2026-06-03 — index.php referenced bundled
-     * jquery.tabs.css/pmssTabs.js (GH#423) but the remote heal deleted them and only
-     * update.php delivered them; a referenced-but-undeliverable asset 404s and
-     * breaks/unstyles the dashboard. This test fails the build if any panel file
-     * references a local asset that skel or the manifest does not provide.
+     * The delivery that update.php runs for every account must hand over the panel, its stylesheets and scripts, the ruTorrent
+     * erase-data guard and the media-stack installers, and every file it delivers must be the skeleton's own bytes.
+     */
+    public function testUserFilesystemSyncIncludesBundledGuiAssets(): void
+    {
+        $home = $this->pmssDeliverSkeletonToTempHome();
+        $skeleton = $this->pmssRepoPath('etc/skel');
+        $delivered = $this->pmssDeliveredFiles($home);
+        $this->assertTrue($delivered !== [], 'nothing was delivered');
+        foreach ($delivered as $file) {
+            $this->assertTrue(is_file($skeleton.'/'.$file), $file.' was delivered but is not in the skeleton');
+            $this->assertSame(file_get_contents($skeleton.'/'.$file), file_get_contents($home.'/'.$file), $file.' differs from its skeleton copy');
+        }
+
+        $mustArrive = array_merge(
+            array_map(static function (string $name): string { return 'www/'.$name; }, ['scriptsInc.php', 'apps.php', 'deluge.php',
+                'error-503.html', 'filemanager.php', 'info.php', 'index.php', 'jquery.tabs.css', 'mediaStack.php', 'panelSessionStore.php',
+                'panelSessionAuth.php', 'panelSessionPage.php', 'panelSession.php', 'panelSessionLogin.php', 'panelSessionLogout.php',
+                'pmssTabs.js', 'qbittorrent.php', 'transmission.php', 'rclone.php', 'screen.css', 'stats.php', 'statsHelpers.php',
+                'welcome.php', 'statsCgroup.php', 'statsServer.php', 'statsMemoryRender.php', 'statsLiveModel.php', 'statsLiveVisual.php',
+                'statsAccountResources.php', 'statsAccountResourcesModel.php', 'statsAccountResourcesState.php']),
+            array_map(static function (string $name): string { return 'www/rutorrent/plugins/erasedata/'.$name; },
+                ['listGuard.php', 'shared.php', 'update.php', 'fin.sh', 'action.php']),
+            ['bin/mediaStackProwlarr.sh', 'bin/mediaStackRadarr.sh']
+        );
+        $this->assertSame([], array_values(array_diff($mustArrive, $delivered)), 'files every account must receive are not delivered');
+    }
+
+    /**
+     * Self-containment safeguard (GH#423): a relative .css/.js asset that a delivered panel page loads must be in the account's
+     * home after delivery, or the browser gets a 404 and the dashboard is unstyled.
      */
     public function testReferencedLocalAssetsAreDeliverableViaManifest(): void
     {
-        $panelFiles = ['etc/skel/www/index.php', 'etc/skel/www/welcome.php', 'etc/skel/www/info.php'];
-        $manifest = $this->pmssReadRepoFile('scripts/lib/update/users/filesystem.php');
-        $repoRoot = $this->pmssRepoRoot();
+        $home = $this->pmssDeliverSkeletonToTempHome();
+        $referenced = 0;
         $missing = [];
-        foreach ($panelFiles as $panel) {
-            $src = $this->pmssReadRepoFile($panel);
-            if (!preg_match_all('/(?:src|href)="(?!https?:)(?!\/)([^"?]+\.(?:css|js))(?:\?[^"]*)?"/', $src, $matches)) {
-                continue;
-            }
+        foreach (['index.php', 'welcome.php', 'info.php'] as $page) {
+            $this->assertTrue(is_file($home.'/www/'.$page), $page.' was not delivered');
+            preg_match_all('/(?:src|href)="(?!https?:)(?!\/)([^"?]+\.(?:css|js))(?:\?[^"]*)?"/', (string) file_get_contents($home.'/www/'.$page), $matches);
             foreach (array_unique($matches[1]) as $asset) {
-                if (!is_file($repoRoot.'/etc/skel/www/'.$asset)) {
-                    $missing[] = $panel.' references "'.$asset.'" but it is missing from etc/skel/www/';
-                } elseif (strpos($manifest, "'www/".$asset."'") === false) {
-                    $missing[] = $panel.' references "'.$asset.'" but "www/'.$asset.'" is NOT in the update.php manifest (filesystem.php) — update.php will not deliver it';
+                $referenced++;
+                if (!is_file($home.'/www/'.$asset)) {
+                    $missing[] = $page.' loads "'.$asset.'" but the delivery did not put it in the account';
                 }
             }
         }
-        $this->assertSame([], $missing, "Customer-panel local asset(s) referenced but not deliverable:\n".implode("\n", $missing));
-    }
-
-    /**
-     * Guard the inverse of GH#423: every delivered local .css/.js asset should
-     * have at least one loader in the customer-panel source tree.
-     */
-    public function testManifestLocalAssetsAreReferencedByPanelSources(): void
-    {
-        $referenced = [];
-        $files = [];
-        foreach ($this->pmssRepoFiles('etc/skel/www', '/\.(?:php|html|css|js)$/i') as $path => $file) {
-            $files[] = 'etc/skel/www/'.str_replace('\\', '/', substr($path, strlen('etc/skel/www/')));
-        }
-        sort($files);
-        foreach ($files as $sourceFile) {
-            $source = @file_get_contents($this->pmssRepoPath($sourceFile));
-            $this->assertTrue(is_string($source), 'Unable to read '.$sourceFile);
-            $baseDir = dirname(substr($sourceFile, strlen('etc/skel/www/')));
-            $baseDir = $baseDir === '.' ? '' : $baseDir;
-
-            foreach ($this->customerPanelExtractLocalAssetReferences($source) as $reference) {
-                $asset = $this->customerPanelNormalizeAssetReference($baseDir, $reference);
-                if ($asset !== null) {
-                    $referenced[$asset] = true;
-                }
-            }
-        }
-
-        ksort($referenced);
-        $manifest = $this->pmssReadRepoFile('scripts/lib/update/users/filesystem.php');
-        preg_match_all("/'www\\/([^']+\\.(?:css|js))'/", $manifest, $matches);
-        $assets = array_values(array_unique($matches[1]));
-        sort($assets);
-        $this->assertTrue($assets !== [], 'Expected customer-panel .css/.js manifest entries');
-        $unreferenced = [];
-        foreach ($assets as $asset) {
-            if (!isset($referenced[$asset])) {
-                $unreferenced[] = 'www/'.$asset;
-            }
-        }
-
-        $this->assertSame(
-            [],
-            $unreferenced,
-            "Customer-panel .css/.js manifest asset(s) have no local loader:\n".implode("\n", $unreferenced)
-        );
-    }
-
-    /** @return array<int, string> */
-    private function customerPanelExtractLocalAssetReferences(string $source): array
-    {
-        $patterns = [
-            '/\b(?:src|href)\s*=\s*["\']([^"\']+\.(?:css|js))(?:\?[^"\']*)?["\']/i',
-            '/@import\s+(?:url\(\s*)?["\']?([^"\'\)\s]+\.css)(?:\?[^"\'\)\s]*)?["\']?\s*\)?/i',
-            '/url\(\s*["\']?([^"\'\)\s]+(?:\.css|\.js))(?:\?[^"\'\)]*)?["\']?\s*\)/i',
-        ];
-
-        $references = [];
-        foreach ($patterns as $pattern) {
-            preg_match_all($pattern, $source, $matches);
-            $references = array_merge($references, $matches[1]);
-        }
-
-        return array_values(array_unique($references));
-    }
-
-    private function customerPanelNormalizeAssetReference(string $baseDir, string $reference): ?string
-    {
-        $reference = html_entity_decode(trim($reference), ENT_QUOTES, 'UTF-8');
-        $withoutQuery = preg_replace('/[?#].*$/', '', $reference);
-        $reference = is_string($withoutQuery) ? $withoutQuery : '';
-        if ($reference === '' || preg_match('/^(?:[a-z][a-z0-9+.-]*:|\/\/|\/)/i', $reference)) {
-            return null;
-        }
-        if (!preg_match('/\.(?:css|js)$/i', $reference)) {
-            return null;
-        }
-
-        $parts = [];
-        $path = ($baseDir !== '' ? $baseDir.'/' : '').str_replace('\\', '/', $reference);
-        foreach (explode('/', $path) as $part) {
-            if ($part === '' || $part === '.') {
-                continue;
-            }
-            if ($part === '..') {
-                if ($parts === []) {
-                    return null;
-                }
-                array_pop($parts);
-                continue;
-            }
-            $parts[] = $part;
-        }
-
-        return $parts === [] ? null : implode('/', $parts);
-    }
-
-    private function phpFunctionNames(string $source): array
-    {
-        preg_match_all('/\bfunction\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(/', $source, $matches);
-        return array_unique($matches[1]);
-    }
-
-    /** @return array<int, string> */
-    private function customerPanelTagClasses(string $tag): array
-    {
-        if (preg_match('/\bclass\s*=\s*(["\'])(.*?)\1/i', $tag, $matches) !== 1) {
-            return [];
-        }
-        return preg_split('/\s+/', trim($matches[2])) ?: [];
+        $this->assertTrue($referenced > 0, 'the panel pages load no local stylesheet or script, so the check proved nothing');
+        $this->assertSame([], $missing);
     }
 }

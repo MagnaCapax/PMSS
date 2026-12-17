@@ -15,47 +15,123 @@ class installBootstrapSafetyTest extends TestCase
 
     public function testSnapshotCleanupAvoidsWildcardDelete(): void
     {
-        $broadDeletePattern = 'rm -rf PMSS'.'*';
-        $this->assertStringContainsAndOmitsStrings(['cleanup_snapshot_workspace()', '/tmp/PMSS.tar.gz'],
-            [$broadDeletePattern], $this->script);
+        $root = $this->pmssMakeTempDir('pmss-install-cleanup-');
+        $this->pmssWriteFiles($root, ['PMSS/scripts/x.php' => '', 'PMSS-keep/data' => 'k', 'PMSS2' => 'k', 'PMSS.tar.gz.keep' => 'k', 'outside' => 'k']);
+        symlink($root.'/outside', $root.'/PMSS.tar.gz');
+        // The installer hard-codes /tmp/PMSS; the probe points the same function at the fixture directory.
+        $function = str_replace('/tmp/PMSS', $root.'/PMSS', $this->pmssExtractShellFunction($this->script, 'cleanup_snapshot_workspace'));
+        $this->pmssWriteFile($root.'/run.sh', "log_error() { echo \"ERROR \$*\"; }\n".$function."\ncleanup_snapshot_workspace\n");
+        $result = $this->pmssExecShellCommand('cd '.escapeshellarg($root).' && bash run.sh');
+        $this->assertSame(0, $result['rc'], $result['output']);
+        $this->assertFalse(file_exists($root.'/PMSS') || is_link($root.'/PMSS.tar.gz'), 'Snapshot paths are removed');
+        foreach (['PMSS-keep/data', 'PMSS2', 'PMSS.tar.gz.keep', 'outside'] as $kept) {
+            $this->assertTrue(file_exists($root.'/'.$kept), 'Look-alike or link target must survive: '.$kept);
+        }
     }
 
     public function testSnapshotTreeValidatedBeforeStaging(): void
     {
-        $this->assertOrderedStrings([
-            'validate_snapshot_tree PMSS || exit 1',
-            'run_required rsync -a --ignore-missing-args PMSS/{var,scripts,etc} /',
-        ], $this->script);
+        foreach (['git', 'release'] as $type) {
+            foreach (['noscripts', 'noetc', 'noupdate'] as $tree) {
+                $r = $this->runFetchBlock(['FIXTURE_TYPE' => $type, 'FIXTURE_TREE' => $tree]);
+                $this->assertSame(1, $r['rc'], $type.'/'.$tree.': '.$r['output']);
+                $this->assertStringContainsString('Fetched snapshot is missing', $r['output']);
+                $this->assertStringNotContainsString('rsync', $r['calls'], $type.'/'.$tree.': a broken snapshot is never copied into /');
+                $this->assertStringNotContainsString('REACHED', $r['output']);
+            }
+            $r = $this->runFetchBlock(['FIXTURE_TYPE' => $type, 'FIXTURE_TREE' => 'good']);
+            $this->assertSame(0, $r['rc'], $r['output']);
+            $this->assertSame('rsync -a --ignore-missing-args PMSS/var PMSS/scripts PMSS/etc /', (string) strstr($r['calls'], 'rsync'));
+        }
     }
 
     public function testCriticalSnapshotCommandsUseRequiredRunner(): void
     {
-        $this->assertStringContainsAllStrings([
-            'run_required git clone "$repository" PMSS',
-            'run_required wget "https://api.github.com/repos/MagnaCapax/PMSS/tarball/${VERSION}" -O PMSS.tar.gz',
-            'run_required tar -xzf PMSS.tar.gz -C PMSS --strip-components 1',
-        ], $this->script);
+        // Each fetch command, failing alone with its own status, stops the installer with that status before staging.
+        foreach ([['git', 'git clone', 41], ['release', 'wget', 42], ['release', 'tar', 43], ['git', 'rsync', 44], ['release', 'rsync', 44]] as [$type, $command, $rc]) {
+            $r = $this->runFetchBlock(['FIXTURE_TYPE' => $type, 'FIXTURE_FAIL' => $command]);
+            $this->assertSame($rc, $r['rc'], $type.' '.$command.': '.$r['output']);
+            $this->assertStringNotContainsString('REACHED', $r['output']);
+            $this->assertStringContainsString('Required command failed (rc='.$rc.')', $r['output']);
+            if ($command !== 'rsync') {
+                $this->assertStringNotContainsString('rsync', $r['calls'], $command.' failed: nothing is staged');
+            }
+        }
     }
 
     public function testLatestReleaseResolutionCannotFallThroughEmpty(): void
     {
-        $this->assertStringContainsString('Unable to resolve latest PMSS release tag', $this->script);
+        $r = $this->runFetchBlock(['FIXTURE_TYPE' => 'release', 'FIXTURE_TAG' => '']);
+        $this->assertSame(1, $r['rc'], $r['output']);
+        $this->assertStringContainsString('Unable to resolve latest PMSS release tag', $r['output']);
+        $this->assertSame('', $r['calls'], 'No tarball is requested without a release tag');
+        $r = $this->runFetchBlock(['FIXTURE_TYPE' => 'release', 'FIXTURE_TAG' => 'v9.9.9']);
+        $this->assertSame(0, $r['rc'], $r['output']);
+        $this->assertStringContainsString('wget https://api.github.com/repos/MagnaCapax/PMSS/tarball/v9.9.9 -O PMSS.tar.gz', $r['calls']);
     }
+
+    /** Run install.sh's fetch block with git, wget, tar and rsync replaced by recorders that fail on request. */
+    private function runFetchBlock(array $env): array
+    {
+        $start = strpos($this->script, 'log_step "Setting up base software"');
+        $end = strpos($this->script, "\nmkdir -p /etc/seedbox/config/");
+        $this->assertTrue($start !== false && $end !== false, 'Installer fetch block boundary missing');
+        $root = $this->pmssMakeTempDir('pmss-install-fetch-');
+        $probe = <<<'BASH'
+log_step() { :; }
+log_info() { :; }
+log_error() { printf 'ERR %s\n' "$*"; }
+DRY_RUN=false
+cd() { :; }
+cleanup_snapshot_workspace() { :; }
+parse_version_string() { type="$FIXTURE_TYPE"; url=; repository=https://example.invalid/pmss.git; branch=main; }
+SOURCE_SPEC=fixture
+tree() {
+    mkdir -p "$1/etc" "$1/var" "$1/scripts"
+    case "$FIXTURE_TREE" in
+    noscripts) rmdir "$1/scripts" ;;
+    noetc) rmdir "$1/etc" ;;
+    noupdate) ;;
+    *) : >"$1/scripts/update.php" ;;
+    esac
+}
+fail_on() { [ "$FIXTURE_FAIL" != "$1" ] || return "$2"; }
+git() { echo "git $*" >>"$CALLS"; fail_on "git $1" 41 || return $?; [ "$1" != clone ] || tree "$3"; }
+wget() {
+    if [ "$1" = -qO- ]; then [ -z "$FIXTURE_TAG" ] || printf '{"tag_name": "%s"}\n' "$FIXTURE_TAG"; return 0; fi
+    echo "wget $*" >>"$CALLS"; fail_on wget 42 || return $?; : >PMSS.tar.gz
+}
+tar() { echo "tar $*" >>"$CALLS"; fail_on tar 43 || return $?; tree PMSS; }
+rsync() { echo "rsync $*" >>"$CALLS"; fail_on rsync 44; }
+
+BASH;
+        $this->pmssWriteFile($root.'/run.sh', $probe.$this->pmssExtractShellFunctions($this->script, ['run_cmd', 'run_required', 'validate_snapshot_tree'])
+            ."\n".substr($this->script, $start, $end - $start)."\necho \"REACHED \$VERSION\"\n");
+        $env += ['FIXTURE_TREE' => 'good', 'FIXTURE_TAG' => 'v9.9.9', 'FIXTURE_FAIL' => ''];
+        $result = $this->pmssExecShellCommand('cd '.escapeshellarg($root).' && '.$this->pmssBuildCommandEnvironmentPrefix($env + ['HOME' => $root, 'CALLS' => $root.'/calls']).'bash run.sh');
+        $result['calls'] = is_file($root.'/calls') ? trim((string) file_get_contents($root.'/calls')) : '';
+        return $result;
+    }
+
 
     public function testBootstrapIntentIsPassedToUpdateStep2(): void
     {
-        $this->assertStringContainsAllStrings([
-            'export_update_bootstrap_env()',
-            'unset PMSS_HOSTNAME PMSS_SKIP_HOSTNAME PMSS_QUOTA_MOUNT PMSS_SKIP_QUOTA',
-            'export PMSS_HOSTNAME="$hostname_override"',
-            'export PMSS_SKIP_HOSTNAME=1',
-            'export PMSS_QUOTA_MOUNT="$quota_mountpoint"',
-            'export PMSS_SKIP_QUOTA=1',
-        ], $this->script);
-        $this->assertOrderedStrings([
-            'export_update_bootstrap_env',
-            'run_cmd /scripts/update.php "${UPDATE_ARGS[@]}"',
-        ], $this->script);
+        // The command that runs update.php must already see what export_update_bootstrap_env exported.
+        $probe = "RUN_UPDATE=true; UPDATE_ARGS=(release)\nlog_step() { :; }\nlog_info() { :; }\nlog_error() { :; }\n"
+            ."export_update_bootstrap_env() { export PMSS_FIXTURE_INTENT=handed-over; }\n"
+            ."run_cmd() { if [ \"\$1\" = /scripts/update.php ]; then printf 'update sees %s\\n' \"\${PMSS_FIXTURE_INTENT-nothing}\"; fi; return 0; }\n"
+            .$this->finalHandoffBlock();
+        $result = $this->pmssExecArgvCommand(['bash', '-c', $probe]);
+        $this->assertSame(0, $result['rc'], $result['output']);
+        $this->assertSame('update sees handed-over', $result['lines'][0] ?? '');
+    }
+
+    /** The last block of install.sh: the hand-off to update.php and the root helpers. */
+    private function finalHandoffBlock(): string
+    {
+        $start = strrpos($this->script, "\n".'if [ "$RUN_UPDATE" = true ]; then');
+        $this->assertTrue($start !== false, 'Fresh-install hand-off boundary missing');
+        return substr($this->script, $start);
     }
 
     public function testNonInteractivePreservesBootstrapConfiguration(): void
@@ -102,24 +178,9 @@ class installBootstrapSafetyTest extends TestCase
         }
     }
 
-    public function testFreshInstallStopsWhenUpdateFails(): void
-    {
-        $this->assertStringContainsString(implode("\n\t", [
-            'run_cmd /scripts/update.php "${UPDATE_ARGS[@]}"',
-            'update_rc=$?',
-            'if [ "$update_rc" -ne 0 ]; then',
-            "\t".'log_error "Update failed (rc=${update_rc}); see /var/log/pmss/update.log"',
-            "\t".'exit "$update_rc"',
-            'fi',
-            'run_cmd /scripts/util/setupRootCron.php',
-        ]), $this->script);
-    }
-
     public function testFreshInstallHandoffExitStatusAndHelperExecution(): void
     {
         // Run only the final hand-off block, with every system command replaced by a recorder.
-        $start = strrpos($this->script, "\n".'if [ "$RUN_UPDATE" = true ]; then');
-        $this->assertTrue($start !== false, 'Fresh-install hand-off boundary missing');
         $probe = <<<'BASH'
 fixture_rc="$1"; RUN_UPDATE="$2"; UPDATE_ARGS=(release)
 log_step() { :; }
@@ -132,7 +193,7 @@ run_cmd() {
     return 0
 }
 BASH;
-        $probe .= substr($this->script, $start);
+        $probe .= $this->finalHandoffBlock();
         $update = 'command:/scripts/update.php';
         $success = $update."\n".implode("\n", [
             'command:/scripts/util/setupRootCron.php',
@@ -151,41 +212,38 @@ BASH;
 
     public function testHomeMountPreflightPrecedesProvisioning(): void
     {
-        $this->assertOrderedStrings([
-            'existing_install=false',
-            'existing_install=true',
-            'preflight_checks() {',
-            'if [ "$existing_install" != true ]; then',
-            'PMSS_SKIP_HOME_MOUNT_CHECK',
-            'mountpoint -q /home',
-            "\npreflight_checks\nprint_summary",
-            'run_cmd apt update',
-        ], $this->script);
+        // Dry run of install.sh from its first line up to the first provisioning step (the apt source rewrites).
+        $end = strpos($this->script, "\nlog_info \"Installer bootstrap: leaving existing apt sources untouched");
+        $this->assertTrue($end !== false, 'Installer provisioning boundary missing');
+        $installer = str_replace(['LOG_FILE="/var/log/pmss-install.log"', 'if pmssDetectExistingInstall; then'], ['LOG_FILE=', 'if false; then'], substr($this->script, 0, $end), $count);
+        $this->assertSame(2, $count, 'Host-state seams of the installer probe');
+        $root = $this->pmssMakeTempDir('pmss-install-preflight-');
+        $stubs = "mountpoint() { return \"\$FIXTURE_MOUNT_RC\"; }\nwget() { return 0; }\n"
+            ."df() { printf 'Filesystem 1024-blocks Used Available Capacity Mounted\\n/dev/x 1 1 95131836 1%% /\\n'; }\n";
+        $this->pmssWriteFile($root.'/run.sh', $stubs.$installer."\n");
+        $run = function (int $mountRc, string $override) use ($root): array {
+            return $this->pmssExecShellCommand('bash '.escapeshellarg($root.'/run.sh').' --dry-run --non-interactive', [
+                'FIXTURE_MOUNT_RC' => (string) $mountRc, 'PMSS_SKIP_HOME_MOUNT_CHECK' => $override,
+            ]);
+        };
+        $r = $run(1, '');
+        $this->assertSame(1, $r['rc'], $r['output']);
+        $this->assertStringContainsString('/home is not mounted as a separate filesystem', $r['output']);
+        $this->assertStringNotContainsString('Install summary', $r['output'], 'Nothing is planned before the check passes');
+        foreach ([[0, ''], [1, '1'], [1, 'true'], [1, 'TRUE']] as [$mountRc, $override]) {
+            $r = $run($mountRc, $override);
+            $this->assertSame(0, $r['rc'], 'mount rc '.$mountRc.', override "'.$override.'": '.$r['output']);
+            $this->assertStringContainsString('Install summary', $r['output']);
+        }
+        foreach (['0', 'no', 'false'] as $override) {
+            $this->assertSame(1, $run(1, $override)['rc'], 'Only 1 or true skips the /home check, not "'.$override.'"');
+        }
+        // An existing install already has its /home; the check does not stop an update.
+        $function = $this->pmssExtractShellFunction($this->script, 'preflight_checks');
+        $existing = $this->pmssExecArgvCommand(['bash', '-c', $stubs."log_error() { echo ERR; }\nlog_warn() { :; }\nexisting_install=true\nFIXTURE_MOUNT_RC=1\n".$function."\npreflight_checks; echo rc=\$?"]);
+        $this->assertSame('rc=0', $existing['output']);
     }
 
-    public function testInstallerDoesNotDuplicateSharedSystemPrepConvergence(): void
-    {
-        $this->assertStringContainsAndOmitsStrings([], [
-            'install_sysctl'.'_defaults()',
-            'install_configure_temp'.'_disk_backed_mount()',
-            'install_root_shell'.'_defaults()',
-            'update'.'_hostname()',
-            'ensure_fstab'.'_options()',
-            'ensure_proc'.'_hidepid()',
-            'ensure_grub_cmdline'.'_option()',
-            'mount -o remount,hidepid=2 /proc',
-            'mount -o remount /home',
-        ], $this->script);
-    }
-
-    public function testBullseyeSecurityMovesToArchiveBeforeBootstrapPackages(): void
-    {
-        $this->assertOrderedStrings([
-            'bootstrap_bullseye_security_archive /etc/os-release /etc/apt',
-            'run_cmd apt update',
-            'ensure_packages git rsync curl wget ca-certificates unzip php php-cli',
-        ], $this->script);
-    }
 
     public function testBullseyeSecurityRewriteTouchesOnlyBullseyeSecurityLines(): void
     {
@@ -238,15 +296,6 @@ BASH;
         $this->assertSame(0, $second['rc']);
         $this->assertStringNotContainsString('INFO', $second['output'], 'A second run changes nothing');
         $this->assertSame($original, file_get_contents($root.'/apt/sources.list.pmss-bootstrap.save'), 'Backup is not overwritten');
-    }
-
-    public function testBusterArchiveRewriteRunsBeforeBootstrapPackages(): void
-    {
-        $this->assertOrderedStrings([
-            'bootstrap_buster_archive /etc/os-release /etc/apt',
-            'run_cmd apt update',
-            'ensure_packages git rsync curl wget ca-certificates unzip php php-cli',
-        ], $this->script);
     }
 
     public function testBusterRewriteMovesOnlyBusterDebianLinesToTheArchive(): void
@@ -305,8 +354,6 @@ BASH;
     }
     public function testFreeSpaceGuardComparesIntegerKibOnLargeAndSmallDisks(): void
     {
-        $this->assertStringContainsAndOmitsStrings(["awk 'NR==2 {print \$4}'", '-lt "$required_kib"'],
-            ['$4 * 1024', 'free_bytes'], $this->script);
         $this->assertSame(1, preg_match('/^\tfree_kib=.*?\n\tfi\n/ms', $this->script, $m), 'Guard block found');
         $root = $this->pmssMakeTempDir('pmss-install-freespace-');
         $script = $this->pmssWriteFile($root.'/run.sh', "log_error() { echo \"ERROR \$*\"; }\n"
@@ -317,15 +364,5 @@ BASH;
             $this->assertSame($rc, $r['rc'], $kib.' KiB: '.$r['output']);
             $this->assertStringNotContainsString('integer expression', $r['output']);
         }
-    }
-    public function testSharedConvergenceRemainsInUpdateStep2(): void
-    {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/util/update-step2.php', [
-            "['Applying hostname configuration', 'pmssApplyHostnameConfig'",
-            "['Configuring quota mounts', 'pmssConfigureQuotaMount'",
-            "['Applying boot defaults', 'pmssEnsureBootDefaults'",
-            "['Applying legacy sysctl baseline', 'pmssEnsureLegacySysctlBaseline'",
-            "['Configuring root shell defaults', 'pmssConfigureRootShellDefaults'",
-        ]);
     }
 }

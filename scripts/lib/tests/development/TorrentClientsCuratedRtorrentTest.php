@@ -26,12 +26,9 @@ final class TorrentClientsCuratedRtorrentTest extends TestCase
         $this->assertSame(['client' => 'rtorrent', 'version' => 'system', 'url' => [], 'sha256' => '',
             'kind' => 'system', 'compatFamily' => 'rtorrent', 'cve' => [], 'disabled' => false,
             'isDefault' => false, 'binary' => '/usr/local/bin/rtorrent'], $system);
-        $this->assertTrue($this->entries()[2]['isDefault']);
-        $this->pmssAssertArraySubsetSame([
-            'version' => '0.9.8-r16', 'kind' => 'static', 'compatFamily' => '0.9.8',
-            'url' => ['https://github.com/jesec/rtorrent/releases/download/v0.9.8-r16/rtorrent-linux-amd64'],
-            'sha256' => '974c367b92eca69b85de8afde4937559b8396dc996694da2e7cb4fdc38dc8b40',
-        ], $entry);
+        $defaults = array_values(array_filter($this->entries(), static function (array $candidate): bool { return $candidate['isDefault']; }));
+        $this->assertSame(['0.16'], array_column($defaults, 'compatFamily'), 'Exactly one default, from the 0.16 family');
+        $this->pmssAssertArraySubsetSame(['kind' => 'static', 'compatFamily' => '0.9.8'], $entry);
         $this->assertMatches('/\A[a-f0-9]{64}\z/', $entry['sha256']);
         $this->assertFalse($entry['isDefault']);
         // Offered again with the bundled ruTorrent compatibility patches (ADR 0146).
@@ -103,39 +100,48 @@ final class TorrentClientsCuratedRtorrentTest extends TestCase
         $this->pmssWithPathPrefix($root, function (): void {
             $this->assertSame([123], \pmssUserWatchdogProcessPids('fixtur01', '^rtorrent'));
         });
-        $this->pmssAssertRepoFileContainsString('scripts/cron/checkRtorrent.php', "pmssUserWatchdogProcessPids(\$user, '^rtorrent')");
     }
 
-    public function testPickerAndRestartReuseDeliveredCustomerFiles(): void
+    /** Run the real executor script with every child and sleep replaced by shims; returns the number of children launched and its log. */
+    private function executorRun(bool $stopped): array
     {
-        $this->pmssAssertRepoFileContainsString('etc/skel/www/configure.php', 'pmssConfigureTorrentClientCardsBuild($home)');
-        $this->pmssAssertRepoFileContainsAllStrings('etc/skel/www/configureTorrentClientsCard.php', ["'rtorrent' => 'rTorrent'", 'pmssConfigureTorrentClientVersionsOffered($client, $path)']);
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/update/users/filesystem.php', [
-            "'www/configureTorrentClientsOther.php'", "'www/configureTorrentClientsSwitch.php'",
-            "'www/configureTorrentClientsVersion.php'", "'www/configureTorrentClientsCard.php'",
-            "'www/torrentClientsResolve.php'", "'.rtorrentRestart.php'",
-        ]);
-        $this->pmssAssertRepoFileContainsAllStrings('etc/skel/.rtorrentRestart.php', ["'rtorrent([ -]main)?'", 'screen -fa -d -m ./.rtorrentExecute.php',
-            // A stale executor exits with a fresh run stamp; the consumer must look at the executor lock as well.
-            "flock(\$executorLock, LOCK_EX | LOCK_NB)", '$lastRun == 0 or $executorIdle or']);
-        // Stop in Apps must hold: the executor leaves instead of relaunching while the stop marker exists.
-        $this->pmssAssertRepoFileContainsOrderedStrings('etc/skel/.rtorrentExecute.php', [
-            "if (file_exists('.rtorrentDisable'))", "proc_open('exec '.\$rtorrentCommand",
-        ]);
+        $home = $this->pmssMakeTempDir('pmss-executor-stop-');
+        $this->pmssWriteFile($home.'/.scriptsInc.php', '<?php');
+        if ($stopped) $this->pmssWriteFile($home.'/.rtorrentDisable', '');
+        $source = preg_replace('/\A#![^\n]*\n<\?php\n/', '', $this->pmssReadRepoFile('etc/skel/.rtorrentExecute.php'));
+        $script = $this->pmssWriteFile($home.'/.rtorrentExecute.php', <<<'PHP'
+<?php
+namespace PMSS\ExecutorStopFixture;
+$children = 0;
+$logs = [];
+function writeLog($message) { $GLOBALS['logs'][] = $message; }
+function sleep($seconds) { return 0; }
+function system($command) { return ''; }
+function proc_open($command, $descriptors, &$pipes) {
+    if (++$GLOBALS['children'] === 2) throw new \RuntimeException('fixture complete');
+    return fopen('php://memory', 'w+');
+}
+function proc_get_status($process) { return ['running' => false, 'signaled' => false, 'exitcode' => 0]; }
+function proc_close($process) { fclose($process); return -1; }
+register_shutdown_function(static function () { echo json_encode(['children' => $GLOBALS['children'], 'logs' => $GLOBALS['logs']]); });
+try {
+PHP
+            ."\n".$source
+            ."\n} catch (\\RuntimeException \$error) {\nif (\$error->getMessage() !== 'fixture complete') throw \$error;\n}\n");
+        return $this->pmssRunInlinePhpJson('chdir('.var_export($home, true).'); require '.var_export($script, true).';', [], '2>&1');
+    }
+
+    public function testExecutorStaysStoppedWhileTheStopMarkerExists(): void
+    {
+        // Stop in Apps must hold: with the stop marker the executor launches nothing and leaves; without it a child starts.
+        $stopped = $this->executorRun(true);
+        $this->assertSame(0, $stopped['children']);
+        $this->assertTrue(in_array('rtorrent stopped in Apps (.rtorrentDisable); executor exiting', $stopped['logs'], true));
+        $running = $this->executorRun(false);
+        $this->assertTrue($running['children'] >= 1, 'Without the marker the executor launches rTorrent');
     }
     public function testRtorrent016EntriesArePinnedAndLaunchWithDeprecatedRedirects(): void
     {
-        $this->assertSame(['system', '0.9.8-r16', '0.16.25', '0.16.26', '0.9.8-stickz7.2'],
-            array_column($this->entries(), 'version'));
-        foreach (['0.16.25' => '84f2b40561f353249fa463d1f79a8d3f6c5ce886cbd974372d4e5553201e2f49',
-            '0.16.26' => '27a5150d55e6eeec7db95d4808cb51a32025e6171a23897b3a5ce173834cd3be'] as $version => $sha256) {
-            $entry = $this->entries()[$version === '0.16.25' ? 2 : 3];
-            $this->pmssAssertArraySubsetSame([
-                'kind' => 'static', 'compatFamily' => '0.16',
-                'url' => ['https://pulsedmedia.com/remote/pkg/rtorrent-'.$version.'-static-amd64-r1'],
-                'sha256' => $sha256, 'isDefault' => $version === '0.16.25', 'disabled' => false, 'cve' => [],
-            ], $entry);
-        }
         $root = $this->pmssMakeTempDir('pmss-rtorrent-016-');
         $store = $root.'/clients';
         $projection = $root.'/catalog.json';
@@ -180,21 +186,6 @@ final class TorrentClientsCuratedRtorrentTest extends TestCase
         $this->assertMatches('/^network\.bind_address\.set = 0\.0\.0\.0$/m', $rc);
         $this->assertMatches('/^catch = \{"network\.block\.ipv6\.set=yes"\}$/m', $rc);
         $this->assertSame(0, preg_match('/^encoding\.add/m', $rc));
-        $this->assertMatches('/^rtorrent([ -]main)?$/', 'rtorrent-main');
-        $this->assertMatches('/^rtorrent([ -]main)?$/', 'rtorrent main');
-        $this->assertSame(0, preg_match('/^rtorrent([ -]main)?$/', 'rtorrent-disk'));
-    }
-    public function testStickzForkEntryIsPinnedOptInZeroNineEightFamily(): void
-    {
-        $entry = $this->entries()[4];
-        $this->pmssAssertArraySubsetSame([
-            'version' => '0.9.8-stickz7.2', 'kind' => 'static',
-            // Same rc and process-name family as 0.9.8, so it launches without -D.
-            'compatFamily' => '0.9.8',
-            'url' => ['https://pulsedmedia.com/remote/pkg/rtorrent-stickz-7.2-static-amd64-r1'],
-            'sha256' => '726f9ce28d2675425d45a624b95957b22f2777d4ccacf3634e5f9f7da3cf003c',
-            'isDefault' => false, 'disabled' => false,
-        ], $entry);
     }
     public function testProjectionDoesNotOfferDisabledInstalledBuilds(): void
     {

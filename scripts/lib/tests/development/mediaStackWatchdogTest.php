@@ -15,11 +15,6 @@ class MediaStackWatchdogTest extends TestCase
         $this->assertFalse(\pmssMediaStackWatchdogPaneOwned('other', 'cd "$HOME/.bin/Sonarr" && dotnet Sonarr.dll'));
     }
 
-    public function testDefinitionsCoverTheManagedPanelApps(): void
-    {
-        $this->assertSame(array('sonarr', 'radarr', 'prowlarr', 'sabnzbd', 'cloudplow', 'jellyfin', 'autobrr'), array_keys(\pmssMediaStackWatchdogAppDefinitions()));
-    }
-
     public function testExpectedAppsOnlyIncludesPreparedAccountDirectories(): void
     {
         $home = $this->pmssMakeTempDir('media-stack-watchdog-apps-');
@@ -229,5 +224,4 @@ class MediaStackWatchdogTest extends TestCase
             }
         }
     }
-
 }

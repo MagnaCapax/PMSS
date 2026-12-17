@@ -62,28 +62,29 @@ class SetupLetsEncryptTest extends TestCase
 
     public function testRequiresSharedHostnameValidationForLetsEncryptDomain(): void
     {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/util/setupLetsEncrypt.php', [
-            "require_once __DIR__.'/../lib/runtime.php';",
-            'pmssHostnameIsValid($domain, false)',
-            "strpos(\$domain, '.') === false",
-        ], ['userTransfer/cliParse.php']);
+        // Run the CLI main with the host name read from a fixture; the certbot run is recorded instead of executed.
+        $path = $this->pmssRepoPath('scripts/util/setupLetsEncrypt.php');
+        $source = str_replace(['__DIR__', '__FILE__'], [var_export(dirname($path), true), var_export($path, true)], (string) file_get_contents($path));
+        $script = <<<'PHP'
+namespace CertbotCliFixture;
+function pmssRunCliEntrypointWithArgv(...$args) {}
+function pmssHostnameRead() { return $GLOBALS['hostname']; }
+function pmssDetectDistro() { return ['codename' => 'bookworm']; }
+function pmssSetupLetsEncryptRun(...$args) { $GLOBALS['runs'][] = $args; }
+PHP;
+        $script .= 'eval('.var_export('namespace CertbotCliFixture;'.substr($source, strpos($source, '<?php') + 5), true).');';
+        $names = ['-d evil', 'a b', 'nodot', 'x;id', 'evil.example.com;id', '-d.example.com', '$(id).example.com', 'a..example.com', '', "ok.example.com\nsecond.example.com", '  Box.Example.COM '];
+        $script .= '$out = []; foreach ('.var_export($names, true).' as $name) { $GLOBALS["hostname"] = $name; $GLOBALS["runs"] = []; ob_start();'
+            .' $rc = pmssSetupLetsEncryptMain(["setupLetsEncrypt.php", "user@example.com"]); $out[] = [$rc, ob_get_clean(), $GLOBALS["runs"]]; } echo json_encode($out);';
+        $results = $this->pmssRunInlinePhpJson($script);
+        $this->assertSame(count($names), count($results));
+        $last = array_pop($results);
+        foreach ($results as $index => $result) {
+            $this->assertSame([1, "Unable to determine valid hostname for Let's Encrypt", []], $result, 'Host name '.var_export($names[$index], true).' must stop the setup before certbot');
+        }
+        $this->assertSame([0, '', [['box.example.com', 'user@example.com', 'bookworm']]], $last, 'A valid host name is lowercased and reaches the setup');
     }
 
-    public function testCliDelegatesToSharedSetupLibraryWithoutShellExec(): void
-    {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/util/setupLetsEncrypt.php', [
-            "pmssRequireRelativeFiles(__DIR__.'/../lib', ['update/distro.php', 'certbotSetup.php']);",
-            'pmssSetupLetsEncryptRun($domain, $email, $codename);',
-        ], ['shell_exec(']);
-    }
-
-    public function testSharedSetupUsesCheckedCommandsAndPhpCronWrites(): void
-    {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/certbotSetup.php', [
-            'pmssCommandCapture($command)',
-            'pmssAtomicWriteFile($cronPath, pmssSetupLetsEncryptRenewalCronContents(), 0644)',
-        ], ['shell_exec(']);
-    }
 
     public function testSharedSetupBuildsShellEscapedCertbotCommand(): void
     {
@@ -273,27 +274,13 @@ class SetupLetsEncryptTest extends TestCase
         );
     }
 
-    public function testSharedSetupBusterPathDeclaresFunctionalHealthCheck(): void
-    {
-        // Static guard against regression: any future refactor of the buster branch
-        // must preserve the certbot-functionality check, not just the existence check.
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/certbotSetup.php', [
-            "'Verify certbot virtualenv functional'",
-            "'Remove broken certbot virtualenv'",
-            '$venvFunctional',
-        ]);
-    }
-
     public function testRenewalCronUsesPython3NotPython2(): void
     {
-        // Static guard against regression: the renewal-cron jitter command MUST use
-        // `python3` (present on every PMSS-supported Debian release). `python`
-        // is Python 2, absent on bookworm+; the `&&` chain made certbot renew
-        // silently never run. See Refs #484 adversarial review supplement.
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/certbotSetup.php', [
-            "python3 -c 'import random; import time; time.sleep",
-        ], [
-            "python -c 'import random; import time; time.sleep"
-        ]);
+        // The jitter pre-command must be python3 (present on every supported release); `python` is absent on
+        // bookworm and later, and the && chain then never reached certbot renew.
+        $cron = \pmssSetupLetsEncryptRenewalCronContents();
+        $this->assertStringContainsString(" root python3 -c 'import random; import time; time.sleep", $cron);
+        $this->assertSame(0, preg_match('/\bpython -c\b/', $cron));
+        $this->assertSame(1, preg_match("~' && /usr/bin/certbot renew\n\\z~", $cron), 'The cron line ends by running certbot renew');
     }
 }

@@ -12,7 +12,7 @@ class ProftpdTemplateTest extends TestCase
 
     public function testTemplateForcesDefaultAddressToAvoidHostnameResolution(): void
     {
-        $this->pmssAssertRepoFileContainsString('etc/seedbox/config/template.proftpd', "DefaultAddress                  0.0.0.0\n", 'DefaultAddress 0.0.0.0 should be present to avoid hostname/IP resolution failures');
+        $this->assertMatches('/^DefaultAddress\s+0\.0\.0\.0$/m', $this->pmssReadRepoFile('etc/seedbox/config/template.proftpd'), 'DefaultAddress 0.0.0.0 should be present to avoid hostname/IP resolution failures');
     }
 
     public function testTemplateStillContainsServerNamePlaceholder(): void

@@ -7,55 +7,35 @@ require_once dirname(__DIR__, 2).'/update/apps/arr.php';
 
 class ArrInstallerNoExecPolicyTest extends TestCase
 {
-    /**
-     * INSTALL !== EXECUTION: the installer must expose no way to run an installed
-     * binary. Asserting on the capability (not on a line number) keeps this test
-     * valid as the module evolves.
-     */
-    public function testInstallerExposesNoBinaryExecutionSurface(): void
-    {
-        foreach (['pmssArrVersionProbeRun', 'pmssArrVersionProbeCommand'] as $removed) {
-            $this->assertFalse(
-                function_exists($removed),
-                $removed.' must not exist: PMSS may never execute an installed ARR binary'
-            );
-        }
-        $this->assertFalse(
-            defined('PMSS_ARR_VERSION_PROBE_TIMEOUT_SECONDS'),
-            'A probe timeout constant implies a probe; bounding the parent wait does not bound the child'
-        );
-    }
-
     public function testSharedOwnershipStepLoadsArrWithoutAutoloadingTreeHelper(): void
     {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/util/update-step2.php', [
-            "glob('/scripts/lib/update/apps/*.php')", "'servarr.php'",
-            "require_once __DIR__.'/../lib/update/apps/arr.php';",
-            "pmssRunProfiledCallable('Converging shared ARR install ownership'",
-        ]);
-        $this->assertTrue(is_file($this->pmssRepoPath('scripts/lib/update/rootOwnedTree.php')));
-        $this->assertFalse(is_file($this->pmssRepoPath('scripts/lib/update/apps/rootOwnedTree.php')));
         $this->assertSame('/opt/Radarr', \pmssArrAppConfig('Radarr', \PMSS_ARR_APP_BRANCHES['Radarr'])['install_path']);
     }
 
     /**
      * The installer legitimately shells out to curl/tar/mv and to `dpkg
      * --print-architecture`; what it must never do is treat an artifact in the
-     * install tree as something to run. `is_executable()` is a permission test, not
-     * a trust test, and the shared app-version probe only exists to run binaries.
+     * install tree, old or new, as something to run: root runs this against a tree
+     * an account may own.
      */
-    public function testInstallerSourceContainsNoBinaryTrustOrProbePrimitives(): void
+    public function testUpdateNeverExecutesBinariesFromTheOldOrTheNewTree(): void
     {
-        $source = $this->pmssReadRepoFile('scripts/lib/update/apps/arr.php');
-        foreach (glob($this->pmssRepoPath('scripts/lib/update/apps/arr/*.php')) ?: [] as $module) {
-            $source .= $this->pmssReadRepoFile('scripts/lib/update/apps/arr/'.basename($module));
-        }
+        $base = $this->pmssMakeTempDir('pmss-arr-update-', 0700);
+        $marker = static function (string $name) use ($base): string { return $base.'/ran-'.$name; };
+        $program = static function (string $name) use ($marker): string { return "#!/bin/sh\ntouch ".escapeshellarg($marker($name))."\n"; };
+        $this->pmssWriteExecutableFile($base.'/opt/Radarr/Radarr', $program('old'));
+        $this->pmssWriteExecutableFile($base.'/release/Radarr/Radarr', $program('new'));
+        $this->pmssCreateTarGzArchive($base.'/Radarr.develop.9.9.9.linux.tar.gz', $base.'/release', ['Radarr']);
+        $this->pmssWriteFile($base.'/releases.json', json_encode([['assets' => [[
+            'name' => 'Radarr.develop.9.9.9.linux.tar.gz', 'browser_download_url' => 'file://'.$base.'/Radarr.develop.9.9.9.linux.tar.gz',
+        ]]]]));
+        $config = ['install_path' => $base.'/opt/Radarr', 'releases_url' => $base.'/releases.json'] + \pmssArrAppConfig('Radarr', \PMSS_ARR_APP_BRANCHES['Radarr']);
 
-        $this->assertStringContainsAndOmitsStrings(['pmssArrInstalledVersionRead' => 'sanity: installer source loaded'], [
-            'is_executable' => 'arr.php must not reach for is_executable -- installed binaries are never run',
-            'pmssAppVersionProbe' => 'arr.php must not reach for pmssAppVersionProbe -- installed binaries are never run',
-            'proc_open' => 'arr.php must not reach for proc_open -- installed binaries are never run',
-        ], $source);
+        [$ignored, $output] = $this->pmssCaptureStdout(static function () use ($config): void { \pmssArrUpdate($config); });
+
+        $this->assertSame("9.9.9\n", @file_get_contents($base.'/opt/Radarr/version.txt'), 'The release was installed: '.$output);
+        $this->assertStringContainsString('ran-new', (string) file_get_contents($base.'/opt/Radarr/Radarr'));
+        $this->assertSame([], glob($base.'/ran-*'), 'No binary of the old or the new install was run');
     }
 
     public function testInstalledVersionReadUsesMetadataOnlyAndIgnoresBinaries(): void
@@ -83,29 +63,6 @@ class ArrInstallerNoExecPolicyTest extends TestCase
             \pmssArrInstalledVersionRead($installPath) === null,
             'root must not follow a version marker symlink planted in a foreign-owned install tree'
         );
-    }
-
-    public function testSupportedStarrAppsKeepCanonicalBranchMapOrder(): void
-    {
-        $this->assertSame([
-            'Lidarr' => 'develop|master',
-            'Prowlarr' => 'develop|master',
-            'Radarr' => 'develop|master',
-            'Readarr' => 'develop|master',
-            'Sonarr' => 'main|develop',
-        ], \PMSS_ARR_APP_BRANCHES);
-    }
-
-    public function testServarrEntrypointReplacesPerAppWrappers(): void
-    {
-        $appRoot = dirname(__DIR__, 2).'/update/apps';
-
-        $this->assertSame(['Lidarr', 'Prowlarr', 'Radarr', 'Readarr', 'Sonarr'], array_keys(\PMSS_ARR_APP_BRANCHES));
-        $this->assertTrue(is_file($appRoot.'/servarr.php'), 'single Servarr entrypoint should exist');
-        foreach (['lidarr.php', 'prowlarr.php', 'radarr.php', 'readarr.php', 'sonarr.php'] as $wrapper) {
-            $this->assertFalse(is_file($appRoot.'/'.$wrapper), $wrapper.' should not remain as a parallel app wrapper');
-        }
-        $this->pmssAssertRepoFileContainsString('scripts/lib/update/apps/servarr.php', 'pmssArrUpdateSupportedApps();');
     }
 
     public function testReleaseAssetSelectionPrefersTargetArchitectureOverGenericBuild(): void

@@ -120,7 +120,16 @@ final class MediaStackPortManagerTest extends TestCase
 
     public function testTerminateUserReleasesEveryMediaStackReservation(): void
     {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/terminateUser.php',
-            array_map(static function (string $app): string { return 'media-stack-'.$app; }, array_keys(\pmssMediaStackPortDefinitions())));
+        // Reserve every app for the account, run each release command the termination script lists, and expect no reservation to remain.
+        $ports = \pmssMediaStackPortsEnsure($this->user, $this->home);
+        $held = glob(\pmssPortManagerReservationPath().'/media-stack-*-'.$this->user);
+        $this->assertSame(count(\pmssMediaStackPortDefinitions()), count($held), 'Every supported app holds a reservation before termination');
+        $source = $this->pmssReadRepoFile('scripts/terminateUser.php');
+        preg_match_all("~'/scripts/util/portManager\\.php release '\\.escapeshellarg\\(\\\$username\\)\\.' (media-stack-[a-z-]+)'~", $source, $matches);
+        $this->assertTrue(count($matches[1]) > 0, 'Release commands found in the termination script');
+        foreach ($matches[1] as $service) {
+            $this->pmssRunRepoPhpScript('scripts/util/portManager.php', ['release', $this->user, $service]);
+        }
+        $this->assertSame([], glob(\pmssPortManagerReservationPath().'/media-stack-*-'.$this->user), 'Termination leaves no media-stack reservation behind');
     }
 }

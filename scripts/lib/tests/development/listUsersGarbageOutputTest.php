@@ -9,9 +9,6 @@ class ListUsersGarbageOutputTest extends TestCase
      * Simulate garbage output from listUsers.php and ensure helper-based
      * consumers delegate sanitization to pmssListManagedUsers(), while direct
      * callers still keep their own validation guards.
-     *
-     * This test is static/source-based rather than executing the scripts
-     * because reproducing cron + filesystem state in CI is brittle.
      */
     public function testConsumersDefendAgainstGarbageLines(): void
     {
@@ -27,12 +24,6 @@ class ListUsersGarbageOutputTest extends TestCase
             'Warning: require_once(/scripts/lib/user/userRepository.php): Failed to open stream:',
             'user; rm -rf /home/*; #',
         ];
-
-        foreach ($this->pmssListUsersConsumerMap() as $needle => $files) {
-            foreach ($files as $file) {
-                $this->pmssAssertRepoFileContainsAllStrings($file, [$needle], $file.' must use shared listUsers parsing');
-            }
-        }
 
         // The main guard against garbage lines is that only names accepted by
         // pmssValidateUsername() (^[a-z][a-z0-9]{0,7}$) are used. Check

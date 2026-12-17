@@ -140,23 +140,4 @@ class RtorrentOptOutRouteRepairTest extends TestCase
         $this->assertSame("# other\n", file_get_contents($other.'/.rtorrent.rc'));
         $this->assertSame("# other route\n", file_get_contents($paths[1].'/fixtur02'));
     }
-
-    public function testCronMarkerBranchRepairsBeforeContinuingAndStartsNothing(): void
-    {
-        $source = $this->pmssReadRepoFile('scripts/cron/checkRtorrent.php');
-        $start = strpos($source, "if (is_link(\$home.'/.rtorrentDisable')");
-        $end = strpos($source, 'if (pmssUserWatchdogBackoffActive($user, \'rtorrent\')) continue;');
-        $this->assertTrue($start !== false && $end !== false && $start < $end);
-        $block = substr($source, $start, $end - $start);
-        $this->assertOrderedStrings([
-            'rtorrentProcessKillManagedPids($user, SIGTERM)',
-            'pmssCheckRtorrentOptOutRepair(',
-            'pmssCheckRtorrentRecoverMissingConfig(',
-            "'/scripts/util/createNginxConfig.php', ['--user', \$repairUser, '--reload']",
-            'continue;',
-        ], $block);
-        foreach (['rtorrentProcessRestart', 'startRtorrent', 'pmssCheckRtorrentHandleMissingProcess'] as $starter) {
-            $this->assertStringNotContainsString($starter, $block);
-        }
-    }
 }

@@ -16,12 +16,31 @@ class qbittorrentNewConfigPasswordLineTest extends TestCase
 
     public function testUserConfigAddsThePasswordLineBeforeWritingANewConfig(): void
     {
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/util/userConfig.php', [
-            "'qbittorrentWebUiAuth'",
-            '$qbittorrentTemplate',
-            '$qbittorrentConfig = pmssQbittorrentWebUiAuthForce($qbittorrentConfig);',
-            'pmssWriteUserFile($qbittorrentConfigFile, $qbittorrentConfig,',
-        ]);
+        // Run the new-config block of userConfig.php (render, sentinel, write) with the writer recorded: the file that
+        // would be written already carries the single WebUI password line.
+        $source = $this->pmssReadRepoFile('scripts/util/userConfig.php');
+        $start = strpos($source, '$qbittorrentConfig = str_replace(');
+        $end = strpos($source, "        if (!pmssNetworkPortFileWrite(sprintf('/home/%s/.qbittorrentPort'");
+        $this->assertTrue($start !== false && $end !== false && $start < $end, 'New qBittorrent config block found');
+        $script = <<<'PHP'
+namespace NewQbittorrentConfigFixture;
+function pmssWriteUserFile($path, $content, $owner, $mode) { $GLOBALS['written'] = [$path, $content, $owner, $mode]; return true; }
+function pmssQbittorrentThrottleSeedRecord($user, $home, $throttle) { return true; }
+PHP;
+        $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/user/qbittorrent.php'), true).';'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/user/qbittorrentWebUiAuth.php'), true).';'
+            .'$user = ["name" => "fixtur01"]; $qbittorrentPort = 29000; $throttle = 0; $expectedHome = "/home/fixtur01";'
+            .'$qbittorrentConfigFile = "/home/fixtur01/.config/qBittorrent/qBittorrent.conf";'
+            .'$qbittorrentTemplate = '.var_export($this->pmssReadRepoFile('etc/seedbox/config/template.qbittorrent.conf'), true).';'
+            .substr($source, $start, $end - $start)
+            .'echo json_encode(array_merge($GLOBALS["written"] ?? [], [pmssQbittorrentWebUiAuthSentinel()]));';
+        $run = $this->pmssExecInlinePhp($script);
+        [$path, $config, $owner, $mode, $sentinel] = $this->pmssDecodeJsonArray($run['output'], $run['output']);
+        $this->assertSame(['/home/fixtur01/.config/qBittorrent/qBittorrent.conf', 'fixtur01', 0600], [$path, $owner, $mode]);
+        $this->assertSame(1, substr_count($config, 'WebUI\\Password_PBKDF2='), 'exactly one password line in the new config');
+        $this->assertStringContainsString('WebUI\\Password_PBKDF2='.$sentinel, $config);
+        $this->assertStringContainsString('WebUI\\LocalHostAuth=true', $config);
+        $this->assertStringContainsString('fixtur01', $config);
     }
 
     public function testTheRenderedTemplateGetsTheSentinelAndNoOtherPassword(): void

@@ -7,20 +7,6 @@ require_once dirname(__DIR__, 2).'/traffic.php';
 
 class MonitoringRulesLoopbackExemptionTest extends TestCase
 {
-    public function testMonitoringRulesExemptLoopbackBeforePerUserRules(): void
-    {
-        $loopbackRule = '$rules = "/sbin/iptables -A OUTPUT -d 127.0.0.0/8 -j ACCEPT\\n";';
-
-        $source = $this->pmssReadRepoFile('scripts/lib/network/monitoringRules.php');
-        $this->assertEquals(1, substr_count($source, $loopbackRule), 'Loopback exemption should be declared exactly once');
-        $this->assertOrderedStrings(
-            [$loopbackRule, 'foreach ($userUids as $thisUid) {'],
-            $source,
-            'Expected monitoring rule fragment: ',
-            'Loopback exemption must run before per-user accounting rules: '
-        );
-    }
-
     public function testMonitoringRulesUseAccountUidsAsMarks(): void
     {
         $rules = \networkMonitoringRulesRender([1001, 2002, 4004], ['10.0.0.0/8']);
@@ -88,10 +74,26 @@ class MonitoringRulesLoopbackExemptionTest extends TestCase
 
     public function testMonitoringCallerAlwaysReadsRegistryWithoutHostMarker(): void
     {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/util/makeMonitoringRules.php', [
-            '$webUiPorts = networkQbittorrentWebUiPortsRead($userUids);',
-            'networkMonitoringRulesRender($userUids, $localnets, $webUiPorts)',
-        ], ['PMSS_NETWORK_LOOPBACK_OWNER_GUARD_MARKER', 'loopbackOwnerGuardEnabled']);
+        // Run the rule builder with fixture accounts and a fixture WebUI port registry: the produced rules carry the
+        // cross-account loopback guard, ahead of the loopback exemption, whatever host marker files exist.
+        $path = $this->pmssRepoPath('scripts/util/makeMonitoringRules.php');
+        $source = str_replace(['\'/scripts/lib/', '__DIR__'], ['\''.$this->pmssRepoPath('scripts/lib').'/', var_export(dirname($path), true)], (string) file_get_contents($path));
+        $script = <<<'PHP'
+namespace MonitoringRulesFixture;
+function pmssResourceLogManagedUserUids() { return ['fixtur01' => 1001]; }
+function networkIptablesOwnerMatchAvailable() { return true; }
+function networkLoadLocalnets() { return ['10.0.0.0/8']; }
+function networkQbittorrentWebUiPortsRead($userUids) { return getenv('FIXTURE_PORTS') === '' ? [] : ['fixtur01' => [22001]]; }
+PHP;
+        $script .= 'eval('.var_export('namespace MonitoringRulesFixture;'.substr($source, strpos($source, '<?php') + 5), true).');';
+        $guard = '/sbin/iptables -A OUTPUT -o lo -p tcp --syn --dport 22001 -m owner ! --uid-owner 1001 -m owner ! --uid-owner 0 -j REJECT --reject-with tcp-reset';
+
+        $rules = $this->pmssExecInlinePhp($script, ['FIXTURE_PORTS' => '1']);
+        $this->assertSame(0, $rules['rc'], $rules['output']);
+        $this->assertOrderedStrings([$guard, '/sbin/iptables -A OUTPUT -d 127.0.0.0/8 -j ACCEPT', '--uid-owner 1001 -j MARK --set-mark 1001'], $rules['output']);
+        $without = $this->pmssExecInlinePhp($script, ['FIXTURE_PORTS' => '']);
+        $this->assertStringNotContainsString('REJECT', $without['output'], 'Without registered ports there is no guard line');
+        $this->assertStringContainsString('--uid-owner 1001 -j MARK --set-mark 1001', $without['output']);
     }
 
     public function testOwnerGuardCountersAreExcludedFromTrafficAccounting(): void

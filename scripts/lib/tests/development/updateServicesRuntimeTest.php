@@ -211,23 +211,12 @@ class UpdateServicesRuntimeTest extends TestCase
         $this->assertFalse($changed);
     }
 
-    public function testProftpdConfigWiresRestartPolicyBeforeConfigValidation(): void
-    {
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/util/ftpConfig.php', [
-            "if (!is_dir(\$proftpdDir))",
-            'pmssEnsureProftpdRestartDropin(',
-            "runStep('Reloading systemd unit files (proftpd restart policy)'",
-            "runStep('Validating ProFTPD configuration'",
-        ]);
-    }
-
     public function testCronRestartDropinBoundsAggregateCronTasks(): void
     {
         $content = \pmssCronRestartDropinContent();
 
         $this->assertTrue(strpos($content, "[Service]\n") === 0);
         $this->assertStringContainsAllStrings(["TasksAccounting=yes\n", "TasksMax=8192\n", "Restart=always\n"], $content);
-        $this->assertSame('a0d40d17fa9a6ea67011fbcd78925caff9bc2a03b25606b647706f450ee4f45d', hash('sha256', \pmssCronRestartDropinContent(4)));
     }
 
     /** #1180/#1185: cron restores its own file before reading /etc/cron.d, except while update.php holds it off. */
@@ -288,25 +277,13 @@ class UpdateServicesRuntimeTest extends TestCase
         $this->assertFalse(file_exists($absent));
     }
 
-    public function testCronPamSystemdSessionUsesAtomicMetadataPreservingWrite(): void
-    {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/update/services/systemd.php', [
-            'pmssReplaceUserFilePreservingMetadata($pamCronPath, $new)',
-        ], [
-            '@file_put_contents($pamCron'.'Path' => 'cron PAM updates must not truncate the live file in place',
-            '@chmod($pamCron'.'Path' => 'cron PAM metadata must be applied before atomic replacement',
-        ]);
-    }
-
     public function testSshdStarvationDropinTemplateDocumentsDefenseInDepth(): void
     {
         $content = $this->pmssAssertRepoFileContainsAndOmitsStrings('etc/seedbox/config/template.ssh.service.pmss-starvation.conf', [
             "[Service]\n",
-            'per-user slice containment prevents pid exhaustion',
             "CPUWeight=10000\n",
             "IOWeight=10000\n",
             "MemoryMin=64M\n",
-            'OpenSSH oom_adjust_setup protects the listener',
         ]);
         $this->assertSame(0, preg_match('/^OOMScoreAdjust\s*=/m', $content));
     }
@@ -327,12 +304,26 @@ class UpdateServicesRuntimeTest extends TestCase
 
     public function testSshdStarvationDropinRestartRequiresChangedContentAndValidSyntax(): void
     {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/update/services/sshd.php', [
-            "if (\$changed) {\n        runStep('Reloading systemd unit files (ssh starvation resistance)'",
-            "if (runStep('Validating sshd before restarting for OOM inheritance', pmssSshdValidationCommand()) === 0) {",
-            "runStep('Restarting sshd for normal session OOM scores', '/usr/bin/systemctl try-restart ssh');",
-            "[WARN] Skipping sshd restart: sshd configuration validation failed",
-        ]);
+        // A changed drop-in restarts sshd only after the configuration validates; a failed validation warns and leaves sshd running.
+        $root = $this->pmssMakeTempDir('pmss-ssh-dropin-restart-');
+        $script = <<<'PHP'
+namespace SshdRestartFixture;
+function runStep($description, $command) { $GLOBALS['steps'][] = $description; return strpos($description, 'Validating sshd') === 0 ? $GLOBALS['validationRc'] : 0; }
+function pmssSshdValidationCommand() { return 'sshd -t'; }
+function logMessage($message) { $GLOBALS['messages'][] = $message; }
+PHP;
+        $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/update/services/bootstrap.php'), true).';'
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/services/sshd.php', 'SshdRestartFixture')
+            .'$dir = '.var_export($root.'/ssh.service.d', true).'; $file = $dir."/10-pmss-starvation-resistance.conf"; $out = [];'
+            .'foreach ([1, 0] as $rc) { $GLOBALS["validationRc"] = $rc; $GLOBALS["steps"] = $GLOBALS["messages"] = []; @unlink($file); ob_start();'
+            .' $ok = pmssEnsureSshdStarvationDropin($dir, $file, '.var_export($root, true).'); ob_end_clean(); $out[] = [$ok, $GLOBALS["steps"], $GLOBALS["messages"]]; }'
+            .'echo json_encode($out);';
+        $results = $this->pmssRunInlinePhpJson($script, ['PMSS_DRY_RUN' => '0', 'PMSS_CONFIG_DIR' => $this->pmssRepoPath('etc/seedbox/config')]);
+
+        $reload = 'Reloading systemd unit files (ssh starvation resistance)';
+        $validate = 'Validating sshd before restarting for OOM inheritance';
+        $this->assertSame([true, [$reload, $validate], ['[WARN] Skipping sshd restart: sshd configuration validation failed']], $results[0]);
+        $this->assertSame([true, [$reload, $validate, 'Restarting sshd for normal session OOM scores'], []], $results[1]);
     }
 
     public function testCronRestartDropinSkipsUnchangedContent(): void

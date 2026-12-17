@@ -48,35 +48,4 @@ class UserRutorrentErasedataDeliveryTest extends TestCase
         \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
         $this->assertSame('custom browser code', file_get_contents($target));
     }
-
-    public function testActionAndBrowserAreInAccountDeliveryLists(): void
-    {
-        $this->pmssAssertRepoFileContainsString('scripts/lib/update/users/filesystem.php',
-            "'www/rutorrent/plugins/erasedata/action.php',");
-        $this->pmssAssertRepoFileContainsString('scripts/lib/update/users/rutorrentCompatibility.php',
-            'pmssUserRutorrentEraseDataActionPatches()');
-        $this->pmssAssertRepoFileContainsString('scripts/lib/update/users/filesystemPatch.php',
-            'pmssReplaceUserFilePreservingMetadata($path, $updated)');
-        $this->pmssAssertRepoFileContainsString('etc/skel/www/rutorrent/plugins/erasedata/action.php',
-            "require_once __DIR__.'/../../php/xmlrpc.php'");
-        $this->pmssAssertRepoFileNotContainsString('etc/skel/www/rutorrent/plugins/erasedata/action.php', '/scripts/');
-    }
-
-    public function testModernRoutingPrecedesUnchangedLegacyCommands(): void
-    {
-        $source = $this->pmssReadRepoFile('etc/skel/www/rutorrent/plugins/erasedata/init.js');
-        $this->assertOrderedStrings([
-            'if(theWebUI.systemInfo.rTorrent.iVersion >= 0x1000)',
-            'this.mountPoint = "plugins/erasedata/action.php";',
-            'this.dataType = "json";',
-            'this.content += "&hash[]="+encodeURIComponent(this.hashes[i]);',
-            'return;',
-            'for( var i = 0; i < this.hashes.length; i++ )',
-            'new rXMLRPCCommand( "d.set_custom5" )',
-            'new rXMLRPCCommand( "d.delete_tied" )',
-            'new rXMLRPCCommand( "d.erase" )',
-        ], $source);
-        // The server already exposes the version; force gating stays in both branches.
-        $this->assertSame(2, substr_count($source, 'plugin.force_delete && plugin.enableForceDeletion ? "2" : "1"'));
-    }
 }

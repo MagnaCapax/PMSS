@@ -193,9 +193,7 @@ JSON
         }
 
         $this->assertTrue(is_dir($home.'/.irssi'));
-        $this->assertTrue($cmd === null || strpos($cmd, '/etc/skel/.irssi/config') !== false);
-        $this->pmssAssertRepoFileContainsString('scripts/lib/update/users/http.php',
-            "pmssResolvePathFromEnv('PMSS_SKEL_DIR', '/etc/skel').'/.irssi/config'");
+        $this->assertTrue($cmd !== null && strpos($cmd, '/etc/skel/.irssi/config') !== false, 'The dry run records the copy from the default skeleton: '.var_export($cmd, true));
     }
 
     public function testConfigureHttpSkipsIrssiCopyWhenDirectoryCannotBeCreated(): void
@@ -239,9 +237,7 @@ JSON
         }
 
         $this->assertTrue(is_dir($home.'/.irssi'));
-        $this->assertTrue($cmd === null || strpos($cmd, $skel.'/.irssi/config') !== false);
-        $this->pmssAssertRepoFileContainsString('scripts/lib/update/users/http.php',
-            "pmssResolvePathFromEnv('PMSS_SKEL_DIR', '/etc/skel').'/.irssi/config'");
+        $this->assertTrue($cmd !== null && strpos($cmd, $skel.'/.irssi/config') !== false, 'The dry run records the copy from the override skeleton: '.var_export($cmd, true));
     }
 }
 

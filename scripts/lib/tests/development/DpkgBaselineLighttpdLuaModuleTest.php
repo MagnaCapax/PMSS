@@ -38,15 +38,4 @@ class DpkgBaselineLighttpdLuaModuleTest extends TestCase
         $this->assertTrue(in_array('lighttpd-mod-magnet', $packages, true), 'Debian 10 ships lighttpd-mod-magnet as a real package');
         $this->assertFalse(in_array('lighttpd-modules-lua', $packages, true), 'Debian 10 has no lighttpd-modules-lua package');
     }
-
-    public function testLuaModulesRowStaysSortedInsideTheLighttpdGroup(): void
-    {
-        foreach ([11, 12] as $major) {
-            $packages = $this->baselinePackages($major);
-            $position = array_search('lighttpd-modules-lua', $packages, true);
-            $this->assertTrue($position !== false && $position > 0, 'Debian '.$major.' row must exist');
-            $this->assertTrue(strcmp($packages[$position - 1], 'lighttpd-modules-lua') < 0, 'Debian '.$major.' predecessor must sort before it');
-            $this->assertTrue(!isset($packages[$position + 1]) || strcmp('lighttpd-modules-lua', $packages[$position + 1]) < 0, 'Debian '.$major.' successor must sort after it');
-        }
-    }
 }

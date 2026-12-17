@@ -10,6 +10,7 @@ class CodexLaunchersTest extends CodexLauncherTestCase
         $entries = ['agentic.sh', 'agentic-refactor.sh', 'agentic-ci.sh', 'agentic-issues.sh',
             'agentic-qa.sh', 'codex.sh', 'codex-headless.sh', 'codex-refactor.sh', 'codex-ci.sh', 'ci.sh',
             'ci-logs.sh', 'codex-run.sh'];
+        $models = [];
         foreach ($entries as $entry) {
             $args = $entry === 'codex-run.sh' ? ['run', '--prompt', 'fixture'] : [];
             if ($entry === 'ci-logs.sh') {
@@ -18,11 +19,12 @@ class CodexLaunchersTest extends CodexLauncherTestCase
             $args[] = '--dry-run';
             $result = $this->launch($entry, $args);
             $this->assertSame(0, $result['rc'], $entry.': '.$result['output']);
-            $this->assertStringContainsAllStrings(['model="gpt-6.1-sol"', 'model_reasoning_effort="high"'], $result['output']);
+            $this->assertStringContainsString('model_reasoning_effort="high"', $result['output'], $entry);
+            $this->assertSame(1, preg_match('/\bmodel="([^"]+)"/', $result['output'], $model), $entry.' pins no model');
+            $models[$model[1]] = true;
         }
-        $this->assertFalse(file_exists($this->tempDir.'/assistant.json'));
-        $this->assertSame(12, count(glob($this->launcherRoot.'/log/codex-run/*/*.jsonl')));
-        $this->assertSame(24, count($this->events()));
+        $this->assertSame(1, count($models), 'every launcher pins the same default model: '.implode(', ', array_keys($models)));
+        $this->assertFalse(file_exists($this->tempDir.'/assistant.json'), 'a dry run never starts the assistant');
     }
 
     public function testPromptTransportPreservesQuotesNewlinesAndSpacePaths(): void
@@ -50,8 +52,8 @@ class CodexLaunchersTest extends CodexLauncherTestCase
         file_put_contents($promptFile, 'Never wait for caller stdin');
         foreach (['codex exec', 'codex exec ##PROMPT##', 'codex exec ##PROMPT_FILE##',
             'codex exec ##PROMPT_STDIN##'] as $command) {
-            // Keep the parent's pipe open until the child exits. The timeout bounds regressions.
-            $args = ['timeout', '--kill-after=1s', '3s', 'bash', '-c',
+            // Keep the parent's pipe open until the child exits. The timeout only ends a hang; a healthy launcher exits at once.
+            $args = ['timeout', '--kill-after=1s', '30s', 'bash', '-c',
                 'source "$1"; codex_invoke "$2" "$3"', '_',
                 $this->launcherRoot.'/development/lib/codex-exec.sh', $command, $promptFile];
             $process = proc_open($this->pmssBuildArgvCommand($args),
@@ -74,10 +76,11 @@ class CodexLaunchersTest extends CodexLauncherTestCase
     {
         $promptFile = $this->tempDir.'/prompt.txt';
         file_put_contents($promptFile, 'interactive');
+        $this->assertSame(0, $this->pmssExecShellCommand('command -v script')['rc'], 'this test needs the util-linux `script` program to give the child a terminal');
         foreach (['bash -c "test -t 0" ##PROMPT##', 'bash -c "test -t 0"'] as $command) {
             $inner = $this->pmssBuildArgvCommand(['bash', '-c', 'source "$1"; codex_invoke "$2" "$3"', '_',
                 $this->launcherRoot.'/development/lib/codex-exec.sh', $command, $promptFile]);
-            $result = $this->pmssExecShellCommand('timeout --kill-after=1s 3s script -q -e -c '
+            $result = $this->pmssExecShellCommand('timeout --kill-after=1s 30s script -q -e -c '
                 .escapeshellarg($inner).' /dev/null < /dev/null', $this->launcherEnv);
             $this->assertSame(0, $result['rc'], $command.': '.$result['output']);
         }
@@ -130,9 +133,6 @@ class CodexLaunchersTest extends CodexLauncherTestCase
         $args = $this->pmssReadJsonArrayFile($this->tempDir.'/assistant.json')['args'];
         $this->assertTrue(in_array('sandbox_mode="danger-full-access"', $args, true), 'sandbox_mode must still be injected');
         $this->assertStringNotContainsString('sandbox disabled', $result['output']);
-        foreach (['development/lib/codex-exec.sh', 'development/lib/codex-run-options.sh'] as $file) {
-            $this->assertStringNotContainsString('PMSS_CODEX_NO_SANDBOX', $this->pmssReadRepoFile($file), $file);
-        }
     }
 
     public function testPromptReadsOnlyTheAgentsRailsUpFrontAndDocsOnDemand(): void

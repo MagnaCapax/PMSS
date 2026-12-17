@@ -20,8 +20,6 @@ final class TorrentClientsP4R0Test extends TestCase
         [$home, $store, $projection] = $this->fixture();
         $this->assertSame('/usr/local/bin/rtorrent',
             \pmssRtorrentExecutorCommand($home, $projection, $store));
-        $this->pmssAssertRepoFileContainsAllStrings('etc/skel/.rtorrentExecute.php', [
-            "\$rtorrentCommand = '/usr/local/bin/rtorrent';", "proc_open('exec '.\$rtorrentCommand, [], \$rtorrentPipes);"]);
     }
 
     public function testPublishedStoreSelectionResolvesBinary(): void
@@ -37,9 +35,6 @@ final class TorrentClientsP4R0Test extends TestCase
             .'"network.http.cacert.set=/etc/ssl/certs/ca-certificates.crt"';
         $this->assertSame(escapeshellarg($binary).' -O '.escapeshellarg($caDefault),
             \pmssRtorrentExecutorCommand($home, $projection, $store));
-        $source = $this->pmssReadRepoFile('etc/skel/.rtorrentExecute.php');
-        $loop = substr($source, strpos($source, 'while (true) {'));
-        $this->assertStringContainsString('pmssRtorrentExecutorCommand(__DIR__)', $loop);
     }
 
     public function testResolverFailureFallsBackAndExecutorKeepsLooping(): void
@@ -50,10 +45,6 @@ final class TorrentClientsP4R0Test extends TestCase
         $this->assertSame(null, \pmssTorrentClientResolve($home, 'rtorrent', $projection, $store));
         $this->assertSame('/usr/local/bin/rtorrent',
             \pmssRtorrentExecutorCommand($home, $projection, $store));
-        $source = $this->pmssReadRepoFile('etc/skel/.rtorrentExecute.php');
-        $loop = substr($source, strpos($source, 'while (true) {'));
-        $this->assertStringContainsAndOmitsStrings(['catch (Throwable $error)',
-            "\$rtorrentCommand = '/usr/local/bin/rtorrent';"], ['exit('], $loop);
     }
 
     public function testAccountLocalSelectionDoesNotChangeSystemCommand(): void
@@ -63,11 +54,5 @@ final class TorrentClientsP4R0Test extends TestCase
         symlink('local', $home.'/bin/rtorrent/default');
         $this->assertSame('/usr/local/bin/rtorrent',
             \pmssRtorrentExecutorCommand($home, $projection, $store));
-    }
-
-    public function testDeadPgrepGuardIsGoneAndFlockRemains(): void
-    {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('etc/skel/.rtorrentExecute.php',
-            ['@flock($lockHandle, LOCK_EX | LOCK_NB)'], ['pgrep -u']);
     }
 }

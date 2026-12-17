@@ -3,6 +3,8 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/update.php';
+require_once dirname(__DIR__, 2).'/update/users.php';
 
 class MediaStackProwlarrSeedTest extends TestCase
 {
@@ -11,8 +13,17 @@ class MediaStackProwlarrSeedTest extends TestCase
         $source = $this->pmssReadRepoFile('etc/skel/install-media-stack.sh');
         $this->assertStringContainsAllStrings(['media_stack_verify_sessions'."\n\tif [[ -r \"\$HOME/bin/mediaStackProwlarr.sh\" ]]",
             '[dry-run] would add missing Prowlarr'], $source);
-        $this->assertStringContainsString("'bin/mediaStackProwlarr.sh'",
-            $this->pmssReadRepoFile('scripts/lib/update/users/filesystem.php'));
+    }
+
+    public function testSkeletonUpdateDeliversTheSeedHelperToTheAccount(): void
+    {
+        $root = $this->pmssMakeTempDir('pmss-prowlarr-skel-');
+        $this->pmssWriteFile($root.'/skel/bin/mediaStackProwlarr.sh', $this->pmssReadRepoFile('etc/skel/bin/mediaStackProwlarr.sh'));
+        $this->pmssWriteFile($root.'/skel/install-media-stack.sh', "#!/bin/bash\n");
+        $this->pmssEnsureDir($root.'/home/fixtur01');
+        $this->pmssTrackEnvOverrides(['PMSS_HOME_DIR' => $root.'/home', 'PMSS_SKEL_DIR' => $root.'/skel']);
+        \pmssUserApplySkeletonFiles($this->pmssUserHomeContext($root.'/home', 'fixtur01'));
+        $this->assertSame($this->pmssReadRepoFile('etc/skel/bin/mediaStackProwlarr.sh'), file_get_contents($root.'/home/fixtur01/bin/mediaStackProwlarr.sh'));
     }
 
     public function testBothLinksUsePrivateFilesAndLeaveNoWorkspaceOrLoggedKeys(): void
