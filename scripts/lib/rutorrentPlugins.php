@@ -8,81 +8,49 @@
 
 require_once __DIR__.'/userLifecycle.php';
 require_once __DIR__.'/lighttpd/userFileWrite.php';
-
-/**
- * Run a maintenance command through the shared user lifecycle logger.
- */
-function pmssCheckRutorrentPluginsRunCommand(string $username, string $step, string $command, $runner = null): int
-{
-    if (is_callable($runner)) {
-        return (int) $runner($command, $step, $username);
-    }
-
-    return pmssUserLifecycleStep('rutorrent_plugins', $username, $step, $command, false);
-}
+require_once __DIR__.'/update/users.php';
 
 /**
  * Synchronize legacy ruTorrent plugin state for one managed user.
  *
+ * Removal and installation run as the account, like the plugin steps of the regular update (update/users/rutorrentAssets.php).
+ *
  * @param array<string, string> $overrides
  */
-function pmssCheckRutorrentPluginsSyncUser(string $username, string $accessIni, array $overrides = array(), $runner = null): bool
+function pmssCheckRutorrentPluginsSyncUser(string $username, string $accessIni, array $overrides = array()): bool
 {
     if (!pmssValidateUsername($username)) {
         fwrite(STDERR, 'Skipping invalid username: '.substr($username, 0, 20)."\n");
         return false;
     }
 
-    $homeRoot = rtrim((string) ($overrides['homeRoot'] ?? '/home'), '/');
-    $skelRoot = rtrim((string) ($overrides['skelRoot'] ?? '/etc/skel'), '/');
-    $pluginsDir = $homeRoot.'/'.$username.'/www/rutorrent/plugins';
-    $paths = array(
-        'plugins' => $pluginsDir,
-        'diskspace' => $pluginsDir.'/diskspace',
-        'hddquotaSource' => $skelRoot.'/www/rutorrent/plugins/hddquota',
-        'hddquotaTarget' => $pluginsDir.'/hddquota',
-        'accessIni' => $homeRoot.'/'.$username.'/www/rutorrent/conf/access.ini',
-    );
-    if (!is_dir($paths['plugins'])) {
+    $home = rtrim((string) ($overrides['homeRoot'] ?? '/home'), '/').'/'.$username;
+    $source = rtrim((string) ($overrides['skelRoot'] ?? '/etc/skel'), '/').'/www/rutorrent/plugins/hddquota';
+    $pluginsDir = $home.'/www/rutorrent/plugins';
+    $accessIniPath = $home.'/www/rutorrent/conf/access.ini';
+    if (!is_dir($pluginsDir)) {
         return false;
     }
 
     $ok = true;
 
-    if (file_exists($paths['diskspace'])) {
+    if (file_exists($pluginsDir.'/diskspace')) {
         echo "Disk space exists - deleting!\n";
-        $rc = pmssCheckRutorrentPluginsRunCommand(
-            $username,
-            'remove_diskspace',
-            'rm -rf '.escapeshellarg($paths['diskspace']),
-            $runner
-        );
-        $ok = $ok && $rc === 0;
+        $ok = pmssRutorrentAccountStep($username, $home, 'Removing diskspace plugin',
+            'rm -rf -- '.escapeshellarg($pluginsDir.'/diskspace')) === 0;
     }
 
-    if (!file_exists($paths['hddquotaTarget'])) {
+    if (!file_exists($pluginsDir.'/hddquota')) {
         echo "HDD Quota does not exist - adding!\n";
-        if (!is_dir($paths['hddquotaSource'])) {
-            $ok = false;
-        } else {
-            foreach (array(
-                array('install_hddquota', 'cp -rp '.escapeshellarg($paths['hddquotaSource']).' '.escapeshellarg($paths['plugins'])),
-                array('chown_hddquota', 'chown '.escapeshellarg($username.':'.$username).' '.escapeshellarg($paths['hddquotaTarget'])),
-                array('chmod_hddquota', 'chmod -R 777 '.escapeshellarg($paths['hddquotaTarget'])),
-            ) as $commandSpec) {
-                $ok = pmssCheckRutorrentPluginsRunCommand(
-                    $username,
-                    $commandSpec[0],
-                    $commandSpec[1],
-                    $runner
-                ) === 0 && $ok;
-            }
-        }
+        $ok = pmssRutorrentInstallSkeletonTree($username, $home, $source, $pluginsDir, 'Installing hddquota plugin')
+            && pmssRutorrentAccountStep($username, $home, 'Setting hddquota plugin permissions',
+                pmssUserEntryChmodCommand($pluginsDir.'/hddquota', 0755, true)) === 0
+            && $ok;
     }
 
-    if (!is_dir(dirname($paths['accessIni']))) {
+    if (!is_dir(dirname($accessIniPath))) {
         return false;
     }
 
-    return pmssReplaceUserFilePreservingMetadata($paths['accessIni'], $accessIni, 0666 & ~umask()) && $ok;
+    return pmssReplaceUserFilePreservingMetadata($accessIniPath, $accessIni, 0666 & ~umask()) && $ok;
 }

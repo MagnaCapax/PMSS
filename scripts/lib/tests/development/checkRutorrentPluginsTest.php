@@ -10,46 +10,52 @@ class CheckRutorrentPluginsTest extends TestCase
 
     public function testSyncUserRejectsInvalidUsername(): void
     {
-        $commands = array();
-        $ok = \pmssCheckRutorrentPluginsSyncUser('bad;user', 'allow=1', $this->pmssPaths(),
-            self::pmssMakeCallbacks(['run' => 0], $commands)['run']);
+        $paths = $this->pmssPaths();
+        $this->pmssCreateUserTree('bad;user', true, false);
 
-        $this->assertTrue($ok === false);
-        $this->assertEquals(array(), $commands);
+        $this->assertTrue(\pmssCheckRutorrentPluginsSyncUser('bad;user', 'allow=1', $paths) === false);
+        $this->assertTrue(is_dir($paths['homeRoot'].'/bad;user/www/rutorrent/plugins/diskspace'), 'nothing may change');
     }
 
+    /** The old plugin is gone, the new one is in place with owner-only write access, and other plugins stay. */
     public function testSyncUserRemovesDiskspaceInstallsQuotaAndWritesAccessIni(): void
     {
         $paths = $this->pmssPaths();
         $this->pmssCreateUserTree('fixtur01', true, false);
+        $plugins = $paths['homeRoot'].'/fixtur01/www/rutorrent/plugins';
+        $this->pmssWriteFile($plugins.'/diskspace/old.js', "old\n");
+        $this->pmssWriteFile($plugins.'/other/keep.js', "keep\n");
 
-        $commands = array();
-        $ok = \pmssCheckRutorrentPluginsSyncUser('fixtur01', "allow=1\n", $paths, function ($command, $step, $username) use (&$commands): int {
-            $commands[] = array($command, $step, $username);
-            return 0;
-        });
+        $this->assertTrue($this->pmssSync("allow=1\n"));
 
-        $this->assertTrue($ok === true);
         $this->assertEquals("allow=1\n", (string) file_get_contents($paths['homeRoot'].'/fixtur01/www/rutorrent/conf/access.ini'));
-        $this->assertEquals(array(
-            array('rm -rf '.escapeshellarg($paths['homeRoot'].'/fixtur01/www/rutorrent/plugins/diskspace'), 'remove_diskspace', 'fixtur01'),
-            array('cp -rp '.escapeshellarg($paths['skelRoot'].'/www/rutorrent/plugins/hddquota').' '.escapeshellarg($paths['homeRoot'].'/fixtur01/www/rutorrent/plugins'), 'install_hddquota', 'fixtur01'),
-            array('chown '.escapeshellarg('fixtur01:fixtur01').' '.escapeshellarg($paths['homeRoot'].'/fixtur01/www/rutorrent/plugins/hddquota'), 'chown_hddquota', 'fixtur01'),
-            array('chmod -R 777 '.escapeshellarg($paths['homeRoot'].'/fixtur01/www/rutorrent/plugins/hddquota'), 'chmod_hddquota', 'fixtur01'),
-        ), $commands);
+        $this->assertFalse(file_exists($plugins.'/diskspace'));
+        $this->assertEquals("quota\n", (string) file_get_contents($plugins.'/hddquota/quota.txt'));
+        $this->assertEquals("keep\n", (string) file_get_contents($plugins.'/other/keep.js'));
+        foreach (['/hddquota', '/hddquota/quota.txt'] as $path) {
+            $this->assertEquals(0, fileperms($plugins.$path) & 0022, $path.' must not be writable by others');
+        }
+    }
+
+    /** A plugins directory that leads out of the home receives nothing. */
+    public function testSyncUserInstallsNothingThroughALinkedPluginDirectory(): void
+    {
+        $paths = $this->pmssPaths();
+        $this->pmssCreateUserTree('fixtur01', false, false);
+        $plugins = $paths['homeRoot'].'/fixtur01/www/rutorrent/plugins';
+        $outside = $this->pmssMakeTempDir('pmss-rutorrent-plugins-outside-');
+        $this->assertTrue(rmdir($plugins) && symlink($outside, $plugins));
+
+        $this->assertFalse($this->pmssSync("allow=1\n"));
+        $this->assertEquals(array('.', '..'), scandir($outside));
     }
 
     public function testSyncUserSkipsInstallWhenQuotaAlreadyExists(): void
     {
-        $paths = $this->pmssPaths();
         $this->pmssCreateUserTree('fixtur01', false, true);
 
-        $commands = array();
-        $ok = \pmssCheckRutorrentPluginsSyncUser('fixtur01', "allow=1\n", $paths,
-            self::pmssMakeCallbacks(['run' => 0], $commands)['run']);
-
-        $this->assertTrue($ok === true);
-        $this->assertEquals(array(), $commands);
+        $this->assertTrue($this->pmssSync("allow=1\n"));
+        $this->assertFalse(file_exists($this->pmssPaths()['homeRoot'].'/fixtur01/www/rutorrent/plugins/hddquota/quota.txt'));
     }
 
     public function testSyncUserPreservesExistingAccessIniMode(): void
@@ -61,7 +67,7 @@ class CheckRutorrentPluginsTest extends TestCase
         $this->pmssWriteFile($accessPath, "allow=0\n");
         chmod($accessPath, 0640);
 
-        $ok = \pmssCheckRutorrentPluginsSyncUser('fixtur01', "allow=1\n", $paths, self::pmssMakeCallbacks(['run' => 0])['run']);
+        $ok = \pmssCheckRutorrentPluginsSyncUser('fixtur01', "allow=1\n", $paths);
 
         $this->assertTrue($ok === true);
         $this->assertEquals("allow=1\n", (string) file_get_contents($accessPath));
@@ -85,7 +91,7 @@ class CheckRutorrentPluginsTest extends TestCase
         $this->pmssEnsureDir($paths['homeRoot'].'/fixtur01/www/rutorrent/plugins', 0755);
         $this->pmssEnsureDir($paths['skelRoot'].'/www/rutorrent/plugins/hddquota', 0755);
 
-        $ok = \pmssCheckRutorrentPluginsSyncUser('fixtur01', "allow=1\n", $paths, self::pmssMakeCallbacks(['run' => 0])['run']);
+        $ok = \pmssCheckRutorrentPluginsSyncUser('fixtur01', "allow=1\n", $paths);
 
         $this->assertTrue($ok === false);
     }
@@ -102,11 +108,22 @@ class CheckRutorrentPluginsTest extends TestCase
         $accessPath = $paths['homeRoot'].'/fixtur01/www/rutorrent/conf/access.ini';
         $this->pmssCreateSymlinkOrSkip($outsidePath, $accessPath);
 
-        $ok = \pmssCheckRutorrentPluginsSyncUser('fixtur01', "allow=1\n", $paths, self::pmssMakeCallbacks(['run' => 0])['run']);
+        $ok = \pmssCheckRutorrentPluginsSyncUser('fixtur01', "allow=1\n", $paths);
 
         $this->assertTrue($ok === false);
         $this->assertEquals("allow=0\n", (string) file_get_contents($outsidePath));
         $this->assertTrue(is_link($accessPath));
+    }
+
+    /** Run the check for fixtur01 and keep its progress lines out of the test output. */
+    private function pmssSync(string $accessIni): bool
+    {
+        ob_start();
+        try {
+            return \pmssCheckRutorrentPluginsSyncUser('fixtur01', $accessIni, $this->pmssPaths());
+        } finally {
+            ob_end_clean();
+        }
     }
 
     private function pmssPaths(): array
