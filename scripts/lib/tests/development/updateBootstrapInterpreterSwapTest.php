@@ -14,8 +14,7 @@ require_once __DIR__.'/../common/TestCase.php';
  * resolve a usable PHP CLI at exec time, with versioned fallbacks for hosts
  * where the generic `php` alternative is temporarily missing.
  *
- * These are source-level assertions (cheap, deterministic) — they pin the fix
- * so it cannot silently regress to PHP_BINARY in a future refactor.
+ * The resolver runs here against a stub php on PATH; PhpInterpreterAfterSwapTest runs the child commands built from it.
  */
 class UpdateBootstrapInterpreterSwapTest extends TestCase
 {

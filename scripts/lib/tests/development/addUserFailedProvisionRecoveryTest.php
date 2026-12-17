@@ -290,4 +290,50 @@ echo json_encode($results);
 CHILD;
         $this->assertSame([['user_config_failed', false, true], ['nginx_config_missing', true, false]], $this->pmssRunInlinePhpJson($script));
     }
+
+    /** The account's .lighttpd directory is made right after the account exists, so the initial password step finds it. */
+    public function testPasswordStepRunsOnlyAfterTheLighttpdDirectoryExists(): void
+    {
+        $setup = <<<'CHILD'
+function fileowner($path) { return 1234; }
+function pmssUserAccountLookup($name) { return ['uid' => 1234]; }
+function pmssUserConfigNormaliseToggleValue($user, $key) { return false; }
+function logProvisionMessage($message) {}
+function pmssAddUserFatalExit($status, $detail, $code) { throw new \RuntimeException($code); }
+function runProvisionStep($description, $command) { $GLOBALS['steps'][] = [$description, null]; return 0; }
+// The password step records whether ~/.lighttpd exists at that moment.
+function pmssAddUserRunRequiredProvisionStep($description, $command, $detail, $code, $logCommand = null, $stdin = null) {
+    $GLOBALS['steps'][] = [$description, is_dir($GLOBALS['home'].'/.lighttpd')];
+}
+function pmssEnsureUserHomeDir($user, $home, $relative, $mode, $logger) {
+    if ($GLOBALS['directoryFails']) return false;
+    return mkdir($home.'/'.$relative, 0700);
+}
+CHILD;
+        $script = 'namespace LighttpdDirectoryFixture;'.$setup.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/add/systemUserCreate.php', 'LighttpdDirectoryFixture');
+        $script .= <<<'CHILD'
+$results = [];
+foreach ([false, true] as $directoryFails) {
+    $GLOBALS['directoryFails'] = $directoryFails;
+    $GLOBALS['steps'] = [];
+    $GLOBALS['home'] = getenv($directoryFails ? 'PMSS_TEST_HOME_B' : 'PMSS_TEST_HOME_A');
+    $failure = '';
+    try {
+        pmssAddUserSystemUserCreate(['name' => 'fixtur01', 'password' => 'fixture-password'], $GLOBALS['home']);
+    } catch (\RuntimeException $e) {
+        $failure = $e->getMessage();
+    }
+    $results[] = [$failure, $GLOBALS['steps']];
+}
+echo json_encode($results);
+CHILD;
+        [$ok, $failed] = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_HOME_A' => $this->pmssMakeTempDir('pmss-lighttpd-dir-a-', 0700),
+            'PMSS_TEST_HOME_B' => $this->pmssMakeTempDir('pmss-lighttpd-dir-b-', 0700)]);
+
+        $this->assertSame('', $ok[0]);
+        $this->assertSame([['Create system user', null], ['Set initial password', true]], array_slice($ok[1], 0, 2));
+        // No directory, no password step: the creation stops there.
+        $this->assertSame('lighttpd_directory_failed', $failed[0]);
+        $this->assertSame([['Create system user', null]], $failed[1]);
+    }
 }

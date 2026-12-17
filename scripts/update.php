@@ -1869,9 +1869,10 @@ function runUpdateStep2(bool $dryRun): void
     // Interpret only valid 128+signal exit codes (e.g. SIGKILL -> 137).
     $status  = $rc === 0 ? 'ok' : 'error';
     $details = ['status' => $status, 'rc' => $rc, 'duration' => $duration];
-    if ($rc !== 0 && $rc >= 129 && $rc <= 192) {
-        $signal = $rc - 128;
-        $name   = [9 => 'SIGKILL', 15 => 'SIGTERM'][$signal] ?? '';
+    $exit = $rc !== 0 ? pmssUpdateStep2ExitClassify($rc) : null;
+    if ($exit !== null && $exit['class'] === 'signal') {
+        $signal = $exit['signal'];
+        $name   = $exit['signal_name'];
         $details['signal']      = $signal;
         $details['signal_name'] = $name;
 
@@ -1886,8 +1887,8 @@ function runUpdateStep2(bool $dryRun): void
         logmsg('Partial step/profile data (if any) are under:');
         logmsg('  - JSON:   '.JSON_LOG);
         logmsg('  - Profile: '.JSON_LOG.'.profile.json');
-    } elseif ($rc !== 0) {
-        $details['exit_class'] = $rc === 255 ? 'general_error' : 'exit_code';
+    } elseif ($exit !== null) {
+        $details['exit_class'] = $exit['class'];
         if ($rc === 255) {
             logmsg('[ERROR] update-step2.php exited with status 255 (general error / unhandled exception)');
         }
@@ -1902,6 +1903,21 @@ function runUpdateStep2(bool $dryRun): void
         restorePermissionsBestEffort('update-step2 failure');
         fatal('update-step2.php exited with status '.$rc, $rc);
     }
+}
+
+/**
+ * Classify a non-zero update-step2 exit status. 129..192 is 128+signal (SIGKILL 137, SIGTERM 143); everything else is a
+ * failure exit, and 255 (PHP's fatal or uncaught-exception status) is a general error, never signal 127.
+ *
+ * @return array{class:string,signal?:int,signal_name?:string}
+ */
+function pmssUpdateStep2ExitClassify(int $rc): array
+{
+    if ($rc >= 129 && $rc <= 192) {
+        $signal = $rc - 128;
+        return ['class' => 'signal', 'signal' => $signal, 'signal_name' => [9 => 'SIGKILL', 15 => 'SIGTERM'][$signal] ?? ''];
+    }
+    return ['class' => $rc === 255 ? 'general_error' : 'exit_code'];
 }
 
 /** Parse statvfs free blocks and fragment size; reject malformed or unusable output. */
