@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/update/runtime/commands.php';
 
-final class UserEntryMetadataCommandTest extends TestCase
+final class UserEntryMetadataCommandTest extends LibraryFixtureTestCase
 {
     public function testModeWalkSkipsLinkedEntriesAndKeepsOrdinaryFiles(): void
     {
@@ -64,19 +64,19 @@ final class UserEntryMetadataCommandTest extends TestCase
     /** Plugin maintenance runs every account-side step through the account step and never as a root chown. */
     public function testPluginMaintenanceActsThroughTheAccountWithSingleEntryCommands(): void
     {
-        $script = 'namespace PluginStepsFixture; require '.var_export($this->pmssRepoPath('scripts/lib/update/runtime/commands.php'), true).'; '
+        [$fresh, $existing] = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('PluginStepsFixture', 'scripts/lib/update/users/rutorrentAssets.php',
+            'require '.var_export($this->pmssRepoPath('scripts/lib/update/runtime/commands.php'), true).'; '
             .'function pmssUserContextIdentity($ctx) { return [$ctx["user"], $ctx["home"]]; } '
             .'function file_exists($path) { return in_array($path, $GLOBALS["exists"], true); } '
             .'function pmssReadRegularFileContentsVerified($path, $owner, $limit) { return null; } '
             .'function pmssResolvePathFromEnv($key, $default) { return "/fixture/skel"; } '
             .'function pmssRutorrentInstallSkeletonTree($user, $home, $source, $destination, $label) { $GLOBALS["steps"][] = [$label, $source, $destination]; return true; } '
             .'function pmssRutorrentAccountStep($user, $home, $label, $command) { $GLOBALS["steps"][] = [$label, $command]; return 0; } '
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/users/rutorrentAssets.php', 'PluginStepsFixture')
+            )
             .'$home = "/fixture/home/fixtur01"; $share = $home."/www/rutorrent/share"; $out = []; '
             .'foreach ([[], [$home."/www/rutorrent/plugins/cpuload", $home."/www/rutorrent/plugins/unpack", $share."/users/fixtur01", $share."/settings/rss"]] as $exists) { '
             .'$GLOBALS["exists"] = $exists; $GLOBALS["steps"] = []; ob_start(); pmssUserEnsurePlugins(["user" => "fixtur01", "home" => $home]); ob_end_clean(); $out[] = $GLOBALS["steps"]; } '
-            .'echo json_encode($out);';
-        [$fresh, $existing] = $this->pmssRunInlinePhpJson($script);
+            .'echo json_encode($out);');
         $home = '/fixture/home/fixtur01';
         $this->assertSame([
             ['Installing unpack plugin', '/fixture/skel/www/rutorrent/plugins/unpack', $home.'/www/rutorrent/plugins'],

@@ -1,9 +1,9 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-class UpdateCompressionCharacterizationTest extends TestCase
+class UpdateCompressionCharacterizationTest extends LibraryFixtureTestCase
 {
     public function testSuspendedLandingPageIsWrittenAsTheAccountAndNeverThroughLinks(): void
     {
@@ -47,8 +47,7 @@ class UpdateCompressionCharacterizationTest extends TestCase
         symlink($root.'/outside.json', $root.'/linked/.config/docker/daemon.json');
         $this->assertTrue(posix_mkfifo($root.'/fifo/.config/docker/daemon.json', 0600));
         $this->assertTrue(link($root.'/hardlinked/other.json', $root.'/hardlinked/.config/docker/daemon.json'));
-        $script = <<<'PHP'
-namespace DockerDependencyFixture;
+        $script = $this->pmssLibraryFixture('DockerDependencyFixture', 'scripts/lib/update/users/dockerDependencies.php', <<<'PHP'
 function pmssUserMaintenanceUsernameAllowed($user, $context) { return true; }
 function pmssUserLog($user, $message) {}
 function pmssDistroVersionFromEnv($fallback = null) { return 12; }
@@ -58,10 +57,10 @@ function pmssPackageVersion($package) { return ''; }
 function pmssUserRootlessDockerConfigConverge($user, $home, $uid, $gid, $options) {
     return ['ok' => true, 'removed_storage_driver' => false, 'configured_storage_driver' => false, 'disabled_containerd_snapshotter' => false, 'configured_bridge_mtu' => false];
 }
-PHP;
-        $script .= '$GLOBALS["seen"] = [];'
+PHP
+            .'$GLOBALS["seen"] = [];'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).'; require_once '.var_export($this->pmssRepoPath('scripts/lib/user/rootlessDockerPolicy.php'), true).';'
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/users/dockerDependencies.php', 'DockerDependencyFixture')
+            )
             .'foreach ('.var_export($names, true).' as $case) { $GLOBALS["case"] = $case; $GLOBALS["home"] = '.var_export($root, true).'."/".$case; pmssEnsureDockerDependencies("fixtur01"); }'
             .'echo json_encode($GLOBALS["seen"]);';
         $result = $this->pmssExecShellCommand('timeout --kill-after=5 30 '.$this->pmssBuildInlinePhpCommand($script), [], '2>&1');

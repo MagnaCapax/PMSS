@@ -2489,6 +2489,10 @@ Caller-owned includes, shims, warning policy, scenarios and assertions stay loca
 Runtime LOC delta: 0; test-support delta: +14; test delta: -23; PHP delta: -9.
 Behavior concepts delta: 0; assembly implementations: 13 → 1. Tests run on the
 testing VM/CI; devbox checks changed-file PHP syntax and source preservation.
+Five more dist-upgrade, metadata-command, tracker-cleanup, runtime-process and
+Docker-dependency fixtures reuse that assembler. Their dependency order, shims,
+scenarios and assertions stay local; single-use execution/JSON intermediates
+are removed. Runtime LOC delta: 0; behavior concepts delta: 0; assembly sites: -5.
 
 The subsequent 2026-12-14 mode-3 review compared older statistics, diagnostic,
 terminal-report, installer and network owners with the supplied candidates.

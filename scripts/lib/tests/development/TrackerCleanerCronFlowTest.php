@@ -1,8 +1,8 @@
 <?php
 namespace PMSS\Tests;
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-final class TrackerCleanerCronFlowTest extends TestCase
+final class TrackerCleanerCronFlowTest extends LibraryFixtureTestCase
 {
     private function torrentBytes(array $trackers): string
     {
@@ -14,22 +14,19 @@ final class TrackerCleanerCronFlowTest extends TestCase
     /** Run pmssTrackerCleanerRunUser on a fixture home with the log, change log and backup steps recorded. */
     private function runTrackerCleaner(string $homeRoot, string $user, ?int $accountUid = null): array
     {
-        $script = <<<'PHP'
-namespace TrackerRunFixture;
+        return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('TrackerRunFixture', 'scripts/lib/trackerCleaner/run.php', <<<'PHP'
 function pmssTrackerCleanerWriteUserVerboseLog($user, $payload) { $GLOBALS['log'] .= $payload; }
 function pmssTrackerCleanerAppendUserChangeLog($user, $changes, $homeRoot = '/home') { return ''; }
 // The account's uid is looked up by name; a fixture may name a different one.
 function posix_getpwnam($user) { return $GLOBALS['accountUid'] === null ? \posix_getpwnam($user) : ['uid' => $GLOBALS['accountUid'], 'gid' => $GLOBALS['accountUid']]; }
 function pmssTrackerCleanerBackupTorrent($user, $torrentPath, $backupDir, $backupsRoot, $removed) { $GLOBALS['backups'][] = basename($torrentPath); return ['ok' => true, 'stop_reason' => '', 'verbose_log' => '']; }
-PHP;
-        $script .= '$GLOBALS["log"] = ""; $GLOBALS["backups"] = []; $GLOBALS["accountUid"] = '.var_export($accountUid, true).'; require_once '.var_export($this->pmssRepoPath('scripts/lib/trackerCleaner.php'), true).'; require_once '.var_export($this->pmssRepoPath('scripts/lib/user/watchdog.php'), true).';'
+PHP
+            .'$GLOBALS["log"] = ""; $GLOBALS["backups"] = []; $GLOBALS["accountUid"] = '.var_export($accountUid, true).'; require_once '.var_export($this->pmssRepoPath('scripts/lib/trackerCleaner.php'), true).'; require_once '.var_export($this->pmssRepoPath('scripts/lib/user/watchdog.php'), true).';'
             .implode('', array_map(function (string $file): string { return 'require_once '.var_export($this->pmssRepoPath('scripts/lib/devristo/'.$file), true).';'; }, ['Torrent.php', 'Bee.php', 'File.php']))
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/trackerCleaner/run.php', 'TrackerRunFixture')
+            )
             .'$modified = 0; $work = $changes = false; ob_start();'
             .'$stop = pmssTrackerCleanerRunUser('.var_export($user, true).', pmssTrackerCleanerBlockRules(), time() + 600, 50, 50, $modified, $work, $changes, $summary, '.var_export($homeRoot, true).');'
-            .'ob_end_clean(); echo json_encode([$stop, $GLOBALS["backups"], $GLOBALS["log"], $modified]);';
-        $result = $this->pmssExecInlinePhp($script, ['PMSS_TEST_MODE' => '1']);
-        return $this->pmssDecodeJsonArray($result['output'], $result['output']);
+            .'ob_end_clean(); echo json_encode([$stop, $GLOBALS["backups"], $GLOBALS["log"], $modified]);', ['PMSS_TEST_MODE' => '1'], '2>&1');
     }
 
     public function testTrackerCleanerReadsOnlyFilesTheAccountOwns(): void
