@@ -187,23 +187,34 @@ class UserTrafficStateHelpersTest extends TestCase
 
     public function testTrafficStorageSaveRejectsSymlinkedRuntimeStatsFile(): void
     {
-        $messages = [];
-        $storage = new \TrafficStorage([
-            'home_dir' => $this->tempDir.'/home',
-            'runtime_dir' => $this->tempDir.'/runtime',
-            'logger' => $this->pmssMakeArrayLogger($messages),
-        ]);
-        $storage->ensureRuntime();
-
+        $runtime = $this->tempDir.'/runtime';
         $target = $this->pmssWriteFile($this->tempDir.'/runtime-target', 'keep-me');
-        $statsPath = \pmssTrafficStatsPath('fixtur01', null, $this->tempDir.'/runtime');
-        $this->pmssCreateSymlinkOrSkip($target, $statsPath);
+        $statsPath = \pmssTrafficStatsPath('fixtur01', null, $runtime);
+        // The stats file is published as root:root and its directory is 0600, so the save runs as root: as any other account it
+        // fails before it meets the link and proves nothing. A user namespace that maps the caller to root stands in for root.
+        $script = 'require_once '.var_export(dirname(__DIR__, 2).'/user/traffic.php', true).'; $messages = [];'
+            .'$storage = new TrafficStorage(["home_dir" => '.var_export($this->tempDir.'/home', true).', "runtime_dir" => '.var_export($runtime, true)
+            .', "logger" => static function ($line) use (&$messages) { $messages[] = $line; }]);'
+            .'$storage->ensureRuntime(); symlink('.var_export($target, true).', '.var_export($statsPath, true).');'
+            .'$storage->save("fixtur01", ["raw" => ["month" => 2048]]);'
+            .'echo json_encode(["messages" => $messages, "link" => is_link('.var_export($statsPath, true).'), "target" => file_get_contents('.var_export($target, true).')]);';
+        $argv = [PHP_BINARY, '-r', $script];
+        if (!function_exists('posix_geteuid') || posix_geteuid() !== 0) {
+            $prefix = ['/usr/bin/unshare', '--user', '--map-root-user'];
+            if (!is_executable('/usr/bin/unshare') || $this->pmssExecShellCommand($this->pmssBuildArgvCommand(array_merge($prefix, ['true'])))['rc'] !== 0) {
+                throw new SkipTest('needs root or unprivileged user namespaces (unshare --user --map-root-user)');
+            }
+            $argv = array_merge($prefix, $argv);
+        }
+        $run = $this->pmssExecShellCommand($this->pmssBuildArgvCommand($argv));
+        // The stats directory is 0600; open it so the test cleanup can remove what the save left in it.
+        @chmod($runtime.'/trafficStats', 0700);
+        $result = json_decode((string) end($run['lines']), true);
+        $this->assertTrue(is_array($result), 'the save could not run as root: '.substr($run['output'], 0, 600));
 
-        $storage->save('fixtur01', ['raw' => ['month' => 2048]]);
-
-        $this->assertEquals('keep-me', file_get_contents($target));
-        $this->assertTrue(is_link($statsPath));
-        $this->pmssAssertMessagesContain($messages, '[WARN] Failed to write traffic state for fixtur01 at '.$statsPath);
+        $this->assertEquals('keep-me', $result['target']);
+        $this->assertTrue($result['link']);
+        $this->pmssAssertMessagesContain($result['messages'], '[WARN] Failed to write traffic state for fixtur01 at '.$statsPath);
     }
 
     public function testTrafficStorageEnsureRuntimeRejectsSymlinkedRuntimeDir(): void
