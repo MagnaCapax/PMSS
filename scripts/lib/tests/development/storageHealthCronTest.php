@@ -5,8 +5,13 @@ class StorageHealthCronTest extends TestCase
 {
     public function testStartedCronWrapperAppendsSnapshotsQuietly(): void
     {
+        // The entrypoint only asks for effective uid 0, so a user namespace that maps the caller to root runs it unprivileged.
+        $prefix = [];
         if (!function_exists('posix_geteuid') || posix_geteuid() !== 0) {
-            throw new SkipTest('Storage health cron entrypoint requires root');
+            $prefix = ['/usr/bin/unshare', '--user', '--map-root-user'];
+            if (!is_executable('/usr/bin/unshare') || $this->pmssExecShellCommand($this->pmssBuildArgvCommand(array_merge($prefix, ['true'])))['rc'] !== 0) {
+                throw new SkipTest('needs root or unprivileged user namespaces (unshare --user --map-root-user)');
+            }
         }
 
         // /dev/null is readable without opening a real disk; all probes are stubs.
@@ -19,11 +24,11 @@ class StorageHealthCronTest extends TestCase
 
         // Start the wrapper itself: requiring it or calling main masks the guard bug.
         foreach ([['--json', $jsonPath], ['--json='.$jsonPath]] as $index => $arguments) {
-            $result = $this->pmssRunRepoPhpScriptCommand(
-                'scripts/cron/storageHealthSnapshot.php', $arguments, ['PATH' => $bin]
+            $result = $this->pmssExecShellCommand(
+                $this->pmssBuildArgvCommand(array_merge($prefix, [PHP_BINARY, $this->pmssRepoPath('scripts/cron/storageHealthSnapshot.php')], $arguments)), ['PATH' => $bin], '2>&1'
             );
             $this->assertSame(0, $result['rc'], $result['output']);
-            $this->assertSame('', $result['output'], 'cron must add --quiet');
+            $this->assertSame('', $result['output'], 'cron must add --quiet and print nothing, got: '.substr($result['output'], 0, 600));
             $this->assertTrue(is_file($jsonPath), 'cron must create the JSONL snapshot');
 
             $smartEntries = [];
