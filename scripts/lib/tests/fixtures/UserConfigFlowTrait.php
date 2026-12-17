@@ -44,7 +44,8 @@ function pmssNetworkPortFileWrite($file, $port, $min, $max, $mode) { return true
 function userConfigureDeluge($user, $configuration) { ev('deluge'); }
 function pmssEnsureUserHomeDir($user, $home, $dir, $mode) { return true; }
 function pmssQbittorrentWebUiAuthForce($config) { ev('qbittorrent-config'); return $config; }
-function pmssWriteUserFile($path, $content, $user, $mode) { return true; }
+function pmssWriteUserFile($path, $content, $user, $mode) { ev('managed-write', $path, $mode); return true; }
+function file_put_contents($path, $data, $flags = 0) { ev('raw-write', $path); return strlen((string) $data); }
 function pmssQbittorrentThrottleSeedRecord($user, $home, $throttle) { return true; }
 function pmssTorrentClientLauncherLivenessPids($user, $client) { return $GLOBALS['scenario']['live']; }
 function pmssQbittorrentApplyUploadThrottle($user, $throttle) { ev('qbittorrent-throttle', $throttle); return true; }

@@ -113,7 +113,7 @@ PHP;
         // A new account: the prepared settings and limits come first, then each service is configured, and cgroups and Docker last.
         $this->assertSame([
             ['prepare'], ['limits', null], ['rtorrent-config'], ['rtorrent-write'], ['persist', ['rtorrentPort' => 5001]], ['rutorrent', 5001],
-            ['port', 'rclone'], ['deluge'], ['port', 'qbittorrent'], ['qbittorrent-config'], ['qbittorrent-throttle', 256], ['disk-quota'],
+            ['port', 'rclone'], ['deluge'], ['port', 'qbittorrent'], ['qbittorrent-config'], ['managed-write', '/home/fixtur01/.config/qBittorrent/qBittorrent.conf', 0600], ['qbittorrent-throttle', 256], ['disk-quota'],
             ['step', 'Restarting rTorrent', 'kill -9 4242'], ['step', 'Ensuring bash shell', "chsh -s /bin/bash 'fixtur01'"], ['cgroup-docker'],
         ], $this->pmssRunUserConfigFlow());
     }

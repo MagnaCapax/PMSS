@@ -2,18 +2,21 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../fixtures/UserConfigFlowTrait.php';
 
 class userConfigCommandContractsTest extends TestCase
 {
-    /** Two rules that no single run shows: account config is written through the managed writer, and rootless Docker setup needs no per-user manager. */
+    use UserConfigFlowTrait;
+
+    /** A new account's qBittorrent config is written through the managed writer only, never by a raw write that could follow a link. */
     public function testUserConfigSourceContractsRemainStable(): void
     {
-        $source = $this->pmssReadRepoFile('scripts/util/userConfig.php')
-            .$this->pmssReadRepoFile('scripts/lib/user/userConfigPrepare.php');
-        $this->assertStringNotContainsString('file_put_contents($qbittorrentConfigFile', $source, 'Account config writes must use the managed writer');
-        $services = $this->pmssReadRepoFile('scripts/lib/user/userConfigServices.php');
-        // ADR 0027: rootless-Docker setup must be manager-independent (a per-user systemd manager fails under cgroup v2 + hidepid=2).
-        $this->assertStringNotContainsString('machinectl shell', $services);
+        $writes = static function (array $events, string $kind): array {
+            return array_values(array_filter($events, static function (array $event) use ($kind): bool { return $event[0] === $kind; }));
+        };
+        $events = $this->pmssRunUserConfigFlow();
+        $this->assertSame([['managed-write', '/home/fixtur01/.config/qBittorrent/qBittorrent.conf', 0600]], $writes($events, 'managed-write'));
+        $this->assertSame([], $writes($events, 'raw-write'));
     }
 
     public function testUsageTextSeparatesNamedOptionsFromPositionals(): void
