@@ -753,6 +753,11 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   samples keep their formulas, rounding, field order and severity thresholds.
   `StorageHealthSpaceArithmeticSafetyTest` covers these boundaries with pure
   parsing and injected capture callbacks; execution stays on testing machines.
+  Successful matching must also supply an array with all six textual counter
+  captures before decoding or destructuring. Malformed or incomplete captures
+  retain the same unavailable result without conversion hooks or partial metrics.
+  `StorageHealthSpaceCaptureSafetyTest` covers these observations, native payloads,
+  later-mount collection and matcher throwables without host probes.
 
 - `pmssMediaStackWatchdogStatusWrite()` encodes before allocating a temporary
   file and publishes only a complete write. Encoding, write, mode, or rename

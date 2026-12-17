@@ -28,8 +28,12 @@ function pmssStorageHealthSpaceParse(string $output): ?array
     if (preg_match('/^(\d+) (\d+) (\d+) (\d+) (\d+) (\d+)\s*$/D', $output, $m) !== 1) {
         return null;
     }
+    // Successful matching must supply all six counters before decoding or destructuring.
+    if (!is_array($m)) return null;
     // Saturated casts cannot establish filesystem capacity or inode headroom.
-    $counters = pmssUnsignedDecimalIntFieldsParse(array_slice($m, 1));
+    $counters = pmssUnsignedDecimalIntFieldsParse([
+        $m[1] ?? null, $m[2] ?? null, $m[3] ?? null, $m[4] ?? null, $m[5] ?? null, $m[6] ?? null,
+    ]);
     if ($counters === null) return null;
     [$blockSize, $blocks, $freeRoot, $avail, $inodes, $inodesFree] = $counters;
     $used = $blocks - $freeRoot;
