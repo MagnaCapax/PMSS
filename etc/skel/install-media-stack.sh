@@ -1054,7 +1054,7 @@ sabnzbd_misc_value_set() {
 	local file="$1" key="$2" value
 	value=$(sed_replacement_escape "$3")
 	if grep -q "^${key} = " "$file"; then
-		sed -i -E "s#^(${key} = ).*#\1${value}#" "$file"
+		sed -i -E "s|^(${key} = ).*|\1${value}|" "$file"
 		return
 	fi
 	sed -i "/^\[misc\]/a ${key} = ${value}" "$file"

@@ -368,7 +368,7 @@ class installMediaStackScriptTest extends TestCase
         $step = $this->msSlice("echo \"Configuring \${app^^}\"\nif [[ \$DRY_RUN -eq 0 ]]; then\n\tif [ ! -f \"\$datadir/\${app}.ini\" ]",
             'echo "${app^^} configured"');
         $key = 'password';
-        $secret = 'dummy&pa\\ss/word';
+        $secret = 'dummy&pa\\ss/word#1|2';
         foreach ([false, true] as $rerun) {
             $home = $this->pmssMakeTempDir('pmss-media-run-home-');
             $ini = $home.'/.config/sabnzbd/sabnzbd.ini';
