@@ -10,17 +10,65 @@ require_once __DIR__.'/../common/TestCase.php';
  */
 final class TorrentClientsWatchdogLockHandoffTest extends TestCase
 {
-    public function testEveryWatchdogLaunchClosesTheSwitchLockDescriptor(): void
+    /** The start commands one watchdog script builds for an account called fixtur01, captured by running the script with its host calls replaced. */
+    private function watchdogLaunchCommands(string $cron, string $stubs): array
     {
-        foreach ([
-            'scripts/cron/transmissionInstancesCheck.php' => ['transmission --launch >/dev/null 2>&1 9>&-'],
-            'scripts/cron/checkDelugeInstances.php' => ['--launch deluged >/dev/null 2>&1) 9>&-', '--launch deluge-web >/dev/null 2>&1) 9>&-'],
-            'scripts/cron/checkQbittorrentInstances.php' => ['--launch --held --system 9>&-', 'qbittorrent-nox -d 9>&-'],
-        ] as $file => $needles) {
-            $this->pmssAssertRepoFileContainsAllStrings($file, array_fill_keys(array_merge(['exec 9>>'], $needles), $file));
-        }
+        $source = $this->pmssReadRepoFile($cron);
+        $source = str_replace('__DIR__', var_export($this->pmssRepoPath(dirname($cron)), true), substr($source, strpos($source, '<?php') + 5));
+        return $this->pmssRunInlinePhpJson('namespace WatchdogLaunchFixture;function pmssCronLockAcquire(...$args) { return true; }'
+            .'function pmssBuildUserServiceShellCommand($user, $command) { return $command; }'.$stubs
+            .'eval('.var_export('namespace WatchdogLaunchFixture;'.$source, true).');');
     }
 
+    public function testEveryWatchdogLaunchClosesTheSwitchLockDescriptor(): void
+    {
+        if (trim((string) shell_exec('command -v flock')) === '') {
+            throw new SkipTest('flock(1) is required for the descriptor hand-off check');
+        }
+        $services = 'function pmssUserWatchdogRunService($label, $flag, $processes, $message, $specs, ...$rest) {'
+            .' $rows = []; foreach ($specs as $spec) $rows[$spec["processName"]] = $spec["command"]("fixtur01"); echo json_encode($rows); }';
+        $deluge = $this->watchdogLaunchCommands('scripts/cron/checkDelugeInstances.php', $services);
+        $qbittorrent = $this->watchdogLaunchCommands('scripts/cron/checkQbittorrentInstances.php', $services);
+        $transmission = $this->watchdogLaunchCommands('scripts/cron/transmissionInstancesCheck.php', 'function pmssListManagedUsersResult() { return null; }'
+            .'function pmssListManagedUsersFromResult($result) { return array("fixtur01"); } function pmssUserServicesParked($user) { return false; }'
+            .'function pmssUserWatchdogBackoffActive($user, $name) { return false; } function pmssLighttpdTransmissionSelected($user, $home) { return true; }'
+            .'function pmssTransmissionAccountEnabled($home) { return true; } function pmssTorrentClientLauncherLivenessPids($user, $client) { return array(); }'
+            .'function pmssTransmissionSocketPathIsSymlink($path) { return false; } function stream_socket_client(...$args) { return false; }'
+            .'function pmssTransmissionSettingsApply($user, $home) { return true; } function pmssUserLog($user, $message) {}'
+            .'function pmssUserWatchdogCommandRun($command, $timeout, $user, $name) { echo json_encode(array("transmission" => $command)); return array("rc" => 0); }');
+        // Each launch runs against a daemon that stays up; the switch lock must be free once the watchdog's shell has exited.
+        foreach ([
+            'transmission' => [$transmission['transmission'], 'transmission', []],
+            'deluged' => [$deluge['deluged'], 'deluge', []], 'deluge-web' => [$deluge['deluge-web'], 'deluge', []],
+            'deluged launcher' => [$deluge['deluged'], 'deluge', ['bin/deluge/default']],
+            'deluge-web launcher' => [$deluge['deluge-web'], 'deluge', ['bin/deluge/default']],
+            'qbittorrent' => [$qbittorrent['qbittorrent-nox'], 'qbittorrent', []],
+            'qbittorrent launcher' => [$qbittorrent['qbittorrent-nox'], 'qbittorrent', ['www/qbittorrentStart.php']],
+        ] as $label => [$command, $client, $present]) {
+            $root = $this->pmssMakeTempDir('pmss-watchdog-launch-');
+            $this->pmssEnsureDir($root.'/home/.config/pmss/torrentClients');
+            foreach ($present as $path) {
+                if ($path === 'bin/deluge/default') {
+                    $this->pmssEnsureDir($root.'/home/bin/deluge/target');
+                    symlink($root.'/home/bin/deluge/target', $root.'/home/bin/deluge/default');
+                } else {
+                    $this->pmssWriteFile($root.'/home/'.$path, "<?php\n");
+                }
+            }
+            foreach (['php', 'deluged', 'deluge-web', 'transmission-daemon', 'qbittorrent-nox'] as $tool) {
+                $this->pmssWriteExecutableFile($root.'/bin/'.$tool, "#!/bin/sh\nsleep 20 >/dev/null 2>&1 </dev/null &\necho \$! >> ".escapeshellarg($root.'/pids')."\n", 0777);
+            }
+            $command = str_replace('/home/fixtur01', $root.'/home', $command);
+            $run = $this->pmssExecShellCommand('sh -c '.escapeshellarg($command), ['HOME' => $root.'/home', 'PATH' => $root.'/bin:'.getenv('PATH')], '2>&1');
+            $this->assertSame(0, $run['rc'], $label.': '.$run['output']);
+            $this->assertTrue(is_file($root.'/pids'), $label.': the daemon was started');
+            $lock = $this->pmssExecShellCommand('flock -n '.escapeshellarg($root.'/home/.config/pmss/torrentClients/'.$client.'.lock').' true', [], '');
+            foreach (preg_split('/\s+/', trim((string) file_get_contents($root.'/pids'))) as $pid) {
+                if ((int) $pid > 1) posix_kill((int) $pid, 9);
+            }
+            $this->assertSame(0, $lock['rc'], $label.': the daemon holds the switch lock');
+        }
+    }
     public function testBackgroundDaemonStartedWithTheDescriptorClosedDoesNotHoldTheLock(): void
     {
         if (trim((string) shell_exec('command -v flock')) === '') {

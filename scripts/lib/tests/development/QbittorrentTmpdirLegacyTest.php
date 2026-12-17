@@ -33,7 +33,7 @@ final class QbittorrentTmpdirLegacyTest extends TestCase
     public function testLegacyPanelZshChildInheritsTmpdirAndRefusalsReachHttp409(): void
     {
         // This is the actual zsh path used by qbittorrent.php, with only the daemon replaced.
-        if (trim($this->pmssRunShellCommand('command -v zsh')) === '') throw new SkipTest('zsh is required for the legacy panel start');
+        $hasZsh = trim($this->pmssRunShellCommand('command -v zsh')) !== '';
         foreach (['missing', 'directory', 'file', 'link', 'dangling'] as $layout) {
             $home = $this->scratchHome($layout);
             $this->pmssWriteFile($home.'/www/qbittorrent.php', $this->pmssReadRepoFile('etc/skel/www/qbittorrent.php'));
@@ -55,6 +55,8 @@ PHP
             $binary = $this->pmssWriteFile($home.'/bin/qbittorrent-nox',
                 '#!/bin/sh'."\n".'printf "%s" "$TMPDIR" > "$HOME/child-env"'."\n");
             chmod($binary, 0700);
+            // A host without zsh runs the same command line through sh, so the check never depends on the shell being installed.
+            if (!$hasZsh) $this->pmssWriteExecutableFile($home.'/bin/zsh', "#!/bin/sh\nexec sh \"\$@\"\n");
             $result = $this->pmssExecArgvCommand([PHP_BINARY, $home.'/www/qbittorrent.php'], [
                 'HOME' => $home, 'PATH' => $home.'/bin:'.getenv('PATH'), 'TMPDIR' => '/fixture/previous-tmp',
             ], '2>/dev/null');

@@ -4,12 +4,12 @@ namespace PMSS\Tests;
 require_once dirname(__DIR__, 2).'/nginxConfig/userConfigsGenerate.php';
 require_once dirname(__DIR__, 2).'/nginxUserHosts.php';
 require_once dirname(__DIR__, 2).'/user/identity.php';
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /**
  * Verify nginx config generation uses guarded file writes.
  */
-class NginxConfigWriteGuardTest extends TestCase
+class NginxConfigWriteGuardTest extends InputObservationTestCase
 {
     protected function pmssTempDirFixtureArguments(): array { return ['tempDir', 'pmss-nginx-config-write-']; }
 
@@ -281,22 +281,57 @@ PHP;
         $this->assertFalse(\pmssCreateNginxConfigUserRouteIsServiceable('fixtur01', $ctx));
     }
 
+    /** Run the real setup with every host read, change and command intercepted, and a user route on the host that glob() lists for any pattern. */
+    private function runSetupWithRoutesOnHost(): array
+    {
+        $script = $this->pmssObservationLibraryFixture('NginxSetupRoutesFixture', 'scripts/lib/nginxConfig/setup.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/nginxUserHosts.php'), true).';'.<<<'FIXTURE'
+$GLOBALS['events'] = [];
+function record(array $event) { observe($event, null, $event[0]); }
+function glob($pattern) { record(['glob', $pattern]); return ['/etc/nginx/users/fixtur01', '/etc/nginx/conf.d/pmss-user-fixtur01.conf']; }
+function file_get_contents($path) { record(['read', $path]); return "listen 80;\n||SSL_SETTINGS_CONFIGURED_HERE||"; }
+function file_exists($path) {
+    if (in_array($path, ['/etc/nginx/ssl/nginx.crt', '/etc/nginx/sites-enabled/default'], true)) return true;
+    return strpos($path, '/etc/letsencrypt/') === 0 ? false : (bool) record(['probe', $path]);
+}
+function is_dir($path) { return false; }
+function is_file($path) { return strpos($path, '/etc/nginx/conf.d/') === 0; }
+function is_link($path) { return false; }
+function is_readable($path) { return true; }
+function fwrite($stream, $bytes) { return strlen($bytes); }
+function pmssDirEnsureExists($path, $mode) { record(['directory', $path]); return true; }
+function pmssEnsureSafeDir($path, $mode) { record(['mode', $path]); return true; }
+function pmssBackupCriticalConfig($service, $path) { record(['backup', $path]); }
+function copy($source, $target) { record(['copy', $target]); return true; }
+function pmssFileWriteComplete($path, $content) { record(['write', $path]); return true; }
+function symlink($target, $path) { record(['link', $path]); return true; }
+function unlink($path) { record(['remove', $path]); return true; }
+function rmdir($path) { record(['remove', $path]); return true; }
+function passthru($command) { record(['command', $command]); }
+function pmssPathTargetIsSafe($path, $a, $b) { return true; }
+function pmssHostnameRead() { return 'node.example.test'; }
+function pmssWriteManagedFile($path, $content, $owner, $group, $mode) { record(['managed', $path]); return true; }
+function pmssNginxUserSubdomainTemplates() { return ['public' => 'public', 'publicSuspended' => 'suspended', 'publicMoved' => 'moved']; }
+FIXTURE
+            , ['observe'], ['setupFilesystem.php', 'setupTls.php', 'setupDefaultSite.php', 'setupAccountUi.php']);
+        return $this->pmssRunInlinePhpJson($script.'\\pmssTestingOperationSnapshot(__NAMESPACE__."\\\\pmssCreateNginxConfigSetup"); echo json_encode($GLOBALS["events"]);');
+    }
+
     public function testSetupDoesNotDeleteRoutesBeforeGeneration(): void
     {
-        foreach (['setup.php', 'setupFilesystem.php', 'setupTls.php', 'setupDefaultSite.php', 'setupAccountUi.php'] as $file) {
-            $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/nginxConfig/'.$file, [], [
-                "glob('/etc/nginx/users/*')",
-                "glob(\$subdomainConfigDir.'/pmss-user-*.conf')",
-                "@unlink(\$subdomainConfigDir.'/pmss-user-'.\$requestedUser.'.conf')",
-            ]);
-        }
+        $events = $this->runSetupWithRoutesOnHost();
+        $this->assertTrue(count($events) > 20, 'the whole setup ran: '.count($events).' events');
+        // Setup removes only the retired default pages; the routes of the accounts stay until generation has run.
+        $removed = array_values(array_map(static function (array $event): string { return $event[1]; }, array_filter($events, static function (array $event): bool { return $event[0] === 'remove'; })));
+        $this->assertSame(['/etc/nginx/conf.d/pmss-pikkumies-default.conf', '/etc/nginx/conf.d/pmss-pikkumies-hermes-default.conf', '/etc/nginx/conf.d/pmss-hermes-default.conf'], $removed);
+        foreach ($events as $event) $this->assertFalse(strpos((string) ($event[1] ?? ''), 'fixtur01') !== false, json_encode($event));
+        // The generator prunes orphans only after it has written the routes of the accounts it knows.
         $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/nginxConfig/main.php', [
             'pmssCreateNginxConfigPruneOrphans($users, $ctx)',
             'PMSS_NGINX_USER_CONFIG_WRITE_FAILED',
             'pmssCreateNginxConfigUserRouteIsServiceable($thisUser, $ctx)',
         ]);
     }
-
     public function testExtractedGenerationHelpersKeepSubdomainAndLegacyDelugeContracts(): void
     {
         $configDir = $this->pmssEnsureDir($this->tempDir.'/conf.d');
