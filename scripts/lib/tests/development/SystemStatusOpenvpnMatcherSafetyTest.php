@@ -13,28 +13,24 @@ class SystemStatusOpenvpnMatcherSafetyTest extends FunctionObservationTestCase
 
     public function testSuccessfulMatchesStillRequireTextCaptureRows(): void
     {
-        $rows = $this->observe(<<<'PHP'
-$rows = [];
+        $rows = $this->observe($this->pmssObservationRowsSource(<<<'PHP'
 foreach ([null, false, 0, 1, 1.0, '', '12', [], [0 => 'match'], [1 => null],
     [1 => false], [1 => 0], [1 => 1.0], [1 => []], [1 => ['inactive']]] as $captures) {
     $GLOBALS['captureOverride'] = $captures;
     foreach ($properties as $target) $rows[] = [$target, collect($target)];
 }
-echo json_encode($rows);
-PHP
+PHP)
         );
         foreach ($rows as [$target, $row]) $this->assertSame($this->unavailable($target), $row, $target);
     }
 
     public function testMalformedMatchStatusesCannotAuthorizePlausibleCaptures(): void
     {
-        $rows = $this->observe(<<<'PHP'
-$rows = [];
+        $rows = $this->observe($this->pmssObservationRowsSource(<<<'PHP'
 foreach ([false, null, true, 0, -1, 2, 1.0, '1', '', [], [1], INF, NAN] as $evidence) {
     foreach ($properties as $target) $rows[] = [$target, collect($target, $evidence)];
 }
-echo json_encode($rows);
-PHP
+PHP)
         );
         foreach ($rows as [$target, $row]) $this->assertSame($this->unavailable($target), $row, $target);
     }
@@ -76,14 +72,12 @@ PHP
 
     public function testMatcherThrowablesKeepTheirIdentityAtEveryProperty(): void
     {
-        $this->assertSame(array_fill(0, 2 * count(self::PROPERTIES), true), $this->observe(<<<'PHP'
-$rows = [];
+        $this->assertSame(array_fill(0, 2 * count(self::PROPERTIES), true), $this->observe($this->pmssObservationRowsSource(<<<'PHP'
 foreach ([new \RuntimeException('match fault'), new \Error('match fault')] as $fault) foreach ($properties as $target) {
     try { collect($target); $rows[] = false; }
     catch (\Throwable $caught) { $rows[] = $caught === $fault; }
 }
-echo json_encode($rows);
-PHP
+PHP)
         ));
     }
 

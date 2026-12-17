@@ -47,16 +47,14 @@ function pmssUserWebRootMigrationLog($user, $logger, $message) {
     observe(['log', $user, $message], null, 'log');
 }
 PHP
-            , ['observe']).<<<'PHP'
-$rows = [];
+            , ['observe']).$this->pmssObservationRowsSource(<<<'PHP'
 foreach (['success', 'snapshot-null', 'snapshot-mismatch', 'link-false', 'rollback-false',
     'verify-rollback-false', 'source-race', 'move-false', 'conflict', 'prepare-false', 'unsafe', 'before-null'] as $mode) {
     $GLOBALS['mode'] = $mode; $GLOBALS['events'] = [];
     pmssUserMigrateWebRootPath('fixtur01', '/fixture/home/', 'www/state', 'durable/state', static function () {});
     $rows[$mode] = $GLOBALS['events'];
 }
-echo json_encode($rows);
-PHP);
+PHP));
         $this->assertSame(12, count($rows));
         $source = '/fixture/home/www/state';
         $target = '/fixture/home/durable/state';

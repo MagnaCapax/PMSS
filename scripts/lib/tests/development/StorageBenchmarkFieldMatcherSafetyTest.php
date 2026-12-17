@@ -67,14 +67,12 @@ PHP));
     public function testMatcherThrowablesPropagateUnchanged(): void
     {
         $this->assertSame(array_fill(0, 8, [true, $this->events('001048576')]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
 foreach (operationFaultArgumentRows(['match' => 'matcher fault'], __NAMESPACE__.'\\fieldRead',
     [[false, false], [true, false], [false, true], [true, true]]) as [, $sameFault, $events]) {
     $rows[] = [$sameFault, $events];
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     private function events(string $value): array

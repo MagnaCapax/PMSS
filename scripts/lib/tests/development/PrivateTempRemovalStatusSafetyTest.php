@@ -34,11 +34,9 @@ PHP
                 $expected[] = [$status, $this->events($mode)];
             }
         }
-        $this->assertSame($expected, $this->fixture('$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->fixture('$cases = '.var_export($cases, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as [$status, $mode]) $rows[] = removalObserve($status, $mode);
-echo json_encode($rows);
-PHP
+PHP)
         ));
     }
 
@@ -63,14 +61,12 @@ PHP
     public function testExecutorExceptionsAndErrorsPropagateWithoutRetry(): void
     {
         $this->assertSame(array_merge(array_fill(0, 2, [null, true, $this->events('custom')]),
-            array_fill(0, 2, [null, true, $this->events('default')])), $this->fixture(<<<'PHP'
-$rows = [];
+            array_fill(0, 2, [null, true, $this->events('default')])), $this->fixture($this->pmssObservationRowsSource(<<<'PHP'
 foreach (['custom', 'default'] as $mode) {
     array_push($rows, ...operationFaultRows(['execute' => 'fixture execution fault'],
         __NAMESPACE__.'\\removalObserve', [0, $mode]));
 }
-echo json_encode($rows);
-PHP
+PHP)
         ));
     }
 

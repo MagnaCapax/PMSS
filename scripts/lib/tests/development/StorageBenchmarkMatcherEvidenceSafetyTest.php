@@ -46,14 +46,12 @@ PHP));
         $paths = ["/fixture\r", "/fixture\n", "/fixture\0", '/fixture'];
         $expected = [];
         foreach ($paths as $path) $expected[] = $this->refusals($path);
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$paths = '.var_export($paths, true).';'.<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$paths = '.var_export($paths, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
 foreach ($paths as $path) {
     $evidence = $path === '/fixture' ? 1 : 'native';
     $rows[] = paths($path, '/dev'.$path);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testOnlyNativeSummarySuccessCanPublishPopulatedCaptures(): void

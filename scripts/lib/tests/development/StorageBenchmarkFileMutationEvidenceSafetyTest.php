@@ -50,14 +50,12 @@ PHP
     {
         $expected = array_fill(0, 12, [false, self::CLEANUP]);
         $expected[] = [true, self::CLEANUP];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
 foreach (array_merge($malformed, [true]) as $removed) {
     $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkFileCleanup',
         ['/fixture/data', ['dev' => 7, 'ino' => 19]]);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testMalformedRegistrationStopsBeforeAllocationAndRetainsCleanupRetry(): void
@@ -73,8 +71,7 @@ PHP));
             $expected = array_merge($expected, array_fill(0, 12,
                 [null, true, $events, array_merge($events, self::CLEANUP)]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
 foreach ($GLOBALS['signals'] as $name => $signal) {
     foreach ($malformed as $registered) {
         $GLOBALS['selectedSignal'] = $signal;
@@ -88,8 +85,7 @@ foreach ($GLOBALS['signals'] as $name => $signal) {
             $before, $GLOBALS['events']];
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testNativeRegistrationAndMissingExtensionsKeepTheirHandling(): void
@@ -97,13 +93,11 @@ PHP));
         $this->assertSame([
             [null, [['async', true], ['signal', 101, true], ['signal', 102, true], ['signal', 103, true]]],
             [null, []], [null, []],
-        ], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        ], $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
 foreach ([[], ['pcntl_signal'], ['pcntl_async_signals']] as $missing) {
     $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkSignalExitInstall');
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testRemovalThrowablesPropagateUnchanged(): void

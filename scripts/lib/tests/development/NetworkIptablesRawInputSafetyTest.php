@@ -33,14 +33,12 @@ PHP);
         foreach ($rules as $rule) {
             $expected[] = [[null, ''], [['log', 'ERROR', 'rejected unsafe iptables rule: '.trim($rule)]]];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$rules = '.var_export($rules, true).';'.<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$rules = '.var_export($rules, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
 foreach ($rules as $rule) {
     $rows[] = operationObserve('pmssTestingStdoutCapture',
         [__NAMESPACE__.'\\networkRunIptables', [$rule]]);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testRunnerPreservesValidCommandsStdoutAndExitLogging(): void
@@ -56,8 +54,7 @@ PHP));
                 $expected[] = [[null, 'Executing: '.$command."\n"], $events];
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$rules = '.var_export($rules, true).';'.<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$rules = '.var_export($rules, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
 foreach ($rules as $rule) {
     foreach ([0, 1, 124] as $status) {
         $GLOBALS['status'] = $status;
@@ -65,15 +62,13 @@ foreach ($rules as $rule) {
             [__NAMESPACE__.'\\networkRunIptables', [$rule]]);
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testParserRejectsCorruptLinesAndRetainsValidNeighbors(): void
     {
         $this->assertSame(array_fill(0, 24, [['-A INPUT -j DROP', self::RULE, self::RULE], []]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
 $rule = '-A OUTPUT -j ACCEPT';
 foreach (['', 'iptables ', 'sbin/iptables ', '/sbin/iptables '] as $prefix) {
     $line = $prefix.$rule;
@@ -84,7 +79,6 @@ foreach (['', 'iptables ', 'sbin/iptables ', '/sbin/iptables '] as $prefix) {
         $rows[] = operationObserve(__NAMESPACE__.'\\networkParseMonitoringCommands', [$raw]);
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

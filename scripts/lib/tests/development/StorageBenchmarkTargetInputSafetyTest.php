@@ -91,8 +91,7 @@ function is_writable($path) {
     return observe(['writable', $path], array_key_exists(4, $GLOBALS['case']) ? $GLOBALS['case'][4] : true, 'writable');
 }
 PHP)
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
+            .'$cases = '.var_export($cases, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
 // Surface notices as failures, including accidental indexing of an empty target.
 \PMSS\Testing\ProcessFixture\warningsThrow();
 foreach ($cases as $case) {
@@ -101,7 +100,6 @@ foreach ($cases as $case) {
     $rows[] = [$result, $error, $events];
 }
 restore_error_handler();
-echo json_encode($rows);
-PHP);
+PHP));
     }
 }

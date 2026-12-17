@@ -15,14 +15,12 @@ class RuntimeFileIdentityLifetimeSafetyTest extends FunctionObservationTestCase
             [false, null, true, ['safe', 'fstat'], false],
             [false, null, true, ['safe', 'fstat', 'stat'], false],
             [false, null, true, ['fstat'], false],
-        ], $this->observe(<<<'PHP'
-$rows = [];
+        ], $this->observe($this->pmssObservationRowsSource(<<<'PHP'
 foreach ([[false, 'safe'], [false, 'fstat'], [false, 'stat'], [true, 'fstat']] as [$supplied, $phase]) {
     $GLOBALS['retireAt'] = $phase;
     $rows[] = check($supplied);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testProbeFaultsRetainIdentityAndCallerOwnedSurvivors(): void
@@ -33,8 +31,7 @@ PHP));
                 foreach ([true, false] as $live) $expected[] = [null, null, true, $events, $live];
             }
         }
-        $this->assertSame($expected, $this->observe(<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->observe($this->pmssObservationRowsSource(<<<'PHP'
 foreach ([\RuntimeException::class, \Error::class] as $kind) {
     foreach ([[false, 'safe'], [false, 'fstat'], [false, 'stat'], [true, 'fstat']] as [$supplied, $phase]) {
         foreach ([null, $phase] as $retireAt) {
@@ -44,8 +41,7 @@ foreach ([\RuntimeException::class, \Error::class] as $kind) {
         }
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testLiveStreamsKeepMatchingMetadataAndSuppliedSnapshotPolicy(): void
@@ -58,8 +54,7 @@ PHP));
                 $expected[] = [$match, $metadata, true, $supplied ? ['fstat'] : ['safe', 'fstat', 'stat'], true];
             }
         }
-        $this->assertSame($expected, $this->observe(<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->observe($this->pmssObservationRowsSource(<<<'PHP'
 foreach ([false, true] as $supplied) {
     foreach ([[['dev' => 7, 'ino' => 19], ['dev' => 7, 'ino' => 19]],
         [['dev' => 7, 'ino' => 19], ['dev' => 7, 'ino' => 20]],
@@ -69,8 +64,7 @@ foreach ([false, true] as $supplied) {
         $rows[] = check($supplied);
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Both independently delivered copies must satisfy the same lifetime assertions. */

@@ -33,16 +33,14 @@ PHP);
             [PHP_INT_MIN, false], [PHP_INT_MAX, false]];
         $expected = [];
         foreach ($cases as [, $regular]) $expected = array_merge($expected, [$regular], array_fill(0, 10, false));
-        $this->assertCopiesSame($expected, '$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
+        $this->assertCopiesSame($expected, '$cases = '.var_export($cases, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as [$mode]) {
     // Only the native integer one can establish the existing single-link policy.
     foreach ([1, 0, 2, -1, null, false, true, 1.0, '1', [], [1]] as $links) {
         $rows[] = $predicate(['mode' => $mode, 'nlink' => $links]);
     }
 }
-echo json_encode($rows);
-PHP);
+PHP));
     }
 
     public function testReadersRefuseBeforeAcquisitionOrCloseRejectedOpenedMetadata(): void

@@ -63,8 +63,7 @@ function pmssJsonEncodeSafe($payload) {
 }
 PHP, \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS)
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
+            .'$cases = '.var_export($cases, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as [$case, $fault])
 foreach (caseKinds([$fault => 'fixture failure'], $fault !== '') as $type) {
     $GLOBALS['case'] = $case;
@@ -74,7 +73,6 @@ foreach (caseKinds([$fault => 'fixture failure'], $fault !== '') as $type) {
     $rows[] = [$result, $output, $caught === ($GLOBALS['faults'][$fault] ?? null),
         (bool) \pmssTestingStreamLeaksClose([$GLOBALS['handle']]), $GLOBALS['events']];
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

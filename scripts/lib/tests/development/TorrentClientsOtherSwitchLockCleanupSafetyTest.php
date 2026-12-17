@@ -46,8 +46,7 @@ function fclose($handle) {
     return step('close', $GLOBALS['mode'] !== 'cleanup-false');
 }
 PHP
-        , \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS).<<<'PHP'
-$rows = [];
+        , \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS).$this->pmssObservationRowsSource(<<<'PHP'
 foreach (['deluge', 'transmission', 'rtorrent'] as $client) foreach ([false, true] as $legacy) {
     $prefix = $legacy ? ['open', 'lock'] : ['acquire'];
     $before = array_merge($prefix, ['readlink', 'resolve', 'read-lastRun'], $client === 'rtorrent' ? ['rc-check'] : [], ['backup', 'stop', 'repoint', 'write-lastRun', 'start']);
@@ -86,7 +85,6 @@ foreach (['deluge', 'transmission', 'rtorrent'] as $client) foreach ([false, tru
         $rows[] = [$status, true, false, $trace] === [$result['status'] ?? null, $caught === $expectedError, $live, $GLOBALS['events']];
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

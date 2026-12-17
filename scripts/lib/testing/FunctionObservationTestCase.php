@@ -7,6 +7,12 @@ require_once __DIR__.'/processFixture.php';
 
 abstract class FunctionObservationTestCase extends TestCase
 {
+    /** Keep row scenarios in child top-level scope so shims still observe their globals. */
+    protected function pmssObservationRowsSource(string $scenario): string
+    {
+        return '$rows = [];'."\n".$scenario."\necho json_encode(\$rows);";
+    }
+
     /** Preserve setup, substitutions and strict exports; an empty list omits observation imports. */
     protected function pmssObservationFunctionsFixture(string $namespace, array $names, string $shims,
         array $functions = ['observe', 'operationObserve'], array $replacements = [], bool $strict = false): string

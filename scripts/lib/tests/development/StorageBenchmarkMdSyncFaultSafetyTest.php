@@ -55,15 +55,13 @@ class StorageBenchmarkMdSyncFaultSafetyTest extends FunctionObservationTestCase
             $expected[] = [$idle, array_merge(self::PREFLIGHT_EVENTS, self::SCAN_EVENTS,
                 [['append', '/fixture/evidence.jsonl', $entry]])];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$actions = '.var_export($actions, true).';'.<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$actions = '.var_export($actions, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
 foreach ($actions as $action) {
     caseStart([], null);
     $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkIdlePreflight',
         ['/fixture/evidence.jsonl', ['run_id' => 'fixture'], '/fixture/target', 100, 85]);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Capture both throwable families using the existing fixture primitives. */

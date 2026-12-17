@@ -39,8 +39,7 @@ function pmssReplaceAccountFile($user, $home, $path, $content, $mode, $legacy) {
     $GLOBALS['bytes'] = $content;
     return $GLOBALS['published'] = true;
 }
-PHP, ['observe']).<<<'PHP'
-$rows = [];
+PHP, ['observe']).$this->pmssObservationRowsSource(<<<'PHP'
 foreach (['fresh', 'existing', 'nonroot', 'parent-unreadable', 'occupied',
     'mode', 'owner', 'group', 'invalid-mode', '.rclonePort', '.qbittorrentPort'] as $case) {
     $GLOBALS['managed'] = $case[0] === '.';
@@ -54,8 +53,7 @@ foreach (['fresh', 'existing', 'nonroot', 'parent-unreadable', 'occupied',
     $ok = pmssNetworkPortFileWrite($path, 25001, 1024, 65500, $case === 'invalid-mode' ? -1 : 0640);
     $rows[$case] = [$ok, $GLOBALS['published'], $GLOBALS['bytes'], $GLOBALS['events']];
 }
-echo json_encode($rows);
-PHP);
+PHP));
         $this->assertSame(11, count($rows));
         $opened = '/proc/self/fd/73';
         foreach ($rows as $case => $row) {

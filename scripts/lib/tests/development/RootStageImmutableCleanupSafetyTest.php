@@ -87,8 +87,7 @@ function unlink($path) { return caseObserve('unlink'); }
 function rmdir($path) { return caseObserve('rmdir'); }
 PHP
             , ['caseObserve', 'caseKinds', 'caseFaultKeys', 'operationCaptureAndClose', 'pipeOpen'])
-            .'$cases = '.var_export(array_keys($cases), true).';'.<<<'PHP'
-$rows = [];
+            .'$cases = '.var_export(array_keys($cases), true).';'.$this->pmssObservationRowsSource(<<<'PHP'
 $GLOBALS['old'] = ['dev' => 7, 'ino' => 11, 'mode' => 0100640, 'nlink' => 1];
 $GLOBALS['new'] = ['dev' => 7, 'ino' => 19, 'mode' => 0100640, 'nlink' => 1];
 foreach ($cases as $case) {
@@ -101,7 +100,6 @@ foreach ($cases as $case) {
             $GLOBALS['events'], $GLOBALS['toggles'], $failure, $live];
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

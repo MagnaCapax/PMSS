@@ -74,14 +74,12 @@ PHP));
                 }
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixtureScript().'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixtureScript().'$cases = '.var_export($cases, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as [$hasPgid, $pgid, $result]) {
     $events = [];
     $rows[] = [pmssRootGuardSignal(201, 9), $events];
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testSignalAndLoggerFaultsStopTheAuditAtTheOriginalBoundary(): void

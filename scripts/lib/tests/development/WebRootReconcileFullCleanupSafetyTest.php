@@ -97,8 +97,7 @@ function pmssUserWebRootMigrationLog($user, $logger, $message) {
 }
 PHP
             , ['caseObserve', 'caseKinds'])
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
+            .'$cases = '.var_export($cases, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as [$case, $phases]) {
     foreach (caseKinds($phases) as $kind) {
         $GLOBALS['owned'] = $GLOBALS['published'] = false; $GLOBALS['message'] = null;
@@ -112,7 +111,6 @@ foreach ($cases as [$case, $phases]) {
             $GLOBALS['message'], $stats['files_restored'], $caught === $expectedFault];
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

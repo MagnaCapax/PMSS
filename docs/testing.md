@@ -1,5 +1,15 @@
 # Testing Orchestration
 
+Twenty-six reflected-function observation suites share
+`FunctionObservationTestCase::pmssObservationRowsSource()` for forty-two row
+initialization and JSON output envelopes. The assembler returns child source;
+scenario variables retain top-level scope for namespace shims, and scenario
+statements, assertions and warning policies stay local. Custom result projections
+and post-output cleanup keep their existing envelopes. Production runtime LOC
+delta: 0; test PHP delta: -78; behavior concepts delta: 0; envelope implementations:
+42 → 1. Devbox checks changed-file PHP syntax and source preservation only;
+execution stays on the testing VM/CI.
+
 Fifteen input-observation suites share `pmssTestingCaseRowsSource()` from
 `scripts/lib/testing/outputFixture.php` for twenty-one exported case-table loops
 and JSON envelopes. Bindings remain in child top-level scope so observation shims

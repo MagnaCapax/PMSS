@@ -63,15 +63,13 @@ function is_file($path) {
     if (\is_link($path)) throw new \RuntimeException('Unexpected symlink target probe');
     return \is_file($path);
 }
-PHP, []).'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
+PHP, []).'$cases = '.var_export($cases, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as [$home, $dryRun]) {
     $GLOBALS['events'] = []; $GLOBALS['dryRun'] = $dryRun;
     pmssUserTransferRequestRtorrentRestart($home, 'fixtur01');
     $rows[] = $GLOBALS['events'];
 }
-echo json_encode($rows);
-PHP));
+PHP)));
         foreach ($cases as [$home]) {
             if (is_link($home.'/.rtorrentDisable') || is_file($home.'/.rtorrentDisable')) {
                 $this->assertSame('pending', file_get_contents($home.'/www/.rtorrentRestart'));

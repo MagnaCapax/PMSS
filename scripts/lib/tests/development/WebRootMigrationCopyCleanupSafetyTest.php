@@ -105,8 +105,7 @@ function pmssUserWebRootMigrationLog($user, $logger, $message) {
     observe('log');
 }
 PHP, \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS)
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
+            .'$cases = '.var_export($cases, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as [$case, $phases]) {
     foreach (caseKinds($phases) as $kind) {
         $GLOBALS['case'] = $case;
@@ -117,7 +116,6 @@ foreach ($cases as [$case, $phases]) {
             $caught === ($phases === [] ? null : end($GLOBALS['faults']))];
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

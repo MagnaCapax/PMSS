@@ -13,25 +13,21 @@ class PrivateTempMutationEvidenceSafetyTest extends FunctionObservationTestCase
             array_fill(0, 16, [null, 'file', ['allocate', 'unlink', 'cleanup-check', 'unlink']]),
             array_fill(0, 16, [null, 'foreign-directory', ['allocate', 'unlink', ['mkdir', 0700], 'cleanup-check']]),
             array_fill(0, 16, [null, null, ['allocate', 'unlink', ['mkdir', 0700], 'link', ['chmod', 0700], 'rmdir']])
-        ), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        ), $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
 $values = [false, null, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1', 'true', [], [true], new \stdClass()];
 foreach (['unlink', 'mkdir', 'chmod'] as $phase) {
     foreach ($values as $value) $rows[] = mutationObserve($phase, $value);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testNativeSuccessPreservesModeScopeChecksAndOwnershipTransfer(): void
     {
         $this->assertSame(array_fill(0, 3, ['/fixture/pmss-temp-token', 'directory',
             ['allocate', 'unlink', ['mkdir', 0700], 'link', ['chmod', 0700], 'verify']]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
 foreach (['unlink', 'mkdir', 'chmod'] as $phase) $rows[] = mutationObserve($phase, true);
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testMutationThrowablesRetainCleanupAndOriginalIdentity(): void
@@ -42,8 +38,7 @@ PHP));
             [null, ['allocate', 'unlink', ['mkdir', 0700], 'link', ['chmod', 0700], 'rmdir']]] as [$node, $events]) {
             $expected = array_merge($expected, array_fill(0, 2, [null, true, $node, $events]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
 foreach (['unlink', 'mkdir', 'chmod'] as $phase) {
     foreach (caseKinds([$phase => 'mutation fault']) as $type) {
         $GLOBALS['node'] = 'file';
@@ -53,8 +48,7 @@ foreach (['unlink', 'mkdir', 'chmod'] as $phase) {
         $rows[] = [$result, $caught === $GLOBALS['faults'][$phase], $GLOBALS['node'], $events];
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Intercept scripts/lib/runtime/filesystemTemp.php mutations without filesystem operations. */
