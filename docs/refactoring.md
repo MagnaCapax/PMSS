@@ -1,5 +1,13 @@
 # Refactoring Guidelines
 
+Hostname validation in `runtime/filesystemHost.php` requires the IPv4 filter to
+return the exact input string before accepting its match. Malformed observations
+return the existing `false` result before DNS matching; native IPv4 allowance,
+DNS grammar, probe order and observation throwables remain unchanged (ADR 0167).
+`RuntimeHostnameMatcherSafetyTest` covers malformed filter results alongside its
+existing native-result and fault scenarios without host access. Tests run on the
+testing machine; devbox verification checks changed-file PHP syntax only.
+
 The 2026-12-17 DRY scan inventoried 5,593 tracked paths and compared 2,532
 first-party source paths, including extensionless commands. Thirteen runtime,
 cgroup and storage observation suites now reuse `TextContainerTestCase` for

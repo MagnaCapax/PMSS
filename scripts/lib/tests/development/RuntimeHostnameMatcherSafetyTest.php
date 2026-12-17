@@ -63,6 +63,22 @@ echo json_encode($failures);
 PHP));
     }
 
+    public function testMalformedIpv4EvidenceCannotAuthorizeOrFallThroughToHostnameMatching(): void
+    {
+        // Failed IPv4 observations must not certify either an address or an invalid DNS name.
+        $this->assertSame(array_fill(0, 48, [false, ['space', 'ipv4']]),
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$rows = [];
+foreach ([null, true, 0, 1, -1, 0.0, 1.0, '', '192.0.2.2', [], ['192.0.2.1'], new \stdClass()] as $result) {
+    $GLOBALS['results'] = ['ipv4' => $result];
+    foreach (['192.0.2.1', 'node/example.test'] as $hostname) {
+        foreach ([true, false] as $allow) $rows[] = hostnameObserve($hostname, $allow);
+    }
+}
+echo json_encode($rows);
+PHP));
+    }
+
     public function testShortCircuitOrderAndNativeMatchesStayUnchanged(): void
     {
         $this->assertSame([[false, []], [false, ['space']], [false, ['space']],
@@ -92,7 +108,10 @@ PHP));
             \pmssTestingMatcherResultSource('array_key_exists($phase, $GLOBALS[\'results\'])', '$GLOBALS[\'results\'][$phase]',
                 '$phase = $pattern === \'/\\s/\' ? \'space\' : \'shape\'; observe($phase);').<<<'PHP'
 $GLOBALS['results'] = [];
-function filter_var($value, $filter, $flags) { observe('ipv4'); return \filter_var($value, $filter, $flags); }
+function filter_var($value, $filter, $flags) {
+    observe('ipv4');
+    return array_key_exists('ipv4', $GLOBALS['results']) ? $GLOBALS['results']['ipv4'] : \filter_var($value, $filter, $flags);
+}
 function hostnameObserve($hostname = 'node.example.test', $allow = true) {
     return operationObserve(__NAMESPACE__.'\\pmssHostnameIsValid', [$hostname, $allow]);
 }

@@ -35,7 +35,9 @@ function pmssHostnameIsValid(string $hostname, bool $allowIpv4 = true): bool
 {
     // Matcher failure cannot certify whitespace absence or an accepted hostname shape.
     if ($hostname === '' || preg_match('/\s/', $hostname) !== 0 || strlen($hostname) > 253) return false;
-    if (filter_var($hostname, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false) return $allowIpv4;
+    $ipv4 = filter_var($hostname, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4);
+    // Only the unchanged native string can establish an IPv4 match; malformed evidence fails closed.
+    if ($ipv4 !== false) return is_string($ipv4) && $ipv4 === $hostname && $allowIpv4;
     if (preg_match('/^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$/', $hostname) !== 1 || strpos($hostname, '..') !== false || $hostname[0] === '.' || substr($hostname, -1) === '.') return false;
     foreach (explode('.', $hostname) as $label) if ($label === '' || strlen($label) > 63 || $label[0] === '-' || substr($label, -1) === '-') return false;
     return true;
