@@ -94,7 +94,15 @@ class AiToolsClaudeLauncherTest extends AiToolsLauncherTestCase
         $this->pmssWriteFile($custom.'/.claude.json', '{"oauthAccount":{}}', 0777);
         $this->assertTrue(\pmssAiClaudeState($env)['configChoice']);
         $this->assertFalse(file_exists($custom.'/settings.json'));
-        $this->pmssAssertRepoFileContainsString('scripts/lib/update/apps/templates/pmssAiLaunch/common.php', '@fileowner($file) !== $uid');
+        // A key file that another account owns is never read: the same file seen by an account with another uid defers.
+        $owned = function (int $shift) use ($home): bool {
+            $script = 'namespace KeyOwnerFixture; function posix_geteuid() { return \posix_geteuid() + (int) \getenv("FIXTURE_SHIFT"); } '
+                .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apps/templates/pmssAiLaunch/common.php', 'KeyOwnerFixture')
+                .' echo json_encode(pmssAiAccountKeyState(["HOME" => getenv("FIXTURE_HOME")])["keyFileValid"]);';
+            return trim($this->pmssRunInlinePhp($script, ['FIXTURE_SHIFT' => (string) $shift, 'FIXTURE_HOME' => $home])) === 'true';
+        };
+        $this->assertTrue($owned(0), 'the account that owns the key file reads it');
+        $this->assertFalse($owned(1), 'another account does not');
     }
 
     public function testOldSymlinkLayoutConverges(): void

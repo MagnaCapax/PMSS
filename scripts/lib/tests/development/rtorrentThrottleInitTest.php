@@ -68,6 +68,15 @@ class RtorrentThrottleInitTest extends TestCase
         $customConfig = $this->pmssAssertRepoFileContainsAndOmitsStrings('etc/skel/.rtorrent.rc.custom', [], ['initplugins.php']);
         $this->assertSame(1, substr_count($customConfig,
             'schedule2 = throttle_init,5,0,"execute.nothrow=sh,-c,php ~/.rtorrentThrottleInit.php& exit 0"'));
+
+        // The skeleton update delivers the helper to an account that already exists.
+        $home = $this->pmssMakeTempDir('pmss-throttle-delivery-home-');
+        $skeleton = $this->pmssMakeTempDir('pmss-throttle-delivery-skel-');
+        $this->pmssEnsureDir($home.'/fixtur01');
+        $this->pmssWriteFile($skeleton.'/.rtorrentThrottleInit.php', $this->pmssReadRepoFile('etc/skel/.rtorrentThrottleInit.php'));
+        $this->pmssRunInlinePhp('require '.var_export($this->pmssRepoPath('scripts/lib/update.php'), true).'; require '.var_export($this->pmssRepoPath('scripts/lib/update/users.php'), true)
+            .'; pmssUserApplySkeletonFiles(["user" => "fixtur01", "home" => getenv("PMSS_HOME_DIR")."/fixtur01"]);', ['PMSS_HOME_DIR' => $home, 'PMSS_SKEL_DIR' => $skeleton], '2>&1');
+        $this->assertSame($this->pmssReadRepoFile('etc/skel/.rtorrentThrottleInit.php'), $this->pmssReadFileOrEmpty($home.'/fixtur01/.rtorrentThrottleInit.php'));
     }
 
     /** Build a customer-home fixture with a narrow throttle plugin stub. */

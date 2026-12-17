@@ -477,12 +477,23 @@ FIXTURE;
         $this->pmssWriteFile($temp.'/source/dist/client/index.html', '<h1>Agentboard</h1>');
         $archive = $temp.'/release.tar.gz';
         $this->pmssCreateTarGzArchive($archive, $temp.'/source', ['agentboard', 'dist/client']);
+        // Restoring the archive's owners needs root, which the testing account is not: a tar that records how it is called
+        // shows the extraction asks for neither the archive's owners nor its modes.
+        $calls = $temp.'/tar-calls';
+        $tar = trim($this->pmssRunShellCommand('command -v tar'));
+        $this->assertTrue($tar !== '' && $tar[0] === '/', 'tar is installed');
+        $this->pmssWriteExecutableFile($temp.'/bin/tar', "#!/bin/sh\nprintf '%s\\n' \"\$*\" >> ".escapeshellarg($calls)."\nexec ".escapeshellarg($tar)." \"\$@\"\n");
 
-        $this->assertTrue(\pmssPikkumiesAgentboardArchiveInstall($archive, 'v1', hash_file('sha256', $archive), $temp.'/installed', posix_geteuid()));
+        $installed = false;
+        $this->pmssWithPathPrefix($temp.'/bin', function () use ($archive, $temp, &$installed): void {
+            $installed = \pmssPikkumiesAgentboardArchiveInstall($archive, 'v1', hash_file('sha256', $archive), $temp.'/installed', posix_geteuid());
+        });
+        $this->assertTrue($installed);
 
         $this->assertTrue(is_file($temp.'/installed/v1/agentboard'), 'the release is installed');
         $this->assertFalse(file_exists($marker), 'the installer never runs the downloaded binary');
-        // Restoring the archive's owners needs root, which the testing account is not: this flag stays a source check.
-        $this->pmssAssertRepoFileContainsString('scripts/lib/update/apps/pikkumiesAgentboard.php', '--no-same-owner --no-same-permissions');
+        $extractions = array_values(array_filter(explode("\n", $this->pmssReadFileOrEmpty($calls)), static function (string $call): bool { return strpos($call, ' -xzf ') !== false || strpos($call, '-xzf ') === 0; }));
+        $this->assertSame(1, count($extractions), 'the archive is extracted once');
+        $this->assertStringContainsAllStrings(['--no-same-owner', '--no-same-permissions'], $extractions[0]);
     }
 }

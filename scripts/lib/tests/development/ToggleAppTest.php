@@ -800,6 +800,20 @@ PHP
             $this->assertStringNotContainsString('map-urlpath', $proxy);
         }
         $this->pmssAssertRepoFileContainsString('etc/seedbox/config/root.cron', 'checkToggleApps.php');
+
+        // The skeleton update delivers the endpoints, their runtime and the catalog to an account that already exists.
+        $files = ['www/slskd.php', 'www/copyparty.php', 'www/toggleApp.php', 'www/toggleAppRuntime.php', 'www/toggleAppCatalog.php', 'www/configureAppOwnerSettings.php'];
+        $home = $this->pmssMakeTempDir('pmss-toggle-delivery-home-');
+        $skeleton = $this->pmssMakeTempDir('pmss-toggle-delivery-skel-');
+        $this->pmssEnsureDir($home.'/fixtur02');
+        foreach ($files as $file) {
+            $this->pmssWriteFile($skeleton.'/'.$file, $this->pmssReadRepoFile('etc/skel/'.$file));
+        }
+        $this->pmssRunInlinePhp('require '.var_export($this->pmssRepoPath('scripts/lib/update.php'), true).'; require '.var_export($this->pmssRepoPath('scripts/lib/update/users.php'), true)
+            .'; pmssUserApplySkeletonFiles(["user" => "fixtur02", "home" => getenv("PMSS_HOME_DIR")."/fixtur02"]);', ['PMSS_HOME_DIR' => $home, 'PMSS_SKEL_DIR' => $skeleton], '2>&1');
+        foreach ($files as $file) {
+            $this->assertSame($this->pmssReadRepoFile('etc/skel/'.$file), $this->pmssReadFileOrEmpty($home.'/fixtur02/'.$file), $file.' is delivered to an existing account');
+        }
     }
 
     public function testSiblingProxyConflictPreventsSecuredMarker(): void

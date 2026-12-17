@@ -2,10 +2,13 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../fixtures/TerminateUserFlowTrait.php';
 
 /** Lock removal decisions and audit bytes without touching account paths or services. */
 class TerminationCleanupCharacterizationTest extends LibraryFixtureTestCase
 {
+    use TerminateUserFlowTrait;
+
     public function testRacedLingerCleanupPreservesLiveAccountsAndCompletionGuards(): void
     {
         $call = ['user1234', 'remove_stale_linger', '/var/lib/systemd/linger/user1234', false];
@@ -51,12 +54,13 @@ foreach (['', '../user1234', "user1234\0other", 'user1234/other', 'user1234;othe
 echo json_encode($results);
 PHP));
 
-        // Keep the cleanup outside the initial account-only phase, including resumes.
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/terminateUser.php', [
-            'pmssTerminateUserFinalRemovalSteps($username, $uid, $killUserCommand)',
-            'pmssTerminateUserClearLinger($username, $dryRun);',
-            'pmssTerminateUserCompletion($username, $purgePaths, $purgeResults, $dryRun)',
-        ]);
+        // The cleanup runs once, after the final removal steps and not in the initial account-only phase, including on a resumed run.
+        foreach (['normal', 'resume'] as $scenario) {
+            $flow = $this->pmssRunTerminateFlow(['--confirm', 'fixtur01'], $scenario);
+            $this->assertSame(0, $flow['rc'], $flow['out']);
+            $this->assertSame(1, count(array_filter($flow['events'], static function (array $event): bool { return $event[0] === 'linger'; })), $scenario);
+            $this->assertTrue($this->pmssTerminateFlowPosition($flow, 'linger') > $this->pmssTerminateFlowPosition($flow, 'userdel_groupdel_final'), $scenario);
+        }
     }
 
     public function testPortValidationRetainsExistingValuesAndWarningPayloads(): void
@@ -143,10 +147,12 @@ PHP));
             .' $out[] = [pmssTerminateUserClearIopsBudgetState(\'user1234\', $dry, '.var_export($root, true).'), $calls]; }'
             .' try { pmssTerminateUserClearIopsBudgetState(\'../user1234\', false); } catch (\InvalidArgumentException $e) { $out[] = $e->getMessage(); }'
             .' echo json_encode($out);'));
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/terminateUser.php', [
-            'pmssTerminateUserFinalRemovalSteps($username, $uid, $killUserCommand)',
-            'pmssTerminateUserClearIopsBudgetState($username, $dryRun);',
-            'pmssTerminateUserCompletion($username, $purgePaths, $purgeResults, $dryRun)',
-        ]);
+        // The termination flow clears it once the final removal steps have run, and in a dry run only reports it.
+        foreach ([['--confirm', 'fixtur01'], ['--dry-run', '--confirm', 'fixtur01']] as $arguments) {
+            $flow = $this->pmssRunTerminateFlow($arguments);
+            $this->assertSame(0, $flow['rc'], $flow['out']);
+            $this->assertSame(['iops_state', $arguments[0] === '--dry-run'], $flow['events'][$this->pmssTerminateFlowPosition($flow, 'iops_state')]);
+            $this->assertTrue($this->pmssTerminateFlowPosition($flow, 'iops_state') > $this->pmssTerminateFlowPosition($flow, 'userdel_groupdel_final'));
+        }
     }
 }

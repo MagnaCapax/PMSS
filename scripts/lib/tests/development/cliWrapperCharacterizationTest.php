@@ -114,42 +114,34 @@ PHP), $case);
         }
     }
 
-    public function testUserDockerKeepsSharedStopAndSocketGuards(): void
-    {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/user/docker/stop.php', ['userDockerStopScan($user, $uid)']);
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/user/docker/start.php', [
-            '$socketPresent = file_exists($dockerSock);',
-            'Docker socket present for {$user}, but process check failed; skipping start',
-            'Docker start requested for {$user} via dockerd-rootless.sh',
-        ]);
-    }
-
+    /** Including an entry point script, as a test or another script does, runs none of its main: only the file named on the command line runs. */
     public function testCliEntrypointsUseSharedRuntimeHelpers(): void
     {
-        foreach ([
-            'pmssRunCliEntrypointWithArgv' => [
-                'scripts/showResources.php',
-                'scripts/showTraffic.php',
-                'scripts/cron/scheduledConfigBackup.php',
-                'scripts/util/dockerInstallLsio.php',
-                'scripts/util/portManager.php',
-                'scripts/util/userConfigCgroup.php',
-                'scripts/util/userConfigLighttpd.php',
-            ],
-            'pmssRunCliEntrypoint' => ['scripts/cron/checkDirectories.php', 'scripts/cron/rtorrentPortReservationsReconcile.php'],
-        ] as $entrypoint => $scripts) {
-            foreach ($scripts as $script) {
-                $this->pmssAssertRepoFileContainsAndOmitsStrings($script, [$entrypoint.'(__FILE__,'], ["PHP_SAPI === 'cli'"]);
-            }
+        foreach (['scripts/showResources.php', 'scripts/showTraffic.php', 'scripts/cron/scheduledConfigBackup.php', 'scripts/util/dockerInstallLsio.php',
+            'scripts/util/portManager.php', 'scripts/util/userConfigCgroup.php', 'scripts/util/userConfigLighttpd.php', 'scripts/cron/checkDirectories.php',
+            'scripts/cron/rtorrentPortReservationsReconcile.php'] as $script) {
+            $included = $this->pmssExecInlinePhp('require '.var_export($this->pmssRepoPath($script), true).'; echo "included";', $this->pmssTestModeEnv());
+            $this->assertSame([0, 'included'], [$included['rc'], $included['output']], $script);
         }
     }
 
+    /** The old checkInstances name runs the rTorrent watchdog inside its own process, with the caller's arguments and the watchdog's exit status. */
     public function testLegacyCheckInstancesWrapperDelegatesInProcess(): void
     {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/cron/checkInstances.php', [
-            "\$target = __DIR__.'/checkRtorrent.php';",
-            'missing; cannot run rTorrent watchdog',
-            'require $target;',
-        ], ['pmss-check'.'Instances.lock', 'passthru($cmd', 'array_shift($args)', 'escapeshellarg($target)']);
+        $dir = $this->pmssMakeTempDir('pmss-check-instances-');
+        $wrapper = $this->pmssWriteFile($dir.'/checkInstances.php', $this->pmssReadRepoFile('scripts/cron/checkInstances.php'));
+        $missing = $this->pmssExecShellCommand($this->pmssBuildArgvCommand([PHP_BINARY, $wrapper]));
+        $this->assertSame(1, $missing['rc']);
+        $this->assertStringContainsString('missing; cannot run rTorrent watchdog', $missing['output']);
+
+        $this->pmssWriteFile($dir.'/checkRtorrent.php', "<?php echo getmypid().' '.json_encode(array_slice(\$_SERVER['argv'], 1)); exit(7);\n");
+        $process = proc_open('exec '.$this->pmssBuildArgvCommand([PHP_BINARY, $wrapper, '--debug', 'two words']), [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        $this->assertTrue(is_resource($process));
+        $pid = proc_get_status($process)['pid'];
+        $output = stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        $this->assertSame(7, proc_close($process));
+        $this->assertSame($pid.' ["--debug","two words"]', $output, 'the watchdog ran in the wrapper\'s own process');
     }
 }

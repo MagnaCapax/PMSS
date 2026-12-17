@@ -100,7 +100,7 @@ class AiToolsCodexLauncherTest extends AiToolsLauncherTestCase
         $this->assertSame($uid, fileowner($launcher));
         $this->assertSame($uid, fileowner($binary));
         $this->assertSame($gid, filegroup($stub));
-        $this->pmssAssertRepoFileContainsString('scripts/lib/update/apps/aiTools/codexInstall.php', "['-o', 'root', '-g', 'root', '-m', '0755'");
+        $this->assertInstalledAsRootWithMode0755();
         $this->assertFalse(\pmssAiToolsCodexInstallNeeded($binary, $launcher, $stub, $source, false));
         $this->assertTrue(\pmssAiToolsCodexInstallNeeded($binary, $launcher, $stub, $source, true));
         $this->pmssWriteFile($launcher, 'stale');
@@ -118,5 +118,30 @@ class AiToolsCodexLauncherTest extends AiToolsLauncherTestCase
             'exec /opt/pmss/ai-tools/codex/codex-'.\PMSS_AI_CODEX_TAG.' "$@"',
             \pmssAiToolsCodexStub()
         );
+    }
+
+    /** The installer runs as root and installs the binary root-owned and read-only for everyone else; the commands are recorded, not run. */
+    private function assertInstalledAsRootWithMode0755(): void
+    {
+        $stubs = <<<'PHP'
+$GLOBALS['steps'] = [];
+function pmssAiToolsCodexInstallNeeded() { return true; }
+function runStep($label, $command) { $GLOBALS['steps'][$label] = $command; return 0; }
+function pmssPinnedRemoteArtifactTempFileUse($label, $url, $hash, $use) { return $use('/fixture/archive.tar.gz'); }
+function pmssCreatePrivateTempDir($prefix) { return '/fixture/download'; }
+function tempnam($directory, $prefix) { return $directory.'/.pmss-codex-fixture'; }
+function rename($from, $to) { return true; }
+function pmssAiToolsFilesPublish() {}
+function php_uname($mode) { return '6.1'; }
+function unlink($path) { return true; }
+function rmdir($path) { return true; }
+PHP;
+        $script = 'namespace CodexInstallFixture; require_once '.var_export($this->pmssRepoPath('scripts/lib/update/apps/aiToolsCodex.php'), true).'; require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime/commandShell.php'), true).';'
+            .$stubs.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apps/aiTools/codexInstall.php', 'CodexInstallFixture')
+            .'pmssAiToolsCodexInstall(true, false, true, function ($message) {}); echo json_encode($GLOBALS["steps"]);';
+        $run = $this->pmssExecInlinePhp($script);
+        $this->assertSame(0, $run['rc'], $run['output']);
+        $steps = $this->pmssDecodeJsonArray($run['output']);
+        $this->assertSame(1, preg_match("/^'?install'? '-o' 'root' '-g' 'root' '-m' '0755' '[^']+' '[^']+'\$/", $steps['Installing Codex CLI binary'] ?? ''), implode("\n", $steps));
     }
 }
