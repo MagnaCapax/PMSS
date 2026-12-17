@@ -373,10 +373,8 @@ class UserTrafficStateHelpersTest extends TestCase
         foreach ([
             ['combined', "5\n", "2GiB\n", ['limitGiB' => 5, 'bonusGiB' => 2, 'effectiveLimitGiB' => 7, 'limitKnown' => true]],
             ['bonus-only', null, "9\n", ['limitGiB' => 0, 'bonusGiB' => 9, 'effectiveLimitGiB' => 0, 'limitKnown' => false]],
-            // #945 fairness clamp: tenant-inflated bonus above the root-owned base is
-            // bounded to the base (effective cannot exceed 2x sanctioned limit).
-            ['bonus-clamped-to-base', "5\n", "20\n", ['limitGiB' => 5, 'bonusGiB' => 5, 'effectiveLimitGiB' => 10, 'limitKnown' => true]],
-            // At-base bonus is honored unchanged (clamp is > not >=).
+            // A display value: a bonus above the base is shown as the enforcer applies it (ADR 0213).
+            ['bonus-above-base', "5\n", "20\n", ['limitGiB' => 5, 'bonusGiB' => 20, 'effectiveLimitGiB' => 25, 'limitKnown' => true]],
             ['bonus-at-base', "5\n", "5\n", ['limitGiB' => 5, 'bonusGiB' => 5, 'effectiveLimitGiB' => 10, 'limitKnown' => true]],
         ] as [$name, $limitPayload, $bonusPayload, $expected]) {
             $limitPath = $this->tempDir.'/traffic-limit-'.$name;

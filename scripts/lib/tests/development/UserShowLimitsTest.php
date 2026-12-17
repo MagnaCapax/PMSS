@@ -74,7 +74,7 @@ final class UserShowLimitsTest extends TestCase
         $this->assertSame(25.0, $this->metric($data, 'memory', 'memory pressure')['value']);
         $this->assertSame(null, $this->metric($data, 'processes', 'processes')['limit']);
         $this->assertSame(null, $this->metric($data, 'cpu', 'CPU quota enforced')['value']);
-        $this->assertSame(21474836480.0, $this->metric($data, 'traffic', 'upload past 30 days')['limit']);
+        $this->assertSame(32212254720.0, $this->metric($data, 'traffic', 'upload past 30 days')['limit']); // 10 GiB limit + 20 GiB bonus
         $this->pmssAssertArraySubsetSame(['value' => 20971520.0, 'unit' => 'bytes_per_second'], $this->metric($data, 'disk I/O', 'IOReadBW configured'));
         $this->assertSame('bytes_per_second', $this->metric($data, 'disk I/O', 'read bps enforced')['unit']);
         $this->assertSame('iops', $this->metric($data, 'disk I/O', 'IOReadIOPS configured')['unit']);

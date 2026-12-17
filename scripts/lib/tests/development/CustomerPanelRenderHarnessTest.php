@@ -258,8 +258,8 @@ class CustomerPanelRenderHarnessTest extends TestCase
                 $unknown = $payload === null || trim($payload) === '' || $payload === 'invalid';
                 $result = $render('welcome.php', ['minBytes' => 1024, 'markers' => ['Traffic · 30 days']]);
 
-                // The fixture's 25 GiB bonus is clamped to the 20 GiB base, as before.
-                $suffix = $unknown ? '' : ($payload === "0\n" ? '<span>out · unlimited</span>' : '<span>of 40 GiB</span>');
+                // The fixture's account has a 25 GiB bonus on top of the 20 GiB limit.
+                $suffix = $unknown ? '' : ($payload === "0\n" ? '<span>out · unlimited</span>' : '<span>of 45 GiB</span>');
                 $this->assertStringContainsAndOmitsStrings(['<div class="h-metric-v">15 GiB'.$suffix.'</div>'],
                     ['Over your monthly traffic limit'], $result['stdout']);
                 if ($unknown) {
