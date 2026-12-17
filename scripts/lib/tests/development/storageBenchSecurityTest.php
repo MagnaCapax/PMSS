@@ -368,10 +368,6 @@ PHP;
 
     private function assertShowPathContains(string $path, string $expected, string $case = ''): void
     {
-        if ($this->isSandbox()) {
-            throw new SkipTest('skip in sandbox');
-        }
-
         $this->assertStringContainsString($expected, $this->pmssRunStorageBenchmarkShowLast($path), $case);
     }
 
@@ -400,7 +396,9 @@ PHP;
         $dir = $this->pmssMakeTempDir('pmss-bench-sec-', 0700);
         $real = $this->pmssWriteFile($dir.'/real.jsonl', json_encode($this->pmssStorageBenchmarkPreflightEntry('r', date('c')))."\n");
         $this->pmssWriteSymlinks($dir, ['link.jsonl' => $real]);
-        $this->assertShowPathContains($dir.'/link.jsonl', 'Storage benchmark (last run)');
+        // The shared log guards refuse a linked log, and the file it points at is still read by its own name.
+        $this->assertShowPathContains($dir.'/link.jsonl', 'No runs found.');
+        $this->assertShowPathContains($real, 'Run ID: r');
     }
 
     public function testDirectoryAsLogPathPrintsNoLog(): void
@@ -443,9 +441,12 @@ PHP;
 
     public function testMalformedUtf8InLabel(): void
     {
-        $label = "bad\x80utf8"; // invalid byte sequence
-        $log = $this->pmssWriteStorageBenchmarkLog(['{"run_id":"x","run_ts":"'.date('c').'","label":"'.$label.'","test":"preflight-idle","ok":true}'], 'pmss-bench-sec-');
-        $this->assertShowPathContains($log, 'Storage benchmark (last run)');
+        $label = "bad\x80utf8"; // invalid byte sequence: the line is not JSON, and the run after it is still read
+        $log = $this->pmssWriteStorageBenchmarkLog([
+            '{"run_id":"x","run_ts":"'.date('c').'","label":"'.$label.'","test":"preflight-idle","ok":true}',
+            $this->pmssStorageBenchmarkPreflightEntry('ok', date('c')),
+        ], 'pmss-bench-sec-');
+        $this->assertShowPathContains($log, 'Run ID: ok');
     }
 
     public function testManyLinesDoNotTimeout(): void
@@ -463,8 +464,10 @@ PHP;
     public function testLeadingBOMInFileIsTolerated(): void
     {
         $log = $this->pmssMakeJsonLogPath('pmss-bench-sec-', 'benchmark-storage.jsonl');
-        $this->pmssAppendFixtureLines($log, ["\xEF\xBB\xBF".json_encode($this->pmssStorageBenchmarkPreflightEntry('bom', date('c')))]);
-        $this->assertShowPathContains($log, 'Storage benchmark (last run)');
+        // A line that starts with a byte order mark is not strict JSON: the reader skips it and reads on.
+        $this->pmssAppendFixtureLines($log, ["\xEF\xBB\xBF".json_encode($this->pmssStorageBenchmarkPreflightEntry('bom', date('c'))),
+            $this->pmssStorageBenchmarkPreflightEntry('ok', date('c', time() + 60))]);
+        $this->assertShowPathContains($log, 'Run ID: ok');
     }
 
     public function testNonexistentPathReportsNicely(): void
