@@ -9,7 +9,7 @@ class RuntimeCommandPipeSelectionSafetyTest extends RuntimeCommandPipeTestCase
     /** Refuse inconsistent counts and foreign, duplicated or retired streams before consuming any selection. */
     public function testSelectionEvidencePreservesCaptureAndCallerOwnership(): void
     {
-        $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
+        $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunTextContainerFixture(
             $this->pmssCommandPipeFixture('CommandPipeSelectionFixture', <<<'PHP'
 function microtime($asFloat = false) { return 100.0; }
 function feof($stream) {
@@ -33,8 +33,7 @@ function fread($stream, $length) {
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-        ).<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers, $unread) {
+        ), '1', <<<'PHP'
     $pipes = $GLOBALS['pipes'] = [1 => \pmssTestingMemoryStreamCreate(), 2 => \pmssTestingMemoryStreamCreate()];
     $foreign = \pmssTestingMemoryStreamCreate('foreign bytes');
     $GLOBALS['prefix'] = [1 => "out\0bytes\n", 2 => "err\0bytes\n"];
@@ -67,7 +66,7 @@ echo json_encode(\pmssTestingTextContainerCapture('1', static function ($contain
                 [$pipes, 10, 100.0, $limit, $mirror, $diagnostic]);
             if ($actual !== $expected || $GLOBALS['reads'] !== $reads || $GLOBALS['phase'] !== 3
                 || $mirrored !== ($mirror ? $text[1] : '') || $GLOBALS['mirroredError'] !== ($mirror ? $text[2] : '')
-                || !is_resource($pipes[1]) || !is_resource($pipes[2]) || ftell($foreign) !== 0 || ftell($unread) !== 0) {
+                || !is_resource($pipes[1]) || !is_resource($pipes[2]) || ftell($foreign) !== 0 || ftell($stream) !== 0) {
                 $failures[] = [$index, $limit, $diagnostic, $mirror];
             }
         }
@@ -75,7 +74,6 @@ echo json_encode(\pmssTestingTextContainerCapture('1', static function ($contain
         \pmssTestingStreamLeaksClose(array_merge($pipes, [$foreign]));
     }
     return $failures;
-}));
 PHP));
     }
 

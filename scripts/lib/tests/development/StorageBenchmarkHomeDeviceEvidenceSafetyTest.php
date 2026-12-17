@@ -2,9 +2,9 @@
 /** Verify native boolean evidence at the mounted-device inspection boundary without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-class StorageBenchmarkHomeDeviceEvidenceSafetyTest extends InputObservationTestCase
+class StorageBenchmarkHomeDeviceEvidenceSafetyTest extends TextContainerTestCase
 {
     public function testMalformedBooleanObservationsCannotCertifyDeviceOrMdStatus(): void
     {
@@ -14,8 +14,7 @@ class StorageBenchmarkHomeDeviceEvidenceSafetyTest extends InputObservationTestC
             array_fill(0, 20, $this->expected('exists', null, 'unable to read md array status'))
         );
         // No object conversion or stream consumption is needed to reject non-booleans.
-        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers) use ($resolve) {
+        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixtureScript(), '1', <<<'PHP'
     $rows = [];
     // Isolate each boundary so an earlier refusal cannot hide a later coercion.
     foreach (\pmssTestingFieldMutations(['device' => true, 'directory' => true, 'exists' => false],
@@ -25,8 +24,7 @@ echo json_encode(\pmssTestingTextContainerCapture('1', static function ($contain
         $rows[] = operationObserve($resolve);
     }
     return $rows;
-}));
-PHP));
+PHP, ['$resolve']));
     }
 
     public function testNativeBooleansKeepProbeOrderMetadataAndMissingCounterPolicy(): void

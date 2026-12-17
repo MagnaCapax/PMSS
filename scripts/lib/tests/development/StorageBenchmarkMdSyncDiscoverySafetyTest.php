@@ -2,9 +2,9 @@
 /** Guard RAID activity discovery in scripts/lib/storageBenchmark.php without host filesystem probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-class StorageBenchmarkMdSyncDiscoverySafetyTest extends InputObservationTestCase
+class StorageBenchmarkMdSyncDiscoverySafetyTest extends TextContainerTestCase
 {
     public function testMalformedDiscoveryContainersNeverReachPathProbesOrIteratorHooks(): void
     {
@@ -46,8 +46,7 @@ PHP));
         $this->assertSame([array_merge(...array_fill(0, 22, [
             [null, $this->scanEvents(['md0'], ['md0'])],
             ['md1 recover', $this->scanEvents(['md0', 'md1'], ['md0'])],
-        ])), true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('readable', static function ($containers) use ($path, $later) {
+        ])), true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixture(), 'readable', <<<'PHP'
     $rows = [];
     foreach (array_merge([null, false, 0, 1, -1, 1.5, INF, NAN, '', '0', '1', [], ['1']],
         $containers) as $value) {
@@ -55,8 +54,7 @@ echo json_encode(\pmssTestingTextContainerCapture('readable', static function ($
         $rows[] = scanObserve([$path, $later], [$path => $value]);
     }
     return $rows;
-}));
-PHP));
+PHP, ['$path', '$later']));
     }
 
     public function testNativeDiscoveryRetainsFailureEmptyUnreadableAndFirstBusyResults(): void

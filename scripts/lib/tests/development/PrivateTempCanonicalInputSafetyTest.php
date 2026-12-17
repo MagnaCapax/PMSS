@@ -2,15 +2,14 @@
 /** Guard allocated and canonical workspace paths before probes, ownership transfer or removal. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-class PrivateTempCanonicalInputSafetyTest extends InputObservationTestCase
+class PrivateTempCanonicalInputSafetyTest extends TextContainerTestCase
 {
     public function testMalformedCanonicalObservationsRefuseWithoutConversionOrRemoval(): void
     {
-        [$rows, $live, $closed, $casts, $exceptions, $errors] = $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-\PMSS\Testing\ProcessFixture\warningsThrow();
-echo json_encode(\pmssTestingTextContainerCapture('/fixture/pmss-temp-token', static function ($containers) {
+        [$rows, $live, $closed, $casts, $exceptions, $errors] = $this->pmssRunTextContainerFixture(
+            $this->fixtureScript().'\\PMSS\\Testing\\ProcessFixture\\warningsThrow();', '/fixture/pmss-temp-token', <<<'PHP'
     $values = array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN, '', "\0", "/fixture/\0token"],
         $containers);
     $rows = [];
@@ -18,7 +17,6 @@ echo json_encode(\pmssTestingTextContainerCapture('/fixture/pmss-temp-token', st
         foreach ($values as $value) $rows[$mode][] = runCase($mode, $value);
     }
     return $rows;
-}));
 PHP);
         $this->assertSame([true, false, 0, 0, 0], [$live, $closed, $casts, $exceptions, $errors]);
         $base = ['base-real', 'directory-probe', 'writable'];
