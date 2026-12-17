@@ -3,10 +3,13 @@ namespace PMSS\Tests;
 
 // Tests for scripts/lib/logger.php: Logger and logmsg wrapper
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../fixtures/MiniMachineCaseTrait.php';
 require_once dirname(__DIR__, 2).'/logger.php';
 
 class LoggerTest extends TestCase
 {
+    use MiniMachineCaseTrait;
+
     public function testLoggerWritesToCustomDir(): void
     {
         $dir = $this->pmssMakeTempDir('pmss-logs-', 0700);
@@ -139,32 +142,42 @@ class LoggerTest extends TestCase
 
     public function testSharedLogRefusesFileOwnedByAnotherAccount(): void
     {
-        if (!function_exists('posix_geteuid') || posix_geteuid() !== 0) {
-            throw new SkipTest('Root-only ownership fixture');
-        }
-        $account = posix_getpwnam('nobody');
-        if (!is_array($account)) throw new SkipTest('Fixture account unavailable');
-        // Another account created the name first: root must neither write to it nor re-mode it.
-        $dir = $this->pmssMakeTempDir('pmss-log-foreign-', 0700);
-        $path = $this->pmssWriteFile($dir.'/shared.log', "theirs\n");
-        chmod($path, 0644);
-        chown($path, $account['uid']);
-        $this->assertFalse(\pmssLogAppendTimestampedLine($path, 'leaked', '[Y-m-d H:i:s] ', '', 0600));
-        clearstatcache(true, $path);
-        $this->assertSame("theirs\n", file_get_contents($path));
-        $this->assertSame(0644, fileperms($path) & 0777);
-        $fallbackPath = '/tmp/pmss-bootstrap-foreign-test.log';
-        @unlink($fallbackPath);
-        $this->pmssWriteFile($fallbackPath, "theirs\n");
-        chmod($fallbackPath, 0644);
-        chown($fallbackPath, $account['uid']);
-        $this->runUpdateBootstrapLogmsg('/no/perm/pmss-bootstrap-foreign-test.php', 'wrapper leaked line');
-        clearstatcache(true, $fallbackPath);
-        $this->assertSame("theirs\n", file_get_contents($fallbackPath));
-        $this->assertSame(0644, fileperms($fallbackPath) & 0777);
-        @unlink($fallbackPath);
+        // Another account created the name first: root must neither write to it nor re-mode it, in the shared log library and in
+        // the fallback log of the real update command (its primary log directory cannot be used, so the line goes to /tmp/update.log).
+        $m = $this->miniMachine();
+        $m->account('fixtur02', 1002);
+        $m->mkdir('/var/lib/pmss');
+        $m->put('/var/log/pmss', 'not a directory');
+        $m->mkdir('/var/log/own', 0700);
+        $m->put('/var/log/own/theirs.log', "theirs\n", 0644);
+        $m->put('/var/log/own/mine.log', "mine\n", 0600);
+        $m->put('/tmp/update.log', "theirs\n", 0644);
+        $m->owner('/var/log/own/theirs.log', 1002, 1002);
+        $m->owner('/tmp/update.log', 1002, 1002);
+        $run = $this->phpIn($m, 'require "/scripts/lib/logger.php";'
+            .'echo "RESULT ", json_encode([pmssLogAppendTimestampedLine("/var/log/own/theirs.log", "leaked", "[Y-m-d H:i:s] ", "", 0600),'
+            .'pmssLogAppendTimestampedLine("/var/log/own/mine.log", "added", "[Y-m-d H:i:s] ", "", 0600)]), "\n";');
+        $this->assertSame([false, true], $this->resultOf($run), 'a file of another account is refused and root\'s own log is written');
+        $this->assertSame("theirs\n", $m->read('/var/log/own/theirs.log'));
+        $this->assertStringContainsString('added', (string) $m->read('/var/log/own/mine.log'));
+        $this->assertSame(['content /var/log/own/mine.log'], $run['changes'], 'what the library run changed (the other account\'s file keeps its owner and mode)');
+        // The updater refuses an unusable source spec after its first log lines; those lines must not reach the other account's file.
+        $update = $m->run(['php', '/scripts/update.php', '--dry-run', 'not a spec!']);
+        $this->assertSame(11, $update['rc'], 'exit code: '.$update['output']);
+        $this->assertStringContainsString("Invalid source spec 'not a spec!'", $update['output'], 'the updater did not reach its first refusal');
+        $this->assertSame("theirs\n", $m->read('/tmp/update.log'), 'the fallback log of another account was written');
+        $this->assertSame([], array_values(array_filter($update['changes'], static function (string $change): bool {
+            return strpos($change, '/tmp/') !== false;
+        })), 'what the updater changed in /tmp');
+        // The same run without the other account's file makes the fallback log, owner-only.
+        $fresh = $this->miniMachine();
+        $fresh->mkdir('/var/lib/pmss');
+        $fresh->put('/var/log/pmss', 'not a directory');
+        $again = $fresh->run(['php', '/scripts/update.php', '--dry-run', 'not a spec!']);
+        $this->assertSame(11, $again['rc'], 'exit code: '.$again['output']);
+        $this->assertTrue(in_array('added /tmp/update.log', $again['changes'], true), 'the fallback log is not made: '.json_encode($again['changes']));
+        $this->assertStringContainsString('Invalid source spec', (string) $fresh->read('/tmp/update.log'));
     }
-
     public function testLoggerSupportsCustomBaseName(): void
     {
         $dir = $this->pmssMakeTempDir('pmss-logs-custom-', 0700);
