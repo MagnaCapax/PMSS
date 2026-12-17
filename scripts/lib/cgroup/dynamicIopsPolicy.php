@@ -24,7 +24,7 @@ function pmssDynamicIopsKernelReady($release = null, $cgroupRoot = null): bool
 }
 
 /** Enforce by default; reject malformed knobs rather than silently changing the allocation. */
-function pmssDynamicIopsSettings(array $policy): ?array
+function pmssDynamicIopsSettings(array $policy, $release = null, $cgroupRoot = null): ?array
 {
     $settings = $policy['cgroup']['dynamicIops'] ?? [];
     if (!is_array($settings)) return null;
@@ -37,7 +37,7 @@ function pmssDynamicIopsSettings(array $policy): ?array
     // Shadow mode was removed; a host still set to it enforces.
     if ($settings['mode'] === 'shadow') $settings['mode'] = 'enforce';
     // 'auto' enforces only on a kernel that keeps metadata reads out of the cap queue (ADR 0271).
-    if ($settings['mode'] === 'auto') $settings['mode'] = pmssDynamicIopsKernelReady() ? 'enforce' : 'off';
+    if ($settings['mode'] === 'auto') $settings['mode'] = pmssDynamicIopsKernelReady($release, $cgroupRoot) ? 'enforce' : 'off';
     if (!in_array($settings['mode'], ['off', 'enforce'], true)) return null;
     foreach (['idlePressure', 'busyPressure', 'idleMultiplier', 'busyMultiplier', 'floor', 'floorCharge',
         'curbStartIowait', 'curbFullIowait', 'curbMaxCut', 'quotaExponent', 'probeStartLo', 'probeGain',

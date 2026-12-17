@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/WelcomeViewFixture.php';
+require_once dirname(__DIR__, 2).'/quotaSnapshot.php';
 
 class WelcomeTrafficRingTest extends TestCase
 {
@@ -38,18 +39,19 @@ class WelcomeTrafficRingTest extends TestCase
         }
     }
 
+    /** Root-only trees are unreadable for the account (ADR 0016): such a read renders as empty. The one directory root publishes for it is the quota stamp directory. */
     public function testCustomerPhpDoesNotReadSweptPrivateTreesExceptTheTrackedQuotaStamp(): void
     {
+        $published = dirname(\pmssQuotaRootCopyPath('fixtur01')).'-refresh';
         $readers = [];
         foreach (glob($this->pmssRepoPath('etc/skel/www/*.php')) as $file) {
             preg_match_all('~/(?:var/run|run|var/log)/pmss[^\'"\s]*~', (string) file_get_contents($file), $matches);
-            if ($matches[0] !== []) $readers[basename($file)] = $matches[0];
+            foreach ($matches[0] as $path) {
+                if (strpos($path, $published) !== 0) $readers[basename($file)][] = $path;
+            }
         }
-        // Quota refresh is the sole known exception, tracked separately in #1126 (and #1122).
-        $this->assertSame(['statsHelpers.php' => ['/var/run/pmss/quota-refresh']], $readers);
-        $this->pmssAssertRepoFileNotContainsString('etc/skel/www/welcome.php', 'PMSS_TRAFFIC_LIMIT_STATE_DIR');
+        $this->assertSame([], $readers);
     }
-
     public function testInvalidAccountsAndSymlinkedRingsCannotSupplyThrottleFacts(): void
     {
         $ring = ['samples' => [['t' => 2000, 'thr' => 25, 'thr_mtime' => 1000]]];

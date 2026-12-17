@@ -70,7 +70,7 @@ function pmssSshdValidateConfigWithLegacyFallback(string $sshdConfig, string $va
     }
     if (!is_string($config = @file_get_contents($sshdConfig))) {
         logMessage('[WARN] Cannot read sshd_config for legacy-parser normalization');
-    } elseif (($updated = pmssSshdLegacyParserTemplateNormalize($config, 'logMessage')) === $config) {
+    } elseif (($updated = pmssSshdLegacyParserTemplateNormalize($config, static function (string $message): void { logMessage($message); })) === $config) {
         logMessage('[INFO] sshd legacy-parser normalization made no changes');
     } else {
         logMessage('[WARN] Applying sshd legacy-parser compatibility fallback');

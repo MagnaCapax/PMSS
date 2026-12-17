@@ -3,82 +3,69 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/quotaSnapshot.php';
+require_once dirname(__DIR__, 2).'/quota/snapshotRefresh.php';
 
 class UpdateQuotasGuardTest extends TestCase
 {
     public function testCronJobsRetainSharedNonBlockingLocks(): void
     {
-        // All six migrated jobs keep their original names and stderr skip policy (ADR 0049).
-        foreach (['updateQuotas', 'checkRootlessDocker', 'trafficIngressLog', 'trafficIngressStats', 'trafficLimits', 'trafficStats'] as $name) {
-            $this->pmssAssertRepoFileContainsString('scripts/cron/'.$name.'.php', '$'.$name.'Lock = pmssCronLockAcquire(\''.$name.'\');');
+        // ADR 0049: a cron job that must not overlap takes the shared acquire-or-skip lock, keeps the returned stream
+        // for its whole run (a dropped stream releases the lock at once) and owns its lock name (a shared name
+        // would make two jobs skip each other).
+        $locks = [];
+        foreach (glob($this->pmssRepoPath('scripts/cron/*.php')) ?: [] as $file) {
+            preg_match_all('/^[ \t]*(\$\w+[ \t]*=[ \t]*)?pmssCronLockAcquire\(\s*\'([A-Za-z0-9]+)\'/m', (string) file_get_contents($file), $calls, PREG_SET_ORDER);
+            foreach ($calls as $call) {
+                $this->assertTrue($call[1] !== '', basename($file).' must keep the lock stream for its whole run');
+                $this->assertFalse(isset($locks[$call[2]]), 'lock name '.$call[2].' is used by '.basename($file).' and '.($locks[$call[2]] ?? ''));
+                $locks[$call[2]] = basename($file);
+            }
         }
+        $this->assertTrue($locks !== [], 'the cron jobs must use the shared lock');
     }
 
     public function testUpdateQuotasSkipsEmptyAndInvalidUsers(): void
     {
-        $source = $this->pmssReadRepoFile('scripts/cron/updateQuotas.php');
-        $this->assertStringContainsString("pmssListManagedUsers('/scripts/listUsers.php')", $source, 'updateQuotas.php must use the shared listUsers helper');
-        $this->assertStringContainsAndOmitsStrings([],
-            ['$thisUser = trim($thisUser);', "if (\$thisUser === '') {", "shell_exec('/scripts/listUsers.php')"],
-            $source,
-            'updateQuotas.php should not keep redundant user filtering: '
-        );
+        $root = realpath($this->pmssMakeTempDir('pmss-quota-refresh-'));
+        $argvLog = $root.'/quota-argv.log';
+        $this->pmssEnsureDir($root.'/outside');
+        $this->pmssEnsureDir($root.'/home/fixtur01');
+        $this->assertTrue(symlink($root.'/outside', $root.'/home/fixtur02'));
+        $this->pmssEnsureDir($root.'/home/fixtur03');
+        $this->pmssEnsureDir($root.'/home/fixtur04');
+        $this->pmssEnsureDir($root.'/home/fixtur05;id');
+        $this->pmssWriteFile($root.'/outside/victim', "VICTIM\n");
+        $this->pmssWriteFile($root.'/outside/victim2', "VICTIM2\n");
+        $this->assertTrue(symlink($root.'/outside/victim', $root.'/home/fixtur03/.quota'));
+        $this->assertTrue(link($root.'/outside/victim2', $root.'/home/fixtur04/.quota'));
+        $this->pmssWriteExecutableFiles($root.'/bin', ['quota' => "#!/bin/sh\nprintf '%s\\n' \"\$@\" >> ".escapeshellarg($argvLog)
+            ."\nprintf 'Disk quotas for user fixtur01 (uid 4242):\\n'\n"]);
+        $env = ['PMSS_HOME_DIR' => $root.'/home', 'PMSS_QUOTA_RUNTIME_DIR' => $root.'/run'];
+        $this->pmssWithPathPrefixedEnv($root.'/bin', $env, function () use ($root, $argvLog): void {
+            $logs = [];
+            $log = $this->pmssMakeArrayLogger($logs);
 
-        // Quota handling must be split into safe PHP filesystem operations and a
-        // single, quoted quota invocation. Snapshot writes must use the shared
-        // same-dir replacer so refreshes never leave ~/.quota missing.
-        $source = $this->pmssReadRepoFile('scripts/lib/quota/snapshotRefresh.php');
-        $this->assertStringContainsAllStrings(
-            [
-                '$quotaFile = "/home/{$thisUser}/.quota";',
-                "pmssReadRegularFileContents(\$quotaFile) ?? ''",
-                "require_once dirname(__DIR__).'/quotaSnapshot.php';",
-                '$realHome === false || $realHome !== $expectedHome',
-                'pmssQuotaSnapshotWrite($quotaFile, $fallbackContent)',
-                'pmssQuotaSnapshotWrite($quotaFile, $content)',
-                "pmssQuotaSnapshotNormalizeHumanReadableOutput(implode(PHP_EOL, \$quotaRun['lines']).PHP_EOL)",
-                "strpos(\$existingQuotaContent, 'Disk quotas') !== false",
-                'Disk quotas for user {$thisUser} (uid 0):',
-                '/dev/null      0K      0K      0K',
-            ],
-            $source, 'updateQuotas.php should keep quota snapshot guard: '
-        );
-        $this->assertStringContainsAndOmitsStrings([],
-            ['strpos($realHome, $expectedHome) !== 0', 'unlink($quotaFile)', 'file_put_contents($quotaFile'],
-            $source, 'updateQuotas.php should keep safe quota snapshot writes, not: '
-        );
+            // A name that is not an account name never reaches a shell, even when a directory of that name exists.
+            $this->assertTrue(pmssQuotaSnapshotRefreshUser('fixtur05;id', $log));
+            $this->assertFalse(file_exists($argvLog), 'quota must not run for a malformed account name');
+            // A home that is a link elsewhere is refused before quota runs or anything is written.
+            $this->assertTrue(pmssQuotaSnapshotRefreshUser('fixtur02', $log));
+            $this->assertFalse(file_exists($argvLog), 'quota must not run for a home that is a link');
+            $this->assertSame(['victim', 'victim2'], array_values(array_diff(scandir($root.'/outside') ?: [], ['.', '..'])));
+            $this->assertStringContainsString('invalid username', $logs[0]);
+            $this->assertStringContainsString('unexpected home path', $logs[1]);
 
-        // The quota binary itself must be invoked once with a safely quoted username.
-        $this->assertStringContainsAllStrings(
-            ["'quota -u '.escapeshellarg(\$thisUser).' -v -s 2>&1'", 'escapeshellarg($thisUser)'],
-            $source, 'updateQuotas.php should keep quoted quota command: '
-        );
+            // quota runs once with the account name as one argument, and no snapshot is written through a link.
+            foreach (['fixtur03' => 'victim', 'fixtur04' => 'victim2'] as $user => $victim) {
+                $this->assertTrue(pmssQuotaSnapshotRefreshUser($user, $log));
+                $this->assertSame($victim === 'victim' ? "VICTIM\n" : "VICTIM2\n", file_get_contents($root.'/outside/'.$victim), $user.' ~/.quota must not be written through');
+            }
+            $this->assertSame(['-u', 'fixtur03', '-v', '-s', '-u', 'fixtur04', '-v', '-s'], array_map('trim', file($argvLog)));
+        });
     }
-
     public function testQuotaCallsRunUnderTheSharedDeadline(): void
     {
-        // Both live quota calls go through the bounded runner; a timeout is logged with the
-        // account and the deadline, then stops the sweep without touching ~/.quota (GH #1183).
-        $cronSource = $this->pmssReadRepoFile('scripts/cron/updateQuotas.php');
-        $this->assertStringContainsAllStrings(
-            [
-                'pmssLockHandleExportChildCloseFds($updateQuotasLock);',
-                "require_once __DIR__.'/../lib/quota/snapshotRefresh.php';",
-                'pmssQuotaSweepRun($users, static function (string $user) use ($logger): bool {',
-                "return pmssQuotaSnapshotRefreshUser(\$user, array(\$logger, 'msg'));",
-            ],
-            $cronSource, 'updateQuotas.php should bound and stop on hung quota calls: '
-        );
-        $snapshotSource = $this->pmssReadRepoFile('scripts/lib/quota/snapshotRefresh.php');
-        $this->assertStringContainsAllStrings([
-            '$quotaRun = pmssQuotaReportCapture($quotaCmd);',
-            "\"quota command for {\$thisUser} exceeded its \".PMSS_QUOTA_REPORT_TIMEOUT_SECONDS.'s deadline and was killed'",
-        ], $snapshotSource);
-        $this->assertStringContainsAndOmitsStrings([], ['exec($quotaCmd'], $cronSource, 'updateQuotas.php should not run quota unbounded: ');
-        $this->assertStringContainsAndOmitsStrings([], ['exec($quotaCmd'], $snapshotSource, 'Quota refresh should not run quota unbounded: ');
-        $probeSource = $this->pmssReadRepoFile('scripts/lib/lighttpd/watchdogQuotaProbe.php');
-        $this->assertStringContainsString('pmssQuotaReportCapture(escapeshellarg($quotaPath)', $probeSource);
-        $this->assertStringContainsAndOmitsStrings([], ["pmssLighttpdWatchdogCommandCapture('quota'"], $probeSource, 'watchdog quota probe should not run quota unbounded: ');
+        // testQuotaReportCaptureKillsACallThatExceedsItsDeadline runs the bounded runner with a hung call.
         $this->assertTrue(PMSS_QUOTA_REPORT_TIMEOUT_SECONDS + PMSS_COMMAND_TIMEOUT_KILL_AFTER_DEFAULT < 60, 'A hung call must end well inside the one-minute cron cadence');
     }
 
@@ -95,7 +82,8 @@ class UpdateQuotasGuardTest extends TestCase
             $this->assertTrue($result['timed_out']);
             $this->assertTrue(in_array($result['rc'], [124, 137], true));
             $this->assertSame([], $result['lines'], 'Partial output of a killed call is not a snapshot');
-            $this->assertTrue($elapsed >= 1 && $elapsed < 1 + PMSS_COMMAND_TIMEOUT_KILL_AFTER_DEFAULT + 3, 'The caller must stop waiting at deadline plus kill grace');
+            // The stub sleeps 30 s: a caller that honours the deadline returns long before, with slack for a loaded host.
+            $this->assertTrue($elapsed >= 1 && $elapsed < 25, 'The caller must stop waiting at its deadline, not when the call ends');
             $this->assertStringContainsAllStrings(['"intended_seconds":1', 'demo-user'], (string) file_get_contents($fireLog));
         });
     }

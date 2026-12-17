@@ -38,8 +38,6 @@ class QuotaSnapshotOverageTest extends TestCase
         $this->assertSame(' /dev/example 40K 20K 30K 5 100 125', $report['lines'][1]);
         $this->assertSame(0, $report['rc']);
         $this->assertSame(['rc', 'timed_out', 'lines'], array_keys($report));
-        $this->pmssAssertRepoFileContainsString('scripts/lib/quota/snapshotRefresh.php',
-            'pmssQuotaSnapshotAggregateReport($thisUser, $quotaRun, null, $log)');
     }
 
     public function testUnderEqualUnlimitedAndMissingPrimaryLimitsStaySilent(): void

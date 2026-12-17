@@ -24,7 +24,7 @@ function pmssQuotaSnapshotRefreshUser(string $thisUser, callable $log): bool
     }
     // #TODO Check that quota is working.
     // Require the exact home before any snapshot read, command or publication.
-    $expectedHome = "/home/{$thisUser}";
+    $expectedHome = pmssResolvePathFromEnv('PMSS_HOME_DIR', '/home')."/{$thisUser}";
     $realHome = realpath($expectedHome);
     if ($realHome === false || $realHome !== $expectedHome) {
         $log("Refusing quota refresh for {$thisUser}: unexpected home path '{$realHome}'");
@@ -34,7 +34,7 @@ function pmssQuotaSnapshotRefreshUser(string $thisUser, callable $log): bool
         return true;
     }
 
-    $quotaFile = "/home/{$thisUser}/.quota";
+    $quotaFile = "{$expectedHome}/.quota";
     // Special files cannot block the sweep; preserve a recognized previous snapshot.
     $existingQuotaContent = pmssReadRegularFileContents($quotaFile) ?? '';
     $hasExistingSnapshot = strpos($existingQuotaContent, 'Disk quotas') !== false;

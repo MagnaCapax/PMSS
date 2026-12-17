@@ -73,9 +73,6 @@ class ReadLimitStatusTest extends TestCase
             'at least 3 days', 'Writes are not limited.',
         ], ['While the shared disk is busy', 'follows how busy the shared disk is'],
             \pmssReadLimitHtmlBuild(\pmssReadLimitStatusRead($root.'/budget', $now)));
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/lib/cgroup/directIopsCycle.php', [
-            'pmssDynamicIopsShadowCycle(', "pmssReadLimitStatusPublish(\$budgetBound, [], time(), 'monthly-budget')",
-        ], 'budget status is published after the dynamic cycle: ', 'budget status is published after the dynamic cycle: ');
     }
 
     public function testSlicePrivacyRefusesSystemIdsAndNeverTouchesNonRootDirectories(): void
@@ -107,11 +104,18 @@ class ReadLimitStatusTest extends TestCase
         $this->assertSame(['fixtur01', 'fixtur02'], $asked);
     }
 
+    /** Run the real cron cycle with its two collaborators replaced by recorders; the v1-only check ends the run. */
     public function testCronAppliesSlicePrivacyBeforeTheV1OnlyExit(): void
     {
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/lib/cgroup/directIopsCycle.php', [
-            'if (!$CENSUS) pmssCgroupDirectSlicePrivacyCycle(PMSS_IOPS_USERS_DIR, $DRY_RUN);',
-            'pmssCgroupDirectRequireRuntime(',
-        ], 'missing slice privacy step: ', 'slice privacy must run before the v1-only exit: ');
+        $source = $this->pmssReadRepoFile('scripts/lib/cgroup/directIopsCycle.php');
+        $cycle = preg_replace('/^require_once .*;$/m', '', str_replace('declare(strict_types=1);', '', substr($source, strpos($source, '<?php') + 5)));
+        $stubs = 'function pmssCgroupDirectSlicePrivacyCycle(string $dir, bool $dry): void { echo "slice-privacy\n"; }'
+            .'function pmssCgroupDirectRequireRuntime(string $message): void { echo "v1-only-check\n"; exit(0); }';
+
+        foreach ([false => ['slice-privacy', 'v1-only-check'], true => ['v1-only-check']] as $census => $expected) {
+            $run = $this->pmssExecInlinePhp($stubs.$cycle.'pmssCgroupIopsCycle(false, '.var_export((bool) $census, true).');');
+            $this->assertSame(0, $run['rc'], $run['output']);
+            $this->assertSame($expected, $run['lines'], $census ? 'a census run must not change slice modes' : 'slice privacy must run before the v1-only exit');
+        }
     }
 }

@@ -22,15 +22,16 @@ class FilebotInstallerPackageStateTest extends LibraryFixtureTestCase
     {
         // The reported layout: pinned deb installed, /usr/bin/filebot a symlink the probe refuses.
         $this->pmssAssertArraySubsetSame(['probes' => [], 'installs' => [], 'logs' => []],
-            $this->fixture('install ok installed', '4.9.4'));
+            $this->fixture('install ok installed', $this->pinnedVersion()));
     }
 
     public function testOtherInstalledVersionUpgradesThroughTheDebWithoutTouchingTheBinaryPath(): void
     {
-        $result = $this->fixture('install ok installed', '4.9.3');
+        $pinned = $this->pinnedVersion();
+        $result = $this->fixture('install ok installed', '0.0.1-stale');
         $this->assertSame([], $result['probes'], 'no binary probe and no stale-binary removal');
-        $this->assertSame(['FileBot 4.9.4'], array_column($result['installs'], 0));
-        $this->assertSame('https://pulsedmedia.com/remote/pkg/FileBot_4.9.4_amd64.deb', $result['installs'][0][1]);
+        $this->assertSame(['FileBot '.$pinned], array_column($result['installs'], 0));
+        $this->assertSame('https://pulsedmedia.com/remote/pkg/FileBot_'.$pinned.'_amd64.deb', $result['installs'][0][1]);
     }
 
     public function testNotDpkgInstalledKeepsTheGuardedBinaryGate(): void
@@ -41,7 +42,15 @@ class FilebotInstallerPackageStateTest extends LibraryFixtureTestCase
 
         $open = $this->fixture('', '', true);
         $this->assertSame(['/usr/bin/filebot'], array_column($open['probes'], 0));
-        $this->assertSame(['FileBot 4.9.4'], array_column($open['installs'], 0));
+        $this->assertSame(['FileBot '.$this->pinnedVersion()], array_column($open['installs'], 0));
+    }
+
+    /** The release the installer pins, as the installer itself reports it: a version bump must not break these tests. */
+    private function pinnedVersion(): string
+    {
+        $pinned = $this->fixture('', '')['pinned'];
+        $this->assertTrue(is_string($pinned) && preg_match('/^[0-9][0-9.]*$/', $pinned) === 1, 'the installer must pin a version');
+        return $pinned;
     }
 
     /** Run the real installer entry with recording dependencies; nothing downloads or runs. */
@@ -63,6 +72,6 @@ function pmssInstallPinnedRemoteDebPackage(...$arguments) {
 PHP
             .'$GLOBALS["state"] = '.var_export(['status' => $status, 'version' => $version, 'gate' => $gateOpens], true).';'
             .'$GLOBALS["result"] = ["probes" => [], "installs" => [], "logs" => []];')
-            .'echo json_encode($GLOBALS["result"]);');
+            .'$GLOBALS["result"]["pinned"] = $filebotVersion ?? null; echo json_encode($GLOBALS["result"]);');
     }
 }

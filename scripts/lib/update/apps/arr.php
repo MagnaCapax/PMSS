@@ -21,7 +21,8 @@ require_once __DIR__.'/arr/config.php';
 require_once __DIR__.'/arr/release.php';
 require_once __DIR__.'/arr/activation.php';
 
-function pmssArrUpdate(array $config): void
+/** @param int $ownerUid The uid a managed install tree must belong to; root in production. */
+function pmssArrUpdate(array $config, int $ownerUid = 0): void
 {
     $app = is_string($config['app'] ?? null) && $config['app'] !== ''
         ? $config['app']
@@ -64,7 +65,7 @@ function pmssArrUpdate(array $config): void
 
     $installPath = $config['install_path'];
 
-    $needsRefresh = is_dir($installPath) && pmssRootOwnedTreeNeedsRefresh($installPath);
+    $needsRefresh = is_dir($installPath) && pmssRootOwnedTreeNeedsRefresh($installPath, $ownerUid);
     $currentVersion = $needsRefresh ? null : pmssArrInstalledVersionRead($installPath);
     if ($needsRefresh) {
         $log('install has non-root-owned entries; reinstalling');

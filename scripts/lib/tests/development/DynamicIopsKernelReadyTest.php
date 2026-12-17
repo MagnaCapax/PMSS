@@ -33,8 +33,11 @@ class DynamicIopsKernelReadyTest extends TestCase
 
     public function testAutoResolvesToOffOrEnforce(): void
     {
-        $settings = \pmssDynamicIopsSettings(['cgroup' => ['dynamicIops' => ['mode' => 'auto']]]);
-        $this->assertSame(\pmssDynamicIopsKernelReady() ? 'enforce' : 'off', $settings['mode']);
+        // The kernel release and the controller tree are given, so both outcomes are checked on every host.
+        $auto = ['cgroup' => ['dynamicIops' => ['mode' => 'auto']]];
+        $this->assertSame('enforce', \pmssDynamicIopsSettings($auto, '6.12.57+deb13-amd64', $this->cgroupRoot(true, true))['mode']);
+        $this->assertSame('off', \pmssDynamicIopsSettings($auto, '6.1.0-50-amd64', $this->cgroupRoot(true, true))['mode']);
+        $this->assertSame('off', \pmssDynamicIopsSettings($auto, '6.12.57+deb13-amd64', $this->cgroupRoot(false, false))['mode']);
         $this->assertSame(null, \pmssDynamicIopsSettings(['cgroup' => ['dynamicIops' => ['mode' => 'maybe']]]));
     }
 

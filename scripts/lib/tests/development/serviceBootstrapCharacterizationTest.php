@@ -87,8 +87,7 @@ class ServiceBootstrapCharacterizationTest extends TestCase
     {
         $namespace = 'ServiceBootstrapCharacterization';
         $script = 'namespace '.$namespace.'; require '.var_export($this->pmssRepoPath('scripts/lib/tests/fixtures/serviceBootstrapCharacterization.php'), true).';';
-        // String log callbacks need the same namespace as ordinary direct calls.
-        $script .= \pmssTestingFunctionExports($functions, $namespace, ["'logMessage'" => var_export($namespace.'\\logMessage', true)]);
+        $script .= \pmssTestingFunctionExports($functions, $namespace);
         $state += ['trace' => [], 'dryRun' => false];
         foreach ($state as $key => $value) $script .= '$GLOBALS['.var_export($key, true).'] = '.var_export($value, true).';';
         return $this->pmssRunInlinePhpJson($script.'$result = '.$call.'; echo json_encode(["result" => $result, "trace" => $GLOBALS["trace"]]);');

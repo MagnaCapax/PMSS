@@ -217,14 +217,15 @@ class ArrUpdateTest extends TestCase
         // Canary: a runnable binary that records any invocation. It must stay silent.
         $this->writeVersionBinary($installPath.'/'.$app, '1.2.3', $probeLog);
 
+        // The fixture tree belongs to whoever runs the suite; naming that uid as the expected owner makes it a managed,
+        // correctly owned install for any user id, so the skip path is the one under test.
         $this->pmssWithPathPrefixedEnv($shimDir, [
             'PMSS_LOG_FILE' => dirname($shimDir).'/runtime.log',
         ], function () use ($app, $installPath, $metadataPath, $extractDir): void {
-            $this->runArrUpdate($app, $installPath, $metadataPath, $extractDir);
+            $this->runArrUpdate($app, $installPath, $metadataPath, $extractDir, '/bundle-([0-9.]+)\.tar\.gz/', posix_geteuid());
         });
 
-        $expectedMarker = @fileowner($installPath) === 0 ? 'existing' : 'replacement';
-        $this->assertEquals($expectedMarker, (string) @file_get_contents($installPath.'/marker.txt'));
+        $this->assertEquals('existing', (string) @file_get_contents($installPath.'/marker.txt'));
         $this->assertTrue(!is_file($probeLog), 'the installed binary must never be executed to determine its version');
     }
 
@@ -296,7 +297,8 @@ class ArrUpdateTest extends TestCase
         string $installPath,
         string $metadataPath,
         string $extractDir,
-        string $assetPattern = '/bundle-([0-9.]+)\.tar\.gz/'
+        string $assetPattern = '/bundle-([0-9.]+)\.tar\.gz/',
+        int $ownerUid = 0
     ): void {
         \pmssArrUpdate([
             'app' => $app,
@@ -305,7 +307,7 @@ class ArrUpdateTest extends TestCase
             'asset_pattern' => $assetPattern,
             'extract_dir' => $extractDir,
             'user_agent' => 'PMSS-Test',
-        ]);
+        ], $ownerUid);
     }
 
     // One release encoder covers both single-asset failures and architecture selection.

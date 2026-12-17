@@ -12,11 +12,10 @@ class rtorrentCustomConfigQuarantineTest extends TestCase
 
     private function resolveTestUser(): string
     {
-        $user = getenv('USER');
-        if ($user === false || $user === '') {
-            $user = get_current_user();
-        }
-        return $user !== '' ? $user : 'root';
+        // The account the suite runs as, whatever $USER says or who owns the test file.
+        $account = posix_getpwuid(posix_geteuid());
+        $this->assertTrue(is_array($account) && $account['name'] !== '', 'the running user has no account name');
+        return $account['name'];
     }
 
     private function quarantineCustomConfig(string $user = '', ?callable $logFn = null): ?string
@@ -72,10 +71,16 @@ class rtorrentCustomConfigQuarantineTest extends TestCase
     public function testQuarantineRefusesUnexpectedOwnerWhenUserIsDifferent(): void
     {
         $src = $this->pmssWriteRelativeFile($this->tempHome, '.rtorrent.rc.custom', "x\n");
+        // The guard accepts a file owned by root or by the named account. Name root; as root, hand the file to another uid.
+        if (posix_geteuid() === 0) {
+            $this->assertTrue(chown($src, 65534), 'cannot give the fixture to another uid');
+        }
 
-        $dst = $this->quarantineCustomConfig('root');
+        $messages = [];
+        $dst = $this->quarantineCustomConfig('root', $this->pmssMakeArrayLogger($messages));
         $this->assertTrue($dst === null, 'Should refuse when file is not owned by root for user=root');
         $this->assertTrue(is_file($src), 'Source file should remain in place');
+        $this->assertStringContainsString('unexpected owner', implode("\n", $messages));
     }
 
     public function testLegacyDirectiveDetectorReturnsEmptyArrayForModernConfig(): void
