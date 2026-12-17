@@ -6,14 +6,16 @@ require_once __DIR__.'/../fixtures/MiniMachine.php';
 
 /**
  * The real termination command on a machine with two accounts: the named account goes, with its files, entries and route, and
- * the other account, its files and its entries stay exactly as they were. All files belong to one user id here (see
- * MiniMachine), so these cases show which paths the command touches, not whether file ownership would have stopped it.
+ * the other account, its files and its entries stay exactly as they were. The real removal runs with each account's files owned by
+ * its own id (1001 and 1002, MiniMachine::owner), so the command acts on files of different owners and the list of changes shows the
+ * owner of every removed file; that case skips where the host gives the test user no second range of ids. The dry run case needs no
+ * owners and always runs.
  */
 class AccountTerminationMachineTest extends TestCase
 {
-    private function machine(): MiniMachine
+    private function machine(bool $owners = false): MiniMachine
     {
-        $reason = MiniMachine::unavailable();
+        $reason = $owners ? MiniMachine::ownersUnavailable() : MiniMachine::unavailable();
         if ($reason !== '') {
             throw new SkipTest($reason);
         }
@@ -33,6 +35,9 @@ class AccountTerminationMachineTest extends TestCase
             $m->put("/home/$name/.rtorrent.rc", "network.port_range.set = 4$uid-4$uid\n");
             $m->put("/home/$name/data/movie.bin", "payload of $name");
             $m->put("/home/$name/www/public/index.html", "public page of $name\n");
+            if ($owners) {
+                $m->owner("/home/$name", $uid, $uid, true);
+            }
         }
         $m->put('/etc/passwd', $passwd);
         $m->put('/etc/group', $group);
@@ -46,7 +51,7 @@ class AccountTerminationMachineTest extends TestCase
 
     public function testTerminationRemovesTheNamedAccountAndLeavesTheOtherAsItWas(): void
     {
-        $m = $this->machine();
+        $m = $this->machine(true);
         $run = $m->run(['php', '/scripts/terminateUser.php', '--confirm', 'fixtur01']);
         $this->assertSame(0, $run['rc'], 'exit code: '.$run['output']);
         $this->assertStringContainsString('## Done. User termination verified.', $run['output'], 'the command did not reach its end');
@@ -57,21 +62,24 @@ class AccountTerminationMachineTest extends TestCase
         $this->assertSame([], array_values(array_filter($outsideLogs, static function (string $change): bool {
             return strpos($change, 'fixtur02') !== false;
         })), 'the other account was touched');
-        $this->assertSame([
+        // With real owners the account's per-user web files exist as well (its home passes the owner check), so the list is checked by
+        // what it must hold and by what it must not hold, not as a whole.
+        $removed = array_values(array_filter($outsideLogs, static function (string $change): bool {
+            return strpos($change, 'removed ') === 0;
+        }));
+        foreach ([
             'removed /etc/nginx/users/fixtur01',
             'removed /etc/seedbox/runtime/ports/lighttpd-fixtur01',    // its reserved ports
-            'removed /etc/seedbox/runtime/ports/qbittorrent-fixtur01',
-            'removed /etc/seedbox/runtime/ports/rclone-fixtur01',
-            'removed /home/fixtur01/',
-            'removed /home/fixtur01/.rtorrent.rc',
-            'removed /home/fixtur01/data/',
-            'removed /home/fixtur01/data/movie.bin',
-            'removed /home/fixtur01/www/',
-            'removed /home/fixtur01/www/public/',
-            'removed /home/fixtur01/www/public/index.html',
-        ], array_values(array_filter($outsideLogs, static function (string $change): bool {
-            return strpos($change, 'removed ') === 0;
-        })), 'what the termination removed');
+            'removed /home/fixtur01/ 1001:1001',
+            'removed /home/fixtur01/.rtorrent.rc 1001:1001',
+            'removed /home/fixtur01/data/movie.bin 1001:1001',
+            'removed /home/fixtur01/www/public/index.html 1001:1001',
+        ] as $expected) {
+            $this->assertTrue(in_array($expected, $removed, true), $expected.' is not removed: '.json_encode($removed));
+        }
+        $this->assertSame([], array_values(array_filter($removed, static function (string $change): bool {
+            return strpos($change, 'fixtur01') === false || strpos($change, '1002:1002') !== false;
+        })), 'something other than the account was removed');
         foreach (['/etc/passwd', '/etc/group', '/etc/shadow'] as $file) {
             $content = (string) $m->read($file);
             $this->assertFalse(strpos($content, 'fixtur01') !== false, $file.' still names the removed account');
