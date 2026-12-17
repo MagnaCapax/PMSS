@@ -3293,6 +3293,23 @@ This supersedes the OpenClaw provisioning bullet's Pikkumies exclusion above
 
 ## Notes for Agentic Coding
 
+The 2026-12-17 mode-3 survey reviewed the tracked source-size inventory and
+operator-side allocator, statistics, storage-health, network, RAID-check and
+installer modules beyond the recent-file candidates. Existing shared traversals
+leave distinct policies: SMART accepts diagnostic output from nonzero probes,
+whereas NVMe requires exit zero; service-port assignment reports after unlocking,
+whereas CLI release reports under its lock. Consolidating these branches must
+preserve those differences, including observation order.
+
+The 904-line `development/lib/codex-common.sh` is also a decomposition candidate,
+but its own `codex_scan_frozen_paths()` protects `development/`.
+[ADR 0056](adr/0056-development-runner-preserves-protected-work.md) explicitly
+retains that prohibition for autonomous work. No safe, substantial runtime arc
+was established within 20 files/2,000 changed lines; the uncertainty stop applies.
+Runtime LOC delta: 0; concepts delta: 0; no behavior lock added. The net-negative
+objective remains unmet. This record changes documentation only; cooling-period
+files and the protected harness remain untouched. Tests stay on the testing VM/CI.
+
 Cleanup fixtures compare complete expected batches built from caller-owned case tables;
 strict equality covers row count, order, fault identity, leaks and operation traces.
 File-acquisition, pipe read/retry and live-stat ring fixtures use the same batches;
