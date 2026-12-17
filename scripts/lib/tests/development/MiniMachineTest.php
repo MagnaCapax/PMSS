@@ -126,6 +126,29 @@ class MiniMachineTest extends TestCase
         $this->assertSame(['content /sys/fs/cgroup/blkio/knob'], $run['changes']);
     }
 
+    public function testSecondOwnersAreSeenByTheCommandTheListAndSurviveBetweenRuns(): void
+    {
+        $reason = MiniMachine::ownersUnavailable();
+        if ($reason !== '') {
+            throw new SkipTest($reason);
+        }
+        $dir = $this->pmssMakeTempDir('pmss-mini-');
+        $m = new MiniMachine($dir);
+        $m->put('/home/fixtur01/a', "a\n");
+        $m->put('/home/fixtur02/b', "b\n");
+        $m->owner('/home/fixtur01', 1001, 1001, true);
+        $m->owner('/home/fixtur02', 1002, 1002, true);
+        $run = $m->run(['/bin/sh', '-c', 'stat -c "%u:%g %n" /home/fixtur01 /home/fixtur01/a /home/fixtur02/b; chown 1002:1002 /home/fixtur01/a; echo c > /home/fixtur02/new; chown 1001:1001 /home/fixtur02/new; chown 7 /etc/passwd']);
+        $this->assertSame(['1001:1001 /home/fixtur01', '1001:1001 /home/fixtur01/a', '1002:1002 /home/fixtur02/b'], array_slice(explode("\n", $run['output']), 0, 3), $run['output']);
+        $this->assertSame(['owner /etc/passwd 0:0 -> 7:0', 'owner /home/fixtur01/a 1001:1001 -> 1002:1002', 'added /home/fixtur02/new 1001:1001'], $run['changes'], 'the list');
+        $this->assertSame("b\n", $m->read('/home/fixtur02/b'), 'the test can read the files after the run');
+        $again = $m->run(['/bin/sh', '-c', 'stat -c "%u:%g %n" /home/fixtur01/a /home/fixtur02/new']);
+        $this->assertSame("1002:1002 /home/fixtur01/a\n1001:1001 /home/fixtur02/new", $again['output'], 'the owners stay for the next run');
+        $this->assertSame([], $again['changes']);
+        exec('rm -rf '.escapeshellarg($dir).' 2>&1');
+        $this->assertFalse(file_exists($dir), 'the machine could not be removed');
+    }
+
     public function testAGitSourceCanBeClonedInsideAndTheRepoIsInstalledWhereAnInstallationHasIt(): void
     {
         $m = $this->machine(dirname(__DIR__, 4));

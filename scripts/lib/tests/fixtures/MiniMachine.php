@@ -11,13 +11,13 @@ namespace PMSS\Tests;
  * (apt-get, dpkg, systemctl, reboot ...) are stand-ins, mounted over the full path of the tool and put first in PATH; each call
  * is recorded. What the command changed is the difference between the machine's writable directories before and after.
  *
- * What it cannot see: one user id is mapped (root inside, the test's own user outside), so a second owner cannot exist and a
- * change of owner is only reported by difference(); a change of modification time alone is not listed; /proc and /sys
- * settings cannot be changed from a user namespace (a command that writes them needs the path as an argument, which the test
- * points into the machine); /sys has no kernel behind it here: it is a directory of the machine's own that a test fills with the files a
- * command reads and writes there.
- * A directory or file the command closed (mode 0000 ...) is opened for the look; it stays open after the run, so the test can read it and
- * the machine's directory can be removed, and is closed again when the next run starts.
+ * Owners: the command is root, the test's own user outside. A test that needs files of other owners calls owner() (see there), and the
+ * machine then maps a second range of ids; without that one id exists and a second owner cannot. The look at the machine is made inside
+ * the namespace, so ids are the ones the command sees. What it cannot see: a change of modification time alone is not listed; /proc
+ * settings cannot be changed from a user namespace (a command that writes them needs the path as an argument, which the test points into
+ * the machine); /sys has no kernel behind it here: it is a directory of the machine's own that a test fills with the files a command reads
+ * and writes there. A directory or file the command closed (mode 0000 ...) is opened for the look; it stays open after the run, so the
+ * test can read it and the machine's directory can be removed, and it is closed again when the next run starts.
  */
 class MiniMachine
 {
@@ -37,6 +37,8 @@ class MiniMachine
     private $readOnly = ['usr'];
     /** @var array<int, array{0:string,1:int}> what the last run's command closed and the look opened: [host path, its mode] */
     private $opened = [];
+    /** @var array<string, array{0:int,1:int}> host path => [uid, gid] that the next run gives it (see owner()) */
+    private $owners = [];
 
     /** Why a machine cannot be made here, or '' when it can (a test throws SkipTest with the text). */
     public static function unavailable(): string
@@ -165,6 +167,27 @@ class MiniMachine
     }
 
     /**
+     * Give a path in the machine another owner than root. It takes effect at the start of the next run, in a user namespace that maps
+     * a second range of ids (newuidmap, newgidmap and the test user's /etc/subuid and /etc/subgid range), so the command, the list of
+     * changes and the owner column see real owners. After each run the files belong to the test's user again, so a test can read them
+     * and the machine can be removed; the owners are put back at the start of the next run. Test with ownersUnavailable() first.
+     */
+    public function owner(string $path, int $uid, int $gid, bool $recursive = false): void
+    {
+        $reason = self::ownersUnavailable();
+        if ($reason !== '') {
+            throw new \RuntimeException('second owners are not available here: '.$reason);
+        }
+        $host = $this->hostPath($path);
+        $this->owners[$host] = [$uid, $gid];
+        if ($recursive && is_dir($host)) {
+            foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($host, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::SELF_FIRST) as $entry) {
+                $this->owners[$entry->getPathname()] = [$uid, $gid];
+            }
+        }
+    }
+
+    /**
      * Run one command in the machine and report what happened.
      *
      * @param string[]              $argv command and arguments; run as root with PATH, HOME=/root and the given environment only
@@ -176,8 +199,6 @@ class MiniMachine
     {
         $this->writeStandIns();
         @unlink($this->root.'/.mini/calls');
-        $this->close();
-        $before = $this->snapshot(false);
         $mount = escapeshellarg(self::tool('mount'));
         $steps = [$mount.' --make-rprivate /'];
         foreach ($this->readOnly as $name) {
@@ -203,15 +224,134 @@ class MiniMachine
         }
         $steps[] = 'exec '.escapeshellarg(self::tool('chroot')).' '.escapeshellarg($this->root).' /usr/bin/timeout --kill-after=5s '.(int) $timeout
             .' /usr/bin/env -i '.implode(' ', $words).' '.implode(' ', array_map('escapeshellarg', $argv));
-        $lines = [];
-        $rc = 1;
-        exec(escapeshellarg(self::tool('unshare')).' -Urmpnf --kill-child '.escapeshellarg(self::tool('sh')).' -c '.escapeshellarg(implode(' && ', $steps))
-            .' </dev/null 2>&1', $lines, $rc);
-        return ['rc' => $rc, 'output' => implode("\n", $lines), 'calls' => $this->recordedCalls(), 'changes' => self::difference($before, $this->snapshot(true))];
+        $job = ['root' => $this->root, 'dir' => $this->dir, 'readOnly' => $this->readOnly, 'mounts' => $this->ownMounts(), 'opened' => $this->opened,
+            'owners' => $this->owners, 'before' => $this->dir.'/before.json', 'after' => $this->dir.'/after.json'];
+        file_put_contents($this->dir.'/job.json', json_encode($job));
+        $look = function (string $phase): string {
+            return escapeshellarg(PHP_BINARY).' -r '.escapeshellarg('require_once '.var_export(__FILE__, true).'; \\'.__CLASS__.'::'.$phase.'('.var_export($this->dir.'/job.json', true).');');
+        };
+        $out = $this->dir.'/command.out';
+        $session = $look('before').' && '.escapeshellarg(self::tool('unshare')).' -mpnf --kill-child '.escapeshellarg(self::tool('sh')).' -c '
+            .escapeshellarg(implode(' && ', $steps)).' </dev/null >'.escapeshellarg($out).' 2>&1; echo $? > '.escapeshellarg($this->dir.'/command.rc').'; '.$look('after');
+        $mapped = array_filter($this->owners, static function (array $ids): bool { return $ids !== [0, 0]; }) !== [];
+        $log = self::session($session, $mapped);
+        $before = json_decode((string) @file_get_contents($job['before']), true);
+        $after = json_decode((string) @file_get_contents($job['after']), true);
+        if (!is_array($before) || !is_array($after)) {
+            throw new \RuntimeException('the machine could not be looked at: '.$log);
+        }
+        $this->opened = $after['opened'];
+        $this->owners = $after['left'];
+        return ['rc' => (int) trim((string) @file_get_contents($this->dir.'/command.rc')), 'output' => rtrim((string) @file_get_contents($out), "\n"),
+            'calls' => $this->recordedCalls(), 'changes' => self::difference($before['entries'], $after['entries'])];
+    }
+
+    /** Why second owners are not available here, or '' when they are (a test throws SkipTest with the text). */
+    public static function ownersUnavailable(): string
+    {
+        static $answer = null;
+        if ($answer !== null) {
+            return $answer;
+        }
+        if (($reason = self::unavailable()) !== '') {
+            return $answer = $reason;
+        }
+        foreach (['newuidmap', 'newgidmap'] as $tool) {
+            if (self::tool($tool) === '') {
+                return $answer = 'needs '.$tool;
+            }
+        }
+        if (self::subordinateStart('/etc/subuid') === null || self::subordinateStart('/etc/subgid') === null) {
+            return $answer = 'needs a range of 65535 ids for the test user in /etc/subuid and /etc/subgid';
+        }
+        $log = self::session('d=$(mktemp -d) && touch $d/f && chown 1:1 $d/f && rm -rf $d && echo mapped', true);
+        return $answer = strpos($log, 'mapped') !== false ? '' : 'the second range of ids could not be mapped ('.trim($log).')';
+    }
+
+    /** First id of the test user's subordinate range in /etc/subuid or /etc/subgid with 65535 ids or more, or null. */
+    private static function subordinateStart(string $file): ?int
+    {
+        $name = function_exists('posix_getpwuid') ? (string) (posix_getpwuid(posix_geteuid())['name'] ?? '') : '';
+        foreach ((array) @file($file, FILE_IGNORE_NEW_LINES) as $line) {
+            $fields = explode(':', $line);
+            if (count($fields) === 3 && ($fields[0] === $name || $fields[0] === (string) posix_geteuid()) && (int) $fields[2] >= 65535) {
+                return (int) $fields[1];
+            }
+        }
+        return null;
     }
 
     /**
-     * The changes between two snapshots, one line each, ordered by path: "added /p", "removed /p" (a directory's path ends in /),
+     * Run a shell script as root in a user namespace of its own and return what it printed. With $mapped the namespace also maps ids 1 to
+     * 65535 onto the test user's subordinate range, so files can have other owners inside it.
+     */
+    private static function session(string $script, bool $mapped): string
+    {
+        $unshare = escapeshellarg(self::tool('unshare'));
+        $sh = escapeshellarg(self::tool('sh'));
+        if (!$mapped) {
+            exec($unshare.' -Urf --kill-child '.$sh.' -c '.escapeshellarg($script).' </dev/null 2>&1', $lines);
+            return implode("\n", $lines);
+        }
+        $process = proc_open('exec '.$unshare.' -Uf --kill-child '.$sh.' -c '.escapeshellarg('read hold; '.$script).' 2>&1', [0 => ['pipe', 'r'], 1 => ['pipe', 'w']], $pipes);
+        if (!is_resource($process)) {
+            return 'cannot start unshare';
+        }
+        $pid = (int) proc_get_status($process)['pid'];
+        $mine = (string) readlink('/proc/self/ns/user');
+        for ($wait = 0; $wait < 250 && (string) @readlink('/proc/'.$pid.'/ns/user') === $mine; $wait++) {
+            usleep(20000);
+        }
+        $failed = '';
+        foreach (['newuidmap' => [posix_geteuid(), self::subordinateStart('/etc/subuid')], 'newgidmap' => [posix_getegid(), self::subordinateStart('/etc/subgid')]] as $tool => [$id, $start]) {
+            $lines = [];
+            exec(escapeshellarg(self::tool($tool)).' '.$pid.' 0 '.$id.' 1 1 '.(int) $start.' 65535 2>&1', $lines, $rc);
+            $failed .= $rc === 0 ? '' : $tool.' failed: '.implode(' ', $lines);
+        }
+        fwrite($pipes[0], "go\n");
+        fclose($pipes[0]);
+        $log = (string) stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+        proc_close($process);
+        return $failed.$log;
+    }
+
+    /**
+     * Step one of a run, inside the namespace: put the closed entries back as they were, give the paths their owners, and look at the
+     * machine. The look is written to the job's "before" file.
+     */
+    public static function before(string $jobFile): void
+    {
+        $job = json_decode((string) file_get_contents($jobFile), true);
+        foreach ($job['opened'] as list($host, $mode)) {
+            @chmod($host, $mode);
+        }
+        foreach ($job['owners'] as $host => list($uid, $gid)) {
+            @lchown($host, (int) $uid);
+            @lchgrp($host, (int) $gid);
+        }
+        $opened = $left = [];
+        file_put_contents($job['before'], json_encode(['entries' => self::look($job, false, $opened, $left)]));
+    }
+
+    /**
+     * Last step of a run, inside the namespace: look at the machine again, open what the command closed, and hand every file back to the
+     * test's user (root inside), remembering the owners it had. The look is written to the job's "after" file.
+     */
+    public static function after(string $jobFile): void
+    {
+        $job = json_decode((string) file_get_contents($jobFile), true);
+        $opened = $left = [];
+        $entries = self::look($job, true, $opened, $left);
+        foreach ($left as $host => list($uid, $gid)) {
+            @lchown($host, 0);
+            @lchgrp($host, 0);
+        }
+        file_put_contents($job['after'], json_encode(['entries' => $entries, 'opened' => $opened, 'left' => $left]));
+    }
+
+    /**
+     * The changes between two snapshots, one line each, ordered by path: "added /p", "removed /p" (a directory's path ends in /; an owner other than root follows, as 1001:1001),
      * "content /p", "mode /p 0644 -> 0600", "owner /p 0:0 -> 5:5", "link /p a -> b", "type /p f -> d".
      *
      * @param array<string, array<string, mixed>> $before
@@ -228,7 +368,8 @@ class MiniMachine
             $new = $after[$path] ?? null;
             if ($old === null || $new === null) {
                 $entry = $old ?? $new;
-                $changes[] = ($old === null ? 'added ' : 'removed ').$path.($entry['type'] === 'd' ? '/' : '');
+                $owner = $entry['uid'] === 0 && $entry['gid'] === 0 ? '' : ' '.$entry['uid'].':'.$entry['gid'];
+                $changes[] = ($old === null ? 'added ' : 'removed ').$path.($entry['type'] === 'd' ? '/' : '').$owner;
                 continue;
             }
             if ($old['type'] !== $new['type']) {
@@ -270,15 +411,6 @@ class MiniMachine
     private function ownMounts(): array
     {
         return ['/usr/local' => $this->dir.'/usr-local', '/home' => $this->dir.'/home'];
-    }
-
-    /** The id of the test's own user ('u') or group ('g'): the one that is root inside the machine. */
-    private static function ownId(string $kind): int
-    {
-        if ($kind === 'u') {
-            return function_exists('posix_geteuid') ? posix_geteuid() : (int) trim((string) shell_exec('id -u'));
-        }
-        return function_exists('posix_getegid') ? posix_getegid() : (int) trim((string) shell_exec('id -g'));
     }
 
     private function make(string $path, int $mode): void
@@ -337,28 +469,32 @@ class MiniMachine
         return $calls;
     }
 
-    /** @param bool $final the look after the run: what it had to open stays open (see close()) */
-    private function snapshot(bool $final): array
+    /**
+     * One look at the machine's own places (its root directory without the mounted folders, and the directories mounted into it), as the
+     * ids and modes the command sees. A final look opens what the command closed (and leaves it open) and notes every owner other than root.
+     *
+     * @param array<string, mixed> $job
+     * @param array<int, array{0:string,1:int}> $opened
+     * @param array<string, array{0:int,1:int}> $left
+     * @return array<string, array<string, mixed>>
+     */
+    private static function look(array $job, bool $final, array &$opened, array &$left): array
     {
         $entries = [];
-        $this->walk($this->root, '', $entries, array_merge(self::NOT_SCANNED, $this->readOnly), $final);
-        foreach ($this->ownMounts() as $path => $host) {
-            $this->walk($host, $path, $entries, [], $final);
+        self::walk($job['root'], '', $entries, array_merge(self::NOT_SCANNED, $job['readOnly']), $final, $opened, $left);
+        foreach ($job['mounts'] as $path => $host) {
+            self::walk($host, $path, $entries, [], $final, $opened, $left);
         }
         return $entries;
     }
 
-    /** Close again, children first, what the last run's command had closed: the next run starts from the state the command left. */
-    private function close(): void
-    {
-        foreach ($this->opened as list($host, $mode)) {
-            @chmod($host, $mode);
-        }
-        $this->opened = [];
-    }
-
-    /** @param array<string, array<string, mixed>> $entries @param string[] $skip */
-    private function walk(string $host, string $path, array &$entries, array $skip, bool $final): void
+    /**
+     * @param array<string, array<string, mixed>> $entries
+     * @param string[] $skip
+     * @param array<int, array{0:string,1:int}> $opened
+     * @param array<string, array{0:int,1:int}> $left
+     */
+    private static function walk(string $host, string $path, array &$entries, array $skip, bool $final, array &$opened, array &$left): void
     {
         foreach ((array) @scandir($host) as $name) {
             if ($name === '.' || $name === '..' || in_array($name, $skip, true)) {
@@ -370,19 +506,21 @@ class MiniMachine
             }
             $type = ($stat['mode'] & 0170000) === 0120000 ? 'l' : (($stat['mode'] & 0170000) === 0040000 ? 'd' : (($stat['mode'] & 0170000) === 0100000 ? 'f' : 'o'));
             $mode = $stat['mode'] & 07777;
-            // Root looks into everything; the test's user owns the entry, so it opens a closed one for the look.
+            // Root looks into everything; a closed entry is opened for the look and, in the final look, left open.
             $closed = ($type === 'd' && ($mode & 0700) !== 0700) || ($type === 'f' && ($mode & 0400) === 0);
             if ($closed) {
                 chmod($host.'/'.$name, $mode | ($type === 'd' ? 0700 : 0400));
             }
             $sum = $type === 'l' ? (string) readlink($host.'/'.$name) : ($type === 'f' ? (string) @sha1_file($host.'/'.$name) : '');
-            $entries[$path.'/'.$name] = ['type' => $type, 'mode' => $mode, 'sum' => $sum,
-                'uid' => $stat['uid'] === self::ownId('u') ? 0 : $stat['uid'], 'gid' => $stat['gid'] === self::ownId('g') ? 0 : $stat['gid']];
+            $entries[$path.'/'.$name] = ['type' => $type, 'mode' => $mode, 'sum' => $sum, 'uid' => $stat['uid'], 'gid' => $stat['gid']];
+            if ($final && ($stat['uid'] !== 0 || $stat['gid'] !== 0)) {
+                $left[$host.'/'.$name] = [$stat['uid'], $stat['gid']];
+            }
             if ($type === 'd') {
-                $this->walk($host.'/'.$name, $path.'/'.$name, $entries, [], $final);
+                self::walk($host.'/'.$name, $path.'/'.$name, $entries, [], $final, $opened, $left);
             }
             if ($closed && $final) {
-                $this->opened[] = [$host.'/'.$name, $mode];
+                $opened[] = [$host.'/'.$name, $mode];
             } elseif ($closed) {
                 chmod($host.'/'.$name, $mode);
             }
