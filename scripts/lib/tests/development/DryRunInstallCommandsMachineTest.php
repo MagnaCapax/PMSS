@@ -7,7 +7,7 @@ require_once __DIR__.'/../fixtures/MiniMachine.php';
 /**
  * The installers and the transfer command that take --dry-run, each run for real in a machine: the dry run reaches its end and
  * changes nothing but the files it names (its log); the same command without --dry-run reaches out or changes the machine.
- * The remote end of a transfer and the Docker daemon are stand-ins, so the real runs show what the command would call.
+ * The remote end of a transfer and the Docker daemon are stand-ins, so the real runs show what the command would do.
  */
 class DryRunInstallCommandsMachineTest extends TestCase
 {
@@ -47,7 +47,10 @@ class DryRunInstallCommandsMachineTest extends TestCase
             $real->standIn($tool, 1);
         }
         $done = $real->run($argv, $env);
-        $this->assertTrue($done['calls'] !== [] && $done['calls'][0][0] === 'expect', 'the real run does not reach for the remote end: '.json_encode($done['calls']).$done['output']);
+        // Whether the host has /usr/bin/expect (the wrapper's interpreter) decides if the stand-in sees the call, so the step itself is checked:
+        // the real run starts the authentication step in a scratch directory of its own and stops when it fails.
+        $this->assertMatches('~\[START\] Validating remote SSH authentication :: /root/pmss-userTransfer-[0-9a-f]+/transfer\.expect~', $done['output'], 'the real run does not reach for the remote end: '.$done['output']);
+        $this->assertMatches('~\[ERR\] Aborting user transfer: remote authentication pre-flight failed \(rc=\d+\)~', $done['output'], 'the real run does not stop at the failed step: '.$done['output']);
     }
 
     public function testDockerInstallDryRunPrintsTheStepsAndTheRealRunAsksDocker(): void
