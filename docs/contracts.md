@@ -124,6 +124,14 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
 
 ## Runtime Execution & Profiling
 
+- `pmssRuntimeLockPath()` requires native integer `0` from its forbidden-byte
+  scan before resolving the lock directory. Failed or malformed matcher results
+  throw the existing `Unsafe runtime lock basename` exception before directory
+  probes or mutations. Leading-slash normalization, accepted basename bytes,
+  ordinary rejections and observation throwables retain their behavior (ADR 0049).
+  `RuntimeLockBasenameMatcherSafetyTest` covers these boundaries with intercepted
+  observations; execution belongs on the testing machine.
+
 - Fork diagnostics in `runtime/commandDiagnostics.php` recheck directory-handle
   lifetime before each process-scan read and before cleanup. A handle retired
   during a read leaves the process count unavailable (`n/a`), without another

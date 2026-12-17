@@ -67,7 +67,8 @@ function pmssLockHandleWritePid($handle): bool { return pmssLockHandleWritePaylo
 function pmssRuntimeLockPath(string $basename): string
 {
     $basename = ltrim($basename, '/');
-    if ($basename === '' || $basename === '.' || $basename === '..' || strpos($basename, '/') !== false || preg_match('/[\r\n\0]/', $basename) === 1) {
+    // A failed forbidden-byte scan cannot authorize lock-directory setup or a lock path.
+    if ($basename === '' || $basename === '.' || $basename === '..' || strpos($basename, '/') !== false || preg_match('/[\r\n\0]/', $basename) !== 0) {
         throw new RuntimeException('Unsafe runtime lock basename');
     }
     return pmssRuntimeLockDir().'/'.$basename;
