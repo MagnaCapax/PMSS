@@ -37,6 +37,12 @@ Keep the canonical installer/update details under `docs/install.md` and
    Only documentation changed; test execution remains on the testing VM/CI.
 
 ## Key Modules
+- `scripts/lib/storageHealth/raidHome.php` requires an array capture with a string
+  array name after successful home-device matching. Malformed matcher observations
+  return the existing `null` unavailable result without conversion. Native matches,
+  direct-md fallback and matcher throwables retain their behavior.
+  `StorageHealthHomeArrayMatcherSafetyTest` covers this boundary without host I/O;
+  execution stays on the testing machine, with changed-file PHP syntax checks here.
 - The 2026-12-17 mode-3 survey reviewed the tracked runtime size inventory and
   older MOTD, status rendering, storage-health reporting, network configuration,
   diagnostic collection, resource aggregation and statistics dispatch modules.

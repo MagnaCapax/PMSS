@@ -31,7 +31,9 @@ function pmssStorageHealthHomeArrayResolve(?string $mountsPath = null): ?string
         if ($canonical !== false && (!is_string($canonical) || pmssFilesystemPathHasNulByte($canonical))) {
             return null;
         }
-        return preg_match('#/(md\d+)$#', $canonical ?: $source, $matches) === 1 ? $matches[1] : null;
+        // A successful status alone cannot supply a missing or non-text array capture.
+        return preg_match('#/(md\d+)$#', $canonical ?: $source, $matches) === 1
+            && is_array($matches) && is_string($matches[1] ?? null) ? $matches[1] : null;
     }
     return null;
 }
