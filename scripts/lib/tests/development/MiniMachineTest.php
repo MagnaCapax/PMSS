@@ -117,6 +117,15 @@ class MiniMachineTest extends TestCase
         $this->assertFalse(file_exists($dir), 'the machine could not be removed');
     }
 
+    public function testSysIsTheMachinesOwnDirectoryAndDevFdWorks(): void
+    {
+        $m = $this->machine();
+        $m->put('/sys/fs/cgroup/blkio/knob', "100\n");
+        $run = $m->run(['bash', '-c', 'echo 200 > /sys/fs/cgroup/blkio/knob; cat <(echo through-dev-fd)']);
+        $this->assertSame([0, 'through-dev-fd'], [$run['rc'], $run['output']]);
+        $this->assertSame(['content /sys/fs/cgroup/blkio/knob'], $run['changes']);
+    }
+
     public function testAGitSourceCanBeClonedInsideAndTheRepoIsInstalledWhereAnInstallationHasIt(): void
     {
         $m = $this->machine(dirname(__DIR__, 4));

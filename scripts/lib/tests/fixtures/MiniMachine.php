@@ -14,7 +14,8 @@ namespace PMSS\Tests;
  * What it cannot see: one user id is mapped (root inside, the test's own user outside), so a second owner cannot exist and a
  * change of owner is only reported by difference(); a change of modification time alone is not listed; /proc and /sys
  * settings cannot be changed from a user namespace (a command that writes them needs the path as an argument, which the test
- * points into the machine).
+ * points into the machine); /sys has no kernel behind it here: it is a directory of the machine's own that a test fills with the files a
+ * command reads and writes there.
  * A directory or file the command closed (mode 0000 ...) is opened for the look; it stays open after the run, so the test can read it and
  * the machine's directory can be removed, and is closed again when the next run starts.
  */
@@ -24,7 +25,7 @@ class MiniMachine
     const STAND_INS = ['apt', 'apt-get', 'aptitude', 'apt-key', 'dpkg', 'dpkg-reconfigure', 'update-initramfs', 'systemctl', 'service',
         'reboot', 'shutdown', 'poweroff', 'curl', 'wget'];
     /** Top-level entries of the machine that are not scanned for changes. */
-    const NOT_SCANNED = ['proc', 'dev', 'sys', '.mini', 'usr', 'home'];
+    const NOT_SCANNED = ['proc', 'dev', '.mini', 'usr', 'home'];
 
     /** @var string the machine's directory on the host */
     private $dir;
@@ -96,6 +97,9 @@ class MiniMachine
         }
         foreach (['null', 'zero', 'full', 'random', 'urandom'] as $node) {
             touch($this->root.'/dev/'.$node);
+        }
+        foreach (['fd' => '/proc/self/fd', 'stdin' => '/proc/self/fd/0', 'stdout' => '/proc/self/fd/1', 'stderr' => '/proc/self/fd/2'] as $name => $target) {
+            symlink($target, $this->root.'/dev/'.$name);
         }
         foreach (['ld.so.cache', 'ld.so.conf', 'ld.so.conf.d', 'alternatives', 'php'] as $entry) {
             if (file_exists('/etc/'.$entry)) {
@@ -256,7 +260,7 @@ class MiniMachine
             }
         }
         $top = explode('/', ltrim($path, '/'))[0];
-        if (in_array($top, array_merge($this->readOnly, ['proc', 'dev', 'sys', '.mini']), true)) {
+        if (in_array($top, array_merge($this->readOnly, ['proc', 'dev', '.mini']), true)) {
             throw new \InvalidArgumentException($path.' is in a folder the machine only reads');
         }
         return $this->root.'/'.ltrim($path, '/');
