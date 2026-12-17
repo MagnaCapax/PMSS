@@ -44,7 +44,12 @@ final class TorrentClientsP3ProxyTest extends TestCase
 
     public function testRenderedRouteParsesWithLighttpdWhenAvailable(): void
     {
-        $binary = trim((string) shell_exec('command -v lighttpd 2>/dev/null'));
+        // An unprivileged account's PATH can omit /usr/sbin, where Debian and Ubuntu install lighttpd.
+        $binary = '';
+        foreach (['/usr/sbin/lighttpd', '/usr/local/sbin/lighttpd', '/usr/bin/lighttpd'] as $candidate) {
+            if (is_executable($candidate)) { $binary = $candidate; break; }
+        }
+        if ($binary === '') $binary = trim((string) shell_exec('command -v lighttpd 2>/dev/null'));
         if ($binary === '') throw new SkipTest('lighttpd is unavailable');
         $root = $this->pmssMakeTempDir('pmss-p3-lighttpd-');
         $rendered = $this->render(true);
