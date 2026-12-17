@@ -6,7 +6,7 @@ namespace PMSS\Tests;
  *
  * The command runs in its own user, mount, pid and network namespace (unshare), inside a root directory the machine owns:
  * /usr, /bin, /sbin and /lib* are the host's, read-only; /etc, /var, /home, /root, /run, /tmp, /opt, /srv, /scripts and
- * /usr/local are the machine's own writable directories; /proc is its own. No network. The repository's scripts/ and etc/
+ * /usr/local are the machine's own writable directories, and /home is a mount of its own (PMSS refuses to run without one); /proc is its own. No network. The repository's scripts/ and etc/
  * can be placed where an installation has them (/scripts, /etc/seedbox, /etc/skel). The tools that reach outside the machine
  * (apt-get, dpkg, systemctl, reboot ...) are stand-ins, mounted over the full path of the tool and put first in PATH; each call
  * is recorded. What the command changed is the difference between the machine's writable directories before and after.
@@ -14,7 +14,9 @@ namespace PMSS\Tests;
  * What it cannot see: one user id is mapped (root inside, the test's own user outside), so a second owner cannot exist and a
  * change of owner is only reported by difference(); a change of modification time alone is not listed; /proc and /sys
  * settings cannot be changed from a user namespace (a command that writes them needs the path as an argument, which the test
- * points into the machine); a directory the command made unreadable to the test's user hides what is below it.
+ * points into the machine).
+ * A directory or file the command closed (mode 0000 ...) is opened for the look; it stays open after the run, so the test can read it and
+ * the machine's directory can be removed, and is closed again when the next run starts.
  */
 class MiniMachine
 {
@@ -22,7 +24,7 @@ class MiniMachine
     const STAND_INS = ['apt', 'apt-get', 'aptitude', 'apt-key', 'dpkg', 'dpkg-reconfigure', 'update-initramfs', 'systemctl', 'service',
         'reboot', 'shutdown', 'poweroff', 'curl', 'wget'];
     /** Top-level entries of the machine that are not scanned for changes. */
-    const NOT_SCANNED = ['proc', 'dev', 'sys', '.mini', 'usr'];
+    const NOT_SCANNED = ['proc', 'dev', 'sys', '.mini', 'usr', 'home'];
 
     /** @var string the machine's directory on the host */
     private $dir;
@@ -32,6 +34,8 @@ class MiniMachine
     private $tools = [];
     /** @var string[] host directories bound read-only into the machine, without the leading slash */
     private $readOnly = ['usr'];
+    /** @var array<int, array{0:string,1:int}> what the last run's command closed and the look opened: [host path, its mode] */
+    private $opened = [];
 
     /** Why a machine cannot be made here, or '' when it can (a test throws SkipTest with the text). */
     public static function unavailable(): string
@@ -78,6 +82,7 @@ class MiniMachine
             $this->make($this->root.$sub, 0755);
         }
         $this->make($this->dir.'/usr-local', 0755);
+        $this->make($this->dir.'/home', 0755);
         chmod($this->root.'/tmp', 01777);
         chmod($this->root.'/var/tmp', 01777);
         @symlink('../run', $this->root.'/var/run');
@@ -167,15 +172,18 @@ class MiniMachine
     {
         $this->writeStandIns();
         @unlink($this->root.'/.mini/calls');
-        $before = $this->snapshot();
+        $this->close();
+        $before = $this->snapshot(false);
         $mount = escapeshellarg(self::tool('mount'));
         $steps = [$mount.' --make-rprivate /'];
         foreach ($this->readOnly as $name) {
             $steps[] = $mount.' --bind /'.$name.' '.escapeshellarg($this->root.'/'.$name);
             $steps[] = $mount.' -o remount,bind,ro '.escapeshellarg($this->root.'/'.$name);
         }
-        if (is_dir('/usr/local')) {
-            $steps[] = $mount.' --bind '.escapeshellarg($this->dir.'/usr-local').' '.escapeshellarg($this->root.'/usr/local');
+        foreach ($this->ownMounts() as $path => $host) {
+            if (is_dir($path)) {
+                $steps[] = $mount.' --bind '.escapeshellarg($host).' '.escapeshellarg($this->root.$path);
+            }
         }
         $steps[] = $mount.' -t proc proc '.escapeshellarg($this->root.'/proc');
         foreach (['null', 'zero', 'full', 'random', 'urandom'] as $node) {
@@ -195,7 +203,7 @@ class MiniMachine
         $rc = 1;
         exec(escapeshellarg(self::tool('unshare')).' -Urmpnf --kill-child '.escapeshellarg(self::tool('sh')).' -c '.escapeshellarg(implode(' && ', $steps))
             .' </dev/null 2>&1', $lines, $rc);
-        return ['rc' => $rc, 'output' => implode("\n", $lines), 'calls' => $this->recordedCalls(), 'changes' => self::difference($before, $this->snapshot())];
+        return ['rc' => $rc, 'output' => implode("\n", $lines), 'calls' => $this->recordedCalls(), 'changes' => self::difference($before, $this->snapshot(true))];
     }
 
     /**
@@ -242,14 +250,22 @@ class MiniMachine
     /** The host path of a machine path; the folders the machine only reads are refused. */
     private function hostPath(string $path): string
     {
-        if ($path === '/usr/local' || strpos($path, '/usr/local/') === 0) {
-            return $this->dir.'/usr-local'.substr($path, strlen('/usr/local'));
+        foreach ($this->ownMounts() as $mountPoint => $host) {
+            if ($path === $mountPoint || strpos($path, $mountPoint.'/') === 0) {
+                return $host.substr($path, strlen($mountPoint));
+            }
         }
         $top = explode('/', ltrim($path, '/'))[0];
         if (in_array($top, array_merge($this->readOnly, ['proc', 'dev', 'sys', '.mini']), true)) {
             throw new \InvalidArgumentException($path.' is in a folder the machine only reads');
         }
         return $this->root.'/'.ltrim($path, '/');
+    }
+
+    /** @return array<string, string> machine path => host directory of the places that are mounts of their own, in the order they are mounted */
+    private function ownMounts(): array
+    {
+        return ['/usr/local' => $this->dir.'/usr-local', '/home' => $this->dir.'/home'];
     }
 
     /** The id of the test's own user ('u') or group ('g'): the one that is root inside the machine. */
@@ -317,17 +333,28 @@ class MiniMachine
         return $calls;
     }
 
-    /** @return array<string, array<string, mixed>> */
-    private function snapshot(): array
+    /** @param bool $final the look after the run: what it had to open stays open (see close()) */
+    private function snapshot(bool $final): array
     {
         $entries = [];
-        $this->walk($this->root, '', $entries, array_merge(self::NOT_SCANNED, $this->readOnly));
-        $this->walk($this->dir.'/usr-local', '/usr/local', $entries, []);
+        $this->walk($this->root, '', $entries, array_merge(self::NOT_SCANNED, $this->readOnly), $final);
+        foreach ($this->ownMounts() as $path => $host) {
+            $this->walk($host, $path, $entries, [], $final);
+        }
         return $entries;
     }
 
+    /** Close again, children first, what the last run's command had closed: the next run starts from the state the command left. */
+    private function close(): void
+    {
+        foreach ($this->opened as list($host, $mode)) {
+            @chmod($host, $mode);
+        }
+        $this->opened = [];
+    }
+
     /** @param array<string, array<string, mixed>> $entries @param string[] $skip */
-    private function walk(string $host, string $path, array &$entries, array $skip): void
+    private function walk(string $host, string $path, array &$entries, array $skip, bool $final): void
     {
         foreach ((array) @scandir($host) as $name) {
             if ($name === '.' || $name === '..' || in_array($name, $skip, true)) {
@@ -338,11 +365,22 @@ class MiniMachine
                 continue;
             }
             $type = ($stat['mode'] & 0170000) === 0120000 ? 'l' : (($stat['mode'] & 0170000) === 0040000 ? 'd' : (($stat['mode'] & 0170000) === 0100000 ? 'f' : 'o'));
+            $mode = $stat['mode'] & 07777;
+            // Root looks into everything; the test's user owns the entry, so it opens a closed one for the look.
+            $closed = ($type === 'd' && ($mode & 0700) !== 0700) || ($type === 'f' && ($mode & 0400) === 0);
+            if ($closed) {
+                chmod($host.'/'.$name, $mode | ($type === 'd' ? 0700 : 0400));
+            }
             $sum = $type === 'l' ? (string) readlink($host.'/'.$name) : ($type === 'f' ? (string) @sha1_file($host.'/'.$name) : '');
-            $entries[$path.'/'.$name] = ['type' => $type, 'mode' => $stat['mode'] & 07777, 'sum' => $sum,
+            $entries[$path.'/'.$name] = ['type' => $type, 'mode' => $mode, 'sum' => $sum,
                 'uid' => $stat['uid'] === self::ownId('u') ? 0 : $stat['uid'], 'gid' => $stat['gid'] === self::ownId('g') ? 0 : $stat['gid']];
             if ($type === 'd') {
-                $this->walk($host.'/'.$name, $path.'/'.$name, $entries, []);
+                $this->walk($host.'/'.$name, $path.'/'.$name, $entries, [], $final);
+            }
+            if ($closed && $final) {
+                $this->opened[] = [$host.'/'.$name, $mode];
+            } elseif ($closed) {
+                chmod($host.'/'.$name, $mode);
             }
         }
     }

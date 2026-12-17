@@ -86,6 +86,37 @@ class MiniMachineTest extends TestCase
         $this->assertStringContainsString("owner 0", $run['output']);
     }
 
+    public function testHomeIsAMountOfItsOwnFilledBeforeTheRunAndComparedAfterIt(): void
+    {
+        $m = $this->machine(dirname(__DIR__, 4));
+        $m->put('/home/fixtur01/data/edited', "old\n");
+        $m->put('/home/fixtur01/data/kept', "kept\n");
+        $script = 'require "/scripts/lib/homeMount.php"; pmssRequireHomeMounted("test"); echo pmssIsHomeMounted() ? "mounted" : "not mounted", "\n";'
+            .'file_put_contents("/home/fixtur01/data/edited", "new\n"); touch("/home/fixtur01/data/added");';
+        $run = $m->run(['php', '-r', $script]);
+        $this->assertSame([0, 'mounted'], [$run['rc'], $run['output']]);
+        $this->assertSame(['added /home/fixtur01/data/added', 'content /home/fixtur01/data/edited'], $run['changes']);
+    }
+
+    public function testWhatTheCommandClosedIsLookedIntoAndTheMachineCanStillBeRemoved(): void
+    {
+        $dir = $this->pmssMakeTempDir('pmss-mini-');
+        $reason = MiniMachine::unavailable();
+        if ($reason !== '') {
+            throw new SkipTest($reason);
+        }
+        $m = new MiniMachine($dir);
+        $run = $m->run(['/bin/sh', '-c', 'mkdir -p /etc/closed/deeper && echo x > /etc/closed/deeper/inner && chmod 0000 /etc/closed/deeper /etc/closed && echo y > /etc/hidden && chmod 0000 /etc/hidden']);
+        $this->assertSame(0, $run['rc'], $run['output']);
+        $this->assertSame(['added /etc/closed/', 'added /etc/closed/deeper/', 'added /etc/closed/deeper/inner', 'added /etc/hidden'], $run['changes'], 'what lies below a closed directory');
+        $this->assertSame("x\n", $m->read('/etc/closed/deeper/inner'), 'a closed directory is open to the test after the run');
+        $again = $m->run(['/bin/sh', '-c', 'stat -c "%a %n" /etc/closed /etc/closed/deeper /etc/hidden']);
+        $this->assertSame("0 /etc/closed\n0 /etc/closed/deeper\n0 /etc/hidden", $again['output'], 'the next run starts as the command left the machine');
+        $this->assertSame([], $again['changes']);
+        exec('rm -rf '.escapeshellarg($dir).' 2>&1');
+        $this->assertFalse(file_exists($dir), 'the machine could not be removed');
+    }
+
     public function testAGitSourceCanBeClonedInsideAndTheRepoIsInstalledWhereAnInstallationHasIt(): void
     {
         $m = $this->machine(dirname(__DIR__, 4));
