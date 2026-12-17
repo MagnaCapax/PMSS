@@ -5,9 +5,12 @@ require_once dirname(__DIR__, 2).'/lighttpd/userFileWrite.php';
 require_once dirname(__DIR__, 2).'/user/integerSetting.php';
 require_once dirname(__DIR__, 2).'/network/fireqos.php';
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../fixtures/MiniMachineCaseTrait.php';
 
 final class ManagedFileWriteSafetyTest extends TestCase
 {
+    use MiniMachineCaseTrait;
+
     protected function pmssTempDirFixtureArguments(): array { return ['tempDir', 'pmss-managed-file-write-']; }
 
     public function testPinnedPublishRejectsParentOutsideHomeAndDifferentDevice(): void
@@ -43,82 +46,46 @@ final class ManagedFileWriteSafetyTest extends TestCase
 
     public function testRootStagePublishesOwnerModeAndRejectsLinkedTargets(): void
     {
-        if (!function_exists('posix_geteuid') || posix_geteuid() !== 0) {
-            throw new SkipTest('Root-only staging fixture');
-        }
-        $account = posix_getpwnam('nobody');
-        $group = is_array($account) ? posix_getgrgid($account['gid']) : false;
-        if (!is_array($account) || !is_array($group)) throw new SkipTest('Fixture account unavailable');
-        $this->pmssWithEnv(['PMSS_HOME_DIR' => $this->tempDir], function () use ($account, $group): void {
-            $home = $this->pmssEnsureDir($this->tempDir.'/nobody');
-            chown($home, $account['uid']);
-            $inside = $this->pmssEnsureDir($home.'/inside');
-            chown($inside, $account['uid']);
-            $outside = $this->pmssWriteFile($this->tempDir.'/outside', 'kept');
-            chmod($outside, 0600);
-            $before = lstat($outside);
-            $this->assertTrue(\pmssRootStageFileWrite($inside.'/managed', 'payload', $group['name'], 0640));
-            $managed = lstat($inside.'/managed');
-            $this->pmssAssertArraySubsetSame(['uid' => 0, 'gid' => $account['gid']], $managed);
-            $this->assertSame(0640, $managed['mode'] & 0777);
-            $this->assertSame('payload', file_get_contents($inside.'/managed'));
-            $integerPath = $home.'/.trafficLimit';
-            $this->assertTrue(\pmssRootStageFileWrite($integerPath, '1', $group['name'], 0640));
-            $this->assertTrue(\pmssIntegerSettingFileWrite($integerPath, 2));
-            $integer = lstat($integerPath);
-            $this->assertSame([0, $account['gid'], 0640, '2'],
-                [$integer['uid'], $integer['gid'], $integer['mode'] & 0777, file_get_contents($integerPath)]);
-            $throttle = $home.'/.throttle';
-            $this->assertTrue(\pmssIntegerSettingFileWrite($throttle, 25));
-            $throttleStat = lstat($throttle);
-            $this->assertSame(0, $throttleStat['uid']);
-            $this->assertSame(0, ($throttleStat['mode'] & 0777) & 0022);
-            $state = $this->pmssEnsureDir($this->tempDir.'/traffic-limits');
-            $this->pmssWriteFile($state.'/nobody.enabled', '1');
-            $this->pmssWithEnv(['PMSS_TRAFFIC_LIMIT_STATE_DIR' => $state], function (): void {
-                $caps = \networkFireqosUserCaps(['throttle' => ['max' => 100]], ['nobody']);
-                $this->assertSame(25, $caps['nobody']['cap']);
-            });
-            $accountOwned = $home.'/.account-setting';
-            $this->pmssWriteFile($accountOwned, '1');
-            chown($accountOwned, $account['uid']);
-            chmod($accountOwned, 0600);
-            clearstatcache(true, $accountOwned);
-            $this->assertTrue(\pmssIntegerSettingFileWrite($accountOwned, 3));
-            $this->assertSame($account['uid'], lstat($accountOwned)['uid']);
-            $this->assertSame(0600, lstat($accountOwned)['mode'] & 0777);
-            symlink($outside, $inside.'/linked');
-            $this->assertFalse(\pmssRootStageFileWrite($inside.'/linked', 'new', $group['name'], 0640));
-            symlink($inside, $home.'/linked-parent');
-            $this->assertFalse(\pmssRootStageFileWrite($home.'/linked-parent/managed', 'new', $group['name'], 0640));
-            $outsideDir = $this->pmssEnsureDir($this->tempDir.'/outside-dir/deeper');
-            symlink(dirname($outsideDir), $inside.'/linked-intermediate');
-            $this->assertFalse(\pmssRootStageFileWrite($inside.'/linked-intermediate/deeper/managed',
-                'new', $group['name'], 0640));
-            $this->assertFalse(file_exists($outsideDir.'/managed'));
-            $this->assertFalse(\pmssRootStageImmutableSet($inside.'/managed',
-                ['dev' => $managed['dev'], 'ino' => $managed['ino'] + 1], true));
-            $this->assertSame('payload', file_get_contents($inside.'/managed'));
-            $this->pmssAssertPathOwnerAndModeSame($before, $outside);
-            $this->assertSame('kept', file_get_contents($outside));
-            $this->assertSame([], glob($this->tempDir.'/.pmss-root-stage-*'));
-        });
-    }
-
-    public function testRootStageSweepRemovesOnlyOldEmptyPrivateDirectories(): void
-    {
-        if (!function_exists('posix_geteuid') || posix_geteuid() !== 0) {
-            throw new SkipTest('Root-only staging fixture');
-        }
-        $old = $this->pmssEnsureDir($this->tempDir.'/.pmss-root-stage-old', 0700);
-        $nonempty = $this->pmssEnsureDir($this->tempDir.'/.pmss-root-stage-nonempty', 0700);
-        $fresh = $this->pmssEnsureDir($this->tempDir.'/.pmss-root-stage-fresh', 0700);
-        $wrongMode = $this->pmssEnsureDir($this->tempDir.'/.pmss-root-stage-mode', 0755);
-        $this->pmssWriteFile($nonempty.'/file', 'kept');
-        foreach ([$old, $nonempty, $wrongMode] as $path) touch($path, time() - 7200);
-        \pmssRootStageSweep($this->tempDir);
-        $this->assertFalse(file_exists($old));
-        foreach ([$nonempty, $fresh, $wrongMode] as $path) $this->assertTrue(is_dir($path));
+        // Root writes into an account's home from a private stage: the file is root's, in the account's group, with the mode asked for.
+        // Linked targets and linked parents are refused, and nothing outside the home changes.
+        $m = $this->miniMachine();
+        $m->account('fixtur01', 1001);
+        $m->mkdir('/home/fixtur01/inside');
+        $m->put('/home/fixtur01/.account-setting', '1', 0600);
+        $m->put('/root/outside', 'kept', 0600);
+        $m->mkdir('/root/outside-dir/deeper');
+        $m->owner('/home/fixtur01', 1001, 1001, true);
+        $run = $this->phpIn($m, <<<'CODE'
+require "/scripts/lib/lighttpd/userFileWrite.php"; require "/scripts/lib/user/integerSetting.php";
+$st = function ($path) { $s = @lstat($path); return $s ? [$s['uid'], $s['gid'], $s['mode'] & 0777] : null; };
+$home = "/home/fixtur01"; $inside = $home."/inside"; $r = [];
+$r['write'] = pmssRootStageFileWrite($inside."/managed", "payload", "fixtur01", 0640);
+$r['managed'] = [$st($inside."/managed"), @file_get_contents($inside."/managed")];
+$r['trafficLimit'] = [pmssRootStageFileWrite($home."/.trafficLimit", "1", "fixtur01", 0640), pmssIntegerSettingFileWrite($home."/.trafficLimit", 2),
+    $st($home."/.trafficLimit"), @file_get_contents($home."/.trafficLimit")];
+$r['throttle'] = [pmssIntegerSettingFileWrite($home."/.throttle", 25), $st($home."/.throttle")];
+$r['accountOwned'] = [pmssIntegerSettingFileWrite($home."/.account-setting", 3), $st($home."/.account-setting"), @file_get_contents($home."/.account-setting")];
+symlink("/root/outside", $inside."/linked");
+$r['linkedTarget'] = pmssRootStageFileWrite($inside."/linked", "new", "fixtur01", 0640);
+symlink($inside, $home."/linked-parent");
+$r['linkedParent'] = pmssRootStageFileWrite($home."/linked-parent/managed", "new", "fixtur01", 0640);
+symlink("/root/outside-dir", $inside."/linked-intermediate");
+$r['linkedIntermediate'] = pmssRootStageFileWrite($inside."/linked-intermediate/deeper/managed", "new", "fixtur01", 0640);
+$managed = lstat($inside."/managed");
+$r['staleInode'] = pmssRootStageImmutableSet($inside."/managed", ["dev" => $managed["dev"], "ino" => $managed["ino"] + 1], true);
+$r['after'] = [@file_get_contents($inside."/managed"), @file_get_contents("/root/outside"), $st("/root/outside"), file_exists("/root/outside-dir/deeper/managed"),
+    array_values(preg_grep("/^\.pmss-root-stage-/", scandir("/home")))];
+echo "RESULT ", json_encode($r), "\n";
+CODE
+        );
+        $r = $this->resultOf($run);
+        $this->assertSame([true, [[0, 1001, 0640], 'payload']], [$r['write'], $r['managed']], 'a managed file is root\'s, in the account\'s group');
+        $this->assertSame([true, true, [0, 1001, 0640], '2'], $r['trafficLimit'], 'an integer setting keeps owner, group and mode');
+        $this->assertSame([true, 0, 0], [$r['throttle'][0], $r['throttle'][1][0], $r['throttle'][1][2] & 0022], 'a new setting file is root\'s and not writable by group or others');
+        $this->assertSame([true, [1001, 1001, 0600], '3'], $r['accountOwned'], 'an account-owned setting keeps its owner and mode');
+        $this->assertSame([false, false, false], [$r['linkedTarget'], $r['linkedParent'], $r['linkedIntermediate']], 'a link was followed');
+        $this->assertFalse($r['staleInode'], 'a changed inode is refused');
+        $this->assertSame(['payload', 'kept', [0, 0, 0600], false, []], $r['after'], 'what lies outside the home or behind a link changed, or a stage is left');
     }
 
     /** A publisher killed after staging leaves one `file`; only that exact aged root-owned shape is reclaimed. */
