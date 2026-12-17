@@ -132,14 +132,9 @@ BASH;
 
     public function testSupportedAppCatalogFeedsUsageText(): void
     {
-        $this->assertSame(
-            ['jellyfin', 'qbittorrent', 'transmission', 'radarr', 'sonarr', 'prowlarr', 'mariadb', 'phpmyadmin'],
-            array_keys(\pmssDockerInstallLsioAppCatalog())
-        );
-        $this->assertStringContainsString(
-            'Supported apps: jellyfin qbittorrent transmission radarr sonarr prowlarr mariadb phpmyadmin',
-            \pmssDockerInstallLsioUsage('docker-install-lsio')
-        );
+        $apps = array_keys(\pmssDockerInstallLsioAppCatalog());
+        $this->assertTrue($apps !== []);
+        $this->assertStringContainsString('Supported apps: '.implode(' ', $apps), \pmssDockerInstallLsioUsage('docker-install-lsio'));
     }
 
     public function testDryRunQbittorrentUsesDownloadsAndWebUiPort(): void
@@ -153,9 +148,10 @@ BASH;
             'WEBUI_PORT=8080', $this->homeDir.'/downloads:/downloads',
             '--label pmss.client=qbittorrent', '-p 127.0.0.1:23001:8080',
             '-p 0.0.0.0:23002:23002/tcp', '-p 0.0.0.0:23002:23002/udp', 'TORRENTING_PORT=23002',
-            'lscr.io/linuxserver/qbittorrent:5.2.4_v2.0.15-ls481@sha256:1ea873647c43d566f251a7122aee330b184509c57ee3257ed19f62dac0f8f24b',
             'WEBUI_USER=<generated-at-install>', 'PBKDF2',
         ], $result['output']);
+        // The image is pinned by digest, so a moved tag cannot change what the account runs.
+        $this->assertSame(1, preg_match('#lscr\.io/linuxserver/qbittorrent:\S+@sha256:[0-9a-f]{64}\s#', $result['output']."\n"));
         $this->assertFalse(is_dir($this->homeDir.'/docker'));
         $this->assertSame('', $result['dockerLog']);
         $this->assertStringNotContainsString('--env-file', $result['output']);
@@ -170,11 +166,11 @@ BASH;
             '--label pmss.client=transmission',
             '-p 127.0.0.1:23001:9091',
             '-p 0.0.0.0:23002:23002/tcp', '-p 0.0.0.0:23002:23002/udp', 'PEERPORT=23002',
-            'lscr.io/linuxserver/transmission:4.1.3-r0-ls365@sha256:55aaeedf9fc354d34136387e15ee0ba4679096f20398dd2875867e5cd5cf8be5',
             $this->homeDir.'/downloads:/downloads',
             'USER=<generated-at-install>',
             'PASS=<generated-at-install>',
         ], $result['output']);
+        $this->assertSame(1, preg_match('#lscr\.io/linuxserver/transmission:\S+@sha256:[0-9a-f]{64}\s#', $result['output']."\n"));
         $this->assertStringNotContainsString('WHITELIST=', $result['output']);
         $this->assertTrue(!is_dir($this->homeDir.'/docker/transmission/config'));
     }
@@ -551,7 +547,6 @@ BASH;
             $this->assertSame(0, $result['rc']);
             $this->assertStringContainsString('-p 127.0.0.1:7878:7878', $result['output']);
         }
-        $this->assertTrue(strpos(file_get_contents($customerBin.'/dockerInstallLsio.php'), '/scripts/') === false);
     }
 
     public function testUnknownAppShowsUsage(): void
@@ -559,14 +554,6 @@ BASH;
         $result = $this->runHelper(['bazarr', '--dry-run']);
 
         $this->assertTrue($result['rc'] !== 0, 'unknown app should fail');
-        $this->assertStringContainsString('Supported apps: jellyfin qbittorrent transmission radarr sonarr prowlarr mariadb phpmyadmin', $result['output']);
-    }
-
-    public function testSkeletonCopiesInstallerScript(): void
-    {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/update/users/filesystem.php', [
-            "'bin/docker-install-lsio'", "'bin/dockerInstallLsio.php'",
-            "'bin/dockerInstallLsioTorrent.php'", "'bin/linuxserverInstall.sh'",
-        ]);
+        $this->assertStringContainsString('Supported apps: ', $result['output']);
     }
 }

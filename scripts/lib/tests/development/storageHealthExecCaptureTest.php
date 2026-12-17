@@ -12,7 +12,8 @@ class StorageHealthExecCaptureTest extends TestCase
 
     public function testExecCaptureReturnsTimeoutCodeAndKeepsPartialStdout(): void
     {
-        $result = \pmssCommandCapture("printf 'before\\n'; sleep 2; printf 'after\\n'", 1);
+        // A 3 s deadline gives a busy host time to print 'before'; the command would block for 30 s, so 'after' never appears.
+        $result = \pmssCommandCapture("printf 'before\\n'; sleep 30; printf 'after\\n'", 3);
 
         $this->assertEquals(124, $result['rc']);
         $this->assertStringContainsAndOmitsStrings(["before\n"],

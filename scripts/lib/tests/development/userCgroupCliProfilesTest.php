@@ -9,25 +9,25 @@ class UserCgroupCliProfilesTest extends TestCase
 
     public function testCpuProfileLowSetsWeight50(): void
     {
-        $out = $this->pmssRunUserConfigCgroupCli(['root', '--dry-run', '--cpu-profile=low']);
+        $out = $this->pmssRunUserConfigCgroupCliWithPolicy([], ['root', '--dry-run', '--cpu-profile=low']);
         $this->assertStringContainsString('CPUWeight=50', (string)$out);
     }
 
     public function testTasksProfileHighSets8192(): void
     {
-        $out = $this->pmssRunUserConfigCgroupCli(['root', '--dry-run', '--tasks-profile=high']);
+        $out = $this->pmssRunUserConfigCgroupCliWithPolicy([], ['root', '--dry-run', '--tasks-profile=high']);
         $this->assertStringContainsString('TasksMax=8192', (string)$out);
     }
 
     public function testMemProfileHeavyDerivesMax(): void
     {
-        $out = $this->pmssRunUserConfigCgroupCli(['root', '--dry-run', '--mem-profile=heavy']);
+        $out = $this->pmssRunUserConfigCgroupCliWithPolicy([], ['root', '--dry-run', '--mem-profile=heavy']);
         $this->assertStringContainsAllStrings(['MemoryHigh=', 'MemoryMax='], $out);
     }
 
     public function testDeviceHomeResolveUsesEnv(): void
     {
-        $out = $this->pmssRunUserConfigCgroupCli(
+        $out = $this->pmssRunUserConfigCgroupCliWithPolicy([], 
             ['root', '--dry-run', '--device=/home', '--io-profile=hdd'],
             ['PMSS_HOME_DEVICE' => '/dev/testhome']
         );

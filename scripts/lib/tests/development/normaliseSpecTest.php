@@ -30,12 +30,14 @@ class NormaliseSpecTest extends TestCase
 
     public function testDefaultSpecFormat(): void
     {
-        if (is_file(\VERSION_FILE)) {
-            throw new SkipTest('VERSION_FILE exists on this host; default spec depends on stored spec');
-        }
-
-        $parsed = \parseArguments(['update.php']);
+        // The stored spec is read from this test's own file, so a host's real version marker never decides the default.
+        $dir = $this->pmssMakeTempDir('pmss-normalise-spec-');
+        $parsed = \parseArguments(['update.php'], $dir.'/absent-version');
         $this->assertEquals('git/main', $parsed['spec'] ?? '');
+
+        $this->pmssWriteFile($dir.'/version', "release:2025-07-12@2025-07-12T00:00:00Z\n");
+        $this->assertEquals('release:2025-07-12', \parseArguments(['update.php'], $dir.'/version')['spec'] ?? '');
+        $this->assertEquals('git/dev', \parseArguments(['update.php', 'git/dev'], $dir.'/version')['spec'] ?? '');
     }
 
     public function testParseArgumentsCharacterizationCases(): void

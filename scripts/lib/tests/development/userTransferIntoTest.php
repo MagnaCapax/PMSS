@@ -79,11 +79,26 @@ class UserTransferIntoTest extends TestCase
         $this->assertSame('live bytes', file_get_contents($home.'/file'));
         $this->assertFalse(file_exists($outside.'/must-not-run'));
         $this->assertFalse(file_exists($home.'/missing'));
-        if (posix_geteuid() !== fileowner('/tmp')) {
-            $cfg = $this->config('/') + ['into' => 'tmp'];
-            $result = $this->pmssExecShellCommand(\pmssUserTransferBuildIntoReceiver($cfg, 'touch must-not-run'));
-            $this->assertTrue($result['rc'] !== 0, 'foreign-owned directory must be refused');
+        $cfg = $this->foreignOwnedDestination($home);
+        $result = $this->pmssExecShellCommand(\pmssUserTransferBuildIntoReceiver($cfg, 'true'));
+        $this->assertTrue($result['rc'] !== 0, 'foreign-owned directory must be refused');
+        $this->assertStringContainsString('real directory owned by the account', $result['output']);
+    }
+
+    /** A recovery destination whose owner is not the user running the receiver, for any user id the suite runs as. */
+    private function foreignOwnedDestination(string $home): array
+    {
+        if (posix_geteuid() === 0) {
+            $this->assertTrue(mkdir($home.'/foreign', 0755) && chown($home.'/foreign', 65534), 'cannot make a foreign-owned directory');
+            return $this->config($home) + ['into' => 'foreign'];
         }
+        // An unprivileged account cannot give a directory away: use a system directory that root owns.
+        foreach (['tmp', 'etc', 'usr'] as $name) {
+            if (fileowner('/'.$name) !== posix_geteuid()) {
+                return $this->config('/') + ['into' => $name];
+            }
+        }
+        $this->fail('no foreign-owned directory found under /');
     }
 
     public function testDestinationRemainsPinnedAfterItsNameIsReplaced(): void

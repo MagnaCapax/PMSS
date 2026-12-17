@@ -25,8 +25,9 @@ class StorageBenchmarkSignalCleanupTest extends TestCase
         $process = proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, $this->pmssPathPrefixedEnvironment($bin, ['HOME' => $dir]));
         $this->assertTrue(is_resource($process), 'benchmark child must launch');
 
-        // Poll until fio is running, i.e. the file is reserved and the job loop has started.
-        $deadline = microtime(true) + 20.0;
+        // Poll until fio is running, i.e. the file is reserved and the job loop has started; the polls return at once on a quiet
+        // host, so the bound only matters on a busy one.
+        $deadline = microtime(true) + 60.0;
         while (microtime(true) < $deadline && !is_file($pidFile)) usleep(100000);
         $this->assertTrue(is_file($pidFile), 'the stub fio must have started');
         return [$process, $pipes, $target, $pidFile];
@@ -39,7 +40,7 @@ class StorageBenchmarkSignalCleanupTest extends TestCase
         // The child may wait for its fio at exit; end the stub so the wait is bounded.
         if ($fioPid > 0) @posix_kill($fioPid, 9);
         $exit = -1;
-        $deadline = microtime(true) + 20.0;
+        $deadline = microtime(true) + 60.0;
         while (microtime(true) < $deadline) {
             $status = proc_get_status($process);
             if (!$status['running']) { $exit = (int) $status['exitcode']; break; }
@@ -50,10 +51,10 @@ class StorageBenchmarkSignalCleanupTest extends TestCase
         return $exit;
     }
 
-    /** Wait up to five seconds for no pmss-fio-*.dat to remain in the target directory. */
+    /** Wait up to twenty seconds for no pmss-fio-*.dat to remain in the target directory; it returns at the first check that passes. */
     private function waitForFileGone(string $target): bool
     {
-        $deadline = microtime(true) + 5.0;
+        $deadline = microtime(true) + 20.0;
         while (microtime(true) < $deadline) {
             if (glob($target.'/pmss-fio-*.dat') === []) return true;
             usleep(100000);
@@ -64,8 +65,8 @@ class StorageBenchmarkSignalCleanupTest extends TestCase
     public function testSignalsRemoveTheReservedFileAndExitWithTheSignalStatus(): void
     {
         if (!function_exists('pcntl_signal') || !function_exists('posix_kill')) {
-            $this->assertTrue(true, 'pcntl unavailable: the handler is a no-op by design');
-            return;
+            // The handler is a no-op by design without pcntl, so there is nothing to observe: say so instead of passing.
+            throw new SkipTest('pcntl and posix are needed to deliver the signals');
         }
         foreach ([SIGTERM => 'SIGTERM', SIGINT => 'SIGINT', SIGHUP => 'SIGHUP'] as $signal => $name) {
             [$process, $pipes, $target, $pidFile] = $this->startBenchmarkWithBlockingFio();

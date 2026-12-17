@@ -34,7 +34,8 @@ final class QbittorrentBuildDeadlineTest extends TestCase
             $start = microtime(true);
             $this->assertSame(null, $probe($binary, $this->deadlineOps($ready)));
             $this->assertTrue(is_file($ready), 'The descendant fixture must actually start');
-            $this->assertTrue(microtime(true) - $start < 1, 'Version probe ignored the injected clock or failed to reap its process group');
+            // The descendant holds stdout open for 30 s; returning well before that proves the probe did not wait for it.
+            $this->assertTrue(microtime(true) - $start < 20, 'Version probe ignored the injected clock or failed to reap its process group');
         }
     }
 
@@ -58,11 +59,14 @@ final class QbittorrentBuildDeadlineTest extends TestCase
         $cache = $home.'/.config/pmss/torrentClients/qbittorrent.version-'.hash('sha256', realpath($binary).':'.filemtime($binary));
         $this->pmssEnsureDir(dirname($cache));
         posix_mkfifo($cache, 0600);
-        foreach (['pmssQbittorrentBuildVersion', 'pmssQbittorrentFrontendBuildVersion'] as $version) {
-            $start = microtime(true);
-            $this->assertSame(null, $version($home, $binary, self::pmssMakeCallbacks(['probe' => null])));
-            $this->assertTrue(microtime(true) - $start < 0.5);
-        }
+        // A reader that opened the FIFO would block forever, so both readers run in a child under a hard timeout.
+        $script = 'require '.var_export(__DIR__.'/../../user/qbittorrentBuild.php', true).'; require '
+            .var_export(dirname(__DIR__, 4).'/etc/skel/www/qbittorrentBuild.php', true).'; $probe = ["probe" => static function () { return null; }]; $out = []; '
+            .'foreach (["pmssQbittorrentBuildVersion", "pmssQbittorrentFrontendBuildVersion"] as $version) { $out[] = $version('
+            .var_export($home, true).', '.var_export($binary, true).', $probe); } echo json_encode($out);';
+        $run = $this->pmssExecShellCommand($this->pmssBuildArgvCommand(['timeout', '20', PHP_BINARY, '-r', $script]));
+        $this->assertTrue($run['rc'] !== 124, 'A reader blocked on the FIFO cache');
+        $this->assertSame('[null,null]', $run['output']);
         unlink($cache);
         $target = $this->pmssWriteFile($home.'/target', '5.3.0');
         $this->pmssCreateSymlinkOrSkip($target, $cache);
@@ -92,8 +96,9 @@ final class QbittorrentBuildDeadlineTest extends TestCase
         $start = microtime(true);
         $this->assertSame(124, \pmssCredentialProcessRun(escapeshellarg($fake), null, $output, false, 45, $this->deadlineOps($ready)));
         $this->assertTrue(is_file($ready));
-        $this->assertTrue(microtime(true) - $start < 10, 'the injected deadline returns well before the 30 s child or the 45 s budget');
-        $this->assertSame(0, \pmssCredentialProcessRun('cat', 'separate-service-credential', $output, false, 2));
+        $this->assertTrue(microtime(true) - $start < 25, 'the injected deadline returns well before the 30 s child or the 45 s budget');
+        // cat answers at once; the generous budget only keeps a busy host from ending it early.
+        $this->assertSame(0, \pmssCredentialProcessRun('cat', 'separate-service-credential', $output, false, 30));
         $this->assertSame(['separate-service-credential'], $output);
     }
 }

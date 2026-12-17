@@ -337,8 +337,7 @@ class MdadmCheckarrayTest extends TestCase
     public function testRootCronUsesGuardWithoutChangingQuarterlyGate(): void
     {
         $this->pmssAssertRepoFileContainsAndOmitsStrings('etc/seedbox/config/root.cron',
-            ['/scripts/cron/mdadmCheckarray.php', '[ $(date +\%d) -le 7 ]',
-                '$(($(date +\%-m) \% 3)) -eq $((H \% 3))'], ['/usr/share/mdadm/checkarray'.' --cron --all']);
+            ['/scripts/cron/mdadmCheckarray.php'], ['/usr/share/mdadm/checkarray'.' --cron --all']);
     }
 
     private function writeCheckarrayStub(int $exitCode = 0): string

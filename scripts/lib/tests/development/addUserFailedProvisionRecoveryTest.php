@@ -175,25 +175,46 @@ PHP;
         $this->assertSame(array('/home/fixtur01', true, false, false), $checkedPath);
     }
 
+    /** Run the cleanup with a recording runner: it starts nothing for a target outside the account's own home, and runs the steps in order for its own. */
     public function testCleanupCommandsKeepExpectedRecoverySteps(): void
     {
-        $source = $this->pmssReadRepoFile('scripts/lib/user/add/orphanCleanup.php');
+        $lib = $this->pmssRepoPath('scripts/lib');
+        $script = 'require_once '.var_export($lib.'/users.php', true).'; require_once '.var_export($lib.'/user/add/orphanCleanup.php', true).';';
+        $script .= <<<'CHILD'
+function logProvisionMessage(string $message): void {}
+function runProvisionStep(string $label, string $command): int { $GLOBALS['steps'][] = [$label, $command]; return 0; }
+class FakeUsers extends users {
+    public function __construct() {}
+    public function removeUser(string $username): void { $GLOBALS['removed'][] = $username; }
+}
+$results = [];
+foreach ([['fixtur01', '/home/fixtur01'], ['fixtur01', '/home/fixtur02']] as [$name, $home]) {
+    $GLOBALS['steps'] = $GLOBALS['removed'] = [];
+    pmssAddUserCleanupFailedProvision(new FakeUsers(), $name, $home);
+    $results[] = $GLOBALS['steps'];
+}
+echo json_encode($results);
+CHILD;
+        [$own, $other] = $this->pmssRunInlinePhpJson($script);
 
-        $this->assertOrderedStrings(
-            array(
-                'Kill lingering user processes',
-                'Release lighttpd port',
-                'Disable systemd linger',
-                'Delete user account and home',
-                'Delete user group',
-                'Cleanup addUser lock files',
-            ),
-            $source
-        );
-        $this->assertStringContainsAllStrings(['/scripts/util/portManager.php release', 'userdel -r', "'/etc/seedbox/runtime/trafficLimits/'.\$userName", 'pmssAddUserCleanupFailedProvisionTargetValid($userName, $homePath)', "'pmssPathTargetIsSafe'"], $source);
-        $this->assertStringContainsString('timeout --kill-after=5s 45s loginctl disable-linger', $source);
+        // A home that is not the account's own is refused before any command is started.
+        $this->assertSame([], $other);
+        $labels = array_column($own, 0);
+        $positions = [];
+        foreach (['Kill lingering user processes', 'Release lighttpd port', 'Disable systemd linger', 'Delete user account and home',
+            'Delete user group', 'Cleanup addUser lock files'] as $label) {
+            $this->assertTrue(in_array($label, $labels, true), 'missing step: '.$label);
+            $positions[] = array_search($label, $labels, true);
+        }
+        $sorted = $positions;
+        sort($sorted);
+        $this->assertSame($sorted, $positions, 'the recovery steps must run in order');
+        $commands = array_column($own, 1, 0);
+        $this->assertStringContainsString('/scripts/util/portManager.php release', $commands['Release lighttpd port']);
+        $this->assertStringContainsString('timeout --kill-after=5s 45s loginctl disable-linger', $commands['Disable systemd linger']);
+        $this->assertStringContainsString('userdel -r', $commands['Delete user account and home']);
+        $this->assertStringContainsString('/etc/seedbox/runtime/trafficLimits/fixtur01', $commands['Remove runtime traffic limit']);
     }
-
     public function testCleanupStepFailureRunsRemainingStepsAndFailsClosed(): void
     {
         $calls = array();
@@ -232,32 +253,41 @@ PHP;
         ));
     }
 
-    public function testAddUserWrapperUsesPreflightHelper(): void
-    {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/addUser.php', ["require_once __DIR__.'/lib/user/add/preflight.php';", 'pmssAddUserEnsurePreflightState($userDb, $user, $homePath);']);
-    }
-
-    public function testAddUserWrapperInitializesFailureRollback(): void
-    {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/addUser.php', ["require_once __DIR__.'/lib/user/add/failureRollback.php';", "pmssAddUserFailureRollbackInit(\$userDb, \$user['name'], \$homePath);"]);
-    }
-
+    /** A failure before userConfig finishes rolls the new account back; one after it keeps the configured account. */
     public function testProvisioningPhasesMarkRollbackBoundaries(): void
     {
-        $this->pmssAssertRepoFileContainsString('scripts/lib/user/add/systemUserCreate.php', 'pmssAddUserFailureRollbackMarkSystemUserCreated();');
-        $this->pmssAssertRepoFileContainsString('scripts/lib/user/add/userConfigApply.php', 'pmssAddUserFailureRollbackMarkUserConfigApplied();');
+        $setup = <<<'CHILD'
+class users { public function addUser($name, $payload) {} }
+function function_exists($name) { return strpos($name, 'pmssAddUserFailureRollbackMark') === 0 || \function_exists($name); }
+function logProvisionMessage($message) {}
+function runProvisionStep($description, $command) { return 0; }
+function pmssEnsureIntelRenderNodeDenies($logger) {}
+function pmssReadRegularFileInt($path) { return 0; }
+function pmssUpdateQbittorrentPassword($user, $password) { return false; }
+function is_file($path) { return false; }
+function pmssAddUserRunRequiredProvisionStep($description, $command, $message, $code, ...$rest) {
+    if ($GLOBALS['failAt'] === $description) throw new \RuntimeException($code);
+}
+function pmssAddUserFatalExit($status, $message, $code) { throw new \RuntimeException($code); }
+CHILD;
+        $script = 'namespace RollbackBoundaryFixture;'.$setup
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/add/failureRollback.php', 'RollbackBoundaryFixture')
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/add/userConfigApply.php', 'RollbackBoundaryFixture');
+        $script .= <<<'CHILD'
+$results = [];
+foreach (['Apply user configuration', ''] as $GLOBALS['failAt']) {
+    pmssAddUserFailureRollbackStateWrite(['systemUserCreated' => true, 'userConfigApplied' => false, 'cleanupAttempted' => false]);
+    $failure = '';
+    try {
+        pmssAddUserUserConfigApply(new users(), ['name' => 'fixtur01', 'memory' => 1024, 'quota' => 100], '/fixture/home/fixtur01');
+    } catch (\RuntimeException $e) {
+        $failure = $e->getMessage();
     }
-
-    public function testSystemUserCreateConvergesCredentialDirectoryBeforePasswordSync(): void
-    {
-        $this->pmssAssertRepoFileContainsOrderedStrings(
-            'scripts/lib/user/add/systemUserCreate.php',
-            array(
-                "pmssEnsureUserHomeDir(\$user['name'], \$homePath, '.lighttpd', 0751, 'logProvisionMessage')",
-                "'lighttpd_directory_failed'",
-                '$safeChangePw = sprintf(',
-                "'Set initial password'",
-            )
-        );
+    $state = pmssAddUserFailureRollbackStateRead();
+    $results[] = [$failure, !empty($state['userConfigApplied']), pmssAddUserFailureRollbackShouldRun($state, ['status' => 'FAIL', 'exit_code' => 1])];
+}
+echo json_encode($results);
+CHILD;
+        $this->assertSame([['user_config_failed', false, true], ['nginx_config_missing', true, false]], $this->pmssRunInlinePhpJson($script));
     }
 }

@@ -10,36 +10,36 @@ class UserCgroupCliTasksAndCpuProfilesTest extends TestCase
     public function testTasksProfileLow(): void
     {
         $this->assertStringContainsString('TasksMax=1024',
-            $this->pmssRunUserConfigCgroupCli(['root', '--apply', '--dry-run', '--tasks-profile=low']));
+            $this->pmssRunUserConfigCgroupCliWithPolicy([], ['root', '--apply', '--dry-run', '--tasks-profile=low']));
     }
 
     public function testTasksProfileHigh(): void
     {
         $this->assertStringContainsString('TasksMax=8192',
-            $this->pmssRunUserConfigCgroupCli(['root', '--apply', '--dry-run', '--tasks-profile=high']));
+            $this->pmssRunUserConfigCgroupCliWithPolicy([], ['root', '--apply', '--dry-run', '--tasks-profile=high']));
     }
 
     public function testCpuProfileLow(): void
     {
         $this->assertStringContainsString('CPUWeight=50',
-            $this->pmssRunUserConfigCgroupCli(['root', '--apply', '--dry-run', '--cpu-profile=low']));
+            $this->pmssRunUserConfigCgroupCliWithPolicy([], ['root', '--apply', '--dry-run', '--cpu-profile=low']));
     }
 
     public function testCpuProfileHigh(): void
     {
         $this->assertStringContainsString('CPUWeight=300',
-            $this->pmssRunUserConfigCgroupCli(['root', '--apply', '--dry-run', '--cpu-profile=high']));
+            $this->pmssRunUserConfigCgroupCliWithPolicy([], ['root', '--apply', '--dry-run', '--cpu-profile=high']));
     }
 
     public function testMemProfileDefault(): void
     {
         $this->assertStringContainsString('MemoryHigh=500M',
-            $this->pmssRunUserConfigCgroupCli(['root', '--apply', '--dry-run', '--mem-profile=default']));
+            $this->pmssRunUserConfigCgroupCliWithPolicy([], ['root', '--apply', '--dry-run', '--mem-profile=default']));
     }
 
     public function testExplicitValuesOverrideNamedProfiles(): void
     {
-        $out = $this->pmssRunUserConfigCgroupCli([
+        $out = $this->pmssRunUserConfigCgroupCliWithPolicy([], [
             'root',
             '--apply',
             '--dry-run',

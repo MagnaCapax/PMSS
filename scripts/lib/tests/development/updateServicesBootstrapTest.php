@@ -133,12 +133,14 @@ class UpdateServicesBootstrapTest extends TestCase
     public function testQuotaSkipFalseyValueFallsThroughPastSkipGuard(): void
     {
         $mount = $this->pmssMakeTempPath('pmss-bootstrap-quota-');
+        $fstab = $this->pmssWriteTempFile('pmss-bootstrap-fstab-', "UUID=abc / ext4 defaults 0 0\n");
         $this->assertBootstrapSkipBehavior(
             'PMSS_SKIP_QUOTA',
             'no',
             'PMSS_QUOTA_MOUNT',
             $mount,
-            '\pmssConfigureQuotaMount',
+            // The fstab is this test's own file, so the host's /etc/fstab is never read.
+            static function (callable $logger) use ($fstab): void { \pmssConfigureQuotaMount($logger, $fstab); },
             'Quota configuration skipped via PMSS_SKIP_QUOTA',
             false,
             'Skipping remount for '.$mount.' (mount path not found)'
@@ -148,12 +150,14 @@ class UpdateServicesBootstrapTest extends TestCase
     public function testQuotaSkipUppercaseFalseyValueFallsThroughPastSkipGuard(): void
     {
         $mount = $this->pmssMakeTempPath('pmss-bootstrap-quota-');
+        $fstab = $this->pmssWriteTempFile('pmss-bootstrap-fstab-', "UUID=abc / ext4 defaults 0 0\n");
         $this->assertBootstrapSkipBehavior(
             'PMSS_SKIP_QUOTA',
             'FALSE',
             'PMSS_QUOTA_MOUNT',
             $mount,
-            '\pmssConfigureQuotaMount',
+            // The fstab is this test's own file, so the host's /etc/fstab is never read.
+            static function (callable $logger) use ($fstab): void { \pmssConfigureQuotaMount($logger, $fstab); },
             'Quota configuration skipped via PMSS_SKIP_QUOTA',
             false,
             'Skipping remount for '.$mount.' (mount path not found)'

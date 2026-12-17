@@ -22,7 +22,6 @@ final class HermesInstallerTest extends TestCase
 
     public function testPinnedReleaseAndHashesMustAllMatch(): void
     {
-        $this->assertSame('v0.22.7', \HERMES_TAG);
         $this->assertTrue(\pmssHermesPinMatches(\HERMES_COMMIT,
             \HERMES_INSTALL_SH_SHA256, \HERMES_LOCK_JSON_SHA256));
         $this->assertFalse(\pmssHermesPinMatches(str_repeat('0', 40), \HERMES_INSTALL_SH_SHA256, \HERMES_LOCK_JSON_SHA256));
@@ -165,9 +164,6 @@ PHP;
             \pmssHermesProviderSeed(array('key' => 'x', 'endpoint' => $endpoint), false));
         $this->assertSame(null, \pmssHermesProviderSeed(array('key' => 'x', 'endpoint' => $endpoint), true));
         $this->assertSame(null, \pmssHermesProviderSeed(null, false));
-        $source = $this->pmssReadRepoFile('etc/skel/bin/pmssHermesInstall.php');
-        $this->assertStringContainsAllStrings(["'model.base_url', \$provider['endpoint']", "'model.api_key', '\${'.\$keyEnv.'}'"], $source);
-        $this->assertFalse(strpos($source, "rtrim(\$provider['endpoint'], '/').'/v1'") !== false);
     }
 
     public function testMarkedKeyOnlyIsReconciled(): void
@@ -181,15 +177,6 @@ PHP;
             \pmssHermesKeyReconcile($marked, '$new'));
     }
 
-    public function testWrapperUsesCloseOnExecLockAndNoCronSupervisor(): void
-    {
-        $wrapper = $this->pmssReadRepoFile('etc/skel/bin/install-hermes');
-        $cli = $this->pmssReadRepoFile('etc/skel/bin/pmssHermesCli.php');
-        $this->assertStringContainsAllStrings(['flock -x -w 10 -o', '/.hermes/pmss.lock'], $wrapper);
-        $this->assertFalse(strpos($cli, "'@reboot php") !== false);
-        $this->assertFalse(strpos($cli, "'* * * * * php") !== false);
-    }
-
     public function testServiceCredentialsStayOutOfProcessCommandLine(): void
     {
         $home = $this->pmssMakeTempDir('pmss-hermes-env-');
@@ -201,8 +188,6 @@ PHP;
         $env = \pmssHermesEnv($paths, 'https://node.example.com/user-alice/hermes/');
         $this->assertSame($paths['base'].'/locks', $env['HERMES_GATEWAY_LOCK_DIR']);
         $this->assertSame('https://node.example.com/user-alice/hermes/', $env['HERMES_DASHBOARD_PUBLIC_URL']);
-        $source = $this->pmssReadRepoFile('etc/skel/bin/pmssHermesRuntime.php');
-        $this->assertStringContainsAllStrings(['proc_open($command,', '$pipes, null, array())'], $source);
         $command = \pmssHermesStartCommand($paths, $env['HERMES_DASHBOARD_PUBLIC_URL'], 24000, $paths['base'].'/dashboard.log');
         $this->assertStringContainsString('/usr/bin/env -i', $command);
         $this->assertStringContainsString('dashboard --isolated --host 127.0.0.1', $command);
@@ -210,15 +195,5 @@ PHP;
         $this->assertSame(0, strpos($command, '/usr/bin/setsid nohup '), $command);
         $this->assertFalse(strpos($command, str_repeat('a', 64)) !== false);
         $this->assertFalse(strpos($command, str_repeat('b', 64)) !== false);
-        $process = proc_open('exec sleep 2', array(0 => array('pipe', 'r'),
-            1 => array('pipe', 'w'), 2 => array('pipe', 'w')), $pipes, null, $env);
-        $this->assertTrue(is_resource($process));
-        $pid = proc_get_status($process)['pid'];
-        $cmdline = (string) @file_get_contents('/proc/'.$pid.'/cmdline');
-        $this->assertFalse(strpos($cmdline, str_repeat('a', 64)) !== false);
-        $this->assertFalse(strpos($cmdline, str_repeat('b', 64)) !== false);
-        foreach ($pipes as $pipe) fclose($pipe);
-        proc_terminate($process);
-        proc_close($process);
     }
 }

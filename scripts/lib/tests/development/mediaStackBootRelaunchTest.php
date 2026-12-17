@@ -257,11 +257,6 @@ class MediaStackBootRelaunchTest extends TestCase
         $this->assertSame(0.0, \pmssMediaStackBootUptimeRead($dir.'/missing'));
     }
 
-    public function testCronPassesTheDescriptorExportingLockAcquire(): void
-    {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/cron/mediaStackInstancesCheck.php', array("}, 'pmssUserWatchdogLockAcquire');"));
-    }
-
     /** The comma-separated app list a built launch command passes to the installer. */
     private function pmssLaunchedIds(string $command): string
     {
@@ -289,8 +284,8 @@ class MediaStackBootRelaunchTest extends TestCase
         $lockDir = $this->pmssMakeTempDir('pmss-media-boot-locks-', 0700);
         $this->pmssTrackEnvOverrides(array('PMSS_RUNTIME_LOCK_DIR' => $lockDir));
         $this->pmssTrackEnvKeys(array(PMSS_UPDATE_LOCK_FDS_ENV));
-        // A copy with the mode, whose installer outlives the watchdog pass.
-        $this->pmssWriteRelativeFile($home, 'install-media-stack.sh', "case \"\$1\" in\n\t--start-stopped) sleep 2; printf '%s' \"\$PMSS_MEDIA_STACK_START_APPS\" > \"\$HOME/ran\" ;;\nesac\n");
+        // A copy with the mode, whose installer waits for a gate file, so it outlives the watchdog pass however slow the host is.
+        $this->pmssWriteRelativeFile($home, 'install-media-stack.sh', "case \"\$1\" in\n\t--start-stopped) n=0; while [ ! -f \"\$HOME/go\" ] && [ \$n -lt 300 ]; do sleep 0.1; n=\$((n+1)); done; printf '%s' \"\$PMSS_MEDIA_STACK_START_APPS\" > \"\$HOME/ran\" ;;\nesac\n");
 
         $lockPath = \pmssRuntimeLockPath('pmss-mediaStackInstancesCheck.lock');
         // PHP in the test sandbox opens its own lock descriptors close-on-exec, so a leak cannot be
@@ -301,15 +296,14 @@ class MediaStackBootRelaunchTest extends TestCase
         $this->assertSame(0, strpos($command, \pmssLockChildClosePrefix()));
         $this->assertTrue(\pmssLockChildClosePrefix() !== '');
 
-        // The launch returns at once even though the installer sleeps: nothing keeps its output pipe open.
-        $started = microtime(true);
+        // The launch returns although the installer is still waiting: nothing keeps its output pipe open.
         // Read to EOF through proc_open, as passthru() does.
         $process = proc_open(array('/bin/sh', '-c', $command.' 2>&1'), array(1 => array('pipe', 'w')), $pipes);
         $this->assertTrue(is_resource($process));
         $output = (string) stream_get_contents($pipes[1]);
         fclose($pipes[1]);
         $result = array('rc' => proc_close($process), 'output' => $output);
-        $this->assertTrue(microtime(true) - $started < 1.5, 'the launch must not wait for the installer');
+        $this->assertFalse(is_file($home.'/ran'), 'the launch must not wait for the installer');
         $this->assertSame(0, $result['rc'], $result['output']);
         $this->assertSame('', $result['output']);
 
@@ -325,7 +319,8 @@ class MediaStackBootRelaunchTest extends TestCase
         $this->assertStringContainsString('su fixtur01 | -c', $stubLog);
         $this->assertStringNotContainsString('su - ', $stubLog);
 
-        for ($wait = 0; $wait < 60 && !is_file($home.'/ran'); $wait++) usleep(100000);
+        touch($home.'/go');
+        for ($wait = 0; $wait < 300 && !is_file($home.'/ran'); $wait++) usleep(100000);
         $this->assertSame('sonarr,radarr', $this->pmssReadFileOrEmpty($home.'/ran'));
     }
 

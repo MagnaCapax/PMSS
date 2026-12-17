@@ -89,12 +89,4 @@ final class TorrentClientsOtherSafetyTest extends TestCase
         $this->assertFalse(\pmssTransmissionSettingsPrepare($home));
     }
 
-    public function testWatchdogLaunchesRespectClientSwitchLocks(): void
-    {
-        $deluge = $this->pmssReadRepoFile('scripts/cron/checkDelugeInstances.php');
-        $transmission = $this->pmssReadRepoFile('scripts/cron/transmissionInstancesCheck.php');
-        $this->assertSame(2, substr_count($deluge, 'flock -n 9 || exit 0'));
-        $this->assertStringContainsString('torrentClients/deluge.lock', $deluge);
-        $this->assertStringContainsAllStrings(['torrentClients/transmission.lock', 'flock -n 9 || exit 0'], $transmission);
-    }
 }

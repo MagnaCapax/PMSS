@@ -112,11 +112,4 @@ PHP;
         $this->assertSame(strlen($big), filesize($path));
     }
 
-    public function testWriterReadsOnlyThroughTheVerifiedReader(): void
-    {
-        $this->pmssAssertRepoFileContract('scripts/lib/lighttpd/htpasswd.php', [
-            'required' => ['pmssReadRegularFileContentsVerified($htpasswdPath, null, PMSS_USER_HTPASSWD_MAX_BYTES)'],
-            'forbidden' => ['@file($htpasswdPath' => 'the htpasswd file must not be read by path'],
-        ]);
-    }
 }

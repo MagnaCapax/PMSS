@@ -20,9 +20,12 @@ class RunStepLoggingTest extends TestCase
     {
         self::$logMessages = [];
         $this->pmssResetRuntimeProfile();
-        putenv('PMSS_DRY_RUN=1');
-        runStep('Dry run noop', 'echo should-not-run');
-        putenv('PMSS_DRY_RUN');
+        // The command would leave a file behind if it ran; the previous PMSS_DRY_RUN value is restored afterwards.
+        $marker = $this->pmssMakeTempDir('pmss-runstep-dry-').'/ran';
+        $this->pmssWithEnv(['PMSS_DRY_RUN' => '1'], function () use ($marker): void {
+            runStep('Dry run noop', 'touch '.escapeshellarg($marker));
+        });
+        $this->assertFalse(file_exists($marker), 'the command must not run in dry run');
         $this->assertTrue(empty($GLOBALS['PMSS_LAST_COMMAND_OUTPUT']['stdout'] ?? ''), 'stdout should be empty in dry run');
         $this->assertEquals('SKIP', $GLOBALS['PMSS_PROFILE'][0]['status']);
     }
@@ -31,8 +34,10 @@ class RunStepLoggingTest extends TestCase
     {
         self::$logMessages = [];
         $this->pmssResetRuntimeProfile();
-        runStep('Echo long', 'php -r '.escapeshellarg('fwrite(STDOUT, str_repeat("x", 1000)); fwrite(STDERR, str_repeat("y", 1000));'));
+        // The PHP running the suite, not whichever php is first on PATH.
+        runStep('Echo long', escapeshellarg(PHP_BINARY).' -r '.escapeshellarg('fwrite(STDOUT, str_repeat("x", 1000)); fwrite(STDERR, str_repeat("y", 1000));'));
         $profile = $GLOBALS['PMSS_PROFILE'][0];
+        $this->assertTrue(strlen($profile['stdout_excerpt']) > 0 && strlen($profile['stderr_excerpt']) > 0, 'both streams should leave an excerpt');
         $this->assertTrue(strlen($profile['stdout_excerpt']) <= 300, 'stdout excerpt should be truncated');
         $this->assertTrue(strlen($profile['stderr_excerpt']) <= 300, 'stderr excerpt should be truncated');
     }

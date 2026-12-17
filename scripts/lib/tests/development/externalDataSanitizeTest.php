@@ -19,13 +19,11 @@ class ExternalDataSanitizeTest extends TestCase
     public function setUp(): void
     {
         $this->script = $this->pmssRepoPath('development/external-data/externalDataSanitize.sh');
-        if (!is_file($this->script)) {
-            throw new SkipTest('externalDataSanitize.sh not found');
-        }
-        if (!is_executable($this->script)) {
-            throw new SkipTest('externalDataSanitize.sh not executable');
-        }
-        $this->env = array_merge($_ENV, [
+        // The sanitiser is the code under test: a missing or non-executable script is a failure, never a skip.
+        $this->assertTrue(is_file($this->script), 'externalDataSanitize.sh not found');
+        $this->assertTrue(is_executable($this->script), 'externalDataSanitize.sh not executable');
+        // getenv() always holds the real environment; $_ENV is empty when php.ini variables_order has no E.
+        $this->env = array_merge(getenv(), [
             'PMSS_EXTERNAL_DATA_TIMESTAMP' => '2026-01-01T00:00:00Z',
             'PMSS_EXTERNAL_DATA_HOSTNAME' => 'test-host',
             'PMSS_EXTERNAL_DATA_PID' => '4242',

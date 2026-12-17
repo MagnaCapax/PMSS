@@ -105,14 +105,9 @@ final class agentDiagnosticsCliTest extends TestCase
     public function testUserMetricsHistorySelectsArchiveSampleAndHandlesMissingFiles(): void
     {
         $root = $this->pmssMakeNamedTempDir('pmss-agent-metrics-');
-        $rotatedPath = $root.'/fixtur01.1';
+        $rotatedPath = $root.'/archive/fixtur01.1';
         $livePath = $root.'/fixtur01';
-        $spec = \pmssAgentDiagnosticsSectionSpecs('fixtur01')['user_metrics_24h_ago'];
-        $spec['command'] = str_replace(
-            [escapeshellarg('/var/log/pmss/metrics/archive/fixtur01.1'), escapeshellarg('/var/log/pmss/metrics/fixtur01')],
-            [escapeshellarg($rotatedPath), escapeshellarg($livePath)],
-            $spec['command']
-        );
+        $spec = \pmssAgentDiagnosticsSectionSpecs('fixtur01', $root)['user_metrics_24h_ago'];
 
         $rotated = [];
         $live = [];
@@ -296,10 +291,12 @@ final class agentDiagnosticsCliTest extends TestCase
 
     public function testSpecCollectStopsSlowCommandAtTimeout(): void
     {
+        // The child prints, then would block for 30 s: a 3 s deadline leaves a busy host time to print, and 'after' only
+        // appears if the command was not stopped.
         $section = \pmssAgentDiagnosticsSpecCollect([
             'type' => 'command',
-            'command' => "printf 'before\\n'; sleep 2; printf 'after\\n'",
-            'timeout' => 1,
+            'command' => "printf 'before\\n'; sleep 30; printf 'after\\n'",
+            'timeout' => 3,
         ]);
 
         $this->assertStringContainsString('before', (string) $section);

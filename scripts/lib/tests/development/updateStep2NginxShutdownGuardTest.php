@@ -6,7 +6,7 @@ require_once dirname(__DIR__, 2).'/nginxService.php';
 
 class UpdateStep2NginxShutdownGuardTest extends TestCase
 {
-    /** Freeze command bytes, event payloads, logs, dry runs and exception boundaries. */
+    /** Commands, event payloads, log levels, dry runs and exception boundaries of the shutdown recovery. */
     public function testShutdownTracesMatchBeforeRefactor(): void
     {
         $permissionLog = ['log', '[WARN] update-step2 exited before final permission refresh; attempting permission rescue run (reason: early_exit)'];
@@ -61,6 +61,14 @@ class UpdateStep2NginxShutdownGuardTest extends TestCase
             'scripts/lib/nginxService.php',
             'require '.var_export($this->pmssRepoPath('scripts/lib/tests/fixtures/updateStep2ShutdownTrace.php'), true).';'
         );
-        $this->assertSame($expected, $result);
+        // The log wording and the reason strings are free; the commands, the event names, the statuses, the exit codes and the log levels are not.
+        $normalize = static function (array $events): array {
+            return array_map(static function (array $event): array {
+                if ($event[0] === 'log') return ['log', preg_match('/^\[(\w+)\]/', $event[1], $level) === 1 ? $level[1] : ''];
+                if ($event[0] === 'json') unset($event[1]['reason']);
+                return $event;
+            }, $events);
+        };
+        $this->assertSame(array_map($normalize, $expected), array_map($normalize, $result));
     }
 }

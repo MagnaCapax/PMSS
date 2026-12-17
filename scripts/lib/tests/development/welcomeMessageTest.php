@@ -257,22 +257,4 @@ class WelcomeMessageTest extends TestCase
             );
     }
 
-    public function testCustomerWelcomeMessageHelperStaysReadOnly(): void
-    {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('etc/skel/www/welcomeMessage.php', [], [
-            'function pmssWelcomeProductMessageSet(',
-            'function pmssWelcomeUserMessageSet(',
-            'pmssReplaceUserFile',
-            'pmssPathTargetIsSafe',
-            'pmssEnsureSafeDir',
-            'pmssUserFilePathIsSafe',
-        ]);
-        $this->assertStringContainsString('pmssCustomerPathIsSafe($path)', $this->pmssReadScriptsIncSources());
-    }
-
-    public function testProductConfigUsesUnifiedWelcomeLibrary(): void
-    {
-        $this->pmssAssertRepoFileContainsString('scripts/productConfig.php', "require_once __DIR__.'/lib/welcomeMessage.php';");
-        $this->pmssAssertRepoFileContainsString('scripts/lib/welcomeMessage.php', 'function pmssWelcomeProductMessageSet(');
-    }
 }

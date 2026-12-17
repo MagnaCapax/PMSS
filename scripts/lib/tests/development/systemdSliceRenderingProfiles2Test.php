@@ -26,13 +26,15 @@ class SystemdSliceRenderingProfiles2Test extends TestCase
 
     public function testMountPolicyAppendsIoLinesWhenResolvable(): void
     {
-        // Device string varies; assert IO lines present.
-        $this->assertStringContainsAllStrings(['IOReadBandwidthMax=', 'IOWriteBandwidthMax='], $this->pmssSystemdSliceRender([
+        // findmnt is a stub, so the device the mount resolves to is fixed and does not depend on this host's root filesystem.
+        $findmntPath = $this->pmssMakeLineOutputStub('findmnt', ['/dev/md1'], 'pmss-findmnt-mount-policy-');
+        $this->assertStringContainsString("\nIOReadBandwidthMax=/dev/md1 1M\nIOWriteBandwidthMax=/dev/md1 2M\n", $this->pmssSystemdSliceRender([
             'v2Template' => $this->pmssSystemdSliceTasksTemplate(),
             'policy' => [
                 'tasksMax' => 512,
                 'mounts' => ['/'=> ['readBw' => '1M', 'writeBw' => '2M']],
             ],
+            'env' => $this->pmssPathPrefixedEnvironment($findmntPath),
             'totalMemMiB' => 2048,
         ]));
     }

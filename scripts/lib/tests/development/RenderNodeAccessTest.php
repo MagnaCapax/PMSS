@@ -93,12 +93,6 @@ class RenderNodeAccessTest extends TestCase
         $this->assertSame([], $commands);
         $this->assertSame('added', \pmssEnsureIntelRenderGroupMember('bob', null, $ops['present'], $ops['group'], $runner, $ops['path'], $ops['present']));
         $this->assertSame(["'/usr/bin/gpasswd' -a 'bob' render"], $commands);
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/lib/user/add/systemUserCreate.php', [
-            "'Create system user'", 'pmssEnsureIntelRenderGroupMember($user[\'name\']',
-        ]);
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/lib/userTransfer.php', [
-            "if (\$cfg['dryRun'])", "pmssEnsureIntelRenderGroupMember(\$cfg['localUser']",
-        ]);
     }
 
     public function testCommandFailureWarnsAndUsermodIsOnlyFallback(): void

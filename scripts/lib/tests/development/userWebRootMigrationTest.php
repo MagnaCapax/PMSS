@@ -68,7 +68,8 @@ class UserWebRootMigrationTest extends TestCase
     public function testSameAccountRenameReplacesEmptyDirectoryWithoutShellMv(): void
     {
         if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
-            return;
+            // As root the account branch is a different one; the root branch has its own test below.
+            throw new SkipTest('covers the unprivileged same-account branch; run as an unprivileged user');
         }
         $source = $this->home.'/www/public';
         $target = $this->home.'/.local/share/pmss/public';
@@ -100,21 +101,42 @@ class UserWebRootMigrationTest extends TestCase
 
     public function testRootFixtureRenameRefusesWritableParent(): void
     {
-        if (!function_exists('posix_geteuid') || posix_geteuid() !== 0) {
-            return;
-        }
         $source = $this->home.'/www/public';
         $target = $this->home.'/.local/share/pmss/public';
         $this->pmssWriteFile($source.'/index.html', 'customer-content');
         $this->pmssEnsureDir(dirname($target));
+        // The root branch needs uid 0 over root-owned parents. An unprivileged run gets both inside a user namespace
+        // that maps its own user to root; with a group-writable parent the move must be refused, with a tight one it happens.
         chmod($this->home.'/www', 0777);
         try {
-            $this->assertFalse(\pmssUserWebRootMigrationRenameAsAccount($this->user, $this->home, $source, $target));
+            $this->assertSame('refused', $this->pmssRenameAsRoot($source, $target));
             $this->assertSame('customer-content', file_get_contents($source.'/index.html'));
             $this->assertFalse(file_exists($target));
+            chmod($this->home.'/www', 0755);
+            $this->assertSame('moved', $this->pmssRenameAsRoot($source, $target));
+            $this->assertSame('customer-content', file_get_contents($target.'/index.html'));
         } finally {
             chmod($this->home.'/www', 0755);
         }
+    }
+
+    /** Run the rename with root's authority (as root, or as the mapped root of a user namespace) and return its outcome. */
+    private function pmssRenameAsRoot(string $source, string $target): string
+    {
+        $script = 'foreach (["update.php", "update/users/context.php", "update/users/filesystem.php", "update/users/webRoot.php"] as $f) require '
+            .var_export(dirname(__DIR__, 2).'/', true).'.$f; echo pmssUserWebRootMigrationRenameAsAccount("root", '
+            .var_export($this->home, true).', '.var_export($source, true).', '.var_export($target, true).') ? "moved" : "refused";';
+        $argv = [PHP_BINARY, '-r', $script];
+        if (posix_geteuid() !== 0) {
+            $probe = $this->pmssExecShellCommand($this->pmssBuildArgvCommand(['unshare', '--user', '--map-root-user', 'true']));
+            if ($probe['rc'] !== 0) {
+                throw new SkipTest('needs root or unprivileged user namespaces (unshare --user --map-root-user)');
+            }
+            $argv = array_merge(['unshare', '--user', '--map-root-user'], $argv);
+        }
+        $run = $this->pmssExecShellCommand($this->pmssBuildArgvCommand($argv));
+        $this->assertTrue($run['output'] === 'moved' || $run['output'] === 'refused', $run['output']);
+        return $run['output'];
     }
 
     public function testExistingMigrationIsIdempotent(): void

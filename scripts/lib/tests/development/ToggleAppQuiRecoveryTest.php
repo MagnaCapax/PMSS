@@ -31,7 +31,7 @@ PHP
             );
             chmod($fixture, 0700);
             $this->pmssWithEnv(array('PMSS_TEST_MODE' => '1', 'PMSS_RUNTIME_DIR' => $home.'/runtime',
-                'PMSS_WATCHDOG_TIMEOUT_TEST_SECONDS' => '1', 'PMSS_TEST_QUI_BINARY' => $fixture,
+                'PMSS_WATCHDOG_TIMEOUT_TEST_SECONDS' => '60', 'PMSS_TEST_QUI_BINARY' => $fixture,
                 'PMSS_TEST_QUI_LOG' => $home.'/argv.log', 'PMSS_TEST_QUI_MODE' => 'fast'), function () use ($home, $repair): void {
                 $proxy = \pmssLighttpdManagedProxyFragment('qui', 'fixtur01', 23001);
                 $login = $home.'/.pmss/apps/qui.login';
@@ -50,7 +50,9 @@ PHP
                 $savedPending = null;
                 foreach (array('before', 'after') as $mode) {
                     putenv('PMSS_TEST_QUI_MODE='.$mode);
-                    // Production uses 15 seconds; the existing override shortens only this fixture's deadline.
+                    // Production uses 15 seconds; the existing override shortens only the killed passes' deadline. The 'after' pass
+                    // gets a few seconds so the fixture has committed its database before the kill, even on a busy host.
+                    putenv('PMSS_WATCHDOG_TIMEOUT_TEST_SECONDS='.($mode === 'before' ? '1' : '4'));
                     $this->assertFalse(\pmssToggleAppBootstrapRun($command, 'fixtur01', 'qui'));
                     clearstatcache();
                     $this->assertTrue(\pmssUserWatchdogBackoffActive('fixtur01', 'qui'));
@@ -65,6 +67,8 @@ PHP
                 // The second killed CLI already committed; retry must reconcile that same password.
                 $this->assertSame(hash('sha256', $savedPending), file_get_contents($db));
                 putenv('PMSS_TEST_QUI_MODE=fast');
+                // Completing passes get a generous deadline: only a real hang may hit it.
+                putenv('PMSS_WATCHDOG_TIMEOUT_TEST_SECONDS=60');
                 $this->assertTrue(\pmssToggleAppBootstrapRun($command, 'fixtur01', 'qui'));
                 clearstatcache();
                 $this->assertSame("fixtur01\n".$savedPending, file_get_contents($login));

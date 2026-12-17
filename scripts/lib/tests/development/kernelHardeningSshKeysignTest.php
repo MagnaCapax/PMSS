@@ -53,6 +53,10 @@ class KernelHardeningSshKeysignTest extends KernelHardeningTestCase
         $dir = $this->pmssMakeTempDir('pmss-sshkeysign-dry-');
         $target = $dir.'/ssh-keysign';
         $this->pmssWriteExecutableFile($target, '#!/bin/sh'.PHP_EOL, 0755, 04755);
+        clearstatcache(true, $target);
+        if ((fileperms($target) & 04000) === 0) {
+            throw new SkipTest('filesystem rejects SUID bit on regular files (nosuid mount); the dry-run premise cannot be built');
+        }
         $logs = [];
 
         $this->pmssRunKernelHardeningSshKeysign(['PMSS_SSH_KEYSIGN_PATH' => $target, 'PMSS_DRY_RUN' => '1'], $logs);

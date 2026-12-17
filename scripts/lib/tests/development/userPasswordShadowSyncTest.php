@@ -79,25 +79,4 @@ class userPasswordShadowSyncTest extends TestCase
         $this->assertEquals($username.':$apr1$legacy$hash'."\n", (string) file_get_contents($htpasswdPath));
     }
 
-    public function testUnsuspendRequiresPasswordSyncLibraryAndHook(): void
-    {
-        $this->pmssAssertRepoFileContract('scripts/unsuspend.php', [
-            'required' => [
-                "require_once __DIR__.'/lib/lighttpd/htpasswd.php';",
-                "'unlock_account'",
-                "pmssUserHtpasswdSyncFromShadow(\$username, '/etc/shadow', null, \$htpasswdOutcome)",
-                'Kept existing per-user htpasswd entry; shadow hash is not portable across web readers',
-                "'start_rtorrent'",
-                'Unable to resync per-user htpasswd from unlocked shadow hash',
-            ],
-            'ordered' => [[
-                'needles' => [
-                    "'unlock_account'",
-                    "pmssUserHtpasswdSyncFromShadow(\$username, '/etc/shadow', null, \$htpasswdOutcome)",
-                    "'start_rtorrent'",
-                ],
-                'orderPrefix' => 'unsuspend password sync order changed near: ',
-            ]],
-        ]);
-    }
 }

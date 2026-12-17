@@ -15,15 +15,20 @@ final class QbittorrentBuildProbeIsolationTest extends TestCase
     {
         $home = $this->pmssMakeTempDir('pmss-qbt-probe-home-');
         $config = $this->pmssWriteFile($home.'/.config/qBittorrent/qBittorrent.conf', "[Meta]\nMigrationVersion=6\n");
-        $bin = $this->pmssMakeTempDir('pmss-qbt-probe-bin-').'/qbittorrent-nox';
+        $binDir = $this->pmssMakeTempDir('pmss-qbt-probe-bin-');
+        $bin = $binDir.'/qbittorrent-nox';
+        $seen = $binDir.'/profile-seen';
+        // The fake binary writes where qBittorrent would save its profile, and records which profile it was given.
         $this->pmssWriteExecutableFile($bin,
-            "#!/bin/sh\nmkdir -p \"\$HOME/.config/qBittorrent\" && echo '[Meta]' > \"\$HOME/.config/qBittorrent/qBittorrent.conf\"\necho 'qBittorrent v5.3.0'\n");
+            "#!/bin/sh\nprintf '%s' \"\$HOME\" > ".escapeshellarg($seen)."\nmkdir -p \"\$HOME/.config/qBittorrent\" && echo '[Meta]' > \"\$HOME/.config/qBittorrent/qBittorrent.conf\"\necho 'qBittorrent v5.3.0'\n");
         $this->pmssTrackEnvOverrides(['HOME' => $home]);
-        $before = glob(rtrim(sys_get_temp_dir(), '/').'/pmss-qbt-probe-*') ?: [];
 
         $this->assertSame("qBittorrent v5.3.0\n", \pmssQbittorrentBuildProbe($bin));
         $this->assertSame("[Meta]\nMigrationVersion=6\n", (string) file_get_contents($config));
-        $this->assertSame($before, glob(rtrim(sys_get_temp_dir(), '/').'/pmss-qbt-probe-*') ?: [], 'probe profile removed');
+        // The probe's own profile lived under the temp dir, was not the account's, and is gone again.
+        $profile = (string) file_get_contents($seen);
+        $this->assertTrue($profile !== '' && $profile !== $home && strpos($profile, rtrim(sys_get_temp_dir(), '/').'/pmss-qbt-probe-') === 0, 'private profile: '.$profile);
+        $this->assertFalse(file_exists($profile), 'probe profile removed');
     }
 
     public function testAccountPidsIgnoreARunningVersionProbe(): void

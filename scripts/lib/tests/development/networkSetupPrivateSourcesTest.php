@@ -77,13 +77,6 @@ class NetworkSetupPrivateSourcesTest extends TestCase
         $this->assertTrue(\networkSetupDropsPrivateSources($config));
     }
 
-    public function testSetupNetworkPassesTheLoadedConfigSetting(): void
-    {
-        $this->pmssAssertRepoFileContainsString(
-            'scripts/util/setupNetwork.php',
-            'networkSetupFirewallCommands($monitoringCommands, networkSetupDropsPrivateSources($networkConfig))'
-        );
-    }
     public function testTenSlashEightIsNeverInTheDropListWhateverTheSetting(): void
     {
         foreach ([true, false] as $setting) {

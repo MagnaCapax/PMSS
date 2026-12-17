@@ -11,7 +11,7 @@
  * the suite rather than passing on a source string.
  *
  * Requires a Lua interpreter (lua5.4/lua5.3/lua5.1/lua/luajit). When none is present the
- * test skips rather than fails, so a host without Lua stays green; CI and the dev
+ * tests fail: a skipped authentication-gate test is not a pass. CI and the dev
  * container install lua5.4 (Dockerfile, .github/workflows/ci.yml).
  *
  * @license GPL-3.0-only
@@ -126,7 +126,7 @@ class PanelSessionGateExecutionTest extends TestCase
     {
         $lua = $this->luaBinary();
         if ($lua === null) {
-            throw new SkipTest('no Lua interpreter (lua5.4/lua5.3/lua5.1/lua) available');
+            $this->fail('no Lua interpreter (lua5.4/lua5.3/lua5.1/lua/luajit) available; CI and the dev container install lua5.4');
         }
 
         // The public login handler under a matched user: the gate resolves the
@@ -142,7 +142,7 @@ class PanelSessionGateExecutionTest extends TestCase
     {
         $lua = $this->luaBinary();
         if ($lua === null) {
-            throw new SkipTest('no Lua interpreter (lua5.4/lua5.3/lua5.1/lua) available');
+            $this->fail('no Lua interpreter (lua5.4/lua5.3/lua5.1/lua/luajit) available; CI and the dev container install lua5.4');
         }
 
         // No cookie, no Authorization, Accept: text/html -> redirect to login (302).
@@ -204,7 +204,7 @@ class PanelSessionGateExecutionTest extends TestCase
     {
         $lua = $this->luaBinary();
         if ($lua === null) {
-            throw new SkipTest('no Lua interpreter (lua5.4/lua5.3/lua5.1/lua) available');
+            $this->fail('no Lua interpreter (lua5.4/lua5.3/lua5.1/lua/luajit) available; CI and the dev container install lua5.4');
         }
 
         // A request already carrying Basic credentials is handed to the htpasswd
@@ -217,7 +217,7 @@ class PanelSessionGateExecutionTest extends TestCase
     {
         $lua = $this->luaBinary();
         if ($lua === null) {
-            throw new SkipTest('no Lua interpreter (lua5.4/lua5.3/lua5.1/lua) available');
+            $this->fail('no Lua interpreter (lua5.4/lua5.3/lua5.1/lua/luajit) available; CI and the dev container install lua5.4');
         }
 
         // A path that is not /user-<name> must delegate untouched and never set

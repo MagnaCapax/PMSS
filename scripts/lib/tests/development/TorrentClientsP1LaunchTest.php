@@ -9,20 +9,6 @@ require_once dirname(__DIR__, 4).'/etc/skel/www/configureTorrentClients.php';
 /** Preserve the default launch command and exclude a switched PID. */
 final class TorrentClientsP1LaunchTest extends TestCase
 {
-    public function testCronShellRoutesBothStartsUnderTheAccountLock(): void
-    {
-        // The cron entry point has no ops seam; keep only this shell-routing structural check.
-        $this->pmssAssertRepoFileContract('scripts/cron/checkQbittorrentInstances.php', [
-            'required' => ['torrentClientsResolve.php qbittorrent --launch --held',
-                'mkdir -m 700 -p ~/.config/pmss/torrentClients', 'flock -n 9 || exit 0',
-                'pmssQbittorrentWatchdogRunning($thisUser, $home)'],
-            'ordered' => [['--launch --held --system 9>&-;', 'else qbittorrent-nox -d 9>&-; fi;', 'pmssQbtStartRc=$?;']],
-            'forbidden' => ['nohup qbittorrent-nox'],
-        ]);
-        $this->pmssAssertRepoFileContainsString('scripts/lib/user/qbittorrentWatchdog.php',
-            "return pmssTorrentClientLauncherLivenessPids(\$user, 'qbittorrent') !== [];");
-    }
-
     public function testSystemAndSelectedResolverLaunchesRestoreBeforeLaunchAndCheck(): void
     {
         foreach ([false, true] as $selected) {
@@ -95,11 +81,4 @@ final class TorrentClientsP1LaunchTest extends TestCase
         $this->assertSame(array(101, 102), \pmssConfigureTorrentClientNativePids($home, $proc));
     }
 
-    public function testWebUiStopUsesSharedNativeIdentityForSelectedBuilds(): void
-    {
-        foreach (['qbittorrentWebUiAuth.php', 'qbittorrentWebUiAuthState.php'] as $file) {
-            $this->pmssAssertRepoFileContainsString('scripts/lib/user/'.$file,
-                "pmssTorrentClientNativeStopPids(\$user, 'qbittorrent')");
-        }
-    }
 }

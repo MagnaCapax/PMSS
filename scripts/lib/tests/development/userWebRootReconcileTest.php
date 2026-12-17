@@ -206,9 +206,9 @@ class UserWebRootReconcileTest extends TestCase
         $this->pmssWriteFile($blocked.'/managed.php', 'managed');
         chmod($blocked, 0000);
         try {
-            // Root may still scan a mode-0000 directory; the fixture needs a real scan failure.
+            // Root may still scan a mode-0000 directory; the fixture needs a real scan failure, so say so instead of passing.
             if (pmssDirectoryEntriesRead($blocked) !== false) {
-                return;
+                throw new SkipTest('this account can read a mode-0000 directory (root or a DAC capability); run as an unprivileged user');
             }
             $this->assertFalse(pmssUserWebRootReconcileTreeIsSafe($this->skeleton, $this->home, false));
             $this->assertFalse(pmssUserWebRootReconcileApplyOwnership($blocked, $this->user));

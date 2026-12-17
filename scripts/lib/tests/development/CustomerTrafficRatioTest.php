@@ -28,11 +28,18 @@ final class CustomerTrafficRatioTest extends TestCase
 
     public function testWelcomeAndStatsUseSharedTrafficRatioState(): void
     {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('etc/skel/www/welcome.php',
-            ['pmssTrafficRatioStateBuild($usedMiB, $inbound)', '$traffic[\'ratio\'][\'color\']'],
-            ['$ratio >= 2.0', '$ratio >= 1.0', '$ratio'.'Color']);
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('etc/skel/www/statsTraffic.php',
-            ['pmssTrafficRatioStateBuild($trafficOutboundMonth, $trafficInboundMonth)', '$trafficRatioState[\'class\']'],
-            ['$trafficRatio'.'GoodMin', '$trafficRatio'.'WarnMin', '$trafficRatio >=']);
+        // Both pages are rendered for the same account with three inbound figures; each shows the ratio, class and colour of the shared state.
+        $this->pmssWithCustomerPanelRender(function (string $home, callable $render): void {
+            foreach ([30720, 15360, 7680] as $inboundMiB) {
+                $ingress = serialize(['raw' => ['month' => $inboundMiB, 'week' => 1, 'day' => 1], 'display' => ['month' => 'x', 'week' => 'x', 'day' => 'x'], 'daily' => []]);
+                $this->pmssWriteFile($home.'/.trafficDataIngress', $ingress);
+                $state = \pmssTrafficRatioStateBuild(15360, $inboundMiB);
+                $this->assertTrue(!empty($state['available']));
+                $stats = $render('stats.php', ['minBytes' => 5000, 'query' => ''])['stdout'];
+                $welcome = $render('welcome.php', ['minBytes' => 10000, 'query' => ''])['stdout'];
+                $this->assertStringContainsString('<span class="traffic-ratio '.$state['class'].'">'.$state['display'].'</span>', $stats, 'stats page at '.$inboundMiB);
+                $this->assertStringContainsString('ratio <span style="color:'.$state['color'].'">'.$state['display'].'</span>', $welcome, 'welcome page at '.$inboundMiB);
+            }
+        });
     }
 }

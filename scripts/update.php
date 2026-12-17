@@ -445,7 +445,7 @@ function ensureRoot(): void
  *  - dry_run(bool), dist_upgrade(bool|string), scripts_only(bool),
  *    skip_self_update(bool), spec(string), repo(?string), branch(?string)
  */
-function parseArguments(array $argv): array
+function parseArguments(array $argv, string $versionFile = VERSION_FILE): array
 {
     $options = [
         'dry_run'         => false,
@@ -496,19 +496,19 @@ function parseArguments(array $argv): array
     }
 
     if ($options['spec'] === '') {
-        $stored = storedSpec();
+        $stored = storedSpec($versionFile);
         $options['spec'] = $stored !== '' ? $stored : 'git/main';
     }
 
     return $options;
 }
 
-function storedSpec(): string
+function storedSpec(string $versionFile = VERSION_FILE): string
 {
-    if (!file_exists(VERSION_FILE)) {
+    if (!file_exists($versionFile)) {
         return '';
     }
-    $raw = trim((string)@file_get_contents(VERSION_FILE));
+    $raw = trim((string)@file_get_contents($versionFile));
     if ($raw === '') {
         return '';
     }

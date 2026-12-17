@@ -68,7 +68,8 @@ class AccountPathFailureTest extends LibraryFixtureTestCase
 
     public function testTimeoutKeepsDiagnosticAndClosesCapture(): void
     {
-        $result = $this->runAccount('printf blocked >&2; exec sleep 30', null, 1);
+        // A 3 s deadline gives a busy host time to write its diagnostic before the 30 s sleep is stopped.
+        $result = $this->runAccount('printf blocked >&2; exec sleep 30', null, 3);
         $this->assertFalse($result['ok']);
         $this->assertTrue($result['timedOut']);
         $this->assertStringContainsAllStrings(['stage=timeout rc=', ' stderr=blocked'], $result['failure']);

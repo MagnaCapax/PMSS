@@ -22,8 +22,6 @@ final class TorrentClientsP3LaunchTest extends TestCase
             $this->assertTrue($result['timed_out']);
             $this->assertTrue(\pmssUserWatchdogBackoffActive('fixtur01', 'transmission'));
         });
-        $this->pmssAssertRepoFileContainsString('scripts/cron/transmissionInstancesCheck.php',
-            'pmssUserWatchdogCommandRun(pmssBuildUserServiceShellCommand($user, $command)');
     }
 
     private function fixture(): array
@@ -55,13 +53,6 @@ final class TorrentClientsP3LaunchTest extends TestCase
             'storeRoot' => $store, 'projection' => $projection,
             'native' => $unexpected, 'probe' => $unexpected, 'run' => $unexpected,
         ]));
-        $source = $this->pmssReadRepoFile('scripts/cron/transmissionInstancesCheck.php');
-        $this->assertOrderedStrings([
-            'pmssCronLockAcquire(', 'pmssUserWatchdogBackoffActive(',
-            'pmssLighttpdTransmissionSelected(', 'pmssTransmissionAccountEnabled($home)',
-            'pmssTorrentClientLauncherLivenessPids(', 'pmssTransmissionSettingsApply(',
-        ], $source);
-        $this->assertStringContainsString('if (!pmssTransmissionAccountEnabled($home)) continue;', $source);
     }
 
     public function testMarkerSymlinkIsNeverFollowedAndCountsAsDisabled(): void
@@ -146,27 +137,30 @@ final class TorrentClientsP3LaunchTest extends TestCase
 
     public function testSecondLaunchKeepsLiveSocket(): void
     {
-        [$home, $store, $projection, $binary] = $this->fixture();
+        // The launch decides from the socket and the native processes; both are given here, so no daemon, timing or path length matters.
+        [$home, $store, $projection] = $this->fixture();
         $socket = $home.'/.lighttpd/transmission.sock';
-        $pidFile = $home.'/daemon.pid';
-        $script = '#!/usr/bin/env php'."\n".'<?php $server = stream_socket_server('
-            .var_export('unix://'.$socket, true).'); file_put_contents('
-            .var_export($pidFile, true).', getmypid()); sleep(3);' . "\n";
-        $this->pmssWriteExecutableFile($binary, $script);
-        $ops = ['storeRoot' => $store, 'projection' => $projection];
-        $this->assertTrue(\pmssTransmissionLaunch($home, $ops));
-        $entry = lstat($socket);
-        try {
-            $this->assertFalse(\pmssTransmissionLaunch($home, $ops));
-            $this->assertSame($entry['ino'], lstat($socket)['ino']);
-            $this->assertSame(1, $this->pmssExecShellCommand(
-                'flock -n '.escapeshellarg($home.'/.config/transmission-daemon/.pmss-launch.lock').' true', [], '')['rc']);
-        } finally {
-            $pid = (int) file_get_contents($pidFile);
-            if ($pid > 0) posix_kill($pid, 15);
-        }
-    }
+        $probed = $started = [];
+        $ops = ['storeRoot' => $store, 'projection' => $projection,
+            'native' => static function (): array { return []; },
+            'probe' => static function (string $path) use (&$probed): bool { $probed[] = $path; return true; },
+            'run' => static function (string $shell) use (&$started): void { $started[] = $shell; }];
 
+        // A live socket nobody is running as the selected build is left alone: nothing is started over it.
+        $this->assertFalse(\pmssTransmissionLaunch($home, $ops));
+        $this->assertSame([], $started);
+        $this->assertSame([$socket], array_values(array_unique($probed)));
+        // The selected build running on that socket is a launch that has already happened.
+        $ops['native'] = static function (): array { return [4242]; };
+        $this->assertTrue(\pmssTransmissionLaunch($home, $ops));
+        $this->assertSame([], $started);
+        // Without a live socket the launch starts the daemon once, under the account's launch lock.
+        $ops['native'] = static function (): array { return []; };
+        $ops['probe'] = static function (string $path): bool { return false; };
+        $this->assertFalse(\pmssTransmissionLaunch($home, $ops));
+        $this->assertSame(1, count($started));
+        $this->assertStringContainsString('flock -n '.escapeshellarg($home.'/.config/transmission-daemon/.pmss-launch.lock'), $started[0]);
+    }
     public function testCronRejectsSymlinkedSocketBeforeConnect(): void
     {
         [$home] = $this->fixture();
@@ -180,9 +174,6 @@ final class TorrentClientsP3LaunchTest extends TestCase
         rename($home.'/.lighttpd', $home.'/lighttpd-real');
         symlink($home.'/lighttpd-real', $home.'/.lighttpd');
         $this->assertTrue(\pmssTransmissionSocketPathIsSymlink($socketPath));
-
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/cron/transmissionInstancesCheck.php',
-            ['if (pmssTransmissionSocketPathIsSymlink($socketPath)) continue;', "stream_socket_client('unix://'.\$socketPath"]);
     }
     public function testLighttpdRouteIsStaleOnlyWhenSelectionAndRenderedRouteDisagree(): void
     {
@@ -196,13 +187,6 @@ final class TorrentClientsP3LaunchTest extends TestCase
         $this->assertTrue(\pmssLighttpdTransmissionRouteStale('fixtur01', true, \pmssLighttpdTransmissionProxyBlock('fixtur02')));
     }
 
-    public function testLighttpdWatchdogReconcilesTheRouteAndLaunchCliPreparesSettings(): void
-    {
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/cron/checkLighttpdInstances.php',
-            ['pmssLighttpdTransmissionRouteConverge($thisUser, $homeDir);', "if (pmssUserWatchdogBackoffActive(\$thisUser, 'lighttpd')) continue;"]);
-        $this->pmssAssertRepoFileContainsString('etc/skel/www/torrentClientsResolve.php',
-            'pmssTransmissionSettingsPrepare($home) && pmssTransmissionLaunch($home)');
-    }
     public function testLaunchCliPrepareRunsWithoutTheConfigurePageLoaded(): void
     {
         // The resolver CLI loads transmissionLaunch.php alone; Prepare must not depend on configure.php.

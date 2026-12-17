@@ -17,6 +17,9 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 
+require_once dirname(__DIR__, 2).'/nginxConfig/userConfigsGenerate.php';
+require_once dirname(__DIR__, 2).'/user/identity.php';
+
 if (!function_exists('pmssDelugeReadWebConf')) {
     require_once dirname(__DIR__, 3).'/util/userConfigLighttpd.php';
 }
@@ -51,11 +54,6 @@ class DelugeReverseProxyHardeningTest extends TestCase
         );
     }
 
-    public function testNginxUserTemplateDelugeLegacyDoesNotUseRegexRedirectForSubpaths(): void
-    {
-        $this->pmssAssertRepoFileNotContainsString('etc/seedbox/config/template.nginx-user', 'location ~ ^/deluge-##username/(.*)$ {');
-    }
-
     public function testNginxUserTemplateDelugeLegacyRedirectPreservesQueryString(): void
     {
         $template = $this->pmssReadRepoFile('etc/seedbox/config/template.nginx-user');
@@ -76,18 +74,18 @@ class DelugeReverseProxyHardeningTest extends TestCase
         $this->assertTrue($delugeReturns >= 1, 'Expected Deluge slash-normalizing redirect target');
     }
 
-    public function testNginxUserTemplateDelugeLegacyRedirectKeepsDeprecationMarker(): void
-    {
-        $this->pmssAssertRepoFileContainsString('etc/seedbox/config/template.nginx-user', 'Keep for compatibility until at least 2028-01-28');
-    }
-
     public function testNginxUserTemplateDelugeLegacyDoesNotProxyToDelugeWebPort(): void
     {
-        // Regression guard: legacy configs proxied directly to deluge-web.
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('etc/seedbox/config/template.nginx-user', [], [
-            '##delugeWebPort' => 'nginx user template must not use delugeWebPort placeholder',
-            'proxy_pass http://127.0.0.1:##delugeWebPort' => 'nginx must not proxy deluge-web directly',
-        ]);
+        // Regression guard: legacy configs proxied directly to deluge-web. The shipped template, rendered for an
+        // account that has a Deluge web port reservation, must not send traffic to that port.
+        $ctx = $this->userConfigFixture($this->pmssReadRepoFile('etc/seedbox/config/template.nginx-user'));
+        $this->pmssWriteFile($this->tempDir.'/ports/deluge-web-fixtur01', "31999\n");
+
+        $this->assertSame(PMSS_NGINX_USER_CONFIG_GENERATED, \pmssCreateNginxConfigGenerateUser('fixtur01', $ctx, false));
+        $config = (string) file_get_contents($this->tempDir.'/users/fixtur01');
+        $this->assertTrue(strpos($config, '127.0.0.1:12345') !== false, 'the account lighttpd port must be rendered');
+        $this->assertTrue(strpos($config, '31999') === false, 'nginx must not proxy deluge-web directly');
+        $this->assertTrue(strpos($config, '##delugeWebPort') === false);
     }
 
     public function testNginxUserTemplateDelugeLegacyRedirectIsNotAnOpenRedirect(): void
@@ -115,27 +113,31 @@ class DelugeReverseProxyHardeningTest extends TestCase
     // SECTION 2: Active base-host routing
     // =========================================================================
 
-    public function testCreateNginxConfigAddsBaseHostnameToDefaultServerName(): void
+    /** An account fixture whose home holds files the account could have written, plus the root-owned port directory. */
+    private function userConfigFixture(string $template): array
     {
-        // Regression guard: base-host requests (FQDN) must land on the main vhost
-        // where /etc/nginx/users/* is included (legacy Deluge redirects live there).
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/nginxConfig/setupDefaultSite.php', ["'server_name localhost;'", "'server_name localhost '.\$subdomainBase.';'"]);
-    }
-
-    public function testCreateNginxConfigStillSupportsLegacyDelugeWebPortPlaceholder(): void
-    {
-        // Backward compat: older nginx user templates may still use ##delugeWebPort.
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/nginxConfig/userConfigsGenerate.php', ["strpos(\$template, '##delugeWebPort')", "\$replacements['##delugeWebPort']"]);
+        $home = $this->tempDir.'/home/fixtur01';
+        $this->pmssWriteFiles($home, ['.rtorrent.rc' => "schedule = test\n", '.lighttpd.conf' => "server.port = 12345\n",
+            '.delugePort' => "31111\n", '.delugeWebPort' => "31112\n"]);
+        $this->pmssWriteFile($this->tempDir.'/ports/lighttpd-fixtur01', "12345\n");
+        $this->pmssEnsureDir($this->tempDir.'/users');
+        return ['homeBase' => $this->tempDir.'/home', 'runtimePortDir' => $this->tempDir.'/ports',
+            'nginxUsersDir' => $this->tempDir.'/users', 'subdomainEnabled' => false,
+            'userTemplate' => $template, 'suspendedTemplate' => 'suspended ##username'];
     }
 
     public function testCreateNginxConfigDelugeWebPortPlaceholderUsesThePortReservation(): void
     {
-        $script = $this->pmssReadRepoExecutableSource('scripts/lib/nginxConfig/userConfigsGenerate.php');
-
         // The legacy placeholder takes the root port-manager reservation, never a file in the home (ADR 0213).
-        $this->assertStringContainsAndOmitsStrings([
-            "pmssReadRegularFileNetworkPort(\$runtimePortDir.'/deluge-web-'.\$user) ?? 1",
-        ], ["'/.delugePort'", "'/.delugeWebPort'"], $script);
+        $ctx = $this->userConfigFixture('web ##delugeWebPort');
+        $out = $this->tempDir.'/users/fixtur01';
+
+        $this->assertSame(PMSS_NGINX_USER_CONFIG_GENERATED, \pmssCreateNginxConfigGenerateUser('fixtur01', $ctx, false));
+        $this->assertSame('web 1', file_get_contents($out), 'port files written by the account must not be used');
+
+        $this->pmssWriteFile($this->tempDir.'/ports/deluge-web-fixtur01', "31999\n");
+        $this->assertSame(PMSS_NGINX_USER_CONFIG_GENERATED, \pmssCreateNginxConfigGenerateUser('fixtur01', $ctx, false));
+        $this->assertSame('web 31999', file_get_contents($out));
     }
 
     // =========================================================================
@@ -160,13 +162,12 @@ class DelugeReverseProxyHardeningTest extends TestCase
     {
         $fragment = \pmssLighttpdManagedProxyFragment('deluge', 'testuser', 31111);
 
-        $this->assertEquals(2, substr_count($fragment, 'auth.require = ()'));
-    }
-
-    public function testDelugeLighttpdProxyFragmentHasDeprecationDate(): void
-    {
-        $fragment = \pmssLighttpdManagedProxyFragment('deluge', 'testuser', 31111);
-        $this->assertStringContainsString('2028-01-28', $fragment);
+        foreach (['^/user-testuser/deluge($|/)', '^/deluge-testuser($|/)'] as $route) {
+            $start = strpos($fragment, '$HTTP["url"] =~ "'.$route.'" {');
+            $this->assertTrue($start !== false, 'route '.$route.' must be rendered');
+            $block = substr($fragment, (int) $start, (int) strpos($fragment, "\n}", (int) $start) - (int) $start);
+            $this->assertTrue(strpos($block, 'auth.require = ()') !== false, 'route '.$route.' must disable the panel Basic auth');
+        }
     }
 
     public function testDelugeLighttpdProxyFragmentUsesAnchoredRegexesOnly(): void

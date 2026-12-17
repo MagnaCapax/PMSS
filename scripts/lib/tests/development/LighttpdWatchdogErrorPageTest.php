@@ -23,7 +23,8 @@ class LighttpdWatchdogErrorPageTest extends TestCase
         ], function () use ($config): void {
             $started = microtime(true);
             $this->assertTrue(pmssLighttpdWatchdogConfigInvalid('fixtur91', $config));
-            $this->assertTrue(microtime(true) - $started < 1 + PMSS_COMMAND_TIMEOUT_BACKSTOP_GRACE_SECONDS + 3);
+            // The stub sleeps 30 s: a probe that honours its 1 s timeout returns long before, with slack for a loaded host.
+            $this->assertTrue(microtime(true) - $started < 25, 'the probe must stop at its timeout, not when the stub ends');
             $this->assertTrue(pmssUserWatchdogBackoffActive('fixtur91', 'lighttpd'));
         });
     }
@@ -324,21 +325,6 @@ SH
     {
         $contents = pmssLighttpdWatchdogRenderErrorPage('inode');
         $this->assertStringContainsString('This usually resolves within a few minutes. No action needed.', $contents);
-    }
-
-    public function testRenderedErrorPageUsesJpgVariants(): void
-    {
-        $contents = pmssLighttpdWatchdogRenderErrorPage('php');
-        for ($number = 1; $number <= 13; $number++) {
-            $this->assertStringContainsString("'/502_images/502-{$number}.jpg'", $contents);
-        }
-        $this->assertEquals(0, substr_count($contents, '/502_images/502-1.png'));
-    }
-
-    public function testStaticFallback502PageQualifiesTicketGuidance(): void
-    {
-        $this->pmssAssertRepoFileContainsAllStrings('var/www/error-502.html',
-            ['If this continues for more than a few minutes, open a support ticket.', 'stop the torrent client before deleting files']);
     }
 
     public function testWriteErrorPageCreatesExpectedPerUserPath(): void

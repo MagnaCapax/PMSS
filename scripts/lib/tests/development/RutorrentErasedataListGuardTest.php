@@ -107,7 +107,8 @@ class RutorrentErasedataListGuardTest extends TestCase
         foreach (["/d/T\n/home/other", "/d/T\n", "/d/T\r", "/d/T\r\n1"] as $i => $base) {
             $this->pmssWriteFile($profile.'/5000.tmp', "/d/T/a\n/home/other\n");
             $this->assertSame(0, $this->pmssExecArgvCommand([$fin, $profile, '5000', 'bad'.$i, $base, '1', '1'])['rc']);
-            usleep(200000);
+            // The writer works in the background and drops the temp file last: wait for that before checking what it left.
+            for ($wait = 0; $wait < 100 && file_exists($profile.'/5000.tmp'); $wait++) usleep(100000);
             $this->assertFalse(file_exists($profile.'/5000.tmp'), 'base '.$i.': the temp file is dropped');
             $this->assertFalse(file_exists($profile.'/bad'.$i.'.list'), 'base '.$i.': no list is written');
         }
@@ -156,7 +157,7 @@ PHP);
     /** The writer renames in the background; wait briefly for the result. */
     private function waitForFile(string $path): bool
     {
-        for ($i = 0; $i < 30 && !file_exists($path); $i++) {
+        for ($i = 0; $i < 100 && !file_exists($path); $i++) {
             usleep(100000);
         }
         return file_exists($path);

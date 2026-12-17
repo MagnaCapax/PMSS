@@ -15,7 +15,8 @@ class rtorrentProcessStablePidsTest extends TestCase
         $result = rtorrentProcessWaitForStablePids(function () use (&$calls): array {
             $calls++;
             return $calls === 1 ? [] : [1234];
-        }, 0.03, 0.02, 5000);
+        // The process shows up on the second poll, 5 ms in: a startup allowance of seconds cannot run out on a busy host.
+        }, 5.0, 0.02, 5000);
 
         $this->assertTrue($result);
     }

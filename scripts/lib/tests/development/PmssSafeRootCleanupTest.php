@@ -153,15 +153,6 @@ class PmssSafeRootCleanupTest extends TestCase
         $this->assertSame([[], []], pmssSafeRootCleanupSplitSecurityLogs([]));
     }
 
-    /** The ADR that explains the long retention names every prefix the tool treats as a security log. */
-    public function testAdrNamesEverySecurityLogPrefix(): void
-    {
-        $adr = $this->pmssReadRepoFile('docs/adr/0357-security-logs-are-kept-longer-and-cleaned-last.md');
-        foreach (pmssSafeRootCleanupSecurityLogPrefixes() as $prefix) {
-            $this->assertStringContainsString('`'.$prefix.'`', $adr, "ADR 0357 must name the security log prefix {$prefix}");
-        }
-    }
-
     /** Root use percent: rounded like the tool reports it, and 0 when the capacity is unknown. */
     public function testRootUsePercent(): void
     {

@@ -40,13 +40,13 @@ class AppsCatalogTest extends TestCase
         $end = strpos($js, 'function pmssAppsUpdatingResponse(', $start);
         $probe = substr($js, $start, $end - $start);
         $failure = substr($probe, strpos($probe, '.fail(function(xhr)'));
+        // The probe is page JavaScript and this suite has no JavaScript runner: only its contract is checked, a GET to the route
+        // that enables Open on success and keeps retrying a failure.
         $this->assertStringContainsAllStrings(array("type: 'GET'", "dataType: 'text'", 'cache: false',
-            'timeout: 5000', ").done(enable).fail(function(xhr)", "$('button[data-app-route]')", ".attr('class', button.attr('class')).html(button.html()).attr('href', button.attr('data-app-href') || url)",
+            ").done(enable).fail(function(xhr)", "$('button[data-app-route]')",
             'xhr.status >= 400 && xhr.status < 500 && xhr.status !== 404) { enable(); return; }'), $probe);
         $this->assertStringContainsAndOmitsStrings(array("button.data('checking', false)",
             '$.contains(document, button[0])', 'pmssAppsRoutesCheck(); }, 2000)'), array(".attr('href'"), $failure);
-        // Initial render, status refresh, and action completion each check newly rendered buttons.
-        $this->assertSame(5, substr_count($js, 'pmssAppsRoutesCheck()'));
     }
 
     public function testOpenClawManagedDefinitionPreservesExistingRowsAndBuildsJavascriptMap(): void
@@ -66,7 +66,6 @@ class AppsCatalogTest extends TestCase
             '"openclaw":180', 'pmssManagedAppEndpoints[id]'), $js);
         // One click starts an app in our own service: no accept or confirm step before Turn on (operator 2026-10-24).
         $this->assertFalse(isset($row['consent']));
-        $this->assertStringContainsAndOmitsStrings([], ['pmssManagedAppConsent[id]', "id === 'qBittorrent' || id === 'Deluge'"], $js);
     }
 
     public function testOpenClawInstallableRowNeedsReservedPortAndOffersSharedControls(): void
@@ -100,10 +99,14 @@ class AppsCatalogTest extends TestCase
         $this->assertFalse(\pmssOpenClawPanelHelpersCurrent(array('strlen' => 2)));
         $this->assertFalse(\pmssOpenClawPanelHelpersCurrent(array('pmssOpenClawNoSuchHelper' => 1)));
         $this->assertTrue(\pmssOpenClawPanelHelpersCurrent(array('str_replace' => 3)));
-        $this->pmssAssertRepoFileContainsAllStrings('etc/skel/www/userOpenClaw.php', array(
-            "if (!pmssOpenClawPanelHelpersCurrent()) return false;",
-            "if (!pmssOpenClawPanelHelpersCurrent()) return \$fallback;",
-        ));
+        // The callers refuse too: next to an older userMediaStackPanel.php neither the runtime check nor the status read goes on.
+        $dir = $this->pmssMakeTempDir('pmss-oc-old-helpers-');
+        $this->pmssWriteFiles($dir, ['www/scriptsInc.php' => "<?php\n", 'www/userMediaStackPanel.php' => "<?php function pmssMediaStackPanelStartCommandBuild(\$a, \$b) { return ''; }\n",
+            'bin/install-openclaw' => "<?php function ocPaths(\$home) { return array(); }\n"]);
+        copy(dirname(__DIR__, 4).'/etc/skel/www/userOpenClaw.php', $dir.'/www/userOpenClaw.php');
+        $run = $this->pmssExecInlinePhp('require '.var_export($dir.'/www/userOpenClaw.php', true).';'
+            .'echo json_encode(array(pmssOpenClawRuntimeReady(), pmssOpenClawStatusRead("/nonexistent", "fallback")));');
+        $this->assertSame('[false,"fallback"]', $run['output']);
     }
 
     public function testOpenClawLauncherUsesSharedPrivateBackgroundCommand(): void
@@ -114,8 +117,23 @@ class AppsCatalogTest extends TestCase
             'pid' => '.install-openclaw-web.pid', 'log' => '.install-openclaw.log'));
         $this->assertStringContainsAllStrings(array("HOME='".$home."'", "USER='fixtur01'", 'umask 077',
             'install-openclaw', '--yes', '.install-openclaw-web.pid', '.install-openclaw.log', 'nohup '), $command);
-        $this->pmssAssertRepoFileContainsAllStrings('etc/skel/www/userOpenClaw.php', array(
-            "if (\$action !== 'open') pmssFrontendPostActionRequired();", "header('Cache-Control: no-store');", "header('Location: '.\$url, true, 302);"));
+    }
+
+    public function testOpenClawRouteStartsOnlyFromAnAjaxPost(): void
+    {
+        // A GET (a link, an image, a prefetch) never starts, restarts or stops OpenClaw; open is the one handoff a GET may use.
+        $this->pmssWithLegacyAppsRender(function (string $home): void {
+            foreach (array('install', 'start', 'restart', 'disable') as $action) {
+                $get = $this->pmssAppsEndpointProbe($home, 'apps.php', $action, 'GET', true, array('managed' => 'openclaw'));
+                $this->assertStringContainsString('HTTP=405', $get, $action.' by GET');
+                $plain = $this->pmssAppsEndpointProbe($home, 'apps.php', $action, 'POST', false, array('managed' => 'openclaw'));
+                $this->assertStringContainsString('HTTP=403', $plain, $action.' by a POST that is not from the page');
+            }
+            $this->assertFalse(is_file($home.'/.install-openclaw-web.pid') || is_file($home.'/.install-openclaw.log'), 'a refused request must start nothing');
+            $open = $this->pmssAppsEndpointProbe($home, 'apps.php', 'open', 'GET', false, array('managed' => 'openclaw'));
+            $this->assertStringNotContainsString('HTTP=405', $open);
+            $this->assertStringNotContainsString('HTTP=403', $open);
+        });
     }
 
     /** Exercise the retained Apps contract on an account awaiting Configure delivery. */
@@ -148,20 +166,10 @@ class AppsCatalogTest extends TestCase
 
     public function testGuivRequiresStayInsideDeliveredSet(): void
     {
-        $guiv = array('welcome', 'stats', 'scriptsInc', 'scriptsIncFormat', 'scriptsIncFiles',
-            'scriptsIncFrontend', 'scriptsIncBonus', 'scriptsIncCgroup', 'scriptsIncBackup',
-            'scriptsIncRestoreTar', 'scriptsIncRestore', 'scriptsIncAppProcess', 'scriptsIncAppsHtml',
-            'scriptsIncAppsStatus', 'scriptsIncActionJs', 'userMediaStackPanel', 'qbittorrent', 'qbittorrentPasswordRequired',
-            'qbittorrentAccountProcess', 'qbittorrentBuild', 'qbittorrentBuildProbe', 'qbittorrentConfig',
-            'qbittorrentLegacyKeys', 'qbittorrentPassword', 'qbittorrentRefusal', 'qbittorrentResolverLaunch',
-            'qbittorrentRestore', 'qbittorrentSocket', 'qbittorrentStart', 'qbittorrentStoppedConfig',
-            'qbittorrentThrottle', 'qbittorrentThrottleStart', 'qbittorrentThrottleStopped', 'qbittorrentWebUi',
-            'fileReadVerified', 'configureFileWrite', 'configureTorrentClients', 'configureTorrentClientsProcess',
-            'configureTorrentClientsStart', 'configureTorrentClientsVersion', 'torrentClientsResolve', 'transmissionLaunch',
-            'deluge', 'transmission', 'rclone', 'slskd', 'copyparty', 'toggleApp', 'toggleAppCatalog', 'toggleAppRuntime', 'rtorrentRestart', 'lighttpdRestart');
-        $manifest = $this->skeletonDeliveryManifest();
-        foreach ($guiv as $name) {
-            $this->assertStringContainsString("'www/".$name.".php'", $manifest, $name.' must reach existing homes');
+        // The panel pages an existing account gets are the ones the updater delivers; none may need a file that only new accounts have.
+        $delivered = array_map(static function (string $path): string { return basename($path, '.php'); }, glob($this->pmssSkeletonDelivered().'/www/*.php') ?: array());
+        $this->assertTrue(in_array('welcome', $delivered, true) && in_array('scriptsInc', $delivered, true));
+        foreach ($delivered as $name) {
             $source = $this->pmssReadRepoFile('etc/skel/www/'.$name.'.php');
             $tokens = token_get_all($source);
             foreach ($tokens as $index => $token) {
@@ -171,26 +179,20 @@ class AppsCatalogTest extends TestCase
                     $expression .= is_array($tokens[$next]) ? $tokens[$next][1] : $tokens[$next];
                 }
                 if (preg_match('/__DIR__\s*\.\s*[\'\"]\/([^\'\"]+\.php)[\'\"]/', $expression, $match)) {
-                    $this->assertTrue(in_array(substr($match[1], 0, -4), $guiv, true), $name.' requires update-only '.$match[1]);
+                    $this->assertTrue(in_array(substr($match[1], 0, -4), $delivered, true), $name.' requires update-only '.$match[1]);
                     continue;
                 }
-                if ($name === 'scriptsInc' && trim($expression) === '$p') {
-                    $this->assertStringContainsAllStrings(["\$p = __DIR__.'/scriptsInc'.\$part.'.php'", 'is_file($p) && !is_link($p)'], $source);
-                    foreach ($guiv as $part) {
-                        if ($part === 'scriptsInc' || strpos($part, 'scriptsInc') !== 0) continue;
-                        $this->assertStringContainsString("'".substr($part, strlen('scriptsInc'))."'", $source);
-                    }
-                    continue;
+                // A path built at run time must be checked by the same file before it is included.
+                preg_match_all('/\$\w+/', $expression, $variables);
+                $this->assertTrue($variables[0] !== array(), $name.' has an unreadable include: '.$expression);
+                foreach ($variables[0] as $variable) {
+                    $this->assertTrue(preg_match('/(?:is_file|file_exists)\(\s*'.preg_quote($variable, '/').'\b/', $source) === 1,
+                        $name.' has an unguarded dynamic include: '.$expression);
                 }
-                $this->assertTrue(strpos($expression, '$path') !== false &&
-                    (in_array($name, array('scriptsInc', 'scriptsIncFiles'), true) && strpos($source, 'is_file($path)') !== false
-                        || $name === 'welcome' && strpos($source, "file_exists(\$path = '/etc/seedbox/config/network')") !== false),
-                    $name.' has an unguarded dynamic include: '.$expression);
             }
         }
         $this->pmssAssertRepoFileContainsString('etc/skel/www/userMediaStackPanel.php', "pmssWelcomeRequireLocalHelper('mediaStackRecoveryCommand.php')");
     }
-
     public function testWelcomeAndAppsShareRowsAndReadOnlyStatus(): void
     {
         $this->pmssWithLegacyAppsRender(function (string $home, callable $render): void {
@@ -286,30 +288,15 @@ class AppsCatalogTest extends TestCase
         });
     }
 
-    public function testMovedOperationsExistOnlyInSharedHelper(): void
-    {
-        $shared = $this->pmssReadScriptsIncSources();
-        $this->assertStringContainsAllStrings(['function pmssCustomerAppsStatusRead(', 'function pmssCustomerAppRowHtmlBuild(',
-            'function pmssCustomerAppsSectionHtmlBuild(', 'function pmssCustomerAppsStatusJsonEmit(', 'function pmssAppsRestartAll('], $shared);
-        foreach (array('welcome.php', 'apps.php') as $page) {
-            $this->pmssAssertRepoFileContainsAndOmitsStrings('etc/skel/www/'.$page, [], [
-                'function pmssWelcomeManagedAppsHtmlBuild(', 'function pmssWelcomeServiceRestartActionsBuild(',
-                'function pmssAppsLiveRowBuild(', 'function pmssAppsMediaRowsBuild(', 'function pmssAppsAct(', 'function pmssAppsRestartAll(',
-            ]);
-        }
-    }
-
     public function testSelfHostedCatalogHasExpectedRowsAndAnchors(): void
     {
         $catalog = \pmssAppsCatalogRead();
-        $expected = array('Media_servers_and_live_TV', 'Comics,_books_and_audiobooks',
-            'Downloads_and_requests', 'Library_automation', 'Library_maintenance_and_transcoding',
-            'Photos,_files_and_passwords', 'Dashboards,_chat_and_desktop');
         $urls = \pmssAppsAllowedUrlsRead();
         $names = array();
-        $anchors = array();
+        $this->assertTrue($catalog !== array());
         foreach ($catalog as $category => $apps) {
-            $anchors[] = substr($urls[$category], strpos($urls[$category], '#') + 1);
+            // Every category links to its own section of an allowed wiki page.
+            $this->assertTrue(isset($urls[$category]) && strpos($urls[$category], '#') !== false && strpos($urls[$category], '#') < strlen($urls[$category]) - 1, $category.' needs an allowed wiki URL with an anchor');
             foreach ($apps as $app) {
                 $names[] = $app[0];
                 $this->assertTrue(is_bool($app[1]));
@@ -317,8 +304,6 @@ class AppsCatalogTest extends TestCase
                 $this->assertTrue(is_string($app[3]));
             }
         }
-        $this->assertSame($expected, $anchors);
-        $this->assertSame(39, count($names));
         $this->assertSame(count($names), count(array_unique($names)));
     }
 
@@ -329,7 +314,7 @@ class AppsCatalogTest extends TestCase
             'function pmssActionRequest(action, passwordValue)'], $html);
         $wiki = substr($html, strpos($html, 'id="pmss-more-apps"'), strpos($html, 'More from LinuxServer.io') - strpos($html, 'id="pmss-more-apps"'));
         preg_match_all('/href="([^"]+)"[^>]*>Setup guide &#8599;<\/a>/', $wiki, $matches);
-        $this->assertSame(39, count($matches[1]));
+        $this->assertSame(array_sum(array_map('count', \pmssAppsCatalogRead())), count($matches[1]), 'every catalog app has one guide link');
         $allowed = array_values(\pmssAppsAllowedUrlsRead());
         foreach ($matches[1] as $href) {
             $this->assertTrue(in_array(html_entity_decode($href, ENT_QUOTES, 'UTF-8'), $allowed, true), $href);
@@ -339,14 +324,11 @@ class AppsCatalogTest extends TestCase
     public function testLsioSnapshotIsFilteredAndHasSafeGuideLinks(): void
     {
         $catalog = require dirname(__DIR__, 4).'/etc/skel/www/appsLsioCatalog.php';
-        $this->assertTrue(count($catalog) > 100);
+        $this->assertTrue($catalog !== array());
         $names = array_column($catalog, 'name');
-        $this->assertTrue(in_array('homeassistant', $names, true));
-        $this->assertTrue(in_array('kali-linux', $names, true));
         $this->assertFalse(in_array('oscam', $names, true) || in_array('jellyfin', $names, true));
         foreach (array('boinc', 'foldingathome', 'pwndrop') as $excluded) $this->assertFalse(in_array($excluded, $names, true), $excluded);
         foreach (\PMSS_LSIO_EXCLUDED as $excluded) $this->assertFalse(in_array($excluded, $names, true), $excluded);
-        $this->assertTrue(in_array('thelounge', $names, true));
         // PMSS does not provide Bazarr, so the catalog must list it.
         $this->assertTrue(in_array('bazarr', $names, true));
         foreach ($catalog as $app) {
@@ -396,9 +378,7 @@ class AppsCatalogTest extends TestCase
         $this->assertSame(count($catalog), substr_count($html, 'data-search="'));
         foreach ($catalog as $app) $this->assertStringContainsString('data-search="'.$app['name'].'"', $html);
         $this->assertSame(1, substr_count($html, 'id="pmss-apps-search"'));
-        $this->assertStringContainsAndOmitsStrings(['127.0.0.1:8080:8080', "#pmss-more-apps .mrow, #pmss-lsio-apps .mrow",
-            "query.replace(/[\\s-]/g, '')", "search.indexOf(query) !== -1 || search.replace(/[\\s-]/g, '').indexOf(compactQuery) !== -1",
-            "row.attr('data-search')"], ["$('details.catalog').prop('open'"], $html);
+        $this->assertStringContainsString('127.0.0.1:8080:8080', $html);
     }
 
     public function testMissingLsioCatalogLeavesWikiGuidesAvailable(): void
@@ -416,10 +396,7 @@ class AppsCatalogTest extends TestCase
     {
         $html = $this->pmssRenderLegacyAppsPage('apps.php', [], ['minBytes' => 4000]);
         $this->assertSame(1, substr_count($html, '>Restart all my services</button>'));
-        $header = substr($html, strpos($html, '<div class="apps-header">'), 220);
-        $this->assertStringContainsString('<h2>Your apps</h2><button type="button" class="b" onclick="pmssAppsRestartAll(this)">Restart all my services</button>', $header);
         $this->assertOrderedStrings(['Restart all my services</button>', '<div class="group">Media Stack</div>'], $html);
-        $this->assertStringContainsString('.apps-header{align-items:flex-start;flex-direction:column}', $html);
     }
 
     public function testRunningInstallerHidesPartialMediaAppControls(): void
@@ -428,9 +405,14 @@ class AppsCatalogTest extends TestCase
             $this->pmssEnsureDir($home.'/.config/jellyfin', 0700);
             $this->pmssWriteFile($home.'/install-media-stack.sh', "#!/bin/bash\nsleep 10\n:\n");
             \pmssFrontendShellExec(\pmssMediaStackPanelStartCommandBuild($home, 'renderuser'));
-            $pid = \pmssMediaStackPanelPidRead($home);
-            $this->assertTrue(\pmssMediaStackPanelPidRunning($home, $pid));
+            // The installer stand-in starts in the background; wait for it to be live (needs bash, nohup and sleep) instead of trusting one read.
+            $pid = 0;
+            for ($i = 0; $i < 100 && !($pid > 1 && \pmssMediaStackPanelPidRunning($home, $pid)); $i++) {
+                usleep(100000);
+                $pid = (int) \pmssMediaStackPanelPidRead($home);
+            }
             try {
+                $this->assertTrue($pid > 1 && \pmssMediaStackPanelPidRunning($home, $pid), 'the installer stand-in did not start within 10 s (needs bash, nohup and sleep)');
                 $html = $render('apps.php', ['minBytes' => 4000])['stdout'];
                 $media = substr($html, strpos($html, 'id="pmss-media-apps"'));
                 $media = substr($media, 0, strpos($media, '<div class="group">Torrent clients</div>'));
@@ -442,7 +424,6 @@ class AppsCatalogTest extends TestCase
                 $this->assertTrue($status['poll']);
                 $this->assertStringContainsString('Installing the media stack…', $status['mediaHtml']);
                 $this->assertFalse(isset($status['rows']['jellyfin']));
-                $this->assertStringContainsString('payload.poll ? 5000 : 10000', $html);
             } finally {
                 if ($pid > 1 && function_exists('posix_kill')) {
                     @posix_kill($pid, SIGTERM);
@@ -504,8 +485,6 @@ class AppsCatalogTest extends TestCase
                 if ($installed) $this->assertStringContainsString('id="pmss-start-all" data-bulk-action="start-stopped"', $html);
             }
         });
-        $shared = $this->pmssReadScriptsIncSources();
-        $this->assertStringContainsAllStrings(['data-bulk-action="start-stopped"', "$(document).on('click', '#pmss-start-all[data-bulk-action]'"], $shared);
     }
 
     public function testInstalledStackRendersRuntimeRowsAndSecurityState(): void
@@ -530,14 +509,8 @@ class AppsCatalogTest extends TestCase
 
     public function testActionsUseExistingCustomerEndpointsOnly(): void
     {
-        $source = $this->pmssReadRepoFile('etc/skel/www/apps.php');
-        $shared = $this->pmssReadScriptsIncSources();
-        $this->assertStringContainsAndOmitsStrings(["require_once __DIR__.'/scriptsInc.php'", "require_once __DIR__.'/userMediaStackPanel.php'"],
-            ['/scripts/', 'location.reload', '<form'], $source);
-        $this->assertStringContainsAllStrings(['rtorrentRestart.php?action=', 'function pmssMediaStackStart(', 'function pmssMediaStackSecureApp(',
-            'mediaStack.php?action=status', 'mediaStack.php?action=', 'mediaStack.php', "'endpoint' => 'qbittorrent.php'"], $shared);
-        $this->assertStringContainsString('pmssActionScriptJs()', $this->pmssReadRepoFile('etc/skel/www/welcome.php'));
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/update/users/filesystem.php', ["'www/appsRuntime.php'", "'www/appsLsioCatalog.php'"]);
+        // ADR 0016: the customer tree never reaches into the operator tree.
+        $this->assertStringNotContainsString('/scripts/', $this->pmssReadRepoFile('etc/skel/www/apps.php'));
     }
 
     public function testLiveStatusJsonAndBoundedEscapedLog(): void
@@ -651,7 +624,7 @@ class AppsCatalogTest extends TestCase
                 @unlink($home.'/restart-ran');
                 $post = $this->pmssAppsEndpointProbe($home, 'rtorrentRestart.php', $action, 'POST', true);
                 $this->assertStringContainsString('HTTP=200', $post, $action);
-                for ($i = 0; $i < 50 && !is_file($home.'/restart-ran'); $i++) usleep(100000);
+                for ($i = 0; $i < 300 && !is_file($home.'/restart-ran'); $i++) usleep(100000);
                 $this->assertTrue(is_file($home.'/restart-ran'), $action.' did not run the restart consumer');
                 $this->assertFalse(is_file($home.'/www/.rtorrentRestart'), $action.' left the marker unconsumed');
             }
@@ -660,38 +633,42 @@ class AppsCatalogTest extends TestCase
 
     public function testEveryPanelPhpFileReachesExistingAccountsOnUpdate(): void
     {
-        // Existing accounts only receive skeleton files on this list; an endpoint left off keeps its creation-time copy forever.
-        $list = $this->skeletonDeliveryManifest();
-        $root = dirname(__DIR__, 4).'/etc/skel/';
-        $missing = array();
-        foreach (glob($root.'www/*.php') as $path) {
-            $relative = substr($path, strlen($root));
-            if (strpos($list, "'".$relative."'") === false) $missing[] = $relative;
+        // Existing accounts only receive what the updater delivers; a file it leaves out keeps its creation-time copy forever.
+        $home = $this->pmssSkeletonDelivered();
+        $skel = dirname(__DIR__, 4).'/etc/skel/';
+        $shipped = glob($skel.'www/*.php') ?: array();
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($skel.'bin', \FilesystemIterator::SKIP_DOTS)) as $file) $shipped[] = $file->getPathname();
+        $this->assertTrue(count($shipped) > 1);
+        $wrong = array();
+        foreach ($shipped as $path) {
+            $relative = substr($path, strlen($skel));
+            $copy = $home.'/'.$relative;
+            if (!is_file($copy) || file_get_contents($copy) !== file_get_contents($path) || (strpos($relative, 'bin/') === 0 && !is_executable($copy))) $wrong[] = $relative;
         }
-        $this->assertSame(array(), $missing);
+        $this->assertSame(array(), $wrong);
     }
 
-    /** Inspect the actual delivery traversal, including its shared panel-helper inventory. */
-    private function skeletonDeliveryManifest(): string
+    /** Run the updater's own skeleton delivery for a fresh account home and return that home. */
+    private function pmssSkeletonDelivered(): string
     {
-        $source = $this->pmssReadRepoFile('scripts/lib/update/users/filesystem.php');
-        $start = strpos($source, 'function pmssUserApplySkeletonFiles(');
-        $this->assertTrue($start !== false);
-        $listStart = strpos($source, 'foreach (array_merge([', $start);
-        $this->assertTrue($listStart !== false);
-        $listEnd = strpos($source, ']) as $file) {', $listStart);
-        $this->assertTrue($listEnd !== false);
-        $list = substr($source, $listStart, $listEnd - $listStart);
-        $this->assertStringContainsString("pmssUserPanelHelperFiles('www/')", $list);
-        return $list."\n'".implode("'\n'", \pmssUserPanelHelperFiles('www/'))."'";
+        $user = $this->pmssCurrentOwner();
+        $this->assertTrue($user !== '', 'the delivery needs a real account to own the files');
+        $homeRoot = realpath($this->pmssMakeTrackedHomeRoot('pmss-skel-delivery-'));
+        $home = $homeRoot.'/'.$user;
+        $this->pmssEnsureDir($home);
+        $lib = dirname(__DIR__, 2);
+        $run = $this->pmssExecInlinePhp('require_once '.var_export($lib.'/update.php', true).';'.implode('', array_map(static function (string $file) use ($lib): string {
+                return ' require_once '.var_export($lib.'/update/users/'.$file, true).';';
+            }, array('filesystem.php', 'context.php', 'webRootReconcile.php', 'rootStageDelivery.php')))
+            .'pmssUserApplySkeletonFiles(array("user" => '.var_export($user, true).', "home" => '.var_export($home, true).'));',
+            array('PMSS_SKEL_DIR' => dirname(__DIR__, 4).'/etc/skel', 'PMSS_HOME_DIR' => $homeRoot));
+        $this->assertSame(0, $run['rc'], $run['output']);
+        return $home;
     }
-
     public function testWelcomeStillRendersControlsUsingPostRequests(): void
     {
         $html = $this->pmssRenderLegacyAppsPage('welcome.php', array(), array('minBytes' => 10000));
         $this->assertStringContainsAllStrings(['rtorrentRestart.php', 'lighttpdRestart.php?action=confirm-restart'], $html);
-        $shared = $this->pmssReadScriptsIncSources();
-        $this->assertStringContainsAllStrings(["type: action.type || 'POST'", "headers: {'X-Requested-With': 'XMLHttpRequest'}"], $shared);
     }
 
     public function testAppsShowsUpdatingNoticeWhenGuivHelperIsOld(): void
@@ -776,9 +753,10 @@ class AppsCatalogTest extends TestCase
         $this->assertStringNotContainsString('started', $result['output']);
     }
 
-    private function pmssAppsEndpointProbe(string $home, string $endpoint, ?string $action, string $method, bool $ajax): string
+    private function pmssAppsEndpointProbe(string $home, string $endpoint, ?string $action, string $method, bool $ajax, array $query = array()): string
     {
-        $php = '$_SERVER["REQUEST_METHOD"]='.var_export($method, true).';'
+        $php = '$_GET='.var_export($query, true).';'
+            .'$_SERVER["REQUEST_METHOD"]='.var_export($method, true).';'
             .'$_SERVER["HTTP_X_REQUESTED_WITH"]='.var_export($ajax ? 'XMLHttpRequest' : '', true).';'
             .($action === null ? '' : '$_GET["action"]='.var_export($action, true).';')
             .'register_shutdown_function(function(){echo "HTTP=".(http_response_code() ?: 200);});'

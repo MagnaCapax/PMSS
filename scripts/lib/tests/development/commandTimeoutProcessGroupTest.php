@@ -84,14 +84,17 @@ class CommandTimeoutProcessGroupTest extends TestCase
 
     public function testProcessGroupWrapperMakesTheDirectChildItsOwnGroupLeader(): void
     {
-        $bash = \pmssCommandProcessGroupWrap('/bin/bash -lc '.escapeshellarg('sleep 30'), 5);
+        $bash = \pmssCommandProcessGroupWrap('/bin/bash -c '.escapeshellarg('sleep 30'), 5);
         $process = proc_open($bash, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         $this->assertTrue(is_resource($process), 'wrapped invocation must launch');
 
-        usleep(500000);
         $status = proc_get_status($process);
         $pid = (int) ($status['pid'] ?? 0);
         $this->assertTrue($pid > 0, 'wrapped invocation must expose a pid');
+        // The group is set up by the wrapper after the fork: poll for it, bounded, instead of waiting a fixed time.
+        for ($deadline = microtime(true) + 5.0; posix_getpgid($pid) !== $pid && microtime(true) < $deadline;) {
+            usleep(20000);
+        }
         $this->assertSame(
             $pid,
             posix_getpgid($pid),

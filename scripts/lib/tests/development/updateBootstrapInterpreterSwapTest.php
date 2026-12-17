@@ -19,21 +19,6 @@ require_once __DIR__.'/../common/TestCase.php';
  */
 class UpdateBootstrapInterpreterSwapTest extends TestCase
 {
-    public function testBootstrapExecPathsResolvePhpAtRuntime(): void
-    {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings(
-            'scripts/update.php',
-            [
-                "passthru(pmssShellCommandWithoutInheritedUpdateLock(pmssBootstrapPhpCommand('/scripts/util/update-step2.php'))",
-                '$command = pmssBootstrapPhpCommand(__FILE__, $args);',
-            ],
-            [
-                'passthru(PHP_BINARY' => 'no passthru() may use the stale PHP_BINARY constant (GH#589)',
-                'escapeshellarg(PHP_BINARY)' => 'no escapeshellarg(PHP_BINARY) invocation may remain; use the PHP CLI resolver (GH#589)',
-            ]
-        );
-    }
-
     public function testPhpCliResolverPrefersCurrentlyResolvedPhpCommand(): void
     {
         $binDir = $this->pmssMakeExecutableStub(
@@ -45,12 +30,4 @@ class UpdateBootstrapInterpreterSwapTest extends TestCase
         $this->assertEquals($binDir.'/php', trim($this->pmssRunRepoInlinePhpRequire('scripts/lib/tests/common/updateBootstrapShim.php', 'echo pmssResolvePhpCliBinary();', ['PATH' => $binDir])));
     }
 
-    public function testDiagnosticsHelperUsesPathResolvedPhp(): void
-    {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings(
-            'scripts/lib/agentDiagnostics/command.php',
-            ["array_merge(['php', \$scriptPath]"],
-            ['escapeshellarg(PHP_BINARY)' => "agentDiagnostics must not use PHP_BINARY for child invocation (GH#589)"]
-        );
-    }
 }

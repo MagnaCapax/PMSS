@@ -5,6 +5,7 @@ require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/update.php';
 require_once dirname(__DIR__, 2).'/update/users/context.php';
 require_once dirname(__DIR__, 2).'/update/users/filesystem.php';
+require_once dirname(__DIR__, 2).'/update/users/webRoot.php';
 
 class UserPanelIndexFrameDataCompatRefreshTest extends TestCase
 {
@@ -15,10 +16,10 @@ class UserPanelIndexFrameDataCompatRefreshTest extends TestCase
 
     protected function setUp(): void
     {
-        $skelBase = \pmssSkeletonBase();
-        if ($skelBase === '/etc/skel') {
-            throw new SkipTest('PMSS_SKEL_DIR not set to a temp path');
-        }
+        // The test owns its skeleton root: setUp and tearDown only ever write inside it, whatever the runner exported.
+        $skelBase = $this->pmssMakeTempDir('pmss-panel-index-skel-');
+        $this->pmssTrackEnvOverrides(['PMSS_SKEL_DIR' => $skelBase]);
+        $this->assertSame($skelBase, \pmssSkeletonBase());
 
         $this->homeRoot = $this->pmssMakeTrackedHomeRoot('pmss-panel-index-');
         $this->home = $this->pmssEnsureUserWebHome($this->homeRoot, $this->user);
@@ -88,15 +89,16 @@ class UserPanelIndexFrameDataCompatRefreshTest extends TestCase
 
     public function testRefreshSkipsSymlinkTarget(): void
     {
+        // The file behind the link is a legacy panel copy, so only the link guard stands between it and a rewrite.
         $outside = $this->pmssMakeTempFile('pmss-panel-outside-');
-        $this->pmssWriteFile($outside, 'outside');
+        $this->pmssWriteFile($outside, self::LEGACY_PANEL_INDEX);
         @unlink($this->home.'/www/index.php');
         $this->pmssCreateSymlinkOrSkip($outside, $this->home.'/www/index.php');
 
         \pmssUserRefreshPanelIndexForFrameDataCompat($this->pmssUserHomeContext($this->homeRoot, $this->user));
 
         $this->assertTrue(is_link($this->home.'/www/index.php'));
-        $this->assertEquals('outside', file_get_contents($outside));
+        $this->assertEquals(self::LEGACY_PANEL_INDEX, file_get_contents($outside));
     }
 
     public function testRefreshSkipsUnrelatedFileMissingFrameDataMerge(): void

@@ -13,10 +13,10 @@ class UpdateUserFileSafeWriteTest extends TestCase
 
     protected function setUp(): void
     {
-        $skelBase = \pmssSkeletonBase();
-        if ($skelBase === '/etc/skel') {
-            throw new SkipTest('PMSS_SKEL_DIR not set to a temp path');
-        }
+        // The test owns its skeleton root: it never depends on what the runner exported, and never touches /etc/skel.
+        $skelBase = $this->pmssMakeTempDir('pmss-userfile-skel-');
+        $this->pmssTrackEnvOverrides(['PMSS_SKEL_DIR' => $skelBase]);
+        $this->assertSame($skelBase, \pmssSkeletonBase());
 
         $this->user = $this->pmssCurrentOwner();
         $this->homeRoot = $this->pmssMakeTrackedHomeRoot('pmss-userfile-');

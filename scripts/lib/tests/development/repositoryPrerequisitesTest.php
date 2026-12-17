@@ -9,15 +9,18 @@ class RepositoryPrerequisitesTest extends TestCase
     public function testMediaareaBootstrapSkipsWhenKeyPresent(): void
     {
         $tempKey = $this->pmssWriteTempFile('mediaarea-key', 'placeholder');
+        $absentKey = dirname($tempKey).'/absent-mediaarea-key';
+        // Dry run keeps the bootstrap off /etc/apt and records the key fetch it would start instead of running it.
+        $fetchPlanned = function (string $keyPath): ?string {
+            $this->pmssResetRuntimeProfile();
+            $this->pmssWithTrackedEnv(['PMSS_APT_MEDIAAREA_KEY_PATH' => $keyPath, 'PMSS_DRY_RUN' => '1'], function (): void {
+                \pmssEnsureMediaareaRepository();
+            });
+            return $this->pmssFindProfileCommand('Fetching MediaArea repository key');
+        };
 
-        $before = $this->listBootstrapDirs();
-        $this->pmssWithTrackedEnv([
-            'PMSS_APT_MEDIAAREA_KEY_PATH' => $tempKey,
-        ], function (): void {
-            \pmssEnsureMediaareaRepository();
-        }, ['PMSS_DRY_RUN']);
-        $after = $this->listBootstrapDirs();
-        $this->assertEquals($before, $after, 'MediaArea bootstrap should skip when key already present');
+        $this->assertSame('true', $fetchPlanned($absentKey), 'Without the key the bootstrap must plan to fetch it');
+        $this->assertSame(null, $fetchPlanned($tempKey), 'MediaArea bootstrap should skip when key already present');
     }
 
     public function testSonarrSourceLineWithSignedByLeavesCommentedLineUntouched(): void
@@ -72,25 +75,6 @@ class RepositoryPrerequisitesTest extends TestCase
             $updated = file_get_contents($paths['list']);
             $this->assertEquals("# deb https://apt.sonarr.tv/debian bullseye main\n", $updated);
         });
-    }
-
-    private function listBootstrapDirs(): array
-    {
-        $pattern = sys_get_temp_dir().'/pmss-mediaarea-*';
-        $entries = glob($pattern) ?: [];
-        $dirs = array_values(array_filter($entries, static function ($path): bool {
-            if (!is_dir($path)) {
-                return false;
-            }
-            $base = basename($path);
-            // Ignore intentional test keyring dirs (pmss-mediaarea-keyring-*)
-            if (strpos($base, 'pmss-mediaarea-keyring-') === 0) {
-                return false;
-            }
-            return true;
-        }));
-        sort($dirs);
-        return $dirs;
     }
 
     private function withTempSonarrPaths(callable $callback): void

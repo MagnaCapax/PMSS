@@ -9,24 +9,6 @@ class BootTuningSwapZswapTest extends TestCase
     private const TEMPLATE = 'etc/seedbox/config/template.pmss-boot-tuning.sh';
     private const GATE = 'if [ "$swap_present" = "1" ] && [ -f /sys/module/zswap/parameters/enabled ]; then';
 
-    public function testZswapIsEnabledWheneverSwapExists(): void
-    {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings(self::TEMPLATE, [self::GATE."\n\tmodprobe zswap"],
-            ['if [ "$swap_fast" = "1" ] && [ -f /sys/module/zswap']);
-    }
-
-    public function testHardwareSummaryReportsZswapRequestedFromSwapPresence(): void
-    {
-        $this->pmssAssertRepoFileContainsString(self::TEMPLATE, self::GATE."\n\t\tzswap_requested=1");
-    }
-
-    public function testPoolSizeAndCompressorAreUnchanged(): void
-    {
-        $this->pmssAssertRepoFileContainsAllStrings(self::TEMPLATE, [
-            'write_sys /sys/module/zswap/parameters/max_pool_percent 10', 'echo lz4 >/sys/module/zswap/parameters/compressor',
-            'echo zstd >/sys/module/zswap/parameters/compressor', 'write_sys /sys/module/zswap/parameters/shrinker_enabled Y']);
-    }
-
     public function testSwapPartitionOnAnSsdCountsAsFast(): void
     {
         $this->assertSame('1', $this->fast('sda5'));

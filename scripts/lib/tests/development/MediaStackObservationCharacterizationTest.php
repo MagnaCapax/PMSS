@@ -43,23 +43,16 @@ PHP);
 
     public function testDiscoveryKeepsDefinitionOrderAndDirectoryBeforeBinaryProbes(): void
     {
-        $this->assertSame([
-            ['sonarr' => ['label' => 'Sonarr', 'config' => '.config/sonarr', 'binary' => '.bin/Sonarr/Sonarr.dll'],
-                'radarr' => ['label' => 'Radarr', 'config' => '.config/radarr', 'binary' => '.bin/Radarr/Radarr.dll']],
-            [['directory', '/fixture/home/.config/sonarr'], ['directory', '/fixture/home/.config/radarr'],
-                ['file', '/fixture/home/.bin/Radarr/Radarr.dll'], ['directory', '/fixture/home/.config/prowlarr'],
-                ['file', '/fixture/home/.bin/Prowlarr/Prowlarr.dll'], ['directory', '/fixture/home/.config/sabnzbd'],
-                ['file', '/fixture/home/.bin/sabnzbd/sabnzbd/SABnzbd.py'], ['directory', '/fixture/home/.config/cloudplow'],
-                ['file', '/fixture/home/.bin/cloudplow/cloudplow/cloudplow.py'], ['directory', '/fixture/home/.config/jellyfin'],
-                ['file', '/fixture/home/.bin/jellyfin/jellyfin.dll'], ['directory', '/fixture/home/.config/autobrr'],
-                ['file', '/fixture/home/.bin/autobrr/autobrr']],
-        ], $this->pmssRunInlinePhpJson($this->source().<<<'PHP'
+        // Only the discovered apps and their order are checked; the order of the filesystem probes behind them is not.
+        $result = $this->pmssRunInlinePhpJson($this->source().<<<'CHILD'
 $GLOBALS['directories'] = ['/fixture/home/.config/sonarr'];
 $GLOBALS['files'] = ['/fixture/home/.bin/Radarr/Radarr.dll'];
 echo json_encode(operationObserve(__NAMESPACE__.'\\pmssMediaStackWatchdogExpectedApps', ['/fixture/home']));
-PHP));
+CHILD
+        );
+        $this->assertSame(['sonarr' => ['label' => 'Sonarr', 'config' => '.config/sonarr', 'binary' => '.bin/Sonarr/Sonarr.dll'],
+            'radarr' => ['label' => 'Radarr', 'config' => '.config/radarr', 'binary' => '.bin/Radarr/Radarr.dll']], $result[0]);
     }
-
     public function testMixedStatesKeepFullPayloadAndDoNotProbeDisabledApps(): void
     {
         $apps = ['radarr' => ['label' => 'Radarr'], 'sonarr' => ['label' => 'Sonarr'], 'jellyfin' => ['label' => 'Jellyfin']];

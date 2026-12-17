@@ -195,9 +195,23 @@ class LiveStatsTest extends TestCase
         $this->assertSame([], \pmssStatsLiveSeries([], 96)['cpu']);
     }
 
+    /** ADR 0016: a customer file never requires from the operator tree; a require there fails silently for the account (comments may name it). */
     public function testCustomerFilesNeverRequireOperatorTree(): void
     {
-        $source = $this->pmssReadRepoFile('etc/skel/www/statsLive.php');
-        $this->assertFalse((bool) preg_match('~(require|include)(_once)?[^;]*/scripts/~', $source), 'statsLive.php must not touch /scripts');
-    }
-}
+        $root = $this->pmssRepoPath('etc/skel/www');
+        $offenders = [];
+        $checked = 0;
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS)) as $file) {
+            if (substr($file->getFilename(), -4) !== '.php') continue;
+            $checked++;
+            $tokens = token_get_all((string) file_get_contents($file->getPathname()));
+            foreach ($tokens as $index => $token) {
+                if (!is_array($token) || !in_array($token[0], [T_REQUIRE, T_REQUIRE_ONCE, T_INCLUDE, T_INCLUDE_ONCE], true)) continue;
+                $expression = '';
+                for ($next = $index + 1; isset($tokens[$next]) && $tokens[$next] !== ';'; $next++) $expression .= is_array($tokens[$next]) ? $tokens[$next][1] : $tokens[$next];
+                if (strpos($expression, '/scripts/') !== false) $offenders[] = substr($file->getPathname(), strlen($root) + 1);
+            }
+        }
+        $this->assertTrue($checked > 1, 'the customer tree must be scanned');
+        $this->assertSame([], $offenders);
+    }}

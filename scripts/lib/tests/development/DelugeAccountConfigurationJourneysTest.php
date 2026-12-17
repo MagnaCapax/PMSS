@@ -113,8 +113,11 @@ class DelugeAccountConfigurationJourneysTest extends TestCase
         $this->seedAccountConfig(['download_location' => '/home/x/mine']);
         $this->configure();
         $first = (string) file_get_contents($this->corePath());
+        // Age the file to a fixed old time: a second run that rewrites it, even with identical bytes, moves the mtime to now.
+        $this->assertTrue(touch($this->corePath(), 100));
         clearstatcache();
         $mtime = filemtime($this->corePath());
+        $this->assertSame(100, $mtime);
         $this->configure();
         clearstatcache();
         $this->say('UC07', 'two configuration runs in a row', ['download_location']);

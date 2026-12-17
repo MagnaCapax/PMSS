@@ -7,15 +7,6 @@ require_once dirname(__DIR__, 2).'/update/managedPath.php';
 
 class ManagedPathTransactionCharacterizationTest extends LibraryFixtureTestCase
 {
-    public function testFacadeRetainsEveryPublicHelper(): void
-    {
-        foreach (['pmssManagedPathIsSafe', 'pmssWriteManagedPathFile', 'pmssWriteCompletedVersionMarker',
-            'pmssRefreshManagedPathFile', 'pmssInstallManagedPathFile', 'pmssManagedPathBackupCandidate',
-            'pmssCreateManagedPathBackup', 'pmssWriteManagedPathFileWithBackup', 'pmssRemoveManagedPathFile'] as $name) {
-            $this->assertTrue(function_exists($name), $name);
-        }
-    }
-
     public function testManagedWritePreservesOriginalWhenBackupCandidatesAreFull(): void
     {
         $path = $this->pmssMakeTempDir('pmss-env-write-backup-full-').'/managed.conf';

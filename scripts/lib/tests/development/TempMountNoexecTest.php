@@ -96,19 +96,29 @@ class TempMountNoexecTest extends TestCase
         $this->pmssAssertMessagesContain($messages, 'not found', 'expected not found log');
     }
 
+    /** File modes only bind accounts other than uid 0: as root these fixtures are neither unreadable nor unwritable. */
+    private function pmssRequireModesToBind(): void
+    {
+        if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
+            throw new SkipTest('file modes do not restrict uid 0; run as an unprivileged user');
+        }
+    }
     public function testUnreadableFstabWarns(): void
     {
+        $this->pmssRequireModesToBind();
         ['fstab' => $fstab, 'mounts' => $mounts] = $this->pmssMountFixtureCreate(
             'pmss-noexec-unreadable-',
             "tmpfs /tmp tmpfs defaults 0 0\n",
             "tmpfs /tmp tmpfs rw,nosuid,nodev 0 0\n"
         );
         chmod($fstab, 0000);
+        try {
+            $messages = $this->runNoexecHardening($fstab, $mounts);
 
-        $messages = $this->runNoexecHardening($fstab, $mounts);
-
-        $this->pmssAssertMessagesContain($messages, 'not readable', 'expected not readable log');
-        chmod($fstab, 0600);
+            $this->pmssAssertMessagesContain($messages, 'not readable', 'expected not readable log');
+        } finally {
+            chmod($fstab, 0600);
+        }
     }
 
     public function testUnsafeFstabPathWarnsAndSkips(): void
@@ -141,19 +151,22 @@ class TempMountNoexecTest extends TestCase
 
     public function testUnreadableFstabStillProfilesLiveRemounts(): void
     {
+        $this->pmssRequireModesToBind();
         ['fstab' => $fstab, 'mounts' => $mounts] = $this->pmssMountFixtureCreate(
             'pmss-noexec-unreadable-remount-',
             "tmpfs /tmp tmpfs defaults 0 0\n",
             "tmpfs /tmp tmpfs rw,exec,suid,dev 0 0\n"
         );
         chmod($fstab, 0000);
+        try {
+            $this->pmssResetRuntimeProfile();
+            $messages = $this->runNoexecHardening($fstab, $mounts);
 
-        $this->pmssResetRuntimeProfile();
-        $messages = $this->runNoexecHardening($fstab, $mounts);
-
-        $this->assertEquals(["mount '-o' 'remount,noexec,nosuid,nodev' '/tmp'"], $this->pmssProfileCommands());
-        $this->pmssAssertMessagesContain($messages, 'not readable', 'expected not readable log');
-        chmod($fstab, 0600);
+            $this->assertEquals(["mount '-o' 'remount,noexec,nosuid,nodev' '/tmp'"], $this->pmssProfileCommands());
+            $this->pmssAssertMessagesContain($messages, 'not readable', 'expected not readable log');
+        } finally {
+            chmod($fstab, 0600);
+        }
     }
 
     public function testSymlinkedFstabWarnsAndSkips(): void
@@ -175,21 +188,23 @@ class TempMountNoexecTest extends TestCase
 
     public function testWriteFailureSkipsRemountsWhenFstabUpdateCannotPersist(): void
     {
+        $this->pmssRequireModesToBind();
         ['dir' => $dir, 'fstab' => $fstab, 'mounts' => $mounts] = $this->pmssMountFixtureCreate(
             'pmss-noexec-write-fail-',
             "tmpfs /tmp tmpfs defaults 0 0\nshm /dev/shm tmpfs defaults 0 0\n",
             "tmpfs /tmp tmpfs rw,exec,suid,dev 0 0\nshm /dev/shm tmpfs rw,exec,suid,dev 0 0\n"
         );
         chmod($dir, 0500);
+        try {
+            $this->pmssResetRuntimeProfile();
+            $messages = $this->runNoexecHardening($fstab, $mounts);
 
-        $this->pmssResetRuntimeProfile();
-        $messages = $this->runNoexecHardening($fstab, $mounts);
-
-        $this->assertEquals([], $this->pmssProfileCommands());
-        $this->pmssAssertMessagesContain($messages, 'Failed writing updated '.$fstab, 'expected write failure log');
-        $this->pmssAssertMessagesContain($messages, 'Skipping live mount hardening because '.$fstab.' could not be updated', 'expected remount skip log');
-
-        chmod($dir, 0700);
+            $this->assertEquals([], $this->pmssProfileCommands());
+            $this->pmssAssertMessagesContain($messages, 'Failed writing updated '.$fstab, 'expected write failure log');
+            $this->pmssAssertMessagesContain($messages, 'Skipping live mount hardening because '.$fstab.' could not be updated', 'expected remount skip log');
+        } finally {
+            chmod($dir, 0700);
+        }
     }
 
     public function testDryRunProfilesRemountCommandsInStableOrder(): void
