@@ -10,8 +10,10 @@ class NginxConfigSkipLoggingTest extends TestCase
 {
     public function testSkipHelperMirrorsWarningsToSharedAndUserLogs(): void
     {
-        $repoRoot = $this->pmssRepoRoot();
-        $script = <<<'PHP'
+        $decoded = $this->pmssRunInlinePhpJson(str_replace(
+            ['__REPO_ROOT__', '__USER_LOG_SHIM__'],
+            [var_export($this->pmssRepoRoot(), true), $this->pmssInlinePhpUserLogShim('PMSS_NGINX_SKIP_USER_LOGS')],
+            <<<'PHP'
 $repoRoot = __REPO_ROOT__;
 $GLOBALS['PMSS_NGINX_SKIP_APPEND_LOGS'] = [];
 $GLOBALS['PMSS_NGINX_SKIP_USER_LOGS'] = [];
@@ -24,27 +26,21 @@ __USER_LOG_SHIM__
 
 require $repoRoot.'/scripts/lib/nginxConfig/userConfigsGenerate.php';
 
-pmssCreateNginxConfigLogSkippedUser('alice', 'missing .rtorrent.rc prerequisite');
+pmssCreateNginxConfigLogSkippedUser('fixtur01', 'missing .rtorrent.rc prerequisite');
 
 echo json_encode([
     'append' => $GLOBALS['PMSS_NGINX_SKIP_APPEND_LOGS'],
     'user' => $GLOBALS['PMSS_NGINX_SKIP_USER_LOGS'],
 ]);
-PHP;
-
-        $script = str_replace(
-            ['__REPO_ROOT__', '__USER_LOG_SHIM__'],
-            [var_export($repoRoot, true), $this->pmssInlinePhpUserLogShim('PMSS_NGINX_SKIP_USER_LOGS')],
-            $script
-        );
-        $decoded = $this->pmssRunInlinePhpJson($script);
+PHP
+        ));
 
         $this->assertEquals(
-            ['WARN: skipping nginx config for alice: missing .rtorrent.rc prerequisite'],
+            ['WARN: skipping nginx config for fixtur01: missing .rtorrent.rc prerequisite'],
             $decoded['append']
         );
         $this->assertEquals(
-            [['alice', 'WARN: skipping nginx config for alice: missing .rtorrent.rc prerequisite']],
+            [['fixtur01', 'WARN: skipping nginx config for fixtur01: missing .rtorrent.rc prerequisite']],
             $decoded['user']
         );
     }

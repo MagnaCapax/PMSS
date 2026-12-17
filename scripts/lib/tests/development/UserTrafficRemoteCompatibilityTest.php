@@ -55,8 +55,8 @@ class UserTrafficRemoteCompatibilityTest extends TestCase
             .'function pmssManagedHomeUsersList(): array { return ["qauser1", "qauser2"]; } '
             .'function pmssReadUserTrafficStates(string $user): array { sleep(4); '
             .'return ["normal" => strlen($user), "local" => 2, "ingress" => 3]; } ';
-        $code = 'eval('.var_export($head.'declare(strict_types=1); '.$shims.$body, true).'); usleep(5500000);';
-        $process = proc_open('exec '.$this->pmssBuildInlinePhpCommand($code),
+        $process = proc_open('exec '.$this->pmssBuildInlinePhpCommand(
+            'eval('.var_export($head.'declare(strict_types=1); '.$shims.$body, true).'); usleep(5500000);'),
             [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         $this->assertTrue(is_resource($process));
         $output = stream_get_contents($pipes[1]);

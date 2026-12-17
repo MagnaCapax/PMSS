@@ -16,10 +16,9 @@ class RutorrentGetpluginsCompressionTest extends TestCase
     /** Report zlib.output_compression after a request for $script loaded the config in a child process. */
     private function compressionFor(string $configFile, string $script): string
     {
-        $code = '$_SERVER["SCRIPT_FILENAME"] = '.var_export($script, true).'; '
+        return $this->pmssRunInlinePhpJson('$_SERVER["SCRIPT_FILENAME"] = '.var_export($script, true).'; '
             .'require '.var_export($this->pmssRepoPath($configFile), true).'; '
-            .'echo json_encode([(string) ini_get("zlib.output_compression")]);';
-        return $this->pmssRunInlinePhpJson($code)[0];
+            .'echo json_encode([(string) ini_get("zlib.output_compression")]);')[0];
     }
 
     public function testGetpluginsAnswerIsCompressedInMemory(): void

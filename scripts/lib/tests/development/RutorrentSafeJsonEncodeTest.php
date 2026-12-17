@@ -123,9 +123,8 @@ class RutorrentSafeJsonEncodeTest extends TestCase
         $start = strpos($src, 'function mix2utf(');
         $end = strpos($src, 'function sortArrayTime(');
         $this->assertTrue($start !== false && $end !== false && $start < $end, 'util.php helper block moved');
-        $script = 'eval('.var_export(substr($src, $start, $end - $start), true).');'
+        return $this->pmssRunInlinePhpJson('eval('.var_export(substr($src, $start, $end - $start), true).');'
             .'$out=[];foreach(unserialize(base64_decode("'.base64_encode(serialize($values)).'")) as $k=>$v){$out[$k]=(string)safe_json_encode($v);}'
-            .'echo json_encode($out);';
-        return $this->pmssRunInlinePhpJson($script);
+            .'echo json_encode($out);');
     }
 }
