@@ -38,6 +38,21 @@ class UpdateBootstrapStep2FailureRecoveryTest extends TestCase
         $this->assertSame(['stage dry-run', 'step2 dry-run'], array_values(array_intersect($dry['events'], ['stage dry-run', 'step2 dry-run'])));
     }
 
+    /** A dry run reads and reports: it changes neither the package sources nor the Debian release, whichever flags come with it. */
+    public function testDryRunLeavesPackageSourcesAndReleaseAlone(): void
+    {
+        $reads = ['root', 'lock', 'fetch', 'commit', 'version-line', 'stage dry-run', 'record', 'self-update', 'step2 dry-run'];
+        $fetched = ['fetched' => 'git/main@2026-07-20 09:00'];
+        foreach ([[], ['--dist-upgrade=12']] as $flags) {
+            $dry = $this->pmssRunBootstrapMain(array_merge(['git/main', '--dry-run'], $flags), $fetched);
+            $this->assertSame(0, $dry['rc'], $dry['output']);
+            $this->assertTrue(in_array('step2 dry-run', $dry['events'], true), 'the dry run reaches its end');
+            $this->assertSame([], array_values(array_diff($dry['events'], $reads)), implode(' ', $flags));
+        }
+        $real = $this->pmssRunBootstrapMain(['git/main', '--dist-upgrade=12'], $fetched);
+        $this->assertSame(['apt-sources', 'dist-upgrade'], array_values(array_intersect($real['events'], ['apt-sources', 'dist-upgrade'])));
+    }
+
     /** A failed phase two refreshes the permissions the staged snapshot tightened, then the update stops with phase two's status. */
     public function testPhase2FailureRefreshesPermissionsBeforeFatal(): void
     {

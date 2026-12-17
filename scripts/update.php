@@ -2055,7 +2055,7 @@ function bootstrapMain(array $argv): void
     // Only normalize apt sources for full update or dist-upgrade flows. Scripts
     // refreshes intentionally leave apt configuration untouched.
     if (!$options['scripts_only']) {
-        normalizeAptSources();
+        $options['dry_run'] ? logmsg('[DRY RUN] Would normalize apt sources') : normalizeAptSources();
     } else {
         logmsg('[INFO] Skipping apt sources normalization for --scripts-only run');
     }
@@ -2136,7 +2136,9 @@ function bootstrapMain(array $argv): void
         restorePermissionsBestEffort('snapshot staging');
     }
 
-    if ($options['dist_upgrade']) {
+    if (is_string($options['dist_upgrade']) && $options['dry_run']) {
+        logmsg('[DRY RUN] Would run dist-upgrade, capped at '.$options['dist_upgrade']);
+    } elseif ($options['dist_upgrade']) {
         maybeRunDistUpgrade($options['dist_upgrade'], true);
         logmsg('[INFO] Dist-upgrade complete; continuing with update-step2');
     }
