@@ -79,7 +79,7 @@ class AiDockerInstallerSafetyTest extends TestCase
             .'function shell_exec($command) { return $GLOBALS["uname"]; } function pmssDistroVersionFromEnv() { return $GLOBALS["debian"]; }'
             .'function pmssInstallPinnedRemoteBinary(...$args) { $GLOBALS["calls"][] = ["install", $args]; return true; }'
             .'eval('.var_export('namespace DockerSlirpFixture;'.$source, true).'); echo "\\n@@J@@".json_encode([$GLOBALS["calls"], PMSS_DOCKER_SLIRP_SHA256]);';
-        $out = explode('@@J@@', $this->pmssRunInlinePhp($script, ['PMSS_DRY_RUN' => '1']));
+        $out = explode('@@J@@', $this->pmssRunInlinePhp($script, ['PMSS_DRY_RUN' => '1', 'PMSS_DOCKER_NO_ENTRYPOINT' => '0']));
         return $this->pmssDecodeJsonArray((string) end($out));
     }
 
