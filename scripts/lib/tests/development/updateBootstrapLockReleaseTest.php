@@ -11,9 +11,8 @@ class UpdateBootstrapLockReleaseTest extends TestCase
         $bootstrap = $this->pmssExecInlinePhp('require '.var_export(dirname(__DIR__).'/common/updateBootstrapShim.php', true).'; echo PMSS_UPDATE_LOCK_FILE;', $this->pmssTestModeEnv());
         $this->assertSame(0, $bootstrap['rc'], $bootstrap['output']);
 
-        // Phase two defines its lock path through the runtime's default-constant helper; run that statement of its script.
-        $this->assertSame(1, preg_match('/^pmssConstantDefaultsDefine\(\[.*?\]\);$/ms', $this->pmssReadRepoFile('scripts/util/update-step2.php'), $defaults));
-        $phase2 = $this->pmssExecInlinePhp('require '.var_export(dirname(__DIR__, 2).'/runtime/config.php', true).'; '.$defaults[0].' echo PMSS_UPDATE_LOCK_FILE;');
+        $phase2 = $this->pmssExecInlinePhp('require '.var_export(dirname(__DIR__, 2).'/runtime.php', true)
+            .'; require '.var_export(dirname(__DIR__, 2).'/update/step2Lock.php', true).'; echo PMSS_UPDATE_LOCK_FILE;');
         $this->assertSame(0, $phase2['rc'], $phase2['output']);
 
         $this->assertSame(['/var/lib/pmss/update.lock', '/var/lib/pmss/update.lock'], [$bootstrap['output'], $phase2['output']]);
@@ -29,13 +28,11 @@ class UpdateBootstrapLockReleaseTest extends TestCase
 
     public function testPhase2StandaloneLockAcquisitionIsBoundedAndNonBlocking(): void
     {
-        // The real phase-2 function, taken out of its script (which needs root to load), runs against the same kind of held lock.
-        $source = $this->pmssReadRepoFile('scripts/util/update-step2.php');
-        $this->assertSame(1, preg_match('/^function pmssUpdateStep2AcquireUpdateLock\(\): void\n\{.*?^\}$/ms', $source, $match));
+        // Run the real phase-2 lock helper against held and free private locks.
         $this->assertLockWaitIsBounded('error_reporting(0); define("PMSS_UPDATE_LOCK_MAX_WAIT_SECONDS", 1); define("PMSS_UPDATE_LOCK_RETRY_SECONDS", 1);'
             .' define("PMSS_UPDATE_LOCK_ENV", "PMSS_UPDATE_LOCK_HELD"); define("PMSS_UPDATE_LOCK_FILE", %LOCK%);'
             .' require_once '.var_export(dirname(__DIR__, 2).'/runtime.php', true).'; require_once '.var_export(dirname(__DIR__, 2).'/update/logging.php', true).';'
-            .' eval('.var_export($match[0], true).'); error_reporting(E_ALL); pmssUpdateStep2AcquireUpdateLock(); echo "ACQUIRED";',
+            .' require_once '.var_export(dirname(__DIR__, 2).'/update/step2Lock.php', true).'; error_reporting(E_ALL); pmssUpdateStep2AcquireUpdateLock(); echo "ACQUIRED";',
             'update-step2 lock busy after 1s; skipping standalone phase-2 run');
     }
 

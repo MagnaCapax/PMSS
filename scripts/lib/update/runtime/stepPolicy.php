@@ -67,4 +67,10 @@ function pmssUpdateStep2HandleClassifiedFailure(string $description, string $cla
     }
 }
 
+/** Report nonzero completion results through the same soft-failure policy. */
+function pmssUpdateStep2HandleSoftResult(string $description, int $rc, string $reason): void
+{
+    if ($rc !== 0) pmssUpdateStep2HandleClassifiedFailure($description, PMSS_UPDATE_STEP_CLASS_SOFT_FAIL, $rc, $reason);
+}
+
 require_once __DIR__.'/userMaintenanceState.php';

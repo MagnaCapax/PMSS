@@ -169,23 +169,23 @@ rollback, pin the target explicitly, e.g. `release:2026-01-21` or
 
 ## Phase 2 – `scripts/util/update-step2.php`
 
-Decomposition must preserve the entrypoint's source-based behavior locks as well
-as runtime order. `UpdateStep2ProfilingCoverageTest.php` expands the package phase
-at its call site before checking ordered profiling markers;
-`UpdateStep2DpkgRecoveryOrderTest.php` checks preflight and early recovery order.
-`UpdateStep2WebRefreshGuardTest.php` and
-`webStackSystemdHelperWiringTest.php` also inspect the web-stack definition and
-system-account cleanup in the entrypoint. Moving these responsibilities requires
-updating the affected tests' source acquisition while retaining their assertions;
-a file split alone does not demonstrate equivalent behavior. Tests execute on
-the testing machine, with changed-file syntax checks on the devbox.
+The entrypoint loads dependencies, registers recovery and acquires the lock,
+then includes `update/step2Preflight.php`, `step2System.php`, `step2Services.php`,
+`step2Apps.php`, `step2Users.php` and `step2Finalize.php` in order. `step2Lock.php`
+provides its lock definitions. Account-path permission operations retain their
+entrypoint ownership for the existing policy inventory. These are include
+parts of one execution flow: they share the entrypoint scope, including the
+distribution record and the cron-restored reference captured by shutdown recovery.
+They are not standalone commands.
 
-`updateCompressionCharacterizationTest.php` additionally locks the inlined
-lighttpd hardening and MediaArea cleanup blocks, the entrypoint's
-`pmssConfigureWebStack()` definition, and the absence of the former
-`update/webStack.php` module. Ordered profiling coverage does not replace these
-source ownership assertions. A decomposition survey must account for both
-before selecting this entrypoint for a behavior-preserving split.
+Completion checks share `pmssUpdateStep2HandleSoftResult()` while retaining the
+ownership check's strict boolean success and the benchmark's integer-cast status.
+Permission phase events still surround the command before failure reporting.
+`UpdateStep2PhaseBehaviorTest` executes the phases with intercepted host effects,
+checking exact failure payloads, continuation, sorted installer selection and
+cron recovery gates. Existing quota, BFQ, permission, service-order and web-refresh
+tests execute the same flow or its isolated operations. Tests run on the testing
+machine; devbox verification checks syntax on changed PHP files only.
 
 Quota mount configuration adds journaled-quota options and `commit=60` only to
 fstab entries whose filesystem type is `ext4`. Other types are left untouched
@@ -310,8 +310,8 @@ keep the final value and sort keys. NIC detection retains the first valid defaul
 route even when that route's speed is unreadable. Policy values remain governed
 by the existing port-reservation, IPv4-only and memory-floor ADRs.
 
-The lighttpd/nginx lifecycle step stays inline in `scripts/util/update-step2.php`
-because phase 2 is its only caller.
+The lighttpd/nginx lifecycle helper retains its definition in the entrypoint and
+keeps phase 2 as its only caller; its pending-refresh flag precedes every action.
 
 The access-log trimmer requires a native nonnegative opened-inode size and an
 explicit single-link count before truncating. Missing or malformed size/link

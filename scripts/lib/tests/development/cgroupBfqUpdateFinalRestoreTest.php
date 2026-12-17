@@ -2,27 +2,24 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../fixtures/UpdateStep2FlowTrait.php';
 
 /** Keep cron setup's systemd reload ahead of the final direct BFQ restore. */
 class cgroupBfqUpdateFinalRestoreTest extends TestCase
 {
+    use UpdateStep2FlowTrait;
     /** The final BFQ restore runs after the root cron refresh, whose reload can overwrite it, and before the update is marked complete. */
     public function testFinalRestoreFollowsRootCronSetupBeforeCompletion(): void
     {
-        // The closing statements of update-step2.php run with a recorder for each step, so no updater or cgroup is touched.
-        $source = $this->pmssReadRepoFile('scripts/util/update-step2.php');
-        $this->assertSame(1, preg_match("~\n(pmssRunProfiledCallable\('Ensuring cron service is active before root cron restore'.*?\n)\n// Account tasks that kept~s", $source, $match));
-        $script = <<<'PHP'
-namespace Step2FinalFixture;
-$GLOBALS['events'] = [];
-function pmssRunProfiledCallable($label) { $GLOBALS['events'][] = $label; }
-function runStep($label, $command) { $GLOBALS['events'][] = $label.(isset($GLOBALS['pmssRootCronRestored']) ? ' [root cron restored]' : ''); }
-function pmssWriteManagedPathFile($path) { $GLOBALS['events'][] = 'wrote '.$path; return true; }
-function pmssWriteCompletedVersionMarker() { $GLOBALS['events'][] = 'wrote version marker'; }
-PHP;
-        $script .= 'eval('.var_export('namespace Step2FinalFixture;'.$match[1], true).'); echo json_encode($GLOBALS["events"]);';
-        $this->assertSame(['Ensuring cron service is active before root cron restore', 'Ensuring weekly TRIM timer', 'Restoring direct BFQ weights before root cron restore',
-            'Refreshing root cron configuration', 'Restoring direct BFQ weights after root cron restore [root cron restored]', 'wrote /var/run/pmss/updated', 'wrote version marker'],
-            $this->pmssRunInlinePhpJson($script));
+        $flow = $this->pmssRunUpdateStep2Flow();
+        $labels = ['Ensuring cron service is active before root cron restore', 'Ensuring weekly TRIM timer',
+            'Restoring direct BFQ weights before root cron restore', 'Refreshing root cron configuration',
+            'Restoring direct BFQ weights after root cron restore', '/var/run/pmss/updated', '/etc/seedbox/config/version'];
+        $events = array_values(array_filter($flow['events'], static function (array $event) use ($labels): bool {
+            return in_array($event[1] ?? null, $labels, true);
+        }));
+        $this->assertSame($labels, array_column($events, 1));
+        $this->assertSame([false, true], [$events[3][3], $events[4][3]], 'Cron is restored before the final direct-weight write');
+        $this->assertSame(true, $flow['completed']);
     }
 }

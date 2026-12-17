@@ -2,13 +2,15 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../fixtures/UpdateStep2FlowTrait.php';
 
 class UpdateStep2FinalPermissionsTest extends TestCase
 {
+    use UpdateStep2FlowTrait;
     public function testPermissionHardeningFiltersModeMismatches(): void
     {
         // Run the hardening statements of update-step2.php on a fixture tree: root-only records are never widened.
-        $source = $this->pmssReadRepoFile('scripts/util/update-step2.php');
+        $source = $this->pmssUpdateStep2Source();
         $this->assertSame(1, preg_match("~\nrunStep\('Resetting /etc/seedbox directory permissions'.*?runStep\('Resetting /scripts permissions'[^\n]*\n~s", $source, $etc), 'etc and scripts statements found');
         $this->assertSame(1, preg_match("~\n    (// Quota state files reject chmod[^\n]*\n    \\\$prune = .*?\n    }\n)~s", $source, $home), 'home statements found');
         $root = $this->pmssMakeTempDir('pmss-hardening-');

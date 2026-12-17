@@ -2,10 +2,12 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../fixtures/UpdateStep2FlowTrait.php';
 require_once dirname(__DIR__, 2).'/update/services/quota.php';
 
 class QuotaFixGuardTest extends TestCase
 {
+    use UpdateStep2FlowTrait;
     public function testQuotaCommandRunCapturesExitCodeAndOutput(): void
     {
         $result = \pmssQuotaCommandRun('quotaoff -av', self::pmssMakeCallbacks(['command' => ['rc' => 5, 'stdout' => "stdout\n", 'stderr' => "stderr\n"]])['command']);
@@ -139,26 +141,20 @@ class QuotaFixGuardTest extends TestCase
     /** Phase two decides whether usage needs recounting before the quota mount step remounts, and recounts only after it when it does. */
     public function testUpdateDecidesRecalculationBeforeRemountAndQuotaFixStampsOnlyAfterVerify(): void
     {
-        // The statements of update-step2.php that decide, remount and recalculate, run with a recorder for each step.
-        $source = $this->pmssReadRepoFile('scripts/util/update-step2.php');
-        $this->assertSame(1, preg_match("~\n(\\\$pmssQuotaRecalculationNeeded = .*?\n)pmssRunProfiledCallableBatch\(\[\n    \['Installing pinned kernel'~s", $source, $match));
-        $script = <<<'PHP'
-namespace Step2QuotaFixture;
-define('PMSS_UPDATE_STEP_CLASS_MUST_SUCCEED', 'must'); define('PMSS_UPDATE_STEP_CLASS_SOFT_FAIL', 'soft');
-$GLOBALS['events'] = [];
-function pmssQuotaHomeRecalculationNeeded() { $GLOBALS['events'][] = 'decide'; return getenv('FIXTURE_NEEDED') === '1'; }
-function pmssRunProfiledCallableBatch(array $steps) { foreach ($steps as $step) $GLOBALS['events'][] = $step[0]; }
-function runStep($label, $command) { $GLOBALS['events'][] = $label.': '.$command; }
-function logmsg($message) { $GLOBALS['events'][] = 'log: '.substr($message, 0, 5); }
-PHP;
-        $script .= 'eval('.var_export('namespace Step2QuotaFixture;'.$match[1], true).'); echo json_encode($GLOBALS["events"]);';
-        $run = function (string $needed) use ($script): array {
-            return array_values(array_filter($this->pmssRunInlinePhpJson($script, ['FIXTURE_NEEDED' => $needed]), static function (string $event): bool {
-                return in_array($event, ['decide', 'Configuring quota mounts'], true) || strpos($event, 'Recalculating') === 0 || strpos($event, 'log: [SKIP') === 0;
-            }));
-        };
-        $this->assertSame(['decide', 'Configuring quota mounts', 'Recalculating quota integrity: php /scripts/util/quotaFix.php'], $run('1'));
-        $this->assertSame(['decide', 'Configuring quota mounts', 'log: [SKIP'], $run('0'));
+        foreach ([false, true] as $needed) {
+            $flow = $this->pmssRunUpdateStep2Flow(['quotaNeeded' => $needed]);
+            $decide = $this->updateStep2Position($flow, 'quota-decision');
+            $mount = $this->updateStep2Position($flow, 'callable', 'Configuring quota mounts');
+            $recount = $this->updateStep2Position($flow, 'step', 'Recalculating quota integrity');
+            $this->assertTrue($decide >= 0 && $decide < $mount);
+            if ($needed) {
+                $this->assertTrue($recount > $mount);
+                $this->assertSame('php /scripts/util/quotaFix.php', $flow['events'][$recount][2]);
+            } else {
+                $this->assertSame(-1, $recount);
+                $this->assertTrue($this->updateStep2Position($flow, 'log', '[SKIP] Recalculating quota integrity: the last recalculation completed and quota is on for every type /home declares (ADR 0140)') > $mount);
+            }
+        }
     }
 
     /**

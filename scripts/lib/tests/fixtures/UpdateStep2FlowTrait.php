@@ -2,11 +2,24 @@
 namespace PMSS\Tests;
 
 /**
- * Run scripts/util/update-step2.php unchanged with every step recorded and none executed: the steps run through the
- * stand-ins below, whose callables are named in the event list but not called, except the web stack set-up.
+ * Execute scripts/util/update-step2.php, its package phase and failure classifier with host effects recorded.
+ * Profiled callbacks are named in the event list rather than called, except the web-stack setup.
  */
 trait UpdateStep2FlowTrait
 {
+    /** Expand phase includes in place so the isolated run keeps the entrypoint's scope and order. */
+    protected function pmssUpdateStep2Source(): string
+    {
+        $expand = function (string $path) use (&$expand): string {
+            $source = $this->pmssReadRepoFile($path);
+            return preg_replace_callback("~require __DIR__\\.'([^']*/step2[A-Za-z]+\\.php)';~", function ($match) use ($path, $expand): string {
+                $part = $expand(dirname($path).$match[1]);
+                return substr($part, strpos($part, '<?php') + 5);
+            }, $source);
+        };
+        return $expand('scripts/util/update-step2.php');
+    }
+
     /**
      * Scenario: regenRc and refreshRc (exit status of the nginx regeneration and refresh steps), stopAt (a step label that ends the run).
      *
@@ -14,11 +27,16 @@ trait UpdateStep2FlowTrait
      */
     protected function pmssRunUpdateStep2Flow(array $scenario = []): array
     {
-        $source = $this->pmssReadRepoFile('scripts/util/update-step2.php');
-        $source = preg_replace('/^\h*require_once [^\n]+;\n/m', '', substr($source, strpos($source, '<?php') + 5));
+        $source = $this->pmssUpdateStep2Source();
+        $source = substr($source, strpos($source, '<?php') + 5);
+        foreach (['runtime/stepPolicy.php', 'packagePhase.php'] as $module) {
+            $source = substr($this->pmssReadRepoFile('scripts/lib/update/'.$module), 5).$source;
+        }
+        $source = preg_replace('/^\h*require_once [^\n]+;\n/m', '', $source);
         $script = 'namespace UpdateStep2FlowFixture; $GLOBALS["scenario"] = '.var_export($scenario, true).';'.<<<'PHP'
 const PMSS_UPDATE_STEP_CLASS_SOFT_FAIL = 'soft';
 const PMSS_UPDATE_STEP_CLASS_MUST_SUCCEED = 'must';
+const PMSS_UPDATE_STEP_CLASS_SKIP_IF_MISSING = 'skip';
 class Stop extends \Exception {}
 class RuntimeException extends \RuntimeException {}
 class users { public static function listHomeUsers() { return []; } }
@@ -30,50 +48,58 @@ function requireRoot() {}
 function pmssRequireRelativeFiles($dir, $files) {}
 function pmssConstantDefaultsDefine($constants) {}
 function pmssUpdateStep2RegisterShutdownGuard() { ev('guard'); }
-function register_shutdown_function($callback) { ev('shutdown-hook'); }
+function register_shutdown_function($callback) { ev('shutdown-hook'); $GLOBALS['shutdown'][] = $callback; }
 function pmssRunProfiledCallable($label, $callable, $args = [], $class = null) {
     ev('callable', $label, callableName($callable));
     stopAt($label);
     if ($callable === 'pmssConfigureWebStack') return pmssConfigureWebStack();
     return ['Detecting distribution metadata' => ['name' => 'Debian', 'version' => '12', 'codename' => 'bookworm'],
-        'Checking top-level root ownership invariant' => true, 'Running post-install storage benchmark' => 0][$label] ?? null;
+        'Applying distro dpkg baseline selections' => true,
+        'Checking top-level root ownership invariant' => $GLOBALS['scenario']['ownership'] ?? true,
+        'Running post-install storage benchmark' => $GLOBALS['scenario']['benchmarkRc'] ?? 0][$label] ?? null;
 }
 function pmssRunProfiledCallableBatch(array $items) { foreach ($items as $item) { ev('callable', $item[0], callableName($item[1])); stopAt($item[0]); } }
-function pmssRunProfiledStep($label, $step) { ev('profiled', $label); stopAt($label); $step(); }
+function pmssRunProfiledStep($label, $step) { ev('profiled', $label); stopAt($label); if (strpos($label, 'Loading app installer ') !== 0) $step(); }
 function runStep($label, $command) {
-    ev('step', $label, $command);
+    ev('step', $label, $command, $GLOBALS['pmssRootCronRestored'] ?? false);
     stopAt($label);
     if ($command === '/scripts/util/createNginxConfig.php') return $GLOBALS['scenario']['regenRc'] ?? 0;
+    if ($command === '/scripts/util/setupPermissions.php') return $GLOBALS['scenario']['permissionsRc'] ?? 0;
     return strpos($command, '--reload') !== false ? ($GLOBALS['scenario']['refreshRc'] ?? 0) : 0;
 }
-function logmsg($message) {}
-function pmssLogJson($event) { if (($event['event'] ?? '') === 'phase') ev('phase', $event['name'], $event['status']); }
+function logmsg($message) { ev('log', $message); }
+function pmssLogJson($event) {
+    if (($event['event'] ?? '') === 'phase') ev('phase', $event['name'], $event['status']);
+    if (($event['event'] ?? '') === 'step_failed') ev('failure', $event['step'], $event['rc'], $event['reason'], $event['classification']);
+}
 function pmssJsonLogPath() { return ''; }
 function pmssCorrelationId() { return ''; }
 function pmssProfileSummary() {}
 function pmssDockerPackageVersions() { return []; }
-function pmssUpdateStep2DistroContextBuild($distribution) { return $distribution; }
-function pmssUpdateStep2PackagePhase($distribution, $versions) { ev('package-phase'); }
+function pmssUpdateStep2DistroContextBuild($distribution) { return $distribution + ['repoVersion' => 12, 'baselineVersion' => 12, 'repoMessage' => '']; }
+function aptCmd($args) { return 'apt '.$args; }
+function pmssRecoverDpkgBaseline($label) { return true; }
+function pmssDockerPackageVersionsChanged($before, $after) { return false; }
 function pmssUpdateStep2HandleUserMaintenanceSummary($summary) { ev('summary'); }
-function pmssUpdateStep2HandleClassifiedFailure(...$args) { ev('failure', $args[0]); }
-function pmssQuotaHomeRecalculationNeeded($a, $b) { return false; }
+function pmssQuotaHomeRecalculationNeeded($a, $b) { ev('quota-decision'); return $GLOBALS['scenario']['quotaNeeded'] ?? false; }
 function pmssSetupLetsEncryptEmailResolve($hostname) { return null; }
 function pmssHostnameRead() { return 'node.example.test'; }
 function pmssSystemdUnitActionIfPresent($unit, $label, $action) { ev('unit', $label); }
-function pmssEnvFlagEnabled($name) { return false; }
+function pmssEnvFlagEnabled($name) { return $GLOBALS['scenario']['dry'] ?? false; }
 function pmssWriteManagedPathFile(...$args) { ev('marker', $args[0]); }
 function pmssWriteCompletedVersionMarker(...$args) { ev('marker', $args[0]); }
 function pmssDpkgStatusIndicatesPresent($status) { return false; }
 function pmssRepoMediaareaDpkgStatus() { return ''; }
 function putenv($setting) { return true; }
-function glob($pattern) { return []; }
+function glob($pattern) { return $GLOBALS['scenario']['apps'] ?? []; }
 function file_exists($path) { return false; }
 function file_get_contents($path) { return ''; }
 function is_dir($path) { return false; }
-function is_file($path) { return false; }
+function is_file($path) { return $path === '/scripts/util/setupRootCron.php' && empty($GLOBALS['scenario']['missingCron']); }
 function posix_getpwnam($name) { return false; }
 PHP
             .'$stopped = null; try { eval('.var_export('namespace UpdateStep2FlowFixture;'.$source, true).'); } catch (Stop $stop) { $stopped = $stop->getMessage(); } catch (\RuntimeException $failure) { $stopped = $failure->getMessage(); }'
+            .'if (!empty($GLOBALS["scenario"]["runShutdown"])) foreach ($GLOBALS["shutdown"] ?? [] as $callback) $callback();'
             .'echo "\n@@FLOW@@".json_encode(["events" => $GLOBALS["events"], "completed" => $GLOBALS["PMSS_UPDATE_STEP2_COMPLETED"] ?? null,'
             .' "pending" => $GLOBALS["PMSS_UPDATE_STEP2_WEB_REFRESH_PENDING"] ?? null, "stopped" => $stopped]);';
         $run = $this->pmssExecInlinePhp($script);

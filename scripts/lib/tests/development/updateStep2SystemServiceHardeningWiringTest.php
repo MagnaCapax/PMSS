@@ -2,26 +2,23 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../fixtures/UpdateStep2FlowTrait.php';
 
 class UpdateStep2SystemServiceHardeningWiringTest extends TestCase
 {
+    use UpdateStep2FlowTrait;
     public function testUpdateStep2WiresSystemdHardeningHelpers(): void
     {
-        $this->pmssAssertRepoFileContainsString('scripts/util/update-step2.php', "'update/services/systemd.php'");
-        $source = $this->pmssReadRepoFile('scripts/util/update-step2.php').$this->pmssReadRepoFile('scripts/lib/update/packagePhase.php');
-        $this->assertTrue(substr_count($source, 'pmssStopDisableMaskSeedboxSystemServices') >= 2,
-            'Expected system service hardening to run at least twice (pre/post installers)');
-        $this->pmssAssertRepoFileContainsString('scripts/lib/update/packagePhase.php', 'pmssEnsureSystemdServicesGuardBootUnit', 'Expected boot-time systemd guard unit installation to be wired');
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/util/update-step2.php', [
-            'pmssUpdateStep2PackagePhase($distribution, $pmssDockerPackageVersionsBefore);',
-            "\$apps = glob('/scripts/lib/update/apps/*.php')",
-            "pmssRunProfiledCallable('Applying system service disable/mask policy (post-app)', 'pmssStopDisableMaskSeedboxSystemServices');",
-        ], 'Missing service policy phase: ', 'Service policy phase order changed at: ');
-        $this->pmssAssertRepoFileSubstringCountAtLeast(
-            'scripts/lib/update/packagePhase.php',
-            'pmssStopDisableMaskSystemdUnit',
-            1,
-            'Expected Apache hardening helper to be invoked'
-        );
+        $flow = $this->pmssRunUpdateStep2Flow(['apps' => ['/scripts/lib/update/apps/fixtureInstall.php']]);
+        $labels = ['Applying system service disable/mask policy (pre-app)', 'Ensuring systemd service guard boot unit',
+            'Hardening legacy Apache systemd unit (post-purge)', 'Loading app installer fixtureInstall.php',
+            'Applying system service disable/mask policy (post-app)'];
+        $events = array_values(array_filter($flow['events'], static function (array $event) use ($labels): bool {
+            return in_array($event[1] ?? null, $labels, true);
+        }));
+        $this->assertSame($labels, array_column($events, 1));
+        $this->assertSame(['pmssStopDisableMaskSeedboxSystemServices', 'pmssEnsureSystemdServicesGuardBootUnit',
+            'pmssStopDisableMaskSystemdUnit', null, 'pmssStopDisableMaskSeedboxSystemServices'],
+            array_map(static function (array $event) { return $event[2] ?? null; }, $events));
     }
 }

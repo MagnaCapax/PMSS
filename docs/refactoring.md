@@ -1,5 +1,21 @@
 # Refactoring Guidelines
 
+Phase-2 orchestration is divided into lock, preflight/package, host-policy,
+service, application, account and finalization parts under `scripts/lib/update/step2*.php`.
+The public entrypoint retains dependency loading, recovery registration and lock
+ownership; ordered includes retain its variable scope and shutdown references.
+The two inventoried account-path operations retain their entrypoint ownership,
+including the web-stack helper; no policy inventory exceptions are added.
+Three completion-result failure dispatches share the existing classification
+policy through one helper. Installer filtering no longer caches its single-use
+basename. Runtime physical LOC delta: -4; independent result dispatch paths:
+3 → 1; derived installer bindings: 1 → 0 (concepts delta: -3).
+The flow fixture expands includes for execution, and runs the real package phase
+and failure classifier with host effects intercepted. Behavior locks check exact
+failure events, strict ownership success, benchmark casts, installer ordering,
+cron recovery, quota ordering, final BFQ restoration and permission outcomes.
+Tests run on the testing VM/CI; devbox checks changed-file PHP syntax only.
+
 Hostname validation in `runtime/filesystemHost.php` requires the IPv4 filter to
 return the exact input string before accepting its match. Malformed observations
 return the existing `false` result before DNS matching; native IPv4 allowance,

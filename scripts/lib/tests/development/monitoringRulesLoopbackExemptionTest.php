@@ -2,11 +2,13 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../fixtures/UpdateStep2FlowTrait.php';
 require_once dirname(__DIR__, 2).'/network/iptables.php';
 require_once dirname(__DIR__, 2).'/traffic.php';
 
 class MonitoringRulesLoopbackExemptionTest extends TestCase
 {
+    use UpdateStep2FlowTrait;
     public function testMonitoringRulesUseAccountUidsAsMarks(): void
     {
         $rules = \networkMonitoringRulesRender([1001, 2002, 4004], ['10.0.0.0/8']);
@@ -106,16 +108,17 @@ PHP;
 
     public function testUpdateRemovesObsoleteMarkerWithoutFollowingLinks(): void
     {
-        $source = $this->pmssReadRepoFile('scripts/util/update-step2.php');
-        $this->assertSame(1, preg_match("/runStep\('Removing retired host marker files',\s*'([^']+)'\);/", $source, $matches));
+        $events = $this->pmssRunUpdateStep2Flow()['events'];
+        $commands = array_column(array_filter($events, static function (array $event): bool { return $event[0] === 'step'; }), 2, 1);
+        $cleanup = $commands['Removing retired host marker files'];
         foreach (['qbittorrentLoopbackOwnerGuard', 'socket-table-privacy', 'qbittorrentWebuiEnforce', 'agentWebLogin', 'ext4-group-prealloc'] as $retired) {
-            $this->assertStringContainsString('/etc/seedbox/config/'.$retired.'.enabled', $matches[1], $retired.' marker must be removed by update');
+            $this->assertStringContainsString('/etc/seedbox/config/'.$retired.'.enabled', $cleanup, $retired.' marker must be removed by update');
         }
         $root = $this->pmssMakeTempDir('pmss-loopback-cleanup-');
         $path = $root.'/marker';
         $this->pmssWriteFile($root.'/target', 'keep');
         $this->pmssEnsureDir($root.'/directory');
-        $command = preg_replace('/for path in [^;]+;/', 'for path in '.escapeshellarg($path).';', $matches[1], 1, $replaced);
+        $command = preg_replace('/for path in [^;]+;/', 'for path in '.escapeshellarg($path).';', $cleanup, 1, $replaced);
         $this->assertSame(1, $replaced, 'the test must replace every live path with its temp path');
         foreach (['missing', 'file', 'link', 'dangling', 'directory-link', 'directory'] as $kind) {
             if ($kind === 'file') $this->pmssWriteFile($path, '');
