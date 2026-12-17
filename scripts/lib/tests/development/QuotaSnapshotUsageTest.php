@@ -36,17 +36,41 @@ class QuotaSnapshotUsageTest extends TestCase
         ]);
     }
 
+    /** Both writers of the account's quota snapshot (the disk quota step and the refresh cron) publish the combined usage of the account and its subordinate IDs. */
     public function testBothSnapshotWritersUseTheSameAggregation(): void
     {
-        foreach (['scripts/lib/user/traffic.php', 'scripts/lib/quota/snapshotRefresh.php'] as $path) {
-            $this->pmssAssertRepoFileContainsString($path, 'pmssQuotaSnapshotAggregateReport(');
+        $dir = $this->pmssMakeTempDir('pmss-quota-writers-');
+        $home = realpath($dir).'/home';
+        $this->pmssEnsureDir($home.'/fixtur01');
+        // The filesystem name holds a shell metacharacter: repquota must still receive it as one argument after -u -n.
+        $primary = implode("\n", $this->primary(' /dev/exam;ple 10K 20K 25K 2 100k 125k')['lines'])."\n";
+        $report = str_replace('/dev/example', '/dev/exam;ple', implode("\n", $this->usage()['lines'])."\n");
+        $this->pmssWriteExecutableFile($dir.'/bin/quota', "#!/bin/sh\ncat <<'EOF'\n".$primary."EOF\n");
+        $this->pmssWriteExecutableFile($dir.'/bin/repquota', "#!/bin/sh\n[ \"\$*\" = '-u -n /dev/exam;ple' ] || exit 9\ncat <<'EOF'\n".$report."EOF\n");
+        $stubs = <<<'STUBS'
+namespace QuotaWritersFixture;
+function pmssQuotaSnapshotWrite($path, $content, $mode = 0640) { $GLOBALS['writes'][] = [basename($path), $content]; return true; }
+function pmssQuotaRootCopyWrite($user, $content) { return true; }
+function pmssUserLifecycleContextLog(...$a) {}
+function pmssUserLog(...$a) {}
+function pmssLogStatus(...$a) {}
+function runStep($description, $command) { return 0; }
+STUBS;
+        $script = '$GLOBALS["writes"] = []; eval('.var_export($stubs, true).');'
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/traffic.php', 'QuotaWritersFixture')
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/snapshotRefresh.php', 'QuotaWritersFixture')
+            .'\QuotaWritersFixture\userApplyDiskQuota(["name" => "fixtur01", "quota" => 10]);'
+            .'\QuotaWritersFixture\pmssQuotaSnapshotRefreshUser("fixtur01", function ($message) {});'
+            .'echo json_encode($GLOBALS["writes"]);';
+        $writes = $this->pmssRunInlinePhpJson($script, ['PATH' => $dir.'/bin:'.dirname(PHP_BINARY).':/usr/bin:/bin', 'PMSS_HOME_DIR' => $home,
+            'PMSS_SUBUID_PATH' => (string) getenv('PMSS_SUBUID_PATH'), 'PMSS_SUBGID_PATH' => (string) getenv('PMSS_SUBGID_PATH')], '2>&1');
+        $this->assertSame(2, count($writes), json_encode($writes));
+        foreach ($writes as [$name, $content]) {
+            $this->assertSame('.quota', $name);
+            $this->assertStringContainsString('1210K', $content, 'the account and its subordinate IDs are summed');
         }
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/quota/snapshotUsage.php', [
-            'static $reports = [];', 'pmssQuotaReportCapture(',
-            "'LC_ALL=C repquota -u -n '", 'escapeshellarg($filesystem)',
-        ]);
+        $this->assertSame($writes[0][1], $writes[1][1], 'both writers publish the same snapshot');
     }
-
     public function testSumsEveryMatchingUidIncludingBothRangeBoundaries(): void
     {
         $calls = [];

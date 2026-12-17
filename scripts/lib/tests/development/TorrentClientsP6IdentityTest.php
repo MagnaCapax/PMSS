@@ -109,6 +109,44 @@ PHP;
         return $this->pmssRunInlinePhpJson($script, ['PMSS_HOME_DIR' => $home, 'PMSS_SEEDBOX_CONFIG_DIR' => $home], '2>&1');
     }
 
+    /** Run the account's Deluge configuration with every helper recorded: the stops it asks for after a changed web configuration. */
+    private function accountConfigurationStops(bool $webConfigChanges, bool $delugeEnabled): array
+    {
+        $home = $this->pmssMakeTempDir('pmss-deluge-configure-home-');
+        if ($delugeEnabled) $this->pmssWriteFile($home.'/fixtur01/.delugeEnable', '');
+        $path = $this->pmssRepoPath('scripts/lib/user/deluge.php');
+        $script = <<<'CHILD'
+$source = str_replace('__DIR__', var_export(dirname(LIBRARY), true), file_get_contents(LIBRARY));
+$declared = [];
+$calls = [];
+$tokens = array_values(array_filter(token_get_all($source), static function ($token): bool { return !is_array($token) || !in_array($token[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true); }));
+foreach ($tokens as $i => $token) {
+    if (!is_array($token) || $token[0] !== T_STRING) continue;
+    $previous = $tokens[$i - 1] ?? null;
+    if (is_array($previous) && $previous[0] === T_FUNCTION) { $declared[$token[1]] = true; continue; }
+    if (($tokens[$i + 1] ?? null) === '(' && !(is_array($previous) && in_array($previous[0], [T_OBJECT_OPERATOR, T_DOUBLE_COLON, T_NEW], true))) $calls[$token[1]] = true;
+}
+$GLOBALS['stops'] = [];
+$answers = ['pmssDelugeRenderCoreConfig' => 'core', 'pmssDelugeTemplateRead' => 'template', 'pmssDelugeTemplatePath' => 'path', 'pmssDelugeWebPortEnsure' => 8112,
+    'pmssDelugeAuthLocalclientPasswordRead' => 'secret', 'pmssReadRegularFileContentsVerified' => null, 'pmssResolvePathFromEnv' => HOME, 'pmssWriteUserFile' => true];
+$stubs = 'namespace DelugeConfigureFixture;'
+    .'function posix_getpwnam($name) { return ["uid" => 4242, "gid" => 4242]; }'
+    .'function pmssReadRegularFileContentsVerified($path, ...$rest) { return substr($path, -9) === "/web.conf" ? WEBCONF : null; }'
+    .'function pmssDelugeConfigDecode($text) { return ["config" => ["pwd_salt" => str_repeat("a", 40)]]; }'
+    .'function pmssTorrentClientNativeStop(...$arguments) { $GLOBALS["stops"][] = array_merge(["stop"], $arguments); }';
+foreach (['posix_getpwnam', 'pmssReadRegularFileContentsVerified', 'pmssDelugeConfigDecode', 'pmssTorrentClientNativeStop'] as $done) $declared[$done] = true;
+foreach (array_keys($calls) as $name) {
+    if (isset($declared[$name]) || function_exists($name)) continue;
+    $stubs .= 'function '.$name.'(...$a) { return '.(array_key_exists($name, $answers) ? var_export($answers[$name], true) : 'null').'; }';
+}
+eval($stubs);
+eval('namespace DelugeConfigureFixture;'.substr($source, strpos($source, '<?php') + 5));
+\DelugeConfigureFixture\userConfigureDeluge(['name' => 'fixtur01'], ['config' => []]);
+echo json_encode($GLOBALS['stops']);
+CHILD;
+        $script = str_replace(['LIBRARY', 'HOME', 'WEBCONF'], [var_export($path, true), var_export($home, true), $webConfigChanges ? '"old web configuration"' : '"template"'], $script);
+        return $this->pmssRunInlinePhpJson($script, ['PMSS_HOME_DIR' => $home], '2>&1');
+    }
     /** Where an account's deluge-web is restarted after its configuration changed, only that account's deluge-web gets SIGTERM. */
     public function testDelugeWebStopSitesKeepTheirSignals(): void
     {
@@ -119,9 +157,10 @@ PHP;
         // Web.conf rewritten for a changed session list.
         $this->assertSame([[101, 15]], $this->signalsFromStopSite('scripts/lib/lighttpd/delugeWebConf.php',
             'pmssLighttpdDelugeWebPortFromConfig("fixtur01", HOME."/web.conf");', ['web.conf' => $webConf]));
-        // The third site sits inside the full account configuration, which needs the port manager and shell steps; its call is read.
-        $source = $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/lib/user/deluge.php', [], ['killall']);
-        $this->assertSame(1, substr_count($source, "pmssTorrentClientNativeStop(\$username, 'deluge', 15, ['processName' => 'deluge-web']);"));
+        // The third site sits inside the full account configuration: it runs here with every helper it calls recorded.
+        $this->assertSame([['stop', 'fixtur01', 'deluge', 15, ['processName' => 'deluge-web']]], $this->accountConfigurationStops(true, true));
+        $this->assertSame([], $this->accountConfigurationStops(true, false), 'a Deluge that is not enabled is not signalled');
+        $this->assertSame([], $this->accountConfigurationStops(false, true), 'an unchanged web configuration does not restart deluge-web');
     }
 
     /** A port repair stops the account's deluge-web with SIGTERM, waits, then SIGKILL; another account's deluge-web and its own deluged survive. */

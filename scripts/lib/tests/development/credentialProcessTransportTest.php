@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../fixtures/RecordedScriptTrait.php';
 require_once dirname(__DIR__, 2).'/user/credentialProcess.php';
 require_once dirname(__DIR__, 2).'/user/changePwCredential.php';
 require_once dirname(__DIR__, 2).'/user/credentialGenerate.php';
@@ -11,6 +12,8 @@ require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssAccountAgent.php';
 
 class CredentialProcessTransportTest extends TestCase
 {
+    use RecordedScriptTrait;
+
     private function assertStdinTransport(array $arguments, ?float $timeout = null): void
     {
         $dir = $this->pmssMakeTempDir('pmss-credential-process-');
@@ -30,11 +33,39 @@ class CredentialProcessTransportTest extends TestCase
         $this->assertFalse(strpos($command, $secret) !== false);
     }
 
+    /** Run the account rebuild script with every project function recorded; returns [password command, its stdin input]. */
+    private function recreateHandoff(array $arguments): array
+    {
+        $stubs = <<<'STUBS'
+function is_dir($path) { return true; }
+function is_link($path) { return false; }
+function file_exists($path) { return false; }
+function realpath($path) { return $path; }
+function stat($path) { return ['uid' => 4242, 'gid' => 4242]; }
+function pmssNormalizeUsername($name) { return strtolower($name); }
+function pmssUserAccountLookup($name) { return ['uid' => 4242, 'gid' => 4242]; }
+function pmssLockFileAcquire(...$a) { return true; }
+function pmssRecreateRestoreHome(...$a) { return []; }
+function pmssRecreateBonusMarkersRender(...$a) { return []; }
+function pmssPikkumiesPreinstallStateClear($name) { return true; }
+function pmssRecreateCredentialPathIsSafe($path) { return true; }
+function pmssUpdateUserEnvironment(...$a) { return true; }
+function pmssPortManagerReservationPath() { return ''; }
+function pmssCredentialProcessRun($command, $input = null, ...$rest) { $GLOBALS['handoff'] = [$command, $input]; return 0; }
+STUBS;
+        $handoff = $this->pmssRunScriptRecorded('scripts/recreateUser.php',
+            '$GLOBALS["handoff"] = null; $argv = '.var_export($arguments, true).'; $argc = count($argv);',
+            $stubs, [], ['pmssRequireRelativeFiles'], '$GLOBALS["handoff"]');
+        $this->assertTrue(is_array($handoff), 'the rebuild reached the password step');
+        return $handoff;
+    }
+
+    /** The rebuilt account's password goes to the password script on its stdin, never into the command text. */
     public function testRecreateHandoffUsesStdin(): void
     {
-        $source = $this->pmssReadRepoFile('scripts/recreateUser.php');
-        $this->assertTrue(strpos($source, 'pmssCredentialProcessRun($pwCommand, $passwordInput)') !== false);
-        $this->assertFalse(strpos($source, 'escapeshellarg($password)') !== false);
+        $script = escapeshellarg($this->pmssRepoPath('scripts/changePw.php'));
+        $this->assertSame(["php $script --password-stdin 'fixtur01'", 'dummy-secret'], $this->recreateHandoff(['recreateUser.php', 'fixtur01', '512', '10', 'dummy-secret']));
+        $this->assertSame(["php $script 'fixtur01'", null], $this->recreateHandoff(['recreateUser.php', 'fixtur01', '512', '10']), 'without a password nothing is handed over');
         $this->assertStdinTransport(['--password-stdin', 'fixtur01']);
     }
 
@@ -85,6 +116,7 @@ STUBS;
         $this->assertMatches("~ 'fixtur01' '/home/fixtur01'\$~", $command, 'only the account name and home are arguments');
         $this->assertStdinTransport(['-r', 'account'], 45);
     }
+
     /** The htpasswd update hands the password to htpasswd on stdin; arguments and environment never carry it. */
     public function testHtpasswdHandoffUsesStdin(): void
     {

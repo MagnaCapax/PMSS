@@ -200,4 +200,5 @@ STUBS;
         $this->assertSame(['status:SKIP'], $this->configureOpenvpnSteps(false), 'a host with usable parameters keeps the fast path');
         $this->assertSame(['step:Ensuring OpenVPN directory', 'step:Regenerating OpenVPN DH parameters (unusable) after PKI backup',
             'step:Installing OpenVPN server configuration', 'step:Restarting OpenVPN service'], $this->configureOpenvpnSteps(true));
-    }}
+    }
+}

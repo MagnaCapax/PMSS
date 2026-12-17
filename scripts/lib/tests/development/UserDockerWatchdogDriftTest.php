@@ -101,4 +101,5 @@ STUBS;
         $stop = "run:php '".dirname($path, 2)."/util/userDocker.php' 'fixtur01' 'stop'";
         $start = "run:php /scripts/util/userDocker.php 'fixtur03' 'start'";
         $this->assertSame(['lock:checkRootlessDocker', $stop, 'probe:fixtur03', 'observe:fixtur03', $start, 'probe:fixtur04'], $this->pmssRunInlinePhpJson($script, [], '2>&1'));
-    }}
+    }
+}

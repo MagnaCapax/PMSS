@@ -83,6 +83,21 @@ PHP
         return $flow;
     }
 
+    /**
+     * The steps of an ordinary run, in order: the label, and for a function step "label|function".
+     *
+     * @return string[]
+     */
+    protected function pmssUpdateStep2Steps(): array
+    {
+        $steps = [];
+        foreach ($this->pmssRunUpdateStep2Flow()['events'] as $event) {
+            if ($event[0] === 'callable') $steps[] = $event[1].'|'.$event[2];
+            elseif ($event[0] === 'step' || $event[0] === 'profiled') $steps[] = $event[1];
+        }
+        return $steps;
+    }
+
     /** Position of the first event of a kind (with the given label, when one is given), or -1. */
     protected function updateStep2Position(array $flow, string $kind, ?string $label = null): int
     {

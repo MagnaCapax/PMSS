@@ -81,4 +81,5 @@ STUBS;
         }
         $expected[] = ['mode', $home.'/.lighttpd/custom.d', '750', 4242];
         $this->assertSame($expected, $events);
-    }}
+    }
+}

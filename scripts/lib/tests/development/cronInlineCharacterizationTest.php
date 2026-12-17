@@ -133,7 +133,8 @@ STUBS;
         // The service launch resolves the account's uid, starts its slice, then runs su inside a transient scope in that slice.
         $account = $this->pmssCurrentOwner();
         $launch = $this->pmssRunRepoInlinePhpRequire('scripts/lib/user/serviceLaunch.php', 'echo pmssBuildUserServiceShellCommand('.var_export($account, true).', '.var_export($inner, true).');');
-        $recorded = $this->recordedArguments($launch, ['systemctl', 'systemd-run']);        $slice = 'user-'.getmyuid().'.slice';
+        $recorded = $this->recordedArguments($launch, ['systemctl', 'systemd-run']);
+        $slice = 'user-'.getmyuid().'.slice';
         $this->assertSame(['start', $slice], $recorded['systemctl']);
         $this->assertSame(['--scope', '--collect', '--quiet', '--slice='.$slice, '--', 'su', $account, '-c', $inner], $recorded['systemd-run']);
         $this->assertFalse(file_exists($dir.'/injected') || file_exists($dir.'/injected-inner'), 'nothing in the account name or the command ran as a command');
@@ -150,6 +151,7 @@ STUBS;
             }
         }
     }
+
     /** Run the media-stack watchdog cron with the root guard, account list and per-account checks recorded; the lock is held or free. */
     private function mediaStackCronRun(bool $lockHeld, int $findings): array
     {

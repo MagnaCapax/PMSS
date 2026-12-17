@@ -2,10 +2,13 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/KernelHardeningTestCase.php';
+require_once __DIR__.'/../fixtures/UpdateStep2FlowTrait.php';
 require_once dirname(__DIR__, 2).'/update/kernelHardening.php';
 
 class KernelHardeningAlgifAeadTest extends KernelHardeningTestCase
 {
+    use UpdateStep2FlowTrait;
+
     public function testWritesBlacklistAndRunsUnloadStep(): void
     {
         $dir = $this->pmssMakeTempDir('pmss-algif-write-');
@@ -111,13 +114,19 @@ class KernelHardeningAlgifAeadTest extends KernelHardeningTestCase
         $this->assertStringContainsString(\pmssAlgifAeadBuiltInKernelWarning(), $stdout, 'expected pmssLogStatus warning');
     }
 
+    /** The update runs the kernel hardening registry once, through its dispatcher, after the kernel pin: the Copy Fail and Dirty Frag mitigations are not separate steps. */
     public function testUpdateStep2UsesKernelHardeningDispatcher(): void
     {
-        $source = $this->pmssReadRepoFile('scripts/util/update-step2.php');
-
-        $this->assertStringContainsString("'pmssApplyKernelHardening'", $source, 'update-step2 must call the registry dispatcher');
-        $this->assertStringNotContainsString("'pmssEnsureAlgifAeadBlacklist'", $source, 'copyfail must be registered through PMSS_KERNEL_HARDENING');
-        $this->assertStringNotContainsString("'pmssEnsureDirtyFragBlacklist'", $source, 'dirtyfrag must be registered through PMSS_KERNEL_HARDENING');
+        $steps = $this->pmssUpdateStep2Steps();
+        $hardening = array_keys(array_filter($steps, static function (string $step): bool { return strpos($step, 'pmssApplyKernelHardening') !== false; }));
+        $this->assertSame(1, count($hardening), 'update-step2 must call the registry dispatcher once');
+        $this->assertSame('Applying kernel module hardening|pmssApplyKernelHardening', $steps[$hardening[0]]);
+        $this->assertSame('Applying legacy sysctl baseline|pmssEnsureLegacySysctlBaseline', $steps[$hardening[0] - 1]);
+        $this->assertSame('Stripping ssh-keysign SUID|pmssEnsureSshKeysignSuidStrip', $steps[$hardening[0] + 1]);
+        foreach ($steps as $step) {
+            $this->assertTrue(strpos($step, 'pmssEnsureAlgifAeadBlacklist') === false && strpos($step, 'pmssEnsureDirtyFragBlacklist') === false,
+                'copyfail and dirtyfrag must be registered through PMSS_KERNEL_HARDENING, not as steps: '.$step);
+        }
     }
 
     /**

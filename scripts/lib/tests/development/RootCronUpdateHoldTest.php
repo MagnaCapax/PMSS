@@ -3,9 +3,12 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../fixtures/UpdateStep2FlowTrait.php';
 
 class RootCronUpdateHoldTest extends TestCase
 {
+    use UpdateStep2FlowTrait;
+
     public function testRcLocalRestoresCronOnlyWithoutAnUpdateHold(): void
     {
         $template = $this->pmssReadRepoFile('etc/seedbox/config/template.rc.local');
@@ -81,11 +84,17 @@ class RootCronUpdateHoldTest extends TestCase
         $this->assertSame([['guard'], ['write', '/run/pmss-root-cron-disabled', "update\n"], ['remove', '/etc/cron.d/pmss']], $order);
         $this->assertSame('cron body', $backup, 'the cron file is kept for the restore');
         $this->assertTrue($disabled);
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/util/update-step2.php', [
-            "['Applying runtime service templates', 'pmssApplyRuntimeTemplates'",
-            "'Running post-install storage benchmark', 'pmssStorageBenchmarkPostInstallRun'",
-            "runStep('Restoring direct BFQ weights before root cron restore'",
-            "runStep('Refreshing root cron configuration', '/scripts/util/setupRootCron.php');",
-        ]);
+        // The update then does all its idle-time work before root cron comes back: templates, the storage benchmark and the BFQ restore, then the cron file.
+        $steps = $this->pmssUpdateStep2Steps();
+        $positions = [];
+        foreach (['Applying runtime service templates|pmssApplyRuntimeTemplates', 'Running post-install storage benchmark|pmssStorageBenchmarkPostInstallRun',
+            'Restoring direct BFQ weights before root cron restore', 'Refreshing root cron configuration'] as $step) {
+            $found = array_search($step, $steps, true);
+            $this->assertTrue($found !== false, 'the update runs: '.$step);
+            $positions[] = $found;
+        }
+        $sorted = $positions;
+        sort($sorted);
+        $this->assertSame($sorted, $positions, 'root cron is restored only after the update work that must run without it');
     }
 }
