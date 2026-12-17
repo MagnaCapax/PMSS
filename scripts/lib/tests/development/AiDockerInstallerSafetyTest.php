@@ -69,16 +69,18 @@ class AiDockerInstallerSafetyTest extends TestCase
         ]);
     }
 
+    /** The architecture becomes part of a download address: anything but a plain name falls back to x86_64. */
     public function testDockerSlirpArchitectureIsValidatedBeforeUrlUse(): void
     {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/update/apps/docker.php', [
-            'function pmssDockerSlirpArchitectureFromOutput($archOutput, ?callable $logger = null): string',
-            "preg_match('/\\A[A-Za-z0-9._-]+\\z/', \$arch) !== 1",
-            "substr(\$arch, 0, 1) === '-'",
-            'unsafe uname architecture output; falling back to x86_64.',
-            '$arch = pmssDockerSlirpArchitectureFromOutput($archOutput);',
-            '$slirpSha256 = PMSS_DOCKER_SLIRP_SHA256[$arch] ?? \'\';',
-        ]);
+        // input, resulting architecture, warning logged
+        $cases = [["x86_64\n", 'x86_64', false], ['aarch64', 'aarch64', false], ['armv7l', 'armv7l', false],
+            [null, 'x86_64', false], ['', 'x86_64', false], ['-evil', 'x86_64', true], ['../x', 'x86_64', true],
+            ['a b', 'x86_64', true], ["aarch64\nx", 'x86_64', true], ['x?y=1', 'x86_64', true], ['$(id)', 'x86_64', true]];
+        $results = $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/update/apps/docker.php',
+            'echo json_encode(array_map(function ($in) { $log = []; $arch = pmssDockerSlirpArchitectureFromOutput($in, function ($m) use (&$log) { $log[] = $m; });'
+            .' return [$in, $arch, $log !== []]; }, json_decode(getenv("CASES"), true)));',
+            ['PMSS_DOCKER_NO_ENTRYPOINT' => '1', 'CASES' => json_encode(array_column($cases, 0))]);
+        $this->assertSame($cases, $results);
     }
 
     public function testDockerSlirpInstallIsPinnedUnderItsOwnName(): void

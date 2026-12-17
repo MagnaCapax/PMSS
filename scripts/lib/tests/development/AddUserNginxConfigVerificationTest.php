@@ -19,15 +19,25 @@ class AddUserNginxConfigVerificationTest extends TestCase
         $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/user/add/userConfigApply.php', ['nginx config missing after regeneration; aborting provisioning', "pmssAddUserFatalExit('FAIL', 'nginx config missing after regeneration; aborting provisioning', 'nginx_config_missing');"]);
     }
 
+    /** Each file a new account needs stops provisioning when it is missing, and only then. */
     public function testRequiredArtifactsStayAlongsideSuccessGuard(): void
     {
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/user/add/artifactVerification.php', array(
-            "'nginx_config' => '/etc/nginx/users/'.\$userName",
-            "'rtorrent_config' => \$homePath.'/.rtorrent.rc'",
-            "'lighttpd_config' => \$homePath.'/.lighttpd.conf'",
-            "'lighttpd_htpasswd' => \$homePath.'/.lighttpd/.htpasswd'",
-            "'quota_snapshot' => \$homePath.'/.quota'",
-        ));
+        $artifacts = ['rtorrent_config' => '.rtorrent.rc', 'lighttpd_config' => '.lighttpd.conf',
+            'lighttpd_htpasswd' => '.lighttpd/.htpasswd', 'quota_snapshot' => '.quota'];
+        // The stand-in for the fatal exit records instead of ending the process, so one run lists every missing file.
+        $script = 'function pmssAddUserFatalExit($status, $detail, $message, $extra) { $GLOBALS["missing"][$extra["artifact"]] = [$status, $message, $extra["path"]]; }'
+            .' $GLOBALS["missing"] = []; pmssAddUserVerifyArtifactsOrFail("no-such-account", getenv("FIXTURE_HOME")); echo json_encode($GLOBALS["missing"]);';
+
+        foreach (array_merge([''], array_keys($artifacts)) as $absent) {
+            $home = $this->pmssMakeTempDir('pmss-add-artifacts-');
+            foreach ($artifacts as $label => $file) {
+                if ($label !== $absent) $this->pmssWriteFile($home.'/'.$file, 'x');
+            }
+            $expected = ['nginx_config' => ['FAIL', 'missing_artifact', '/etc/nginx/users/no-such-account']];
+            if ($absent !== '') $expected[$absent] = ['FAIL', 'missing_artifact', $home.'/'.$artifacts[$absent]];
+            $this->assertSame($expected, $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/user/add/artifactVerification.php',
+                $script, ['FIXTURE_HOME' => $home]), 'absent: '.$absent);
+        }
     }
 
     public function testAddUserVerifiesArtifactsBeforeReportingSuccess(): void

@@ -2,8 +2,8 @@
 /**
  * Behavioural test for the mod_magnet panel session gate.
  *
- * PanelSessionGateSourceTest only matches source text, which is exactly how the
- * invalid Lua pattern shipped green (issue #963): the PCRE idiom
+ * A test that only matched source text is how the invalid Lua pattern shipped
+ * green (issue #963): the PCRE idiom
  * "($|/)" is the literal text "$|/" in a Lua pattern, so panel_user() returned
  * nil on every real path and the whole gate was inert. This test executes the
  * real panelSessionGate.lua under a stubbed `lighty` global and asserts the
@@ -61,9 +61,10 @@ class PanelSessionGateExecutionTest extends TestCase
      * Run the gate for one request and return its outcome.
      *
      * @param array<string,string> $headers
-     * @return array{rc:string,remote_user:string,auth:string,location:string,err:string}
+     * @param string $session content of fixtur01's session file, read while the clock stands at 1000000; '' = no file
+     * @return array{rc:string,remote_user:string,auth:string,location:string,seen:string,err:string}
      */
-    private function runGate(string $luaBinary, string $path, array $headers): array
+    private function runGate(string $luaBinary, string $path, array $headers, string $session = ''): array
     {
         $gate = $this->pmssRepoPath('scripts/lib/lighttpd/panelSessionGate.lua');
 
@@ -75,6 +76,13 @@ class PanelSessionGateExecutionTest extends TestCase
         // Stub only what the gate reads; silence its log_event print() so stdout
         // carries just our markers. dofile() returns the chunk's `return` value.
         $driver = "print = function() end\n"
+            ."os.time = function() return 1000000 end\n"
+            ."local session = ".$this->luaQuote($session)."\n"
+            ."io.open = function(path, mode)\n"
+            ."  if path ~= \"/home/fixtur01/.lighttpd/panel-session\" or session == \"\" then return nil, \"absent\" end\n"
+            ."  if mode == \"w\" then session = \"\" end\n"
+            ."  return { read = function() return session end, close = function() end, write = function(_, text) session = session .. text end }\n"
+            ."end\n"
             ."local reqEnv = {}\n"
             ."lighty = {\n"
             ."  req_env = reqEnv,\n"
@@ -87,14 +95,15 @@ class PanelSessionGateExecutionTest extends TestCase
             ."io.write(\"RC=\"..tostring(rc)..\"\\n\")\n"
             ."io.write(\"REMOTE_USER=\"..tostring(reqEnv[\"REMOTE_USER\"])..\"\\n\")\n"
             ."io.write(\"AUTH=\"..tostring(reqEnv[\"PMSS_PANEL_AUTH\"])..\"\\n\")\n"
-            ."io.write(\"LOCATION=\"..tostring(lighty.header[\"Location\"])..\"\\n\")\n";
+            ."io.write(\"LOCATION=\"..tostring(lighty.header[\"Location\"])..\"\\n\")\n"
+            ."io.write(\"SEEN=\"..tostring(session:match(\"seen=(%d+)\"))..\"\\n\")\n";
 
         $dir = $this->pmssMakeTempDir('panelgate');
         $driverPath = $dir.'/driver.lua';
         file_put_contents($driverPath, $driver);
 
         $output = (string) @shell_exec($luaBinary.' '.escapeshellarg($driverPath).' 2>&1');
-        $result = ['rc' => '', 'remote_user' => '', 'auth' => '', 'location' => '', 'err' => ''];
+        $result = ['rc' => '', 'remote_user' => '', 'auth' => '', 'location' => '', 'seen' => '', 'err' => ''];
         foreach (preg_split('/\r?\n/', $output) ?: [] as $line) {
             if (strpos($line, 'RC=') === 0) {
                 $result['rc'] = substr($line, 3);
@@ -104,6 +113,8 @@ class PanelSessionGateExecutionTest extends TestCase
                 $result['auth'] = substr($line, 5);
             } elseif (strpos($line, 'LOCATION=') === 0) {
                 $result['location'] = substr($line, 9);
+            } elseif (strpos($line, 'SEEN=') === 0) {
+                $result['seen'] = substr($line, 5);
             } elseif (strpos($line, 'ERR=') === 0) {
                 $result['err'] = substr($line, 4);
             }
@@ -143,6 +154,50 @@ class PanelSessionGateExecutionTest extends TestCase
         // end-of-string case the original "$" anchor was meant to cover.
         $result = $this->runGate($lua, '/user-bob', ['Accept' => 'text/html']);
         $this->assertSame('302', $result['rc'], 'bare /user-<name> must also be recognised');
+    }
+
+    /** A login lasts 8 hours at most and 30 minutes without use; every other cookie is sent to the login page. */
+    public function testGateAcceptsTheSessionCookieOnlyWithinItsLifetime(): void
+    {
+        $lua = $this->luaBinary();
+        if ($lua === null) {
+            throw new SkipTest('no Lua interpreter (lua5.4/lua5.3/lua5.1/lua) available');
+        }
+
+        $id = str_repeat('a1', 32);
+        $file = static function ($created, $seen) use ($id): string { return "id=$id\ncsrf=c\ncreated=$created\nseen=$seen\nfailed=0\n"; };
+        $cases = [ // session file, cookie, accepted
+            'fresh' => [$file(999990, 999995), $id, true],
+            'at both limits' => [$file(1000000 - 28800, 1000000 - 1800), $id, true],
+            'older than 8 hours' => [$file(1000000 - 28801, 999999), $id, false],
+            'unused for over 30 minutes' => [$file(990000, 1000000 - 1801), $id, false],
+            'created in the future' => [$file(1000001, 1000001), $id, false],
+            'no creation time' => ["id=$id\nseen=999999\n", $id, false],
+            'another id' => [$file(999990, 999995), str_repeat('b2', 32), false],
+            'a short id on both sides' => [str_replace($id, 'a1', $file(999990, 999995)), 'a1', false],
+            'no session file' => ['', $id, false],
+        ];
+        foreach ($cases as $name => [$session, $cookie, $accepted]) {
+            $result = $this->runGate($lua, '/user-fixtur01/', ['Accept' => 'text/html', 'Cookie' => 'x=1; pmss_panel_session='.$cookie], $session);
+            $this->assertSame('', $result['err'], $name);
+            $this->assertSame($accepted ? ['nil', 'fixtur01', 'cookie', '1000000'] : ['302', 'nil', 'nil'],
+                array_slice([$result['rc'], $result['remote_user'], $result['auth'], $result['seen']], 0, $accepted ? 4 : 3), $name);
+        }
+    }
+
+    /** Without a session only the login and logout pages are handed on. */
+    public function testGateOpensOnlyTheLoginAndLogoutPages(): void
+    {
+        $lua = $this->luaBinary();
+        if ($lua === null) {
+            throw new SkipTest('no Lua interpreter (lua5.4/lua5.3/lua5.1/lua) available');
+        }
+
+        foreach (['panelSessionLogin.php' => 'login', 'panelSessionLogout.php' => 'login', 'panelSessionLogin.php/x' => 'nil',
+            'sub/panelSessionLogin.php' => 'nil', 'index.php' => 'nil'] as $page => $auth) {
+            $result = $this->runGate($lua, '/user-fixtur01/'.$page, []);
+            $this->assertSame(['nil', $auth === 'login' ? 'fixtur01' : 'nil', $auth], [$result['rc'], $result['remote_user'], $result['auth']], $page);
+        }
     }
 
     public function testGateDelegatesWhenBasicCredentialsArePresent(): void
