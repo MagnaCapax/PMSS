@@ -149,6 +149,21 @@ class MiniMachineTest extends TestCase
         $this->assertFalse(file_exists($dir), 'the machine could not be removed');
     }
 
+    public function testTheCommandCanRunAsAnAccountOfTheMachine(): void
+    {
+        $reason = MiniMachine::ownersUnavailable();
+        if ($reason !== '') {
+            throw new SkipTest($reason);
+        }
+        $m = new MiniMachine($this->pmssMakeTempDir('pmss-mini-'));
+        $m->put('/etc/passwd', (string) $m->read('/etc/passwd')."fixtur01:x:1001:1001::/home/fixtur01:/bin/sh\n");
+        $m->put('/home/fixtur01/note', "old\n");
+        $m->owner('/home/fixtur01', 1001, 1001, true);
+        $run = $m->run(['/bin/sh', '-c', 'runuser -u fixtur01 -- sh -c "id -u; echo new > /home/fixtur01/note"']);
+        $this->assertSame([0, '1001'], [$run['rc'], $run['output']]);
+        $this->assertSame(['content /home/fixtur01/note'], $run['changes']);
+    }
+
     public function testAGitSourceCanBeClonedInsideAndTheRepoIsInstalledWhereAnInstallationHasIt(): void
     {
         $m = $this->machine(dirname(__DIR__, 4));

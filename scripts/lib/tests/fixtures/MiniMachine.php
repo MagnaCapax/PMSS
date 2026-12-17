@@ -103,11 +103,12 @@ class MiniMachine
         foreach (['fd' => '/proc/self/fd', 'stdin' => '/proc/self/fd/0', 'stdout' => '/proc/self/fd/1', 'stderr' => '/proc/self/fd/2'] as $name => $target) {
             symlink($target, $this->root.'/dev/'.$name);
         }
-        foreach (['ld.so.cache', 'ld.so.conf', 'ld.so.conf.d', 'alternatives', 'php'] as $entry) {
+        foreach (['ld.so.cache', 'ld.so.conf', 'ld.so.conf.d', 'alternatives', 'php', 'pam.d', 'login.defs'] as $entry) {
             if (file_exists('/etc/'.$entry)) {
                 $this->shell('cp -a '.escapeshellarg('/etc/'.$entry).' '.escapeshellarg($this->root.'/etc/'.$entry));
             }
         }
+        $this->put('/etc/security/limits.conf', "# no limits in the machine\n");
         $this->put('/etc/passwd', "root:x:0:0:root:/root:/bin/sh\nnobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin\n");
         $this->put('/etc/group', "root:x:0:\nnogroup:x:65534:\n");
         $this->put('/etc/nsswitch.conf', "group: files\nhosts: files\npasswd: files\n");
