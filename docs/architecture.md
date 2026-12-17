@@ -1004,6 +1004,11 @@ Keep the canonical installer/update details under `docs/install.md` and
   unavailable-output result. Valid text retains SMART exit-code bitmask handling,
   timeout findings and standby status. `StorageHealthSmartOutputSafetyTest` covers
   these boundaries with injected probes on the testing machine.
+  Both device snapshots require array-valued history records before reading
+  their metrics. Malformed records use the existing no-history fallback without
+  object offset access; valid counters and SMART's legacy CRC alias retain their
+  growth findings. `StorageHealthDeviceHistorySafetyTest` covers both backends
+  with in-memory probes; execution remains on the testing machine.
   Direct SMART/NVMe parser calls also reject NUL-containing text before health,
   standby or metric extraction, retaining each parser's empty-input record and
   nullable metrics. Acquisition keeps its separate unavailable results above.

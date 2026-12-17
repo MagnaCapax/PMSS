@@ -48,7 +48,9 @@ function pmssStorageHealthSnapshotSmart(array $disk, array $last, string $timest
             [$locked ? 'smartctl_probe_locked' : 'smartctl_empty'], $locked ? 'smartctl probe already running' : 'smartctl produced no output');
     }
 
-    $prevMetrics = $last['smart::'.$dev]['metrics'] ?? null;
+    // A malformed history record is absent history, not an object to inspect or invoke.
+    $previous = $last['smart::'.$dev] ?? null;
+    $prevMetrics = is_array($previous) ? ($previous['metrics'] ?? null) : null;
     // Invalid persisted metrics mean no history, as in the NVMe backend.
     $prevMetrics = is_array($prevMetrics) ? $prevMetrics : null;
     if (isset($prevMetrics['udma_crc']) && !isset($prevMetrics['link_errors'])) {
@@ -85,6 +87,8 @@ function pmssStorageHealthSnapshotNvme(array $disk, array $last, string $timesta
         return null;
     }
 
-    $previous = $last['nvme::'.$dev]['metrics'] ?? null;
+    // Validate the record before nested access, retaining the no-history metric fallback.
+    $previous = $last['nvme::'.$dev] ?? null;
+    $previous = is_array($previous) ? ($previous['metrics'] ?? null) : null;
     return pmssStorageHealthParseNvmeOutput($result['stdout'], $disk, is_array($previous) ? $previous : null, $timestamp);
 }
