@@ -85,14 +85,8 @@ PHP));
     public function testMatcherThrowablesRetainTheirIdentity(): void
     {
         $this->assertSame(array_fill(0, 6, true), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
-foreach (caseKinds(['match' => 'matcher fault']) as $kind) {
-    foreach (['temperature', 'array', 'bitmap'] as $target) {
-        [, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\parseObserve', [$target]);
-        $rows[] = $caught === $GLOBALS['faults']['match'];
-    }
-}
-echo json_encode($rows);
+echo json_encode(array_column(operationFaultArgumentRows(['match' => 'matcher fault'],
+    __NAMESPACE__.'\\parseObserve', [['temperature'], ['array'], ['bitmap']]), 1));
 PHP));
     }
 
@@ -119,6 +113,6 @@ function parseObserve($target) {
     return pmssStorageHealthParseNvmeOutput($GLOBALS['nvme'], [], null, 'fixture')['metrics']['temperature'];
 }
 PHP
-            , ['caseKinds', 'fault', 'warningsThrow'], ['raidParse.php']);
+            , ['operationFaultArgumentRows', 'fault', 'warningsThrow'], ['raidParse.php']);
     }
 }

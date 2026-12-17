@@ -82,10 +82,10 @@ PHP));
     {
         $this->assertSame(array_fill(0, 2, [true, $this->expected()[2]]), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
-foreach (caseKinds(['execute' => 'command fault']) as $type) {
-    // The guard must not convert command faults into an ordinary unavailable observation.
-    [, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\observeCapture', [['rc' => 0, 'stdout' => $summary]]);
-    $rows[] = [$caught === $GLOBALS['faults']['execute'], $GLOBALS['events']];
+// The guard must not convert command faults into an ordinary unavailable observation.
+foreach (operationFaultRows(['execute' => 'command fault'], __NAMESPACE__.'\\observeCapture',
+    [['rc' => 0, 'stdout' => $summary]]) as [, $sameFault, $events]) {
+    $rows[] = [$sameFault, $events];
 }
 echo json_encode($rows);
 PHP));
@@ -118,6 +118,6 @@ function observeCapture($capture) {
 }
 $summary = '2097152 bytes copied, 0.5 s, 2.1 MB/s';
 PHP
-        , ['observe', 'caseKinds', 'operationObserve'], ['storageBenchmark/device.php']);
+        , ['observe', 'operationFaultRows', 'operationObserve'], ['storageBenchmark/device.php']);
     }
 }

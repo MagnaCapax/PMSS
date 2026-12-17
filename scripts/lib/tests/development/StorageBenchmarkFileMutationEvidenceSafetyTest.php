@@ -43,7 +43,7 @@ $GLOBALS['selectedSignal'] = null;
 $GLOBALS['missing'] = [];
 $malformed = [false, null, 0, 1, -1, 0.0, 1.0, '1', 'true', [], [true], new \stdClass()];
 PHP
-            .'$GLOBALS["signals"] = '.var_export(self::SIGNALS, true).';', ['observe', 'operationObserve', 'caseKinds']);
+            .'$GLOBALS["signals"] = '.var_export(self::SIGNALS, true).';', ['observe', 'operationObserve', 'operationFaultRows']);
     }
 
     public function testOnlyNativeRemovalSuccessCertifiesCleanup(): void
@@ -110,13 +110,8 @@ PHP));
     {
         $this->assertSame(array_fill(0, 2, [null, true, self::CLEANUP]),
             $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
-foreach (caseKinds(['unlink' => 'cleanup']) as $type) {
-    [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-        [__NAMESPACE__.'\\storageBenchmarkFileCleanup', ['/fixture/data', ['dev' => 7, 'ino' => 19]]]);
-    $rows[] = [$result, $caught === $GLOBALS['faults']['unlink'], $events];
-}
-echo json_encode($rows);
+echo json_encode(operationFaultRows(['unlink' => 'cleanup'], __NAMESPACE__.'\\storageBenchmarkFileCleanup',
+    ['/fixture/data', ['dev' => 7, 'ino' => 19]]));
 PHP));
     }
 }

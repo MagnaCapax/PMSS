@@ -76,14 +76,8 @@ PHP));
     public function testMatcherThrowablesRetainTheirIdentityAcrossEveryBoundary(): void
     {
         $this->assertSame(array_fill(0, 8, true), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
-foreach (caseKinds(['match' => 'matcher fault']) as $kind) {
-    foreach (calls() as [$function, $arguments]) {
-        [, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\'.$function, $arguments);
-        $rows[] = $caught === $GLOBALS['faults']['match'];
-    }
-}
-echo json_encode($rows);
+echo json_encode(array_column(operationFaultArgumentRows(['match' => 'matcher fault'],
+    static function ($function, $arguments) { return (__NAMESPACE__.'\\'.$function)(...$arguments); }, calls()), 1));
 PHP));
     }
 
@@ -130,6 +124,6 @@ function paths($path = '/fixture', $device = '/dev/fixture') {
     return $rows;
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP, ['caseKinds', 'fault', 'operationObserve']);
+PHP, ['operationFaultArgumentRows', 'fault', 'operationObserve']);
     }
 }

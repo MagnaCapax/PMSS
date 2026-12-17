@@ -92,12 +92,9 @@ PHP));
         $this->assertSame(array_fill(0, 4, [true, [['fixture command', 30]]]),
             $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
-foreach (caseKinds(['capture' => 'capture fault']) as $type) {
-    foreach ([false, true] as $positive) {
-        [[, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-            [__NAMESPACE__.'\\storageBenchmarkCommandFieldRead', ['fixture command', $positive]]);
-        $rows[] = [$caught === $GLOBALS['faults']['capture'], $events];
-    }
+foreach (operationFaultArgumentRows(['capture' => 'capture fault'], __NAMESPACE__.'\\storageBenchmarkCommandFieldRead',
+    [['fixture command', false], ['fixture command', true]]) as [, $sameFault, $events]) {
+    $rows[] = [$sameFault, $events];
 }
 echo json_encode($rows);
 PHP));
@@ -120,6 +117,6 @@ function captureObserve($capture) {
         storageBenchmarkDeviceSizeBytesRead('/dev/fixture')]; });
 }
 PHP
-        , ['observe', 'caseKinds', 'operationObserve'], ['storageBenchmark/device.php']);
+        , ['observe', 'operationFaultArgumentRows', 'operationObserve'], ['storageBenchmark/device.php']);
     }
 }

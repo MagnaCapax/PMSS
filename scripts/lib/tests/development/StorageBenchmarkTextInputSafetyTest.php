@@ -59,10 +59,9 @@ PHP));
 $rows = [];
 $value = pmssTestingStringableValue('fixture');
 foreach (\pmssTestingFieldMutations($job, $fields, [$value]) as [, $options]) {
-    foreach (caseKinds(['quote' => 'quoting fault']) as $type) {
-        [[, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-            [__NAMESPACE__.'\\fioRun', ['/fixture/data', 4096, 1, $options]]);
-        $rows[] = [$caught === $GLOBALS['faults']['quote'], $events];
+    foreach (operationFaultRows(['quote' => 'quoting fault'], __NAMESPACE__.'\\fioRun',
+        ['/fixture/data', 4096, 1, $options]) as [, $sameFault, $events]) {
+        $rows[] = [$sameFault, $events];
     }
 }
 echo json_encode($rows);
@@ -98,7 +97,7 @@ PHP));
     {
         return $this->pmssFioFixture('BenchmarkTextInputFixture',
             <<<'PHP'
-use function PMSS\Testing\ProcessFixture\{caseKinds, observe};
+use function PMSS\Testing\ProcessFixture\{operationFaultRows, observe};
 function escapeshellarg($value) {
     // Inject at the quoting boundary: PHP 7.3 cannot throw from __toString() itself.
     observe('quote', null, is_object($value) ? 'quote' : '');

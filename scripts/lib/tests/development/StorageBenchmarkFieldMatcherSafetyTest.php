@@ -69,11 +69,9 @@ PHP));
         $this->assertSame(array_fill(0, 8, [true, $this->events('001048576')]),
             $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
-foreach (caseKinds(['match' => 'matcher fault']) as $kind) {
-    foreach ([false, true] as $required) foreach ([false, true] as $positive) {
-        [[, $caught], $events] = fieldCapture($positive, $required);
-        $rows[] = [$caught === $GLOBALS['faults']['match'], $events];
-    }
+foreach (operationFaultArgumentRows(['match' => 'matcher fault'], __NAMESPACE__.'\\fieldRead',
+    [[false, false], [true, false], [false, true], [true, true]]) as [, $sameFault, $events]) {
+    $rows[] = [$sameFault, $events];
 }
 echo json_encode($rows);
 PHP));
@@ -101,16 +99,16 @@ function preg_match($pattern, $subject, &$matches = null) {
         ? \preg_match($pattern, $subject, $matches) : $GLOBALS['evidence'], 'match');
 }
 function storageBenchmarkFail($message) { throw new \RuntimeException($message); }
-function fieldCapture($positive, $required) {
-    return operationObserve('pmssTestingOperationCapture', [__NAMESPACE__.'\\'.($required
-        ? 'storageBenchmarkRequireCommandField' : 'storageBenchmarkCommandFieldRead'),
-        $required ? ['fixture command', 'fixture field', $positive] : ['fixture command', $positive]]);
+function fieldRead($positive, $required) {
+    return (__NAMESPACE__.'\\'.($required ? 'storageBenchmarkRequireCommandField' : 'storageBenchmarkCommandFieldRead'))(
+        ...($required ? ['fixture command', 'fixture field', $positive] : ['fixture command', $positive]));
 }
 function fieldObserve($positive, $required) {
-    [[$value, $caught], $events] = fieldCapture($positive, $required);
+    [[$value, $caught], $events] = operationObserve('pmssTestingOperationCapture',
+        [__NAMESPACE__.'\\fieldRead', [$positive, $required]]);
     return [$value, $caught === null ? null : $caught->getMessage(), $events];
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP, ['caseKinds', 'observe', 'operationObserve']);
+PHP, ['operationFaultArgumentRows', 'observe', 'operationObserve']);
     }
 }

@@ -70,9 +70,9 @@ PHP));
         $this->assertSame(array_fill(0, 4, [null, true, [['directory', '/fixture/work']]]),
             $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
-foreach ([false, true] as $inherited) foreach (caseKinds(['directory' => 'directory probe fault']) as $kind) {
-    [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\captureObserve', ['/fixture/work', $inherited]);
-    $rows[] = [$result, $caught === $GLOBALS['faults']['directory'], $GLOBALS['events']];
+foreach ([false, true] as $inherited) {
+    array_push($rows, ...operationFaultRows(['directory' => 'directory probe fault'],
+        __NAMESPACE__.'\\captureObserve', ['/fixture/work', $inherited]));
 }
 echo json_encode($rows);
 PHP));
@@ -98,6 +98,6 @@ function captureObserve($cwd, $inherited) {
 $GLOBALS['directory'] = true;
 // Suppressed warnings must fail the fixture too, rather than hide an invalid observation.
 PHP
-            , ['observe', 'operationObserve', 'caseKinds']);
+            , ['observe', 'operationObserve', 'operationFaultRows']);
     }
 }

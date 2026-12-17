@@ -27,21 +27,24 @@ echo json_encode($rows);
 PHP));
     }
 
-    /** Pin processFixtureCapture.php phase order, fault identity, argument references and negative outcomes. */
+    /** Pin processFixtureCapture.php phase/type/argument order, references, identity and negative outcomes. */
     public function testPhaseFaultRowsPreserveIdentityAndDoNotCertifyUnrelatedOutcomes(): void
     {
         $this->assertSame([[], [[null, true, ['first']], [null, true, ['first']],
-            [null, true, ['first', 'last']], [null, true, ['first', 'last']]], 4,
-            [['first', 'RuntimeException', 'first fault'], ['first', 'Error', 'first fault'],
-                ['last', 'RuntimeException', 'last fault'], ['last', 'Error', 'last fault']],
-            [[false, false, []], [false, false, []]], [[null, false, []], [null, false, []]]],
+            [null, true, ['first', 'last']], [null, true, ['first', 'last']]], 8,
+            [['first', 'RuntimeException', 'first fault', 'single'], ['first', 'Error', 'first fault', 'single'],
+                ['last', 'RuntimeException', 'last fault', 'single'], ['last', 'Error', 'last fault', 'single'],
+                ['first', 'RuntimeException', 'first fault', 'one'], ['first', 'RuntimeException', 'first fault', 'two'],
+                ['first', 'Error', 'first fault', 'one'], ['first', 'Error', 'first fault', 'two']],
+            [[false, false, []], [false, false, []]], [[null, false, []], [null, false, []]],
+            array_fill(0, 4, [null, true, ['first']]), []],
             $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('PhaseFaultRowsFixture',
-                ['observe', 'operationFaultRows']).<<<'PHP'
+                ['observe', 'operationFaultRows', 'operationFaultArgumentRows']).<<<'PHP'
 $count = 0; $seen = [];
-$operation = static function (&$count) use (&$seen) {
+$operation = static function (&$count, $label = 'single') use (&$seen) {
     ++$count;
     $phase = key($GLOBALS['faults']); $fault = current($GLOBALS['faults']);
-    $seen[] = [$phase, get_class($fault), $fault->getMessage()];
+    $seen[] = [$phase, get_class($fault), $fault->getMessage(), $label];
     observe('first');
     return observe('last', 'completed');
 };
@@ -49,7 +52,9 @@ $empty = operationFaultRows([], $operation, [&$count]);
 $rows = operationFaultRows(['first' => 'first fault', 'last' => 'last fault'], $operation, [&$count]);
 $ignored = operationFaultRows(['unused' => 'ignored'], static function () { return false; });
 $unexpected = operationFaultRows(['unused' => 'ignored'], static function () { throw new \RuntimeException('other'); });
-echo json_encode([$empty, $rows, $count, $seen, $ignored, $unexpected]);
+$matrix = operationFaultArgumentRows(['first' => 'first fault'], $operation, [[&$count, 'one'], [&$count, 'two']]);
+$emptySets = operationFaultArgumentRows(['unused' => 'ignored'], $operation, []);
+echo json_encode([$empty, $rows, $count, $seen, $ignored, $unexpected, $matrix, $emptySets]);
 PHP));
     }
 

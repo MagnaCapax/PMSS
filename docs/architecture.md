@@ -1203,6 +1203,10 @@ Callable stdout fixtures require `testing/outputFixture.php` directly and call i
 Result/message fixtures use `pmssTestingOperationMessageCapture()` from that same
 module, selecting their original caught class; other faults propagate unchanged.
 Identity-sensitive fixtures retain `pmssTestingOperationCapture()` and reference arguments.
+Twelve benchmark, storage-parser, command-cwd and temporary-cleanup suites share
+`ProcessFixture\operationFaultRows()` or `operationFaultArgumentRows()` for ordered
+phase/type/argument traversal, strict fault identity and per-call event capture.
+The single-argument wrapper retains its tuple contract; scenario inputs and assertions stay local.
 Fixtures that exit use `pmssTestingStdoutShutdownCapture()` from the same module;
 it releases the output buffer at shutdown before rendering the caller's report.
 Memory-stream fixtures reuse `testing/filesystem.php`'s constructor, seeded-content

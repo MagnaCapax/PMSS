@@ -69,13 +69,8 @@ PHP));
             $expected = array_merge($expected, array_fill(0, 2, [null, true, $this->events($stage)]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
-foreach (['segments', 'readable', 'type'] as $stage) foreach (caseKinds([$stage => 'probe fault']) as $kind) {
-    [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-        [__NAMESPACE__.'\\storageBenchmarkDeviceIsReadableBlock', ['/dev/fixture']]);
-    $rows[] = [$result, $caught === $GLOBALS['faults'][$stage], $events];
-}
-echo json_encode($rows);
+echo json_encode(operationFaultRows(array_fill_keys(['segments', 'readable', 'type'], 'probe fault'),
+    __NAMESPACE__.'\\storageBenchmarkDeviceIsReadableBlock', ['/dev/fixture']));
 PHP));
     }
 
@@ -99,6 +94,6 @@ function filetype($path) { return observe(['type', $path], $GLOBALS['type'], 'ty
 $GLOBALS['segments'] = $GLOBALS['readable'] = true;
 $GLOBALS['type'] = 'block';
 PHP
-        , ['observe', 'operationObserve', 'caseKinds']);
+        , ['observe', 'operationObserve', 'operationFaultRows']);
     }
 }

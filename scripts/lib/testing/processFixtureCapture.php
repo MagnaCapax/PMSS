@@ -15,11 +15,19 @@ function operationObserve(callable $operation, array $arguments = []): array
 /** Inject each phase's exception then error; retain results, strict fault identity and ordered events. */
 function operationFaultRows(array $messages, callable $operation, array $arguments = []): array
 {
+    return operationFaultArgumentRows($messages, $operation, [$arguments]);
+}
+
+/** Visit phases, throwable families and argument sets in order; reset the trace for each invocation. */
+function operationFaultArgumentRows(array $messages, callable $operation, array $argumentSets): array
+{
     $rows = [];
     foreach ($messages as $phase => $message) {
         foreach (caseKinds([$phase => $message]) as $kind) {
-            [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture', [$operation, $arguments]);
-            $rows[] = [$result, $caught === $GLOBALS['faults'][$phase], $events];
+            foreach ($argumentSets as $arguments) {
+                [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture', [$operation, $arguments]);
+                $rows[] = [$result, $caught === $GLOBALS['faults'][$phase], $events];
+            }
         }
     }
     return $rows;

@@ -66,10 +66,8 @@ PHP
             array_fill(0, 2, [null, true, $this->events('default')])), $this->fixture(<<<'PHP'
 $rows = [];
 foreach (['custom', 'default'] as $mode) {
-    foreach (caseKinds(['execute' => 'fixture execution fault']) as $kind) {
-        [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\removalObserve', [0, $mode]);
-        $rows[] = [$result, $caught === $GLOBALS['faults']['execute'], $GLOBALS['events']];
-    }
+    array_push($rows, ...operationFaultRows(['execute' => 'fixture execution fault'],
+        __NAMESPACE__.'\\removalObserve', [0, $mode]));
 }
 echo json_encode($rows);
 PHP
@@ -110,6 +108,6 @@ function removalObserve($status, $mode = 'custom') {
 $GLOBALS['canonical'] = '/fixture/pmss-temp-token';
 $GLOBALS['available'] = true;
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP, ['caseKinds', 'observe', 'operationObserve']).$body);
+PHP, ['operationFaultRows', 'observe', 'operationObserve']).$body);
     }
 }
