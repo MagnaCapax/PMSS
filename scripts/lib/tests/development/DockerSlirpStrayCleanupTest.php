@@ -5,6 +5,7 @@ require_once __DIR__.'/../common/TestCase.php';
 
 putenv('PMSS_DOCKER_NO_ENTRYPOINT=1');
 require_once dirname(__DIR__, 2).'/update/apps/docker.php';
+putenv('PMSS_DOCKER_NO_ENTRYPOINT');
 
 /** Behaviour of the stray pmss-slirp4netns-XXXXXX clean-up and its pinned-helper gate (#1120). */
 class DockerSlirpStrayCleanupTest extends TestCase
