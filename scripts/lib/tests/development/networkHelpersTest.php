@@ -2,9 +2,12 @@
 namespace PMSS\Tests;
 
 require_once dirname(__DIR__, 2).'/network/iptables.php';
+require_once __DIR__.'/../fixtures/TrafficCronFlowTrait.php';
 
 class NetworkHelpersTest extends TestCase
 {
+    use TrafficCronFlowTrait;
+
     public function testParseMonitoringCommandCases(): void
     {
         foreach ([
@@ -199,8 +202,16 @@ class NetworkHelpersTest extends TestCase
 
     public function testTrafficLogParsesMonitoringRulesBeforeApplying(): void
     {
-        // trafficLog loads the checked helper output and hands it to the tested apply step above.
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/cron/trafficLog.php', ['$monitoringCommands = networkLoadMonitoringCommands(', 'networkMonitoringOutputRulesApply($monitoringCommands, ']);
-        $this->pmssAssertRepoFileNotContainsString('scripts/cron/trafficLog.php', 'passthru($'.'monitoringRules)');
+        $rules = ['-A OUTPUT -d 127.0.0.0/8 -j ACCEPT', '-A OUTPUT -m owner --uid-owner 1001 -j MARK --set-mark 1001'];
+        $run = $this->pmssRunTrafficCron('trafficLog', ['linkSpeed' => null, 'listing' => [
+            'Chain OUTPUT (policy ACCEPT 3 packets, 512 bytes)', 'pkts bytes target prot opt in out source destination',
+            '1 100 ACCEPT all -- * * 0.0.0.0/0 0.0.0.0/0 owner UID match 1001',
+        ], 'helper' => ['/sbin/iptables '.$rules[0], '/sbin/iptables -F OUTPUT', '/sbin/iptables -A OUTPUT -j ACCEPT; touch /tmp/pmss-injected', '/sbin/iptables '.$rules[1]]]);
+        $this->assertSame(0, $run['rc']);
+        $kinds = array_column($run['events'], 0);
+        // The helper's flush and its injected line never reach iptables; the checked rules go in one restore, after the listing.
+        $this->assertSame([['restore', $rules]], array_values(array_filter($run['events'], static function (array $event): bool { return $event[0] === 'restore'; })));
+        $this->assertSame([], array_values(array_filter($kinds, static function (string $kind): bool { return in_array($kind, ['iptables', 'shell'], true); })));
+        $this->assertTrue(array_search('iptables-command', $kinds, true) < array_search('restore', $kinds, true));
     }
 }

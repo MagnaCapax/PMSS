@@ -5,9 +5,12 @@ require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/resources/log.php';
 require_once dirname(__DIR__, 2).'/traffic.php';
 require_once dirname(__DIR__, 2).'/userLifecycle.php';
+require_once __DIR__.'/../fixtures/TrafficCronFlowTrait.php';
 
 class ResourceLogHelpersTest extends TestCase
 {
+    use TrafficCronFlowTrait;
+
     public function testCounterStateReleasesLockWhenReadOrPersistenceThrows(): void
     {
         $path = $this->makeStatePath(['io_read' => 4]);
@@ -430,13 +433,31 @@ PHP
 
     public function testTrafficLogUsesSharedUsageParserInsteadOfTempFileGreps(): void
     {
-        $this->pmssAssertRepoFileContainsAndOmitsStrings('scripts/cron/trafficLog.php', [
-            '$parsedUsage = pmssTrafficParseOutputUsage($usage, $localnets);',
-            'pmssTrafficCollectOutputUsage(',
-            'pmssTrafficBudgetExceeded(',
-        ], ['/sbin/iptables -nvx -L OUTPUT |', '$thisUsageFile', 'grep "0.0.0.0/0', 'grep "Chain OUTPUT ("', 'unlink($thisUsageFile)']);
-        $this->pmssAssertRepoFileContainsString('scripts/lib/traffic.php', 'function pmssTrafficBudgetExceeded(');
-        $this->pmssAssertRepoFileContainsString('scripts/cron/trafficIngressLog.php', 'pmssTrafficBudgetExceeded(');
+        $listing = ['Chain OUTPUT (policy ACCEPT 3 packets, 512 bytes)', 'pkts bytes target prot opt in out source destination',
+            '1 100 ACCEPT all -- * * 0.0.0.0/0 0.0.0.0/0 owner UID match 1001',
+            '2 250 ACCEPT all -- * * 0.0.0.0/0 192.0.2.0/24 owner UID match 1001',
+            '3 400 ACCEPT all -- * * 0.0.0.0/0 192.0.2.0/24 owner UID match 1002'];
+        // The counters are listed, parsed by the shared parser and booked per account; no shell pipeline is involved.
+        $run = $this->pmssRunTrafficCron('trafficLog', ['helper' => [], 'listing' => $listing, 'linkSpeed' => null]);
+        $this->assertSame(0, $run['rc']);
+        $this->assertSame(['traffic/fixtur01' => "T: 100\n", 'traffic/fixtur01-localnet' => "T: 250\n",
+            'traffic/fixtur02-localnet' => "T: 400\n", 'traffic/unmatched-traffic' => "T: 512\n"], $run['logs']);
+        $this->assertSame([['iptables-command', '/sbin/iptables -nvx -L OUTPUT'], ['iptables-command', '/sbin/iptables -Z OUTPUT']],
+            array_values(array_filter($run['events'], static function (array $event): bool { return $event[0] === 'iptables-command' || $event[0] === 'shell'; })));
+
+        // A sample above the five-minute link budget is reported and not booked; other accounts are unaffected.
+        $listing[2] = '1 300000000 ACCEPT all -- * * 0.0.0.0/0 0.0.0.0/0 owner UID match 1001';
+        $run = $this->pmssRunTrafficCron('trafficLog', ['helper' => [], 'listing' => $listing, 'linkSpeed' => 1.0]);
+        $this->assertFalse(isset($run['logs']['traffic/fixtur01']));
+        $this->assertSame("T: 400\n", $run['logs']['traffic/fixtur02-localnet']);
+        $this->assertStringContainsString('User fixtur01 traffic exceeds 90% link max: 300000000', $run['logs']['traffic/error.log']);
+
+        // The ingress log applies the same budget.
+        $ingress = [1001 => ['ingress' => 5000, 'delta' => 100], 1002 => ['ingress' => 9, 'delta' => 300000000]];
+        $run = $this->pmssRunTrafficCron('trafficIngressLog', ['ingress' => $ingress, 'linkSpeed' => 1.0]);
+        $this->assertSame("T: 100\n", $run['logs']['ingress/fixtur01']);
+        $this->assertFalse(isset($run['logs']['ingress/fixtur02']));
+        $this->assertStringContainsString('User fixtur02 ingress exceeds 90% link max: 300000000', $run['logs']['ingress/error.log']);
     }
 
     public function testTrafficOutputUsageCollectorListsBeforeReset(): void
