@@ -156,7 +156,7 @@ function exec($command, &$output, &$rc) {
     observe(['exec', $command], null, 'exec');
     $names = $command === 'apt-cache pkgnames 2>/dev/null';
     $output = $GLOBALS['state'][$names ? 'names' : 'output'] ?? [];
-    $rc = $names ? 0 : ($GLOBALS['state']['rc'] ?? 0);
+    $rc = $names ? 0 : ($GLOBALS['state']['rc'] ?? 0); return end($output) ?: '';
 }
 function glob($pattern) { return observe(['glob', $pattern], $GLOBALS['state']['paths'] ?? [], 'glob'); }
 function file_get_contents($path) { return observe(['read', $path], $GLOBALS['state']['files'][$path] ?? false, 'read'); }

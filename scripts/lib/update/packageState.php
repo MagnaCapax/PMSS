@@ -25,9 +25,11 @@ function pmssPackageQueryField(string $package, string $field): string
     if (strpos($package, "\0") !== false || strpos($field, "\0") !== false) {
         return '';
     }
-    exec('dpkg-query -W -f='.escapeshellarg('${'.$field.'}').' '.escapeshellarg($package).' 2>/dev/null', $output, $rc);
-    // Check the selected raw line before trim() can hide corrupted edge bytes.
-    return $rc === 0 && strpos($output[0] ?? '', "\0") === false ? trim($output[0] ?? '') : '';
+    $output = [];
+    $rc = 1;
+    $result = exec('dpkg-query -W -f='.escapeshellarg('${'.$field.'}').' '.escapeshellarg($package).' 2>/dev/null', $output, $rc);
+    // Require successful execution and check raw bytes before trim() can hide corruption.
+    return is_string($result) && $rc === 0 && strpos($output[0] ?? '', "\0") === false ? trim($output[0] ?? '') : '';
 }
 
 /** List packages whose daemon binaries can be skewed by an in-place Docker update. */
@@ -77,10 +79,11 @@ function pmssPackageAvailable(string $package): bool
 
     if ($availableSet === null) {
         $out = [];
-        exec('apt-cache pkgnames 2>/dev/null', $out, $rc);
+        $rc = 1;
+        $result = exec('apt-cache pkgnames 2>/dev/null', $out, $rc);
         $availableSet = [];
         // An incomplete name set cannot prove absence; use the existing policy fallback.
-        if ($rc === 0 && !empty($out) && strpos(implode("\n", $out), "\0") === false) {
+        if (is_string($result) && $rc === 0 && !empty($out) && strpos(implode("\n", $out), "\0") === false) {
             foreach ($out as $name) {
                 $name = strtolower(trim($name));
                 if ($name !== '') {
@@ -94,9 +97,11 @@ function pmssPackageAvailable(string $package): bool
         return $cache[$package] = isset($availableSet[strtolower((string) preg_replace('/:.+$/', '', $package))]);
     }
 
-    exec('apt-cache policy '.escapeshellarg($package).' 2>/dev/null', $output, $rc);
-    // Even corruption after a candidate row invalidates the captured observation.
-    if ($rc !== 0 || empty($output) || strpos(implode("\n", $output), "\0") !== false) {
+    $output = [];
+    $rc = 1;
+    $result = exec('apt-cache policy '.escapeshellarg($package).' 2>/dev/null', $output, $rc);
+    // Failed execution or corruption anywhere invalidates the captured observation.
+    if (!is_string($result) || $rc !== 0 || empty($output) || strpos(implode("\n", $output), "\0") !== false) {
         return $cache[$package] = false;
     }
 

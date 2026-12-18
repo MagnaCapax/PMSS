@@ -518,6 +518,14 @@ compatibility holds and Docker version comparison (ADR 0292). Status and version
 queries share one read-only dpkg field-query implementation in `packageState.php`.
 The entrypoint retains early recovery, shutdown guards and subsequent phases.
 
+Read-only package fields, name inventories and policy queries require both a
+string execution result and zero exit status before accepting captured rows.
+Failed field queries return the existing empty string; failed inventories use
+the existing policy fallback, whose failed executions return and cache `false`.
+Valid query bytes, first-line selection, name normalization and cache behavior
+remain unchanged. `PackageStateExecutionSafetyTest` intercepts all package
+commands; execution stays on the testing machine, with changed-file PHP lint here.
+
 Package recovery and package installation are hard invariants: after lock
 acquisition and fatal preflight checks, update-step2 must repair interrupted
 dpkg configuration before any warning-only probes or other orchestrator steps

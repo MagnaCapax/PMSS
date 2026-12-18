@@ -35,7 +35,7 @@ class UpdatePackageContextCharacterizationTest extends LibraryFixtureTestCase
                     $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('PackageQueryFixture', 'scripts/lib/update/packageState.php', <<<'PHP'
 function exec($command, &$output, &$rc) {
     $GLOBALS['commands'][] = $command;
-    $output = $GLOBALS['rows']; $rc = $GLOBALS['rc'];
+    $output = $GLOBALS['rows']; $rc = $GLOBALS['rc']; return end($output) ?: '';
 }
 PHP
                     .'$GLOBALS["commands"] = []; $GLOBALS["rows"] = '.var_export($rows, true).'; $GLOBALS["rc"] = '.$rc.';')
@@ -60,7 +60,7 @@ PHP
                 $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('PackageAvailableFixture', 'scripts/lib/update/packageState.php', <<<'PHP'
 function exec($command, &$output, &$rc) {
     $GLOBALS['commands'][] = $command;
-    [$output, $rc] = array_shift($GLOBALS['responses']);
+    [$output, $rc] = array_shift($GLOBALS['responses']); return end($output) ?: '';
 }
 PHP
                 .'$GLOBALS["commands"] = []; $GLOBALS["responses"] = '.var_export([$inventory, $policy], true).';')
