@@ -81,7 +81,6 @@ PHP
             .\pmssTestingCaseRowsSource($cases, <<<'PHP'
 [$kind, $mode, $initial, $stage, $throws] = $case;
 foreach (caseKinds([$stage => 'boundary failure'], $throws) as $type) {
-    $GLOBALS['stage'] = $stage;
     $GLOBALS['exists'] = $kind === 'append';
     $GLOBALS['masks'] = [];
     $GLOBALS['stream'] = null;

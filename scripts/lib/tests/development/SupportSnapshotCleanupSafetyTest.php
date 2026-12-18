@@ -73,7 +73,6 @@ PHP
             , ['caseKinds', 'observe', 'operationMessageTrace', 'pipeOpen', 'releaseThenObserve']).\pmssTestingCaseRowsSource($cases, <<<'PHP'
 [$case, $phase, $closeType] = $case;
 foreach (caseKinds($phase === '' ? [] : [$phase], $phase !== '', ' failure') as $type) {
-    $GLOBALS['case'] = $case;
     if ($closeType !== '') $GLOBALS['faults']['close'] = new $closeType('close failure');
     $GLOBALS['removed'] = [];
     $GLOBALS['open'] = $GLOBALS['write'] = null;

@@ -30,7 +30,6 @@ set_error_handler(static function ($severity, $message) { throw new \RuntimeExce
 PHP
             .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     [$operation, $home, $app, $content, $relative] = $case;
-    $GLOBALS['content'] = $content;
     $definition = pmssMediaStackPortDefinitions()[$app];
     if ($relative !== null) $definition['path'] = $relative;
     $rows[] = $operation === 'ensure' ? operationObserve(__NAMESPACE__.'\\pmssMediaStackPortsEnsure', ['fixtur01', $home])

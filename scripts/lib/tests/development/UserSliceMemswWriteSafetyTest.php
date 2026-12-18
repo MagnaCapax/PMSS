@@ -98,7 +98,6 @@ PHP
 $rows = [];
 foreach ($cases as $case => $stages) {
     foreach (caseKinds($stages) as $faultType) {
-        $GLOBALS['case'] = $case;
         $GLOBALS['pipe'] = null; $GLOBALS['input'] = null;
         [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserSliceMemswWrite', ['/fixture/memory limit', '-1']);
         // The last failing cleanup stage owns throwable precedence.

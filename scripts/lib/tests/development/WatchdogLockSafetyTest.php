@@ -38,7 +38,6 @@ PHP
             , ['caseKinds', 'observe'])
             .\pmssTestingCaseRowsSource(array_keys($cases), <<<'PHP'
 foreach (caseKinds([$case], in_array($case, ['acquire', 'export'], true)) as $type) {
-    $GLOBALS['case'] = $case;
     $GLOBALS['arguments'] = []; $GLOBALS['exports'] = [];
     $GLOBALS['handle'] = null;
     [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserWatchdogLockAcquire', ['/fixture/watchdog.lock']);

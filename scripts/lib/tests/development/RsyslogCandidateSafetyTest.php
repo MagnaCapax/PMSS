@@ -84,7 +84,6 @@ PHP
             .\pmssTestingCaseRowsSource($cases, <<<'PHP'
 [$case, $fault] = $case;
 foreach (caseKinds([$fault => 'candidate boundary failure'], $fault !== '') as $type) {
-    $GLOBALS['case'] = $case;
     $GLOBALS['writes'] = $GLOBALS['modes'] = $GLOBALS['removed'] = [];
     $GLOBALS['allocation'] = null;
     $validation = []; $messages = [];
