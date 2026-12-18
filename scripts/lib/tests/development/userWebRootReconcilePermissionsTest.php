@@ -2,16 +2,16 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../fixtures/MiniMachineCaseTrait.php';
 require_once dirname(__DIR__, 2).'/update/users.php';
 
 /** Ownership convergence for scripts/lib/update/users/webRootReconcile.php. */
 class UserWebRootReconcilePermissionsTest extends TestCase
 {
+    use MiniMachineCaseTrait;
+
     public function testFullAndPartialRecoveryPreserveClassesForRealNonRootAccount(): void
     {
-        if (!function_exists('posix_geteuid') || posix_geteuid() !== 0) {
-            throw new SkipTest('Root watchdog and real non-root account required');
-        }
         foreach (['full', 'empty', 'partial'] as $mode) {
             $result = $this->reconcileFixture($mode, 0, true);
             $this->assertTrue($result['ok'], implode('|', $result['messages']));
@@ -67,9 +67,40 @@ class UserWebRootReconcilePermissionsTest extends TestCase
         $this->assertTrue($result['lockReleased']);
     }
 
+    /**
+     * The reconciler run as root next to a real account (uid 1001) of a mini machine, with the skeleton, the ruTorrent templates and the
+     * account's home in places of the machine. Only the modes that need a root run are offered: full, empty and partial recovery.
+     */
+    private function reconcileInMachine(string $mode, int $rc): array
+    {
+        $m = $this->miniMachine();
+        $m->account('fixtur01', 1001);
+        foreach (['index.php' => "panel\0\xff\n", 'empty.php' => '', 'rutorrent/index.html' => 'rutorrent', 'rutorrent/conf/config.php' => 'skeleton-config'] as $name => $content) {
+            $m->put('/srv/skel/www/'.$name, $content, 0640);
+        }
+        $m->put('/srv/config/template.rutorrent.config', 'generated-config', 0640);
+        $m->put('/srv/config/template.rutorrent.access', 'access', 0640);
+        $m->mkdir('/srv/locks');
+        if ($mode === 'empty') {
+            $m->mkdir('/home/fixtur01/www');
+        }
+        if ($mode === 'partial') {
+            $m->put('/home/fixtur01/www/customer.txt', 'customer-data', 0640);
+        }
+        $m->put('/home/fixtur01/data/customer.txt', 'customer-data', 0640);
+        $m->owner('/home/fixtur01', 1001, 1001, true);
+        $this->assertSame(0, $m->run(['chmod', '0770', '/srv/skel'])['rc']);
+        $account = ['name' => 'fixtur01', 'passwd' => 'x', 'uid' => 1001, 'gid' => 1001, 'gecos' => '', 'dir' => '/home/fixtur01', 'shell' => '/bin/bash'];
+        return $this->resultOf($this->phpIn($m, $this->webRootProgram('/scripts/lib', '/home/fixtur01', $account, $mode, $rc, 'RESULT '), null,
+            ['PMSS_HOME_DIR' => '/home', 'PMSS_SKEL_DIR' => '/srv/skel', 'PMSS_CONFIG_DIR' => '/srv/config', 'PMSS_USER_WEB_ROOT_LOCK_DIR' => '/srv/locks', 'PMSS_LOG_DIR' => '/srv/logs']));
+    }
+
     /** Redirect only the CLI boundary; apply its real web-root policy in a disposable home. */
     private function reconcileFixture(string $mode, int $rc = 0, bool $nonRoot = false): array
     {
+        if ($nonRoot) {
+            return $this->reconcileInMachine($mode, $rc);
+        }
         $account = posix_getpwnam($nonRoot ? 'nobody' : posix_getpwuid(posix_geteuid())['name']);
         if (!is_array($account)) throw new SkipTest('Fixture account unavailable');
         $root = $this->pmssMakeTempDir('pmss-web-permissions-');
@@ -96,13 +127,21 @@ class UserWebRootReconcilePermissionsTest extends TestCase
             }
         }
         chmod($skel, 0770);
-        return $this->pmssRunInlinePhpJson('namespace WebRootPermissionsFixture; require '.var_export(dirname(__DIR__, 2).'/update/users.php', true).';'
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'
-            .'require '.var_export(dirname(__DIR__, 2).'/user/permissionsApply.php', true).';'
-            .'require '.var_export(dirname(__DIR__, 2).'/user/permissionsPolicy.php', true).';'
-            .'require_once '.var_export(dirname(__DIR__, 2).'/shell.php', true).';'
+        $env = ['PMSS_HOME_DIR' => $homeRoot, 'PMSS_SKEL_DIR' => $skel,
+            'PMSS_CONFIG_DIR' => $config, 'PMSS_USER_WEB_ROOT_LOCK_DIR' => $locks, 'PMSS_LOG_DIR' => $root.'/logs'];
+        return $this->pmssRunInlinePhpJson($this->webRootProgram(dirname(__DIR__, 2), $home, $account, $mode, $rc, ''), $env);
+    }
+
+    /** The code that runs the web-root reconciler for one fixture, with the library at $lib; it prints $resultPrefix and the result as JSON. */
+    private function webRootProgram(string $lib, string $home, array $account, string $mode, int $rc, string $resultPrefix): string
+    {
+        return ('namespace WebRootPermissionsFixture; require '.var_export($lib.'/update/users.php', true).';'
+            .'require_once '.var_export($lib.'/testing/outputFixture.php', true).';'
+            .'require '.var_export($lib.'/user/permissionsApply.php', true).';'
+            .'require '.var_export($lib.'/user/permissionsPolicy.php', true).';'
+            .'require_once '.var_export($lib.'/shell.php', true).';'
             .'$home='.var_export($home, true).';$account='.var_export($account, true).';'
-            .'$mode='.var_export($mode, true).';$rc='.$rc.';'
+            .'$mode='.var_export($mode, true).';$rc='.$rc.';$resultPrefix='.var_export($resultPrefix, true).';'
             .\pmssTestingFunctionExport('pmssUserReconcileWebRoot', 'WebRootPermissionsFixture').<<<'PHP'
 function runUserStep($user, $description, $command) {
     global $home, $account, $rc, $steps;
@@ -137,11 +176,10 @@ foreach (['', 'rutorrent', 'rutorrent/conf', 'index.php', 'rutorrent/index.html'
 $released = \pmssLockFileAcquire(getenv('PMSS_USER_WEB_ROOT_LOCK_DIR').'/pmss-user-web-root-'.$account['name'].'.lock', true);
 $lockReleased = is_resource($released);
 if ($lockReleased) \pmssLockHandleRelease($released);
-echo json_encode(['ok' => $ok, 'second' => $second, 'steps' => $steps, 'messages' => $messages,
+echo $resultPrefix, json_encode(['ok' => $ok, 'second' => $second, 'steps' => $steps, 'messages' => $messages,
     'metadata' => $metadata, 'account' => $account, 'lockReleased' => $lockReleased, 'customer' => file_get_contents($home.'/data/customer.txt'),
     'panelHash' => @hash_file('sha256', $home.'/www/index.php'), 'emptySize' => @filesize($home.'/www/empty.php'),
     'expectedCommand' => \pmssBuildCommand('/scripts/util/userPermissions.php', [$account['name']])]);
-PHP, ['PMSS_HOME_DIR' => $homeRoot, 'PMSS_SKEL_DIR' => $skel,
-            'PMSS_CONFIG_DIR' => $config, 'PMSS_USER_WEB_ROOT_LOCK_DIR' => $locks, 'PMSS_LOG_DIR' => $root.'/logs']);
+PHP);
     }
 }
