@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class RootCleanupPathBytesSafetyTest extends InputObservationTestCase
 {
@@ -101,11 +102,10 @@ PHP
             [" 42 \tfixture\n", 42], [PHP_INT_MAX."\tfixture\n", PHP_INT_MAX]];
         $this->assertSame(array_map(function ($case) {
             return [$case[1], $this->directoryEvents("/var/tmp/fixture'quoted")];
-        }, $cases), $this->fixture('$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$output, $expected]) $rows[] = measure("/var/tmp/fixture'quoted", false, true, false, $output);
-echo json_encode($rows);
-PHP
+        }, $cases), $this->fixture(\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$output, $expected] = $case;
+    $rows[] = measure("/var/tmp/fixture'quoted", false, true, false, $output);
+PHP)
         ));
     }
 

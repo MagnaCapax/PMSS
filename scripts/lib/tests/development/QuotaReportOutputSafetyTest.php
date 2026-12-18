@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 /** Text boundaries in scripts/lib/quota/snapshotReport.php; no quota commands run. */
 class QuotaReportOutputSafetyTest extends InputObservationTestCase
@@ -48,14 +49,11 @@ function pmssLockChildClosePrefix() { return 'fixture-close-fds; '; }
 function pmssCommandCapture($command, $timeout) { return observe([$command, $timeout], $GLOBALS['response'], 'capture'); }
 PHP
             )
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$results = [];
-foreach ($cases as [$stdout, $rc, $elapsed]) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$stdout, $rc, $elapsed] = $case;
     $GLOBALS['clock'] = [100.0, 100.0 + $elapsed];
     $GLOBALS['response'] = ['rc' => $rc, 'stdout' => $stdout, 'stderr' => ''];
-    $results[] = operationObserve(__NAMESPACE__.'\\pmssQuotaReportCapture', ['fixture-quota', 5]);
-}
-echo json_encode($results);
-PHP));
+    $rows[] = operationObserve(__NAMESPACE__.'\\pmssQuotaReportCapture', ['fixture-quota', 5]);
+PHP)));
     }
 }

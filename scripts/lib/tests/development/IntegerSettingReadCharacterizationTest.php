@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/user/integerSetting.php';
 
 /** Locks integerSetting.php, integerSettingRead.php and integerSettingValue.php without host I/O. */
@@ -49,9 +50,8 @@ function pmssReadRegularFileContentsVerified($path, $owner, $max) {
     return observe(['read', $path, $owner, $max], $GLOBALS['contents'], 'read');
 }
 PHP, ['observe', 'fault', 'operationObserve'])
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$results = [];
-foreach ($cases as [$nullable, $present, $contents, $parsed, $default, $stage, $errorType]) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$nullable, $present, $contents, $parsed, $default, $stage, $errorType] = $case;
     $GLOBALS['present'] = $present; $GLOBALS['contents'] = $contents;
     $GLOBALS['faults'] = [$stage => $errorType ? new \Error('fixture fault') : new \RuntimeException('fixture fault')];
     $parser = static function ($raw, &$error) use ($parsed) {
@@ -62,10 +62,8 @@ foreach ($cases as [$nullable, $present, $contents, $parsed, $default, $stage, $
     };
     [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture', [__NAMESPACE__.'\\'.($nullable
         ? 'pmssIntegerSettingFileReadOrNull' : 'pmssIntegerSettingFileRead'), ['/fixture/limit', $parser, $default]]);
-    $results[] = [$result, $caught === $GLOBALS['faults'][$stage], $events];
-}
-echo json_encode($results);
-PHP));
+    $rows[] = [$result, $caught === $GLOBALS['faults'][$stage], $events];
+PHP)));
     }
 
     public function testMalformedPathsCannotSelectTheAbsentFileDefault(): void

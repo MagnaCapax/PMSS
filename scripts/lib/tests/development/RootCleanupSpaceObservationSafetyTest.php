@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class RootCleanupSpaceObservationSafetyTest extends InputObservationTestCase
 {
@@ -58,14 +59,11 @@ PHP
             if ($allowed) $events = array_merge($events, $this->removalEvents('/var/log/auth.log.1', 10, $percent, $floor));
             $expected[] = [$allowed ? ['/var/log/auth.log.1' => [10, 30]] : [], $events];
         }
-        $this->assertSame($expected, $this->fixture('$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$sample, $floor, $total, $percent]) {
+        $this->assertSame($expected, $this->fixture(\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$sample, $floor, $total, $percent] = $case;
     $GLOBALS['samples'] = [$sample];
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssSafeRootCleanupApplySecurityLogs', [['/var/log/auth.log.1' => 10], $floor, $total]);
-}
-echo json_encode($rows);
-PHP
+PHP)
         ));
     }
 

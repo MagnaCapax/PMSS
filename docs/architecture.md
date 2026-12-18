@@ -1212,6 +1212,16 @@ use `operationObserve()` for per-operation trace resets and result/event pairs.
 Compound cache checks retain their trace across calls; resource observations follow the operation.
 Media-stack boundary and snapshot fixtures compose the same observer with throwable
 capture; iostat composes stdout capture, and CLI resolution retains its RuntimeException-only message boundary.
+The whole-tree DRY survey compared 2,532 first-party source paths from 5,611
+tracked paths, including extensionless commands and embedded fixture bodies.
+Fifteen quota, account-log, cleanup, resource, media-stack and cgroup suites reuse
+`testing/outputFixture.php`'s `pmssTestingCaseRowsSource()` for sixteen more
+case serialization, iteration and JSON envelopes. Tuple assignments stay before
+each scenario in child top-level scope, preserving namespace-shim globals;
+case matrices, shims and assertions stay local. Runtime LOC delta: 0; test PHP
+LOC delta: -22; behavior concepts delta: 0; duplicate envelopes: -16.
+Devbox verification checks changed-file PHP syntax and source preservation;
+tests run on the testing VM/CI. Protected and cooling-period files are unchanged.
 Callable stdout fixtures require `testing/outputFixture.php` directly and call its global
 `pmssTestingStdoutCapture()`; operation arguments, fault snapshots, filtering and assertions stay local.
 Result/message fixtures use `pmssTestingOperationMessageCapture()` from that same

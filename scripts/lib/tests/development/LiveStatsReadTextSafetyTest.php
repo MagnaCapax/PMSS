@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class LiveStatsReadTextSafetyTest extends TextContainerTestCase
 {
@@ -34,11 +35,10 @@ PHP
             $expected[] = [$tail, $samples,
                 [['tail', 1024], 'close', ['ring', '/fixture/ring.json'], ['decode', $payload]], false];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$payload]) $rows[] = observe($payload);
-echo json_encode($rows);
-PHP
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$payload] = $case;
+    $rows[] = observe($payload);
+PHP)
         ));
     }
 

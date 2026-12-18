@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class QuotaRecoveryContradictoryStateTest extends LibraryFixtureTestCase
 {
@@ -51,9 +52,8 @@ function is_file($path) {
 }
 PHP
             , ['recovery.php'])
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$results = [];
-foreach ($cases as [$quotaOffOk, $types, $rc, $stdout, $stderr]) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$quotaOffOk, $types, $rc, $stdout, $stderr] = $case;
     $GLOBALS['types'] = $types;
     $GLOBALS['headers'] = [];
     $commands = [];
@@ -62,9 +62,7 @@ foreach ($cases as [$quotaOffOk, $types, $rc, $stdout, $stderr]) {
         return ['rc' => $rc, 'stdout' => $stdout, 'stderr' => $stderr];
     };
     $checks = pmssQuotaFixCheckCommands($quotaOffOk, $runner, null, '/fixture/fstab', '/fixture/quota');
-    $results[] = [$checks, $commands, $GLOBALS['headers']];
-}
-echo json_encode($results);
-PHP));
+    $rows[] = [$checks, $commands, $GLOBALS['headers']];
+PHP)));
     }
 }

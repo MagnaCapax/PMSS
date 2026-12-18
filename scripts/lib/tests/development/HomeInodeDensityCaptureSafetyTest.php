@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class HomeInodeDensityCaptureSafetyTest extends TextContainerTestCase
 {
@@ -52,11 +53,10 @@ PHP
                 'bytes_per_inode' => 32768, 'threshold_bytes' => 262144]],
             ['log', '[OK] Home inode density is 32.0 KiB per inode on /fixture/home (threshold 256.0 KiB per inode)'],
         ]);
-        $this->assertSame(array_fill(0, count($cases), $expected), $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as $value) $rows[] = check(['stdout' => $value]);
-echo json_encode($rows);
-PHP
+        $this->assertSame(array_fill(0, count($cases), $expected), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    $value = $case;
+    $rows[] = check(['stdout' => $value]);
+PHP)
         ));
     }
 

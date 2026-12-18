@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 final class LogTextReplacementSafetyTest extends LibraryFixtureTestCase
 {
@@ -51,11 +52,10 @@ PHP));
             ['pmssSnapshotWarnToken', str_repeat('a', 65), str_repeat('a', 64)],
         ];
         $this->assertSame(array_column($cases, 2), $this->pmssRunInlinePhpJson(
-            $this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$function, $input]) $rows[] = (__NAMESPACE__.'\\'.$function)($input);
-echo json_encode($rows);
-PHP));
+            $this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$function, $input] = $case;
+    $rows[] = (__NAMESPACE__.'\\'.$function)($input);
+PHP)));
     }
 
     public function testNativeFailuresAndEmptyTextKeepCustomFallbackTruncation(): void

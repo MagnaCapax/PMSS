@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/user/trafficLimit.php';
 
 /** Locks trafficLimitMarkers.php and trafficLimitAccount.php without real accounts or writes. */
@@ -34,14 +35,11 @@ function touch($path) { return observe(['touch', $path], $GLOBALS['written'], 't
 function chmod($path, $mode) { return observe(['chmod', $path, $mode], $GLOBALS['mode'], 'chmod'); }
 function pmssTrafficLimitLog($user, $message) { observe(['log', $user, $message], null, 'log'); }
 PHP)
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$results = [];
-foreach ($cases as [$safe, $written, $mode, $cap]) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$safe, $written, $mode, $cap] = $case;
     $GLOBALS['safe'] = $safe; $GLOBALS['written'] = $written; $GLOBALS['mode'] = $mode;
-    $results[] = operationObserve(__NAMESPACE__.'\\pmssTrafficLimitMarkerTouch', ['fixtur01', '/fixture/marker', $cap]);
-}
-echo json_encode($results);
-PHP));
+    $rows[] = operationObserve(__NAMESPACE__.'\\pmssTrafficLimitMarkerTouch', ['fixtur01', '/fixture/marker', $cap]);
+PHP)));
     }
 
     public function testAccountRefusalsAndHomeFallbackRetainMessagesAndExitCodes(): void
@@ -75,15 +73,12 @@ function is_dir($path) { return observe(['dir', $path], $GLOBALS['dir'], 'dir');
 function is_link($path) { return observe(['link', $path], $GLOBALS['link'], 'link'); }
 function fwrite($stream, $text) { return observe(['stderr', $text], strlen($text), 'stderr'); }
 PHP)
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$results = [];
-foreach ($cases as [$raw, $uid, $account, $dir, $link]) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$raw, $uid, $account, $dir, $link] = $case;
     $GLOBALS['uid'] = $uid; $GLOBALS['account'] = $account; $GLOBALS['dir'] = $dir; $GLOBALS['link'] = $link;
     $exit = 99;
     [$result, $events] = operationObserve(__NAMESPACE__.'\\pmssTrafficLimitResolveCliUserHome', [$raw, 'fixture usage', &$exit]);
-    $results[] = [$result, $exit, $events];
-}
-echo json_encode($results);
-PHP));
+    $rows[] = [$result, $exit, $events];
+PHP)));
     }
 }

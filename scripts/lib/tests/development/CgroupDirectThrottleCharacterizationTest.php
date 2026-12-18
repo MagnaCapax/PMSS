@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 /** Lock directApply.php's set/clear results and I/O order using memory-only sysfs observations. */
 class CgroupDirectThrottleCharacterizationTest extends InputObservationTestCase
@@ -16,9 +17,7 @@ function file_get_contents($path) { return observe('read', $GLOBALS['state']['ra
 function file_put_contents($path, $value) { return observe(['write', $value], $GLOBALS['state']['writeResult'] ?? strlen($value), 'write'); }
 PHP
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/cgroup/policy.php'), true).';')
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$observed = [];
-foreach ($cases as $case) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     $GLOBALS['state'] = $case;
     $GLOBALS['faults'] = ['read' => !empty($case['throwRead']) ? new \RuntimeException('fixture read') : null,
         'write' => !empty($case['throwWrite']) ? new \Error('fixture write') : null];
@@ -27,10 +26,8 @@ foreach ($cases as $case) {
     [[$result, $error], $events] = operationObserve('pmssTestingOperationSnapshot', [__NAMESPACE__.'\\'.(($case['clear'] ?? false)
         ? 'pmssIopsClearThrottle' : 'pmssIopsWriteThrottle'), ($case['clear'] ?? false)
         ? [$path, $device, $dry] : [$path, $device, $case['iops'] ?? 200, $dry]]);
-    $observed[] = [$error ?? $result, $events];
-}
-echo json_encode($observed);
-PHP);
+    $rows[] = [$error ?? $result, $events];
+PHP));
     }
 
     public function testInvalidTargetsNeverReachFilesystem(): void

@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class CgroupDeviceObservationSafetyTest extends TextContainerTestCase
 {
@@ -68,9 +69,8 @@ PHP
         foreach ($cases as [$number, , $result]) {
             foreach ([false, true] as $injected) $expected[] = [$result, $this->events($injected, $number)];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$number, $raw]) {
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$number, $raw] = $case;
     foreach ([false, true] as $injected) {
         $rows[] = $number
             ? operationObserve(__NAMESPACE__.'\\pmssCgroupPolicyDeviceMajorMinorResolve',
@@ -78,9 +78,7 @@ foreach ($cases as [$number, $raw]) {
             : operationObserve(__NAMESPACE__.'\\pmssCgroupPolicyMountSourceResolve',
                 ['/home', $injected ? __NAMESPACE__.'\\runner' : null]);
     }
-}
-echo json_encode($rows);
-PHP
+PHP)
         ));
     }
 

@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 final class MediaStackObservationCharacterizationTest extends InputObservationTestCase
 {
@@ -27,18 +28,15 @@ PHP
 
     private function snapshots(array $cases): array
     {
-        return $this->pmssRunInlinePhpJson($this->source().'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$results = [];
-foreach ($cases as [$apps, $previous, $home, $disabled, $running]) {
+        return $this->pmssRunInlinePhpJson($this->source().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$apps, $previous, $home, $disabled, $running] = $case;
     $GLOBALS['files'] = $disabled;
     $probe = static function ($user, $app) use ($running) {
         $GLOBALS['events'][] = ['probe', $user, $app];
         return $running[$app] ?? false;
     };
-    $results[] = operationObserve(__NAMESPACE__.'\\pmssMediaStackWatchdogSnapshot', ['fixtur01', $apps, $previous, $probe, $home]);
-}
-echo json_encode($results);
-PHP);
+    $rows[] = operationObserve(__NAMESPACE__.'\\pmssMediaStackWatchdogSnapshot', ['fixtur01', $apps, $previous, $probe, $home]);
+PHP));
     }
 
     public function testDiscoveryKeepsDefinitionOrderAndDirectoryBeforeBinaryProbes(): void

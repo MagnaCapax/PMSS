@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class QuotaRefreshUsernameSafetyTest extends InputObservationTestCase
 {
@@ -38,13 +39,10 @@ PHP);
             $cases[] = [$user, $rc];
             $expected[] = [true, $this->validTrace($user, $rc)];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$results = [];
-foreach ($cases as [$user, $rc]) {
-    $results[] = operationObserve(__NAMESPACE__.'\\pmssQuotaSnapshotRefreshUser', [$user, $log]);
-}
-echo json_encode($results);
-PHP));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$user, $rc] = $case;
+    $rows[] = operationObserve(__NAMESPACE__.'\\pmssQuotaSnapshotRefreshUser', [$user, $log]);
+PHP)));
     }
 
     /** Intercept all account I/O while retaining the production username validator. */

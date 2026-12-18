@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class RuntimeFileReadMetadataSafetyTest extends TextContainerTestCase
 {
@@ -35,11 +36,10 @@ PHP));
             $expected[] = ['data', $size === 'missing' ? null : $size, true, ['open', ['read', -1], 'close'], 0, true];
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            $this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as $arguments) $rows[] = readObserve(...$arguments);
-echo json_encode($rows);
-PHP));
+            $this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    $arguments = $case;
+    $rows[] = readObserve(...$arguments);
+PHP)));
     }
 
     public function testMalformedClosureResultsCannotPublishEitherReadPolicy(): void
