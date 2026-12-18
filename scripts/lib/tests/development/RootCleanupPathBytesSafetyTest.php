@@ -2,6 +2,7 @@
 /** Verify root-cleanup byte measurements reject corrupt observations without host I/O. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 
@@ -27,14 +28,12 @@ PHP, ['observe', 'operationObserve']).$body);
     /** Invalid selectors must stop before any file, directory, metadata or command probe. */
     public function testCorruptPathsSkipAllProbes(): void
     {
-        $rows = $this->fixture(<<<'PHP'
-$rows = [];
+        $rows = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['', "\0", "\0/var/tmp/fixture", "/var/tmp/fixt\0ure", "/var/tmp/fixture\0",
     '-', '--', '-s', '--help', '--files0-from=fixture', '-fixture'] as $path) {
     $rows[] = measure($path, true, true, 42, "42\tfixture\n");
 }
-echo json_encode($rows);
-PHP
+PHP)
         );
         $this->assertSame(array_fill(0, 11, [0, []]), $rows);
     }
@@ -53,13 +52,11 @@ PHP)));
     /** A file disappearing after classification cannot fall through to a directory command. */
     public function testUnusableFileSizesReturnZeroWithoutFurtherProbes(): void
     {
-        $rows = $this->fixture(<<<'PHP'
-$rows = [];
+        $rows = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([false, null, true, '', '42', 42.0, -1, [], new \stdClass(), INF, NAN] as $size) {
     $rows[] = measure('/var/tmp/fixture', true, true, $size);
 }
-echo json_encode($rows);
-PHP
+PHP)
         );
         $this->assertSame(array_fill(0, 11, [0, [['file', '/var/tmp/fixture'], ['size', '/var/tmp/fixture']]]), $rows);
     }
@@ -80,15 +77,13 @@ PHP
     /** Corruption anywhere in the observation and unrepresentable counts cannot certify bytes. */
     public function testMalformedDirectoryCountsReturnZero(): void
     {
-        $rows = $this->fixture(<<<'PHP'
-$rows = [];
+        $rows = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([null, false, true, [], new \stdClass(), '', "\tfixture\n", "-1\tfixture\n", "1.5\tfixture\n",
     "1e3\tfixture\n", "42junk\tfixture\n", PHP_INT_MAX."0\tfixture\n", "\00042\tfixture\n",
     "42\0\tfixture\n", "42\tfixt\0ure\n"] as $output) {
     $rows[] = measure('/var/tmp/fixture', false, true, false, $output);
 }
-echo json_encode($rows);
-PHP
+PHP)
         );
         $this->assertSame(array_fill(0, 15, [0, $this->directoryEvents('/var/tmp/fixture')]), $rows);
     }

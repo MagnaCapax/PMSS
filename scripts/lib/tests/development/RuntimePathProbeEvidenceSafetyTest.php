@@ -2,6 +2,7 @@
 /** Verify regular-file and lock-target path evidence without host filesystem access. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 class RuntimePathProbeEvidenceSafetyTest extends InputObservationTestCase
@@ -10,11 +11,9 @@ class RuntimePathProbeEvidenceSafetyTest extends InputObservationTestCase
     public function testMalformedRegularFileProbesRefuseBeforeSymlinkInspection(): void
     {
         $this->assertSame(array_fill(0, 19, [false, [['file', '/fixture/target']]]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (invalidValues() as $value) $rows[] = pathObserve('read', ['file' => $value]);
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Neither predicate may treat an unknown symlink result as non-link evidence. */
@@ -24,13 +23,11 @@ PHP));
         for ($i = 0; $i < 19; ++$i) array_push($expected,
             [false, [['file', '/fixture/target'], ['link', '/fixture/target']]],
             [false, [['link', '/fixture/target']]]);
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (invalidValues() as $value) foreach (['read', 'lock'] as $kind) {
     $rows[] = pathObserve($kind, ['link' => $value]);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Unknown occupancy and malformed existing-file types cannot authorize a write target. */
@@ -40,14 +37,12 @@ PHP));
         for ($i = 0; $i < 19; ++$i) array_push($expected,
             [false, [['link', '/fixture/target'], ['exists', '/fixture/target']]],
             [false, [['link', '/fixture/target'], ['exists', '/fixture/target'], ['file', '/fixture/target']]]);
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (invalidValues() as $value) {
     $rows[] = pathObserve('lock', ['exists' => $value]);
     $rows[] = pathObserve('lock', ['exists' => true, 'file' => $value]);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Native truth tables retain exact path bytes and each predicate's original probe order. */
@@ -63,25 +58,21 @@ PHP));
             if (!$link && $exists) $events[] = ['file', $path];
             $expected[] = [!$link && (!$exists || $file), $events];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([false, true] as $file) foreach ([false, true] as $link) foreach ([false, true] as $exists) {
     foreach (['read', 'lock'] as $kind) $rows[] = pathObserve($kind, compact('file', 'link', 'exists'), ' relative target/ ');
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Invalid raw paths must not reach any probe, even with favorable observations. */
     public function testEmptyAndNulPathsRefuseWithoutFilesystemAccess(): void
     {
-        $this->assertSame(array_fill(0, 10, [false, []]), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame(array_fill(0, 10, [false, []]), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['', "\0", "\0/fixture", "/fixture\0", "/fix\0ture"] as $path) {
     foreach (['read', 'lock'] as $kind) $rows[] = pathObserve($kind, [], $path);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Probe exceptions and errors propagate unchanged without later filesystem operations. */
@@ -89,16 +80,14 @@ PHP));
     {
         $this->assertSame([[null, true, 1], [null, true, 1], [null, true, 2], [null, true, 2],
             [null, true, 1], [null, true, 1], [null, true, 2], [null, true, 2],
-            [null, true, 3], [null, true, 3]], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            [null, true, 3], [null, true, 3]], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['read' => ['file', 'link'], 'lock' => ['link', 'exists', 'file']] as $kind => $phases) {
     foreach (operationFaultRows(array_combine($phases, $phases),
         __NAMESPACE__.'\\pathObserve', [$kind]) as [$result, $identity, $events]) {
         $rows[] = [$result, $identity, count($events)];
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Load scripts/lib/runtime/filesystem.php beside intercepted read-only probes. */

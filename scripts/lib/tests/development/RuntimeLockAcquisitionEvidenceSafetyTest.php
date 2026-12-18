@@ -2,6 +2,7 @@
 /** Verify native lock acquisition evidence and contention cleanup using intercepted memory streams. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 class RuntimeLockAcquisitionEvidenceSafetyTest extends InputObservationTestCase
@@ -44,15 +45,13 @@ PHP));
             }
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            $this->fixture().<<<'PHP'
-$rows = [];
+            $this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([true, false] as $status) foreach ([false, true] as $nonBlocking) {
     foreach ([false, true] as $closeOnBusy) foreach (['c', 'c+', 'a', 'a+', 'r+'] as $mode) {
         $rows[] = acquisitionObserve($status, $nonBlocking, $closeOnBusy, true, $mode);
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** A lock throwable closes the acquired stream and propagates before marking contention. */
@@ -65,15 +64,13 @@ PHP));
                     ['lock', LOCK_EX | ($nonBlocking ? LOCK_NB : 0)], 'close']]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            $this->fixture().<<<'PHP'
-$rows = [];
+            $this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([false, true] as $nonBlocking) foreach ([false, true] as $closeOnBusy) {
     foreach ([\RuntimeException::class, \Error::class] as $type) {
         $rows[] = acquisitionObserve(true, $nonBlocking, $closeOnBusy, false, 'c+', new $type('lock'));
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Load scripts/lib/runtime/locks.php acquisition; no disk opens or real locks occur. */

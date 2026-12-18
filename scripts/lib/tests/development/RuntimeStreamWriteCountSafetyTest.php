@@ -2,6 +2,7 @@
 /** Verify bounded progress in scripts/lib/runtime/filesystemStream.php and etc/skel/bin/pmssSupport/localFilesystem.php. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 class RuntimeStreamWriteCountSafetyTest extends InputObservationTestCase
@@ -11,8 +12,7 @@ class RuntimeStreamWriteCountSafetyTest extends InputObservationTestCase
         $this->assertWritersSame(array_merge(...array_fill(0, 19, [
             [false, [['write', 'payload']], true],
             [false, [['write', 'payload'], ['write', 'yload']], true],
-        ])), <<<'PHP'
-$rows = [];
+        ])), FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $handle = \pmssTestingMemoryStreamCreate();
 try {
     foreach ([null, false, true, 0, -1, PHP_INT_MIN, 0.0, 1.0, 1.5, INF, NAN,
@@ -26,8 +26,7 @@ try {
 } finally {
     fclose($handle);
 }
-echo json_encode($rows);
-PHP);
+PHP));
     }
 
     public function testValidProgressKeepsExactSuffixesAndCallerOwnedStream(): void
@@ -45,8 +44,7 @@ PHP);
                 return ['write', $bytes];
             }, $requests), true, []];
         }
-        $this->assertWritersSame($expected, '$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
+        $this->assertWritersSame($expected, '$cases = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $handle = \pmssTestingMemoryStreamCreate();
 try {
     foreach ($cases as [$payload, $counts]) {
@@ -57,8 +55,7 @@ try {
 } finally {
     fclose($handle);
 }
-echo json_encode($rows);
-PHP);
+PHP));
     }
 
     public function testProgressIsBoundedByTheRemainderRatherThanTheOriginalLength(): void
@@ -67,8 +64,7 @@ PHP);
             [false, [['write', 'payload'], ['write', 'ayload']]],
             [false, [['write', 'payload'], ['write', 'yload']]],
             [false, [['write', 'payload'], ['write', 'd']]],
-        ], <<<'PHP'
-$rows = [];
+        ], FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $handle = \pmssTestingMemoryStreamCreate();
 try {
     foreach ([[1, 7], [2, 6], [6, 2]] as $counts) {
@@ -78,8 +74,7 @@ try {
 } finally {
     fclose($handle);
 }
-echo json_encode($rows);
-PHP);
+PHP));
     }
 
     /** Exercise both independently delivered implementations with identical assertions. */

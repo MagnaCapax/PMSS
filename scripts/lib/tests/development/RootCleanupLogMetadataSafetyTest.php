@@ -2,6 +2,7 @@
 /** Verify root-cleanup log discovery refuses unavailable metadata without accessing host logs. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
@@ -52,16 +53,14 @@ PHP, ['operationObserve']).$body);
     /** An unusable timestamp cannot reach path authorization or size lookup. */
     public function testMalformedModificationTimesNeverAdmitCandidates(): void
     {
-        $rows = $this->fixture(<<<'PHP'
-$rows = [];
+        $rows = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['rotated', 'atop'] as $kind) {
     foreach ([false, null, true, '', '0', '13600', 0.0, -1.0, [], new \stdClass(), INF, NAN] as $mtime) {
         [$result, $events] = collect($kind, ['mtime' => $mtime, 'size' => 5]);
         $rows[] = [$result, $events];
     }
 }
-echo json_encode($rows);
-PHP
+PHP)
         );
         $this->assertSame(array_merge(array_fill(0, 12, [[], ['directory', 'file', 'rotated', 'mtime']]),
             array_fill(0, 12, [[], ['glob', 'file', 'mtime']])), $rows);
@@ -70,16 +69,14 @@ PHP
     /** Failed sizes must not enter deletion maps as false, negative or coerced byte counts. */
     public function testMalformedSizesNeverAdmitCandidates(): void
     {
-        $rows = $this->fixture(<<<'PHP'
-$rows = [];
+        $rows = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['rotated', 'atop'] as $kind) {
     foreach ([false, null, true, '', '5', 5.0, -1, [], new \stdClass(), INF, NAN] as $size) {
         [$result, $events] = collect($kind, ['mtime' => 1, 'size' => $size]);
         $rows[] = [$result, end($events)];
     }
 }
-echo json_encode($rows);
-PHP
+PHP)
         );
         $this->assertSame(array_fill(0, 22, [[], 'size']), $rows);
     }
@@ -87,15 +84,13 @@ PHP
     /** A disappearing rotated log is skipped while the following log is still discovered. */
     public function testMetadataExceptionsDoNotAbortRemainingDiscovery(): void
     {
-        $rows = $this->fixture(<<<'PHP'
-$rows = [];
+        $rows = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (\pmssTestingFieldMutations(['mtime' => 1, 'size' => 5], ['mtime', 'size'],
     [new \RuntimeException('fixture metadata unavailable')]) as [, $bad]) {
     $GLOBALS['files'] = ['/var/log/fixture.log.1' => $bad, '/var/log/fixture.log.2' => ['mtime' => 1, 'size' => 9]];
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssSafeRootCleanupCollectRotatedLogs', [1, 100000])[0];
 }
-echo json_encode($rows);
-PHP
+PHP)
         );
         $this->assertSame(array_fill(0, 2, ['/var/log/fixture.log.2' => 9]), $rows);
     }
@@ -103,8 +98,7 @@ PHP
     /** Keep zero sizes, pre-epoch stamps, the inclusive cutoff and existing path refusals. */
     public function testValidMetadataRetainsAgeAndPathBoundaries(): void
     {
-        $rows = $this->fixture(<<<'PHP'
-$rows = [];
+        $rows = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['rotated', 'atop'] as $kind) {
     foreach ([[-1, 0], [0, 5], [13600, PHP_INT_MAX], [13601, 5]] as [$mtime, $size]) {
         [$result, $events, $path] = collect($kind, ['mtime' => $mtime, 'size' => $size]);
@@ -115,8 +109,7 @@ foreach (['rotated', 'atop'] as $kind) {
         $rows[] = $result === [];
     }
 }
-echo json_encode($rows);
-PHP
+PHP)
         );
         $this->assertSame(array_fill(0, 12, true), $rows);
     }

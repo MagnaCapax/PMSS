@@ -2,6 +2,7 @@
 /** Verify security-log cleanup stops on unusable free-space observations without host I/O. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 
@@ -32,16 +33,14 @@ PHP, ['observe', 'operationObserve'], ['apply.php']).$body);
     /** A refused observation consumes one sample and never reaches a removal gate. */
     public function testUnusableReadingsStopBeforeAnyRemovalGate(): void
     {
-        $rows = $this->fixture(<<<'PHP'
-$rows = [];
+        $rows = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([false, null, true, '', '0', '500', [], new \stdClass(), -1, -1.0,
     INF, -INF, NAN, (float) PHP_INT_MAX, PHP_INT_MAX] as $sample) {
     $GLOBALS['samples'] = [$sample, 0];
     [$removed, $events] = operationObserve(__NAMESPACE__.'\\pmssSafeRootCleanupApplySecurityLogs', [$security, 90, 10000]);
     $rows[] = [$removed, $events, count($GLOBALS['samples'])];
 }
-echo json_encode($rows);
-PHP
+PHP)
         );
         $this->assertSame(array_fill(0, 15, [[], [['space', '/']], 1]), $rows);
     }
@@ -70,15 +69,13 @@ PHP)
     /** Each removal needs a fresh usable observation; later samples cannot rescue a failed read. */
     public function testFailureBetweenRemovalsPreservesRemainingLogs(): void
     {
-        $rows = $this->fixture(<<<'PHP'
-$rows = [];
+        $rows = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([false, -1, INF, NAN, (float) PHP_INT_MAX] as $sample) {
     $GLOBALS['samples'] = [500, $sample, 0];
     [$removed, $events] = operationObserve(__NAMESPACE__.'\\pmssSafeRootCleanupApplySecurityLogs', [$security, 90, 10000]);
     $rows[] = [$removed, $events, count($GLOBALS['samples'])];
 }
-echo json_encode($rows);
-PHP
+PHP)
         );
         $events = array_merge([['space', '/']], $this->removalEvents('/var/log/wtmp.1', 20, 95), [['space', '/']]);
         $this->assertSame(array_fill(0, 5, [['/var/log/wtmp.1' => [20, 10]], $events, 1]), $rows);

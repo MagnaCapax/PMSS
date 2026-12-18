@@ -2,6 +2,7 @@
 /** Verify acquisition/release lifetimes in scripts/lib/runtime/locks.php using memory streams. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 class RuntimeLockLifecycleLifetimeSafetyTest extends InputObservationTestCase
@@ -16,13 +17,11 @@ class RuntimeLockLifecycleLifetimeSafetyTest extends InputObservationTestCase
                     $phase === 'match' ? ['open', 'match'] : ['open', 'match', 'lock']];
             }
         }
-        $this->assertSame($expected, $this->observe(<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->observe(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['match', 'lock'] as $phase) foreach ([true, false] as $status) {
     foreach ([true, false] as $closeOnBusy) $rows[] = check($phase, true, $status, null, $closeOnBusy);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Closing during a callback must not replace its original exception or error. */
@@ -36,15 +35,13 @@ PHP));
             $expected = array_merge($expected, array_fill(0, 4,
                 [null, $phase === 'unlock' ? null : false, false, true, $events]));
         }
-        $this->assertSame($expected, $this->observe(<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->observe(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['match', 'lock', 'unlock'] as $phase) foreach ([true, false] as $retire) {
     foreach ([\RuntimeException::class, \Error::class] as $kind) foreach ([true, false] as $closeOnBusy) {
         $rows[] = check($phase, $retire, true, new $kind('callback failure'), $closeOnBusy);
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Keep native refusal, busy retention, acquisition and optional-unlock contracts. */
@@ -64,16 +61,14 @@ PHP));
         }
         foreach ([true, false] as $status) $expected[] = [null, null, false, true, ['unlock']];
         $expected[] = [null, null, false, true, ['close']];
-        $this->assertSame($expected, $this->observe(<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->observe(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['match', 'lock', 'unlock'] as $phase) foreach ([true, false] as $status) {
     foreach ([true, false] as $closeOnBusy) $rows[] = check($phase, false, $status, null, $closeOnBusy);
 }
 $rows[] = check('unlock', true, true);
 $rows[] = check('unlock', true, false);
 $rows[] = check('unlock', false, true, null, true, false);
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Intercept only lock boundaries; native memory-stream I/O detects stale-handle use. */

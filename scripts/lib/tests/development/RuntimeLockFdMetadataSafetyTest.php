@@ -2,6 +2,7 @@
 /** Verify lock descriptor identity metadata before exporting child closures. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 class RuntimeLockFdMetadataSafetyTest extends InputObservationTestCase
@@ -9,8 +10,7 @@ class RuntimeLockFdMetadataSafetyTest extends InputObservationTestCase
     public function testMalformedHandleMetadataClearsStaleClosuresBeforeScanning(): void
     {
         $this->assertSame(array_fill(0, $this->snapshotCount(), [false, '', ['directory', 'handle'], true]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (invalidSnapshots() as $snapshot) {
     $GLOBALS['handleStat'] = $snapshot;
     // A failed observation must remove an earlier export rather than preserve stale closures.
@@ -18,8 +18,7 @@ foreach (invalidSnapshots() as $snapshot) {
     $rows[] = closureObserve();
 }
 \fclose($GLOBALS['stream']);
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testMalformedDescriptorsCannotSelectClosuresOrHideLaterMatches(): void
@@ -28,8 +27,7 @@ PHP));
             [false, '', ['directory', 'handle', 'scan', '5'], true],
             ['3', 'exec 3>&-; ', ['directory', 'handle', 'scan', '5', '3'], true],
         ]));
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 // Test both an entirely unusable list and continuation to a later verified descriptor.
 foreach (invalidSnapshots() as $snapshot) foreach ([false, true] as $keepMatch) {
     $GLOBALS['handleStat'] = ['dev' => 7, 'ino' => 19];
@@ -39,16 +37,14 @@ foreach (invalidSnapshots() as $snapshot) foreach ([false, true] as $keepMatch) 
     $rows[] = closureObserve();
 }
 \fclose($GLOBALS['stream']);
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testNativeIdentitiesPreserveSortedUniqueClosuresAndCallerOwnership(): void
     {
         $this->assertSame(array_fill(0, 4, ['3,9', 'exec 3>&- 9>&-; ',
             ['directory', 'handle', 'scan', '9', '4', '3', '03', '9'], true]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 // Native metadata may contain signed inode values; positivity is not an identity requirement.
 foreach ([[7, 19], [0, 0], [-7, -19], [PHP_INT_MIN, PHP_INT_MAX]] as [$dev, $ino]) {
     $GLOBALS['handleStat'] = ['dev' => $dev, 'ino' => $ino];
@@ -57,8 +53,7 @@ foreach ([[7, 19], [0, 0], [-7, -19], [PHP_INT_MIN, PHP_INT_MAX]] as [$dev, $ino
     $rows[] = closureObserve();
 }
 \fclose($GLOBALS['stream']);
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Scalar/container cases are shared; the child adds live resources and conversion traps. */

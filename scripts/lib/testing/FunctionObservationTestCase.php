@@ -7,8 +7,8 @@ require_once __DIR__.'/processFixture.php';
 
 abstract class FunctionObservationTestCase extends TestCase
 {
-    /** Keep row scenarios in child top-level scope so shims still observe their globals. */
-    protected function pmssObservationRowsSource(string $scenario): string
+    /** Stateless assembly serves other fixture bases while keeping child rows and shim globals at top level. */
+    public static function pmssObservationRowsSource(string $scenario): string
     {
         return '$rows = [];'."\n".$scenario."\necho json_encode(\$rows);";
     }

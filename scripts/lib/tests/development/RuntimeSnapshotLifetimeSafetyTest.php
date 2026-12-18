@@ -2,6 +2,7 @@
 /** Verify snapshot setup stream lifetimes without host filesystem or process-state changes. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/RuntimeSnapshotFixture.php';
 
 class RuntimeSnapshotLifetimeSafetyTest extends InputObservationTestCase
@@ -16,14 +17,12 @@ class RuntimeSnapshotLifetimeSafetyTest extends InputObservationTestCase
             if ($unlocked && $phase === 'lock') continue;
             $expected[] = [1, true, 0, 0027, array_slice(['open', 'match', 'mode', 'lock'], 0, $index + 1), ''];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([false, true] as $unlocked) foreach (['open', 'match', 'mode', 'lock'] as $phase) {
     if ($unlocked && $phase === 'lock') continue;
     $rows[] = snapshotObserve($phase, $unlocked);
 }
-echo json_encode($rows);
-PHP
+PHP)
         ));
     }
 
@@ -35,13 +34,11 @@ PHP
             $row = [null, true, 0, 0027, array_slice(['open', 'match', 'mode', 'lock'], 0, $index + 1), ''];
             array_push($expected, $row, $row);
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['open', 'match', 'mode', 'lock'] as $phase) foreach ([\RuntimeException::class, \Error::class] as $kind) {
     $rows[] = snapshotObserve($phase, false, new $kind('setup fault'));
 }
-echo json_encode($rows);
-PHP
+PHP)
         ));
     }
 
@@ -74,13 +71,11 @@ PHP
             $events[] = 'close';
             $expected[] = [$status, true, 0, 0027, $events, "snapshot\0bytes\n"];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([false, true] as $unlocked) foreach ([0, 7] as $status) foreach ([false, true] as $closeEarly) {
     $rows[] = snapshotObserve(null, $unlocked, null, 'stream', $status, $closeEarly);
 }
-echo json_encode($rows);
-PHP
+PHP)
         ));
     }
 

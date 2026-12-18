@@ -2,6 +2,7 @@
 /** Verify native success gates for locked payload replacement without host filesystem writes. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 class RuntimeLockPayloadEvidenceSafetyTest extends InputObservationTestCase
@@ -14,15 +15,13 @@ class RuntimeLockPayloadEvidenceSafetyTest extends InputObservationTestCase
             array_fill(0, 17, [false, true, true, ['rewind', ['truncate', 0]], 'previous state']),
             array_fill(0, 17, [false, true, true, ['rewind', ['truncate', 0], ['write', 'fresh'], 'flush'], 'fresh'])
         ), $this->pmssRunInlinePhpJson(
-            $this->fixture().<<<'PHP'
-$rows = [];
+            $this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $values = [false, null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', [], [true],
     new \stdClass(), \pmssTestingStringableValue('1', new \Error('Unexpected conversion'))];
 foreach (['rewind', 'truncate', 'flush'] as $phase) {
     foreach ($values as $value) $rows[] = payloadObserve([$phase => $value]);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Empty, binary and multiline payloads retain exact bytes and one write followed by one flush. */
@@ -33,11 +32,9 @@ PHP));
         foreach ($payloads as $payload) $expected[] = [true, true, true,
             ['rewind', ['truncate', 0], ['write', $payload], 'flush'], $payload];
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            $this->fixture().'$payloads = '.var_export($payloads, true).';'.<<<'PHP'
-$rows = [];
+            $this->fixture().'$payloads = '.var_export($payloads, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($payloads as $payload) $rows[] = payloadObserve([], $payload);
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Failed, short and malformed byte counts retain failure without a retry or flush. */
@@ -49,11 +46,9 @@ PHP));
             ['rewind', ['truncate', 0], ['write', 'fresh']],
             is_int($count) && $count >= 0 && $count <= 5 ? substr('fresh', 0, $count) : ''];
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            $this->fixture().'$counts = '.var_export($counts, true).';'.<<<'PHP'
-$rows = [];
+            $this->fixture().'$counts = '.var_export($counts, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($counts as $count) $rows[] = payloadObserve(['write' => $count]);
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Each throwable propagates unchanged; the writer never takes ownership of the stream. */
@@ -65,15 +60,13 @@ PHP));
                 [null, true, true, array_slice($events, 0, $index + 1), $bytes]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            $this->fixture().<<<'PHP'
-$rows = [];
+            $this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['rewind', 'truncate', 'write', 'flush'] as $phase) {
     foreach ([\RuntimeException::class, \Error::class] as $type) {
         $rows[] = payloadObserve([], 'fresh', [$phase => new $type($phase)]);
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Closed streams and unrelated resources refuse before any intercepted I/O. */

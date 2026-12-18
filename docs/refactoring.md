@@ -1,5 +1,17 @@
 # Refactoring Guidelines
 
+The whole-tree DRY scan on 2026-12-18 inventoried 5,622 tracked paths and
+compared 2,529 source files, including extensionless commands. Fifteen filesystem
+observation suites now share `FunctionObservationTestCase::pmssObservationRowsSource()`
+for 47 row-collection/JSON envelopes. The existing stateless method is public and
+static so other fixture bases can reuse it without changing their inheritance.
+Each migrated child source reconstructs byte-for-byte from its original envelope;
+scenarios, shims, assertions, cleanup and top-level globals retain their scope.
+Production runtime LOC delta: 0; test/support LOC delta: -79; behavior concepts
+delta: 0; duplicated envelope sites: -47. Protected harness and cooling-period
+files are unchanged. Devbox checks changed-file PHP syntax and source preservation;
+test execution remains on the testing VM/CI.
+
 Cron lock acquisition transfers only live streams, including when a watchdog
 supplies the acquisition callback. Invalid results retain the existing skip
 callback, message and exit policy without converting or closing unrelated

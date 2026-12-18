@@ -2,6 +2,7 @@
 /** Verify root-cleanup age guards and exact cutoff boundaries without host log access. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
@@ -41,15 +42,13 @@ PHP, ['observe', 'operationObserve']).$body);
         $cases = [[-1, 100000], [-2, 100000], [PHP_INT_MIN, 100000],
             [PHP_INT_MAX, 100000], [intdiv(PHP_INT_MAX, 86400) + 1, PHP_INT_MAX],
             [1, PHP_INT_MIN], [1, PHP_INT_MIN + 86399]];
-        $this->assertSame(array_fill(0, 2 * count($cases), [[], []]), $this->fixture('$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
+        $this->assertSame(array_fill(0, 2 * count($cases), [[], []]), $this->fixture('$cases = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['rotated', 'atop'] as $kind) {
     foreach ($cases as [$days, $now]) {
         $rows[] = collect($kind, $days, $now);
     }
 }
-echo json_encode($rows);
-PHP
+PHP)
         ));
     }
 
@@ -74,11 +73,9 @@ PHP
                 }
             }
         }
-        $this->assertSame($expected, $this->fixture('$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->fixture('$cases = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as [$kind, $days, $now, $mtime]) $rows[] = collect($kind, $days, $now, $mtime);
-echo json_encode($rows);
-PHP
+PHP)
         ));
     }
 }

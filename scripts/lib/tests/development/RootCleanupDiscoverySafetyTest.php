@@ -2,6 +2,7 @@
 /** Verify root-cleanup iterator acquisition and entry faults without reading host logs. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
@@ -40,13 +41,11 @@ PHP, ['observe']).$body);
 
     public function testAcquisitionFailuresReturnNoCandidatesBeforeEntryInspection(): void
     {
-        $rows = $this->fixture(<<<'PHP'
-$rows = [];
+        $rows = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['open', 'wrap'] as $phase) {
     foreach (['\RuntimeException', '\UnexpectedValueException'] as $kind) $rows[] = array_slice(collect($phase, $kind), 0, 3);
 }
-echo json_encode($rows);
-PHP
+PHP)
         );
         $this->assertSame(array_merge(array_fill(0, 2, [[], null, ['directory', 'open']]),
             array_fill(0, 2, [[], null, ['directory', 'open', 'wrap']])), $rows);
@@ -54,16 +53,14 @@ PHP
 
     public function testEntryFailuresSkipOnlyTheAffectedLog(): void
     {
-        $rows = $this->fixture(<<<'PHP'
-$rows = [];
+        $rows = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['first-file', 'first-path', 'first-mtime', 'first-size'] as $phase) {
     foreach (['\RuntimeException', '\UnexpectedValueException'] as $kind) {
         [$result, $caught, $events] = collect($phase, $kind);
         $rows[] = [$result, $caught, end($events)];
     }
 }
-echo json_encode($rows);
-PHP
+PHP)
         );
         $this->assertSame(array_fill(0, 8, [['/var/log/second.log.1' => 9], null, 'second-size']), $rows);
     }
@@ -80,13 +77,11 @@ PHP
 
     public function testProgrammingErrorsStillPropagateFromAcquisitionAndEntries(): void
     {
-        $rows = $this->fixture(<<<'PHP'
-$rows = [];
+        $rows = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['open', 'wrap', 'first-file', 'first-path', 'first-mtime', 'first-size'] as $phase) {
     $rows[] = array_slice(collect($phase, '\Error'), 0, 2);
 }
-echo json_encode($rows);
-PHP
+PHP)
         );
         $this->assertSame(array_fill(0, 6, [null, true]), $rows);
     }

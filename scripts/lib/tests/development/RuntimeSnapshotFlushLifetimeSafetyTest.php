@@ -2,6 +2,7 @@
 /** Verify snapshot flush stream lifetimes in scripts/lib/runtime/snapshot.php using memory-only boundaries. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/RuntimeSnapshotFixture.php';
 
 final class RuntimeSnapshotFlushLifetimeSafetyTest extends InputObservationTestCase
@@ -12,24 +13,20 @@ final class RuntimeSnapshotFlushLifetimeSafetyTest extends InputObservationTestC
     public function testRetiredFlushStreamsCannotCertifyCompletion(): void
     {
         $this->assertSame(array_fill(0, 6, [1, true, 0, 0027, ['callback', 'flush'], "snapshot\0bytes\n"]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([true, false, null, 0, 1, '1'] as $flushed) $rows[] = snapshotObserve(true, $flushed);
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Retirement cannot hide a flush throwable or trigger a second close. */
     public function testRetirementFaultsPreserveIdentityAndUmask(): void
     {
         $this->assertSame(array_fill(0, 2, [null, true, 0, 0027, ['callback', 'flush'], "snapshot\0bytes\n"]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([\RuntimeException::class, \Error::class] as $kind) {
     $rows[] = snapshotObserve(true, true, 0, false, new $kind('flush fault'));
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Live completion and callback-owned closure retain bytes and integer status precedence. */
@@ -41,13 +38,11 @@ PHP));
             $expected[] = [$flush && !$flushed ? 1 : $status, true, 0, 0027,
                 $flush ? ['callback', 'flush', 'close'] : ['callback', 'close'], "snapshot\0bytes\n"];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([0, 7, -1, 255] as $status) foreach ([false, true] as $closeEarly) foreach ([false, true] as $flushed) {
     $rows[] = snapshotObserve(false, $flushed, $status, $closeEarly);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Stub paths and process state; native memory-stream probes expose accidental stale-handle use. */

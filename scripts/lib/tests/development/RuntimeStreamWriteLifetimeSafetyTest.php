@@ -2,6 +2,7 @@
 /** Verify scripts/lib/runtime/filesystemStream.php and pmssSupport/localFilesystem.php against write retirement. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 final class RuntimeStreamWriteLifetimeSafetyTest extends InputObservationTestCase
@@ -57,8 +58,7 @@ PHP));
             }
         }
         $this->assertSame($expected, $this->observe(
-            '[$cases, $types] = '.var_export([$cases, $types], true).';'.<<<'PHP'
-$rows = [];
+            '[$cases, $types] = '.var_export([$cases, $types], true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as [$payload, $chunk]) foreach ($types as $type) {
     // Include a later complete-write retirement after a successful partial prefix.
     foreach ([0, 1, (int) ceil(strlen($payload) / $chunk)] as $retireAt) {
@@ -75,8 +75,7 @@ foreach ($cases as [$payload, $chunk]) foreach ($types as $type) {
         }
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Compare both independently delivered writers before checking their expected results. */

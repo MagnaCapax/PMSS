@@ -2,6 +2,7 @@
 /** Verify directory assurance observations and ordering without host filesystem access. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 
@@ -11,11 +12,9 @@ class RuntimeDirectoryEnsureSafetyTest extends InputObservationTestCase
     public function testMalformedInitialProbesFailBeforeCreation(): void
     {
         $this->assertSame(array_fill(0, 17, [false, [['probe', '/fixture/directory']]]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (invalidValues() as $value) $rows[] = ensureObserve([$value, true], true);
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Neither truthiness nor a later probe may repair a malformed creation result. */
@@ -23,11 +22,9 @@ PHP));
     {
         $this->assertSame(array_fill(0, 17, [false,
             [['probe', '/fixture/directory'], ['mkdir', '/fixture/directory', 0755, true]]]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (invalidValues() as $value) $rows[] = ensureObserve([false, true], $value);
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Failed creation requires a native true from the race-recovery probe. */
@@ -35,11 +32,9 @@ PHP));
     {
         $this->assertSame(array_fill(0, 17, [false, [['probe', '/fixture/directory'],
             ['mkdir', '/fixture/directory', 0755, true], ['probe', '/fixture/directory']]]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (invalidValues() as $value) $rows[] = ensureObserve([false, $value], false);
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Preserve existing-directory, creation, race and failure results with caller-selected modes. */
@@ -64,27 +59,23 @@ PHP)));
     /** Reject unusable paths before either intercepted filesystem operation. */
     public function testEmptyAndNulPathsDoNotProbeOrCreate(): void
     {
-        $this->assertSame(array_fill(0, 5, [false, []]), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame(array_fill(0, 5, [false, []]), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['', "\0", "\0/fixture", "/fixture\0", "/fix\0ture"] as $path) {
     $rows[] = ensureObserve([true], true, $path);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Exceptions and errors keep their identity and stop later operations. */
     public function testProbeAndCreationFaultsPropagateUnchanged(): void
     {
         $this->assertSame([[null, true, 1], [null, true, 1], [null, true, 2],
-            [null, true, 2], [null, true, 3], [null, true, 3]], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            [null, true, 2], [null, true, 3], [null, true, 3]], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (operationFaultRows(array_combine(['probe1', 'mkdir', 'probe2'], ['probe1', 'mkdir', 'probe2']),
     __NAMESPACE__.'\\ensureObserve', [[false, true], false]) as [$result, $identity, $events]) {
     $rows[] = [$result, $identity, count($events)];
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Load scripts/lib/runtime/filesystem.php beside fully intercepted directory I/O. */
