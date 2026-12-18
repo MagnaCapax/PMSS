@@ -117,6 +117,8 @@ class MiniMachine
         if ($repoRoot !== null) {
             $this->shell('cp -a '.escapeshellarg($repoRoot.'/scripts').' '.escapeshellarg($this->root.'/scripts'));
             $this->shell('cp -a '.escapeshellarg($repoRoot.'/etc/.').' '.escapeshellarg($this->root.'/etc/'));
+            // An installation's scripts and skeleton are readable by every account, whatever the modes of the checkout were.
+            $this->shell('chmod -R a+rX '.escapeshellarg($this->root.'/scripts').' '.escapeshellarg($this->root.'/etc'));
         }
     }
 
@@ -245,6 +247,18 @@ class MiniMachine
         $this->owners = $after['left'];
         return ['rc' => (int) trim((string) @file_get_contents($this->dir.'/command.rc')), 'output' => rtrim((string) @file_get_contents($out), "\n"),
             'calls' => $this->recordedCalls(), 'changes' => self::difference($before['entries'], $after['entries'])];
+    }
+
+    /**
+     * An account of the machine: its lines in /etc/passwd, /etc/group and /etc/shadow (the password is a dummy). The home directory is
+     * not made; a test that wants one fills it with put() and then gives it to the account with owner().
+     */
+    public function account(string $name, int $uid): void
+    {
+        $shadow = $this->read('/etc/shadow') ?? "root:*:19000:0:99999:7:::\n";
+        $this->put('/etc/passwd', (string) $this->read('/etc/passwd')."$name:x:$uid:$uid::/home/$name:/bin/bash\n");
+        $this->put('/etc/group', (string) $this->read('/etc/group')."$name:x:$uid:\n");
+        $this->put('/etc/shadow', $shadow."$name:\$6\$dummysalt\$dummyhash$uid:19000:0:99999:7:::\n", 0640);
     }
 
     /** Why second owners are not available here, or '' when they are (a test throws SkipTest with the text). */

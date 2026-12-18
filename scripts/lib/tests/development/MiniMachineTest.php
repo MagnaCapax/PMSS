@@ -155,12 +155,12 @@ class MiniMachineTest extends TestCase
         if ($reason !== '') {
             throw new SkipTest($reason);
         }
-        $m = new MiniMachine($this->pmssMakeTempDir('pmss-mini-'));
-        $m->put('/etc/passwd', (string) $m->read('/etc/passwd')."fixtur01:x:1001:1001::/home/fixtur01:/bin/sh\n");
+        $m = new MiniMachine($this->pmssMakeTempDir('pmss-mini-'), dirname(__DIR__, 4));
+        $m->account('fixtur01', 1001);
         $m->put('/home/fixtur01/note', "old\n");
         $m->owner('/home/fixtur01', 1001, 1001, true);
-        $run = $m->run(['/bin/sh', '-c', 'runuser -u fixtur01 -- sh -c "id -u; echo new > /home/fixtur01/note"']);
-        $this->assertSame([0, '1001'], [$run['rc'], $run['output']]);
+        $run = $m->run(['/bin/sh', '-c', 'runuser -u fixtur01 -- sh -c "id -u; echo new > /home/fixtur01/note"; getent passwd fixtur01; getent group fixtur01; grep -c ^fixtur01: /etc/shadow; runuser -u fixtur01 -- sh -c "test -r /scripts/update.php && test -r /etc/skel/bin/dockerInstallLsio.php && echo repository-readable"']);
+        $this->assertSame([0, "1001\nfixtur01:x:1001:1001::/home/fixtur01:/bin/bash\nfixtur01:x:1001:\n1\nrepository-readable"], [$run['rc'], $run['output']]);
         $this->assertSame(['content /home/fixtur01/note'], $run['changes']);
     }
 
