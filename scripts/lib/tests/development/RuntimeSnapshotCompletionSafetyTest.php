@@ -25,15 +25,12 @@ class RuntimeSnapshotCompletionSafetyTest extends InputObservationTestCase
     private function assertRejectedStatuses(array $phases, array $events, string $bytes = "snapshot\n"): void
     {
         $this->assertSame(array_fill(0, count($phases) * 15, $this->row(1, $events, $bytes)),
-            $this->pmssRunInlinePhpJson($this->fixture().'$phases = '.var_export($phases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($phases as $phase) {
+            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($phases, <<<'PHP'
+    $phase = $case;
     foreach ([false, null, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '1', 'true', [], [true], new \stdClass()] as $status) {
         $rows[] = snapshotObserve(0, false, [$phase => $status]);
     }
-}
-echo json_encode($rows);
-PHP
+PHP)
         ));
     }
 
@@ -41,11 +38,10 @@ PHP
     public function testSuccessfulCompletionKeepsBytesWithAndWithoutLocking(): void
     {
         $this->assertSame(array_fill(0, 2, $this->row(0, ['open', 'callback', 'flush', 'close'])),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
-foreach ([false, true] as $unlocked) $rows[] = snapshotObserve();
-echo json_encode($rows);
-PHP
+            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource([false, true], <<<'PHP'
+    $unlocked = $case;
+    $rows[] = snapshotObserve();
+PHP)
         ));
     }
 
@@ -54,11 +50,10 @@ PHP
     {
         $expected = [];
         foreach ([-1, 1, 7, 255] as $status) $expected[] = $this->row($status, ['open', 'callback', 'close']);
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
-foreach ([-1, 1, 7, 255] as $status) $rows[] = snapshotObserve($status, false, ['flush' => false, 'close' => false]);
-echo json_encode($rows);
-PHP
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource([-1, 1, 7, 255], <<<'PHP'
+    $status = $case;
+    $rows[] = snapshotObserve($status, false, ['flush' => false, 'close' => false]);
+PHP)
         ));
     }
 

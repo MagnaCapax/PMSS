@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/userTransfer/rtorrentRestart.php';
 
 /** GH#869: restart requests honour opt-out before marker writes or execution. */
@@ -63,12 +64,11 @@ function is_file($path) {
     if (\is_link($path)) throw new \RuntimeException('Unexpected symlink target probe');
     return \is_file($path);
 }
-PHP, []).'$cases = '.var_export($cases, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
-foreach ($cases as [$home, $dryRun]) {
+PHP, []).\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$home, $dryRun] = $case;
     $GLOBALS['events'] = []; $GLOBALS['dryRun'] = $dryRun;
     pmssUserTransferRequestRtorrentRestart($home, 'fixtur01');
     $rows[] = $GLOBALS['events'];
-}
 PHP)));
         foreach ($cases as [$home]) {
             if (is_link($home.'/.rtorrentDisable') || is_file($home.'/.rtorrentDisable')) {

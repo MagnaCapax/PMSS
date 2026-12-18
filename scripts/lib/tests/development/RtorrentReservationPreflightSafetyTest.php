@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 3).'/cron/rtorrentPortReservationsReconcile.php';
 
 /** Exercise scripts/cron/rtorrentPortReservationsReconcile.php with in-memory probes. */
@@ -63,10 +64,9 @@ function pmssJsonEncodeSafe($payload) {
 }
 PHP, \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS)
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'
-            .'$cases = '.var_export($cases, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
-foreach ($cases as [$case, $fault])
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+[$case, $fault] = $case;
 foreach (caseKinds([$fault => 'fixture failure'], $fault !== '') as $type) {
-    $GLOBALS['case'] = $case;
     $GLOBALS['handle'] = null;
     [[$result, $caught], $output] = \pmssTestingStdoutCapture('pmssTestingOperationCapture', [__NAMESPACE__.'\\pmssRtorrentPortReservationsReconcileMain']);
     // Record a regressed implementation's leak before releasing its fake descriptor.

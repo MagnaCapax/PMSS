@@ -75,17 +75,15 @@ PHP)));
 function clearstatcache($real, $path) { throw new \RuntimeException('unexpected cache access'); }
 function lstat($path) { throw new \RuntimeException('unexpected metadata access'); }
 function pmssIntegerSettingFileParse($path, $parser) { throw new \RuntimeException('unexpected file read'); }
-PHP, [])
-            .'$paths = '.var_export($paths, true).';'.<<<'PHP'
-$results = [];
+PHP, []).<<<'PHP'
 $parser = static function () { throw new \RuntimeException('unexpected parser call'); };
-foreach ($paths as $path) {
+PHP
+            .\pmssTestingCaseRowsSource($paths, <<<'PHP'
+    $path = $case;
     foreach ([0, 17, -2] as $default) {
-        $results[] = pmssIntegerSettingFileReadOrNull($path, $parser, $default);
+        $rows[] = pmssIntegerSettingFileReadOrNull($path, $parser, $default);
     }
-}
-echo json_encode($results);
-PHP));
+PHP)));
     }
 
     public function testValuePolicyRetainsErrorBytesAndBoundaries(): void

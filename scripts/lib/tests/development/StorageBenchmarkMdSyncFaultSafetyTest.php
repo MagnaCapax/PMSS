@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../storageBenchmark.php';
 
 class StorageBenchmarkMdSyncFaultSafetyTest extends FunctionObservationTestCase
@@ -55,12 +56,11 @@ class StorageBenchmarkMdSyncFaultSafetyTest extends FunctionObservationTestCase
             $expected[] = [$idle, array_merge(self::PREFLIGHT_EVENTS, self::SCAN_EVENTS,
                 [['append', '/fixture/evidence.jsonl', $entry]])];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$actions = '.var_export($actions, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
-foreach ($actions as $action) {
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($actions, <<<'PHP'
+    $action = $case;
     caseStart([], null);
     $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkIdlePreflight',
         ['/fixture/evidence.jsonl', ['run_id' => 'fixture'], '/fixture/target', 100, 85]);
-}
 PHP)));
     }
 

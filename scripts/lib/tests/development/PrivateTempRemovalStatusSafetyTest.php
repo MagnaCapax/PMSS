@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../runtime/filesystem.php';
 
 class PrivateTempRemovalStatusSafetyTest extends FunctionObservationTestCase
@@ -34,8 +35,9 @@ PHP
                 $expected[] = [$status, $this->events($mode)];
             }
         }
-        $this->assertSame($expected, $this->fixture('$cases = '.var_export($cases, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
-foreach ($cases as [$status, $mode]) $rows[] = removalObserve($status, $mode);
+        $this->assertSame($expected, $this->fixture(\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$status, $mode] = $case;
+    $rows[] = removalObserve($status, $mode);
 PHP)
         ));
     }

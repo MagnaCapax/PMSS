@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../storageBenchmark.php';
 
 class StorageBenchmarkFieldMatcherSafetyTest extends FunctionObservationTestCase
@@ -50,15 +51,12 @@ PHP));
                     ? "Error: failed to read fixture field.\n" : null, $this->events(trim($raw))];
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture()
-            .'$cases = '.var_export($cases, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
-$evidence = 'native';
-foreach ($cases as [$raw]) {
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$raw] = $case;
     $GLOBALS['capture']['stdout'] = $raw;
     foreach ([false, true] as $required) foreach ([false, true] as $positive) {
         $rows[] = fieldObserve($positive, $required);
     }
-}
 PHP)));
     }
 
