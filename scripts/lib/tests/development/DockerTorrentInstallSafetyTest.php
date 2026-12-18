@@ -4,10 +4,13 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../fixtures/MiniMachineCaseTrait.php';
 require_once dirname(__DIR__, 4).'/etc/skel/bin/dockerInstallLsio.php';
 
 final class DockerTorrentInstallSafetyTest extends TestCase
 {
+    use MiniMachineCaseTrait;
+
     public function testPrivateWriterRejectsLinksDirectoriesAndMultipleLinks(): void
     {
         $home = $this->pmssMakeTempDir('pmss-docker-torrent-safety-');
@@ -28,21 +31,26 @@ final class DockerTorrentInstallSafetyTest extends TestCase
 
     public function testPrivateWriterRejectsForeignOwnedTarget(): void
     {
-        if (!function_exists('posix_geteuid') || posix_geteuid() !== 0) {
-            throw new SkipTest('Foreign-owner fixture requires root on the testing machine');
-        }
-        $home = $this->pmssMakeTempDir('pmss-docker-torrent-owner-');
-        $target = $this->pmssWriteFile($home.'/credentials', 'preserved');
-        $this->assertTrue(chown($target, 65534));
-        try {
-            clearstatcache();
-            $this->assertFalse(\pmssDockerInstallLsioWritePrivateFile($target, 'secret'));
-            $this->assertSame('preserved', file_get_contents($target));
-        } finally {
-            chown($target, 0);
-        }
+        // The writer runs as the account. A credentials file in the account's own directory that belongs to another account is not
+        // replaced, although the directory would let the account rename it; the account's own file is replaced.
+        $m = $this->miniMachine();
+        $m->account('fixtur01', 1001);
+        $m->account('fixtur02', 1002);
+        $m->put('/home/fixtur01/foreign', 'preserved', 0600);
+        $m->put('/home/fixtur01/own', 'old', 0600);
+        $m->owner('/home/fixtur01', 1001, 1001, true);
+        $m->owner('/home/fixtur01/foreign', 1002, 1002);
+        $run = $this->phpIn($m, 'require "/etc/skel/bin/dockerInstallLsio.php";'
+            .'$foreign = pmssDockerInstallLsioWritePrivateFile("/home/fixtur01/foreign", "secret");'
+            .'$own = pmssDockerInstallLsioWritePrivateFile("/home/fixtur01/own", "secret");'
+            .'echo "RESULT ", json_encode([$foreign, $own]), "\n";', 'fixtur01');
+        $this->assertSame([false, true], $this->resultOf($run), 'a foreign-owned file is refused and an own file is written');
+        $this->assertSame('preserved', $m->read('/home/fixtur01/foreign'), 'the foreign-owned file was replaced');
+        $this->assertSame('secret', $m->read('/home/fixtur01/own'));
+        $this->assertSame(['content /home/fixtur01/own'], array_values(array_filter($run['changes'], static function (string $change): bool {
+            return strpos($change, '/home/') !== false;
+        })), 'what the run changed in the home');
     }
-
     public function testSeedRejectsRedirectedConfigDirectory(): void
     {
         $home = $this->pmssMakeTempDir('pmss-docker-torrent-directory-');
