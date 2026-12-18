@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 
 class HostStatsObservationPathSafetyTest extends InputObservationTestCase
@@ -120,14 +121,12 @@ function readlink($path) { return observe(['link', $path], '../../devices/md1');
 function scandir($path) { return observe(['scan', $path], ['.', '..', 'md1-8']); }
 PHP
             , ['observe', 'operationObserve'], ['../diskIostat/observe.php'])
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
+            .<<<'PHP'
 $functions = ['text' => 'pmssSystemStatsPsiRead', 'number' => 'pmssDiskIostatReadPsiFullAvg300',
     'contention' => 'pmssDiskIostatReadContention', 'journal' => 'pmssSystemStatsJbd2HomeRead'];
-foreach ($cases as $case) {
+PHP
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     $rows[] = operationObserve(__NAMESPACE__.'\\'.$functions[$case['kind']], $case['paths']);
-}
-echo json_encode($rows);
-PHP);
+PHP));
     }
 }

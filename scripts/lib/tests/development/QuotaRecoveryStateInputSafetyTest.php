@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 /** Check quota observations and header completion without live quota I/O. */
 class QuotaRecoveryStateInputSafetyTest extends InputObservationTestCase
@@ -106,9 +107,8 @@ function is_file($path) {
 }
 PHP
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/commands.php', 'QuotaRecoveryStateFixture', ['recovery.php'])
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$results = [];
-foreach ($cases as [$quotaOffOk, $types, $rc, $stdout, $stderr]) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$quotaOffOk, $types, $rc, $stdout, $stderr] = $case;
     $GLOBALS['headers'] = [];
     $commands = [];
     $runner = static function ($command) use (&$commands, $rc, $stdout, $stderr) {
@@ -116,9 +116,7 @@ foreach ($cases as [$quotaOffOk, $types, $rc, $stdout, $stderr]) {
         return ['rc' => $rc, 'stdout' => $stdout, 'stderr' => $stderr];
     };
     $checks = pmssQuotaFixCheckCommands($quotaOffOk, $runner, null, '/fixture/fstab', '/fixture/quota');
-    $results[] = [$checks, $commands, $GLOBALS['headers']];
-}
-echo json_encode($results);
-PHP));
+    $rows[] = [$checks, $commands, $GLOBALS['headers']];
+PHP)));
     }
 }

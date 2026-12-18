@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
 final class MediaStackWatchdogHomeSafetyTest extends InputObservationTestCase
@@ -114,10 +115,10 @@ function pmssReadRegularFileContentsVerified($path, $uid, $limit) {
 function pmssValidateUsername($user) { return $user === 'fixtur01'; }
 PHP
             )
-            .'$suffix = '.var_export($suffix, true).'; $cases = '.var_export($cases, true).';'.<<<'PHP'
+            .'$suffix = '.var_export($suffix, true).';'.<<<'PHP'
 set_error_handler(static function ($severity, $message) { throw new \RuntimeException($message); });
-$rows = [];
-foreach ($cases as $case) {
+PHP
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     [$arguments, $values] = $case;
     $kind = $case[3] ?? null;
     $fault = $kind === null ? null : new $kind('probe failure');
@@ -127,8 +128,6 @@ foreach ($cases as $case) {
     [[$value, $caught], $events] = operationObserve('pmssTestingOperationCapture',
         [__NAMESPACE__.'\\pmssMediaStackWatchdog'.$suffix, $arguments]);
     $rows[] = [$value, $events, $caught === $fault];
-}
-echo json_encode($rows);
-PHP);
+PHP));
     }
 }

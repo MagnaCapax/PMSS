@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 final class MediaStackBootPlanCharacterizationTest extends InputObservationTestCase
 {
@@ -27,15 +28,14 @@ function rtorrentProcessStaggerDelay($user, $max) {
 PHP
             , ['operationObserve'], is_file(__DIR__.'/../../'.$module) ? [$module] : [])
             .'$GLOBALS["traceDates"] = '.var_export($traceDates, true).';'
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$results = [];
+            .<<<'PHP'
 $installed = ['radarr' => [], 'sonarr' => [], 'jellyfin' => []];
-foreach ($cases as [$previous, $boot, $parked]) {
-    $results[] = operationObserve(__NAMESPACE__.'\\pmssMediaStackBootRelaunchPlan',
+PHP
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$previous, $boot, $parked] = $case;
+    $rows[] = operationObserve(__NAMESPACE__.'\\pmssMediaStackBootRelaunchPlan',
         ['fixtur01', '/fixture/home', $previous, $installed, $boot]);
-}
-echo json_encode($results);
-PHP);
+PHP));
     }
 
     public function testFullPlansKeepEveryDecisionBoundaryAndRecordShape(): void

@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class LogReaderLifetimeSafetyTest extends InputObservationTestCase
 {
@@ -21,13 +22,12 @@ class LogReaderLifetimeSafetyTest extends InputObservationTestCase
             $expected[] = [$throws ? null : false, true, false, $events, $seen];
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture()
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$payload, $retire]) foreach ([null, new \RuntimeException('retired'), new \Error('retired')] as $failure) {
-    $rows[] = readerObserve(['payload' => $payload, 'retire' => $retire, 'failure' => $failure]);
-}
-echo json_encode($rows);
-PHP));
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$payload, $retire] = $case;
+    foreach ([null, new \RuntimeException('retired'), new \Error('retired')] as $failure) {
+        $rows[] = readerObserve(['payload' => $payload, 'retire' => $retire, 'failure' => $failure]);
+    }
+PHP)));
     }
 
     public function testMalformedReadEofAndCloseResultsCannotCertifyCompletion(): void

@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
 class ManagedPathBackupCloseSafetyTest extends InputObservationTestCase
@@ -68,9 +69,8 @@ function pmssWriteManagedPathFile($path, $contents, $label, $logger, $owner, $gr
     return observe(['write', $path, $contents, $mode], true, 'write');
 }
 PHP, ['observe', 'releaseThenObserve', 'operationObserve'])
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$operation, $snapshot, $sourceClosed, $targetClosed]) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$operation, $snapshot, $sourceClosed, $targetClosed] = $case;
     $GLOBALS['handles'] = []; $logs = [];
     $logger = static function ($line) use (&$logs) { $logs[] = $line; };
     $arguments = $operation === 'backup'
@@ -80,8 +80,6 @@ foreach ($cases as [$operation, $snapshot, $sourceClosed, $targetClosed]) {
         [__NAMESPACE__.'\\'.($operation === 'backup' ? 'pmssCreateManagedPathBackup' : 'pmssWriteManagedPathFileWithBackup'),
             &$GLOBALS['handles'], $arguments]);
     $rows[] = [$result, $caught === null, $live, $events, $logs];
-}
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

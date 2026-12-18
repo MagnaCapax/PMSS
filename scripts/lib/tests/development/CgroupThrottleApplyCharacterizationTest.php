@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class CgroupThrottleApplyCharacterizationTest extends InputObservationTestCase
 {
@@ -17,19 +18,17 @@ function file_get_contents($path) { return observe('read', $GLOBALS['case']['hel
 function pmssIopsClearThrottle($path, $device, $dry) { return observe(['clear', $device, $dry], $GLOBALS['case']['result'], 'clear'); }
 PHP
             , ['observe'])
-            .'$cases = '.var_export($cases, true).'; $clear = '.var_export($clear, true).';'.<<<'PHP'
-$rows = [];
+            .'$clear = '.var_export($clear, true).';'.<<<'PHP'
 $operation = __NAMESPACE__.'\\'.($clear ? 'pmssCgroupIopsReadClear' : 'pmssCgroupThrottleResultLog');
-foreach ($cases as $case) {
+PHP
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     $GLOBALS['events'] = []; $written = 7; $errors = 3;
     [$result, $output] = \pmssTestingStdoutCapture($operation, $clear
         ? ['fixtur01', 1001, '8:0', $case['dry'] ?? false, &$written, &$errors, $case['recorded'] ?? null]
         : [$case['result'], 'fixtur01', 1001, 'read', $case['unit'],
             '8:0', 20, 'fixture-source', $case['preview'] ?? false, &$written, &$errors]);
     $rows[] = [$result, $written, $errors, $GLOBALS['events'], $output];
-}
-echo json_encode($rows);
-PHP);
+PHP));
     }
 
     public function testBothUnitsRetainMessagesAuditsCountersAndPreviewBytes(): void

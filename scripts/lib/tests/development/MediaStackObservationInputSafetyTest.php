@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
 final class MediaStackObservationInputSafetyTest extends InputObservationTestCase
@@ -99,18 +100,16 @@ function pmssBuildUserShellCommand($user, $query) { return observe(['shell', $us
 function pmssCommandCapture($command, $timeout) { return observe(['capture', $command, $timeout], $GLOBALS['capture'], 'capture'); }
 PHP
             )
-            .'$function = '.var_export($function, true).'; $cases = '.var_export($cases, true).';'.<<<'PHP'
+            .'$function = '.var_export($function, true).';'.<<<'PHP'
 set_error_handler(static function ($severity, $message) { throw new \RuntimeException($message); });
-$rows = [];
-foreach ($cases as $case) {
+PHP
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     [$arguments, $capture] = $case;
     $kind = $case[2] ?? null;
     $fault = $kind === null ? null : new $kind('capture failure');
     $GLOBALS['faults'] = ['capture' => $fault];
     [[$value, $caught], $events] = operationObserve('pmssTestingOperationCapture', [__NAMESPACE__.'\\'.$function, $arguments]);
     $rows[] = [$value, $events, $caught === $fault];
-}
-echo json_encode($rows);
-PHP);
+PHP));
     }
 }

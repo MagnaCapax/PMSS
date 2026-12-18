@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 final class MediaStackPortInputSafetyTest extends InputObservationTestCase
 {
@@ -24,18 +25,17 @@ function pmssPortManagerAssignServicePort() { throw new \RuntimeException('Unexp
 function pmssReplaceAccountFileWithLegacyFallback() { throw new \RuntimeException('Unexpected publication'); }
 PHP
             )
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
+            .<<<'PHP'
 set_error_handler(static function ($severity, $message) { throw new \RuntimeException($message); });
-$results = [];
-foreach ($cases as [$operation, $home, $app, $content, $relative]) {
+PHP
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$operation, $home, $app, $content, $relative] = $case;
     $GLOBALS['content'] = $content;
     $definition = pmssMediaStackPortDefinitions()[$app];
     if ($relative !== null) $definition['path'] = $relative;
-    $results[] = $operation === 'ensure' ? operationObserve(__NAMESPACE__.'\\pmssMediaStackPortsEnsure', ['fixtur01', $home])
+    $rows[] = $operation === 'ensure' ? operationObserve(__NAMESPACE__.'\\pmssMediaStackPortsEnsure', ['fixtur01', $home])
         : operationObserve(__NAMESPACE__.'\\pmssMediaStackConfiguredPortRead', [$home, $definition]);
-}
-echo json_encode($results);
-PHP);
+PHP));
     }
 
     public function testMalformedPathsStopBeforeFilesystemOrAllocation(): void

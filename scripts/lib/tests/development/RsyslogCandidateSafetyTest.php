@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 /** Candidate lifetime faults without creating files or invoking rsyslog. */
 class RsyslogCandidateSafetyTest extends InputObservationTestCase
@@ -80,9 +81,8 @@ function pmssSystemdActionSkipReason(...$args) { return 'test'; }
 function pmssSystemdActionSkip(...$args) { observe('restart-gate'); return true; }
 PHP
             , ['caseKinds', 'observe'])
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$results = [];
-foreach ($cases as [$case, $fault])
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+[$case, $fault] = $case;
 foreach (caseKinds([$fault => 'candidate boundary failure'], $fault !== '') as $type) {
     $GLOBALS['case'] = $case;
     $GLOBALS['writes'] = $GLOBALS['modes'] = $GLOBALS['removed'] = [];
@@ -99,10 +99,9 @@ foreach (caseKinds([$fault => 'candidate boundary failure'], $fault !== '') as $
             return $GLOBALS['case'] === 'validate-false' ? 1 : 0;
         }
     ]);
-    $results[] = [$caught === $GLOBALS['faults'][$fault], $GLOBALS['events'], $GLOBALS['removed'],
+    $rows[] = [$caught === $GLOBALS['faults'][$fault], $GLOBALS['events'], $GLOBALS['removed'],
         $GLOBALS['allocation'], $GLOBALS['writes'], $GLOBALS['modes'], $validation, $messages];
 }
-echo json_encode($results);
-PHP));
+PHP)));
     }
 }

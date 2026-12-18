@@ -1379,6 +1379,14 @@ callers retain file guards, schema checks, and missing/malformed-data fallbacks.
 
 ## Helper Extraction Rules
 
+Ten media-stack, cgroup, host-statistics, managed-backup, JSON-reader, rsyslog
+and quota suites reuse `testing/outputFixture.php`'s `pmssTestingCaseRowsSource()`
+for case serialization, top-level traversal and JSON output. Setup, tuple bindings,
+fault loops, shims and assertions stay with each suite; four accumulators adopt
+the helper's row name. Runtime LOC delta: 0; test LOC delta: -9; behavior concepts
+delta: 0; duplicated case envelopes: -10. The shared helper and protected harness
+are unchanged. Devbox checks PHP syntax; execution stays on the testing VM/CI.
+
 Web-root lock cleanup, blkio selection, iptables input, rTorrent readiness and mdadm
 root-input fixtures use `FunctionObservationTestCase::pmssObservationFunctionsFixture()`
 for imports, caller setup and ordered exports. Embedded PHP, export order, warning
