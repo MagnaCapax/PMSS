@@ -28,26 +28,44 @@ class RepoTemplateTest extends TestCase
         $this->pmssAssertMessagesContain($logs, 'reusing existing sources');
     }
 
+    /**
+     * What apt itself reads out of a shipped sources template, as "release|component|site" per package index. Nothing is
+     * fetched: apt only parses the file.
+     *
+     * @return string[]
+     */
+    private function aptPackageIndexes(string $template): array
+    {
+        if (!is_executable('/usr/bin/apt-get')) throw new SkipTest('apt-get is not installed on this machine, so apt does not read the template here');
+        $dir = $this->pmssMakeTempDir('pmss-apt-targets-');
+        foreach (['parts', 'lists/partial', 'cache'] as $sub) $this->pmssEnsureDir($dir.'/'.$sub);
+        $this->pmssWriteFile($dir.'/sources.list', $this->pmssReadRepoFile($template));
+        $run = $this->pmssExecArgvCommand(['/usr/bin/apt-get', 'indextargets', '--no-release-info', '--format', '$(RELEASE)|$(COMPONENT)|$(SITE)|$(CREATED_BY)',
+            '-o', 'Dir::Etc::sourcelist='.$dir.'/sources.list', '-o', 'Dir::Etc::sourceparts='.$dir.'/parts',
+            '-o', 'Dir::State::lists='.$dir.'/lists', '-o', 'Dir::Cache='.$dir.'/cache'], [], '2>&1');
+        $this->assertSame(0, $run['rc'], $run['output']);
+        $rows = [];
+        foreach ($run['lines'] as $line) {
+            $parts = explode('|', $line) + ['', '', '', ''];
+            if ($parts[3] === 'Packages') $rows[$parts[0].'|'.$parts[1].'|'.$parts[2]] = true;
+        }
+        $this->assertTrue($rows !== [], 'apt found no package index in '.$template.': '.$run['output']);
+        return array_keys($rows);
+    }
+
     public function testShippedTrixieTemplateRetainsExpectedSuitesAndComponents(): void
     {
-        $path = $this->pmssRepoPath(self::TRIXIE_TEMPLATE);
-        $this->assertTrue(is_file($path), 'Expected template.sources.trixie to exist');
-
-        $this->pmssAssertRepoFileContainsAllStrings(self::TRIXIE_TEMPLATE, [
-            'non-free-firmware' => 'Expected trixie repo template to include non-free-firmware',
-            'trixie-security' => 'Expected trixie template to include security pocket',
-            'trixie-updates' => 'Expected trixie template to include updates pocket',
-            'trixie-backports' => 'Expected trixie template to include backports pocket',
-            ' trixie ' => 'Expected trixie template to reference the trixie suite',
-        ]);
+        $rows = $this->aptPackageIndexes(self::TRIXIE_TEMPLATE);
+        foreach (['trixie|non-free-firmware', 'trixie|main', 'trixie-security|main', 'trixie-updates|main', 'trixie-backports|main'] as $expected) {
+            $this->assertTrue(count(preg_grep('~^'.preg_quote($expected, '~').'\|~', $rows)) >= 1, 'apt reads no '.$expected.' index from the trixie template: '.implode(' ', $rows));
+        }
     }
 
     public function testShippedBullseyeTemplateUsesArchivedSecurityPocket(): void
     {
         // The live security mirror keeps a frozen bullseye-security index but no longer serves its packages.
-        $this->pmssAssertRepoFileContainsAndOmitsStrings(self::BULLSEYE_TEMPLATE, [
-            'deb http://archive.debian.org/debian-security bullseye-security ' => 'Expected bullseye template to take the security pocket from archive.debian.org',
-            'deb-src http://archive.debian.org/debian-security bullseye-security ' => 'Expected bullseye template to take the security sources from archive.debian.org',
-        ], ['security.debian.org/debian-security bullseye-security' => 'Expected bullseye template not to reference the live security mirror']);
+        $rows = $this->aptPackageIndexes(self::BULLSEYE_TEMPLATE);
+        $this->assertTrue(in_array('bullseye-security|main|http://archive.debian.org/debian-security', $rows, true), implode(' ', $rows));
+        $this->assertSame([], array_values(preg_grep('~security\.debian\.org~', $rows)), 'the live security mirror is not used for bullseye');
     }
 }

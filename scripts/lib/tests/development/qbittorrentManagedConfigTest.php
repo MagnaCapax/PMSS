@@ -251,6 +251,8 @@ class QbittorrentManagedConfigTest extends TestCase
 
     public function testNewAccountTemplateListensOnIpv4Only(): void
     {
-        $this->pmssAssertRepoFileMatches('etc/seedbox/config/template.qbittorrent.conf', '/^\[BitTorrent\]$[^\[]*^Session\\\\InterfaceAddress=0\.0\.0\.0$/ms');
+        // The updater's own config reader decides what the new account's [BitTorrent] section holds.
+        $values = \pmssQbittorrentConfigValues($this->pmssReadRepoFile('etc/seedbox/config/template.qbittorrent.conf'));
+        $this->assertSame('0.0.0.0', $values['BitTorrent']['Session\\InterfaceAddress'] ?? null);
     }
 }

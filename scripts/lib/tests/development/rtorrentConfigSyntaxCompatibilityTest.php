@@ -3,11 +3,19 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/portManager.php';
+require_once dirname(__DIR__, 2).'/rtorrent/legacyDirectives.php';
 
 class rtorrentConfigSyntaxCompatibilityTest extends TestCase
 {
+    /** Lines the updater's own legacy-directive rewrite would change or drop: the removed schedule, schedule_remove and execute aliases and the other historical keys. */
+    private function legacyLines(string $content): array
+    {
+        $lines = static function (string $text): array { return preg_split('/\r\n|\r|\n/', $text); };
+        return array_values(array_diff($lines($content), $lines(\pmssRtorrentNormalizeLegacyTemplate($content))));
+    }
+
     /**
-     * PMSS-owned rTorrent config files must avoid commands removed in 0.15.x.
+     * PMSS-owned rTorrent config files must avoid commands removed in 0.15.x: the updater's legacy rewrite finds nothing in them to change.
      */
     public function testPmssRtorrentConfigsAvoidRemovedSchedulerAndExecuteAliases(): void
     {
@@ -16,19 +24,7 @@ class rtorrentConfigSyntaxCompatibilityTest extends TestCase
             'etc/skel/.rtorrent.rc',
             'etc/skel/.rtorrent.rc.custom',
         ] as $relativePath) {
-            $content = $this->pmssReadRepoFile($relativePath);
-            $forbiddenPatterns = [
-                '/^\s*schedule\s*=/m' => 'schedule',
-                '/^\s*schedule_remove\s*=/m' => 'schedule_remove',
-                '/^\s*execute\s*=/m' => 'execute',
-            ];
-
-            foreach ($forbiddenPatterns as $pattern => $label) {
-                $this->assertTrue(
-                    preg_match($pattern, $content) !== 1,
-                    $relativePath.' still uses removed rTorrent command alias '.$label
-                );
-            }
+            $this->assertSame([], $this->legacyLines($this->pmssReadRepoFile($relativePath)), $relativePath.' still carries a removed rTorrent directive');
         }
     }
 
@@ -97,9 +93,9 @@ class rtorrentConfigSyntaxCompatibilityTest extends TestCase
     /** Removed cascading groups must never prevent a 0.16.26 startup. */
     public function testSkeletonRtorrentCustomConfigGuardsEveryCriticalLogGroup(): void
     {
-        $content = $this->pmssAssertRepoFileContainsAndOmitsStrings('etc/skel/.rtorrent.rc.custom', [
+        // That no bare critical group is left is checked by running the rc preflight over this file: TorrentClientsRcPreflightTest.
+        $this->pmssAssertRepoFileContainsAllStrings('etc/skel/.rtorrent.rc.custom', [
             'catch = {"log.add_output=storage_critical,rtorrent.log"}', 'catch = {"log.add_output=socket_critical,rtorrent.log"}']);
-        $this->assertSame(0, preg_match('/^\s*log\.add_output\s*=\s*["\']?[a-z0-9_]+_critical\b/im', $content));
     }
 
     /**
@@ -124,15 +120,6 @@ class rtorrentConfigSyntaxCompatibilityTest extends TestCase
     public function testSkeletonRtorrentConfigAvoidsRemovedAndDeprecatedLegacyOptions(): void
     {
         $content = $this->pmssReadRepoFile('etc/skel/.rtorrent.rc');
-        $forbiddenLines = [
-            'umask = 0002',
-            'use_udp_trackers = yes',
-            'hash_interval = 300',
-            'hash_max_tries = 2',
-            'tracker_numwant = -1',
-            'port_range = 50000-60000',
-            'check_hash = no',
-        ];
         $requiredLines = [
             'trackers.numwant.set = -1',
             'trackers.use_udp.set = yes',
@@ -140,7 +127,7 @@ class rtorrentConfigSyntaxCompatibilityTest extends TestCase
             'pieces.hash.on_completion.set = no',
         ];
 
-        $this->assertStringContainsAndOmitsStrings([], $forbiddenLines, $content, 'Skeleton still ships legacy line ');
+        $this->assertSame([], $this->legacyLines($content), 'Skeleton still ships a legacy directive');
         $this->assertStringContainsAllStrings($requiredLines, $content, 'Skeleton is missing modern line ');
     }
 
