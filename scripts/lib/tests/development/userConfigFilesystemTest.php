@@ -2,10 +2,13 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../fixtures/MiniMachineCaseTrait.php';
 require_once dirname(__DIR__, 2).'/runtime.php';
 
 class UserConfigFilesystemTest extends TestCase
 {
+    use MiniMachineCaseTrait;
+
     public function testReadSerializedArrayFileReturnsArrayForValidPayload(): void
     {
         $path = $this->pmssMakeTempDir('pmss-user-config-fs-', 0700).'/resources.serialized';
@@ -169,16 +172,40 @@ class UserConfigFilesystemTest extends TestCase
         $this->assertSame('700', $this->pmssModeOctal($root.'/narrowed'));
     }
 
-    public function testRuntimeCreationLiteralsAgreeWithTheSweepOwnerOfTheirPath(): void
+    /** The mode of a path as a fresh mini machine has it after the command ran (the command's own output and errors are dropped). */
+    private function modeAfter(array $argv, string $path): string
     {
-        // Paths on pmssCheckDirectoriesRequiredDirectories() are swept to 0700, so their creators ask for 0700.
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/cron/trafficLimits.php', ["pmssDirEnsureExists('/var/run/pmss/trafficLimits', 0700)"]);
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/cron/systemStatsLog.php', ['pmssDirEnsureExists($logDir, 0700);']);
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/cron/checkRtorrent.php', ['pmssDirEnsureExists($stateDir, 0700)']);
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/network/fireqosApply.php', ['pmssDirEnsureExists(dirname($logPath), 0700)']);
-        $this->pmssAssertRepoFileContainsAllStrings('scripts/lib/wireguard.php', ['pmssDirEnsureExists($configDir, 0700);']);
+        $m = $this->miniMachine(false);
+        $m->mkdir('/var/lib/pmss');
+        $quoted = implode(' ', array_map('escapeshellarg', $argv));
+        // The lock helper creates /run/pmss itself (0755, ADR 0049) before a cron reaches its own directory call: the locks go elsewhere here,
+        // so what is read is the mode the command's own call creates.
+        $run = $m->run(['sh', '-c', 'PMSS_RUNTIME_LOCK_DIR=/run/locks-fixture '.$quoted.' >/dev/null 2>&1; stat -c %a '.escapeshellarg($path).' 2>&1']);
+        return $run['output'];
     }
 
+    public function testRuntimeCreationLiteralsAgreeWithTheSweepOwnerOfTheirPath(): void
+    {
+        // The hourly sweep sets every path of its list to one mode. A command that creates such a path with another mode makes the path
+        // change mode each hour, so each creator, run on a fresh machine, must leave its path in the mode the sweep leaves it in.
+        $paths = ['/var/run/pmss/trafficLimits', '/var/log/pmss', '/var/run/pmss'];
+        $sweep = [];
+        foreach ($paths as $path) {
+            $sweep[$path] = $this->modeAfter(['php', '/scripts/cron/checkDirectories.php'], $path);
+        }
+        $this->assertSame(['/var/run/pmss/trafficLimits' => '700', '/var/log/pmss' => '700', '/var/run/pmss' => '700'], $sweep, 'the sweep did not run to its end');
+        foreach ([
+            'traffic limits cron' => [['php', '/scripts/cron/trafficLimits.php'], '/var/run/pmss/trafficLimits'],
+            'system stats cron' => [['php', '/scripts/cron/systemStatsLog.php'], '/var/log/pmss'],
+            'rtorrent check cron' => [['php', '/scripts/cron/checkRtorrent.php'], '/var/run/pmss'],
+            'shaping policy publisher' => [['php', '-r', 'require "/scripts/lib/network/fireqosApply.php"; networkApplyFireqos("policy");'], '/var/log/pmss'],
+        ] as $label => [$argv, $path]) {
+            $mode = $this->modeAfter($argv, $path);
+            $this->assertSame($sweep[$path], $mode, $label.' creates '.$path.' as '.$mode.', the sweep as '.$sweep[$path]);
+        }
+        // WireGuard's directory holds the private key and is on no sweep list: it must be created closed.
+        $this->assertSame('700', $this->modeAfter(['php', '-r', 'require "/scripts/lib/wireguard.php"; pmssWireguardConfigure();'], '/etc/wireguard'), 'the WireGuard directory is not private');
+    }
     public function testRequiredFileRejectsNulBytePathBeforeFilesystemCall(): void
     {
         $path = $this->pmssWriteFile($this->pmssMakeTempDir('pmss-user-config-fs-', 0700).'/defaults.conf', "enabled = yes\n");
