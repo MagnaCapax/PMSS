@@ -3323,6 +3323,15 @@ Runtime LOC delta: 0; concepts delta: 0; no behavior lock added. The net-negativ
 objective remains unmet. This record changes documentation only; cooling-period
 files and the protected harness remain untouched. Tests stay on the testing VM/CI.
 
+The 2026-12-18 recheck also inspected rTorrent configuration, live/host statistics,
+resource/traffic report rendering and Python/pinned-artifact installers. Link-speed
+observers retain distinct contracts: MOTD accepts signed sysfs text and preserves
+ethtool's unit label, while `network/linkSpeed.php` parses bounded unsigned integer
+Mbps and suppresses host fallback when a sysfs fixture is supplied. The broader
+survey again reached ADR 0056's frozen pipeline boundary before implementation.
+The architectural stop leaves runtime LOC delta 0, concepts delta 0 and no new
+behavior lock; the requested simplification remains unmet.
+
 Cleanup fixtures compare complete expected batches built from caller-owned case tables;
 strict equality covers row count, order, fault identity, leaks and operation traces.
 File-acquisition, pipe read/retry and live-stat ring fixtures use the same batches;
