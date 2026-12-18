@@ -43,7 +43,7 @@ function pmssAptRunClean(?callable $logger = null, ?callable $runner = null): bo
             $output = [];
             $rc = 1;
             // A failed execution cannot certify cleanup even if an exit status was supplied.
-            if (@exec(pmssAptDpkgEnvPrefix().' apt-get clean 2>&1', $output, $rc) === false) {
+            if (!is_string(@exec(pmssAptDpkgEnvPrefix().' apt-get clean 2>&1', $output, $rc))) {
                 $log('[WARN] apt-get clean execution failed; treating as failure');
                 return false;
             }
@@ -61,7 +61,8 @@ function pmssAptRunClean(?callable $logger = null, ?callable $runner = null): bo
     }
 
     $rcRaw = is_array($result) && array_key_exists('rc', $result) ? $result['rc'] : null;
-    if (!is_int($rcRaw) && !(is_string($rcRaw) && preg_match('/^-?[0-9]+$/', $rcRaw) === 1)) {
+    // Validate the entire status string; a trailing newline must not certify cleanup.
+    if (!is_int($rcRaw) && !(is_string($rcRaw) && preg_match('/^-?[0-9]+\z/', $rcRaw) === 1)) {
         $log('[WARN] apt-get clean runner returned invalid rc; treating as failure');
         return false;
     }

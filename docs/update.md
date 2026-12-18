@@ -526,6 +526,14 @@ Valid query bytes, first-line selection, name normalization and cache behavior
 remain unchanged. `PackageStateExecutionSafetyTest` intercepts all package
 commands; execution stays on the testing machine, with changed-file PHP lint here.
 
+APT cache cleanup likewise requires a string native execution result. Custom
+runner exit codes retain integer and signed decimal-string support, but the
+entire string must match: a trailing newline cannot become a successful zero
+after integer conversion. Invalid evidence uses the existing warning and `false`
+result. Valid command bytes, status handling and fail-soft exceptions remain
+unchanged. `AptCleanResultSafetyTest` intercepts execution for these cases;
+tests run on the testing machine, with changed-file PHP syntax checks here.
+
 Package recovery and package installation are hard invariants: after lock
 acquisition and fatal preflight checks, update-step2 must repair interrupted
 dpkg configuration before any warning-only probes or other orchestrator steps
