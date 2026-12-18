@@ -2,6 +2,7 @@
 /** Verify native exit-status evidence in scripts/lib/runtime/commandProcess.php with memory-only process shims. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
 class RuntimeProcessCloseResultSafetyTest extends TextContainerTestCase
@@ -41,13 +42,11 @@ PHP));
     public function testCloseFaultsPreserveThrowableIdentity(): void
     {
         $this->assertSame(array_fill(0, 2, [null, true, false, ['close']]), $this->pmssRunInlinePhpJson(
-            $this->fixture().<<<'PHP'
-$rows = [];
+            $this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([\RuntimeException::class, \Error::class] as $type) {
     $rows[] = closeObserve(null, ['exitcode' => 0], new $type('close fault'));
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Reuse process-fixture ownership and fault capture; no native child is launched or signalled. */

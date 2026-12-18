@@ -2,6 +2,7 @@
 /** Verify runtime lock basename scan failures stop before directory setup without host access. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
@@ -12,12 +13,12 @@ final class RuntimeLockBasenameMatcherSafetyTest extends InputObservationTestCas
         $this->assertSame(array_fill(0, 6, [null, 'Unsafe runtime lock basename', ['match']]),
             $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $GLOBALS['matchResult'] = false;
-$rows = [];
+PHP
+            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['job.lock', '/job.lock', ' spaced.lock ', "bad\nlock", "bad\rlock", "bad\0lock"] as $name) {
     $rows[] = lockPathObserve($name);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testOnlyNativeNoMatchCanAuthorizeDirectorySetup(): void
@@ -42,11 +43,9 @@ PHP));
         $expected = [];
         foreach ($cases as $name) $expected[] = ['/fixture/locks/'.ltrim($name, '/'), null, ['match', 'root']];
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture()
-            .'$names = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
+            .'$names = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($names as $name) $rows[] = lockPathObserve($name);
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testInvalidNamesRetainTheirRejectionAndShortCircuitOrder(): void
@@ -54,14 +53,12 @@ PHP));
         // Lexically refused names never reach PCRE; control bytes reach it but never reach the root.
         $expected = array_merge(array_fill(0, 9, [null, 'Unsafe runtime lock basename', []]),
             array_fill(0, 6, [null, 'Unsafe runtime lock basename', ['match']]));
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['', '/', '////', '.', '..', '/..', '../job.lock', 'a/b', 'job.lock/',
     "\njob.lock", "job.lock\n", "\rjob.lock", "job.lock\r", "\0job.lock", "job.lock\0"] as $name) {
     $rows[] = lockPathObserve($name);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testObservationThrowablesRetainIdentityAndStopLaterProbes(): void

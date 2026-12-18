@@ -2,6 +2,7 @@
 /** Verify size capture shapes in scripts/lib/runtime/values.php without host probes. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
@@ -11,7 +12,8 @@ class RuntimeSizeCaptureSafetyTest extends TextContainerTestCase
     {
         $this->assertSame(array_fill(0, 12, null), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $override = true;
-$rows = [];
+PHP
+            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $offsets = new class extends \ArrayObject {
     public function offsetExists($key): bool { throw new \RuntimeException('Unexpected offset inspection'); }
 };
@@ -19,21 +21,20 @@ foreach ([null, false, true, 1, 1.5, '1M', [], [1 => '1'], [2 => 'M'],
     new \ArrayObject([1 => '1', 2 => 'M']), $offsets, new \stdClass()] as $captures) {
     $rows[] = pmssParseSizeToBytes('1M');
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testMalformedMagnitudeAndUnitFieldsCannotBecomeSizes(): void
     {
         $this->assertSame(array_fill(0, 18, null), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $override = true;
-$rows = [];
+PHP
+            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (\pmssTestingFieldMutations([1 => '1', 2 => 'M'], [1, 2],
     [null, false, true, 0, 1, 1.5, [], ['1'], ['unit' => 'M']]) as [, $captures]) {
     $rows[] = pmssParseSizeToBytes('1M');
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testCaptureContainersAreNeverConvertedOrConsumed(): void
@@ -67,14 +68,12 @@ PHP));
 
     public function testMatcherThrowablesRetainTheirIdentity(): void
     {
-        $this->assertSame([true, true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame([true, true], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([new \RuntimeException('matcher fault'), new \Error('matcher fault')] as $fault) {
     [, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssParseSizeToBytes', ['1M']);
     $rows[] = $caught === $fault;
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Replace captures after native success; preserve the real parser and warning promotion. */

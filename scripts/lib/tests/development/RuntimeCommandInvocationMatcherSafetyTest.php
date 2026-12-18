@@ -2,6 +2,7 @@
 /** Verify shell invocation matcher evidence in scripts/lib/runtime/commandEnvironment.php without launching commands. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 final class RuntimeCommandInvocationMatcherSafetyTest extends InputObservationTestCase
@@ -16,8 +17,7 @@ final class RuntimeCommandInvocationMatcherSafetyTest extends InputObservationTe
                 if ($phase === 'path') $expected[] = $this->invocation('printf ok', '');
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['compound', 'assignment', 'path'] as $phase) {
     // Keep populated assignment captures on refusal; neither truthiness nor captures establish success.
     foreach ([false, null, true, '0', '1', 0.0, 1.0, -1, 2, [], [0], new \stdClass(), 'unknown'] as $result) {
@@ -28,8 +28,7 @@ foreach (['compound', 'assignment', 'path'] as $phase) {
         if ($phase === 'path') $rows[] = pmssCommandBashInvocation('printf ok');
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testNativeMatchersRetainExactCommandAndExportBytes(): void
@@ -43,8 +42,7 @@ PHP));
         $expected[] = $this->invocation('exec apt-get update', "PATH='/fixture/bin' ".$this->aptEnvironment());
         $expected[] = $this->invocation('PATH=/existing exec apt-get update');
         $expected[] = $this->invocation('printf ok', "PATH='/fixture/bin'");
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['apt-get update', 'A=1 B=2 dpkg --configure -a', 'DEBIAN_FRONTEND=readline apt update',
     'apt-get update | cat', 'apt-get update; printf done', 'apt-get update && printf done',
     'apt-get update || printf failed', 'printf ok'] as $command) $rows[] = pmssCommandBashInvocation($command);
@@ -52,8 +50,7 @@ $GLOBALS['path'] = '/fixture/bin';
 foreach (['apt-get update', 'PATH=/existing apt-get update', 'printf ok'] as $command) {
     $rows[] = pmssCommandBashInvocation($command);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testAbsentPathAndCompoundCommandsRetainShortCircuitOrder(): void
@@ -61,16 +58,14 @@ PHP));
         $this->assertSame([['apt', 'compound', 'assignment', 'getenv', 'locks'],
             ['apt', 'compound', 'assignment', 'getenv', 'locks'],
             ['apt', 'compound', 'getenv', 'path', 'locks'], ['apt', 'getenv', 'path', 'locks']],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[false, 'apt-get update'], ['', 'apt-get update'],
     ['/fixture/bin', 'apt-get update | cat'], ['/fixture/bin', 'printf ok']] as [$path, $command]) {
     $GLOBALS['events'] = [];
     pmssCommandBashInvocation($command);
     $rows[] = $GLOBALS['events'];
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testMatcherThrowablesRetainIdentityAndStopLaterWork(): void

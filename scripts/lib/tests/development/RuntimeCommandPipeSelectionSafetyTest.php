@@ -2,6 +2,7 @@
 /** Verify selection integrity in scripts/lib/runtime/commandPipes.php using memory-only observations. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/RuntimeCommandPipeTestCase.php';
 
 class RuntimeCommandPipeSelectionSafetyTest extends RuntimeCommandPipeTestCase
@@ -90,8 +91,7 @@ function stream_select(&$read, &$write, &$except, $seconds, $microseconds) {
 }
 function fread($stream, $length) { return ++$GLOBALS['reads'] === 1 ? "shared\0bytes" : ''; }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', 'CommandPipeAliasFixture').<<<'PHP'
-$rows = [];
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', 'CommandPipeAliasFixture').FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([1, 2] as $ready) {
     $reads = $polls = 0;
     $stream = \fopen('php://memory', 'w+');
@@ -100,7 +100,6 @@ foreach ([1, 2] as $ready) {
         $rows[] = [$result, $reads, $polls, is_resource($stream), ftell($stream)];
     } finally { \fclose($stream); }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

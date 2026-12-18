@@ -2,6 +2,7 @@
 /** Verify identity probe evidence in scripts/lib/runtime/commandDiagnostics.php without host observations. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
 class RuntimeForkDiagnosticsIdentitySafetyTest extends TextContainerTestCase
@@ -36,15 +37,13 @@ PHP));
 
     public function testMissingProbesKeepOmittedFieldsAndProbeOrder(): void
     {
-        $rows = $this->observe(<<<'PHP'
-$rows = [];
+        $rows = $this->observe(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 for ($mask = 0; $mask < 8; ++$mask) {
     $available = [];
     foreach (['getmypid', 'posix_geteuid', 'posix_getuid'] as $index => $probe) $available[$probe] = (bool) ($mask & (1 << $index));
     $rows[] = collect(['getmypid' => 17, 'posix_geteuid' => 0, 'posix_getuid' => 23], $available);
 }
-echo json_encode($rows);
-PHP
+PHP)
         );
         foreach ($rows as $mask => $actual) {
             $this->assertSame($this->expected(['getmypid' => $mask & 1 ? '17' : null,
@@ -54,16 +53,14 @@ PHP
 
     public function testProbeFaultsRetainIdentityBeforeLoggingOrHostReads(): void
     {
-        $rows = $this->observe(<<<'PHP'
-$rows = [];
+        $rows = $this->observe(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([\RuntimeException::class, \Error::class] as $kind) foreach (['getmypid', 'posix_geteuid', 'posix_getuid'] as $probe) {
     $failure = new $kind('identity probe fault');
     $GLOBALS['faults'] = [$probe => $failure];
     [, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\collect', [['getmypid' => 17, 'posix_geteuid' => 0, 'posix_getuid' => 23]]);
     $rows[] = [$caught === $failure, $GLOBALS['logs'], $GLOBALS['events']];
 }
-echo json_encode($rows);
-PHP
+PHP)
         );
         $events = [];
         foreach ($rows as $index => [$same, $logs, $actualEvents]) {

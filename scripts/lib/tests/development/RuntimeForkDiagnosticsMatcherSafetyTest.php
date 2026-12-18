@@ -2,6 +2,7 @@
 /** Verify native extraction evidence in scripts/lib/runtime/commandDiagnostics.php without host probes. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
@@ -19,15 +20,13 @@ class RuntimeForkDiagnosticsMatcherSafetyTest extends LibraryFixtureTestCase
 
     public function testMalformedMatchResultsCannotPublishPlausibleOrAbsentCaptures(): void
     {
-        $rows = $this->observe(<<<'PHP'
-$rows = [];
+        $rows = $this->observe(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['native', 'empty', 'missing'] as $captures) {
     foreach ([false, null, true, 0, -1, 2, 1.0, '1', '', [], [1], INF, NAN] as $evidence) {
         foreach ($targets as $target) $rows[] = [$target, collect($target, $evidence, $captures)];
     }
 }
-echo json_encode($rows);
-PHP
+PHP)
         );
         foreach ($rows as [$target, $logs]) {
             $expected = array_map(static function ($line) use ($target) {
@@ -50,15 +49,15 @@ PHP
     {
         $rows = $this->observe(<<<'PHP'
 set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
-$rows = [];
+PHP
+            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 // Even successful extraction must supply a text counter; preserve independent valid fields.
 foreach ([null, false, 0, 1, 1.0, '', '12', [], [0 => 'match'], [1 => null],
     [1 => false], [1 => 12], [1 => 1.0], [1 => []], [1 => ['12']]] as $captures) {
     $GLOBALS['captureOverride'] = $captures;
     foreach ($targets as $target) $rows[] = [$target, collect($target, 1)];
 }
-echo json_encode($rows);
-PHP
+PHP)
         );
         foreach ($rows as [$target, $logs]) {
             $expected = array_map(static function ($line) use ($target) {
@@ -87,14 +86,12 @@ PHP, ['$targets'])
 
     public function testMatcherThrowablesRetainTheirIdentity(): void
     {
-        $this->assertSame(array_fill(0, 2 * count(self::TOKENS), true), $this->observe(<<<'PHP'
-$rows = [];
+        $this->assertSame(array_fill(0, 2 * count(self::TOKENS), true), $this->observe(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([new \RuntimeException('match fault'), new \Error('match fault')] as $fault) foreach ($targets as $target) {
     try { collect($target, 1); $rows[] = false; }
     catch (\Throwable $caught) { $rows[] = $caught === $fault; }
 }
-echo json_encode($rows);
-PHP
+PHP)
         ));
     }
 

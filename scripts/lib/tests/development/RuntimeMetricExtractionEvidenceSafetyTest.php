@@ -2,6 +2,7 @@
 /** Verify native extraction counts in runtime/ioping.php and runtime/systemdProperties.php without host probes. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
@@ -68,8 +69,7 @@ PHP));
 
     public function testExtractionThrowablesRetainTheirIdentity(): void
     {
-        $this->assertSame(array_fill(0, 6, true), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame(array_fill(0, 6, true), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([new \RuntimeException('extraction fault'), new \Error('extraction fault')] as $fault) {
     foreach (['pmssIopingSamplesMsFromOutput' => ['time=1 ms'], 'pmssSystemdTimeSpanUsec' => ['1s'],
         'pmssSystemdCpuQuotaPercent' => [['CPUQuotaPerSecUSec' => '1s']]] as $function => $arguments) {
@@ -77,8 +77,7 @@ foreach ([new \RuntimeException('extraction fault'), new \Error('extraction faul
         $rows[] = $caught === $fault;
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Intercept only extraction; syntax matching, numeric parsing and capture generation stay native. */

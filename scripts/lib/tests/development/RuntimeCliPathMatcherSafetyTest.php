@@ -2,6 +2,7 @@
 /** Verify CLI entrypoint path matcher evidence without filesystem access or script execution. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
@@ -50,11 +51,9 @@ PHP));
         ];
         $expected = [];
         foreach ($cases as [, $valid, $events]) $expected[] = [$valid, $events];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$paths = '.var_export(array_column($cases, 0), true).';'.<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$paths = '.var_export(array_column($cases, 0), true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($paths as $path) $rows[] = operationObserve(__NAMESPACE__.'\\pmssCliEntrypointRelativePathIsSafe', [$path]);
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testNativeNoMatchRetainsResolvedPathBytesAndProbeOrder(): void
@@ -73,15 +72,13 @@ PHP));
     public function testMatcherThrowablesRetainIdentityAndStopLaterProbes(): void
     {
         $this->assertSame(array_fill(0, 4, [null, true, ['match']]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['pmssCliEntrypointRelativePathIsSafe', 'pmssCliEntrypointScriptResolve'] as $function) {
     $arguments = $function === 'pmssCliEntrypointScriptResolve'
         ? ['/fixture/base', 'util/target.php'] : ['util/target.php'];
     array_push($rows, ...operationFaultRows(['match' => 'path matcher fault'], __NAMESPACE__.'\\'.$function, $arguments));
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Intercept scripts/lib/runtime/cli.php matching and resolution; use the real lexical path rules. */

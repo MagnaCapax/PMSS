@@ -1,5 +1,17 @@
 # Refactoring Guidelines
 
+The next 2026-12-18 DRY inventory examined 5,624 tracked paths and compared
+2,560 first-party source files, including extensionless commands, JavaScript and
+shell sources. Fifteen runtime matcher, capture, diagnostic and command-pipe
+suites reuse `FunctionObservationTestCase::pmssObservationRowsSource()` for
+34 more row-collection/JSON envelopes. Setup prefixes retain their original
+position; specialized result projections and JSON flags stay local. Source-only
+reconstruction matches all fifteen original files byte-for-byte after expanding
+the helper and removing its added import. Runtime LOC delta: 0; test LOC delta:
+-37; behavior concepts delta: 0; duplicated envelope sites: -34. The shared
+helper, protected harness and cooling-period files are unchanged. Devbox checks
+changed-file PHP syntax; test execution remains on the testing VM/CI.
+
 The whole-tree DRY scan on 2026-12-18 inventoried 5,622 tracked paths and
 compared 2,529 source files, including extensionless commands. Fifteen filesystem
 observation suites now share `FunctionObservationTestCase::pmssObservationRowsSource()`
