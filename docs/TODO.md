@@ -432,6 +432,14 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   now locks both shapes, including empty and literal-zero compatibility.
   Correcting the discriminator changes stdout and requires a separate behavior
   change under ADRs 0178/0189; this is a prerequisite, not a refactor to conceal.
+  The 2026-12-18 mode-3 recheck also traced mounted-device output:
+  `storageBenchmarkHomeDeviceRunTests()` publishes `home-device-randread-4k`,
+  `home-device-seqread-1M` and the unavailable-fio `home-device-seqread-dd`
+  fallback, while the saved device table recognizes none of those names.
+  Include these rows in the presentation decision before sharing live and saved
+  dispatch. The architectural stop applies: no runtime or test edits, runtime
+  LOC delta 0, concepts delta 0, no new behavior lock; simplification remains
+  unmet. Only this backlog record changed; tests remain on the testing VM/CI.
 - [ ] Establish the compatibility scope of `PmssUserStatsProcessor::spawnWorkers()`
   before removing detached processing. `ResourceStatsProcessor` and
   `TrafficStatsProcessor` select inline processing, while their shared base still
