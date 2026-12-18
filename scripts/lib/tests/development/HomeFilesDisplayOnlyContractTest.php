@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../fixtures/MiniMachineCaseTrait.php';
 require_once __DIR__.'/../../user/homeMarkerRegistry.php';
 
 /**
@@ -15,6 +16,8 @@ require_once __DIR__.'/../../user/homeMarkerRegistry.php';
  */
 class HomeFilesDisplayOnlyContractTest extends TestCase
 {
+    use MiniMachineCaseTrait;
+
     private const WATCHED = [
         '.bonus', '.bonusTraffic', '.bonusQuota', '.billingId', '.billingServiceId', '.billingClientId', '.notifyEmail',
         '.trafficLimit', '.trafficData', '.trafficDataLocal', '.trafficDataIngress', '.torrentThrottle', '.throttle',
@@ -133,21 +136,80 @@ class HomeFilesDisplayOnlyContractTest extends TestCase
         $this->assertFalse($store->setValue('fixtur02', 'bonusPercent', 10));
     }
 
+    /** A machine whose account has put a decoy of every watched setting in its home, with the true values in the root stores. */
+    private function machineWithDecoys(): MiniMachine
+    {
+        $m = $this->miniMachine();
+        $m->account('fixtur01', 1001);
+        $decoys = ['.bonus' => "100\n", '.bonusTraffic' => "999\n", '.trafficLimit' => "999\n", '.torrentThrottle' => "77\n", '.throttle' => "999\n",
+            '.delugeWebPort' => "1111\n", '.notifyEmail' => "decoy@example.invalid\n",
+            '.quota' => "Disk quotas for user fixtur01 (uid 1001):\n  Filesystem  space  quota  limit  grace  files  quota  limit  grace\n  /dev/md0  9000M*  4000M  5000M  120  0  0\n",
+            '.trafficData' => serialize(['raw' => ['month' => 99999999.0]])];
+        foreach ($decoys as $name => $content) {
+            $m->put('/home/fixtur01/'.$name, $content);
+        }
+        $m->owner('/home/fixtur01', 1001, 1001, true);
+        $m->mkdir('/var/lib/pmss');
+        $m->mkdir('/var/log/pmss');
+        $m->mkdir('/run/pmss/locks', 0700);
+        $m->put('/etc/seedbox/config/users/fixtur01.json', json_encode(['RAM' => 1024, 'IOWeight' => 400, 'CPUWeight' => 200, 'bonusPercent' => 50,
+            'bonusTrafficGiB' => 5, 'uploadThrottleKib' => 500, 'notificationEmail' => 'store@example.invalid'])."\n", 0600);
+        return $m;
+    }
+
     public function testSettingReadersUseRootStores(): void
     {
-        $readers = [
-            'scripts/lib/cgroup/bfqPolicy.php' => "\$config['bonusPercent']",
-            'scripts/cron/cgroupBonusCpuWeightApply.php' => 'pmssUserBonusPercentFromConfig($json)',
-            'scripts/cron/trafficLimits.php' => 'pmssTrafficLimitRootStateRead($thisUser, $userConfigStore)',
-            'scripts/lib/user/traffic.php' => "getInt(\$username, 'uploadThrottleKib')",
-            'scripts/lib/network/fireqos.php' => '$limitStateDir."/{$username}.enabled"',
-            'scripts/lib/nginxConfig/userConfigsGenerate.php' => "\$runtimePortDir.'/deluge-web-'.\$user",
-            'scripts/lib/user/userConfigStore.php' => "\$payload['notificationEmail']",
-            'scripts/lib/lighttpd/watchdogQuotaProbe.php' => 'pmssQuotaRootCopyPath($username)',
-            'scripts/lib/user/resourcesListModel.php' => 'pmssTrafficStatsPath($user)',
-        ];
-        foreach ($readers as $path => $needle) {
-            $this->assertStringContainsString($needle, $this->pmssReadRepoExecutableSource($path), $path);
-        }
+        // The account can write every file in its home. Each root reader is run with a decoy of its setting in the home and the true
+        // value in its root store; each must answer with the store's value (ADR 0213).
+        $m = $this->machineWithDecoys();
+        $run = $this->phpIn($m, <<<'CODE'
+require_once "/scripts/lib/user/traffic.php"; require_once "/scripts/lib/user/trafficLimit.php"; require_once "/scripts/lib/network/fireqos.php";
+require_once "/scripts/lib/user/userConfigStore.php"; require_once "/scripts/lib/user/resourcesListModel.php"; require_once "/scripts/lib/quotaSnapshot.php";
+require_once "/scripts/lib/lighttpd/watchdogQuotaProbe.php"; require_once "/scripts/lib/nginxConfig/userConfigsGenerate.php"; require_once "/scripts/lib/traffic/storage.php";
+function rootFile($path, $content) { pmssDirEnsureExists(dirname($path), 0700); file_put_contents($path, $content); chmod($path, 0600); }
+rootFile("/etc/seedbox/runtime/trafficLimits/fixtur01", "10\n");
+rootFile("/var/run/pmss/trafficLimits/fixtur01.enabled", "25\n");
+rootFile("/var/run/pmss/quota/fixtur01", "Disk quotas for user fixtur01 (uid 1001):\n  Filesystem  space  quota  limit  grace  files  quota  limit  grace\n  /dev/md0  1000M  4000M  5000M  120  0  0\n");
+rootFile("/var/run/pmss/trafficStats/fixtur01", serialize(["raw" => ["month" => 2048.0]]));
+rootFile("/etc/seedbox/runtime/ports/deluge-web-fixtur01", "23456\n");
+$store = new UserConfigStore();
+$r = [];
+$r["traffic limit"] = (function ($s) { return [$s["limitGiB"], $s["bonusGiB"], $s["effectiveLimitGiB"]]; })(pmssTrafficLimitRootStateRead("fixtur01", $store));
+$r["upload throttle"] = pmssReadTorrentThrottle("fixtur01");
+$r["shaping cap"] = networkFireqosUserCaps(["throttle" => ["max" => 100]], ["fixtur01"])["fixtur01"]["cap"] ?? null;
+$r["notification email"] = $store->readNotificationEmail("fixtur01");
+$r["quota"] = (function ($s) { return $s === null ? null : $s["usedBytes"] / 1048576; })(pmssLighttpdWatchdogQuotaStateRead("fixtur01", "/home/fixtur01"));
+$r["deluge web port"] = pmssCreateNginxConfigLegacyDelugeWebPort("/etc/seedbox/runtime/ports", "fixtur01");
+$props = array_fill_keys(["MemoryHigh", "MemoryMax", "CPUWeight", "IOWeight", "IOReadBandwidthMax", "IOWriteBandwidthMax", "IOReadIOPSMax", "IOWriteIOPSMax", "TasksMax", "CPUQuotaPerSecUSec"], "");
+$entry = pmssUserResourcesListEntryBuild("fixtur01", ["uid" => 1001], $props, $store->get("fixtur01"));
+$r["resources list"] = [$entry["network_limit_gib"], $entry["network_used_gib"]];
+echo "RESULT ", json_encode($r), "\n";
+CODE
+        );
+        $this->assertSame([
+            'traffic limit' => [10, 5, 15],
+            'upload throttle' => 500,
+            'shaping cap' => 25,
+            'notification email' => 'store@example.invalid',
+            'quota' => 1000,
+            'deluge web port' => 23456,
+            'resources list' => [10, 2],
+        ], $this->resultOf($run), 'a root reader took the value of a file in the home');
+    }
+
+    public function testCgroupWeightCronsReadTheBonusFromTheRootStore(): void
+    {
+        $m = $this->machineWithDecoys();
+        $m->mkdir('/run/pmss/locks', 0700);
+        $m->put('/etc/seedbox/config/users/fixtur01.json', "{\"RAM\": 1024, \"IOWeight\": 400, \"CPUWeight\": 200, \"bonusPercent\": 50}\n", 0600);
+        $m->put('/sys/fs/cgroup/blkio/user.slice/user-1001.slice/blkio.bfq.weight', "100\n");
+        $m->put('/sys/block/sda/queue/scheduler', "mq-deadline [bfq] none\n");
+        $m->standIn('systemctl', 0, "ActiveState=active\nCPUWeight=100\nMemoryMax=4294967296\nMemoryHigh=infinity");
+        $bfq = $m->run(['php', '/scripts/cron/cgroupBfqWeightApply.php']);
+        $this->assertSame(0, $bfq['rc'], 'the bfq weight cron: '.$bfq['output']);
+        $this->assertSame('600', trim((string) $m->read('/sys/fs/cgroup/blkio/user.slice/user-1001.slice/blkio.bfq.weight')), 'the block weight follows a bonus of the home file, not the store');
+        $cpu = $m->run(['php', '/scripts/cron/cgroupBonusCpuWeightApply.php']);
+        $this->assertSame(0, $cpu['rc'], 'the cpu weight cron: '.$cpu['output']);
+        $this->assertSame(['systemctl', 'set-property', 'user-1001.slice', 'CPUWeight=300'], end($cpu['calls']), 'the cpu weight follows a bonus of the home file, not the store');
     }
 }
