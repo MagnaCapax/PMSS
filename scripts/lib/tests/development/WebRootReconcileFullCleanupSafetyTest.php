@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/update/users/webRootReconcile.php';
 
 /** Full-restore staging in scripts/lib/update/users/webRootReconcile.php; intercepted I/O only. */
@@ -97,8 +98,8 @@ function pmssUserWebRootMigrationLog($user, $logger, $message) {
 }
 PHP
             , ['caseObserve', 'caseKinds'])
-            .'$cases = '.var_export($cases, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
-foreach ($cases as [$case, $phases]) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$case, $phases] = $case;
     foreach (caseKinds($phases) as $kind) {
         $GLOBALS['owned'] = $GLOBALS['published'] = false; $GLOBALS['message'] = null;
         $stats = ['files_restored' => 0];
@@ -110,7 +111,6 @@ foreach ($cases as [$case, $phases]) {
         $rows[] = [$result, $GLOBALS['events'], $GLOBALS['owned'], $GLOBALS['published'],
             $GLOBALS['message'], $stats['files_restored'], $caught === $expectedFault];
     }
-}
 PHP)));
     }
 }

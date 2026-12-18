@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 require_once __DIR__.'/../../storageBenchmark.php';
 
@@ -31,9 +32,9 @@ PHP)));
                 [null, 'stop before allocation', [['free', 'df -PB1 '.escapeshellarg($path)
                     .' | awk '.escapeshellarg('NR==2 {print $4}')]]], [true, null, ['segments']]];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$paths = '.var_export($paths, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
-$evidence = 0;
-foreach ($paths as $path) $rows[] = paths($path);
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$evidence = 0;'.\pmssTestingCaseRowsSource($paths, <<<'PHP'
+    $path = $case;
+    $rows[] = paths($path);
 PHP)));
     }
 
@@ -42,11 +43,10 @@ PHP)));
         $paths = ["/fixture\r", "/fixture\n", "/fixture\0", '/fixture'];
         $expected = [];
         foreach ($paths as $path) $expected[] = $this->refusals($path);
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$paths = '.var_export($paths, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
-foreach ($paths as $path) {
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($paths, <<<'PHP'
+    $path = $case;
     $evidence = $path === '/fixture' ? 1 : 'native';
     $rows[] = paths($path, '/dev'.$path);
-}
 PHP)));
     }
 

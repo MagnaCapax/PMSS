@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class RuntimeForkDiagnosticsEntrySafetyTest extends TextContainerTestCase
 {
@@ -53,12 +54,10 @@ PHP));
             // A native false is EOF, including when a shim has later queued data.
             [['17', false, '99'], '1', ['99']],
         ];
-        $rows = $this->observe('$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$entries]) $rows[] = scan($entries);
-echo json_encode($rows);
-PHP
-        );
+        $rows = $this->observe(\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$entries] = $case;
+    $rows[] = scan($entries);
+PHP));
         foreach ($cases as $index => [$entries, $count]) {
             $remaining = $cases[$index][2] ?? [];
             $reads = $remaining === [] ? count($entries) + 1 : 2;

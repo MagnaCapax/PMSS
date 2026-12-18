@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/update/users/webRoot.php';
 
 /** Staging ownership in scripts/lib/update/users/webRoot.php; no real copies or removals. */
@@ -105,8 +106,8 @@ function pmssUserWebRootMigrationLog($user, $logger, $message) {
     observe('log');
 }
 PHP, \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS)
-            .'$cases = '.var_export($cases, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
-foreach ($cases as [$case, $phases]) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$case, $phases] = $case;
     foreach (caseKinds($phases) as $kind) {
         $GLOBALS['case'] = $case;
         $GLOBALS['published'] = false; $GLOBALS['message'] = null;
@@ -115,7 +116,6 @@ foreach ($cases as [$case, $phases]) {
         $rows[] = [$GLOBALS['events'], $GLOBALS['published'], $GLOBALS['message'],
             $caught === ($phases === [] ? null : end($GLOBALS['faults']))];
     }
-}
 PHP)));
     }
 }

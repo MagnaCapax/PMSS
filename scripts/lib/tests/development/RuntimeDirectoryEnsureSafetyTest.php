@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class RuntimeDirectoryEnsureSafetyTest extends InputObservationTestCase
 {
@@ -54,13 +55,10 @@ PHP));
                 [true, [$probe, $mkdir, $probe]], [false, [$probe, $mkdir, $probe]]);
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            $this->fixture().'$inputs = '.var_export($inputs, true).';'.<<<'PHP'
-$rows = [];
-foreach ($inputs as [$presence, $created, $mode]) {
+            $this->fixture().\pmssTestingCaseRowsSource($inputs, <<<'PHP'
+    [$presence, $created, $mode] = $case;
     $rows[] = ensureObserve($presence, $created, ' relative directory/ ', $mode);
-}
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Reject unusable paths before either intercepted filesystem operation. */

@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/resources/show.php';
 
 class ResourceReaderUserInputSafetyTest extends TextContainerTestCase
@@ -51,13 +52,12 @@ PHP));
             $expected[] = [[$accepted ? 'sample' : '', $accepted && $user !== 'fixtur01' ? [$input] : []], $events];
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            $this->readerFixture().'$inputs = '.var_export($inputs, true).';'.<<<'PHP'
-$rows = [];
-foreach ($inputs as $user) $rows[] = operationObserve(static function () use ($stats, $user) {
+            $this->readerFixture().\pmssTestingCaseRowsSource($inputs, <<<'PHP'
+    $user = $case;
+    $rows[] = operationObserve(static function () use ($stats, $user) {
     return [$stats->getData($user, 0), pmssResourceBuildReport('/fixture/stats', [$user])['missing']];
 });
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Intercept all data probes in scripts/lib/resources.php and resources/show.php. */

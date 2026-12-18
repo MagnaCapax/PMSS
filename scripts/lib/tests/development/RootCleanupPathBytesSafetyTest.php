@@ -44,12 +44,10 @@ PHP
     {
         $paths = ['/var/tmp/fixture', 'fixture', './-fixture', '../-fixture', '/var/tmp/-fixture'];
         $this->assertSame(array_map(function ($path) { return [42, $this->directoryEvents($path)]; }, $paths),
-            $this->fixture('$paths = '.var_export($paths, true).';'.<<<'PHP'
-$rows = [];
-foreach ($paths as $path) $rows[] = measure($path, false, true, false, "42\tfixture\n");
-echo json_encode($rows);
-PHP
-        ));
+            $this->fixture(\pmssTestingCaseRowsSource($paths, <<<'PHP'
+    $path = $case;
+    $rows[] = measure($path, false, true, false, "42\tfixture\n");
+PHP)));
     }
 
     /** A file disappearing after classification cannot fall through to a directory command. */

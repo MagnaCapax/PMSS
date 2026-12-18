@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class RuntimeForkDiagnosticsLifetimeSafetyTest extends InputObservationTestCase
 {
@@ -16,14 +17,10 @@ class RuntimeForkDiagnosticsLifetimeSafetyTest extends InputObservationTestCase
             [[null, '99'], 1, 1, ['99']],
             [['17', "\0", '99'], 2, 2, ['99']],
         ];
-        $rows = $this->observe('$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$entries, $retireAt]) {
+        $rows = $this->observe(\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$entries, $retireAt] = $case;
     $rows[] = scan($entries);
-}
-echo json_encode($rows);
-PHP
-        );
+PHP));
         foreach ($cases as $index => [$entries, $retireAt, $reads, $remaining]) {
             $this->assertSame($this->expected('n/a', $reads, false, $remaining), $rows[$index]);
         }
@@ -51,12 +48,10 @@ PHP
     {
         $cases = [[[], '0', 1, []], [['.', '17', '99', '..'], '2', 5, []],
             [['17', false, '99'], '1', 2, ['99']]];
-        $rows = $this->observe('$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$entries]) $rows[] = scan($entries);
-echo json_encode($rows);
-PHP
-        );
+        $rows = $this->observe(\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$entries] = $case;
+    $rows[] = scan($entries);
+PHP));
         foreach ($cases as $index => [$entries, $count, $reads, $remaining]) {
             $this->assertSame($this->expected($count, $reads, true, $remaining), $rows[$index]);
         }

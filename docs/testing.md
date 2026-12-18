@@ -17,6 +17,12 @@ retain their globals; scenarios, assertions and resource lifetimes stay local.
 Production runtime LOC delta: 0; test LOC delta: -44; behavior concepts delta: 0.
 Devbox checks changed-file PHP syntax; execution stays on the testing VM/CI.
 
+Eight more reader, directory, process-scan, cleanup and benchmark suites share
+the case-row assembler for ten exported case loops. Top-level destructuring keeps
+shim globals intact; catalogs, assertions, nested fault loops and resource cleanup
+stay local. Runtime LOC delta: 0; test PHP delta: -10; behavior concepts delta: 0;
+duplicated envelopes: -10. Devbox checks PHP syntax; tests stay on the testing VM/CI.
+
 Eighteen more envelopes across fifteen observation suites use the same assembler.
 Local accumulator names follow its existing contract; scenario destructuring
 still runs in top-level scope for shim globals. Static reconstruction preserves
