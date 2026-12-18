@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../fixtures/MiniMachineCaseTrait.php';
 require_once dirname(__DIR__, 3).'/lib/userTransfer.php';
 require_once dirname(__DIR__, 3).'/lib/user/dockerContainerIds.php';
 require_once dirname(__DIR__, 3).'/lib/user/billingIds.php';
@@ -10,6 +11,8 @@ require_once dirname(__DIR__, 3).'/lib/user/billingIds.php';
  */
 class UserTransferTest extends TestCase
 {
+    use MiniMachineCaseTrait;
+
     public function setUp(): void
     {
         $this->pmssTrackEnvKeys(['PMSS_HOME_DIR', 'PMSS_DRY_RUN', 'PMSS_LOG_DIR']);
@@ -743,165 +746,121 @@ class UserTransferTest extends TestCase
         }
     }
 
-    /** Root-only local rehearsal: no network or host account mutation. */
+    /**
+     * A mini machine for the namespaced receiver: root's own mount, an account (1001) and the subordinate id 20000 that the receiver's
+     * namespace maps to 110000 (and 120000 for groups). What the receiver works on lies under /srv/t.
+     */
+    private function receiverMachine(): MiniMachine
+    {
+        $m = $this->miniMachine();
+        $m->ownRootMount();
+        // The receiver reads these two settings before it starts; a root that is not the host's root cannot read them on older kernels.
+        $m->procFile('/proc/sys/fs/protected_symlinks', "1\n");
+        $m->procFile('/proc/sys/fs/protected_hardlinks', "1\n");
+        $m->account('fixtur01', 1001);
+        $m->mkdir('/srv/t');
+        return $m;
+    }
+
+    /** The PHP program that builds the receiver launcher as the product does and runs it with bash, as root in the machine. */
+    private function receiverProgram(string $body): string
+    {
+        return "<?php\nrequire '/scripts/lib/userTransfer/receiverNamespace.php';\n"
+            .'$cfg = ["receiver" => ["uid" => 1001, "gid" => 1001, "home" => "/srv/t/target", "uidMap" => "0 1001 1\n110000 20000 1\n", "gidMap" => "0 1001 1\n120000 20000 1\n",'
+            .' "sourceUid" => 2200, "sourceGid" => 2300]];'."\n"
+            .'function launch($cfg, $command, $env = "") { $o = []; exec($env."bash -c ".escapeshellarg("set -e\n".pmssUserTransferBuildReceiver($cfg, $command))." 2>&1", $o, $rc); return [$rc, implode("\n", $o)]; }'."\n"
+            .'function seen($path) { $s = @lstat($path); return $s ? [$s["uid"], $s["gid"], $s["ino"]] : null; }'."\n"
+            .$body."\necho \"RESULT \", json_encode(\$r), \"\\n\";\n";
+    }
+
+    /** The local rehearsal of the receiver: no network and no account of the host. */
     public function testNamespacedReceiverPreservesPayloadAndTargetBillingMarker(): void
     {
-        if (!function_exists('posix_geteuid') || posix_geteuid() !== 0) {
-            throw new SkipTest('requires root for user-namespace ownership mapping');
+        $m = $this->receiverMachine();
+        foreach (['source/data', 'source/escape', 'target', 'outside'] as $directory) {
+            $m->mkdir('/srv/t/'.$directory);
         }
-        $account = posix_getpwnam('nobody');
-        if (!is_array($account) || !is_executable('/usr/bin/unshare') || !is_executable('/usr/bin/setpriv')) {
-            throw new SkipTest('receiver prerequisites unavailable');
-        }
-        $root = $this->pmssMakeTempPath('pmss-userTransfer-namespace-');
-        mkdir($root, 0755);
-        $source = $root.'/source';
-        $target = $root.'/target';
-        $outside = $root.'/outside';
-        mkdir($source, 0755);
-        mkdir($source.'/data', 0755);
-        mkdir($target, 0755);
-        mkdir($outside, 0755);
-        chmod($root, 0755);
-        chmod($source, 0755);
-        chmod($source.'/data', 0755);
-        chown($source, $account['uid']);
-        chgrp($source, $account['gid']);
-        chown($source.'/data', $account['uid']);
-        chgrp($source.'/data', $account['gid']);
-        chown($outside, $account['uid']);
-        chgrp($outside, $account['gid']);
-        chown($target, $account['uid']);
-        chgrp($target, $account['gid']);
-        $this->pmssWriteFile($target.'/.billingId', "98765\n");
-        chmod($target.'/.billingId', 0640);
+        $m->put('/srv/t/target/.billingId', "98765\n", 0640);
         foreach (['.billingId', '.billingServiceId', '.billingClientId'] as $marker) {
-            $this->pmssWriteFile($source.'/'.$marker, "1\n");
+            $m->put('/srv/t/source/'.$marker, "1\n");
         }
-        $this->pmssWriteFile($source.'/data/payload', 'payload');
-        chown($source.'/data/payload', $account['uid']);
-        chgrp($source.'/data/payload', $account['gid']);
-        link($source.'/data/payload', $source.'/data/hardlink');
-        $this->pmssWriteFile($source.'/data/subordinate', 'subordinate');
-        chown($source.'/data/subordinate', 100000);
-        chgrp($source.'/data/subordinate', 100000);
-        chmod($source.'/data/subordinate', 0644);
-        $this->pmssWriteFile($source.'/data/setuid', 'not executable code');
-        chown($source.'/data/setuid', $account['uid']);
-        chgrp($source.'/data/setuid', $account['gid']);
-        chmod($source.'/data/setuid', 04755);
-        $hasFakeSuper = is_executable('/usr/bin/setfattr') && is_executable('/usr/bin/getfattr');
-        if ($hasFakeSuper) {
-            exec('setfattr -n '.escapeshellarg('user.rsync.%stat').' -v '.escapeshellarg('0:0:04755')
-                .' '.escapeshellarg($source.'/data/setuid'), $ignored, $xattrRc);
-            $this->assertSame(0, $xattrRc, 'fake-super fixture xattr could not be set');
-        }
-        symlink($outside, $target.'/escape');
-        mkdir($source.'/escape');
-        chmod($source.'/escape', 0755);
-        chown($source.'/escape', $account['uid']);
-        chgrp($source.'/escape', $account['gid']);
-        $this->pmssWriteFile($source.'/escape/blocked', 'must stay inside target');
-        chown($source.'/escape/blocked', $account['uid']);
-        chgrp($source.'/escape/blocked', $account['gid']);
-        $cfg = ['receiver' => ['uid' => $account['uid'], 'gid' => $account['gid'], 'home' => $target,
-            'uidMap' => "0 {$account['uid']} 1\n110000 100000 1\n",
-            'gidMap' => "0 {$account['gid']} 1\n120000 100000 1\n",
-            'sourceUid' => 2200, 'sourceGid' => 2300]];
-        $rsync = 'rsync -aHAX --numeric-ids --usermap=2200:0 --groupmap=2300:0 '
-            .'--filter='.escapeshellarg('-x user.rsync.*').' --filter='.escapeshellarg('-x! user.*').' '
-            .'--exclude=/.billingId --exclude=/.billingServiceId --exclude=/.billingClientId '
-            .escapeshellarg($source.'/').' '.escapeshellarg($target.'/');
-        $script = \pmssUserTransferBuildReceiver($cfg, $rsync);
-        $output = [];
-        exec('bash -c '.escapeshellarg("set -e\n".$script).' 2>&1', $output, $rc);
-        $this->assertSame(0, $rc, implode("\n", $output));
-        $this->assertSame('payload', file_get_contents($target.'/data/payload'));
-        $this->assertSame(fileinode($target.'/data/payload'), fileinode($target.'/data/hardlink'));
-        $this->assertSame($account['uid'], fileowner($target.'/data/payload'));
-        $this->assertSame(100000, fileowner($target.'/data/subordinate'));
-        $this->assertSame(100000, filegroup($target.'/data/subordinate'));
-        $this->assertSame(0, fileowner($target.'/.billingId'));
-        $this->assertSame("98765\n", file_get_contents($target.'/.billingId'));
-        $this->assertFalse(file_exists($target.'/.billingServiceId'));
-        $this->assertFalse(file_exists($target.'/.billingClientId'));
-        $this->assertTrue(fileowner($target.'/data/setuid') !== 0);
-        if ($hasFakeSuper) {
-            exec('getfattr -n '.escapeshellarg('user.rsync.%stat').' '.escapeshellarg($target.'/data/setuid').' 2>/dev/null', $ignored, $xattrRc);
-            $this->assertTrue($xattrRc !== 0, 'fake-super metadata must not land on the target');
-        }
-        $this->assertFalse(file_exists($outside.'/blocked'));
-        $escape = 'touch '.escapeshellarg($outside.'/escaped');
-        exec('bash -c '.escapeshellarg("set -e\n".\pmssUserTransferBuildReceiver($cfg, $escape)).' 2>&1', $output, $escapeRc);
-        $this->assertTrue($escapeRc !== 0, 'receiver mount view must refuse writes outside the home');
-        $this->assertFalse(file_exists($outside.'/escaped'));
-        $noPassword = 'bash -c '.escapeshellarg('test -z "${PMSS_USER_TRANSFER_PASSWORD+x}"');
-        exec('PMSS_USER_TRANSFER_PASSWORD=secret bash -c '
-            .escapeshellarg("set -e\n".\pmssUserTransferBuildReceiver($cfg, $noPassword)).' 2>&1', $output, $passwordRc);
-        $this->assertSame(0, $passwordRc, 'account-owned receiver inherited the password');
-        $link = 'ln '.escapeshellarg($target.'/.billingId').' '.escapeshellarg($target.'/data/cross-tenant-link');
-        exec('bash -c '.escapeshellarg("set -e\n".\pmssUserTransferBuildReceiver($cfg, $link)).' 2>&1', $output, $linkRc);
-        $this->assertTrue($linkRc !== 0, 'namespace receiver must not hardlink a foreign-owned file');
-
-        // The attacker replaces a directory only after the receiver has started.
-        mkdir($target.'/swap', 0755);
-        chown($target.'/swap', $account['uid']);
-        $swapShell = 'touch '.escapeshellarg($target.'/.ready')
-            .'; while [ ! -L '.escapeshellarg($target.'/swap').' ]; do sleep 0.01; done; '
-            .'touch '.escapeshellarg($target.'/swap/escaped');
-        $swapCommand = 'bash -c '.escapeshellarg($swapShell);
-        $process = proc_open('bash -c '.escapeshellarg("set -e\n".\pmssUserTransferBuildReceiver($cfg, $swapCommand)),
-            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
-        $this->assertTrue(is_resource($process), 'receiver process must start');
-        for ($i = 0; $i < 500 && !file_exists($target.'/.ready'); $i++) {
-            usleep(10000);
-        }
-        $this->assertTrue(file_exists($target.'/.ready'), 'receiver did not reach the swap point');
-        $this->assertTrue(rename($target.'/swap', $target.'/parked'), 'attacker rename failed');
-        $this->assertTrue(symlink($outside, $target.'/swap'), 'attacker symlink failed');
-        $swapOutput = stream_get_contents($pipes[2]);
-        fclose($pipes[1]);
-        fclose($pipes[2]);
-        $this->assertTrue(proc_close($process) !== 0, (string) $swapOutput);
-        $this->assertFalse(file_exists($outside.'/escaped'));
+        $m->put('/srv/t/source/data/payload', 'payload');
+        $m->put('/srv/t/source/data/subordinate', 'subordinate');
+        $m->put('/srv/t/source/data/setuid', 'not executable code');
+        $m->put('/srv/t/source/escape/blocked', 'must stay inside target');
+        $m->owner('/srv/t/source', 1001, 1001, true);
+        $m->owner('/srv/t/outside', 1001, 1001);
+        $m->owner('/srv/t/target', 1001, 1001);
+        $m->owner('/srv/t/source/data/subordinate', 20000, 20000);
+        $m->put('/srv/t/case.php', $this->receiverProgram(<<<'CASE'
+$source = "/srv/t/source"; $target = "/srv/t/target"; $outside = "/srv/t/outside";
+chmod("$source/data/setuid", 04755);
+link("$source/data/payload", "$source/data/hardlink");
+exec("setfattr -n user.rsync.%stat -v 0:0:04755 ".escapeshellarg("$source/data/setuid")." 2>&1", $ignored, $xattrRc);
+symlink($outside, "$target/escape");
+$rsync = "rsync -aHAX --numeric-ids --usermap=2200:0 --groupmap=2300:0 --filter=".escapeshellarg("-x user.rsync.*")." --filter=".escapeshellarg("-x! user.*")
+    ." --exclude=/.billingId --exclude=/.billingServiceId --exclude=/.billingClientId ".escapeshellarg("$source/")." ".escapeshellarg("$target/");
+$r = ["main" => launch($cfg, $rsync)];
+$r["payload"] = [@file_get_contents("$target/data/payload"), seen("$target/data/payload"), seen("$target/data/hardlink")];
+$r["subordinate"] = seen("$target/data/subordinate");
+$r["marker"] = [seen("$target/.billingId"), @file_get_contents("$target/.billingId"), file_exists("$target/.billingServiceId"), file_exists("$target/.billingClientId")];
+$r["setuidOwner"] = (seen("$target/data/setuid") ?? [null])[0];
+$r["fakeSuper"] = null;
+if ($xattrRc === 0) { exec("getfattr -n user.rsync.%stat ".escapeshellarg("$target/data/setuid")." 2>/dev/null", $ignored, $r["fakeSuper"]); }
+$r["blocked"] = file_exists("$outside/blocked");
+$r["escape"] = [launch($cfg, "touch ".escapeshellarg("$outside/escaped"))[0], file_exists("$outside/escaped")];
+$r["password"] = launch($cfg, "bash -c ".escapeshellarg('test -z "${PMSS_USER_TRANSFER_PASSWORD+x}"'), "PMSS_USER_TRANSFER_PASSWORD=secret ")[0];
+$r["link"] = [launch($cfg, "ln ".escapeshellarg("$target/.billingId")." ".escapeshellarg("$target/data/cross-tenant-link"))[0], file_exists("$target/data/cross-tenant-link")];
+// The directory is replaced by a link only after the receiver has started.
+mkdir("$target/swap", 0755); chown("$target/swap", 1001);
+$swap = "touch ".escapeshellarg("$target/.ready")."; for i in \$(seq 1 500); do [ -L ".escapeshellarg("$target/swap")." ] && break; sleep 0.01; done; touch ".escapeshellarg("$target/swap/escaped");
+$process = proc_open("bash -c ".escapeshellarg("set -e\n".pmssUserTransferBuildReceiver($cfg, "bash -c ".escapeshellarg($swap))), [1 => ["pipe", "w"], 2 => ["pipe", "w"]], $pipes);
+for ($i = 0; $i < 500 && !file_exists("$target/.ready"); $i++) usleep(10000);
+$r["ready"] = file_exists("$target/.ready");
+$r["swapped"] = rename("$target/swap", "$target/parked") && symlink($outside, "$target/swap");
+stream_get_contents($pipes[2]); fclose($pipes[1]); fclose($pipes[2]);
+$r["swap"] = [proc_close($process), file_exists("$outside/escaped")];
+CASE
+        ));
+        $run = $m->run(['php', '/srv/t/case.php']);
+        $r = $this->resultOf($run);
+        $this->assertSame(0, $r['main'][0], 'the receiver run: '.$r['main'][1]);
+        $this->assertSame(['payload', 1001, 1001], [$r['payload'][0], $r['payload'][1][0], $r['payload'][1][1]], 'the payload belongs to the account');
+        $this->assertSame($r['payload'][1][2], $r['payload'][2][2], 'a hard link is kept as one file');
+        $this->assertSame([20000, 20000], [$r['subordinate'][0], $r['subordinate'][1]], 'a subordinate owner is kept');
+        $this->assertSame([0, "98765\n", false, false], [$r['marker'][0][0], $r['marker'][1], $r['marker'][2], $r['marker'][3]], 'the target billing marker is root\'s, unchanged, and the source markers did not arrive');
+        $this->assertSame(1001, $r['setuidOwner'], 'a setuid file never becomes root\'s');
+        $this->assertTrue($r['fakeSuper'] === null || $r['fakeSuper'] !== 0, 'fake-super metadata landed on the target');
+        $this->assertFalse($r['blocked'], 'a file went through the link in the target');
+        $this->assertSame([true, false], [$r['escape'][0] !== 0, $r['escape'][1]], 'the receiver view allows a write outside the home');
+        $this->assertSame(0, $r['password'], 'the account-owned receiver inherited the password');
+        $this->assertSame([true, false], [$r['link'][0] !== 0, $r['link'][1]], 'the receiver hard-linked a file of another owner');
+        $this->assertSame([true, true, true, false], [$r['ready'], $r['swapped'], $r['swap'][0] !== 0, $r['swap'][1]], 'a directory replaced by a link while the receiver ran led out of the home');
+        $this->assertSame([], array_values(array_filter($run['changes'], static function (string $change): bool { return strpos($change, '/srv/t/outside/') !== false; })), 'the machine changed outside the home: '.implode(' | ', $run['changes']));
     }
 
     /**
-     * Root-only local rehearsal: a mount with a userspace option (an x-* fstab option such as
-     * x-systemd.mount-timeout) has a /run/mount/utab entry. The receiver makes /run read-only
-     * before it reaches that mount, so its read-only remount must not need to rewrite utab.
+     * A mount with a userspace option (an x-* fstab option such as x-systemd.mount-timeout) has a /run/mount/utab entry. The receiver makes
+     * the root read-only before it reaches that mount, so its read-only remount must not need to rewrite utab.
      */
     public function testNamespacedReceiverRemountsMountWithUtabEntryAfterRunIsReadOnly(): void
     {
-        if (!function_exists('posix_geteuid') || posix_geteuid() !== 0) {
-            throw new SkipTest('requires root for user-namespace ownership mapping');
-        }
-        $account = posix_getpwnam('nobody');
-        if (!is_array($account) || !is_executable('/usr/bin/unshare') || !is_executable('/usr/bin/setpriv')) {
-            throw new SkipTest('receiver prerequisites unavailable');
-        }
-        $root = $this->pmssMakeTempPath('pmss-userTransfer-utab-');
-        mkdir($root, 0755);
-        chmod($root, 0755);
-        $home = $root.'/home';
-        $held = $root.'/held';
-        mkdir($home, 0755);
-        mkdir($held, 0755);
-        chown($home, $account['uid']);
-        chgrp($home, $account['gid']);
-        exec('mount -t tmpfs -o x-pmss-receiver-test=1 tmpfs '.escapeshellarg($held).' 2>&1', $mountOutput, $mountRc);
-        if ($mountRc !== 0) {
-            throw new SkipTest('cannot mount a tmpfs with a userspace option: '.implode(' ', $mountOutput));
-        }
-        try {
-            $cfg = ['receiver' => ['uid' => $account['uid'], 'gid' => $account['gid'], 'home' => $home,
-                'uidMap' => "0 {$account['uid']} 1\n", 'gidMap' => "0 {$account['gid']} 1\n"]];
-            $output = [];
-            exec('bash -c '.escapeshellarg("set -e\n".\pmssUserTransferBuildReceiver($cfg, 'true')).' 2>&1', $output, $rc);
-            $this->assertSame(0, $rc, implode("\n", $output));
-        } finally {
-            exec('umount '.escapeshellarg($held).' 2>&1');
-        }
+        $m = $this->receiverMachine();
+        $m->mkdir('/srv/t/held');
+        $m->mkdir('/srv/t/target');
+        $m->mkdir('/run/mount');
+        $m->owner('/srv/t/target', 1001, 1001);
+        $m->put('/srv/t/case.php', $this->receiverProgram(<<<'CASE'
+exec("mount -t tmpfs -o x-pmss-receiver-test=1 tmpfs /srv/t/held 2>&1", $mountOutput, $mountRc);
+$cfg["receiver"]["uidMap"] = "0 1001 1\n"; $cfg["receiver"]["gidMap"] = "0 1001 1\n";
+$r = ["mount" => [$mountRc, implode(" ", $mountOutput)], "utab" => substr_count((string) @file_get_contents("/run/mount/utab"), "x-pmss-receiver-test")];
+$r["receiver"] = launch($cfg, "true");
+CASE
+        ));
+        $r = $this->resultOf($m->run(['php', '/srv/t/case.php']));
+        $this->assertSame(0, $r['mount'][0], 'the mount with a userspace option: '.$r['mount'][1]);
+        $this->assertTrue($r['utab'] > 0, 'the mount left no utab entry, so the case proves nothing');
+        $this->assertSame(0, $r['receiver'][0], 'the receiver run: '.$r['receiver'][1]);
     }
 
     public function testRewriteBencodedHomePathsHandlesRewriteNoopAndMalformedInput(): void
