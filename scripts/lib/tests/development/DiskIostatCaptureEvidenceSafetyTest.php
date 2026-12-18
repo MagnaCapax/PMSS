@@ -2,6 +2,7 @@
 /** Verify scripts/lib/diskIostat.php capture evidence before parsing or publication. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
 final class DiskIostatCaptureEvidenceSafetyTest extends TextContainerTestCase
@@ -85,16 +86,14 @@ PHP);
 
     public function testNativeFailuresRetainExitStatusPrecedenceOverMalformedOutput(): void
     {
-        $rows = $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-$rows = [];
+        $rows = $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([1, 124, 127, 137, -1] as $rc) {
     // Missing stdout and an object that throws on conversion cannot mask a real exit status.
     foreach ([['rc' => $rc], ['rc' => $rc, 'stdout' => \pmssTestingStringableValue('', new \Error('conversion'))]] as $response) {
         $rows[] = collect($response);
     }
 }
-echo json_encode($rows);
-PHP);
+PHP));
         $expected = [];
         foreach ([1, 124, 127, 137, -1] as $rc) {
             foreach ([0, 1] as $_) $expected[] = [[0, 'Unable to collect iostat sample (rc='.$rc.")\n"], self::PREFIX];
@@ -106,12 +105,10 @@ PHP);
     {
         // Type acceptance forwards exact bytes; the real parser's content policy has separate tests.
         $texts = ["Device r/s\ngrp1 01\n", " \tDevice r/s\r\ngrp1 2.00\r\n", '', '0', "ignored\0bytes"];
-        $rows = $this->pmssRunInlinePhpJson($this->fixtureScript().'$texts = '.var_export($texts, true).';'.<<<'PHP'
-$rows = [];
+        $rows = $this->pmssRunInlinePhpJson($this->fixtureScript().'$texts = '.var_export($texts, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($texts as $raw) $rows[] = collect(['rc' => 0, 'stdout' => $raw, 'stderr' => new \stdClass()]);
 $rows[] = collect(null, static function ($command) { $GLOBALS['events'][] = ['runner', $command]; return 123; });
-echo json_encode($rows);
-PHP);
+PHP));
         $expected = [];
         foreach (array_merge($texts, ['123']) as $index => $raw) {
             $prefix = self::PREFIX;

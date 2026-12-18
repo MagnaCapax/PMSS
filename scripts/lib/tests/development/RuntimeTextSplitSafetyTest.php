@@ -2,6 +2,7 @@
 /** Verify checked line and column splitting in runtime/config.php without host observations. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
@@ -100,8 +101,7 @@ PHP));
 
     public function testSplitterThrowablesRetainTheirIdentity(): void
     {
-        $this->assertSame(array_fill(0, 8, true), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame(array_fill(0, 8, true), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([new \RuntimeException('split fault'), new \Error('split fault')] as $fault) {
     foreach ([static function () { return pmssTextLines('first'); },
         static function () { return pmssConfigLineColumns('first second'); },
@@ -111,8 +111,7 @@ foreach ([new \RuntimeException('split fault'), new \Error('split fault')] as $f
         $rows[] = $caught === $fault;
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Intercept splitting only; native splitting and generator transforms stay available. */

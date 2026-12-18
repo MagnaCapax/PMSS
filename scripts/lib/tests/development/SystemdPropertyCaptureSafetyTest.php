@@ -2,6 +2,7 @@
 /** Verify systemd property capture shapes without launching commands or converting malformed values. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
@@ -59,7 +60,7 @@ PHP, ['$names', '$empty', '$valid']));
     {
         $this->assertSame(array_fill(0, 6, [true, true]), $this->pmssRunInlinePhpJson($this->captureScript().<<<'PHP'
 $commands = [];
-$rows = [];
+PHP.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([
     ['TasksCurrent=3', ['MemoryCurrent=99', 'Ignored=yes', 'MemoryCurrent= 12 ', 'TasksCurrent=3'],
         ['TasksCurrent' => '3', 'MemoryCurrent' => '12'], ['tasks' => 3, 'memory' => 12]],
@@ -76,7 +77,6 @@ foreach ([
         pmssReadSystemdIntProperties('user-1001.slice', ['TasksCurrent' => 'tasks', 'MemoryCurrent' => 'memory'],
             ['TasksCurrent' => 7]) === $integers];
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

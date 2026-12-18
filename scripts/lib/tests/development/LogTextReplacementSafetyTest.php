@@ -2,6 +2,7 @@
 /** Verify log text replacement evidence without host I/O or object conversion. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
@@ -63,19 +64,17 @@ PHP)));
         $this->assertSame(array_fill(0, 3, ['', '', '', str_repeat('f', 64)]),
             $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $native = false;
-$rows = [];
+PHP.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([null, false, ''] as $replacement) {
     $rows[] = [pmssLogWhitespaceCollapse('raw'), pmssLogControlCharactersReplace('raw'),
         pmssLogLineCompact('raw'), pmssSnapshotWarnToken('raw', str_repeat('f', 65))];
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testReplacementThrowablesPropagateUnchanged(): void
     {
-        $this->assertSame(array_fill(0, 8, true), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame(array_fill(0, 8, true), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([new \RuntimeException('replacement fault'), new \Error('replacement fault')] as $fault) {
     foreach (['pmssLogWhitespaceCollapse', 'pmssLogControlCharactersReplace',
         'pmssLogLineCompact', 'pmssSnapshotWarnToken'] as $function) {
@@ -83,15 +82,13 @@ foreach ([new \RuntimeException('replacement fault'), new \Error('replacement fa
         $rows[] = $caught === $fault;
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testWarningCompositionRetainsNativeBytesAndFailureFallbacks(): void
     {
         $this->assertSame(["stamp WARN bad_code key_name=a b msg=one two\n", "stamp WARN warn\n"],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([true, false] as $native) {
     $replacement = null;
     $handle = \pmssTestingMemoryStreamCreate();
@@ -101,8 +98,7 @@ foreach ([true, false] as $native) {
         $rows[] = stream_get_contents($handle);
     } finally { fclose($handle); }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Intercept only replacement; load real formatting and memory-stream writers in isolation. */
