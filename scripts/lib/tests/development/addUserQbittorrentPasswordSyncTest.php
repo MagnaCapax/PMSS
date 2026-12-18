@@ -3,10 +3,12 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once __DIR__.'/AddUserFixture.php';
+require_once __DIR__.'/../fixtures/NodeBrowserTrait.php';
 
 class addUserQbittorrentPasswordSyncTest extends LibraryFixtureTestCase
 {
     use AddUserFixture;
+    use NodeBrowserTrait;
 
     /** Provisioning runs the user-config phase; the account's qBittorrent.conf is created by one of its steps. */
     private function runConfigPhase(string $password): array
@@ -114,20 +116,80 @@ PHP
         $this->assertStringContainsString($stored, $after);
     }
 
-    public function testWelcomeRetriesQbittorrentStartWithPasswordPost(): void
+    /** The older welcome page lists the apps and carries the script that starts them. */
+    public function testWelcomePageCarriesTheAppsSectionAndTheScriptThatDrivesIt(): void
     {
-        $this->assertOrderedStrings([
-            'function pmssActionRequest(action, passwordValue)',
-            'if (xhr.status === 428 && action.passwordField)',
-            "window.prompt('Set a separate qBittorrent WebUI password and keep it for future logins.')",
-            'pmssActionRequest(action, password).done',
-            'if (action.passwordField && passwordValue !== undefined)',
-            "request.type = 'POST';",
-            'request.data[action.passwordField] = passwordValue;',
-            'function pmssRunAction(button, url, successMessage, shouldReload, pendingMessage, passwordFieldName, passwordValue)',
-            "url.indexOf('qbittorrent.php') === 0 ? 'qbittorrentPassword' : ''",
-            'pmssActionRequest(action, passwordValue).done',
-        ], $this->pmssReadScriptsIncSources());
-        $this->pmssAssertRepoFileContainsAllStrings('etc/skel/www/welcome.php', ['pmssActionScriptJs()', 'pmssCustomerAppsSectionHtmlBuild($appsStatus']);
+        $page = $this->pmssWithCustomerPanelRender(function (string $home, callable $render): string {
+            $this->assertTrue(unlink($home.'/www/configure.php'));
+            return $render('welcome.php', ['minBytes' => 5000, 'query' => ''])['stdout'];
+        });
+        $this->assertStringContainsAllStrings(['<section class="pmss-apps-section" data-status-url="welcome.php?status=1">', 'function pmssActionRequest(action, passwordValue)'], $page);
+    }
+
+    /**
+     * The panel's shared action script, run in node against a jQuery stand-in: a start that the server answers with 428
+     * asks for a WebUI password and sends the request again with it; a cancelled prompt, another status or another app does not.
+     */
+    public function testActionScriptRetriesAQbittorrentStartWithThePasswordTheCustomerTypes(): void
+    {
+        $script = json_decode($this->pmssRunInlinePhpRequire($this->pmssRepoPath('etc/skel/www/scriptsInc.php'), 'echo json_encode(pmssActionScriptJs());'), true);
+        $this->assertTrue(is_string($script) && $script !== '', 'the page script could not be built');
+        $result = $this->pmssNodeRunJson($this->pmssNodeJqueryStandIn().'const SCRIPT = '.json_encode($script).';'.<<<'JS'
+
+const prompts = [];
+let answers = [];
+global.window = { prompt: function (message) { prompts.push(message); return answers.shift(); }, setTimeout: function () { return 1; }, clearTimeout: function () {} };
+global.window.parent = global.window;
+global.location = { origin: 'https://node.example.test', reload: function () {} };
+global.document = {};
+global.alert = function (message) { events.push('alert:' + message); };
+global.$ = $;
+vm.runInThisContext(SCRIPT);
+function fresh(typed) { ajaxCalls.length = 0; prompts.length = 0; events.length = 0; answers = typed; }
+function seen(outcome) {
+    return { ajax: ajaxCalls.map(function (r) { return { url: r.url, type: r.type, data: r.data }; }), prompts: prompts.slice(), outcome: outcome, alerts: events.filter(function (e) { return e.indexOf('alert:') === 0; }) };
+}
+function request(action, status) {
+    const outcome = [];
+    pmssActionRequest(action).done(function (payload) { outcome.push(['done', payload]); }).fail(function (xhr, cancelled) { outcome.push(['fail', xhr.status, cancelled]); });
+    ajaxCalls[0].error({ status: status });
+    return outcome;
+}
+const result = {};
+fresh(['dummy-typed-password-1']);
+let outcome = [];
+pmssActionRequest({ url: 'qbittorrent.php?start=1', passwordField: 'qbittorrentPassword' }).done(function (payload) { outcome.push(['done', payload]); });
+ajaxCalls[0].error({ status: 428 });
+ajaxCalls[1].success('started');
+result.retried = seen(outcome);
+fresh([null]);
+result.cancelled = seen(request({ url: 'qbittorrent.php?start=1', passwordField: 'qbittorrentPassword' }, 428));
+fresh([]);
+result.otherApp = seen(request({ url: 'deluge.php?start=1' }, 428));
+fresh([]);
+result.otherStatus = seen(request({ url: 'qbittorrent.php?start=1', passwordField: 'qbittorrentPassword' }, 500));
+fresh(['dummy-typed-password-2']);
+pmssRunAction({}, 'qbittorrent.php?start=1', 'Started', false, '', undefined, undefined);
+ajaxCalls[0].error({ status: 428 });
+ajaxCalls[1].success('started');
+result.runAction = seen([]);
+fresh([]);
+pmssRunAction({}, 'deluge.php?start=1', 'Started', false, '', undefined, undefined);
+ajaxCalls[0].error({ status: 428 });
+result.runActionOtherApp = seen([]);
+console.log(JSON.stringify(result));
+JS
+        );
+        $retry = ['url' => 'qbittorrent.php?start=1', 'type' => 'POST', 'data' => ['qbittorrentPassword' => 'dummy-typed-password-1']];
+        $this->assertSame([['url' => 'qbittorrent.php?start=1', 'type' => 'POST', 'data' => null], $retry], $result['retried']['ajax']);
+        $this->assertSame([['done', 'started']], $result['retried']['outcome']);
+        $this->assertSame(1, count($result['retried']['prompts']));
+        $this->assertStringContainsString('qBittorrent WebUI password', $result['retried']['prompts'][0]);
+        $this->assertSame([1, 1, [['fail', 428, true]]], [count($result['cancelled']['ajax']), count($result['cancelled']['prompts']), $result['cancelled']['outcome']]);
+        $this->assertSame([1, 0, [['fail', 428, false]]], [count($result['otherApp']['ajax']), count($result['otherApp']['prompts']), $result['otherApp']['outcome']]);
+        $this->assertSame([1, 0, [['fail', 500, false]]], [count($result['otherStatus']['ajax']), count($result['otherStatus']['prompts']), $result['otherStatus']['outcome']]);
+        $this->assertSame(['qbittorrentPassword' => 'dummy-typed-password-2'], $result['runAction']['ajax'][1]['data']);
+        $this->assertSame(['alert:Started'], $result['runAction']['alerts']);
+        $this->assertSame([1, 0], [count($result['runActionOtherApp']['ajax']), count($result['runActionOtherApp']['prompts'])]);
     }
 }

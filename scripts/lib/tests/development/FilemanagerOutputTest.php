@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../fixtures/NodeBrowserTrait.php';
 
 /**
  * The file manager prints names in text, attributes, URLs and script strings. Each test renders the
@@ -9,6 +10,8 @@ require_once __DIR__.'/../common/TestCase.php';
  */
 class FilemanagerOutputTest extends TestCase
 {
+    use NodeBrowserTrait;
+
     /** Legal Linux names that contain every character with a meaning in HTML, URLs or JavaScript. */
     private const NAMES = [
         "a&b 'c' \"d\" <e>.txt", '<b id=x1>.txt', '"><i id=x2>.txt', "');x3();(' .txt", '" x4="1" .txt',
@@ -303,12 +306,51 @@ PHP;
         $this->assertSame('a__b \\"c\\" \\\\ d.txt', json_decode($this->pmssExecInlinePhp($script)['output']));
     }
 
+    /**
+     * The page's own script, run in node against a page stand-in whose text-to-HTML step escapes as the DOM does: a name or
+     * a message that carries markup reaches the toast as text, and the upload result and the search list as escaped text.
+     */
     public function testClientSideTextIsNotInsertedAsMarkup(): void
     {
-        $this->assertStringContainsAndOmitsStrings([
-            'x.textContent=txt;', 'function fm_text(value) { return $(\'<i>\').text(value).html(); }', '+fm_text(data.done.name)+', '+fm_text(data.fail.message)+',
-            '${encodeURIComponent(val.path)}&amp;view=${encodeURIComponent(val.name)}', '${fm_text(val.path + "/" + val.name)}',
-        ], ['x.innerHTML=txt', '+data.done.name+', '+data.fail.message+', '${val.name}', '${mes.responseText}'],
-            $this->pmssReadRepoFile('etc/skel/www/filemanager.php'));
+        $page = $this->pmssReadRepoFile('etc/skel/www/filemanager.php');
+        $functions = [];
+        foreach (['toast', 'fm_text', 'upload_from_url', 'search_template'] as $name) $functions[] = $this->pmssJsFunctionSource($page, $name);
+        $result = $this->pmssNodeRunJson($this->pmssNodeJqueryStandIn().'const SCRIPT = '.json_encode(implode("\n", $functions)).';'.<<<'JS'
+
+global.setTimeout = function () { return 1; };
+console.error = function () {};
+const snackbar = { className: '', style: {}, markup: null, set innerHTML(value) { this.markup = value; } };
+global.document = { getElementById: function (id) { return id === 'snackbar' ? snackbar : null; } };
+// What a text node becomes when it is read back as HTML; markup put in with html() is read back as it was.
+function textToHtml(text) { return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+$.special['<i>'] = function () {
+    let value = '';
+    let markup = false;
+    const node = {
+        text: function (text) { value = text; markup = false; return node; },
+        html: function () { if (arguments.length) { value = arguments[0]; markup = true; return node; } return markup ? value : textToHtml(value); }
+    };
+    return node;
+};
+const appended = [];
+$.special['div#js-url-upload__list'] = function () { return { append: function (html) { appended.push(html); return this; } }; };
+global.$ = $;
+vm.runInThisContext(SCRIPT);
+toast('<img src=x onerror=alert(1)>', 'red');
+const toasted = { text: snackbar.textContent, markup: snackbar.markup, className: snackbar.className, color: snackbar.style.backgroundColor };
+upload_from_url({});
+ajaxCalls[0].success(JSON.stringify({ done: { name: '<img src=x onerror=alert(1)>' } }));
+ajaxCalls[0].success(JSON.stringify({ fail: { message: '<b>x</b> & "q"' } }));
+const listed = search_template([{ path: 'a"><script>', name: '<b>x' }]);
+console.log(JSON.stringify({ toasted: toasted, appended: appended, listed: listed, text: fm_text('<i>&</i>') }));
+JS
+        );
+        $this->assertSame(['text' => '<img src=x onerror=alert(1)>', 'markup' => null, 'className' => 'show', 'color' => 'red'], $result['toasted']);
+        $this->assertSame([
+            '<div class="alert alert-success row">Uploaded Successful: &lt;img src=x onerror=alert(1)&gt;</div>',
+            '<div class="alert alert-danger row">Error: &lt;b&gt;x&lt;/b&gt; &amp; "q"</div>',
+        ], $result['appended']);
+        $this->assertSame('<li><a href="?p=a%22%3E%3Cscript%3E&amp;view=%3Cb%3Ex">a"&gt;&lt;script&gt;/&lt;b&gt;x</a></li>', $result['listed']);
+        $this->assertSame('&lt;i&gt;&amp;&lt;/i&gt;', $result['text']);
     }
 }

@@ -3,6 +3,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../fixtures/HermesHandoffRenderTrait.php';
+require_once __DIR__.'/../fixtures/NodeBrowserTrait.php';
 require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssHermesRuntime.php';
 require_once dirname(__DIR__, 2).'/lighttpd/pikkumiesUi.php';
 require_once dirname(__DIR__, 2).'/nginxConfig/templates.php';
@@ -12,6 +13,7 @@ require_once dirname(__DIR__, 2).'/nginxConfig/userConfigsGenerate.php';
 final class HermesPanelRouteTest extends TestCase
 {
     use HermesHandoffRenderTrait;
+    use NodeBrowserTrait;
 
     public function testOnlyAnAccountOnTheExistingServerOriginCanBeConfigured(): void
     {
@@ -117,14 +119,6 @@ final class HermesPanelRouteTest extends TestCase
         $this->assertStringContainsString("script-src 'sha256-".base64_encode(hash('sha256', $page['script'], true))."'", $policy[0]);
         $this->assertStringContainsString("default-src 'none'", $policy[0]);
 
-        // The token is read from the fragment only, removed from the address bar, and sent to the account's own origin.
-        foreach (['new URL(base, location.origin)', "new URL(base + 'login', location.origin)", "new URL(base + '__pmss-session', location.origin)",
-            "history.replaceState(null, '', location.pathname)", '/^#token=([0-9a-f]{64})$/', "credentials:'same-origin'"] as $needle) {
-            $this->assertStringContainsString($needle, $page['script']);
-        }
-        foreach (['?token=', 'location.href'] as $forbidden) {
-            $this->assertFalse(strpos($page['script'], $forbidden) !== false, $forbidden);
-        }
         // A name that is not a panel account name gets no page at all.
         $refused = $this->pmssRenderHermesHandoff('Not An Account');
         $this->assertSame([403, ''], [$refused['status'], $refused['body']]);
@@ -137,6 +131,62 @@ final class HermesPanelRouteTest extends TestCase
         $this->pmssRunInlinePhp('require '.var_export($this->pmssRepoPath('scripts/lib/update.php'), true).'; require '.var_export($this->pmssRepoPath('scripts/lib/update/users.php'), true)
             .'; pmssUserApplySkeletonFiles(["user" => "fixtur01", "home" => getenv("PMSS_HOME_DIR")."/fixtur01"]);', ['PMSS_HOME_DIR' => $home, 'PMSS_SKEL_DIR' => $skeleton], '2>&1');
         $this->assertSame($this->pmssReadRepoFile('etc/skel/www/hermesLogin.php'), $this->pmssReadFileOrEmpty($home.'/fixtur01/www/hermesLogin.php'));
+    }
+
+    /**
+     * The handoff script, run in node against a page stand-in: the one-time token goes from the URL fragment to the
+     * account's own origin in one POST and nowhere else, the address bar is cleaned first, and every other case ends on the login page.
+     */
+    public function testHandoffScriptSendsTheFragmentTokenToTheAccountOriginOnly(): void
+    {
+        $token = hash('sha256', 'dummy one-time token');
+        foreach ([[[], '/user-fixtur01/hermes/'], [['ui' => 'pikkumies'], '/user-fixtur01/pikkumies-hermes/']] as [$query, $base]) {
+            $page = $this->pmssRenderHermesHandoff('fixtur01', $query);
+            $this->assertSame($base, $page['base'], $page['body']);
+            $origin = 'https://node.example.test';
+            $events = $this->pmssNodeRunJson('const INPUT = '.json_encode(['script' => $page['script'], 'base' => $base, 'token' => $token]).';'
+                .<<<'JS'
+
+const vm = require('vm');
+async function run(hash, answer) {
+    const events = [];
+    // The address of the document carries the panel login, as in a browser that was sent here with it.
+    global.document = { body: { dataset: { base: INPUT.base } } };
+    global.location = { origin: 'https://node.example.test', hash: hash, pathname: '/user-fixtur01/hermesLogin.php',
+        href: 'https://panelname:dummy-secret@node.example.test/user-fixtur01/hermesLogin.php' + hash,
+        replace: function (url) { events.push(['replace', url]); } };
+    global.history = { replaceState: function () { events.push(['replaceState', [].slice.call(arguments)]); } };
+    global.fetch = function (url, options) {
+        events.push(['fetch', url, options]);
+        return answer === 'reject' ? Promise.reject(new Error('down')) : Promise.resolve({ status: answer });
+    };
+    vm.runInThisContext(INPUT.script);
+    await new Promise(function (resolve) { setTimeout(resolve, 30); });
+    return events;
+}
+(async function () {
+    console.log(JSON.stringify({
+        accepted: await run('#token=' + INPUT.token, 204), refused: await run('#token=' + INPUT.token, 401),
+        down: await run('#token=' + INPUT.token, 'reject'), none: await run('', 204),
+        short: await run('#token=abc', 204), extra: await run('#token=' + INPUT.token + '&next=1', 204),
+    }));
+}());
+JS
+            );
+            $clean = ['replaceState', [null, '', '/user-fixtur01/hermesLogin.php']];
+            $login = ['replace', $origin.$base.'login'];
+            // The same one request goes out whatever the answer; only where the page goes next differs.
+            $fetch = ['fetch', $origin.$base.'__pmss-session', ['body' => $token, 'cache' => 'no-store', 'credentials' => 'same-origin', 'method' => 'POST']];
+            foreach (['accepted', 'refused', 'down'] as $case) ksort($events[$case][1][2]);
+            $this->assertSame([$clean, $fetch, ['replace', $origin.$base]], $events['accepted'], $base.' '.json_encode($events['accepted']));
+            $this->assertSame([$clean, $fetch, $login], $events['refused'], $base);
+            $this->assertSame([$clean, $fetch, $login], $events['down'], $base);
+            foreach (['none', 'short', 'extra'] as $case) {
+                $this->assertSame([$clean, $login], $events[$case], $base.' '.$case);
+            }
+            $this->assertSame(1, substr_count(json_encode($events['accepted']), $token), 'the token is sent once, in the body');
+            $this->assertFalse(strpos(json_encode($events), 'dummy-secret') !== false, 'the document address is never used');
+        }
     }
 
     public function testSessionCookieMustMatchTheNativePanelPrefixAndSecurityAttributes(): void
